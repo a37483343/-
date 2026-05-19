@@ -1,0 +1,28 @@
+{
+  "name": "dark-ai-workflow-canvas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5175 --strictPort",
+    "dev:stable": "node scripts/dev-server.cjs",
+    "dev:background": "node scripts/start-dev-server.cjs",
+    "dev:autostart": "node scripts/install-dev-autostart.cjs",
+    "dev:autostart:remove": "node scripts/uninstall-dev-autostart.cjs",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.1.1",
+    "lucide-react": "^0.561.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "typescript": "~5.9.3",
+    "vite": "7.3.2",
+    "zustand": "^5.0.9"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3"
+  }
+}
