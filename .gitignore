@@ -9,6 +9,7 @@ dist/
 .vite/
 node_modules/.vite/
 node_modules/.tmp/
+_codex_git_repo/
 
 # Runtime files
 .dev-server.pid
