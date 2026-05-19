@@ -24,6 +24,48 @@ function createCanvasRuntimeId(prefix: string) {
 }
 
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
+  prompt: {
+    type: 'prompt',
+    title: 'Prompt 节点',
+    ports: [
+      { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
+    ],
+  },
+  'model-call': {
+    type: 'model-call',
+    title: '模型调用节点',
+    executable: true,
+    ports: [
+      { id: PORTS.generatorPromptIn, name: 'Prompt', type: 'text', direction: 'input', multiple: true },
+      { id: PORTS.generatorReferencesIn, name: 'References', type: 'image', direction: 'input', multiple: true },
+      { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
+    ],
+    executor: runImageGenerator,
+  },
+  result: {
+    type: 'result',
+    title: '结果节点',
+    ports: [
+      { id: PORTS.imageIn, name: 'Source', type: 'image', direction: 'input' },
+      { id: PORTS.imageOut, name: 'Image', type: 'image', direction: 'output' },
+    ],
+  },
+  'text-organize': {
+    type: 'text-organize',
+    title: '文本整理节点',
+    ports: [
+      { id: 'input', name: 'Input', type: 'text', direction: 'input', multiple: true },
+      { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
+    ],
+  },
+  'media-prompt': {
+    type: 'media-prompt',
+    title: '图片/视频提示词节点',
+    ports: [
+      { id: 'input', name: 'Input', type: 'text', direction: 'input', multiple: true },
+      { id: PORTS.textOut, name: 'Prompt', type: 'text', direction: 'output' },
+    ],
+  },
   api: {
     type: 'api',
     title: 'API 设置',
@@ -175,7 +217,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }
 
   const startedAt = new Date().toISOString();
-  context.updateNode(node.id, { status: 'generating', error: undefined });
+  context.updateNode(node.id, { status: 'running', error: undefined });
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
@@ -235,7 +277,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }));
 
   const resultNodes = assets.map((asset, index) => {
-    const resultNode = context.addNode('image', {
+    const resultNode = context.addNode('result', {
       x: node.position.x + node.size.width + 96,
       y: node.position.y + index * 455,
     }, {

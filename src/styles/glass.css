@@ -1,0 +1,246 @@
+:root {
+  --glass-bg-soft: rgba(18, 32, 24, 0.48);
+  --glass-bg: rgba(18, 32, 24, 0.62);
+  --glass-bg-strong: rgba(20, 38, 29, 0.78);
+
+  --glass-border: rgba(210, 255, 230, 0.16);
+  --glass-border-strong: rgba(95, 255, 165, 0.42);
+
+  --glass-top-light: rgba(255, 255, 255, 0.22);
+  --glass-inner-dark: rgba(0, 0, 0, 0.32);
+  --glass-shadow: rgba(0, 0, 0, 0.48);
+
+  --liquid-green: #35f28f;
+  --liquid-green-soft: rgba(53, 242, 143, 0.18);
+  --liquid-cyan-soft: rgba(110, 220, 255, 0.12);
+
+  --radius-liquid-lg: 26px;
+  --radius-liquid-md: 18px;
+  --radius-liquid-sm: 12px;
+}
+
+.glass-panel,
+.glass-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.glass-panel > *,
+.glass-button > * {
+  position: relative;
+  z-index: 1;
+}
+
+.glass-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-liquid-lg);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.04) 28%,
+      rgba(255, 255, 255, 0.015) 100%
+    ),
+    var(--glass-bg);
+  box-shadow:
+    0 22px 70px var(--glass-shadow),
+    inset 0 1px 0 var(--glass-top-light),
+    inset 0 -1px 0 var(--glass-inner-dark),
+    0 0 0 1px rgba(255, 255, 255, 0.025);
+  backdrop-filter: blur(22px) saturate(180%) brightness(1.08);
+  -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.08);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+
+.glass-panel::before,
+.glass-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      520px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(235, 255, 244, 0.24),
+      rgba(53, 242, 143, 0.08) 28%,
+      transparent 58%
+    );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.glass-panel:hover::before,
+.glass-button:hover::before,
+.glass-panel.is-active::before,
+.glass-button.is-active::before {
+  opacity: 1;
+}
+
+.glass-panel::after,
+.glass-button::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.glass-panel.is-active,
+.glass-panel:hover {
+  border-color: var(--glass-border-strong);
+  box-shadow:
+    0 26px 90px rgba(0, 0, 0, 0.58),
+    0 0 36px rgba(53, 242, 143, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+}
+
+.glass-panel.is-dragging {
+  transform: scale(0.992);
+}
+
+.glass-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-h, 42px);
+  border: 1px solid rgba(210, 255, 230, 0.12);
+  border-radius: 999px;
+  color: #e9fff1;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)),
+    rgba(12, 22, 16, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  transition:
+    transform 140ms ease,
+    background 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+
+.glass-button:hover {
+  border-color: rgba(53, 242, 143, 0.42);
+  color: #f7fff9;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)),
+    rgba(18, 34, 25, 0.74);
+  box-shadow:
+    0 0 28px rgba(53, 242, 143, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.glass-button:active {
+  transform: scale(0.96);
+}
+
+.glass-button.is-active {
+  border-color: rgba(53, 242, 143, 0.58);
+  color: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(53, 242, 143, 0.22),
+    0 0 30px rgba(53, 242, 143, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 18px rgba(53, 242, 143, 0.12);
+}
+
+.glass-button--primary {
+  border-color: rgba(53, 242, 143, 0.72);
+  color: #03170c;
+  background:
+    linear-gradient(180deg, rgba(210, 255, 229, 0.98), rgba(53, 242, 143, 0.88)),
+    var(--liquid-green);
+  font-weight: 900;
+  box-shadow:
+    0 0 28px rgba(53, 242, 143, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.glass-button--danger {
+  border-color: rgba(255, 93, 93, 0.36);
+  color: #ffd8d8;
+}
+
+.glass-button--warning,
+.glass-button.is-running {
+  border-color: rgba(245, 197, 66, 0.54);
+  color: #fff2c2;
+  animation: glass-pulse 1.4s ease-in-out infinite;
+}
+
+.glass-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+  transform: none;
+}
+
+.reduce-transparency .glass-panel,
+.reduce-transparency .glass-button,
+body.reduce-transparency .glass-panel,
+body.reduce-transparency .glass-button,
+.is-low-effects .glass-panel,
+.is-interacting .glass-panel {
+  background: rgba(11, 20, 15, 0.96);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after,
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@supports not ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
+  .glass-panel {
+    background: rgba(15, 26, 19, 0.96);
+  }
+}
+
+@keyframes glass-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.26),
+      0 0 0 rgba(245, 197, 66, 0);
+  }
+
+  50% {
+    box-shadow:
+      0 14px 42px rgba(0, 0, 0, 0.34),
+      0 0 22px rgba(245, 197, 66, 0.18);
+  }
+}

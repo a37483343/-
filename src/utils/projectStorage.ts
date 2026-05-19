@@ -1,0 +1,151 @@
+import type { Project } from '../types';
+import { deleteImageAssets } from './imageAssets';
+import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
+
+export const PROJECTS_KEY = 'dark-ai-projects-v1';
+export const CURRENT_PROJECT_KEY = 'dark-ai-current-project-id-v1';
+export const CURRENT_VIEW_KEY = 'dark-ai-current-view-v1';
+export const LEGACY_WORKFLOW_KEY = 'dark-ai-director-workflow-v2';
+
+export type AppView = 'projects' | 'canvas';
+
+interface WorkflowAssetNode {
+  assetId?: string;
+  outputAssetIds?: string[];
+}
+
+interface WorkflowAssetState {
+  canvasNodes?: WorkflowAssetNode[];
+}
+
+export function projectWorkflowStorageKey(projectId: string) {
+  return `${LEGACY_WORKFLOW_KEY}:${projectId}`;
+}
+
+function createProjectId() {
+  return `project-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function defaultProjectName(now = new Date()) {
+  return `未命名项目 ${now.toLocaleTimeString('zh-CN', { hour12: false })}`;
+}
+
+function sortProjects(projects: Project[]) {
+  return [...projects].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function isValidProject(project: Partial<Project>): project is Project {
+  return Boolean(
+    project.id &&
+      project.name &&
+      typeof project.createdAt === 'number' &&
+      typeof project.updatedAt === 'number',
+  );
+}
+
+export function readProjects() {
+  return sortProjects(readStorage<Project[]>(PROJECTS_KEY, []).filter(isValidProject));
+}
+
+export function writeProjects(projects: Project[]) {
+  writeStorage(PROJECTS_KEY, sortProjects(projects));
+}
+
+export function readCurrentProjectId() {
+  return readStorage<string | undefined>(CURRENT_PROJECT_KEY, undefined);
+}
+
+export function writeCurrentProjectId(projectId?: string) {
+  if (!projectId) {
+    removeStorage(CURRENT_PROJECT_KEY);
+    return;
+  }
+  writeStorage(CURRENT_PROJECT_KEY, projectId);
+}
+
+export function readCurrentView(): AppView {
+  return readStorage<AppView>(CURRENT_VIEW_KEY, 'projects') === 'canvas' ? 'canvas' : 'projects';
+}
+
+export function writeCurrentView(view: AppView) {
+  writeStorage(CURRENT_VIEW_KEY, view);
+}
+
+export function createProject(name = defaultProjectName()): Project {
+  const now = Date.now();
+  const project: Project = {
+    id: createProjectId(),
+    name,
+    createdAt: now,
+    updatedAt: now,
+  };
+  writeProjects([project, ...readProjects()]);
+  writeCurrentProjectId(project.id);
+  return project;
+}
+
+export function touchProjectUpdatedAt(projectId: string, updatedAt = Date.now()) {
+  const projects = readProjects();
+  if (!projects.some((project) => project.id === projectId)) {
+    return;
+  }
+  writeProjects(
+    projects.map((project) => (
+      project.id === projectId ? { ...project, updatedAt } : project
+    )),
+  );
+}
+
+export function getProject(projectId?: string) {
+  if (!projectId) {
+    return undefined;
+  }
+  return readProjects().find((project) => project.id === projectId);
+}
+
+function assetIdsFromWorkflow(raw: string | null) {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const state = JSON.parse(raw) as WorkflowAssetState;
+    return (state.canvasNodes ?? []).flatMap((node) => [node.assetId, ...(node.outputAssetIds ?? [])]);
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteProjectData(projectId: string) {
+  const key = projectWorkflowStorageKey(projectId);
+  const assetIds = assetIdsFromWorkflow(readRawStorage(key));
+  removeStorage(key);
+  try {
+    await deleteImageAssets(assetIds);
+  } catch {
+    // Project deletion should not be blocked by IndexedDB cleanup failures.
+  }
+}
+
+export function removeProject(projectId: string) {
+  writeProjects(readProjects().filter((project) => project.id !== projectId));
+  if (readCurrentProjectId() === projectId) {
+    writeCurrentProjectId(undefined);
+    writeCurrentView('projects');
+  }
+}
+
+export function ensureProjectMigration() {
+  const projects = readProjects();
+  if (projects.length) {
+    return projects;
+  }
+
+  const legacyRaw = readRawStorage(LEGACY_WORKFLOW_KEY);
+  if (!legacyRaw) {
+    return projects;
+  }
+
+  const migrated = createProject();
+  writeRawStorage(projectWorkflowStorageKey(migrated.id), legacyRaw);
+  return [migrated];
+}

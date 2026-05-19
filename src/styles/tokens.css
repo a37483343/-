@@ -1,0 +1,25 @@
+:root {
+  --canvas-bg: #050806;
+  --canvas-bg-2: #08110c;
+  --glass-bg: rgba(18, 32, 24, 0.58);
+  --glass-bg-strong: rgba(22, 42, 31, 0.72);
+  --glass-border: rgba(180, 255, 210, 0.18);
+  --glass-border-strong: rgba(90, 255, 160, 0.42);
+  --glass-highlight: rgba(210, 255, 230, 0.38);
+  --glass-shadow: rgba(0, 0, 0, 0.45);
+
+  --text-main: #e9fff1;
+  --text-muted: #93aa9d;
+  --green-main: #35f28f;
+  --green-soft: rgba(53, 242, 143, 0.14);
+  --yellow-main: #f5c542;
+  --red-main: #ff5d5d;
+
+  --node-bg: rgba(11, 20, 15, 0.86);
+  --node-bg-glass: rgba(18, 32, 24, 0.72);
+  --node-border: rgba(255, 255, 255, 0.1);
+
+  --radius-glass: 22px;
+  --radius-node: 18px;
+  --radius-control: 12px;
+}

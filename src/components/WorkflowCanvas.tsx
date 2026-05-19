@@ -7,6 +7,7 @@
   AlignStartVertical,
   Bot,
   Clipboard,
+  Download,
   Eye,
   EyeOff,
   FileAudio,
@@ -23,6 +24,11 @@
   Send,
   Settings2,
   Images,
+  Map as MapIcon,
+  PanelRight,
+  Play,
+  Save,
+  Square,
   TerminalSquare,
   Trash2,
   Type,
@@ -30,13 +36,14 @@
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { ChangeEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
+import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { runCanvasNode } from '../canvas/execution/canvasRunner';
 import { testImageProvider } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type { LLMMessage, ProviderType } from '../services/llm';
+import { usePointerGlow } from '../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
 import { createWorkflowId, useWorkflowStore } from '../store/workflowStore';
 import { useToastStore } from '../store/toastStore';
@@ -56,6 +63,8 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../utils/imageAssets';
+import { GlassButton } from './ui/GlassButton';
+import { GlassPanel } from './ui/GlassPanel';
 
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 1.8;
@@ -68,6 +77,11 @@ const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
+  prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
+  'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
+  result: { label: '结果节点', icon: <ImageIcon size={18} /> },
+  'text-organize': { label: '文本整理节点', icon: <Type size={18} /> },
+  'media-prompt': { label: '图片/视频提示词节点', icon: <FileVideo size={18} /> },
   api: { label: 'API 璁剧疆', icon: <Settings2 size={18} /> },
   text: { label: '文本', icon: <Type size={18} /> },
   image: { label: '图片', icon: <ImageIcon size={18} /> },
@@ -114,7 +128,7 @@ function generationDisabledReason(
   config: CanvasNodeData['generationConfig'],
   inputSummary?: { images: number; texts: number },
 ) {
-  if (node.status === 'generating') {
+  if (isNodeRunning(node.status)) {
     return '正在生成图片';
   }
   if (!config || config.mode !== 'image') {
@@ -133,6 +147,46 @@ function generationDisabledReason(
     return '请先填写生成描述，或连接文本/图片节点提供提示词';
   }
   return '生成图片';
+}
+
+function isNodeRunning(status: CanvasNodeData['status']) {
+  return status === 'running' || status === 'generating';
+}
+
+function isNodeError(status: CanvasNodeData['status']) {
+  return status === 'error' || status === 'failed';
+}
+
+function isResultNode(node: CanvasNodeData) {
+  return node.type === 'result' || node.type === 'image';
+}
+
+function isPromptNode(node: CanvasNodeData) {
+  return node.type === 'prompt' || node.type === 'text' || node.type === 'text-organize' || node.type === 'media-prompt';
+}
+
+function isModelCallNode(node: CanvasNodeData) {
+  return node.type === 'model-call' || node.type === 'generator';
+}
+
+function canvasStatusClass(status: CanvasNodeData['status']) {
+  if (isNodeRunning(status)) {
+    return 'running';
+  }
+  if (isNodeError(status)) {
+    return 'error';
+  }
+  return status;
+}
+
+function canvasStatusLabel(status: CanvasNodeData['status']) {
+  if (isNodeRunning(status)) {
+    return 'running';
+  }
+  if (isNodeError(status)) {
+    return 'error';
+  }
+  return status;
 }
 
 interface ChatMessage {
@@ -510,6 +564,8 @@ interface ApiNodeProps {
 }
 
 function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeProps) {
+  const nodeGlowRef = useRef<HTMLDivElement | null>(null);
+  usePointerGlow(nodeGlowRef);
   const providers = useApiStore((state) => state.providers);
   const activeProviderId = useApiStore((state) => state.activeProviderId);
   const setActiveProvider = useApiStore((state) => state.setActiveProvider);
@@ -709,7 +765,8 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
 
   return (
     <div
-      className={`free-node api-node ${selected ? 'is-selected' : ''}`}
+      ref={nodeGlowRef}
+      className={`free-node canvas-node api-node ${selected ? 'is-selected selected' : ''}`}
       style={{ width: node.size.width, minHeight: node.size.height }}
       onPointerDown={(event) => onPointerDown(event, node.id)}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
@@ -922,13 +979,18 @@ function CanvasNode({
   isConnectTarget,
   inputSummary,
 }: CanvasNodeProps) {
+  const nodeGlowRef = useRef<HTMLDivElement | null>(null);
+  usePointerGlow(nodeGlowRef);
+
   if (node.type === 'api') {
     return <ApiNode selected={selected} node={node} onPointerDown={onPointerDown} onSelect={onSelect} onDelete={onDelete} />;
   }
 
   const meta = typeMeta[node.type];
   const config = node.generationConfig;
-  const isGenerator = node.type === 'generator';
+  const isGenerator = isModelCallNode(node);
+  const isResult = isResultNode(node);
+  const isPrompt = isPromptNode(node);
   const selectedProvider = imageProviders.find((provider) => provider.id === config?.providerId) ?? imageProviders[0];
   const selectedModel = config?.model || selectedProvider?.model || '';
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
@@ -943,15 +1005,19 @@ function CanvasNode({
       selectedProvider?.apiKey.trim() &&
       (config.model.trim() || selectedProvider.model.trim()) &&
       hasPromptSource &&
-      node.status !== 'generating',
+      !isNodeRunning(node.status),
   );
   const className = [
     'free-node',
+    'canvas-node',
     `free-node--${node.type}`,
     selected ? 'is-selected' : '',
+    selected ? 'selected' : '',
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
-    node.status === 'generating' ? 'is-generating' : '',
+    isNodeRunning(node.status) ? 'is-running is-generating' : '',
+    node.status === 'success' ? 'is-success' : '',
+    isNodeError(node.status) ? 'is-error' : '',
   ].filter(Boolean).join(' ');
 
   function patchConfig(patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) {
@@ -963,6 +1029,7 @@ function CanvasNode({
 
   return (
     <div
+      ref={nodeGlowRef}
       className={className}
       {...(isGenerator ? { 'data-connect-target': node.id } : {})}
       style={{ width: node.size.width, minHeight: node.size.height }}
@@ -973,13 +1040,13 @@ function CanvasNode({
         <Trash2 size={15} />
       </button>
 
-      {node.type === 'image' ? (
+      {isResult ? (
         <>
           <button
             className="connection-handle connection-handle--left"
             type="button"
             data-connect-source={node.id}
-            title="拖拽连接到图片生成节点"
+            title="拖拽连接到模型调用节点"
             onPointerDown={(event) => onConnectStart(event, node, 'left')}
           >
             <Plus size={18} />
@@ -988,7 +1055,7 @@ function CanvasNode({
             className="connection-handle connection-handle--right"
             type="button"
             data-connect-source={node.id}
-            title="拖拽连接到图片生成节点"
+            title="拖拽连接到模型调用节点"
             onPointerDown={(event) => onConnectStart(event, node, 'right')}
           >
             <Plus size={18} />
@@ -996,12 +1063,12 @@ function CanvasNode({
         </>
       ) : null}
 
-      {node.type === 'text' ? (
+      {isPrompt ? (
         <button
           className="connection-handle connection-handle--right"
           type="button"
           data-connect-source={node.id}
-          title="拖拽文本到图片生成节点"
+          title="拖拽连接到模型调用节点"
           onPointerDown={(event) => onConnectStart(event, node, 'right')}
         >
           <Link2 size={16} />
@@ -1017,9 +1084,13 @@ function CanvasNode({
       <div className="free-node-title">
         {meta.icon}
         <input value={node.title} onPointerDown={stopNodeInput} onChange={(event) => onPatch(node.id, { title: event.target.value })} />
+        <span
+          className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`}
+          title={`节点状态：${canvasStatusLabel(node.status)}`}
+        />
       </div>
 
-      {node.type === 'image' ? (
+      {isResult ? (
         <div className="image-node-body">
           <CanvasAssetPreview assetId={node.assetId} alt={node.title} />
           <textarea
@@ -1098,7 +1169,7 @@ function CanvasNode({
               onPointerDown={stopNodeInput}
               onClick={() => onGenerate(node)}
             >
-              {node.status === 'generating' ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
+              {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
             </button>
           </div>
           {node.error ? <p className="free-node-error">{node.error}</p> : null}
@@ -1106,7 +1177,7 @@ function CanvasNode({
         </>
       ) : null}
 
-      {node.type !== 'image' && !isGenerator ? (
+      {!isResult && !isGenerator ? (
         <>
           <textarea
             value={node.prompt ?? ''}
@@ -1114,11 +1185,17 @@ function CanvasNode({
             onPointerDown={stopNodeInput}
             onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
           />
-          {node.type !== 'text' ? (
+          {node.type !== 'prompt' && node.type !== 'text' ? (
             <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
           ) : null}
         </>
       ) : null}
+
+      <div className="canvas-node-footer">
+        <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`} />
+        <span>{canvasStatusLabel(node.status)}</span>
+        <span>{meta.label}</span>
+      </div>
     </div>
   );
 }
@@ -1126,6 +1203,7 @@ function CanvasNode({
 export function WorkflowCanvas() {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const canvasImportRef = useRef<HTMLInputElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -1133,11 +1211,13 @@ export function WorkflowCanvas() {
   const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
   const [connectionDraft, setConnectionDraft] = useState<Extract<DragState, { kind: 'connect' }> | null>(null);
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
+  const [isInteracting, setIsInteracting] = useState(false);
   const nodes = useWorkflowStore((state) => state.canvasNodes);
   const selectedCanvasNodeIds = useWorkflowStore((state) => state.selectedCanvasNodeIds);
   const canvasEdges = useWorkflowStore((state) => state.canvasEdges);
   const selectedCanvasEdgeId = useWorkflowStore((state) => state.selectedCanvasEdgeId);
   const viewport = useWorkflowStore((state) => state.viewport);
+  const canvasPrefs = useWorkflowStore((state) => state.canvasPrefs);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const logs = useWorkflowStore((state) => state.logs);
   const addCanvasNode = useWorkflowStore((state) => state.addCanvasNode);
@@ -1148,6 +1228,9 @@ export function WorkflowCanvas() {
   const addCanvasEdge = useWorkflowStore((state) => state.addCanvasEdge);
   const deleteCanvasEdge = useWorkflowStore((state) => state.deleteCanvasEdge);
   const selectCanvasEdge = useWorkflowStore((state) => state.selectCanvasEdge);
+  const setCanvasGraph = useWorkflowStore((state) => state.setCanvasGraph);
+  const clearCanvasGraph = useWorkflowStore((state) => state.clearCanvasGraph);
+  const updateCanvasPrefs = useWorkflowStore((state) => state.updateCanvasPrefs);
   const setViewport = useWorkflowStore((state) => state.setViewport);
   const resetViewport = useWorkflowStore((state) => state.resetViewport);
   const clearLogs = useWorkflowStore((state) => state.clearLogs);
@@ -1157,7 +1240,9 @@ export function WorkflowCanvas() {
     () => nodes.filter((node) => selectedCanvasNodeIds.includes(node.id)),
     [nodes, selectedCanvasNodeIds],
   );
+  const selectedNode = selectedNodes[0];
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
+  const lowEffects = nodes.length > 40;
 
   const toWorld = useCallback((clientX: number, clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -1192,7 +1277,7 @@ export function WorkflowCanvas() {
     }
     const asset = await fileToAsset(file);
     await saveImageAsset(asset);
-    addCanvasNode('image', position, {
+    addCanvasNode('result', position, {
       title: asset.name.replace(/\.[^.]+$/, '') || '图片',
       prompt: '',
       assetId: asset.id,
@@ -1204,6 +1289,95 @@ export function WorkflowCanvas() {
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
     addCanvasNode(type, position);
     setMenu(null);
+  }
+
+  function saveCanvas() {
+    pushToast({ tone: 'success', title: '画布已保存', detail: '节点、连线和视图状态会自动写入本地存储。' });
+  }
+
+  function exportCanvas() {
+    const payload = JSON.stringify({
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      viewport,
+      nodes,
+      edges: canvasEdges,
+    }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `liquid-canvas-${Date.now()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    pushToast({ tone: 'success', title: '画布已导出' });
+  }
+
+  async function importCanvasFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    try {
+      const payload = JSON.parse(await file.text()) as {
+        nodes?: CanvasNodeData[];
+        edges?: CanvasEdgeData[];
+        viewport?: typeof viewport;
+      };
+      if (!Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) {
+        throw new Error('导入文件缺少 nodes 或 edges。');
+      }
+      setCanvasGraph(payload.nodes, payload.edges);
+      if (payload.viewport && typeof payload.viewport.zoom === 'number') {
+        setViewport(payload.viewport);
+      }
+      pushToast({ tone: 'success', title: '画布已导入', detail: `${payload.nodes.length} 个节点 / ${payload.edges.length} 条连线` });
+    } catch (error) {
+      pushToast({ tone: 'error', title: '导入失败', detail: error instanceof Error ? error.message : '文件格式不正确。' });
+    }
+  }
+
+  function clearCanvas() {
+    clearCanvasGraph();
+    setMenu(null);
+    pushToast({ tone: 'success', title: '画布已清空' });
+  }
+
+  function clearCanvasSelection() {
+    selectCanvasNode(undefined);
+    selectCanvasEdge(undefined);
+    setMenu(null);
+  }
+
+  async function runSelectedNode() {
+    const node = selectedNode ?? nodes.find(isModelCallNode);
+    if (!node) {
+      pushToast({ tone: 'error', title: '没有可运行节点', detail: '请先创建或选中模型调用节点。' });
+      return;
+    }
+    await runCanvasNode(node.id);
+  }
+
+  function stopRunningNodes() {
+    const running = nodes.filter((node) => isNodeRunning(node.status));
+    running.forEach((node) => updateCanvasNode(node.id, { status: 'error', error: '已手动停止。' }));
+    pushToast({
+      tone: running.length ? 'error' : 'info',
+      title: running.length ? '已停止运行节点' : '当前没有运行中的节点',
+    });
+  }
+
+  function focusMinimapPoint(event: MouseEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const worldX = ((event.clientX - rect.left) / rect.width) * WORLD_WIDTH;
+    const worldY = ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT;
+    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    setViewport({
+      ...viewport,
+      x: Math.round((canvasRect?.width ?? window.innerWidth) / 2 - worldX * viewport.zoom),
+      y: Math.round((canvasRect?.height ?? window.innerHeight) / 2 - worldY * viewport.zoom),
+    });
   }
 
   function capturePointer(pointerId: number) {
@@ -1257,6 +1431,7 @@ export function WorkflowCanvas() {
     }
     event.preventDefault();
     event.stopPropagation();
+    setIsInteracting(true);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const node = nodes.find((item) => item.id === nodeId);
     if (!node) {
@@ -1281,6 +1456,7 @@ export function WorkflowCanvas() {
   function startConnect(event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) {
     event.preventDefault();
     event.stopPropagation();
+    setIsInteracting(true);
     const fromPortId = sourcePortForNode(node);
     if (!fromPortId) {
       pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接的输出端口。' });
@@ -1306,11 +1482,15 @@ export function WorkflowCanvas() {
     if (isInteractiveTarget(event.target)) {
       return;
     }
+    if (event.button === 2) {
+      return;
+    }
     event.preventDefault();
     setMenu(null);
     selectCanvasEdge(undefined);
+    setIsInteracting(true);
 
-    if (event.button === 1 || event.altKey) {
+    if (event.button === 1 || !event.altKey) {
       dragRef.current = {
         kind: 'pan',
         pointerId: event.pointerId,
@@ -1396,28 +1576,28 @@ export function WorkflowCanvas() {
       const hovered = nodes.find((node) => node.id === hoveredNodeId);
       pushToast({
         tone: 'error',
-        title: '连接目标不是图片生成节点',
-        detail: hovered?.type === 'image'
-          ? '这是参考图片节点，不是图片生成节点。请拖到“图片生成”卡片，或拖到空白处自动创建图片生成节点。'
-          : '请拖到图片生成节点，或拖到空白画布自动创建图片生成节点。',
+        title: '连接目标不是模型调用节点',
+        detail: hovered && isResultNode(hovered)
+          ? '这是结果节点，不是模型调用节点。请拖到“模型调用”卡片，或拖到空白处自动创建模型调用节点。'
+          : '请拖到模型调用节点，或拖到空白画布自动创建模型调用节点。',
       });
       return;
     }
 
     const movedDistance = Math.hypot(drag.currentWorld.x - drag.startWorld.x, drag.currentWorld.y - drag.startWorld.y);
     if (!toNode && (hoveredNodeId === fromNode.id || movedDistance < 24)) {
-      pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到图片生成节点，或拖到空白画布自动创建图片生成节点。' });
+      pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到模型调用节点，或拖到空白画布自动创建模型调用节点。' });
       return;
     }
 
     if (!toNode) {
       const position = toWorld(event.clientX, event.clientY);
-      toNode = addCanvasNode('generator', { x: position.x + 56, y: position.y - 120 });
-      pushToast({ tone: 'success', title: '已创建图片生成节点', detail: '已自动把当前节点连接到新的图片生成节点。' });
+      toNode = addCanvasNode('model-call', { x: position.x + 56, y: position.y - 120 });
+      pushToast({ tone: 'success', title: '已创建模型调用节点', detail: '已自动把当前节点连接到新的模型调用节点。' });
     }
 
-    if (toNode.type !== 'generator' || toNode.id === fromNode.id) {
-      pushToast({ tone: 'error', title: '连接失败', detail: '请把图片或文本节点连接到图片生成节点。' });
+    if (!isModelCallNode(toNode) || toNode.id === fromNode.id) {
+      pushToast({ tone: 'error', title: '连接失败', detail: '请把 Prompt 或结果节点连接到模型调用节点。' });
       return;
     }
 
@@ -1465,6 +1645,7 @@ export function WorkflowCanvas() {
     }
 
     setSnapGuides([]);
+    setIsInteracting(false);
     dragRef.current = null;
   }
 
@@ -1475,6 +1656,8 @@ export function WorkflowCanvas() {
     event.preventDefault();
     const nextZoom = clamp(viewport.zoom - event.deltaY * 0.001, MIN_ZOOM, MAX_ZOOM);
     setViewport({ ...viewport, zoom: Number(nextZoom.toFixed(2)) });
+    setIsInteracting(true);
+    window.setTimeout(() => setIsInteracting(false), 140);
   }
 
   function openContextMenu(event: MouseEvent<Element>) {
@@ -1577,8 +1760,18 @@ export function WorkflowCanvas() {
   return (
     <section className="canvas-stage">
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleFileChange} />
+      <input ref={canvasImportRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importCanvasFile(event)} />
       <div
-        className={`workflow-canvas free-canvas ${dragOver ? 'is-drag-over' : ''}`}
+        className={[
+          'workflow-canvas',
+          'free-canvas',
+          'canvas-root',
+          dragOver ? 'is-drag-over' : '',
+          isInteracting ? 'is-interacting' : '',
+          lowEffects ? 'is-low-effects' : '',
+          canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
+          canvasPrefs.reduceMotion ? 'reduce-motion' : '',
+        ].filter(Boolean).join(' ')}
         ref={canvasRef}
         onPointerDown={startCanvasPointer}
         onPointerMove={moveDrag}
@@ -1586,6 +1779,7 @@ export function WorkflowCanvas() {
         onPointerCancel={stopDrag}
         onLostPointerCapture={() => {
           dragRef.current = null;
+          setIsInteracting(false);
           setSelectionBox(null);
           setConnectionDraft(null);
           setSnapGuides([]);
@@ -1606,21 +1800,57 @@ export function WorkflowCanvas() {
           }
         }}
       >
-        <div className="canvas-topbar canvas-float">
+        <div
+          className="canvas-grid"
+          style={{
+            '--grid-x': `${viewport.x}px`,
+            '--grid-y': `${viewport.y}px`,
+            '--grid-size': `${Math.max(18, Math.round(32 * viewport.zoom))}px`,
+          } as CSSProperties}
+        />
+
+        <GlassPanel className="canvas-topbar canvas-float floating-glass-toolbar">
           <div className="canvas-brand">
             <Layers3 size={18} />
             <strong>AI 节点画布</strong>
             <span>{nodes.length} 个节点 / {canvasEdges.length} 条连线</span>
           </div>
           <div className="canvas-topbar-actions">
-            <button type="button" className="ghost-button compact-button" onClick={() => addNode('api', toWorld(window.innerWidth / 2, 160))}>
-              <Settings2 size={15} /> API 节点
-            </button>
-            <button type="button" className="ghost-button compact-button" onClick={() => setLogsOpen((value) => !value)}>
+            <GlassButton className="compact-button" onClick={() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180))}>
+              <MessageSquare size={15} /> Prompt
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={() => addNode('model-call', toWorld(window.innerWidth / 2, 180))}>
+              <Send size={15} /> 模型调用
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={() => addNode('result', toWorld(window.innerWidth / 2 + 260, 180))}>
+              <ImageIcon size={15} /> 结果
+            </GlassButton>
+            <GlassButton className="compact-button" variant="primary" onClick={() => void runSelectedNode()}>
+              <Play size={15} /> 运行
+            </GlassButton>
+            <GlassButton className="compact-button" variant="warning" onClick={stopRunningNodes}>
+              <Square size={15} /> 停止
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={saveCanvas}>
+              <Save size={15} /> 保存
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={() => canvasImportRef.current?.click()}>
+              <Upload size={15} /> 导入
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={exportCanvas}>
+              <Download size={15} /> 导出
+            </GlassButton>
+            <GlassButton className="compact-button" variant="danger" onClick={clearCanvas}>
+              <Trash2 size={15} /> 清空
+            </GlassButton>
+            <GlassButton className="compact-button" active={canvasPrefs.showMinimap} onClick={() => updateCanvasPrefs({ showMinimap: !canvasPrefs.showMinimap })}>
+              <MapIcon size={15} /> 小地图
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={() => setLogsOpen((value) => !value)}>
               <TerminalSquare size={15} /> 日志 {logs.length}
-            </button>
+            </GlassButton>
           </div>
-        </div>
+        </GlassPanel>
 
         <div
           className="canvas-world free-canvas-world"
@@ -1637,11 +1867,18 @@ export function WorkflowCanvas() {
               if (!from || !to) {
                 return null;
               }
+              const runningEdge = isNodeRunning(from.status) || isNodeRunning(to.status);
               return (
                 <path
                   key={edge.id}
                   data-edge-id={edge.id}
-                  className={`canvas-edge ${selectedCanvasEdgeId === edge.id ? 'is-selected' : ''} canvas-edge--${edge.type}`}
+                  className={[
+                    'canvas-edge',
+                    'connection-path',
+                    selectedCanvasEdgeId === edge.id ? 'is-selected active' : '',
+                    runningEdge ? 'is-running active' : '',
+                    `canvas-edge--${edge.type}`,
+                  ].filter(Boolean).join(' ')}
                   d={edgePath(nodeHandlePoint(from, edge.fromHandle), nodeHandlePoint(to, edge.toHandle))}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -1653,7 +1890,7 @@ export function WorkflowCanvas() {
             })}
             {connectionDraft ? (
               <path
-                className="canvas-edge canvas-edge--draft"
+                className="canvas-edge connection-path canvas-edge--draft active"
                 d={edgePath(
                   connectionDraft.startWorld,
                   connectionDraft.currentWorld,
@@ -1673,8 +1910,8 @@ export function WorkflowCanvas() {
                 node={node}
                 imageProviders={imageProviders}
                 selected={selectedCanvasNodeIds.includes(node.id)}
-                isConnectTarget={Boolean(connectionDraft && node.type === 'generator' && node.id !== connectionDraft.fromNodeId)}
-                inputSummary={node.type === 'generator' ? getGeneratorInputSummary(node.id) : undefined}
+                isConnectTarget={Boolean(connectionDraft && isModelCallNode(node) && node.id !== connectionDraft.fromNodeId)}
+                inputSummary={isModelCallNode(node) ? getGeneratorInputSummary(node.id) : undefined}
                 onPointerDown={startNodeDrag}
                 onSelect={handleNodeSelect}
                 onDelete={(id) => void deleteNodesWithAssets([id])}
@@ -1708,68 +1945,187 @@ export function WorkflowCanvas() {
           />
         ) : null}
 
-        <div className="canvas-float canvas-zoom">
-          <button className="icon-button" type="button" title="缩小" onClick={() => setViewport({ ...viewport, zoom: clamp(viewport.zoom - 0.1, MIN_ZOOM, MAX_ZOOM) })}>
+        <GlassPanel className="canvas-float canvas-zoom">
+          <GlassButton className="icon-button" title="缩小" onClick={() => setViewport({ ...viewport, zoom: clamp(viewport.zoom - 0.1, MIN_ZOOM, MAX_ZOOM) })}>
             <Minus size={16} />
-          </button>
+          </GlassButton>
           <span>{Math.round(viewport.zoom * 100)}%</span>
-          <button className="icon-button" type="button" title="放大" onClick={() => setViewport({ ...viewport, zoom: clamp(viewport.zoom + 0.1, MIN_ZOOM, MAX_ZOOM) })}>
+          <GlassButton className="icon-button" title="放大" onClick={() => setViewport({ ...viewport, zoom: clamp(viewport.zoom + 0.1, MIN_ZOOM, MAX_ZOOM) })}>
             <Plus size={16} />
-          </button>
-          <button className="ghost-button" type="button" onClick={resetViewport}>适应屏幕</button>
-        </div>
+          </GlassButton>
+          <GlassButton onClick={resetViewport}>适应视图</GlassButton>
+        </GlassPanel>
 
-        <div className="canvas-float canvas-hint">
-          拖拽移动画布 / Alt 框选节点 / 右键打开菜单 / Delete 删除所选
-        </div>
+        <GlassPanel className="canvas-float canvas-hint">
+          拖拽平移画布 / 滚轮缩放 / Alt 框选节点 / 右键创建节点 / Delete 删除所选
+        </GlassPanel>
 
         {menu ? (
-          <div className="canvas-menu" style={{ left: menu.x, top: menu.y }}>
-            {menu.edgeId ? (
-              <MenuItem icon={<Trash2 size={16} />} onClick={() => { deleteCanvasEdge(menu.edgeId!); setMenu(null); }}>
-                删除连线
-              </MenuItem>
-            ) : null}
-            {menu.nodeId ? (
-              <MenuItem icon={<Trash2 size={16} />} onClick={() => void deleteNodesWithAssets([menu.nodeId!])}>
-                删除节点
-              </MenuItem>
-            ) : null}
-            <MenuItem icon={<Upload size={16} />} onClick={() => fileInputRef.current?.click()}>
-              上传
+          <GlassPanel className="canvas-menu" style={{ left: menu.x, top: menu.y }}>
+            <MenuItem icon={<MessageSquare size={16} />} onClick={() => addNode('prompt')}>
+              添加 Prompt 节点
             </MenuItem>
-            <MenuItem icon={<Settings2 size={16} />} onClick={() => addNode('api')}>
-              添加 API 节点
+            <MenuItem icon={<Send size={16} />} onClick={() => addNode('model-call')}>
+              添加模型调用节点
             </MenuItem>
-            <MenuItem icon={<Type size={16} />} onClick={() => addNode('text')}>
-              添加文本节点
+            <MenuItem icon={<ImageIcon size={16} />} onClick={() => addNode('result')}>
+              添加结果节点
             </MenuItem>
-            <MenuItem icon={<ImageIcon size={16} />} onClick={() => addNode('image')}>
-              添加图片节点
+            <MenuItem icon={<Type size={16} />} onClick={() => addNode('text-organize')}>
+              添加文本整理节点
             </MenuItem>
-            <MenuItem icon={<ImageIcon size={16} />} onClick={() => addNode('generator')}>
-              添加图片生成节点
+            <MenuItem icon={<FileVideo size={16} />} onClick={() => addNode('media-prompt')}>
+              添加图片/视频提示词节点
             </MenuItem>
-            <MenuItem icon={<FileVideo size={16} />} onClick={() => addNode('video')}>
-              添加视频节点
-            </MenuItem>
-            <MenuItem icon={<FileAudio size={16} />} onClick={() => addNode('audio')}>
-              添加音频节点
-            </MenuItem>
-            <MenuItem icon={<Bot size={16} />} onClick={() => addNode('agent')}>
-              添加 Agent 节点
+            <MenuItem icon={<Clipboard size={16} />} onClick={() => void pasteImageAt()}>
+              粘贴节点
             </MenuItem>
             <MenuItem icon={<Maximize2 size={16} />} onClick={() => { resetViewport(); setMenu(null); }}>
               适应屏幕
             </MenuItem>
-            <MenuItem icon={<Clipboard size={16} />} onClick={() => void pasteImageAt()}>
-              粘贴
+            <MenuItem icon={<PanelRight size={16} />} onClick={clearCanvasSelection}>
+              清空选择
             </MenuItem>
-          </div>
+          </GlassPanel>
         ) : null}
 
+        <GlassPanel className="canvas-inspector canvas-float">
+          <div className="canvas-inspector-header">
+            <div>
+              <p className="eyebrow">Inspector</p>
+              <strong>{selectedNode ? '节点属性' : '未选中节点'}</strong>
+            </div>
+            <PanelRight size={18} />
+          </div>
+          {selectedNode ? (
+            <div className="canvas-inspector-body">
+              <label>
+                <span>节点名称</span>
+                <input
+                  value={selectedNode.title}
+                  onPointerDown={stopNodeInput}
+                  onChange={(event) => updateCanvasNode(selectedNode.id, { title: event.target.value })}
+                />
+              </label>
+              <label>
+                <span>节点类型</span>
+                <input value={typeMeta[selectedNode.type].label} readOnly />
+              </label>
+              {selectedNode.generationConfig ? (
+                <>
+                  <label>
+                    <span>模型服务商</span>
+                    <select
+                      value={selectedNode.generationConfig.providerId}
+                      onPointerDown={stopNodeInput}
+                      onChange={(event) => updateCanvasNode(selectedNode.id, {
+                        generationConfig: { ...selectedNode.generationConfig!, providerId: event.target.value },
+                      })}
+                    >
+                      {imageProviders.map((provider) => (
+                        <option key={provider.id} value={provider.id}>{provider.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>模型</span>
+                    <input
+                      value={selectedNode.generationConfig.model}
+                      onPointerDown={stopNodeInput}
+                      onChange={(event) => updateCanvasNode(selectedNode.id, {
+                        generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
+                      })}
+                    />
+                  </label>
+                </>
+              ) : null}
+              <label>
+                <span>Prompt</span>
+                <textarea
+                  value={selectedNode.prompt ?? ''}
+                  onPointerDown={stopNodeInput}
+                  onChange={(event) => updateCanvasNode(selectedNode.id, { prompt: event.target.value })}
+                />
+              </label>
+              <div className="canvas-inspector-status">
+                <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(selectedNode.status)}`} />
+                <span>{canvasStatusLabel(selectedNode.status)}</span>
+              </div>
+              {selectedNode.error ? (
+                <details className="canvas-inspector-error">
+                  <summary>错误信息</summary>
+                  <pre>{selectedNode.error}</pre>
+                </details>
+              ) : null}
+              <div className="canvas-inspector-actions">
+                <GlassButton variant="primary" onClick={() => void runCanvasNode(selectedNode.id)}>
+                  <Play size={15} /> 测试单节点运行
+                </GlassButton>
+                <GlassButton variant="danger" onClick={() => void deleteNodesWithAssets([selectedNode.id])}>
+                  <Trash2 size={15} /> 删除节点
+                </GlassButton>
+              </div>
+            </div>
+          ) : (
+            <p className="muted-text">选择一个节点后，可在这里编辑标题、Prompt、模型与查看运行状态。API Key 不会显示在属性面板中。</p>
+          )}
+        </GlassPanel>
+
+        {canvasPrefs.showMinimap ? (
+          <GlassPanel className="canvas-minimap canvas-float" onClick={focusMinimapPoint}>
+            <div className="canvas-minimap-title">
+              <MapIcon size={14} />
+              <span>Minimap</span>
+            </div>
+            <div className="canvas-minimap-stage">
+              {nodes.map((node) => (
+                <span
+                  key={node.id}
+                  className={`canvas-minimap-node ${selectedCanvasNodeIds.includes(node.id) ? 'is-selected' : ''}`}
+                  style={{
+                    left: `${(node.position.x / WORLD_WIDTH) * 100}%`,
+                    top: `${(node.position.y / WORLD_HEIGHT) * 100}%`,
+                    width: `${Math.max(2, (node.size.width / WORLD_WIDTH) * 100)}%`,
+                    height: `${Math.max(2, (node.size.height / WORLD_HEIGHT) * 100)}%`,
+                  }}
+                />
+              ))}
+              <span
+                className="canvas-minimap-viewport"
+                style={{
+                  left: `${Math.max(0, (-viewport.x / viewport.zoom / WORLD_WIDTH) * 100)}%`,
+                  top: `${Math.max(0, (-viewport.y / viewport.zoom / WORLD_HEIGHT) * 100)}%`,
+                  width: `${Math.min(100, ((canvasRef.current?.clientWidth ?? 1) / viewport.zoom / WORLD_WIDTH) * 100)}%`,
+                  height: `${Math.min(100, ((canvasRef.current?.clientHeight ?? 1) / viewport.zoom / WORLD_HEIGHT) * 100)}%`,
+                }}
+              />
+            </div>
+          </GlassPanel>
+        ) : null}
+
+        <GlassPanel className="canvas-status-bar canvas-float">
+          <span>{nodes.length} nodes</span>
+          <span>{canvasEdges.length} edges</span>
+          <label>
+            <input
+              type="checkbox"
+              checked={canvasPrefs.reduceTransparency}
+              onChange={(event) => updateCanvasPrefs({ reduceTransparency: event.target.checked })}
+            />
+            减少透明
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={canvasPrefs.reduceMotion}
+              onChange={(event) => updateCanvasPrefs({ reduceMotion: event.target.checked })}
+            />
+            减少动画
+          </label>
+        </GlassPanel>
+
         {selectedNodes.length ? (
-          <div className="canvas-float selected-node-mini">
+          <GlassPanel className="canvas-float selected-node-mini">
             <div className="selected-node-mini-main">
               <div>
                 <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
@@ -1810,15 +2166,15 @@ export function WorkflowCanvas() {
                 </button>
               </div>
             ) : null}
-          </div>
+          </GlassPanel>
         ) : selectedCanvasEdgeId ? (
-          <div className="canvas-float selected-node-mini">
+          <GlassPanel className="canvas-float selected-node-mini">
             <strong>已选择连线</strong>
             <span>按 Delete 删除</span>
-          </div>
+          </GlassPanel>
         ) : null}
 
-        <div className={`canvas-log-drawer ${logsOpen ? 'is-open' : ''}`}>
+        <GlassPanel className={`canvas-log-drawer ${logsOpen ? 'is-open' : ''}`}>
           <div className="canvas-log-header">
             <strong>运行日志</strong>
             <div>
@@ -1837,7 +2193,7 @@ export function WorkflowCanvas() {
               </article>
             ))}
           </div>
-        </div>
+        </GlassPanel>
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-import { Bot, FileAudio, FileVideo, Image, Sparkles, Type } from 'lucide-react';
+import { FileVideo, Image, Send, Sparkles, Type } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useWorkflowStore } from '../store/workflowStore';
 import type { CanvasNodeType } from '../types';
@@ -9,12 +9,11 @@ const nodeTemplates: Array<{
   description: string;
   icon: ReactNode;
 }> = [
-  { type: 'generator', title: '图片生成', description: 'Prompt、模型、比例和数量控制。', icon: <Sparkles size={18} /> },
-  { type: 'image', title: '图片节点', description: '上传、拖入或粘贴图片。', icon: <Image size={18} /> },
-  { type: 'text', title: '文本节点', description: '记录提示词、设定和说明。', icon: <Type size={18} /> },
-  { type: 'video', title: '视频节点', description: '占位视频生成链路。', icon: <FileVideo size={18} /> },
-  { type: 'audio', title: '音频节点', description: '占位音频生成链路。', icon: <FileAudio size={18} /> },
-  { type: 'agent', title: 'Agent 节点', description: '占位自动化编排入口。', icon: <Bot size={18} /> },
+  { type: 'prompt', title: 'Prompt 节点', description: '输入原始提示词、设定和上下文。', icon: <Sparkles size={18} /> },
+  { type: 'model-call', title: '模型调用节点', description: '连接 Prompt 或参考图并执行模型调用。', icon: <Send size={18} /> },
+  { type: 'result', title: '结果节点', description: '承接模型输出、图片或最终结果。', icon: <Image size={18} /> },
+  { type: 'text-organize', title: '文本整理节点', description: '整理、改写或结构化文本内容。', icon: <Type size={18} /> },
+  { type: 'media-prompt', title: '图片/视频提示词节点', description: '占位保存图片和视频生成提示词。', icon: <FileVideo size={18} /> },
 ];
 
 export function NodeLibrary() {

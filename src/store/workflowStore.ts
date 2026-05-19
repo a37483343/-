@@ -3,6 +3,7 @@ import type {
   CanvasGenerationConfig,
   CanvasNodeData,
   CanvasEdgeData,
+  CanvasPrefs,
   CanvasNodeType,
   CanvasPoint,
   CanvasViewport,
@@ -18,8 +19,14 @@ import type {
 } from '../types';
 import { inferEdgePorts } from '../canvas/nodeRegistry';
 import { readStorage, writeStorage } from '../utils/storage';
+import {
+  LEGACY_WORKFLOW_KEY,
+  projectWorkflowStorageKey,
+  readCurrentProjectId,
+  touchProjectUpdatedAt,
+} from '../utils/projectStorage';
 
-const STORE_KEY = 'dark-ai-director-workflow-v2';
+const STORE_KEY = LEGACY_WORKFLOW_KEY;
 
 const defaultNodes: WorkflowNodeData[] = [
   {
@@ -87,6 +94,12 @@ const defaultImageProviders: ImageProviderConfig[] = [
 const defaultImageProvider = defaultImageProviders[0];
 const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
 
+const defaultCanvasPrefs: CanvasPrefs = {
+  reduceTransparency: false,
+  reduceMotion: false,
+  showMinimap: true,
+};
+
 interface PersistedWorkflowState {
   nodes: WorkflowNodeData[];
   edges: WorkflowEdge[];
@@ -102,11 +115,16 @@ interface PersistedWorkflowState {
   selectedCanvasNodeIds: string[];
   canvasEdges: CanvasEdgeData[];
   selectedCanvasEdgeId?: string;
+  canvasPrefs: CanvasPrefs;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId: string;
 }
 
 interface WorkflowStore extends PersistedWorkflowState {
+  currentProjectId?: string;
+  loadProject: (projectId: string) => void;
+  resetForProject: (projectId: string) => void;
+  clearProject: () => void;
   selectNode: (id: WorkflowNodeType) => void;
   moveNode: (id: WorkflowNodeType, position: CanvasPoint) => void;
   setViewport: (viewport: CanvasViewport) => void;
@@ -131,6 +149,9 @@ interface WorkflowStore extends PersistedWorkflowState {
   addCanvasEdge: (edge: Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> & Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>) => CanvasEdgeData | undefined;
   deleteCanvasEdge: (id: string) => void;
   selectCanvasEdge: (id?: string) => void;
+  setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[]) => void;
+  clearCanvasGraph: () => void;
+  updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
   setActiveImageProvider: (id: string) => void;
 }
@@ -148,8 +169,7 @@ function createProjectId() {
   ].join('');
 }
 
-function createDefaultDirector(): DirectorConfig {
-  const projectId = createProjectId();
+function createDefaultDirector(projectId = createProjectId()): DirectorConfig {
   return {
     projectId,
     taskId: `${projectId}-director`,
@@ -173,8 +193,57 @@ function createDefaultGenerationConfig(providerId = defaultImageProviders[0].id)
   };
 }
 
+function normalizeCanvasNodeType(type: CanvasNodeType): CanvasNodeType {
+  if (type === 'text') {
+    return 'prompt';
+  }
+  if (type === 'generator') {
+    return 'model-call';
+  }
+  if (type === 'image') {
+    return 'result';
+  }
+  return type;
+}
+
+function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNodeData['status'] {
+  if (status === 'generating') {
+    return 'running';
+  }
+  if (status === 'failed') {
+    return 'error';
+  }
+  return status ?? 'idle';
+}
+
 function nodeDefaults(type: CanvasNodeType) {
   const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
+    prompt: {
+      title: 'Prompt 节点',
+      size: { width: 360, height: 220 },
+      prompt: '在这里输入 Prompt...',
+    },
+    'model-call': {
+      title: '模型调用节点',
+      size: { width: 560, height: 260 },
+      prompt: '',
+      generationConfig: createDefaultGenerationConfig(),
+    },
+    result: {
+      title: '结果节点',
+      size: { width: 560, height: 420 },
+      prompt: '',
+    },
+    'text-organize': {
+      title: '文本整理节点',
+      size: { width: 380, height: 220 },
+      prompt: '整理、改写或结构化上游文本...',
+    },
+    'media-prompt': {
+      title: '图片/视频提示词节点',
+      size: { width: 420, height: 240 },
+      prompt: '占位节点：用于沉淀图片或视频生成提示词...',
+    },
     api: {
       title: 'API 设置',
       size: { width: 580, height: 660 },
@@ -217,10 +286,11 @@ function nodeDefaults(type: CanvasNodeType) {
 
 export function createCanvasNode(type: CanvasNodeType, position: CanvasPoint, patch: Partial<CanvasNodeData> = {}) {
   const now = new Date().toISOString();
-  const defaults = nodeDefaults(type);
+  const normalizedType = normalizeCanvasNodeType(type);
+  const defaults = nodeDefaults(normalizedType);
   return {
-    id: createWorkflowId(type),
-    type,
+    id: createWorkflowId(normalizedType),
+    type: normalizedType,
     title: defaults.title,
     position,
     size: defaults.size,
@@ -234,13 +304,13 @@ export function createCanvasNode(type: CanvasNodeType, position: CanvasPoint, pa
   } satisfies CanvasNodeData;
 }
 
-function defaultState(): PersistedWorkflowState {
+function defaultState(projectId?: string): PersistedWorkflowState {
   return {
     nodes: defaultNodes,
     edges: defaultEdges,
     selectedNodeId: 'api',
     viewport: { x: 0, y: 0, zoom: 1 },
-    director: createDefaultDirector(),
+    director: createDefaultDirector(projectId),
     modelCall: {
       concurrency: 1,
       retries: 1,
@@ -249,16 +319,17 @@ function defaultState(): PersistedWorkflowState {
     selectedShotIds: [],
     logs: [],
     canvasNodes: [
-      createCanvasNode('api', { x: 80, y: 70 }),
-      createCanvasNode('image', { x: 760, y: 70 }),
-      createCanvasNode('generator', { x: 760, y: 430 }, {
+      createCanvasNode('prompt', { x: 120, y: 120 }),
+      createCanvasNode('model-call', { x: 620, y: 110 }, {
         prompt: '描述你想生成的画面...',
       }),
+      createCanvasNode('result', { x: 1240, y: 120 }),
     ],
     selectedCanvasNodeId: undefined,
     selectedCanvasNodeIds: [],
     canvasEdges: [],
     selectedCanvasEdgeId: undefined,
+    canvasPrefs: defaultCanvasPrefs,
     imageProviders: defaultImageProviders,
     activeImageProviderId: defaultImageProviders[0].id,
   };
@@ -276,18 +347,21 @@ function mergeNodes(nodes?: WorkflowNodeData[]) {
   });
 }
 
-function normalizeDirector(director?: Partial<DirectorConfig>): DirectorConfig {
+function normalizeDirector(director?: Partial<DirectorConfig>, projectId?: string): DirectorConfig {
+  const fallback = createDefaultDirector(projectId);
   return {
-    ...createDefaultDirector(),
+    ...fallback,
     ...director,
+    projectId: projectId ?? director?.projectId ?? fallback.projectId,
     shotCount: Math.min(Math.max(Number(director?.shotCount ?? 6), 1), 12),
   };
 }
 
 function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const fallback = defaultState().canvasNodes;
-  const canvasNodes = Array.isArray(nodes) && nodes.length ? nodes : fallback;
+  const canvasNodes = Array.isArray(nodes) ? nodes : fallback;
   const normalized = canvasNodes.map((node) => {
+    const type = normalizeCanvasNodeType(node.type);
     const generationConfig = node.generationConfig && !defaultImageProviderIds.has(node.generationConfig.providerId)
       ? {
         ...node.generationConfig,
@@ -298,15 +372,19 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
 
     return {
       ...node,
+      type,
       generationConfig,
-      title: node.title || nodeDefaults(node.type).title,
-      size: node.size ?? nodeDefaults(node.type).size,
-      status: node.status ?? 'idle',
+      title: node.title || nodeDefaults(type).title,
+      size: node.size ?? nodeDefaults(type).size,
+      status: normalizeCanvasNodeStatus(node.status),
     };
   });
-  return normalized.some((node) => node.type === 'api')
+  if (!normalized.length) {
+    return [];
+  }
+  return normalized.some((node) => node.type === 'model-call')
     ? normalized
-    : [createCanvasNode('api', { x: 80, y: 70 }), ...normalized];
+    : [createCanvasNode('model-call', { x: 620, y: 110 }), ...normalized];
 }
 
 function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]) {
@@ -336,9 +414,12 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   }));
 }
 
-function loadState(): PersistedWorkflowState {
-  const fallback = defaultState();
-  const persisted = readStorage<Partial<PersistedWorkflowState>>(STORE_KEY, fallback);
+function loadState(projectId?: string): PersistedWorkflowState {
+  const fallback = defaultState(projectId);
+  const storageKey = projectId ? projectWorkflowStorageKey(projectId) : STORE_KEY;
+  const persisted = projectId
+    ? readStorage<Partial<PersistedWorkflowState>>(storageKey, fallback)
+    : fallback;
   const shots = Array.isArray(persisted.shots) ? persisted.shots : [];
   const shotIds = new Set(shots.map((shot) => shot.id));
   const imageProviders = normalizeImageProviders(persisted.imageProviders);
@@ -355,7 +436,7 @@ function loadState(): PersistedWorkflowState {
     edges: persisted.edges?.length ? persisted.edges : fallback.edges,
     selectedNodeId: persisted.selectedNodeId ?? fallback.selectedNodeId,
     viewport: persisted.viewport ?? fallback.viewport,
-    director: normalizeDirector(persisted.director),
+    director: normalizeDirector(persisted.director, projectId),
     modelCall: { ...fallback.modelCall, ...persisted.modelCall },
     shots,
     selectedShotIds: (persisted.selectedShotIds ?? []).filter((id) => shotIds.has(id)),
@@ -367,6 +448,7 @@ function loadState(): PersistedWorkflowState {
     selectedCanvasEdgeId: canvasEdges.some((edge) => edge.id === persisted.selectedCanvasEdgeId)
       ? persisted.selectedCanvasEdgeId
       : undefined,
+    canvasPrefs: { ...defaultCanvasPrefs, ...persisted.canvasPrefs },
     imageProviders,
     activeImageProviderId: imageProviders.some((provider) => provider.id === persisted.activeImageProviderId)
       ? persisted.activeImageProviderId!
@@ -374,8 +456,12 @@ function loadState(): PersistedWorkflowState {
   };
 }
 
-function persist(state: PersistedWorkflowState) {
-  writeStorage(STORE_KEY, {
+function persist(state: PersistedWorkflowState & { currentProjectId?: string }) {
+  if (!state.currentProjectId) {
+    return;
+  }
+
+  writeStorage(projectWorkflowStorageKey(state.currentProjectId), {
     nodes: state.nodes,
     edges: state.edges,
     selectedNodeId: state.selectedNodeId,
@@ -390,15 +476,39 @@ function persist(state: PersistedWorkflowState) {
     selectedCanvasNodeIds: state.selectedCanvasNodeIds,
     canvasEdges: state.canvasEdges,
     selectedCanvasEdgeId: state.selectedCanvasEdgeId,
+    canvasPrefs: state.canvasPrefs,
     imageProviders: state.imageProviders,
     activeImageProviderId: state.activeImageProviderId,
   });
+  touchProjectUpdatedAt(state.currentProjectId);
 }
 
-const initialState = loadState();
+const initialProjectId = readCurrentProjectId();
+const initialState = loadState(initialProjectId);
 
 export const useWorkflowStore = create<WorkflowStore>((set) => ({
   ...initialState,
+  currentProjectId: initialProjectId,
+  loadProject: (projectId) => {
+    set({
+      ...loadState(projectId),
+      currentProjectId: projectId,
+    });
+  },
+  resetForProject: (projectId) => {
+    const next = {
+      ...defaultState(projectId),
+      currentProjectId: projectId,
+    };
+    persist(next);
+    set(next);
+  },
+  clearProject: () => {
+    set({
+      ...defaultState(),
+      currentProjectId: undefined,
+    });
+  },
   selectNode: (id) => {
     set((state) => {
       const next = { ...state, selectedNodeId: id };
@@ -423,7 +533,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
   },
   updateDirector: (patch) => {
     set((state) => {
-      const next = { ...state, director: normalizeDirector({ ...state.director, ...patch }) };
+      const next = { ...state, director: normalizeDirector({ ...state.director, ...patch }, state.currentProjectId) };
       persist(next);
       return next;
     });
@@ -675,6 +785,43 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasNodeIds: [],
         selectedCanvasNodeId: undefined,
       };
+      persist(next);
+      return next;
+    });
+  },
+  setCanvasGraph: (nodes, edges) => {
+    set((state) => {
+      const canvasNodes = normalizeCanvasNodes(nodes);
+      const canvasEdges = normalizeCanvasEdges(edges, canvasNodes);
+      const next = {
+        ...state,
+        canvasNodes,
+        canvasEdges,
+        selectedCanvasNodeId: undefined,
+        selectedCanvasNodeIds: [],
+        selectedCanvasEdgeId: undefined,
+      };
+      persist(next);
+      return next;
+    });
+  },
+  clearCanvasGraph: () => {
+    set((state) => {
+      const next = {
+        ...state,
+        canvasNodes: [],
+        canvasEdges: [],
+        selectedCanvasNodeId: undefined,
+        selectedCanvasNodeIds: [],
+        selectedCanvasEdgeId: undefined,
+      };
+      persist(next);
+      return next;
+    });
+  },
+  updateCanvasPrefs: (patch) => {
+    set((state) => {
+      const next = { ...state, canvasPrefs: { ...state.canvasPrefs, ...patch } };
       persist(next);
       return next;
     });

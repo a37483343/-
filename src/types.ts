@@ -1,10 +1,29 @@
 import type { ConnectionStatus, ProviderConfig } from './services/llm';
 
+export interface Project {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
 
-export type CanvasNodeType = 'api' | 'text' | 'image' | 'video' | 'audio' | 'agent' | 'generator';
+export type CanvasNodeType =
+  | 'prompt'
+  | 'model-call'
+  | 'result'
+  | 'text-organize'
+  | 'media-prompt'
+  | 'api'
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'agent'
+  | 'generator';
 
-export type CanvasNodeStatus = 'idle' | 'generating' | 'success' | 'failed';
+export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'generating' | 'failed';
 
 export type ImageProviderType = 'gemini';
 
@@ -33,6 +52,12 @@ export interface CanvasPoint {
 
 export interface CanvasViewport extends CanvasPoint {
   zoom: number;
+}
+
+export interface CanvasPrefs {
+  reduceTransparency: boolean;
+  reduceMotion: boolean;
+  showMinimap: boolean;
 }
 
 export interface CanvasSize {

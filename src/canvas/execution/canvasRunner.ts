@@ -5,7 +5,7 @@ import type { CanvasRunContext, CanvasRunResult } from '../../types';
 import { compileCanvasRun } from './graphCompiler';
 
 function failNode(nodeId: string, error: string): CanvasRunResult {
-  useWorkflowStore.getState().updateCanvasNode(nodeId, { status: 'failed', error });
+  useWorkflowStore.getState().updateCanvasNode(nodeId, { status: 'error', error });
   useToastStore.getState().pushToast({ tone: 'error', title: '运行失败', detail: error });
   return { ok: false, error };
 }
