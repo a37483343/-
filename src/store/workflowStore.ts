@@ -127,7 +127,7 @@ interface WorkflowStore extends PersistedWorkflowState {
   clearProject: () => void;
   selectNode: (id: WorkflowNodeType) => void;
   moveNode: (id: WorkflowNodeType, position: CanvasPoint) => void;
-  setViewport: (viewport: CanvasViewport) => void;
+  setViewport: (viewport: CanvasViewport, options?: { persist?: boolean }) => void;
   updateDirector: (patch: Partial<DirectorConfig>) => void;
   updateModelCall: (patch: Partial<ModelCallConfig>) => void;
   setNodeStatus: (id: WorkflowNodeType, status: NodeRunStatus) => void;
@@ -142,7 +142,9 @@ interface WorkflowStore extends PersistedWorkflowState {
   resetViewport: () => void;
   resetNodeLayout: () => void;
   addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;
-  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>) => void;
+  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean }) => void;
+  moveCanvasNodes: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean }) => void;
+  persistCanvasState: () => void;
   deleteCanvasNode: (id: string) => void;
   selectCanvasNode: (id?: string, mode?: 'replace' | 'toggle' | 'add') => void;
   selectCanvasNodes: (ids: string[]) => void;
@@ -319,6 +321,7 @@ function defaultState(projectId?: string): PersistedWorkflowState {
     selectedShotIds: [],
     logs: [],
     canvasNodes: [
+      createCanvasNode('api', { x: -560, y: 80 }),
       createCanvasNode('prompt', { x: 120, y: 120 }),
       createCanvasNode('model-call', { x: 620, y: 110 }, {
         prompt: '描述你想生成的画面...',
@@ -524,10 +527,12 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
   },
-  setViewport: (viewport) => {
+  setViewport: (viewport, options) => {
     set((state) => {
       const next = { ...state, viewport };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
   },
@@ -653,15 +658,35 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     });
     return node;
   },
-  updateCanvasNode: (id, patch) => {
+  updateCanvasNode: (id, patch, options) => {
     set((state) => {
       const canvasNodes = state.canvasNodes.map((node) =>
         node.id === id ? { ...node, ...patch, updatedAt: new Date().toISOString() } : node,
       );
       const next = { ...state, canvasNodes };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
+  },
+  moveCanvasNodes: (positions, options) => {
+    set((state) => {
+      const positionById = new Map(positions.map((item) => [item.id, item.position]));
+      const updatedAt = new Date().toISOString();
+      const canvasNodes = state.canvasNodes.map((node) => {
+        const position = positionById.get(node.id);
+        return position ? { ...node, position, updatedAt } : node;
+      });
+      const next = { ...state, canvasNodes };
+      if (options?.persist !== false) {
+        persist(next);
+      }
+      return next;
+    });
+  },
+  persistCanvasState: () => {
+    persist(useWorkflowStore.getState());
   },
   deleteCanvasNode: (id) => {
     set((state) => {

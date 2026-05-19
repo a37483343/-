@@ -373,8 +373,9 @@ button:disabled {
 }
 
 .free-canvas-world {
-  width: 2600px;
-  height: 1800px;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
 }
 
 .workflow-canvas:active {
@@ -385,8 +386,9 @@ button:disabled {
 .canvas-link-layer {
   position: absolute;
   inset: 0;
-  width: 1520px;
-  height: 920px;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
   transform-origin: 0 0;
   will-change: transform;
   user-select: none;
@@ -3639,6 +3641,170 @@ body.reduce-transparency .canvas-node {
   box-shadow:
     0 14px 38px rgba(0, 0, 0, 0.46),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Clean high-FPS canvas pass */
+.canvas-stage,
+.canvas-stage .free-canvas,
+.workflow-canvas,
+.free-canvas,
+.canvas-root {
+  background-color: #030604;
+}
+
+.canvas-root,
+.canvas-stage .free-canvas {
+  background:
+    linear-gradient(135deg, rgba(24, 46, 36, 0.42) 0%, rgba(4, 8, 6, 0) 38%),
+    linear-gradient(235deg, rgba(30, 42, 48, 0.3) 0%, rgba(4, 8, 6, 0) 42%),
+    linear-gradient(180deg, #050907 0%, #020403 100%);
+}
+
+.canvas-grid {
+  display: none;
+}
+
+.canvas-root::after {
+  opacity: 0;
+  background: none;
+}
+
+.canvas-root {
+  cursor: crosshair;
+}
+
+.canvas-root.is-panning {
+  cursor: grabbing;
+}
+
+.canvas-root .node-position {
+  cursor: grab;
+}
+
+.canvas-root .node-position:hover {
+  cursor: grab;
+}
+
+.canvas-root.is-panning .node-position,
+.canvas-root.is-panning .node-position:hover {
+  cursor: grabbing;
+}
+
+.canvas-root .node-position.is-dragging {
+  cursor: grabbing;
+}
+
+.floating-glass-toolbar {
+  min-height: 58px;
+  border-color: rgba(245, 255, 252, 0.16);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)),
+    rgba(18, 24, 23, 0.66);
+  box-shadow:
+    0 18px 58px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.canvas-brand svg,
+.node-card-icon svg,
+.canvas-inspector-header svg,
+.canvas-minimap-title svg {
+  color: rgba(238, 255, 247, 0.92);
+  stroke-width: 2.35;
+  filter:
+    drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 10px rgba(110, 220, 255, 0.12));
+}
+
+.canvas-brand strong {
+  letter-spacing: 0;
+}
+
+.canvas-topbar-actions .glass-button {
+  --control-h: 38px;
+  gap: 7px;
+  border-radius: 999px;
+  border-color: rgba(245, 255, 252, 0.13);
+  padding: 0 13px;
+  color: rgba(240, 255, 248, 0.9);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.045)),
+    rgba(10, 16, 15, 0.42);
+}
+
+.canvas-topbar-actions .glass-button svg,
+.canvas-zoom .glass-button svg,
+.selected-node-mini .icon-button svg,
+.selected-node-align-tools .icon-button svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+
+.canvas-topbar-actions .glass-button:hover {
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07)),
+    rgba(26, 36, 34, 0.72);
+}
+
+.canvas-topbar-actions .glass-button--primary {
+  border-color: rgba(186, 255, 220, 0.72);
+  color: #071811;
+  background:
+    linear-gradient(180deg, rgba(248, 255, 251, 0.98), rgba(130, 255, 190, 0.92));
+}
+
+.canvas-topbar-actions .glass-button--danger,
+.selected-node-delete {
+  border-color: rgba(255, 150, 165, 0.34);
+  color: #ffe4e8;
+}
+
+.canvas-topbar-actions .glass-button--warning {
+  border-color: rgba(255, 222, 135, 0.46);
+  color: #fff3ce;
+}
+
+.icon-button,
+.canvas-zoom .glass-button.icon-button,
+.selected-node-mini .icon-button,
+.selected-node-align-tools .icon-button {
+  border-radius: 999px;
+  color: rgba(238, 255, 247, 0.92);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)),
+    rgba(18, 24, 23, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.icon-button:hover,
+.canvas-zoom .glass-button.icon-button:hover,
+.selected-node-mini .icon-button:hover,
+.selected-node-align-tools .icon-button:hover {
+  border-color: rgba(158, 255, 210, 0.46);
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06)),
+    rgba(28, 38, 36, 0.78);
+}
+
+.node-card-icon {
+  border: 1px solid rgba(245, 255, 252, 0.14);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)),
+    rgba(20, 28, 26, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 26px rgba(0, 0, 0, 0.24);
+}
+
+.is-interacting .canvas-edge,
+.is-interacting .connection-path {
+  filter: none;
 }
 
 @keyframes liquid-line-flow {

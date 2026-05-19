@@ -53,6 +53,7 @@ import type {
   CanvasNodeData,
   CanvasNodeType,
   CanvasPoint,
+  CanvasViewport,
   ImageProviderConfig,
 } from '../types';
 import {
@@ -68,8 +69,9 @@ import { GlassPanel } from './ui/GlassPanel';
 
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 1.8;
-const WORLD_WIDTH = 3200;
-const WORLD_HEIGHT = 2200;
+const MINIMAP_MIN_WIDTH = 3200;
+const MINIMAP_MIN_HEIGHT = 2200;
+const MINIMAP_PADDING = 420;
 const SNAP_THRESHOLD_SCREEN = 8;
 const SOURCE_HANDLE_OFFSET = 32;
 const TARGET_INPUT_OFFSET = 2;
@@ -82,7 +84,7 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   result: { label: '结果节点', icon: <ImageIcon size={18} /> },
   'text-organize': { label: '文本整理节点', icon: <Type size={18} /> },
   'media-prompt': { label: '图片/视频提示词节点', icon: <FileVideo size={18} /> },
-  api: { label: 'API 璁剧疆', icon: <Settings2 size={18} /> },
+  api: { label: 'API 设置', icon: <Settings2 size={18} /> },
   text: { label: '文本', icon: <Type size={18} /> },
   image: { label: '图片', icon: <ImageIcon size={18} /> },
   video: { label: '视频', icon: <FileVideo size={18} /> },
@@ -215,6 +217,13 @@ interface CanvasRect {
   height: number;
 }
 
+interface MinimapBounds extends CanvasRect {
+  viewportLeft: number;
+  viewportTop: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
 type SnapGuide =
   | { axis: 'vertical'; x: number; from: number; to: number }
   | { axis: 'horizontal'; y: number; from: number; to: number };
@@ -261,6 +270,30 @@ function screenToWorld(point: CanvasPoint, viewport: { x: number; y: number; zoo
     x: Math.round((point.x - viewport.x) / viewport.zoom),
     y: Math.round((point.y - viewport.y) / viewport.zoom),
   };
+}
+
+function normalizeViewport(viewport: CanvasViewport): CanvasViewport {
+  return {
+    x: Math.round(viewport.x),
+    y: Math.round(viewport.y),
+    zoom: Number(clamp(viewport.zoom, MIN_ZOOM, MAX_ZOOM).toFixed(2)),
+  };
+}
+
+function viewportZoomedAroundPoint(
+  viewport: CanvasViewport,
+  nextZoom: number,
+  screenPoint: CanvasPoint,
+) {
+  const zoom = Number(clamp(nextZoom, MIN_ZOOM, MAX_ZOOM).toFixed(2));
+  const worldX = (screenPoint.x - viewport.x) / viewport.zoom;
+  const worldY = (screenPoint.y - viewport.y) / viewport.zoom;
+
+  return normalizeViewport({
+    x: Math.round(screenPoint.x - worldX * zoom),
+    y: Math.round(screenPoint.y - worldY * zoom),
+    zoom,
+  });
 }
 
 function isInteractiveTarget(target: EventTarget) {
@@ -391,6 +424,49 @@ function translateRect(rect: CanvasRect, dx: number, dy: number): CanvasRect {
 
 function boundsForNodes(nodes: CanvasNodeData[]) {
   return boundsForRects(nodes.map(nodeRect));
+}
+
+function minimapBoundsForCanvas(
+  nodes: CanvasNodeData[],
+  viewport: CanvasViewport,
+  canvasSize: { width: number; height: number },
+): MinimapBounds {
+  const viewportWidth = canvasSize.width / viewport.zoom;
+  const viewportHeight = canvasSize.height / viewport.zoom;
+  const viewportLeft = -viewport.x / viewport.zoom;
+  const viewportTop = -viewport.y / viewport.zoom;
+  const viewportRect: CanvasRect = {
+    left: viewportLeft,
+    top: viewportTop,
+    right: viewportLeft + viewportWidth,
+    bottom: viewportTop + viewportHeight,
+    centerX: viewportLeft + viewportWidth / 2,
+    centerY: viewportTop + viewportHeight / 2,
+    width: viewportWidth,
+    height: viewportHeight,
+  };
+  const contentBounds = boundsForRects([viewportRect, ...nodes.map(nodeRect)]) ?? viewportRect;
+  const width = Math.max(MINIMAP_MIN_WIDTH, contentBounds.width + MINIMAP_PADDING * 2);
+  const height = Math.max(MINIMAP_MIN_HEIGHT, contentBounds.height + MINIMAP_PADDING * 2);
+  const centerX = contentBounds.centerX;
+  const centerY = contentBounds.centerY;
+  const left = centerX - width / 2;
+  const top = centerY - height / 2;
+
+  return {
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    centerX,
+    centerY,
+    width,
+    height,
+    viewportLeft,
+    viewportTop,
+    viewportWidth,
+    viewportHeight,
+  };
 }
 
 function boundsForDraggedNodes(
@@ -1205,6 +1281,9 @@ export function WorkflowCanvas() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canvasImportRef = useRef<HTMLInputElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const dragFrameRef = useRef<number | null>(null);
+  const dragPointRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const interactionCommitTimerRef = useRef<number | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
@@ -1212,6 +1291,8 @@ export function WorkflowCanvas() {
   const [connectionDraft, setConnectionDraft] = useState<Extract<DragState, { kind: 'connect' }> | null>(null);
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const [isInteracting, setIsInteracting] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const [draggingNodeIds, setDraggingNodeIds] = useState<string[]>([]);
   const nodes = useWorkflowStore((state) => state.canvasNodes);
   const selectedCanvasNodeIds = useWorkflowStore((state) => state.selectedCanvasNodeIds);
   const canvasEdges = useWorkflowStore((state) => state.canvasEdges);
@@ -1222,6 +1303,7 @@ export function WorkflowCanvas() {
   const logs = useWorkflowStore((state) => state.logs);
   const addCanvasNode = useWorkflowStore((state) => state.addCanvasNode);
   const updateCanvasNode = useWorkflowStore((state) => state.updateCanvasNode);
+  const moveCanvasNodes = useWorkflowStore((state) => state.moveCanvasNodes);
   const deleteCanvasNode = useWorkflowStore((state) => state.deleteCanvasNode);
   const selectCanvasNode = useWorkflowStore((state) => state.selectCanvasNode);
   const selectCanvasNodes = useWorkflowStore((state) => state.selectCanvasNodes);
@@ -1233,6 +1315,7 @@ export function WorkflowCanvas() {
   const updateCanvasPrefs = useWorkflowStore((state) => state.updateCanvasPrefs);
   const setViewport = useWorkflowStore((state) => state.setViewport);
   const resetViewport = useWorkflowStore((state) => state.resetViewport);
+  const persistCanvasState = useWorkflowStore((state) => state.persistCanvasState);
   const clearLogs = useWorkflowStore((state) => state.clearLogs);
   const pushToast = useToastStore((state) => state.pushToast);
 
@@ -1243,6 +1326,32 @@ export function WorkflowCanvas() {
   const selectedNode = selectedNodes[0];
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
   const lowEffects = nodes.length > 40;
+  const minimapBounds = useMemo(
+    () => minimapBoundsForCanvas(nodes, viewport, {
+      width: canvasRef.current?.clientWidth ?? window.innerWidth,
+      height: canvasRef.current?.clientHeight ?? window.innerHeight,
+    }),
+    [nodes, viewport],
+  );
+  const nodesRef = useRef(nodes);
+  const viewportRef = useRef(viewport);
+
+  useEffect(() => {
+    nodesRef.current = nodes;
+  }, [nodes]);
+
+  useEffect(() => {
+    viewportRef.current = viewport;
+  }, [viewport]);
+
+  useEffect(() => () => {
+    if (dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+    }
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+    }
+  }, []);
 
   const toWorld = useCallback((clientX: number, clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -1262,6 +1371,131 @@ export function WorkflowCanvas() {
       y: Math.round(clientY - (rect?.top ?? 0)),
     };
   }, []);
+
+  function getCanvasSize() {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    return {
+      width: rect?.width ?? window.innerWidth,
+      height: rect?.height ?? window.innerHeight,
+    };
+  }
+
+  function applyViewport(nextViewport: CanvasViewport, options?: { persist?: boolean }) {
+    viewportRef.current = nextViewport;
+    setViewport(nextViewport, options);
+  }
+
+  function clientToWorld(clientX: number, clientY: number, activeViewport = viewportRef.current) {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    return screenToWorld(
+      {
+        x: clientX - (rect?.left ?? 0),
+        y: clientY - (rect?.top ?? 0),
+      },
+      activeViewport,
+    );
+  }
+
+  function beginInteraction() {
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+      interactionCommitTimerRef.current = null;
+    }
+    setIsInteracting(true);
+  }
+
+  function scheduleInteractionCommit(delay = 140) {
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+    }
+    interactionCommitTimerRef.current = window.setTimeout(() => {
+      interactionCommitTimerRef.current = null;
+      setIsInteracting(false);
+      persistCanvasState();
+    }, delay);
+  }
+
+  function flushDragFrame() {
+    dragFrameRef.current = null;
+    const point = dragPointRef.current;
+    const drag = dragRef.current;
+    if (!point || !drag) {
+      return;
+    }
+
+    const activeViewport = viewportRef.current;
+    const activeNodes = nodesRef.current;
+
+    if (drag.kind === 'node') {
+      const dx = Math.round((point.clientX - drag.startX) / activeViewport.zoom);
+      const dy = Math.round((point.clientY - drag.startY) / activeViewport.zoom);
+      const snapped = snapDragToNodes(drag.nodeOrigins, activeNodes, dx, dy, activeViewport.zoom);
+      setSnapGuides(snapped.guides);
+      moveCanvasNodes(
+        drag.nodeOrigins.map((origin) => ({
+          id: origin.id,
+          position: { x: origin.x + snapped.dx, y: origin.y + snapped.dy },
+        })),
+        { persist: false },
+      );
+      return;
+    }
+
+    if (drag.kind === 'pan') {
+      applyViewport(
+        normalizeViewport({
+          ...activeViewport,
+          x: Math.round(drag.originX + point.clientX - drag.startX),
+          y: Math.round(drag.originY + point.clientY - drag.startY),
+        }),
+        { persist: false },
+      );
+      return;
+    }
+
+    if (drag.kind === 'select') {
+      const screen = toCanvasScreen(point.clientX, point.clientY);
+      const world = clientToWorld(point.clientX, point.clientY, activeViewport);
+      setSelectionBox((box) => box ? { ...box, current: screen, currentWorld: world } : box);
+      return;
+    }
+
+    const nextDraft = {
+      ...drag,
+      currentWorld: clientToWorld(point.clientX, point.clientY, activeViewport),
+    };
+    dragRef.current = nextDraft;
+    setConnectionDraft(nextDraft);
+  }
+
+  function scheduleDragFrame(clientX: number, clientY: number) {
+    dragPointRef.current = { clientX, clientY };
+    if (dragFrameRef.current === null) {
+      dragFrameRef.current = window.requestAnimationFrame(flushDragFrame);
+    }
+  }
+
+  function flushPendingDragFrame() {
+    if (dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+      flushDragFrame();
+    }
+  }
+
+  function zoomViewportAtScreenPoint(nextZoom: number, screenPoint: CanvasPoint, options?: { persist?: boolean }) {
+    applyViewport(
+      viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint),
+      options,
+    );
+  }
+
+  function zoomViewportFromCenter(delta: number) {
+    const canvasSize = getCanvasSize();
+    zoomViewportAtScreenPoint(viewportRef.current.zoom + delta, {
+      x: Math.round(canvasSize.width / 2),
+      y: Math.round(canvasSize.height / 2),
+    });
+  }
 
   async function deleteNodesWithAssets(ids: string[]) {
     const uniqueIds = Array.from(new Set(ids));
@@ -1330,7 +1564,7 @@ export function WorkflowCanvas() {
       }
       setCanvasGraph(payload.nodes, payload.edges);
       if (payload.viewport && typeof payload.viewport.zoom === 'number') {
-        setViewport(payload.viewport);
+        applyViewport(normalizeViewport(payload.viewport));
       }
       pushToast({ tone: 'success', title: '画布已导入', detail: `${payload.nodes.length} 个节点 / ${payload.edges.length} 条连线` });
     } catch (error) {
@@ -1370,14 +1604,14 @@ export function WorkflowCanvas() {
 
   function focusMinimapPoint(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
-    const worldX = ((event.clientX - rect.left) / rect.width) * WORLD_WIDTH;
-    const worldY = ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT;
+    const worldX = minimapBounds.left + ((event.clientX - rect.left) / rect.width) * minimapBounds.width;
+    const worldY = minimapBounds.top + ((event.clientY - rect.top) / rect.height) * minimapBounds.height;
     const canvasRect = canvasRef.current?.getBoundingClientRect();
-    setViewport({
+    applyViewport(normalizeViewport({
       ...viewport,
       x: Math.round((canvasRect?.width ?? window.innerWidth) / 2 - worldX * viewport.zoom),
       y: Math.round((canvasRect?.height ?? window.innerHeight) / 2 - worldY * viewport.zoom),
-    });
+    }));
   }
 
   function capturePointer(pointerId: number) {
@@ -1429,9 +1663,12 @@ export function WorkflowCanvas() {
     if ((event.target as HTMLElement).closest('button, input, select, textarea, .connection-handle')) {
       return;
     }
+    if (event.button !== 0) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
-    setIsInteracting(true);
+    beginInteraction();
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const node = nodes.find((item) => item.id === nodeId);
     if (!node) {
@@ -1441,6 +1678,7 @@ export function WorkflowCanvas() {
       selectCanvasNode(nodeId, additive ? 'add' : 'replace');
     }
     const dragIds = selectedCanvasNodeIds.includes(nodeId) ? selectedCanvasNodeIds : [nodeId];
+    setDraggingNodeIds(dragIds);
     dragRef.current = {
       kind: 'node',
       pointerId: event.pointerId,
@@ -1456,7 +1694,7 @@ export function WorkflowCanvas() {
   function startConnect(event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) {
     event.preventDefault();
     event.stopPropagation();
-    setIsInteracting(true);
+    beginInteraction();
     const fromPortId = sourcePortForNode(node);
     if (!fromPortId) {
       pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接的输出端口。' });
@@ -1487,10 +1725,10 @@ export function WorkflowCanvas() {
     }
     event.preventDefault();
     setMenu(null);
-    selectCanvasEdge(undefined);
-    setIsInteracting(true);
 
-    if (event.button === 1 || !event.altKey) {
+    if (event.button === 1) {
+      beginInteraction();
+      setIsPanning(true);
       dragRef.current = {
         kind: 'pan',
         pointerId: event.pointerId,
@@ -1503,6 +1741,12 @@ export function WorkflowCanvas() {
       return;
     }
 
+    if (event.button !== 0) {
+      return;
+    }
+
+    selectCanvasEdge(undefined);
+    beginInteraction();
     const screen = toCanvasScreen(event.clientX, event.clientY);
     const world = toWorld(event.clientX, event.clientY);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -1519,39 +1763,7 @@ export function WorkflowCanvas() {
     event.preventDefault();
     event.stopPropagation();
 
-    if (drag.kind === 'node') {
-      const dx = Math.round((event.clientX - drag.startX) / viewport.zoom);
-      const dy = Math.round((event.clientY - drag.startY) / viewport.zoom);
-      const snapped = snapDragToNodes(drag.nodeOrigins, nodes, dx, dy, viewport.zoom);
-      setSnapGuides(snapped.guides);
-      drag.nodeOrigins.forEach((origin) => {
-        updateCanvasNode(origin.id, { position: { x: origin.x + snapped.dx, y: origin.y + snapped.dy } });
-      });
-      return;
-    }
-
-    if (drag.kind === 'pan') {
-      setViewport({
-        ...viewport,
-        x: Math.round(drag.originX + event.clientX - drag.startX),
-        y: Math.round(drag.originY + event.clientY - drag.startY),
-      });
-      return;
-    }
-
-    if (drag.kind === 'select') {
-      const screen = toCanvasScreen(event.clientX, event.clientY);
-      const world = toWorld(event.clientX, event.clientY);
-      setSelectionBox((box) => box ? { ...box, current: screen, currentWorld: world } : box);
-      return;
-    }
-
-    const nextDraft = {
-      ...drag,
-      currentWorld: toWorld(event.clientX, event.clientY),
-    };
-    dragRef.current = nextDraft;
-    setConnectionDraft(nextDraft);
+    scheduleDragFrame(event.clientX, event.clientY);
   }
 
   function completeConnection(event: PointerEvent<HTMLDivElement>, drag: Extract<DragState, { kind: 'connect' }>) {
@@ -1623,19 +1835,29 @@ export function WorkflowCanvas() {
   }
 
   function stopDrag(event: PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
+    let drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
     }
+    flushPendingDragFrame();
+    drag = dragRef.current ?? drag;
     releasePointer(event.pointerId);
 
-    if (drag.kind === 'select' && selectionBox) {
-      const width = Math.abs(selectionBox.current.x - selectionBox.start.x);
-      const height = Math.abs(selectionBox.current.y - selectionBox.start.y);
+    const finalSelectionBox = drag.kind === 'select' && selectionBox && dragPointRef.current
+      ? {
+          ...selectionBox,
+          current: toCanvasScreen(dragPointRef.current.clientX, dragPointRef.current.clientY),
+          currentWorld: clientToWorld(dragPointRef.current.clientX, dragPointRef.current.clientY),
+        }
+      : selectionBox;
+
+    if (drag.kind === 'select' && finalSelectionBox) {
+      const width = Math.abs(finalSelectionBox.current.x - finalSelectionBox.start.x);
+      const height = Math.abs(finalSelectionBox.current.y - finalSelectionBox.start.y);
       const selected = width < 4 && height < 4
         ? []
-        : nodes.filter((node) => isNodeInsideBox(node, selectionBox)).map((node) => node.id);
-      selectCanvasNodes(selectionBox.additive ? Array.from(new Set([...selectedCanvasNodeIds, ...selected])) : selected);
+        : nodes.filter((node) => isNodeInsideBox(node, finalSelectionBox)).map((node) => node.id);
+      selectCanvasNodes(finalSelectionBox.additive ? Array.from(new Set([...selectedCanvasNodeIds, ...selected])) : selected);
       setSelectionBox(null);
     }
 
@@ -1646,7 +1868,11 @@ export function WorkflowCanvas() {
 
     setSnapGuides([]);
     setIsInteracting(false);
+    setIsPanning(false);
+    setDraggingNodeIds([]);
     dragRef.current = null;
+    dragPointRef.current = null;
+    persistCanvasState();
   }
 
   function zoomCanvas(event: WheelEvent<HTMLDivElement>) {
@@ -1654,10 +1880,11 @@ export function WorkflowCanvas() {
       return;
     }
     event.preventDefault();
-    const nextZoom = clamp(viewport.zoom - event.deltaY * 0.001, MIN_ZOOM, MAX_ZOOM);
-    setViewport({ ...viewport, zoom: Number(nextZoom.toFixed(2)) });
-    setIsInteracting(true);
-    window.setTimeout(() => setIsInteracting(false), 140);
+    const screenPoint = toCanvasScreen(event.clientX, event.clientY);
+    const nextZoom = viewportRef.current.zoom - event.deltaY * 0.001;
+    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false });
+    beginInteraction();
+    scheduleInteractionCommit();
   }
 
   function openContextMenu(event: MouseEvent<Element>) {
@@ -1768,6 +1995,7 @@ export function WorkflowCanvas() {
           'canvas-root',
           dragOver ? 'is-drag-over' : '',
           isInteracting ? 'is-interacting' : '',
+          isPanning ? 'is-panning' : '',
           lowEffects ? 'is-low-effects' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
           canvasPrefs.reduceMotion ? 'reduce-motion' : '',
@@ -1778,13 +2006,26 @@ export function WorkflowCanvas() {
         onPointerUp={stopDrag}
         onPointerCancel={stopDrag}
         onLostPointerCapture={() => {
+          if (dragFrameRef.current !== null) {
+            window.cancelAnimationFrame(dragFrameRef.current);
+            dragFrameRef.current = null;
+          }
           dragRef.current = null;
+          dragPointRef.current = null;
           setIsInteracting(false);
+          setIsPanning(false);
+          setDraggingNodeIds([]);
           setSelectionBox(null);
           setConnectionDraft(null);
           setSnapGuides([]);
+          persistCanvasState();
         }}
         onWheel={zoomCanvas}
+        onAuxClick={(event) => {
+          if (event.button === 1) {
+            event.preventDefault();
+          }
+        }}
         onContextMenu={openContextMenu}
         onDragOver={(event) => {
           event.preventDefault();
@@ -1816,6 +2057,9 @@ export function WorkflowCanvas() {
             <span>{nodes.length} 个节点 / {canvasEdges.length} 条连线</span>
           </div>
           <div className="canvas-topbar-actions">
+            <GlassButton className="compact-button" onClick={() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180))}>
+              <Settings2 size={15} /> API 设置
+            </GlassButton>
             <GlassButton className="compact-button" onClick={() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180))}>
               <MessageSquare size={15} /> Prompt
             </GlassButton>
@@ -1855,12 +2099,10 @@ export function WorkflowCanvas() {
         <div
           className="canvas-world free-canvas-world"
           style={{
-            width: WORLD_WIDTH,
-            height: WORLD_HEIGHT,
             transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
           }}
         >
-          <svg className="canvas-edge-layer" width={WORLD_WIDTH} height={WORLD_HEIGHT}>
+          <svg className="canvas-edge-layer">
             {canvasEdges.map((edge: CanvasEdgeData) => {
               const from = nodes.find((node) => node.id === edge.fromNodeId);
               const to = nodes.find((node) => node.id === edge.toNodeId);
@@ -1902,7 +2144,7 @@ export function WorkflowCanvas() {
           {nodes.map((node) => (
             <div
               key={node.id}
-              className="node-position"
+              className={`node-position ${draggingNodeIds.includes(node.id) ? 'is-dragging' : ''}`}
               data-node-id={node.id}
               style={{ transform: `translate(${node.position.x}px, ${node.position.y}px)` }}
             >
@@ -1946,22 +2188,25 @@ export function WorkflowCanvas() {
         ) : null}
 
         <GlassPanel className="canvas-float canvas-zoom">
-          <GlassButton className="icon-button" title="缩小" onClick={() => setViewport({ ...viewport, zoom: clamp(viewport.zoom - 0.1, MIN_ZOOM, MAX_ZOOM) })}>
+          <GlassButton className="icon-button" title="缩小" onClick={() => zoomViewportFromCenter(-0.1)}>
             <Minus size={16} />
           </GlassButton>
           <span>{Math.round(viewport.zoom * 100)}%</span>
-          <GlassButton className="icon-button" title="放大" onClick={() => setViewport({ ...viewport, zoom: clamp(viewport.zoom + 0.1, MIN_ZOOM, MAX_ZOOM) })}>
+          <GlassButton className="icon-button" title="放大" onClick={() => zoomViewportFromCenter(0.1)}>
             <Plus size={16} />
           </GlassButton>
           <GlassButton onClick={resetViewport}>适应视图</GlassButton>
         </GlassPanel>
 
         <GlassPanel className="canvas-float canvas-hint">
-          拖拽平移画布 / 滚轮缩放 / Alt 框选节点 / 右键创建节点 / Delete 删除所选
+          左键框选 / 滚轮缩放 / 按住鼠标滚轮移动画布 / 右键菜单 / Delete 删除
         </GlassPanel>
 
         {menu ? (
           <GlassPanel className="canvas-menu" style={{ left: menu.x, top: menu.y }}>
+            <MenuItem icon={<Settings2 size={16} />} onClick={() => addNode('api')}>
+              添加 API 设置节点
+            </MenuItem>
             <MenuItem icon={<MessageSquare size={16} />} onClick={() => addNode('prompt')}>
               添加 Prompt 节点
             </MenuItem>
@@ -2083,20 +2328,20 @@ export function WorkflowCanvas() {
                   key={node.id}
                   className={`canvas-minimap-node ${selectedCanvasNodeIds.includes(node.id) ? 'is-selected' : ''}`}
                   style={{
-                    left: `${(node.position.x / WORLD_WIDTH) * 100}%`,
-                    top: `${(node.position.y / WORLD_HEIGHT) * 100}%`,
-                    width: `${Math.max(2, (node.size.width / WORLD_WIDTH) * 100)}%`,
-                    height: `${Math.max(2, (node.size.height / WORLD_HEIGHT) * 100)}%`,
+                    left: `${((node.position.x - minimapBounds.left) / minimapBounds.width) * 100}%`,
+                    top: `${((node.position.y - minimapBounds.top) / minimapBounds.height) * 100}%`,
+                    width: `${Math.max(2, (node.size.width / minimapBounds.width) * 100)}%`,
+                    height: `${Math.max(2, (node.size.height / minimapBounds.height) * 100)}%`,
                   }}
                 />
               ))}
               <span
                 className="canvas-minimap-viewport"
                 style={{
-                  left: `${Math.max(0, (-viewport.x / viewport.zoom / WORLD_WIDTH) * 100)}%`,
-                  top: `${Math.max(0, (-viewport.y / viewport.zoom / WORLD_HEIGHT) * 100)}%`,
-                  width: `${Math.min(100, ((canvasRef.current?.clientWidth ?? 1) / viewport.zoom / WORLD_WIDTH) * 100)}%`,
-                  height: `${Math.min(100, ((canvasRef.current?.clientHeight ?? 1) / viewport.zoom / WORLD_HEIGHT) * 100)}%`,
+                  left: `${((minimapBounds.viewportLeft - minimapBounds.left) / minimapBounds.width) * 100}%`,
+                  top: `${((minimapBounds.viewportTop - minimapBounds.top) / minimapBounds.height) * 100}%`,
+                  width: `${Math.min(100, (minimapBounds.viewportWidth / minimapBounds.width) * 100)}%`,
+                  height: `${Math.min(100, (minimapBounds.viewportHeight / minimapBounds.height) * 100)}%`,
                 }}
               />
             </div>
