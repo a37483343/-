@@ -1,0 +1,74 @@
+export type ProviderType =
+  | 'openai-compatible'
+  | 'deepseek'
+  | 'glm'
+  | 'gemini'
+  | 'custom';
+
+export type ConnectionStatus = 'idle' | 'loading' | 'success' | 'error';
+
+export interface ProviderConfig {
+  id: string;
+  profileName: string;
+  providerType: ProviderType;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  modelList: string[];
+  status: ConnectionStatus;
+  error?: string;
+  lastCheckedAt?: string;
+  officialUrl: string;
+}
+
+export interface LLMMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface CallLLMInput {
+  provider: ProviderType;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  messages: LLMMessage[];
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+}
+
+export interface CallLLMResult {
+  ok: boolean;
+  content?: string;
+  error?: string;
+  raw?: unknown;
+}
+
+export interface GenerateImageInput {
+  providerType?: 'gemini' | 'custom';
+  baseUrl: string;
+  apiKey: string;
+  prompt: string;
+  model?: string;
+  aspectRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9';
+  imageSize?: '1K' | '2K' | '4K';
+  count?: number;
+  referenceImages?: Array<{
+    name?: string;
+    mimeType: string;
+    dataUrl: string;
+  }>;
+}
+
+export interface GenerateImageResult {
+  ok: boolean;
+  imageDataUrl?: string;
+  images?: Array<{
+    dataUrl: string;
+    mimeType: string;
+  }>;
+  mimeType?: string;
+  text?: string;
+  error?: string;
+  raw?: unknown;
+}
