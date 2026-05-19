@@ -16,6 +16,7 @@ import type {
   WorkflowNodeData,
   WorkflowNodeType,
 } from '../types';
+import { inferEdgePorts } from '../canvas/nodeRegistry';
 import { readStorage, writeStorage } from '../utils/storage';
 
 const STORE_KEY = 'dark-ai-director-workflow-v2';
@@ -79,17 +80,12 @@ const defaultImageProviders: ImageProviderConfig[] = [
     apiKey: '',
     model: 'gemini-3-pro-image-preview',
     modelList: ['gemini-3-pro-image-preview', 'gemini-2.5-flash-image'],
-  },
-  {
-    id: 'custom-image',
-    label: 'Custom Image',
-    type: 'custom',
-    baseUrl: '',
-    apiKey: '',
-    model: 'gpt-image-1',
-    modelList: ['gpt-image-1', 'dall-e-3'],
+    status: 'idle',
   },
 ];
+
+const defaultImageProvider = defaultImageProviders[0];
+const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
 
 interface PersistedWorkflowState {
   nodes: WorkflowNodeData[];
@@ -132,7 +128,7 @@ interface WorkflowStore extends PersistedWorkflowState {
   deleteCanvasNode: (id: string) => void;
   selectCanvasNode: (id?: string, mode?: 'replace' | 'toggle' | 'add') => void;
   selectCanvasNodes: (ids: string[]) => void;
-  addCanvasEdge: (edge: Omit<CanvasEdgeData, 'id'>) => CanvasEdgeData | undefined;
+  addCanvasEdge: (edge: Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> & Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>) => CanvasEdgeData | undefined;
   deleteCanvasEdge: (id: string) => void;
   selectCanvasEdge: (id?: string) => void;
   updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
@@ -291,12 +287,23 @@ function normalizeDirector(director?: Partial<DirectorConfig>): DirectorConfig {
 function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const fallback = defaultState().canvasNodes;
   const canvasNodes = Array.isArray(nodes) && nodes.length ? nodes : fallback;
-  const normalized = canvasNodes.map((node) => ({
-    ...node,
-    title: node.title || nodeDefaults(node.type).title,
-    size: node.size ?? nodeDefaults(node.type).size,
-    status: node.status ?? 'idle',
-  }));
+  const normalized = canvasNodes.map((node) => {
+    const generationConfig = node.generationConfig && !defaultImageProviderIds.has(node.generationConfig.providerId)
+      ? {
+        ...node.generationConfig,
+        providerId: defaultImageProvider.id,
+        model: defaultImageProvider.model,
+      }
+      : node.generationConfig;
+
+    return {
+      ...node,
+      generationConfig,
+      title: node.title || nodeDefaults(node.type).title,
+      size: node.size ?? nodeDefaults(node.type).size,
+      status: node.status ?? 'idle',
+    };
+  });
   return normalized.some((node) => node.type === 'api')
     ? normalized
     : [createCanvasNode('api', { x: 80, y: 70 }), ...normalized];
@@ -304,9 +311,19 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
 
 function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]) {
   const nodeIds = new Set((nodes ?? []).map((node) => node.id));
-  return (Array.isArray(edges) ? edges : []).filter(
-    (edge) => nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId),
-  );
+  return (Array.isArray(edges) ? edges : [])
+    .filter((edge) => nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId))
+    .map((edge) => {
+      const fromNode = nodes?.find((node) => node.id === edge.fromNodeId);
+      const toNode = nodes?.find((node) => node.id === edge.toNodeId);
+      const inferred = inferEdgePorts(edge, fromNode, toNode);
+      return {
+        ...edge,
+        fromPortId: edge.fromPortId || inferred.fromPortId,
+        toPortId: edge.toPortId || inferred.toPortId,
+      };
+    })
+    .filter((edge) => edge.fromPortId && edge.toPortId);
 }
 
 function normalizeImageProviders(providers?: ImageProviderConfig[]) {
@@ -315,6 +332,7 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
     ...provider,
     ...byId.get(provider.id),
     modelList: Array.from(new Set([...(byId.get(provider.id)?.modelList ?? []), ...provider.modelList])),
+    status: byId.get(provider.id)?.status ?? provider.status ?? 'idle',
   }));
 }
 
@@ -596,15 +614,32 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
   },
   addCanvasEdge: (edge) => {
     const id = createWorkflowId('edge');
-    const nextEdge: CanvasEdgeData = { id, ...edge };
     let created: CanvasEdgeData | undefined;
     set((state) => {
-      const exists = state.canvasEdges.some(
-        (item) => item.fromNodeId === edge.fromNodeId && item.toNodeId === edge.toNodeId && item.type === edge.type,
-      );
       const fromNode = state.canvasNodes.find((node) => node.id === edge.fromNodeId);
       const toNode = state.canvasNodes.find((node) => node.id === edge.toNodeId);
-      if (exists || !fromNode || !toNode) {
+      if (!fromNode || !toNode) {
+        return state;
+      }
+      const inferred = inferEdgePorts(edge, fromNode, toNode);
+      const nextEdge: CanvasEdgeData = {
+        id,
+        ...edge,
+        fromPortId: edge.fromPortId || inferred.fromPortId,
+        toPortId: edge.toPortId || inferred.toPortId,
+      };
+      if (!nextEdge.fromPortId || !nextEdge.toPortId) {
+        return state;
+      }
+      const exists = state.canvasEdges.some(
+        (item) =>
+          item.fromNodeId === nextEdge.fromNodeId &&
+          item.toNodeId === nextEdge.toNodeId &&
+          item.fromPortId === nextEdge.fromPortId &&
+          item.toPortId === nextEdge.toPortId &&
+          item.type === nextEdge.type,
+      );
+      if (exists) {
         return state;
       }
       created = nextEdge;
@@ -648,11 +683,27 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     set((state) => {
       const imageProviders = state.imageProviders.map((provider) => (
         provider.id === id
-          ? {
-            ...provider,
-            ...patch,
-            modelList: Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), patch.model ?? provider.model])),
-          }
+          ? (() => {
+            const connectionChanged =
+              patch.baseUrl !== undefined ||
+              patch.apiKey !== undefined ||
+              patch.model !== undefined;
+            return {
+              ...provider,
+              ...patch,
+              modelList: Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), patch.model ?? provider.model])),
+              status: patch.status ?? (connectionChanged ? 'idle' : provider.status ?? 'idle'),
+              error:
+                'error' in patch
+                  ? patch.error
+                  : patch.status === 'success' || patch.status === 'loading'
+                    ? undefined
+                    : connectionChanged
+                      ? undefined
+                      : provider.error,
+              lastCheckedAt: patch.lastCheckedAt ?? (connectionChanged ? undefined : provider.lastCheckedAt),
+            };
+          })()
           : provider
       ));
       const next = { ...state, imageProviders };

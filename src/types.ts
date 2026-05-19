@@ -1,4 +1,4 @@
-import type { ProviderConfig } from './services/llm';
+import type { ConnectionStatus, ProviderConfig } from './services/llm';
 
 export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
 
@@ -6,13 +6,17 @@ export type CanvasNodeType = 'api' | 'text' | 'image' | 'video' | 'audio' | 'age
 
 export type CanvasNodeStatus = 'idle' | 'generating' | 'success' | 'failed';
 
-export type ImageProviderType = 'gemini' | 'custom';
+export type ImageProviderType = 'gemini';
 
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
 export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output';
 
 export type CanvasEdgeType = 'reference' | 'prompt' | 'result';
+
+export type CanvasPortType = 'text' | 'image' | 'video' | 'audio' | 'json';
+
+export type CanvasPortDirection = 'input' | 'output';
 
 export type NodeRunStatus = 'idle' | 'running' | 'success' | 'failed';
 
@@ -55,9 +59,20 @@ export interface CanvasEdgeData {
   id: string;
   fromNodeId: string;
   fromHandle: CanvasEdgeHandle;
+  fromPortId: string;
   toNodeId: string;
   toHandle: CanvasEdgeHandle;
+  toPortId: string;
   type: CanvasEdgeType;
+}
+
+export interface CanvasPortDefinition {
+  id: string;
+  name: string;
+  type: CanvasPortType;
+  direction: CanvasPortDirection;
+  required?: boolean;
+  multiple?: boolean;
 }
 
 export interface CanvasGenerationConfig {
@@ -93,6 +108,9 @@ export interface ImageProviderConfig {
   apiKey: string;
   model: string;
   modelList: string[];
+  status?: ConnectionStatus;
+  error?: string;
+  lastCheckedAt?: string;
 }
 
 export interface DirectorConfig {
@@ -144,6 +162,41 @@ export interface RunLog {
   endedAt?: string;
   durationMs?: number;
   error?: string;
+}
+
+export interface CanvasRunOutputs {
+  text?: string[];
+  imageAssetIds?: string[];
+  videoAssetIds?: string[];
+  audioAssetIds?: string[];
+  json?: unknown[];
+}
+
+export interface CanvasRunResult {
+  ok: boolean;
+  outputs?: CanvasRunOutputs;
+  createdNodeIds?: string[];
+  error?: string;
+}
+
+export interface CanvasRunContext {
+  nodes: CanvasNodeData[];
+  edges: CanvasEdgeData[];
+  imageProviders: ImageProviderConfig[];
+  updateNode: (id: string, patch: Partial<CanvasNodeData>) => void;
+  addNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;
+  addEdge: (edge: Omit<CanvasEdgeData, 'id'>) => CanvasEdgeData | undefined;
+  addLog: (log: RunLog) => void;
+  pushToast: (toast: { tone: 'success' | 'error' | 'info'; title: string; detail?: string }) => void;
+}
+
+export interface CanvasNodeDefinition {
+  type: CanvasNodeType;
+  title: string;
+  defaults?: Partial<CanvasNodeData>;
+  ports: CanvasPortDefinition[];
+  executable?: boolean;
+  executor?: (node: CanvasNodeData, context: CanvasRunContext) => Promise<CanvasRunResult>;
 }
 
 export interface QueueProgress {

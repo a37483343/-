@@ -45,7 +45,7 @@ export interface CallLLMResult {
 }
 
 export interface GenerateImageInput {
-  providerType?: 'gemini' | 'custom';
+  providerType?: 'gemini';
   baseUrl: string;
   apiKey: string;
   prompt: string;

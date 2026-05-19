@@ -1,6 +1,14 @@
-import {
+﻿import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
   Bot,
   Clipboard,
+  Eye,
+  EyeOff,
   FileAudio,
   FileVideo,
   Image as ImageIcon,
@@ -14,6 +22,7 @@ import {
   Plus,
   Send,
   Settings2,
+  Images,
   TerminalSquare,
   Trash2,
   Type,
@@ -23,9 +32,11 @@ import {
 } from 'lucide-react';
 import type { ChangeEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canConnectPorts, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
+import { runCanvasNode } from '../canvas/execution/canvasRunner';
+import { testImageProvider } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type { LLMMessage, ProviderType } from '../services/llm';
-import { generateImage } from '../services/imageGeneration';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
 import { createWorkflowId, useWorkflowStore } from '../store/workflowStore';
 import { useToastStore } from '../store/toastStore';
@@ -50,13 +61,14 @@ const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 1.8;
 const WORLD_WIDTH = 3200;
 const WORLD_HEIGHT = 2200;
+const SNAP_THRESHOLD_SCREEN = 8;
 const SOURCE_HANDLE_OFFSET = 32;
 const TARGET_INPUT_OFFSET = 2;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
-  api: { label: 'API 设置', icon: <Settings2 size={18} /> },
+  api: { label: 'API 璁剧疆', icon: <Settings2 size={18} /> },
   text: { label: '文本', icon: <Type size={18} /> },
   image: { label: '图片', icon: <ImageIcon size={18} /> },
   video: { label: '视频', icon: <FileVideo size={18} /> },
@@ -73,8 +85,54 @@ const imageModelLabels: Record<string, string> = {
   'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini 3 Pro Image Preview',
 };
 
-function imageModelLabel(model: string) {
+function fullImageModelLabel(model: string) {
   return imageModelLabels[model] ?? model;
+}
+
+function shortImageModelLabel(model: string) {
+  return fullImageModelLabel(model).split('/')[0].trim();
+}
+
+function estimateImageCredits(config: NonNullable<CanvasNodeData['generationConfig']>) {
+  return Math.max(1, Number(config.count) || 1);
+}
+
+function aspectRatioIconMeta(ratio: string) {
+  const [width = 1, height = 1] = ratio.split(':').map((part) => Number(part) || 1);
+  if (width === height) {
+    return { className: 'ratio-icon ratio-icon--square', label: '方形比例' };
+  }
+  if (width > height) {
+    return { className: 'ratio-icon ratio-icon--landscape', label: '横向比例' };
+  }
+  return { className: 'ratio-icon ratio-icon--portrait', label: '竖向比例' };
+}
+
+function generationDisabledReason(
+  node: CanvasNodeData,
+  provider: ImageProviderConfig | undefined,
+  config: CanvasNodeData['generationConfig'],
+  inputSummary?: { images: number; texts: number },
+) {
+  if (node.status === 'generating') {
+    return '正在生成图片';
+  }
+  if (!config || config.mode !== 'image') {
+    return '当前只支持图片生成模式';
+  }
+  if (!provider?.baseUrl.trim()) {
+    return '请先在 API 节点填写图片 API Base URL';
+  }
+  if (!provider?.apiKey.trim()) {
+    return '请先在 API 节点填写图片 API Key';
+  }
+  if (!provider?.model.trim() && !config.model.trim()) {
+    return '请先选择图片生成模型';
+  }
+  if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
+    return '请先填写生成描述，或连接文本/图片节点提供提示词';
+  }
+  return '生成图片';
 }
 
 interface ChatMessage {
@@ -91,6 +149,23 @@ interface SelectionBox {
   currentWorld: CanvasPoint;
   additive: boolean;
 }
+
+interface CanvasRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  centerX: number;
+  centerY: number;
+  width: number;
+  height: number;
+}
+
+type SnapGuide =
+  | { axis: 'vertical'; x: number; from: number; to: number }
+  | { axis: 'horizontal'; y: number; from: number; to: number };
+
+type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom';
 
 type DragState =
   | {
@@ -118,6 +193,7 @@ type DragState =
       pointerId: number;
       fromNodeId: string;
       fromHandle: CanvasEdgeHandle;
+      fromPortId: string;
       startWorld: CanvasPoint;
       currentWorld: CanvasPoint;
     };
@@ -183,6 +259,181 @@ function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle): Canvas
 function edgePath(from: CanvasPoint, to: CanvasPoint) {
   const distance = Math.max(80, Math.abs(to.x - from.x) * 0.48);
   return `M ${from.x} ${from.y} C ${from.x + distance} ${from.y}, ${to.x - distance} ${to.y}, ${to.x} ${to.y}`;
+}
+
+function sourcePortForNode(node: CanvasNodeData) {
+  if (getPortDefinition(node, PORTS.textOut, 'output')) {
+    return PORTS.textOut;
+  }
+  if (getPortDefinition(node, PORTS.imageOut, 'output')) {
+    return PORTS.imageOut;
+  }
+  return undefined;
+}
+
+function generatorInputPortForSource(node: CanvasNodeData) {
+  const sourcePort = sourcePortForNode(node);
+  if (sourcePort === PORTS.textOut) {
+    return PORTS.generatorPromptIn;
+  }
+  if (sourcePort === PORTS.imageOut) {
+    return PORTS.generatorReferencesIn;
+  }
+  return undefined;
+}
+
+function nodeRect(node: Pick<CanvasNodeData, 'position' | 'size'>): CanvasRect {
+  const left = node.position.x;
+  const top = node.position.y;
+  const width = node.size.width;
+  const height = node.size.height;
+  const right = left + width;
+  const bottom = top + height;
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    centerX: left + width / 2,
+    centerY: top + height / 2,
+    width,
+    height,
+  };
+}
+
+function boundsForRects(rects: CanvasRect[]): CanvasRect | undefined {
+  if (!rects.length) {
+    return undefined;
+  }
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.right));
+  const bottom = Math.max(...rects.map((rect) => rect.bottom));
+  const width = right - left;
+  const height = bottom - top;
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    centerX: left + width / 2,
+    centerY: top + height / 2,
+    width,
+    height,
+  };
+}
+
+function translateRect(rect: CanvasRect, dx: number, dy: number): CanvasRect {
+  return {
+    ...rect,
+    left: rect.left + dx,
+    top: rect.top + dy,
+    right: rect.right + dx,
+    bottom: rect.bottom + dy,
+    centerX: rect.centerX + dx,
+    centerY: rect.centerY + dy,
+  };
+}
+
+function boundsForNodes(nodes: CanvasNodeData[]) {
+  return boundsForRects(nodes.map(nodeRect));
+}
+
+function boundsForDraggedNodes(
+  origins: Array<{ id: string; x: number; y: number }>,
+  nodes: CanvasNodeData[],
+) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  return boundsForRects(
+    origins.flatMap((origin) => {
+      const node = byId.get(origin.id);
+      if (!node) {
+        return [];
+      }
+      return nodeRect({ position: { x: origin.x, y: origin.y }, size: node.size });
+    }),
+  );
+}
+
+function axisSnapMatch(
+  movingRect: CanvasRect,
+  staticNodes: CanvasNodeData[],
+  axis: 'x' | 'y',
+  threshold: number,
+) {
+  const movingPoints = axis === 'x'
+    ? [movingRect.left, movingRect.centerX, movingRect.right]
+    : [movingRect.top, movingRect.centerY, movingRect.bottom];
+  let best:
+    | {
+        distance: number;
+        delta: number;
+        coordinate: number;
+        staticRect: CanvasRect;
+      }
+    | undefined;
+
+  staticNodes.forEach((node) => {
+    const staticRect = nodeRect(node);
+    const staticPoints = axis === 'x'
+      ? [staticRect.left, staticRect.centerX, staticRect.right]
+      : [staticRect.top, staticRect.centerY, staticRect.bottom];
+
+    movingPoints.forEach((movingPoint) => {
+      staticPoints.forEach((staticPoint) => {
+        const delta = staticPoint - movingPoint;
+        const distance = Math.abs(delta);
+        if (distance <= threshold && (!best || distance < best.distance)) {
+          best = { distance, delta, coordinate: staticPoint, staticRect };
+        }
+      });
+    });
+  });
+
+  return best;
+}
+
+function snapDragToNodes(
+  draggedOrigins: Array<{ id: string; x: number; y: number }>,
+  nodes: CanvasNodeData[],
+  dx: number,
+  dy: number,
+  zoom: number,
+) {
+  const originBounds = boundsForDraggedNodes(draggedOrigins, nodes);
+  if (!originBounds) {
+    return { dx, dy, guides: [] as SnapGuide[] };
+  }
+
+  const draggedIds = new Set(draggedOrigins.map((origin) => origin.id));
+  const staticNodes = nodes.filter((node) => !draggedIds.has(node.id));
+  const threshold = SNAP_THRESHOLD_SCREEN / zoom;
+  const movingRect = translateRect(originBounds, dx, dy);
+  const xMatch = axisSnapMatch(movingRect, staticNodes, 'x', threshold);
+  const yMatch = axisSnapMatch(movingRect, staticNodes, 'y', threshold);
+  const snappedDx = dx + (xMatch?.delta ?? 0);
+  const snappedDy = dy + (yMatch?.delta ?? 0);
+  const snappedRect = translateRect(originBounds, snappedDx, snappedDy);
+  const guides: SnapGuide[] = [];
+
+  if (xMatch) {
+    guides.push({
+      axis: 'vertical',
+      x: xMatch.coordinate,
+      from: Math.min(snappedRect.top, xMatch.staticRect.top),
+      to: Math.max(snappedRect.bottom, xMatch.staticRect.bottom),
+    });
+  }
+  if (yMatch) {
+    guides.push({
+      axis: 'horizontal',
+      y: yMatch.coordinate,
+      from: Math.min(snappedRect.left, yMatch.staticRect.left),
+      to: Math.max(snappedRect.right, yMatch.staticRect.right),
+    });
+  }
+
+  return { dx: snappedDx, dy: snappedDy, guides };
 }
 
 function isNodeInsideBox(node: CanvasNodeData, box: SelectionBox) {
@@ -269,16 +520,17 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
   const updateImageProvider = useWorkflowStore((state) => state.updateImageProvider);
-  const setActiveImageProvider = useWorkflowStore((state) => state.setActiveImageProvider);
   const addLog = useWorkflowStore((state) => state.addLog);
   const pushToast = useToastStore((state) => state.pushToast);
   const [showKey, setShowKey] = useState(false);
+  const [showImageKey, setShowImageKey] = useState(false);
   const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
+  const imageProviderStatus = activeImageProvider.status ?? 'idle';
   const warning = textModelWarning(activeProvider.model);
   const chatHistory = useMemo<LLMMessage[]>(
     () => chatMessages
@@ -293,6 +545,12 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       chatInput.trim() &&
       !chatLoading &&
       !warning,
+  );
+  const canTestImageProvider = Boolean(
+    activeImageProvider.baseUrl.trim() &&
+      activeImageProvider.apiKey.trim() &&
+      activeImageProvider.model.trim() &&
+      imageProviderStatus !== 'loading',
   );
 
   function appendChat(message: Omit<ChatMessage, 'id'>) {
@@ -401,6 +659,52 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
 
     appendChat({ role: 'assistant', content: result.error || '调用失败。', tone: 'error' });
     writeApiLog('failed', '临时对话测试失败', startedAt, result.error, endedAt);
+  }
+
+  async function testImageConnection() {
+    const startedAt = new Date().toISOString();
+    if (!activeImageProvider.baseUrl.trim() || !activeImageProvider.apiKey.trim() || !activeImageProvider.model.trim()) {
+      const error = '请先填写图片 API 的 Base URL、API Key 和 Model。';
+      updateImageProvider(activeImageProvider.id, { status: 'error', error, lastCheckedAt: startedAt });
+      pushToast({ tone: 'error', title: '图片 API 配置不完整', detail: error });
+      return;
+    }
+
+    updateImageProvider(activeImageProvider.id, { status: 'loading', error: undefined });
+    addLog({
+      id: createWorkflowId('log'),
+      nodeId: 'api',
+      providerName: activeImageProvider.label,
+      model: activeImageProvider.model,
+      status: 'started',
+      message: '开始测试图片生成 API，会消耗一次图片生成额度',
+      startedAt,
+    });
+
+    const result = await testImageProvider(activeImageProvider);
+    const endedAt = new Date().toISOString();
+    updateImageProvider(activeImageProvider.id, {
+      status: result.ok ? 'success' : 'error',
+      error: result.ok ? undefined : result.error,
+      lastCheckedAt: endedAt,
+    });
+    addLog({
+      id: createWorkflowId('log'),
+      nodeId: 'api',
+      providerName: activeImageProvider.label,
+      model: activeImageProvider.model,
+      status: result.ok ? 'success' : 'failed',
+      message: result.ok ? '图片生成 API 测试成功' : '图片生成 API 测试失败',
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      error: result.error,
+    });
+    pushToast({
+      tone: result.ok ? 'success' : 'error',
+      title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
+      detail: result.ok ? '测试图片已返回，但不会保存到画布。' : result.error,
+    });
   }
 
   return (
@@ -543,13 +847,6 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           <ImageIcon size={15} />
           <span>图片生成 API</span>
         </div>
-        <div className="profile-strip">
-          {imageProviders.map((provider) => (
-            <button key={provider.id} type="button" className={provider.id === activeImageProvider.id ? 'tab-button is-active' : 'tab-button'} onPointerDown={stopNodeInput} onClick={() => setActiveImageProvider(provider.id)}>
-              {provider.label}
-            </button>
-          ))}
-        </div>
         <div className="api-form-grid">
           <label>
             <span>名称</span>
@@ -565,10 +862,34 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           </label>
           <label className="span-2">
             <span>API Key</span>
-            <input type="password" value={activeImageProvider.apiKey} placeholder="图片生成 API Key" onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { apiKey: event.target.value })} />
+            <div className="inline-input-button">
+              <input type={showImageKey ? 'text' : 'password'} value={activeImageProvider.apiKey} placeholder="图片生成 API Key" onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { apiKey: event.target.value })} />
+              <button type="button" className="icon-button" title={showImageKey ? '隐藏图片 API Key' : '显示图片 API Key'} onPointerDown={stopNodeInput} onClick={() => setShowImageKey((value) => !value)}>
+                {showImageKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
           </label>
         </div>
-        <p className="free-node-note">Gemini 支持参考图输入；Custom 默认按 /images/generations 文生图处理。</p>
+        <span className={`api-status-dot api-status-dot--${imageProviderStatus}`} title={imageProviderStatus} />
+        {imageProviderStatus === 'success' ? (
+          <p className="free-node-success">图片 API 连接成功，测试图片已返回但不会保存到画布。</p>
+        ) : null}
+        {activeImageProvider.error ? <p className="free-node-error">{activeImageProvider.error}</p> : null}
+        {activeImageProvider.lastCheckedAt ? (
+          <p className="free-node-note">上次测试：{new Date(activeImageProvider.lastCheckedAt).toLocaleString()}</p>
+        ) : null}
+        <button
+          className="primary-button node-wide-button"
+          type="button"
+          disabled={!canTestImageProvider}
+          title={canTestImageProvider ? '真实生成一张小图测试接口，会消耗一次图片生成额度' : '请先填写图片 API 的 Base URL、API Key 和 Model'}
+          onPointerDown={stopNodeInput}
+          onClick={() => void testImageConnection()}
+        >
+          {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={16} /> : <Wifi size={16} />}
+          {imageProviderStatus === 'loading' ? '测试中...' : '测试图片接口'}
+        </button>
+        <p className="free-node-note">Gemini 支持参考图输入。Base URL 需要填 API 端点，不要填官网首页。</p>
       </div>
     </div>
   );
@@ -609,11 +930,19 @@ function CanvasNode({
   const config = node.generationConfig;
   const isGenerator = node.type === 'generator';
   const selectedProvider = imageProviders.find((provider) => provider.id === config?.providerId) ?? imageProviders[0];
+  const selectedModel = config?.model || selectedProvider?.model || '';
+  const selectedAspectRatio = config?.aspectRatio ?? '16:9';
+  const selectedAspectRatioIcon = aspectRatioIconMeta(selectedAspectRatio);
+  const creditEstimate = config ? estimateImageCredits(config) : 0;
+  const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
+  const generateTitle = generationDisabledReason(node, selectedProvider, config, inputSummary);
   const canGenerate = Boolean(
     isGenerator &&
       config?.mode === 'image' &&
       selectedProvider?.baseUrl.trim() &&
       selectedProvider?.apiKey.trim() &&
+      (config.model.trim() || selectedProvider.model.trim()) &&
+      hasPromptSource &&
       node.status !== 'generating',
   );
   const className = [
@@ -695,7 +1024,7 @@ function CanvasNode({
           <CanvasAssetPreview assetId={node.assetId} alt={node.title} />
           <textarea
             value={node.prompt ?? ''}
-            placeholder="填写这张图片的角色、场景、风格或作为参考图的说明..."
+            placeholder="填写这张图片的角色、场景、风格，或作为参考图的说明..."
             onPointerDown={stopNodeInput}
             onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
           />
@@ -726,46 +1055,46 @@ function CanvasNode({
                 <option value="agent">Agent 模式</option>
               </select>
             </label>
-            <label>
+            <label className="generator-select-shell generator-select-shell--model" title={fullImageModelLabel(selectedModel)}>
+              <ImageIcon size={14} />
+              <span className="generator-select-value">{shortImageModelLabel(selectedModel)}</span>
               <select
-                value={config.providerId}
+                value={selectedModel}
+                aria-label="图片模型"
                 onPointerDown={stopNodeInput}
-                onChange={(event) => {
-                  const provider = imageProviders.find((item) => item.id === event.target.value);
-                  patchConfig({ providerId: event.target.value, model: provider?.model ?? config.model });
-                }}
+                onChange={(event) => patchConfig({ model: event.target.value })}
               >
-                {imageProviders.map((provider) => (
-                  <option key={provider.id} value={provider.id}>{provider.label}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <select value={config.model || selectedProvider.model} onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ model: event.target.value })}>
                 {Array.from(new Set([selectedProvider.model, ...(selectedProvider.modelList ?? [])])).map((model) => (
-                  <option key={model} value={model}>{imageModelLabel(model)}</option>
+                  <option key={model} value={model}>{shortImageModelLabel(model)}</option>
                 ))}
               </select>
             </label>
-            <label>
-              <select value={config.aspectRatio} onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ aspectRatio: event.target.value as typeof config.aspectRatio })}>
+            <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedAspectRatio}`}>
+              <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
+              <span className="generator-select-value">{selectedAspectRatio}</span>
+              <select value={config.aspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ aspectRatio: event.target.value as typeof config.aspectRatio })}>
                 {aspectRatios.map((ratio) => (
                   <option key={ratio} value={ratio}>{ratio}</option>
                 ))}
               </select>
             </label>
-            <label>
-              <select value={config.count} onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
+            <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张`}>
+              <Images size={14} />
+              <span className="generator-select-value">x{config.count}</span>
+              <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
                 {[1, 2, 3, 4].map((count) => (
                   <option key={count} value={count}>x{count}</option>
                 ))}
               </select>
             </label>
+            <span className="credit-estimate" title="本地预估，真实扣费以服务商为准">
+              预计消耗：{creditEstimate} 积分
+            </span>
             <button
               className="generate-submit"
               type="button"
               disabled={!canGenerate}
-              title={canGenerate ? '生成图片' : '请先在 API 节点配置图片生成 API'}
+              title={canGenerate ? '生成图片' : generateTitle}
               onPointerDown={stopNodeInput}
               onClick={() => onGenerate(node)}
             >
@@ -803,6 +1132,7 @@ export function WorkflowCanvas() {
   const [logsOpen, setLogsOpen] = useState(false);
   const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
   const [connectionDraft, setConnectionDraft] = useState<Extract<DragState, { kind: 'connect' }> | null>(null);
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const nodes = useWorkflowStore((state) => state.canvasNodes);
   const selectedCanvasNodeIds = useWorkflowStore((state) => state.selectedCanvasNodeIds);
   const canvasEdges = useWorkflowStore((state) => state.canvasEdges);
@@ -820,7 +1150,6 @@ export function WorkflowCanvas() {
   const selectCanvasEdge = useWorkflowStore((state) => state.selectCanvasEdge);
   const setViewport = useWorkflowStore((state) => state.setViewport);
   const resetViewport = useWorkflowStore((state) => state.resetViewport);
-  const addLog = useWorkflowStore((state) => state.addLog);
   const clearLogs = useWorkflowStore((state) => state.clearLogs);
   const pushToast = useToastStore((state) => state.pushToast);
 
@@ -828,6 +1157,7 @@ export function WorkflowCanvas() {
     () => nodes.filter((node) => selectedCanvasNodeIds.includes(node.id)),
     [nodes, selectedCanvasNodeIds],
   );
+  const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
 
   const toWorld = useCallback((clientX: number, clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -892,6 +1222,35 @@ export function WorkflowCanvas() {
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
   }
 
+  function alignSelectedNodes(mode: AlignMode) {
+    if (selectedNodes.length < 2 || !selectedBounds) {
+      return;
+    }
+
+    selectedNodes.forEach((node) => {
+      const nextPosition = { ...node.position };
+      if (mode === 'left') {
+        nextPosition.x = selectedBounds.left;
+      }
+      if (mode === 'centerX') {
+        nextPosition.x = Math.round(selectedBounds.centerX - node.size.width / 2);
+      }
+      if (mode === 'right') {
+        nextPosition.x = selectedBounds.right - node.size.width;
+      }
+      if (mode === 'top') {
+        nextPosition.y = selectedBounds.top;
+      }
+      if (mode === 'centerY') {
+        nextPosition.y = Math.round(selectedBounds.centerY - node.size.height / 2);
+      }
+      if (mode === 'bottom') {
+        nextPosition.y = selectedBounds.bottom - node.size.height;
+      }
+      updateCanvasNode(node.id, { position: nextPosition });
+    });
+  }
+
   function startNodeDrag(event: PointerEvent<HTMLDivElement>, nodeId: string) {
     if ((event.target as HTMLElement).closest('button, input, select, textarea, .connection-handle')) {
       return;
@@ -922,6 +1281,11 @@ export function WorkflowCanvas() {
   function startConnect(event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) {
     event.preventDefault();
     event.stopPropagation();
+    const fromPortId = sourcePortForNode(node);
+    if (!fromPortId) {
+      pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接的输出端口。' });
+      return;
+    }
     const rect = event.currentTarget.getBoundingClientRect();
     const handleCenter = toWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
     dragRef.current = {
@@ -929,6 +1293,7 @@ export function WorkflowCanvas() {
       pointerId: event.pointerId,
       fromNodeId: node.id,
       fromHandle: handle,
+      fromPortId,
       startWorld: handleCenter,
       currentWorld: handleCenter,
     };
@@ -977,8 +1342,10 @@ export function WorkflowCanvas() {
     if (drag.kind === 'node') {
       const dx = Math.round((event.clientX - drag.startX) / viewport.zoom);
       const dy = Math.round((event.clientY - drag.startY) / viewport.zoom);
+      const snapped = snapDragToNodes(drag.nodeOrigins, nodes, dx, dy, viewport.zoom);
+      setSnapGuides(snapped.guides);
       drag.nodeOrigins.forEach((origin) => {
-        updateCanvasNode(origin.id, { position: { x: origin.x + dx, y: origin.y + dy } });
+        updateCanvasNode(origin.id, { position: { x: origin.x + snapped.dx, y: origin.y + snapped.dy } });
       });
       return;
     }
@@ -1018,8 +1385,9 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
       return;
     }
-    if (fromNode.type !== 'image' && fromNode.type !== 'text') {
-      pushToast({ tone: 'error', title: '暂不支持该连接', detail: '本轮仅支持图片/文本节点连接到图片生成节点。' });
+    const toPortId = generatorInputPortForSource(fromNode);
+    if (!toPortId) {
+      pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接到生成器的输出端口。' });
       return;
     }
 
@@ -1038,7 +1406,7 @@ export function WorkflowCanvas() {
 
     const movedDistance = Math.hypot(drag.currentWorld.x - drag.startWorld.x, drag.currentWorld.y - drag.startWorld.y);
     if (!toNode && (hoveredNodeId === fromNode.id || movedDistance < 24)) {
-      pushToast({ tone: 'error', title: '连接未完成', detail: '请从 + 号拖到图片生成节点，或拖到空白画布自动创建图片生成节点。' });
+      pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到图片生成节点，或拖到空白画布自动创建图片生成节点。' });
       return;
     }
 
@@ -1053,12 +1421,19 @@ export function WorkflowCanvas() {
       return;
     }
 
+    if (!canConnectPorts(fromNode, drag.fromPortId, toNode, toPortId)) {
+      pushToast({ tone: 'error', title: '连接失败', detail: '两个端口的类型不匹配。' });
+      return;
+    }
+
     const edge = addCanvasEdge({
       fromNodeId: fromNode.id,
       fromHandle: drag.fromHandle,
+      fromPortId: drag.fromPortId,
       toNodeId: toNode.id,
       toHandle: 'input',
-      type: fromNode.type === 'image' ? 'reference' : 'prompt',
+      toPortId,
+      type: toPortId === PORTS.generatorReferencesIn ? 'reference' : 'prompt',
     });
     if (edge) {
       pushToast({ tone: 'success', title: '已创建节点连接' });
@@ -1089,6 +1464,7 @@ export function WorkflowCanvas() {
       setConnectionDraft(null);
     }
 
+    setSnapGuides([]);
     dragRef.current = null;
   }
 
@@ -1146,162 +1522,18 @@ export function WorkflowCanvas() {
     return canvasEdges
       .filter((edge) => edge.toNodeId === nodeId)
       .reduce((summary, edge) => {
-        const source = nodes.find((item) => item.id === edge.fromNodeId);
-        if (source?.type === 'image') {
+        if (edge.toPortId === PORTS.generatorReferencesIn) {
           summary.images += 1;
         }
-        if (source?.type === 'text') {
+        if (edge.toPortId === PORTS.generatorPromptIn) {
           summary.texts += 1;
         }
         return summary;
       }, { images: 0, texts: 0 });
   }
 
-  async function collectGeneratorInputs(node: CanvasNodeData) {
-    const incomingEdges = canvasEdges.filter((edge) => edge.toNodeId === node.id);
-    const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
-    const referenceImages: ImageAssetRecord[] = [];
-
-    for (const edge of incomingEdges) {
-      const source = nodes.find((item) => item.id === edge.fromNodeId);
-      if (!source) {
-        continue;
-      }
-      if (source.prompt?.trim()) {
-        promptParts.push(`${source.title}: ${source.prompt.trim()}`);
-      }
-      if (source.type === 'image' && source.assetId) {
-        const asset = await getImageAsset(source.assetId);
-        if (asset) {
-          referenceImages.push(asset);
-        }
-      }
-    }
-
-    return {
-      prompt: promptParts.join('\n\n'),
-      referenceImages,
-    };
-  }
-
   async function generateForNode(node: CanvasNodeData) {
-    const config = node.generationConfig;
-    if (!config || config.mode !== 'image') {
-      const error = '本轮只支持图片生成。';
-      updateCanvasNode(node.id, { status: 'failed', error });
-      pushToast({ tone: 'error', title: '暂未接入该生成模式', detail: error });
-      return;
-    }
-
-    const provider = imageProviders.find((item) => item.id === config.providerId);
-    if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
-      const error = '请先在 API 设置节点中填写 Gemini 或自定义图片 API 的 Base URL 和 API Key。';
-      updateCanvasNode(node.id, { status: 'failed', error });
-      pushToast({ tone: 'error', title: '请先配置图片 API', detail: error });
-      return;
-    }
-
-    const { prompt, referenceImages } = await collectGeneratorInputs(node);
-    if (!prompt.trim()) {
-      const error = '请在生成节点或连接的文本/图片节点里填写描述。图片节点下方描述会作为参考图提示词。';
-      updateCanvasNode(node.id, { status: 'failed', error });
-      pushToast({ tone: 'error', title: '缺少生成提示词', detail: error });
-      return;
-    }
-
-    const startedAt = new Date().toISOString();
-    updateCanvasNode(node.id, { status: 'generating', error: undefined });
-    addLog({
-      id: createWorkflowId('log'),
-      nodeId: 'output',
-      providerName: provider.label,
-      model: config.model || provider.model,
-      status: 'started',
-      message: `开始生成：${node.title}`,
-      startedAt,
-    });
-
-    const result = await generateImage(provider, {
-      prompt,
-      model: config.model || provider.model,
-      aspectRatio: config.aspectRatio,
-      count: config.count,
-      imageSize: '2K',
-      referenceImages,
-    });
-    const endedAt = new Date().toISOString();
-
-    if (!result.ok) {
-      updateCanvasNode(node.id, { status: 'failed', error: result.error ?? '图片生成失败' });
-      addLog({
-        id: createWorkflowId('log'),
-        nodeId: 'output',
-        providerName: provider.label,
-        model: config.model || provider.model,
-        status: 'failed',
-        message: '画布图片生成失败',
-        startedAt,
-        endedAt,
-        durationMs: Date.parse(endedAt) - Date.parse(startedAt),
-        error: result.error,
-      });
-      pushToast({ tone: 'error', title: '图片生成失败', detail: result.error });
-      return;
-    }
-
-    const images = result.images?.length
-      ? result.images
-      : result.imageDataUrl
-        ? [{ dataUrl: result.imageDataUrl, mimeType: result.mimeType ?? 'image/png' }]
-        : [];
-    const assets = await Promise.all(images.map(async (image, index) => {
-      const asset = {
-        id: createAssetId('generated'),
-        name: `generated-${index + 1}.png`,
-        mimeType: image.mimeType,
-        dataUrl: image.dataUrl,
-        createdAt: new Date().toISOString(),
-      };
-      await saveImageAsset(asset);
-      return asset;
-    }));
-    const resultNodes = assets.map((asset, index) => {
-      const resultNode = addCanvasNode('image', {
-        x: node.position.x + node.size.width + 96,
-        y: node.position.y + index * 455,
-      }, {
-        title: assets.length > 1 ? `生成图片 ${index + 1}` : '生成图片',
-        prompt: `来源：${node.title}\n\n${prompt}`,
-        assetId: asset.id,
-        size: { width: 560, height: 420 },
-      });
-      addCanvasEdge({
-        fromNodeId: node.id,
-        fromHandle: 'right',
-        toNodeId: resultNode.id,
-        toHandle: 'left',
-        type: 'result',
-      });
-      return resultNode;
-    });
-
-    updateCanvasNode(node.id, {
-      status: 'success',
-      outputAssetIds: assets.map((asset) => asset.id),
-      error: undefined,
-    });
-    addLog({
-      id: createWorkflowId('log'),
-      nodeId: 'output',
-      providerName: provider.label,
-      model: config.model || provider.model,
-      status: 'success',
-      message: `画布图片生成完成，共 ${assets.length} 张，已创建 ${resultNodes.length} 个图片节点`,
-      startedAt,
-      endedAt,
-      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
-    });
-    pushToast({ tone: 'success', title: '图片生成完成', detail: `已生成 ${assets.length} 张图片，并创建为画布节点。` });
+    await runCanvasNode(node.id);
   }
 
   useEffect(() => {
@@ -1356,6 +1588,7 @@ export function WorkflowCanvas() {
           dragRef.current = null;
           setSelectionBox(null);
           setConnectionDraft(null);
+          setSnapGuides([]);
         }}
         onWheel={zoomCanvas}
         onContextMenu={openContextMenu}
@@ -1377,7 +1610,7 @@ export function WorkflowCanvas() {
           <div className="canvas-brand">
             <Layers3 size={18} />
             <strong>AI 节点画布</strong>
-            <span>{nodes.length} 个节点 / {canvasEdges.length} 条连接</span>
+            <span>{nodes.length} 个节点 / {canvasEdges.length} 条连线</span>
           </div>
           <div className="canvas-topbar-actions">
             <button type="button" className="ghost-button compact-button" onClick={() => addNode('api', toWorld(window.innerWidth / 2, 160))}>
@@ -1451,6 +1684,16 @@ export function WorkflowCanvas() {
               />
             </div>
           ))}
+
+          {snapGuides.map((guide, index) => (
+            <div
+              key={`${guide.axis}-${index}`}
+              className={`canvas-snap-guide canvas-snap-guide--${guide.axis}`}
+              style={guide.axis === 'vertical'
+                ? { left: guide.x, top: guide.from, height: Math.max(1, guide.to - guide.from) }
+                : { left: guide.from, top: guide.y, width: Math.max(1, guide.to - guide.from) }}
+            />
+          ))}
         </div>
 
         {selectionBox ? (
@@ -1477,14 +1720,14 @@ export function WorkflowCanvas() {
         </div>
 
         <div className="canvas-float canvas-hint">
-          空白拖拽框选 / Alt 或中键拖动画布 / 拖拽节点手柄连接 / Delete 删除选中内容
+          拖拽移动画布 / Alt 框选节点 / 右键打开菜单 / Delete 删除所选
         </div>
 
         {menu ? (
           <div className="canvas-menu" style={{ left: menu.x, top: menu.y }}>
             {menu.edgeId ? (
               <MenuItem icon={<Trash2 size={16} />} onClick={() => { deleteCanvasEdge(menu.edgeId!); setMenu(null); }}>
-                删除连接
+                删除连线
               </MenuItem>
             ) : null}
             {menu.nodeId ? (
@@ -1527,12 +1770,50 @@ export function WorkflowCanvas() {
 
         {selectedNodes.length ? (
           <div className="canvas-float selected-node-mini">
-            <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
-            <span>{selectedNodes.length === 1 ? typeMeta[selectedNodes[0].type].label : '多选'}</span>
+            <div className="selected-node-mini-main">
+              <div>
+                <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
+                <span>{selectedNodes.length === 1 ? typeMeta[selectedNodes[0].type].label : '多选'}</span>
+              </div>
+              <button
+                className="icon-button selected-node-delete"
+                type="button"
+                title="删除所选节点"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void deleteNodesWithAssets(selectedCanvasNodeIds);
+                }}
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+            {selectedNodes.length >= 2 ? (
+              <div className="selected-node-align-tools" aria-label="对齐所选节点">
+                <button className="icon-button" type="button" title="左对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('left')}>
+                  <AlignStartVertical size={15} />
+                </button>
+                <button className="icon-button" type="button" title="水平居中对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('centerX')}>
+                  <AlignCenterVertical size={15} />
+                </button>
+                <button className="icon-button" type="button" title="右对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('right')}>
+                  <AlignEndVertical size={15} />
+                </button>
+                <button className="icon-button" type="button" title="顶部对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('top')}>
+                  <AlignStartHorizontal size={15} />
+                </button>
+                <button className="icon-button" type="button" title="垂直居中对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('centerY')}>
+                  <AlignCenterHorizontal size={15} />
+                </button>
+                <button className="icon-button" type="button" title="底部对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('bottom')}>
+                  <AlignEndHorizontal size={15} />
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : selectedCanvasEdgeId ? (
           <div className="canvas-float selected-node-mini">
-            <strong>已选择连接</strong>
+            <strong>已选择连线</strong>
             <span>按 Delete 删除</span>
           </div>
         ) : null}
@@ -1546,10 +1827,10 @@ export function WorkflowCanvas() {
             </div>
           </div>
           <div className="canvas-log-list">
-            {logs.length === 0 ? <p>暂无日志。</p> : null}
+            {logs.length === 0 ? <p>暂无运行日志</p> : null}
             {logs.map((log) => (
               <article className={`canvas-log-item canvas-log-item--${log.status}`} key={log.id}>
-                <span>{log.status === 'success' ? '成功' : log.status === 'failed' ? '失败' : '开始'}</span>
+                <span>{log.status === 'success' ? '成功' : log.status === 'failed' ? '失败' : '运行中'}</span>
                 <strong>{log.message}</strong>
                 <small>{log.providerName} / {log.model} / {new Date(log.startedAt).toLocaleString()}</small>
                 {log.error ? <pre>{log.error}</pre> : null}

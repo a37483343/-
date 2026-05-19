@@ -642,6 +642,8 @@ button:disabled {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  position: relative;
+  z-index: 8;
 }
 
 .generator-toolbar label {
@@ -669,6 +671,80 @@ button:disabled {
 .api-form-grid select option {
   color: #ecfff5;
   background: #111514;
+}
+
+.generator-select-shell {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 0 28px 0 10px;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.generator-select-shell select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.generator-select-shell--model {
+  min-width: 190px;
+}
+
+.generator-select-shell--ratio {
+  min-width: 94px;
+}
+
+.generator-select-shell--count {
+  min-width: 78px;
+}
+
+.generator-select-value {
+  overflow: hidden;
+  max-width: 150px;
+  color: rgba(255, 255, 255, 0.9);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ratio-icon {
+  display: inline-block;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  color: rgba(140, 246, 174, 0.92);
+}
+
+.ratio-icon--square {
+  width: 14px;
+  height: 14px;
+}
+
+.ratio-icon--landscape {
+  width: 18px;
+  height: 11px;
+}
+
+.ratio-icon--portrait {
+  width: 11px;
+  height: 18px;
+}
+
+.credit-estimate {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(96, 247, 165, 0.14);
+  border-radius: 999px;
+  padding: 0 10px;
+  color: rgba(199, 255, 219, 0.8);
+  background: rgba(96, 247, 165, 0.07);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .generate-submit {
@@ -708,6 +784,12 @@ button:disabled {
   font-size: 12px;
 }
 
+.free-node-success {
+  margin: 10px 0 0;
+  color: #8cf6ae;
+  font-size: 12px;
+}
+
 .canvas-menu {
   position: fixed;
   z-index: 80;
@@ -742,13 +824,59 @@ button:disabled {
   right: 16px;
   bottom: 16px;
   display: grid;
-  gap: 2px;
+  gap: 8px;
   padding: 10px 12px;
+}
+
+.selected-node-mini-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.selected-node-mini-main > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.selected-node-mini strong {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .selected-node-mini span {
   color: var(--muted);
   font-size: 12px;
+}
+
+.selected-node-delete {
+  --control-h: 30px;
+  border-color: rgba(255, 107, 129, 0.38);
+  color: #ff9aac;
+}
+
+.selected-node-align-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 228px;
+  padding-top: 2px;
+}
+
+.selected-node-align-tools .icon-button {
+  --control-h: 30px;
+  width: 30px;
+  color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.selected-node-align-tools .icon-button:hover {
+  border-color: rgba(96, 247, 165, 0.68);
+  color: #ffffff;
+  background: rgba(96, 247, 165, 0.12);
 }
 
 .workflow-node h3 {
@@ -1192,7 +1320,8 @@ textarea:focus {
 }
 
 .config-note,
-.error-text {
+.error-text,
+.success-text {
   margin: 0;
   padding: 10px 12px;
   line-height: 1.5;
@@ -1207,6 +1336,13 @@ textarea:focus {
   border-radius: var(--radius-card);
   color: #ffd8de;
   background: rgba(255, 107, 129, 0.08);
+}
+
+.success-text {
+  border: 1px solid rgba(96, 247, 165, 0.28);
+  border-radius: var(--radius-card);
+  color: #c8ffd9;
+  background: rgba(96, 247, 165, 0.08);
 }
 
 .progress-grid > div {
@@ -1832,12 +1968,16 @@ textarea:focus {
   background: rgba(17, 18, 18, 0.94);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
   overflow: hidden;
-  transform: translateY(calc(100% - 54px));
-  transition: transform 180ms ease, grid-template-rows 180ms ease;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(calc(100% + 24px));
+  transition: transform 180ms ease, grid-template-rows 180ms ease, opacity 180ms ease;
 }
 
 .canvas-log-drawer.is-open {
   grid-template-rows: auto 1fr;
+  pointer-events: auto;
+  opacity: 1;
   transform: translateY(0);
 }
 
@@ -1952,6 +2092,25 @@ textarea:focus {
   stroke: rgba(255, 255, 255, 0.9);
   stroke-dasharray: 8 8;
   pointer-events: none;
+}
+
+.canvas-snap-guide {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(96, 247, 165, 0.38));
+}
+
+.canvas-snap-guide--vertical {
+  width: 0;
+  border-left: 1px dashed rgba(96, 247, 165, 0.92);
+  transform: translateX(-0.5px);
+}
+
+.canvas-snap-guide--horizontal {
+  height: 0;
+  border-top: 1px dashed rgba(96, 247, 165, 0.92);
+  transform: translateY(-0.5px);
 }
 
 .canvas-selection-box {

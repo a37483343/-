@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { testImageProvider } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type { LLMMessage, ProviderType } from '../services/llm';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
@@ -86,7 +87,6 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
     const imageProviders = useWorkflowStore((state) => state.imageProviders);
     const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
     const updateImageProvider = useWorkflowStore((state) => state.updateImageProvider);
-    const setActiveImageProvider = useWorkflowStore((state) => state.setActiveImageProvider);
     const providers = useApiStore((state) => state.providers);
     const activeProviderId = useApiStore((state) => state.activeProviderId);
     const setActiveProvider = useApiStore((state) => state.setActiveProvider);
@@ -96,6 +96,7 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
     const setProviderStatus = useApiStore((state) => state.setProviderStatus);
     const pushToast = useToastStore((state) => state.pushToast);
     const [showKey, setShowKey] = useState(false);
+    const [showImageKey, setShowImageKey] = useState(false);
     const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [chatLoading, setChatLoading] = useState(false);
@@ -111,6 +112,7 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
       : activeMeta.officialUrl;
     const activeImageProvider =
       imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
+    const imageProviderStatus = activeImageProvider.status ?? 'idle';
     const textModelWarning = getTextModelWarning(activeProvider.model);
     const chatCanSend = Boolean(
       activeProvider.baseUrl.trim() &&
@@ -119,6 +121,12 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
         chatInput.trim() &&
         !chatLoading &&
         !textModelWarning,
+    );
+    const canTestImageProvider = Boolean(
+      activeImageProvider.baseUrl.trim() &&
+        activeImageProvider.apiKey.trim() &&
+        activeImageProvider.model.trim() &&
+        imageProviderStatus !== 'loading',
     );
     const chatHistory = useMemo<LLMMessage[]>(
       () => chatMessages
@@ -164,6 +172,59 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
         endedAt,
         durationMs: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : undefined,
         error,
+      });
+    }
+
+    function logImageApiTest(
+      status: 'started' | 'success' | 'failed',
+      message: string,
+      startedAt: string,
+      error?: string,
+      endedAt?: string,
+    ) {
+      addLog({
+        id: createWorkflowId('log'),
+        nodeId: 'api',
+        providerName: activeImageProvider.label,
+        model: activeImageProvider.model,
+        status,
+        message,
+        startedAt,
+        endedAt,
+        durationMs: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : undefined,
+        error,
+      });
+    }
+
+    async function testImageConnection() {
+      const startedAt = new Date().toISOString();
+      if (!activeImageProvider.baseUrl.trim() || !activeImageProvider.apiKey.trim() || !activeImageProvider.model.trim()) {
+        const error = '请先填写图片 API 的 Base URL、API Key 和 Model。';
+        updateImageProvider(activeImageProvider.id, { status: 'error', error, lastCheckedAt: startedAt });
+        pushToast({ tone: 'error', title: '图片 API 配置不完整', detail: error });
+        return;
+      }
+
+      updateImageProvider(activeImageProvider.id, { status: 'loading', error: undefined });
+      logImageApiTest('started', '开始测试图片生成 API，会消耗一次图片生成额度', startedAt);
+      const result = await testImageProvider(activeImageProvider);
+      const endedAt = new Date().toISOString();
+      updateImageProvider(activeImageProvider.id, {
+        status: result.ok ? 'success' : 'error',
+        error: result.ok ? undefined : result.error,
+        lastCheckedAt: endedAt,
+      });
+      logImageApiTest(
+        result.ok ? 'success' : 'failed',
+        result.ok ? '图片生成 API 测试成功' : '图片生成 API 测试失败',
+        startedAt,
+        result.error,
+        endedAt,
+      );
+      pushToast({
+        tone: result.ok ? 'success' : 'error',
+        title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
+        detail: result.ok ? '测试图片已返回，但不会保存到画布。' : result.error,
       });
     }
 
@@ -542,23 +603,11 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
         <div className="inspector-card">
           <div className="panel-header">
             <SectionTitle eyebrow="Image API" title="图片生成 API" />
-            <ImageIcon size={18} />
+            <StatusLight status={imageProviderStatus} />
           </div>
           <p className="muted-text">
-            这里仅供画布里的图片生成节点使用。Custom 图片 API 需要兼容 OpenAI `/images/generations`。
+            这里仅供画布里的图片生成节点使用。Gemini 支持参考图输入。Base URL 需要填 API 端点，不要填官网首页。
           </p>
-          <div className="profile-strip" aria-label="Image API providers">
-            {imageProviders.map((provider) => (
-              <button
-                key={provider.id}
-                type="button"
-                className={provider.id === activeImageProvider.id ? 'tab-button is-active' : 'tab-button'}
-                onClick={() => setActiveImageProvider(provider.id)}
-              >
-                {provider.label}
-              </button>
-            ))}
-          </div>
           <div className="field-stack">
             <label htmlFor="imageProviderLabel">名称</label>
             <input
@@ -573,18 +622,28 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
               id="imageProviderBaseUrl"
               value={activeImageProvider.baseUrl}
               onChange={(event) => updateImageProvider(activeImageProvider.id, { baseUrl: event.target.value })}
-              placeholder={activeImageProvider.type === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.example.com/v1'}
+              placeholder="https://generativelanguage.googleapis.com/v1beta"
             />
           </div>
           <div className="field-stack">
             <label htmlFor="imageProviderKey">API Key</label>
-            <input
-              id="imageProviderKey"
-              type={showKey ? 'text' : 'password'}
-              value={activeImageProvider.apiKey}
-              onChange={(event) => updateImageProvider(activeImageProvider.id, { apiKey: event.target.value })}
-              placeholder="用于图片生成的 API Key"
-            />
+            <div className="split-control">
+              <input
+                id="imageProviderKey"
+                type={showImageKey ? 'text' : 'password'}
+                value={activeImageProvider.apiKey}
+                onChange={(event) => updateImageProvider(activeImageProvider.id, { apiKey: event.target.value })}
+                placeholder="用于图片生成的 API Key"
+              />
+              <button
+                className="icon-button"
+                type="button"
+                title={showImageKey ? '隐藏图片 API Key' : '显示图片 API Key'}
+                onClick={() => setShowImageKey((value) => !value)}
+              >
+                {showImageKey ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
           <div className="field-stack">
             <label htmlFor="imageProviderModel">默认模型</label>
@@ -592,8 +651,27 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
               id="imageProviderModel"
               value={activeImageProvider.model}
               onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
-              placeholder="gemini-3-pro-image-preview / gpt-image-1"
+              placeholder="gemini-3-pro-image-preview"
             />
+          </div>
+          {imageProviderStatus === 'success' ? (
+            <p className="success-text">图片 API 连接成功，测试图片已返回但不会保存到画布。</p>
+          ) : null}
+          {activeImageProvider.error ? <p className="error-text">{activeImageProvider.error}</p> : null}
+          {activeImageProvider.lastCheckedAt ? (
+            <p className="muted-text">上次测试：{new Date(activeImageProvider.lastCheckedAt).toLocaleString()}</p>
+          ) : null}
+          <div className="action-row">
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => void testImageConnection()}
+              disabled={!canTestImageProvider}
+              title={canTestImageProvider ? '真实生成一张小图测试接口，会消耗一次图片生成额度' : '请先填写图片 API 的 Base URL、API Key 和 Model'}
+            >
+              {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={17} /> : <ImageIcon size={17} />}
+              {imageProviderStatus === 'loading' ? '测试中...' : '测试图片接口'}
+            </button>
           </div>
         </div>
       );
