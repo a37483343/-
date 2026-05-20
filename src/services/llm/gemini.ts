@@ -27,14 +27,55 @@ interface GeminiPayload {
   };
 }
 
+type GeminiImagePayloadMode = 'responseFormat' | 'imageConfig';
+
+const MODEL_ALIASES: Record<string, string> = {
+  'nano banana': 'gemini-2.5-flash-image',
+  'nano banana pro': 'gemini-3-pro-image-preview',
+  'gemini 3 pro image preview': 'gemini-3-pro-image-preview',
+};
+const GEMINI_PROXY_PREFIX = '/__gemini';
+
 function normalizeBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, '');
 }
 
 function resolveGeminiUrl(baseUrl: string, model: string) {
   const normalized = normalizeBaseUrl(baseUrl || 'https://generativelanguage.googleapis.com/v1beta');
-  const cleanModel = model.trim().replace(/^models\//, '');
+  const cleanModel = normalizeGeminiImageModel(model);
+  const proxiedBaseUrl = resolveLocalGeminiProxyBaseUrl(normalized);
+  if (proxiedBaseUrl) {
+    return `${proxiedBaseUrl}/models/${encodeURIComponent(cleanModel)}:generateContent`;
+  }
   return `${normalized}/models/${encodeURIComponent(cleanModel)}:generateContent`;
+}
+
+export function normalizeGeminiImageModel(model?: string) {
+  const cleanModel = (model || 'gemini-3-pro-image-preview').trim().replace(/^models\//, '');
+  const alias = MODEL_ALIASES[cleanModel.toLowerCase()];
+  return alias ?? cleanModel;
+}
+
+function resolveLocalGeminiProxyBaseUrl(baseUrl: string) {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+
+  const isLocalApp = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+  if (!isLocalApp) {
+    return undefined;
+  }
+
+  try {
+    const url = new URL(baseUrl);
+    if (url.hostname !== 'generativelanguage.googleapis.com') {
+      return undefined;
+    }
+    const basePath = url.pathname.replace(/^\/+|\/+$/g, '');
+    return `${GEMINI_PROXY_PREFIX}${basePath ? `/${basePath}` : ''}`;
+  } catch {
+    return undefined;
+  }
 }
 
 function findInlineImage(payload: GeminiPayload) {
@@ -74,6 +115,10 @@ function dataUrlToInlineData(dataUrl: string, fallbackMimeType: string) {
   };
 }
 
+function isInlineDataPart(part: ReturnType<typeof dataUrlToInlineData>): part is NonNullable<ReturnType<typeof dataUrlToInlineData>> {
+  return Boolean(part);
+}
+
 function extractText(payload: GeminiPayload) {
   return payload.candidates?.[0]?.content?.parts
     ?.map((part) => part.text ?? '')
@@ -95,10 +140,105 @@ function extractGeminiError(payload: unknown, fallback: string) {
   return fallback;
 }
 
+function shouldUseResponseFormatImage(model: string) {
+  const cleanModel = normalizeGeminiImageModel(model).toLowerCase();
+  return cleanModel.includes('-image');
+}
+
+function supportsImageSize(model: string) {
+  const cleanModel = normalizeGeminiImageModel(model).toLowerCase();
+  return cleanModel === 'gemini-3-pro-image-preview' || cleanModel === 'gemini-3.1-flash-image-preview';
+}
+
+function shouldRetryWithLegacyImageConfig(errorMessage?: string) {
+  if (!errorMessage) {
+    return false;
+  }
+
+  return /(responseFormat|response_format|unknown field|invalid json payload|unrecognized|unsupported)/i.test(errorMessage);
+}
+
+function describeFetchError(error: unknown, context: 'text' | 'image') {
+  if (error instanceof Error && error.name === 'AbortError') {
+    return context === 'image'
+      ? 'Request timed out. The Gemini image API did not return an image in time.'
+      : 'Request timed out. The Gemini API did not return a text response in time.';
+  }
+
+  if (error instanceof TypeError && /failed to fetch/i.test(error.message)) {
+    return context === 'image'
+      ? 'Image request was interrupted before a readable response was returned. This is usually a browser/network/proxy failure, a 4K generation timeout, a gateway CORS response issue, or an incompatible image payload shape.'
+      : 'Request was interrupted before a readable response was returned. This is usually a browser/network/proxy failure or a gateway CORS response issue.';
+  }
+
+  return error instanceof Error ? error.message : `Unknown ${context} request error.`;
+}
+
 function createTimeoutSignal(timeoutMs = 45000) {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
   return { signal: controller.signal, timeoutId };
+}
+
+function createGeminiImageBody(
+  input: GenerateImageInput,
+  referenceParts: Array<{ inlineData: { mimeType: string; data: string } }>,
+  mode: GeminiImagePayloadMode,
+) {
+  const imageOptions = {
+    aspectRatio: input.aspectRatio ?? '16:9',
+    ...(supportsImageSize(input.model ?? '') ? { imageSize: input.imageSize ?? '2K' } : {}),
+  };
+
+  return {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { text: input.prompt },
+          ...referenceParts,
+        ],
+      },
+    ],
+    generationConfig: {
+      responseModalities: ['TEXT', 'IMAGE'],
+      ...(mode === 'responseFormat'
+        ? { responseFormat: { image: imageOptions } }
+        : { imageConfig: imageOptions }),
+    },
+  };
+}
+
+async function postGeminiImage(
+  input: GenerateImageInput,
+  model: string,
+  referenceParts: Array<{ inlineData: { mimeType: string; data: string } }>,
+  mode: GeminiImagePayloadMode,
+) {
+  const { signal, timeoutId } = createTimeoutSignal(input.imageSize === '4K' ? 180000 : 90000);
+  try {
+    const response = await fetch(resolveGeminiUrl(input.baseUrl, model), {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': input.apiKey,
+      },
+      body: JSON.stringify(createGeminiImageBody({ ...input, model }, referenceParts, mode)),
+    });
+
+    const text = await response.text();
+    let payload: GeminiPayload | Record<string, never> = {};
+    try {
+      payload = text ? JSON.parse(text) as GeminiPayload : {};
+    } catch {
+      payload = {};
+    }
+
+    return { response, payload, text };
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
@@ -163,9 +303,7 @@ export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out. The Gemini API did not return a text response in time.'
-        : error instanceof Error ? error.message : 'Unknown request error.',
+      error: describeFetchError(error, 'text'),
     };
   }
 }
@@ -179,43 +317,25 @@ export async function generateGeminiImage(input: GenerateImageInput): Promise<Ge
     return { ok: false, error: 'Image prompt is required.' };
   }
 
-  const model = input.model?.trim() || 'gemini-3-pro-image-preview';
+  const model = normalizeGeminiImageModel(input.model);
   const referenceParts = (input.referenceImages ?? [])
     .map((image) => dataUrlToInlineData(image.dataUrl, image.mimeType))
-    .filter(Boolean);
+    .filter(isInlineDataPart);
 
   try {
-    const { signal, timeoutId } = createTimeoutSignal(60000);
-    const response = await fetch(resolveGeminiUrl(input.baseUrl, model), {
-      method: 'POST',
-      signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': input.apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: input.prompt },
-              ...referenceParts,
-            ],
-          },
-        ],
-        generationConfig: {
-          responseModalities: ['TEXT', 'IMAGE'],
-          imageConfig: {
-            aspectRatio: input.aspectRatio ?? '16:9',
-            imageSize: input.imageSize ?? '2K',
-          },
-        },
-      }),
-    });
-    window.clearTimeout(timeoutId);
+    const preferredPayloadMode: GeminiImagePayloadMode = shouldUseResponseFormatImage(model)
+      ? 'responseFormat'
+      : 'imageConfig';
+    let { response, payload } = await postGeminiImage(input, model, referenceParts, preferredPayloadMode);
 
-    const text = await response.text();
-    const payload = (text ? JSON.parse(text) : {}) as GeminiPayload;
+    if (!response.ok) {
+      const errorMessage = extractGeminiError(payload, `Request failed with ${response.status}`);
+      if (preferredPayloadMode === 'responseFormat' && shouldRetryWithLegacyImageConfig(errorMessage)) {
+        const fallbackResult = await postGeminiImage(input, model, referenceParts, 'imageConfig');
+        response = fallbackResult.response;
+        payload = fallbackResult.payload;
+      }
+    }
 
     if (!response.ok) {
       return {
@@ -245,9 +365,7 @@ export async function generateGeminiImage(input: GenerateImageInput): Promise<Ge
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out. The Gemini image API did not return an image in time.'
-        : error instanceof Error ? error.message : 'Unknown image generation error.',
+      error: describeFetchError(error, 'image'),
     };
   }
 }

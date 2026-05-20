@@ -1,4 +1,4 @@
-import type { ConnectionStatus, ProviderConfig } from './services/llm';
+import type { ConnectionStatus, ImageGenerationSize, ProviderConfig } from './services/llm';
 
 export interface Project {
   id: string;
@@ -105,6 +105,7 @@ export interface CanvasGenerationConfig {
   providerId: string;
   model: string;
   aspectRatio: '1:1' | '2:3' | '3:2' | '4:5' | '5:4' | '9:16' | '16:9';
+  imageSize: ImageGenerationSize;
   count: number;
   strength: number;
 }
@@ -116,6 +117,7 @@ export interface CanvasGenerationHistoryItem {
   model: string;
   prompt: string;
   aspectRatio: CanvasGenerationConfig['aspectRatio'];
+  imageSize?: ImageGenerationSize;
   createdAt: string;
   status: 'success' | 'error';
   error?: string;

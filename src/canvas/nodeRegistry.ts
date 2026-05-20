@@ -243,7 +243,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     model,
     aspectRatio: config.aspectRatio,
     count: config.count,
-    imageSize: '2K',
+    imageSize: config.imageSize ?? '2K',
     referenceImages,
   });
   const endedAt = new Date().toISOString();
@@ -294,6 +294,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     model,
     prompt,
     aspectRatio: config.aspectRatio,
+    imageSize: config.imageSize ?? '2K',
     createdAt: asset.createdAt,
     status: 'success' as const,
   }));

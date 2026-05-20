@@ -10,6 +10,8 @@ export type ProviderType =
 
 export type ConnectionStatus = 'idle' | 'loading' | 'success' | 'error';
 
+export type ImageGenerationSize = '1K' | '2K' | '4K';
+
 export interface ProviderConfig {
   id: string;
   profileName: string;
@@ -54,7 +56,7 @@ export interface GenerateImageInput {
   prompt: string;
   model?: string;
   aspectRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9';
-  imageSize?: '1K' | '2K' | '4K';
+  imageSize?: ImageGenerationSize;
   count?: number;
   referenceImages?: Array<{
     name?: string;
@@ -69,8 +71,12 @@ export interface GenerateImageResult {
   images?: Array<{
     dataUrl: string;
     mimeType: string;
+    width?: number;
+    height?: number;
   }>;
   mimeType?: string;
+  width?: number;
+  height?: number;
   text?: string;
   error?: string;
   raw?: unknown;

@@ -202,6 +202,7 @@ function createDefaultGenerationConfig(providerId = defaultImageProviders[0].id)
     providerId,
     model: provider.model,
     aspectRatio: '16:9',
+    imageSize: '2K',
     count: 1,
     strength: 85,
   };
@@ -213,6 +214,7 @@ function createDefaultTextGenerationConfig(providerId = 'openai-main'): CanvasGe
     providerId,
     model: 'gpt-5.2',
     aspectRatio: '16:9',
+    imageSize: '2K',
     count: 1,
     strength: 85,
   };
@@ -401,11 +403,16 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const canvasNodes = Array.isArray(nodes) ? nodes : fallback;
   const normalized = canvasNodes.map((node) => {
     const type = normalizeCanvasNodeType(node.type);
-    const generationConfig = node.generationConfig && !defaultImageProviderIds.has(node.generationConfig.providerId)
+    const generationConfig = node.generationConfig
       ? {
         ...node.generationConfig,
-        providerId: defaultImageProvider.id,
-        model: defaultImageProvider.model,
+        imageSize: node.generationConfig.imageSize ?? '2K',
+        ...(!defaultImageProviderIds.has(node.generationConfig.providerId)
+          ? {
+            providerId: defaultImageProvider.id,
+            model: defaultImageProvider.model,
+          }
+          : {}),
       }
       : node.generationConfig;
 

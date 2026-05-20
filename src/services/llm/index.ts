@@ -23,6 +23,7 @@ export type {
   ConnectionStatus,
   GenerateImageInput,
   GenerateImageResult,
+  ImageGenerationSize,
   LLMMessage,
   ProviderConfig,
   ProviderType,

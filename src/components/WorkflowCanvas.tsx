@@ -22,6 +22,7 @@
   MessageSquare,
   Minus,
   Plus,
+  Scissors,
   Send,
   Settings2,
   Images,
@@ -43,7 +44,7 @@ import { canConnectPorts, getPortDefinition, PORTS } from '../canvas/nodeRegistr
 import { runCanvasNode } from '../canvas/execution/canvasRunner';
 import { testImageProvider } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
-import type { LLMMessage, ProviderType } from '../services/llm';
+import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
 import { usePointerGlow } from '../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
 import { createWorkflowId, useWorkflowStore } from '../store/workflowStore';
@@ -69,8 +70,11 @@ import {
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 
-const MIN_ZOOM = 0.45;
+const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.8;
+const WHEEL_ZOOM_INTENSITY = 0.0018;
+const MAX_WHEEL_DELTA = 120;
+const BUTTON_ZOOM_FACTOR = 1.12;
 const MINIMAP_MIN_WIDTH = 3200;
 const MINIMAP_MIN_HEIGHT = 2200;
 const MINIMAP_PADDING = 420;
@@ -96,6 +100,7 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
 };
 
 const aspectRatios = ['1:1', '2:3', '3:2', '4:5', '5:4', '9:16', '16:9'] as const;
+const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const providerTypes = Object.keys(PROVIDER_META) as ProviderType[];
 
 const imageModelLabels: Record<string, string> = {
@@ -135,6 +140,7 @@ function createTextGenerationConfig(
     providerId,
     model,
     aspectRatio: '16:9',
+    imageSize: '2K',
     count: 1,
     strength: 85,
   };
@@ -313,9 +319,10 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function screenToWorld(point: CanvasPoint, viewport: { x: number; y: number; zoom: number }) {
+  const zoom = Math.max(viewport.zoom, MIN_ZOOM);
   return {
-    x: Math.round((point.x - viewport.x) / viewport.zoom),
-    y: Math.round((point.y - viewport.y) / viewport.zoom),
+    x: Math.round((point.x - viewport.x) / zoom),
+    y: Math.round((point.y - viewport.y) / zoom),
   };
 }
 
@@ -323,8 +330,21 @@ function normalizeViewport(viewport: CanvasViewport): CanvasViewport {
   return {
     x: Math.round(viewport.x),
     y: Math.round(viewport.y),
-    zoom: Number(clamp(viewport.zoom, MIN_ZOOM, MAX_ZOOM).toFixed(2)),
+    zoom: Number(clamp(viewport.zoom, MIN_ZOOM, MAX_ZOOM).toFixed(3)),
   };
+}
+
+function sameViewport(a: CanvasViewport, b: CanvasViewport) {
+  return a.x === b.x && a.y === b.y && a.zoom === b.zoom;
+}
+
+function normalizeWheelDelta(event: WheelEvent<HTMLDivElement>) {
+  const modeScale = event.deltaMode === 1
+    ? 16
+    : event.deltaMode === 2
+      ? window.innerHeight
+      : 1;
+  return clamp(event.deltaY * modeScale, -MAX_WHEEL_DELTA, MAX_WHEEL_DELTA);
 }
 
 function viewportZoomedAroundPoint(
@@ -332,9 +352,10 @@ function viewportZoomedAroundPoint(
   nextZoom: number,
   screenPoint: CanvasPoint,
 ) {
-  const zoom = Number(clamp(nextZoom, MIN_ZOOM, MAX_ZOOM).toFixed(2));
-  const worldX = (screenPoint.x - viewport.x) / viewport.zoom;
-  const worldY = (screenPoint.y - viewport.y) / viewport.zoom;
+  const zoom = Number(clamp(nextZoom, MIN_ZOOM, MAX_ZOOM).toFixed(3));
+  const currentZoom = Math.max(viewport.zoom, MIN_ZOOM);
+  const worldX = (screenPoint.x - viewport.x) / currentZoom;
+  const worldY = (screenPoint.y - viewport.y) / currentZoom;
 
   return normalizeViewport({
     x: Math.round(screenPoint.x - worldX * zoom),
@@ -461,6 +482,16 @@ function assetIdsForNode(node?: CanvasNodeData) {
     ...(node.outputAssetIds ?? []),
     ...(node.generationHistory ?? []).map((item) => item.assetId),
   ];
+}
+
+function previewAssetIdsForNode(node?: CanvasNodeData) {
+  if (!node) {
+    return [];
+  }
+  return Array.from(new Set([
+    node.assetId,
+    ...(node.outputAssetIds ?? []),
+  ].filter(Boolean) as string[]));
 }
 
 function stopNodeInput(event: PointerEvent<HTMLElement>) {
@@ -607,6 +638,24 @@ function minimapBoundsForCanvas(
   };
 }
 
+function minimapViewportStyle(bounds: MinimapBounds): CSSProperties {
+  const left = ((bounds.viewportLeft - bounds.left) / bounds.width) * 100;
+  const top = ((bounds.viewportTop - bounds.top) / bounds.height) * 100;
+  const right = left + (bounds.viewportWidth / bounds.width) * 100;
+  const bottom = top + (bounds.viewportHeight / bounds.height) * 100;
+  const clippedLeft = clamp(left, 0, 100);
+  const clippedTop = clamp(top, 0, 100);
+  const clippedRight = clamp(right, 0, 100);
+  const clippedBottom = clamp(bottom, 0, 100);
+
+  return {
+    left: `${clippedLeft}%`,
+    top: `${clippedTop}%`,
+    width: `${Math.max(0, clippedRight - clippedLeft)}%`,
+    height: `${Math.max(0, clippedBottom - clippedTop)}%`,
+  };
+}
+
 function boundsForDraggedNodes(
   origins: Array<{ id: string; x: number; y: number }>,
   nodes: CanvasNodeData[],
@@ -723,7 +772,15 @@ function MenuItem({ children, icon, onClick }: { children: ReactNode; icon: Reac
   );
 }
 
-function CanvasAssetPreview({ assetId, alt }: { assetId?: string; alt: string }) {
+function CanvasAssetPreview({
+  assetId,
+  alt,
+  onOpen,
+}: {
+  assetId?: string;
+  alt: string;
+  onOpen?: (assetId: string, title: string) => void;
+}) {
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
 
   useEffect(() => {
@@ -752,7 +809,35 @@ function CanvasAssetPreview({ assetId, alt }: { assetId?: string; alt: string })
     );
   }
 
-  return <img className="free-image" src={asset.dataUrl} alt={alt} draggable={false} />;
+  function openPreview() {
+    if (onOpen && asset) {
+      onOpen(asset.id, alt);
+    }
+  }
+
+  return (
+    <img
+      className={`free-image ${onOpen ? 'is-zoomable' : ''}`.trim()}
+      src={asset.dataUrl}
+      alt={alt}
+      draggable={false}
+      title={onOpen ? '双击放大预览' : undefined}
+      onClick={(event) => {
+        if (!onOpen || event.detail < 2) {
+          return;
+        }
+        event.stopPropagation();
+        openPreview();
+      }}
+      onDoubleClick={(event) => {
+        if (!onOpen) {
+          return;
+        }
+        event.stopPropagation();
+        openPreview();
+      }}
+    />
+  );
 }
 
 function ResultImagePreview({
@@ -802,6 +887,17 @@ function ImagePreviewModal({
   onClose: () => void;
   onDownload: (assetId: string, title: string) => void;
 }) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
     <div
       className="image-preview-modal"
@@ -834,7 +930,13 @@ function ImagePreviewModal({
   );
 }
 
-function GeneratedStrip({ assetIds }: { assetIds?: string[] }) {
+function GeneratedStrip({
+  assetIds,
+  onOpen,
+}: {
+  assetIds?: string[];
+  onOpen: (assetId: string, title: string) => void;
+}) {
   if (!assetIds?.length) {
     return null;
   }
@@ -842,8 +944,41 @@ function GeneratedStrip({ assetIds }: { assetIds?: string[] }) {
   return (
     <div className="generated-strip">
       {assetIds.map((assetId) => (
-        <CanvasAssetPreview key={assetId} assetId={assetId} alt="生成图片" />
+        <CanvasAssetPreview key={assetId} assetId={assetId} alt="生成图片" onOpen={onOpen} />
       ))}
+    </div>
+  );
+}
+
+function GeneratorReferencePreview({
+  assetIds,
+  onOpen,
+}: {
+  assetIds?: string[];
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  const uniqueAssetIds = Array.from(new Set(assetIds ?? []));
+  const visibleAssetIds = uniqueAssetIds.slice(0, 4);
+  const hiddenCount = Math.max(0, uniqueAssetIds.length - visibleAssetIds.length);
+
+  if (!visibleAssetIds.length) {
+    return (
+      <div className="generator-thumb generator-thumb--empty" title="连接图片节点后会在这里显示参考图预览">
+        <ImageIcon size={18} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="generator-thumb generator-thumb--references" title={`${uniqueAssetIds.length} 张已连接参考图`}>
+      <div className={`generator-reference-grid generator-reference-grid--${visibleAssetIds.length}`}>
+        {visibleAssetIds.map((assetId) => (
+          <span className="generator-reference-thumb" key={assetId}>
+            <CanvasAssetPreview assetId={assetId} alt="连接参考图" onOpen={onOpen} />
+          </span>
+        ))}
+      </div>
+      {hiddenCount ? <span className="generator-reference-more">+{hiddenCount}</span> : null}
     </div>
   );
 }
@@ -942,6 +1077,7 @@ function GenerationHistoryPanel({
   onSetOutput,
   onCreateNode,
   onDeleteItem,
+  onOpenImagePreview,
 }: {
   node: CanvasNodeData;
   expanded: boolean;
@@ -949,6 +1085,7 @@ function GenerationHistoryPanel({
   onSetOutput: (item: CanvasGenerationHistoryItem) => void;
   onCreateNode: (item: CanvasGenerationHistoryItem) => void;
   onDeleteItem: (item: CanvasGenerationHistoryItem) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
 }) {
   const history = node.generationHistory ?? [];
   if (!history.length) {
@@ -971,20 +1108,20 @@ function GenerationHistoryPanel({
   return (
     <section className={`generation-history-panel ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="generation-history-summary" type="button" onClick={onToggle}>
-        <div className="history-stack-preview" aria-hidden="true">
+        <div className="history-stack-preview" onClick={(event) => event.stopPropagation()}>
           {stack.map((item, index) => (
             <span
               key={item.id}
               className="history-stack-card"
               style={{ '--stack-index': index } as CSSProperties}
             >
-              <CanvasAssetPreview assetId={item.assetId} alt="历史图片" />
+              <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
             </span>
           ))}
         </div>
         <div className="history-summary-copy">
           <strong>生成历史</strong>
-          <span>{history.length} 张 / {latest.model}</span>
+          <span>{history.length} 张 / {latest.model} / {latest.imageSize ?? '2K'}</span>
           <small>{formatHistoryTime(latest.createdAt)}</small>
         </div>
         <span className="history-toggle-text">{expanded ? '收起' : '展开'}</span>
@@ -995,11 +1132,11 @@ function GenerationHistoryPanel({
           {history.map((item) => (
             <article className="generation-history-item" key={item.id}>
               <div className="generation-history-thumb">
-                <CanvasAssetPreview assetId={item.assetId} alt="历史图片" />
+                <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
               </div>
               <div className="generation-history-meta">
                 <strong>{item.model}</strong>
-                <span>{item.providerLabel} / {item.aspectRatio}</span>
+                <span>{item.providerLabel} / {item.aspectRatio} / {item.imageSize ?? '2K'}</span>
                 <small>{formatHistoryTime(item.createdAt)}</small>
               </div>
               <div className="generation-history-actions">
@@ -1462,6 +1599,7 @@ interface CanvasNodeProps {
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
+  referenceAssetIds?: string[];
 }
 
 function CanvasNode({
@@ -1479,6 +1617,7 @@ function CanvasNode({
   onConnectStart,
   isConnectTarget,
   inputSummary,
+  referenceAssetIds,
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1505,8 +1644,10 @@ function CanvasNode({
   const selectedModel = config?.model || selectedProvider?.model || '';
   const selectedTextModel = textConfig.model || selectedTextProvider?.model || '';
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
+  const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
   const selectedAspectRatioIcon = aspectRatioIconMeta(selectedAspectRatio);
   const creditEstimate = config ? estimateImageCredits(config) : 0;
+  const showImageSizeSelect = config?.mode === 'image' && selectedProvider?.type === 'gemini';
   const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
   const generateTitle = config?.mode === 'text'
     ? !selectedTextProvider?.baseUrl.trim()
@@ -1726,12 +1867,33 @@ function CanvasNode({
       ) : null}
 
       <div className="free-node-title">
-        {meta.icon}
-        <input value={node.title} onPointerDown={stopNodeInput} onChange={(event) => onPatch(node.id, { title: event.target.value })} />
-        <span
-          className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`}
-          title={`节点状态：${canvasStatusLabel(node.status)}`}
-        />
+        <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
+          {meta.icon}
+          <input
+            className="node-title-input"
+            value={node.title}
+            aria-label="节点名称"
+            onPointerDown={stopNodeInput}
+            onChange={(event) => onPatch(node.id, { title: event.target.value })}
+          />
+          <span
+            className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`}
+            title={`节点状态：${canvasStatusLabel(node.status)}`}
+          />
+        </label>
+        {isInlineTextNode ? (
+          <div className="text-node-actions text-node-actions--title">
+            <button type="button" title="复制文本" onPointerDown={stopNodeInput} onClick={() => void copyNodeText()}>
+              <Clipboard size={13} /> 复制
+            </button>
+            <button type="button" title="编辑文本" onPointerDown={stopNodeInput} onClick={focusNodeText}>
+              <Pencil size={13} /> 编辑
+            </button>
+            <button type="button" title="下载文本" onPointerDown={stopNodeInput} onClick={downloadNodeText}>
+              <Download size={13} /> 下载
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {isResult ? (
@@ -1748,7 +1910,7 @@ function CanvasNode({
 
       {isGenerator && config ? (
         <>
-          <div className="generator-thumb"><ImageIcon size={18} /></div>
+          <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
           <div className="generator-input-summary">
             <Link2 size={14} />
             <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
@@ -1825,6 +1987,22 @@ function CanvasNode({
                     ))}
                   </select>
                 </label>
+                {showImageSizeSelect ? (
+                  <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
+                    <Maximize2 size={14} />
+                    <span className="generator-select-value">{selectedImageSize}</span>
+                    <select
+                      value={selectedImageSize}
+                      aria-label="图片分辨率"
+                      onPointerDown={stopNodeInput}
+                      onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize })}
+                    >
+                      {imageSizes.map((size) => (
+                        <option key={size} value={size}>{size}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张`}>
                   <Images size={14} />
                   <span className="generator-select-value">x{config.count}</span>
@@ -1854,25 +2032,12 @@ function CanvasNode({
           {config.mode === 'text' && node.textOutput ? (
             <div className="generator-text-output">{node.textOutput}</div>
           ) : null}
-          <GeneratedStrip assetIds={node.outputAssetIds} />
+          <GeneratedStrip assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
         </>
       ) : null}
 
       {!isResult && !isGenerator ? (
         <>
-          {(node.type === 'text' || node.type === 'prompt') ? (
-            <div className="text-node-actions">
-              <button type="button" onPointerDown={stopNodeInput} onClick={() => void copyNodeText()}>
-                <Clipboard size={13} /> 复制
-              </button>
-              <button type="button" onPointerDown={stopNodeInput} onClick={focusNodeText}>
-                <Pencil size={13} /> 编辑
-              </button>
-              <button type="button" onPointerDown={stopNodeInput} onClick={downloadNodeText}>
-                <Download size={13} /> 下载
-              </button>
-            </div>
-          ) : null}
           <textarea
             ref={textAreaRef}
             value={node.prompt ?? ''}
@@ -1931,11 +2096,13 @@ export function WorkflowCanvas() {
   const dragPointRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const interactionCommitTimerRef = useRef<number | null>(null);
   const dragPreviewPositionsRef = useRef<Map<string, CanvasPoint> | null>(null);
+  const edgeCutHideTimerRef = useRef<number | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
+  const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
   const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
   const [connectionDraft, setConnectionDraft] = useState<Extract<DragState, { kind: 'connect' }> | null>(null);
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
@@ -1992,12 +2159,29 @@ export function WorkflowCanvas() {
     [displayNodes],
   );
 
+  const inputReferenceAssetIdsByNodeId = useMemo(() => {
+    const references = new Map<string, string[]>();
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.generatorReferencesIn) {
+        return;
+      }
+      const source = nodeById.get(edge.fromNodeId);
+      const assetIds = previewAssetIdsForNode(source);
+      if (!assetIds.length) {
+        return;
+      }
+      const current = references.get(edge.toNodeId) ?? [];
+      references.set(edge.toNodeId, Array.from(new Set([...current, ...assetIds])));
+    });
+    return references;
+  }, [canvasEdges, nodeById]);
+
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
     canvasEdges.forEach((edge) => {
       const summary = summaries.get(edge.toNodeId) ?? { images: 0, texts: 0 };
       if (edge.toPortId === PORTS.generatorReferencesIn) {
-        summary.images += 1;
+        summary.images += Math.max(1, previewAssetIdsForNode(nodeById.get(edge.fromNodeId)).length);
       }
       if (edge.toPortId === PORTS.generatorPromptIn) {
         summary.texts += 1;
@@ -2005,7 +2189,7 @@ export function WorkflowCanvas() {
       summaries.set(edge.toNodeId, summary);
     });
     return summaries;
-  }, [canvasEdges]);
+  }, [canvasEdges, nodeById]);
 
   const selectedNodes = useMemo(
     () => displayNodes.filter((node) => selectedCanvasNodeIds.includes(node.id)),
@@ -2030,10 +2214,14 @@ export function WorkflowCanvas() {
 
   useEffect(() => {
     if (!dragRef.current) {
-      viewportRef.current = viewport;
-      setLiveViewport(viewport);
+      const normalizedViewport = normalizeViewport(viewport);
+      viewportRef.current = normalizedViewport;
+      setLiveViewport(normalizedViewport);
+      if (!sameViewport(normalizedViewport, viewport)) {
+        setViewport(normalizedViewport);
+      }
     }
-  }, [viewport]);
+  }, [setViewport, viewport]);
 
   useEffect(() => () => {
     if (dragFrameRef.current !== null) {
@@ -2041,6 +2229,9 @@ export function WorkflowCanvas() {
     }
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
+    }
+    if (edgeCutHideTimerRef.current !== null) {
+      window.clearTimeout(edgeCutHideTimerRef.current);
     }
   }, []);
 
@@ -2088,6 +2279,38 @@ export function WorkflowCanvas() {
       },
       activeViewport,
     );
+  }
+
+  function clearEdgeCutHideTimer() {
+    if (edgeCutHideTimerRef.current !== null) {
+      window.clearTimeout(edgeCutHideTimerRef.current);
+      edgeCutHideTimerRef.current = null;
+    }
+  }
+
+  function showEdgeCutAction(edgeId: string, event: MouseEvent<SVGPathElement>) {
+    clearEdgeCutHideTimer();
+    setEdgeCutAction({
+      edgeId,
+      world: clientToWorld(event.clientX, event.clientY, viewportRef.current),
+    });
+  }
+
+  function scheduleHideEdgeCutAction() {
+    clearEdgeCutHideTimer();
+    edgeCutHideTimerRef.current = window.setTimeout(() => {
+      edgeCutHideTimerRef.current = null;
+      setEdgeCutAction(null);
+    }, 160);
+  }
+
+  function cutCanvasEdge(edgeId: string) {
+    clearEdgeCutHideTimer();
+    deleteCanvasEdge(edgeId);
+    if (selectedCanvasEdgeIdRef.current === edgeId) {
+      selectCanvasEdge(undefined);
+    }
+    setEdgeCutAction(null);
   }
 
   function beginInteraction() {
@@ -2181,9 +2404,9 @@ export function WorkflowCanvas() {
     );
   }
 
-  function zoomViewportFromCenter(delta: number) {
+  function zoomViewportFromCenter(factor: number) {
     const canvasSize = getCanvasSize();
-    zoomViewportAtScreenPoint(viewportRef.current.zoom + delta, {
+    zoomViewportAtScreenPoint(viewportRef.current.zoom * factor, {
       x: Math.round(canvasSize.width / 2),
       y: Math.round(canvasSize.height / 2),
     });
@@ -2283,6 +2506,7 @@ export function WorkflowCanvas() {
         providerId: imageProviders[0]?.id ?? 'openai-image',
         model: imageProviders[0]?.model ?? 'gpt-image-2',
         aspectRatio: '16:9',
+        imageSize: '2K',
         count: 1,
         strength: 85,
       },
@@ -2674,7 +2898,7 @@ export function WorkflowCanvas() {
     }
     event.preventDefault();
     const screenPoint = toCanvasScreen(event.clientX, event.clientY);
-    const nextZoom = viewportRef.current.zoom - event.deltaY * 0.001;
+    const nextZoom = viewportRef.current.zoom * Math.exp(-normalizeWheelDelta(event) * WHEEL_ZOOM_INTENSITY);
     zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false });
     beginInteraction();
     scheduleInteractionCommit();
@@ -2892,24 +3116,36 @@ export function WorkflowCanvas() {
                 return null;
               }
               const runningEdge = isNodeRunning(from.status) || isNodeRunning(to.status);
+              const pathD = edgePath(nodeHandlePoint(from, edge.fromHandle), nodeHandlePoint(to, edge.toHandle));
+              const edgeHovered = edgeCutAction?.edgeId === edge.id;
               return (
-                <path
-                  key={edge.id}
-                  data-edge-id={edge.id}
-                  className={[
-                    'canvas-edge',
-                    'connection-path',
-                    selectedCanvasEdgeId === edge.id ? 'is-selected active' : '',
-                    runningEdge ? 'is-running active' : '',
-                    `canvas-edge--${edge.type}`,
-                  ].filter(Boolean).join(' ')}
-                  d={edgePath(nodeHandlePoint(from, edge.fromHandle), nodeHandlePoint(to, edge.toHandle))}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    selectCanvasEdge(edge.id);
-                  }}
-                  onContextMenu={openContextMenu}
-                />
+                <g key={edge.id}>
+                  <path
+                    data-edge-id={edge.id}
+                    className={[
+                      'canvas-edge',
+                      'connection-path',
+                      selectedCanvasEdgeId === edge.id ? 'is-selected active' : '',
+                      edgeHovered ? 'is-edge-hovered' : '',
+                      runningEdge ? 'is-running active' : '',
+                      `canvas-edge--${edge.type}`,
+                    ].filter(Boolean).join(' ')}
+                    d={pathD}
+                  />
+                  <path
+                    data-edge-id={edge.id}
+                    className="canvas-edge-hit-path"
+                    d={pathD}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      selectCanvasEdge(edge.id);
+                    }}
+                    onMouseEnter={(event) => showEdgeCutAction(edge.id, event)}
+                    onMouseMove={(event) => showEdgeCutAction(edge.id, event)}
+                    onMouseLeave={scheduleHideEdgeCutAction}
+                    onContextMenu={openContextMenu}
+                  />
+                </g>
               );
             })}
             {connectionDraft ? (
@@ -2922,6 +3158,29 @@ export function WorkflowCanvas() {
               />
             ) : null}
           </svg>
+
+          {edgeCutAction ? (
+            <button
+              className="edge-cut-button"
+              type="button"
+              title="断开连接"
+              style={{
+                left: edgeCutAction.world.x,
+                top: edgeCutAction.world.y,
+              }}
+              onPointerEnter={clearEdgeCutHideTimer}
+              onPointerLeave={scheduleHideEdgeCutAction}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                cutCanvasEdge(edgeCutAction.edgeId);
+              }}
+            >
+              <Scissors size={16} />
+            </button>
+          ) : null}
 
           {displayNodes.map((node) => (
             <div
@@ -2937,6 +3196,7 @@ export function WorkflowCanvas() {
                 selected={selectedCanvasNodeIds.includes(node.id)}
                 isConnectTarget={Boolean(connectionDraft && isModelCallNode(node) && node.id !== connectionDraft.fromNodeId)}
                 inputSummary={isModelCallNode(node) ? inputSummaryByNodeId.get(node.id) : undefined}
+                referenceAssetIds={isModelCallNode(node) ? inputReferenceAssetIdsByNodeId.get(node.id) : undefined}
                 onPointerDown={stableStartNodeDrag}
                 onSelect={stableHandleNodeSelect}
                 onDelete={stableNodeDelete}
@@ -2973,11 +3233,11 @@ export function WorkflowCanvas() {
         ) : null}
 
         <GlassPanel className="canvas-float canvas-zoom">
-          <GlassButton className="icon-button" title="缩小" onClick={() => zoomViewportFromCenter(-0.1)}>
+          <GlassButton className="icon-button" title="缩小" onClick={() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR)}>
             <Minus size={16} />
           </GlassButton>
           <span>{Math.round(liveViewport.zoom * 100)}%</span>
-          <GlassButton className="icon-button" title="放大" onClick={() => zoomViewportFromCenter(0.1)}>
+          <GlassButton className="icon-button" title="放大" onClick={() => zoomViewportFromCenter(BUTTON_ZOOM_FACTOR)}>
             <Plus size={16} />
           </GlassButton>
           <GlassButton onClick={resetViewport}>适应视图</GlassButton>
@@ -3106,6 +3366,7 @@ export function WorkflowCanvas() {
                   onSetOutput={(item) => setHistoryItemAsOutput(selectedNode, item)}
                   onCreateNode={(item) => createNodeFromHistoryItem(selectedNode, item)}
                   onDeleteItem={(item) => void deleteHistoryItem(selectedNode, item)}
+                  onOpenImagePreview={stableOpenImagePreview}
                 />
               ) : null}
               {selectedNode.error ? (
@@ -3149,12 +3410,7 @@ export function WorkflowCanvas() {
               ))}
               <span
                 className="canvas-minimap-viewport"
-                style={{
-                  left: `${((minimapBounds.viewportLeft - minimapBounds.left) / minimapBounds.width) * 100}%`,
-                  top: `${((minimapBounds.viewportTop - minimapBounds.top) / minimapBounds.height) * 100}%`,
-                  width: `${Math.min(100, (minimapBounds.viewportWidth / minimapBounds.width) * 100)}%`,
-                  height: `${Math.min(100, (minimapBounds.viewportHeight / minimapBounds.height) * 100)}%`,
-                }}
+                style={minimapViewportStyle(minimapBounds)}
               />
             </div>
           </GlassPanel>
@@ -3231,7 +3487,7 @@ export function WorkflowCanvas() {
           </GlassPanel>
         ) : null}
 
-        <GlassPanel className={`canvas-log-drawer ${logsOpen ? 'is-open' : ''}`}>
+        <GlassPanel className={`canvas-log-drawer ${logsOpen ? 'is-open' : ''} ${canvasPrefs.showMinimap ? 'has-minimap' : ''}`}>
           <div className="canvas-log-header">
             <strong>运行日志</strong>
             <div>
