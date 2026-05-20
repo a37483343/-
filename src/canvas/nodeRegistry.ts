@@ -1,4 +1,5 @@
 import { generateImage } from '../services/imageGeneration';
+import { callLLM } from '../services/llm';
 import type {
   CanvasEdgeData,
   CanvasNodeData,
@@ -17,6 +18,8 @@ export const PORTS = {
   generatorPromptIn: 'prompt',
   generatorReferencesIn: 'references',
   generatorImagesOut: 'generatedImages',
+  generatorTextOut: 'generatedText',
+  textIn: 'sourceText',
 } as const;
 
 function createCanvasRuntimeId(prefix: string) {
@@ -26,25 +29,26 @@ function createCanvasRuntimeId(prefix: string) {
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   prompt: {
     type: 'prompt',
-    title: 'Prompt 节点',
+    title: 'Prompt node',
     ports: [
       { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
     ],
   },
   'model-call': {
     type: 'model-call',
-    title: '模型调用节点',
+    title: 'Model call node',
     executable: true,
     ports: [
       { id: PORTS.generatorPromptIn, name: 'Prompt', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.generatorReferencesIn, name: 'References', type: 'image', direction: 'input', multiple: true },
       { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
+      { id: PORTS.generatorTextOut, name: 'Generated text', type: 'text', direction: 'output' },
     ],
-    executor: runImageGenerator,
+    executor: runGenerator,
   },
   result: {
     type: 'result',
-    title: '结果节点',
+    title: 'Result node',
     ports: [
       { id: PORTS.imageIn, name: 'Source', type: 'image', direction: 'input' },
       { id: PORTS.imageOut, name: 'Image', type: 'image', direction: 'output' },
@@ -52,7 +56,7 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   },
   'text-organize': {
     type: 'text-organize',
-    title: '文本整理节点',
+    title: 'Text organize node',
     ports: [
       { id: 'input', name: 'Input', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
@@ -60,7 +64,7 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   },
   'media-prompt': {
     type: 'media-prompt',
-    title: '图片/视频提示词节点',
+    title: 'Media prompt node',
     ports: [
       { id: 'input', name: 'Input', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.textOut, name: 'Prompt', type: 'text', direction: 'output' },
@@ -68,19 +72,20 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   },
   api: {
     type: 'api',
-    title: 'API 设置',
+    title: 'API settings',
     ports: [],
   },
   text: {
     type: 'text',
-    title: '文本',
+    title: 'Text',
     ports: [
+      { id: PORTS.textIn, name: 'Source', type: 'text', direction: 'input' },
       { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
     ],
   },
   image: {
     type: 'image',
-    title: '图片',
+    title: 'Image',
     ports: [
       { id: PORTS.imageIn, name: 'Source', type: 'image', direction: 'input' },
       { id: PORTS.imageOut, name: 'Image', type: 'image', direction: 'output' },
@@ -88,14 +93,14 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   },
   video: {
     type: 'video',
-    title: '视频',
+    title: 'Video',
     ports: [
       { id: 'video', name: 'Video', type: 'video', direction: 'output' },
     ],
   },
   audio: {
     type: 'audio',
-    title: '音频',
+    title: 'Audio',
     ports: [
       { id: 'audio', name: 'Audio', type: 'audio', direction: 'output' },
     ],
@@ -110,14 +115,15 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   },
   generator: {
     type: 'generator',
-    title: '图片生成',
+    title: 'Generator',
     executable: true,
     ports: [
       { id: PORTS.generatorPromptIn, name: 'Prompt', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.generatorReferencesIn, name: 'References', type: 'image', direction: 'input', multiple: true },
       { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
+      { id: PORTS.generatorTextOut, name: 'Generated text', type: 'text', direction: 'output' },
     ],
-    executor: runImageGenerator,
+    executor: runGenerator,
   },
 };
 
@@ -151,6 +157,9 @@ export function inferEdgePorts(edge: Pick<CanvasEdgeData, 'type'>, fromNode?: Ca
   }
   if (edge.type === 'result') {
     return { fromPortId: PORTS.generatorImagesOut, toPortId: PORTS.imageIn };
+  }
+  if (edge.type === 'text-result') {
+    return { fromPortId: PORTS.generatorTextOut, toPortId: PORTS.textIn };
   }
 
   return {
@@ -197,14 +206,14 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
 async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
   const config = node.generationConfig;
   if (!config || config.mode !== 'image') {
-    return { ok: false, error: '本轮只支持图片生成。' };
+    return { ok: false, error: 'This runner only supports image generation mode.' };
   }
 
   const provider = context.imageProviders.find((item) => item.id === config.providerId);
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
     return {
       ok: false,
-      error: '请先在 API 设置节点中填写图片生成 API 的 Base URL 和 API Key。',
+      error: 'Please configure image API Base URL and API Key first.',
     };
   }
 
@@ -212,25 +221,26 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   if (!prompt.trim()) {
     return {
       ok: false,
-      error: '请在生成节点或连接的文本/图片节点里填写描述。',
+      error: 'Please enter a prompt on the generator node or connected input nodes.',
     };
   }
 
+  const model = config.model || provider.model;
   const startedAt = new Date().toISOString();
   context.updateNode(node.id, { status: 'running', error: undefined });
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName: provider.label,
-    model: config.model || provider.model,
+    model,
     status: 'started',
-    message: `开始生成：${node.title}`,
+    message: `Starting image generation: ${node.title}`,
     startedAt,
   });
 
   const result = await generateImage(provider, {
     prompt,
-    model: config.model || provider.model,
+    model,
     aspectRatio: config.aspectRatio,
     count: config.count,
     imageSize: '2K',
@@ -243,15 +253,15 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
       providerName: provider.label,
-      model: config.model || provider.model,
+      model,
       status: 'failed',
-      message: '画布图片生成失败',
+      message: 'Image generation failed',
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
       error: result.error,
     });
-    return { ok: false, error: result.error ?? '图片生成失败' };
+    return { ok: false, error: result.error ?? 'Image generation failed' };
   }
 
   const images = result.images?.length
@@ -261,19 +271,31 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       : [];
 
   if (!images.length) {
-    return { ok: false, error: '图片生成接口没有返回图片。' };
+    return { ok: false, error: 'The image generation API did not return any images.' };
   }
 
   const assets = await Promise.all(images.map(async (image, index) => {
+    const createdAt = new Date().toISOString();
     const asset = {
       id: createAssetId('generated'),
       name: `generated-${index + 1}.png`,
       mimeType: image.mimeType,
       dataUrl: image.dataUrl,
-      createdAt: new Date().toISOString(),
+      createdAt,
     };
     await saveImageAsset(asset);
     return asset;
+  }));
+
+  const historyItems = assets.map((asset) => ({
+    id: createCanvasRuntimeId('history'),
+    assetId: asset.id,
+    providerLabel: provider.label,
+    model,
+    prompt,
+    aspectRatio: config.aspectRatio,
+    createdAt: asset.createdAt,
+    status: 'success' as const,
   }));
 
   const resultNodes = assets.map((asset, index) => {
@@ -281,8 +303,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       x: node.position.x + node.size.width + 96,
       y: node.position.y + index * 455,
     }, {
-      title: assets.length > 1 ? `生成图片 ${index + 1}` : '生成图片',
-      prompt: `来源：${node.title}\n\n${prompt}`,
+      title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
+      prompt: `Source: ${node.title}\n\n${prompt}`,
       assetId: asset.id,
       size: { width: 560, height: 420 },
     });
@@ -302,9 +324,9 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName: provider.label,
-    model: config.model || provider.model,
+    model,
     status: 'success',
-    message: `画布图片生成完成，共 ${assets.length} 张，已创建 ${resultNodes.length} 个图片节点`,
+    message: `Image generation completed: ${assets.length} image(s), created ${resultNodes.length} result node(s).`,
     startedAt,
     endedAt,
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -312,7 +334,127 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
 
   return {
     ok: true,
-    outputs: { imageAssetIds: assets.map((asset) => asset.id) },
+    outputs: {
+      imageAssetIds: assets.map((asset) => asset.id),
+      generationHistory: historyItems,
+    },
     createdNodeIds: resultNodes.map((item) => item.id),
   };
+}
+
+async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
+  const config = node.generationConfig;
+  if (!config || config.mode !== 'text') {
+    return { ok: false, error: 'This runner only supports text generation mode.' };
+  }
+
+  const provider = context.textProviders.find((item) => item.id === config.providerId) ??
+    context.textProviders.find((item) => item.model === config.model) ??
+    context.textProviders[0];
+  if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
+    return {
+      ok: false,
+      error: 'Please configure text model Base URL and API Key first.',
+    };
+  }
+
+  const { prompt } = await collectGeneratorInputs(node, context);
+  if (!prompt.trim()) {
+    return {
+      ok: false,
+      error: 'Please enter a text generation prompt on the generator node or connected text nodes.',
+    };
+  }
+
+  const model = config.model || provider.model;
+  const startedAt = new Date().toISOString();
+  context.updateNode(node.id, { status: 'running', error: undefined });
+  context.addLog({
+    id: createCanvasRuntimeId('log'),
+    nodeId: 'output',
+    providerName: provider.profileName,
+    model,
+    status: 'started',
+    message: `Starting text generation: ${node.title}`,
+    startedAt,
+  });
+
+  const result = await callLLM({
+    provider: provider.providerType,
+    baseUrl: provider.baseUrl,
+    apiKey: provider.apiKey,
+    model,
+    messages: [
+      { role: 'system', content: 'You are a concise, reliable text generation assistant.' },
+      { role: 'user', content: prompt },
+    ],
+    temperature: 0.35,
+    maxTokens: 2048,
+    timeoutMs: 60000,
+  });
+  const endedAt = new Date().toISOString();
+
+  if (!result.ok || !result.content?.trim()) {
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName: provider.profileName,
+      model,
+      status: 'failed',
+      message: 'Text generation failed',
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      error: result.error,
+    });
+    return { ok: false, error: result.error ?? 'Text generation failed' };
+  }
+
+  const content = result.content.trim();
+  const textNode = context.addNode('text', {
+    x: node.position.x + node.size.width + 96,
+    y: node.position.y,
+  }, {
+    title: 'Generated text',
+    prompt: content,
+    textOutput: content,
+    size: { width: 560, height: 360 },
+  });
+  context.addEdge({
+    fromNodeId: node.id,
+    fromHandle: 'right',
+    fromPortId: PORTS.generatorTextOut,
+    toNodeId: textNode.id,
+    toHandle: 'left',
+    toPortId: PORTS.textIn,
+    type: 'text-result',
+  });
+
+  context.addLog({
+    id: createCanvasRuntimeId('log'),
+    nodeId: 'output',
+    providerName: provider.profileName,
+    model,
+    status: 'success',
+    message: 'Text generation completed and a text node was created.',
+    startedAt,
+    endedAt,
+    durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+  });
+
+  return {
+    ok: true,
+    outputs: {
+      text: [content],
+      textOutput: content,
+    },
+    createdNodeIds: [textNode.id],
+  };
+}
+
+async function runGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
+  if (node.generationConfig?.mode === 'text') {
+    return runTextGenerator(node, context);
+  }
+  return runImageGenerator(node, context);
 }

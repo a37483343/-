@@ -25,13 +25,13 @@ export type CanvasNodeType =
 
 export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'generating' | 'failed';
 
-export type ImageProviderType = 'gemini';
+export type ImageProviderType = 'gemini' | 'openai';
 
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
 export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output';
 
-export type CanvasEdgeType = 'reference' | 'prompt' | 'result';
+export type CanvasEdgeType = 'reference' | 'prompt' | 'result' | 'text-result';
 
 export type CanvasPortType = 'text' | 'image' | 'video' | 'audio' | 'json';
 
@@ -109,6 +109,18 @@ export interface CanvasGenerationConfig {
   strength: number;
 }
 
+export interface CanvasGenerationHistoryItem {
+  id: string;
+  assetId: string;
+  providerLabel: string;
+  model: string;
+  prompt: string;
+  aspectRatio: CanvasGenerationConfig['aspectRatio'];
+  createdAt: string;
+  status: 'success' | 'error';
+  error?: string;
+}
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -117,8 +129,10 @@ export interface CanvasNodeData {
   size: CanvasSize;
   assetId?: string;
   prompt?: string;
+  textOutput?: string;
   generationConfig?: CanvasGenerationConfig;
   outputAssetIds?: string[];
+  generationHistory?: CanvasGenerationHistoryItem[];
   status: CanvasNodeStatus;
   error?: string;
   createdAt: string;
@@ -191,7 +205,9 @@ export interface RunLog {
 
 export interface CanvasRunOutputs {
   text?: string[];
+  textOutput?: string;
   imageAssetIds?: string[];
+  generationHistory?: CanvasGenerationHistoryItem[];
   videoAssetIds?: string[];
   audioAssetIds?: string[];
   json?: unknown[];
@@ -207,6 +223,7 @@ export interface CanvasRunResult {
 export interface CanvasRunContext {
   nodes: CanvasNodeData[];
   edges: CanvasEdgeData[];
+  textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
   updateNode: (id: string, patch: Partial<CanvasNodeData>) => void;
   addNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;

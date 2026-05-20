@@ -43,9 +43,9 @@ interface ChatMessage {
   tone?: 'normal' | 'error';
 }
 
-const quickLinkProviders: ProviderType[] = ['openai-compatible', 'deepseek', 'glm', 'gemini'];
+const quickLinkProviders: ProviderType[] = ['openai-compatible', 'deepseek', 'qwen', 'kimi', 'minimax', 'glm', 'gemini'];
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
-const IMAGE_MODEL_PATTERN = /(image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 
 function getTextModelWarning(model: string) {
   if (!IMAGE_MODEL_PATTERN.test(model)) {
@@ -86,6 +86,7 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
     const addLog = useWorkflowStore((state) => state.addLog);
     const imageProviders = useWorkflowStore((state) => state.imageProviders);
     const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
+    const setActiveImageProvider = useWorkflowStore((state) => state.setActiveImageProvider);
     const updateImageProvider = useWorkflowStore((state) => state.updateImageProvider);
     const providers = useApiStore((state) => state.providers);
     const activeProviderId = useApiStore((state) => state.activeProviderId);
@@ -347,6 +348,12 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
       });
     }
 
+    function officialUrlForProfile(provider: (typeof providers)[number]) {
+      return provider.providerType === 'custom'
+        ? provider.officialUrl.trim()
+        : PROVIDER_META[provider.providerType].officialUrl;
+    }
+
     function renderProviderLinks() {
       return (
         <div className="api-link-section">
@@ -367,6 +374,7 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
                   <span>
                     <strong>{meta.label}</strong>
                     <small>{meta.apiLabel}</small>
+                    <em>创建 API Key</em>
                   </span>
                   <ExternalLink size={16} />
                 </button>
@@ -475,14 +483,27 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
 
           <div className="profile-strip" aria-label="Text LLM API profiles">
             {providers.map((provider) => (
-              <button
+              <span
                 key={provider.id}
-                type="button"
-                className={provider.id === activeProvider.id ? 'tab-button is-active' : 'tab-button'}
-                onClick={() => setActiveProvider(provider.id)}
+                className={provider.id === activeProvider.id ? 'api-profile-pill is-active' : 'api-profile-pill'}
               >
-                {provider.profileName}
-              </button>
+                <button
+                  type="button"
+                  className="tab-button"
+                  onClick={() => setActiveProvider(provider.id)}
+                >
+                  {provider.profileName}
+                </button>
+                <button
+                  type="button"
+                  className="api-profile-link"
+                  disabled={!officialUrlForProfile(provider)}
+                  title={officialUrlForProfile(provider) ? `打开 ${provider.profileName} API Key 页面` : '当前 Provider 没有官网链接'}
+                  onClick={() => openExternal(officialUrlForProfile(provider))}
+                >
+                  <ExternalLink size={12} />
+                </button>
+              </span>
             ))}
           </div>
 
@@ -605,6 +626,18 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
             <SectionTitle eyebrow="Image API" title="图片生成 API" />
             <StatusLight status={imageProviderStatus} />
           </div>
+          <div className="field-stack">
+            <label htmlFor="imageProviderSelect">服务商</label>
+            <select
+              id="imageProviderSelect"
+              value={activeImageProvider.id}
+              onChange={(event) => setActiveImageProvider(event.target.value)}
+            >
+              {imageProviders.map((provider) => (
+                <option key={provider.id} value={provider.id}>{provider.label}</option>
+              ))}
+            </select>
+          </div>
           <p className="muted-text">
             这里仅供画布里的图片生成节点使用。Gemini 支持参考图输入。Base URL 需要填 API 端点，不要填官网首页。
           </p>
@@ -650,9 +683,15 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
             <input
               id="imageProviderModel"
               value={activeImageProvider.model}
+              list="imageProviderModels"
               onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
-              placeholder="gemini-3-pro-image-preview"
+              placeholder="gpt-image-2"
             />
+            <datalist id="imageProviderModels">
+              {activeImageProvider.modelList.map((model) => (
+                <option key={model} value={model} />
+              ))}
+            </datalist>
           </div>
           {imageProviderStatus === 'success' ? (
             <p className="success-text">图片 API 连接成功，测试图片已返回但不会保存到画布。</p>

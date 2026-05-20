@@ -1,7 +1,6 @@
 import { Clipboard, Download, Image, Images, RefreshCw } from 'lucide-react';
 import { forwardRef } from 'react';
-import { generateGeminiImage } from '../services/llm';
-import { useApiStore } from '../store/apiStore';
+import { generateImage } from '../services/imageGeneration';
 import { useToastStore } from '../store/toastStore';
 import { createWorkflowId, useWorkflowStore } from '../store/workflowStore';
 import type { RunLog, ShotRecord } from '../types';
@@ -10,7 +9,7 @@ interface OutputPanelProps {
   shots: ShotRecord[];
 }
 
-const IMAGE_MODEL = 'gemini-3-pro-image-preview';
+const IMAGE_MODEL = 'gpt-image-2';
 
 function downloadFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -72,27 +71,24 @@ export const OutputPanel = forwardRef<HTMLElement, OutputPanelProps>(function Ou
   ref,
 ) {
   const readyShots = shots.filter((shot) => shot.polishedPrompt);
-  const providers = useApiStore((state) => state.providers);
-  const activeProviderId = useApiStore((state) => state.activeProviderId);
+  const imageProviders = useWorkflowStore((state) => state.imageProviders);
+  const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
   const updateShot = useWorkflowStore((state) => state.updateShot);
   const addLog = useWorkflowStore((state) => state.addLog);
   const pushToast = useToastStore((state) => state.pushToast);
   const activeProvider =
-    providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
+    imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const canGenerateImage = Boolean(
-    activeProvider?.providerType === 'gemini' &&
-      activeProvider.apiKey.trim() &&
+    activeProvider?.apiKey.trim() &&
       activeProvider.baseUrl.trim(),
   );
-  const imageDisabledReason = activeProvider?.providerType === 'gemini'
-    ? '请先填写 Gemini API Key 和 Base URL'
-    : '请先切换到 Gemini Provider';
+  const imageDisabledReason = '请先填写图片 API Key 和 Base URL';
 
   function addImageLog(log: Omit<RunLog, 'id' | 'providerName' | 'model' | 'startedAt'> & { startedAt?: string }) {
     addLog({
       id: createWorkflowId('log'),
-      providerName: activeProvider?.profileName ?? 'Gemini',
-      model: IMAGE_MODEL,
+      providerName: activeProvider?.label ?? 'Image Provider',
+      model: activeProvider?.model ?? IMAGE_MODEL,
       startedAt: log.startedAt ?? new Date().toISOString(),
       ...log,
     });
@@ -127,7 +123,7 @@ export const OutputPanel = forwardRef<HTMLElement, OutputPanelProps>(function Ou
     updateShot(shot.id, {
       imageStatus: 'generating',
       imageError: undefined,
-      imageModel: IMAGE_MODEL,
+      imageModel: activeProvider.model,
     });
     addImageLog({
       nodeId: 'output',
@@ -137,13 +133,12 @@ export const OutputPanel = forwardRef<HTMLElement, OutputPanelProps>(function Ou
       startedAt,
     });
 
-    const result = await generateGeminiImage({
-      baseUrl: activeProvider.baseUrl,
-      apiKey: activeProvider.apiKey,
-      model: IMAGE_MODEL,
+    const result = await generateImage(activeProvider, {
+      model: activeProvider.model,
       prompt: buildImagePrompt(shot),
       aspectRatio: '16:9',
       imageSize: '2K',
+      count: 1,
     });
 
     const endedAt = new Date().toISOString();
@@ -151,7 +146,7 @@ export const OutputPanel = forwardRef<HTMLElement, OutputPanelProps>(function Ou
       updateShot(shot.id, {
         imageStatus: 'failed',
         imageError: result.error ?? '图片生成失败',
-        imageModel: IMAGE_MODEL,
+        imageModel: activeProvider.model,
       });
       addImageLog({
         nodeId: 'output',
@@ -171,7 +166,7 @@ export const OutputPanel = forwardRef<HTMLElement, OutputPanelProps>(function Ou
       imageStatus: 'success',
       imageDataUrl: result.imageDataUrl,
       imageMimeType: result.mimeType,
-      imageModel: IMAGE_MODEL,
+      imageModel: activeProvider.model,
       imageGeneratedAt: endedAt,
       imageError: undefined,
     });

@@ -3,6 +3,9 @@ export type ProviderType =
   | 'deepseek'
   | 'glm'
   | 'gemini'
+  | 'qwen'
+  | 'kimi'
+  | 'minimax'
   | 'custom';
 
 export type ConnectionStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -45,7 +48,7 @@ export interface CallLLMResult {
 }
 
 export interface GenerateImageInput {
-  providerType?: 'gemini';
+  providerType?: 'gemini' | 'openai';
   baseUrl: string;
   apiKey: string;
   prompt: string;

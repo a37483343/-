@@ -1,8 +1,11 @@
 import { getNodeDefinition } from '../nodeRegistry';
+import { useApiStore } from '../../store/apiStore';
 import { useToastStore } from '../../store/toastStore';
 import { useWorkflowStore } from '../../store/workflowStore';
 import type { CanvasRunContext, CanvasRunResult } from '../../types';
 import { compileCanvasRun } from './graphCompiler';
+
+const MAX_GENERATION_HISTORY = 30;
 
 function failNode(nodeId: string, error: string): CanvasRunResult {
   useWorkflowStore.getState().updateCanvasNode(nodeId, { status: 'error', error });
@@ -12,11 +15,13 @@ function failNode(nodeId: string, error: string): CanvasRunResult {
 
 function createRunContext(): CanvasRunContext {
   const workflow = useWorkflowStore.getState();
+  const api = useApiStore.getState();
   const toast = useToastStore.getState();
 
   return {
     nodes: workflow.canvasNodes,
     edges: workflow.canvasEdges,
+    textProviders: api.providers,
     imageProviders: workflow.imageProviders,
     updateNode: workflow.updateCanvasNode,
     addNode: workflow.addCanvasNode,
@@ -49,10 +54,20 @@ export async function runCanvasNode(targetNodeId: string): Promise<CanvasRunResu
       return failNode(node.id, result.error ?? '节点运行失败。');
     }
 
+    const latestNode = useWorkflowStore.getState().canvasNodes.find((item) => item.id === node.id) ?? node;
+    const generationHistory = result.outputs?.generationHistory?.length
+      ? [
+        ...result.outputs.generationHistory,
+        ...(latestNode.generationHistory ?? []),
+      ].slice(0, MAX_GENERATION_HISTORY)
+      : latestNode.generationHistory;
+
     useWorkflowStore.getState().updateCanvasNode(node.id, {
       status: 'success',
       error: undefined,
-      outputAssetIds: result.outputs?.imageAssetIds ?? node.outputAssetIds,
+      textOutput: result.outputs?.textOutput ?? latestNode.textOutput,
+      outputAssetIds: result.outputs?.imageAssetIds ?? latestNode.outputAssetIds,
+      generationHistory,
     });
   }
 

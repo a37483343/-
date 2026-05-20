@@ -4,6 +4,7 @@ import type {
   CanvasNodeData,
   CanvasEdgeData,
   CanvasPrefs,
+  CanvasGenerationHistoryItem,
   CanvasNodeType,
   CanvasPoint,
   CanvasViewport,
@@ -79,6 +80,16 @@ const defaultEdges: WorkflowEdge[] = [
 ];
 
 const defaultImageProviders: ImageProviderConfig[] = [
+  {
+    id: 'openai-image',
+    label: 'OpenAI Image',
+    type: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    apiKey: '',
+    model: 'gpt-image-2',
+    modelList: ['gpt-image-2'],
+    status: 'idle',
+  },
   {
     id: 'gemini-image',
     label: 'Gemini Image',
@@ -185,10 +196,22 @@ function createDefaultDirector(projectId = createProjectId()): DirectorConfig {
 }
 
 function createDefaultGenerationConfig(providerId = defaultImageProviders[0].id): CanvasGenerationConfig {
+  const provider = defaultImageProviders.find((item) => item.id === providerId) ?? defaultImageProvider;
   return {
     mode: 'image',
     providerId,
-    model: 'gemini-3-pro-image-preview',
+    model: provider.model,
+    aspectRatio: '16:9',
+    count: 1,
+    strength: 85,
+  };
+}
+
+function createDefaultTextGenerationConfig(providerId = 'openai-main'): CanvasGenerationConfig {
+  return {
+    mode: 'text',
+    providerId,
+    model: 'gpt-5.2',
     aspectRatio: '16:9',
     count: 1,
     strength: 85,
@@ -196,9 +219,6 @@ function createDefaultGenerationConfig(providerId = defaultImageProviders[0].id)
 }
 
 function normalizeCanvasNodeType(type: CanvasNodeType): CanvasNodeType {
-  if (type === 'text') {
-    return 'prompt';
-  }
   if (type === 'generator') {
     return 'model-call';
   }
@@ -218,12 +238,27 @@ function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNod
   return status ?? 'idle';
 }
 
+function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
+  if (!Array.isArray(history)) {
+    return undefined;
+  }
+
+  return history
+    .filter((item) => item && item.id && item.assetId)
+    .map((item) => ({
+      ...item,
+      status: item.status === 'error' ? 'error' as const : 'success' as const,
+    }))
+    .slice(0, 30);
+}
+
 function nodeDefaults(type: CanvasNodeType) {
   const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
     prompt: {
       title: 'Prompt 节点',
-      size: { width: 360, height: 220 },
+      size: { width: 560, height: 360 },
       prompt: '在这里输入 Prompt...',
+      generationConfig: createDefaultTextGenerationConfig(),
     },
     'model-call': {
       title: '模型调用节点',
@@ -252,8 +287,9 @@ function nodeDefaults(type: CanvasNodeType) {
       prompt: '',
     },
     text: {
+      generationConfig: createDefaultTextGenerationConfig(),
       title: '文本',
-      size: { width: 340, height: 190 },
+      size: { width: 560, height: 360 },
       prompt: '在这里输入文本内容...',
     },
     image: {
@@ -379,6 +415,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       generationConfig,
       title: node.title || nodeDefaults(type).title,
       size: node.size ?? nodeDefaults(type).size,
+      generationHistory: normalizeGenerationHistory(node.generationHistory),
       status: normalizeCanvasNodeStatus(node.status),
     };
   });
@@ -409,12 +446,15 @@ function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]
 
 function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   const byId = new Map((providers ?? []).map((provider) => [provider.id, provider]));
-  return defaultImageProviders.map((provider) => ({
+  const normalizedDefaults = defaultImageProviders.map((provider) => ({
     ...provider,
     ...byId.get(provider.id),
     modelList: Array.from(new Set([...(byId.get(provider.id)?.modelList ?? []), ...provider.modelList])),
     status: byId.get(provider.id)?.status ?? provider.status ?? 'idle',
   }));
+  const customProviders = (providers ?? []).filter((provider) => !defaultImageProviderIds.has(provider.id));
+
+  return [...normalizedDefaults, ...customProviders];
 }
 
 function loadState(projectId?: string): PersistedWorkflowState {
