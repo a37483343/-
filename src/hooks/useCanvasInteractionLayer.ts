@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import type { CanvasEdgeData, CanvasNodeData, CanvasPoint, CanvasViewport } from '../types';
+import type { CanvasEdgeData, CanvasNodeData, CanvasPoint, CanvasSize, CanvasViewport } from '../types';
 
 export type CanvasSnapGuide =
   | { axis: 'vertical'; x: number; from: number; to: number }
@@ -48,6 +48,7 @@ export function useCanvasInteractionLayer({
   const nodeElementByIdRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const edgeElementByIdRef = useRef<Map<string, { visible?: SVGPathElement; hit?: SVGPathElement }>>(new Map());
   const previewPositionsRef = useRef<Map<string, CanvasPoint> | null>(null);
+  const previewSizesRef = useRef<Map<string, CanvasSize> | null>(null);
   const nodeByIdRef = useRef(new Map(nodes.map((node) => [node.id, node])));
   const edgesRef = useRef(edges);
   const snapGuidesRef = useRef(snapGuides);
@@ -111,14 +112,27 @@ export function useCanvasInteractionLayer({
     elements?.hit?.setAttribute('d', pathD);
   }, []);
 
-  const nodeWithPreviewPosition = useCallback((node: CanvasNodeData, previewPositions: Map<string, CanvasPoint>) => {
-    const position = previewPositions.get(node.id);
-    return position ? { ...node, position } : node;
+  const nodeWithPreviewState = useCallback((
+    node: CanvasNodeData,
+    previewPositions?: Map<string, CanvasPoint> | null,
+    previewSizes?: Map<string, CanvasSize> | null,
+  ) => {
+    const position = previewPositions?.get(node.id);
+    const size = previewSizes?.get(node.id);
+    return position || size ? { ...node, position: position ?? node.position, size: size ?? node.size } : node;
   }, []);
 
-  const syncConnectedEdgeDomPositions = useCallback((movedIds: Set<string>, previewPositions?: Map<string, CanvasPoint>) => {
+  function nodeCardElement(nodeElement: HTMLDivElement) {
+    return nodeElement.querySelector<HTMLElement>('.canvas-node');
+  }
+
+  const syncConnectedEdgeDomPositions = useCallback((
+    changedIds: Set<string>,
+    previewPositions?: Map<string, CanvasPoint> | null,
+    previewSizes?: Map<string, CanvasSize> | null,
+  ) => {
     edgesRef.current.forEach((edge) => {
-      if (!movedIds.has(edge.fromNodeId) && !movedIds.has(edge.toNodeId)) {
+      if (!changedIds.has(edge.fromNodeId) && !changedIds.has(edge.toNodeId)) {
         return;
       }
       const from = nodeByIdRef.current.get(edge.fromNodeId);
@@ -127,12 +141,12 @@ export function useCanvasInteractionLayer({
         return;
       }
       const pathD = edgePath(
-        nodeHandlePoint(previewPositions ? nodeWithPreviewPosition(from, previewPositions) : from, edge.fromHandle),
-        nodeHandlePoint(previewPositions ? nodeWithPreviewPosition(to, previewPositions) : to, edge.toHandle),
+        nodeHandlePoint(nodeWithPreviewState(from, previewPositions, previewSizes), edge.fromHandle),
+        nodeHandlePoint(nodeWithPreviewState(to, previewPositions, previewSizes), edge.toHandle),
       );
       updateEdgeDomPath(edge.id, pathD);
     });
-  }, [edgePath, nodeHandlePoint, nodeWithPreviewPosition, updateEdgeDomPath]);
+  }, [edgePath, nodeHandlePoint, nodeWithPreviewState, updateEdgeDomPath]);
 
   const applyNodePreviewPositions = useCallback((previewPositions: Map<string, CanvasPoint>) => {
     previewPositionsRef.current = previewPositions;
@@ -142,7 +156,20 @@ export function useCanvasInteractionLayer({
         element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
       }
     });
-    syncConnectedEdgeDomPositions(new Set(previewPositions.keys()), previewPositions);
+    syncConnectedEdgeDomPositions(new Set(previewPositions.keys()), previewPositions, previewSizesRef.current);
+  }, [syncConnectedEdgeDomPositions]);
+
+  const applyNodePreviewSizes = useCallback((previewSizes: Map<string, CanvasSize>) => {
+    previewSizesRef.current = previewSizes;
+    previewSizes.forEach((size, id) => {
+      const element = nodeElementByIdRef.current.get(id);
+      const card = element ? nodeCardElement(element) : null;
+      if (card) {
+        card.style.width = `${size.width}px`;
+        card.style.minHeight = `${size.height}px`;
+      }
+    });
+    syncConnectedEdgeDomPositions(new Set(previewSizes.keys()), previewPositionsRef.current, previewSizes);
   }, [syncConnectedEdgeDomPositions]);
 
   const clearNodePreviewPositions = useCallback((options?: { resetDom?: boolean }) => {
@@ -159,14 +186,36 @@ export function useCanvasInteractionLayer({
         element.style.transform = `translate3d(${node.position.x}px, ${node.position.y}px, 0)`;
       }
     });
-    syncConnectedEdgeDomPositions(movedIds);
+    syncConnectedEdgeDomPositions(movedIds, undefined, previewSizesRef.current);
+  }, [syncConnectedEdgeDomPositions]);
+
+  const clearNodePreviewSizes = useCallback((options?: { resetDom?: boolean }) => {
+    const previewSizes = previewSizesRef.current;
+    previewSizesRef.current = null;
+    if (!previewSizes?.size || !options?.resetDom) {
+      return;
+    }
+    const resizedIds = new Set(previewSizes.keys());
+    resizedIds.forEach((id) => {
+      const node = nodeByIdRef.current.get(id);
+      const element = nodeElementByIdRef.current.get(id);
+      const card = element ? nodeCardElement(element) : null;
+      if (node && card) {
+        card.style.width = `${node.size.width}px`;
+        card.style.minHeight = `${node.size.height}px`;
+      }
+    });
+    syncConnectedEdgeDomPositions(resizedIds, previewPositionsRef.current);
   }, [syncConnectedEdgeDomPositions]);
 
   return {
     previewPositionsRef,
+    previewSizesRef,
     applyViewportDom,
     applyNodePreviewPositions,
+    applyNodePreviewSizes,
     clearNodePreviewPositions,
+    clearNodePreviewSizes,
     registerNodeElement,
     registerEdgeElement,
     updateSnapGuides,

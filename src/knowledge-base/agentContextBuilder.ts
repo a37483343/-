@@ -1,9 +1,10 @@
 import type { CanvasEdgeData, CanvasNodeData } from '../types';
 import { searchKnowledge } from './knowledgeSearch';
+import { listKnowledge } from './knowledgeStore';
 import { listMemories } from './memoryStore';
 import { listPromptTemplates } from './promptTemplateStore';
 import { DEFAULT_WORKFLOW_TEMPLATES } from './workflowTemplates';
-import type { AgentContextBuildInput, AgentContextBuildResult, AgentTaskType } from './types';
+import type { AgentContextBuildInput, AgentContextBuildResult, AgentTaskType, KnowledgeSearchResult } from './types';
 
 const MAX_CONTEXT_CHARS = 12000;
 const MAX_NODE_TEXT_CHARS = 700;
@@ -105,15 +106,52 @@ function buildMergedResults(input: AgentContextBuildInput, relatedNodeIds: strin
   const promptTemplates = listPromptTemplates(input.projectId)
     .slice(0, 4)
     .map((record) => ({ record, score: 4, matchedFields: ['type'] }));
+  const knowledgeRecords = listKnowledge(input.projectId);
+  const recentlyIngested = knowledgeRecords
+    .filter((record) => record.metadata?.lastIngestedAt)
+    .slice(0, 5)
+    .map((record) => ({ record, score: 5, matchedFields: ['recent-ingestion'] }));
+  const acceptedCases = knowledgeRecords
+    .filter((record) => record.metadata?.rating === 'positive' || record.tags.includes('accepted-case'))
+    .slice(0, 4)
+    .map((record) => ({ record, score: 7, matchedFields: ['accepted-case'] }));
+  const avoidRules = knowledgeRecords
+    .filter((record) => record.metadata?.rating === 'negative' || record.tags.includes('avoid-rule'))
+    .slice(0, 4)
+    .map((record) => ({ record, score: 6, matchedFields: ['avoid-rule'] }));
 
-  const merged = new Map([...directMatches, ...taggedMatches, ...memories, ...promptTemplates].map((result) => [
+  const merged = new Map([...directMatches, ...taggedMatches, ...memories, ...promptTemplates, ...recentlyIngested, ...acceptedCases, ...avoidRules].map((result) => [
     result.record.id,
     result,
   ]));
 
   return Array.from(merged.values())
+    .map((result) => ({
+      ...result,
+      score: result.score + contextPriorityBonus(result, relatedNodeIds),
+    }))
     .sort((a, b) => b.score - a.score || Date.parse(b.record.updatedAt) - Date.parse(a.record.updatedAt))
     .slice(0, input.limit ?? 12);
+}
+
+function contextPriorityBonus(result: KnowledgeSearchResult, relatedNodeIds: string[]) {
+  let bonus = 0;
+  const relatedNodeSet = new Set(relatedNodeIds);
+  if (result.record.relatedNodeIds.some((id) => relatedNodeSet.has(id))) {
+    bonus += 16;
+  }
+  if (result.record.metadata?.lastIngestedAt) {
+    const ageHours = (Date.now() - Date.parse(result.record.metadata.lastIngestedAt)) / 36e5;
+    bonus += ageHours < 24 ? 7 : ageHours < 168 ? 4 : 1;
+  }
+  bonus += Math.min(result.record.metadata?.ingestCount ?? 0, 5);
+  if (result.record.metadata?.rating === 'positive' || result.record.tags.includes('accepted-case')) {
+    bonus += 8;
+  }
+  if (result.record.metadata?.rating === 'negative' || result.record.tags.includes('avoid-rule')) {
+    bonus += 6;
+  }
+  return bonus;
 }
 
 function workflowTemplateSection(taskType?: AgentTaskType) {

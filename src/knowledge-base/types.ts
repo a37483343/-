@@ -28,7 +28,7 @@ export type AgentTaskType =
   | 'custom';
 
 export interface KnowledgeMetadata {
-  source?: 'manual' | 'canvas-sync' | 'agent' | 'workflow-template' | 'feedback';
+  source?: 'manual' | 'canvas-sync' | 'agent' | 'workflow-template' | 'feedback' | 'ingestion';
   scope?: KnowledgeScope;
   modality?: KnowledgeModality;
   taskType?: AgentTaskType;
@@ -36,6 +36,12 @@ export interface KnowledgeMetadata {
   feedbackNote?: string;
   sourceTask?: string;
   sourceKnowledgeIds?: string[];
+  fingerprint?: string;
+  sourceHash?: string;
+  aliases?: string[];
+  ingestCount?: number;
+  lastIngestedAt?: string;
+  mergedFromIds?: string[];
 }
 
 export interface KnowledgeRecord {
@@ -123,4 +129,41 @@ export interface QualityFeedbackInput {
   result: string;
   rating: 'positive' | 'negative' | 'neutral';
   note?: string;
+}
+
+export type KnowledgeIngestionDecision = 'create' | 'merge' | 'update' | 'skip' | 'needs-review';
+
+export interface KnowledgeIngestionItem {
+  title?: string;
+  content: string;
+  type?: KnowledgeType;
+  tags?: string[];
+  summary?: string;
+  relatedNodeIds?: string[];
+  scope?: KnowledgeScope;
+  source?: KnowledgeMetadata['source'];
+}
+
+export interface KnowledgeDuplicateMatch {
+  record: KnowledgeRecord;
+  score: number;
+  reasons: string[];
+}
+
+export interface KnowledgeIngestionCandidate {
+  id: string;
+  input: KnowledgeIngestionItem;
+  normalized: KnowledgeRecord;
+  decision: KnowledgeIngestionDecision;
+  confidence: number;
+  reason: string;
+  matches: KnowledgeDuplicateMatch[];
+}
+
+export interface KnowledgeIngestionOptions {
+  defaultType?: KnowledgeType;
+  defaultTags?: string[];
+  defaultScope?: KnowledgeScope;
+  source?: KnowledgeMetadata['source'];
+  autoApply?: boolean;
 }

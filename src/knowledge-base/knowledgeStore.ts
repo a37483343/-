@@ -52,9 +52,34 @@ function summarize(content: string, summary?: string) {
   return content.replace(/\s+/g, ' ').trim().slice(0, MAX_SUMMARY_LENGTH);
 }
 
+function normalizeComparable(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function hashString(value: string) {
+  let hash = 5381;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = ((hash << 5) + hash) ^ value.charCodeAt(index);
+  }
+  return `h${(hash >>> 0).toString(16)}`;
+}
+
+function normalizeMetadata(record: KnowledgeRecord) {
+  const metadata = record.metadata ?? {};
+  return {
+    ...metadata,
+    fingerprint: metadata.fingerprint ?? hashString(normalizeComparable(`${record.title}\n${record.content}`)),
+    sourceHash: metadata.sourceHash ?? hashString(normalizeComparable(record.content)),
+    aliases: Array.from(new Set([...(metadata.aliases ?? []), record.title].filter(Boolean))),
+  };
+}
+
 function normalizeRecord(record: KnowledgeRecord): KnowledgeRecord {
   const now = new Date().toISOString();
-  return {
+  const normalized = {
     ...record,
     id: record.id || createKnowledgeId(),
     type: record.type || 'custom',
@@ -66,6 +91,10 @@ function normalizeRecord(record: KnowledgeRecord): KnowledgeRecord {
     createdAt: record.createdAt || now,
     updatedAt: record.updatedAt || now,
     metadata: record.metadata,
+  };
+  return {
+    ...normalized,
+    metadata: normalizeMetadata(normalized),
   };
 }
 

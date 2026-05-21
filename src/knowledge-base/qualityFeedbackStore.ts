@@ -17,7 +17,7 @@ export function saveQualityFeedback(input: QualityFeedbackInput) {
       input.note ? `Note: ${input.note}` : '',
       `Result:\n${input.result}`,
     ].filter(Boolean).join('\n\n'),
-    tags: ['feedback', input.rating],
+    tags: ['feedback', input.rating, ...(input.rating === 'negative' ? ['avoid-rule'] : [])],
     summary: input.note || `${input.rating} feedback for Agent result`,
     relatedNodeIds: input.targetNodeId ? [input.targetNodeId] : [],
     metadata: {

@@ -39,7 +39,7 @@
   Wifi,
   X,
 } from 'lucide-react';
-import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, WheelEvent } from 'react';
+import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, SetStateAction, WheelEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { runCanvasNode } from '../canvas/execution/canvasRunner';
@@ -60,6 +60,7 @@ import type {
   CanvasNodeData,
   CanvasNodeType,
   CanvasPoint,
+  CanvasSize,
   CanvasViewport,
   CanvasGenerationHistoryItem,
   ImageProviderConfig,
@@ -72,6 +73,7 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../utils/imageAssets';
+import { readStorage, writeStorage } from '../utils/storage';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 import { KnowledgeBasePanel } from './KnowledgeBasePanel';
@@ -89,6 +91,7 @@ const SOURCE_HANDLE_OFFSET = 32;
 const TARGET_INPUT_OFFSET = 2;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
@@ -286,6 +289,7 @@ interface MinimapBounds extends CanvasRect {
 type SnapGuide = CanvasSnapGuide;
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom';
+type ResizeHandle = 'right' | 'bottom' | 'corner';
 
 type DragState =
   | {
@@ -309,6 +313,15 @@ type DragState =
       additive: boolean;
     }
   | {
+      kind: 'resize';
+      pointerId: number;
+      nodeId: string;
+      handle: ResizeHandle;
+      startX: number;
+      startY: number;
+      originSize: CanvasSize;
+    }
+  | {
       kind: 'connect';
       pointerId: number;
       fromNodeId: string;
@@ -320,6 +333,32 @@ type DragState =
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
+}
+
+const MAX_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
+
+function minSizeForNode(type: CanvasNodeType): CanvasSize {
+  if (type === 'api') {
+    return { width: 520, height: 420 };
+  }
+  if (type === 'model-call' || type === 'agent' || type === 'generator') {
+    return { width: 420, height: 220 };
+  }
+  if (type === 'result' || type === 'image') {
+    return { width: 360, height: 240 };
+  }
+  if (type === 'prompt' || type === 'text') {
+    return { width: 320, height: 180 };
+  }
+  return { width: 320, height: 160 };
+}
+
+function clampNodeSize(type: CanvasNodeType, size: CanvasSize): CanvasSize {
+  const min = minSizeForNode(type);
+  return {
+    width: Math.round(clamp(size.width, min.width, MAX_NODE_SIZE.width)),
+    height: Math.round(clamp(size.height, min.height, MAX_NODE_SIZE.height)),
+  };
 }
 
 function screenToWorld(point: CanvasPoint, viewport: { x: number; y: number; zoom: number }) {
@@ -1178,6 +1217,43 @@ interface ApiNodeProps {
   onDelete: (id: string) => void;
 }
 
+function NodeResizeHandles({
+  node,
+  onResizeStart,
+}: {
+  node: CanvasNodeData;
+  onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+}) {
+  return (
+    <>
+      <button
+        className="node-resize-handle node-resize-handle--right"
+        type="button"
+        title="横向拉伸节点"
+        aria-label="横向拉伸节点"
+        onPointerDown={(event) => onResizeStart(event, node, 'right')}
+        onClick={(event) => event.stopPropagation()}
+      />
+      <button
+        className="node-resize-handle node-resize-handle--bottom"
+        type="button"
+        title="上下拉伸节点"
+        aria-label="上下拉伸节点"
+        onPointerDown={(event) => onResizeStart(event, node, 'bottom')}
+        onClick={(event) => event.stopPropagation()}
+      />
+      <button
+        className="node-resize-handle node-resize-handle--corner"
+        type="button"
+        title="缩放节点大小"
+        aria-label="缩放节点大小"
+        onPointerDown={(event) => onResizeStart(event, node, 'corner')}
+        onClick={(event) => event.stopPropagation()}
+      />
+    </>
+  );
+}
+
 function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   usePointerGlow(nodeGlowRef);
@@ -1615,6 +1691,7 @@ interface CanvasNodeProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
   referenceAssetIds?: string[];
@@ -1633,6 +1710,7 @@ function CanvasNode({
   onOpenImagePreview,
   onDownloadImage,
   onConnectStart,
+  onResizeStart,
   isConnectTarget,
   inputSummary,
   referenceAssetIds,
@@ -1646,7 +1724,15 @@ function CanvasNode({
   const [selectedAgentTemplateId, setSelectedAgentTemplateId] = useState(DEFAULT_WORKFLOW_TEMPLATES[0]?.id ?? '');
 
   if (node.type === 'api') {
-    return <ApiNode selected={selected} node={node} onPointerDown={onPointerDown} onSelect={onSelect} onDelete={onDelete} />;
+    return (
+      <ApiNode
+        selected={selected}
+        node={node}
+        onPointerDown={onPointerDown}
+        onSelect={onSelect}
+        onDelete={onDelete}
+      />
+    );
   }
 
   const meta = typeMeta[node.type];
@@ -1868,6 +1954,7 @@ function CanvasNode({
       <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
         <Trash2 size={15} />
       </button>
+      {node.type === 'text' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
 
       {isResult ? (
         <>
@@ -2182,6 +2269,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onConnectStart === next.onConnectStart &&
+    previous.onResizeStart === next.onResizeStart &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
     sameStringList(previous.referenceAssetIds, next.referenceAssetIds);
@@ -2203,7 +2291,7 @@ export function WorkflowCanvas() {
   const [menu, setMenu] = useState<{ x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
-  const [knowledgePanelOpen, setKnowledgePanelOpen] = useState(false);
+  const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
@@ -2285,6 +2373,17 @@ export function WorkflowCanvas() {
     [nodes, selectedCanvasNodeIds],
   );
   const selectedNode = selectedNodes[0];
+
+  function setKnowledgePanelOpen(next: SetStateAction<boolean>) {
+    setKnowledgePanelOpenState((current) => {
+      const resolved = typeof next === 'function'
+        ? (next as (value: boolean) => boolean)(current)
+        : next;
+      writeStorage(KNOWLEDGE_PANEL_OPEN_KEY, resolved);
+      return resolved;
+    });
+  }
+
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
   const lowEffects = nodes.length > 40;
   const minimapBounds = useMemo(
@@ -2298,9 +2397,12 @@ export function WorkflowCanvas() {
   const viewportRef = useRef(viewport);
   const {
     previewPositionsRef,
+    previewSizesRef,
     applyViewportDom,
     applyNodePreviewPositions,
+    applyNodePreviewSizes,
     clearNodePreviewPositions,
+    clearNodePreviewSizes,
     registerNodeElement,
     registerEdgeElement,
     updateSnapGuides,
@@ -2482,6 +2584,22 @@ export function WorkflowCanvas() {
       const screen = toCanvasScreen(point.clientX, point.clientY);
       const world = clientToWorld(point.clientX, point.clientY, activeViewport);
       setSelectionBox((box) => box ? { ...box, current: screen, currentWorld: world } : box);
+      return;
+    }
+
+    if (drag.kind === 'resize') {
+      const node = activeNodes.find((item) => item.id === drag.nodeId);
+      if (!node) {
+        return;
+      }
+      const dx = Math.round((point.clientX - drag.startX) / activeViewport.zoom);
+      const dy = Math.round((point.clientY - drag.startY) / activeViewport.zoom);
+      const nextSize = clampNodeSize(node.type, {
+        width: drag.handle === 'bottom' ? drag.originSize.width : drag.originSize.width + dx,
+        height: drag.handle === 'right' ? drag.originSize.height : drag.originSize.height + dy,
+      });
+      applyNodePreviewSizes(new Map([[drag.nodeId, nextSize]]));
+      updateSnapGuides([]);
       return;
     }
 
@@ -2788,7 +2906,7 @@ export function WorkflowCanvas() {
   }
 
   function startNodeDrag(event: PointerEvent<HTMLDivElement>, nodeId: string) {
-    if ((event.target as HTMLElement).closest('button, input, select, textarea, .connection-handle')) {
+    if ((event.target as HTMLElement).closest('button, input, select, textarea, .connection-handle, .node-resize-handle')) {
       return;
     }
     if (event.button !== 0) {
@@ -2816,6 +2934,31 @@ export function WorkflowCanvas() {
       nodeOrigins: nodes
         .filter((item) => dragIds.includes(item.id))
         .map((item) => ({ id: item.id, x: item.position.x, y: item.position.y })),
+    };
+    capturePointer(event.pointerId);
+  }
+
+  function startNodeResize(event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) {
+    if (event.button !== 0) {
+      return;
+    }
+    if (node.type !== 'text') {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    focusCanvas();
+    beginInteraction();
+    setDraggingNodeIds([node.id]);
+    selectCanvasNode(node.id, 'replace');
+    dragRef.current = {
+      kind: 'resize',
+      pointerId: event.pointerId,
+      nodeId: node.id,
+      handle,
+      startX: event.clientX,
+      startY: event.clientY,
+      originSize: node.size,
     };
     capturePointer(event.pointerId);
   }
@@ -2973,12 +3116,19 @@ export function WorkflowCanvas() {
         );
       }
     }
+    if (drag?.kind === 'resize') {
+      const nextSize = previewSizesRef.current?.get(drag.nodeId);
+      if (nextSize) {
+        updateCanvasNode(drag.nodeId, { size: nextSize });
+      }
+    }
     if (drag?.kind === 'pan') {
       const nextViewport = viewportRef.current;
       setLiveViewport(nextViewport);
       setViewport(nextViewport);
     }
     clearNodePreviewPositions();
+    clearNodePreviewSizes();
   }
 
   function cleanupInteractionState() {
@@ -2994,7 +3144,7 @@ export function WorkflowCanvas() {
 
   function finalizeInteraction(
     event?: PointerEvent<HTMLDivElement>,
-    options: { completeConnection?: boolean; completeSelection?: boolean; releasePointer?: boolean } = {},
+    options: { completeConnection?: boolean; completeSelection?: boolean; releasePointer?: boolean; commitPreview?: boolean } = {},
   ) {
     let drag = dragRef.current;
     if (!drag || (event && drag.pointerId !== event.pointerId)) {
@@ -3028,7 +3178,12 @@ export function WorkflowCanvas() {
       completeConnection(event, drag);
     }
 
-    commitLiveInteraction(drag);
+    if (options.commitPreview === false) {
+      clearNodePreviewPositions({ resetDom: true });
+      clearNodePreviewSizes({ resetDom: true });
+    } else {
+      commitLiveInteraction(drag);
+    }
     cleanupInteractionState();
   }
 
@@ -3037,7 +3192,7 @@ export function WorkflowCanvas() {
   }
 
   function cancelDrag(event: PointerEvent<HTMLDivElement>) {
-    finalizeInteraction(event, { completeConnection: false, completeSelection: false, releasePointer: true });
+    finalizeInteraction(event, { completeConnection: false, completeSelection: false, releasePointer: true, commitPreview: false });
   }
 
   function zoomCanvas(event: WheelEvent<HTMLDivElement>) {
@@ -3128,6 +3283,7 @@ export function WorkflowCanvas() {
   });
 
   const stableStartNodeDrag = useStableEvent(startNodeDrag);
+  const stableStartNodeResize = useStableEvent(startNodeResize);
   const stableHandleNodeSelect = useStableEvent(handleNodeSelect);
   const stableStartConnect = useStableEvent(startConnect);
   const stableNodeDelete = useStableEvent((id: string) => {
@@ -3166,7 +3322,7 @@ export function WorkflowCanvas() {
         onPointerUp={stopDrag}
         onPointerCancel={cancelDrag}
         onLostPointerCapture={() => {
-          finalizeInteraction(undefined, { completeConnection: false, releasePointer: false });
+          finalizeInteraction(undefined, { completeConnection: false, releasePointer: false, commitPreview: false });
         }}
         onWheel={zoomCanvas}
         onAuxClick={(event) => {
@@ -3349,6 +3505,7 @@ export function WorkflowCanvas() {
                 onOpenImagePreview={stableOpenImagePreview}
                 onDownloadImage={stableDownloadImage}
                 onConnectStart={stableStartConnect}
+                onResizeStart={stableStartNodeResize}
               />
             </div>
           ))}
@@ -3363,6 +3520,21 @@ export function WorkflowCanvas() {
             />
           ))}
         </div>
+
+        {knowledgePanelOpen ? (
+          <KnowledgeBasePanel
+            projectId={currentProjectId}
+            nodes={nodes}
+            edges={canvasEdges}
+            selectedNode={selectedNode}
+            initialPosition={{
+              x: Math.max(16, getCanvasSize().width - 876),
+              y: 86,
+            }}
+            onCreateAcceptanceFixture={createAcceptanceFixture}
+            onClose={() => setKnowledgePanelOpen(false)}
+          />
+        ) : null}
 
         {selectionBox ? (
           <div
@@ -3532,17 +3704,6 @@ export function WorkflowCanvas() {
             <p className="muted-text">选择一个节点后，可在这里编辑标题、Prompt、模型与查看运行状态。API Key 不会显示在属性面板中。</p>
           )}
         </GlassPanel>
-
-        {knowledgePanelOpen ? (
-          <KnowledgeBasePanel
-            projectId={currentProjectId}
-            nodes={nodes}
-            edges={canvasEdges}
-            selectedNode={selectedNode}
-            onCreateAcceptanceFixture={createAcceptanceFixture}
-            onClose={() => setKnowledgePanelOpen(false)}
-          />
-        ) : null}
 
         {canvasPrefs.showMinimap ? (
           <GlassPanel className="canvas-minimap canvas-float" onClick={focusMinimapPoint}>
