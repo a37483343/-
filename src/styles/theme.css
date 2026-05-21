@@ -2553,6 +2553,10 @@ textarea:focus {
 .api-node .profile-strip {
   overflow-x: auto;
   padding-bottom: 2px;
+  cursor: default;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  touch-action: pan-x;
 }
 
 .api-node-section--text-api {
@@ -6200,4 +6204,798 @@ body.reduce-transparency .canvas-node {
   .knowledge-list-preview {
     max-height: 200px;
   }
+}
+
+html[data-canvas-theme="light"] {
+  color-scheme: light;
+  --bg-main: #f4f8f2;
+  --bg-panel: #ffffff;
+  --bg-card: #f8fbf6;
+  --border-soft: rgba(28, 78, 48, 0.14);
+  --text-main: #17231c;
+  --text-muted: #617166;
+  --green-main: #178a55;
+  --green-soft: rgba(31, 148, 89, 0.12);
+  --red-main: #c84242;
+  --yellow-main: #b98316;
+  --bg: var(--bg-main);
+  --panel: rgba(255, 255, 255, 0.86);
+  --panel-strong: rgba(255, 255, 255, 0.96);
+  --surface: rgba(31, 148, 89, 0.07);
+  --surface-strong: rgba(31, 148, 89, 0.13);
+  --line: var(--border-soft);
+  --line-strong: rgba(31, 148, 89, 0.42);
+  --text: var(--text-main);
+  --muted: var(--text-muted);
+  --soft: #31523f;
+  --accent: var(--green-main);
+  --accent-2: #22a86b;
+  --accent-deep: #0f6e42;
+  background: var(--bg-main);
+  color: var(--text-main);
+}
+
+html[data-canvas-theme="light"] body {
+  background:
+    radial-gradient(circle at 16% 0%, rgba(44, 167, 98, 0.14), transparent 30rem),
+    radial-gradient(circle at 82% 12%, rgba(129, 176, 255, 0.15), transparent 30rem),
+    linear-gradient(135deg, #f7fbf4 0%, #edf4ea 52%, #ffffff 100%);
+  color: var(--text-main);
+}
+
+html[data-canvas-theme="light"] body::before {
+  background-image:
+    linear-gradient(rgba(29, 120, 70, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 120, 70, 0.055) 1px, transparent 1px);
+  mask-image: radial-gradient(circle at center, #000, transparent 86%);
+}
+
+.workflow-canvas.theme-light,
+.workflow-canvas.theme-light.free-canvas,
+.workflow-canvas.theme-light.canvas-root,
+html[data-canvas-theme="light"] .canvas-stage,
+html[data-canvas-theme="light"] .canvas-stage .free-canvas {
+  background:
+    linear-gradient(135deg, rgba(199, 231, 205, 0.72) 0%, rgba(255, 255, 255, 0) 42%),
+    linear-gradient(235deg, rgba(205, 222, 255, 0.46) 0%, rgba(255, 255, 255, 0) 45%),
+    linear-gradient(180deg, #f7fbf4 0%, #edf5ec 100%);
+}
+
+.workflow-canvas.theme-light .canvas-grid {
+  display: block;
+  opacity: 0.68;
+  background-image:
+    linear-gradient(rgba(20, 112, 65, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 112, 65, 0.065) 1px, transparent 1px);
+}
+
+.workflow-canvas.theme-light .floating-glass-toolbar,
+.workflow-canvas.theme-light .canvas-float,
+.workflow-canvas.theme-light .canvas-inspector,
+.workflow-canvas.theme-light .canvas-minimap,
+.workflow-canvas.theme-light .canvas-status-bar,
+.workflow-canvas.theme-light .selected-node-mini,
+.workflow-canvas.theme-light .canvas-log-drawer,
+.workflow-canvas.theme-light .canvas-menu,
+.workflow-canvas.theme-light .ai-assistant-sidebar,
+html[data-canvas-theme="light"] .knowledge-panel,
+html[data-canvas-theme="light"] .canvas-project-switch {
+  border-color: rgba(28, 92, 55, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(247, 253, 248, 0.72)),
+    rgba(255, 255, 255, 0.76);
+  color: #17231c;
+  box-shadow:
+    0 18px 58px rgba(40, 75, 52, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.84);
+}
+
+.workflow-canvas.theme-light .canvas-node {
+  border-color: rgba(21, 115, 66, 0.24);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(245, 252, 246, 0.86)),
+    rgba(255, 255, 255, 0.82);
+  color: #18251d;
+  box-shadow:
+    0 18px 42px rgba(32, 72, 46, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.workflow-canvas.theme-light .canvas-node.is-selected {
+  border-color: rgba(21, 139, 78, 0.72);
+  box-shadow:
+    0 0 0 1px rgba(21, 139, 78, 0.42),
+    0 18px 46px rgba(31, 120, 70, 0.18);
+}
+
+.workflow-canvas.theme-light .canvas-brand svg,
+.workflow-canvas.theme-light .node-card-icon svg,
+.workflow-canvas.theme-light .canvas-inspector-header svg,
+.workflow-canvas.theme-light .canvas-minimap-title svg {
+  color: rgba(24, 84, 51, 0.92);
+  filter: none;
+}
+
+.workflow-canvas.theme-light .canvas-brand strong,
+.workflow-canvas.theme-light .ai-assistant-header strong,
+html[data-canvas-theme="light"] .knowledge-panel-header strong,
+html[data-canvas-theme="light"] .knowledge-module-heading strong,
+html[data-canvas-theme="light"] .knowledge-list-item strong {
+  color: #17231c;
+}
+
+.workflow-canvas.theme-light .canvas-brand span,
+.workflow-canvas.theme-light .ai-assistant-header span,
+.workflow-canvas.theme-light .ai-assistant-drop-hint,
+html[data-canvas-theme="light"] .knowledge-panel-header span,
+html[data-canvas-theme="light"] .knowledge-module-heading span,
+html[data-canvas-theme="light"] .knowledge-list-item small {
+  color: rgba(39, 66, 49, 0.66);
+}
+
+.workflow-canvas.theme-light .canvas-topbar-actions .glass-button,
+.workflow-canvas.theme-light .glass-button,
+html[data-canvas-theme="light"] .glass-button,
+html[data-canvas-theme="light"] .ghost-button,
+html[data-canvas-theme="light"] .compact-button {
+  border-color: rgba(27, 100, 58, 0.16);
+  color: #1d3325;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(238, 248, 240, 0.72)),
+    rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 8px 18px rgba(37, 80, 53, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.workflow-canvas.theme-light .canvas-topbar-actions .glass-button:hover,
+.workflow-canvas.theme-light .glass-button:hover,
+html[data-canvas-theme="light"] .glass-button:hover,
+html[data-canvas-theme="light"] .ghost-button:hover {
+  color: #0f2419;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(224, 245, 229, 0.9)),
+    rgba(255, 255, 255, 0.82);
+}
+
+.workflow-canvas.theme-light .glass-button.is-active,
+.workflow-canvas.theme-light .theme-toggle-button,
+html[data-canvas-theme="light"] .glass-button.is-active {
+  border-color: rgba(21, 139, 78, 0.38);
+  color: #0b3d24;
+  background:
+    linear-gradient(180deg, rgba(224, 255, 235, 0.98), rgba(177, 239, 196, 0.84)),
+    rgba(232, 250, 236, 0.88);
+}
+
+.workflow-canvas.theme-light .canvas-topbar-actions .glass-button--primary,
+html[data-canvas-theme="light"] .primary-button {
+  border-color: rgba(20, 125, 70, 0.48);
+  color: #ffffff;
+  background: linear-gradient(180deg, #26aa69, #14804d);
+}
+
+.workflow-canvas.theme-light input,
+.workflow-canvas.theme-light select,
+.workflow-canvas.theme-light textarea,
+.workflow-canvas.theme-light .ai-assistant-composer-box,
+html[data-canvas-theme="light"] input,
+html[data-canvas-theme="light"] select,
+html[data-canvas-theme="light"] textarea,
+html[data-canvas-theme="light"] .knowledge-panel input,
+html[data-canvas-theme="light"] .knowledge-panel select,
+html[data-canvas-theme="light"] .knowledge-panel textarea {
+  border-color: rgba(30, 90, 56, 0.18);
+  background: rgba(255, 255, 255, 0.82);
+  color: #17231c;
+}
+
+.workflow-canvas.theme-light input::placeholder,
+.workflow-canvas.theme-light textarea::placeholder,
+html[data-canvas-theme="light"] input::placeholder,
+html[data-canvas-theme="light"] textarea::placeholder {
+  color: rgba(45, 72, 54, 0.46);
+}
+
+.workflow-canvas.theme-light .ai-assistant-messages,
+.workflow-canvas.theme-light .ai-assistant-message,
+html[data-canvas-theme="light"] .knowledge-module-panel,
+html[data-canvas-theme="light"] .knowledge-list-item,
+html[data-canvas-theme="light"] .knowledge-ingestion-item,
+html[data-canvas-theme="light"] .knowledge-feedback-box {
+  border-color: rgba(31, 112, 67, 0.15);
+  background: rgba(255, 255, 255, 0.58);
+  color: #17231c;
+}
+
+.workflow-canvas.theme-light .ai-assistant-message--user {
+  border-color: rgba(31, 148, 89, 0.24);
+  background: linear-gradient(145deg, rgba(203, 244, 216, 0.86), rgba(238, 250, 241, 0.86));
+}
+
+.workflow-canvas.theme-light .ai-assistant-mention-picker {
+  border-color: rgba(31, 148, 89, 0.24);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 46px rgba(40, 75, 52, 0.22);
+}
+
+.workflow-canvas.theme-light .ai-assistant-mention-picker button,
+.workflow-canvas.theme-light .ai-assistant-image-card,
+.workflow-canvas.theme-light .ai-assistant-mention-chip,
+.workflow-canvas.theme-light .ai-assistant-mention-target {
+  border-color: rgba(31, 148, 89, 0.2);
+  color: #17231c;
+  background: rgba(238, 249, 241, 0.88);
+}
+
+html[data-canvas-theme="light"] .knowledge-module-nav button,
+html[data-canvas-theme="light"] .knowledge-editor,
+html[data-canvas-theme="light"] .knowledge-ingestion-box,
+html[data-canvas-theme="light"] .knowledge-list-preview {
+  border-color: rgba(31, 112, 67, 0.13);
+  background: rgba(255, 255, 255, 0.56);
+  color: #17231c;
+}
+
+html[data-canvas-theme="light"] .knowledge-module-nav button.is-active {
+  border-color: rgba(31, 148, 89, 0.36);
+  background: linear-gradient(135deg, rgba(223, 250, 231, 0.92), rgba(255, 255, 255, 0.78));
+}
+
+.workflow-canvas.theme-light .canvas-edge-layer path,
+.workflow-canvas.theme-light .canvas-link-layer path {
+  stroke: rgba(24, 132, 75, 0.88);
+  filter: drop-shadow(0 0 6px rgba(24, 132, 75, 0.24));
+}
+
+.workflow-canvas.theme-light .canvas-minimap-node {
+  background: rgba(24, 132, 75, 0.32);
+  border-color: rgba(24, 132, 75, 0.48);
+}
+
+.workflow-canvas.theme-light .canvas-status-bar,
+.workflow-canvas.theme-light .canvas-zoom,
+.workflow-canvas.theme-light .selected-node-align-tools {
+  color: #1d3325;
+}
+
+/* Light theme readability pass: normalize dark-mode translucent text on light glass. */
+html[data-canvas-theme="light"] {
+  --light-text-primary: #17231c;
+  --light-text-secondary: rgba(39, 66, 49, 0.74);
+  --light-text-tertiary: rgba(45, 72, 54, 0.54);
+  --light-text-strong: #0f2419;
+  --light-text-inverse: #ffffff;
+  --light-accent-text: #0f6e42;
+  --light-warning-text: #8a5b05;
+  --light-danger-text: #9c3030;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas,
+html[data-canvas-theme="light"] .canvas-root,
+html[data-canvas-theme="light"] .canvas-stage,
+html[data-canvas-theme="light"] .canvas-float,
+html[data-canvas-theme="light"] .glass-panel,
+html[data-canvas-theme="light"] .canvas-node,
+html[data-canvas-theme="light"] .knowledge-panel {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .canvas-brand strong,
+html[data-canvas-theme="light"] .free-node-title,
+html[data-canvas-theme="light"] .free-node-title input,
+html[data-canvas-theme="light"] .node-card-icon,
+html[data-canvas-theme="light"] .canvas-inspector-header,
+html[data-canvas-theme="light"] .canvas-minimap-title,
+html[data-canvas-theme="light"] .selected-node-mini strong,
+html[data-canvas-theme="light"] .ai-assistant-header strong,
+html[data-canvas-theme="light"] .ai-assistant-empty strong,
+html[data-canvas-theme="light"] .ai-assistant-message-meta span,
+html[data-canvas-theme="light"] .knowledge-panel-header strong,
+html[data-canvas-theme="light"] .knowledge-module-heading strong,
+html[data-canvas-theme="light"] .knowledge-ingestion-header strong,
+html[data-canvas-theme="light"] .knowledge-ingestion-item strong,
+html[data-canvas-theme="light"] .knowledge-list-item strong {
+  color: var(--light-text-strong);
+}
+
+html[data-canvas-theme="light"] .canvas-brand span,
+html[data-canvas-theme="light"] .canvas-node-footer,
+html[data-canvas-theme="light"] .canvas-node-status,
+html[data-canvas-theme="light"] .status-light,
+html[data-canvas-theme="light"] .selected-node-mini span,
+html[data-canvas-theme="light"] .canvas-inspector p,
+html[data-canvas-theme="light"] .canvas-minimap-title span,
+html[data-canvas-theme="light"] .canvas-status-bar label,
+html[data-canvas-theme="light"] .ai-assistant-header span,
+html[data-canvas-theme="light"] .ai-assistant-message-meta,
+html[data-canvas-theme="light"] .ai-assistant-empty,
+html[data-canvas-theme="light"] .ai-assistant-empty span,
+html[data-canvas-theme="light"] .ai-assistant-loading,
+html[data-canvas-theme="light"] .ai-assistant-drop-hint,
+html[data-canvas-theme="light"] .knowledge-panel-header span,
+html[data-canvas-theme="light"] .knowledge-module-heading span,
+html[data-canvas-theme="light"] .knowledge-module-nav small,
+html[data-canvas-theme="light"] .knowledge-ingestion-header span,
+html[data-canvas-theme="light"] .knowledge-ingestion-queue-header span,
+html[data-canvas-theme="light"] .knowledge-ingestion-item small,
+html[data-canvas-theme="light"] .knowledge-ingestion-item p,
+html[data-canvas-theme="light"] .knowledge-list-item small,
+html[data-canvas-theme="light"] .knowledge-list-item p,
+html[data-canvas-theme="light"] .knowledge-feedback-box {
+  color: var(--light-text-secondary);
+}
+
+html[data-canvas-theme="light"] .canvas-node textarea,
+html[data-canvas-theme="light"] .canvas-node input,
+html[data-canvas-theme="light"] .canvas-node select,
+html[data-canvas-theme="light"] .node-chat-input,
+html[data-canvas-theme="light"] .image-node-body textarea,
+html[data-canvas-theme="light"] .free-node--text > textarea,
+html[data-canvas-theme="light"] .free-node--prompt > textarea,
+html[data-canvas-theme="light"] .ai-assistant-composer-input,
+html[data-canvas-theme="light"] .ai-assistant-composer-text,
+html[data-canvas-theme="light"] .knowledge-panel input,
+html[data-canvas-theme="light"] .knowledge-panel select,
+html[data-canvas-theme="light"] .knowledge-panel textarea {
+  color: var(--light-text-primary);
+  caret-color: var(--light-accent-text);
+}
+
+html[data-canvas-theme="light"] .canvas-node textarea::placeholder,
+html[data-canvas-theme="light"] .canvas-node input::placeholder,
+html[data-canvas-theme="light"] .node-chat-input::placeholder,
+html[data-canvas-theme="light"] .image-node-body textarea::placeholder,
+html[data-canvas-theme="light"] .free-node--text > textarea::placeholder,
+html[data-canvas-theme="light"] .free-node--prompt > textarea::placeholder,
+html[data-canvas-theme="light"] .ai-assistant-composer-input::placeholder,
+html[data-canvas-theme="light"] .knowledge-panel input::placeholder,
+html[data-canvas-theme="light"] .knowledge-panel textarea::placeholder {
+  color: var(--light-text-tertiary);
+}
+
+html[data-canvas-theme="light"] .generator-model-trigger,
+html[data-canvas-theme="light"] .generator-model-menu button,
+html[data-canvas-theme="light"] .inline-text-mode,
+html[data-canvas-theme="light"] .generator-toolbar label,
+html[data-canvas-theme="light"] .generator-toolbar select,
+html[data-canvas-theme="light"] .generator-input-summary,
+html[data-canvas-theme="light"] .credit-estimate,
+html[data-canvas-theme="light"] .node-chat-message,
+html[data-canvas-theme="light"] .api-node-section,
+html[data-canvas-theme="light"] .api-mini-actions,
+html[data-canvas-theme="light"] .profile-strip,
+html[data-canvas-theme="light"] .select-caret {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .generator-model-menu {
+  border-color: rgba(30, 90, 56, 0.18);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    0 22px 54px rgba(40, 75, 52, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-canvas-theme="light"] .generator-model-menu button:hover,
+html[data-canvas-theme="light"] .generator-model-menu button.is-selected,
+html[data-canvas-theme="light"] .canvas-menu-item:hover,
+html[data-canvas-theme="light"] .menu-item:hover {
+  color: var(--light-text-strong);
+  background: rgba(31, 148, 89, 0.1);
+}
+
+html[data-canvas-theme="light"] .inline-text-toolbar,
+html[data-canvas-theme="light"] .api-node-section,
+html[data-canvas-theme="light"] .generator-select-shell,
+html[data-canvas-theme="light"] .generator-input-summary,
+html[data-canvas-theme="light"] .credit-estimate,
+html[data-canvas-theme="light"] .node-chat-message,
+html[data-canvas-theme="light"] .image-node-body textarea,
+html[data-canvas-theme="light"] .free-node--text > textarea,
+html[data-canvas-theme="light"] .free-node--prompt > textarea {
+  border-color: rgba(30, 90, 56, 0.16);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(244, 251, 246, 0.72)),
+    rgba(255, 255, 255, 0.68);
+}
+
+html[data-canvas-theme="light"] .canvas-menu,
+html[data-canvas-theme="light"] .generator-model-menu {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .canvas-menu-item,
+html[data-canvas-theme="light"] .menu-item {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .canvas-menu-separator,
+html[data-canvas-theme="light"] .canvas-inspector-header,
+html[data-canvas-theme="light"] .canvas-node-footer,
+html[data-canvas-theme="light"] .knowledge-module-heading,
+html[data-canvas-theme="light"] .knowledge-editor-actions {
+  border-color: rgba(30, 90, 56, 0.12);
+}
+
+html[data-canvas-theme="light"] .knowledge-module-nav button,
+html[data-canvas-theme="light"] .knowledge-ingestion-queue-header button,
+html[data-canvas-theme="light"] .knowledge-ingestion-actions button,
+html[data-canvas-theme="light"] .knowledge-list-actions button,
+html[data-canvas-theme="light"] .knowledge-feedback-box button {
+  color: var(--light-text-secondary);
+}
+
+html[data-canvas-theme="light"] .knowledge-module-nav button.is-active,
+html[data-canvas-theme="light"] .knowledge-module-nav button.is-active strong {
+  color: var(--light-text-strong);
+}
+
+html[data-canvas-theme="light"] .knowledge-module-nav em,
+html[data-canvas-theme="light"] .knowledge-module-heading em,
+html[data-canvas-theme="light"] .knowledge-ingestion-item span,
+html[data-canvas-theme="light"] .knowledge-list-item span {
+  color: var(--light-accent-text);
+  border-color: rgba(31, 148, 89, 0.24);
+  background: rgba(222, 248, 231, 0.88);
+}
+
+html[data-canvas-theme="light"] .knowledge-ingestion-item.is-update span {
+  color: var(--light-warning-text);
+  border-color: rgba(185, 131, 22, 0.26);
+  background: rgba(255, 244, 218, 0.88);
+}
+
+html[data-canvas-theme="light"] .knowledge-ingestion-item.is-merge span,
+html[data-canvas-theme="light"] .knowledge-ingestion-item.is-needs-review span {
+  color: #3552a4;
+  border-color: rgba(53, 82, 164, 0.22);
+  background: rgba(231, 237, 255, 0.9);
+}
+
+html[data-canvas-theme="light"] .knowledge-list-preview {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .ai-assistant-message p,
+html[data-canvas-theme="light"] .ai-assistant-image-card figcaption,
+html[data-canvas-theme="light"] .ai-assistant-image-card figcaption span,
+html[data-canvas-theme="light"] .ai-assistant-mention-picker button,
+html[data-canvas-theme="light"] .ai-assistant-mention-picker p,
+html[data-canvas-theme="light"] .ai-assistant-mention-chip,
+html[data-canvas-theme="light"] .ai-assistant-mention-chip span,
+html[data-canvas-theme="light"] .ai-assistant-mention-target {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .ai-assistant-attachment-chip > button,
+html[data-canvas-theme="light"] .ai-assistant-mention-chip button,
+html[data-canvas-theme="light"] .ai-assistant-image-card figcaption button {
+  color: var(--light-text-primary);
+  background: rgba(31, 73, 48, 0.1);
+}
+
+html[data-canvas-theme="light"] .ai-assistant-warning {
+  color: var(--light-warning-text);
+  border-color: rgba(185, 131, 22, 0.22);
+  background: rgba(255, 244, 218, 0.82);
+}
+
+html[data-canvas-theme="light"] .ai-assistant-message.is-error {
+  color: var(--light-danger-text);
+  border-color: rgba(196, 66, 66, 0.24);
+  background: rgba(255, 235, 235, 0.86);
+}
+
+html[data-canvas-theme="light"] .ai-assistant-message.is-success {
+  color: var(--light-accent-text);
+  border-color: rgba(31, 148, 89, 0.24);
+  background: rgba(222, 248, 231, 0.86);
+}
+
+html[data-canvas-theme="light"] .glass-button--primary,
+html[data-canvas-theme="light"] .primary-button,
+html[data-canvas-theme="light"] .canvas-topbar-actions .glass-button--primary {
+  color: var(--light-text-inverse);
+}
+
+html[data-canvas-theme="light"] .glass-button--danger,
+html[data-canvas-theme="light"] .danger-button,
+html[data-canvas-theme="light"] .selected-node-delete {
+  color: var(--light-danger-text);
+}
+
+html[data-canvas-theme="light"] .glass-button--warning,
+html[data-canvas-theme="light"] .queue-mode--stopped {
+  color: var(--light-warning-text);
+}
+
+html[data-canvas-theme="light"] .status-dot.idle,
+html[data-canvas-theme="light"] .canvas-node-status-dot--idle {
+  color: rgba(69, 90, 76, 0.58);
+}
+
+/* Light theme final text clamp: any remaining dark-theme white text becomes dark. */
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  span,
+  strong,
+  small,
+  em,
+  label,
+  time,
+  figcaption,
+  li,
+  dt,
+  dd,
+  input,
+  textarea,
+  select,
+  option,
+  button,
+  .canvas-menu-item,
+  .menu-item,
+  .generator-model-trigger,
+  .generator-model-menu button,
+  .inline-text-mode,
+  .free-node-title,
+  .node-card-icon,
+  .canvas-node-footer,
+  .canvas-inspector,
+  .canvas-minimap,
+  .canvas-status-bar,
+  .selected-node-mini,
+  .ai-assistant-message,
+  .ai-assistant-composer-box,
+  .ai-assistant-image-card,
+  .knowledge-panel,
+  .knowledge-module-nav button,
+  .knowledge-module-panel,
+  .knowledge-list-preview
+) {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .canvas-brand span,
+  .canvas-node-footer,
+  .canvas-node-status,
+  .status-light,
+  .selected-node-mini span,
+  .canvas-inspector p,
+  .canvas-minimap-title span,
+  .canvas-status-bar label,
+  .ai-assistant-header span,
+  .ai-assistant-message-meta,
+  .ai-assistant-empty span,
+  .ai-assistant-loading,
+  .ai-assistant-drop-hint,
+  .knowledge-panel-header span,
+  .knowledge-module-heading span,
+  .knowledge-module-nav small,
+  .knowledge-ingestion-header span,
+  .knowledge-ingestion-queue-header span,
+  .knowledge-ingestion-item small,
+  .knowledge-ingestion-item p,
+  .knowledge-list-item small,
+  .knowledge-list-item p
+) {
+  color: var(--light-text-secondary);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  input::placeholder,
+  textarea::placeholder,
+  .ai-assistant-composer-input::placeholder
+) {
+  color: var(--light-text-tertiary);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button--primary,
+  .primary-button
+) {
+  color: var(--light-text-primary);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button--danger,
+  .danger-button,
+  .selected-node-delete,
+  .ai-assistant-message.is-error
+) {
+  color: var(--light-danger-text);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button--warning,
+  .ai-assistant-warning,
+  .queue-mode--stopped
+) {
+  color: var(--light-warning-text);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .knowledge-module-nav em,
+  .knowledge-module-heading em,
+  .knowledge-ingestion-item span,
+  .knowledge-list-item span,
+  .ai-assistant-message.is-success
+) {
+  color: var(--light-accent-text);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .canvas-node-status-dot,
+  .status-dot
+) {
+  color: currentColor;
+}
+
+html[data-canvas-theme="light"] ::-webkit-scrollbar-track {
+  background: rgba(31, 73, 48, 0.06);
+}
+
+html[data-canvas-theme="light"] ::-webkit-scrollbar-thumb {
+  border-color: transparent;
+  background: rgba(31, 148, 89, 0.28);
+  background-clip: padding-box;
+}
+
+html[data-canvas-theme="light"] .profile-strip {
+  scrollbar-color: rgba(31, 148, 89, 0.34) rgba(31, 73, 48, 0.05);
+}
+
+/* Light theme control surface pass: dark chrome becomes white glass. */
+html[data-canvas-theme="light"] .workflow-canvas .node-title-badge,
+html[data-canvas-theme="light"] .workflow-canvas .free-node-title .text-node-actions {
+  border-color: rgba(31, 148, 89, 0.18);
+  color: var(--light-text-primary);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(242, 250, 245, 0.9)),
+    rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 12px 30px rgba(40, 75, 52, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-title-badge svg,
+html[data-canvas-theme="light"] .workflow-canvas .node-title-badge .node-title-input,
+html[data-canvas-theme="light"] .workflow-canvas .free-node-title .text-node-actions button,
+html[data-canvas-theme="light"] .workflow-canvas .free-node-title .text-node-actions button svg {
+  color: var(--light-text-primary);
+  caret-color: var(--light-accent-text);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-title-badge .node-title-input:focus {
+  background: rgba(31, 148, 89, 0.08);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-title-badge .canvas-node-status-dot {
+  box-shadow: 0 0 8px currentColor;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-delete-button,
+html[data-canvas-theme="light"] .workflow-canvas .node-expand-button,
+html[data-canvas-theme="light"] .workflow-canvas .icon-button,
+html[data-canvas-theme="light"] .workflow-canvas .api-profile-link,
+html[data-canvas-theme="light"] .workflow-canvas .free-node-title .text-node-actions button,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-attachment-chip > button,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-mention-chip button,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-image-card figcaption button {
+  border-color: rgba(31, 97, 58, 0.14);
+  color: var(--light-text-primary);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(239, 248, 242, 0.86)),
+    rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 8px 18px rgba(37, 80, 53, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-delete-button,
+html[data-canvas-theme="light"] .workflow-canvas .selected-node-delete {
+  color: var(--light-danger-text);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(255, 238, 238, 0.88)),
+    rgba(255, 255, 255, 0.9);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-delete-button:hover,
+html[data-canvas-theme="light"] .workflow-canvas .selected-node-delete:hover {
+  border-color: rgba(196, 66, 66, 0.32);
+  color: var(--light-danger-text);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 226, 226, 0.94)),
+    rgba(255, 255, 255, 0.94);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .api-profile-link:hover:not(:disabled),
+html[data-canvas-theme="light"] .workflow-canvas .icon-button:hover,
+html[data-canvas-theme="light"] .workflow-canvas .node-expand-button:hover,
+html[data-canvas-theme="light"] .workflow-canvas .free-node-title .text-node-actions button:hover {
+  border-color: rgba(31, 148, 89, 0.3);
+  color: var(--light-accent-text);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(224, 245, 229, 0.92)),
+    rgba(255, 255, 255, 0.94);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .connection-handle,
+html[data-canvas-theme="light"] .workflow-canvas .port {
+  border-color: rgba(31, 148, 89, 0.28);
+  color: var(--light-accent-text);
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.92) 42%, rgba(223, 249, 232, 0.95) 100%);
+  box-shadow:
+    0 0 0 3px rgba(31, 148, 89, 0.08),
+    0 10px 24px rgba(40, 75, 52, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .connection-handle:hover,
+html[data-canvas-theme="light"] .workflow-canvas .connection-handle:focus-visible,
+html[data-canvas-theme="light"] .workflow-canvas .port:hover {
+  border-color: rgba(31, 148, 89, 0.5);
+  color: var(--light-accent-text);
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 1), rgba(242, 255, 247, 0.98) 44%, rgba(205, 244, 218, 0.98) 100%);
+  box-shadow:
+    0 0 0 5px rgba(31, 148, 89, 0.1),
+    0 14px 30px rgba(31, 120, 70, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .connection-path,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-edge {
+  stroke: rgba(24, 132, 75, 0.46);
+  filter: drop-shadow(0 0 5px rgba(24, 132, 75, 0.16));
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .connection-path:hover,
+html[data-canvas-theme="light"] .workflow-canvas .connection-path.selected,
+html[data-canvas-theme="light"] .workflow-canvas .connection-path.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-edge.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-edge--draft {
+  stroke: rgba(20, 125, 70, 0.82);
+  filter: drop-shadow(0 0 7px rgba(24, 132, 75, 0.22));
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node:hover {
+  border-color: rgba(31, 148, 89, 0.36);
+  box-shadow:
+    0 22px 58px rgba(40, 75, 52, 0.18),
+    0 0 24px rgba(31, 148, 89, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.selected,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.is-selected {
+  border-color: rgba(31, 148, 89, 0.58);
+  box-shadow:
+    0 0 0 1px rgba(31, 148, 89, 0.24),
+    0 0 28px rgba(31, 148, 89, 0.1),
+    0 24px 64px rgba(40, 75, 52, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node::before {
+  background:
+    radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(255, 255, 255, 0.5),
+      rgba(31, 148, 89, 0.06) 34%,
+      transparent 62%
+    );
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node::after {
+  border-top-color: rgba(255, 255, 255, 0.75);
+  border-left-color: rgba(31, 148, 89, 0.08);
 }

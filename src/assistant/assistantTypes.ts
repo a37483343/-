@@ -1,0 +1,41 @@
+export type AssistantAction = 'chat' | 'optimize-prompt' | 'write-script' | 'unify-lighting';
+
+export interface AssistantImageAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  assetId?: string;
+}
+
+export interface AssistantImageMention {
+  mentionId: string;
+  attachmentId: string;
+  label: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  createdAt: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  attachments?: AssistantImageAttachment[];
+  imageMentions?: AssistantImageMention[];
+  tone?: 'default' | 'error' | 'success';
+  createdAt: string;
+}
+
+export interface AssistantImageDragPayload {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  assetId?: string;
+}
+
+export type AssistantComposerPart =
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'mention'; mentionId: string; attachmentId: string; label: string; createdAt: string };

@@ -22,6 +22,7 @@
   Maximize2,
   MessageSquare,
   Minus,
+  Moon,
   Plus,
   Scissors,
   Send,
@@ -32,6 +33,7 @@
   Pencil,
   Play,
   Square,
+  SunMedium,
   TerminalSquare,
   Trash2,
   Type,
@@ -43,6 +45,7 @@ import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, R
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { runCanvasNode } from '../canvas/execution/canvasRunner';
+import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
 import { testImageProvider } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
@@ -98,6 +101,8 @@ const TARGET_INPUT_OFFSET = 2;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
+const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
+type CanvasThemeMode = 'dark' | 'light';
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
@@ -1486,7 +1491,11 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           <KeyRound size={15} />
           <span>文本大模型 API</span>
         </div>
-        <div className="profile-strip">
+        <div
+          className="profile-strip"
+          onPointerDown={stopNodeInput}
+          onWheel={(event) => event.stopPropagation()}
+        >
           {providers.map((provider) => (
             <span
               key={provider.id}
@@ -2299,6 +2308,9 @@ export function WorkflowCanvas() {
   const [logsOpen, setLogsOpen] = useState(false);
   const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
   const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
+  const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
+    readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'dark') === 'light' ? 'light' : 'dark'
+  ));
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
@@ -2396,6 +2408,10 @@ export function WorkflowCanvas() {
     });
   }
 
+  function toggleThemeMode() {
+    setThemeMode((current) => (current === 'dark' ? 'light' : 'dark'));
+  }
+
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
   const lowEffects = nodes.length > 40;
   const minimapBounds = useMemo(
@@ -2432,6 +2448,12 @@ export function WorkflowCanvas() {
   useEffect(() => {
     nodesRef.current = nodes;
   }, [nodes]);
+
+  useEffect(() => {
+    document.documentElement.dataset.canvasTheme = themeMode;
+    document.body.dataset.canvasTheme = themeMode;
+    writeStorage(CANVAS_THEME_MODE_KEY, themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     if (!dragRef.current) {
@@ -2727,47 +2749,38 @@ export function WorkflowCanvas() {
       return;
     }
     const asset = await fileToAsset(file);
-    await saveImageAsset(asset);
-    addCanvasNode('result', position, {
-      title: asset.name.replace(/\.[^.]+$/, '') || '图片',
+    await createImageNodeFromAsset({
+      asset,
+      position,
+      deps: { addNode: addCanvasNode, saveImageAsset },
+      titleFallback: '图片',
       prompt: '',
-      assetId: asset.id,
-      size: { width: 560, height: 420 },
     });
     pushToast({ tone: 'success', title: '图片已加入画布' });
   }
 
   async function addAssistantImageAsset(asset: ImageAssetRecord, position?: CanvasPoint) {
-    await saveImageAsset(asset);
-    addCanvasNode('result', position ?? toWorld(window.innerWidth - 520, window.innerHeight / 2), {
-      title: asset.name.replace(/\.[^.]+$/, '') || 'AI 助手图片',
+    await createImageNodeFromAsset({
+      asset,
+      position: position ?? toWorld(window.innerWidth - 520, window.innerHeight / 2),
+      deps: { addNode: addCanvasNode, saveImageAsset },
+      titleFallback: 'AI 助手图片',
       prompt: '来自 AI 助手',
-      assetId: asset.id,
-      size: { width: 560, height: 420 },
     });
     pushToast({ tone: 'success', title: 'AI 助手图片已加入画布' });
   }
 
   function appendPromptToSelectedNodes(instruction: string) {
-    const cleanInstruction = instruction.trim();
-    if (!cleanInstruction || !selectedCanvasNodeIdsRef.current.length) {
+    const updatedCount = appendPromptToNodes({
+      nodes,
+      nodeIds: selectedCanvasNodeIdsRef.current,
+      instruction,
+      updateNode: updateCanvasNode,
+    });
+    if (!updatedCount) {
       return;
     }
-
-    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
-    nodes.forEach((node) => {
-      if (!selectedIdSet.has(node.id)) {
-        return;
-      }
-      const currentPrompt = node.prompt?.trim() ?? '';
-      if (currentPrompt.includes(cleanInstruction)) {
-        return;
-      }
-      updateCanvasNode(node.id, {
-        prompt: currentPrompt ? `${currentPrompt}\n\n${cleanInstruction}` : cleanInstruction,
-      });
-    });
-    pushToast({ tone: 'success', title: '已追加统一光影要求', detail: `${selectedIdSet.size} 个节点已更新。` });
+    pushToast({ tone: 'success', title: '已追加统一光影要求', detail: `${updatedCount} 个节点已更新。` });
   }
 
   function addImageGenerationNode(position = menu?.world ?? { x: 140, y: 140 }) {
@@ -3359,6 +3372,7 @@ export function WorkflowCanvas() {
           lowEffects ? 'is-low-effects' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
           aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
+          themeMode === 'light' ? 'theme-light' : 'theme-dark',
           'reduce-motion',
         ].filter(Boolean).join(' ')}
         ref={canvasRef}
@@ -3456,6 +3470,15 @@ export function WorkflowCanvas() {
             </GlassButton>
             <GlassButton className="compact-button" active={knowledgePanelOpen} onClick={() => setKnowledgePanelOpen((value) => !value)}>
               <BookOpen size={15} /> 知识库
+            </GlassButton>
+            <GlassButton
+              className="compact-button theme-toggle-button"
+              active={themeMode === 'light'}
+              title={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'}
+              onClick={toggleThemeMode}
+            >
+              {themeMode === 'light' ? <Moon size={15} /> : <SunMedium size={15} />}
+              {themeMode === 'light' ? '夜间' : '日间'}
             </GlassButton>
             <GlassButton className="compact-button" onClick={() => setLogsOpen((value) => !value)}>
               <TerminalSquare size={15} /> 日志 {logs.length}
