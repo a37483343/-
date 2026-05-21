@@ -1,0 +1,126 @@
+import type { CanvasEdgeData, CanvasNodeData } from '../types';
+
+export type KnowledgeType =
+  | 'project-context'
+  | 'project-memory'
+  | 'session-memory'
+  | 'role'
+  | 'storyboard-rule'
+  | 'prompt-template'
+  | 'workflow-template'
+  | 'asset-info'
+  | 'canvas-node'
+  | 'agent-output'
+  | 'quality-feedback'
+  | 'custom';
+
+export type KnowledgeScope = 'project' | 'session';
+
+export type KnowledgeModality = 'text' | 'image' | 'audio' | 'video' | 'mixed';
+
+export type AgentTaskType =
+  | 'storyboard'
+  | 'music-prompt'
+  | 'video-prompt'
+  | 'summarize-node'
+  | 'create-node'
+  | 'connect-node'
+  | 'custom';
+
+export interface KnowledgeMetadata {
+  source?: 'manual' | 'canvas-sync' | 'agent' | 'workflow-template' | 'feedback';
+  scope?: KnowledgeScope;
+  modality?: KnowledgeModality;
+  taskType?: AgentTaskType;
+  rating?: 'positive' | 'negative' | 'neutral';
+  feedbackNote?: string;
+  sourceTask?: string;
+  sourceKnowledgeIds?: string[];
+}
+
+export interface KnowledgeRecord {
+  id: string;
+  type: KnowledgeType;
+  title: string;
+  content: string;
+  tags: string[];
+  summary: string;
+  relatedNodeIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  metadata?: KnowledgeMetadata;
+}
+
+export interface KnowledgeBaseState {
+  records: KnowledgeRecord[];
+  version: 1;
+}
+
+export interface KnowledgeSearchQuery {
+  projectId?: string;
+  keyword?: string;
+  tags?: string[];
+  type?: KnowledgeType | 'all';
+  relatedNodeIds?: string[];
+  scope?: KnowledgeScope | 'all';
+  taskType?: AgentTaskType | 'all';
+  limit?: number;
+}
+
+export interface KnowledgeSearchResult {
+  record: KnowledgeRecord;
+  score: number;
+  matchedFields: string[];
+}
+
+export interface AgentContextBuildInput {
+  projectId?: string;
+  currentNode?: CanvasNodeData;
+  nodes: CanvasNodeData[];
+  edges: CanvasEdgeData[];
+  userInput: string;
+  taskType?: AgentTaskType;
+  limit?: number;
+}
+
+export interface AgentContextSource {
+  id: string;
+  title: string;
+  type: KnowledgeType;
+  score: number;
+}
+
+export interface AgentContextBuildResult {
+  contextText: string;
+  sources: AgentContextSource[];
+  connectedNodeIds: string[];
+}
+
+export interface PromptTemplateInput {
+  id?: string;
+  title: string;
+  content: string;
+  tags?: string[];
+  summary?: string;
+  relatedNodeIds?: string[];
+}
+
+export interface WorkflowTemplate {
+  id: string;
+  title: string;
+  description: string;
+  taskType: AgentTaskType;
+  taskPrompt: string;
+  tags: string[];
+  requiredNodeTypes: string[];
+}
+
+export interface QualityFeedbackInput {
+  projectId?: string;
+  targetKnowledgeId?: string;
+  targetNodeId?: string;
+  task: string;
+  result: string;
+  rating: 'positive' | 'negative' | 'neutral';
+  note?: string;
+}

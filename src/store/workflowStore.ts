@@ -107,7 +107,6 @@ const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => 
 
 const defaultCanvasPrefs: CanvasPrefs = {
   reduceTransparency: false,
-  reduceMotion: false,
   showMinimap: true,
 };
 
@@ -310,7 +309,11 @@ function nodeDefaults(type: CanvasNodeType) {
     },
     agent: {
       title: 'Agent',
-      size: { width: 360, height: 220 },
+      size: { width: 420, height: 260 },
+      generationConfig: {
+        ...createDefaultTextGenerationConfig(),
+        mode: 'agent',
+      },
       prompt: 'Agent 节点用于后续自动化编排。',
     },
     generator: {
@@ -464,6 +467,13 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   return [...normalizedDefaults, ...customProviders];
 }
 
+function normalizeCanvasPrefs(prefs?: Partial<CanvasPrefs>): CanvasPrefs {
+  return {
+    reduceTransparency: prefs?.reduceTransparency ?? defaultCanvasPrefs.reduceTransparency,
+    showMinimap: prefs?.showMinimap ?? defaultCanvasPrefs.showMinimap,
+  };
+}
+
 function loadState(projectId?: string): PersistedWorkflowState {
   const fallback = defaultState(projectId);
   const storageKey = projectId ? projectWorkflowStorageKey(projectId) : STORE_KEY;
@@ -498,7 +508,7 @@ function loadState(projectId?: string): PersistedWorkflowState {
     selectedCanvasEdgeId: canvasEdges.some((edge) => edge.id === persisted.selectedCanvasEdgeId)
       ? persisted.selectedCanvasEdgeId
       : undefined,
-    canvasPrefs: { ...defaultCanvasPrefs, ...persisted.canvasPrefs },
+    canvasPrefs: normalizeCanvasPrefs(persisted.canvasPrefs),
     imageProviders,
     activeImageProviderId: imageProviders.some((provider) => provider.id === persisted.activeImageProviderId)
       ? persisted.activeImageProviderId!

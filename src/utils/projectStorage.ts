@@ -1,4 +1,5 @@
 import type { Project } from '../types';
+import { knowledgeStorageKey } from '../knowledge-base/knowledgeStore';
 import { deleteImageAssets } from './imageAssets';
 import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
 
@@ -119,6 +120,7 @@ export async function deleteProjectData(projectId: string) {
   const key = projectWorkflowStorageKey(projectId);
   const assetIds = assetIdsFromWorkflow(readRawStorage(key));
   removeStorage(key);
+  removeStorage(knowledgeStorageKey(projectId));
   try {
     await deleteImageAssets(assetIds);
   } catch {

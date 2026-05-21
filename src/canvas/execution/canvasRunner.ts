@@ -19,6 +19,7 @@ function createRunContext(): CanvasRunContext {
   const toast = useToastStore.getState();
 
   return {
+    projectId: workflow.currentProjectId,
     nodes: workflow.canvasNodes,
     edges: workflow.canvasEdges,
     textProviders: api.providers,

@@ -4106,6 +4106,64 @@ body.reduce-transparency .canvas-node {
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
+.canvas-root.is-interacting .canvas-node,
+.canvas-root.is-interacting .canvas-node::before,
+.canvas-root.is-interacting .canvas-node::after,
+.canvas-root.is-interacting .glass-panel,
+.canvas-root.is-interacting .glass-panel::before,
+.canvas-root.is-interacting .glass-panel::after,
+.canvas-root.is-interacting .glass-button,
+.canvas-root.is-interacting .glass-button::before,
+.canvas-root.is-interacting .glass-button::after,
+.canvas-root.is-interacting .connection-path,
+.canvas-root.is-interacting .canvas-edge,
+.canvas-root.is-interacting .canvas-node-status-dot {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+}
+
+.canvas-root.is-interacting .canvas-node::before,
+.canvas-root.is-interacting .glass-panel::before,
+.canvas-root.is-interacting .glass-button::before {
+  opacity: 0 !important;
+}
+
+.canvas-root.is-interacting .canvas-node:hover {
+  transform: none;
+}
+
+.canvas-root.is-interacting .node-position.is-dragging .canvas-node {
+  transform: scale(1.012);
+}
+
+.canvas-root.reduce-motion .canvas-node,
+.canvas-root.reduce-motion .canvas-node::before,
+.canvas-root.reduce-motion .canvas-node::after,
+.canvas-root.reduce-motion .glass-panel,
+.canvas-root.reduce-motion .glass-panel::before,
+.canvas-root.reduce-motion .glass-panel::after,
+.canvas-root.reduce-motion .glass-button,
+.canvas-root.reduce-motion .glass-button::before,
+.canvas-root.reduce-motion .glass-button::after,
+.canvas-root.reduce-motion .connection-path,
+.canvas-root.reduce-motion .canvas-edge,
+.canvas-root.reduce-motion .canvas-node-status-dot {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+}
+
+.canvas-root.reduce-motion .canvas-node::before,
+.canvas-root.reduce-motion .glass-panel::before,
+.canvas-root.reduce-motion .glass-button::before {
+  opacity: 0 !important;
+}
+
+.canvas-root.reduce-motion .canvas-node:hover {
+  transform: none;
+}
+
 @keyframes liquid-line-flow {
   from {
     stroke-dashoffset: 0;
@@ -4884,6 +4942,231 @@ body.reduce-transparency .canvas-node {
     rgba(17, 24, 21, 0.86);
 }
 
+.knowledge-panel {
+  top: 86px;
+  right: 364px;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(560px, calc(100vw - 420px));
+  max-height: calc(100vh - 132px);
+  padding: 16px;
+  overflow: hidden;
+}
+
+.knowledge-panel-header,
+.knowledge-panel-tools,
+.knowledge-sync-actions,
+.knowledge-editor-actions,
+.knowledge-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.knowledge-panel-header {
+  justify-content: space-between;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.knowledge-panel.is-dragging .knowledge-panel-header {
+  cursor: grabbing;
+}
+
+.knowledge-panel-header > div {
+  display: grid;
+  gap: 3px;
+}
+
+.knowledge-panel-header strong {
+  color: rgba(245, 255, 250, 0.96);
+  font-size: 16px;
+}
+
+.knowledge-panel-header span,
+.knowledge-list-item small {
+  color: rgba(218, 236, 226, 0.58);
+  font-size: 11px;
+}
+
+.knowledge-panel-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr 132px;
+}
+
+.knowledge-panel-tools label,
+.knowledge-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.knowledge-panel input,
+.knowledge-panel select,
+.knowledge-panel textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(210, 255, 230, 0.14);
+  border-radius: 8px;
+  color: rgba(245, 255, 250, 0.9);
+  background: rgba(5, 10, 8, 0.58);
+}
+
+.knowledge-panel input,
+.knowledge-panel select {
+  height: 34px;
+  padding: 0 10px;
+}
+
+.knowledge-panel textarea {
+  min-height: 92px;
+  max-height: 160px;
+  padding: 10px;
+  resize: vertical;
+}
+
+.knowledge-panel-tools label {
+  border: 1px solid rgba(210, 255, 230, 0.12);
+  border-radius: 8px;
+  padding: 0 8px;
+  background: rgba(5, 10, 8, 0.48);
+}
+
+.knowledge-panel-tools label input {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.knowledge-sync-actions {
+  justify-content: flex-start;
+}
+
+.knowledge-editor {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid rgba(210, 255, 230, 0.1);
+  padding-top: 12px;
+}
+
+.knowledge-editor-row {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+}
+
+.knowledge-list {
+  display: grid;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 3px;
+}
+
+.knowledge-list-item {
+  display: grid;
+  gap: 8px;
+  border: 1px solid rgba(210, 255, 230, 0.1);
+  border-radius: 8px;
+  padding: 10px;
+  background: rgba(5, 10, 8, 0.42);
+}
+
+.knowledge-list-item > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.knowledge-list-item span {
+  width: fit-content;
+  border: 1px solid rgba(126, 231, 180, 0.2);
+  border-radius: 999px;
+  padding: 2px 7px;
+  color: rgba(164, 247, 202, 0.82);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.knowledge-list-item strong {
+  color: rgba(245, 255, 250, 0.94);
+  font-size: 13px;
+}
+
+.knowledge-list-item p {
+  margin: 0;
+  color: rgba(225, 239, 231, 0.76);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.knowledge-list-actions {
+  justify-content: flex-end;
+}
+
+.knowledge-list-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  border: 1px solid rgba(210, 255, 230, 0.12);
+  border-radius: 7px;
+  padding: 0 9px;
+  color: rgba(245, 255, 250, 0.78);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.knowledge-feedback-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  border-top: 1px solid rgba(210, 255, 230, 0.1);
+  padding-top: 10px;
+}
+
+.knowledge-feedback-box > div {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.knowledge-feedback-box button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  border: 1px solid rgba(210, 255, 230, 0.12);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: rgba(245, 255, 250, 0.82);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.agent-template-bar {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.42fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.agent-template-bar select {
+  min-width: 0;
+  height: 34px;
+  border: 1px solid rgba(210, 255, 230, 0.14);
+  border-radius: 8px;
+  padding: 0 9px;
+  color: rgba(245, 255, 250, 0.86);
+  background: rgba(5, 10, 8, 0.58);
+}
+
+.agent-template-bar span {
+  align-self: center;
+  min-width: 0;
+  color: rgba(225, 239, 231, 0.66);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 .toast {
   animation: toast-in 160ms ease-out both;
 }
@@ -4969,5 +5252,18 @@ body.reduce-transparency .canvas-node {
 
   .canvas-log-drawer.has-minimap {
     right: 16px;
+  }
+
+  .knowledge-panel {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+
+  .knowledge-panel-tools,
+  .knowledge-editor-row,
+  .knowledge-feedback-box,
+  .agent-template-bar {
+    grid-template-columns: 1fr;
   }
 }

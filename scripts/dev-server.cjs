@@ -43,8 +43,8 @@ function isPortReachable() {
 
 async function start() {
   if (await isPortReachable()) {
-    stamp('Port 5175 is already reachable; supervisor will check again in 5000ms.');
-    setTimeout(start, 5000);
+    stamp('Port 5175 is already reachable; supervisor exits.');
+    process.exit(0);
     return;
   }
 

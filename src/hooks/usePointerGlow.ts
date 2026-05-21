@@ -3,26 +3,31 @@ import { useEffect } from 'react';
 
 export function attachPointerGlow(element: HTMLElement) {
   let frame = 0;
-  let nextX = 0;
-  let nextY = 0;
+  let nextClientX = 0;
+  let nextClientY = 0;
 
   function flush() {
     frame = 0;
-    element.style.setProperty('--mx', `${nextX}px`);
-    element.style.setProperty('--my', `${nextY}px`);
+    if (element.closest('.is-interacting, .reduce-motion, .is-low-effects')) {
+      return;
+    }
+    const rect = element.getBoundingClientRect();
+    element.style.setProperty('--mx', `${nextClientX - rect.left}px`);
+    element.style.setProperty('--my', `${nextClientY - rect.top}px`);
   }
 
   function handlePointerMove(event: PointerEvent) {
-    const rect = element.getBoundingClientRect();
-    nextX = event.clientX - rect.left;
-    nextY = event.clientY - rect.top;
-
+    if (element.closest('.is-interacting, .reduce-motion, .is-low-effects')) {
+      return;
+    }
+    nextClientX = event.clientX;
+    nextClientY = event.clientY;
     if (!frame) {
       frame = window.requestAnimationFrame(flush);
     }
   }
 
-  element.addEventListener('pointermove', handlePointerMove);
+  element.addEventListener('pointermove', handlePointerMove, { passive: true });
 
   return () => {
     if (frame) {

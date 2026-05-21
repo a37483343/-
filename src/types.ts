@@ -56,7 +56,6 @@ export interface CanvasViewport extends CanvasPoint {
 
 export interface CanvasPrefs {
   reduceTransparency: boolean;
-  reduceMotion: boolean;
   showMinimap: boolean;
 }
 
@@ -223,6 +222,7 @@ export interface CanvasRunResult {
 }
 
 export interface CanvasRunContext {
+  projectId?: string;
   nodes: CanvasNodeData[];
   edges: CanvasEdgeData[];
   textProviders: ProviderConfig[];
