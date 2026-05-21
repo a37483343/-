@@ -77,6 +77,12 @@ import { readStorage, writeStorage } from '../utils/storage';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 import { KnowledgeBasePanel } from './KnowledgeBasePanel';
+import {
+  AIAssistantSidebar,
+  AI_ASSISTANT_COLLAPSED_KEY,
+  AI_ASSISTANT_IMAGE_DRAG_TYPE,
+  type AssistantImageDragPayload,
+} from './AIAssistantSidebar';
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.8;
@@ -2292,6 +2298,7 @@ export function WorkflowCanvas() {
   const [dragOver, setDragOver] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
+  const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
@@ -2310,6 +2317,7 @@ export function WorkflowCanvas() {
   const [liveViewport, setLiveViewport] = useState(viewport);
   const canvasPrefs = useWorkflowStore((state) => state.canvasPrefs);
   const textProviders = useApiStore((state) => state.providers);
+  const activeTextProviderId = useApiStore((state) => state.activeProviderId);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const logs = useWorkflowStore((state) => state.logs);
   const addCanvasNode = useWorkflowStore((state) => state.addCanvasNode);
@@ -2373,6 +2381,10 @@ export function WorkflowCanvas() {
     [nodes, selectedCanvasNodeIds],
   );
   const selectedNode = selectedNodes[0];
+  const activeTextProvider = useMemo(
+    () => textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0],
+    [activeTextProviderId, textProviders],
+  );
 
   function setKnowledgePanelOpen(next: SetStateAction<boolean>) {
     setKnowledgePanelOpenState((current) => {
@@ -2723,6 +2735,39 @@ export function WorkflowCanvas() {
       size: { width: 560, height: 420 },
     });
     pushToast({ tone: 'success', title: '图片已加入画布' });
+  }
+
+  async function addAssistantImageAsset(asset: ImageAssetRecord, position?: CanvasPoint) {
+    await saveImageAsset(asset);
+    addCanvasNode('result', position ?? toWorld(window.innerWidth - 520, window.innerHeight / 2), {
+      title: asset.name.replace(/\.[^.]+$/, '') || 'AI 助手图片',
+      prompt: '来自 AI 助手',
+      assetId: asset.id,
+      size: { width: 560, height: 420 },
+    });
+    pushToast({ tone: 'success', title: 'AI 助手图片已加入画布' });
+  }
+
+  function appendPromptToSelectedNodes(instruction: string) {
+    const cleanInstruction = instruction.trim();
+    if (!cleanInstruction || !selectedCanvasNodeIdsRef.current.length) {
+      return;
+    }
+
+    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
+    nodes.forEach((node) => {
+      if (!selectedIdSet.has(node.id)) {
+        return;
+      }
+      const currentPrompt = node.prompt?.trim() ?? '';
+      if (currentPrompt.includes(cleanInstruction)) {
+        return;
+      }
+      updateCanvasNode(node.id, {
+        prompt: currentPrompt ? `${currentPrompt}\n\n${cleanInstruction}` : cleanInstruction,
+      });
+    });
+    pushToast({ tone: 'success', title: '已追加统一光影要求', detail: `${selectedIdSet.size} 个节点已更新。` });
   }
 
   function addImageGenerationNode(position = menu?.world ?? { x: 140, y: 140 }) {
@@ -3313,6 +3358,7 @@ export function WorkflowCanvas() {
           isPanning ? 'is-panning' : '',
           lowEffects ? 'is-low-effects' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
+          aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
           'reduce-motion',
         ].filter(Boolean).join(' ')}
         ref={canvasRef}
@@ -3339,6 +3385,25 @@ export function WorkflowCanvas() {
         onDrop={async (event) => {
           event.preventDefault();
           setDragOver(false);
+          const assistantImagePayload = event.dataTransfer.getData(AI_ASSISTANT_IMAGE_DRAG_TYPE);
+          if (assistantImagePayload) {
+            try {
+              const payload = JSON.parse(assistantImagePayload) as AssistantImageDragPayload;
+              if (payload.dataUrl && payload.mimeType) {
+                await addAssistantImageAsset({
+                  id: payload.assetId || payload.id || createAssetId('assistant-image'),
+                  name: payload.name || 'ai-assistant-image.png',
+                  mimeType: payload.mimeType,
+                  dataUrl: payload.dataUrl,
+                  createdAt: new Date().toISOString(),
+                }, toWorld(event.clientX, event.clientY));
+                return;
+              }
+            } catch {
+              pushToast({ tone: 'error', title: '无法读取 AI 助手图片' });
+              return;
+            }
+          }
           const file = Array.from(event.dataTransfer.files).find((item) => item.type.startsWith('image/'));
           if (file) {
             await addImageFile(file, toWorld(event.clientX, event.clientY));
@@ -3535,6 +3600,18 @@ export function WorkflowCanvas() {
             onClose={() => setKnowledgePanelOpen(false)}
           />
         ) : null}
+
+        <AIAssistantSidebar
+          projectId={currentProjectId ?? 'default'}
+          selectedNodes={selectedNodes}
+          activeTextProvider={activeTextProvider}
+          onCreateImageNodeFromAsset={(asset, screenPoint) => addAssistantImageAsset(
+            asset,
+            screenPoint ? toWorld(screenPoint.x, screenPoint.y) : undefined,
+          )}
+          onAppendPromptToSelectedNodes={appendPromptToSelectedNodes}
+          onCollapsedChange={setAiAssistantCollapsed}
+        />
 
         {selectionBox ? (
           <div
