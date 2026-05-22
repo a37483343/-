@@ -10,6 +10,7 @@ export const MODEL_PRESETS = [
   'gpt-4o-mini',
   'gpt-5.5',
   'gemini-3-pro-preview',
+  'gemini-3-flash-preview',
   'gemini-3.1-pro',
   'gemini-3.0-pro',
   'deepseek-v4-pro',
@@ -110,6 +111,7 @@ interface LegacyProvider {
   apiKey?: string;
   selectedModel?: string;
   model?: string;
+  embeddingModel?: string;
   modelList?: string[];
   status?: ConnectionStatus;
   error?: string;
@@ -144,6 +146,7 @@ function createProfile(
     baseUrl: meta.defaultBaseUrl,
     apiKey: '',
     model: meta.defaultModel,
+    embeddingModel: providerType === 'openai-compatible' ? 'text-embedding-3-small' : '',
     modelList: Array.from(new Set([meta.defaultModel, ...MODEL_PRESETS])),
     status: 'idle',
     officialUrl: meta.officialUrl,
@@ -152,28 +155,13 @@ function createProfile(
 
 const defaultProfiles: ProviderConfig[] = [
   createProfile('openai-compatible', 'OpenAI 主账号', 'openai-main'),
+  createProfile('gemini', 'Gemini 3 Pro', 'gemini-main'),
   createProfile('deepseek', 'DeepSeek 生产', 'deepseek-main'),
   createProfile('glm', '智谱 GLM', 'glm-main'),
   createProfile('qwen', 'Qwen3 Max', 'qwen-main'),
   createProfile('kimi', 'Kimi K2.5', 'kimi-main'),
   createProfile('minimax', 'MiniMax M2.5', 'minimax-main'),
 ];
-
-function isUnmodifiedDefaultGeminiProfile(profile: LegacyProvider) {
-  const providerType = profile.providerType ?? 'gemini';
-  const model = profile.model ?? profile.selectedModel ?? PROVIDER_META.gemini.defaultModel;
-  const profileName = profile.profileName ?? profile.providerName ?? 'Gemini Studio';
-  const baseUrl = profile.baseUrl ?? PROVIDER_META.gemini.defaultBaseUrl;
-
-  return (
-    profile.id === 'gemini-main' &&
-    providerType === 'gemini' &&
-    profileName === 'Gemini Studio' &&
-    !profile.apiKey?.trim() &&
-    baseUrl === PROVIDER_META.gemini.defaultBaseUrl &&
-    model === PROVIDER_META.gemini.defaultModel
-  );
-}
 
 function shouldUpgradeDefaultOpenAIModel(profile: LegacyProvider) {
   const providerType = profile.providerType ?? 'openai-compatible';
@@ -205,6 +193,7 @@ function normalizeProfile(profile: LegacyProvider, index: number): ProviderConfi
     baseUrl: profile.baseUrl ?? meta.defaultBaseUrl,
     apiKey: profile.apiKey ?? '',
     model,
+    embeddingModel: profile.embeddingModel ?? (providerType === 'openai-compatible' ? 'text-embedding-3-small' : ''),
     modelList: Array.from(new Set([...(profile.modelList ?? []), model, meta.defaultModel, ...MODEL_PRESETS])),
     status: profile.status ?? 'idle',
     error: profile.error,
@@ -228,9 +217,7 @@ function loadState(): PersistedState {
       ...defaultProfiles.filter((profile) => !persisted.providers?.some((provider) => provider.id === profile.id)),
     ]
     : defaultProfiles;
-  const providers = sourceProviders.filter((provider) => !isUnmodifiedDefaultGeminiProfile(provider)).map(
-    (provider, index) => normalizeProfile(provider, index),
-  );
+  const providers = sourceProviders.map((provider, index) => normalizeProfile(provider, index));
   const normalizedProviders = providers.length
     ? providers
     : defaultProfiles.map((provider, index) => normalizeProfile(provider, index));

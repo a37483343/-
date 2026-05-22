@@ -9,6 +9,7 @@
   BookOpen,
   Bot,
   Clipboard,
+  Database,
   Download,
   Eye,
   EyeOff,
@@ -50,8 +51,9 @@ import { runCanvasNode } from '../canvas/execution/canvasRunner';
 import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
 import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import { testImageProvider } from '../services/imageGeneration';
-import { callLLM } from '../services/llm';
+import { callLLM, embedTexts } from '../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
+import { getEmbeddingProviderIssue, resolveEmbeddingModel } from '../knowledge-base/knowledgeVectorSearch';
 import { createAcceptanceCanvasFixture } from '../knowledge-base/acceptanceFixture';
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../knowledge-base/workflowTemplates';
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
@@ -70,13 +72,16 @@ import type {
   CanvasViewport,
   CanvasGenerationHistoryItem,
   ImageProviderConfig,
+  RunLogKnowledgeSource,
 } from '../types';
 import {
   createAssetId,
   deleteImageAssets,
   fileToDataUrl,
   getImageAsset,
+  readImageDimensions,
   saveImageAsset,
+  withImageDimensions,
   type ImageAssetRecord,
 } from '../utils/imageAssets';
 import { readStorage, writeStorage } from '../utils/storage';
@@ -114,6 +119,25 @@ const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 type CanvasThemeMode = 'dark' | 'light';
 
+const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
+  vector: '向量',
+  keyword: '关键词',
+  hybrid: '混合',
+  memory: '记忆',
+  template: '模板',
+  recent: '最近',
+  feedback: '反馈',
+  unknown: '未知',
+};
+
+function formatKnowledgeSourceMeta(source: RunLogKnowledgeSource) {
+  return [
+    `score ${source.score.toFixed(1)}`,
+    typeof source.tokens === 'number' ? `${source.tokens} tokens` : '',
+    source.matchedFields?.length ? `matched: ${source.matchedFields.join(', ')}` : '',
+  ].filter(Boolean).join(' / ');
+}
+
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
@@ -129,7 +153,7 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const aspectRatios = ['1:1', '2:3', '3:2', '4:5', '5:4', '9:16', '16:9'] as const;
+const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
 const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const providerTypes = Object.keys(PROVIDER_META) as ProviderType[];
 
@@ -140,6 +164,7 @@ const imageModelLabels: Record<string, string> = {
 };
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
+  { label: 'Gemini 3 Pro', model: 'gemini-3-pro-preview', providerType: 'gemini' },
   { label: 'Gemini 3.1 Pro', model: 'gemini-3.1-pro', providerType: 'gemini' },
   { label: 'Gemini 3.0 Pro', model: 'gemini-3.0-pro', providerType: 'gemini' },
   { label: 'GPT-5.2', model: 'gpt-5.2', providerType: 'openai-compatible' },
@@ -392,6 +417,57 @@ function clampNodeSize(type: CanvasNodeType, size: CanvasSize): CanvasSize {
   };
 }
 
+function proportionalResizeSize(type: CanvasNodeType, origin: CanvasSize, dx: number, dy: number) {
+  const min = minSizeForNode(type);
+  const widthScale = (origin.width + dx) / Math.max(origin.width, 1);
+  const heightScale = (origin.height + dy) / Math.max(origin.height, 1);
+  const dominantScale = Math.abs(widthScale - 1) >= Math.abs(heightScale - 1) ? widthScale : heightScale;
+  const minScale = Math.max(min.width / origin.width, min.height / origin.height);
+  const maxScale = Math.min(MAX_NODE_SIZE.width / origin.width, MAX_NODE_SIZE.height / origin.height);
+  const scale = clamp(dominantScale, minScale, maxScale);
+
+  return {
+    width: Math.round(origin.width * scale),
+    height: Math.round(origin.height * scale),
+  };
+}
+
+function imageNodeSizeForAspectRatio(origin: CanvasSize, ratio: number) {
+  if (!Number.isFinite(ratio) || ratio <= 0) {
+    return origin;
+  }
+
+  const min = minSizeForNode('image');
+  let width = clamp(origin.width, min.width, MAX_NODE_SIZE.width);
+  let height = width / ratio;
+
+  if (height < min.height) {
+    height = min.height;
+    width = height * ratio;
+  }
+  if (height > MAX_NODE_SIZE.height) {
+    height = MAX_NODE_SIZE.height;
+    width = height * ratio;
+  }
+  if (width < min.width) {
+    width = min.width;
+    height = width / ratio;
+  }
+  if (width > MAX_NODE_SIZE.width) {
+    width = MAX_NODE_SIZE.width;
+    height = width / ratio;
+  }
+
+  return {
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+}
+
+function sameCanvasSize(first: CanvasSize, second: CanvasSize) {
+  return first.width === second.width && first.height === second.height;
+}
+
 function screenToWorld(point: CanvasPoint, viewport: { x: number; y: number; zoom: number }) {
   const zoom = Math.max(viewport.zoom, MIN_ZOOM);
   return {
@@ -534,28 +610,6 @@ async function fileToAsset(file: File): Promise<ImageAssetRecord> {
   };
 }
 
-function readImageDimensions(dataUrl: string): Promise<Pick<ImageAssetRecord, 'width' | 'height'>> {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve({
-      width: image.naturalWidth || image.width,
-      height: image.naturalHeight || image.height,
-    });
-    image.onerror = () => resolve({});
-    image.src = dataUrl;
-  });
-}
-
-async function withImageDimensions(asset: ImageAssetRecord): Promise<ImageAssetRecord> {
-  if (asset.width && asset.height) {
-    return asset;
-  }
-  return {
-    ...asset,
-    ...(await readImageDimensions(asset.dataUrl)),
-  };
-}
-
 function imageAssetExtension(asset: ImageAssetRecord) {
   const mime = asset.mimeType?.toLowerCase() ?? '';
   if (mime.includes('jpeg') || mime.includes('jpg')) {
@@ -605,6 +659,64 @@ function previewAssetIdsForNode(node?: CanvasNodeData) {
     node.assetId,
     ...(node.outputAssetIds ?? []),
   ].filter(Boolean) as string[]));
+}
+
+function aspectRatioCssValue(ratio?: string) {
+  if (!ratio) {
+    return undefined;
+  }
+
+  const [width = 16, height = 9] = ratio.split(':').map((part) => Number(part) || 1);
+  return `${width} / ${height}`;
+}
+
+function sizeForDisplayAspectRatio(ratio?: string) {
+  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
+  const value = width / height;
+  const maxWidth = 560;
+  const maxHeight = 520;
+  const minWidth = 260;
+  const minHeight = 180;
+
+  if (value >= 1) {
+    return {
+      width: maxWidth,
+      height: Math.max(minHeight, Math.round(maxWidth / value)),
+    };
+  }
+
+  return {
+    width: Math.max(minWidth, Math.round(maxHeight * value)),
+    height: maxHeight,
+  };
+}
+
+function assetAspectRatio(asset?: Pick<ImageAssetRecord, 'width' | 'height'>) {
+  const width = Number(asset?.width);
+  const height = Number(asset?.height);
+  if (!width || !height) {
+    return undefined;
+  }
+  return {
+    cssValue: `${width} / ${height}`,
+    ratio: width / height,
+  };
+}
+
+function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolean, isResult: boolean) {
+  if (node.displayAspectRatio) {
+    return aspectRatioCssValue(node.displayAspectRatio);
+  }
+
+  if (isGenerator && node.generationConfig?.mode === 'image') {
+    return aspectRatioCssValue(node.generationConfig.aspectRatio);
+  }
+
+  if (isResult && node.size.width > 0 && node.size.height > 0) {
+    return `${node.size.width} / ${node.size.height}`;
+  }
+
+  return undefined;
 }
 
 function stopNodeInput(event: PointerEvent<HTMLElement>) {
@@ -1009,12 +1121,15 @@ function CanvasAssetPreview({
   assetId,
   alt,
   onOpen,
+  onAssetReady,
 }: {
   assetId?: string;
   alt: string;
   onOpen?: (assetId: string, title: string) => void;
+  onAssetReady?: (asset: ImageAssetRecord) => void;
 }) {
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
+  const lastOpenPointerDownRef = useRef(0);
 
   useEffect(() => {
     let mounted = true;
@@ -1034,6 +1149,12 @@ function CanvasAssetPreview({
     };
   }, [assetId]);
 
+  useEffect(() => {
+    if (asset?.width && asset.height) {
+      onAssetReady?.(asset);
+    }
+  }, [asset, onAssetReady]);
+
   if (!asset) {
     return (
       <div className="free-image-placeholder">
@@ -1048,6 +1169,13 @@ function CanvasAssetPreview({
     }
   }
 
+  function reportAssetReady(width?: number, height?: number) {
+    if (!onAssetReady || !asset) {
+      return;
+    }
+    onAssetReady(width && height ? { ...asset, width, height } : asset);
+  }
+
   return (
     <img
       className={`free-image ${onOpen ? 'is-zoomable' : ''}`.trim()}
@@ -1055,6 +1183,23 @@ function CanvasAssetPreview({
       alt={alt}
       draggable={false}
       title={onOpen ? '双击放大预览' : undefined}
+      onLoad={(event) => {
+        reportAssetReady(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+      }}
+      onPointerDown={(event) => {
+        if (!onOpen || event.button !== 0) {
+          return;
+        }
+
+        const elapsed = event.timeStamp - lastOpenPointerDownRef.current;
+        lastOpenPointerDownRef.current = event.timeStamp;
+        if (elapsed > 0 && elapsed <= 360) {
+          event.preventDefault();
+          event.stopPropagation();
+          lastOpenPointerDownRef.current = 0;
+          openPreview();
+        }
+      }}
       onClick={(event) => {
         if (!onOpen || event.detail < 2) {
           return;
@@ -1066,6 +1211,7 @@ function CanvasAssetPreview({
         if (!onOpen) {
           return;
         }
+        event.preventDefault();
         event.stopPropagation();
         openPreview();
       }}
@@ -1077,22 +1223,26 @@ function ResultImagePreview({
   node,
   onOpen,
   onDownload,
+  onAssetReady,
 }: {
   node: CanvasNodeData;
   onOpen: (assetId: string, title: string) => void;
   onDownload: (assetId: string, title: string) => void;
+  onAssetReady?: (asset: ImageAssetRecord) => void;
 }) {
   return (
     <div
       className={`result-image-preview ${node.assetId ? 'is-zoomable' : ''}`}
       title={node.assetId ? '双击放大预览' : undefined}
-      onDoubleClick={() => {
+      onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
         if (node.assetId) {
           onOpen(node.assetId, node.title);
         }
       }}
     >
-      <CanvasAssetPreview assetId={node.assetId} alt={node.title} onOpen={onOpen} />
+      <CanvasAssetPreview assetId={node.assetId} alt={node.title} onOpen={onOpen} onAssetReady={onAssetReady} />
       {node.assetId ? (
         <button
           className="image-node-download"
@@ -1148,6 +1298,23 @@ function NodeConnectionHandles({
   );
 }
 
+function GenerationProgressOverlay() {
+  return (
+    <div className="node-generation-progress" aria-live="polite">
+      <div className="node-generation-progress__mark">
+        <Loader2 className="is-spinning" size={20} />
+      </div>
+      <div className="node-generation-progress__copy">
+        <strong>正在生成图片</strong>
+        <span>模型请求处理中，请保持节点打开</span>
+      </div>
+      <div className="node-generation-progress__bar" role="progressbar" aria-label="图片生成进度">
+        <span />
+      </div>
+    </div>
+  );
+}
+
 function NodePreviewStage({
   node,
   meta,
@@ -1155,6 +1322,7 @@ function NodePreviewStage({
   isGenerator,
   onOpenImagePreview,
   onDownloadImage,
+  onImageAspectRatio,
 }: {
   node: CanvasNodeData;
   meta: { label: string; icon: ReactNode };
@@ -1162,39 +1330,80 @@ function NodePreviewStage({
   isGenerator: boolean;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
+  onImageAspectRatio?: (ratio: number) => void;
 }) {
   const previewAssetId = previewAssetIdsForNode(node)[0];
+  const [resolvedAssetRatio, setResolvedAssetRatio] = useState<{
+    assetId?: string;
+    value: NonNullable<ReturnType<typeof assetAspectRatio>>;
+  }>();
+  const currentAssetRatio = resolvedAssetRatio && resolvedAssetRatio.assetId === previewAssetId
+    ? resolvedAssetRatio.value
+    : undefined;
   const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
+  const showGenerationProgress = isGenerator && node.generationConfig?.mode === 'image' && isNodeRunning(node.status);
+  const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
+  const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
+  const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
+    ? sizeForDisplayAspectRatio(node.generationConfig.aspectRatio)
+    : undefined;
+  const previewStyle = previewAspectRatio
+    ? ({
+      '--node-preview-aspect-ratio': previewAspectRatio,
+      ...(generatorPreviewSize ? { '--node-preview-width': `${generatorPreviewSize.width}px` } : {}),
+    } as CSSProperties)
+    : undefined;
   const previewClassName = [
     'node-preview-stage',
     'node-preview-stage--empty',
     isGenerator ? 'node-preview-stage--generator' : '',
+    showGenerationProgress ? 'node-preview-stage--progressing' : '',
     node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
     node.type === 'video' ? 'node-preview-stage--video' : '',
     node.type === 'audio' ? 'node-preview-stage--audio' : '',
     node.type === 'agent' ? 'node-preview-stage--agent' : '',
   ].filter(Boolean).join(' ');
 
+  function handleAssetReady(asset: ImageAssetRecord) {
+    const ratio = assetAspectRatio(asset);
+    if (!ratio) {
+      return;
+    }
+    setResolvedAssetRatio((current) => (
+      current?.assetId === previewAssetId && current.value.cssValue === ratio.cssValue
+        ? current
+        : { assetId: previewAssetId, value: ratio }
+    ));
+    onImageAspectRatio?.(ratio.ratio);
+  }
+
   if (isResult) {
     return (
-      <div className="node-preview-stage node-preview-stage--image">
-        <ResultImagePreview node={node} onOpen={onOpenImagePreview} onDownload={onDownloadImage} />
+      <div className="node-preview-stage node-preview-stage--image" style={previewStyle}>
+        <ResultImagePreview
+          node={node}
+          onOpen={onOpenImagePreview}
+          onDownload={onDownloadImage}
+          onAssetReady={handleAssetReady}
+        />
       </div>
     );
   }
 
   if (isGenerator && previewAssetId) {
     return (
-      <div className="node-preview-stage node-preview-stage--image node-preview-stage--generated">
-        <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} />
+      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+        <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
+        {showGenerationProgress ? <GenerationProgressOverlay /> : null}
       </div>
     );
   }
 
   return (
-    <div className={previewClassName}>
+    <div className={previewClassName} style={previewStyle}>
       <span className="node-preview-stage__icon">{fallbackIcon}</span>
       <span>{isGenerator ? '生成预览区域' : meta.label}</span>
+      {showGenerationProgress ? <GenerationProgressOverlay /> : null}
     </div>
   );
 }
@@ -1525,29 +1734,34 @@ function NodeResizeHandles({
   node: CanvasNodeData;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
 }) {
+  const handles: ResizeHandle[] = node.type === 'image' ? ['corner'] : ['right', 'bottom', 'corner'];
   return (
     <>
-      <button
-        className="node-resize-handle node-resize-handle--right"
-        type="button"
-        title="横向拉伸节点"
-        aria-label="横向拉伸节点"
-        onPointerDown={(event) => onResizeStart(event, node, 'right')}
-        onClick={(event) => event.stopPropagation()}
-      />
-      <button
-        className="node-resize-handle node-resize-handle--bottom"
-        type="button"
-        title="上下拉伸节点"
-        aria-label="上下拉伸节点"
-        onPointerDown={(event) => onResizeStart(event, node, 'bottom')}
-        onClick={(event) => event.stopPropagation()}
-      />
+      {handles.includes('right') ? (
+        <button
+          className="node-resize-handle node-resize-handle--right"
+          type="button"
+          title="横向拉伸节点"
+          aria-label="横向拉伸节点"
+          onPointerDown={(event) => onResizeStart(event, node, 'right')}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
+      {handles.includes('bottom') ? (
+        <button
+          className="node-resize-handle node-resize-handle--bottom"
+          type="button"
+          title="上下拉伸节点"
+          aria-label="上下拉伸节点"
+          onPointerDown={(event) => onResizeStart(event, node, 'bottom')}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
       <button
         className="node-resize-handle node-resize-handle--corner"
         type="button"
-        title="缩放节点大小"
-        aria-label="缩放节点大小"
+        title={node.type === 'image' ? '等比缩放图片节点' : '缩放节点大小'}
+        aria-label={node.type === 'image' ? '等比缩放图片节点' : '缩放节点大小'}
         onPointerDown={(event) => onResizeStart(event, node, 'corner')}
         onClick={(event) => event.stopPropagation()}
       />
@@ -1576,11 +1790,15 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [embeddingLoading, setEmbeddingLoading] = useState(false);
+  const [embeddingTestSummary, setEmbeddingTestSummary] = useState<{ ok: boolean; message: string }>();
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const imageProviderStatus = activeImageProvider.status ?? 'idle';
   const warning = textModelWarning(activeProvider.model);
+  const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
+  const embeddingModel = resolveEmbeddingModel(activeProvider);
   const chatHistory = useMemo<LLMMessage[]>(
     () => chatMessages
       .filter((message) => message.tone !== 'error')
@@ -1601,6 +1819,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       activeImageProvider.model.trim() &&
       imageProviderStatus !== 'loading',
   );
+  const canTestEmbedding = Boolean(!embeddingIssue && !embeddingLoading && embeddingModel);
 
   function appendChat(message: Omit<ChatMessage, 'id'>) {
     setChatMessages((items) => [...items, { ...message, id: createWorkflowId('chat') }].slice(-10));
@@ -1656,6 +1875,50 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       tone: result.ok ? 'success' : 'error',
       title: result.ok ? '连接成功' : '连接失败',
       detail: result.ok ? `${activeProvider.profileName} 可以正常调用。` : result.error,
+    });
+  }
+
+  async function testEmbeddingConnection() {
+    const startedAt = new Date().toISOString();
+    if (embeddingIssue || !embeddingModel) {
+      const message = embeddingIssue ?? 'Embedding Model is required.';
+      setEmbeddingTestSummary({ ok: false, message });
+      writeApiLog('failed', 'Embedding API 测试失败：配置不完整', startedAt, message, startedAt);
+      pushToast({ tone: 'error', title: 'Embedding 不可用', detail: message });
+      return;
+    }
+
+    setEmbeddingLoading(true);
+    setEmbeddingTestSummary(undefined);
+    writeApiLog('started', '开始测试 Embedding API', startedAt);
+    const result = await embedTexts({
+      provider: activeProvider.providerType,
+      baseUrl: activeProvider.baseUrl,
+      apiKey: activeProvider.apiKey,
+      model: embeddingModel,
+      inputs: ['canvas vector connectivity check'],
+      timeoutMs: 15000,
+    });
+    const endedAt = new Date().toISOString();
+    setEmbeddingLoading(false);
+
+    const dimensions = result.embeddings?.[0]?.length;
+    const successMessage = dimensions
+      ? `${embeddingModel} 返回 ${dimensions} 维向量。`
+      : `${embeddingModel} 已返回向量。`;
+    const message = result.ok ? successMessage : result.error ?? 'Embedding API test failed.';
+    setEmbeddingTestSummary({ ok: result.ok, message });
+    writeApiLog(
+      result.ok ? 'success' : 'failed',
+      result.ok ? 'Embedding API 测试成功' : 'Embedding API 测试失败',
+      startedAt,
+      result.ok ? undefined : result.error,
+      endedAt,
+    );
+    pushToast({
+      tone: result.ok ? 'success' : 'error',
+      title: result.ok ? 'Embedding 连接成功' : 'Embedding 连接失败',
+      detail: message,
     });
   }
 
@@ -1726,7 +1989,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       providerName: activeImageProvider.label,
       model: activeImageProvider.model,
       status: 'started',
-      message: '开始测试图片生成 API，会消耗一次图片生成额度',
+      message: '开始测试图片 API 连接，不会生成图片或消耗生成额度',
       startedAt,
     });
 
@@ -1743,7 +2006,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       providerName: activeImageProvider.label,
       model: activeImageProvider.model,
       status: result.ok ? 'success' : 'failed',
-      message: result.ok ? '图片生成 API 测试成功' : '图片生成 API 测试失败',
+      message: result.ok ? '图片 API 连接测试成功' : '图片 API 连接测试失败',
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -1752,7 +2015,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
     pushToast({
       tone: result.ok ? 'success' : 'error',
       title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
-      detail: result.ok ? '测试图片已返回，但不会保存到画布。' : result.error,
+      detail: result.ok ? '已验证接口和密钥可连接，没有生成图片。' : result.error,
     });
   }
 
@@ -1874,7 +2137,37 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
               ))}
             </datalist>
           </label>
+          <label className="span-2">
+            <span>Embedding Model</span>
+            <input
+              value={activeProvider.embeddingModel ?? ''}
+              placeholder="text-embedding-3-small"
+              onPointerDown={stopNodeInput}
+              onChange={(event) => updateProvider(activeProvider.id, { embeddingModel: event.target.value })}
+            />
+          </label>
         </div>
+        <div className="api-embedding-status">
+          <div>
+            <strong>向量检索</strong>
+            <span>{embeddingIssue ?? `索引重建将调用 ${embeddingModel}。`}</span>
+          </div>
+          <button
+            className="ghost-button compact-button"
+            type="button"
+            disabled={!canTestEmbedding}
+            onPointerDown={stopNodeInput}
+            onClick={() => void testEmbeddingConnection()}
+            title={embeddingIssue ?? '发送一段固定文本验证 Embedding API，不写入知识索引'}
+          >
+            <Database size={14} /> {embeddingLoading ? '测试中...' : '测试 Embedding'}
+          </button>
+        </div>
+        {embeddingTestSummary ? (
+          <p className={embeddingTestSummary.ok ? 'free-node-success' : 'free-node-error'}>
+            {embeddingTestSummary.message}
+          </p>
+        ) : null}
         {warning ? <p className="free-node-error">{warning}</p> : null}
         {activeProvider.error ? <p className="free-node-error">{activeProvider.error}</p> : null}
         <button className="primary-button node-wide-button" type="button" disabled={activeProvider.status === 'loading' || Boolean(warning)} onPointerDown={stopNodeInput} onClick={() => void testConnection()}>
@@ -1960,7 +2253,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
         </div>
         <span className={`api-status-dot api-status-dot--${imageProviderStatus}`} title={imageProviderStatus} />
         {imageProviderStatus === 'success' ? (
-          <p className="free-node-success">图片 API 连接成功，测试图片已返回但不会保存到画布。</p>
+          <p className="free-node-success">图片 API 连接成功，本次只做连接探测，没有生成图片。</p>
         ) : null}
         {activeImageProvider.error ? <p className="free-node-error">{activeImageProvider.error}</p> : null}
         {activeImageProvider.lastCheckedAt ? (
@@ -1970,14 +2263,14 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           className="primary-button node-wide-button"
           type="button"
           disabled={!canTestImageProvider}
-          title={canTestImageProvider ? '真实生成一张小图测试接口，会消耗一次图片生成额度' : '请先填写图片 API 的 Base URL、API Key 和 Model'}
+          title={canTestImageProvider ? '只测试接口连接和鉴权，不生成图片，不消耗图片生成额度' : '请先填写图片 API 的 Base URL、API Key 和 Model'}
           onPointerDown={stopNodeInput}
           onClick={() => void testImageConnection()}
         >
           {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={16} /> : <Wifi size={16} />}
-          {imageProviderStatus === 'loading' ? '测试中...' : '测试图片接口'}
+          {imageProviderStatus === 'loading' ? '测试中...' : '测试连接'}
         </button>
-        <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；第三方 OpenAI 兼容网关可填 /v1，系统会自动走图片生成端点。</p>
+        <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；第三方 /v1 网关会按模型自动选择 chat 或 images 图像端点。</p>
       </div>
     </div>
   );
@@ -2265,6 +2558,16 @@ function CanvasNode({
     onGenerate(node);
   }
 
+  function syncImagePreviewAspectRatio(ratio: number) {
+    if (!isImagePreview || node.displayAspectRatio) {
+      return;
+    }
+    const nextSize = imageNodeSizeForAspectRatio(node.size, ratio);
+    if (!sameCanvasSize(nextSize, node.size)) {
+      onPatch(node.id, { size: nextSize });
+    }
+  }
+
   return (
     <div
       ref={nodeGlowRef}
@@ -2277,7 +2580,7 @@ function CanvasNode({
       <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
         <Trash2 size={15} />
       </button>
-      {node.type === 'text' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
+      {node.type === 'text' || node.type === 'image' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
 
       <div className="free-node-title">
         <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
@@ -2318,6 +2621,7 @@ function CanvasNode({
           isGenerator={isGenerator}
           onOpenImagePreview={onOpenImagePreview}
           onDownloadImage={onDownloadImage}
+          onImageAspectRatio={isImagePreview && !node.displayAspectRatio ? syncImagePreviewAspectRatio : undefined}
         />
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} />
       </div>
@@ -2554,7 +2858,7 @@ function CanvasNode({
             ) : null}
           </NodeControlDock>
 
-          <div className="canvas-node-footer">
+          <div className={`canvas-node-footer canvas-node-footer--${canvasStatusClass(node.status)}`}>
             <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`} />
             <span>{canvasStatusLabel(node.status)}</span>
             <span>{meta.label}</span>
@@ -3001,10 +3305,12 @@ export function WorkflowCanvas() {
       }
       const dx = Math.round((point.clientX - drag.startX) / activeViewport.zoom);
       const dy = Math.round((point.clientY - drag.startY) / activeViewport.zoom);
-      const nextSize = clampNodeSize(node.type, {
-        width: drag.handle === 'bottom' ? drag.originSize.width : drag.originSize.width + dx,
-        height: drag.handle === 'right' ? drag.originSize.height : drag.originSize.height + dy,
-      });
+      const nextSize = node.type === 'image'
+        ? proportionalResizeSize(node.type, drag.originSize, dx, dy)
+        : clampNodeSize(node.type, {
+            width: drag.handle === 'bottom' ? drag.originSize.width : drag.originSize.width + dx,
+            height: drag.handle === 'right' ? drag.originSize.height : drag.originSize.height + dy,
+          });
       applyNodePreviewSizes(new Map([[drag.nodeId, nextSize]]));
       clearSnapGuidePreview();
       return;
@@ -3077,14 +3383,16 @@ export function WorkflowCanvas() {
   }
 
   function createNodeFromHistoryItem(node: CanvasNodeData, item: CanvasGenerationHistoryItem) {
-    const resultNode = addCanvasNode('result', {
+    const nodeSize = sizeForDisplayAspectRatio(item.aspectRatio);
+    const resultNode = addCanvasNode('image', {
       x: node.position.x + node.size.width + 96,
-      y: node.position.y + 350,
+      y: node.position.y + nodeSize.height + 56,
     }, {
       title: '历史图片',
       prompt: `来源：${node.title}\n\n${item.prompt}`,
       assetId: item.assetId,
-      size: { width: 560, height: 315 },
+      displayAspectRatio: item.aspectRatio,
+      size: nodeSize,
     });
     addCanvasEdge({
       fromNodeId: node.id,
@@ -3524,7 +3832,10 @@ export function WorkflowCanvas() {
     if (event.button !== 0) {
       return;
     }
-    if (node.type !== 'text') {
+    if (node.type !== 'text' && node.type !== 'image') {
+      return;
+    }
+    if (node.type === 'image' && handle !== 'corner') {
       return;
     }
     event.preventDefault();
@@ -4463,6 +4774,26 @@ export function WorkflowCanvas() {
                 <span>{log.status === 'success' ? '成功' : log.status === 'failed' ? '失败' : '运行中'}</span>
                 <strong>{log.message}</strong>
                 <small>{log.providerName} / {log.model} / {new Date(log.startedAt).toLocaleString()}</small>
+                {log.contextUsage ? (
+                  <small>
+                    上下文 {log.contextUsage.totalTokens}/{log.contextUsage.inputBudgetTokens} tokens
+                    {log.contextUsage.truncated ? ' / 已截断' : ''}
+                  </small>
+                ) : null}
+                {log.knowledgeSources?.length ? (
+                  <div className="canvas-log-knowledge">
+                    <small>知识命中</small>
+                    {log.knowledgeSources.map((source) => (
+                      <div className="canvas-log-knowledge-row" key={`${log.id}-${source.id}`}>
+                        <span className={`canvas-log-hit-mode is-${source.retrievalMode}`}>
+                          {retrievalModeLabels[source.retrievalMode]}
+                        </span>
+                        <strong>{source.title}</strong>
+                        <small>{formatKnowledgeSourceMeta(source)}</small>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 {log.error ? <pre>{log.error}</pre> : null}
               </article>
             ))}

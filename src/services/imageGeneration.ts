@@ -1,8 +1,6 @@
-import { generateGeminiImage, generateOpenAIImage } from './llm';
+import { generateGeminiImage, generateOpenAIChatImage, generateOpenAIImage } from './llm';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
-
-const IMAGE_TEST_PROMPT = 'API connection test image: one simple green check mark on a plain white background, no text.';
 
 type AspectRatio = NonNullable<GenerateImageInput['aspectRatio']>;
 type NormalizedImage = { dataUrl: string; mimeType: string; width?: number; height?: number };
@@ -52,6 +50,11 @@ const GEMINI_IMAGE_DIMENSIONS: Record<AspectRatio, Record<NonNullable<GenerateIm
     '1K': { width: 1376, height: 768 },
     '2K': { width: 2752, height: 1536 },
     '4K': { width: 5504, height: 3072 },
+  },
+  '21:9': {
+    '1K': { width: 1536, height: 640 },
+    '2K': { width: 3072, height: 1280 },
+    '4K': { width: 6144, height: 2560 },
   },
 };
 
@@ -163,19 +166,6 @@ async function enforceGeminiOutputSpec(result: GenerateImageResult, input: Gener
   };
 }
 
-function createStableGeminiRequest(input: GenerateImageInput): GenerateImageInput {
-  if (input.imageSize !== '4K') {
-    return input;
-  }
-
-  // Direct 4K Gemini calls often fail in browser-based flows because the long request
-  // can be terminated by the browser, proxy, or gateway before a readable response exists.
-  return {
-    ...input,
-    imageSize: '2K',
-  };
-}
-
 function isOpenAICompatibleImageGateway(provider: ImageProviderConfig) {
   if (provider.type === 'openai') {
     return true;
@@ -200,6 +190,163 @@ function isOpenAICompatibleImageGateway(provider: ImageProviderConfig) {
   }
 }
 
+function shouldUseOpenAICompatibleChatImage(provider: ImageProviderConfig, model?: string) {
+  if (!isOpenAICompatibleImageGateway(provider)) {
+    return false;
+  }
+
+  const cleanModel = (model || provider.model).trim().toLowerCase();
+  return cleanModel.includes('gemini') || cleanModel.includes('nano banana');
+}
+
+function createTimeoutSignal(timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  return { signal: controller.signal, timeoutId };
+}
+
+function extractConnectionError(payload: unknown, fallback: string) {
+  if (payload && typeof payload === 'object') {
+    const maybeError = 'error' in payload ? payload.error : undefined;
+    if (maybeError && typeof maybeError === 'object' && 'message' in maybeError) {
+      return String(maybeError.message);
+    }
+    if ('message' in payload) {
+      return String(payload.message);
+    }
+  }
+  return fallback;
+}
+
+function normalizeApiBaseUrl(baseUrl: string) {
+  return baseUrl.trim().replace(/\/+$/, '');
+}
+
+function resolveOpenAIModelProbeUrls(baseUrl: string, model: string) {
+  let normalized = normalizeApiBaseUrl(baseUrl);
+  normalized = normalized
+    .replace(/\/images\/generations$/i, '')
+    .replace(/\/chat\/completions$/i, '')
+    .replace(/\/models\/[^/]+$/i, '')
+    .replace(/\/models$/i, '');
+
+  const cleanModel = model.trim();
+  return [
+    `${normalized}/models/${encodeURIComponent(cleanModel)}`,
+    `${normalized}/models`,
+  ];
+}
+
+function resolveGeminiModelProbeUrl(baseUrl: string, model: string) {
+  const normalized = normalizeApiBaseUrl(baseUrl || 'https://generativelanguage.googleapis.com/v1beta');
+  const cleanModel = model.trim().replace(/^models\//, '');
+  let base = normalized;
+
+  if (typeof window !== 'undefined') {
+    const isLocalApp = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+    if (isLocalApp) {
+      try {
+        const url = new URL(normalized);
+        if (url.hostname === 'generativelanguage.googleapis.com') {
+          const basePath = url.pathname.replace(/^\/+|\/+$/g, '');
+          base = `/__gemini${basePath ? `/${basePath}` : ''}`;
+        }
+      } catch {
+        base = normalized;
+      }
+    }
+  }
+
+  return `${base}/models/${encodeURIComponent(cleanModel)}`;
+}
+
+async function readJsonResponse(response: Response) {
+  const text = await response.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function probeOpenAICompatibleConnection(provider: ImageProviderConfig): Promise<GenerateImageResult> {
+  const urls = resolveOpenAIModelProbeUrls(provider.baseUrl, provider.model);
+  let lastError = 'Image API connection probe failed.';
+
+  for (const url of urls) {
+    const { signal, timeoutId } = createTimeoutSignal();
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        signal,
+        headers: {
+          Authorization: `Bearer ${provider.apiKey}`,
+        },
+      });
+      const payload = await readJsonResponse(response);
+      window.clearTimeout(timeoutId);
+
+      if (response.ok) {
+        return {
+          ok: true,
+          text: 'Connection verified without generating an image.',
+          raw: payload,
+        };
+      }
+
+      lastError = extractConnectionError(payload, `Request failed with ${response.status}`);
+      if (response.status !== 404 && response.status !== 405) {
+        break;
+      }
+    } catch (error) {
+      window.clearTimeout(timeoutId);
+      lastError = error instanceof Error && error.name === 'AbortError'
+        ? 'Request timed out. The image API connection probe did not return in time.'
+        : error instanceof Error ? error.message : 'Unknown image API connection error.';
+      break;
+    }
+  }
+
+  return { ok: false, error: lastError };
+}
+
+async function probeGeminiConnection(provider: ImageProviderConfig): Promise<GenerateImageResult> {
+  const { signal, timeoutId } = createTimeoutSignal();
+  try {
+    const response = await fetch(resolveGeminiModelProbeUrl(provider.baseUrl, provider.model), {
+      method: 'GET',
+      signal,
+      headers: {
+        'x-goog-api-key': provider.apiKey,
+      },
+    });
+    const payload = await readJsonResponse(response);
+    window.clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: extractConnectionError(payload, `Request failed with ${response.status}`),
+        raw: payload,
+      };
+    }
+
+    return {
+      ok: true,
+      text: 'Connection verified without generating an image.',
+      raw: payload,
+    };
+  } catch (error) {
+    window.clearTimeout(timeoutId);
+    return {
+      ok: false,
+      error: error instanceof Error && error.name === 'AbortError'
+        ? 'Request timed out. The Gemini image API connection probe did not return in time.'
+        : error instanceof Error ? error.message : 'Unknown Gemini image API connection error.',
+    };
+  }
+}
+
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
   const request = {
     ...input,
@@ -209,20 +356,35 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
     model: input.model || provider.model,
   };
 
+  if (shouldUseOpenAICompatibleChatImage(provider, request.model)) {
+    const result = await generateOpenAIChatImage({ ...request, providerType: 'openai' });
+    return enforceGeminiOutputSpec(result, request);
+  }
+
   if (isOpenAICompatibleImageGateway(provider)) {
     return generateOpenAIImage({ ...request, providerType: 'openai' });
   }
 
-  const result = await generateGeminiImage(createStableGeminiRequest(request));
+  const result = await generateGeminiImage(request);
   return enforceGeminiOutputSpec(result, request);
 }
 
 export async function testImageProvider(provider: ImageProviderConfig): Promise<GenerateImageResult> {
-  return generateImage(provider, {
-    prompt: IMAGE_TEST_PROMPT,
-    model: provider.model,
-    aspectRatio: '1:1',
-    imageSize: '1K',
-    count: 1,
-  });
+  if (!provider.baseUrl.trim()) {
+    return { ok: false, error: 'Image API Base URL is required.' };
+  }
+
+  if (!provider.apiKey.trim()) {
+    return { ok: false, error: 'Image API Key is required.' };
+  }
+
+  if (!provider.model.trim()) {
+    return { ok: false, error: 'Image model is required.' };
+  }
+
+  if (isOpenAICompatibleImageGateway(provider)) {
+    return probeOpenAICompatibleConnection(provider);
+  }
+
+  return probeGeminiConnection(provider);
 }

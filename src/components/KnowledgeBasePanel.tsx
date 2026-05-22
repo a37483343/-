@@ -1,13 +1,20 @@
-import { BookOpen, Database, FlaskConical, Plus, RefreshCw, Search, Star, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { BookOpen, Database, FileText, FlaskConical, Plus, RefreshCw, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
   applyKnowledgeIngestionCandidate,
   ingestKnowledgeBatch,
   splitIngestionText,
 } from '../knowledge-base/knowledgeIngestion';
+import { createKnowledgeItemFromFile, isSupportedKnowledgeFile } from '../knowledge-base/knowledgeFileImport';
 import { deleteKnowledge, listKnowledge, upsertKnowledge } from '../knowledge-base/knowledgeStore';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
+import {
+  getEmbeddingProviderIssue,
+  prepareProjectKnowledgeVectorSearch,
+  readProjectKnowledgeVectorIndexStatus,
+  type KnowledgeVectorIndexStatus,
+} from '../knowledge-base/knowledgeVectorSearch';
 import { saveMemory } from '../knowledge-base/memoryStore';
 import { saveQualityFeedback } from '../knowledge-base/qualityFeedbackStore';
 import { ensureDefaultWorkflowTemplates } from '../knowledge-base/workflowTemplates';
@@ -19,6 +26,8 @@ import type {
   KnowledgeScope,
   KnowledgeType,
 } from '../knowledge-base/types';
+import { useApiStore } from '../store/apiStore';
+import { useToastStore } from '../store/toastStore';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
 import { readStorage, writeStorage } from '../utils/storage';
 import { GlassButton } from './ui/GlassButton';
@@ -149,9 +158,14 @@ export function KnowledgeBasePanel({
   const [feedType, setFeedType] = useState<KnowledgeType>('project-context');
   const [feedScope, setFeedScope] = useState<KnowledgeScope>('project');
   const [ingestionCandidates, setIngestionCandidates] = useState<KnowledgeIngestionCandidate[]>([]);
+  const [vectorStatus, setVectorStatus] = useState<KnowledgeVectorIndexStatus>();
+  const [vectorLoading, setVectorLoading] = useState(false);
+  const [fileImporting, setFileImporting] = useState(false);
+  const [fileImportSummary, setFileImportSummary] = useState('');
   const [activeSection, setActiveSection] = useState<KnowledgeSectionId>('list');
   const [panelPosition, setPanelPosition] = useState(() => readPanelPosition(projectId, initialPosition));
   const [isDraggingPanel, setIsDraggingPanel] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const panelDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -161,6 +175,10 @@ export function KnowledgeBasePanel({
   } | null>(null);
   const panelPositionKeyRef = useRef(knowledgePanelPositionKey(projectId));
   const skipNextPositionPersistRef = useRef(false);
+  const providers = useApiStore((state) => state.providers);
+  const activeProviderId = useApiStore((state) => state.activeProviderId);
+  const pushToast = useToastStore((state) => state.pushToast);
+  const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
 
   useEffect(() => {
     function refresh() {
@@ -187,6 +205,30 @@ export function KnowledgeBasePanel({
     }
     writeStorage(panelPositionKeyRef.current, panelPosition);
   }, [panelPosition]);
+
+  useEffect(() => {
+    let active = true;
+    void readProjectKnowledgeVectorIndexStatus(projectId)
+      .then((status) => {
+        if (active) {
+          setVectorStatus(status);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setVectorStatus({
+            enabled: false,
+            indexedRecords: 0,
+            indexedChunks: 0,
+            reindexedRecords: 0,
+            error: error instanceof Error ? error.message : 'Unable to read vector index status.',
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId, version]);
 
   const records = useMemo(() => listKnowledge(projectId), [projectId, version]);
   const visibleRecords = useMemo(() => {
@@ -345,10 +387,117 @@ export function KnowledgeBasePanel({
     }
   }
 
+  async function refreshVectorIndex() {
+    if (!activeProvider) {
+      return undefined;
+    }
+
+    setVectorLoading(true);
+    try {
+      const status = await prepareProjectKnowledgeVectorSearch(projectId, activeProvider);
+      setVectorStatus(status);
+      return status;
+    } finally {
+      setVectorLoading(false);
+    }
+  }
+
+  function refreshVectorIndexIfAvailable() {
+    if (activeProvider && !getEmbeddingProviderIssue(activeProvider)) {
+      void refreshVectorIndex();
+    }
+  }
+
+  async function importKnowledgeFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    if (!files.length) {
+      return;
+    }
+
+    setActiveSection('feed');
+    setFileImporting(true);
+    setFileImportSummary(`正在读取 ${files.length} 个文件...`);
+
+    try {
+      const defaultType = feedType === 'custom' ? 'project-context' : feedType;
+      const supportedFiles = files.filter((file) => isSupportedKnowledgeFile(file.name));
+      const unsupportedFiles = files.filter((file) => !isSupportedKnowledgeFile(file.name));
+      const parsed = await Promise.all(supportedFiles.map((file) => createKnowledgeItemFromFile(file, {
+        defaultType,
+        defaultScope: feedScope,
+        defaultTags: parseTags(feedTags),
+      })));
+      const failed = [
+        ...unsupportedFiles.map((file) => ({ fileName: file.name, error: '不支持的文件类型。' })),
+        ...parsed.filter((result) => result.error),
+      ];
+      const items = parsed
+        .map((result) => result.item)
+        .filter((item): item is KnowledgeIngestionItem => Boolean(item));
+
+      if (!items.length) {
+        const detail = failed.map((item) => `${item.fileName}: ${item.error}`).join(' / ');
+        setFileImportSummary(detail || '没有可导入的文本内容。');
+        pushToast({ tone: 'error', title: '资料上传失败', detail: detail || '没有可导入的文本内容。' });
+        return;
+      }
+
+      const result = ingestKnowledgeBatch(projectId, items, {
+        defaultType,
+        defaultScope: feedScope,
+        defaultTags: parseTags(feedTags),
+        source: 'ingestion',
+        autoApply: true,
+      });
+      const pendingReview = result.candidates.filter((candidate) => (
+        candidate.decision === 'needs-review' || candidate.confidence < 0.85
+      ));
+      setIngestionCandidates((current) => [...pendingReview, ...current]);
+
+      let vectorDetail = '未配置 Embedding 时，Agent 会使用关键词检索。';
+      if (result.applied.length) {
+        bumpVersion();
+        const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
+        if (activeProvider && !embeddingIssue) {
+          const status = await refreshVectorIndex();
+          vectorDetail = status?.enabled
+            ? `向量索引已更新：${status.indexedRecords} 条知识 / ${status.indexedChunks} 个分块。`
+            : `向量索引未建立：${status?.error ?? '当前使用关键词检索。'}`;
+        } else if (embeddingIssue) {
+          setVectorStatus({
+            enabled: false,
+            indexedRecords: 0,
+            indexedChunks: 0,
+            reindexedRecords: 0,
+            error: embeddingIssue,
+          });
+          vectorDetail = `向量索引未建立：${embeddingIssue}`;
+        }
+      }
+
+      const failedText = failed.length ? `，${failed.length} 个文件失败` : '';
+      const summary = `已入库 ${result.applied.length} 条知识，${pendingReview.length} 条待确认${failedText}。${vectorDetail}`;
+      setFileImportSummary(summary);
+      pushToast({
+        tone: result.applied.length ? 'success' : 'info',
+        title: result.applied.length ? '资料已入库' : '资料已解析',
+        detail: summary,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '读取文件失败。';
+      setFileImportSummary(message);
+      pushToast({ tone: 'error', title: '资料上传失败', detail: message });
+    } finally {
+      setFileImporting(false);
+    }
+  }
+
   function applyCandidate(candidate: KnowledgeIngestionCandidate, decision?: KnowledgeIngestionDecision) {
     applyKnowledgeIngestionCandidate(projectId, candidate, decision);
     setIngestionCandidates((items) => items.filter((item) => item.id !== candidate.id));
     bumpVersion();
+    refreshVectorIndexIfAvailable();
   }
 
   function applyHighConfidenceCandidates() {
@@ -359,6 +508,7 @@ export function KnowledgeBasePanel({
       candidate.decision === 'needs-review' || candidate.confidence < 0.85
     )));
     bumpVersion();
+    refreshVectorIndexIfAvailable();
   }
 
   function applyAllCandidates() {
@@ -368,6 +518,7 @@ export function KnowledgeBasePanel({
     });
     setIngestionCandidates([]);
     bumpVersion();
+    refreshVectorIndexIfAvailable();
   }
 
   function feedSelectedNode() {
@@ -424,6 +575,20 @@ export function KnowledgeBasePanel({
   function createAcceptanceFixture() {
     onCreateAcceptanceFixture?.();
     bumpVersion();
+  }
+
+  async function rebuildVectorIndex() {
+    const status = await refreshVectorIndex();
+    if (!status) {
+      return;
+    }
+    pushToast({
+      tone: status.enabled ? 'success' : status.error ? 'error' : 'info',
+      title: status.enabled ? '向量索引已更新' : '当前使用关键词检索',
+      detail: status.enabled
+        ? `已索引 ${status.indexedRecords} 条知识 / ${status.indexedChunks} 个分块。`
+        : status.error ?? '当前文本 Provider 未配置可用的 Embedding Model。',
+    });
   }
 
   function seedFromSelectedNode() {
@@ -557,6 +722,27 @@ export function KnowledgeBasePanel({
         </GlassButton>
       </div>
 
+      <div className={`knowledge-vector-status ${vectorStatus?.error ? 'is-error' : vectorStatus?.enabled ? 'is-ready' : ''}`}>
+        <div>
+          <strong>向量索引</strong>
+          <span>
+            {vectorLoading
+              ? '正在重建索引...'
+              : vectorStatus?.enabled
+                ? `${vectorStatus.indexedRecords} 条知识 / ${vectorStatus.indexedChunks} 个分块${vectorStatus.model ? ` / ${vectorStatus.model}` : ''}`
+                : vectorStatus?.error ?? '尚未建立索引，Agent 会回退关键词检索。'}
+          </span>
+        </div>
+        <GlassButton
+          className="compact-button"
+          onClick={() => void rebuildVectorIndex()}
+          disabled={vectorLoading || !activeProvider}
+          title="使用当前文本 Provider 的 Embedding Model 重建项目知识索引"
+        >
+          <RefreshCw size={14} /> {vectorLoading ? '重建中' : '重建索引'}
+        </GlassButton>
+      </div>
+
       <div className="knowledge-workbench">
         <nav className="knowledge-module-nav" aria-label="知识库模块">
           {sectionItems.map((item) => (
@@ -596,6 +782,29 @@ export function KnowledgeBasePanel({
                   <option value="project">项目长期</option>
                   <option value="session">会话短期</option>
                 </select>
+              </div>
+              <div className="knowledge-file-upload">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept=".txt,.md,.markdown,.json,.csv,text/plain,text/markdown,application/json,text/csv"
+                  onChange={(event) => void importKnowledgeFiles(event)}
+                />
+                <div>
+                  <FileText size={15} />
+                  <span>
+                    <strong>上传资料</strong>
+                    <small>{fileImportSummary || '支持 txt / md / json / csv，上传后自动入库；Embedding 可用时会自动更新向量索引。'}</small>
+                  </span>
+                </div>
+                <GlassButton
+                  className="compact-button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={fileImporting}
+                >
+                  <Upload size={14} /> {fileImporting ? '上传中' : '选择文件'}
+                </GlassButton>
               </div>
               <textarea
                 value={feedText}

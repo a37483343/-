@@ -103,7 +103,7 @@ export interface CanvasGenerationConfig {
   mode: CanvasGenerationMode;
   providerId: string;
   model: string;
-  aspectRatio: '1:1' | '2:3' | '3:2' | '4:5' | '5:4' | '9:16' | '16:9';
+  aspectRatio: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
   imageSize: ImageGenerationSize;
   count: number;
   strength: number;
@@ -131,6 +131,7 @@ export interface CanvasNodeData {
   assetId?: string;
   prompt?: string;
   textOutput?: string;
+  displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   generationConfig?: CanvasGenerationConfig;
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
@@ -190,6 +191,32 @@ export interface ModelCallConfig {
   retries: number;
 }
 
+export type RunLogKnowledgeRetrievalMode =
+  | 'vector'
+  | 'keyword'
+  | 'hybrid'
+  | 'memory'
+  | 'template'
+  | 'recent'
+  | 'feedback'
+  | 'unknown';
+
+export interface RunLogKnowledgeSource {
+  id: string;
+  title: string;
+  type: string;
+  retrievalMode: RunLogKnowledgeRetrievalMode;
+  score: number;
+  tokens?: number;
+  matchedFields?: string[];
+}
+
+export interface RunLogContextUsage {
+  totalTokens: number;
+  inputBudgetTokens: number;
+  truncated: boolean;
+}
+
 export interface RunLog {
   id: string;
   nodeId?: WorkflowNodeType;
@@ -202,6 +229,8 @@ export interface RunLog {
   endedAt?: string;
   durationMs?: number;
   error?: string;
+  knowledgeSources?: RunLogKnowledgeSource[];
+  contextUsage?: RunLogContextUsage;
 }
 
 export interface CanvasRunOutputs {

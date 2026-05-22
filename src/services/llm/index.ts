@@ -1,8 +1,9 @@
+import { callOpenAICompatibleEmbeddings } from './embedding';
 import { callGemini, generateGeminiImage } from './gemini';
-import { generateOpenAIImage } from './openaiImage';
+import { generateOpenAIChatImage, generateOpenAIImage } from './openaiImage';
 import { callOpenAICompatible } from './openaiCompatible';
 import { callMiniMax } from './minimax';
-import type { CallLLMInput, CallLLMResult } from './types';
+import type { CallLLMInput, CallLLMResult, EmbedTextsInput, EmbedTextsResult } from './types';
 
 export async function callLLM(input: CallLLMInput): Promise<CallLLMResult> {
   if (input.provider === 'gemini') {
@@ -15,12 +16,22 @@ export async function callLLM(input: CallLLMInput): Promise<CallLLMResult> {
   return callOpenAICompatible(input);
 }
 
-export { generateGeminiImage, generateOpenAIImage };
+export async function embedTexts(input: EmbedTextsInput): Promise<EmbedTextsResult> {
+  if (input.provider === 'gemini') {
+    return { ok: false, error: 'Gemini embeddings are not configured in this vector MVP.' };
+  }
+
+  return callOpenAICompatibleEmbeddings(input);
+}
+
+export { generateGeminiImage, generateOpenAIChatImage, generateOpenAIImage };
 
 export type {
   CallLLMInput,
   CallLLMResult,
   ConnectionStatus,
+  EmbedTextsInput,
+  EmbedTextsResult,
   GenerateImageInput,
   GenerateImageResult,
   ImageGenerationSize,

@@ -73,11 +73,50 @@ export interface KnowledgeSearchQuery {
   limit?: number;
 }
 
+export interface AgentContextBudgetConfig {
+  modelContextTokens: number;
+  reservedOutputTokens: number;
+  systemTokens: number;
+  safetyMarginTokens: number;
+  maxSources: number;
+  maxTokensPerSource: number;
+  userTaskTokens: number;
+  workflowTemplateTokens: number;
+  canvasTokens: number;
+  knowledgeTokens: number;
+  executionContractTokens: number;
+}
+
+export interface AgentContextBudgetSectionUsage {
+  name: string;
+  tokens: number;
+  budget: number;
+  truncated: boolean;
+}
+
+export interface AgentContextBudgetUsage {
+  inputBudgetTokens: number;
+  totalTokens: number;
+  reservedOutputTokens: number;
+  sections: AgentContextBudgetSectionUsage[];
+  truncated: boolean;
+}
+
 export interface KnowledgeSearchResult {
   record: KnowledgeRecord;
   score: number;
   matchedFields: string[];
 }
+
+export type AgentContextRetrievalMode =
+  | 'vector'
+  | 'keyword'
+  | 'hybrid'
+  | 'memory'
+  | 'template'
+  | 'recent'
+  | 'feedback'
+  | 'unknown';
 
 export interface AgentContextBuildInput {
   projectId?: string;
@@ -87,6 +126,8 @@ export interface AgentContextBuildInput {
   userInput: string;
   taskType?: AgentTaskType;
   limit?: number;
+  budget?: Partial<AgentContextBudgetConfig>;
+  toolContract?: string;
 }
 
 export interface AgentContextSource {
@@ -94,12 +135,16 @@ export interface AgentContextSource {
   title: string;
   type: KnowledgeType;
   score: number;
+  retrievalMode: AgentContextRetrievalMode;
+  tokens?: number;
+  matchedFields?: string[];
 }
 
 export interface AgentContextBuildResult {
   contextText: string;
   sources: AgentContextSource[];
   connectedNodeIds: string[];
+  budget: AgentContextBudgetUsage;
 }
 
 export interface PromptTemplateInput {

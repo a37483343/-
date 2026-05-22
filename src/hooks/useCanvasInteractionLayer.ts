@@ -225,9 +225,14 @@ export function useCanvasInteractionLayer({
     previewSizes.forEach((size, id) => {
       const element = nodeElementByIdRef.current.get(id);
       const card = element ? nodeCardElement(element) : null;
+      const node = nodeByIdRef.current.get(id);
       if (card) {
         card.style.width = `${size.width}px`;
-        card.style.minHeight = `${size.height}px`;
+        if (node?.type === 'image') {
+          card.style.height = `${size.height}px`;
+        } else {
+          card.style.minHeight = `${size.height}px`;
+        }
       }
     });
     syncConnectedEdgeDomPositions(new Set(previewSizes.keys()), previewPositionsRef.current, previewSizes);
@@ -263,7 +268,11 @@ export function useCanvasInteractionLayer({
       const card = element ? nodeCardElement(element) : null;
       if (node && card) {
         card.style.width = `${node.size.width}px`;
-        card.style.minHeight = `${node.size.height}px`;
+        if (node.type === 'image') {
+          card.style.height = `${node.size.height}px`;
+        } else {
+          card.style.minHeight = `${node.size.height}px`;
+        }
       }
     });
     syncConnectedEdgeDomPositions(resizedIds, previewPositionsRef.current);

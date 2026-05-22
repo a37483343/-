@@ -1,9 +1,6 @@
+import { runCanvasAgent } from './agent/agentOrchestrator';
 import { generateImage } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
-import { createAgentCanvasTools } from '../knowledge-base/agentCanvasTools';
-import { buildAgentContext } from '../knowledge-base/agentContextBuilder';
-import { upsertKnowledge } from '../knowledge-base/knowledgeStore';
-import { inferAgentTaskType } from '../knowledge-base/workflowTemplates';
 import type {
   CanvasEdgeData,
   CanvasNodeData,
@@ -13,7 +10,7 @@ import type {
   CanvasRunContext,
   CanvasRunResult,
 } from '../types';
-import { createAssetId, getImageAsset, saveImageAsset, type ImageAssetRecord } from '../utils/imageAssets';
+import { createAssetId, getImageAsset, saveImageAsset, withImageDimensions, type ImageAssetRecord } from '../utils/imageAssets';
 
 export const PORTS = {
   textOut: 'text',
@@ -26,8 +23,30 @@ export const PORTS = {
   textIn: 'sourceText',
 } as const;
 
+const IMAGE_PREVIEW_MAX_WIDTH = 560;
+const IMAGE_PREVIEW_MAX_HEIGHT = 520;
+const IMAGE_PREVIEW_MIN_WIDTH = 260;
+const IMAGE_PREVIEW_MIN_HEIGHT = 180;
+
 function createCanvasRuntimeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function sizeForAspectRatio(aspectRatio: NonNullable<CanvasNodeData['generationConfig']>['aspectRatio']) {
+  const [width = 16, height = 9] = aspectRatio.split(':').map((part) => Number(part) || 1);
+  const ratio = width / height;
+
+  if (ratio >= 1) {
+    return {
+      width: IMAGE_PREVIEW_MAX_WIDTH,
+      height: Math.max(IMAGE_PREVIEW_MIN_HEIGHT, Math.round(IMAGE_PREVIEW_MAX_WIDTH / ratio)),
+    };
+  }
+
+  return {
+    width: Math.max(IMAGE_PREVIEW_MIN_WIDTH, Math.round(IMAGE_PREVIEW_MAX_HEIGHT * ratio)),
+    height: IMAGE_PREVIEW_MAX_HEIGHT,
+  };
 }
 
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
@@ -282,13 +301,15 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
 
   const assets = await Promise.all(images.map(async (image, index) => {
     const createdAt = new Date().toISOString();
-    const asset = {
+    const asset = await withImageDimensions({
       id: createAssetId('generated'),
       name: `generated-${index + 1}.png`,
       mimeType: image.mimeType,
       dataUrl: image.dataUrl,
       createdAt,
-    };
+      width: image.width,
+      height: image.height,
+    });
     await saveImageAsset(asset);
     return asset;
   }));
@@ -306,14 +327,16 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }));
 
   const resultNodes = assets.map((asset, index) => {
-    const resultNode = context.addNode('result', {
+    const nodeSize = sizeForAspectRatio(config.aspectRatio);
+    const resultNode = context.addNode('image', {
       x: node.position.x + node.size.width + 96,
-      y: node.position.y + index * 350,
+      y: node.position.y + index * (nodeSize.height + 56),
     }, {
       title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
       prompt: `Source: ${node.title}\n\n${prompt}`,
       assetId: asset.id,
-      size: { width: 560, height: 315 },
+      displayAspectRatio: config.aspectRatio,
+      size: nodeSize,
     });
     context.addEdge({
       fromNodeId: node.id,
@@ -479,123 +502,10 @@ async function runAgent(node: CanvasNodeData, context: CanvasRunContext): Promis
     return { ok: false, error: 'Please configure text model Base URL and API Key before running Agent.' };
   }
 
-  const userInput = node.prompt?.trim() ?? '';
-  if (!userInput) {
-    return { ok: false, error: 'Please enter an Agent task in the node prompt.' };
-  }
-
-  const model = config?.model || provider.model;
-  const taskType = inferAgentTaskType(`${node.title}\n${userInput}`);
-  const agentContext = buildAgentContext({
-    projectId: context.projectId,
-    currentNode: node,
-    nodes: context.nodes,
-    edges: context.edges,
-    userInput,
-    taskType,
+  return runCanvasAgent({
+    node,
+    context,
+    provider,
+    model: config?.model || provider.model,
   });
-  const tools = createAgentCanvasTools(node, context);
-  const startedAt = new Date().toISOString();
-
-  context.updateNode(node.id, { status: 'running', error: undefined });
-  context.addLog({
-    id: createCanvasRuntimeId('log'),
-    nodeId: 'output',
-    providerName: provider.profileName,
-    model,
-    status: 'started',
-    message: `Plan: Agent task "${node.title}" (${taskType}) will use ${agentContext.sources.length} knowledge source(s).`,
-    startedAt,
-  });
-  context.addLog({
-    id: createCanvasRuntimeId('log'),
-    nodeId: 'output',
-    providerName: provider.profileName,
-    model,
-    status: 'started',
-    message: `Action: building context and calling model ${model}.`,
-    startedAt,
-  });
-
-  const result = await callLLM({
-    provider: provider.providerType,
-    baseUrl: provider.baseUrl,
-    apiKey: provider.apiKey,
-    model,
-    messages: [
-      { role: 'system', content: 'You are a canvas Agent. Use the provided knowledge-base context and return a practical result for the current canvas task. Structure the answer with Plan, Action, Observation, and Result sections. If you recommend canvas edits, describe them explicitly; the app will only apply edits through controlled local tools.' },
-      { role: 'user', content: agentContext.contextText },
-    ],
-    temperature: 0.35,
-    maxTokens: 4096,
-    timeoutMs: 60000,
-  });
-  const endedAt = new Date().toISOString();
-
-  if (!result.ok || !result.content?.trim()) {
-    context.addLog({
-      id: createCanvasRuntimeId('log'),
-      nodeId: 'output',
-      providerName: provider.profileName,
-      model,
-      status: 'failed',
-      message: 'Agent task failed',
-      startedAt,
-      endedAt,
-      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
-      error: result.error,
-    });
-    return { ok: false, error: result.error ?? 'Agent task failed' };
-  }
-
-  const content = result.content.trim();
-  const observation = tools.createTextNode('Agent output', content);
-
-  context.addLog({
-    id: createCanvasRuntimeId('log'),
-    nodeId: 'output',
-    providerName: provider.profileName,
-    model,
-    status: observation.ok ? 'success' : 'failed',
-    message: `Observation: ${observation.message}`,
-    startedAt,
-    endedAt,
-    durationMs: Date.parse(endedAt) - Date.parse(startedAt),
-  });
-
-  upsertKnowledge({
-    type: 'agent-output',
-    title: `${node.title} output`,
-    content,
-    tags: ['agent-output', 'auto-save', taskType],
-    summary: content,
-    relatedNodeIds: [node.id, ...(observation.nodeIds ?? []), ...agentContext.connectedNodeIds],
-    metadata: {
-      source: 'agent',
-      taskType,
-      sourceTask: userInput,
-      sourceKnowledgeIds: agentContext.sources.map((source) => source.id),
-    },
-  }, context.projectId);
-
-  context.addLog({
-    id: createCanvasRuntimeId('log'),
-    nodeId: 'output',
-    providerName: provider.profileName,
-    model,
-    status: 'success',
-    message: `Result: Agent task completed with ${agentContext.sources.length} knowledge source(s).`,
-    startedAt,
-    endedAt,
-    durationMs: Date.parse(endedAt) - Date.parse(startedAt),
-  });
-
-  return {
-    ok: true,
-    outputs: {
-      text: [content],
-      textOutput: content,
-    },
-    createdNodeIds: observation.nodeIds ?? [],
-  };
 }

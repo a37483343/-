@@ -12,6 +12,29 @@ export interface ImageAssetRecord {
   height?: number;
 }
 
+export function readImageDimensions(dataUrl: string): Promise<Pick<ImageAssetRecord, 'width' | 'height'>> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve({
+      width: image.naturalWidth || image.width,
+      height: image.naturalHeight || image.height,
+    });
+    image.onerror = () => resolve({});
+    image.src = dataUrl;
+  });
+}
+
+export async function withImageDimensions(asset: ImageAssetRecord): Promise<ImageAssetRecord> {
+  if (asset.width && asset.height) {
+    return asset;
+  }
+
+  return {
+    ...asset,
+    ...(await readImageDimensions(asset.dataUrl)),
+  };
+}
+
 function openAssetDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);

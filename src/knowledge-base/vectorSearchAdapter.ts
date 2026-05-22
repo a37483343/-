@@ -13,7 +13,11 @@ export function setKnowledgeVectorSearchAdapter(adapter?: KnowledgeVectorSearchA
 
 export async function searchKnowledgeWithFutureVectorFallback(query: KnowledgeSearchQuery) {
   if (vectorAdapter) {
-    return vectorAdapter.search(query);
+    try {
+      return await vectorAdapter.search(query);
+    } catch {
+      return searchKnowledge(query);
+    }
   }
   return searchKnowledge(query);
 }

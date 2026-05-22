@@ -19,6 +19,7 @@ export interface ProviderConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  embeddingModel?: string;
   modelList: string[];
   status: ConnectionStatus;
   error?: string;
@@ -49,13 +50,30 @@ export interface CallLLMResult {
   raw?: unknown;
 }
 
+export interface EmbedTextsInput {
+  provider: ProviderType;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  inputs: string[];
+  dimensions?: number;
+  timeoutMs?: number;
+}
+
+export interface EmbedTextsResult {
+  ok: boolean;
+  embeddings?: number[][];
+  error?: string;
+  raw?: unknown;
+}
+
 export interface GenerateImageInput {
   providerType?: 'gemini' | 'openai';
   baseUrl: string;
   apiKey: string;
   prompt: string;
   model?: string;
-  aspectRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9';
+  aspectRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
   imageSize?: ImageGenerationSize;
   count?: number;
   referenceImages?: Array<{
