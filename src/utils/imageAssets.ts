@@ -8,6 +8,8 @@ export interface ImageAssetRecord {
   mimeType: string;
   dataUrl: string;
   createdAt: string;
+  width?: number;
+  height?: number;
 }
 
 function openAssetDb(): Promise<IDBDatabase> {

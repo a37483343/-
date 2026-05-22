@@ -89,7 +89,7 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
   },
   image: {
     type: 'image',
-    title: 'Image',
+    title: 'Image preview',
     ports: [
       { id: PORTS.imageIn, name: 'Source', type: 'image', direction: 'input' },
       { id: PORTS.imageOut, name: 'Image', type: 'image', direction: 'output' },

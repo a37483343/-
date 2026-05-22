@@ -25,6 +25,7 @@
   Minus,
   Moon,
   Plus,
+  RulerDimensionLine,
   Scissors,
   Send,
   Settings2,
@@ -80,8 +81,9 @@ import {
 } from '../utils/imageAssets';
 import { readStorage, writeStorage } from '../utils/storage';
 import {
-  latestSystemAnnouncement,
+  getLatestSystemAnnouncement,
   SYSTEM_ANNOUNCEMENT_SEEN_KEY,
+  subscribeSystemAnnouncementUpdates,
 } from '../system-announcements/announcements';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
@@ -103,7 +105,8 @@ const MINIMAP_MIN_WIDTH = 3200;
 const MINIMAP_MIN_HEIGHT = 2200;
 const MINIMAP_PADDING = 420;
 const SNAP_THRESHOLD_SCREEN = 8;
-const SOURCE_HANDLE_OFFSET = 0;
+const SNAP_GRID_SIZE = 32;
+const SOURCE_HANDLE_OFFSET = 34;
 const TARGET_INPUT_OFFSET = 0;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
@@ -119,7 +122,7 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'media-prompt': { label: '图片/视频提示词节点', icon: <FileVideo size={18} /> },
   api: { label: 'API 设置', icon: <Settings2 size={18} /> },
   text: { label: '文本', icon: <Type size={18} /> },
-  image: { label: '图片', icon: <ImageIcon size={18} /> },
+  image: { label: '图片预览', icon: <ImageIcon size={18} /> },
   video: { label: '视频', icon: <FileVideo size={18} /> },
   audio: { label: '音频', icon: <FileAudio size={18} /> },
   agent: { label: 'Agent', icon: <Bot size={18} /> },
@@ -306,7 +309,7 @@ interface MinimapBounds extends CanvasRect {
 
 type SnapGuide = CanvasSnapGuide;
 
-type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom';
+type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
 type ResizeHandle = 'right' | 'bottom' | 'corner';
 type NodeActionType = 'text' | 'image' | 'video' | 'audio' | 'agent';
 
@@ -519,12 +522,37 @@ function textModelWarning(model: string) {
 }
 
 async function fileToAsset(file: File): Promise<ImageAssetRecord> {
+  const dataUrl = await fileToDataUrl(file);
+  const dimensions = await readImageDimensions(dataUrl);
   return {
     id: createAssetId('asset'),
     name: file.name || 'uploaded-image',
     mimeType: file.type || 'image/png',
-    dataUrl: await fileToDataUrl(file),
+    dataUrl,
     createdAt: new Date().toISOString(),
+    ...dimensions,
+  };
+}
+
+function readImageDimensions(dataUrl: string): Promise<Pick<ImageAssetRecord, 'width' | 'height'>> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve({
+      width: image.naturalWidth || image.width,
+      height: image.naturalHeight || image.height,
+    });
+    image.onerror = () => resolve({});
+    image.src = dataUrl;
+  });
+}
+
+async function withImageDimensions(asset: ImageAssetRecord): Promise<ImageAssetRecord> {
+  if (asset.width && asset.height) {
+    return asset;
+  }
+  return {
+    ...asset,
+    ...(await readImageDimensions(asset.dataUrl)),
   };
 }
 
@@ -822,6 +850,35 @@ function axisSnapMatch(
   return best;
 }
 
+function gridSnapMatch(
+  movingRect: CanvasRect,
+  axis: 'x' | 'y',
+  threshold: number,
+  gridSize = SNAP_GRID_SIZE,
+) {
+  const movingPoints = axis === 'x'
+    ? [movingRect.left, movingRect.centerX, movingRect.right]
+    : [movingRect.top, movingRect.centerY, movingRect.bottom];
+  let best:
+    | {
+        distance: number;
+        delta: number;
+        coordinate: number;
+      }
+    | undefined;
+
+  movingPoints.forEach((movingPoint) => {
+    const coordinate = Math.round(movingPoint / gridSize) * gridSize;
+    const delta = coordinate - movingPoint;
+    const distance = Math.abs(delta);
+    if (distance <= threshold && (!best || distance < best.distance)) {
+      best = { distance, delta, coordinate };
+    }
+  });
+
+  return best;
+}
+
 function snapDragToNodes(
   draggedOrigins: Array<{ id: string; x: number; y: number }>,
   nodes: CanvasNodeData[],
@@ -840,8 +897,20 @@ function snapDragToNodes(
   const movingRect = translateRect(originBounds, dx, dy);
   const staticNodes = (spatialIndex ? spatialIndex.queryNear(movingRect, threshold + 120) : nodes)
     .filter((node) => !draggedIds.has(node.id));
-  const xMatch = axisSnapMatch(movingRect, staticNodes, 'x', threshold);
-  const yMatch = axisSnapMatch(movingRect, staticNodes, 'y', threshold);
+  const xNodeMatch = axisSnapMatch(movingRect, staticNodes, 'x', threshold);
+  const yNodeMatch = axisSnapMatch(movingRect, staticNodes, 'y', threshold);
+  const xGridMatch = gridSnapMatch(movingRect, 'x', threshold);
+  const yGridMatch = gridSnapMatch(movingRect, 'y', threshold);
+  const xMatch = xNodeMatch && (!xGridMatch || xNodeMatch.distance <= xGridMatch.distance)
+    ? { ...xNodeMatch, kind: 'node' as const }
+    : xGridMatch
+      ? { ...xGridMatch, kind: 'grid' as const }
+      : undefined;
+  const yMatch = yNodeMatch && (!yGridMatch || yNodeMatch.distance <= yGridMatch.distance)
+    ? { ...yNodeMatch, kind: 'node' as const }
+    : yGridMatch
+      ? { ...yGridMatch, kind: 'grid' as const }
+      : undefined;
   const snappedDx = dx + (xMatch?.delta ?? 0);
   const snappedDy = dy + (yMatch?.delta ?? 0);
   const snappedRect = translateRect(originBounds, snappedDx, snappedDy);
@@ -851,16 +920,16 @@ function snapDragToNodes(
     guides.push({
       axis: 'vertical',
       x: xMatch.coordinate,
-      from: Math.min(snappedRect.top, xMatch.staticRect.top),
-      to: Math.max(snappedRect.bottom, xMatch.staticRect.bottom),
+      from: xMatch.kind === 'node' ? Math.min(snappedRect.top, xMatch.staticRect.top) : snappedRect.top - 48,
+      to: xMatch.kind === 'node' ? Math.max(snappedRect.bottom, xMatch.staticRect.bottom) : snappedRect.bottom + 48,
     });
   }
   if (yMatch) {
     guides.push({
       axis: 'horizontal',
       y: yMatch.coordinate,
-      from: Math.min(snappedRect.left, yMatch.staticRect.left),
-      to: Math.max(snappedRect.right, yMatch.staticRect.right),
+      from: yMatch.kind === 'node' ? Math.min(snappedRect.left, yMatch.staticRect.left) : snappedRect.left - 48,
+      to: yMatch.kind === 'node' ? Math.max(snappedRect.right, yMatch.staticRect.right) : snappedRect.right + 48,
     });
   }
 
@@ -1023,7 +1092,7 @@ function ResultImagePreview({
         }
       }}
     >
-      <CanvasAssetPreview assetId={node.assetId} alt={node.title} />
+      <CanvasAssetPreview assetId={node.assetId} alt={node.title} onOpen={onOpen} />
       {node.assetId ? (
         <button
           className="image-node-download"
@@ -1044,12 +1113,14 @@ function ResultImagePreview({
 
 function NodeConnectionHandles({
   node,
+  selected,
   onConnectStart,
 }: {
   node: CanvasNodeData;
+  selected: boolean;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
 }) {
-  if (!sourcePortForNode(node)) {
+  if (!selected || !sourcePortForNode(node)) {
     return null;
   }
 
@@ -1093,6 +1164,16 @@ function NodePreviewStage({
   onDownloadImage: (assetId: string, title: string) => void;
 }) {
   const previewAssetId = previewAssetIdsForNode(node)[0];
+  const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
+  const previewClassName = [
+    'node-preview-stage',
+    'node-preview-stage--empty',
+    isGenerator ? 'node-preview-stage--generator' : '',
+    node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
+    node.type === 'video' ? 'node-preview-stage--video' : '',
+    node.type === 'audio' ? 'node-preview-stage--audio' : '',
+    node.type === 'agent' ? 'node-preview-stage--agent' : '',
+  ].filter(Boolean).join(' ');
 
   if (isResult) {
     return (
@@ -1111,8 +1192,8 @@ function NodePreviewStage({
   }
 
   return (
-    <div className={`node-preview-stage node-preview-stage--empty ${isGenerator ? 'node-preview-stage--generator' : ''}`}>
-      <span className="node-preview-stage__icon">{isGenerator ? <Send size={28} /> : meta.icon}</span>
+    <div className={previewClassName}>
+      <span className="node-preview-stage__icon">{fallbackIcon}</span>
       <span>{isGenerator ? '生成预览区域' : meta.label}</span>
     </div>
   );
@@ -1963,6 +2044,7 @@ function CanvasNode({
   const config = node.generationConfig;
   const isGenerator = isModelCallNode(node);
   const isResult = isResultNode(node);
+  const isImagePreview = node.type === 'image';
   const isAgent = node.type === 'agent';
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
@@ -2170,7 +2252,7 @@ function CanvasNode({
       ref={nodeGlowRef}
       className={className}
       {...(hasInputPorts(node) ? { 'data-connect-target': node.id } : {})}
-      style={{ width: node.size.width, minHeight: node.size.height }}
+      style={isImagePreview ? { width: node.size.width, height: node.size.height } : { width: node.size.width, minHeight: node.size.height }}
       onPointerDown={(event) => onPointerDown(event, node.id)}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
@@ -2219,10 +2301,10 @@ function CanvasNode({
           onOpenImagePreview={onOpenImagePreview}
           onDownloadImage={onDownloadImage}
         />
-        <NodeConnectionHandles node={node} onConnectStart={onConnectStart} />
+        <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} />
       </div>
 
-      {selected ? (
+      {selected && !isImagePreview ? (
         <>
           <NodeControlDock>
             {isResult ? (
@@ -2323,7 +2405,7 @@ function CanvasNode({
                       </label>
                       {showImageSizeSelect ? (
                         <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
-                          <Maximize2 size={14} />
+                          <RulerDimensionLine size={14} />
                           <span className="generator-select-value">{selectedImageSize}</span>
                           <select
                             value={selectedImageSize}
@@ -2346,8 +2428,8 @@ function CanvasNode({
                           ))}
                         </select>
                       </label>
-                      <span className="credit-estimate" title="本地预估，真实扣费以服务商为准">
-                        预计消耗：{creditEstimate} 积分
+                      <span className="credit-estimate" title="当前设置的实时积分消耗">
+                        消耗：{creditEstimate} 积分
                       </span>
                     </>
                   ) : null}
@@ -2504,11 +2586,12 @@ export function WorkflowCanvas() {
   const [logsOpen, setLogsOpen] = useState(false);
   const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
   const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
+  const [systemAnnouncement, setSystemAnnouncement] = useState(() => getLatestSystemAnnouncement());
   const [seenAnnouncementVersion, setSeenAnnouncementVersion] = useState(() => (
     readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined)
   ));
   const [announcementOpen, setAnnouncementOpen] = useState(() => (
-    readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined) !== latestSystemAnnouncement.version
+    readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined) !== getLatestSystemAnnouncement().version
   ));
   const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
     readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'dark') === 'light' ? 'light' : 'dark'
@@ -2614,8 +2697,8 @@ export function WorkflowCanvas() {
   }
 
   function dismissSystemAnnouncement() {
-    writeStorage(SYSTEM_ANNOUNCEMENT_SEEN_KEY, latestSystemAnnouncement.version);
-    setSeenAnnouncementVersion(latestSystemAnnouncement.version);
+    writeStorage(SYSTEM_ANNOUNCEMENT_SEEN_KEY, systemAnnouncement.version);
+    setSeenAnnouncementVersion(systemAnnouncement.version);
     setAnnouncementOpen(false);
   }
 
@@ -2666,6 +2749,14 @@ export function WorkflowCanvas() {
   useEffect(() => {
     nodesRef.current = nodes;
   }, [nodes]);
+
+  useEffect(() => subscribeSystemAnnouncementUpdates(() => {
+    const nextAnnouncement = getLatestSystemAnnouncement();
+    const seenVersion = readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined);
+    setSystemAnnouncement(nextAnnouncement);
+    setSeenAnnouncementVersion(seenVersion);
+    setAnnouncementOpen(seenVersion !== nextAnnouncement.version);
+  }), []);
 
   useEffect(() => {
     document.documentElement.dataset.canvasTheme = themeMode;
@@ -2789,6 +2880,10 @@ export function WorkflowCanvas() {
       clearConnectTargetPreview();
       return;
     }
+    if (nodeId === drag.fromNodeId) {
+      clearConnectTargetPreview();
+      return;
+    }
 
     const targetNode = nodesRef.current.find((node) => node.id === nodeId);
     const fromNode = nodesRef.current.find((node) => node.id === drag.fromNodeId);
@@ -2854,7 +2949,7 @@ export function WorkflowCanvas() {
         previewPositions.set(origin.id, { x: origin.x + snapped.dx, y: origin.y + snapped.dy });
       });
       applyNodePreviewPositions(previewPositions);
-      applySnapGuidePreview(snapped.guides);
+      clearSnapGuidePreview();
       return;
     }
 
@@ -3020,8 +3115,9 @@ export function WorkflowCanvas() {
   }
 
   async function addAssistantImageAsset(asset: ImageAssetRecord, position?: CanvasPoint) {
+    const assetWithSize = await withImageDimensions(asset);
     await createImageNodeFromAsset({
-      asset,
+      asset: assetWithSize,
       position: position ?? toWorld(window.innerWidth - 520, window.innerHeight / 2),
       deps: { addNode: addCanvasNode, saveImageAsset },
       titleFallback: 'AI 助手图片',
@@ -3056,6 +3152,15 @@ export function WorkflowCanvas() {
         count: 1,
         strength: 85,
       },
+      size: { width: 560, height: 315 },
+    });
+    setMenu(null);
+  }
+
+  function addImagePreviewNode(position = menu?.world ?? { x: 140, y: 140 }) {
+    addCanvasNode('image', position, {
+      title: '图片预览',
+      prompt: '',
       size: { width: 560, height: 315 },
     });
     setMenu(null);
@@ -3289,7 +3394,53 @@ export function WorkflowCanvas() {
   }
 
   function alignSelectedNodes(mode: AlignMode) {
-    if (selectedNodes.length < 2 || !selectedBounds) {
+    if (!selectedNodes.length || !selectedBounds) {
+      return;
+    }
+
+    if (mode === 'grid') {
+      selectedNodes.forEach((node) => {
+        updateCanvasNode(node.id, {
+          position: {
+            x: Math.round(node.position.x / SNAP_GRID_SIZE) * SNAP_GRID_SIZE,
+            y: Math.round(node.position.y / SNAP_GRID_SIZE) * SNAP_GRID_SIZE,
+          },
+        });
+      });
+      return;
+    }
+
+    if (selectedNodes.length < 2) {
+      return;
+    }
+
+    if (mode === 'distributeX') {
+      if (selectedNodes.length < 3) {
+        return;
+      }
+      const sorted = [...selectedNodes].sort((a, b) => a.position.x - b.position.x);
+      const totalWidth = sorted.reduce((sum, node) => sum + node.size.width, 0);
+      const gap = (selectedBounds.right - selectedBounds.left - totalWidth) / (sorted.length - 1);
+      let cursor = selectedBounds.left;
+      sorted.forEach((node) => {
+        updateCanvasNode(node.id, { position: { ...node.position, x: Math.round(cursor) } });
+        cursor += node.size.width + gap;
+      });
+      return;
+    }
+
+    if (mode === 'distributeY') {
+      if (selectedNodes.length < 3) {
+        return;
+      }
+      const sorted = [...selectedNodes].sort((a, b) => a.position.y - b.position.y);
+      const totalHeight = sorted.reduce((sum, node) => sum + node.size.height, 0);
+      const gap = (selectedBounds.bottom - selectedBounds.top - totalHeight) / (sorted.length - 1);
+      let cursor = selectedBounds.top;
+      sorted.forEach((node) => {
+        updateCanvasNode(node.id, { position: { ...node.position, y: Math.round(cursor) } });
+        cursor += node.size.height + gap;
+      });
       return;
     }
 
@@ -3808,7 +3959,10 @@ export function WorkflowCanvas() {
             <GlassButton className="compact-button" onClick={() => addNode('model-call', toWorld(window.innerWidth / 2, 180))}>
               <Send size={15} /> 模型调用
             </GlassButton>
-            <GlassButton className="compact-button" onClick={() => addNode('result', toWorld(window.innerWidth / 2 + 260, 180))}>
+            <GlassButton className="compact-button" onClick={() => addImagePreviewNode(toWorld(window.innerWidth / 2 + 220, 180))}>
+              <ImageIcon size={15} /> 图片预览
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={() => addNode('result', toWorld(window.innerWidth / 2 + 440, 180))}>
               <ImageIcon size={15} /> 结果
             </GlassButton>
             <GlassButton className="compact-button" variant="primary" onClick={() => void runSelectedNode()}>
@@ -3830,7 +3984,7 @@ export function WorkflowCanvas() {
               <BookOpen size={15} /> 知识库
             </GlassButton>
             <GlassButton
-              className={`compact-button system-announcement-trigger ${seenAnnouncementVersion !== latestSystemAnnouncement.version ? 'is-unread' : ''}`}
+              className={`compact-button system-announcement-trigger ${seenAnnouncementVersion !== systemAnnouncement.version ? 'is-unread' : ''}`}
               title="查看系统公告"
               onClick={openSystemAnnouncement}
             >
@@ -3852,7 +4006,7 @@ export function WorkflowCanvas() {
         </GlassPanel>
 
         {announcementOpen ? (
-          <SystemAnnouncementModal announcement={latestSystemAnnouncement} onDismiss={dismissSystemAnnouncement} />
+          <SystemAnnouncementModal announcement={systemAnnouncement} onDismiss={dismissSystemAnnouncement} />
         ) : null}
 
         <div
@@ -4035,8 +4189,11 @@ export function WorkflowCanvas() {
             <MenuItem icon={<Type size={16} />} onClick={() => addNode('text')}>
               添加文本节点
             </MenuItem>
-            <MenuItem icon={<ImageIcon size={16} />} onClick={() => addImageGenerationNode()}>
-              添加图片节点
+            <MenuItem icon={<ImageIcon size={16} />} onClick={() => addImagePreviewNode()}>
+              添加图片预览节点
+            </MenuItem>
+            <MenuItem icon={<Send size={16} />} onClick={() => addImageGenerationNode()}>
+              添加图片生成节点
             </MenuItem>
             <MenuItem icon={<FileVideo size={16} />} onClick={() => addNode('video')}>
               添加视频节点
@@ -4126,14 +4283,16 @@ export function WorkflowCanvas() {
                   </label>
                 </>
               ) : null}
-              <label>
-                <span>Prompt</span>
-                <textarea
-                  value={selectedNode.prompt ?? ''}
-                  onPointerDown={stopNodeInput}
-                  onChange={(event) => updateCanvasNode(selectedNode.id, { prompt: event.target.value })}
-                />
-              </label>
+              {selectedNode.type !== 'image' ? (
+                <label>
+                  <span>Prompt</span>
+                  <textarea
+                    value={selectedNode.prompt ?? ''}
+                    onPointerDown={stopNodeInput}
+                    onChange={(event) => updateCanvasNode(selectedNode.id, { prompt: event.target.value })}
+                  />
+                </label>
+              ) : null}
               <div className="canvas-inspector-status">
                 <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(selectedNode.status)}`} />
                 <span>{canvasStatusLabel(selectedNode.status)}</span>
@@ -4156,9 +4315,11 @@ export function WorkflowCanvas() {
                 </details>
               ) : null}
               <div className="canvas-inspector-actions">
-                <GlassButton variant="primary" onClick={() => void runCanvasNode(selectedNode.id)}>
-                  <Play size={15} /> 测试单节点运行
-                </GlassButton>
+                {selectedNode.type !== 'image' ? (
+                  <GlassButton variant="primary" onClick={() => void runCanvasNode(selectedNode.id)}>
+                    <Play size={15} /> 测试单节点运行
+                  </GlassButton>
+                ) : null}
                 <GlassButton variant="danger" onClick={() => void deleteNodesWithAssets([selectedNode.id])}>
                   <Trash2 size={15} /> 删除节点
                 </GlassButton>
@@ -4229,25 +4390,34 @@ export function WorkflowCanvas() {
                 <Trash2 size={15} />
               </button>
             </div>
-            {selectedNodes.length >= 2 ? (
+            {selectedNodes.length ? (
               <div className="selected-node-align-tools" aria-label="对齐所选节点">
-                <button className="icon-button" type="button" title="左对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('left')}>
+                <button className="icon-button" type="button" title="左对齐" disabled={selectedNodes.length < 2} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('left')}>
                   <AlignStartVertical size={15} />
                 </button>
-                <button className="icon-button" type="button" title="水平居中对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('centerX')}>
+                <button className="icon-button" type="button" title="水平居中对齐" disabled={selectedNodes.length < 2} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('centerX')}>
                   <AlignCenterVertical size={15} />
                 </button>
-                <button className="icon-button" type="button" title="右对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('right')}>
+                <button className="icon-button" type="button" title="右对齐" disabled={selectedNodes.length < 2} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('right')}>
                   <AlignEndVertical size={15} />
                 </button>
-                <button className="icon-button" type="button" title="顶部对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('top')}>
+                <button className="icon-button" type="button" title="顶部对齐" disabled={selectedNodes.length < 2} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('top')}>
                   <AlignStartHorizontal size={15} />
                 </button>
-                <button className="icon-button" type="button" title="垂直居中对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('centerY')}>
+                <button className="icon-button" type="button" title="垂直居中对齐" disabled={selectedNodes.length < 2} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('centerY')}>
                   <AlignCenterHorizontal size={15} />
                 </button>
-                <button className="icon-button" type="button" title="底部对齐" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('bottom')}>
+                <button className="icon-button" type="button" title="底部对齐" disabled={selectedNodes.length < 2} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('bottom')}>
                   <AlignEndHorizontal size={15} />
+                </button>
+                <button className="icon-button" type="button" title="横向等距分布" disabled={selectedNodes.length < 3} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('distributeX')}>
+                  <AlignCenterHorizontal size={15} />
+                </button>
+                <button className="icon-button" type="button" title="纵向等距分布" disabled={selectedNodes.length < 3} onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('distributeY')}>
+                  <AlignCenterVertical size={15} />
+                </button>
+                <button className="icon-button" type="button" title="吸附到网格" onPointerDown={(event) => event.stopPropagation()} onClick={() => alignSelectedNodes('grid')}>
+                  <Layers3 size={15} />
                 </button>
               </div>
             ) : null}

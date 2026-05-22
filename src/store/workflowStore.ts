@@ -226,9 +226,6 @@ function normalizeCanvasNodeType(type: CanvasNodeType): CanvasNodeType {
   if (type === 'generator') {
     return 'model-call';
   }
-  if (type === 'image') {
-    return 'result';
-  }
   return type;
 }
 
@@ -297,7 +294,7 @@ function nodeDefaults(type: CanvasNodeType) {
       prompt: '\u5728\u8fd9\u91cc\u8f93\u5165\u6587\u672c\u5185\u5bb9...',
     },
     image: {
-      title: '\u56fe\u7247',
+      title: '\u56fe\u7247\u9884\u89c8',
       size: { width: 560, height: 315 },
     },
     video: {

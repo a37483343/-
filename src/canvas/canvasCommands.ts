@@ -7,11 +7,27 @@ interface CanvasCommandDeps {
   saveImageAsset: (asset: ImageAssetRecord) => Promise<void>;
 }
 
+const IMAGE_PREVIEW_MIN_WIDTH = 260;
+const IMAGE_PREVIEW_MIN_HEIGHT = 180;
+const IMAGE_PREVIEW_MAX_WIDTH = 900;
+const IMAGE_PREVIEW_MAX_HEIGHT = 720;
+
+function imagePreviewNodeSize(asset: ImageAssetRecord) {
+  const width = Number(asset.width) || 560;
+  const height = Number(asset.height) || 315;
+  const scale = Math.min(IMAGE_PREVIEW_MAX_WIDTH / width, IMAGE_PREVIEW_MAX_HEIGHT / height, 1);
+
+  return {
+    width: Math.max(IMAGE_PREVIEW_MIN_WIDTH, Math.round(width * scale)),
+    height: Math.max(IMAGE_PREVIEW_MIN_HEIGHT, Math.round(height * scale)),
+  };
+}
+
 export async function createImageNodeFromAsset({
   asset,
   position,
   deps,
-  titleFallback = '图片',
+  titleFallback = '图片预览',
   prompt = '',
 }: {
   asset: ImageAssetRecord;
@@ -21,11 +37,11 @@ export async function createImageNodeFromAsset({
   prompt?: string;
 }) {
   await deps.saveImageAsset(asset);
-  return deps.addNode('result', position, {
+  return deps.addNode('image', position, {
     title: asset.name.replace(/\.[^.]+$/, '') || titleFallback,
     prompt,
     assetId: asset.id,
-    size: { width: 560, height: 315 },
+    size: imagePreviewNodeSize(asset),
   });
 }
 

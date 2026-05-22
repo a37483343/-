@@ -45,9 +45,10 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
           <div>
             <span className="system-announcement-kicker">
               <Megaphone size={14} />
-              {announcement.version}
+              {announcement.displayVersion}
             </span>
             <h2 id="system-announcement-title">{announcement.title}</h2>
+            <p className="system-announcement-summary">{announcement.summary}</p>
           </div>
           <button className="system-announcement-close" type="button" title="关闭系统公告" onClick={onDismiss}>
             <X size={18} />
