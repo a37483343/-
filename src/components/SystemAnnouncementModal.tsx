@@ -1,0 +1,89 @@
+import { Megaphone, X } from 'lucide-react';
+import { useEffect } from 'react';
+import type { SystemAnnouncement } from '../system-announcements/announcements';
+import { GlassPanel } from './ui/GlassPanel';
+
+interface SystemAnnouncementModalProps {
+  announcement: SystemAnnouncement;
+  onDismiss: () => void;
+}
+
+export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnouncementModalProps) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onDismiss();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onDismiss]);
+
+  return (
+    <div
+      className="system-announcement-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="system-announcement-title"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) {
+          onDismiss();
+        }
+      }}
+      onContextMenu={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <GlassPanel
+        className="system-announcement-panel"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.stopPropagation()}
+      >
+        <header className="system-announcement-header">
+          <div>
+            <span className="system-announcement-kicker">
+              <Megaphone size={14} />
+              {announcement.version}
+            </span>
+            <h2 id="system-announcement-title">{announcement.title}</h2>
+          </div>
+          <button className="system-announcement-close" type="button" title="关闭系统公告" onClick={onDismiss}>
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="system-announcement-list">
+          {announcement.cards.map((card) => (
+            <article
+              className={[
+                'system-announcement-card',
+                `system-announcement-card--${card.tone}`,
+                card.emphasis === 'key' ? 'system-announcement-card--priority' : '',
+              ].filter(Boolean).join(' ')}
+              key={card.id}
+            >
+              <span className="system-announcement-badge">{card.badge}</span>
+              <h3>
+                <span aria-hidden="true">{card.icon}</span>
+                {card.title}
+              </h3>
+              <p>{card.description}</p>
+              <div className="system-announcement-tags" aria-label={`${card.title} 标签`}>
+                {card.tags.map((tag) => (
+                  <span key={tag}>{tag}</span>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <footer className="system-announcement-footer">
+          <span>本次公告已读后，下一次版本更新再自动提醒。</span>
+          <button className="primary-button" type="button" onClick={onDismiss}>知道了</button>
+        </footer>
+      </GlassPanel>
+    </div>
+  );
+}

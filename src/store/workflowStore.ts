@@ -138,6 +138,7 @@ interface WorkflowStore extends PersistedWorkflowState {
   selectNode: (id: WorkflowNodeType) => void;
   moveNode: (id: WorkflowNodeType, position: CanvasPoint) => void;
   setViewport: (viewport: CanvasViewport, options?: { persist?: boolean }) => void;
+  commitViewport: (viewport: CanvasViewport) => void;
   updateDirector: (patch: Partial<DirectorConfig>) => void;
   updateModelCall: (patch: Partial<ModelCallConfig>) => void;
   setNodeStatus: (id: WorkflowNodeType, status: NodeRunStatus) => void;
@@ -154,6 +155,8 @@ interface WorkflowStore extends PersistedWorkflowState {
   addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean }) => void;
   moveCanvasNodes: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean }) => void;
+  moveCanvasNodesBatch: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean }) => void;
+  updateCanvasNodesBatch: (patches: Array<{ id: string; patch: Partial<CanvasNodeData> }>, options?: { persist?: boolean }) => void;
   persistCanvasState: () => void;
   deleteCanvasNode: (id: string) => void;
   selectCanvasNode: (id?: string, mode?: 'replace' | 'toggle' | 'add') => void;
@@ -256,69 +259,69 @@ function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
 function nodeDefaults(type: CanvasNodeType) {
   const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
     prompt: {
-      title: 'Prompt 节点',
-      size: { width: 560, height: 360 },
-      prompt: '在这里输入 Prompt...',
+      title: 'Prompt \u8282\u70b9',
+      size: { width: 560, height: 315 },
+      prompt: '\u5728\u8fd9\u91cc\u8f93\u5165 Prompt...',
       generationConfig: createDefaultTextGenerationConfig(),
     },
     'model-call': {
-      title: '模型调用节点',
-      size: { width: 560, height: 260 },
+      title: '\u6a21\u578b\u8c03\u7528\u8282\u70b9',
+      size: { width: 560, height: 315 },
       prompt: '',
       generationConfig: createDefaultGenerationConfig(),
     },
     result: {
-      title: '结果节点',
-      size: { width: 560, height: 420 },
+      title: '\u7ed3\u679c\u8282\u70b9',
+      size: { width: 560, height: 315 },
       prompt: '',
     },
     'text-organize': {
-      title: '文本整理节点',
-      size: { width: 380, height: 220 },
-      prompt: '整理、改写或结构化上游文本...',
+      title: '\u6587\u672c\u6574\u7406\u8282\u70b9',
+      size: { width: 520, height: 292 },
+      prompt: '\u6574\u7406\u3001\u6539\u5199\u6216\u7ed3\u6784\u5316\u4e0a\u6e38\u6587\u672c...',
     },
     'media-prompt': {
-      title: '图片/视频提示词节点',
-      size: { width: 420, height: 240 },
-      prompt: '占位节点：用于沉淀图片或视频生成提示词...',
+      title: '\u56fe\u7247/\u89c6\u9891\u63d0\u793a\u8bcd\u8282\u70b9',
+      size: { width: 520, height: 292 },
+      prompt: '\u5360\u4f4d\u8282\u70b9\uff1a\u7528\u4e8e\u6c89\u6dc0\u56fe\u7247\u6216\u89c6\u9891\u751f\u6210\u63d0\u793a\u8bcd...',
     },
     api: {
-      title: 'API 设置',
+      title: 'API \u8bbe\u7f6e',
       size: { width: 580, height: 660 },
       prompt: '',
     },
     text: {
       generationConfig: createDefaultTextGenerationConfig(),
-      title: '文本',
-      size: { width: 560, height: 360 },
-      prompt: '在这里输入文本内容...',
+      title: '\u6587\u672c',
+      size: { width: 560, height: 315 },
+      prompt: '\u5728\u8fd9\u91cc\u8f93\u5165\u6587\u672c\u5185\u5bb9...',
     },
     image: {
-      title: '图片',
-      size: { width: 560, height: 320 },
+      title: '\u56fe\u7247',
+      size: { width: 560, height: 315 },
     },
     video: {
-      title: '视频',
-      size: { width: 420, height: 260 },
-      prompt: '视频生成能力将在下一阶段接入。',
+      title: '\u89c6\u9891',
+      size: { width: 520, height: 292 },
+      prompt: '\u89c6\u9891\u751f\u6210\u80fd\u529b\u5c06\u5728\u4e0b\u4e00\u9636\u6bb5\u63a5\u5165\u3002',
     },
     audio: {
-      title: '音频',
-      size: { width: 360, height: 180 },
-      prompt: '音频生成能力将在下一阶段接入。',
+      title: '\u97f3\u9891',
+      size: { width: 460, height: 260 },
+      prompt: '\u97f3\u9891\u751f\u6210\u80fd\u529b\u5c06\u5728\u4e0b\u4e00\u9636\u6bb5\u63a5\u5165\u3002',
     },
     agent: {
       title: 'Agent',
-      size: { width: 420, height: 260 },
+      size: { width: 520, height: 292 },
       generationConfig: {
         ...createDefaultTextGenerationConfig(),
         mode: 'agent',
       },
-      prompt: 'Agent 节点用于后续自动化编排。',
+      prompt: 'Agent \u8282\u70b9\u7528\u4e8e\u540e\u7eed\u81ea\u52a8\u5316\u7f16\u6392\u3002',
     },
     generator: {
-      title: '图片生成',
-      size: { width: 560, height: 240 },
+      title: '\u56fe\u7247\u751f\u6210',
+      size: { width: 560, height: 315 },
       prompt: '',
       generationConfig: createDefaultGenerationConfig(),
     },
@@ -326,7 +329,6 @@ function nodeDefaults(type: CanvasNodeType) {
 
   return defaults[type];
 }
-
 export function createCanvasNode(type: CanvasNodeType, position: CanvasPoint, patch: Partial<CanvasNodeData> = {}) {
   const now = new Date().toISOString();
   const normalizedType = normalizeCanvasNodeType(type);
@@ -362,12 +364,12 @@ function defaultState(projectId?: string): PersistedWorkflowState {
     selectedShotIds: [],
     logs: [],
     canvasNodes: [
-      createCanvasNode('api', { x: -560, y: 80 }),
-      createCanvasNode('prompt', { x: 120, y: 120 }),
-      createCanvasNode('model-call', { x: 620, y: 110 }, {
-        prompt: '描述你想生成的画面...',
+      createCanvasNode('api', { x: -620, y: 220 }),
+      createCanvasNode('prompt', { x: 120, y: 220 }),
+      createCanvasNode('model-call', { x: 760, y: 210 }, {
+        prompt: '\u63cf\u8ff0\u4f60\u60f3\u751f\u6210\u7684\u753b\u9762...',
       }),
-      createCanvasNode('result', { x: 1240, y: 120 }),
+      createCanvasNode('result', { x: 1400, y: 220 }),
     ],
     selectedCanvasNodeId: undefined,
     selectedCanvasNodeIds: [],
@@ -593,6 +595,13 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
   },
+  commitViewport: (viewport) => {
+    set((state) => {
+      const next = { ...state, viewport };
+      persist(next);
+      return next;
+    });
+  },
   updateDirector: (patch) => {
     set((state) => {
       const next = { ...state, director: normalizeDirector({ ...state.director, ...patch }, state.currentProjectId) };
@@ -734,6 +743,24 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       const canvasNodes = state.canvasNodes.map((node) => {
         const position = positionById.get(node.id);
         return position ? { ...node, position, updatedAt } : node;
+      });
+      const next = { ...state, canvasNodes };
+      if (options?.persist !== false) {
+        persist(next);
+      }
+      return next;
+    });
+  },
+  moveCanvasNodesBatch: (positions, options) => {
+    useWorkflowStore.getState().moveCanvasNodes(positions, options);
+  },
+  updateCanvasNodesBatch: (patches, options) => {
+    set((state) => {
+      const patchById = new Map(patches.map((item) => [item.id, item.patch]));
+      const updatedAt = new Date().toISOString();
+      const canvasNodes = state.canvasNodes.map((node) => {
+        const patch = patchById.get(node.id);
+        return patch ? { ...node, ...patch, updatedAt } : node;
       });
       const next = { ...state, canvasNodes };
       if (options?.persist !== false) {

@@ -308,12 +308,12 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   const resultNodes = assets.map((asset, index) => {
     const resultNode = context.addNode('result', {
       x: node.position.x + node.size.width + 96,
-      y: node.position.y + index * 455,
+      y: node.position.y + index * 350,
     }, {
       title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
       prompt: `Source: ${node.title}\n\n${prompt}`,
       assetId: asset.id,
-      size: { width: 560, height: 420 },
+      size: { width: 560, height: 315 },
     });
     context.addEdge({
       fromNodeId: node.id,
@@ -425,7 +425,7 @@ async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext)
     title: 'Generated text',
     prompt: content,
     textOutput: content,
-    size: { width: 560, height: 360 },
+    size: { width: 560, height: 315 },
   });
   context.addEdge({
     fromNodeId: node.id,

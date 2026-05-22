@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { buildCanvasEdgeIndex, connectedEdgeIdsForNodes } from '../canvas/canvasEdgeIndex';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint, CanvasSize, CanvasViewport } from '../types';
 
 export type CanvasSnapGuide =
@@ -11,28 +12,8 @@ interface CanvasInteractionLayerOptions {
   gridRef: RefObject<HTMLDivElement | null>;
   nodes: CanvasNodeData[];
   edges: CanvasEdgeData[];
-  snapGuides: CanvasSnapGuide[];
-  setSnapGuides: (guides: CanvasSnapGuide[]) => void;
   nodeHandlePoint: (node: CanvasNodeData, handle: CanvasEdgeData['fromHandle']) => CanvasPoint;
   edgePath: (from: CanvasPoint, to: CanvasPoint) => string;
-}
-
-function sameSnapGuides(a: CanvasSnapGuide[], b: CanvasSnapGuide[]) {
-  if (a === b) {
-    return true;
-  }
-  if (a.length !== b.length) {
-    return false;
-  }
-  return a.every((guide, index) => {
-    const next = b[index];
-    if (guide.axis !== next.axis) {
-      return false;
-    }
-    return guide.axis === 'vertical'
-      ? next.axis === 'vertical' && guide.x === next.x && guide.from === next.from && guide.to === next.to
-      : next.axis === 'horizontal' && guide.y === next.y && guide.from === next.from && guide.to === next.to;
-  });
 }
 
 export function useCanvasInteractionLayer({
@@ -40,18 +21,20 @@ export function useCanvasInteractionLayer({
   gridRef,
   nodes,
   edges,
-  snapGuides,
-  setSnapGuides,
   nodeHandlePoint,
   edgePath,
 }: CanvasInteractionLayerOptions) {
   const nodeElementByIdRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const edgeElementByIdRef = useRef<Map<string, { visible?: SVGPathElement; hit?: SVGPathElement }>>(new Map());
+  const edgeByIdRef = useRef(new Map(edges.map((edge) => [edge.id, edge])));
+  const edgeIndexRef = useRef(buildCanvasEdgeIndex(edges));
+  const selectionBoxElementRef = useRef<HTMLDivElement | null>(null);
+  const connectionDraftElementRef = useRef<SVGPathElement | null>(null);
+  const snapGuideElementByAxisRef = useRef<{ vertical?: HTMLDivElement | null; horizontal?: HTMLDivElement | null }>({});
   const previewPositionsRef = useRef<Map<string, CanvasPoint> | null>(null);
   const previewSizesRef = useRef<Map<string, CanvasSize> | null>(null);
   const nodeByIdRef = useRef(new Map(nodes.map((node) => [node.id, node])));
   const edgesRef = useRef(edges);
-  const snapGuidesRef = useRef(snapGuides);
 
   useEffect(() => {
     nodeByIdRef.current = new Map(nodes.map((node) => [node.id, node]));
@@ -59,11 +42,9 @@ export function useCanvasInteractionLayer({
 
   useEffect(() => {
     edgesRef.current = edges;
+    edgeByIdRef.current = new Map(edges.map((edge) => [edge.id, edge]));
+    edgeIndexRef.current = buildCanvasEdgeIndex(edges);
   }, [edges]);
-
-  useEffect(() => {
-    snapGuidesRef.current = snapGuides;
-  }, [snapGuides]);
 
   const applyViewportDom = useCallback((nextViewport: CanvasViewport) => {
     if (worldRef.current) {
@@ -98,14 +79,6 @@ export function useCanvasInteractionLayer({
     }
   }, []);
 
-  const updateSnapGuides = useCallback((nextGuides: CanvasSnapGuide[]) => {
-    if (sameSnapGuides(snapGuidesRef.current, nextGuides)) {
-      return;
-    }
-    snapGuidesRef.current = nextGuides;
-    setSnapGuides(nextGuides);
-  }, [setSnapGuides]);
-
   const updateEdgeDomPath = useCallback((edgeId: string, pathD: string) => {
     const elements = edgeElementByIdRef.current.get(edgeId);
     elements?.visible?.setAttribute('d', pathD);
@@ -131,8 +104,9 @@ export function useCanvasInteractionLayer({
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
   ) => {
-    edgesRef.current.forEach((edge) => {
-      if (!changedIds.has(edge.fromNodeId) && !changedIds.has(edge.toNodeId)) {
+    connectedEdgeIdsForNodes(edgeIndexRef.current, changedIds).forEach((edgeId) => {
+      const edge = edgeByIdRef.current.get(edgeId);
+      if (!edge) {
         return;
       }
       const from = nodeByIdRef.current.get(edge.fromNodeId);
@@ -147,6 +121,93 @@ export function useCanvasInteractionLayer({
       updateEdgeDomPath(edge.id, pathD);
     });
   }, [edgePath, nodeHandlePoint, nodeWithPreviewState, updateEdgeDomPath]);
+
+  const registerSelectionBoxElement = useCallback((element: HTMLDivElement | null) => {
+    selectionBoxElementRef.current = element;
+  }, []);
+
+  const registerConnectionDraftElement = useCallback((element: SVGPathElement | null) => {
+    connectionDraftElementRef.current = element;
+  }, []);
+
+  const registerSnapGuideElement = useCallback((axis: CanvasSnapGuide['axis'], element: HTMLDivElement | null) => {
+    snapGuideElementByAxisRef.current[axis === 'vertical' ? 'vertical' : 'horizontal'] = element;
+  }, []);
+
+  const applySelectionPreview = useCallback((start: CanvasPoint, current: CanvasPoint) => {
+    const element = selectionBoxElementRef.current;
+    if (!element) {
+      return;
+    }
+    element.style.display = 'block';
+    element.style.left = `${Math.min(start.x, current.x)}px`;
+    element.style.top = `${Math.min(start.y, current.y)}px`;
+    element.style.width = `${Math.abs(current.x - start.x)}px`;
+    element.style.height = `${Math.abs(current.y - start.y)}px`;
+  }, []);
+
+  const clearSelectionPreview = useCallback(() => {
+    const element = selectionBoxElementRef.current;
+    if (element) {
+      element.style.display = 'none';
+    }
+  }, []);
+
+  const applyConnectionDraftPreview = useCallback((startWorld: CanvasPoint, currentWorld: CanvasPoint) => {
+    const element = connectionDraftElementRef.current;
+    if (!element) {
+      return;
+    }
+    element.setAttribute('d', edgePath(startWorld, currentWorld));
+    element.style.display = 'block';
+  }, [edgePath]);
+
+  const clearConnectionDraftPreview = useCallback(() => {
+    const element = connectionDraftElementRef.current;
+    if (element) {
+      element.style.display = 'none';
+      element.removeAttribute('d');
+    }
+  }, []);
+
+  const applySnapGuidePreview = useCallback((guides: CanvasSnapGuide[]) => {
+    const vertical = guides.find((guide) => guide.axis === 'vertical');
+    const horizontal = guides.find((guide) => guide.axis === 'horizontal');
+    const verticalElement = snapGuideElementByAxisRef.current.vertical;
+    const horizontalElement = snapGuideElementByAxisRef.current.horizontal;
+
+    if (verticalElement) {
+      if (vertical) {
+        verticalElement.style.display = 'block';
+        verticalElement.style.left = `${vertical.x}px`;
+        verticalElement.style.top = `${vertical.from}px`;
+        verticalElement.style.height = `${Math.max(1, vertical.to - vertical.from)}px`;
+      } else {
+        verticalElement.style.display = 'none';
+      }
+    }
+
+    if (horizontalElement) {
+      if (horizontal) {
+        horizontalElement.style.display = 'block';
+        horizontalElement.style.left = `${horizontal.from}px`;
+        horizontalElement.style.top = `${horizontal.y}px`;
+        horizontalElement.style.width = `${Math.max(1, horizontal.to - horizontal.from)}px`;
+      } else {
+        horizontalElement.style.display = 'none';
+      }
+    }
+  }, []);
+
+  const clearSnapGuidePreview = useCallback(() => {
+    const elements = snapGuideElementByAxisRef.current;
+    if (elements.vertical) {
+      elements.vertical.style.display = 'none';
+    }
+    if (elements.horizontal) {
+      elements.horizontal.style.display = 'none';
+    }
+  }, []);
 
   const applyNodePreviewPositions = useCallback((previewPositions: Map<string, CanvasPoint>) => {
     previewPositionsRef.current = previewPositions;
@@ -214,10 +275,18 @@ export function useCanvasInteractionLayer({
     applyViewportDom,
     applyNodePreviewPositions,
     applyNodePreviewSizes,
+    applySelectionPreview,
+    clearSelectionPreview,
+    applyConnectionDraftPreview,
+    clearConnectionDraftPreview,
+    applySnapGuidePreview,
+    clearSnapGuidePreview,
     clearNodePreviewPositions,
     clearNodePreviewSizes,
     registerNodeElement,
     registerEdgeElement,
-    updateSnapGuides,
+    registerSelectionBoxElement,
+    registerConnectionDraftElement,
+    registerSnapGuideElement,
   };
 }

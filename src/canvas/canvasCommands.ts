@@ -25,7 +25,7 @@ export async function createImageNodeFromAsset({
     title: asset.name.replace(/\.[^.]+$/, '') || titleFallback,
     prompt,
     assetId: asset.id,
-    size: { width: 560, height: 420 },
+    size: { width: 560, height: 315 },
   });
 }
 

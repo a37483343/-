@@ -5,6 +5,7 @@
   AlignEndVertical,
   AlignStartHorizontal,
   AlignStartVertical,
+  BellRing,
   BookOpen,
   Bot,
   Clipboard,
@@ -43,9 +44,10 @@
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, SetStateAction, WheelEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canConnectPorts, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
+import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { runCanvasNode } from '../canvas/execution/canvasRunner';
 import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
+import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import { testImageProvider } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
@@ -77,9 +79,14 @@ import {
   type ImageAssetRecord,
 } from '../utils/imageAssets';
 import { readStorage, writeStorage } from '../utils/storage';
+import {
+  latestSystemAnnouncement,
+  SYSTEM_ANNOUNCEMENT_SEEN_KEY,
+} from '../system-announcements/announcements';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 import { KnowledgeBasePanel } from './KnowledgeBasePanel';
+import { SystemAnnouncementModal } from './SystemAnnouncementModal';
 import {
   AIAssistantSidebar,
   AI_ASSISTANT_COLLAPSED_KEY,
@@ -96,8 +103,8 @@ const MINIMAP_MIN_WIDTH = 3200;
 const MINIMAP_MIN_HEIGHT = 2200;
 const MINIMAP_PADDING = 420;
 const SNAP_THRESHOLD_SCREEN = 8;
-const SOURCE_HANDLE_OFFSET = 32;
-const TARGET_INPUT_OFFSET = 2;
+const SOURCE_HANDLE_OFFSET = 0;
+const TARGET_INPUT_OFFSET = 0;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
@@ -236,12 +243,12 @@ function isResultNode(node: CanvasNodeData) {
   return node.type === 'result' || node.type === 'image';
 }
 
-function isPromptNode(node: CanvasNodeData) {
-  return node.type === 'prompt' || node.type === 'text' || node.type === 'text-organize' || node.type === 'media-prompt';
-}
-
 function isModelCallNode(node: CanvasNodeData) {
   return node.type === 'model-call' || node.type === 'generator';
+}
+
+function hasInputPorts(node: CanvasNodeData) {
+  return getNodeDefinition(node.type).ports.some((port) => port.direction === 'input');
 }
 
 function canvasStatusClass(status: CanvasNodeData['status']) {
@@ -301,6 +308,16 @@ type SnapGuide = CanvasSnapGuide;
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom';
 type ResizeHandle = 'right' | 'bottom' | 'corner';
+type NodeActionType = 'text' | 'image' | 'video' | 'audio' | 'agent';
+
+interface ConnectionActionMenuState {
+  x: number;
+  y: number;
+  world: CanvasPoint;
+  fromNodeId: string;
+  fromHandle: CanvasEdgeHandle;
+  fromPortId: string;
+}
 
 type DragState =
   | {
@@ -586,24 +603,51 @@ function edgePath(from: CanvasPoint, to: CanvasPoint) {
 }
 
 function sourcePortForNode(node: CanvasNodeData) {
+  if (isModelCallNode(node)) {
+    const outputId = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
+      ? PORTS.generatorTextOut
+      : PORTS.generatorImagesOut;
+    if (getPortDefinition(node, outputId, 'output')) {
+      return outputId;
+    }
+  }
   if (getPortDefinition(node, PORTS.textOut, 'output')) {
     return PORTS.textOut;
   }
   if (getPortDefinition(node, PORTS.imageOut, 'output')) {
     return PORTS.imageOut;
   }
-  return undefined;
+  return getNodeDefinition(node.type).ports.find((port) => port.direction === 'output')?.id;
 }
 
 function generatorInputPortForSource(node: CanvasNodeData) {
   const sourcePort = sourcePortForNode(node);
-  if (sourcePort === PORTS.textOut) {
+  const sourcePortType = sourcePort ? getPortDefinition(node, sourcePort, 'output')?.type : undefined;
+  if (sourcePortType === 'text') {
     return PORTS.generatorPromptIn;
   }
-  if (sourcePort === PORTS.imageOut) {
+  if (sourcePortType === 'image') {
     return PORTS.generatorReferencesIn;
   }
   return undefined;
+}
+
+function compatibleInputPortForTarget(fromNode: CanvasNodeData, fromPortId: string, toNode: CanvasNodeData) {
+  const fromPort = getPortDefinition(fromNode, fromPortId, 'output');
+  if (!fromPort) {
+    return undefined;
+  }
+
+  const preferredModelInput = isModelCallNode(toNode) ? generatorInputPortForSource(fromNode) : undefined;
+  if (preferredModelInput && canConnectPorts(fromNode, fromPortId, toNode, preferredModelInput)) {
+    return preferredModelInput;
+  }
+
+  return getNodeDefinition(toNode.type).ports.find((port) => (
+    port.direction === 'input' &&
+    port.type === fromPort.type &&
+    canConnectPorts(fromNode, fromPortId, toNode, port.id)
+  ))?.id;
 }
 
 function nodeRect(node: Pick<CanvasNodeData, 'position' | 'size'>): CanvasRect {
@@ -784,6 +828,7 @@ function snapDragToNodes(
   dx: number,
   dy: number,
   zoom: number,
+  spatialIndex?: { queryNear: (rect: CanvasRect, radius: number) => CanvasNodeData[] },
 ) {
   const originBounds = boundsForDraggedNodes(draggedOrigins, nodes);
   if (!originBounds) {
@@ -791,9 +836,10 @@ function snapDragToNodes(
   }
 
   const draggedIds = new Set(draggedOrigins.map((origin) => origin.id));
-  const staticNodes = nodes.filter((node) => !draggedIds.has(node.id));
   const threshold = SNAP_THRESHOLD_SCREEN / zoom;
   const movingRect = translateRect(originBounds, dx, dy);
+  const staticNodes = (spatialIndex ? spatialIndex.queryNear(movingRect, threshold + 120) : nodes)
+    .filter((node) => !draggedIds.has(node.id));
   const xMatch = axisSnapMatch(movingRect, staticNodes, 'x', threshold);
   const yMatch = axisSnapMatch(movingRect, staticNodes, 'y', threshold);
   const snappedDx = dx + (xMatch?.delta ?? 0);
@@ -837,6 +883,56 @@ function MenuItem({ children, icon, onClick }: { children: ReactNode; icon: Reac
       {icon}
       <span>{children}</span>
     </button>
+  );
+}
+
+const connectionActionItems: Array<{
+  type: NodeActionType;
+  title: string;
+  subtitle: string;
+  icon: ReactNode;
+}> = [
+  { type: 'text', title: '文本', subtitle: '脚本、广告词、品牌文案', icon: <Type size={19} /> },
+  { type: 'image', title: '图片', subtitle: '生成图像或参考图延展', icon: <ImageIcon size={19} /> },
+  { type: 'video', title: '视频', subtitle: '视频提示词与占位节点', icon: <FileVideo size={19} /> },
+  { type: 'audio', title: '音频', subtitle: '音频生成占位节点', icon: <FileAudio size={19} /> },
+  { type: 'agent', title: '脚本 / Agent', subtitle: '检索知识库并执行任务', icon: <Bot size={19} /> },
+];
+
+function ConnectionActionMenu({
+  state,
+  onSelect,
+  onClose,
+}: {
+  state: ConnectionActionMenuState;
+  onSelect: (type: NodeActionType) => void;
+  onClose: () => void;
+}) {
+  return (
+    <GlassPanel className="canvas-menu connection-action-menu" style={{ left: state.x, top: state.y }}>
+      <div className="connection-action-menu__header">
+        <strong>引用该节点生成</strong>
+        <button className="icon-button" type="button" title="关闭" onClick={onClose}>
+          <X size={14} />
+        </button>
+      </div>
+      <div className="connection-action-menu__list">
+        {connectionActionItems.map((item) => (
+          <button
+            className="connection-action-item"
+            type="button"
+            key={item.type}
+            onClick={() => onSelect(item.type)}
+          >
+            <span className="connection-action-item__icon">{item.icon}</span>
+            <span>
+              <strong>{item.title}</strong>
+              <small>{item.subtitle}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </GlassPanel>
   );
 }
 
@@ -942,6 +1038,119 @@ function ResultImagePreview({
           <Download size={15} />
         </button>
       ) : null}
+    </div>
+  );
+}
+
+function NodeConnectionHandles({
+  node,
+  onConnectStart,
+}: {
+  node: CanvasNodeData;
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+}) {
+  if (!sourcePortForNode(node)) {
+    return null;
+  }
+
+  return (
+    <>
+      <button
+        className="connection-handle connection-handle--left"
+        type="button"
+        data-connect-source={node.id}
+        title="从左侧拖拽连接下一步"
+        onPointerDown={(event) => onConnectStart(event, node, 'left')}
+      >
+        <Plus size={18} />
+      </button>
+      <button
+        className="connection-handle connection-handle--right"
+        type="button"
+        data-connect-source={node.id}
+        title="从右侧拖拽连接下一步"
+        onPointerDown={(event) => onConnectStart(event, node, 'right')}
+      >
+        <Plus size={18} />
+      </button>
+    </>
+  );
+}
+
+function NodePreviewStage({
+  node,
+  meta,
+  isResult,
+  isGenerator,
+  onOpenImagePreview,
+  onDownloadImage,
+}: {
+  node: CanvasNodeData;
+  meta: { label: string; icon: ReactNode };
+  isResult: boolean;
+  isGenerator: boolean;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+  onDownloadImage: (assetId: string, title: string) => void;
+}) {
+  const previewAssetId = previewAssetIdsForNode(node)[0];
+
+  if (isResult) {
+    return (
+      <div className="node-preview-stage node-preview-stage--image">
+        <ResultImagePreview node={node} onOpen={onOpenImagePreview} onDownload={onDownloadImage} />
+      </div>
+    );
+  }
+
+  if (isGenerator && previewAssetId) {
+    return (
+      <div className="node-preview-stage node-preview-stage--image node-preview-stage--generated">
+        <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`node-preview-stage node-preview-stage--empty ${isGenerator ? 'node-preview-stage--generator' : ''}`}>
+      <span className="node-preview-stage__icon">{isGenerator ? <Send size={28} /> : meta.icon}</span>
+      <span>{isGenerator ? '生成预览区域' : meta.label}</span>
+    </div>
+  );
+}
+
+function NodeModeChips({ mode, nodeType }: { mode?: string; nodeType: CanvasNodeType }) {
+  const labels = mode === 'video'
+    ? ['文生视频', '图生视频', '首尾帧', '高清']
+    : mode === 'audio'
+      ? ['音频生成', '配音', '音乐', '降噪']
+      : mode === 'text'
+        ? ['文本生成', '优化', '扩写', '提炼']
+        : mode === 'agent' || nodeType === 'agent'
+          ? ['Agent模式', '知识', '联网搜索', '工具调用']
+          : ['文生图', '参考图', '全景图', '高级控制'];
+
+  return (
+    <div className="node-mode-chips" aria-label="节点快捷模式">
+      {labels.map((label, index) => (
+        <span key={label} className={index === 0 ? 'is-active' : ''}>{label}</span>
+      ))}
+    </div>
+  );
+}
+
+function NodeControlDock({ children }: { children: ReactNode }) {
+  return (
+    <div className="node-control-dock">
+      <button
+        className="node-dock-expand"
+        type="button"
+        title="展开面板"
+        onPointerDown={stopNodeInput}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Maximize2 size={13} />
+      </button>
+      {children}
     </div>
   );
 }
@@ -1754,7 +1963,6 @@ function CanvasNode({
   const config = node.generationConfig;
   const isGenerator = isModelCallNode(node);
   const isResult = isResultNode(node);
-  const isPrompt = isPromptNode(node);
   const isAgent = node.type === 'agent';
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
@@ -1961,7 +2169,7 @@ function CanvasNode({
     <div
       ref={nodeGlowRef}
       className={className}
-      {...(isGenerator ? { 'data-connect-target': node.id } : {})}
+      {...(hasInputPorts(node) ? { 'data-connect-target': node.id } : {})}
       style={{ width: node.size.width, minHeight: node.size.height }}
       onPointerDown={(event) => onPointerDown(event, node.id)}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
@@ -1970,47 +2178,6 @@ function CanvasNode({
         <Trash2 size={15} />
       </button>
       {node.type === 'text' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
-
-      {isResult ? (
-        <>
-          <button
-            className="connection-handle connection-handle--left"
-            type="button"
-            data-connect-source={node.id}
-            title="拖拽连接到模型调用节点"
-            onPointerDown={(event) => onConnectStart(event, node, 'left')}
-          >
-            <Plus size={18} />
-          </button>
-          <button
-            className="connection-handle connection-handle--right"
-            type="button"
-            data-connect-source={node.id}
-            title="拖拽连接到模型调用节点"
-            onPointerDown={(event) => onConnectStart(event, node, 'right')}
-          >
-            <Plus size={18} />
-          </button>
-        </>
-      ) : null}
-
-      {isPrompt ? (
-        <button
-          className="connection-handle connection-handle--right"
-          type="button"
-          data-connect-source={node.id}
-          title="拖拽连接到模型调用节点"
-          onPointerDown={(event) => onConnectStart(event, node, 'right')}
-        >
-          <Link2 size={16} />
-        </button>
-      ) : null}
-
-      {isGenerator ? (
-        <button className="connection-handle connection-handle--input" type="button" data-connect-target={node.id} title="连接输入">
-          <Link2 size={16} />
-        </button>
-      ) : null}
 
       <div className="free-node-title">
         <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
@@ -2022,6 +2189,7 @@ function CanvasNode({
             onPointerDown={stopNodeInput}
             onChange={(event) => onPatch(node.id, { title: event.target.value })}
           />
+          <span className="node-title-text" aria-hidden="true">{node.title}</span>
           <span
             className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`}
             title={`节点状态：${canvasStatusLabel(node.status)}`}
@@ -2042,231 +2210,256 @@ function CanvasNode({
         ) : null}
       </div>
 
-      {isResult ? (
-        <div className="image-node-body">
-          <ResultImagePreview node={node} onOpen={onOpenImagePreview} onDownload={onDownloadImage} />
-          <textarea
-            value={node.prompt ?? ''}
-            placeholder="填写这张图片的角色、场景、风格，或作为参考图的说明..."
-            onPointerDown={stopNodeInput}
-            onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
-          />
-        </div>
-      ) : null}
+      <div className="node-media-shell">
+        <NodePreviewStage
+          node={node}
+          meta={meta}
+          isResult={isResult}
+          isGenerator={isGenerator}
+          onOpenImagePreview={onOpenImagePreview}
+          onDownloadImage={onDownloadImage}
+        />
+        <NodeConnectionHandles node={node} onConnectStart={onConnectStart} />
+      </div>
 
-      {isGenerator && config ? (
+      {selected ? (
         <>
-          <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
-          <div className="generator-input-summary">
-            <Link2 size={14} />
-            <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
-          </div>
-          <textarea
-            value={node.prompt ?? ''}
-            placeholder="描述你想生成的画面..."
-            onPointerDown={stopNodeInput}
-            onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
-          />
-          <div className="generator-toolbar">
-            <label>
-              <ImageIcon size={14} />
-              <select
-                value={config.mode}
-                onPointerDown={stopNodeInput}
-                onChange={(event) => {
-                  const mode = event.target.value as typeof config.mode;
-                  if (mode === 'text' || mode === 'agent') {
-                    const option = textModelOptions[2];
-                    const provider = textProviders.find((item) => item.providerType === option.providerType) ?? textProviders[0];
-                    patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: option.model });
-                    return;
-                  }
-                  if (mode === 'image') {
-                    const provider = imageProviders.find((item) => item.id === config.providerId) ?? imageProviders[0];
-                    patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model ?? config.model });
-                    return;
-                  }
-                  patchConfig({ mode });
-                }}
-              >
-                <option value="image">图片生成</option>
-                <option value="video">视频生成</option>
-                <option value="audio">音频生成</option>
-                <option value="text">文本生成</option>
-                <option value="agent">Agent 模式</option>
-              </select>
-            </label>
-            {config.mode === 'text' || config.mode === 'agent' ? (
-              <TextModelPicker
-                selectedModel={selectedTextModel}
-                open={textModelMenuOpen}
-                onOpenChange={setTextModelMenuOpen}
-                onSelect={selectTextModel}
-              />
-            ) : (
-              <label
-                className="generator-select-shell generator-select-shell--model"
-                title={fullImageModelLabel(selectedModel)}
-              >
-                <ImageIcon size={14} />
-                <span className="generator-select-value">{shortImageModelLabel(selectedModel)}</span>
-                <select
-                  value={selectedModel}
-                  aria-label="图片模型"
-                  onPointerDown={stopNodeInput}
-                  onChange={(event) => patchConfig({ model: event.target.value })}
-                >
-                  {Array.from(new Set([selectedProvider.model, ...(selectedProvider.modelList ?? [])])).map((model) => (
-                    <option key={model} value={model}>{shortImageModelLabel(model)}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {config.mode === 'image' ? (
+          <NodeControlDock>
+            {isResult ? (
               <>
-                <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedAspectRatio}`}>
-                  <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
-                  <span className="generator-select-value">{selectedAspectRatio}</span>
-                  <select value={config.aspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ aspectRatio: event.target.value as typeof config.aspectRatio })}>
-                    {aspectRatios.map((ratio) => (
-                      <option key={ratio} value={ratio}>{ratio}</option>
-                    ))}
-                  </select>
-                </label>
-                {showImageSizeSelect ? (
-                  <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
-                    <Maximize2 size={14} />
-                    <span className="generator-select-value">{selectedImageSize}</span>
-                    <select
-                      value={selectedImageSize}
-                      aria-label="图片分辨率"
-                      onPointerDown={stopNodeInput}
-                      onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize })}
-                    >
-                      {imageSizes.map((size) => (
-                        <option key={size} value={size}>{size}</option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张`}>
-                  <Images size={14} />
-                  <span className="generator-select-value">x{config.count}</span>
-                  <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
-                    {[1, 2, 3, 4].map((count) => (
-                      <option key={count} value={count}>x{count}</option>
-                    ))}
-                  </select>
-                </label>
-                <span className="credit-estimate" title="本地预估，真实扣费以服务商为准">
-                  预计消耗：{creditEstimate} 积分
-                </span>
+                <NodeModeChips nodeType={node.type} />
+                <textarea
+                  className="node-prompt-field"
+                  value={node.prompt ?? ''}
+                  placeholder="填写这张图片的角色、场景、风格，或作为参考图的说明..."
+                  onPointerDown={stopNodeInput}
+                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                />
               </>
             ) : null}
-            <button
-              className="generate-submit"
-              type="button"
-              disabled={!canGenerate}
-              title={canGenerate ? (config.mode === 'agent' ? '运行 Agent' : config.mode === 'text' ? '生成文本' : '生成图片') : generateTitle}
-              onPointerDown={stopNodeInput}
-              onClick={() => onGenerate(node)}
-            >
-              {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
-            </button>
-          </div>
-          {node.error ? <p className="free-node-error">{node.error}</p> : null}
-          {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
-            <div className="generator-text-output">{node.textOutput}</div>
-          ) : null}
-          <GeneratedStrip assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
-        </>
-      ) : null}
 
-      {!isResult && !isGenerator ? (
-        <>
-          <textarea
-            ref={textAreaRef}
-            value={node.prompt ?? ''}
-            placeholder={`${meta.label} 节点内容...`}
-            onPointerDown={stopNodeInput}
-            onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
-          />
-          {isAgent ? (
-            <>
-              <div className="agent-template-bar">
-                <select
-                  value={selectedAgentTemplateId}
-                  aria-label="Agent 工作流模板"
+            {isGenerator && config ? (
+              <>
+                <NodeModeChips mode={config.mode} nodeType={node.type} />
+                <div className="node-source-row">
+                  <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
+                  <div className="generator-input-summary">
+                    <Link2 size={14} />
+                    <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
+                  </div>
+                </div>
+                <textarea
+                  className="node-prompt-field node-prompt-field--generator"
+                  value={node.prompt ?? ''}
+                  placeholder="描述你想生成的画面..."
                   onPointerDown={stopNodeInput}
-                  onChange={(event) => applyAgentTemplate(event.target.value)}
-                >
-                  {DEFAULT_WORKFLOW_TEMPLATES.map((template) => (
-                    <option key={template.id} value={template.id}>{template.title}</option>
-                  ))}
-                </select>
-                <span>{DEFAULT_WORKFLOW_TEMPLATES.find((template) => template.id === selectedAgentTemplateId)?.description}</span>
-              </div>
-              <div className="inline-text-toolbar">
-                <span className="inline-text-mode">
-                  <Bot size={13} />
-                  Agent
-                </span>
-                <TextModelPicker
-                  selectedModel={selectedTextModel}
-                  open={textModelMenuOpen}
-                  onOpenChange={setTextModelMenuOpen}
-                  onSelect={selectTextModel}
-                  className="inline-text-model-picker"
+                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
                 />
-                <button
-                  className="inline-text-submit"
-                  type="button"
-                  disabled={!canRunAgent}
-                  title={canRunAgent ? '检索知识库并执行 Agent 任务' : '请先填写 Agent 任务、API Key、Base URL 和模型'}
+                <div className="generator-toolbar">
+                  <label>
+                    <ImageIcon size={14} />
+                    <select
+                      value={config.mode}
+                      onPointerDown={stopNodeInput}
+                      onChange={(event) => {
+                        const mode = event.target.value as typeof config.mode;
+                        if (mode === 'text' || mode === 'agent') {
+                          const option = textModelOptions[2];
+                          const provider = textProviders.find((item) => item.providerType === option.providerType) ?? textProviders[0];
+                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: option.model });
+                          return;
+                        }
+                        if (mode === 'image') {
+                          const provider = imageProviders.find((item) => item.id === config.providerId) ?? imageProviders[0];
+                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model ?? config.model });
+                          return;
+                        }
+                        patchConfig({ mode });
+                      }}
+                    >
+                      <option value="image">图片生成</option>
+                      <option value="video">视频生成</option>
+                      <option value="audio">音频生成</option>
+                      <option value="text">文本生成</option>
+                      <option value="agent">Agent 模式</option>
+                    </select>
+                  </label>
+                  {config.mode === 'text' || config.mode === 'agent' ? (
+                    <TextModelPicker
+                      selectedModel={selectedTextModel}
+                      open={textModelMenuOpen}
+                      onOpenChange={setTextModelMenuOpen}
+                      onSelect={selectTextModel}
+                    />
+                  ) : (
+                    <label
+                      className="generator-select-shell generator-select-shell--model"
+                      title={fullImageModelLabel(selectedModel)}
+                    >
+                      <ImageIcon size={14} />
+                      <span className="generator-select-value">{shortImageModelLabel(selectedModel)}</span>
+                      <select
+                        value={selectedModel}
+                        aria-label="图片模型"
+                        onPointerDown={stopNodeInput}
+                        onChange={(event) => patchConfig({ model: event.target.value })}
+                      >
+                        {Array.from(new Set([selectedProvider.model, ...(selectedProvider.modelList ?? [])])).map((model) => (
+                          <option key={model} value={model}>{shortImageModelLabel(model)}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {config.mode === 'image' ? (
+                    <>
+                      <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedAspectRatio}`}>
+                        <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
+                        <span className="generator-select-value">{selectedAspectRatio}</span>
+                        <select value={config.aspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ aspectRatio: event.target.value as typeof config.aspectRatio })}>
+                          {aspectRatios.map((ratio) => (
+                            <option key={ratio} value={ratio}>{ratio}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {showImageSizeSelect ? (
+                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
+                          <Maximize2 size={14} />
+                          <span className="generator-select-value">{selectedImageSize}</span>
+                          <select
+                            value={selectedImageSize}
+                            aria-label="图片分辨率"
+                            onPointerDown={stopNodeInput}
+                            onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize })}
+                          >
+                            {imageSizes.map((size) => (
+                              <option key={size} value={size}>{size}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : null}
+                      <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张`}>
+                        <Images size={14} />
+                        <span className="generator-select-value">x{config.count}</span>
+                        <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
+                          {[1, 2, 3, 4].map((count) => (
+                            <option key={count} value={count}>x{count}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <span className="credit-estimate" title="本地预估，真实扣费以服务商为准">
+                        预计消耗：{creditEstimate} 积分
+                      </span>
+                    </>
+                  ) : null}
+                  <button
+                    className="generate-submit"
+                    type="button"
+                    disabled={!canGenerate}
+                    title={canGenerate ? (config.mode === 'agent' ? '运行 Agent' : config.mode === 'text' ? '生成文本' : '生成图片') : generateTitle}
+                    onPointerDown={stopNodeInput}
+                    onClick={() => onGenerate(node)}
+                  >
+                    {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
+                  </button>
+                </div>
+                {node.error ? <p className="free-node-error">{node.error}</p> : null}
+                {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
+                  <div className="generator-text-output">{node.textOutput}</div>
+                ) : null}
+                <GeneratedStrip assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
+              </>
+            ) : null}
+
+            {!isResult && !isGenerator ? (
+              <>
+                <NodeModeChips mode={node.type === 'agent' ? 'agent' : undefined} nodeType={node.type} />
+                <textarea
+                  ref={textAreaRef}
+                  className="node-prompt-field"
+                  value={node.prompt ?? ''}
+                  placeholder={`${meta.label} 节点内容...`}
                   onPointerDown={stopNodeInput}
-                  onClick={() => onGenerate(node)}
-                >
-                  {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
-                </button>
-              </div>
-            </>
-          ) : null}
-          {isInlineTextNode ? (
-            <div className="inline-text-toolbar">
-              <span className="inline-text-mode">
-                <Type size={13} />
-                文本生成
-              </span>
-              <TextModelPicker
-                selectedModel={selectedTextModel}
-                open={textModelMenuOpen}
-                onOpenChange={setTextModelMenuOpen}
-                onSelect={selectTextModel}
-                className="inline-text-model-picker"
-              />
-              <button
-                className="inline-text-submit"
-                type="button"
-                disabled={!canInlineGenerate}
-                title={canInlineGenerate ? '调用所选大语言模型生成文本' : '请先填写文本、API Key、Base URL 和模型'}
-                onPointerDown={stopNodeInput}
-                onClick={() => void runInlineTextNode()}
-              >
-                {inlineTextLoading || isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
-              </button>
-            </div>
-          ) : null}
-          {node.type !== 'prompt' && node.type !== 'text' ? (
-            <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
-          ) : null}
+                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                />
+                {isAgent ? (
+                  <>
+                    <div className="agent-template-bar">
+                      <select
+                        value={selectedAgentTemplateId}
+                        aria-label="Agent 工作流模板"
+                        onPointerDown={stopNodeInput}
+                        onChange={(event) => applyAgentTemplate(event.target.value)}
+                      >
+                        {DEFAULT_WORKFLOW_TEMPLATES.map((template) => (
+                          <option key={template.id} value={template.id}>{template.title}</option>
+                        ))}
+                      </select>
+                      <span>{DEFAULT_WORKFLOW_TEMPLATES.find((template) => template.id === selectedAgentTemplateId)?.description}</span>
+                    </div>
+                    <div className="inline-text-toolbar">
+                      <span className="inline-text-mode">
+                        <Bot size={13} />
+                        Agent
+                      </span>
+                      <TextModelPicker
+                        selectedModel={selectedTextModel}
+                        open={textModelMenuOpen}
+                        onOpenChange={setTextModelMenuOpen}
+                        onSelect={selectTextModel}
+                        className="inline-text-model-picker"
+                      />
+                      <button
+                        className="inline-text-submit"
+                        type="button"
+                        disabled={!canRunAgent}
+                        title={canRunAgent ? '检索知识库并执行 Agent 任务' : '请先填写 Agent 任务、API Key、Base URL 和模型'}
+                        onPointerDown={stopNodeInput}
+                        onClick={() => onGenerate(node)}
+                      >
+                        {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+                {isInlineTextNode ? (
+                  <div className="inline-text-toolbar">
+                    <span className="inline-text-mode">
+                      <Type size={13} />
+                      文本生成
+                    </span>
+                    <TextModelPicker
+                      selectedModel={selectedTextModel}
+                      open={textModelMenuOpen}
+                      onOpenChange={setTextModelMenuOpen}
+                      onSelect={selectTextModel}
+                      className="inline-text-model-picker"
+                    />
+                    <button
+                      className="inline-text-submit"
+                      type="button"
+                      disabled={!canInlineGenerate}
+                      title={canInlineGenerate ? '调用所选大语言模型生成文本' : '请先填写文本、API Key、Base URL 和模型'}
+                      onPointerDown={stopNodeInput}
+                      onClick={() => void runInlineTextNode()}
+                    >
+                      {inlineTextLoading || isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
+                    </button>
+                  </div>
+                ) : null}
+                {node.type !== 'prompt' && node.type !== 'text' ? (
+                  <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
+                ) : null}
+              </>
+            ) : null}
+          </NodeControlDock>
+
+          <div className="canvas-node-footer">
+            <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`} />
+            <span>{canvasStatusLabel(node.status)}</span>
+            <span>{meta.label}</span>
+          </div>
         </>
       ) : null}
-
-      <div className="canvas-node-footer">
-        <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`} />
-        <span>{canvasStatusLabel(node.status)}</span>
-        <span>{meta.label}</span>
-      </div>
     </div>
   );
 }
@@ -2303,20 +2496,26 @@ export function WorkflowCanvas() {
   const dragPointRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const interactionCommitTimerRef = useRef<number | null>(null);
   const edgeCutHideTimerRef = useRef<number | null>(null);
+  const selectionBoxRef = useRef<SelectionBox | null>(null);
+  const connectionTargetElementRef = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null>(null);
+  const [connectionActionMenu, setConnectionActionMenu] = useState<ConnectionActionMenuState | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
   const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
+  const [seenAnnouncementVersion, setSeenAnnouncementVersion] = useState(() => (
+    readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined)
+  ));
+  const [announcementOpen, setAnnouncementOpen] = useState(() => (
+    readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined) !== latestSystemAnnouncement.version
+  ));
   const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
     readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'dark') === 'light' ? 'light' : 'dark'
   ));
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
-  const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
-  const [connectionDraft, setConnectionDraft] = useState<Extract<DragState, { kind: 'connect' }> | null>(null);
-  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const [isInteracting, setIsInteracting] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [draggingNodeIds, setDraggingNodeIds] = useState<string[]>([]);
@@ -2334,7 +2533,7 @@ export function WorkflowCanvas() {
   const logs = useWorkflowStore((state) => state.logs);
   const addCanvasNode = useWorkflowStore((state) => state.addCanvasNode);
   const updateCanvasNode = useWorkflowStore((state) => state.updateCanvasNode);
-  const moveCanvasNodes = useWorkflowStore((state) => state.moveCanvasNodes);
+  const moveCanvasNodesBatch = useWorkflowStore((state) => state.moveCanvasNodesBatch);
   const deleteCanvasNode = useWorkflowStore((state) => state.deleteCanvasNode);
   const selectCanvasNode = useWorkflowStore((state) => state.selectCanvasNode);
   const selectCanvasNodes = useWorkflowStore((state) => state.selectCanvasNodes);
@@ -2345,6 +2544,7 @@ export function WorkflowCanvas() {
   const clearCanvasGraph = useWorkflowStore((state) => state.clearCanvasGraph);
   const updateCanvasPrefs = useWorkflowStore((state) => state.updateCanvasPrefs);
   const setViewport = useWorkflowStore((state) => state.setViewport);
+  const commitViewport = useWorkflowStore((state) => state.commitViewport);
   const resetViewport = useWorkflowStore((state) => state.resetViewport);
   const clearLogs = useWorkflowStore((state) => state.clearLogs);
   const pushToast = useToastStore((state) => state.pushToast);
@@ -2355,6 +2555,7 @@ export function WorkflowCanvas() {
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes],
   );
+  const spatialIndex = useMemo(() => buildCanvasSpatialIndex(nodes), [nodes]);
 
   const inputReferenceAssetIdsByNodeId = useMemo(() => {
     const references = new Map<string, string[]>();
@@ -2412,6 +2613,16 @@ export function WorkflowCanvas() {
     setThemeMode((current) => (current === 'dark' ? 'light' : 'dark'));
   }
 
+  function dismissSystemAnnouncement() {
+    writeStorage(SYSTEM_ANNOUNCEMENT_SEEN_KEY, latestSystemAnnouncement.version);
+    setSeenAnnouncementVersion(latestSystemAnnouncement.version);
+    setAnnouncementOpen(false);
+  }
+
+  function openSystemAnnouncement() {
+    setAnnouncementOpen(true);
+  }
+
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
   const lowEffects = nodes.length > 40;
   const minimapBounds = useMemo(
@@ -2422,6 +2633,7 @@ export function WorkflowCanvas() {
     [nodes, liveViewport],
   );
   const nodesRef = useRef(nodes);
+  const spatialIndexRef = useLatestRef(spatialIndex);
   const viewportRef = useRef(viewport);
   const {
     previewPositionsRef,
@@ -2429,18 +2641,24 @@ export function WorkflowCanvas() {
     applyViewportDom,
     applyNodePreviewPositions,
     applyNodePreviewSizes,
+    applySelectionPreview,
+    clearSelectionPreview,
+    applyConnectionDraftPreview,
+    clearConnectionDraftPreview,
+    applySnapGuidePreview,
+    clearSnapGuidePreview,
     clearNodePreviewPositions,
     clearNodePreviewSizes,
     registerNodeElement,
     registerEdgeElement,
-    updateSnapGuides,
+    registerSelectionBoxElement,
+    registerConnectionDraftElement,
+    registerSnapGuideElement,
   } = useCanvasInteractionLayer({
     worldRef: worldElementRef,
     gridRef: canvasGridRef,
     nodes,
     edges: canvasEdges,
-    snapGuides,
-    setSnapGuides,
     nodeHandlePoint,
     edgePath,
   });
@@ -2510,7 +2728,7 @@ export function WorkflowCanvas() {
     applyViewportDom(nextViewport);
     if (options?.persist !== false) {
       setLiveViewport(nextViewport);
-      setViewport(nextViewport, options);
+      commitViewport(nextViewport);
     }
   }
 
@@ -2557,6 +2775,37 @@ export function WorkflowCanvas() {
     setEdgeCutAction(null);
   }
 
+  function clearConnectTargetPreview() {
+    connectionTargetElementRef.current?.classList.remove('is-connect-target', 'is-connect-invalid-target');
+    connectionTargetElementRef.current = null;
+  }
+
+  function updateConnectTargetPreview(clientX: number, clientY: number, drag: Extract<DragState, { kind: 'connect' }>) {
+    const element = document.elementFromPoint(clientX, clientY);
+    const nodeElement = element?.closest<HTMLElement>('.node-position');
+    const nodeId = nodeElement?.dataset.nodeId;
+    const card = nodeElement?.querySelector<HTMLElement>('.canvas-node');
+    if (!nodeId || !card) {
+      clearConnectTargetPreview();
+      return;
+    }
+
+    const targetNode = nodesRef.current.find((node) => node.id === nodeId);
+    const fromNode = nodesRef.current.find((node) => node.id === drag.fromNodeId);
+    const valid = Boolean(
+      fromNode &&
+      targetNode &&
+      targetNode.id !== drag.fromNodeId &&
+      compatibleInputPortForTarget(fromNode, drag.fromPortId, targetNode),
+    );
+    if (connectionTargetElementRef.current !== card) {
+      clearConnectTargetPreview();
+      connectionTargetElementRef.current = card;
+    }
+    card.classList.toggle('is-connect-target', valid);
+    card.classList.toggle('is-connect-invalid-target', !valid);
+  }
+
   function beginInteraction() {
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
@@ -2574,7 +2823,7 @@ export function WorkflowCanvas() {
       const nextViewport = viewportRef.current;
       setIsInteracting(false);
       setLiveViewport(nextViewport);
-      setViewport(nextViewport);
+      commitViewport(nextViewport);
     }, delay);
   }
 
@@ -2592,13 +2841,20 @@ export function WorkflowCanvas() {
     if (drag.kind === 'node') {
       const dx = Math.round((point.clientX - drag.startX) / activeViewport.zoom);
       const dy = Math.round((point.clientY - drag.startY) / activeViewport.zoom);
-      const snapped = snapDragToNodes(drag.nodeOrigins, activeNodes, dx, dy, activeViewport.zoom);
+      const snapped = snapDragToNodes(
+        drag.nodeOrigins,
+        activeNodes,
+        dx,
+        dy,
+        activeViewport.zoom,
+        spatialIndexRef.current,
+      );
       const previewPositions = new Map<string, CanvasPoint>();
       drag.nodeOrigins.forEach((origin) => {
         previewPositions.set(origin.id, { x: origin.x + snapped.dx, y: origin.y + snapped.dy });
       });
       applyNodePreviewPositions(previewPositions);
-      updateSnapGuides(snapped.guides);
+      applySnapGuidePreview(snapped.guides);
       return;
     }
 
@@ -2617,7 +2873,10 @@ export function WorkflowCanvas() {
     if (drag.kind === 'select') {
       const screen = toCanvasScreen(point.clientX, point.clientY);
       const world = clientToWorld(point.clientX, point.clientY, activeViewport);
-      setSelectionBox((box) => box ? { ...box, current: screen, currentWorld: world } : box);
+      if (selectionBoxRef.current) {
+        selectionBoxRef.current = { ...selectionBoxRef.current, current: screen, currentWorld: world };
+        applySelectionPreview(selectionBoxRef.current.start, screen);
+      }
       return;
     }
 
@@ -2633,7 +2892,7 @@ export function WorkflowCanvas() {
         height: drag.handle === 'right' ? drag.originSize.height : drag.originSize.height + dy,
       });
       applyNodePreviewSizes(new Map([[drag.nodeId, nextSize]]));
-      updateSnapGuides([]);
+      clearSnapGuidePreview();
       return;
     }
 
@@ -2642,7 +2901,8 @@ export function WorkflowCanvas() {
       currentWorld: clientToWorld(point.clientX, point.clientY, activeViewport),
     };
     dragRef.current = nextDraft;
-    setConnectionDraft(nextDraft);
+    applyConnectionDraftPreview(nextDraft.startWorld, nextDraft.currentWorld);
+    updateConnectTargetPreview(point.clientX, point.clientY, nextDraft);
   }
 
   function scheduleDragFrame(clientX: number, clientY: number) {
@@ -2705,12 +2965,12 @@ export function WorkflowCanvas() {
   function createNodeFromHistoryItem(node: CanvasNodeData, item: CanvasGenerationHistoryItem) {
     const resultNode = addCanvasNode('result', {
       x: node.position.x + node.size.width + 96,
-      y: node.position.y + 455,
+      y: node.position.y + 350,
     }, {
       title: '历史图片',
       prompt: `来源：${node.title}\n\n${item.prompt}`,
       assetId: item.assetId,
-      size: { width: 560, height: 420 },
+      size: { width: 560, height: 315 },
     });
     addCanvasEdge({
       fromNodeId: node.id,
@@ -2796,7 +3056,7 @@ export function WorkflowCanvas() {
         count: 1,
         strength: 85,
       },
-      size: { width: 560, height: 260 },
+      size: { width: 560, height: 315 },
     });
     setMenu(null);
   }
@@ -2804,6 +3064,98 @@ export function WorkflowCanvas() {
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
     addCanvasNode(type, position);
     setMenu(null);
+  }
+
+  function edgeTypeForInputPort(toPortId: string): CanvasEdgeData['type'] {
+    if (toPortId === PORTS.generatorReferencesIn) {
+      return 'reference';
+    }
+    if (toPortId === PORTS.imageIn) {
+      return 'result';
+    }
+    if (toPortId === PORTS.textIn) {
+      return 'text-result';
+    }
+    return 'prompt';
+  }
+
+  function connectCanvasNodes(
+    fromNode: CanvasNodeData,
+    fromHandle: CanvasEdgeHandle,
+    fromPortId: string,
+    toNode: CanvasNodeData,
+  ) {
+    const toPortId = compatibleInputPortForTarget(fromNode, fromPortId, toNode);
+    if (!toPortId) {
+      return undefined;
+    }
+    return addCanvasEdge({
+      fromNodeId: fromNode.id,
+      fromHandle,
+      fromPortId,
+      toNodeId: toNode.id,
+      toHandle: 'input',
+      toPortId,
+      type: edgeTypeForInputPort(toPortId),
+    });
+  }
+
+  function createNodeFromConnectionAction(type: NodeActionType, state: ConnectionActionMenuState) {
+    const fromNode = nodesRef.current.find((node) => node.id === state.fromNodeId);
+    if (!fromNode) {
+      pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
+      setConnectionActionMenu(null);
+      return;
+    }
+
+    const position = { x: state.world.x + 56, y: state.world.y - 120 };
+    const imageProvider = imageProviders[0];
+    const textOption = textModelOptions[2];
+    const textProvider = textProviders.find((item) => item.providerType === textOption.providerType) ?? textProviders[0];
+    const baseGenerationConfig = {
+      mode: type === 'text' || type === 'agent' ? type : type,
+      providerId: imageProvider?.id ?? 'openai-image',
+      model: imageProvider?.model ?? 'gpt-image-2',
+      aspectRatio: '16:9',
+      imageSize: '2K',
+      count: 1,
+      strength: 85,
+    } satisfies NonNullable<CanvasNodeData['generationConfig']>;
+
+    const nextNode = type === 'agent'
+      ? addCanvasNode('agent', position, {
+        title: '脚本 / Agent',
+        prompt: '',
+        size: { width: 520, height: 292 },
+        generationConfig: {
+          ...createTextGenerationConfig(textProvider?.id ?? 'openai-main', textOption.model),
+          mode: 'agent',
+        },
+      })
+      : addCanvasNode('model-call', position, {
+        title: type === 'text'
+          ? '文本生成'
+          : type === 'video'
+            ? '视频生成'
+            : type === 'audio'
+              ? '音频生成'
+              : '图片生成',
+        prompt: '',
+        size: { width: 560, height: 315 },
+        generationConfig: type === 'text'
+          ? createTextGenerationConfig(textProvider?.id ?? 'openai-main', textOption.model)
+          : { ...baseGenerationConfig, mode: type },
+      });
+
+    const edge = connectCanvasNodes(fromNode, state.fromHandle, state.fromPortId, nextNode);
+    selectCanvasNode(nextNode.id, 'replace');
+    setConnectionActionMenu(null);
+    setMenu(null);
+    if (edge) {
+      pushToast({ tone: 'success', title: '已创建下一步节点', detail: `已连接到${nextNode.title}。` });
+    } else {
+      pushToast({ tone: 'info', title: '已创建节点', detail: '该节点类型与起点输出不兼容，未自动连线。' });
+    }
   }
 
   function createAcceptanceFixture() {
@@ -2875,6 +3227,7 @@ export function WorkflowCanvas() {
   function clearCanvas() {
     clearCanvasGraph();
     setMenu(null);
+    setConnectionActionMenu(null);
     pushToast({ tone: 'success', title: '画布已清空' });
   }
 
@@ -2882,6 +3235,7 @@ export function WorkflowCanvas() {
     selectCanvasNode(undefined);
     selectCanvasEdge(undefined);
     setMenu(null);
+    setConnectionActionMenu(null);
   }
 
   async function runSelectedNode() {
@@ -3025,6 +3379,8 @@ export function WorkflowCanvas() {
     event.preventDefault();
     event.stopPropagation();
     beginInteraction();
+    setConnectionActionMenu(null);
+    setMenu(null);
     const fromPortId = sourcePortForNode(node);
     if (!fromPortId) {
       pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接的输出端口。' });
@@ -3041,7 +3397,7 @@ export function WorkflowCanvas() {
       startWorld: handleCenter,
       currentWorld: handleCenter,
     };
-    setConnectionDraft(dragRef.current);
+    applyConnectionDraftPreview(handleCenter, handleCenter);
     selectCanvasNode(node.id, 'replace');
     capturePointer(event.pointerId);
   }
@@ -3056,6 +3412,7 @@ export function WorkflowCanvas() {
     event.preventDefault();
     focusCanvas();
     setMenu(null);
+    setConnectionActionMenu(null);
 
     if (event.button === 1) {
       beginInteraction();
@@ -3081,7 +3438,8 @@ export function WorkflowCanvas() {
     const screen = toCanvasScreen(event.clientX, event.clientY);
     const world = toWorld(event.clientX, event.clientY);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
-    setSelectionBox({ start: screen, current: screen, startWorld: world, currentWorld: world, additive });
+    selectionBoxRef.current = { start: screen, current: screen, startWorld: world, currentWorld: world, additive };
+    applySelectionPreview(screen, screen);
     dragRef.current = { kind: 'select', pointerId: event.pointerId, additive };
     capturePointer(event.pointerId);
   }
@@ -3108,60 +3466,49 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
       return;
     }
-    const toPortId = generatorInputPortForSource(fromNode);
-    if (!toPortId) {
-      pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接到生成器的输出端口。' });
-      return;
-    }
 
     let toNode = nodes.find((node) => node.id === targetNodeId);
     if (!toNode && hoveredNodeId && hoveredNodeId !== fromNode.id) {
       const hovered = nodes.find((node) => node.id === hoveredNodeId);
       pushToast({
         tone: 'error',
-        title: '连接目标不是模型调用节点',
-        detail: hovered && isResultNode(hovered)
-          ? '这是结果节点，不是模型调用节点。请拖到“模型调用”卡片，或拖到空白处自动创建模型调用节点。'
-          : '请拖到模型调用节点，或拖到空白画布自动创建模型调用节点。',
+        title: '连接目标不兼容',
+        detail: hovered
+          ? `无法把当前输出连接到“${hovered.title}”。请拖到兼容节点，或拖到空白处选择下一步操作。`
+          : '请拖到兼容节点，或拖到空白画布选择下一步操作。',
       });
       return;
     }
 
     const movedDistance = Math.hypot(drag.currentWorld.x - drag.startWorld.x, drag.currentWorld.y - drag.startWorld.y);
     if (!toNode && (hoveredNodeId === fromNode.id || movedDistance < 24)) {
-      pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到模型调用节点，或拖到空白画布自动创建模型调用节点。' });
+      pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到兼容节点，或拖到空白画布选择下一步操作。' });
       return;
     }
 
     if (!toNode) {
       const position = toWorld(event.clientX, event.clientY);
-      toNode = addCanvasNode('model-call', { x: position.x + 56, y: position.y - 120 });
-      pushToast({ tone: 'success', title: '已创建模型调用节点', detail: '已自动把当前节点连接到新的模型调用节点。' });
-    }
-
-    if (!isModelCallNode(toNode) || toNode.id === fromNode.id) {
-      pushToast({ tone: 'error', title: '连接失败', detail: '请把 Prompt 或结果节点连接到模型调用节点。' });
+      setConnectionActionMenu({
+        x: event.clientX,
+        y: event.clientY,
+        world: position,
+        fromNodeId: fromNode.id,
+        fromHandle: drag.fromHandle,
+        fromPortId: drag.fromPortId,
+      });
       return;
     }
 
-    if (!canConnectPorts(fromNode, drag.fromPortId, toNode, toPortId)) {
-      pushToast({ tone: 'error', title: '连接失败', detail: '两个端口的类型不匹配。' });
+    if (toNode.id === fromNode.id) {
+      pushToast({ tone: 'error', title: '连接失败', detail: '不能连接到自身节点。' });
       return;
     }
 
-    const edge = addCanvasEdge({
-      fromNodeId: fromNode.id,
-      fromHandle: drag.fromHandle,
-      fromPortId: drag.fromPortId,
-      toNodeId: toNode.id,
-      toHandle: 'input',
-      toPortId,
-      type: toPortId === PORTS.generatorReferencesIn ? 'reference' : 'prompt',
-    });
+    const edge = connectCanvasNodes(fromNode, drag.fromHandle, drag.fromPortId, toNode);
     if (edge) {
       pushToast({ tone: 'success', title: '已创建节点连接' });
     } else {
-      pushToast({ tone: 'error', title: '连接未创建', detail: '这两个节点之间可能已经有相同连接。' });
+      pushToast({ tone: 'error', title: '连接未创建', detail: '两个端口类型不匹配，或这两个节点之间已经有相同连接。' });
     }
   }
 
@@ -3169,7 +3516,7 @@ export function WorkflowCanvas() {
     if (drag?.kind === 'node') {
       const preview = previewPositionsRef.current;
       if (preview?.size) {
-        moveCanvasNodes(
+        moveCanvasNodesBatch(
           Array.from(preview, ([id, position]) => ({ id, position })),
         );
       }
@@ -3183,19 +3530,21 @@ export function WorkflowCanvas() {
     if (drag?.kind === 'pan') {
       const nextViewport = viewportRef.current;
       setLiveViewport(nextViewport);
-      setViewport(nextViewport);
+      commitViewport(nextViewport);
     }
     clearNodePreviewPositions();
     clearNodePreviewSizes();
   }
 
   function cleanupInteractionState() {
-    updateSnapGuides([]);
+    clearSnapGuidePreview();
+    clearSelectionPreview();
+    clearConnectionDraftPreview();
+    clearConnectTargetPreview();
     setIsInteracting(false);
     setIsPanning(false);
     setDraggingNodeIds([]);
-    setSelectionBox(null);
-    setConnectionDraft(null);
+    selectionBoxRef.current = null;
     dragRef.current = null;
     dragPointRef.current = null;
   }
@@ -3214,22 +3563,30 @@ export function WorkflowCanvas() {
       releasePointer(event.pointerId);
     }
 
-    const finalSelectionBox = drag.kind === 'select' && selectionBox && dragPointRef.current
+    const currentSelectionBox = selectionBoxRef.current;
+    const finalSelectionBox = drag.kind === 'select' && currentSelectionBox && dragPointRef.current
       ? {
-          ...selectionBox,
+          ...currentSelectionBox,
           current: toCanvasScreen(dragPointRef.current.clientX, dragPointRef.current.clientY),
           currentWorld: clientToWorld(dragPointRef.current.clientX, dragPointRef.current.clientY),
         }
-      : selectionBox;
+      : currentSelectionBox;
 
     if (drag.kind === 'select' && finalSelectionBox && options.completeSelection) {
       const width = Math.abs(finalSelectionBox.current.x - finalSelectionBox.start.x);
       const height = Math.abs(finalSelectionBox.current.y - finalSelectionBox.start.y);
       const selected = width < 4 && height < 4
         ? []
-        : nodes.filter((node) => isNodeInsideBox(node, finalSelectionBox)).map((node) => node.id);
+        : spatialIndexRef.current
+          .queryRect({
+            left: Math.min(finalSelectionBox.startWorld.x, finalSelectionBox.currentWorld.x),
+            right: Math.max(finalSelectionBox.startWorld.x, finalSelectionBox.currentWorld.x),
+            top: Math.min(finalSelectionBox.startWorld.y, finalSelectionBox.currentWorld.y),
+            bottom: Math.max(finalSelectionBox.startWorld.y, finalSelectionBox.currentWorld.y),
+          })
+          .filter((node) => isNodeInsideBox(node, finalSelectionBox))
+          .map((node) => node.id);
       selectCanvasNodes(finalSelectionBox.additive ? Array.from(new Set([...selectedCanvasNodeIds, ...selected])) : selected);
-      setSelectionBox(null);
     }
 
     if (drag.kind === 'connect' && options.completeConnection && event) {
@@ -3271,6 +3628,7 @@ export function WorkflowCanvas() {
     const edgeId = (event.target as HTMLElement).closest<SVGPathElement>('[data-edge-id]')?.dataset.edgeId;
     const world = toWorld(event.clientX, event.clientY);
     setMenu({ x: event.clientX, y: event.clientY, world, nodeId, edgeId });
+    setConnectionActionMenu(null);
     if (nodeId) {
       selectCanvasNode(nodeId, 'replace');
     } else if (edgeId) {
@@ -3472,6 +3830,13 @@ export function WorkflowCanvas() {
               <BookOpen size={15} /> 知识库
             </GlassButton>
             <GlassButton
+              className={`compact-button system-announcement-trigger ${seenAnnouncementVersion !== latestSystemAnnouncement.version ? 'is-unread' : ''}`}
+              title="查看系统公告"
+              onClick={openSystemAnnouncement}
+            >
+              <BellRing size={15} /> 公告
+            </GlassButton>
+            <GlassButton
               className="compact-button theme-toggle-button"
               active={themeMode === 'light'}
               title={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'}
@@ -3485,6 +3850,10 @@ export function WorkflowCanvas() {
             </GlassButton>
           </div>
         </GlassPanel>
+
+        {announcementOpen ? (
+          <SystemAnnouncementModal announcement={latestSystemAnnouncement} onDismiss={dismissSystemAnnouncement} />
+        ) : null}
 
         <div
           className="canvas-world free-canvas-world"
@@ -3535,15 +3904,11 @@ export function WorkflowCanvas() {
                 </g>
               );
             })}
-            {connectionDraft ? (
-              <path
-                className="canvas-edge connection-path canvas-edge--draft active"
-                d={edgePath(
-                  connectionDraft.startWorld,
-                  connectionDraft.currentWorld,
-                )}
-              />
-            ) : null}
+            <path
+              ref={registerConnectionDraftElement}
+              className="canvas-edge connection-path canvas-edge--draft active"
+              style={{ display: 'none' }}
+            />
           </svg>
 
           {edgeCutAction ? (
@@ -3582,7 +3947,7 @@ export function WorkflowCanvas() {
                 textProviders={textProviders}
                 imageProviders={imageProviders}
                 selected={selectedCanvasNodeIds.includes(node.id)}
-                isConnectTarget={Boolean(connectionDraft && isModelCallNode(node) && node.id !== connectionDraft.fromNodeId)}
+                isConnectTarget={false}
                 inputSummary={isModelCallNode(node) ? inputSummaryByNodeId.get(node.id) : undefined}
                 referenceAssetIds={isModelCallNode(node) ? inputReferenceAssetIdsByNodeId.get(node.id) : undefined}
                 onPointerDown={stableStartNodeDrag}
@@ -3598,15 +3963,16 @@ export function WorkflowCanvas() {
             </div>
           ))}
 
-          {snapGuides.map((guide, index) => (
-            <div
-              key={`${guide.axis}-${index}`}
-              className={`canvas-snap-guide canvas-snap-guide--${guide.axis}`}
-              style={guide.axis === 'vertical'
-                ? { left: guide.x, top: guide.from, height: Math.max(1, guide.to - guide.from) }
-                : { left: guide.from, top: guide.y, width: Math.max(1, guide.to - guide.from) }}
-            />
-          ))}
+          <div
+            ref={(element) => registerSnapGuideElement('vertical', element)}
+            className="canvas-snap-guide canvas-snap-guide--vertical"
+            style={{ display: 'none' }}
+          />
+          <div
+            ref={(element) => registerSnapGuideElement('horizontal', element)}
+            className="canvas-snap-guide canvas-snap-guide--horizontal"
+            style={{ display: 'none' }}
+          />
         </div>
 
         {knowledgePanelOpen ? (
@@ -3636,17 +4002,7 @@ export function WorkflowCanvas() {
           onCollapsedChange={setAiAssistantCollapsed}
         />
 
-        {selectionBox ? (
-          <div
-            className="canvas-selection-box"
-            style={{
-              left: Math.min(selectionBox.start.x, selectionBox.current.x),
-              top: Math.min(selectionBox.start.y, selectionBox.current.y),
-              width: Math.abs(selectionBox.current.x - selectionBox.start.x),
-              height: Math.abs(selectionBox.current.y - selectionBox.start.y),
-            }}
-          />
-        ) : null}
+        <div ref={registerSelectionBoxElement} className="canvas-selection-box" style={{ display: 'none' }} />
 
         <GlassPanel className="canvas-float canvas-zoom">
           <GlassButton className="icon-button" title="缩小" onClick={() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR)}>
@@ -3662,6 +4018,14 @@ export function WorkflowCanvas() {
         <GlassPanel className="canvas-float canvas-hint">
           左键框选 / 滚轮缩放 / 按住鼠标滚轮移动画布 / 右键菜单 / Delete 删除
         </GlassPanel>
+
+        {connectionActionMenu ? (
+          <ConnectionActionMenu
+            state={connectionActionMenu}
+            onSelect={(type) => createNodeFromConnectionAction(type, connectionActionMenu)}
+            onClose={() => setConnectionActionMenu(null)}
+          />
+        ) : null}
 
         {menu ? (
           <GlassPanel className="canvas-menu" style={{ left: menu.x, top: menu.y }}>

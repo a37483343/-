@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ChangeEvent, DragEvent, KeyboardEvent, PointerEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   assistantChatHistory,
   assistantSystemPrompt,
@@ -81,6 +82,11 @@ export function AIAssistantSidebar({
   const [attachments, setAttachments] = useState<AssistantImageAttachment[]>([]);
   const [messages, setMessages] = useState<AssistantMessage[]>(() => readStorage<AssistantMessage[]>(assistantChatStorageKey(projectId), []));
   const [loadingAction, setLoadingAction] = useState<AssistantAction | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<{
+    attachment: AssistantImageAttachment;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const selectedCount = selectedNodes.length;
   const warning = providerWarning(activeTextProvider);
@@ -114,6 +120,15 @@ export function AIAssistantSidebar({
   useEffect(() => {
     onCollapsedChange?.(collapsed);
   }, [collapsed, onCollapsedChange]);
+
+  useEffect(() => {
+    if (!hoverPreview) {
+      return;
+    }
+    if (collapsed || !attachments.some((item) => item.id === hoverPreview.attachment.id)) {
+      setHoverPreview(null);
+    }
+  }, [attachments, collapsed, hoverPreview]);
 
   function setCollapsed(next: boolean) {
     setCollapsedState(next);
@@ -328,6 +343,26 @@ export function AIAssistantSidebar({
     });
   }
 
+  function showAttachmentPreview(attachment: AssistantImageAttachment, event: { currentTarget: HTMLElement }) {
+    const target = event.currentTarget.getBoundingClientRect();
+    const previewWidth = Math.min(280, window.innerWidth - 24);
+    const previewHeight = 252;
+    const gap = 12;
+    const canPlaceRight = target.right + gap + previewWidth <= window.innerWidth - 12;
+    const x = canPlaceRight
+      ? target.right + gap
+      : Math.max(12, target.left - gap - previewWidth);
+    const y = Math.min(
+      Math.max(12, target.top + target.height / 2 - previewHeight / 2),
+      Math.max(12, window.innerHeight - previewHeight - 12),
+    );
+    setHoverPreview({ attachment, x, y });
+  }
+
+  function hideAttachmentPreview() {
+    setHoverPreview(null);
+  }
+
   function renderAttachment(attachment: AssistantImageAttachment, compact = false) {
     return (
       <figure
@@ -335,7 +370,14 @@ export function AIAssistantSidebar({
         className={`ai-assistant-image-card ${compact ? 'is-compact' : ''}`}
         draggable
         title="拖到画布生成图片节点"
-        onDragStart={(event: DragEvent<HTMLElement>) => dragAssistantAttachment(event, attachment)}
+        onMouseEnter={(event) => showAttachmentPreview(attachment, event)}
+        onMouseLeave={hideAttachmentPreview}
+        onFocus={(event) => showAttachmentPreview(attachment, event)}
+        onBlur={hideAttachmentPreview}
+        onDragStart={(event: DragEvent<HTMLElement>) => {
+          hideAttachmentPreview();
+          dragAssistantAttachment(event, attachment);
+        }}
       >
         <img src={attachment.dataUrl} alt={attachment.name} />
         <figcaption>
@@ -351,6 +393,7 @@ export function AIAssistantSidebar({
   }
 
   return (
+    <>
     <GlassPanel
       className={`canvas-float ai-assistant-sidebar ${collapsed ? 'is-collapsed' : ''}`}
       onPointerDown={stopCanvasEvent}
@@ -440,5 +483,17 @@ export function AIAssistantSidebar({
         </>
       ) : null}
     </GlassPanel>
+    {hoverPreview ? createPortal(
+      <aside
+        className="ai-assistant-image-hover-preview"
+        style={{ left: hoverPreview.x, top: hoverPreview.y }}
+        aria-hidden="true"
+      >
+        <img src={hoverPreview.attachment.dataUrl} alt="" />
+        <span>{hoverPreview.attachment.name}</span>
+      </aside>,
+      document.body,
+    ) : null}
+    </>
   );
 }
