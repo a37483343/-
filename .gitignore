@@ -11,6 +11,9 @@ node_modules/.vite/
 node_modules/.tmp/
 _codex_git_repo/
 -/
+.tmp-chrome-profile/
+.tmp-chrome-shot/
+tmp-video-frames/
 
 # Runtime files
 .dev-server.pid

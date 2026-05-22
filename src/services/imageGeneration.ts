@@ -176,6 +176,30 @@ function createStableGeminiRequest(input: GenerateImageInput): GenerateImageInpu
   };
 }
 
+function isOpenAICompatibleImageGateway(provider: ImageProviderConfig) {
+  if (provider.type === 'openai') {
+    return true;
+  }
+
+  const baseUrl = provider.baseUrl.trim();
+  if (!baseUrl) {
+    return false;
+  }
+
+  try {
+    const url = new URL(baseUrl);
+    const pathname = url.pathname.replace(/\/+$/, '').toLowerCase();
+    if (url.hostname === 'generativelanguage.googleapis.com') {
+      return false;
+    }
+
+    return pathname.endsWith('/v1') || pathname.endsWith('/images/generations');
+  } catch {
+    const normalized = baseUrl.replace(/\/+$/, '').toLowerCase();
+    return normalized.endsWith('/v1') || normalized.endsWith('/images/generations');
+  }
+}
+
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
   const request = {
     ...input,
@@ -185,8 +209,8 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
     model: input.model || provider.model,
   };
 
-  if (provider.type === 'openai') {
-    return generateOpenAIImage(request);
+  if (isOpenAICompatibleImageGateway(provider)) {
+    return generateOpenAIImage({ ...request, providerType: 'openai' });
   }
 
   const result = await generateGeminiImage(createStableGeminiRequest(request));

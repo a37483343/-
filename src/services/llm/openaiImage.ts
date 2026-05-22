@@ -75,7 +75,7 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
   if (input.referenceImages?.length) {
     return {
       ok: false,
-      error: 'GPT Image 2 text-to-image generation does not support reference images in this app yet.',
+      error: 'OpenAI-compatible image generation does not support reference images in this app yet.',
     };
   }
 

@@ -504,6 +504,7 @@ export function KnowledgeBasePanel({
       className={`knowledge-panel canvas-float ${isDraggingPanel ? 'is-dragging' : ''}`}
       style={{ left: panelPosition.x, top: panelPosition.y, right: 'auto' }}
       onPointerDown={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
     >
       <div
         className="knowledge-panel-header"

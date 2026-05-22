@@ -1977,7 +1977,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={16} /> : <Wifi size={16} />}
           {imageProviderStatus === 'loading' ? '测试中...' : '测试图片接口'}
         </button>
-        <p className="free-node-note">OpenAI Image 默认使用 GPT Image 2；Gemini Image 支持参考图输入。Base URL 需要填 API 端点，不要填官网首页。</p>
+        <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；第三方 OpenAI 兼容网关可填 /v1，系统会自动走图片生成端点。</p>
       </div>
     </div>
   );
@@ -2247,6 +2247,24 @@ function CanvasNode({
     URL.revokeObjectURL(url);
   }
 
+  function handleGenerateClick(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    if (isNodeRunning(node.status)) {
+      return;
+    }
+    if (!canGenerate) {
+      const title = config?.mode === 'image'
+        ? '暂不能生成图片'
+        : config?.mode === 'agent'
+          ? '暂不能运行 Agent'
+          : '暂不能生成内容';
+      pushToast({ tone: 'error', title, detail: generateTitle });
+      onPatch(node.id, { status: 'error', error: generateTitle });
+      return;
+    }
+    onGenerate(node);
+  }
+
   return (
     <div
       ref={nodeGlowRef}
@@ -2434,12 +2452,13 @@ function CanvasNode({
                     </>
                   ) : null}
                   <button
-                    className="generate-submit"
+                    className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''}`}
                     type="button"
-                    disabled={!canGenerate}
+                    disabled={isNodeRunning(node.status)}
+                    aria-disabled={!canGenerate}
                     title={canGenerate ? (config.mode === 'agent' ? '运行 Agent' : config.mode === 'text' ? '生成文本' : '生成图片') : generateTitle}
                     onPointerDown={stopNodeInput}
-                    onClick={() => onGenerate(node)}
+                    onClick={handleGenerateClick}
                   >
                     {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
                   </button>
@@ -2594,7 +2613,7 @@ export function WorkflowCanvas() {
     readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined) !== getLatestSystemAnnouncement().version
   ));
   const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
-    readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'dark') === 'light' ? 'light' : 'dark'
+    readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'light') === 'dark' ? 'dark' : 'light'
   ));
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
