@@ -41,6 +41,7 @@ export interface CallLLMInput {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export interface CallLLMResult {

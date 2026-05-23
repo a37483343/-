@@ -61,10 +61,22 @@ function extractContent(payload: MiniMaxPayload) {
     payload.output_text;
 }
 
-function createTimeoutSignal(timeoutMs = 45000) {
+function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
   const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (externalSignal?.aborted) {
+    controller.abort();
+  } else {
+    externalSignal?.addEventListener('abort', abort, { once: true });
+  }
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-  return { signal: controller.signal, timeoutId };
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', abort);
+    },
+  };
 }
 
 export async function callMiniMax(input: CallLLMInput): Promise<CallLLMResult> {
@@ -80,8 +92,10 @@ export async function callMiniMax(input: CallLLMInput): Promise<CallLLMResult> {
     return { ok: false, error: 'Model is required.' };
   }
 
+  let cleanupTimeout: (() => void) | undefined;
   try {
-    const { signal, timeoutId } = createTimeoutSignal(input.timeoutMs);
+    const { signal, cleanup } = createTimeoutSignal(input.timeoutMs, input.signal);
+    cleanupTimeout = cleanup;
     const response = await fetch(resolveMiniMaxUrl(input.baseUrl), {
       method: 'POST',
       signal,
@@ -96,7 +110,8 @@ export async function callMiniMax(input: CallLLMInput): Promise<CallLLMResult> {
         max_tokens: input.maxTokens ?? 1024,
       }),
     });
-    window.clearTimeout(timeoutId);
+    cleanupTimeout();
+    cleanupTimeout = undefined;
 
     const text = await response.text();
     const payload = (text ? JSON.parse(text) : {}) as MiniMaxPayload;
@@ -116,10 +131,11 @@ export async function callMiniMax(input: CallLLMInput): Promise<CallLLMResult> {
       raw: payload,
     };
   } catch (error) {
+    cleanupTimeout?.();
     return {
       ok: false,
       error: error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out. The MiniMax API did not return a text response in time.'
+        ? (input.signal?.aborted ? '请求已取消。' : 'Request timed out. The MiniMax API did not return a text response in time.')
         : error instanceof Error ? error.message : 'Unknown request error.',
     };
   }
