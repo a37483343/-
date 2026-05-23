@@ -173,8 +173,8 @@ const providerTypes = Object.keys(PROVIDER_META) as ProviderType[];
 
 const imageModelLabels: Record<string, string> = {
   'gpt-image-2': 'GPT Image 2 / OpenAI',
-  'gemini-2.5-flash-image': 'Nano Banana / Gemini 2.5 Flash Image',
-  'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini 3 Pro Image Preview',
+  'nano-banana-pro': 'Nano Banana Pro / Gemini',
+  nanobanana2: 'Nano Banana 2 / Gemini',
 };
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
@@ -4346,6 +4346,26 @@ export function WorkflowCanvas() {
     }
   }
 
+  function openMenuOnCanvasDoubleClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.button !== 0 || isInteractiveTarget(event.target)) {
+      return;
+    }
+
+    const target = event.target as HTMLElement;
+    if (target.closest('.node-position') || target.closest('[data-edge-id]')) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({
+      x: event.clientX,
+      y: event.clientY,
+      world: toWorld(event.clientX, event.clientY),
+    });
+    setConnectionActionMenu(null);
+  }
+
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (file) {
@@ -4452,6 +4472,7 @@ export function WorkflowCanvas() {
         onLostPointerCapture={() => {
           finalizeInteraction(undefined, { completeConnection: false, releasePointer: false, commitPreview: false });
         }}
+        onDoubleClick={openMenuOnCanvasDoubleClick}
         onWheel={zoomCanvas}
         onAuxClick={(event) => {
           if (event.button === 1) {

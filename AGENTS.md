@@ -40,6 +40,14 @@ The latest product direction is the free canvas implemented by `src/components/W
 9. Use `.\node_modules\.bin\tsc.cmd -p tsconfig.app.json --noEmit` for a read-only TypeScript check on Windows if `npx` is blocked by PowerShell execution policy.
 10. Do not rely on terminal-rendered Chinese text if it appears garbled in PowerShell. The source files can still compile correctly; verify with TypeScript and UTF-8-aware editors/tools.
 
+## Command Output
+
+Protect context usage. Any command with unknown output must be byte-capped. 
+
+Default pattern:
+
+ COMMAND 2>&1 | head -c 4000
+ 
 ## Known Non-Source Noise
 
 These paths are ignored and should not be treated as application source:

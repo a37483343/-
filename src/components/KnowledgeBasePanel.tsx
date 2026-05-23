@@ -49,17 +49,100 @@ const knowledgeTypes: Array<{ value: KnowledgeType | 'all'; label: string }> = [
   { value: 'custom', label: '自定义' },
 ];
 
-const ingestionTypes: Array<{ value: KnowledgeType; label: string }> = [
-  { value: 'project-context', label: '项目上下文' },
-  { value: 'project-memory', label: '项目记忆' },
-  { value: 'session-memory', label: '会话记忆' },
-  { value: 'role', label: '角色设定' },
-  { value: 'storyboard-rule', label: '分镜规则' },
-  { value: 'prompt-template', label: 'Prompt 模板' },
-  { value: 'asset-info', label: '素材信息' },
-  { value: 'agent-output', label: 'Agent 输出' },
-  { value: 'quality-feedback', label: '质量反馈' },
-  { value: 'custom', label: '自动/自定义' },
+type KnowledgeDomainFilterId = 'all' | 'ecommerce-image' | 'aigc-video' | 'unclassified';
+type KnowledgeDomainId = Exclude<KnowledgeDomainFilterId, 'all'>;
+type KnowledgeCategoryId =
+  | 'project'
+  | 'brand-product'
+  | 'role-scene'
+  | 'director-storyboard'
+  | 'visual-asset'
+  | 'prompt-workflow'
+  | 'output-feedback';
+type KnowledgeFilterId = 'all' | KnowledgeCategoryId;
+
+const KNOWLEDGE_DOMAIN_TAG_PREFIX = 'domain:';
+const KNOWLEDGE_CATEGORY_TAG_PREFIX = 'category:';
+
+const knowledgeDomainFilterOptions: Array<{ value: KnowledgeDomainFilterId; label: string; tag?: string }> = [
+  { value: 'all', label: '全部方向' },
+  { value: 'ecommerce-image', label: '电商图', tag: 'domain:ecommerce-image' },
+  { value: 'aigc-video', label: 'AIGC 视频', tag: 'domain:aigc-video' },
+  { value: 'unclassified', label: '未分类' },
+];
+
+const knowledgeDomainAssignOptions: Array<{ value: KnowledgeDomainId; label: string; tag?: string }> = [
+  { value: 'unclassified', label: '通用/未分类' },
+  { value: 'ecommerce-image', label: '电商图', tag: 'domain:ecommerce-image' },
+  { value: 'aigc-video', label: 'AIGC 视频', tag: 'domain:aigc-video' },
+];
+
+const knowledgeCategoryOptions: Array<{
+  value: KnowledgeCategoryId;
+  label: string;
+  tag: string;
+  types: KnowledgeType[];
+  defaultType: KnowledgeType;
+}> = [
+  {
+    value: 'project',
+    label: '项目资料',
+    tag: 'category:project',
+    types: ['project-context', 'project-memory', 'session-memory', 'canvas-node', 'custom'],
+    defaultType: 'project-context',
+  },
+  {
+    value: 'brand-product',
+    label: '品牌/产品',
+    tag: 'category:brand-product',
+    types: [],
+    defaultType: 'project-context',
+  },
+  {
+    value: 'role-scene',
+    label: '角色/场景',
+    tag: 'category:role-scene',
+    types: ['role'],
+    defaultType: 'role',
+  },
+  {
+    value: 'director-storyboard',
+    label: '导演/分镜',
+    tag: 'category:director-storyboard',
+    types: ['storyboard-rule'],
+    defaultType: 'storyboard-rule',
+  },
+  {
+    value: 'visual-asset',
+    label: '视觉素材',
+    tag: 'category:visual-asset',
+    types: ['asset-info'],
+    defaultType: 'asset-info',
+  },
+  {
+    value: 'prompt-workflow',
+    label: 'Prompt/流程',
+    tag: 'category:prompt-workflow',
+    types: ['prompt-template', 'workflow-template'],
+    defaultType: 'prompt-template',
+  },
+  {
+    value: 'output-feedback',
+    label: '输出/反馈',
+    tag: 'category:output-feedback',
+    types: ['agent-output', 'quality-feedback'],
+    defaultType: 'agent-output',
+  },
+];
+
+const knowledgeFilterOptions: Array<{
+  value: KnowledgeFilterId;
+  label: string;
+  tag?: string;
+  types: KnowledgeType[] | 'all';
+}> = [
+  { value: 'all', label: '全部资料', types: 'all' },
+  ...knowledgeCategoryOptions.map(({ value, label, tag, types }) => ({ value, label, tag, types })),
 ];
 
 const decisionLabels: Record<KnowledgeIngestionDecision, string> = {
@@ -89,6 +172,83 @@ function parseTags(value: string) {
 
 function typeLabel(type: KnowledgeType) {
   return knowledgeTypes.find((item) => item.value === type)?.label ?? type;
+}
+
+function normalizedTagSet(tags: string[]) {
+  return new Set(tags.map((tag) => tag.toLowerCase().trim()).filter(Boolean));
+}
+
+function isKnowledgeMetaTag(tag: string) {
+  const normalized = tag.toLowerCase().trim();
+  return normalized.startsWith(KNOWLEDGE_DOMAIN_TAG_PREFIX) || normalized.startsWith(KNOWLEDGE_CATEGORY_TAG_PREFIX);
+}
+
+function uniqueTags(tags: string[]) {
+  return Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)));
+}
+
+function categoryOption(categoryId: KnowledgeCategoryId) {
+  return knowledgeCategoryOptions.find((item) => item.value === categoryId) ?? knowledgeCategoryOptions[0];
+}
+
+function domainOption(domainId: KnowledgeDomainId) {
+  return knowledgeDomainAssignOptions.find((item) => item.value === domainId) ?? knowledgeDomainAssignOptions[0];
+}
+
+function tagsWithBusinessMeta(tags: string[], domainId: KnowledgeDomainId, categoryId: KnowledgeCategoryId) {
+  return uniqueTags([
+    ...tags.filter((tag) => !isKnowledgeMetaTag(tag)),
+    domainOption(domainId).tag,
+    categoryOption(categoryId).tag,
+  ].filter((tag): tag is string => Boolean(tag)));
+}
+
+function domainFromRecord(record: KnowledgeRecord): KnowledgeDomainId {
+  const tags = normalizedTagSet(record.tags);
+  const matched = knowledgeDomainAssignOptions.find((item) => item.tag && tags.has(item.tag));
+  return matched?.value ?? 'unclassified';
+}
+
+function categoryFromRecord(record: KnowledgeRecord): KnowledgeCategoryId {
+  const tags = normalizedTagSet(record.tags);
+  const byTag = knowledgeCategoryOptions.find((item) => tags.has(item.tag));
+  if (byTag) {
+    return byTag.value;
+  }
+  return knowledgeCategoryOptions.find((item) => item.types.includes(record.type))?.value ?? 'project';
+}
+
+function visibleUserTags(tags: string[]) {
+  return tags.filter((tag) => !isKnowledgeMetaTag(tag));
+}
+
+function domainLabelFromRecord(record: KnowledgeRecord) {
+  const domain = domainFromRecord(record);
+  return domain === 'unclassified' ? undefined : domainOption(domain).label;
+}
+
+function categoryLabelFromRecord(record: KnowledgeRecord) {
+  return categoryOption(categoryFromRecord(record)).label;
+}
+
+function matchesKnowledgeFilter(record: KnowledgeRecord, filterId: KnowledgeFilterId) {
+  const option = knowledgeFilterOptions.find((item) => item.value === filterId);
+  if (!option || option.types === 'all') {
+    return true;
+  }
+  const tags = normalizedTagSet(record.tags);
+  return Boolean((option.tag && tags.has(option.tag)) || option.types.includes(record.type));
+}
+
+function matchesKnowledgeDomain(record: KnowledgeRecord, domainId: KnowledgeDomainFilterId) {
+  if (domainId === 'all') {
+    return true;
+  }
+  const tags = normalizedTagSet(record.tags);
+  if (domainId === 'unclassified') {
+    return !knowledgeDomainAssignOptions.some((item) => item.tag && tags.has(item.tag));
+  }
+  return tags.has(`${KNOWLEDGE_DOMAIN_TAG_PREFIX}${domainId}`);
 }
 
 function knowledgePreview(record: KnowledgeRecord) {
@@ -148,13 +308,18 @@ export function KnowledgeBasePanel({
   const [version, setVersion] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [tagInput, setTagInput] = useState('');
-  const [type, setType] = useState<KnowledgeType | 'all'>('all');
+  const [domainId, setDomainId] = useState<KnowledgeDomainFilterId>('all');
+  const [filterId, setFilterId] = useState<KnowledgeFilterId>('all');
   const [editingId, setEditingId] = useState<string | undefined>();
   const [draft, setDraft] = useState(createEmptyDraft);
+  const [draftDomainId, setDraftDomainId] = useState<KnowledgeDomainId>('unclassified');
+  const [draftCategoryId, setDraftCategoryId] = useState<KnowledgeCategoryId>('project');
   const [feedbackTargetId, setFeedbackTargetId] = useState('');
   const [feedbackNote, setFeedbackNote] = useState('');
   const [feedText, setFeedText] = useState('');
   const [feedTags, setFeedTags] = useState('');
+  const [feedDomainId, setFeedDomainId] = useState<KnowledgeDomainId>('unclassified');
+  const [feedCategoryId, setFeedCategoryId] = useState<KnowledgeCategoryId>('project');
   const [feedType, setFeedType] = useState<KnowledgeType>('project-context');
   const [feedScope, setFeedScope] = useState<KnowledgeScope>('project');
   const [ingestionCandidates, setIngestionCandidates] = useState<KnowledgeIngestionCandidate[]>([]);
@@ -163,6 +328,7 @@ export function KnowledgeBasePanel({
   const [fileImporting, setFileImporting] = useState(false);
   const [fileImportSummary, setFileImportSummary] = useState('');
   const [activeSection, setActiveSection] = useState<KnowledgeSectionId>('list');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [panelPosition, setPanelPosition] = useState(() => readPanelPosition(projectId, initialPosition));
   const [isDraggingPanel, setIsDraggingPanel] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -232,44 +398,49 @@ export function KnowledgeBasePanel({
 
   const records = useMemo(() => listKnowledge(projectId), [projectId, version]);
   const visibleRecords = useMemo(() => {
-    const filtered = searchKnowledge({
+    const hasSearchInput = Boolean(keyword.trim() || tagInput.trim());
+    const searchedRecords = searchKnowledge({
       projectId,
       keyword,
       tags: parseTags(tagInput),
-      type,
-      limit: 80,
+      type: 'all',
+      limit: 500,
     }).map((result) => result.record);
-    return keyword.trim() || tagInput.trim() || type !== 'all' ? filtered : records;
-  }, [projectId, keyword, tagInput, type, version, records]);
+    const source = hasSearchInput ? searchedRecords : records;
+    const filteredRecords = source.filter((record) => (
+      matchesKnowledgeDomain(record, domainId) && matchesKnowledgeFilter(record, filterId)
+    ));
+    return hasSearchInput || domainId !== 'all' || filterId !== 'all' ? filteredRecords.slice(0, 80) : filteredRecords;
+  }, [projectId, keyword, tagInput, domainId, filterId, version, records]);
   const selectedFeedbackRecord = records.find((record) => record.id === feedbackTargetId);
   const feedbackDisabled = !selectedFeedbackRecord && !selectedNode;
   const latestAgentOutput = records.find((record) => record.type === 'agent-output');
   const latestFeedback = records.find((record) => record.type === 'quality-feedback');
-  const sectionItems: Array<{ id: KnowledgeSectionId; title: string; summary: string; badge?: number }> = [
+  const allSectionItems: Array<{ id: KnowledgeSectionId; title: string; summary: string; badge?: number }> = [
     {
       id: 'list',
-      title: '知识列表',
-      summary: `${visibleRecords.length} 条匹配 / ${records.length} 条总知识`,
+      title: '资料列表',
+      summary: `${visibleRecords.length} 条匹配 / ${records.length} 条资料`,
       badge: visibleRecords.length,
     },
     {
       id: 'feed',
-      title: '投喂知识',
+      title: '上传 / 投喂',
       summary: ingestionCandidates.length
-        ? `${ingestionCandidates.length} 条识别结果待处理`
+        ? `${ingestionCandidates.length} 条待确认`
         : feedText.trim()
-          ? '已有待分析内容'
-          : '粘贴新设定、Prompt、素材或 Agent 输出',
+          ? '已有待入库内容'
+          : '上传文件或粘贴项目资料',
       badge: ingestionCandidates.length || undefined,
     },
     {
       id: 'editor',
-      title: '新增 / 编辑',
+      title: '手动编辑',
       summary: editingId
-        ? '正在编辑已有知识'
+        ? '正在编辑已有资料'
         : draft.title.trim() || draft.content.trim()
           ? '草稿待保存'
-          : '手动补充结构化知识',
+          : '手动补充结构化资料',
     },
     {
       id: 'feedback',
@@ -281,7 +452,12 @@ export function KnowledgeBasePanel({
           : '选择 Agent 输出或节点写入质量反馈',
     },
   ];
-  const activeSectionItem = sectionItems.find((item) => item.id === activeSection) ?? sectionItems[0];
+  const sectionItems = allSectionItems.filter((item) => (
+    item.id === 'list' ||
+    item.id === 'feed' ||
+    (item.id === 'editor' && activeSection === 'editor')
+  ));
+  const activeSectionItem = allSectionItems.find((item) => item.id === activeSection) ?? allSectionItems[0];
 
   function bumpVersion() {
     setVersion((value) => value + 1);
@@ -290,16 +466,20 @@ export function KnowledgeBasePanel({
   function resetDraft() {
     setEditingId(undefined);
     setDraft(createEmptyDraft());
+    setDraftDomainId('unclassified');
+    setDraftCategoryId('project');
   }
 
   function editRecord(record: KnowledgeRecord) {
     setEditingId(record.id);
+    setDraftDomainId(domainFromRecord(record));
+    setDraftCategoryId(categoryFromRecord(record));
     setDraft({
       type: record.type,
       scope: record.metadata?.scope ?? 'project',
       title: record.title,
       content: record.content,
-      tags: record.tags,
+      tags: visibleUserTags(record.tags),
       summary: record.summary,
       relatedNodeIds: record.relatedNodeIds,
     });
@@ -310,13 +490,14 @@ export function KnowledgeBasePanel({
     if (!draft.title.trim() || !draft.content.trim()) {
       return;
     }
+    const tags = tagsWithBusinessMeta(draft.tags, draftDomainId, draftCategoryId);
     if (draft.type === 'project-memory' || draft.type === 'session-memory') {
       saveMemory(projectId, {
         id: editingId,
         title: draft.title,
         content: draft.content,
         scope: draft.type === 'project-memory' ? 'project' : 'session',
-        tags: draft.tags,
+        tags,
         summary: draft.summary,
         relatedNodeIds: draft.relatedNodeIds,
       });
@@ -326,7 +507,7 @@ export function KnowledgeBasePanel({
         type: draft.type,
         title: draft.title,
         content: draft.content,
-        tags: draft.tags,
+        tags,
         summary: draft.summary,
         relatedNodeIds: draft.relatedNodeIds,
         metadata: {
@@ -353,11 +534,21 @@ export function KnowledgeBasePanel({
     bumpVersion();
   }
 
+  function selectFeedCategory(categoryId: KnowledgeCategoryId) {
+    setFeedCategoryId(categoryId);
+    setFeedType(categoryOption(categoryId).defaultType);
+  }
+
+  function feedDefaultTags() {
+    return tagsWithBusinessMeta(parseTags(feedTags), feedDomainId, feedCategoryId);
+  }
+
   function createFeedItems(): KnowledgeIngestionItem[] {
+    const defaultTags = feedDefaultTags();
     return splitIngestionText(feedText).map((content) => ({
       content,
-      type: feedType === 'custom' ? undefined : feedType,
-      tags: parseTags(feedTags),
+      type: feedType,
+      tags: defaultTags,
       scope: feedScope,
       source: 'ingestion',
     }));
@@ -371,9 +562,9 @@ export function KnowledgeBasePanel({
       return;
     }
     const result = ingestKnowledgeBatch(projectId, items, {
-      defaultType: feedType === 'custom' ? 'project-context' : feedType,
+      defaultType: feedType,
       defaultScope: feedScope,
-      defaultTags: parseTags(feedTags),
+      defaultTags: feedDefaultTags(),
       source: 'ingestion',
       autoApply,
     });
@@ -421,13 +612,14 @@ export function KnowledgeBasePanel({
     setFileImportSummary(`正在读取 ${files.length} 个文件...`);
 
     try {
-      const defaultType = feedType === 'custom' ? 'project-context' : feedType;
+      const defaultType = feedType;
+      const defaultTags = feedDefaultTags();
       const supportedFiles = files.filter((file) => isSupportedKnowledgeFile(file.name));
       const unsupportedFiles = files.filter((file) => !isSupportedKnowledgeFile(file.name));
       const parsed = await Promise.all(supportedFiles.map((file) => createKnowledgeItemFromFile(file, {
         defaultType,
         defaultScope: feedScope,
-        defaultTags: parseTags(feedTags),
+        defaultTags,
       })));
       const failed = [
         ...unsupportedFiles.map((file) => ({ fileName: file.name, error: '不支持的文件类型。' })),
@@ -447,7 +639,7 @@ export function KnowledgeBasePanel({
       const result = ingestKnowledgeBatch(projectId, items, {
         defaultType,
         defaultScope: feedScope,
-        defaultTags: parseTags(feedTags),
+        defaultTags,
         source: 'ingestion',
         autoApply: true,
       });
@@ -527,6 +719,7 @@ export function KnowledgeBasePanel({
       return;
     }
     setActiveSection('feed');
+    setFeedCategoryId(selectedNode.assetId ? 'visual-asset' : selectedNode.type === 'prompt' ? 'prompt-workflow' : 'project');
     setFeedType(selectedNode.assetId ? 'asset-info' : selectedNode.type === 'prompt' ? 'prompt-template' : 'canvas-node');
     setFeedTags(['canvas-node', selectedNode.type].join(', '));
     setFeedText([
@@ -537,6 +730,7 @@ export function KnowledgeBasePanel({
 
   function feedCanvasNodes() {
     setActiveSection('feed');
+    setFeedCategoryId('project');
     setFeedType('canvas-node');
     setFeedTags('canvas-node, canvas-import');
     setFeedText(nodes.map((node) => [
@@ -553,6 +747,7 @@ export function KnowledgeBasePanel({
       return;
     }
     setActiveSection('feed');
+    setFeedCategoryId('output-feedback');
     setFeedType('agent-output');
     setFeedTags(['agent-output', 'case', ...record.tags].join(', '));
     setFeedText(`标题：${record.title}\n${record.content}`);
@@ -563,6 +758,7 @@ export function KnowledgeBasePanel({
       return;
     }
     setActiveSection('feed');
+    setFeedCategoryId('output-feedback');
     setFeedType(latestFeedback.metadata?.rating === 'negative' ? 'quality-feedback' : 'agent-output');
     setFeedTags(latestFeedback.metadata?.rating === 'negative' ? 'avoid-rule, feedback, negative' : 'accepted-case, feedback');
     setFeedText(`标题：${latestFeedback.title}\n${latestFeedback.content}`);
@@ -597,6 +793,8 @@ export function KnowledgeBasePanel({
       return;
     }
     setActiveSection('editor');
+    setDraftDomainId('unclassified');
+    setDraftCategoryId(selectedNode.assetId ? 'visual-asset' : selectedNode.type === 'prompt' ? 'prompt-workflow' : 'project');
     setDraft({
       type: selectedNode.assetId ? 'asset-info' : selectedNode.type === 'prompt' ? 'prompt-template' : 'canvas-node',
       scope: 'project',
@@ -698,30 +896,67 @@ export function KnowledgeBasePanel({
           <BookOpen size={14} />
           <input value={tagInput} placeholder="标签，逗号分隔" onChange={(event) => setTagInput(event.target.value)} />
         </label>
-        <select value={type} onChange={(event) => setType(event.target.value as KnowledgeType | 'all')}>
-          {knowledgeTypes.map((item) => (
+        <select value={domainId} onChange={(event) => setDomainId(event.target.value as KnowledgeDomainFilterId)}>
+          {knowledgeDomainFilterOptions.map((item) => (
+            <option key={item.value} value={item.value}>{item.label}</option>
+          ))}
+        </select>
+        <select value={filterId} onChange={(event) => setFilterId(event.target.value as KnowledgeFilterId)}>
+          {knowledgeFilterOptions.map((item) => (
             <option key={item.value} value={item.value}>{item.label}</option>
           ))}
         </select>
       </div>
 
-      <div className="knowledge-sync-actions">
+      <div className="knowledge-primary-actions">
+        <GlassButton className="compact-button" variant="primary" onClick={() => setActiveSection('feed')}>
+          <Upload size={14} /> 上传 / 粘贴资料
+        </GlassButton>
+        <GlassButton className="compact-button" onClick={() => setActiveSection('list')}>
+          <Search size={14} /> 查看资料
+        </GlassButton>
         <GlassButton className="compact-button" onClick={seedFromSelectedNode} disabled={!selectedNode}>
-          <Plus size={14} /> 从选中节点填充
+          <Plus size={14} /> 从选中节点新建
         </GlassButton>
-        <GlassButton className="compact-button" onClick={syncSelectedNode} disabled={!selectedNode}>
-          <RefreshCw size={14} /> 导入选中节点
-        </GlassButton>
-        <GlassButton className="compact-button" onClick={syncAllNodes}>
-          <Database size={14} /> 导入全画布真实数据
-        </GlassButton>
-        <GlassButton className="compact-button" onClick={importTemplates}>
-          <Star size={14} /> 导入工作流模板
-        </GlassButton>
-        <GlassButton className="compact-button" onClick={createAcceptanceFixture}>
-          <FlaskConical size={14} /> 导入验收样例
+        <GlassButton className="compact-button" onClick={() => setAdvancedOpen((value) => !value)}>
+          <Database size={14} /> {advancedOpen ? '收起高级' : '高级工具'}
         </GlassButton>
       </div>
+
+      {advancedOpen ? (
+        <div className="knowledge-advanced-actions">
+          <div>
+            <strong>高级工具</strong>
+            <span>这些能力会批量写入知识库，默认收起，避免干扰主流程。</span>
+          </div>
+          <div>
+            <GlassButton className="compact-button" onClick={syncSelectedNode} disabled={!selectedNode}>
+              <RefreshCw size={14} /> 导入选中节点
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={syncAllNodes}>
+              <Database size={14} /> 导入全画布
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={feedCanvasNodes} disabled={!nodes.length}>
+              全画布投喂
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={importTemplates}>
+              <Star size={14} /> 工作流模板
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={createAcceptanceFixture}>
+              <FlaskConical size={14} /> 验收样例
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={feedLatestAgentOutput} disabled={!latestAgentOutput && selectedFeedbackRecord?.type !== 'agent-output'}>
+              Agent 输出回流
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={feedLatestFeedback} disabled={!latestFeedback}>
+              反馈回流
+            </GlassButton>
+            <GlassButton className="compact-button" onClick={() => setActiveSection('feedback')}>
+              <ThumbsUp size={14} /> 结果反馈
+            </GlassButton>
+          </div>
+        </div>
+      ) : null}
 
       <div className={`knowledge-vector-status ${vectorStatus?.error ? 'is-error' : vectorStatus?.enabled ? 'is-ready' : ''}`}>
         <div>
@@ -773,9 +1008,14 @@ export function KnowledgeBasePanel({
 
           {activeSection === 'feed' ? (
             <div className="knowledge-module-scroll knowledge-ingestion-box">
-              <div className="knowledge-editor-row">
-                <select value={feedType} onChange={(event) => setFeedType(event.target.value as KnowledgeType)}>
-                  {ingestionTypes.map((item) => (
+              <div className="knowledge-editor-row is-three">
+                <select value={feedDomainId} onChange={(event) => setFeedDomainId(event.target.value as KnowledgeDomainId)}>
+                  {knowledgeDomainAssignOptions.map((item) => (
+                    <option key={item.value} value={item.value}>{item.label}</option>
+                  ))}
+                </select>
+                <select value={feedCategoryId} onChange={(event) => selectFeedCategory(event.target.value as KnowledgeCategoryId)}>
+                  {knowledgeCategoryOptions.map((item) => (
                     <option key={item.value} value={item.value}>{item.label}</option>
                   ))}
                 </select>
@@ -823,15 +1063,6 @@ export function KnowledgeBasePanel({
                 <GlassButton className="compact-button" onClick={feedSelectedNode} disabled={!selectedNode}>
                   从选中节点投喂
                 </GlassButton>
-                <GlassButton className="compact-button" onClick={feedCanvasNodes} disabled={!nodes.length}>
-                  从全画布投喂
-                </GlassButton>
-                <GlassButton className="compact-button" onClick={feedLatestAgentOutput} disabled={!latestAgentOutput && selectedFeedbackRecord?.type !== 'agent-output'}>
-                  从 Agent 输出投喂
-                </GlassButton>
-                <GlassButton className="compact-button" onClick={feedLatestFeedback} disabled={!latestFeedback}>
-                  从反馈投喂
-                </GlassButton>
               </div>
 
               {ingestionCandidates.length ? (
@@ -872,6 +1103,25 @@ export function KnowledgeBasePanel({
 
           {activeSection === 'editor' ? (
             <div className="knowledge-module-scroll knowledge-editor">
+              <div className="knowledge-editor-row">
+                <select value={draftDomainId} onChange={(event) => setDraftDomainId(event.target.value as KnowledgeDomainId)}>
+                  {knowledgeDomainAssignOptions.map((item) => (
+                    <option key={item.value} value={item.value}>{item.label}</option>
+                  ))}
+                </select>
+                <select
+                  value={draftCategoryId}
+                  onChange={(event) => {
+                    const nextCategoryId = event.target.value as KnowledgeCategoryId;
+                    setDraftCategoryId(nextCategoryId);
+                    setDraft((value) => ({ ...value, type: categoryOption(nextCategoryId).defaultType }));
+                  }}
+                >
+                  {knowledgeCategoryOptions.map((item) => (
+                    <option key={item.value} value={item.value}>{item.label}</option>
+                  ))}
+                </select>
+              </div>
               <div className="knowledge-editor-row">
                 <select value={draft.type} onChange={(event) => setDraft((value) => ({ ...value, type: event.target.value as KnowledgeType }))}>
                   {knowledgeTypes.filter((item) => item.value !== 'all').map((item) => (
@@ -928,11 +1178,14 @@ export function KnowledgeBasePanel({
                     <span>{typeLabel(record.type)}</span>
                     <strong>{record.title}</strong>
                     <small>
-                      {record.tags.join(', ') || '无标签'}
-                      {record.metadata?.scope ? ` / ${record.metadata.scope}` : ''}
-                      {record.metadata?.taskType ? ` / ${record.metadata.taskType}` : ''}
-                      {' / '}
-                      {new Date(record.updatedAt).toLocaleString()}
+                      {[
+                        domainLabelFromRecord(record),
+                        categoryLabelFromRecord(record),
+                        visibleUserTags(record.tags).join(', ') || '无标签',
+                        record.metadata?.scope,
+                        record.metadata?.taskType,
+                        new Date(record.updatedAt).toLocaleString(),
+                      ].filter(Boolean).join(' / ')}
                     </small>
                   </div>
                   <p className="knowledge-list-preview">{knowledgePreview(record)}</p>

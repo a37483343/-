@@ -24,7 +24,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { type ChangeEvent, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { generateImage, testImageProvider } from '../services/imageGeneration';
 import { callLLM, type GenerateImageInput, type ImageGenerationSize, type ProviderConfig } from '../services/llm';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
@@ -63,6 +63,12 @@ interface ImageResult {
   error?: string;
 }
 
+interface ReferenceImagePreview {
+  key: string;
+  name: string;
+  url: string;
+}
+
 interface VideoDraft {
   id: string;
   prompt: string;
@@ -94,10 +100,6 @@ type StudioAspectRatio = NonNullable<GenerateImageInput['aspectRatio']> | 'auto'
 
 const ratioOptions: StudioAspectRatio[] = ['1:1', '2:3', '3:4', '9:16', '16:9', '3:2', '4:3', 'auto'];
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
-const featuredImageModels = [
-  { label: 'Nano Banana Pro', value: 'nano-banana-pro' },
-  { label: 'Nano Banana 2', value: 'nano-banana-2' },
-];
 const videoModelOptions = [
   { value: 'veo-3', label: 'Veo 3（Google）' },
   { value: 'seedance-2', label: 'Seedance 2.0' },
@@ -124,6 +126,32 @@ function fileSummary(files: File[]) {
     return files[0].name;
   }
   return `${files[0].name} 等 ${files.length} 个文件`;
+}
+
+function isImageFile(file: File) {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+}
+
+function fileKey(file: File) {
+  return `${file.name}-${file.size}-${file.lastModified}`;
+}
+
+function truncateText(value: string, maxLength: number) {
+  const chars = Array.from(value);
+  return chars.length > maxLength ? `${chars.slice(0, maxLength).join('')}...` : value;
+}
+
+function fileStem(name: string) {
+  const dotIndex = name.lastIndexOf('.');
+  return dotIndex > 0 ? name.slice(0, dotIndex) : name;
+}
+
+function mentionTokenLabel(name: string) {
+  return truncateText(fileStem(name), 6);
+}
+
+function compactFileLabel(name: string) {
+  return truncateText(name, 18);
 }
 
 function createId(prefix: string) {
@@ -216,8 +244,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const updateTextProvider = useApiStore((state) => state.updateProvider);
   const setTextProviderStatus = useApiStore((state) => state.setProviderStatus);
   const folderInputRef = useRef<HTMLInputElement>(null);
-  const imageFilesRef = useRef<HTMLInputElement>(null);
   const videoFilesRef = useRef<HTMLInputElement>(null);
+  const imagePromptRef = useRef<HTMLTextAreaElement>(null);
 
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const activeTextProvider = textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0];
@@ -227,12 +255,16 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [imageRatio, setImageRatio] = useState<StudioAspectRatio>('2:3');
   const [imageCount, setImageCount] = useState('2');
   const [imageResolution, setImageResolution] = useState<ImageGenerationSize>('4K');
-  const [folderName, setFolderName] = useState('');
   const [referenceImages, setReferenceImages] = useState<File[]>([]);
+  const [referenceImagePreviews, setReferenceImagePreviews] = useState<ReferenceImagePreview[]>([]);
   const [imageResults, setImageResults] = useState<ImageResult[]>([]);
   const [selectedImageResult, setSelectedImageResult] = useState<ImageResult | undefined>();
   const [imageLoading, setImageLoading] = useState(false);
   const [showImageKey, setShowImageKey] = useState(false);
+  const [isImageDragActive, setIsImageDragActive] = useState(false);
+  const [promptMentionOpen, setPromptMentionOpen] = useState(false);
+  const [promptMentionQuery, setPromptMentionQuery] = useState('');
+  const [mentionedReferenceKeys, setMentionedReferenceKeys] = useState<string[]>([]);
 
   const [videoModel, setVideoModel] = useState('veo-3');
   const [videoPrompt, setVideoPrompt] = useState('产品缓慢旋转，柔和棚拍光，背景保持干净');
@@ -256,29 +288,121 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
   const activeMode = studioModes.find((item) => item.key === mode) ?? studioModes[0];
   const activeToolSet = useMemo(() => new Set(agentTools), [agentTools]);
+  const promptMentionMatches = useMemo(() => {
+    const query = promptMentionQuery.trim().toLocaleLowerCase();
+    if (!query) {
+      return referenceImagePreviews;
+    }
+    return referenceImagePreviews.filter((image) => image.name.toLocaleLowerCase().includes(query));
+  }, [promptMentionQuery, referenceImagePreviews]);
+  const mentionedReferenceImages = useMemo(
+    () => mentionedReferenceKeys
+      .map((key) => referenceImagePreviews.find((image) => image.key === key))
+      .filter((image): image is ReferenceImagePreview => Boolean(image)),
+    [mentionedReferenceKeys, referenceImagePreviews],
+  );
+
+  useEffect(() => {
+    document.body.classList.add('studio-mode-active');
+    return () => document.body.classList.remove('studio-mode-active');
+  }, []);
+
+  useEffect(() => {
+    const previews = referenceImages.map((file) => ({
+      key: fileKey(file),
+      name: file.name,
+      url: URL.createObjectURL(file),
+    }));
+    setReferenceImagePreviews(previews);
+    return () => {
+      previews.forEach((preview) => URL.revokeObjectURL(preview.url));
+    };
+  }, [referenceImages]);
+
+  useEffect(() => {
+    const activeKeys = new Set(referenceImagePreviews.map((image) => image.key));
+    setMentionedReferenceKeys((keys) => keys.filter((key) => activeKeys.has(key)));
+  }, [referenceImagePreviews]);
 
   function addAssistantMessage(role: AssistantMessage['role'], text: string, tone: AssistantMessage['tone'] = 'normal') {
     setAssistantMessages((messages) => [...messages, { id: createId(role), role, text, tone }].slice(-8));
   }
 
-  function updateFolder(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    setFolderName(files.length ? fileSummary(files) : '');
+  function addReferenceImages(files: File[]) {
+    const imageFiles = files.filter(isImageFile);
+    if (!imageFiles.length) {
+      pushToast({ tone: 'info', title: '未选择图片', detail: '请上传 PNG、JPG、WebP 等图片文件。' });
+      return;
+    }
+
+    const known = new Set(referenceImages.map(fileKey));
+    const nextImages = [...referenceImages];
+    imageFiles.forEach((file) => {
+      const key = fileKey(file);
+      if (!known.has(key) && nextImages.length < 10) {
+        known.add(key);
+        nextImages.push(file);
+      }
+    });
+    setReferenceImages(nextImages);
     pushToast({
-      tone: files.length ? 'success' : 'info',
-      title: files.length ? '本地文件夹已记录' : '未选择文件夹',
-      detail: files.length ? `${files.length} 个文件可作为本地素材参考` : undefined,
+      tone: 'success',
+      title: '本地图片已载入',
+      detail: `当前参考图 ${Math.min(nextImages.length, 10)}/10，可在提示词中输入 @ 引用。`,
     });
   }
 
-  function updateReferenceImages(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).filter((file) => file.type.startsWith('image/'));
-    setReferenceImages(files.slice(0, 10));
-    pushToast({
-      tone: files.length ? 'success' : 'info',
-      title: files.length ? '参考图已添加' : '未选择参考图',
-      detail: files.length ? `已载入 ${Math.min(files.length, 10)} 张参考图` : undefined,
-    });
+  function updateFolder(event: ChangeEvent<HTMLInputElement>) {
+    addReferenceImages(Array.from(event.target.files ?? []));
+    event.target.value = '';
+  }
+
+  function updateImagePromptValue(value: string) {
+    setImagePrompt(value);
+    setMentionedReferenceKeys((keys) => keys.filter((key) => {
+      const image = referenceImagePreviews.find((item) => item.key === key);
+      return image ? value.includes(`@${mentionTokenLabel(image.name)}`) : false;
+    }));
+  }
+
+  function handleReferenceDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setIsImageDragActive(false);
+    addReferenceImages(Array.from(event.dataTransfer.files ?? []));
+  }
+
+  function updatePromptMentionState(target: HTMLTextAreaElement) {
+    const beforeCursor = target.value.slice(0, target.selectionStart ?? target.value.length);
+    const match = beforeCursor.match(/@([^\s@]*)$/);
+    setPromptMentionQuery(match?.[1] ?? '');
+    setPromptMentionOpen(Boolean(referenceImages.length && match));
+  }
+
+  function insertImageMention(file: File) {
+    const target = imagePromptRef.current;
+    const mention = `@${mentionTokenLabel(file.name)} `;
+    const key = fileKey(file);
+    if (!target) {
+      setImagePrompt((value) => `${value}${value.endsWith(' ') || !value ? '' : ' '}${mention}`);
+      setMentionedReferenceKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
+      setPromptMentionOpen(false);
+      return;
+    }
+
+    const selectionStart = target.selectionStart ?? imagePrompt.length;
+    const selectionEnd = target.selectionEnd ?? selectionStart;
+    const beforeCursor = imagePrompt.slice(0, selectionStart);
+    const match = beforeCursor.match(/@([^\s@]*)$/);
+    const prefix = match ? beforeCursor.slice(0, beforeCursor.length - match[0].length) : beforeCursor;
+    const nextValue = `${prefix}${mention}${imagePrompt.slice(selectionEnd)}`;
+    const nextCursor = `${prefix}${mention}`.length;
+    setImagePrompt(nextValue);
+    setMentionedReferenceKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
+    setPromptMentionOpen(false);
+    window.setTimeout(() => {
+      target.focus();
+      target.setSelectionRange(nextCursor, nextCursor);
+    }, 0);
   }
 
   function updateVideoFrames(event: ChangeEvent<HTMLInputElement>) {
@@ -707,19 +831,68 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     if (!activeImageProvider) {
       return <p className="studio-empty-note">请先在无限画布的 API 设置节点中配置图片供应商。</p>;
     }
+    const imageModelOptions = Array.from(new Set([
+      activeImageProvider.model,
+      ...(activeImageProvider.modelList ?? []),
+    ].filter(Boolean)));
 
     return (
       <>
-        <label className="studio-field">
+        <label
+          className={`studio-field studio-local-image-field ${isImageDragActive ? 'is-dragging' : ''}`}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            setIsImageDragActive(true);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setIsImageDragActive(true);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setIsImageDragActive(false);
+            }
+          }}
+          onDrop={handleReferenceDrop}
+        >
           <span>
             <ShieldCheck size={13} />
-            绑定电脑本地文件夹
+            本地图片素材
           </span>
-          <button className="studio-folder-button" type="button" onClick={() => folderInputRef.current?.click()}>
-            <FolderOpen size={15} />
-            {folderName ? '更换文件夹' : '选择文件夹'}
-          </button>
-          {folderName ? <small className="studio-field-note">{folderName}</small> : null}
+          {referenceImagePreviews.length ? (
+            <div className="studio-reference-dock">
+              <div className="studio-reference-scroll" aria-label="已上传图片">
+                {referenceImagePreviews.map((image) => (
+                  <button className="studio-reference-thumb" key={image.key} type="button" title={image.name}>
+                    <img src={image.url} alt="" />
+                  </button>
+                ))}
+              </div>
+              <button
+                className={`studio-reference-add ${isImageDragActive ? 'is-dragging' : ''}`}
+                type="button"
+                disabled={referenceImages.length >= 10}
+                onClick={() => folderInputRef.current?.click()}
+              >
+                <Upload size={15} />
+                <span>{referenceImages.length >= 10 ? '已满' : '继续上传'}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              className={`studio-folder-button studio-folder-button--drop ${isImageDragActive ? 'is-dragging' : ''}`}
+              type="button"
+              onClick={() => folderInputRef.current?.click()}
+            >
+              <FolderOpen size={15} />
+              选择图片 / 拖拽
+            </button>
+          )}
+          <small className="studio-field-note">
+            {referenceImages.length
+              ? `已载入 ${referenceImages.length}/10 张，缩略图可滑动查看。`
+              : '支持点击选择本地图片，也可以把图片拖到这里。'}
+          </small>
         </label>
 
         <label className="studio-field">
@@ -732,14 +905,6 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               <option key={provider.id} value={provider.id}>{imageProviderLabel(provider)}</option>
             ))}
           </select>
-        </label>
-
-        <label className="studio-field">
-          <span>供应商名称</span>
-          <input
-            value={activeImageProvider.label}
-            onChange={(event) => updateImageProvider(activeImageProvider.id, { label: event.target.value })}
-          />
         </label>
 
         <label className="studio-field">
@@ -774,28 +939,14 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             <SlidersHorizontal size={13} />
             模型
           </span>
-          <input
+          <select
             value={activeImageProvider.model}
-            list="studio-image-models"
             onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
-          />
-          <datalist id="studio-image-models">
-            {activeImageProvider.modelList.map((model) => (
-              <option key={model} value={model} />
+          >
+            {imageModelOptions.map((model) => (
+              <option key={model} value={model}>{model}</option>
             ))}
-          </datalist>
-          <div className="studio-model-chips" aria-label="推荐图片模型">
-            {featuredImageModels.map((model) => (
-              <button
-                key={model.value}
-                className={activeImageProvider.model === model.value ? 'is-selected' : ''}
-                type="button"
-                onClick={() => updateImageProvider(activeImageProvider.id, { model: model.value })}
-              >
-                {model.label}
-              </button>
-            ))}
-          </div>
+          </select>
         </label>
 
         <div className={`studio-status-line studio-status-line--${activeImageProvider.status ?? 'idle'}`}>
@@ -817,7 +968,52 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             <MessageSquare size={13} />
             提示词
           </span>
-          <textarea value={imagePrompt} onChange={(event) => setImagePrompt(event.target.value)} />
+          <div className="studio-prompt-mention-shell">
+            {mentionedReferenceImages.length ? (
+              <div className="studio-mentioned-images" aria-label="已引用图片">
+                {mentionedReferenceImages.map((image) => (
+                  <span className="studio-mentioned-image" key={image.key} title={image.name}>
+                    <img src={image.url} alt="" />
+                    <span>@{compactFileLabel(image.name)}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <div className="studio-prompt-editor">
+              <textarea
+                ref={imagePromptRef}
+                value={imagePrompt}
+                placeholder={referenceImages.length ? '输入提示词，键入 @ 可引用已上传图片' : '输入提示词'}
+                onChange={(event) => {
+                  updateImagePromptValue(event.target.value);
+                  updatePromptMentionState(event.currentTarget);
+                }}
+                onKeyUp={(event) => updatePromptMentionState(event.currentTarget)}
+                onClick={(event) => updatePromptMentionState(event.currentTarget)}
+                onFocus={(event) => updatePromptMentionState(event.currentTarget)}
+                onBlur={() => window.setTimeout(() => setPromptMentionOpen(false), 140)}
+              />
+              {promptMentionOpen ? (
+                <div className="studio-mention-menu">
+                  {promptMentionMatches.length ? promptMentionMatches.map((image, index) => {
+                    const file = referenceImages.find((item) => fileKey(item) === image.key);
+                    if (!file) {
+                      return null;
+                    }
+                    return (
+                      <button key={image.key} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => insertImageMention(file)}>
+                        <img src={image.url} alt="" />
+                        <span>@{compactFileLabel(image.name)}</span>
+                        <small>参考图 {index + 1}</small>
+                      </button>
+                    );
+                  }) : (
+                    <p className="studio-mention-empty">没有匹配的图片</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </div>
         </label>
 
         <div className="studio-field">
@@ -859,15 +1055,6 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </label>
         </div>
 
-        <button className="studio-upload" type="button" onClick={() => imageFilesRef.current?.click()}>
-          <Upload size={16} />
-          参考图（{referenceImages.length}/10）
-        </button>
-        {referenceImages.length ? (
-          <div className="studio-file-list">
-            {referenceImages.slice(0, 3).map((file) => <span key={`${file.name}-${file.size}`}>{file.name}</span>)}
-          </div>
-        ) : null}
       </>
     );
   }
@@ -1201,11 +1388,10 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         ref={folderInputRef}
         className="studio-hidden-input"
         type="file"
+        accept="image/*"
         multiple
         onChange={updateFolder}
-        {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
       />
-      <input ref={imageFilesRef} className="studio-hidden-input" type="file" accept="image/*" multiple onChange={updateReferenceImages} />
       <input ref={videoFilesRef} className="studio-hidden-input" type="file" accept="image/*,video/*" multiple onChange={updateVideoFrames} />
 
       <header className="studio-topbar">

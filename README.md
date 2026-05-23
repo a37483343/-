@@ -1,6 +1,6 @@
-# 暗色 AI 节点画布
+# 牛肉丸AI画布
 
-这是一个 React + TypeScript + Vite 项目，用于在本地运行暗色节点式 AI 工作台。
+这是一个 React + TypeScript + Vite 项目，用于在本地运行牛肉丸AI画布创作工作台。
 
 固定访问地址：
 

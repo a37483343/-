@@ -79,14 +79,8 @@ const defaultEdges: WorkflowEdge[] = [
   { id: 'polish-output', from: 'polish', to: 'output' },
 ];
 
-const imageModelPresets = [
-  'gpt-image-2',
-  'gpt-image-1',
-  'gemini-3-pro-image-preview',
-  'gemini-2.5-flash-image',
-  'nano-banana-pro',
-  'nano-banana-2',
-];
+const openAIImageModels = ['gpt-image-2'];
+const geminiImageModels = ['nano-banana-pro', 'nanobanana2'];
 
 const defaultImageProviders: ImageProviderConfig[] = [
   {
@@ -96,7 +90,7 @@ const defaultImageProviders: ImageProviderConfig[] = [
     baseUrl: 'https://api.openai.com/v1',
     apiKey: '',
     model: 'gpt-image-2',
-    modelList: ['gpt-image-2', 'gpt-image-1', 'nano-banana-pro', 'nano-banana-2'],
+    modelList: openAIImageModels,
     status: 'idle',
   },
   {
@@ -105,14 +99,24 @@ const defaultImageProviders: ImageProviderConfig[] = [
     type: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     apiKey: '',
-    model: 'gemini-3-pro-image-preview',
-    modelList: ['gemini-3-pro-image-preview', 'gemini-2.5-flash-image', 'nano-banana-pro', 'nano-banana-2'],
+    model: 'nano-banana-pro',
+    modelList: geminiImageModels,
     status: 'idle',
   },
 ];
 
 const defaultImageProvider = defaultImageProviders[0];
 const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
+
+function lockedDefaultImageModels(providerId: string) {
+  if (providerId === 'openai-image') {
+    return openAIImageModels;
+  }
+  if (providerId === 'gemini-image') {
+    return geminiImageModels;
+  }
+  return undefined;
+}
 
 const defaultCanvasPrefs: CanvasPrefs = {
   reduceTransparency: false,
@@ -464,17 +468,25 @@ function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]
 
 function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   const byId = new Map((providers ?? []).map((provider) => [provider.id, provider]));
-  const normalizedDefaults = defaultImageProviders.map((provider) => ({
-    ...provider,
-    ...byId.get(provider.id),
-    modelList: Array.from(new Set([...(byId.get(provider.id)?.modelList ?? []), ...provider.modelList, ...imageModelPresets])),
-    status: byId.get(provider.id)?.status ?? provider.status ?? 'idle',
-  }));
+  const normalizedDefaults = defaultImageProviders.map((provider) => {
+    const persisted = byId.get(provider.id);
+    const lockedModels = lockedDefaultImageModels(provider.id) ?? provider.modelList;
+    const persistedModel = persisted?.model ?? provider.model;
+    const model = lockedModels.includes(persistedModel) ? persistedModel : lockedModels[0];
+
+    return {
+      ...provider,
+      ...persisted,
+      model,
+      modelList: lockedModels,
+      status: persisted?.status ?? provider.status ?? 'idle',
+    };
+  });
   const customProviders = (providers ?? [])
     .filter((provider) => !defaultImageProviderIds.has(provider.id))
     .map((provider) => ({
       ...provider,
-      modelList: Array.from(new Set([...(provider.modelList ?? []), provider.model, ...imageModelPresets])),
+      modelList: Array.from(new Set([...(provider.modelList ?? []), provider.model])),
     }));
 
   return [...normalizedDefaults, ...customProviders];
@@ -955,10 +967,16 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
               patch.baseUrl !== undefined ||
               patch.apiKey !== undefined ||
               patch.model !== undefined;
+            const lockedModels = lockedDefaultImageModels(provider.id);
+            const requestedModel = patch.model ?? provider.model;
+            const model = lockedModels
+              ? lockedModels.includes(requestedModel) ? requestedModel : lockedModels[0]
+              : requestedModel;
             return {
               ...provider,
               ...patch,
-              modelList: Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), patch.model ?? provider.model, ...imageModelPresets])),
+              model,
+              modelList: lockedModels ?? Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), model])),
               status: patch.status ?? (connectionChanged ? 'idle' : provider.status ?? 'idle'),
               error:
                 'error' in patch
