@@ -174,22 +174,10 @@ function describeFetchError(error: unknown, context: 'text' | 'image') {
   return error instanceof Error ? error.message : `Unknown ${context} request error.`;
 }
 
-function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
+function createTimeoutSignal(timeoutMs = 45000) {
   const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (externalSignal?.aborted) {
-    controller.abort();
-  } else {
-    externalSignal?.addEventListener('abort', abort, { once: true });
-  }
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      window.clearTimeout(timeoutId);
-      externalSignal?.removeEventListener('abort', abort);
-    },
-  };
+  return { signal: controller.signal, timeoutId };
 }
 
 function createGeminiImageBody(
@@ -227,7 +215,7 @@ async function postGeminiImage(
   referenceParts: Array<{ inlineData: { mimeType: string; data: string } }>,
   mode: GeminiImagePayloadMode,
 ) {
-  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 180000 : 90000);
+  const { signal, timeoutId } = createTimeoutSignal(input.imageSize === '4K' ? 180000 : 90000);
   try {
     const response = await fetch(resolveGeminiUrl(input.baseUrl, model), {
       method: 'POST',
@@ -249,7 +237,7 @@ async function postGeminiImage(
 
     return { response, payload, text };
   } finally {
-    cleanup();
+    window.clearTimeout(timeoutId);
   }
 }
 
@@ -274,10 +262,8 @@ export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
       parts: [{ text: message.content }],
     }));
 
-  let cleanupTimeout: (() => void) | undefined;
   try {
-    const { signal, cleanup } = createTimeoutSignal(input.timeoutMs, input.signal);
-    cleanupTimeout = cleanup;
+    const { signal, timeoutId } = createTimeoutSignal(input.timeoutMs);
     const response = await fetch(resolveGeminiUrl(input.baseUrl, input.model), {
       method: 'POST',
       signal,
@@ -294,8 +280,7 @@ export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
         },
       }),
     });
-    cleanupTimeout();
-    cleanupTimeout = undefined;
+    window.clearTimeout(timeoutId);
 
     const text = await response.text();
     const payload = (text ? JSON.parse(text) : {}) as GeminiPayload;
@@ -316,10 +301,9 @@ export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
       raw: payload,
     };
   } catch (error) {
-    cleanupTimeout?.();
     return {
       ok: false,
-      error: input.signal?.aborted ? '请求已取消。' : describeFetchError(error, 'text'),
+      error: describeFetchError(error, 'text'),
     };
   }
 }

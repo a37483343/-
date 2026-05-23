@@ -37,22 +37,10 @@ function extractErrorMessage(payload: unknown, fallback: string) {
   return fallback;
 }
 
-function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
+function createTimeoutSignal(timeoutMs = 45000) {
   const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (externalSignal?.aborted) {
-    controller.abort();
-  } else {
-    externalSignal?.addEventListener('abort', abort, { once: true });
-  }
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      window.clearTimeout(timeoutId);
-      externalSignal?.removeEventListener('abort', abort);
-    },
-  };
+  return { signal: controller.signal, timeoutId };
 }
 
 export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLMResult> {
@@ -68,10 +56,8 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
     return { ok: false, error: 'Model is required.' };
   }
 
-  let cleanupTimeout: (() => void) | undefined;
   try {
-    const { signal, cleanup } = createTimeoutSignal(input.timeoutMs, input.signal);
-    cleanupTimeout = cleanup;
+    const { signal, timeoutId } = createTimeoutSignal(input.timeoutMs);
     const response = await fetch(resolveChatCompletionsUrl(input.baseUrl), {
       method: 'POST',
       signal,
@@ -86,8 +72,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
         max_tokens: input.maxTokens ?? 512,
       }),
     });
-    cleanupTimeout();
-    cleanupTimeout = undefined;
+    window.clearTimeout(timeoutId);
 
     const text = await response.text();
     const payload = (text ? JSON.parse(text) : {}) as OpenAIChatCompletionPayload;
@@ -107,11 +92,10 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
       raw: payload,
     };
   } catch (error) {
-    cleanupTimeout?.();
     return {
       ok: false,
       error: error instanceof Error && error.name === 'AbortError'
-        ? (input.signal?.aborted ? '请求已取消。' : 'Request timed out. The API did not return a chat response in time.')
+        ? 'Request timed out. The API did not return a chat response in time.'
         : error instanceof Error ? error.message : 'Unknown request error.',
     };
   }
