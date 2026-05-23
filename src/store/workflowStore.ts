@@ -79,6 +79,15 @@ const defaultEdges: WorkflowEdge[] = [
   { id: 'polish-output', from: 'polish', to: 'output' },
 ];
 
+const imageModelPresets = [
+  'gpt-image-2',
+  'gpt-image-1',
+  'gemini-3-pro-image-preview',
+  'gemini-2.5-flash-image',
+  'nano-banana-pro',
+  'nano-banana-2',
+];
+
 const defaultImageProviders: ImageProviderConfig[] = [
   {
     id: 'openai-image',
@@ -87,7 +96,7 @@ const defaultImageProviders: ImageProviderConfig[] = [
     baseUrl: 'https://api.openai.com/v1',
     apiKey: '',
     model: 'gpt-image-2',
-    modelList: ['gpt-image-2'],
+    modelList: ['gpt-image-2', 'gpt-image-1', 'nano-banana-pro', 'nano-banana-2'],
     status: 'idle',
   },
   {
@@ -97,7 +106,7 @@ const defaultImageProviders: ImageProviderConfig[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     apiKey: '',
     model: 'gemini-3-pro-image-preview',
-    modelList: ['gemini-3-pro-image-preview', 'gemini-2.5-flash-image'],
+    modelList: ['gemini-3-pro-image-preview', 'gemini-2.5-flash-image', 'nano-banana-pro', 'nano-banana-2'],
     status: 'idle',
   },
 ];
@@ -458,10 +467,15 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   const normalizedDefaults = defaultImageProviders.map((provider) => ({
     ...provider,
     ...byId.get(provider.id),
-    modelList: Array.from(new Set([...(byId.get(provider.id)?.modelList ?? []), ...provider.modelList])),
+    modelList: Array.from(new Set([...(byId.get(provider.id)?.modelList ?? []), ...provider.modelList, ...imageModelPresets])),
     status: byId.get(provider.id)?.status ?? provider.status ?? 'idle',
   }));
-  const customProviders = (providers ?? []).filter((provider) => !defaultImageProviderIds.has(provider.id));
+  const customProviders = (providers ?? [])
+    .filter((provider) => !defaultImageProviderIds.has(provider.id))
+    .map((provider) => ({
+      ...provider,
+      modelList: Array.from(new Set([...(provider.modelList ?? []), provider.model, ...imageModelPresets])),
+    }));
 
   return [...normalizedDefaults, ...customProviders];
 }
@@ -944,7 +958,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
             return {
               ...provider,
               ...patch,
-              modelList: Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), patch.model ?? provider.model])),
+              modelList: Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), patch.model ?? provider.model, ...imageModelPresets])),
               status: patch.status ?? (connectionChanged ? 'idle' : provider.status ?? 'idle'),
               error:
                 'error' in patch

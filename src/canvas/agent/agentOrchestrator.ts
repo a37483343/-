@@ -1,6 +1,6 @@
 import { buildAgentContext } from '../../knowledge-base/agentContextBuilder';
 import type { AgentContextSource } from '../../knowledge-base/types';
-import { upsertKnowledge } from '../../knowledge-base/knowledgeStore';
+import { listKnowledge, upsertKnowledge } from '../../knowledge-base/knowledgeStore';
 import { prepareProjectKnowledgeVectorSearch, type KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
 import { callLLM, type ProviderConfig } from '../../services/llm';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult, RunLogKnowledgeSource } from '../../types';
@@ -72,6 +72,19 @@ export async function runCanvasAgent({
 }: CanvasAgentRunInput): Promise<CanvasRunResult> {
   const userInput = node.prompt?.trim() ?? '';
   if (!userInput) {
+    const startedAt = new Date().toISOString();
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName: provider.profileName,
+      model: requestedModel || provider.model,
+      status: 'failed',
+      message: 'Agent preflight failed',
+      startedAt,
+      endedAt: startedAt,
+      durationMs: 0,
+      error: 'Please enter an Agent task in the node prompt.',
+    });
     return { ok: false, error: 'Please enter an Agent task in the node prompt.' };
   }
 
@@ -81,6 +94,7 @@ export async function runCanvasAgent({
 
   const tools = createCanvasAgentToolRegistry(node, context);
   const intent = routeAgentIntent(node.title, userInput, tools.descriptors);
+  const projectKnowledgeCount = listKnowledge(context.projectId).length;
   const vectorIndex = await prepareProjectKnowledgeVectorSearch(context.projectId, provider);
   const agentContext = await buildAgentContext({
     projectId: context.projectId,
@@ -99,7 +113,7 @@ export async function runCanvasAgent({
     providerName: provider.profileName,
     model,
     status: 'started',
-    message: `Plan: Agent task "${node.title}" (${intent.taskType}) will use ${agentContext.sources.length} knowledge source(s), ${agentContext.budget.totalTokens}/${agentContext.budget.inputBudgetTokens} input tokens. ${describeKnowledgeSearch(vectorIndex, agentContext.sources)}`,
+    message: `Plan: Agent task "${node.title}" (${intent.taskType}) will use ${agentContext.sources.length} knowledge source(s), ${agentContext.budget.totalTokens}/${agentContext.budget.inputBudgetTokens} input tokens. Project knowledge: ${projectKnowledgeCount} record(s). ${projectKnowledgeCount ? '' : 'No uploaded knowledge yet; using canvas context only. '}${describeKnowledgeSearch(vectorIndex, agentContext.sources)}`,
     startedAt,
     knowledgeSources: toRunLogKnowledgeSources(agentContext.sources),
     contextUsage: {
@@ -124,7 +138,7 @@ export async function runCanvasAgent({
     apiKey: provider.apiKey,
     model,
     messages: [
-      { role: 'system', content: 'You are a canvas Agent. Use the provided knowledge-base context and return a practical result for the current canvas task. Structure the answer with Plan, Action, Observation, and Result sections. If you recommend canvas edits, describe them explicitly; the app will only apply edits through controlled local tools.' },
+      { role: 'system', content: 'You are a canvas Agent. Use the provided knowledge-base context and return a practical result for the current canvas task. Structure the answer with Plan, Action, Observation, and Result sections. When you use knowledge-base material, cite the source titles from the context. If you recommend canvas edits, describe them explicitly; the app will only apply edits through controlled local tools.' },
       { role: 'user', content: agentContext.contextText },
     ],
     temperature: 0.35,

@@ -1,23 +1,51 @@
 import { ArrowRight, BriefcaseBusiness, Clock3, FolderOpen, House, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { GenerationStudio, type StudioMode } from './components/GenerationStudio';
+import { ModeLanding, type ModeKey } from './components/ModeLanding';
 import { ToastViewport } from './components/ToastViewport';
 import { WorkflowCanvas } from './components/WorkflowCanvas';
 import { useToastStore } from './store/toastStore';
 import { useWorkflowStore } from './store/workflowStore';
 import type { Project } from './types';
 import {
-  type AppView,
   createProject,
   deleteProjectData,
   ensureProjectMigration,
   getProject,
   readCurrentProjectId,
-  readCurrentView,
   readProjects,
   removeProject,
   writeCurrentProjectId,
   writeCurrentView,
 } from './utils/projectStorage';
+import { readStorage, writeStorage } from './utils/storage';
+
+type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
+const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
+
+function isAppScreen(value: unknown): value is AppScreen {
+  return value === 'home' ||
+    value === 'projects' ||
+    value === 'canvas' ||
+    value === 'image' ||
+    value === 'video' ||
+    value === 'agent';
+}
+
+function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
+  const screen = readStorage<unknown>(CURRENT_SCREEN_KEY, 'home');
+  if (!isAppScreen(screen)) {
+    return 'home';
+  }
+  if (screen === 'canvas' && !hasCurrentProject) {
+    return 'projects';
+  }
+  return screen;
+}
+
+function writeCurrentScreen(screen: AppScreen) {
+  writeStorage(CURRENT_SCREEN_KEY, screen);
+}
 
 function formatProjectTime(timestamp: number) {
   return new Date(timestamp).toLocaleString('zh-CN', {
@@ -33,7 +61,6 @@ function getInitialAppState() {
   const projects = ensureProjectMigration();
   const currentProjectId = readCurrentProjectId();
   const hasCurrentProject = Boolean(currentProjectId && projects.some((project) => project.id === currentProjectId));
-  const view: AppView = readCurrentView() === 'canvas' && hasCurrentProject ? 'canvas' : 'projects';
 
   if (!hasCurrentProject) {
     writeCurrentProjectId(undefined);
@@ -43,7 +70,7 @@ function getInitialAppState() {
   return {
     projects,
     currentProjectId: hasCurrentProject ? currentProjectId : undefined,
-    view,
+    screen: readCurrentScreen(hasCurrentProject),
   };
 }
 
@@ -84,6 +111,7 @@ function ProjectCard({ project, selected, onEnter, onDelete }: ProjectCardProps)
 interface ProjectWorkspaceProps {
   projects: Project[];
   currentProjectId?: string;
+  onBackHome: () => void;
   onCreateProject: () => void;
   onEnterProject: (projectId: string) => void;
   onReturnCurrent: () => void;
@@ -93,6 +121,7 @@ interface ProjectWorkspaceProps {
 function ProjectWorkspace({
   projects,
   currentProjectId,
+  onBackHome,
   onCreateProject,
   onEnterProject,
   onReturnCurrent,
@@ -112,6 +141,10 @@ function ProjectWorkspace({
             <p>每个项目都有独立画布、历史记录和节点状态</p>
           </div>
           <div className="project-workspace-actions">
+            <button className="ghost-button" type="button" onClick={onBackHome}>
+              <House size={16} />
+              功能首页
+            </button>
             <button className="ghost-button" type="button" onClick={onReturnCurrent}>
               <FolderOpen size={16} />
               返回当前画布
@@ -169,6 +202,7 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
     loadProject(projectId);
     writeCurrentProjectId(projectId);
     writeCurrentView('canvas');
+    writeCurrentScreen('canvas');
   }, [loadProject, projectId]);
 
   return (
@@ -190,11 +224,58 @@ export default function App() {
   const [appState, setAppState] = useState(getInitialAppState);
   const pushToast = useToastStore((state) => state.pushToast);
 
+  const currentProjectName = useMemo(
+    () => appState.projects.find((project) => project.id === appState.currentProjectId)?.name,
+    [appState.currentProjectId, appState.projects],
+  );
+
   function refreshProjects() {
     setAppState((state) => ({
       ...state,
       projects: readProjects(),
       currentProjectId: readCurrentProjectId(),
+    }));
+  }
+
+  function openHome() {
+    writeCurrentScreen('home');
+    setAppState((state) => ({
+      ...state,
+      projects: readProjects(),
+      currentProjectId: readCurrentProjectId(),
+      screen: 'home',
+    }));
+  }
+
+  function openProjectWorkspace() {
+    writeCurrentView('projects');
+    writeCurrentScreen('projects');
+    setAppState((state) => ({
+      ...state,
+      projects: readProjects(),
+      currentProjectId: readCurrentProjectId(),
+      screen: 'projects',
+    }));
+  }
+
+  function openMode(mode: ModeKey) {
+    if (mode === 'canvas') {
+      openProjectWorkspace();
+      return;
+    }
+
+    writeCurrentScreen(mode);
+    setAppState((state) => ({
+      ...state,
+      screen: mode,
+    }));
+  }
+
+  function switchStudioMode(mode: StudioMode) {
+    writeCurrentScreen(mode);
+    setAppState((state) => ({
+      ...state,
+      screen: mode,
     }));
   }
 
@@ -207,9 +288,10 @@ export default function App() {
 
     writeCurrentProjectId(projectId);
     writeCurrentView('canvas');
+    writeCurrentScreen('canvas');
     setAppState((state) => ({
       ...state,
-      view: 'canvas',
+      screen: 'canvas',
       currentProjectId: projectId,
     }));
   }
@@ -220,9 +302,10 @@ export default function App() {
     setAppState({
       projects: readProjects(),
       currentProjectId: project.id,
-      view: 'canvas',
+      screen: 'canvas',
     });
     writeCurrentView('canvas');
+    writeCurrentScreen('canvas');
   }
 
   function returnToCurrentCanvas() {
@@ -255,35 +338,49 @@ export default function App() {
       useWorkflowStore.getState().clearProject();
     }
 
+    writeCurrentScreen('projects');
     setAppState({
       projects: readProjects(),
       currentProjectId: deletingCurrent ? undefined : readCurrentProjectId(),
-      view: deletingCurrent ? 'projects' : appState.view,
+      screen: 'projects',
     });
-    pushToast({ tone: 'success', title: '项目已删除' });
+    pushToast({ tone: 'success', title: '项目已删除', detail: project.name });
   }
 
-  function backToProjects() {
-    writeCurrentView('projects');
-    setAppState((state) => ({
-      ...state,
-      view: 'projects',
-      projects: readProjects(),
-    }));
+  if (appState.screen === 'image' || appState.screen === 'video' || appState.screen === 'agent') {
+    return (
+      <GenerationStudio
+        mode={appState.screen}
+        onBackHome={openHome}
+        onModeChange={switchStudioMode}
+        onOpenCanvas={openProjectWorkspace}
+      />
+    );
   }
 
-  if (appState.view === 'canvas' && appState.currentProjectId) {
-    return <CanvasPage projectId={appState.currentProjectId} onBackToProjects={backToProjects} />;
+  if (appState.screen === 'projects') {
+    return (
+      <ProjectWorkspace
+        projects={appState.projects}
+        currentProjectId={appState.currentProjectId}
+        onBackHome={openHome}
+        onCreateProject={createAndEnterProject}
+        onEnterProject={enterProject}
+        onReturnCurrent={returnToCurrentCanvas}
+        onDeleteProject={deleteProject}
+      />
+    );
+  }
+
+  if (appState.screen === 'canvas' && appState.currentProjectId) {
+    return <CanvasPage projectId={appState.currentProjectId} onBackToProjects={openProjectWorkspace} />;
   }
 
   return (
-    <ProjectWorkspace
-      projects={appState.projects}
-      currentProjectId={appState.currentProjectId}
-      onCreateProject={createAndEnterProject}
-      onEnterProject={enterProject}
-      onReturnCurrent={returnToCurrentCanvas}
-      onDeleteProject={(projectId) => void deleteProject(projectId)}
+    <ModeLanding
+      currentProjectName={currentProjectName}
+      projectCount={appState.projects.length}
+      onOpenMode={openMode}
     />
   );
 }

@@ -396,6 +396,7 @@ export function KnowledgeBasePanel({
     try {
       const status = await prepareProjectKnowledgeVectorSearch(projectId, activeProvider);
       setVectorStatus(status);
+      window.dispatchEvent(new CustomEvent('knowledge-vector-index:changed', { detail: { projectId, status } }));
       return status;
     } finally {
       setVectorLoading(false);

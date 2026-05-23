@@ -8,6 +8,7 @@
   BellRing,
   BookOpen,
   Bot,
+  CheckCircle2,
   Clipboard,
   Database,
   Download,
@@ -53,7 +54,13 @@ import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import { testImageProvider } from '../services/imageGeneration';
 import { callLLM, embedTexts } from '../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
-import { getEmbeddingProviderIssue, resolveEmbeddingModel } from '../knowledge-base/knowledgeVectorSearch';
+import { listKnowledge } from '../knowledge-base/knowledgeStore';
+import {
+  getEmbeddingProviderIssue,
+  readProjectKnowledgeVectorIndexStatus,
+  resolveEmbeddingModel,
+  type KnowledgeVectorIndexStatus,
+} from '../knowledge-base/knowledgeVectorSearch';
 import { createAcceptanceCanvasFixture } from '../knowledge-base/acceptanceFixture';
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../knowledge-base/workflowTemplates';
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
@@ -111,12 +118,19 @@ const MINIMAP_MIN_HEIGHT = 2200;
 const MINIMAP_PADDING = 420;
 const SNAP_THRESHOLD_SCREEN = 8;
 const SNAP_GRID_SIZE = 32;
-const SOURCE_HANDLE_OFFSET = 34;
+const SOURCE_HANDLE_OFFSET = 0;
 const TARGET_INPUT_OFFSET = 0;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
+const AGENT_KNOWLEDGE_TEST_PROMPT = [
+  '请基于当前项目知识库完成一次 Agent 连通性检查：',
+  '1. 总结你检索到的关键资料。',
+  '2. 列出命中的知识标题或来源。',
+  '3. 给出下一步可执行建议。',
+  '如果没有命中知识库，请明确说明缺少哪些资料。',
+].join('\n');
 type CanvasThemeMode = 'dark' | 'light';
 
 const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
@@ -691,6 +705,11 @@ function sizeForDisplayAspectRatio(ratio?: string) {
   };
 }
 
+function numericAspectRatio(ratio?: string) {
+  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
+  return width / height;
+}
+
 function assetAspectRatio(asset?: Pick<ImageAssetRecord, 'width' | 'height'>) {
   const width = Number(asset?.width);
   const height = Number(asset?.height);
@@ -723,18 +742,40 @@ function stopNodeInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; width: number; height: number } {
+  if (isModelCallNode(node) && node.generationConfig?.mode === 'image') {
+    const displaySize = sizeForDisplayAspectRatio(node.generationConfig.aspectRatio);
+    const width = Math.min(node.size.width, displaySize.width);
+    const height = Math.round(width / numericAspectRatio(node.generationConfig.aspectRatio));
+    return {
+      x: node.position.x + Math.round((node.size.width - width) / 2),
+      y: node.position.y,
+      width,
+      height,
+    };
+  }
+
+  return {
+    x: node.position.x,
+    y: node.position.y,
+    width: node.size.width,
+    height: node.size.height,
+  };
+}
+
 function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle): CanvasPoint {
-  const centerY = node.position.y + node.size.height / 2;
+  const frame = nodeConnectionFrame(node);
+  const centerY = frame.y + frame.height / 2;
   if (handle === 'input') {
-    return { x: node.position.x - TARGET_INPUT_OFFSET, y: centerY };
+    return { x: frame.x - TARGET_INPUT_OFFSET, y: centerY };
   }
   if (handle === 'left') {
-    return { x: node.position.x - SOURCE_HANDLE_OFFSET, y: centerY };
+    return { x: frame.x - SOURCE_HANDLE_OFFSET, y: centerY };
   }
   if (handle === 'right') {
-    return { x: node.position.x + node.size.width + SOURCE_HANDLE_OFFSET, y: centerY };
+    return { x: frame.x + frame.width + SOURCE_HANDLE_OFFSET, y: centerY };
   }
-  return { x: node.position.x + node.size.width, y: centerY };
+  return { x: frame.x + frame.width, y: centerY };
 }
 
 function edgePath(from: CanvasPoint, to: CanvasPoint) {
@@ -1454,6 +1495,12 @@ function ImagePreviewModal({
   onClose: () => void;
   onDownload: (assetId: string, title: string) => void;
 }) {
+  const [previewZoom, setPreviewZoom] = useState(1);
+
+  useEffect(() => {
+    setPreviewZoom(1);
+  }, [image.assetId]);
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -1464,6 +1511,13 @@ function ImagePreviewModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+
+  function zoomPreview(event: WheelEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const nextZoom = previewZoom * Math.exp(-normalizeWheelDelta(event) * 0.0018);
+    setPreviewZoom(Number(clamp(nextZoom, 0.5, 4).toFixed(3)));
+  }
 
   return (
     <div
@@ -1480,6 +1534,11 @@ function ImagePreviewModal({
     >
       <div className="image-preview-modal__panel" onPointerDown={(event) => event.stopPropagation()}>
         <div className="image-preview-modal__actions">
+          <span className="image-preview-modal__zoom-status">{Math.round(previewZoom * 100)}%</span>
+          <button type="button" title="重置缩放" onClick={() => setPreviewZoom(1)}>
+            <RulerDimensionLine size={15} />
+            重置
+          </button>
           <button type="button" title="下载图片" onClick={() => onDownload(image.assetId, image.title)}>
             <Download size={15} />
             下载
@@ -1489,8 +1548,16 @@ function ImagePreviewModal({
             关闭
           </button>
         </div>
-        <div className="image-preview-modal__image">
-          <CanvasAssetPreview assetId={image.assetId} alt={image.title} />
+        <div
+          className={`image-preview-modal__image ${previewZoom !== 1 ? 'is-zoomed' : ''}`}
+          onWheel={zoomPreview}
+        >
+          <div
+            className="image-preview-modal__zoom-layer"
+            style={{ '--image-preview-zoom': previewZoom } as CSSProperties}
+          >
+            <CanvasAssetPreview assetId={image.assetId} alt={image.title} />
+          </div>
         </div>
       </div>
     </div>
@@ -2280,6 +2347,8 @@ interface CanvasNodeProps {
   node: CanvasNodeData;
   textProviders: ReturnType<typeof useApiStore.getState>['providers'];
   imageProviders: ImageProviderConfig[];
+  knowledgeRecordCount: number;
+  knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   selected: boolean;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
   onSelect: (id: string, additive: boolean) => void;
@@ -2295,10 +2364,36 @@ interface CanvasNodeProps {
   referenceAssetIds?: string[];
 }
 
+interface AgentReadinessItem {
+  label: string;
+  detail: string;
+  status: 'ready' | 'warning' | 'blocked';
+}
+
+function statusLabel(status: AgentReadinessItem['status']) {
+  if (status === 'ready') {
+    return '可用';
+  }
+  if (status === 'warning') {
+    return '提示';
+  }
+  return '需处理';
+}
+
+function sameKnowledgeVectorStatus(left?: KnowledgeVectorIndexStatus, right?: KnowledgeVectorIndexStatus) {
+  return left?.enabled === right?.enabled &&
+    left?.indexedRecords === right?.indexedRecords &&
+    left?.indexedChunks === right?.indexedChunks &&
+    left?.model === right?.model &&
+    left?.error === right?.error;
+}
+
 function CanvasNode({
   node,
   textProviders,
   imageProviders,
+  knowledgeRecordCount,
+  knowledgeVectorStatus,
   selected,
   onPointerDown,
   onSelect,
@@ -2350,6 +2445,9 @@ function CanvasNode({
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
   const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
   const selectedAspectRatioIcon = aspectRatioIconMeta(selectedAspectRatio);
+  const mediaShellStyle = isGenerator && config?.mode === 'image'
+    ? ({ width: `min(100%, ${sizeForDisplayAspectRatio(selectedAspectRatio).width}px)`, marginInline: 'auto' } as CSSProperties)
+    : undefined;
   const creditEstimate = config ? estimateImageCredits(config) : 0;
   const showImageSizeSelect = config?.mode === 'image' && selectedProvider?.type === 'gemini';
   const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
@@ -2398,6 +2496,42 @@ function CanvasNode({
       node.prompt?.trim() &&
       !isNodeRunning(node.status),
   );
+  const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
+  const agentReadinessItems: AgentReadinessItem[] = [
+    {
+      label: '文本模型',
+      status: selectedTextProvider?.baseUrl.trim() && selectedTextProvider?.apiKey.trim() && (selectedTextModel.trim() || selectedTextProvider.model.trim())
+        ? 'ready'
+        : 'blocked',
+      detail: selectedTextProvider?.baseUrl.trim() && selectedTextProvider?.apiKey.trim()
+        ? `${selectedTextProvider.profileName} / ${selectedTextModel || selectedTextProvider.model || '未选择模型'}`
+        : '请先在 API 设置中填写 Base URL 和 API Key。',
+    },
+    {
+      label: 'Agent 任务',
+      status: node.prompt?.trim() ? 'ready' : 'blocked',
+      detail: node.prompt?.trim() ? '已填写任务，可运行。' : '请填写任务，或使用下方测试任务。',
+    },
+    {
+      label: '知识库',
+      status: knowledgeRecordCount > 0 ? 'ready' : 'warning',
+      detail: knowledgeRecordCount > 0
+        ? `${knowledgeRecordCount} 条项目知识可参与检索。`
+        : '还没有上传资料，Agent 会主要依赖当前画布上下文。',
+    },
+    {
+      label: '检索模式',
+      status: knowledgeVectorStatus?.enabled ? 'ready' : 'warning',
+      detail: knowledgeVectorStatus?.enabled
+        ? `向量索引 ${knowledgeVectorStatus.indexedChunks} 个分块${knowledgeVectorStatus.model ? ` / ${knowledgeVectorStatus.model}` : ''}`
+        : agentEmbeddingIssue
+          ? `向量不可用，将回退关键词检索：${agentEmbeddingIssue}`
+          : knowledgeVectorStatus?.error
+            ? `向量索引不可用，将回退关键词检索：${knowledgeVectorStatus.error}`
+            : '尚未建立向量索引，将回退关键词检索。',
+    },
+  ];
+  const agentRunIssue = agentReadinessItems.find((item) => item.status === 'blocked')?.detail;
   const className = [
     'free-node',
     'canvas-node',
@@ -2558,6 +2692,31 @@ function CanvasNode({
     onGenerate(node);
   }
 
+  function applyAgentKnowledgeTestPrompt() {
+    onPatch(node.id, {
+      prompt: AGENT_KNOWLEDGE_TEST_PROMPT,
+      generationConfig: {
+        ...textConfig,
+        mode: 'agent',
+        providerId: selectedTextProvider?.id ?? textConfig.providerId,
+        model: selectedTextModel || selectedTextProvider?.model || textConfig.model,
+      },
+    });
+  }
+
+  function handleAgentRunClick() {
+    if (isNodeRunning(node.status)) {
+      return;
+    }
+    if (!canRunAgent) {
+      const error = agentRunIssue ?? 'Agent 暂不能运行，请先补齐运行检查中的必需项。';
+      onPatch(node.id, { status: 'error', error });
+      pushToast({ tone: 'error', title: '暂不能运行 Agent', detail: error });
+      return;
+    }
+    onGenerate(node);
+  }
+
   function syncImagePreviewAspectRatio(ratio: number) {
     if (!isImagePreview || node.displayAspectRatio) {
       return;
@@ -2613,7 +2772,7 @@ function CanvasNode({
         ) : null}
       </div>
 
-      <div className="node-media-shell">
+      <div className="node-media-shell" style={mediaShellStyle}>
         <NodePreviewStage
           node={node}
           meta={meta}
@@ -2801,6 +2960,31 @@ function CanvasNode({
                       </select>
                       <span>{DEFAULT_WORKFLOW_TEMPLATES.find((template) => template.id === selectedAgentTemplateId)?.description}</span>
                     </div>
+                    <div className="agent-readiness-panel">
+                      <div className="agent-readiness-header">
+                        <span>
+                          <Bot size={13} />
+                          Agent 运行检查
+                        </span>
+                        <button
+                          type="button"
+                          onPointerDown={stopNodeInput}
+                          onClick={applyAgentKnowledgeTestPrompt}
+                        >
+                          <BookOpen size={13} /> 填入知识库测试任务
+                        </button>
+                      </div>
+                      <div className="agent-readiness-list">
+                        {agentReadinessItems.map((item) => (
+                          <div className={`agent-readiness-item is-${item.status}`} key={item.label}>
+                            <CheckCircle2 size={13} />
+                            <strong>{item.label}</strong>
+                            <span>{statusLabel(item.status)}</span>
+                            <small>{item.detail}</small>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                     <div className="inline-text-toolbar">
                       <span className="inline-text-mode">
                         <Bot size={13} />
@@ -2814,12 +2998,13 @@ function CanvasNode({
                         className="inline-text-model-picker"
                       />
                       <button
-                        className="inline-text-submit"
+                        className={`inline-text-submit ${!canRunAgent ? 'is-unavailable' : ''}`}
                         type="button"
-                        disabled={!canRunAgent}
-                        title={canRunAgent ? '检索知识库并执行 Agent 任务' : '请先填写 Agent 任务、API Key、Base URL 和模型'}
+                        disabled={isNodeRunning(node.status)}
+                        aria-disabled={!canRunAgent}
+                        title={canRunAgent ? '检索知识库并执行 Agent 任务' : agentRunIssue ?? '请先填写 Agent 任务、API Key、Base URL 和模型'}
                         onPointerDown={stopNodeInput}
-                        onClick={() => onGenerate(node)}
+                        onClick={handleAgentRunClick}
                       >
                         {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
                       </button>
@@ -2873,6 +3058,8 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
   return previous.node === next.node &&
     previous.textProviders === next.textProviders &&
     previous.imageProviders === next.imageProviders &&
+    previous.knowledgeRecordCount === next.knowledgeRecordCount &&
+    sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
     previous.selected === next.selected &&
     previous.onPointerDown === next.onPointerDown &&
     previous.onSelect === next.onSelect &&
@@ -2919,6 +3106,8 @@ export function WorkflowCanvas() {
   const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
     readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'light') === 'dark' ? 'dark' : 'light'
   ));
+  const [knowledgeVersion, setKnowledgeVersion] = useState(0);
+  const [knowledgeVectorStatus, setKnowledgeVectorStatus] = useState<KnowledgeVectorIndexStatus>();
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
@@ -3004,6 +3193,10 @@ export function WorkflowCanvas() {
     () => textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0],
     [activeTextProviderId, textProviders],
   );
+  const knowledgeRecordCount = useMemo(
+    () => listKnowledge(currentProjectId).length,
+    [currentProjectId, knowledgeVersion],
+  );
 
   function setKnowledgePanelOpen(next: SetStateAction<boolean>) {
     setKnowledgePanelOpenState((current) => {
@@ -3080,6 +3273,42 @@ export function WorkflowCanvas() {
     setSeenAnnouncementVersion(seenVersion);
     setAnnouncementOpen(seenVersion !== nextAnnouncement.version);
   }), []);
+
+  useEffect(() => {
+    function refreshKnowledgeStatus() {
+      setKnowledgeVersion((value) => value + 1);
+    }
+    window.addEventListener('knowledge-base:changed', refreshKnowledgeStatus);
+    window.addEventListener('knowledge-vector-index:changed', refreshKnowledgeStatus);
+    return () => {
+      window.removeEventListener('knowledge-base:changed', refreshKnowledgeStatus);
+      window.removeEventListener('knowledge-vector-index:changed', refreshKnowledgeStatus);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void readProjectKnowledgeVectorIndexStatus(currentProjectId)
+      .then((status) => {
+        if (active) {
+          setKnowledgeVectorStatus(status);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setKnowledgeVectorStatus({
+            enabled: false,
+            indexedRecords: 0,
+            indexedChunks: 0,
+            reindexedRecords: 0,
+            error: error instanceof Error ? error.message : 'Unable to read vector index status.',
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentProjectId, knowledgeVersion]);
 
   useEffect(() => {
     document.documentElement.dataset.canvasTheme = themeMode;
@@ -4430,6 +4659,8 @@ export function WorkflowCanvas() {
                 node={node}
                 textProviders={textProviders}
                 imageProviders={imageProviders}
+                knowledgeRecordCount={knowledgeRecordCount}
+                knowledgeVectorStatus={knowledgeVectorStatus}
                 selected={selectedCanvasNodeIds.includes(node.id)}
                 isConnectTarget={false}
                 inputSummary={isModelCallNode(node) ? inputSummaryByNodeId.get(node.id) : undefined}

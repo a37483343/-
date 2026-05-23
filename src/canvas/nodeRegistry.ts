@@ -497,15 +497,43 @@ async function runAgent(node: CanvasNodeData, context: CanvasRunContext): Promis
   const provider = config?.providerId
     ? context.textProviders.find((item) => item.id === config.providerId) ?? context.textProviders[0]
     : context.textProviders[0];
+  const model = config?.model || provider?.model || '';
+  const startedAt = new Date().toISOString();
 
-  if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
-    return { ok: false, error: 'Please configure text model Base URL and API Key before running Agent.' };
+  function failAgentPreflight(error: string): CanvasRunResult {
+    const endedAt = new Date().toISOString();
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName: provider?.profileName ?? 'Text Provider',
+      model: model || 'not configured',
+      status: 'failed',
+      message: 'Agent preflight failed',
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      error,
+    });
+    return { ok: false, error };
+  }
+
+  if (!provider) {
+    return failAgentPreflight('Please add a text model provider before running Agent.');
+  }
+  if (!provider.baseUrl.trim()) {
+    return failAgentPreflight('Please configure text model Base URL before running Agent.');
+  }
+  if (!provider.apiKey.trim()) {
+    return failAgentPreflight('Please configure text model API Key before running Agent.');
+  }
+  if (!model.trim()) {
+    return failAgentPreflight('Please choose a text model before running Agent.');
   }
 
   return runCanvasAgent({
     node,
     context,
     provider,
-    model: config?.model || provider.model,
+    model,
   });
 }
