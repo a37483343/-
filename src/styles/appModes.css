@@ -467,6 +467,134 @@ body.studio-mode-active::before {
   background: #202624;
 }
 
+.studio-field select option:disabled,
+.studio-assistant select option:disabled {
+  color: rgba(247, 255, 249, 0.34);
+  background: #141917;
+}
+
+.studio-inline-select {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.studio-inline-select.is-open {
+  z-index: 12;
+}
+
+.studio-inline-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid rgba(232, 255, 241, 0.14);
+  border-radius: 10px;
+  padding: 0 10px 0 12px;
+  color: rgba(247, 255, 249, 0.94);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.072), rgba(255, 255, 255, 0.045)),
+    rgba(255, 255, 255, 0.055);
+  font: inherit;
+  font-weight: 850;
+  line-height: 1;
+  outline: none;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease;
+}
+
+.studio-inline-select-trigger span,
+.studio-inline-select-option span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-inline-select-trigger svg {
+  flex: 0 0 auto;
+  color: rgba(203, 255, 36, 0.82);
+  transition: transform 160ms ease;
+}
+
+.studio-inline-select-trigger:hover,
+.studio-inline-select-trigger:focus-visible,
+.studio-inline-select.is-open .studio-inline-select-trigger {
+  border-color: rgba(203, 255, 36, 0.72);
+  background:
+    linear-gradient(180deg, rgba(203, 255, 36, 0.12), rgba(203, 255, 36, 0.065)),
+    rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 3px rgba(203, 255, 36, 0.09);
+}
+
+.studio-inline-select.is-open .studio-inline-select-trigger svg {
+  transform: rotate(180deg);
+}
+
+.studio-inline-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 188px;
+  overflow-y: auto;
+  border: 1px solid rgba(203, 255, 36, 0.24);
+  border-radius: 10px;
+  padding: 6px;
+  background:
+    linear-gradient(180deg, rgba(38, 46, 42, 0.98), rgba(18, 24, 21, 0.98)),
+    #151b18;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.studio-inline-select-menu[data-side='top'] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.studio-inline-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0 8px;
+  color: rgba(230, 244, 235, 0.78);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 850;
+  text-align: left;
+  outline: none;
+  cursor: pointer;
+}
+
+.studio-inline-select-option svg {
+  flex: 0 0 auto;
+  color: #cbff24;
+}
+
+.studio-inline-select-option:hover,
+.studio-inline-select-option:focus-visible,
+.studio-inline-select-option.is-selected {
+  color: #f7fff9;
+  border-color: rgba(203, 255, 36, 0.36);
+  background: rgba(203, 255, 36, 0.1);
+}
+
 .studio-field textarea {
   min-height: 104px;
   padding: 12px;
@@ -771,7 +899,6 @@ body.studio-mode-active::before {
 .choice-grid button {
   display: grid;
   min-height: 56px;
-  place-items: center;
   border: 1px solid rgba(232, 255, 241, 0.1);
   border-radius: 10px;
   color: rgba(230, 244, 235, 0.78);
@@ -783,12 +910,91 @@ body.studio-mode-active::before {
     color 160ms ease;
 }
 
+.ratio-grid button {
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 9px 6px 8px;
+}
+
+.choice-grid button {
+  place-items: center;
+}
+
 .ratio-grid i {
+  position: relative;
   display: block;
-  width: 15px;
-  height: 22px;
-  border-radius: 3px;
-  background: rgba(230, 244, 235, 0.64);
+  box-sizing: border-box;
+  width: var(--ratio-icon-width, 15px);
+  height: var(--ratio-icon-height, 22px);
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  color: rgba(230, 244, 235, 0.58);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.2), transparent 45%),
+    rgba(255, 255, 255, 0.03);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 5px 14px rgba(0, 0, 0, 0.18);
+  font-style: normal;
+  pointer-events: none;
+  transition:
+    color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.ratio-grid i::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.22;
+}
+
+.ratio-grid i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  right: 3px;
+  height: 1px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.38;
+}
+
+.ratio-grid__icon--auto {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ratio-grid__icon--auto::before,
+.ratio-grid__icon--auto::after {
+  inset: auto;
+  width: 68%;
+  height: 72%;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 48%),
+    rgba(255, 255, 255, 0.03);
+  opacity: 1;
+}
+
+.ratio-grid__icon--auto::before {
+  left: 0;
+  bottom: 0;
+  opacity: 0.42;
+}
+
+.ratio-grid__icon--auto::after {
+  top: 0;
+  right: 0;
 }
 
 .ratio-grid button.is-selected,
@@ -801,7 +1007,30 @@ body.studio-mode-active::before {
 }
 
 .ratio-grid button.is-selected i {
-  background: #cbff24;
+  color: #d7ff35;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 44%),
+    rgba(203, 255, 36, 0.11);
+  box-shadow:
+    0 0 0 1px rgba(203, 255, 36, 0.18),
+    0 0 16px rgba(203, 255, 36, 0.26),
+    inset 0 0 12px rgba(203, 255, 36, 0.1);
+  transform: translateY(-1px);
+}
+
+.ratio-grid button.is-selected .ratio-grid__icon--auto {
+  background: transparent;
+  box-shadow: none;
+}
+
+.ratio-grid button.is-selected .ratio-grid__icon--auto::before,
+.ratio-grid button.is-selected .ratio-grid__icon--auto::after {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.3), transparent 48%),
+    rgba(203, 255, 36, 0.1);
+  box-shadow:
+    0 0 12px rgba(203, 255, 36, 0.2),
+    inset 0 0 10px rgba(203, 255, 36, 0.08);
 }
 
 .studio-two-col {
@@ -861,31 +1090,35 @@ body.studio-mode-active::before {
 
 .studio-output-strip {
   position: absolute;
-  right: 26px;
-  left: 26px;
-  top: 78px;
-  bottom: 26px;
+  right: 24px;
+  left: 24px;
+  top: 64px;
+  bottom: 22px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 18px;
-  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  grid-auto-rows: max-content;
+  gap: 16px;
+  align-content: start;
+  align-items: start;
   overflow-y: auto;
+  padding: 0 4px 18px 0;
 }
 
 .studio-output-strip--single {
-  grid-template-columns: minmax(360px, min(760px, 76%));
+  grid-template-columns: minmax(min(360px, 100%), min(760px, 72%));
   justify-content: center;
 }
 
 .studio-result-card {
+  position: relative;
   display: grid;
-  grid-template-rows: minmax(160px, 1fr) auto auto auto auto;
-  align-content: stretch;
-  gap: 8px;
-  min-height: min(620px, 100%);
+  grid-template-rows: auto auto;
+  align-content: start;
+  gap: 7px;
+  min-height: 0;
   border: 1px dashed rgba(232, 255, 241, 0.13);
   border-radius: 16px;
-  padding: 16px;
+  padding: 14px 14px 13px;
   text-align: left;
   color: rgba(230, 244, 235, 0.68);
   background:
@@ -909,7 +1142,8 @@ body.studio-mode-active::before {
 }
 
 .studio-result-card.is-ready:hover,
-.studio-result-card.is-ready:focus-visible {
+.studio-result-card.is-ready:focus-visible,
+.studio-result-card.is-ready:focus-within {
   border-color: rgba(203, 255, 36, 0.72);
   background:
     linear-gradient(135deg, rgba(203, 255, 36, 0.16), rgba(255, 255, 255, 0.035)),
@@ -922,13 +1156,74 @@ body.studio-mode-active::before {
   cursor: default;
 }
 
-.studio-output-strip strong {
+.studio-result-delete {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 110, 110, 0.38);
+  border-radius: 10px;
+  color: rgba(255, 184, 184, 0.96);
+  background: rgba(8, 10, 10, 0.86);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.24);
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease,
+    color 160ms ease;
+}
+
+.studio-result-delete:hover,
+.studio-result-delete:focus-visible {
+  border-color: rgba(255, 136, 136, 0.72);
+  color: #fff;
+  background: rgba(48, 13, 13, 0.96);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.studio-result-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.studio-result-card.has-delete .studio-result-meta {
+  padding-right: 44px;
+}
+
+.studio-result-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.studio-result-meta strong {
+  min-width: 0;
   color: #f7fff9;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-result-meta em {
+  flex: none;
+  white-space: nowrap;
 }
 
 .studio-result-media {
   display: grid;
-  min-height: 0;
+  width: 100%;
+  min-height: 160px;
+  aspect-ratio: var(--studio-result-aspect, 1);
   place-items: center;
   border: 1px solid rgba(232, 255, 241, 0.1);
   border-radius: 14px;
@@ -941,16 +1236,15 @@ body.studio-mode-active::before {
 .studio-result-media img {
   width: 100%;
   height: 100%;
-  max-height: min(56vh, 560px);
   object-fit: contain;
 }
 
 .studio-output-strip--single .studio-result-card {
-  min-height: min(680px, 100%);
+  min-height: 0;
 }
 
 .studio-output-strip--grid .studio-result-card {
-  min-height: min(520px, 100%);
+  min-height: 0;
 }
 
 .studio-result-card em {
@@ -958,6 +1252,12 @@ body.studio-mode-active::before {
   font-size: 12px;
   font-style: normal;
   font-weight: 900;
+}
+
+.studio-result-meta span,
+.studio-result-meta small {
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .studio-output-strip small {
@@ -1081,6 +1381,30 @@ body.studio-mode-active::before {
   color: rgba(247, 255, 249, 0.88);
   background: rgba(255, 255, 255, 0.06);
   font-weight: 900;
+}
+
+.studio-image-detail__actions {
+  position: absolute;
+  top: 14px;
+  right: 104px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-image-detail__actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 1px solid rgba(203, 255, 36, 0.38);
+  border-radius: 999px;
+  padding: 0 12px;
+  color: #06120b;
+  background: linear-gradient(180deg, #edffd8, #cbff24);
+  font-weight: 900;
+  line-height: 1;
 }
 
 .studio-stage-banner,
@@ -1287,9 +1611,26 @@ body.studio-mode-active::before {
   position: relative;
 }
 
+.studio-assistant select {
+  min-height: 42px;
+  height: 42px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 42px;
+}
+
+.studio-assistant select.is-provider-unavailable {
+  border-color: rgba(232, 255, 241, 0.1);
+  color: rgba(247, 255, 249, 0.54);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.028)),
+    rgba(255, 255, 255, 0.035);
+}
+
 .studio-assistant-composer textarea {
   min-height: 86px;
-  padding-right: 76px;
+  padding: 20px 84px 18px 14px;
+  line-height: 1.45;
   resize: vertical;
 }
 
@@ -1297,11 +1638,26 @@ body.studio-mode-active::before {
   position: absolute;
   right: 8px;
   bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
   min-height: 34px;
+  padding: 0 13px;
   border-radius: 999px;
   color: #06120b;
   border-color: rgba(203, 255, 36, 0.86);
   background: linear-gradient(180deg, #edffd8, #cbff24);
+  line-height: 1;
+}
+
+.studio-shell button svg,
+.studio-assistant header svg,
+.studio-panel-title svg,
+.studio-stage-hint svg {
+  display: block;
+  flex: 0 0 auto;
 }
 
 @media (max-width: 1260px) {
@@ -1481,4 +1837,10 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
 .studio-shell :where(.studio-field select option, .studio-assistant select option) {
   color: rgba(247, 255, 249, 0.94) !important;
   background: #202624 !important;
+}
+
+html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option:disabled, .studio-assistant select option:disabled),
+.studio-shell :where(.studio-field select option:disabled, .studio-assistant select option:disabled) {
+  color: rgba(247, 255, 249, 0.34) !important;
+  background: #141917 !important;
 }

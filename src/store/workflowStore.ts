@@ -30,7 +30,7 @@ import {
   projectWorkflowStorageKey,
   readCurrentProjectId,
   touchProjectUpdatedAt,
-} from '../utils/projectStorage';
+} from '../utils/projectRepository';
 import { timeCanvasPerf } from '../utils/canvasPerf';
 
 const STORE_KEY = LEGACY_WORKFLOW_KEY;

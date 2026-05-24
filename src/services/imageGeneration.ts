@@ -63,6 +63,32 @@ function dataUrlMimeType(dataUrl: string, fallback = 'image/png') {
   return dataUrl.match(/^data:([^;,]+);base64,/)?.[1] ?? fallback;
 }
 
+function normalizeGenerationCount(count?: number) {
+  return Math.min(Math.max(Math.round(count ?? 1), 1), 4);
+}
+
+function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImage[] {
+  if (result.images?.length) {
+    return result.images.map((image) => ({
+      dataUrl: image.dataUrl,
+      mimeType: image.mimeType ?? dataUrlMimeType(image.dataUrl),
+      width: image.width,
+      height: image.height,
+    }));
+  }
+
+  if (!result.imageDataUrl) {
+    return [];
+  }
+
+  return [{
+    dataUrl: result.imageDataUrl,
+    mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl),
+    width: result.width,
+    height: result.height,
+  }];
+}
+
 function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new window.Image();
@@ -524,6 +550,97 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
 
   const result = await generateGeminiImage(request);
   return enforceGeminiOutputSpec({ ...result, model: request.model }, request);
+}
+
+export async function generateImagesByCount(
+  provider: ImageProviderConfig,
+  input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>,
+): Promise<GenerateImageResult> {
+  const count = normalizeGenerationCount(input.count);
+  const singleImageInput = { ...input, count: 1 };
+
+  if (count === 1) {
+    return generateImage(provider, singleImageInput);
+  }
+
+  const images: NormalizedImage[] = [];
+  const rawResults: unknown[] = [];
+  const textParts: string[] = [];
+  let completedModel = input.model || provider.model;
+
+  for (let index = 0; index < count; index += 1) {
+    const result = await generateImage(provider, singleImageInput);
+    completedModel = result.model ?? completedModel;
+    if (result.raw !== undefined) {
+      rawResults.push(result.raw);
+    }
+    if (result.text?.trim()) {
+      textParts.push(result.text.trim());
+    }
+
+    if (!result.ok) {
+      const error = `Image generation ${index + 1}/${count} failed: ${result.error ?? 'Unknown image generation error.'}`;
+      if (images.length) {
+        return {
+          ok: true,
+          model: completedModel,
+          imageDataUrl: images[0]?.dataUrl,
+          images,
+          mimeType: images[0]?.mimeType,
+          width: images[0]?.width,
+          height: images[0]?.height,
+          text: textParts.length ? textParts.join('\n\n') : undefined,
+          error,
+          raw: rawResults.length ? rawResults : result.raw,
+        };
+      }
+      return {
+        ok: false,
+        model: completedModel,
+        error,
+        raw: result.raw,
+      };
+    }
+
+    const generatedImages = imagesFromGenerationResult(result);
+    if (!generatedImages.length) {
+      const error = `Image generation ${index + 1}/${count} did not return image data.`;
+      if (images.length) {
+        return {
+          ok: true,
+          model: completedModel,
+          imageDataUrl: images[0]?.dataUrl,
+          images,
+          mimeType: images[0]?.mimeType,
+          width: images[0]?.width,
+          height: images[0]?.height,
+          text: textParts.length ? textParts.join('\n\n') : undefined,
+          error,
+          raw: rawResults.length ? rawResults : result.raw,
+        };
+      }
+      return {
+        ok: false,
+        model: completedModel,
+        error,
+        raw: result.raw,
+      };
+    }
+
+    images.push(generatedImages[0]);
+  }
+
+  return {
+    ok: true,
+    model: completedModel,
+    imageDataUrl: images[0]?.dataUrl,
+    images,
+    mimeType: images[0]?.mimeType,
+    width: images[0]?.width,
+    height: images[0]?.height,
+    text: textParts.length ? textParts.join('\n\n') : undefined,
+    raw: rawResults.length ? rawResults : undefined,
+  };
 }
 
 export async function testImageProvider(provider: ImageProviderConfig): Promise<GenerateImageResult> {

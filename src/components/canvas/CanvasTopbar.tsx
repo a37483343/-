@@ -15,10 +15,10 @@ import {
   Upload,
   WandSparkles,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
+import { useWorkflowStore } from '../../store/workflowStore';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
-import { useWorkflowStore } from '../../store/workflowStore';
 
 type CanvasThemeMode = 'dark' | 'light';
 
@@ -64,7 +64,7 @@ function CanvasToolButton({
   );
 }
 
-export function CanvasTopbar({
+export const CanvasTopbar = memo(function CanvasTopbar({
   nodeCount,
   edgeCount,
   showMinimap,
@@ -159,4 +159,4 @@ export function CanvasTopbar({
       </div>
     </GlassPanel>
   );
-}
+});

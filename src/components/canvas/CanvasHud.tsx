@@ -11,7 +11,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { CanvasEdgeData, CanvasNodeData, CanvasNodeType, CanvasPrefs } from '../../types';
 import { GlassButton } from '../ui/GlassButton';
@@ -73,7 +73,7 @@ function AlignmentButton({
   );
 }
 
-export function CanvasHud({
+export const CanvasHud = memo(function CanvasHud({
   nodes,
   edges,
   zoom,
@@ -256,4 +256,4 @@ export function CanvasHud({
       ) : null}
     </>
   );
-}
+});

@@ -33,7 +33,7 @@ import {
   removeProject,
   writeCurrentProjectId,
   writeCurrentView,
-} from './utils/projectStorage';
+} from './utils/projectRepository';
 import {
   getCachedProjectPreview,
   PROJECT_PREVIEW_CHANGED_EVENT,

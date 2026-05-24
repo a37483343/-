@@ -1,6 +1,6 @@
 import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../types';
-import { deleteImageAssets, listImageAssets } from '../utils/imageAssets';
-import { projectWorkflowStorageKey, readProjects } from '../utils/projectStorage';
+import { deleteImageAssets, listImageAssets } from '../utils/assetRepository';
+import { projectWorkflowStorageKey, readProjects } from '../utils/projectRepository';
 import { readRawStorage } from '../utils/storage';
 
 interface StoredWorkflowAssetNode {

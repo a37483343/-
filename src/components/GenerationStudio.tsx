@@ -1,6 +1,7 @@
 import {
   Bot,
   BrainCircuit,
+  ChevronDown,
   Check,
   Clapperboard,
   Eye,
@@ -9,6 +10,7 @@ import {
   Gauge,
   House,
   ImageIcon,
+  Download,
   KeyRound,
   Loader2,
   MessageSquare,
@@ -18,21 +20,32 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Upload,
   Video,
   Wifi,
   Workflow,
   X,
 } from 'lucide-react';
-import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
-import { generateImage, testImageProvider } from '../services/imageGeneration';
+import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
 import { callLLM, type GenerateImageInput, type ImageGenerationSize, type ProviderConfig } from '../services/llm';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
 import type { ImageProviderConfig } from '../types';
-import { fileToDataUrl } from '../utils/imageAssets';
+import {
+  createAssetId,
+  deleteImageAssets,
+  ensureImageAssetPreview,
+  fileToDataUrl,
+  getImageAsset,
+  saveImageAsset,
+  withImageDimensions,
+  type ImageAssetRecord,
+} from '../utils/assetRepository';
+import { readStorage, writeStorage } from '../utils/storage';
 import { ToastViewport } from './ToastViewport';
 
 export type StudioMode = 'image' | 'video' | 'agent';
@@ -59,7 +72,26 @@ interface ImageResult {
   providerLabel: string;
   model: string;
   createdAt?: string;
+  assetId?: string;
+  previewDataUrl?: string;
+  width?: number;
+  height?: number;
   dataUrl?: string;
+  mimeType?: string;
+  error?: string;
+}
+
+interface PersistedImageResult {
+  id: string;
+  prompt: string;
+  ratio: string;
+  resolution: string;
+  providerLabel: string;
+  model: string;
+  createdAt?: string;
+  assetId?: string;
+  width?: number;
+  height?: number;
   mimeType?: string;
   error?: string;
 }
@@ -135,7 +167,33 @@ const agentOutputOptions: Array<{ value: AgentOutputMode; label: string }> = [
   { value: 'checklist', label: '检查清单' },
 ];
 
+interface StudioUndoSnapshot {
+  imagePrompt: string;
+  imageRatio: StudioAspectRatio;
+  imageCount: string;
+  imageResolution: ImageGenerationSize;
+  referenceImages: File[];
+  mentionedReferenceKeys: string[];
+  imageResults: ImageResult[];
+  videoModel: string;
+  videoPrompt: string;
+  videoDuration: string;
+  videoFps: string;
+  videoAspect: string;
+  videoFrames: File[];
+  videoDraft?: VideoDraft;
+  agentTask: string;
+  agentTaskType: AgentTaskType;
+  agentReferenceSource: AgentReferenceSource;
+  agentOutputMode: AgentOutputMode;
+  assistantInput: string;
+  assistantMessages: AssistantMessage[];
+  activeQuickActionId: string;
+}
+
 const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux|midjourney)/i;
+const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
+const STUDIO_UNDO_LIMIT = 40;
 
 function videoModelLabel(value: string) {
   return videoModelOptions.find((option) => option.value === value)?.label ?? value;
@@ -179,6 +237,116 @@ function compactFileLabel(name: string) {
 
 function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function studioImageResultsStorageKey(projectId?: string | null) {
+  return `${STUDIO_IMAGE_RESULTS_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
+function serializeImageResult(result: ImageResult): PersistedImageResult {
+  return {
+    id: result.id,
+    prompt: result.prompt,
+    ratio: result.ratio,
+    resolution: result.resolution,
+    providerLabel: result.providerLabel,
+    model: result.model,
+    createdAt: result.createdAt,
+    assetId: result.assetId,
+    width: result.width,
+    height: result.height,
+    mimeType: result.mimeType,
+    error: result.error,
+  };
+}
+
+function hydrateImageResult(result: PersistedImageResult): ImageResult {
+  return {
+    ...result,
+  };
+}
+
+function hasResultImage(result: ImageResult) {
+  return Boolean(result.assetId || result.dataUrl || result.previewDataUrl);
+}
+
+function resultPreviewSource(result: ImageResult) {
+  return result.previewDataUrl ?? result.dataUrl;
+}
+
+function imageRatioValue(value: string) {
+  const [width, height] = value.split(':').map((part) => Number(part));
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return undefined;
+  }
+  return width / height;
+}
+
+function ratioOptionIconStyle(value: StudioAspectRatio): CSSProperties {
+  const ratio = imageRatioValue(value);
+  if (!ratio) {
+    return {
+      '--ratio-icon-width': '22px',
+      '--ratio-icon-height': '18px',
+    } as CSSProperties;
+  }
+
+  const maxWidth = 28;
+  const maxHeight = 24;
+  let width = maxWidth;
+  let height = Math.round(maxWidth / ratio);
+
+  if (height > maxHeight) {
+    height = maxHeight;
+    width = Math.round(maxHeight * ratio);
+  }
+
+  return {
+    '--ratio-icon-width': `${Math.max(8, width)}px`,
+    '--ratio-icon-height': `${Math.max(8, height)}px`,
+  } as CSSProperties;
+}
+
+function imageResultAspectRatio(result: ImageResult) {
+  if (result.width && result.height && result.width > 0 && result.height > 0) {
+    return result.width / result.height;
+  }
+  return imageRatioValue(result.ratio) ?? 1;
+}
+
+function imageResultMediaStyle(result: ImageResult): CSSProperties {
+  return {
+    '--studio-result-aspect': String(imageResultAspectRatio(result)),
+  } as CSSProperties;
+}
+
+function isEditableUndoTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return Boolean(target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) ||
+    target.isContentEditable;
+}
+
+function imageFileExtension(mimeType?: string) {
+  if (!mimeType) {
+    return 'png';
+  }
+  if (mimeType.includes('jpeg') || mimeType.includes('jpg')) {
+    return 'jpg';
+  }
+  if (mimeType.includes('webp')) {
+    return 'webp';
+  }
+  if (mimeType.includes('png')) {
+    return 'png';
+  }
+  return 'png';
+}
+
+function imageAssetName(createdAt: string, index: number, mimeType?: string) {
+  const stamp = createdAt.replace(/[:.]/g, '-');
+  return `studio-image-${stamp}-${index + 1}.${imageFileExtension(mimeType)}`;
 }
 
 function imageProviderLabel(provider?: ImageProviderConfig) {
@@ -225,6 +393,115 @@ function agentOutputLabel(value: AgentOutputMode) {
   return agentOutputOptions.find((option) => option.value === value)?.label ?? value;
 }
 
+interface StudioInlineSelectOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface StudioInlineSelectProps<T extends string> {
+  ariaLabel: string;
+  value: T;
+  options: ReadonlyArray<StudioInlineSelectOption<T>>;
+  onChange: (value: T) => void;
+}
+
+function StudioInlineSelect<T extends string>({ ariaLabel, value, options, onChange }: StudioInlineSelectProps<T>) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [menuSide, setMenuSide] = useState<'bottom' | 'top'>('bottom');
+  const shellRef = useRef<HTMLDivElement>(null);
+  const selectedOption = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    function updateMenuSide() {
+      const shell = shellRef.current;
+      const trigger = shell?.querySelector<HTMLButtonElement>('.studio-inline-select-trigger');
+      if (!trigger) {
+        return;
+      }
+      const rect = trigger.getBoundingClientRect();
+      const menuHeight = 188;
+      const spaceAbove = rect.top;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setMenuSide(spaceBelow < menuHeight && spaceAbove > spaceBelow ? 'top' : 'bottom');
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (!(event.target instanceof Node) || !shellRef.current?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
+
+    updateMenuSide();
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', updateMenuSide);
+    window.addEventListener('scroll', updateMenuSide, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', updateMenuSide);
+      window.removeEventListener('scroll', updateMenuSide, true);
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={shellRef} className={`studio-inline-select${isOpen ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="studio-inline-select-trigger"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setIsOpen(true);
+          }
+        }}
+      >
+        <span>{selectedOption?.label ?? value}</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {isOpen ? (
+        <div className="studio-inline-select-menu" data-side={menuSide} role="listbox" aria-label={ariaLabel}>
+          {options.map((option) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`studio-inline-select-option${isSelected ? ' is-selected' : ''}`}
+                onClick={() => {
+                  setIsOpen(false);
+                  if (!isSelected) {
+                    onChange(option.value);
+                  }
+                }}
+              >
+                <span>{option.label}</span>
+                {isSelected ? <Check size={13} aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function agentOutputInstruction(value: AgentOutputMode) {
   switch (value) {
     case 'prompts':
@@ -262,6 +539,62 @@ function textModelWarning(model: string) {
     : undefined;
 }
 
+function isTextProviderConnected(provider?: ProviderConfig) {
+  return Boolean(
+    provider?.status === 'success' &&
+      provider.baseUrl.trim() &&
+      provider.apiKey.trim() &&
+      provider.model.trim(),
+  );
+}
+
+function textProviderConnectionLabel(provider?: ProviderConfig) {
+  if (!provider) {
+    return '模型未连接';
+  }
+  if (provider.status === 'loading') {
+    return '连接测试中';
+  }
+  return isTextProviderConnected(provider) ? '已连接' : '模型未连接';
+}
+
+function textProviderDropdownLabel(provider: ProviderConfig) {
+  const model = provider.model.trim() || '未选择模型';
+  return `${textProviderLabel(provider)} · ${model} · ${textProviderConnectionLabel(provider)}`;
+}
+
+function textProviderConfigIssue(provider?: ProviderConfig) {
+  if (!provider) {
+    return '请先在 API 设置中配置文本模型。';
+  }
+  if (!provider.baseUrl.trim()) {
+    return '模型未连接：缺少 Base URL，请先在 API 设置中补全。';
+  }
+  if (!provider.apiKey.trim()) {
+    return '模型未连接：未配置 API Key，请先在 API 设置中填写并测试连接。';
+  }
+  if (!provider.model.trim()) {
+    return '模型未连接：未选择模型，请先填写模型名称。';
+  }
+  return textModelWarning(provider.model);
+}
+
+function textProviderConnectionIssue(provider?: ProviderConfig) {
+  const configIssue = textProviderConfigIssue(provider);
+  if (configIssue) {
+    return configIssue;
+  }
+  if (provider?.status === 'loading') {
+    return '模型连接测试中，请等待测试完成。';
+  }
+  if (provider?.status !== 'success') {
+    return provider?.error
+      ? `模型未连接：${provider.error}`
+      : '模型未连接，请先在 API 设置中测试连接成功。';
+  }
+  return undefined;
+}
+
 function imageAspectRatio(value: StudioAspectRatio): GenerateImageInput['aspectRatio'] | undefined {
   return value === 'auto' ? undefined : value;
 }
@@ -297,6 +630,56 @@ function formatResultTime(value?: string) {
   });
 }
 
+function imageResultWithAssetPreview(result: ImageResult, asset: ImageAssetRecord): ImageResult {
+  return {
+    ...result,
+    assetId: asset.id,
+    previewDataUrl: asset.previewDataUrl ?? asset.thumbnailDataUrl ?? result.previewDataUrl,
+    width: asset.width ?? result.width,
+    height: asset.height ?? result.height,
+    mimeType: asset.mimeType ?? result.mimeType,
+  };
+}
+
+async function ensureStoredStudioImageAsset(
+  image: { dataUrl: string; mimeType?: string },
+  createdAt: string,
+  index: number,
+) {
+  const asset: ImageAssetRecord = {
+    id: createAssetId('studio-image'),
+    name: imageAssetName(createdAt, index, image.mimeType),
+    mimeType: image.mimeType ?? 'image/png',
+    dataUrl: image.dataUrl,
+    createdAt,
+  };
+  const readyAsset = await ensureImageAssetPreview(await withImageDimensions(asset));
+  await saveImageAsset(readyAsset);
+  return readyAsset;
+}
+
+async function loadStudioImageAsset(result: Pick<ImageResult, 'assetId'>) {
+  if (!result.assetId) {
+    return undefined;
+  }
+
+  const storedAsset = await getImageAsset(result.assetId);
+  if (!storedAsset) {
+    return undefined;
+  }
+
+  const readyAsset = await ensureImageAssetPreview(await withImageDimensions(storedAsset));
+  if (
+    readyAsset.width !== storedAsset.width ||
+    readyAsset.height !== storedAsset.height ||
+    readyAsset.previewGeneratedAt !== storedAsset.previewGeneratedAt ||
+    readyAsset.thumbnailGeneratedAt !== storedAsset.thumbnailGeneratedAt
+  ) {
+    await saveImageAsset(readyAsset);
+  }
+  return readyAsset;
+}
+
 export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas }: GenerationStudioProps) {
   const pushToast = useToastStore((state) => state.pushToast);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
@@ -317,6 +700,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const activeTextProvider = textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0];
   const activeTextWarning = activeTextProvider ? textModelWarning(activeTextProvider.model) : undefined;
+  const activeTextProviderIssue = textProviderConnectionIssue(activeTextProvider);
+  const activeTextProviderReady = isTextProviderConnected(activeTextProvider);
+  const imageResultsStorageKey = useMemo(
+    () => studioImageResultsStorageKey(currentProjectId),
+    [currentProjectId],
+  );
 
   const [imagePrompt, setImagePrompt] = useState('保湿不油腻，4K 高清，产品质感真实');
   const [imageRatio, setImageRatio] = useState<StudioAspectRatio>('2:3');
@@ -352,6 +741,96 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([
     { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。' },
   ]);
+  const undoStackRef = useRef<StudioUndoSnapshot[]>([]);
+  const restoringUndoRef = useRef(false);
+
+  function createStudioUndoSnapshot(): StudioUndoSnapshot {
+    return {
+      imagePrompt,
+      imageRatio,
+      imageCount,
+      imageResolution,
+      referenceImages: [...referenceImages],
+      mentionedReferenceKeys: [...mentionedReferenceKeys],
+      imageResults: imageResults.map((result) => ({ ...result })),
+      videoModel,
+      videoPrompt,
+      videoDuration,
+      videoFps,
+      videoAspect,
+      videoFrames: [...videoFrames],
+      videoDraft: videoDraft ? { ...videoDraft } : undefined,
+      agentTask,
+      agentTaskType,
+      agentReferenceSource,
+      agentOutputMode,
+      assistantInput,
+      assistantMessages: assistantMessages.map((message) => ({ ...message })),
+      activeQuickActionId,
+    };
+  }
+
+  function pushStudioUndo() {
+    if (restoringUndoRef.current) {
+      return;
+    }
+    undoStackRef.current = [
+      ...undoStackRef.current,
+      createStudioUndoSnapshot(),
+    ].slice(-STUDIO_UNDO_LIMIT);
+  }
+
+  function restoreStudioUndoSnapshot(snapshot: StudioUndoSnapshot) {
+    restoringUndoRef.current = true;
+    setImagePrompt(snapshot.imagePrompt);
+    setImageRatio(snapshot.imageRatio);
+    setImageCount(snapshot.imageCount);
+    setImageResolution(snapshot.imageResolution);
+    setReferenceImages([...snapshot.referenceImages]);
+    setImageResults(snapshot.imageResults.map((result) => ({ ...result })));
+    writeStorage(imageResultsStorageKey, snapshot.imageResults.filter(hasResultImage).map(serializeImageResult));
+    setSelectedImageResult(undefined);
+    setPromptMentionOpen(false);
+    setPromptMentionQuery('');
+    setMentionedReferenceKeys([...snapshot.mentionedReferenceKeys]);
+    setVideoModel(snapshot.videoModel);
+    setVideoPrompt(snapshot.videoPrompt);
+    setVideoDuration(snapshot.videoDuration);
+    setVideoFps(snapshot.videoFps);
+    setVideoAspect(snapshot.videoAspect);
+    setVideoFrames([...snapshot.videoFrames]);
+    setVideoDraft(snapshot.videoDraft ? { ...snapshot.videoDraft } : undefined);
+    setAgentTask(snapshot.agentTask);
+    setAgentTaskType(snapshot.agentTaskType);
+    setAgentReferenceSource(snapshot.agentReferenceSource);
+    setAgentOutputMode(snapshot.agentOutputMode);
+    setAssistantInput(snapshot.assistantInput);
+    setAssistantMessages(snapshot.assistantMessages.map((message) => ({ ...message })));
+    setActiveQuickActionId(snapshot.activeQuickActionId);
+    window.setTimeout(() => {
+      restoringUndoRef.current = false;
+    }, 0);
+  }
+
+  function undoLastStudioAction() {
+    const snapshot = undoStackRef.current.pop();
+    if (!snapshot) {
+      pushToast({ tone: 'info', title: '没有可撤回的操作' });
+      return;
+    }
+    restoreStudioUndoSnapshot(snapshot);
+    pushToast({ tone: 'success', title: '已撤回上一步操作' });
+  }
+
+  function commitImageResults(nextResults: ImageResult[] | ((current: ImageResult[]) => ImageResult[])) {
+    setImageResults((current) => {
+      const resolvedResults = typeof nextResults === 'function'
+        ? nextResults(current)
+        : nextResults;
+      writeStorage(imageResultsStorageKey, resolvedResults.filter(hasResultImage).map(serializeImageResult));
+      return resolvedResults;
+    });
+  }
 
   const activeMode = studioModes.find((item) => item.key === mode) ?? studioModes[0];
   const promptMentionMatches = useMemo(() => {
@@ -372,6 +851,57 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     document.body.classList.add('studio-mode-active');
     return () => document.body.classList.remove('studio-mode-active');
   }, []);
+
+  useEffect(() => {
+    undoStackRef.current = [];
+  }, [imageResultsStorageKey]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const isUndoShortcut = (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        (event.code === 'KeyZ' || event.key.toLowerCase() === 'z');
+      if (!isUndoShortcut || isEditableUndoTarget(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      undoLastStudioAction();
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const storedResults = readStorage<PersistedImageResult[]>(imageResultsStorageKey, []).map(hydrateImageResult);
+    setSelectedImageResult(undefined);
+    setImageResults(storedResults);
+
+    void Promise.all(storedResults.map(async (result) => {
+      if (!result.assetId) {
+        return result;
+      }
+      try {
+        const asset = await loadStudioImageAsset(result);
+        if (!asset) {
+          return result;
+        }
+        return imageResultWithAssetPreview(result, asset);
+      } catch {
+        return result;
+      }
+    })).then((hydratedResults) => {
+      if (!cancelled) {
+        setImageResults(hydratedResults);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [imageResultsStorageKey]);
 
   useEffect(() => {
     const previews = referenceImages.map((file) => ({
@@ -410,6 +940,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         nextImages.push(file);
       }
     });
+    if (nextImages.length !== referenceImages.length) {
+      pushStudioUndo();
+    }
     setReferenceImages(nextImages);
     pushToast({
       tone: 'success',
@@ -449,6 +982,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const mention = `@${mentionTokenLabel(file.name)} `;
     const key = fileKey(file);
     if (!target) {
+      pushStudioUndo();
       setImagePrompt((value) => `${value}${value.endsWith(' ') || !value ? '' : ' '}${mention}`);
       setMentionedReferenceKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
       setPromptMentionOpen(false);
@@ -462,6 +996,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const prefix = match ? beforeCursor.slice(0, beforeCursor.length - match[0].length) : beforeCursor;
     const nextValue = `${prefix}${mention}${imagePrompt.slice(selectionEnd)}`;
     const nextCursor = `${prefix}${mention}`.length;
+    pushStudioUndo();
     setImagePrompt(nextValue);
     setMentionedReferenceKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
     setPromptMentionOpen(false);
@@ -473,6 +1008,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
   function updateVideoFrames(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []).filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'));
+    pushStudioUndo();
     setVideoFrames(files.slice(0, 2));
     pushToast({
       tone: files.length ? 'success' : 'info',
@@ -492,13 +1028,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }
 
   function validateTextProvider(provider?: ProviderConfig) {
-    if (!provider) {
-      return '请先在画布 API 设置节点里配置文本供应商。';
-    }
-    if (!provider.baseUrl.trim() || !provider.apiKey.trim() || !provider.model.trim()) {
-      return '请先填写文本 API 的 Base URL、API Key 和模型。';
-    }
-    return textModelWarning(provider.model);
+    return textProviderConnectionIssue(provider);
   }
 
   async function testActiveImageProvider() {
@@ -525,7 +1055,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
   async function testActiveTextProvider() {
     const provider = activeTextProvider;
-    const validation = validateTextProvider(provider);
+    const validation = textProviderConfigIssue(provider);
     if (validation || !provider) {
       if (provider) {
         setTextProviderStatus(provider.id, 'error', validation);
@@ -627,7 +1157,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     updateImageProvider(provider.id, { status: 'loading', error: undefined });
 
     try {
-      const result = await generateImage(provider, {
+      const result = await generateImagesByCount(provider, {
         prompt,
         model: provider.model,
         aspectRatio: imageAspectRatio(imageRatio),
@@ -641,7 +1171,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       if (!result.ok) {
         updateImageProvider(provider.id, { status: 'error', error: result.error, lastCheckedAt: new Date().toISOString() });
         pushToast({ tone: 'error', title: '图片生成失败', detail: result.error });
-        setImageResults([{
+        pushStudioUndo();
+        setImageResults((current) => [{
           id: createId('image-error'),
           prompt,
           ratio: imageRatio,
@@ -650,7 +1181,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           model: result.model ?? provider.model,
           createdAt,
           error: result.error ?? '图片生成失败',
-        }]);
+        }, ...current]);
         return;
       }
 
@@ -665,29 +1196,46 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
       const completedModel = result.model ?? provider.model;
 
-      setImageResults(images.map((image, index) => ({
-        id: createId(`image-${index}`),
-        prompt,
-        ratio: imageRatio,
-        resolution: size,
-        providerLabel: imageProviderLabel(provider),
-        model: completedModel,
-        createdAt,
-        dataUrl: image.dataUrl,
-        mimeType: image.mimeType,
-      })));
+      const storedResults = await Promise.all(images.map(async (image, index) => {
+        const asset = await ensureStoredStudioImageAsset(image, createdAt, index);
+        return imageResultWithAssetPreview({
+          id: createId(`image-${index}`),
+          prompt,
+          ratio: imageRatio,
+          resolution: size,
+          providerLabel: imageProviderLabel(provider),
+          model: completedModel,
+          createdAt,
+          assetId: asset.id,
+          mimeType: image.mimeType,
+        }, asset);
+      }));
+
+      pushStudioUndo();
+      commitImageResults((current) => [
+        ...storedResults,
+        ...current.filter((item) => !item.error),
+      ]);
       updateImageProvider(provider.id, { status: 'success', error: undefined, lastCheckedAt: new Date().toISOString() });
+      const partialError = result.error?.trim();
       pushToast({
-        tone: 'success',
-        title: '图片已生成',
-        detail: `${imageProviderLabel(provider)} · ${completedModel} · ${images.length} 张`,
+        tone: partialError ? 'info' : 'success',
+        title: partialError ? '图片部分生成成功' : '图片已生成',
+        detail: [
+          `${imageProviderLabel(provider)} · ${completedModel} · 调用 ${count} 次 · 返回 ${images.length} 张`,
+          partialError,
+        ].filter(Boolean).join(' · '),
       });
-      addAssistantMessage('assistant', `图片生成完成：${imageRatio}，${size}，${images.length} 张。`);
+      addAssistantMessage(
+        'assistant',
+        `图片生成完成：${imageRatio}，${size}，调用 ${count} 次，返回 ${images.length} 张。${partialError ? `\n部分失败：${partialError}` : ''}`,
+      );
     } catch (error) {
       const message = errorMessage(error);
       updateImageProvider(provider.id, { status: 'error', error: message, lastCheckedAt: new Date().toISOString() });
       pushToast({ tone: 'error', title: '图片生成失败', detail: message });
-      setImageResults([{
+      pushStudioUndo();
+      setImageResults((current) => [{
         id: createId('image-error'),
         prompt,
         ratio: imageRatio,
@@ -696,19 +1244,22 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         model: provider.model,
         createdAt: new Date().toISOString(),
         error: message,
-      }]);
+      }, ...current]);
     } finally {
       setImageLoading(false);
     }
   }
 
-  async function runAgentPrompt(content: string, showUserMessage: boolean) {
+  async function runAgentPrompt(content: string, showUserMessage: boolean, options?: { recordUndo?: boolean }) {
     const provider = activeTextProvider;
     const validation = validateTextProvider(provider);
     const prompt = content.trim();
     if (!prompt) {
       pushToast({ tone: 'info', title: '请输入 Agent 任务' });
       return;
+    }
+    if (options?.recordUndo !== false) {
+      pushStudioUndo();
     }
     if (showUserMessage) {
       addAssistantMessage('user', prompt);
@@ -775,6 +1326,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
 
     if (mode === 'video') {
+      pushStudioUndo();
       setVideoDraft({
         id: createId('video'),
         prompt: videoPrompt,
@@ -800,12 +1352,94 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       pushToast({ tone: 'info', title: '请输入消息' });
       return;
     }
+    pushStudioUndo();
     setAssistantInput('');
-    await runAgentPrompt(text, true);
+    await runAgentPrompt(text, true, { recordUndo: false });
+  }
+
+  function selectUsableTextProvider(providerId: string) {
+    const provider = textProviders.find((item) => item.id === providerId);
+    const issue = textProviderConnectionIssue(provider);
+    if (issue) {
+      pushToast({ tone: 'error', title: '模型未连接', detail: issue });
+      return;
+    }
+    setActiveTextProvider(providerId);
+  }
+
+  async function openImageResult(result: ImageResult) {
+    if (!hasResultImage(result)) {
+      return;
+    }
+    if (result.dataUrl) {
+      setSelectedImageResult(result);
+      return;
+    }
+
+    try {
+      const asset = await loadStudioImageAsset(result);
+      if (!asset) {
+        pushToast({ tone: 'error', title: '图片读取失败', detail: '本地图片资产不存在，可能已被浏览器清理。' });
+        return;
+      }
+      const resultWithPreview = imageResultWithAssetPreview(result, asset);
+      const fullResult = {
+        ...resultWithPreview,
+        dataUrl: asset.dataUrl,
+        mimeType: asset.mimeType,
+      };
+      commitImageResults((current) => current.map((item) => (
+        item.id === result.id ? resultWithPreview : item
+      )));
+      setSelectedImageResult(fullResult);
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: '图片读取失败',
+        detail: errorMessage(error),
+      });
+    }
+  }
+
+  async function downloadImageResult(result: ImageResult) {
+    try {
+      const asset = result.dataUrl
+        ? {
+            dataUrl: result.dataUrl,
+            mimeType: result.mimeType ?? 'image/png',
+            name: imageAssetName(result.createdAt ?? new Date().toISOString(), 0, result.mimeType),
+          }
+        : await loadStudioImageAsset(result);
+      if (!asset?.dataUrl) {
+        pushToast({ tone: 'error', title: '下载失败', detail: '本地图片资产不存在，无法下载原图。' });
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = asset.dataUrl;
+      link.download = asset.name;
+      link.click();
+      pushToast({ tone: 'success', title: '已开始下载原图' });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: '下载失败',
+        detail: errorMessage(error),
+      });
+    }
+  }
+
+  async function deleteImageResult(result: ImageResult) {
+    const nextResults = imageResults.filter((item) => item.id !== result.id);
+    pushStudioUndo();
+    commitImageResults(nextResults);
+    if (selectedImageResult?.id === result.id) {
+      setSelectedImageResult(undefined);
+    }
+    pushToast({ tone: 'success', title: result.error ? '记录已删除' : '图片已删除' });
   }
 
   function latestImageContext() {
-    const latest = imageResults.find((result) => result.dataUrl) ?? imageResults[0];
+    const latest = imageResults.find(hasResultImage) ?? imageResults[0];
     return [
       `当前图片提示词：${imagePrompt || '未填写'}`,
       `当前图片模型：${activeImageProvider?.model ?? '未配置'}`,
@@ -828,8 +1462,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }
 
   function runAssistantShortcut(id: string, content: string) {
+    pushStudioUndo();
     setActiveQuickActionId(id);
-    void runAgentPrompt(content, true);
+    void runAgentPrompt(content, true, { recordUndo: false });
   }
 
   function getAssistantActions(): AssistantQuickAction[] {
@@ -1106,9 +1741,18 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                 key={ratio}
                 className={ratio === imageRatio ? 'is-selected' : ''}
                 type="button"
-                onClick={() => setImageRatio(ratio)}
+                onClick={() => {
+                  if (ratio !== imageRatio) {
+                    pushStudioUndo();
+                    setImageRatio(ratio);
+                  }
+                }}
               >
-                <i aria-hidden="true" />
+                <i
+                  className={ratio === 'auto' ? 'ratio-grid__icon--auto' : undefined}
+                  style={ratioOptionIconStyle(ratio)}
+                  aria-hidden="true"
+                />
                 {ratio}
               </button>
             ))}
@@ -1118,7 +1762,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         <div className="studio-two-col">
           <label className="studio-field">
             <span>数量</span>
-            <select value={imageCount} onChange={(event) => setImageCount(event.target.value)}>
+            <select
+              value={imageCount}
+              onChange={(event) => {
+                if (event.target.value !== imageCount) {
+                  pushStudioUndo();
+                  setImageCount(event.target.value);
+                }
+              }}
+            >
               <option value="1">1</option>
               <option value="2">2</option>
               <option value="4">4</option>
@@ -1126,7 +1778,16 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </label>
           <label className="studio-field">
             <span>分辨率</span>
-            <select value={imageResolution} onChange={(event) => setImageResolution(imageSize(event.target.value))}>
+            <select
+              value={imageResolution}
+              onChange={(event) => {
+                const nextSize = imageSize(event.target.value);
+                if (nextSize !== imageResolution) {
+                  pushStudioUndo();
+                  setImageResolution(nextSize);
+                }
+              }}
+            >
               {imageSizeOptions.map((size) => (
                 <option key={size} value={size}>{size}</option>
               ))}
@@ -1151,7 +1812,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             <Sparkles size={13} />
             视频模型
           </span>
-          <select value={videoModel} onChange={(event) => setVideoModel(event.target.value)}>
+          <select
+            value={videoModel}
+            onChange={(event) => {
+              if (event.target.value !== videoModel) {
+                pushStudioUndo();
+                setVideoModel(event.target.value);
+              }
+            }}
+          >
             {videoModelOptions.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
@@ -1177,7 +1846,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                 key={duration}
                 className={duration === videoDuration ? 'is-selected' : ''}
                 type="button"
-                onClick={() => setVideoDuration(duration)}
+                onClick={() => {
+                  if (duration !== videoDuration) {
+                    pushStudioUndo();
+                    setVideoDuration(duration);
+                  }
+                }}
               >
                 {duration}
               </button>
@@ -1188,7 +1862,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         <div className="studio-two-col">
           <label className="studio-field">
             <span>帧率</span>
-            <select value={videoFps} onChange={(event) => setVideoFps(event.target.value)}>
+            <select
+              value={videoFps}
+              onChange={(event) => {
+                if (event.target.value !== videoFps) {
+                  pushStudioUndo();
+                  setVideoFps(event.target.value);
+                }
+              }}
+            >
               <option value="24fps">24fps</option>
               <option value="30fps">30fps</option>
               <option value="60fps">60fps</option>
@@ -1196,7 +1878,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </label>
           <label className="studio-field">
             <span>画幅</span>
-            <select value={videoAspect} onChange={(event) => setVideoAspect(event.target.value)}>
+            <select
+              value={videoAspect}
+              onChange={(event) => {
+                if (event.target.value !== videoAspect) {
+                  pushStudioUndo();
+                  setVideoAspect(event.target.value);
+                }
+              }}
+            >
               <option value="16:9">16:9</option>
               <option value="9:16">9:16</option>
               <option value="1:1">1:1</option>
@@ -1227,7 +1917,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </span>
           <select value={activeTextProvider.id} onChange={(event) => setActiveTextProvider(event.target.value)}>
             {textProviders.map((provider) => (
-              <option key={provider.id} value={provider.id}>{textProviderLabel(provider)}</option>
+              <option key={provider.id} value={provider.id}>{textProviderDropdownLabel(provider)}</option>
             ))}
           </select>
         </label>
@@ -1276,8 +1966,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </datalist>
         </label>
 
-        <div className={`studio-status-line studio-status-line--${activeTextProvider.status}`}>
-          <span>{statusText(activeTextProvider.status)}</span>
+        <div className={`studio-status-line studio-status-line--${activeTextProviderReady ? 'success' : activeTextProvider.status}`}>
+          <span>{textProviderConnectionLabel(activeTextProvider)}</span>
           <small>{activeTextWarning ?? activeTextProvider.error ?? textProviderLabel(activeTextProvider)}</small>
         </div>
         <button
@@ -1309,7 +1999,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                 key={option.value}
                 className={agentTaskType === option.value ? 'is-selected' : ''}
                 type="button"
-                onClick={() => setAgentTaskType(option.value)}
+                onClick={() => {
+                  if (option.value !== agentTaskType) {
+                    pushStudioUndo();
+                    setAgentTaskType(option.value);
+                  }
+                }}
               >
                 <strong>{option.label}</strong>
                 <small>{option.description}</small>
@@ -1319,22 +2014,34 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         </div>
 
         <div className="studio-two-col">
-          <label className="studio-field">
+          <div className="studio-field">
             <span>参考来源</span>
-            <select value={agentReferenceSource} onChange={(event) => setAgentReferenceSource(event.target.value as AgentReferenceSource)}>
-              {agentReferenceOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="studio-field">
+            <StudioInlineSelect
+              ariaLabel="参考来源"
+              value={agentReferenceSource}
+              options={agentReferenceOptions}
+              onChange={(nextSource) => {
+                if (nextSource !== agentReferenceSource) {
+                  pushStudioUndo();
+                  setAgentReferenceSource(nextSource);
+                }
+              }}
+            />
+          </div>
+          <div className="studio-field">
             <span>输出形式</span>
-            <select value={agentOutputMode} onChange={(event) => setAgentOutputMode(event.target.value as AgentOutputMode)}>
-              {agentOutputOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+            <StudioInlineSelect
+              ariaLabel="输出形式"
+              value={agentOutputMode}
+              options={agentOutputOptions}
+              onChange={(nextOutputMode) => {
+                if (nextOutputMode !== agentOutputMode) {
+                  pushStudioUndo();
+                  setAgentOutputMode(nextOutputMode);
+                }
+              }}
+            />
+          </div>
         </div>
       </>
     );
@@ -1433,26 +2140,52 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         </div>
         <div className={outputClassName}>
           {previewItems.map((result, index) => (
-            <button
+            <article
               key={result.id}
-              className={`studio-result-card ${imageResults.length ? 'is-ready' : ''}`}
-              type="button"
-              disabled={!result.dataUrl}
+              className={`studio-result-card ${hasResultImage(result) ? 'is-ready' : ''} ${imageResults.length ? 'has-delete' : ''}`.trim()}
+              role={hasResultImage(result) ? 'button' : undefined}
+              tabIndex={hasResultImage(result) ? 0 : undefined}
               onClick={() => {
-                if (result.dataUrl) {
-                  setSelectedImageResult(result);
+                if (hasResultImage(result)) {
+                  void openImageResult(result);
                 }
               }}
+              onKeyDown={(event) => {
+                if (!hasResultImage(result) || (event.key !== 'Enter' && event.key !== ' ')) {
+                  return;
+                }
+                event.preventDefault();
+                void openImageResult(result);
+              }}
             >
-              <span className="studio-result-media">
-                {result.dataUrl ? <img src={result.dataUrl} alt={`生成图片 ${index + 1}`} /> : <ImageIcon size={24} />}
+              <span className="studio-result-media" style={imageResultMediaStyle(result)}>
+                {resultPreviewSource(result) ? <img src={resultPreviewSource(result)} alt={`生成图片 ${index + 1}`} /> : <ImageIcon size={24} />}
               </span>
-              <strong>{result.error ? '生成失败' : imageResults.length ? `图片 ${index + 1}` : '等待生成'}</strong>
-              <span>{result.providerLabel} · {result.model}</span>
-              <span>{result.ratio} · {result.resolution}</span>
-              {result.dataUrl ? <em>点击查看提示词</em> : null}
-              {result.error ? <small>{result.error}</small> : null}
-            </button>
+              <div className="studio-result-meta">
+                <div>
+                  <strong>{result.error ? '生成失败' : imageResults.length ? `图片 ${index + 1}` : '等待生成'}</strong>
+                  {hasResultImage(result) ? <em>点击查看大图</em> : null}
+                </div>
+                <span>{result.providerLabel} · {result.model}</span>
+                <span>{result.ratio} · {result.resolution}</span>
+                {result.error ? <small>{result.error}</small> : null}
+              </div>
+              {imageResults.length ? (
+                <button
+                  className="studio-result-delete"
+                  type="button"
+                  title={result.error ? '删除记录' : '删除图片'}
+                  aria-label={result.error ? '删除记录' : `删除图片 ${index + 1}`}
+                  onKeyDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void deleteImageResult(result);
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
+              ) : null}
+            </article>
           ))}
         </div>
       </>
@@ -1529,7 +2262,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               <Bot size={17} />
               AI助手
             </span>
-            <strong>{activeTextProvider ? statusText(activeTextProvider.status) : '未配置'}</strong>
+            <strong>{textProviderConnectionLabel(activeTextProvider)}</strong>
           </header>
           <div className="studio-assistant-canvas">
             {assistantMessages.map((message) => (
@@ -1555,7 +2288,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                     key={action.id}
                     className={action.selected ? 'is-selected' : ''}
                     type="button"
-                    disabled={agentLoading}
+                    disabled={agentLoading || Boolean(activeTextProviderIssue)}
+                    title={activeTextProviderIssue ?? action.label}
                     onClick={() => void action.run()}
                   >
                     {action.selected ? <Check size={13} /> : <ActionIcon size={13} />}
@@ -1566,15 +2300,31 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             </div>
           ) : null}
           {mode !== 'agent' ? (
-            <select value={activeTextProvider?.id ?? ''} onChange={(event) => setActiveTextProvider(event.target.value)}>
+            <select
+              className={activeTextProviderReady ? '' : 'is-provider-unavailable'}
+              value={activeTextProvider?.id ?? ''}
+              title={activeTextProviderIssue ?? '选择已连接的文本模型'}
+              onChange={(event) => selectUsableTextProvider(event.target.value)}
+            >
               {textProviders.map((provider) => (
-                <option key={provider.id} value={provider.id}>{textProviderLabel(provider)} · {provider.model}</option>
+                <option
+                  key={provider.id}
+                  value={provider.id}
+                  disabled={!isTextProviderConnected(provider)}
+                >
+                  {textProviderDropdownLabel(provider)}
+                </option>
               ))}
             </select>
           ) : null}
           <div className="studio-assistant-composer">
             <textarea value={assistantInput} placeholder="输入消息或粘贴参考图" onChange={(event) => setAssistantInput(event.target.value)} />
-            <button type="button" disabled={agentLoading} onClick={() => void handleAssistantSend()}>
+            <button
+              type="button"
+              disabled={agentLoading || Boolean(activeTextProviderIssue)}
+              title={activeTextProviderIssue ?? '发送'}
+              onClick={() => void handleAssistantSend()}
+            >
               {agentLoading ? <Loader2 className="is-spinning" size={15} /> : <Send size={15} />}
               发送
             </button>
@@ -1594,6 +2344,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               <X size={18} />
               关闭
             </button>
+            <div className="studio-image-detail__actions">
+              <button type="button" onClick={() => void downloadImageResult(selectedImageResult)}>
+                <Download size={16} />
+                下载原图
+              </button>
+            </div>
             <figure>
               <img src={selectedImageResult.dataUrl} alt="生成图片详情" />
             </figure>

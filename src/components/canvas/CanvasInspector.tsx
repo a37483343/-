@@ -1,4 +1,5 @@
 import { PanelRight, Play, Trash2 } from 'lucide-react';
+import { memo } from 'react';
 import type { PointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type {
@@ -34,7 +35,7 @@ function stopInspectorInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
-export function CanvasInspector({
+export const CanvasInspector = memo(function CanvasInspector({
   selectedNode,
   textProviders,
   imageProviders,
@@ -160,4 +161,4 @@ export function CanvasInspector({
       )}
     </GlassPanel>
   );
-}
+});

@@ -1,6 +1,6 @@
 import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../types';
-import { getImageAsset, type ImageAssetRecord } from './imageAssets';
-import { projectWorkflowStorageKey } from './projectStorage';
+import { getImageAsset, type ImageAssetRecord } from './assetRepository';
+import { projectWorkflowStorageKey } from './projectRepository';
 import { readRawStorage } from './storage';
 
 const PREVIEW_WIDTH = 420;

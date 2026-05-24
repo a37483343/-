@@ -1,5 +1,5 @@
 import type { CanvasNodeData, CanvasNodeType, CanvasPoint } from '../types';
-import { ensureImageAssetPreview, type ImageAssetRecord } from '../utils/imageAssets';
+import { ensureImageAssetPreview, type ImageAssetRecord } from '../utils/assetRepository';
 import {
   IMPORTED_IMAGE_NODE_SIZE_CONSTRAINTS,
   imageNodeSizeForAsset,

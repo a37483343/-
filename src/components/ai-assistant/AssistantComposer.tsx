@@ -32,8 +32,13 @@ export function AssistantComposer({
   onRemoveMention,
   onPointerDownInput,
 }: AssistantComposerProps) {
+  const plainInput = parts.length === 0;
+
   return (
-    <div className={`ai-assistant-composer-box ${mentionPickerOpen ? 'is-mentioning' : ''}`} onClick={onFocusInput}>
+    <div
+      className={`ai-assistant-composer-box ${plainInput ? 'is-plain-input' : ''} ${mentionPickerOpen ? 'is-mentioning' : ''}`.trim()}
+      onClick={onFocusInput}
+    >
       {parts.map((part) => {
         if (part.type === 'text') {
           return <span key={part.id} className="ai-assistant-composer-text">{part.text}</span>;

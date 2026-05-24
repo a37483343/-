@@ -10,7 +10,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { ChangeEvent, DragEvent, KeyboardEvent, PointerEvent } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   assistantChatHistory,
@@ -44,7 +44,7 @@ import type {
 import { callLLM } from '../services/llm';
 import type { ProviderConfig } from '../services/llm';
 import type { CanvasNodeData } from '../types';
-import { createAssetId, fileToDataUrl, type ImageAssetRecord } from '../utils/imageAssets';
+import { createAssetId, fileToDataUrl, type ImageAssetRecord } from '../utils/assetRepository';
 import { readStorage, writeStorage } from '../utils/storage';
 import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
@@ -64,7 +64,7 @@ interface AIAssistantSidebarProps {
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
-export function AIAssistantSidebar({
+export const AIAssistantSidebar = memo(function AIAssistantSidebar({
   projectId,
   selectedNodes,
   activeTextProvider,
@@ -496,4 +496,4 @@ export function AIAssistantSidebar({
     ) : null}
     </>
   );
-}
+});

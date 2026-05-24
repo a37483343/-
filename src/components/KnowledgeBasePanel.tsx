@@ -1,5 +1,5 @@
 import { BookOpen, Database, FileText, FlaskConical, Plus, RefreshCw, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
   applyKnowledgeIngestionCandidate,
@@ -296,7 +296,7 @@ function readPanelPosition(projectId: string | undefined, fallback: CanvasPoint)
   return isCanvasPoint(saved) ? saved : fallback;
 }
 
-export function KnowledgeBasePanel({
+export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   projectId,
   nodes,
   edges,
@@ -1203,4 +1203,4 @@ export function KnowledgeBasePanel({
       </div>
     </GlassPanel>
   );
-}
+});

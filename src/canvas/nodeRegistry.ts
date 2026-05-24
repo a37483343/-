@@ -1,5 +1,5 @@
 import { runCanvasAgent } from './agent/agentOrchestrator';
-import { generateImage } from '../services/imageGeneration';
+import { generateImagesByCount } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type {
   CanvasEdgeData,
@@ -24,9 +24,8 @@ import {
   ensureImageAssetPreview,
   getImageAsset,
   saveImageAsset,
-  withImageDimensions,
   type ImageAssetRecord,
-} from '../utils/imageAssets';
+} from '../utils/assetRepository';
 
 export const PORTS = {
   textOut: 'text',
@@ -425,6 +424,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }
 
   const model = config.model || provider.model;
+  const requestCount = Math.max(1, Math.min(4, Math.round(config.count || 1)));
   const startedAt = new Date().toISOString();
   context.updateNode(node.id, { status: 'running', error: undefined });
   context.addLog({
@@ -437,11 +437,11 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     startedAt,
   });
 
-  const result = await generateImage(provider, {
+  const result = await generateImagesByCount(provider, {
     prompt,
     model,
     aspectRatio: config.aspectRatio,
-    count: config.count,
+    count: requestCount,
     imageSize: config.imageSize ?? '2K',
     referenceImages,
   });
@@ -476,7 +476,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
 
   const assets = await Promise.all(images.map(async (image, index) => {
     const createdAt = new Date().toISOString();
-    const asset = await ensureImageAssetPreview(await withImageDimensions({
+    const asset = await ensureImageAssetPreview({
       id: createAssetId('generated'),
       name: `generated-${index + 1}.png`,
       mimeType: image.mimeType,
@@ -484,7 +484,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       createdAt,
       width: image.width,
       height: image.height,
-    }));
+    });
     await saveImageAsset(asset);
     return asset;
   }));
@@ -507,10 +507,13 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     providerName: provider.label,
     model: completedModel,
     status: 'success',
-    message: `Image generation completed: ${assets.length} image(s).`,
+    message: result.error
+      ? `Image generation partially completed: ${assets.length} image(s) from ${requestCount} request(s).`
+      : `Image generation completed: ${assets.length} image(s) from ${requestCount} request(s).`,
     startedAt,
     endedAt,
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+    error: result.error,
   });
 
   return {

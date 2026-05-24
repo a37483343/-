@@ -52,7 +52,7 @@ export function useCanvasInteractionLayer({
 
   const applyViewportDom = useCallback((nextViewport: CanvasViewport, options?: ApplyViewportDomOptions) => {
     if (worldRef.current) {
-      worldRef.current.style.transform = `translate(${nextViewport.x}px, ${nextViewport.y}px) scale(${nextViewport.zoom})`;
+      worldRef.current.style.transform = `translate3d(${nextViewport.x}px, ${nextViewport.y}px, 0) scale(${nextViewport.zoom})`;
     }
     if (options?.syncGrid === false) {
       return;
@@ -216,16 +216,59 @@ export function useCanvasInteractionLayer({
     }
   }, []);
 
-  const applyNodePreviewPositions = useCallback((previewPositions: Map<string, CanvasPoint>) => {
+  const applyNodePreviewPositions = useCallback((
+    previewPositions: Map<string, CanvasPoint>,
+    changedIds?: Set<string>,
+    options?: { syncEdges?: boolean },
+  ) => {
     previewPositionsRef.current = previewPositions;
     previewPositions.forEach((position, id) => {
       const element = nodeElementByIdRef.current.get(id);
       if (element) {
-        element.style.transform = `translate(${position.x}px, ${position.y}px)`;
+        element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
       }
     });
-    syncConnectedEdgeDomPositions(new Set(previewPositions.keys()), previewPositions, previewSizesRef.current);
+    if (options?.syncEdges === false) {
+      return;
+    }
+    syncConnectedEdgeDomPositions(changedIds ?? new Set(previewPositions.keys()), previewPositions, previewSizesRef.current);
   }, [syncConnectedEdgeDomPositions]);
+
+  const markDraggingNodes = useCallback((nodeIds: Iterable<string>) => {
+    Array.from(nodeIds).forEach((id) => {
+      const element = nodeElementByIdRef.current.get(id);
+      if (!element) {
+        return;
+      }
+      element.classList.add('is-dragging');
+      nodeCardElement(element)?.classList.add('is-dragging-node');
+    });
+  }, []);
+
+  const clearDraggingNodes = useCallback(() => {
+    nodeElementByIdRef.current.forEach((element) => {
+      element.classList.remove('is-dragging');
+      nodeCardElement(element)?.classList.remove('is-dragging-node');
+    });
+  }, []);
+
+  const markDragSourceNodes = useCallback((nodeIds: Iterable<string>) => {
+    Array.from(nodeIds).forEach((id) => {
+      const element = nodeElementByIdRef.current.get(id);
+      if (!element) {
+        return;
+      }
+      element.classList.add('is-drag-source-hidden');
+      nodeCardElement(element)?.classList.add('is-drag-source-node');
+    });
+  }, []);
+
+  const clearDragSourceNodes = useCallback(() => {
+    nodeElementByIdRef.current.forEach((element) => {
+      element.classList.remove('is-drag-source-hidden');
+      nodeCardElement(element)?.classList.remove('is-drag-source-node');
+    });
+  }, []);
 
   const applyNodePreviewSizes = useCallback((previewSizes: Map<string, CanvasSize>) => {
     previewSizesRef.current = previewSizes;
@@ -256,7 +299,7 @@ export function useCanvasInteractionLayer({
       const node = nodeByIdRef.current.get(id);
       const element = nodeElementByIdRef.current.get(id);
       if (node && element) {
-        element.style.transform = `translate(${node.position.x}px, ${node.position.y}px)`;
+        element.style.transform = `translate3d(${node.position.x}px, ${node.position.y}px, 0)`;
       }
     });
     syncConnectedEdgeDomPositions(movedIds, undefined, previewSizesRef.current);
@@ -296,7 +339,7 @@ export function useCanvasInteractionLayer({
     previewPositions?.forEach((position, id) => {
       const element = nodeElementByIdRef.current.get(id);
       if (element) {
-        element.style.transform = `translate(${position.x}px, ${position.y}px)`;
+        element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
         changedIds.add(id);
       }
     });
@@ -334,6 +377,10 @@ export function useCanvasInteractionLayer({
     clearSnapGuidePreview,
     clearNodePreviewPositions,
     clearNodePreviewSizes,
+    markDraggingNodes,
+    clearDraggingNodes,
+    markDragSourceNodes,
+    clearDragSourceNodes,
     registerNodeElement,
     registerEdgeElement,
     registerSelectionBoxElement,

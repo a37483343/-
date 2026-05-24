@@ -1,5 +1,5 @@
 import type { CanvasSize } from '../types';
-import type { ImageAssetRecord } from '../utils/imageAssets';
+import type { ImageAssetRecord } from '../utils/assetRepository';
 
 export interface ImageNodeSizeConstraints {
   minWidth: number;
