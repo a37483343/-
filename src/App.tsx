@@ -1,11 +1,14 @@
 import {
   ArrowRight,
-  BriefcaseBusiness,
   Check,
   Clock3,
   FolderOpen,
+  FolderPlus,
+  Folders,
   House,
   Image as ImageIcon,
+  Images,
+  LayoutDashboard,
   Pencil,
   Plus,
   Trash2,
@@ -144,7 +147,7 @@ function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }
   return (
     <article className={`project-card ${selected ? 'is-current' : ''}`}>
       <div className="project-card-icon" aria-hidden="true">
-        <BriefcaseBusiness size={18} />
+        <Folders size={18} />
       </div>
       <div className="project-card-main">
         <div className="project-card-title-row">
@@ -181,7 +184,7 @@ function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }
             </>
           )}
         </div>
-        <p>
+        <p className="project-card-time">
           <Clock3 size={14} />
           更新时间 {formatProjectTime(project.updatedAt)}
         </p>
@@ -196,7 +199,8 @@ function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }
           )}
         </div>
         <small className="project-preview-meta">
-          {preview?.imageCount ? `${preview.imageCount} 张图片 / ${preview.nodeCount} 个图片节点` : '画布图片会在这里汇总预览'}
+          <Images size={14} />
+          <span>{preview?.imageCount ? `${preview.imageCount} 张图片 / ${preview.nodeCount} 个图片节点` : '画布图片会在这里汇总预览'}</span>
         </small>
       </div>
       <div className="project-card-actions">
@@ -293,9 +297,14 @@ function ProjectWorkspace({
     <main className="project-workspace-shell">
       <section className="project-workspace-panel">
         <header className="project-workspace-header">
-          <div>
-            <h1>项目工作台</h1>
-            <p>每个项目都有独立画布、历史记录和节点状态</p>
+          <div className="project-workspace-title">
+            <span className="project-workspace-title-icon" aria-hidden="true">
+              <LayoutDashboard size={22} />
+            </span>
+            <div>
+              <h1>项目工作台</h1>
+              <p>每个项目都有独立画布、历史记录和节点状态</p>
+            </div>
           </div>
           <div className="project-workspace-actions">
             <button className="ghost-button" type="button" onClick={onBackHome}>
@@ -315,10 +324,29 @@ function ProjectWorkspace({
 
         <div className="project-workspace-grid">
           <aside className="project-stat-card">
-            <span>启动页面</span>
+            <div className="project-stat-card-icon" aria-hidden="true">
+              <FolderPlus size={20} />
+            </div>
+            <span>
+              <LayoutDashboard size={14} />
+              启动页面
+            </span>
             <strong>{projects.length}</strong>
-            <small>本地项目</small>
-            {currentProject ? <em>当前项目：{currentProject.name}</em> : <em>请选择或新建项目</em>}
+            <small>
+              <Folders size={14} />
+              本地项目
+            </small>
+            {currentProject ? (
+              <em>
+                <FolderOpen size={14} />
+                当前项目：{currentProject.name}
+              </em>
+            ) : (
+              <em>
+                <FolderPlus size={14} />
+                请选择或新建项目
+              </em>
+            )}
           </aside>
 
           <div className="project-list">
@@ -336,7 +364,9 @@ function ProjectWorkspace({
               ))
             ) : (
               <div className="project-empty-state">
-                <House size={28} />
+                <span className="project-empty-icon" aria-hidden="true">
+                  <FolderPlus size={28} />
+                </span>
                 <h2>还没有本地项目</h2>
                 <p>新建项目后会直接进入独立画布，之后可以从这里继续打开。</p>
                 <button className="primary-button" type="button" onClick={onCreateProject}>

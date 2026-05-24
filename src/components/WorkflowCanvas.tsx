@@ -129,6 +129,8 @@ const MINIMAP_PADDING = 420;
 const SNAP_THRESHOLD_SCREEN = 8;
 const SNAP_GRID_SIZE = 32;
 const CANVAS_CULLING_NODE_THRESHOLD = 80;
+const CANVAS_IMAGE_CULLING_NODE_THRESHOLD = 24;
+const CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD = 10;
 const CANVAS_CULLING_OVERSCAN_SCREEN = 1400;
 const CANVAS_EDGE_CULLING_PADDING = 360;
 const SOURCE_HANDLE_OFFSET = 0;
@@ -365,9 +367,16 @@ type DragState =
   | {
       kind: 'node';
       pointerId: number;
+      sourceNodeId: string;
       startX: number;
       startY: number;
       nodeOrigins: Array<{ id: string; x: number; y: number }>;
+      moved: boolean;
+      pendingSelection?: {
+        id: string;
+        clickMode: 'replace' | 'toggle';
+        dragMode: 'replace' | 'add';
+      };
     }
   | {
       kind: 'pan';
@@ -1237,6 +1246,7 @@ export function WorkflowCanvas() {
   const dragRef = useRef<DragState | null>(null);
   const dragFrameRef = useRef<number | null>(null);
   const dragPointRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const suppressNodeClickSelectionRef = useRef<string | null>(null);
   const canvasClipboardRef = useRef<CanvasClipboard | null>(null);
   const interactionCommitTimerRef = useRef<number | null>(null);
   const edgeCutHideTimerRef = useRef<number | null>(null);
@@ -1348,6 +1358,12 @@ export function WorkflowCanvas() {
     [nodes, selectedCanvasNodeIds],
   );
   const selectedNode = selectedNodes[0];
+  const imageNodeCount = useMemo(
+    () => nodes.reduce((count, node) => (
+      node.type === 'image' || node.type === 'result' || node.assetId ? count + 1 : count
+    ), 0),
+    [nodes],
+  );
   const activeTextProvider = useMemo(
     () => textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0],
     [activeTextProviderId, textProviders],
@@ -1383,12 +1399,12 @@ export function WorkflowCanvas() {
 
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
   const hasRunningCanvasNode = nodes.some((node) => isNodeRunning(node.status));
-  const lowEffects = nodes.length > 40 || hasRunningCanvasNode;
+  const lowEffects = nodes.length > 40 || imageNodeCount > CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD || hasRunningCanvasNode;
   const minimapBounds = useMemo(
     () => minimapBoundsForCanvas(nodes, liveViewport, canvasSize),
     [nodes, liveViewport, canvasSize],
   );
-  const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD;
+  const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD || imageNodeCount > CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
   const cullingRect = useMemo(
     () => viewportWorldRect(liveViewport, canvasSize),
     [canvasSize, liveViewport],
@@ -1794,6 +1810,13 @@ export function WorkflowCanvas() {
     const activeNodes = nodesRef.current;
 
     if (drag.kind === 'node') {
+      const movedDistance = Math.hypot(point.clientX - drag.startX, point.clientY - drag.startY);
+      if (movedDistance < 3 && !drag.moved) {
+        return;
+      }
+      if (!drag.moved) {
+        dragRef.current = { ...drag, moved: true };
+      }
       const dx = Math.round((point.clientX - drag.startX) / activeViewport.zoom);
       const dy = Math.round((point.clientY - drag.startY) / activeViewport.zoom);
       const snapped = snapDragToNodes(
@@ -2340,6 +2363,10 @@ export function WorkflowCanvas() {
   }
 
   function handleNodeSelect(id: string, additive: boolean) {
+    if (suppressNodeClickSelectionRef.current === id) {
+      suppressNodeClickSelectionRef.current = null;
+      return;
+    }
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
   }
 
@@ -2433,25 +2460,30 @@ export function WorkflowCanvas() {
     event.preventDefault();
     event.stopPropagation();
     focusCanvas();
-    beginInteraction();
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const node = nodes.find((item) => item.id === nodeId);
     if (!node) {
       return;
     }
-    if (!selectedCanvasNodeIds.includes(nodeId)) {
-      selectCanvasNode(nodeId, additive ? 'add' : 'replace');
-    }
-    const dragIds = selectedCanvasNodeIds.includes(nodeId) ? selectedCanvasNodeIds : [nodeId];
-    setDraggingNodeIds(dragIds);
+    const isAlreadySelected = selectedCanvasNodeIds.includes(nodeId);
+    const dragIds = isAlreadySelected ? selectedCanvasNodeIds : [nodeId];
     dragRef.current = {
       kind: 'node',
       pointerId: event.pointerId,
+      sourceNodeId: nodeId,
       startX: event.clientX,
       startY: event.clientY,
       nodeOrigins: nodes
         .filter((item) => dragIds.includes(item.id))
         .map((item) => ({ id: item.id, x: item.position.x, y: item.position.y })),
+      moved: false,
+      pendingSelection: isAlreadySelected
+        ? undefined
+        : {
+            id: nodeId,
+            clickMode: additive ? 'toggle' : 'replace',
+            dragMode: additive ? 'add' : 'replace',
+          },
     };
     capturePointer(event.pointerId);
   }
@@ -2711,6 +2743,29 @@ export function WorkflowCanvas() {
       clearNodePreviewSizes({ resetDom: true });
     } else {
       commitLiveInteraction(drag);
+    }
+    if (options.commitPreview !== false && drag.kind === 'node' && drag.moved) {
+      suppressNodeClickSelectionRef.current = drag.sourceNodeId;
+      window.setTimeout(() => {
+        if (suppressNodeClickSelectionRef.current === drag.sourceNodeId) {
+          suppressNodeClickSelectionRef.current = null;
+        }
+      }, 0);
+    }
+    if (options.commitPreview !== false && drag.kind === 'node' && drag.pendingSelection) {
+      const pendingSelection = drag.pendingSelection;
+      if (!drag.moved) {
+        suppressNodeClickSelectionRef.current = pendingSelection.id;
+        window.setTimeout(() => {
+          if (suppressNodeClickSelectionRef.current === pendingSelection.id) {
+            suppressNodeClickSelectionRef.current = null;
+          }
+        }, 0);
+      }
+      selectCanvasNode(
+        pendingSelection.id,
+        drag.moved ? pendingSelection.dragMode : pendingSelection.clickMode,
+      );
     }
     cleanupInteractionState();
   }

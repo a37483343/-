@@ -51,6 +51,33 @@ export type DraftSystemAnnouncementUpdateEvent = Omit<SystemAnnouncementUpdateEv
 // Any content change creates a new unread version.
 const bundledSystemAnnouncementEvents: SystemAnnouncementUpdateEvent[] = [
   {
+    id: 'canvas-radius-scale-unification-2026-05-24',
+    kind: 'optimization',
+    area: '画布视觉规范',
+    title: '统一画布圆角半径体系',
+    summary: '将画布最终样式层收敛到统一 radius scale：小控件 8px、输入框和内部模块 10px、节点和预览容器 12px、浮层面板 16px、大弹窗 24px、胶囊和圆形图标 999px，减少不同组件之间的圆角漂移。',
+    tags: ['Radius Scale', '圆角统一', '视觉规范'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-topbar-readable-icons-2026-05-24',
+    kind: 'optimization',
+    area: '画布顶部工具栏',
+    title: '优化图标分色并修复重叠',
+    summary: '顶部工具栏图标从统一绿色改为按创建、运行、停止、危险操作和面板入口分配语义色，同时移除造成拥挤的分组图标并加宽品牌区，避免第一个按钮压到画布标题和统计信息。',
+    tags: ['顶部工具栏', '语义分色', '重叠修复'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-project-workspace-green-icons-2026-05-24',
+    kind: 'optimization',
+    area: '项目工作台',
+    title: '增加绿色语义图标提升浏览效率',
+    summary: '项目工作台标题、统计卡、项目卡片和预览信息加入更直观的功能图标，并统一使用新建项目按钮的绿色强调，让项目数量、当前项目和图片预览状态更容易扫读。',
+    tags: ['项目工作台', '绿色图标', '可读性优化'],
+    publishedAt: '2026-05-24',
+  },
+  {
     id: 'canvas-announcement-readable-icons-2026-05-24',
     kind: 'optimization',
     area: '画布公告',

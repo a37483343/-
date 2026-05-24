@@ -35,7 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
 import {
   LIVE_IMAGE_NODE_SIZE_CONSTRAINTS,
@@ -520,7 +520,32 @@ function sourcePortForNode(node: CanvasNodeData) {
   return getNodeDefinition(node.type).ports.find((port) => port.direction === 'output')?.id;
 }
 
-function CanvasAssetPreview({
+const imageAssetRequestCache = new Map<string, Promise<ImageAssetRecord | undefined>>();
+
+function getCachedImageAsset(assetId?: string) {
+  if (!assetId) {
+    return Promise.resolve(undefined);
+  }
+  const cached = imageAssetRequestCache.get(assetId);
+  if (cached) {
+    return cached;
+  }
+  const request = getImageAsset(assetId)
+    .then((record) => {
+      if (!record) {
+        imageAssetRequestCache.delete(assetId);
+      }
+      return record;
+    })
+    .catch((error) => {
+      imageAssetRequestCache.delete(assetId);
+      throw error;
+    });
+  imageAssetRequestCache.set(assetId, request);
+  return request;
+}
+
+const CanvasAssetPreview = memo(function CanvasAssetPreview({
   assetId,
   alt,
   onOpen,
@@ -536,7 +561,7 @@ function CanvasAssetPreview({
 
   useEffect(() => {
     let mounted = true;
-    getImageAsset(assetId)
+    getCachedImageAsset(assetId)
       .then((record) => {
         if (mounted) {
           setAsset(record);
@@ -583,6 +608,7 @@ function CanvasAssetPreview({
       onLoad={(event) => {
         reportAssetReady(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
       }}
+      decoding="async"
       onPointerDown={(event) => {
         if (!onOpen || event.button !== 0) {
           return;
@@ -614,7 +640,7 @@ function CanvasAssetPreview({
       }}
     />
   );
-}
+});
 
 function ResultImagePreview({
   node,
@@ -825,7 +851,7 @@ function NodePreviewStage({
     node.type === 'agent' ? 'node-preview-stage--agent' : '',
   ].filter(Boolean).join(' ');
 
-  function handleAssetReady(asset: ImageAssetRecord) {
+  const handleAssetReady = useCallback((asset: ImageAssetRecord) => {
     const ratio = assetAspectRatio(asset);
     if (!ratio) {
       return;
@@ -836,7 +862,7 @@ function NodePreviewStage({
         : { assetId: previewAssetId, value: ratio }
     ));
     onImageAspectRatio?.(ratio.ratio);
-  }
+  }, [onImageAspectRatio, previewAssetId]);
 
   if (isResult) {
     return (
@@ -984,7 +1010,7 @@ export function ImagePreviewModal({
   );
 }
 
-function GeneratedStrip({
+function GeneratedOutputSummary({
   assetIds,
   onOpen,
 }: {
@@ -995,11 +1021,31 @@ function GeneratedStrip({
     return null;
   }
 
+  const latestAssetId = assetIds[0];
+  if (!latestAssetId) {
+    return null;
+  }
+
   return (
-    <div className="generated-strip">
-      {assetIds.map((assetId) => (
-        <CanvasAssetPreview key={assetId} assetId={assetId} alt="生成图片" onOpen={onOpen} />
-      ))}
+    <div className="generated-strip generated-strip--summary">
+      <span className="generated-strip__status" aria-hidden="true">
+        <CheckCircle2 size={16} />
+        已完成
+      </span>
+      <span className="generated-strip__copy">
+        <strong>已生成 {assetIds.length} 张图片</strong>
+        <span>结果图已作为图片节点放在画布上</span>
+      </span>
+      <button
+        type="button"
+        onPointerDown={stopNodeInput}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen(latestAssetId, '生成图片');
+        }}
+      >
+        预览最新
+      </button>
     </div>
   );
 }
@@ -1248,21 +1294,12 @@ export function GenerationHistoryPanel({
   }
 
   const latest = history[0];
-  const stack = history.slice(0, 3);
-
   return (
     <section className={`generation-history-panel ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="generation-history-summary" type="button" onClick={onToggle}>
-        <div className="history-stack-preview" onClick={(event) => event.stopPropagation()}>
-          {stack.map((item, index) => (
-            <span
-              key={item.id}
-              className="history-stack-card"
-              style={{ '--stack-index': index } as CSSProperties}
-            >
-              <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
-            </span>
-          ))}
+        <div className="history-stack-preview history-stack-preview--compact" aria-hidden="true">
+          <Images size={18} />
+          <span>{history.length}</span>
         </div>
         <div className="history-summary-copy">
           <strong>生成历史</strong>
@@ -2351,7 +2388,7 @@ function CanvasNodeCard({
     onGenerate(node);
   }
 
-  function syncImagePreviewAspectRatio(ratio: number) {
+  const syncImagePreviewAspectRatio = useCallback((ratio: number) => {
     if (!isImagePreview) {
       return;
     }
@@ -2366,7 +2403,7 @@ function CanvasNodeCard({
     if (Object.keys(patch).length) {
       onPatch(node.id, patch, { undo: false });
     }
-  }
+  }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
 
   function handleImagePreviewFutureAction(label: string) {
     pushToast({
@@ -2571,7 +2608,7 @@ function CanvasNodeCard({
                 {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
                   <div className="generator-text-output">{node.textOutput}</div>
                 ) : null}
-                <GeneratedStrip assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
+                <GeneratedOutputSummary assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
               </>
             ) : null}
 
