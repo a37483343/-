@@ -933,6 +933,8 @@ button:disabled {
 }
 
 .workflow-canvas {
+  --canvas-minimap-node-size: 12px;
+  --canvas-minimap-node-radius: 2px;
   position: relative;
   min-height: 760px;
   overflow: hidden;
@@ -4104,6 +4106,52 @@ textarea:focus {
   justify-content: flex-end;
 }
 
+.project-mode-switch-button {
+  position: relative;
+  min-height: 38px;
+  padding: 0 16px 0 11px;
+  border-color: rgba(82, 245, 159, 0.58);
+  border-radius: 999px;
+  color: rgba(232, 255, 241, 0.96);
+  background:
+    linear-gradient(180deg, rgba(82, 245, 159, 0.18), rgba(82, 245, 159, 0.075)),
+    rgba(255, 255, 255, 0.045);
+  font-weight: 900;
+  box-shadow:
+    0 16px 34px rgba(53, 242, 143, 0.1),
+    0 0 0 1px rgba(82, 245, 159, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.project-mode-switch-button svg {
+  box-sizing: content-box;
+  width: 15px;
+  height: 15px;
+  padding: 5px;
+  margin-left: -5px;
+  border: 1px solid rgba(82, 245, 159, 0.7);
+  border-radius: 999px;
+  color: #022b16;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  box-shadow:
+    0 8px 18px rgba(53, 242, 143, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.project-mode-switch-button:hover,
+.project-mode-switch-button:focus-visible {
+  border-color: rgba(82, 245, 159, 0.82);
+  color: #f5fff8;
+  background:
+    linear-gradient(180deg, rgba(82, 245, 159, 0.24), rgba(82, 245, 159, 0.1)),
+    rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 18px 38px rgba(53, 242, 143, 0.15),
+    0 0 0 3px rgba(82, 245, 159, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  outline: 0;
+}
+
 .project-workspace-grid {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -4391,6 +4439,81 @@ textarea:focus {
   color: #fff0f0;
   border-color: rgba(255, 93, 93, 0.52);
   background: rgba(255, 93, 93, 0.16);
+}
+
+.project-delete-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(53, 242, 143, 0.1), transparent 30rem),
+    rgba(0, 0, 0, 0.66);
+  backdrop-filter: blur(8px) saturate(112%);
+  -webkit-backdrop-filter: blur(8px) saturate(112%);
+}
+
+.project-delete-dialog {
+  width: min(430px, calc(100vw - 48px));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 28px 26px 24px;
+  color: #f2f7f4;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
+    rgba(31, 34, 32, 0.96);
+  box-shadow:
+    0 34px 110px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.project-delete-dialog h2 {
+  margin: 0 0 20px;
+  color: rgba(247, 255, 249, 0.96);
+  font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.project-delete-dialog p {
+  margin: 0 0 8px;
+  color: rgba(247, 255, 249, 0.92);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.45;
+}
+
+.project-delete-dialog small {
+  display: block;
+  color: rgba(231, 245, 236, 0.62);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.project-delete-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.project-delete-dialog-actions > button {
+  min-width: 96px;
+  border-radius: 10px;
+}
+
+.project-delete-dialog-actions > .ghost-button {
+  border-color: rgba(255, 255, 255, 0.1);
+  color: rgba(242, 247, 244, 0.78);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.project-delete-dialog-actions > .ghost-button:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f2f7f4;
+  background: rgba(255, 255, 255, 0.075);
 }
 
 .project-empty-state {
@@ -8707,8 +8830,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node::after {
   overflow: visible !important;
 }
 
-.workflow-canvas .node-position:has(.canvas-node.free-node.is-selected),
-.workflow-canvas .node-position:has(.canvas-node.free-node.selected) {
+.workflow-canvas .node-position.is-selected {
   z-index: 80 !important;
 }
 
@@ -9669,11 +9791,15 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
 }
 
 .workflow-canvas .canvas-minimap-node {
+  width: var(--canvas-minimap-node-size) !important;
+  height: var(--canvas-minimap-node-size) !important;
   min-width: 3px !important;
   min-height: 3px !important;
   border: 1px solid rgba(147, 245, 184, 0.5) !important;
+  border-radius: var(--canvas-minimap-node-radius) !important;
   background: rgba(92, 223, 133, 0.72) !important;
   box-shadow: 0 0 5px rgba(92, 223, 133, 0.24) !important;
+  transform: translate(-50%, -50%) !important;
 }
 
 .workflow-canvas .canvas-minimap-node.is-selected {
@@ -9684,6 +9810,7 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
 
 .workflow-canvas .canvas-minimap-viewport {
   border: 1px solid rgba(170, 202, 255, 0.92) !important;
+  border-radius: var(--canvas-minimap-node-radius) !important;
   background: rgba(104, 141, 205, 0.14) !important;
   box-shadow:
     0 0 0 1px rgba(19, 25, 34, 0.36),
@@ -10138,8 +10265,7 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
   overflow: visible !important;
 }
 
-.workflow-canvas .node-position:has(.canvas-node.free-node.is-selected),
-.workflow-canvas .node-position:has(.canvas-node.free-node.selected) {
+.workflow-canvas .node-position.is-selected {
   z-index: 80 !important;
 }
 

@@ -109,12 +109,13 @@ interface ProjectCardProps {
   project: Project;
   selected: boolean;
   preview?: ProjectPreviewResult;
+  onSelect: (projectId: string) => void;
   onEnter: (projectId: string) => void;
   onRename: (projectId: string, name: string) => void;
   onDelete: (projectId: string) => void;
 }
 
-function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }: ProjectCardProps) {
+function ProjectCard({ project, selected, preview, onSelect, onEnter, onRename, onDelete }: ProjectCardProps) {
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(project.name);
 
@@ -145,7 +146,21 @@ function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }
   }
 
   return (
-    <article className={`project-card ${selected ? 'is-current' : ''}`}>
+    <article
+      className={`project-card ${selected ? 'is-current' : ''}`}
+      tabIndex={0}
+      aria-selected={selected}
+      onClick={() => onSelect(project.id)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect(project.id);
+        }
+      }}
+    >
       <div className="project-card-icon" aria-hidden="true">
         <Folders size={18} />
       </div>
@@ -217,6 +232,59 @@ function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }
   );
 }
 
+interface ProjectDeleteDialogProps {
+  project: Project;
+  deleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+function ProjectDeleteDialog({ project, deleting, onCancel, onConfirm }: ProjectDeleteDialogProps) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !deleting) {
+        onCancel();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [deleting, onCancel]);
+
+  return (
+    <div
+      className="project-delete-dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !deleting) {
+          onCancel();
+        }
+      }}
+    >
+      <section
+        className="project-delete-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-delete-dialog-title"
+      >
+        <h2 id="project-delete-dialog-title">删除项目</h2>
+        <p>确定要删除该项目吗？</p>
+        <small>「{project.name}」的画布数据和本地图片会一起删除。</small>
+        <div className="project-delete-dialog-actions">
+          <button className="ghost-button compact-button" type="button" disabled={deleting} onClick={onCancel}>
+            取消
+          </button>
+          <button className="primary-button compact-button" type="button" disabled={deleting} onClick={onConfirm}>
+            {deleting ? '删除中...' : '删除'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 interface ProjectWorkspaceProps {
   projects: Project[];
   currentProjectId?: string;
@@ -238,6 +306,7 @@ function ProjectWorkspace({
   onRenameProject,
   onDeleteProject,
 }: ProjectWorkspaceProps) {
+  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(() => projects[0]?.id);
   const [projectPreviews, setProjectPreviews] = useState<Record<string, ProjectPreviewResult>>(
     () => cachedPreviewsForProjects(projects),
   );
@@ -245,6 +314,14 @@ function ProjectWorkspace({
     () => projects.find((project) => project.id === currentProjectId),
     [currentProjectId, projects],
   );
+
+  useEffect(() => {
+    setSelectedProjectId((current) => (
+      current && projects.some((project) => project.id === current)
+        ? current
+        : projects[0]?.id
+    ));
+  }, [projects]);
 
   useEffect(() => {
     setProjectPreviews((previous) => ({
@@ -307,9 +384,15 @@ function ProjectWorkspace({
             </div>
           </div>
           <div className="project-workspace-actions">
-            <button className="ghost-button" type="button" onClick={onBackHome}>
+            <button
+              className="ghost-button project-mode-switch-button"
+              type="button"
+              title="返回创作工作台，切换图片、视频、Agent 或画布"
+              aria-label="返回创作工作台"
+              onClick={onBackHome}
+            >
               <House size={16} />
-              功能首页
+              返回创作工作台
             </button>
             <button className="ghost-button" type="button" onClick={onReturnCurrent}>
               <FolderOpen size={16} />
@@ -355,8 +438,9 @@ function ProjectWorkspace({
                 <ProjectCard
                   key={project.id}
                   project={project}
-                  selected={project.id === currentProjectId}
+                  selected={project.id === selectedProjectId}
                   preview={projectPreviews[project.id]}
+                  onSelect={setSelectedProjectId}
                   onEnter={onEnterProject}
                   onRename={onRenameProject}
                   onDelete={onDeleteProject}
@@ -441,6 +525,8 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
 
 export default function App() {
   const [appState, setAppState] = useState(getInitialAppState);
+  const [deleteTargetProject, setDeleteTargetProject] = useState<Project>();
+  const [deletingProjectId, setDeletingProjectId] = useState<string>();
   const pushToast = useToastStore((state) => state.pushToast);
 
   const currentProjectName = useMemo(
@@ -552,20 +638,42 @@ export default function App() {
     pushToast({ tone: 'success', title: '项目已重命名', detail: renamed.name });
   }
 
-  async function deleteProject(projectId: string) {
+  function requestDeleteProject(projectId: string) {
     const project = getProject(projectId);
     if (!project) {
       refreshProjects();
       return;
     }
 
-    const confirmed = window.confirm(`确定删除「${project.name}」吗？该项目的画布数据和本地图片会一起删除。`);
-    if (!confirmed) {
+    setDeleteTargetProject(project);
+  }
+
+  async function confirmDeleteProject() {
+    if (!deleteTargetProject || deletingProjectId) {
       return;
     }
 
-    await deleteProjectData(projectId);
-    removeProject(projectId);
+    const projectId = deleteTargetProject.id;
+    const project = getProject(projectId);
+    if (!project) {
+      setDeleteTargetProject(undefined);
+      refreshProjects();
+      return;
+    }
+
+    setDeletingProjectId(projectId);
+    try {
+      await deleteProjectData(projectId);
+      removeProject(projectId);
+    } catch (error) {
+      setDeletingProjectId(undefined);
+      pushToast({
+        tone: 'error',
+        title: '项目删除失败',
+        detail: error instanceof Error ? error.message : '请稍后重试。',
+      });
+      return;
+    }
 
     const deletingCurrent = appState.currentProjectId === projectId;
     if (deletingCurrent) {
@@ -573,6 +681,8 @@ export default function App() {
     }
 
     writeCurrentScreen('projects');
+    setDeleteTargetProject(undefined);
+    setDeletingProjectId(undefined);
     setAppState({
       projects: readProjects(),
       currentProjectId: deletingCurrent ? undefined : readCurrentProjectId(),
@@ -594,16 +704,26 @@ export default function App() {
 
   if (appState.screen === 'projects') {
     return (
-      <ProjectWorkspace
-        projects={appState.projects}
-        currentProjectId={appState.currentProjectId}
-        onBackHome={openHome}
-        onCreateProject={createAndEnterProject}
-        onEnterProject={enterProject}
-        onReturnCurrent={returnToCurrentCanvas}
-        onRenameProject={renameExistingProject}
-        onDeleteProject={deleteProject}
-      />
+      <>
+        <ProjectWorkspace
+          projects={appState.projects}
+          currentProjectId={appState.currentProjectId}
+          onBackHome={openHome}
+          onCreateProject={createAndEnterProject}
+          onEnterProject={enterProject}
+          onReturnCurrent={returnToCurrentCanvas}
+          onRenameProject={renameExistingProject}
+          onDeleteProject={requestDeleteProject}
+        />
+        {deleteTargetProject ? (
+          <ProjectDeleteDialog
+            project={deleteTargetProject}
+            deleting={deletingProjectId === deleteTargetProject.id}
+            onCancel={() => setDeleteTargetProject(undefined)}
+            onConfirm={() => void confirmDeleteProject()}
+          />
+        ) : null}
+      </>
     );
   }
 

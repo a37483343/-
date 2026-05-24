@@ -18,6 +18,7 @@ import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
+const minimapNodeDimension = 'var(--canvas-minimap-node-size, 12px)';
 
 interface MinimapBounds {
   left: number;
@@ -44,6 +45,18 @@ interface CanvasHudProps {
   onUpdateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   onDeleteSelected: () => void;
   onAlignSelectedNodes: (mode: AlignMode) => void;
+}
+
+function minimapNodeStyle(node: CanvasNodeData, bounds: MinimapBounds): CSSProperties {
+  const centerX = node.position.x + node.size.width / 2;
+  const centerY = node.position.y + node.size.height / 2;
+
+  return {
+    left: `${((centerX - bounds.left) / bounds.width) * 100}%`,
+    top: `${((centerY - bounds.top) / bounds.height) * 100}%`,
+    width: minimapNodeDimension,
+    height: minimapNodeDimension,
+  };
 }
 
 function AlignmentButton({
@@ -166,12 +179,7 @@ export function CanvasHud({
               <span
                 key={node.id}
                 className={`canvas-minimap-node ${selectedNodeIds.includes(node.id) ? 'is-selected' : ''}`}
-                style={{
-                  left: `${((node.position.x - minimapBounds.left) / minimapBounds.width) * 100}%`,
-                  top: `${((node.position.y - minimapBounds.top) / minimapBounds.height) * 100}%`,
-                  width: `${Math.max(2, (node.size.width / minimapBounds.width) * 100)}%`,
-                  height: `${Math.max(2, (node.size.height / minimapBounds.height) * 100)}%`,
-                }}
+                style={minimapNodeStyle(node, minimapBounds)}
               />
             ))}
             <span className="canvas-minimap-viewport" style={minimapViewportStyle} />

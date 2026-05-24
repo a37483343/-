@@ -521,6 +521,9 @@ function sourcePortForNode(node: CanvasNodeData) {
 }
 
 const imageAssetRequestCache = new Map<string, Promise<ImageAssetRecord | undefined>>();
+const imageAssetPreviewSourceCache = new Map<string, Promise<string>>();
+let imagePreviewSourceQueue = Promise.resolve();
+const CANVAS_IMAGE_PREVIEW_MAX_EDGE = 720;
 
 function getCachedImageAsset(assetId?: string) {
   if (!assetId) {
@@ -545,39 +548,131 @@ function getCachedImageAsset(assetId?: string) {
   return request;
 }
 
+function runImagePreviewSourceTask<T>(task: () => Promise<T>) {
+  const next = imagePreviewSourceQueue.then(task, task);
+  imagePreviewSourceQueue = next.catch(() => undefined).then(() => undefined);
+  return next;
+}
+
+function whenBrowserIdle<T>(task: () => Promise<T>) {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      task().then(resolve, reject);
+    };
+    const idleWindow = typeof window !== 'undefined'
+      ? (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number })
+      : undefined;
+    if (idleWindow?.requestIdleCallback) {
+      idleWindow.requestIdleCallback(run, { timeout: 900 });
+      return;
+    }
+    globalThis.setTimeout(run, 0);
+  });
+}
+
+function createPreviewSource(asset: ImageAssetRecord, maxEdge = CANVAS_IMAGE_PREVIEW_MAX_EDGE) {
+  return new Promise<string>((resolve) => {
+    const knownMaxEdge = Math.max(asset.width ?? 0, asset.height ?? 0);
+    if (knownMaxEdge > 0 && knownMaxEdge <= maxEdge) {
+      resolve(asset.dataUrl);
+      return;
+    }
+
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      const imageMaxEdge = Math.max(width, height);
+      if (!width || !height || imageMaxEdge <= maxEdge) {
+        resolve(asset.dataUrl);
+        return;
+      }
+
+      const scale = maxEdge / imageMaxEdge;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext('2d', { alpha: true });
+      if (!context) {
+        resolve(asset.dataUrl);
+        return;
+      }
+
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'medium';
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      try {
+        resolve(canvas.toDataURL('image/webp', 0.82));
+      } catch {
+        resolve(asset.dataUrl);
+      }
+    };
+    image.onerror = () => resolve(asset.dataUrl);
+    image.src = asset.dataUrl;
+  });
+}
+
+function getCachedPreviewSource(asset: ImageAssetRecord) {
+  const key = `${asset.id}:${asset.width ?? ''}:${asset.height ?? ''}:${CANVAS_IMAGE_PREVIEW_MAX_EDGE}`;
+  const cached = imageAssetPreviewSourceCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  const request = runImagePreviewSourceTask(() => whenBrowserIdle(() => createPreviewSource(asset)));
+  imageAssetPreviewSourceCache.set(key, request);
+  return request;
+}
+
 const CanvasAssetPreview = memo(function CanvasAssetPreview({
   assetId,
   alt,
   onOpen,
   onAssetReady,
+  renderMode = 'preview',
 }: {
   assetId?: string;
   alt: string;
   onOpen?: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
+  renderMode?: 'preview' | 'full';
 }) {
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
+  const [source, setSource] = useState<string | undefined>();
   const lastOpenPointerDownRef = useRef(0);
 
   useEffect(() => {
     let mounted = true;
+    setAsset(undefined);
+    setSource(undefined);
     getCachedImageAsset(assetId)
-      .then((record) => {
+      .then(async (record) => {
         if (mounted) {
           setAsset(record);
+        }
+        if (!record) {
+          return;
+        }
+        const nextSource = renderMode === 'full'
+          ? record.dataUrl
+          : await getCachedPreviewSource(record);
+        if (mounted) {
+          setSource(nextSource);
         }
       })
       .catch(() => {
         if (mounted) {
           setAsset(undefined);
+          setSource(undefined);
         }
       });
     return () => {
       mounted = false;
     };
-  }, [assetId]);
+  }, [assetId, renderMode]);
 
-  if (!asset) {
+  if (!asset || !source) {
     return (
       <div className="free-image-placeholder">
         <ImageIcon size={34} />
@@ -601,7 +696,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   return (
     <img
       className={`free-image ${onOpen ? 'is-zoomable' : ''}`.trim()}
-      src={asset.dataUrl}
+      src={source}
       alt={alt}
       draggable={false}
       title={onOpen ? '双击放大预览' : undefined}
@@ -1002,7 +1097,7 @@ export function ImagePreviewModal({
             className="image-preview-modal__zoom-layer"
             style={{ '--image-preview-zoom': previewZoom } as CSSProperties}
           >
-            <CanvasAssetPreview assetId={image.assetId} alt={image.title} />
+            <CanvasAssetPreview assetId={image.assetId} alt={image.title} renderMode="full" />
           </div>
         </div>
       </div>

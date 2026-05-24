@@ -51,6 +51,15 @@ export type DraftSystemAnnouncementUpdateEvent = Omit<SystemAnnouncementUpdateEv
 // Any content change creates a new unread version.
 const bundledSystemAnnouncementEvents: SystemAnnouncementUpdateEvent[] = [
   {
+    id: 'project-workspace-home-entry-visibility-2026-05-24',
+    kind: 'optimization',
+    area: '项目工作台',
+    title: '创作工作台返回入口回到统一绿调',
+    summary: '将“返回创作工作台”从偏青色实底调整为绿色玻璃次按钮，保留醒目的胶囊形态和图标芯片，同时与“新建项目”的主绿色实底按钮拉开层级。',
+    tags: ['创作工作台', '按钮层级', '绿色玻璃'],
+    publishedAt: '2026-05-24',
+  },
+  {
     id: 'canvas-radius-scale-unification-2026-05-24',
     kind: 'optimization',
     area: '画布视觉规范',

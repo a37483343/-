@@ -657,6 +657,10 @@ function canvasEdgeKey(edge: Pick<CanvasEdgeData, 'fromNodeId' | 'toNodeId' | 'f
   ].join('::');
 }
 
+function sameStringList(left: string[], right: string[]) {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
 function writePersistedProjectState(projectId: string, payload: PersistedWorkflowState) {
   writeStorage(projectWorkflowStorageKey(projectId), payload);
   touchProjectUpdatedAt(projectId);
@@ -699,6 +703,16 @@ function persist(state: PersistableWorkflowState, options?: PersistOptions) {
 
 export function flushWorkflowPersistence() {
   flushPendingPersistence();
+}
+
+export function deferWorkflowPersistence(delayMs = PERSIST_DEBOUNCE_MS) {
+  if (!pendingPersist) {
+    return;
+  }
+  if (pendingPersistTimer) {
+    clearTimeout(pendingPersistTimer);
+  }
+  pendingPersistTimer = setTimeout(flushPendingPersistence, delayMs);
 }
 
 if (typeof window !== 'undefined') {
@@ -1074,26 +1088,40 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasNodeIds = [id];
       }
 
+      if (
+        sameStringList(selectedCanvasNodeIds, state.selectedCanvasNodeIds) &&
+        state.selectedCanvasNodeId === selectedCanvasNodeIds[0] &&
+        state.selectedCanvasEdgeId === undefined
+      ) {
+        return state;
+      }
+
       const next = {
         ...state,
         selectedCanvasNodeIds,
         selectedCanvasNodeId: selectedCanvasNodeIds[0],
         selectedCanvasEdgeId: undefined,
       };
-      persist(next);
       return next;
     });
   },
   selectCanvasNodes: (ids) => {
     set((state) => {
       const validIds = ids.filter((id) => state.canvasNodes.some((node) => node.id === id));
+      if (
+        sameStringList(validIds, state.selectedCanvasNodeIds) &&
+        state.selectedCanvasNodeId === validIds[0] &&
+        state.selectedCanvasEdgeId === undefined
+      ) {
+        return state;
+      }
+
       const next = {
         ...state,
         selectedCanvasNodeIds: validIds,
         selectedCanvasNodeId: validIds[0],
         selectedCanvasEdgeId: undefined,
       };
-      persist(next);
       return next;
     });
   },
@@ -1223,13 +1251,16 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
   },
   selectCanvasEdge: (id) => {
     set((state) => {
+      if (state.selectedCanvasEdgeId === id && !state.selectedCanvasNodeIds.length && !state.selectedCanvasNodeId) {
+        return state;
+      }
+
       const next = {
         ...state,
         selectedCanvasEdgeId: id,
         selectedCanvasNodeIds: [],
         selectedCanvasNodeId: undefined,
       };
-      persist(next);
       return next;
     });
   },

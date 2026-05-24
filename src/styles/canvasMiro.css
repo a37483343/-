@@ -32,6 +32,8 @@
   --canvas-radius-panel: 16px;
   --canvas-radius-dialog: 24px;
   --canvas-radius-pill: 999px;
+  --canvas-minimap-node-size: 12px;
+  --canvas-minimap-node-radius: 2px;
   background:
     radial-gradient(circle, rgba(31, 42, 55, 0.12) 1px, transparent 1.4px),
     linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
@@ -786,8 +788,17 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .canvas-minimap-node {
-  border-radius: var(--canvas-radius-control) !important;
+  width: var(--canvas-minimap-node-size) !important;
+  height: var(--canvas-minimap-node-size) !important;
+  min-width: var(--canvas-minimap-node-size) !important;
+  min-height: var(--canvas-minimap-node-size) !important;
+  border-radius: var(--canvas-minimap-node-radius) !important;
   background: rgba(25, 31, 38, 0.28) !important;
+  transform: translate(-50%, -50%) !important;
+}
+
+.workflow-canvas .canvas-minimap-viewport {
+  border-radius: var(--canvas-minimap-node-radius) !important;
 }
 
 .workflow-canvas .canvas-minimap-node.is-selected,
@@ -818,8 +829,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   transform: none !important;
 }
 
-.workflow-canvas:has(.canvas-node.is-selected) .canvas-hint,
-.workflow-canvas:has(.canvas-node.selected) .canvas-hint {
+.workflow-canvas.has-selection .canvas-hint {
   display: none !important;
 }
 

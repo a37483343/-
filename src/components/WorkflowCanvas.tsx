@@ -73,7 +73,7 @@ import { DEFAULT_WORKFLOW_TEMPLATES } from '../knowledge-base/workflowTemplates'
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
 import type { CanvasSnapGuide } from '../hooks/useCanvasInteractionLayer';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
-import { createWorkflowId, useWorkflowStore } from '../store/workflowStore';
+import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import { useToastStore } from '../store/toastStore';
 import type {
   CanvasEdgeData,
@@ -129,9 +129,10 @@ const MINIMAP_PADDING = 420;
 const SNAP_THRESHOLD_SCREEN = 8;
 const SNAP_GRID_SIZE = 32;
 const CANVAS_CULLING_NODE_THRESHOLD = 80;
-const CANVAS_IMAGE_CULLING_NODE_THRESHOLD = 24;
+const CANVAS_IMAGE_CULLING_NODE_THRESHOLD = 10;
 const CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD = 10;
 const CANVAS_CULLING_OVERSCAN_SCREEN = 1400;
+const CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN = 520;
 const CANVAS_EDGE_CULLING_PADDING = 360;
 const SOURCE_HANDLE_OFFSET = 0;
 const TARGET_INPUT_OFFSET = 0;
@@ -982,7 +983,7 @@ function rectsIntersect(left: CanvasRect, right: CanvasRect) {
     left.bottom >= right.top;
 }
 
-function viewportWorldRect(viewport: CanvasViewport, canvasSize: { width: number; height: number }) {
+function viewportWorldRect(viewport: CanvasViewport, canvasSize: { width: number; height: number }, overscanScreen = CANVAS_CULLING_OVERSCAN_SCREEN) {
   const width = canvasSize.width / viewport.zoom;
   const height = canvasSize.height / viewport.zoom;
   const left = -viewport.x / viewport.zoom;
@@ -996,7 +997,7 @@ function viewportWorldRect(viewport: CanvasViewport, canvasSize: { width: number
     centerY: top + height / 2,
     width,
     height,
-  }, CANVAS_CULLING_OVERSCAN_SCREEN / viewport.zoom);
+  }, overscanScreen / viewport.zoom);
 }
 
 function edgeWorldRect(from: CanvasPoint, to: CanvasPoint, padding: number): CanvasRect {
@@ -1405,9 +1406,12 @@ export function WorkflowCanvas() {
     [nodes, liveViewport, canvasSize],
   );
   const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD || imageNodeCount > CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
+  const cullingOverscanScreen = imageNodeCount > CANVAS_IMAGE_CULLING_NODE_THRESHOLD
+    ? CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN
+    : CANVAS_CULLING_OVERSCAN_SCREEN;
   const cullingRect = useMemo(
-    () => viewportWorldRect(liveViewport, canvasSize),
-    [canvasSize, liveViewport],
+    () => viewportWorldRect(liveViewport, canvasSize, cullingOverscanScreen),
+    [canvasSize, cullingOverscanScreen, liveViewport],
   );
   const forcedVisibleNodeIds = useMemo(() => {
     const ids = new Set<string>([...selectedCanvasNodeIds, ...draggingNodeIds]);
@@ -1778,6 +1782,7 @@ export function WorkflowCanvas() {
   }
 
   function beginInteraction() {
+    deferWorkflowPersistence();
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
       interactionCommitTimerRef.current = null;
@@ -2460,6 +2465,7 @@ export function WorkflowCanvas() {
     event.preventDefault();
     event.stopPropagation();
     focusCanvas();
+    deferWorkflowPersistence();
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const node = nodes.find((item) => item.id === nodeId);
     if (!node) {
@@ -2999,6 +3005,7 @@ export function WorkflowCanvas() {
           isInteracting ? 'is-interacting' : '',
           isPanning ? 'is-panning' : '',
           logsOpen ? 'is-logs-open' : '',
+          selectedCanvasNodeIds.length ? 'has-selection' : '',
           lowEffects ? 'is-low-effects' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
           aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
@@ -3176,7 +3183,7 @@ export function WorkflowCanvas() {
             <div
               key={node.id}
               ref={(element) => registerNodeElement(node.id, element)}
-              className={`node-position ${draggingNodeIds.includes(node.id) ? 'is-dragging' : ''}`}
+              className={`node-position ${selectedCanvasNodeIds.includes(node.id) ? 'is-selected' : ''} ${draggingNodeIds.includes(node.id) ? 'is-dragging' : ''}`}
               data-node-id={node.id}
               style={{ transform: `translate(${node.position.x}px, ${node.position.y}px)` }}
             >
