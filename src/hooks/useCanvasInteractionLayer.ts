@@ -52,7 +52,7 @@ export function useCanvasInteractionLayer({
 
   const applyViewportDom = useCallback((nextViewport: CanvasViewport, options?: ApplyViewportDomOptions) => {
     if (worldRef.current) {
-      worldRef.current.style.transform = `translate3d(${nextViewport.x}px, ${nextViewport.y}px, 0) scale(${nextViewport.zoom})`;
+      worldRef.current.style.transform = `translate(${nextViewport.x}px, ${nextViewport.y}px) scale(${nextViewport.zoom})`;
     }
     if (options?.syncGrid === false) {
       return;
@@ -221,7 +221,7 @@ export function useCanvasInteractionLayer({
     previewPositions.forEach((position, id) => {
       const element = nodeElementByIdRef.current.get(id);
       if (element) {
-        element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
+        element.style.transform = `translate(${position.x}px, ${position.y}px)`;
       }
     });
     syncConnectedEdgeDomPositions(new Set(previewPositions.keys()), previewPositions, previewSizesRef.current);
@@ -256,7 +256,7 @@ export function useCanvasInteractionLayer({
       const node = nodeByIdRef.current.get(id);
       const element = nodeElementByIdRef.current.get(id);
       if (node && element) {
-        element.style.transform = `translate3d(${node.position.x}px, ${node.position.y}px, 0)`;
+        element.style.transform = `translate(${node.position.x}px, ${node.position.y}px)`;
       }
     });
     syncConnectedEdgeDomPositions(movedIds, undefined, previewSizesRef.current);
@@ -296,7 +296,7 @@ export function useCanvasInteractionLayer({
     previewPositions?.forEach((position, id) => {
       const element = nodeElementByIdRef.current.get(id);
       if (element) {
-        element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
+        element.style.transform = `translate(${position.x}px, ${position.y}px)`;
         changedIds.add(id);
       }
     });

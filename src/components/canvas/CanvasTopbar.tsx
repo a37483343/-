@@ -19,13 +19,13 @@ import {
 import type { ReactNode } from 'react';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
+import { useWorkflowStore } from '../../store/workflowStore';
 
 type CanvasThemeMode = 'dark' | 'light';
 
 interface CanvasTopbarProps {
   nodeCount: number;
   edgeCount: number;
-  logCount: number;
   showMinimap: boolean;
   knowledgePanelOpen: boolean;
   hasUnreadAnnouncement: boolean;
@@ -67,7 +67,6 @@ function CanvasToolButton({
 export function CanvasTopbar({
   nodeCount,
   edgeCount,
-  logCount,
   showMinimap,
   knowledgePanelOpen,
   hasUnreadAnnouncement,
@@ -88,6 +87,8 @@ export function CanvasTopbar({
   onToggleTheme,
   onToggleLogs,
 }: CanvasTopbarProps) {
+  const logCount = useWorkflowStore((state) => state.logs.length);
+
   return (
     <GlassPanel className="canvas-topbar canvas-float floating-glass-toolbar canvas-topbar--miro">
       <div className="canvas-brand" title="AI 节点画布">

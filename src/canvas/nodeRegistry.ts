@@ -9,6 +9,7 @@ import type {
   CanvasPortDefinition,
   CanvasRunContext,
   CanvasRunResult,
+  ImageProviderConfig,
 } from '../types';
 import { createAssetId, getImageAsset, saveImageAsset, withImageDimensions, type ImageAssetRecord } from '../utils/imageAssets';
 import {
@@ -29,6 +30,27 @@ export const PORTS = {
 
 function createCanvasRuntimeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function imageProviderModels(provider: ImageProviderConfig) {
+  return Array.from(new Set([
+    provider.model,
+    ...(provider.modelList ?? []),
+  ].map((model) => model.trim()).filter(Boolean)));
+}
+
+function imageProviderSupportsModel(provider: ImageProviderConfig, model?: string) {
+  const cleanModel = model?.trim();
+  return Boolean(cleanModel && imageProviderModels(provider).includes(cleanModel));
+}
+
+function resolveImageProviderForConfig(context: CanvasRunContext, config: CanvasNodeData['generationConfig']) {
+  const configuredProvider = context.imageProviders.find((item) => item.id === config?.providerId);
+  const modelProvider = context.imageProviders.find((item) => imageProviderSupportsModel(item, config?.model));
+  return configuredProvider &&
+    (imageProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
+    ? configuredProvider
+    : modelProvider ?? configuredProvider;
 }
 
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
@@ -186,6 +208,13 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
   const referenceImages: ImageAssetRecord[] = [];
   const incomingEdges = context.edges.filter((edge) => edge.toNodeId === node.id);
 
+  function referenceAssetIdsForNode(source: CanvasNodeData) {
+    return Array.from(new Set([
+      source.assetId,
+      ...(source.outputAssetIds ?? []),
+    ].filter(Boolean) as string[]));
+  }
+
   for (const edge of incomingEdges) {
     const source = context.nodes.find((item) => item.id === edge.fromNodeId);
     if (!source) {
@@ -196,10 +225,12 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
       promptParts.push(`${source.title}: ${source.prompt.trim()}`);
     }
 
-    if (edge.toPortId === PORTS.generatorReferencesIn && source.assetId) {
-      const asset = await getImageAsset(source.assetId);
-      if (asset) {
-        referenceImages.push(asset);
+    if (edge.toPortId === PORTS.generatorReferencesIn) {
+      for (const assetId of referenceAssetIdsForNode(source)) {
+        const asset = await getImageAsset(assetId);
+        if (asset) {
+          referenceImages.push(asset);
+        }
       }
     }
   }
@@ -216,7 +247,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     return { ok: false, error: 'This runner only supports image generation mode.' };
   }
 
-  const provider = context.imageProviders.find((item) => item.id === config.providerId);
+  const provider = resolveImageProviderForConfig(context, config);
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
     return {
       ok: false,
@@ -309,18 +340,23 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     status: 'success' as const,
   }));
 
-  const resultNodes = assets.map((asset, index) => {
+  const resultNodes = context.addNodes(assets.map((asset, index) => {
     const nodeSize = imageNodeSizeForAsset(asset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS);
-    const resultNode = context.addNode('image', {
-      x: node.position.x + node.size.width + 96,
-      y: node.position.y + index * (nodeSize.height + 56),
-    }, {
-      title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
-      prompt: `Source: ${node.title}\n\n${prompt}`,
-      assetId: asset.id,
-      size: nodeSize,
-    });
-    context.addEdge({
+    return {
+      type: 'image' as const,
+      position: {
+        x: node.position.x + node.size.width + 96,
+        y: node.position.y + index * (nodeSize.height + 56),
+      },
+      patch: {
+        title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
+        prompt: `Source: ${node.title}\n\n${prompt}`,
+        assetId: asset.id,
+        size: nodeSize,
+      },
+    };
+  }));
+  context.addEdges(resultNodes.map((resultNode) => ({
       fromNodeId: node.id,
       fromHandle: 'right',
       fromPortId: PORTS.generatorImagesOut,
@@ -328,9 +364,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       toHandle: 'left',
       toPortId: PORTS.imageIn,
       type: 'result',
-    });
-    return resultNode;
-  });
+  })));
 
   context.addLog({
     id: createCanvasRuntimeId('log'),

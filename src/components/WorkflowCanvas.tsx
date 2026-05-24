@@ -54,11 +54,6 @@ import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasC
 import { cleanupCanvasStorage } from '../canvas/canvasCleanup';
 import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import {
-  cursorIntentForCanvasNode,
-  cursorIntentForConnectionAction,
-  type CanvasCursorIntent,
-} from '../canvas/cursorMeta';
-import {
   GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS,
   imageNodeSizeForAspectRatioString,
   imageNodeSizeForAsset,
@@ -90,7 +85,6 @@ import type {
   CanvasViewport,
   CanvasGenerationHistoryItem,
   ImageProviderConfig,
-  RunLogKnowledgeSource,
 } from '../types';
 import {
   createAssetId,
@@ -121,7 +115,7 @@ import {
 import { CanvasTopbar } from './canvas/CanvasTopbar';
 import { CanvasHud } from './canvas/CanvasHud';
 import { CanvasInspector } from './canvas/CanvasInspector';
-import { CanvasCursorOverlay } from './canvas/CanvasCursorOverlay';
+import { CanvasLogDrawer } from './canvas/CanvasLogDrawer';
 import { ImagePreviewModal, MemoCanvasNode } from './canvas/CanvasNodeCard';
 
 const MIN_ZOOM = 0.25;
@@ -152,25 +146,6 @@ const AGENT_KNOWLEDGE_TEST_PROMPT = [
 ].join('\n');
 type CanvasThemeMode = 'dark' | 'light';
 
-const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
-  vector: '向量',
-  keyword: '关键词',
-  hybrid: '混合',
-  memory: '记忆',
-  template: '模板',
-  recent: '最近',
-  feedback: '反馈',
-  unknown: '未知',
-};
-
-function formatKnowledgeSourceMeta(source: RunLogKnowledgeSource) {
-  return [
-    `score ${source.score.toFixed(1)}`,
-    typeof source.tokens === 'number' ? `${source.tokens} tokens` : '',
-    source.matchedFields?.length ? `matched: ${source.matchedFields.join(', ')}` : '',
-  ].filter(Boolean).join(' / ');
-}
-
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
@@ -195,6 +170,7 @@ const imageModelLabels: Record<string, string> = {
   nanobanana2: 'Nano Banana 2 大模型 / Gemini',
   'nano-banana-pro': 'Nano Banana Pro / Gemini',
   'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
+  'gemini-2.5-flash-image': 'Nano Banana 2 大模型 / Gemini',
   'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
 };
 
@@ -287,9 +263,6 @@ function generationDisabledReason(
   }
   if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
     return '请先填写生成描述，或连接文本/图片节点提供提示词';
-  }
-  if (provider?.type === 'openai' && inputSummary?.images) {
-    return 'GPT Image 2 暂不支持参考图输入，请断开参考图或切换 Gemini Image';
   }
   return '生成图片';
 }
@@ -1266,7 +1239,6 @@ export function WorkflowCanvas() {
   const dragPointRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const canvasClipboardRef = useRef<CanvasClipboard | null>(null);
   const interactionCommitTimerRef = useRef<number | null>(null);
-  const cursorResetTimerRef = useRef<number | null>(null);
   const edgeCutHideTimerRef = useRef<number | null>(null);
   const selectionBoxRef = useRef<SelectionBox | null>(null);
   const connectionTargetElementRef = useRef<HTMLElement | null>(null);
@@ -1298,7 +1270,6 @@ export function WorkflowCanvas() {
   const [isInteracting, setIsInteracting] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [draggingNodeIds, setDraggingNodeIds] = useState<string[]>([]);
-  const [cursorIntent, setCursorIntent] = useState<CanvasCursorIntent>('select');
   const nodes = useWorkflowStore((state) => state.canvasNodes);
   const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
   const selectedCanvasNodeIds = useWorkflowStore((state) => state.selectedCanvasNodeIds);
@@ -1310,7 +1281,7 @@ export function WorkflowCanvas() {
   const textProviders = useApiStore((state) => state.providers);
   const activeTextProviderId = useApiStore((state) => state.activeProviderId);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
-  const logs = useWorkflowStore((state) => state.logs);
+  const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
   const addCanvasNode = useWorkflowStore((state) => state.addCanvasNode);
   const updateCanvasNode = useWorkflowStore((state) => state.updateCanvasNode);
   const updateCanvasNodesBatch = useWorkflowStore((state) => state.updateCanvasNodesBatch);
@@ -1328,11 +1299,11 @@ export function WorkflowCanvas() {
   const setViewport = useWorkflowStore((state) => state.setViewport);
   const commitViewport = useWorkflowStore((state) => state.commitViewport);
   const resetViewport = useWorkflowStore((state) => state.resetViewport);
-  const clearLogs = useWorkflowStore((state) => state.clearLogs);
   const pushToast = useToastStore((state) => state.pushToast);
   const selectedCanvasNodeIdsRef = useLatestRef(selectedCanvasNodeIds);
   const selectedCanvasEdgeIdRef = useLatestRef(selectedCanvasEdgeId);
   const canvasEdgesRef = useLatestRef(canvasEdges);
+  const systemAnnouncementVersionRef = useLatestRef(systemAnnouncement.version);
 
   const nodeById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
@@ -1411,7 +1382,8 @@ export function WorkflowCanvas() {
   }
 
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
-  const lowEffects = nodes.length > 40;
+  const hasRunningCanvasNode = nodes.some((node) => isNodeRunning(node.status));
+  const lowEffects = nodes.length > 40 || hasRunningCanvasNode;
   const minimapBounds = useMemo(
     () => minimapBoundsForCanvas(nodes, liveViewport, canvasSize),
     [nodes, liveViewport, canvasSize],
@@ -1575,13 +1547,40 @@ export function WorkflowCanvas() {
     };
   }, []);
 
-  useEffect(() => subscribeSystemAnnouncementUpdates(() => {
-    const nextAnnouncement = getLatestSystemAnnouncement();
-    const seenVersion = readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined);
-    setSystemAnnouncement(nextAnnouncement);
-    setSeenAnnouncementVersion(seenVersion);
-    setAnnouncementOpen(seenVersion !== nextAnnouncement.version);
-  }), []);
+  useEffect(() => {
+    function syncSystemAnnouncement() {
+      const nextAnnouncement = getLatestSystemAnnouncement();
+      const seenVersion = readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined);
+      const versionChanged = systemAnnouncementVersionRef.current !== nextAnnouncement.version;
+
+      if (versionChanged) {
+        setSystemAnnouncement(nextAnnouncement);
+      }
+      setSeenAnnouncementVersion((current) => (current === seenVersion ? current : seenVersion));
+      if (versionChanged && seenVersion !== nextAnnouncement.version) {
+        setAnnouncementOpen(true);
+      }
+    }
+
+    const unsubscribe = subscribeSystemAnnouncementUpdates(syncSystemAnnouncement);
+    const syncWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncSystemAnnouncement();
+      }
+    };
+    const syncTimer = window.setInterval(syncSystemAnnouncement, 2000);
+
+    syncSystemAnnouncement();
+    window.addEventListener('focus', syncSystemAnnouncement);
+    document.addEventListener('visibilitychange', syncWhenVisible);
+
+    return () => {
+      unsubscribe();
+      window.clearInterval(syncTimer);
+      window.removeEventListener('focus', syncSystemAnnouncement);
+      document.removeEventListener('visibilitychange', syncWhenVisible);
+    };
+  }, [systemAnnouncementVersionRef]);
 
   useEffect(() => {
     function refreshKnowledgeStatus() {
@@ -1643,9 +1642,6 @@ export function WorkflowCanvas() {
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
     }
-    if (cursorResetTimerRef.current !== null) {
-      window.clearTimeout(cursorResetTimerRef.current);
-    }
     if (edgeCutHideTimerRef.current !== null) {
       window.clearTimeout(edgeCutHideTimerRef.current);
     }
@@ -1698,27 +1694,6 @@ export function WorkflowCanvas() {
     );
   }
 
-  function clearCursorResetTimer() {
-    if (cursorResetTimerRef.current !== null) {
-      window.clearTimeout(cursorResetTimerRef.current);
-      cursorResetTimerRef.current = null;
-    }
-  }
-
-  function setCanvasCursorIntent(intent: CanvasCursorIntent) {
-    clearCursorResetTimer();
-    setCursorIntent(intent);
-  }
-
-  function flashCanvasCursorIntent(intent: CanvasCursorIntent, duration = 900) {
-    clearCursorResetTimer();
-    setCursorIntent(intent);
-    cursorResetTimerRef.current = window.setTimeout(() => {
-      cursorResetTimerRef.current = null;
-      setCursorIntent('select');
-    }, duration);
-  }
-
   function clearEdgeCutHideTimer() {
     if (edgeCutHideTimerRef.current !== null) {
       window.clearTimeout(edgeCutHideTimerRef.current);
@@ -1744,7 +1719,6 @@ export function WorkflowCanvas() {
 
   function cutCanvasEdge(edgeId: string) {
     clearEdgeCutHideTimer();
-    flashCanvasCursorIntent('delete');
     deleteCanvasEdge(edgeId);
     if (selectedCanvasEdgeIdRef.current === edgeId) {
       selectCanvasEdge(undefined);
@@ -1764,12 +1738,10 @@ export function WorkflowCanvas() {
     const card = nodeElement?.querySelector<HTMLElement>('.canvas-node');
     if (!nodeId || !card) {
       clearConnectTargetPreview();
-      setCanvasCursorIntent('connect');
       return;
     }
     if (nodeId === drag.fromNodeId) {
       clearConnectTargetPreview();
-      setCanvasCursorIntent('connect-invalid');
       return;
     }
 
@@ -1787,7 +1759,6 @@ export function WorkflowCanvas() {
     }
     card.classList.toggle('is-connect-target', valid);
     card.classList.toggle('is-connect-invalid-target', !valid);
-    setCanvasCursorIntent(valid ? 'connect' : 'connect-invalid');
   }
 
   function beginInteraction() {
@@ -1922,9 +1893,6 @@ export function WorkflowCanvas() {
 
   async function deleteNodesWithAssets(ids: string[]) {
     const uniqueIds = Array.from(new Set(ids));
-    if (uniqueIds.length) {
-      flashCanvasCursorIntent('delete');
-    }
     deleteCanvasNodes(uniqueIds);
   }
 
@@ -2020,7 +1988,6 @@ export function WorkflowCanvas() {
       titleFallback: '图片',
       prompt: '',
     });
-    flashCanvasCursorIntent('image');
     pushToast({ tone: 'success', title: '图片已加入画布' });
   }
 
@@ -2033,7 +2000,6 @@ export function WorkflowCanvas() {
       titleFallback: 'AI 助手图片',
       prompt: '来自 AI 助手',
     });
-    flashCanvasCursorIntent('image');
     pushToast({ tone: 'success', title: 'AI 助手图片已加入画布' });
   }
 
@@ -2050,15 +2016,19 @@ export function WorkflowCanvas() {
     pushToast({ tone: 'success', title: '已追加统一光影要求', detail: `${updatedCount} 个节点已更新。` });
   }
 
+  function defaultImageProviderForNewNode() {
+    return imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
+  }
+
   function addImageGenerationNode(position = menu?.world ?? { x: 140, y: 140 }) {
-    flashCanvasCursorIntent('generate');
+    const imageProvider = defaultImageProviderForNewNode();
     addCanvasNode('model-call', position, {
       title: '图片生成节点',
       prompt: '',
       generationConfig: {
         mode: 'image',
-        providerId: imageProviders[0]?.id ?? 'openai-image',
-        model: imageProviders[0]?.model ?? 'gpt-image-2',
+        providerId: imageProvider?.id ?? 'openai-image',
+        model: imageProvider?.model ?? 'gpt-image-2',
         aspectRatio: '16:9',
         imageSize: '2K',
         count: 1,
@@ -2070,7 +2040,6 @@ export function WorkflowCanvas() {
   }
 
   function addImagePreviewNode(position = menu?.world ?? { x: 140, y: 140 }) {
-    flashCanvasCursorIntent('image');
     addCanvasNode('image', position, {
       title: '图片预览',
       prompt: '',
@@ -2080,7 +2049,6 @@ export function WorkflowCanvas() {
   }
 
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
-    flashCanvasCursorIntent(cursorIntentForCanvasNode(type));
     addCanvasNode(type, position);
     setMenu(null);
   }
@@ -2120,7 +2088,6 @@ export function WorkflowCanvas() {
   }
 
   function createNodeFromConnectionAction(type: NodeActionType, state: ConnectionActionMenuState) {
-    flashCanvasCursorIntent(cursorIntentForConnectionAction(type));
     const fromNode = nodesRef.current.find((node) => node.id === state.fromNodeId);
     if (!fromNode) {
       pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
@@ -2129,7 +2096,7 @@ export function WorkflowCanvas() {
     }
 
     const position = { x: state.world.x + 56, y: state.world.y - 120 };
-    const imageProvider = imageProviders[0];
+    const imageProvider = defaultImageProviderForNewNode();
     const textOption = textModelOptions[2];
     const textProvider = textProviders.find((item) => item.providerType === textOption.providerType) ?? textProviders[0];
     const baseGenerationConfig = {
@@ -2238,7 +2205,6 @@ export function WorkflowCanvas() {
       if (payload.viewport && typeof payload.viewport.zoom === 'number') {
         applyViewport(normalizeViewport(payload.viewport));
       }
-      flashCanvasCursorIntent('upload');
       pushToast({ tone: 'success', title: '画布已导入', detail: `${payload.nodes.length} 个节点 / ${payload.edges.length} 条连线` });
     } catch (error) {
       pushToast({ tone: 'error', title: '导入失败', detail: error instanceof Error ? error.message : '文件格式不正确。' });
@@ -2246,7 +2212,6 @@ export function WorkflowCanvas() {
   }
 
   function clearCanvas() {
-    flashCanvasCursorIntent('delete');
     clearCanvasGraph();
     setMenu(null);
     setConnectionActionMenu(null);
@@ -2262,7 +2227,6 @@ export function WorkflowCanvas() {
     }
 
     try {
-      flashCanvasCursorIntent('clean');
       const latestNodes = useWorkflowStore.getState().canvasNodes;
       const result = await cleanupCanvasStorage({
         currentProjectId,
@@ -2287,7 +2251,7 @@ export function WorkflowCanvas() {
       }
 
       const removedLogs = useWorkflowStore.getState().logs.length;
-      clearLogs();
+      useWorkflowStore.getState().clearLogs();
       setMenu(null);
       setConnectionActionMenu(null);
       setPreviewImage(null);
@@ -2335,12 +2299,10 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '没有可运行节点', detail: '请先创建或选中模型调用节点。' });
       return;
     }
-    flashCanvasCursorIntent('run');
     await runCanvasNode(node.id);
   }
 
   function stopRunningNodes() {
-    flashCanvasCursorIntent('stop');
     const running = nodes.filter((node) => isNodeRunning(node.status));
     running.forEach((node) => updateCanvasNode(node.id, { status: 'error', error: '已手动停止。' }, { undo: false }));
     pushToast({
@@ -2472,7 +2434,6 @@ export function WorkflowCanvas() {
     event.stopPropagation();
     focusCanvas();
     beginInteraction();
-    setCanvasCursorIntent('drag');
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const node = nodes.find((item) => item.id === nodeId);
     if (!node) {
@@ -2509,7 +2470,6 @@ export function WorkflowCanvas() {
     event.stopPropagation();
     focusCanvas();
     beginInteraction();
-    setCanvasCursorIntent('resize');
     setDraggingNodeIds([node.id]);
     selectCanvasNode(node.id, 'replace');
     dragRef.current = {
@@ -2535,7 +2495,6 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '暂不支持该连接', detail: '当前节点没有可连接的输出端口。' });
       return;
     }
-    setCanvasCursorIntent('connect');
     const rect = event.currentTarget.getBoundingClientRect();
     const handleCenter = toWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
     dragRef.current = {
@@ -2566,7 +2525,6 @@ export function WorkflowCanvas() {
 
     if (event.button === 1) {
       beginInteraction();
-      setCanvasCursorIntent('pan');
       setIsPanning(true);
       dragRef.current = {
         kind: 'pan',
@@ -2586,7 +2544,6 @@ export function WorkflowCanvas() {
 
     selectCanvasEdge(undefined);
     beginInteraction();
-    setCanvasCursorIntent('select');
     const screen = toCanvasScreen(event.clientX, event.clientY);
     const world = toWorld(event.clientX, event.clientY);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -2700,7 +2657,6 @@ export function WorkflowCanvas() {
     selectionBoxRef.current = null;
     dragRef.current = null;
     dragPointRef.current = null;
-    setCanvasCursorIntent('select');
   }
 
   function finalizeInteraction(
@@ -2933,7 +2889,6 @@ export function WorkflowCanvas() {
     }
     const selectedEdgeId = selectedCanvasEdgeIdRef.current;
     if (selectedEdgeId) {
-      flashCanvasCursorIntent('delete');
       deleteCanvasEdge(selectedEdgeId);
     }
   });
@@ -2985,7 +2940,6 @@ export function WorkflowCanvas() {
           'workflow-canvas',
           'free-canvas',
           'canvas-root',
-          'has-custom-cursor',
           dragOver ? 'is-drag-over' : '',
           isInteracting ? 'is-interacting' : '',
           isPanning ? 'is-panning' : '',
@@ -3056,12 +3010,9 @@ export function WorkflowCanvas() {
           } as CSSProperties}
         />
 
-        <CanvasCursorOverlay rootRef={canvasRef} intent={cursorIntent} />
-
         <CanvasTopbar
           nodeCount={nodes.length}
           edgeCount={canvasEdges.length}
-          logCount={logs.length}
           showMinimap={canvasPrefs.showMinimap}
           knowledgePanelOpen={knowledgePanelOpen}
           hasUnreadAnnouncement={seenAnnouncementVersion !== systemAnnouncement.version}
@@ -3091,7 +3042,7 @@ export function WorkflowCanvas() {
           className="canvas-world free-canvas-world"
           ref={worldElementRef}
           style={{
-            transform: `translate3d(${liveViewport.x}px, ${liveViewport.y}px, 0) scale(${liveViewport.zoom})`,
+            transform: `translate(${liveViewport.x}px, ${liveViewport.y}px) scale(${liveViewport.zoom})`,
           }}
         >
           <svg className="canvas-edge-layer">
@@ -3172,7 +3123,7 @@ export function WorkflowCanvas() {
               ref={(element) => registerNodeElement(node.id, element)}
               className={`node-position ${draggingNodeIds.includes(node.id) ? 'is-dragging' : ''}`}
               data-node-id={node.id}
-              style={{ transform: `translate3d(${node.position.x}px, ${node.position.y}px, 0)` }}
+              style={{ transform: `translate(${node.position.x}px, ${node.position.y}px)` }}
             >
               <MemoCanvasNode
                 node={node}
@@ -3327,46 +3278,11 @@ export function WorkflowCanvas() {
           />
         ) : null}
 
-        <GlassPanel className={`canvas-log-drawer ${logsOpen ? 'is-open' : ''} ${canvasPrefs.showMinimap ? 'has-minimap' : ''}`}>
-          <div className="canvas-log-header">
-            <strong>运行日志</strong>
-            <div>
-              <button className="ghost-button compact-button" type="button" onClick={clearLogs}>清空</button>
-              <button className="ghost-button compact-button" type="button" onClick={() => setLogsOpen(false)}>收起</button>
-            </div>
-          </div>
-          <div className="canvas-log-list">
-            {logs.length === 0 ? <p>暂无运行日志</p> : null}
-            {logs.map((log) => (
-              <article className={`canvas-log-item canvas-log-item--${log.status}`} key={log.id}>
-                <span>{log.status === 'success' ? '成功' : log.status === 'failed' ? '失败' : '运行中'}</span>
-                <strong>{log.message}</strong>
-                <small>{log.providerName} / {log.model} / {new Date(log.startedAt).toLocaleString()}</small>
-                {log.contextUsage ? (
-                  <small>
-                    上下文 {log.contextUsage.totalTokens}/{log.contextUsage.inputBudgetTokens} tokens
-                    {log.contextUsage.truncated ? ' / 已截断' : ''}
-                  </small>
-                ) : null}
-                {log.knowledgeSources?.length ? (
-                  <div className="canvas-log-knowledge">
-                    <small>知识命中</small>
-                    {log.knowledgeSources.map((source) => (
-                      <div className="canvas-log-knowledge-row" key={`${log.id}-${source.id}`}>
-                        <span className={`canvas-log-hit-mode is-${source.retrievalMode}`}>
-                          {retrievalModeLabels[source.retrievalMode]}
-                        </span>
-                        <strong>{source.title}</strong>
-                        <small>{formatKnowledgeSourceMeta(source)}</small>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {log.error ? <pre>{log.error}</pre> : null}
-              </article>
-            ))}
-          </div>
-        </GlassPanel>
+        <CanvasLogDrawer
+          open={logsOpen}
+          hasMinimap={canvasPrefs.showMinimap}
+          onClose={() => setLogsOpen(false)}
+        />
       </div>
     </section>
   );

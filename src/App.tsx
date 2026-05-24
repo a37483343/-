@@ -31,7 +31,12 @@ import {
   writeCurrentProjectId,
   writeCurrentView,
 } from './utils/projectStorage';
-import { createProjectPreview, type ProjectPreviewResult } from './utils/projectPreview';
+import {
+  getCachedProjectPreview,
+  PROJECT_PREVIEW_CHANGED_EVENT,
+  refreshProjectPreview,
+  type ProjectPreviewResult,
+} from './utils/projectPreview';
 import { readStorage, writeStorage } from './utils/storage';
 
 type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
@@ -86,6 +91,15 @@ function getInitialAppState() {
     currentProjectId: hasCurrentProject ? currentProjectId : undefined,
     screen: readCurrentScreen(hasCurrentProject),
   };
+}
+
+function cachedPreviewsForProjects(projects: Project[]) {
+  return Object.fromEntries(
+    projects.flatMap((project) => {
+      const preview = getCachedProjectPreview(project.id);
+      return preview ? [[project.id, preview] as const] : [];
+    }),
+  ) as Record<string, ProjectPreviewResult>;
 }
 
 interface ProjectCardProps {
@@ -220,27 +234,58 @@ function ProjectWorkspace({
   onRenameProject,
   onDeleteProject,
 }: ProjectWorkspaceProps) {
-  const [projectPreviews, setProjectPreviews] = useState<Record<string, ProjectPreviewResult>>({});
+  const [projectPreviews, setProjectPreviews] = useState<Record<string, ProjectPreviewResult>>(
+    () => cachedPreviewsForProjects(projects),
+  );
   const currentProject = useMemo(
     () => projects.find((project) => project.id === currentProjectId),
     [currentProjectId, projects],
   );
 
   useEffect(() => {
+    setProjectPreviews((previous) => ({
+      ...previous,
+      ...cachedPreviewsForProjects(projects),
+    }));
+  }, [projects]);
+
+  useEffect(() => {
     let cancelled = false;
 
-    async function loadProjectPreviews() {
-      const entries = await Promise.all(
-        projects.map(async (project) => [project.id, await createProjectPreview(project.id)] as const),
-      );
-      if (!cancelled) {
-        setProjectPreviews(Object.fromEntries(entries));
-      }
-    }
+    projects.forEach((project) => {
+      void refreshProjectPreview(project.id).then((preview) => {
+        if (cancelled) {
+          return;
+        }
+        setProjectPreviews((previous) => ({
+          ...previous,
+          [project.id]: preview,
+        }));
+      });
+    });
 
-    void loadProjectPreviews();
     return () => {
       cancelled = true;
+    };
+  }, [projects]);
+
+  useEffect(() => {
+    const projectIds = new Set(projects.map((project) => project.id));
+    function handlePreviewChanged(event: Event) {
+      const detail = (event as CustomEvent<{ projectId?: string; preview?: ProjectPreviewResult }>).detail;
+      if (!detail?.projectId || !detail.preview || !projectIds.has(detail.projectId)) {
+        return;
+      }
+
+      setProjectPreviews((previous) => ({
+        ...previous,
+        [detail.projectId as string]: detail.preview as ProjectPreviewResult,
+      }));
+    }
+
+    window.addEventListener(PROJECT_PREVIEW_CHANGED_EVENT, handlePreviewChanged);
+    return () => {
+      window.removeEventListener(PROJECT_PREVIEW_CHANGED_EVENT, handlePreviewChanged);
     };
   }, [projects]);
 
@@ -310,6 +355,9 @@ function ProjectWorkspace({
 
 function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBackToProjects: () => void }) {
   const loadProject = useWorkflowStore((state) => state.loadProject);
+  const loadedProjectId = useWorkflowStore((state) => state.currentProjectId);
+  const canvasNodes = useWorkflowStore((state) => state.canvasNodes);
+  const canvasEdges = useWorkflowStore((state) => state.canvasEdges);
   const project = getProject(projectId);
 
   useEffect(() => {
@@ -319,9 +367,31 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
     writeCurrentScreen('canvas');
   }, [loadProject, projectId]);
 
-  function handleBackToProjects() {
-    useWorkflowStore.getState().persistCanvasState();
-    onBackToProjects();
+  useEffect(() => {
+    if (loadedProjectId !== projectId) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      void refreshProjectPreview(projectId, { canvasNodes, canvasEdges });
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [canvasEdges, canvasNodes, loadedProjectId, projectId]);
+
+  async function handleBackToProjects() {
+    const workflow = useWorkflowStore.getState();
+    workflow.persistCanvasState();
+    try {
+      await refreshProjectPreview(projectId, {
+        canvasNodes: workflow.canvasNodes,
+        canvasEdges: workflow.canvasEdges,
+      });
+    } finally {
+      onBackToProjects();
+    }
   }
 
   return (

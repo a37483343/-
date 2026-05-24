@@ -1,12 +1,13 @@
 export type SystemAnnouncementTone = 'new' | 'major' | 'improved';
 export type SystemAnnouncementUpdateKind = 'feature' | 'major' | 'optimization' | 'fix';
+export type SystemAnnouncementIcon = SystemAnnouncementUpdateKind;
 
 export interface SystemAnnouncementCard {
   id: string;
   tone: SystemAnnouncementTone;
   emphasis?: 'key';
   badge: string;
-  icon: string;
+  icon: SystemAnnouncementIcon;
   title: string;
   description: string;
   tags: string[];
@@ -27,6 +28,8 @@ export const SYSTEM_ANNOUNCEMENT_SEEN_KEY = 'dark-ai-system-announcement-seen-v1
 export const SYSTEM_ANNOUNCEMENT_RUNTIME_EVENTS_KEY = 'dark-ai-system-announcement-runtime-events-v1';
 export const SYSTEM_ANNOUNCEMENT_CHANGED_EVENT = 'dark-ai-system-announcement-changed';
 
+const MIN_SYSTEM_ANNOUNCEMENT_CARD_COUNT = 5;
+
 export interface SystemAnnouncementUpdateEvent {
   id: string;
   kind: SystemAnnouncementUpdateKind;
@@ -43,7 +46,47 @@ export type DraftSystemAnnouncementUpdateEvent = Omit<SystemAnnouncementUpdateEv
   publishedAt?: string;
 };
 
+// Every canvas feature addition, optimization, or fix should add one dated event here.
+// The latest date group is always shown; recent events backfill short popups to keep the digest useful.
+// Any content change creates a new unread version.
 const bundledSystemAnnouncementEvents: SystemAnnouncementUpdateEvent[] = [
+  {
+    id: 'canvas-announcement-readable-icons-2026-05-24',
+    kind: 'optimization',
+    area: '画布公告',
+    title: '更新卡片图标更易识别',
+    summary: '将公告标题前的抽象字符替换为语义明确的图标：新增使用加号、重点使用星标、优化使用闪光、修复使用扳手，减少阅读时的理解成本。',
+    tags: ['图标语义', '公告可读性', '体验优化'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-announcement-live-update-2026-05-24',
+    kind: 'feature',
+    area: '画布公告',
+    title: '公告实时跟随画布功能更新',
+    summary: '之后每次画布功能新增、体验优化或问题修复，都可以登记为更新事件；公告版本会根据事件内容自动变化，并在用户未读时重新弹出。',
+    tags: ['实时公告', '画布更新', '版本提醒'],
+    publishedAt: '2026-05-24',
+    important: true,
+  },
+  {
+    id: 'canvas-font-sharpness-2026-05-24',
+    kind: 'optimization',
+    area: '画布体验',
+    title: '画布文字保持清晰渲染',
+    summary: '优化画布世界层和节点定位的 transform 策略，静止状态不再长期启用合成层提示，减少文字先模糊后变清晰的问题。',
+    tags: ['字体清晰度', '画布渲染', '体验优化'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-default-cursor-restore-2026-05-24',
+    kind: 'fix',
+    area: '画布交互',
+    title: '恢复默认鼠标行为',
+    summary: '移除实验性的彩色功能光标，画布回到系统默认鼠标反馈，保留原有框选、拖拽、缩放和连线交互。',
+    tags: ['鼠标反馈', '交互修复', '默认行为'],
+    publishedAt: '2026-05-24',
+  },
   {
     id: 'canvas-image-import-and-mention-2026-05-23',
     kind: 'feature',
@@ -124,10 +167,10 @@ const bundledSystemAnnouncementEvents: SystemAnnouncementUpdateEvent[] = [
 ];
 
 const eventKindMeta: Record<SystemAnnouncementUpdateKind, Pick<SystemAnnouncementCard, 'tone' | 'badge' | 'icon'>> = {
-  feature: { tone: 'new', badge: '新增', icon: '+' },
-  major: { tone: 'major', badge: '重点', icon: '!' },
-  optimization: { tone: 'improved', badge: '优化', icon: '^' },
-  fix: { tone: 'improved', badge: '修复', icon: '✓' },
+  feature: { tone: 'new', badge: '新增', icon: 'feature' },
+  major: { tone: 'major', badge: '重点', icon: 'major' },
+  optimization: { tone: 'improved', badge: '优化', icon: 'optimization' },
+  fix: { tone: 'improved', badge: '修复', icon: 'fix' },
 };
 
 function hashString(value: string) {
@@ -174,13 +217,28 @@ function latestReleaseEvents(events: SystemAnnouncementUpdateEvent[]) {
   if (!latestDate) {
     return [];
   }
-  return events
+
+  const latestEvents = events
     .filter((event) => event.publishedAt === latestDate)
     .sort((left, right) => (
       Number(Boolean(right.important)) - Number(Boolean(left.important)) ||
       left.area.localeCompare(right.area) ||
       left.title.localeCompare(right.title)
     ));
+  const targetCount = Math.min(
+    Math.max(MIN_SYSTEM_ANNOUNCEMENT_CARD_COUNT, latestEvents.length),
+    events.length,
+  );
+
+  if (latestEvents.length >= targetCount) {
+    return latestEvents;
+  }
+
+  const latestIds = new Set(latestEvents.map((event) => event.id));
+  return [
+    ...latestEvents,
+    ...events.filter((event) => !latestIds.has(event.id)),
+  ].slice(0, targetCount);
 }
 
 function canUseRuntimeStorage() {
@@ -234,9 +292,9 @@ export function createSystemAnnouncement(events: SystemAnnouncementUpdateEvent[]
   return {
     announcementId: `canvas-release-${latestDate}-${fingerprint}`,
     version,
-    displayVersion: `${dateVersion(latestDate)} / 本次 ${releaseEvents.length} 项更新`,
-    title: '本次更新公告',
-    summary: `本次提交包含 ${releaseEvents.length} 项改动，涵盖新增能力、问题修复与体验优化。公告已按最新提交批次自动聚合；用户确认已读后，下一次提交产生新的更新事件时会再次弹出。`,
+    displayVersion: `${dateVersion(latestDate)} / 最近 ${releaseEvents.length} 项更新`,
+    title: '画布更新公告',
+    summary: `最近画布更新包含 ${releaseEvents.length} 项改动，涵盖新增能力、问题修复与体验优化。公告会按最新画布更新事件实时刷新；用户确认已读后，下一次更新事件变化时会再次弹出。`,
     publishedAt: latestDate,
     generatedFromEventCount: releaseEvents.length,
     cards,

@@ -24,10 +24,15 @@ function createRunContext(): CanvasRunContext {
     edges: workflow.canvasEdges,
     textProviders: api.providers,
     imageProviders: workflow.imageProviders,
-    updateNode: (id, patch) => workflow.updateCanvasNode(id, patch, { undo: false }),
-    addNode: (type, position, patch) => workflow.addCanvasNode(type, position, patch, { undo: false }),
-    addEdge: (edge) => workflow.addCanvasEdge(edge, { undo: false }),
-    addLog: workflow.addLog,
+    updateNode: (id, patch) => workflow.updateCanvasNode(id, patch, {
+      undo: false,
+      persist: patch.status === 'running' ? false : undefined,
+    }),
+    addNode: (type, position, patch) => workflow.addCanvasNode(type, position, patch, { undo: false, persist: false }),
+    addNodes: (nodes) => workflow.addCanvasNodesBatch(nodes, { undo: false, persist: false }),
+    addEdge: (edge) => workflow.addCanvasEdge(edge, { undo: false, persist: false }),
+    addEdges: (edges) => workflow.addCanvasEdgesBatch(edges, { undo: false, persist: false }),
+    addLog: (log) => workflow.addLog(log, { persist: false }),
     pushToast: toast.pushToast,
   };
 }

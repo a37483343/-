@@ -176,6 +176,7 @@ function imageModelLabel(model: string) {
     nanobanana2: 'Nano Banana 2 大模型 / Gemini',
     'nano-banana-pro': 'Nano Banana Pro / Gemini',
     'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
+    'gemini-2.5-flash-image': 'Nano Banana 2 大模型 / Gemini',
     'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
   };
   return labels[model] ?? model;
@@ -468,7 +469,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     pushToast({
       tone: result.ok ? 'success' : 'error',
       title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
-      detail: result.ok ? '已复用画布 API 设置完成连接探测，没有生成图片。' : result.error,
+      detail: result.ok ? '已真实生成一张测试图并丢弃，接口、密钥和额度可用。' : result.error,
     });
   }
 

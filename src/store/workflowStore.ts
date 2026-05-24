@@ -143,6 +143,20 @@ interface CanvasMutationOptions {
   undo?: boolean;
 }
 
+interface CanvasLogMutationOptions {
+  persist?: boolean;
+}
+
+interface CanvasNodeCreateInput {
+  type: CanvasNodeType;
+  position: CanvasPoint;
+  patch?: Partial<CanvasNodeData>;
+}
+
+type CanvasEdgeInput =
+  Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> &
+  Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>;
+
 interface PersistedWorkflowState {
   nodes: WorkflowNodeData[];
   edges: WorkflowEdge[];
@@ -182,11 +196,12 @@ interface WorkflowStore extends PersistedWorkflowState {
   selectAllShots: () => void;
   clearShotSelection: () => void;
   clearResults: () => void;
-  addLog: (log: RunLog) => void;
+  addLog: (log: RunLog, options?: CanvasLogMutationOptions) => void;
   clearLogs: () => void;
   resetViewport: () => void;
   resetNodeLayout: () => void;
   addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => CanvasNodeData;
+  addCanvasNodesBatch: (nodes: CanvasNodeCreateInput[], options?: CanvasMutationOptions) => CanvasNodeData[];
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => void;
   moveCanvasNodes: (positions: Array<{ id: string; position: CanvasPoint }>, options?: CanvasMutationOptions) => void;
   moveCanvasNodesBatch: (positions: Array<{ id: string; position: CanvasPoint }>, options?: CanvasMutationOptions) => void;
@@ -196,10 +211,8 @@ interface WorkflowStore extends PersistedWorkflowState {
   deleteCanvasNodes: (ids: string[], options?: CanvasMutationOptions) => void;
   selectCanvasNode: (id?: string, mode?: 'replace' | 'toggle' | 'add') => void;
   selectCanvasNodes: (ids: string[]) => void;
-  addCanvasEdge: (
-    edge: Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> & Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>,
-    options?: CanvasMutationOptions,
-  ) => CanvasEdgeData | undefined;
+  addCanvasEdge: (edge: CanvasEdgeInput, options?: CanvasMutationOptions) => CanvasEdgeData | undefined;
+  addCanvasEdgesBatch: (edges: CanvasEdgeInput[], options?: CanvasMutationOptions) => CanvasEdgeData[];
   deleteCanvasEdge: (id: string, options?: CanvasMutationOptions) => void;
   selectCanvasEdge: (id?: string) => void;
   setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[], options?: CanvasMutationOptions) => void;
@@ -634,6 +647,16 @@ function pushCanvasUndoSnapshot(state: Pick<
   ].slice(-MAX_CANVAS_UNDO_HISTORY);
 }
 
+function canvasEdgeKey(edge: Pick<CanvasEdgeData, 'fromNodeId' | 'toNodeId' | 'fromPortId' | 'toPortId' | 'type'>) {
+  return [
+    edge.fromNodeId,
+    edge.toNodeId,
+    edge.fromPortId,
+    edge.toPortId,
+    edge.type,
+  ].join('::');
+}
+
 function writePersistedProjectState(projectId: string, payload: PersistedWorkflowState) {
   writeStorage(projectWorkflowStorageKey(projectId), payload);
   touchProjectUpdatedAt(projectId);
@@ -833,10 +856,12 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
   },
-  addLog: (log) => {
+  addLog: (log, options) => {
     set((state) => {
       const next = { ...state, logs: [log, ...state.logs].slice(0, 200) };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
   },
@@ -880,6 +905,29 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
     return node;
+  },
+  addCanvasNodesBatch: (nodeInputs, options) => {
+    if (!nodeInputs.length) {
+      return [];
+    }
+    const createdNodes = nodeInputs.map((input) => createCanvasNode(input.type, input.position, input.patch ?? {}));
+    set((state) => {
+      const next = {
+        ...state,
+        canvasNodes: [...state.canvasNodes, ...createdNodes],
+        selectedCanvasNodeId: createdNodes[0]?.id,
+        selectedCanvasNodeIds: createdNodes.map((node) => node.id),
+        selectedCanvasEdgeId: undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
+      };
+      if (options?.persist !== false) {
+        persist(next);
+      }
+      return next;
+    });
+    return createdNodes;
   },
   updateCanvasNode: (id, patch, options) => {
     set((state) => {
@@ -1084,6 +1132,62 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         ...state,
         canvasEdges: [...state.canvasEdges, nextEdge],
         selectedCanvasEdgeId: nextEdge.id,
+        selectedCanvasNodeIds: [],
+        selectedCanvasNodeId: undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
+      };
+      if (options?.persist !== false) {
+        persist(next);
+      }
+      return next;
+    });
+    return created;
+  },
+  addCanvasEdgesBatch: (edges, options) => {
+    if (!edges.length) {
+      return [];
+    }
+    let created: CanvasEdgeData[] = [];
+    set((state) => {
+      const nodeById = new Map(state.canvasNodes.map((node) => [node.id, node]));
+      const existing = new Set(state.canvasEdges.map(canvasEdgeKey));
+      const nextEdges: CanvasEdgeData[] = [];
+
+      edges.forEach((edge) => {
+        const fromNode = nodeById.get(edge.fromNodeId);
+        const toNode = nodeById.get(edge.toNodeId);
+        if (!fromNode || !toNode) {
+          return;
+        }
+        const inferred = inferEdgePorts(edge, fromNode, toNode);
+        const nextEdge: CanvasEdgeData = {
+          id: createWorkflowId('edge'),
+          ...edge,
+          fromPortId: edge.fromPortId || inferred.fromPortId,
+          toPortId: edge.toPortId || inferred.toPortId,
+        };
+        if (!nextEdge.fromPortId || !nextEdge.toPortId) {
+          return;
+        }
+        const key = canvasEdgeKey(nextEdge);
+        if (existing.has(key)) {
+          return;
+        }
+        existing.add(key);
+        nextEdges.push(nextEdge);
+      });
+
+      if (!nextEdges.length) {
+        return state;
+      }
+
+      created = nextEdges;
+      const next = {
+        ...state,
+        canvasEdges: [...state.canvasEdges, ...nextEdges],
+        selectedCanvasEdgeId: nextEdges[nextEdges.length - 1]?.id,
         selectedCanvasNodeIds: [],
         selectedCanvasNodeId: undefined,
         canvasUndoStack: options?.undo === false || options?.persist === false

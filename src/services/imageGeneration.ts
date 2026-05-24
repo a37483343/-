@@ -4,6 +4,7 @@ import type { ImageProviderConfig } from '../types';
 
 type AspectRatio = NonNullable<GenerateImageInput['aspectRatio']>;
 type NormalizedImage = { dataUrl: string; mimeType: string; width?: number; height?: number };
+const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 
 const GEMINI_IMAGE_DIMENSIONS: Record<AspectRatio, Record<NonNullable<GenerateImageInput['imageSize']>, { width: number; height: number }>> = {
   '1:1': {
@@ -257,6 +258,10 @@ function normalizeModelKey(model: string) {
   return model.trim().toLowerCase().replace(/^models\//, '');
 }
 
+function compactModelKey(model: string) {
+  return normalizeModelKey(model).replace(/[\s_-]+/g, '');
+}
+
 function modelIdsContain(modelIds: Iterable<string>, model: string) {
   const key = normalizeModelKey(model);
   for (const candidate of modelIds) {
@@ -272,9 +277,38 @@ function modelChannelUnavailable(error?: string) {
 }
 
 function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: string) {
-  const models = [requestedModel, ...(provider.modelList ?? [])]
+  function aliasesFor(model: string) {
+    const compact = compactModelKey(model);
+    if (compact === 'nanobanana2' || compact === 'gemini3.1flashimagepreview') {
+      return [
+        model,
+        'nanobanana2',
+        'nano-banana-2',
+        'gemini-3.1-flash-image-preview',
+        'gemini-2.5-flash-image',
+      ];
+    }
+    if (compact === 'nanobananapro' || compact === 'gemini3proimagepreview') {
+      return [
+        model,
+        'nano-banana-pro',
+        'gemini-3-pro-image-preview',
+      ];
+    }
+    if (compact === 'nanobanana' || compact === 'gemini2.5flashimage') {
+      return [
+        model,
+        'nano-banana',
+        'gemini-2.5-flash-image',
+      ];
+    }
+    return [model];
+  }
+
+  const models = [requestedModel, provider.model, ...(provider.modelList ?? [])]
     .map((model) => normalizeImageModelForRequest(model))
-    .filter(Boolean);
+    .filter(Boolean)
+    .flatMap(aliasesFor);
   const seen = new Set<string>();
   return models.filter((model) => {
     const key = normalizeModelKey(model);
@@ -284,6 +318,21 @@ function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: str
     seen.add(key);
     return true;
   });
+}
+
+function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[]) {
+  if (!modelChannelUnavailable(result.error)) {
+    return result;
+  }
+
+  return {
+    ...result,
+    error: [
+      result.error,
+      `Tried model aliases: ${models.join(', ')}.`,
+      'The API key is accepted by the gateway, but the current account group has no available image channel for these models. Use a model id shown by this API website, or enable the image model channel for this key/group.',
+    ].filter(Boolean).join(' '),
+  };
 }
 
 function normalizeApiBaseUrl(baseUrl: string) {
@@ -437,7 +486,8 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
 
   if (shouldUseOpenAICompatibleChatImage(provider, request.model)) {
     let lastResult: GenerateImageResult | undefined;
-    for (const model of modelRetryCandidates(provider, request.model)) {
+    const candidates = modelRetryCandidates(provider, request.model);
+    for (const model of candidates) {
       const candidateRequest = { ...request, model };
       const result = await generateOpenAIChatImage({ ...candidateRequest, providerType: 'openai' });
       if (result.ok) {
@@ -448,7 +498,23 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
         break;
       }
     }
-    return lastResult ?? { ok: false, model: request.model, error: 'Image generation failed.' };
+
+    if (!request.referenceImages?.length) {
+      for (const model of candidates) {
+        const result = await generateOpenAIImage({ ...request, providerType: 'openai', model });
+        if (result.ok) {
+          return { ...result, model };
+        }
+        lastResult = { ...result, model };
+        if (!modelChannelUnavailable(result.error)) {
+          break;
+        }
+      }
+    }
+
+    return lastResult
+      ? appendModelRouteDiagnostic(lastResult, candidates)
+      : { ok: false, model: request.model, error: 'Image generation failed.' };
   }
 
   if (isOpenAICompatibleImageGateway(provider)) {
@@ -473,9 +539,21 @@ export async function testImageProvider(provider: ImageProviderConfig): Promise<
     return { ok: false, error: 'Image model is required.' };
   }
 
-  if (isOpenAICompatibleImageGateway(provider)) {
-    return probeOpenAICompatibleConnection(provider);
+  const result = await generateImage(provider, {
+    prompt: IMAGE_PROVIDER_TEST_PROMPT,
+    model: provider.model,
+    aspectRatio: '1:1',
+    imageSize: '1K',
+    count: 1,
+  });
+
+  if (!result.ok) {
+    return result;
   }
 
-  return probeGeminiConnection(provider);
+  return {
+    ok: true,
+    model: result.model ?? provider.model,
+    text: 'Image generation probe succeeded. The test image was generated and discarded.',
+  };
 }

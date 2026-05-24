@@ -1,4 +1,4 @@
-import { Megaphone, X } from 'lucide-react';
+import { CirclePlus, Megaphone, Sparkles, Star, Wrench, X, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import type { SystemAnnouncement } from '../system-announcements/announcements';
 import { GlassPanel } from './ui/GlassPanel';
@@ -6,6 +6,24 @@ import { GlassPanel } from './ui/GlassPanel';
 interface SystemAnnouncementModalProps {
   announcement: SystemAnnouncement;
   onDismiss: () => void;
+}
+
+const announcementIconMeta: Record<SystemAnnouncement['cards'][number]['icon'], { Icon: LucideIcon; label: string }> = {
+  feature: { Icon: CirclePlus, label: '新增' },
+  major: { Icon: Star, label: '重点' },
+  optimization: { Icon: Sparkles, label: '优化' },
+  fix: { Icon: Wrench, label: '修复' },
+};
+
+function AnnouncementCardIcon({ icon }: { icon: SystemAnnouncement['cards'][number]['icon'] }) {
+  const iconMeta = announcementIconMeta[icon] ?? announcementIconMeta.optimization;
+  const CardIcon = iconMeta.Icon;
+
+  return (
+    <span className="system-announcement-card-icon" aria-label={iconMeta.label} title={iconMeta.label}>
+      <CardIcon size={18} strokeWidth={2.25} />
+    </span>
+  );
 }
 
 export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnouncementModalProps) {
@@ -67,7 +85,7 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
             >
               <span className="system-announcement-badge">{card.badge}</span>
               <h3>
-                <span aria-hidden="true">{card.icon}</span>
+                <AnnouncementCardIcon icon={card.icon} />
                 {card.title}
               </h3>
               <p>{card.description}</p>
@@ -81,7 +99,7 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
         </div>
 
         <footer className="system-announcement-footer">
-          <span>确认已读后，本次更新不再自动弹出；下一次提交产生新的更新事件时会再次提醒。</span>
+          <span>确认已读后，本次更新不再自动弹出；下一次画布新增、优化或修复登记为更新事件时会再次提醒。</span>
           <button className="primary-button" type="button" onClick={onDismiss}>知道了</button>
         </footer>
       </GlassPanel>

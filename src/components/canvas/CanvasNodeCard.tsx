@@ -145,8 +145,19 @@ const imageModelLabels: Record<string, string> = {
   nanobanana2: 'Nano Banana 2 大模型 / Gemini',
   'nano-banana-pro': 'Nano Banana Pro / Gemini',
   'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
+  'gemini-2.5-flash-image': 'Nano Banana 2 大模型 / Gemini',
   'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
 };
+
+interface ImageModelOption {
+  key: string;
+  providerId: string;
+  providerLabel: string;
+  providerStatus?: ImageProviderConfig['status'];
+  model: string;
+  label: string;
+  shortLabel: string;
+}
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
   { label: 'Gemini 3 Pro', model: 'gemini-3-pro-preview', providerType: 'gemini' },
@@ -165,6 +176,43 @@ function fullImageModelLabel(model: string) {
 
 function shortImageModelLabel(model: string) {
   return fullImageModelLabel(model).split('/')[0].trim();
+}
+
+function providerImageModels(provider: ImageProviderConfig) {
+  return Array.from(new Set([
+    provider.model,
+    ...(provider.modelList ?? []),
+  ].map((model) => model.trim()).filter(Boolean)));
+}
+
+function imageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
+  const cleanModel = model?.trim();
+  if (!provider || !cleanModel) {
+    return false;
+  }
+  return providerImageModels(provider).includes(cleanModel);
+}
+
+function isImageProviderReady(provider: ImageProviderConfig) {
+  return Boolean(
+    provider.baseUrl.trim() &&
+      provider.apiKey.trim() &&
+      provider.model.trim(),
+  );
+}
+
+function imageModelOptionsForProviders(providers: ImageProviderConfig[]): ImageModelOption[] {
+  return providers.flatMap((provider) => (
+    providerImageModels(provider).map((model) => ({
+      key: `${provider.id}:${model}`,
+      providerId: provider.id,
+      providerLabel: provider.label,
+      providerStatus: provider.status,
+      model,
+      label: `${shortImageModelLabel(model)} / ${provider.label}`,
+      shortLabel: shortImageModelLabel(model),
+    }))
+  ));
 }
 
 function textModelLabel(model: string) {
@@ -237,9 +285,6 @@ function generationDisabledReason(
   }
   if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
     return '请先填写生成描述，或连接文本/图片节点提供提示词';
-  }
-  if (provider?.type === 'openai' && inputSummary?.images) {
-    return 'GPT Image 2 暂不支持参考图输入，请断开参考图或切换 Gemini Image';
   }
   return '生成图片';
 }
@@ -650,18 +695,82 @@ function NodeConnectionHandles({
   );
 }
 
+function estimatedGenerationProgress(elapsedMs: number) {
+  const elapsedSeconds = Math.max(0, elapsedMs / 1000);
+  if (elapsedSeconds < 3) {
+    return 10 + elapsedSeconds * 8;
+  }
+  if (elapsedSeconds < 18) {
+    return 34 + (1 - Math.exp(-(elapsedSeconds - 3) / 8)) * 38;
+  }
+  if (elapsedSeconds < 45) {
+    return 72 + (1 - Math.exp(-(elapsedSeconds - 18) / 17)) * 18;
+  }
+  return Math.min(96, 90 + Math.log10(elapsedSeconds - 42) * 4);
+}
+
+function generationProgressStage(progress: number) {
+  if (progress < 28) {
+    return '准备请求与上传素材';
+  }
+  if (progress < 62) {
+    return '模型正在构图';
+  }
+  if (progress < 88) {
+    return '细化画面与光影';
+  }
+  return '等待图像数据返回';
+}
+
+function formatElapsedSeconds(elapsedMs: number) {
+  return `${Math.max(1, Math.round(elapsedMs / 1000))}s`;
+}
+
 function GenerationProgressOverlay() {
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  useEffect(() => {
+    const startedAt = performance.now();
+    const timerId = window.setInterval(() => {
+      setElapsedMs(performance.now() - startedAt);
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, []);
+
+  const progress = Math.round(estimatedGenerationProgress(elapsedMs));
+  const stage = generationProgressStage(progress);
+  const progressStyle = {
+    '--node-generation-progress': `${progress}%`,
+  } as CSSProperties;
+
   return (
-    <div className="node-generation-progress" aria-live="polite">
+    <div className="node-generation-progress" aria-live="polite" style={progressStyle}>
+      <div className="node-generation-progress__lightfield" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
       <div className="node-generation-progress__mark">
         <Loader2 className="is-spinning" size={20} />
       </div>
       <div className="node-generation-progress__copy">
         <strong>正在生成图片</strong>
-        <span>模型请求处理中，请保持节点打开</span>
+        <span>{stage}，已等待 {formatElapsedSeconds(elapsedMs)}</span>
       </div>
-      <div className="node-generation-progress__bar" role="progressbar" aria-label="图片生成进度">
+      <div
+        className="node-generation-progress__bar"
+        role="progressbar"
+        aria-label="图片生成进度"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+      >
         <span />
+      </div>
+      <div className="node-generation-progress__meta">
+        <span>{progress}%</span>
+        <span>{stage}</span>
       </div>
     </div>
   );
@@ -1009,18 +1118,23 @@ function TextModelPicker({
 
 function ImageModelPicker({
   selectedModel,
-  models,
+  selectedProviderId,
+  options,
   open,
   onOpenChange,
   onSelect,
 }: {
   selectedModel: string;
-  models: string[];
+  selectedProviderId?: string;
+  options: ImageModelOption[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (model: string) => void;
+  onSelect: (option: ImageModelOption) => void;
 }) {
   const pickerRef = useRef<HTMLDivElement | null>(null);
+  const selectedOption = options.find((option) => (
+    option.providerId === selectedProviderId && option.model === selectedModel
+  )) ?? options.find((option) => option.model === selectedModel);
 
   useEffect(() => {
     if (!open) {
@@ -1051,7 +1165,7 @@ function ImageModelPicker({
     <div
       ref={pickerRef}
       className="generator-select-shell generator-select-shell--model generator-select-shell--custom"
-      title={fullImageModelLabel(selectedModel)}
+      title={selectedOption?.label ?? fullImageModelLabel(selectedModel)}
       onPointerDown={stopNodeInput}
     >
       <button
@@ -1063,24 +1177,30 @@ function ImageModelPicker({
         onClick={() => onOpenChange(!open)}
       >
         <ImageIcon size={14} />
-        <span className="generator-select-value">{shortImageModelLabel(selectedModel)}</span>
+        <span className="generator-select-value">{selectedOption?.label ?? shortImageModelLabel(selectedModel)}</span>
         <ChevronDown size={13} />
       </button>
       {open ? (
         <div className="generator-model-menu generator-model-menu--image" role="menu">
-          {models.map((model) => (
+          {options.map((option) => {
+            const selected = option.key === selectedOption?.key;
+            return (
             <button
-              key={model}
+              key={option.key}
               type="button"
               role="menuitemradio"
-              aria-checked={model === selectedModel}
-              className={model === selectedModel ? 'is-selected' : ''}
-              onClick={() => onSelect(model)}
+              aria-checked={selected}
+              className={selected ? 'is-selected' : ''}
+              onClick={() => onSelect(option)}
             >
-              <span>{shortImageModelLabel(model)}</span>
-              {model === selectedModel ? <CheckCircle2 size={13} aria-hidden="true" /> : null}
+              <span className="generator-model-option-text">
+                <strong>{option.shortLabel}</strong>
+                <small>{option.providerLabel}</small>
+              </span>
+              {selected ? <CheckCircle2 size={13} aria-hidden="true" /> : null}
             </button>
-          ))}
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -1272,11 +1392,11 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       !warning,
   );
   const canTestImageProvider = Boolean(
-    activeImageProvider.baseUrl.trim() &&
-      activeImageProvider.apiKey.trim() &&
-      activeImageProvider.model.trim() &&
+    isImageProviderReady(activeImageProvider) &&
       imageProviderStatus !== 'loading',
   );
+  const canTestAllImageProviders = imageProviders.some(isImageProviderReady) &&
+    !imageProviders.some((provider) => provider.status === 'loading');
   const canTestEmbedding = Boolean(!embeddingIssue && !embeddingLoading && embeddingModel);
 
   function appendChat(message: Omit<ChatMessage, 'id'>) {
@@ -1447,7 +1567,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       providerName: activeImageProvider.label,
       model: activeImageProvider.model,
       status: 'started',
-      message: '开始测试图片 API 连接，不会生成图片或消耗生成额度',
+      message: '开始测试图片 API 连接，会真实生成一张小图以校验订阅和额度',
       startedAt,
     });
 
@@ -1473,10 +1593,61 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
     pushToast({
       tone: result.ok ? 'success' : 'error',
       title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
-      detail: result.ok ? '已验证接口和密钥可连接，没有生成图片。' : result.error,
+      detail: result.ok ? '已真实生成一张测试图并丢弃，接口、密钥和额度可用。' : result.error,
     });
   }
 
+  async function testAllImageConnections() {
+    const testableProviders = imageProviders.filter(isImageProviderReady);
+    if (!testableProviders.length) {
+      pushToast({ tone: 'error', title: '没有可测试的图片 API', detail: '请先填写 Base URL、API Key 和 Model。' });
+      return;
+    }
+
+    testableProviders.forEach((provider) => updateImageProvider(provider.id, { status: 'loading', error: undefined }));
+    const results = await Promise.all(testableProviders.map(async (provider) => {
+      const startedAt = new Date().toISOString();
+      addLog({
+        id: createWorkflowId('log'),
+        nodeId: 'api',
+        providerName: provider.label,
+        model: provider.model,
+        status: 'started',
+        message: 'Starting image API batch test.',
+        startedAt,
+      });
+      const result = await testImageProvider(provider);
+      const endedAt = new Date().toISOString();
+      updateImageProvider(provider.id, {
+        status: result.ok ? 'success' : 'error',
+        error: result.ok ? undefined : result.error,
+        lastCheckedAt: endedAt,
+      });
+      addLog({
+        id: createWorkflowId('log'),
+        nodeId: 'api',
+        providerName: provider.label,
+        model: provider.model,
+        status: result.ok ? 'success' : 'failed',
+        message: result.ok ? 'Image API batch test succeeded.' : 'Image API batch test failed.',
+        startedAt,
+        endedAt,
+        durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+        error: result.error,
+      });
+      return { provider, result };
+    }));
+
+    const successCount = results.filter((item) => item.result.ok).length;
+    const failures = results.filter((item) => !item.result.ok);
+    pushToast({
+      tone: failures.length ? 'error' : 'success',
+      title: `图片 API 测试完成：${successCount}/${results.length}`,
+      detail: failures.length
+        ? failures.map((item) => `${item.provider.label}: ${item.result.error ?? 'Unknown error'}`).join('；')
+        : '所有已配置图片模型都已完成真实生成测试。',
+    });
+  }
   return (
     <div
       ref={nodeGlowRef}
@@ -1714,23 +1885,36 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
         </div>
         <span className={`api-status-dot api-status-dot--${imageProviderStatus}`} title={imageProviderStatus} />
         {imageProviderStatus === 'success' ? (
-          <p className="free-node-success">图片 API 连接成功，本次只做连接探测，没有生成图片。</p>
+          <p className="free-node-success">图片 API 连接成功，已真实生成一张测试图并丢弃。</p>
         ) : null}
         {activeImageProvider.error ? <p className="free-node-error">{activeImageProvider.error}</p> : null}
         {activeImageProvider.lastCheckedAt ? (
           <p className="free-node-note">上次测试：{new Date(activeImageProvider.lastCheckedAt).toLocaleString()}</p>
         ) : null}
-        <button
-          className="primary-button node-wide-button"
-          type="button"
-          disabled={!canTestImageProvider}
-          title={canTestImageProvider ? '只测试接口连接和鉴权，不生成图片，不消耗图片生成额度' : '请先填写图片 API 的 Base URL、API Key 和 Model'}
-          onPointerDown={stopNodeInput}
-          onClick={() => void testImageConnection()}
-        >
-          {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={16} /> : <Wifi size={16} />}
-          {imageProviderStatus === 'loading' ? '测试中...' : '测试连接'}
-        </button>
+        <div className="api-mini-actions api-mini-actions--image-tests">
+          <button
+            className="primary-button compact-button"
+            type="button"
+            disabled={!canTestImageProvider}
+            title={canTestImageProvider ? '真实生成一张小图测试当前图片 API，会消耗一次图片生成额度。' : '请先填写当前图片 API 的 Base URL、API Key 和 Model'}
+            onPointerDown={stopNodeInput}
+            onClick={() => void testImageConnection()}
+          >
+            {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={16} /> : <Wifi size={16} />}
+            {imageProviderStatus === 'loading' ? '测试中...' : '测试当前'}
+          </button>
+          <button
+            className="ghost-button compact-button"
+            type="button"
+            disabled={!canTestAllImageProviders}
+            title="真实生成测试所有已配置的图片 API，会按已填写的模型逐个消耗额度。"
+            onPointerDown={stopNodeInput}
+            onClick={() => void testAllImageConnections()}
+          >
+            <CheckCircle2 size={16} />
+            测试全部
+          </button>
+        </div>
         <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；第三方 /v1 网关会按模型自动选择 chat 或 images 图像端点。</p>
       </div>
     </div>
@@ -1831,12 +2015,17 @@ function CanvasNodeCard({
   const isAgent = node.type === 'agent';
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
-  const selectedProvider = imageProviders.find((provider) => provider.id === config?.providerId) ?? imageProviders[0];
+  const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
+  const modelMatchedImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, config?.model));
+  const selectedProvider = configuredImageProvider &&
+    (imageProviderSupportsModel(configuredImageProvider, config?.model) || !modelMatchedImageProvider)
+    ? configuredImageProvider
+    : modelMatchedImageProvider ?? configuredImageProvider ?? imageProviders[0];
   const selectedTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId) ??
     textProviders.find((provider) => provider.model === textConfig.model) ??
     textProviders[0];
   const selectedModel = config?.model || selectedProvider?.model || '';
-  const imageModelOptions = Array.from(new Set([selectedProvider.model, ...(selectedProvider.modelList ?? [])]));
+  const imageModelOptions = imageModelOptionsForProviders(imageProviders);
   const selectedTextModel = textConfig.model || selectedTextProvider?.model || '';
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
   const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
@@ -1893,8 +2082,7 @@ function CanvasNodeCard({
         config.mode === 'image'
           ? selectedProvider?.baseUrl.trim() &&
             selectedProvider?.apiKey.trim() &&
-            (config.model.trim() || selectedProvider.model.trim()) &&
-            !(selectedProvider.type === 'openai' && inputSummary?.images)
+            (config.model.trim() || selectedProvider.model.trim())
           : (config.mode === 'text' || config.mode === 'agent') &&
             selectedTextProvider?.baseUrl.trim() &&
             selectedTextProvider?.apiKey.trim() &&
@@ -2006,8 +2194,8 @@ function CanvasNodeCard({
     setTextModelMenuOpen(false);
   }
 
-  function selectImageModel(model: string) {
-    patchConfig({ model });
+  function selectImageModel(option: ImageModelOption) {
+    patchConfig({ providerId: option.providerId, model: option.model });
     setImageModelMenuOpen(false);
   }
 
@@ -2295,7 +2483,7 @@ function CanvasNodeCard({
                           return;
                         }
                         if (mode === 'image') {
-                          const provider = imageProviders.find((item) => item.id === config.providerId) ?? imageProviders[0];
+                          const provider = selectedProvider ?? imageProviders[0];
                           patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model ?? config.model });
                           return;
                         }
@@ -2319,7 +2507,8 @@ function CanvasNodeCard({
                   ) : (
                     <ImageModelPicker
                       selectedModel={selectedModel}
-                      models={imageModelOptions}
+                      selectedProviderId={selectedProvider?.id}
+                      options={imageModelOptions}
                       open={imageModelMenuOpen}
                       onOpenChange={setImageModelMenuOpen}
                       onSelect={selectImageModel}

@@ -258,7 +258,9 @@ export interface CanvasRunContext {
   imageProviders: ImageProviderConfig[];
   updateNode: (id: string, patch: Partial<CanvasNodeData>) => void;
   addNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;
+  addNodes: (nodes: Array<{ type: CanvasNodeType; position: CanvasPoint; patch?: Partial<CanvasNodeData> }>) => CanvasNodeData[];
   addEdge: (edge: Omit<CanvasEdgeData, 'id'>) => CanvasEdgeData | undefined;
+  addEdges: (edges: Array<Omit<CanvasEdgeData, 'id'>>) => CanvasEdgeData[];
   addLog: (log: RunLog) => void;
   pushToast: (toast: { tone: 'success' | 'error' | 'info'; title: string; detail?: string }) => void;
 }

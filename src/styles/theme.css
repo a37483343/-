@@ -2720,6 +2720,15 @@ textarea:focus {
   flex-wrap: wrap;
 }
 
+.api-mini-actions--image-tests {
+  width: 100%;
+}
+
+.api-mini-actions--image-tests > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .api-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4195,20 +4204,25 @@ textarea:focus {
   position: relative;
   z-index: 1;
   display: inline-flex;
+  width: 100%;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   color: rgba(231, 245, 236, 0.46);
   font-size: 12px;
   font-weight: 800;
+  justify-content: center;
+  text-align: center;
 }
 
 .project-preview-meta {
   display: block;
-  margin-top: 9px;
+  width: 100%;
+  margin: 9px 0;
   color: rgba(231, 245, 236, 0.5);
   font-size: 12px;
   line-height: 1.35;
+  text-align: center;
 }
 
 .project-card-actions {
@@ -5079,8 +5093,20 @@ body.reduce-transparency .canvas-node {
   line-height: 1.35;
 }
 
-.system-announcement-card h3 span {
+.system-announcement-card-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  flex: 0 0 28px;
+  place-items: center;
+  border: 1px solid rgba(255, 202, 86, 0.48);
+  border-radius: 8px;
   color: rgba(255, 202, 86, 0.96);
+  background: rgba(255, 202, 86, 0.1);
+}
+
+.system-announcement-card-icon svg {
+  display: block;
 }
 
 .system-announcement-card p {
@@ -5170,6 +5196,12 @@ html[data-canvas-theme="light"] .system-announcement-card--priority {
   background:
     linear-gradient(135deg, rgba(255, 243, 220, 0.98), rgba(255, 255, 255, 0.92)),
     rgba(255, 249, 237, 0.98);
+}
+
+html[data-canvas-theme="light"] .system-announcement-card-icon {
+  border-color: rgba(174, 111, 20, 0.34);
+  color: #a6640a;
+  background: rgba(236, 160, 48, 0.12);
 }
 
 @media (max-width: 720px) {
@@ -5354,7 +5386,15 @@ html[data-canvas-theme="light"] .system-announcement-card--priority {
 .canvas-root.reduce-motion .glass-button::after,
 .canvas-root.reduce-motion .connection-path,
 .canvas-root.reduce-motion .canvas-edge,
-.canvas-root.reduce-motion .canvas-node-status-dot {
+.canvas-root.reduce-motion .canvas-node-status-dot,
+.canvas-root.reduce-motion .node-preview-stage--progressing,
+.canvas-root.reduce-motion .node-generation-progress::before,
+.canvas-root.reduce-motion .node-generation-progress::after,
+.canvas-root.reduce-motion .node-generation-progress__lightfield span,
+.canvas-root.reduce-motion .node-generation-progress__mark,
+.canvas-root.reduce-motion .node-generation-progress__mark::before,
+.canvas-root.reduce-motion .node-generation-progress__mark::after,
+.canvas-root.reduce-motion .node-generation-progress__bar span::after {
   animation: none !important;
   transition: none !important;
   filter: none !important;
@@ -5522,7 +5562,7 @@ html[data-canvas-theme="light"] .system-announcement-card--priority {
   top: calc(100% + 8px);
   z-index: 80;
   display: grid;
-  width: max(100%, 184px);
+  width: max(100%, 224px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
   padding: 6px;
@@ -5551,6 +5591,31 @@ html[data-canvas-theme="light"] .system-announcement-card--priority {
 .generator-model-menu button.is-selected {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.09);
+}
+
+.generator-model-option-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.generator-model-option-text strong,
+.generator-model-option-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.generator-model-option-text strong {
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.generator-model-option-text small {
+  color: rgba(231, 245, 236, 0.52);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .free-node--result {
@@ -9014,6 +9079,10 @@ html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__copy
   color: #5f7669 !important;
 }
 
+html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__meta {
+  color: #5f7669 !important;
+}
+
 html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__bar {
   border-color: rgba(31, 139, 83, 0.24) !important;
   background: rgba(208, 225, 214, 0.7) !important;
@@ -10344,17 +10413,18 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
   inset: 0;
   z-index: 5;
   display: grid;
-  grid-template-rows: 1fr auto auto 1fr;
+  grid-template-rows: minmax(18px, 1fr) auto auto auto auto minmax(18px, 1fr);
   place-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 24px;
   color: rgba(235, 246, 240, 0.94);
   text-align: center;
   pointer-events: none;
   background:
-    radial-gradient(circle at 50% 30%, rgba(116, 245, 164, 0.18), transparent 34%),
-    linear-gradient(180deg, rgba(18, 28, 22, 0.58), rgba(7, 11, 9, 0.72));
-  backdrop-filter: blur(4px);
+    radial-gradient(circle at 50% 34%, rgba(116, 245, 164, 0.2), transparent 36%),
+    linear-gradient(180deg, rgba(18, 28, 22, 0.54), rgba(7, 11, 9, 0.76));
+  backdrop-filter: blur(9px) saturate(118%);
+  -webkit-backdrop-filter: blur(9px) saturate(118%);
 }
 
 .workflow-canvas .node-generation-progress::before {
@@ -10391,12 +10461,63 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
   z-index: 1;
 }
 
+.workflow-canvas .node-generation-progress__lightfield {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  mix-blend-mode: screen;
+}
+
+.workflow-canvas .node-generation-progress__lightfield span {
+  position: absolute;
+  top: -34%;
+  left: -32%;
+  width: 42%;
+  height: 168%;
+  border-radius: 999px;
+  opacity: 0.52;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(201, 255, 220, 0.36), rgba(122, 238, 164, 0.13) 38%, transparent 68%),
+    linear-gradient(90deg, transparent, rgba(168, 255, 199, 0.38), transparent);
+  filter: blur(18px);
+  transform: translateX(-18%) rotate(16deg);
+  animation: generation-light-flow 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.workflow-canvas .node-generation-progress__lightfield span:nth-child(2) {
+  top: -58%;
+  width: 34%;
+  height: 214%;
+  opacity: 0.34;
+  filter: blur(28px);
+  animation-duration: 6.2s;
+  animation-delay: -2.4s;
+  transform: translateX(-30%) rotate(24deg);
+}
+
+.workflow-canvas .node-generation-progress__lightfield span:nth-child(3) {
+  top: 44%;
+  left: -42%;
+  width: 38%;
+  height: 38%;
+  opacity: 0.28;
+  filter: blur(24px);
+  background: radial-gradient(circle, rgba(178, 255, 204, 0.42), rgba(91, 225, 146, 0.12) 44%, transparent 70%);
+  animation-duration: 7.6s;
+  animation-delay: -3.1s;
+  transform: translateX(-22%) rotate(-8deg);
+}
+
 .workflow-canvas .node-generation-progress__mark {
+  position: relative;
   display: grid;
   grid-row: 2;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   border: 1px solid rgba(130, 246, 174, 0.38);
   border-radius: 14px;
   color: #96f5b8;
@@ -10407,15 +10528,48 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
   animation: generation-mark-glow 1.2s ease-in-out infinite;
 }
 
+.workflow-canvas .node-generation-progress__mark::before,
+.workflow-canvas .node-generation-progress__mark::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.workflow-canvas .node-generation-progress__mark::before {
+  inset: -34px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, rgba(143, 255, 181, 0.22), transparent 58%),
+    conic-gradient(from 0deg, transparent, rgba(164, 255, 195, 0.7), transparent 32%, transparent);
+  filter: blur(2px);
+  opacity: 0.8;
+  animation: generation-orbit-glow 2.2s linear infinite;
+}
+
+.workflow-canvas .node-generation-progress__mark::after {
+  inset: -13px;
+  border: 1px solid rgba(157, 255, 190, 0.34);
+  border-top-color: rgba(215, 255, 229, 0.9);
+  border-right-color: transparent;
+  border-radius: 999px;
+  box-shadow: 0 0 22px rgba(128, 244, 166, 0.24);
+  animation: generation-ring-spin 1.55s linear infinite;
+}
+
+.workflow-canvas .node-generation-progress__mark svg {
+  position: relative;
+  z-index: 1;
+}
+
 .workflow-canvas .node-generation-progress__copy {
   grid-row: 3;
   display: grid;
   gap: 4px;
-  max-width: 250px;
+  max-width: min(320px, 82%);
 }
 
 .workflow-canvas .node-generation-progress__copy strong {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 800;
   letter-spacing: 0;
 }
@@ -10430,9 +10584,8 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
 .workflow-canvas .node-generation-progress__bar {
   position: relative;
   grid-row: 4;
-  align-self: start;
-  width: min(72%, 260px);
-  height: 7px;
+  width: min(76%, 340px);
+  height: 9px;
   overflow: hidden;
   border: 1px solid rgba(135, 236, 171, 0.2);
   border-radius: 999px;
@@ -10442,12 +10595,40 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
 .workflow-canvas .node-generation-progress__bar span {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 46%;
+  width: var(--node-generation-progress, 12%);
   border-radius: inherit;
   background:
-    linear-gradient(90deg, rgba(117, 238, 154, 0.18), rgba(151, 255, 187, 0.96), rgba(117, 238, 154, 0.18));
+    linear-gradient(90deg, rgba(117, 238, 154, 0.42), rgba(151, 255, 187, 0.98), rgba(117, 238, 154, 0.58));
   box-shadow: 0 0 18px rgba(128, 244, 166, 0.42);
-  animation: generation-progress-sweep 1.35s ease-in-out infinite;
+  transition: width 180ms linear;
+}
+
+.workflow-canvas .node-generation-progress__bar span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
+  transform: translateX(-100%);
+  animation: generation-progress-shimmer 1.45s ease-in-out infinite;
+}
+
+.workflow-canvas .node-generation-progress__meta {
+  grid-row: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(76%, 340px);
+  color: rgba(226, 238, 232, 0.66);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.workflow-canvas .node-generation-progress__meta span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @keyframes generation-progress-sweep {
@@ -10456,6 +10637,44 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
   }
   100% {
     transform: translateX(250%);
+  }
+}
+
+@keyframes generation-progress-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes generation-light-flow {
+  0% {
+    opacity: 0;
+    transform: translateX(-28%) rotate(16deg);
+  }
+  14% {
+    opacity: 0.58;
+  }
+  68% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(332%) rotate(16deg);
+  }
+}
+
+@keyframes generation-orbit-glow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes generation-ring-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

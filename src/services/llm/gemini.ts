@@ -34,6 +34,8 @@ const MODEL_ALIASES: Record<string, string> = {
   'nano banana 2': 'gemini-3.1-flash-image-preview',
   'nano-banana-2': 'gemini-3.1-flash-image-preview',
   nanobanana2: 'gemini-3.1-flash-image-preview',
+  'gemini 2.5 flash image': 'gemini-2.5-flash-image',
+  'gemini 3.1 flash image preview': 'gemini-3.1-flash-image-preview',
   'nano banana pro': 'gemini-3-pro-image-preview',
   'nano-banana-pro': 'gemini-3-pro-image-preview',
   nanobananapro: 'gemini-3-pro-image-preview',
