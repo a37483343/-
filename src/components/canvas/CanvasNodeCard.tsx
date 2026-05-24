@@ -1,0 +1,2527 @@
+import {
+  BookOpen,
+  Bot,
+  CheckCircle2,
+  ChevronDown,
+  Clipboard,
+  Database,
+  Download,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  FileAudio,
+  FileVideo,
+  Grid2X2,
+  Grid3X3,
+  Image as ImageIcon,
+  Images,
+  KeyRound,
+  Link2,
+  Loader2,
+  Maximize2,
+  MessageSquare,
+  Pencil,
+  Plus,
+  RulerDimensionLine,
+  ScanEye,
+  Send,
+  Settings2,
+  Sparkles,
+  StretchHorizontal,
+  Trash2,
+  Type,
+  Wifi,
+  WandSparkles,
+  X,
+} from 'lucide-react';
+import type { CSSProperties, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
+import {
+  LIVE_IMAGE_NODE_SIZE_CONSTRAINTS,
+  imageNodeSizeForAspectRatio,
+} from '../../canvas/imageNodeSizing';
+import { DEFAULT_WORKFLOW_TEMPLATES } from '../../knowledge-base/workflowTemplates';
+import {
+  getEmbeddingProviderIssue,
+  resolveEmbeddingModel,
+  type KnowledgeVectorIndexStatus,
+} from '../../knowledge-base/knowledgeVectorSearch';
+import { testImageProvider } from '../../services/imageGeneration';
+import { callLLM, embedTexts } from '../../services/llm';
+import type { ImageGenerationSize, LLMMessage, ProviderType } from '../../services/llm';
+import { usePointerGlow } from '../../hooks/usePointerGlow';
+import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiStore';
+import { createWorkflowId, useWorkflowStore } from '../../store/workflowStore';
+import { useToastStore } from '../../store/toastStore';
+import type {
+  CanvasEdgeHandle,
+  CanvasGenerationConfig,
+  CanvasGenerationHistoryItem,
+  CanvasNodeData,
+  CanvasNodeType,
+  CanvasPoint,
+  CanvasSize,
+  ImageProviderConfig,
+  RunLogKnowledgeSource,
+} from '../../types';
+import {
+  getImageAsset,
+  type ImageAssetRecord,
+} from '../../utils/imageAssets';
+
+const MAX_WHEEL_DELTA = 120;
+type ResizeHandle = 'right' | 'bottom' | 'corner';
+
+
+const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
+const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
+const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
+const AGENT_KNOWLEDGE_TEST_PROMPT = [
+  '请基于当前项目知识库完成一次 Agent 连通性检查：',
+  '1. 总结你检索到的关键资料。',
+  '2. 列出命中的知识标题或来源。',
+  '3. 给出下一步可执行建议。',
+  '如果没有命中知识库，请明确说明缺少哪些资料。',
+].join('\n');
+type CanvasThemeMode = 'dark' | 'light';
+
+const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
+  vector: '向量',
+  keyword: '关键词',
+  hybrid: '混合',
+  memory: '记忆',
+  template: '模板',
+  recent: '最近',
+  feedback: '反馈',
+  unknown: '未知',
+};
+
+function formatKnowledgeSourceMeta(source: RunLogKnowledgeSource) {
+  return [
+    `score ${source.score.toFixed(1)}`,
+    typeof source.tokens === 'number' ? `${source.tokens} tokens` : '',
+    source.matchedFields?.length ? `matched: ${source.matchedFields.join(', ')}` : '',
+  ].filter(Boolean).join(' / ');
+}
+
+const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
+  prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
+  'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
+  result: { label: '结果节点', icon: <ImageIcon size={18} /> },
+  'text-organize': { label: '文本整理节点', icon: <Type size={18} /> },
+  'media-prompt': { label: '图片/视频提示词节点', icon: <FileVideo size={18} /> },
+  api: { label: 'API 设置', icon: <Settings2 size={18} /> },
+  text: { label: '文本', icon: <Type size={18} /> },
+  image: { label: '图片预览', icon: <ImageIcon size={18} /> },
+  video: { label: '视频', icon: <FileVideo size={18} /> },
+  audio: { label: '音频', icon: <FileAudio size={18} /> },
+  agent: { label: 'Agent', icon: <Bot size={18} /> },
+  generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
+};
+
+const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
+const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
+const providerTypes = Object.keys(PROVIDER_META) as ProviderType[];
+const imagePreviewFutureTools: Array<{
+  key: string;
+  label: string;
+  icon: ReactNode;
+  hasMenu?: boolean;
+  iconOnly?: boolean;
+}> = [
+  { key: 'upscale', label: '超分', icon: <Sparkles size={14} /> },
+  { key: 'retouch', label: '精修', icon: <WandSparkles size={14} />, hasMenu: true },
+  { key: 'grid', label: '多宫格', icon: <Grid3X3 size={14} />, hasMenu: true },
+  { key: 'split', label: '宫格切分', icon: <Grid2X2 size={14} />, hasMenu: true },
+  { key: 'panorama', label: '全景', icon: <StretchHorizontal size={14} /> },
+  { key: 'inspect', label: '查看', icon: <ScanEye size={14} />, iconOnly: true },
+  { key: 'download', label: '下载', icon: <Download size={14} />, iconOnly: true },
+];
+
+const imageModelLabels: Record<string, string> = {
+  'gpt-image-2': 'GPT Image 2 / OpenAI',
+  nanobanana2: 'Nano Banana 2 大模型 / Gemini',
+  'nano-banana-pro': 'Nano Banana Pro / Gemini',
+  'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
+  'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
+};
+
+const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
+  { label: 'Gemini 3 Pro', model: 'gemini-3-pro-preview', providerType: 'gemini' },
+  { label: 'Gemini 3.1 Pro', model: 'gemini-3.1-pro', providerType: 'gemini' },
+  { label: 'Gemini 3.0 Pro', model: 'gemini-3.0-pro', providerType: 'gemini' },
+  { label: 'GPT-5.2', model: 'gpt-5.2', providerType: 'openai-compatible' },
+  { label: 'DeepSeek V3.2', model: 'deepseek-v3.2', providerType: 'deepseek' },
+  { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
+  { label: 'Kimi K2.5', model: 'kimi-k2.5', providerType: 'kimi' },
+  { label: 'MiniMax M2.5', model: 'MiniMax-M2.5', providerType: 'minimax' },
+];
+
+function fullImageModelLabel(model: string) {
+  return imageModelLabels[model] ?? model;
+}
+
+function shortImageModelLabel(model: string) {
+  return fullImageModelLabel(model).split('/')[0].trim();
+}
+
+function textModelLabel(model: string) {
+  return textModelOptions.find((option) => option.model === model)?.label ?? model;
+}
+
+function createTextGenerationConfig(
+  providerId = 'openai-main',
+  model = 'gpt-5.2',
+): NonNullable<CanvasNodeData['generationConfig']> {
+  return {
+    mode: 'text',
+    providerId,
+    model,
+    aspectRatio: '16:9',
+    imageSize: '2K',
+    count: 1,
+    strength: 85,
+  };
+}
+
+function officialUrlForProvider(provider: ReturnType<typeof useApiStore.getState>['providers'][number]) {
+  return provider.providerType === 'custom'
+    ? provider.officialUrl.trim()
+    : PROVIDER_META[provider.providerType].officialUrl;
+}
+
+function openExternal(url?: string) {
+  const cleanUrl = url?.trim();
+  if (cleanUrl) {
+    window.open(cleanUrl, '_blank', 'noopener,noreferrer');
+  }
+}
+
+function estimateImageCredits(config: NonNullable<CanvasNodeData['generationConfig']>) {
+  return Math.max(1, Number(config.count) || 1);
+}
+
+function aspectRatioIconMeta(ratio: string) {
+  const [width = 1, height = 1] = ratio.split(':').map((part) => Number(part) || 1);
+  if (width === height) {
+    return { className: 'ratio-icon ratio-icon--square', label: '方形比例' };
+  }
+  if (width > height) {
+    return { className: 'ratio-icon ratio-icon--landscape', label: '横向比例' };
+  }
+  return { className: 'ratio-icon ratio-icon--portrait', label: '竖向比例' };
+}
+
+function generationDisabledReason(
+  node: CanvasNodeData,
+  provider: ImageProviderConfig | undefined,
+  config: CanvasNodeData['generationConfig'],
+  inputSummary?: { images: number; texts: number },
+) {
+  if (isNodeRunning(node.status)) {
+    return '正在生成图片';
+  }
+  if (!config || config.mode !== 'image') {
+    return '当前只支持图片生成模式';
+  }
+  if (!provider?.baseUrl.trim()) {
+    return '请先在 API 节点填写图片 API Base URL';
+  }
+  if (!provider?.apiKey.trim()) {
+    return '请先在 API 节点填写图片 API Key';
+  }
+  if (!provider?.model.trim() && !config.model.trim()) {
+    return '请先选择图片生成模型';
+  }
+  if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
+    return '请先填写生成描述，或连接文本/图片节点提供提示词';
+  }
+  if (provider?.type === 'openai' && inputSummary?.images) {
+    return 'GPT Image 2 暂不支持参考图输入，请断开参考图或切换 Gemini Image';
+  }
+  return '生成图片';
+}
+
+function isNodeRunning(status: CanvasNodeData['status']) {
+  return status === 'running' || status === 'generating';
+}
+
+function isNodeError(status: CanvasNodeData['status']) {
+  return status === 'error' || status === 'failed';
+}
+
+function isResultNode(node: CanvasNodeData) {
+  return node.type === 'result' || node.type === 'image';
+}
+
+function isModelCallNode(node: CanvasNodeData) {
+  return node.type === 'model-call' || node.type === 'generator';
+}
+
+function hasInputPorts(node: CanvasNodeData) {
+  return getNodeDefinition(node.type).ports.some((port) => port.direction === 'input');
+}
+
+function canvasStatusClass(status: CanvasNodeData['status']) {
+  if (isNodeRunning(status)) {
+    return 'running';
+  }
+  if (isNodeError(status)) {
+    return 'error';
+  }
+  return status;
+}
+
+function canvasStatusLabel(status: CanvasNodeData['status']) {
+  if (isNodeRunning(status)) {
+    return 'running';
+  }
+  if (isNodeError(status)) {
+    return 'error';
+  }
+  return status;
+}
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  tone?: 'normal' | 'error';
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function sameCanvasSize(first: CanvasSize, second: CanvasSize) {
+  return first.width === second.width && first.height === second.height;
+}
+
+function normalizeWheelDelta(event: WheelEvent<HTMLDivElement>) {
+  const modeScale = event.deltaMode === 1
+    ? 16
+    : event.deltaMode === 2
+      ? window.innerHeight
+      : 1;
+  return clamp(event.deltaY * modeScale, -MAX_WHEEL_DELTA, MAX_WHEEL_DELTA);
+}
+
+function sameStringList(a?: string[], b?: string[]) {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false;
+  }
+  return a.every((value, index) => value === b[index]);
+}
+
+function sameInputSummary(a?: { images: number; texts: number }, b?: { images: number; texts: number }) {
+  return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
+}
+
+function textModelWarning(model: string) {
+  return IMAGE_MODEL_PATTERN.test(model)
+    ? '当前选择的是图片生成模型，不适合用于临时对话。文本测试请换成 gemini-2.5-flash、gemini-2.5-pro、deepseek-chat 或其他聊天模型。'
+    : undefined;
+}
+
+function previewAssetIdsForNode(node?: CanvasNodeData) {
+  if (!node) {
+    return [];
+  }
+  return Array.from(new Set([
+    node.assetId,
+    ...(node.outputAssetIds ?? []),
+  ].filter(Boolean) as string[]));
+}
+
+function aspectRatioCssValue(ratio?: string) {
+  if (!ratio) {
+    return undefined;
+  }
+
+  const [width = 16, height = 9] = ratio.split(':').map((part) => Number(part) || 1);
+  return `${width} / ${height}`;
+}
+
+function sizeForDisplayAspectRatio(ratio?: string) {
+  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
+  const value = width / height;
+  const maxWidth = 560;
+  const maxHeight = 520;
+  const minWidth = 260;
+  const minHeight = 180;
+
+  if (value >= 1) {
+    return {
+      width: maxWidth,
+      height: Math.max(minHeight, Math.round(maxWidth / value)),
+    };
+  }
+
+  return {
+    width: Math.max(minWidth, Math.round(maxHeight * value)),
+    height: maxHeight,
+  };
+}
+
+function numericAspectRatio(ratio?: string) {
+  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
+  return width / height;
+}
+
+function assetAspectRatio(asset?: Pick<ImageAssetRecord, 'width' | 'height'>) {
+  const width = Number(asset?.width);
+  const height = Number(asset?.height);
+  if (!width || !height) {
+    return undefined;
+  }
+  return {
+    cssValue: `${width} / ${height}`,
+    ratio: width / height,
+  };
+}
+
+function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolean, isResult: boolean) {
+  if (isGenerator && node.generationConfig?.mode === 'image') {
+    return aspectRatioCssValue(node.generationConfig.aspectRatio);
+  }
+
+  if (isResult && node.size.width > 0 && node.size.height > 0) {
+    return `${node.size.width} / ${node.size.height}`;
+  }
+
+  if (node.displayAspectRatio) {
+    return aspectRatioCssValue(node.displayAspectRatio);
+  }
+
+  return undefined;
+}
+
+function stopNodeInput(event: PointerEvent<HTMLElement>) {
+  event.stopPropagation();
+}
+
+function ImagePreviewFutureToolbar({ onAction }: { onAction: (label: string) => void }) {
+  return (
+    <div
+      className="image-preview-future-toolbar"
+      role="toolbar"
+      aria-label="图片预览快捷操作"
+      onPointerDown={stopNodeInput}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {imagePreviewFutureTools.map((tool) => (
+        <button
+          key={tool.key}
+          className={`image-preview-future-button ${tool.iconOnly ? 'image-preview-future-button--icon' : ''}`.trim()}
+          type="button"
+          title={`${tool.label}（规划中）`}
+          aria-label={`${tool.label} 功能规划中`}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onAction(tool.label);
+          }}
+        >
+          {tool.icon}
+          {tool.iconOnly ? null : <span className="image-preview-future-label">{tool.label}</span>}
+          {tool.hasMenu ? <ChevronDown className="image-preview-future-chevron" size={12} /> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; width: number; height: number } {
+  if (isModelCallNode(node) && node.generationConfig?.mode === 'image') {
+    const displaySize = sizeForDisplayAspectRatio(node.generationConfig.aspectRatio);
+    const width = Math.min(node.size.width, displaySize.width);
+    const height = Math.round(width / numericAspectRatio(node.generationConfig.aspectRatio));
+    return {
+      x: node.position.x + Math.round((node.size.width - width) / 2),
+      y: node.position.y,
+      width,
+      height,
+    };
+  }
+
+  return {
+    x: node.position.x,
+    y: node.position.y,
+    width: node.size.width,
+    height: node.size.height,
+  };
+}
+
+function sourcePortForNode(node: CanvasNodeData) {
+  if (isModelCallNode(node)) {
+    const outputId = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
+      ? PORTS.generatorTextOut
+      : PORTS.generatorImagesOut;
+    if (getPortDefinition(node, outputId, 'output')) {
+      return outputId;
+    }
+  }
+  if (getPortDefinition(node, PORTS.textOut, 'output')) {
+    return PORTS.textOut;
+  }
+  if (getPortDefinition(node, PORTS.imageOut, 'output')) {
+    return PORTS.imageOut;
+  }
+  return getNodeDefinition(node.type).ports.find((port) => port.direction === 'output')?.id;
+}
+
+function CanvasAssetPreview({
+  assetId,
+  alt,
+  onOpen,
+  onAssetReady,
+}: {
+  assetId?: string;
+  alt: string;
+  onOpen?: (assetId: string, title: string) => void;
+  onAssetReady?: (asset: ImageAssetRecord) => void;
+}) {
+  const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
+  const lastOpenPointerDownRef = useRef(0);
+
+  useEffect(() => {
+    let mounted = true;
+    getImageAsset(assetId)
+      .then((record) => {
+        if (mounted) {
+          setAsset(record);
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setAsset(undefined);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [assetId]);
+
+  if (!asset) {
+    return (
+      <div className="free-image-placeholder">
+        <ImageIcon size={34} />
+      </div>
+    );
+  }
+
+  function openPreview() {
+    if (onOpen && asset) {
+      onOpen(asset.id, alt);
+    }
+  }
+
+  function reportAssetReady(width?: number, height?: number) {
+    if (!onAssetReady || !asset) {
+      return;
+    }
+    onAssetReady(width && height ? { ...asset, width, height } : asset);
+  }
+
+  return (
+    <img
+      className={`free-image ${onOpen ? 'is-zoomable' : ''}`.trim()}
+      src={asset.dataUrl}
+      alt={alt}
+      draggable={false}
+      title={onOpen ? '双击放大预览' : undefined}
+      onLoad={(event) => {
+        reportAssetReady(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+      }}
+      onPointerDown={(event) => {
+        if (!onOpen || event.button !== 0) {
+          return;
+        }
+
+        const elapsed = event.timeStamp - lastOpenPointerDownRef.current;
+        lastOpenPointerDownRef.current = event.timeStamp;
+        if (elapsed > 0 && elapsed <= 360) {
+          event.preventDefault();
+          event.stopPropagation();
+          lastOpenPointerDownRef.current = 0;
+          openPreview();
+        }
+      }}
+      onClick={(event) => {
+        if (!onOpen || event.detail < 2) {
+          return;
+        }
+        event.stopPropagation();
+        openPreview();
+      }}
+      onDoubleClick={(event) => {
+        if (!onOpen) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        openPreview();
+      }}
+    />
+  );
+}
+
+function ResultImagePreview({
+  node,
+  onOpen,
+  onDownload,
+  onAssetReady,
+}: {
+  node: CanvasNodeData;
+  onOpen: (assetId: string, title: string) => void;
+  onDownload: (assetId: string, title: string) => void;
+  onAssetReady?: (asset: ImageAssetRecord) => void;
+}) {
+  return (
+    <div
+      className={`result-image-preview ${node.assetId ? 'is-zoomable' : ''}`}
+      title={node.assetId ? '双击放大预览' : undefined}
+      onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (node.assetId) {
+          onOpen(node.assetId, node.title);
+        }
+      }}
+    >
+      <CanvasAssetPreview assetId={node.assetId} alt={node.title} onOpen={onOpen} onAssetReady={onAssetReady} />
+      {node.assetId ? (
+        <button
+          className="image-node-download"
+          type="button"
+          title="下载图片"
+          onPointerDown={stopNodeInput}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDownload(node.assetId!, node.title);
+          }}
+        >
+          <Download size={15} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function NodeConnectionHandles({
+  node,
+  selected,
+  onConnectStart,
+}: {
+  node: CanvasNodeData;
+  selected: boolean;
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+}) {
+  if (!selected || !sourcePortForNode(node)) {
+    return null;
+  }
+
+  return (
+    <>
+      <button
+        className="connection-handle connection-handle--left"
+        type="button"
+        data-connect-source={node.id}
+        title="从左侧拖拽连接下一步"
+        onPointerDown={(event) => onConnectStart(event, node, 'left')}
+      >
+        <Plus size={18} />
+      </button>
+      <button
+        className="connection-handle connection-handle--right"
+        type="button"
+        data-connect-source={node.id}
+        title="从右侧拖拽连接下一步"
+        onPointerDown={(event) => onConnectStart(event, node, 'right')}
+      >
+        <Plus size={18} />
+      </button>
+    </>
+  );
+}
+
+function GenerationProgressOverlay() {
+  return (
+    <div className="node-generation-progress" aria-live="polite">
+      <div className="node-generation-progress__mark">
+        <Loader2 className="is-spinning" size={20} />
+      </div>
+      <div className="node-generation-progress__copy">
+        <strong>正在生成图片</strong>
+        <span>模型请求处理中，请保持节点打开</span>
+      </div>
+      <div className="node-generation-progress__bar" role="progressbar" aria-label="图片生成进度">
+        <span />
+      </div>
+    </div>
+  );
+}
+
+function NodePreviewStage({
+  node,
+  meta,
+  isResult,
+  isGenerator,
+  onOpenImagePreview,
+  onDownloadImage,
+  onImageAspectRatio,
+}: {
+  node: CanvasNodeData;
+  meta: { label: string; icon: ReactNode };
+  isResult: boolean;
+  isGenerator: boolean;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+  onDownloadImage: (assetId: string, title: string) => void;
+  onImageAspectRatio?: (ratio: number) => void;
+}) {
+  const previewAssetId = previewAssetIdsForNode(node)[0];
+  const [resolvedAssetRatio, setResolvedAssetRatio] = useState<{
+    assetId?: string;
+    value: NonNullable<ReturnType<typeof assetAspectRatio>>;
+  }>();
+  const currentAssetRatio = resolvedAssetRatio && resolvedAssetRatio.assetId === previewAssetId
+    ? resolvedAssetRatio.value
+    : undefined;
+  const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
+  const showGenerationProgress = isGenerator && node.generationConfig?.mode === 'image' && isNodeRunning(node.status);
+  const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
+  const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
+  const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
+    ? sizeForDisplayAspectRatio(node.generationConfig.aspectRatio)
+    : undefined;
+  const previewStyle = previewAspectRatio
+    ? ({
+      '--node-preview-aspect-ratio': previewAspectRatio,
+      ...(generatorPreviewSize ? { '--node-preview-width': `${generatorPreviewSize.width}px` } : {}),
+    } as CSSProperties)
+    : undefined;
+  const previewClassName = [
+    'node-preview-stage',
+    'node-preview-stage--empty',
+    isGenerator ? 'node-preview-stage--generator' : '',
+    showGenerationProgress ? 'node-preview-stage--progressing' : '',
+    node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
+    node.type === 'video' ? 'node-preview-stage--video' : '',
+    node.type === 'audio' ? 'node-preview-stage--audio' : '',
+    node.type === 'agent' ? 'node-preview-stage--agent' : '',
+  ].filter(Boolean).join(' ');
+
+  function handleAssetReady(asset: ImageAssetRecord) {
+    const ratio = assetAspectRatio(asset);
+    if (!ratio) {
+      return;
+    }
+    setResolvedAssetRatio((current) => (
+      current?.assetId === previewAssetId && current.value.cssValue === ratio.cssValue
+        ? current
+        : { assetId: previewAssetId, value: ratio }
+    ));
+    onImageAspectRatio?.(ratio.ratio);
+  }
+
+  if (isResult) {
+    return (
+      <div className="node-preview-stage node-preview-stage--image" style={previewStyle}>
+        <ResultImagePreview
+          node={node}
+          onOpen={onOpenImagePreview}
+          onDownload={onDownloadImage}
+          onAssetReady={handleAssetReady}
+        />
+      </div>
+    );
+  }
+
+  if (isGenerator && previewAssetId) {
+    return (
+      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+        <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
+        {showGenerationProgress ? <GenerationProgressOverlay /> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className={previewClassName} style={previewStyle}>
+      <span className="node-preview-stage__icon">{fallbackIcon}</span>
+      <span>{isGenerator ? '生成预览区域' : meta.label}</span>
+      {showGenerationProgress ? <GenerationProgressOverlay /> : null}
+    </div>
+  );
+}
+
+function NodeModeChips({ mode, nodeType }: { mode?: string; nodeType: CanvasNodeType }) {
+  const labels = mode === 'video'
+    ? ['文生视频', '图生视频', '首尾帧', '高清']
+    : mode === 'audio'
+      ? ['音频生成', '配音', '音乐', '降噪']
+      : mode === 'text'
+        ? ['文本生成', '优化', '扩写', '提炼']
+        : mode === 'agent' || nodeType === 'agent'
+          ? ['Agent模式', '知识', '联网搜索', '工具调用']
+          : ['文生图', '参考图', '全景图', '高级控制'];
+
+  return (
+    <div className="node-mode-chips" aria-label="节点快捷模式">
+      {labels.map((label, index) => (
+        <span key={label} className={index === 0 ? 'is-active' : ''}>{label}</span>
+      ))}
+    </div>
+  );
+}
+
+function NodeControlDock({ children }: { children: ReactNode }) {
+  return (
+    <div className="node-control-dock">
+      <button
+        className="node-dock-expand"
+        type="button"
+        title="展开面板"
+        onPointerDown={stopNodeInput}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Maximize2 size={13} />
+      </button>
+      {children}
+    </div>
+  );
+}
+
+export function ImagePreviewModal({
+  image,
+  onClose,
+  onDownload,
+}: {
+  image: { assetId: string; title: string };
+  onClose: () => void;
+  onDownload: (assetId: string, title: string) => void;
+}) {
+  const [previewZoom, setPreviewZoom] = useState(1);
+
+  useEffect(() => {
+    setPreviewZoom(1);
+  }, [image.assetId]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  function zoomPreview(event: WheelEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const nextZoom = previewZoom * Math.exp(-normalizeWheelDelta(event) * 0.0018);
+    setPreviewZoom(Number(clamp(nextZoom, 0.5, 4).toFixed(3)));
+  }
+
+  return (
+    <div
+      className="image-preview-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="图片预览"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="image-preview-modal__panel" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="image-preview-modal__actions">
+          <span className="image-preview-modal__zoom-status">{Math.round(previewZoom * 100)}%</span>
+          <button type="button" title="重置缩放" onClick={() => setPreviewZoom(1)}>
+            <RulerDimensionLine size={15} />
+            重置
+          </button>
+          <button type="button" title="下载图片" onClick={() => onDownload(image.assetId, image.title)}>
+            <Download size={15} />
+            下载
+          </button>
+          <button type="button" title="关闭预览" onClick={onClose}>
+            <X size={15} />
+            关闭
+          </button>
+        </div>
+        <div
+          className={`image-preview-modal__image ${previewZoom !== 1 ? 'is-zoomed' : ''}`}
+          onWheel={zoomPreview}
+        >
+          <div
+            className="image-preview-modal__zoom-layer"
+            style={{ '--image-preview-zoom': previewZoom } as CSSProperties}
+          >
+            <CanvasAssetPreview assetId={image.assetId} alt={image.title} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GeneratedStrip({
+  assetIds,
+  onOpen,
+}: {
+  assetIds?: string[];
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  if (!assetIds?.length) {
+    return null;
+  }
+
+  return (
+    <div className="generated-strip">
+      {assetIds.map((assetId) => (
+        <CanvasAssetPreview key={assetId} assetId={assetId} alt="生成图片" onOpen={onOpen} />
+      ))}
+    </div>
+  );
+}
+
+function GeneratorReferencePreview({
+  assetIds,
+  onOpen,
+}: {
+  assetIds?: string[];
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  const uniqueAssetIds = Array.from(new Set(assetIds ?? []));
+  const visibleAssetIds = uniqueAssetIds.slice(0, 4);
+  const hiddenCount = Math.max(0, uniqueAssetIds.length - visibleAssetIds.length);
+
+  if (!visibleAssetIds.length) {
+    return (
+      <div className="generator-thumb generator-thumb--empty" title="连接图片节点后会在这里显示参考图预览">
+        <ImageIcon size={18} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="generator-thumb generator-thumb--references" title={`${uniqueAssetIds.length} 张已连接参考图`}>
+      <div className={`generator-reference-grid generator-reference-grid--${visibleAssetIds.length}`}>
+        {visibleAssetIds.map((assetId) => (
+          <span className="generator-reference-thumb" key={assetId}>
+            <CanvasAssetPreview assetId={assetId} alt="连接参考图" onOpen={onOpen} />
+          </span>
+        ))}
+      </div>
+      {hiddenCount ? <span className="generator-reference-more">+{hiddenCount}</span> : null}
+    </div>
+  );
+}
+
+function TextModelPicker({
+  selectedModel,
+  open,
+  onOpenChange,
+  onSelect,
+  className = '',
+}: {
+  selectedModel: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (model: string) => void;
+  className?: string;
+}) {
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    function handlePointerDown(event: globalThis.PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) {
+        onOpenChange(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onOpenChange(false);
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  return (
+    <div
+      ref={pickerRef}
+      className={`generator-select-shell generator-select-shell--model generator-select-shell--custom ${className}`.trim()}
+      title={textModelLabel(selectedModel)}
+      onPointerDown={stopNodeInput}
+    >
+      <button
+        type="button"
+        className="generator-model-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
+      >
+        <Type size={14} />
+        <span className="generator-select-value">{textModelLabel(selectedModel)}</span>
+        <span className="select-caret" aria-hidden="true">⌄</span>
+      </button>
+      {open ? (
+        <div className="generator-model-menu" role="menu">
+          {textModelOptions.map((option) => (
+            <button
+              key={option.model}
+              type="button"
+              role="menuitemradio"
+              aria-checked={option.model === selectedModel}
+              className={option.model === selectedModel ? 'is-selected' : ''}
+              onClick={() => onSelect(option.model)}
+            >
+              <span>{option.label}</span>
+              {option.model === selectedModel ? <span aria-hidden="true">✓</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ImageModelPicker({
+  selectedModel,
+  models,
+  open,
+  onOpenChange,
+  onSelect,
+}: {
+  selectedModel: string;
+  models: string[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (model: string) => void;
+}) {
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    function handlePointerDown(event: globalThis.PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) {
+        onOpenChange(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onOpenChange(false);
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  return (
+    <div
+      ref={pickerRef}
+      className="generator-select-shell generator-select-shell--model generator-select-shell--custom"
+      title={fullImageModelLabel(selectedModel)}
+      onPointerDown={stopNodeInput}
+    >
+      <button
+        type="button"
+        className="generator-model-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="图片模型"
+        onClick={() => onOpenChange(!open)}
+      >
+        <ImageIcon size={14} />
+        <span className="generator-select-value">{shortImageModelLabel(selectedModel)}</span>
+        <ChevronDown size={13} />
+      </button>
+      {open ? (
+        <div className="generator-model-menu generator-model-menu--image" role="menu">
+          {models.map((model) => (
+            <button
+              key={model}
+              type="button"
+              role="menuitemradio"
+              aria-checked={model === selectedModel}
+              className={model === selectedModel ? 'is-selected' : ''}
+              onClick={() => onSelect(model)}
+            >
+              <span>{shortImageModelLabel(model)}</span>
+              {model === selectedModel ? <CheckCircle2 size={13} aria-hidden="true" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function formatHistoryTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString();
+}
+
+export function GenerationHistoryPanel({
+  node,
+  expanded,
+  onToggle,
+  onSetOutput,
+  onCreateNode,
+  onDeleteItem,
+  onOpenImagePreview,
+}: {
+  node: CanvasNodeData;
+  expanded: boolean;
+  onToggle: () => void;
+  onSetOutput: (item: CanvasGenerationHistoryItem) => void;
+  onCreateNode: (item: CanvasGenerationHistoryItem) => void;
+  onDeleteItem: (item: CanvasGenerationHistoryItem) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+}) {
+  const history = node.generationHistory ?? [];
+  if (!history.length) {
+    return (
+      <section className="generation-history-panel is-empty">
+        <div className="generation-history-header">
+          <div>
+            <strong>生成历史</strong>
+            <span>运行图片生成后会保存在这里</span>
+          </div>
+          <Images size={16} />
+        </div>
+      </section>
+    );
+  }
+
+  const latest = history[0];
+  const stack = history.slice(0, 3);
+
+  return (
+    <section className={`generation-history-panel ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
+      <button className="generation-history-summary" type="button" onClick={onToggle}>
+        <div className="history-stack-preview" onClick={(event) => event.stopPropagation()}>
+          {stack.map((item, index) => (
+            <span
+              key={item.id}
+              className="history-stack-card"
+              style={{ '--stack-index': index } as CSSProperties}
+            >
+              <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
+            </span>
+          ))}
+        </div>
+        <div className="history-summary-copy">
+          <strong>生成历史</strong>
+          <span>{history.length} 张 / {latest.model} / {latest.imageSize ?? '2K'}</span>
+          <small>{formatHistoryTime(latest.createdAt)}</small>
+        </div>
+        <span className="history-toggle-text">{expanded ? '收起' : '展开'}</span>
+      </button>
+
+      {expanded ? (
+        <div className="generation-history-grid">
+          {history.map((item) => (
+            <article className="generation-history-item" key={item.id}>
+              <div className="generation-history-thumb">
+                <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
+              </div>
+              <div className="generation-history-meta">
+                <strong>{item.model}</strong>
+                <span>{item.providerLabel} / {item.aspectRatio} / {item.imageSize ?? '2K'}</span>
+                <small>{formatHistoryTime(item.createdAt)}</small>
+              </div>
+              <div className="generation-history-actions">
+                <button type="button" onClick={() => onSetOutput(item)}>设为输出</button>
+                <button type="button" onClick={() => onCreateNode(item)}>创建节点</button>
+                <button type="button" className="is-danger" onClick={() => onDeleteItem(item)}>删除</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+interface ApiNodeProps {
+  selected: boolean;
+  node: CanvasNodeData;
+  onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
+  onSelect: (id: string, additive: boolean) => void;
+  onDelete: (id: string) => void;
+}
+
+function NodeResizeHandles({
+  node,
+  onResizeStart,
+}: {
+  node: CanvasNodeData;
+  onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+}) {
+  const handles: ResizeHandle[] = node.type === 'image' ? ['corner'] : ['right', 'bottom', 'corner'];
+  return (
+    <>
+      {handles.includes('right') ? (
+        <button
+          className="node-resize-handle node-resize-handle--right"
+          type="button"
+          title="横向拉伸节点"
+          aria-label="横向拉伸节点"
+          onPointerDown={(event) => onResizeStart(event, node, 'right')}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
+      {handles.includes('bottom') ? (
+        <button
+          className="node-resize-handle node-resize-handle--bottom"
+          type="button"
+          title="上下拉伸节点"
+          aria-label="上下拉伸节点"
+          onPointerDown={(event) => onResizeStart(event, node, 'bottom')}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
+      <button
+        className="node-resize-handle node-resize-handle--corner"
+        type="button"
+        title={node.type === 'image' ? '等比缩放图片节点' : '缩放节点大小'}
+        aria-label={node.type === 'image' ? '等比缩放图片节点' : '缩放节点大小'}
+        onPointerDown={(event) => onResizeStart(event, node, 'corner')}
+        onClick={(event) => event.stopPropagation()}
+      />
+    </>
+  );
+}
+
+function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeProps) {
+  const nodeGlowRef = useRef<HTMLDivElement | null>(null);
+  usePointerGlow(nodeGlowRef);
+  const providers = useApiStore((state) => state.providers);
+  const activeProviderId = useApiStore((state) => state.activeProviderId);
+  const setActiveProvider = useApiStore((state) => state.setActiveProvider);
+  const addProfile = useApiStore((state) => state.addProfile);
+  const deleteProfile = useApiStore((state) => state.deleteProfile);
+  const updateProvider = useApiStore((state) => state.updateProvider);
+  const setProviderStatus = useApiStore((state) => state.setProviderStatus);
+  const imageProviders = useWorkflowStore((state) => state.imageProviders);
+  const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
+  const setActiveImageProvider = useWorkflowStore((state) => state.setActiveImageProvider);
+  const updateImageProvider = useWorkflowStore((state) => state.updateImageProvider);
+  const addLog = useWorkflowStore((state) => state.addLog);
+  const pushToast = useToastStore((state) => state.pushToast);
+  const [showKey, setShowKey] = useState(false);
+  const [showImageKey, setShowImageKey] = useState(false);
+  const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [embeddingLoading, setEmbeddingLoading] = useState(false);
+  const [embeddingTestSummary, setEmbeddingTestSummary] = useState<{ ok: boolean; message: string }>();
+
+  const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
+  const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
+  const imageProviderStatus = activeImageProvider.status ?? 'idle';
+  const warning = textModelWarning(activeProvider.model);
+  const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
+  const embeddingModel = resolveEmbeddingModel(activeProvider);
+  const chatHistory = useMemo<LLMMessage[]>(
+    () => chatMessages
+      .filter((message) => message.tone !== 'error')
+      .map((message) => ({ role: message.role, content: message.content })),
+    [chatMessages],
+  );
+  const canChat = Boolean(
+    activeProvider.baseUrl.trim() &&
+      activeProvider.apiKey.trim() &&
+      activeProvider.model.trim() &&
+      chatInput.trim() &&
+      !chatLoading &&
+      !warning,
+  );
+  const canTestImageProvider = Boolean(
+    activeImageProvider.baseUrl.trim() &&
+      activeImageProvider.apiKey.trim() &&
+      activeImageProvider.model.trim() &&
+      imageProviderStatus !== 'loading',
+  );
+  const canTestEmbedding = Boolean(!embeddingIssue && !embeddingLoading && embeddingModel);
+
+  function appendChat(message: Omit<ChatMessage, 'id'>) {
+    setChatMessages((items) => [...items, { ...message, id: createWorkflowId('chat') }].slice(-10));
+  }
+
+  function writeApiLog(
+    status: 'started' | 'success' | 'failed',
+    message: string,
+    startedAt: string,
+    error?: string,
+    endedAt?: string,
+  ) {
+    addLog({
+      id: createWorkflowId('log'),
+      nodeId: 'api',
+      providerName: activeProvider.profileName,
+      model: activeProvider.model,
+      status,
+      message,
+      startedAt,
+      endedAt,
+      durationMs: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : undefined,
+      error,
+    });
+  }
+
+  async function testConnection() {
+    const startedAt = new Date().toISOString();
+    if (warning) {
+      setProviderStatus(activeProvider.id, 'error', warning);
+      writeApiLog('failed', '文本 API 测试失败：模型类型不匹配', startedAt, warning, startedAt);
+      pushToast({ tone: 'error', title: '模型类型不匹配', detail: warning });
+      return;
+    }
+
+    setProviderStatus(activeProvider.id, 'loading');
+    writeApiLog('started', '开始测试文本大模型 API', startedAt);
+    const result = await callLLM({
+      provider: activeProvider.providerType,
+      baseUrl: activeProvider.baseUrl,
+      apiKey: activeProvider.apiKey,
+      model: activeProvider.model,
+      messages: [{ role: 'user', content: 'ping' }],
+      temperature: 0,
+      maxTokens: 16,
+      timeoutMs: 15000,
+    });
+    const endedAt = new Date().toISOString();
+
+    setProviderStatus(activeProvider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+    writeApiLog(result.ok ? 'success' : 'failed', result.ok ? '文本 API 连接成功' : '文本 API 连接失败', startedAt, result.error, endedAt);
+    pushToast({
+      tone: result.ok ? 'success' : 'error',
+      title: result.ok ? '连接成功' : '连接失败',
+      detail: result.ok ? `${activeProvider.profileName} 可以正常调用。` : result.error,
+    });
+  }
+
+  async function testEmbeddingConnection() {
+    const startedAt = new Date().toISOString();
+    if (embeddingIssue || !embeddingModel) {
+      const message = embeddingIssue ?? 'Embedding Model is required.';
+      setEmbeddingTestSummary({ ok: false, message });
+      writeApiLog('failed', 'Embedding API 测试失败：配置不完整', startedAt, message, startedAt);
+      pushToast({ tone: 'error', title: 'Embedding 不可用', detail: message });
+      return;
+    }
+
+    setEmbeddingLoading(true);
+    setEmbeddingTestSummary(undefined);
+    writeApiLog('started', '开始测试 Embedding API', startedAt);
+    const result = await embedTexts({
+      provider: activeProvider.providerType,
+      baseUrl: activeProvider.baseUrl,
+      apiKey: activeProvider.apiKey,
+      model: embeddingModel,
+      inputs: ['canvas vector connectivity check'],
+      timeoutMs: 15000,
+    });
+    const endedAt = new Date().toISOString();
+    setEmbeddingLoading(false);
+
+    const dimensions = result.embeddings?.[0]?.length;
+    const successMessage = dimensions
+      ? `${embeddingModel} 返回 ${dimensions} 维向量。`
+      : `${embeddingModel} 已返回向量。`;
+    const message = result.ok ? successMessage : result.error ?? 'Embedding API test failed.';
+    setEmbeddingTestSummary({ ok: result.ok, message });
+    writeApiLog(
+      result.ok ? 'success' : 'failed',
+      result.ok ? 'Embedding API 测试成功' : 'Embedding API 测试失败',
+      startedAt,
+      result.ok ? undefined : result.error,
+      endedAt,
+    );
+    pushToast({
+      tone: result.ok ? 'success' : 'error',
+      title: result.ok ? 'Embedding 连接成功' : 'Embedding 连接失败',
+      detail: message,
+    });
+  }
+
+  async function sendChat() {
+    const content = chatInput.trim();
+    if (!content) {
+      return;
+    }
+
+    if (!activeProvider.baseUrl.trim() || !activeProvider.apiKey.trim() || !activeProvider.model.trim()) {
+      const message = '请先填写 Base URL、API Key 和 Model。';
+      appendChat({ role: 'assistant', content: message, tone: 'error' });
+      pushToast({ tone: 'error', title: '无法发送测试消息', detail: message });
+      return;
+    }
+
+    if (warning) {
+      appendChat({ role: 'assistant', content: warning, tone: 'error' });
+      setProviderStatus(activeProvider.id, 'error', warning);
+      pushToast({ tone: 'error', title: '模型类型不匹配', detail: warning });
+      return;
+    }
+
+    const startedAt = new Date().toISOString();
+    appendChat({ role: 'user', content });
+    setChatInput('');
+    setChatLoading(true);
+    setProviderStatus(activeProvider.id, 'loading');
+    writeApiLog('started', '开始临时对话测试', startedAt);
+
+    const result = await callLLM({
+      provider: activeProvider.providerType,
+      baseUrl: activeProvider.baseUrl,
+      apiKey: activeProvider.apiKey,
+      model: activeProvider.model,
+      messages: [...chatHistory, { role: 'user', content }],
+      temperature: 0.3,
+      maxTokens: 800,
+      timeoutMs: 45000,
+    });
+    const endedAt = new Date().toISOString();
+    setChatLoading(false);
+    setProviderStatus(activeProvider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+
+    if (result.ok) {
+      appendChat({ role: 'assistant', content: result.content || '模型已返回空内容。' });
+      writeApiLog('success', '临时对话测试成功', startedAt, undefined, endedAt);
+      return;
+    }
+
+    appendChat({ role: 'assistant', content: result.error || '调用失败。', tone: 'error' });
+    writeApiLog('failed', '临时对话测试失败', startedAt, result.error, endedAt);
+  }
+
+  async function testImageConnection() {
+    const startedAt = new Date().toISOString();
+    if (!activeImageProvider.baseUrl.trim() || !activeImageProvider.apiKey.trim() || !activeImageProvider.model.trim()) {
+      const error = '请先填写图片 API 的 Base URL、API Key 和 Model。';
+      updateImageProvider(activeImageProvider.id, { status: 'error', error, lastCheckedAt: startedAt });
+      pushToast({ tone: 'error', title: '图片 API 配置不完整', detail: error });
+      return;
+    }
+
+    updateImageProvider(activeImageProvider.id, { status: 'loading', error: undefined });
+    addLog({
+      id: createWorkflowId('log'),
+      nodeId: 'api',
+      providerName: activeImageProvider.label,
+      model: activeImageProvider.model,
+      status: 'started',
+      message: '开始测试图片 API 连接，不会生成图片或消耗生成额度',
+      startedAt,
+    });
+
+    const result = await testImageProvider(activeImageProvider);
+    const endedAt = new Date().toISOString();
+    updateImageProvider(activeImageProvider.id, {
+      status: result.ok ? 'success' : 'error',
+      error: result.ok ? undefined : result.error,
+      lastCheckedAt: endedAt,
+    });
+    addLog({
+      id: createWorkflowId('log'),
+      nodeId: 'api',
+      providerName: activeImageProvider.label,
+      model: activeImageProvider.model,
+      status: result.ok ? 'success' : 'failed',
+      message: result.ok ? '图片 API 连接测试成功' : '图片 API 连接测试失败',
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      error: result.error,
+    });
+    pushToast({
+      tone: result.ok ? 'success' : 'error',
+      title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
+      detail: result.ok ? '已验证接口和密钥可连接，没有生成图片。' : result.error,
+    });
+  }
+
+  return (
+    <div
+      ref={nodeGlowRef}
+      className={`free-node canvas-node api-node ${selected ? 'is-selected selected' : ''}`}
+      style={{ width: node.size.width, minHeight: node.size.height }}
+      onPointerDown={(event) => onPointerDown(event, node.id)}
+      onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
+    >
+      <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
+        <Trash2 size={15} />
+      </button>
+      <div className="node-card-header">
+        <span className="node-card-icon"><Settings2 size={18} /></span>
+        <div>
+          <strong>API 设置</strong>
+          <small>文本模型测试 / 图片生成配置</small>
+        </div>
+        <span className={`api-status-dot api-status-dot--${activeProvider.status}`} />
+      </div>
+
+      <div className="api-node-section api-node-section--text-api">
+        <div className="api-node-title">
+          <KeyRound size={15} />
+          <span>文本大模型 API</span>
+        </div>
+        <div
+          className="profile-strip"
+          onPointerDown={stopNodeInput}
+          onWheel={(event) => event.stopPropagation()}
+        >
+          {providers.map((provider) => (
+            <span
+              key={provider.id}
+              className={provider.id === activeProvider.id ? 'api-profile-pill is-active' : 'api-profile-pill'}
+            >
+              <button
+                type="button"
+                className="tab-button"
+                onPointerDown={stopNodeInput}
+                onClick={() => setActiveProvider(provider.id)}
+              >
+                {provider.profileName}
+              </button>
+              <button
+                type="button"
+                className="api-profile-link"
+                title={officialUrlForProvider(provider) ? `打开 ${provider.profileName} API Key 页面` : '当前 Provider 没有官网链接'}
+                disabled={!officialUrlForProvider(provider)}
+                onPointerDown={stopNodeInput}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openExternal(officialUrlForProvider(provider));
+                }}
+              >
+                <ExternalLink size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="api-mini-actions">
+          <button type="button" className="ghost-button compact-button" onPointerDown={stopNodeInput} onClick={() => addProfile(activeProvider.providerType)}>
+            <Plus size={14} /> 新增
+          </button>
+          <button
+            type="button"
+            className="danger-button compact-button"
+            onPointerDown={stopNodeInput}
+            onClick={() => {
+              if (!deleteProfile(activeProvider.id)) {
+                pushToast({ tone: 'error', title: '至少保留一个 API Profile' });
+              }
+            }}
+          >
+            <Trash2 size={14} /> 删除
+          </button>
+        </div>
+        <div className="api-form-grid">
+          <label>
+            <span>Profile 名称</span>
+            <input value={activeProvider.profileName} onPointerDown={stopNodeInput} onChange={(event) => updateProvider(activeProvider.id, { profileName: event.target.value })} />
+          </label>
+          <label>
+            <span>Provider</span>
+            <select
+              value={activeProvider.providerType}
+              onPointerDown={stopNodeInput}
+              onChange={(event) => {
+                const providerType = event.target.value as ProviderType;
+                updateProvider(activeProvider.id, { providerType, profileName: PROVIDER_META[providerType].label });
+              }}
+            >
+              {providerTypes.map((type) => (
+                <option key={type} value={type}>{providerTypeLabel(type)}</option>
+              ))}
+            </select>
+          </label>
+          <label className="span-2">
+            <span>Base URL</span>
+            <input value={activeProvider.baseUrl} placeholder="https://api.example.com/v1" onPointerDown={stopNodeInput} onChange={(event) => updateProvider(activeProvider.id, { baseUrl: event.target.value })} />
+          </label>
+          <label>
+            <span>API Key</span>
+            <div className="inline-input-button">
+              <input type={showKey ? 'text' : 'password'} value={activeProvider.apiKey} placeholder="sk-..." onPointerDown={stopNodeInput} onChange={(event) => updateProvider(activeProvider.id, { apiKey: event.target.value })} />
+              <button type="button" className="icon-button" onPointerDown={stopNodeInput} onClick={() => setShowKey((value) => !value)}>
+                {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </label>
+          <label>
+            <span>Model</span>
+            <input value={activeProvider.model} list="api-node-models" onPointerDown={stopNodeInput} onChange={(event) => updateProvider(activeProvider.id, { model: event.target.value })} />
+            <datalist id="api-node-models">
+              {activeProvider.modelList.map((model) => (
+                <option key={model} value={model} />
+              ))}
+            </datalist>
+          </label>
+          <label className="span-2">
+            <span>Embedding Model</span>
+            <input
+              value={activeProvider.embeddingModel ?? ''}
+              placeholder="text-embedding-3-small"
+              onPointerDown={stopNodeInput}
+              onChange={(event) => updateProvider(activeProvider.id, { embeddingModel: event.target.value })}
+            />
+          </label>
+        </div>
+        <div className="api-embedding-status">
+          <div>
+            <strong>向量检索</strong>
+            <span>{embeddingIssue ?? `索引重建将调用 ${embeddingModel}。`}</span>
+          </div>
+          <button
+            className="ghost-button compact-button"
+            type="button"
+            disabled={!canTestEmbedding}
+            onPointerDown={stopNodeInput}
+            onClick={() => void testEmbeddingConnection()}
+            title={embeddingIssue ?? '发送一段固定文本验证 Embedding API，不写入知识索引'}
+          >
+            <Database size={14} /> {embeddingLoading ? '测试中...' : '测试 Embedding'}
+          </button>
+        </div>
+        {embeddingTestSummary ? (
+          <p className={embeddingTestSummary.ok ? 'free-node-success' : 'free-node-error'}>
+            {embeddingTestSummary.message}
+          </p>
+        ) : null}
+        {warning ? <p className="free-node-error">{warning}</p> : null}
+        {activeProvider.error ? <p className="free-node-error">{activeProvider.error}</p> : null}
+        <button className="primary-button node-wide-button" type="button" disabled={activeProvider.status === 'loading' || Boolean(warning)} onPointerDown={stopNodeInput} onClick={() => void testConnection()}>
+          <Wifi size={16} /> {activeProvider.status === 'loading' ? '测试中...' : '测试接口'}
+        </button>
+      </div>
+
+      <div className="api-node-section">
+        <div className="api-node-title">
+          <MessageSquare size={15} />
+          <span>临时对话测试</span>
+        </div>
+        <div className="node-chat-list">
+          {chatMessages.length === 0 ? <p>发送一句话，验证当前文本模型能否真实回复。</p> : null}
+          {chatMessages.map((message) => (
+            <article className={`node-chat-message node-chat-message--${message.role} ${message.tone === 'error' ? 'is-error' : ''}`} key={message.id}>
+              <strong>{message.role === 'user' ? '你' : '模型'}</strong>
+              <span>{message.content}</span>
+            </article>
+          ))}
+          {chatLoading ? (
+            <article className="node-chat-message node-chat-message--assistant">
+              <strong>模型</strong>
+              <span>正在请求...</span>
+            </article>
+          ) : null}
+        </div>
+        <textarea className="node-chat-input" value={chatInput} placeholder={DEFAULT_TEST_PROMPT} onPointerDown={stopNodeInput} onChange={(event) => setChatInput(event.target.value)} />
+        <div className="api-mini-actions">
+          <button className="primary-button compact-button" type="button" disabled={!canChat} onPointerDown={stopNodeInput} onClick={() => void sendChat()}>
+            <Send size={15} /> 发送
+          </button>
+          <button className="ghost-button compact-button" type="button" disabled={chatLoading} onPointerDown={stopNodeInput} onClick={() => setChatMessages([])}>
+            清空
+          </button>
+        </div>
+      </div>
+
+      <div className="api-node-section">
+        <div className="api-node-title">
+          <ImageIcon size={15} />
+          <span>图片生成 API</span>
+        </div>
+        <div className="api-form-grid">
+          <label className="span-2">
+            <span>服务商</span>
+            <select
+              value={activeImageProvider.id}
+              onPointerDown={stopNodeInput}
+              onChange={(event) => setActiveImageProvider(event.target.value)}
+            >
+              {imageProviders.map((provider) => (
+                <option key={provider.id} value={provider.id}>{provider.label}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>名称</span>
+            <input value={activeImageProvider.label} onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { label: event.target.value })} />
+          </label>
+          <label>
+            <span>模型</span>
+            <input value={activeImageProvider.model} list="api-node-image-models" onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })} />
+            <datalist id="api-node-image-models">
+              {activeImageProvider.modelList.map((model) => (
+                <option key={model} value={model} />
+              ))}
+            </datalist>
+          </label>
+          <label className="span-2">
+            <span>Base URL</span>
+            <input value={activeImageProvider.baseUrl} onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { baseUrl: event.target.value })} />
+          </label>
+          <label className="span-2">
+            <span>API Key</span>
+            <div className="inline-input-button">
+              <input type={showImageKey ? 'text' : 'password'} value={activeImageProvider.apiKey} placeholder="图片生成 API Key" onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { apiKey: event.target.value })} />
+              <button type="button" className="icon-button" title={showImageKey ? '隐藏图片 API Key' : '显示图片 API Key'} onPointerDown={stopNodeInput} onClick={() => setShowImageKey((value) => !value)}>
+                {showImageKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </label>
+        </div>
+        <span className={`api-status-dot api-status-dot--${imageProviderStatus}`} title={imageProviderStatus} />
+        {imageProviderStatus === 'success' ? (
+          <p className="free-node-success">图片 API 连接成功，本次只做连接探测，没有生成图片。</p>
+        ) : null}
+        {activeImageProvider.error ? <p className="free-node-error">{activeImageProvider.error}</p> : null}
+        {activeImageProvider.lastCheckedAt ? (
+          <p className="free-node-note">上次测试：{new Date(activeImageProvider.lastCheckedAt).toLocaleString()}</p>
+        ) : null}
+        <button
+          className="primary-button node-wide-button"
+          type="button"
+          disabled={!canTestImageProvider}
+          title={canTestImageProvider ? '只测试接口连接和鉴权，不生成图片，不消耗图片生成额度' : '请先填写图片 API 的 Base URL、API Key 和 Model'}
+          onPointerDown={stopNodeInput}
+          onClick={() => void testImageConnection()}
+        >
+          {imageProviderStatus === 'loading' ? <Loader2 className="is-spinning" size={16} /> : <Wifi size={16} />}
+          {imageProviderStatus === 'loading' ? '测试中...' : '测试连接'}
+        </button>
+        <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；第三方 /v1 网关会按模型自动选择 chat 或 images 图像端点。</p>
+      </div>
+    </div>
+  );
+}
+
+interface CanvasNodeProps {
+  node: CanvasNodeData;
+  textProviders: ReturnType<typeof useApiStore.getState>['providers'];
+  imageProviders: ImageProviderConfig[];
+  knowledgeRecordCount: number;
+  knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
+  selected: boolean;
+  onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
+  onSelect: (id: string, additive: boolean) => void;
+  onDelete: (id: string) => void;
+  onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
+  onGenerate: (node: CanvasNodeData) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+  onDownloadImage: (assetId: string, title: string) => void;
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+  isConnectTarget?: boolean;
+  inputSummary?: { images: number; texts: number };
+  referenceAssetIds?: string[];
+}
+
+interface AgentReadinessItem {
+  label: string;
+  detail: string;
+  status: 'ready' | 'warning' | 'blocked';
+}
+
+function statusLabel(status: AgentReadinessItem['status']) {
+  if (status === 'ready') {
+    return '可用';
+  }
+  if (status === 'warning') {
+    return '提示';
+  }
+  return '需处理';
+}
+
+function sameKnowledgeVectorStatus(left?: KnowledgeVectorIndexStatus, right?: KnowledgeVectorIndexStatus) {
+  return left?.enabled === right?.enabled &&
+    left?.indexedRecords === right?.indexedRecords &&
+    left?.indexedChunks === right?.indexedChunks &&
+    left?.model === right?.model &&
+    left?.error === right?.error;
+}
+
+function CanvasNodeCard({
+  node,
+  textProviders,
+  imageProviders,
+  knowledgeRecordCount,
+  knowledgeVectorStatus,
+  selected,
+  onPointerDown,
+  onSelect,
+  onDelete,
+  onPatch,
+  onGenerate,
+  onOpenImagePreview,
+  onDownloadImage,
+  onConnectStart,
+  onResizeStart,
+  isConnectTarget,
+  inputSummary,
+  referenceAssetIds,
+}: CanvasNodeProps) {
+  const nodeGlowRef = useRef<HTMLDivElement | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  usePointerGlow(nodeGlowRef);
+  const pushToast = useToastStore((state) => state.pushToast);
+  const [textModelMenuOpen, setTextModelMenuOpen] = useState(false);
+  const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
+  const [inlineTextLoading, setInlineTextLoading] = useState(false);
+  const [selectedAgentTemplateId, setSelectedAgentTemplateId] = useState(DEFAULT_WORKFLOW_TEMPLATES[0]?.id ?? '');
+
+  if (node.type === 'api') {
+    return (
+      <ApiNode
+        selected={selected}
+        node={node}
+        onPointerDown={onPointerDown}
+        onSelect={onSelect}
+        onDelete={onDelete}
+      />
+    );
+  }
+
+  const meta = typeMeta[node.type];
+  const config = node.generationConfig;
+  const isGenerator = isModelCallNode(node);
+  const isResult = isResultNode(node);
+  const isImagePreview = node.type === 'image';
+  const isAgent = node.type === 'agent';
+  const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
+  const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
+  const selectedProvider = imageProviders.find((provider) => provider.id === config?.providerId) ?? imageProviders[0];
+  const selectedTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId) ??
+    textProviders.find((provider) => provider.model === textConfig.model) ??
+    textProviders[0];
+  const selectedModel = config?.model || selectedProvider?.model || '';
+  const imageModelOptions = Array.from(new Set([selectedProvider.model, ...(selectedProvider.modelList ?? [])]));
+  const selectedTextModel = textConfig.model || selectedTextProvider?.model || '';
+  const selectedAspectRatio = config?.aspectRatio ?? '16:9';
+  const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
+  const selectedAspectRatioIcon = aspectRatioIconMeta(selectedAspectRatio);
+  const mediaShellStyle = isGenerator && config?.mode === 'image'
+    ? ({ width: `min(100%, ${sizeForDisplayAspectRatio(selectedAspectRatio).width}px)`, marginInline: 'auto' } as CSSProperties)
+    : undefined;
+  const imageGeneratorFrame = isGenerator && config?.mode === 'image'
+    ? nodeConnectionFrame(node)
+    : undefined;
+  const imageGeneratorFrameOffset = imageGeneratorFrame
+    ? Math.max(0, imageGeneratorFrame.x - node.position.x)
+    : 0;
+  const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
+  const nodeStyle = isImagePreview
+    ? ({ width: node.size.width, height: node.size.height } as CSSProperties)
+    : compactImageGeneratorFrame
+      ? ({
+          width: compactImageGeneratorFrame.width,
+          height: compactImageGeneratorFrame.height,
+          minHeight: compactImageGeneratorFrame.height,
+          marginLeft: Math.max(0, compactImageGeneratorFrame.x - node.position.x),
+          '--node-title-left': '0px',
+          '--node-title-max-width': `${compactImageGeneratorFrame.width}px`,
+        } as CSSProperties)
+      : ({
+          width: node.size.width,
+          minHeight: node.size.height,
+          ...(imageGeneratorFrame
+            ? {
+                '--node-title-left': `${imageGeneratorFrameOffset}px`,
+                '--node-title-max-width': `${imageGeneratorFrame.width}px`,
+              }
+            : {}),
+        } as CSSProperties);
+  const creditEstimate = config ? estimateImageCredits(config) : 0;
+  const showImageSizeSelect = config?.mode === 'image' && selectedProvider?.type === 'gemini';
+  const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
+  const generateTitle = config?.mode === 'text' || config?.mode === 'agent'
+    ? !selectedTextProvider?.baseUrl.trim()
+      ? '请先在 API 节点填写文本 API Base URL'
+      : !selectedTextProvider?.apiKey.trim()
+        ? '请先在 API 节点填写文本 API Key'
+        : !(config.model.trim() || selectedTextProvider.model.trim())
+          ? '请先选择文本生成模型'
+          : !hasPromptSource
+            ? '请先填写生成描述，或连接文本节点提供提示词'
+            : config.mode === 'agent' ? '运行 Agent' : '生成文本'
+    : generationDisabledReason(node, selectedProvider, config, inputSummary);
+  const canGenerate = Boolean(
+    isGenerator &&
+      config &&
+      (
+        config.mode === 'image'
+          ? selectedProvider?.baseUrl.trim() &&
+            selectedProvider?.apiKey.trim() &&
+            (config.model.trim() || selectedProvider.model.trim()) &&
+            !(selectedProvider.type === 'openai' && inputSummary?.images)
+          : (config.mode === 'text' || config.mode === 'agent') &&
+            selectedTextProvider?.baseUrl.trim() &&
+            selectedTextProvider?.apiKey.trim() &&
+            (config.model.trim() || selectedTextProvider.model.trim())
+      ) &&
+      hasPromptSource &&
+      !isNodeRunning(node.status),
+  );
+  const canInlineGenerate = Boolean(
+    isInlineTextNode &&
+      selectedTextProvider?.baseUrl.trim() &&
+      selectedTextProvider?.apiKey.trim() &&
+      (selectedTextModel.trim() || selectedTextProvider.model.trim()) &&
+      node.prompt?.trim() &&
+      !inlineTextLoading &&
+      !isNodeRunning(node.status),
+  );
+  const canRunAgent = Boolean(
+    isAgent &&
+      selectedTextProvider?.baseUrl.trim() &&
+      selectedTextProvider?.apiKey.trim() &&
+      (selectedTextModel.trim() || selectedTextProvider.model.trim()) &&
+      node.prompt?.trim() &&
+      !isNodeRunning(node.status),
+  );
+  const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
+  const agentReadinessItems: AgentReadinessItem[] = [
+    {
+      label: '文本模型',
+      status: selectedTextProvider?.baseUrl.trim() && selectedTextProvider?.apiKey.trim() && (selectedTextModel.trim() || selectedTextProvider.model.trim())
+        ? 'ready'
+        : 'blocked',
+      detail: selectedTextProvider?.baseUrl.trim() && selectedTextProvider?.apiKey.trim()
+        ? `${selectedTextProvider.profileName} / ${selectedTextModel || selectedTextProvider.model || '未选择模型'}`
+        : '请先在 API 设置中填写 Base URL 和 API Key。',
+    },
+    {
+      label: 'Agent 任务',
+      status: node.prompt?.trim() ? 'ready' : 'blocked',
+      detail: node.prompt?.trim() ? '已填写任务，可运行。' : '请填写任务，或使用下方测试任务。',
+    },
+    {
+      label: '知识库',
+      status: knowledgeRecordCount > 0 ? 'ready' : 'warning',
+      detail: knowledgeRecordCount > 0
+        ? `${knowledgeRecordCount} 条项目知识可参与检索。`
+        : '还没有上传资料，Agent 会主要依赖当前画布上下文。',
+    },
+    {
+      label: '检索模式',
+      status: knowledgeVectorStatus?.enabled ? 'ready' : 'warning',
+      detail: knowledgeVectorStatus?.enabled
+        ? `向量索引 ${knowledgeVectorStatus.indexedChunks} 个分块${knowledgeVectorStatus.model ? ` / ${knowledgeVectorStatus.model}` : ''}`
+        : agentEmbeddingIssue
+          ? `向量不可用，将回退关键词检索：${agentEmbeddingIssue}`
+          : knowledgeVectorStatus?.error
+            ? `向量索引不可用，将回退关键词检索：${knowledgeVectorStatus.error}`
+            : '尚未建立向量索引，将回退关键词检索。',
+    },
+  ];
+  const agentRunIssue = agentReadinessItems.find((item) => item.status === 'blocked')?.detail;
+  const className = [
+    'free-node',
+    'canvas-node',
+    `free-node--${node.type}`,
+    selected ? 'is-selected' : '',
+    selected ? 'selected' : '',
+    isConnectTarget ? 'is-connect-target' : '',
+    isGenerator ? 'generator-node' : '',
+    isNodeRunning(node.status) ? 'is-running is-generating' : '',
+    node.status === 'success' ? 'is-success' : '',
+    isNodeError(node.status) ? 'is-error' : '',
+  ].filter(Boolean).join(' ');
+
+  function patchConfig(patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) {
+    if (!config) {
+      return;
+    }
+    onPatch(node.id, { generationConfig: { ...config, ...patch } });
+  }
+
+  function patchImageAspectRatio(aspectRatio: CanvasGenerationConfig['aspectRatio']) {
+    if (!config) {
+      return;
+    }
+
+    const nextPatch: Partial<CanvasNodeData> = {
+      generationConfig: { ...config, aspectRatio },
+    };
+    if (isGenerator && config.mode === 'image') {
+      const nextSize = sizeForDisplayAspectRatio(aspectRatio);
+      if (!sameCanvasSize(nextSize, node.size)) {
+        nextPatch.size = nextSize;
+      }
+    }
+    onPatch(node.id, nextPatch);
+  }
+
+  function selectTextModel(model: string) {
+    const option = textModelOptions.find((item) => item.model === model);
+    const provider = option
+      ? textProviders.find((item) => item.providerType === option.providerType)
+      : selectedTextProvider;
+    if (config) {
+      patchConfig({ mode: config.mode === 'agent' ? 'agent' : 'text', providerId: provider?.id ?? textConfig.providerId, model });
+    } else {
+      onPatch(node.id, { generationConfig: createTextGenerationConfig(provider?.id ?? textConfig.providerId, model) });
+    }
+    setTextModelMenuOpen(false);
+  }
+
+  function selectImageModel(model: string) {
+    patchConfig({ model });
+    setImageModelMenuOpen(false);
+  }
+
+  function applyAgentTemplate(templateId: string) {
+    const template = DEFAULT_WORKFLOW_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) {
+      return;
+    }
+    setSelectedAgentTemplateId(template.id);
+    onPatch(node.id, {
+      title: template.title,
+      prompt: template.taskPrompt,
+      generationConfig: {
+        ...textConfig,
+        mode: 'agent',
+      },
+    });
+  }
+
+  async function runInlineTextNode() {
+    const prompt = node.prompt?.trim() ?? '';
+    const model = selectedTextModel || selectedTextProvider?.model || '';
+
+    if (!prompt) {
+      pushToast({ tone: 'error', title: '请输入文本内容后再调用模型' });
+      return;
+    }
+    if (!selectedTextProvider?.baseUrl.trim() || !selectedTextProvider.apiKey.trim() || !model.trim()) {
+      const error = '请先在 API 设置中填写文本模型的 Base URL、API Key 和 Model。';
+      onPatch(node.id, { status: 'error', error }, { undo: false });
+      pushToast({ tone: 'error', title: '文本模型配置不完整', detail: error });
+      return;
+    }
+
+    setInlineTextLoading(true);
+    onPatch(node.id, {
+      status: 'running',
+      error: undefined,
+      generationConfig: {
+        ...textConfig,
+        providerId: selectedTextProvider.id,
+        model,
+        mode: 'text',
+      },
+    }, { undo: false });
+
+    const result = await callLLM({
+      provider: selectedTextProvider.providerType,
+      baseUrl: selectedTextProvider.baseUrl,
+      apiKey: selectedTextProvider.apiKey,
+      model,
+      messages: [
+        { role: 'system', content: 'You are a concise, reliable text generation assistant.' },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.35,
+      maxTokens: 2048,
+      timeoutMs: 60000,
+    });
+
+    setInlineTextLoading(false);
+    if (!result.ok || !result.content?.trim()) {
+      const error = result.error ?? '文本生成失败';
+      onPatch(node.id, { status: 'error', error }, { undo: false });
+      pushToast({ tone: 'error', title: '文本生成失败', detail: error });
+      return;
+    }
+
+    const content = result.content.trim();
+    onPatch(node.id, {
+      prompt: content,
+      textOutput: content,
+      status: 'success',
+      error: undefined,
+    });
+    pushToast({ tone: 'success', title: '文本已生成' });
+  }
+
+  async function copyNodeText() {
+    const text = node.prompt || node.textOutput || '';
+    if (!text.trim()) {
+      pushToast({ tone: 'error', title: '没有可复制的文本' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      pushToast({ tone: 'success', title: '文本已复制' });
+    } catch {
+      pushToast({ tone: 'error', title: '复制失败', detail: '请手动选择文本复制。' });
+    }
+  }
+
+  function focusNodeText() {
+    textAreaRef.current?.focus();
+    textAreaRef.current?.select();
+  }
+
+  function downloadNodeText() {
+    const text = node.prompt || node.textOutput || '';
+    if (!text.trim()) {
+      pushToast({ tone: 'error', title: '没有可下载的文本' });
+      return;
+    }
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${node.title || 'text-node'}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleGenerateClick(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    if (isNodeRunning(node.status)) {
+      return;
+    }
+    if (!canGenerate) {
+      const title = config?.mode === 'image'
+        ? '暂不能生成图片'
+        : config?.mode === 'agent'
+          ? '暂不能运行 Agent'
+          : '暂不能生成内容';
+      pushToast({ tone: 'error', title, detail: generateTitle });
+      onPatch(node.id, { status: 'error', error: generateTitle }, { undo: false });
+      return;
+    }
+    onGenerate(node);
+  }
+
+  function applyAgentKnowledgeTestPrompt() {
+    onPatch(node.id, {
+      prompt: AGENT_KNOWLEDGE_TEST_PROMPT,
+      generationConfig: {
+        ...textConfig,
+        mode: 'agent',
+        providerId: selectedTextProvider?.id ?? textConfig.providerId,
+        model: selectedTextModel || selectedTextProvider?.model || textConfig.model,
+      },
+    });
+  }
+
+  function handleAgentRunClick() {
+    if (isNodeRunning(node.status)) {
+      return;
+    }
+    if (!canRunAgent) {
+      const error = agentRunIssue ?? 'Agent 暂不能运行，请先补齐运行检查中的必需项。';
+      onPatch(node.id, { status: 'error', error }, { undo: false });
+      pushToast({ tone: 'error', title: '暂不能运行 Agent', detail: error });
+      return;
+    }
+    onGenerate(node);
+  }
+
+  function syncImagePreviewAspectRatio(ratio: number) {
+    if (!isImagePreview) {
+      return;
+    }
+    const nextSize = imageNodeSizeForAspectRatio(ratio, node.size, LIVE_IMAGE_NODE_SIZE_CONSTRAINTS);
+    const patch: Partial<CanvasNodeData> = {};
+    if (!sameCanvasSize(nextSize, node.size)) {
+      patch.size = nextSize;
+    }
+    if (node.displayAspectRatio) {
+      patch.displayAspectRatio = undefined;
+    }
+    if (Object.keys(patch).length) {
+      onPatch(node.id, patch, { undo: false });
+    }
+  }
+
+  function handleImagePreviewFutureAction(label: string) {
+    pushToast({
+      tone: 'info',
+      title: `${label} 功能规划中`,
+      detail: '下一步会接入真实图片处理能力。',
+    });
+  }
+
+  return (
+    <div
+      ref={nodeGlowRef}
+      className={className}
+      {...(hasInputPorts(node) ? { 'data-connect-target': node.id } : {})}
+      style={nodeStyle}
+      onPointerDown={(event) => onPointerDown(event, node.id)}
+      onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
+    >
+      <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
+        <Trash2 size={15} />
+      </button>
+      {node.type === 'text' || node.type === 'image' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
+      {isImagePreview && selected ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
+
+      <div className="free-node-title">
+        <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
+          {meta.icon}
+          <input
+            className="node-title-input"
+            value={node.title}
+            aria-label="节点名称"
+            onPointerDown={stopNodeInput}
+            onChange={(event) => onPatch(node.id, { title: event.target.value })}
+          />
+          <span className="node-title-text" aria-hidden="true">{node.title}</span>
+          <span
+            className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`}
+            title={`节点状态：${canvasStatusLabel(node.status)}`}
+          />
+        </label>
+        {isInlineTextNode ? (
+          <div className="text-node-actions text-node-actions--title">
+            <button type="button" title="复制文本" onPointerDown={stopNodeInput} onClick={() => void copyNodeText()}>
+              <Clipboard size={13} /> 复制
+            </button>
+            <button type="button" title="编辑文本" onPointerDown={stopNodeInput} onClick={focusNodeText}>
+              <Pencil size={13} /> 编辑
+            </button>
+            <button type="button" title="下载文本" onPointerDown={stopNodeInput} onClick={downloadNodeText}>
+              <Download size={13} /> 下载
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="node-media-shell" style={mediaShellStyle}>
+        <NodePreviewStage
+          node={node}
+          meta={meta}
+          isResult={isResult}
+          isGenerator={isGenerator}
+          onOpenImagePreview={onOpenImagePreview}
+          onDownloadImage={onDownloadImage}
+          onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
+        />
+        <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} />
+      </div>
+
+      {selected && !isImagePreview ? (
+        <>
+          <NodeControlDock>
+            {isResult ? (
+              <>
+                <NodeModeChips nodeType={node.type} />
+                <textarea
+                  className="node-prompt-field"
+                  value={node.prompt ?? ''}
+                  placeholder="填写这张图片的角色、场景、风格，或作为参考图的说明..."
+                  onPointerDown={stopNodeInput}
+                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                />
+              </>
+            ) : null}
+
+            {isGenerator && config ? (
+              <>
+                <NodeModeChips mode={config.mode} nodeType={node.type} />
+                <div className="node-source-row">
+                  <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
+                  <div className="generator-input-summary">
+                    <Link2 size={14} />
+                    <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
+                  </div>
+                </div>
+                <textarea
+                  className="node-prompt-field node-prompt-field--generator"
+                  value={node.prompt ?? ''}
+                  placeholder="描述你想生成的画面..."
+                  onPointerDown={stopNodeInput}
+                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                />
+                <div className="generator-toolbar">
+                  <label>
+                    <ImageIcon size={14} />
+                    <select
+                      value={config.mode}
+                      onPointerDown={stopNodeInput}
+                      onChange={(event) => {
+                        const mode = event.target.value as typeof config.mode;
+                        if (mode === 'text' || mode === 'agent') {
+                          const option = textModelOptions[2];
+                          const provider = textProviders.find((item) => item.providerType === option.providerType) ?? textProviders[0];
+                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: option.model });
+                          return;
+                        }
+                        if (mode === 'image') {
+                          const provider = imageProviders.find((item) => item.id === config.providerId) ?? imageProviders[0];
+                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model ?? config.model });
+                          return;
+                        }
+                        patchConfig({ mode });
+                      }}
+                    >
+                      <option value="image">图片生成</option>
+                      <option value="video">视频生成</option>
+                      <option value="audio">音频生成</option>
+                      <option value="text">文本生成</option>
+                      <option value="agent">Agent 模式</option>
+                    </select>
+                  </label>
+                  {config.mode === 'text' || config.mode === 'agent' ? (
+                    <TextModelPicker
+                      selectedModel={selectedTextModel}
+                      open={textModelMenuOpen}
+                      onOpenChange={setTextModelMenuOpen}
+                      onSelect={selectTextModel}
+                    />
+                  ) : (
+                    <ImageModelPicker
+                      selectedModel={selectedModel}
+                      models={imageModelOptions}
+                      open={imageModelMenuOpen}
+                      onOpenChange={setImageModelMenuOpen}
+                      onSelect={selectImageModel}
+                    />
+                  )}
+                  {config.mode === 'image' ? (
+                    <>
+                      <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedAspectRatio}`}>
+                        <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
+                        <span className="generator-select-value">{selectedAspectRatio}</span>
+                        <select value={config.aspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchImageAspectRatio(event.target.value as CanvasGenerationConfig['aspectRatio'])}>
+                          {aspectRatios.map((ratio) => (
+                            <option key={ratio} value={ratio}>{ratio}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {showImageSizeSelect ? (
+                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
+                          <RulerDimensionLine size={14} />
+                          <span className="generator-select-value">{selectedImageSize}</span>
+                          <select
+                            value={selectedImageSize}
+                            aria-label="图片分辨率"
+                            onPointerDown={stopNodeInput}
+                            onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize })}
+                          >
+                            {imageSizes.map((size) => (
+                              <option key={size} value={size}>{size}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : null}
+                      <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张`}>
+                        <Images size={14} />
+                        <span className="generator-select-value">x{config.count}</span>
+                        <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
+                          {[1, 2, 3, 4].map((count) => (
+                            <option key={count} value={count}>x{count}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <span className="credit-estimate" title="当前设置的实时积分消耗">
+                        消耗：{creditEstimate} 积分
+                      </span>
+                    </>
+                  ) : null}
+                  <button
+                    className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''}`}
+                    type="button"
+                    disabled={isNodeRunning(node.status)}
+                    aria-disabled={!canGenerate}
+                    title={canGenerate ? (config.mode === 'agent' ? '运行 Agent' : config.mode === 'text' ? '生成文本' : '生成图片') : generateTitle}
+                    onPointerDown={stopNodeInput}
+                    onClick={handleGenerateClick}
+                  >
+                    {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
+                  </button>
+                </div>
+                {node.error ? <p className="free-node-error">{node.error}</p> : null}
+                {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
+                  <div className="generator-text-output">{node.textOutput}</div>
+                ) : null}
+                <GeneratedStrip assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
+              </>
+            ) : null}
+
+            {!isResult && !isGenerator ? (
+              <>
+                <NodeModeChips mode={node.type === 'agent' ? 'agent' : undefined} nodeType={node.type} />
+                <textarea
+                  ref={textAreaRef}
+                  className="node-prompt-field"
+                  value={node.prompt ?? ''}
+                  placeholder={`${meta.label} 节点内容...`}
+                  onPointerDown={stopNodeInput}
+                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                />
+                {isAgent ? (
+                  <>
+                    <div className="agent-template-bar">
+                      <select
+                        value={selectedAgentTemplateId}
+                        aria-label="Agent 工作流模板"
+                        onPointerDown={stopNodeInput}
+                        onChange={(event) => applyAgentTemplate(event.target.value)}
+                      >
+                        {DEFAULT_WORKFLOW_TEMPLATES.map((template) => (
+                          <option key={template.id} value={template.id}>{template.title}</option>
+                        ))}
+                      </select>
+                      <span>{DEFAULT_WORKFLOW_TEMPLATES.find((template) => template.id === selectedAgentTemplateId)?.description}</span>
+                    </div>
+                    <div className="agent-readiness-panel">
+                      <div className="agent-readiness-header">
+                        <span>
+                          <Bot size={13} />
+                          Agent 运行检查
+                        </span>
+                        <button
+                          type="button"
+                          onPointerDown={stopNodeInput}
+                          onClick={applyAgentKnowledgeTestPrompt}
+                        >
+                          <BookOpen size={13} /> 填入知识库测试任务
+                        </button>
+                      </div>
+                      <div className="agent-readiness-list">
+                        {agentReadinessItems.map((item) => (
+                          <div className={`agent-readiness-item is-${item.status}`} key={item.label}>
+                            <CheckCircle2 size={13} />
+                            <strong>{item.label}</strong>
+                            <span>{statusLabel(item.status)}</span>
+                            <small>{item.detail}</small>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="inline-text-toolbar">
+                      <span className="inline-text-mode">
+                        <Bot size={13} />
+                        Agent
+                      </span>
+                      <TextModelPicker
+                        selectedModel={selectedTextModel}
+                        open={textModelMenuOpen}
+                        onOpenChange={setTextModelMenuOpen}
+                        onSelect={selectTextModel}
+                        className="inline-text-model-picker"
+                      />
+                      <button
+                        className={`inline-text-submit ${!canRunAgent ? 'is-unavailable' : ''}`}
+                        type="button"
+                        disabled={isNodeRunning(node.status)}
+                        aria-disabled={!canRunAgent}
+                        title={canRunAgent ? '检索知识库并执行 Agent 任务' : agentRunIssue ?? '请先填写 Agent 任务、API Key、Base URL 和模型'}
+                        onPointerDown={stopNodeInput}
+                        onClick={handleAgentRunClick}
+                      >
+                        {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+                {isInlineTextNode ? (
+                  <div className="inline-text-toolbar">
+                    <span className="inline-text-mode">
+                      <Type size={13} />
+                      文本生成
+                    </span>
+                    <TextModelPicker
+                      selectedModel={selectedTextModel}
+                      open={textModelMenuOpen}
+                      onOpenChange={setTextModelMenuOpen}
+                      onSelect={selectTextModel}
+                      className="inline-text-model-picker"
+                    />
+                    <button
+                      className="inline-text-submit"
+                      type="button"
+                      disabled={!canInlineGenerate}
+                      title={canInlineGenerate ? '调用所选大语言模型生成文本' : '请先填写文本、API Key、Base URL 和模型'}
+                      onPointerDown={stopNodeInput}
+                      onClick={() => void runInlineTextNode()}
+                    >
+                      {inlineTextLoading || isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
+                    </button>
+                  </div>
+                ) : null}
+                {node.type !== 'prompt' && node.type !== 'text' ? (
+                  <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
+                ) : null}
+              </>
+            ) : null}
+          </NodeControlDock>
+
+          <div className={`canvas-node-footer canvas-node-footer--${canvasStatusClass(node.status)}`}>
+            <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`} />
+            <span>{canvasStatusLabel(node.status)}</span>
+            <span>{meta.label}</span>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProps) {
+  return previous.node === next.node &&
+    previous.textProviders === next.textProviders &&
+    previous.imageProviders === next.imageProviders &&
+    previous.knowledgeRecordCount === next.knowledgeRecordCount &&
+    sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
+    previous.selected === next.selected &&
+    previous.onPointerDown === next.onPointerDown &&
+    previous.onSelect === next.onSelect &&
+    previous.onDelete === next.onDelete &&
+    previous.onPatch === next.onPatch &&
+    previous.onGenerate === next.onGenerate &&
+    previous.onOpenImagePreview === next.onOpenImagePreview &&
+    previous.onDownloadImage === next.onDownloadImage &&
+    previous.onConnectStart === next.onConnectStart &&
+    previous.onResizeStart === next.onResizeStart &&
+    previous.isConnectTarget === next.isConnectTarget &&
+    sameInputSummary(previous.inputSummary, next.inputSummary) &&
+    sameStringList(previous.referenceAssetIds, next.referenceAssetIds);
+}
+
+export const MemoCanvasNode = memo(CanvasNodeCard, areCanvasNodePropsEqual);

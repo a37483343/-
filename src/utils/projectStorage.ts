@@ -1,4 +1,4 @@
-import type { Project } from '../types';
+import type { CanvasGenerationHistoryItem, Project } from '../types';
 import { knowledgeStorageKey } from '../knowledge-base/knowledgeStore';
 import { deleteImageAssets } from './imageAssets';
 import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
@@ -13,6 +13,7 @@ export type AppView = 'projects' | 'canvas';
 interface WorkflowAssetNode {
   assetId?: string;
   outputAssetIds?: string[];
+  generationHistory?: CanvasGenerationHistoryItem[];
 }
 
 interface WorkflowAssetState {
@@ -110,7 +111,11 @@ function assetIdsFromWorkflow(raw: string | null) {
   }
   try {
     const state = JSON.parse(raw) as WorkflowAssetState;
-    return (state.canvasNodes ?? []).flatMap((node) => [node.assetId, ...(node.outputAssetIds ?? [])]);
+    return (state.canvasNodes ?? []).flatMap((node) => [
+      node.assetId,
+      ...(node.outputAssetIds ?? []),
+      ...(node.generationHistory ?? []).map((item) => item.assetId),
+    ]);
   } catch {
     return [];
   }

@@ -28,6 +28,7 @@ import {
 } from '../utils/projectStorage';
 
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
+const PERSIST_DEBOUNCE_MS = 420;
 
 const defaultNodes: WorkflowNodeData[] = [
   {
@@ -80,7 +81,11 @@ const defaultEdges: WorkflowEdge[] = [
 ];
 
 const openAIImageModels = ['gpt-image-2'];
-const geminiImageModels = ['nano-banana-pro', 'nanobanana2'];
+const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
+
+function normalizeImageModel(model?: string) {
+  return (model ?? '').trim();
+}
 
 const defaultImageProviders: ImageProviderConfig[] = [
   {
@@ -99,7 +104,7 @@ const defaultImageProviders: ImageProviderConfig[] = [
     type: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     apiKey: '',
-    model: 'nano-banana-pro',
+    model: 'nanobanana2',
     modelList: geminiImageModels,
     status: 'idle',
   },
@@ -123,6 +128,21 @@ const defaultCanvasPrefs: CanvasPrefs = {
   showMinimap: true,
 };
 
+const MAX_CANVAS_UNDO_HISTORY = 80;
+
+interface CanvasUndoSnapshot {
+  canvasNodes: CanvasNodeData[];
+  canvasEdges: CanvasEdgeData[];
+  selectedCanvasNodeId?: string;
+  selectedCanvasNodeIds: string[];
+  selectedCanvasEdgeId?: string;
+}
+
+interface CanvasMutationOptions {
+  persist?: boolean;
+  undo?: boolean;
+}
+
 interface PersistedWorkflowState {
   nodes: WorkflowNodeData[];
   edges: WorkflowEdge[];
@@ -145,6 +165,7 @@ interface PersistedWorkflowState {
 
 interface WorkflowStore extends PersistedWorkflowState {
   currentProjectId?: string;
+  canvasUndoStack: CanvasUndoSnapshot[];
   loadProject: (projectId: string) => void;
   resetForProject: (projectId: string) => void;
   clearProject: () => void;
@@ -165,20 +186,25 @@ interface WorkflowStore extends PersistedWorkflowState {
   clearLogs: () => void;
   resetViewport: () => void;
   resetNodeLayout: () => void;
-  addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;
-  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean }) => void;
-  moveCanvasNodes: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean }) => void;
-  moveCanvasNodesBatch: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean }) => void;
-  updateCanvasNodesBatch: (patches: Array<{ id: string; patch: Partial<CanvasNodeData> }>, options?: { persist?: boolean }) => void;
+  addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => CanvasNodeData;
+  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => void;
+  moveCanvasNodes: (positions: Array<{ id: string; position: CanvasPoint }>, options?: CanvasMutationOptions) => void;
+  moveCanvasNodesBatch: (positions: Array<{ id: string; position: CanvasPoint }>, options?: CanvasMutationOptions) => void;
+  updateCanvasNodesBatch: (patches: Array<{ id: string; patch: Partial<CanvasNodeData> }>, options?: CanvasMutationOptions) => void;
   persistCanvasState: () => void;
-  deleteCanvasNode: (id: string) => void;
+  deleteCanvasNode: (id: string, options?: CanvasMutationOptions) => void;
+  deleteCanvasNodes: (ids: string[], options?: CanvasMutationOptions) => void;
   selectCanvasNode: (id?: string, mode?: 'replace' | 'toggle' | 'add') => void;
   selectCanvasNodes: (ids: string[]) => void;
-  addCanvasEdge: (edge: Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> & Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>) => CanvasEdgeData | undefined;
-  deleteCanvasEdge: (id: string) => void;
+  addCanvasEdge: (
+    edge: Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> & Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>,
+    options?: CanvasMutationOptions,
+  ) => CanvasEdgeData | undefined;
+  deleteCanvasEdge: (id: string, options?: CanvasMutationOptions) => void;
   selectCanvasEdge: (id?: string) => void;
-  setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[]) => void;
-  clearCanvasGraph: () => void;
+  setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[], options?: CanvasMutationOptions) => void;
+  clearCanvasGraph: (options?: CanvasMutationOptions) => void;
+  undoCanvas: () => boolean;
   updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
   setActiveImageProvider: (id: string) => void;
@@ -421,6 +447,9 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
     const generationConfig = node.generationConfig
       ? {
         ...node.generationConfig,
+        model: node.generationConfig.mode === 'image'
+          ? normalizeImageModel(node.generationConfig.model)
+          : node.generationConfig.model,
         imageSize: node.generationConfig.imageSize ?? '2K',
         ...(!defaultImageProviderIds.has(node.generationConfig.providerId)
           ? {
@@ -471,7 +500,7 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   const normalizedDefaults = defaultImageProviders.map((provider) => {
     const persisted = byId.get(provider.id);
     const lockedModels = lockedDefaultImageModels(provider.id) ?? provider.modelList;
-    const persistedModel = persisted?.model ?? provider.model;
+    const persistedModel = normalizeImageModel(persisted?.model ?? provider.model);
     const model = lockedModels.includes(persistedModel) ? persistedModel : lockedModels[0];
 
     return {
@@ -541,12 +570,22 @@ function loadState(projectId?: string): PersistedWorkflowState {
   };
 }
 
-function persist(state: PersistedWorkflowState & { currentProjectId?: string }) {
-  if (!state.currentProjectId) {
-    return;
-  }
+type PersistableWorkflowState = PersistedWorkflowState & { currentProjectId?: string };
 
-  writeStorage(projectWorkflowStorageKey(state.currentProjectId), {
+interface PersistOptions {
+  immediate?: boolean;
+}
+
+let pendingPersist:
+  | {
+      projectId: string;
+      payload: PersistedWorkflowState;
+    }
+  | undefined;
+let pendingPersistTimer: ReturnType<typeof setTimeout> | undefined;
+
+function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState {
+  return {
     nodes: state.nodes,
     edges: state.edges,
     selectedNodeId: state.selectedNodeId,
@@ -564,8 +603,91 @@ function persist(state: PersistedWorkflowState & { currentProjectId?: string }) 
     canvasPrefs: state.canvasPrefs,
     imageProviders: state.imageProviders,
     activeImageProviderId: state.activeImageProviderId,
+  };
+}
+
+function captureCanvasUndoSnapshot(state: Pick<
+  PersistedWorkflowState,
+  'canvasNodes' | 'canvasEdges' | 'selectedCanvasNodeId' | 'selectedCanvasNodeIds' | 'selectedCanvasEdgeId'
+>): CanvasUndoSnapshot {
+  return {
+    canvasNodes: [...state.canvasNodes],
+    canvasEdges: [...state.canvasEdges],
+    selectedCanvasNodeId: state.selectedCanvasNodeId,
+    selectedCanvasNodeIds: [...state.selectedCanvasNodeIds],
+    selectedCanvasEdgeId: state.selectedCanvasEdgeId,
+  };
+}
+
+function pushCanvasUndoSnapshot(state: Pick<
+  WorkflowStore,
+  | 'canvasNodes'
+  | 'canvasEdges'
+  | 'selectedCanvasNodeId'
+  | 'selectedCanvasNodeIds'
+  | 'selectedCanvasEdgeId'
+  | 'canvasUndoStack'
+>) {
+  return [
+    ...state.canvasUndoStack,
+    captureCanvasUndoSnapshot(state),
+  ].slice(-MAX_CANVAS_UNDO_HISTORY);
+}
+
+function writePersistedProjectState(projectId: string, payload: PersistedWorkflowState) {
+  writeStorage(projectWorkflowStorageKey(projectId), payload);
+  touchProjectUpdatedAt(projectId);
+}
+
+function flushPendingPersistence() {
+  if (pendingPersistTimer) {
+    clearTimeout(pendingPersistTimer);
+    pendingPersistTimer = undefined;
+  }
+  const pending = pendingPersist;
+  pendingPersist = undefined;
+  if (pending) {
+    writePersistedProjectState(pending.projectId, pending.payload);
+  }
+}
+
+function schedulePersistenceFlush() {
+  if (pendingPersistTimer) {
+    clearTimeout(pendingPersistTimer);
+  }
+  pendingPersistTimer = setTimeout(flushPendingPersistence, PERSIST_DEBOUNCE_MS);
+}
+
+function persist(state: PersistableWorkflowState, options?: PersistOptions) {
+  if (!state.currentProjectId) {
+    return;
+  }
+
+  pendingPersist = {
+    projectId: state.currentProjectId,
+    payload: persistPayload(state),
+  };
+  if (options?.immediate) {
+    flushPendingPersistence();
+    return;
+  }
+  schedulePersistenceFlush();
+}
+
+export function flushWorkflowPersistence() {
+  flushPendingPersistence();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', flushPendingPersistence);
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushPendingPersistence();
+    }
   });
-  touchProjectUpdatedAt(state.currentProjectId);
 }
 
 const initialProjectId = readCurrentProjectId();
@@ -574,24 +696,31 @@ const initialState = loadState(initialProjectId);
 export const useWorkflowStore = create<WorkflowStore>((set) => ({
   ...initialState,
   currentProjectId: initialProjectId,
+  canvasUndoStack: [],
   loadProject: (projectId) => {
+    flushPendingPersistence();
     set({
       ...loadState(projectId),
       currentProjectId: projectId,
+      canvasUndoStack: [],
     });
   },
   resetForProject: (projectId) => {
+    flushPendingPersistence();
     const next = {
       ...defaultState(projectId),
       currentProjectId: projectId,
+      canvasUndoStack: [],
     };
-    persist(next);
+    persist(next, { immediate: true });
     set(next);
   },
   clearProject: () => {
+    flushPendingPersistence();
     set({
       ...defaultState(),
       currentProjectId: undefined,
+      canvasUndoStack: [],
     });
   },
   selectNode: (id) => {
@@ -732,7 +861,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
   },
-  addCanvasNode: (type, position, patch = {}) => {
+  addCanvasNode: (type, position, patch = {}, options) => {
     const node = createCanvasNode(type, position, patch);
     set((state) => {
       const next = {
@@ -741,18 +870,41 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasNodeId: node.id,
         selectedCanvasNodeIds: [node.id],
         selectedCanvasEdgeId: undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
       };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
     return node;
   },
   updateCanvasNode: (id, patch, options) => {
     set((state) => {
+      let changed = false;
       const canvasNodes = state.canvasNodes.map((node) =>
-        node.id === id ? { ...node, ...patch, updatedAt: new Date().toISOString() } : node,
+        node.id === id
+          ? (() => {
+            const nodeChanged = Object.entries(patch).some(([key, value]) => (
+              node[key as keyof CanvasNodeData] !== value
+            ));
+            if (!nodeChanged) {
+              return node;
+            }
+            changed = true;
+            return { ...node, ...patch, updatedAt: new Date().toISOString() };
+          })()
+          : node,
       );
+      if (!changed) {
+        return state;
+      }
       const next = { ...state, canvasNodes };
+      if (options?.undo !== false && options?.persist !== false) {
+        next.canvasUndoStack = pushCanvasUndoSnapshot(state);
+      }
       if (options?.persist !== false) {
         persist(next);
       }
@@ -763,11 +915,22 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     set((state) => {
       const positionById = new Map(positions.map((item) => [item.id, item.position]));
       const updatedAt = new Date().toISOString();
+      let changed = false;
       const canvasNodes = state.canvasNodes.map((node) => {
         const position = positionById.get(node.id);
-        return position ? { ...node, position, updatedAt } : node;
+        if (!position || (position.x === node.position.x && position.y === node.position.y)) {
+          return node;
+        }
+        changed = true;
+        return { ...node, position, updatedAt };
       });
+      if (!changed) {
+        return state;
+      }
       const next = { ...state, canvasNodes };
+      if (options?.undo !== false && options?.persist !== false) {
+        next.canvasUndoStack = pushCanvasUndoSnapshot(state);
+      }
       if (options?.persist !== false) {
         persist(next);
       }
@@ -781,11 +944,28 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     set((state) => {
       const patchById = new Map(patches.map((item) => [item.id, item.patch]));
       const updatedAt = new Date().toISOString();
+      let changed = false;
       const canvasNodes = state.canvasNodes.map((node) => {
         const patch = patchById.get(node.id);
-        return patch ? { ...node, ...patch, updatedAt } : node;
+        if (!patch) {
+          return node;
+        }
+        const nodeChanged = Object.entries(patch).some(([key, value]) => (
+          node[key as keyof CanvasNodeData] !== value
+        ));
+        if (!nodeChanged) {
+          return node;
+        }
+        changed = true;
+        return { ...node, ...patch, updatedAt };
       });
+      if (!changed) {
+        return state;
+      }
       const next = { ...state, canvasNodes };
+      if (options?.undo !== false && options?.persist !== false) {
+        next.canvasUndoStack = pushCanvasUndoSnapshot(state);
+      }
       if (options?.persist !== false) {
         persist(next);
       }
@@ -793,13 +973,23 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     });
   },
   persistCanvasState: () => {
-    persist(useWorkflowStore.getState());
+    persist(useWorkflowStore.getState(), { immediate: true });
   },
-  deleteCanvasNode: (id) => {
+  deleteCanvasNode: (id, options) => {
+    useWorkflowStore.getState().deleteCanvasNodes([id], options);
+  },
+  deleteCanvasNodes: (ids, options) => {
     set((state) => {
-      const canvasNodes = state.canvasNodes.filter((node) => node.id !== id);
-      const canvasEdges = state.canvasEdges.filter((edge) => edge.fromNodeId !== id && edge.toNodeId !== id);
-      const selectedCanvasNodeIds = state.selectedCanvasNodeIds.filter((nodeId) => nodeId !== id);
+      const idSet = new Set(ids);
+      if (!idSet.size) {
+        return state;
+      }
+      const canvasNodes = state.canvasNodes.filter((node) => !idSet.has(node.id));
+      const canvasEdges = state.canvasEdges.filter((edge) => !idSet.has(edge.fromNodeId) && !idSet.has(edge.toNodeId));
+      if (canvasNodes.length === state.canvasNodes.length && canvasEdges.length === state.canvasEdges.length) {
+        return state;
+      }
+      const selectedCanvasNodeIds = state.selectedCanvasNodeIds.filter((nodeId) => !idSet.has(nodeId));
       const next = {
         ...state,
         canvasNodes,
@@ -809,8 +999,13 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasEdgeId: canvasEdges.some((edge) => edge.id === state.selectedCanvasEdgeId)
           ? state.selectedCanvasEdgeId
           : undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
       };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
   },
@@ -854,7 +1049,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
   },
-  addCanvasEdge: (edge) => {
+  addCanvasEdge: (edge, options) => {
     const id = createWorkflowId('edge');
     let created: CanvasEdgeData | undefined;
     set((state) => {
@@ -891,21 +1086,34 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasEdgeId: nextEdge.id,
         selectedCanvasNodeIds: [],
         selectedCanvasNodeId: undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
       };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
     return created;
   },
-  deleteCanvasEdge: (id) => {
+  deleteCanvasEdge: (id, options) => {
     set((state) => {
       const canvasEdges = state.canvasEdges.filter((edge) => edge.id !== id);
+      if (canvasEdges.length === state.canvasEdges.length) {
+        return state;
+      }
       const next = {
         ...state,
         canvasEdges,
         selectedCanvasEdgeId: state.selectedCanvasEdgeId === id ? undefined : state.selectedCanvasEdgeId,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
       };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next);
+      }
       return next;
     });
   },
@@ -921,7 +1129,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       return next;
     });
   },
-  setCanvasGraph: (nodes, edges) => {
+  setCanvasGraph: (nodes, edges, options) => {
     set((state) => {
       const canvasNodes = normalizeCanvasNodes(nodes);
       const canvasEdges = normalizeCanvasEdges(edges, canvasNodes);
@@ -932,13 +1140,21 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasNodeId: undefined,
         selectedCanvasNodeIds: [],
         selectedCanvasEdgeId: undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
       };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next, { immediate: true });
+      }
       return next;
     });
   },
-  clearCanvasGraph: () => {
+  clearCanvasGraph: (options) => {
     set((state) => {
+      if (!state.canvasNodes.length && !state.canvasEdges.length) {
+        return state;
+      }
       const next = {
         ...state,
         canvasNodes: [],
@@ -946,10 +1162,37 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasNodeId: undefined,
         selectedCanvasNodeIds: [],
         selectedCanvasEdgeId: undefined,
+        canvasUndoStack: options?.undo === false || options?.persist === false
+          ? state.canvasUndoStack
+          : pushCanvasUndoSnapshot(state),
       };
-      persist(next);
+      if (options?.persist !== false) {
+        persist(next, { immediate: true });
+      }
       return next;
     });
+  },
+  undoCanvas: () => {
+    let restored = false;
+    set((state) => {
+      const snapshot = state.canvasUndoStack.at(-1);
+      if (!snapshot) {
+        return state;
+      }
+      const next = {
+        ...state,
+        canvasNodes: snapshot.canvasNodes,
+        canvasEdges: snapshot.canvasEdges,
+        selectedCanvasNodeId: snapshot.selectedCanvasNodeId,
+        selectedCanvasNodeIds: snapshot.selectedCanvasNodeIds,
+        selectedCanvasEdgeId: snapshot.selectedCanvasEdgeId,
+        canvasUndoStack: state.canvasUndoStack.slice(0, -1),
+      };
+      persist(next, { immediate: true });
+      restored = true;
+      return next;
+    });
+    return restored;
   },
   updateCanvasPrefs: (patch) => {
     set((state) => {
@@ -968,7 +1211,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
               patch.apiKey !== undefined ||
               patch.model !== undefined;
             const lockedModels = lockedDefaultImageModels(provider.id);
-            const requestedModel = patch.model ?? provider.model;
+            const requestedModel = normalizeImageModel(patch.model ?? provider.model);
             const model = lockedModels
               ? lockedModels.includes(requestedModel) ? requestedModel : lockedModels[0]
               : requestedModel;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { buildCanvasEdgeIndex, connectedEdgeIdsForNodes } from '../canvas/canvasEdgeIndex';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint, CanvasSize, CanvasViewport } from '../types';
@@ -14,6 +14,10 @@ interface CanvasInteractionLayerOptions {
   edges: CanvasEdgeData[];
   nodeHandlePoint: (node: CanvasNodeData, handle: CanvasEdgeData['fromHandle']) => CanvasPoint;
   edgePath: (from: CanvasPoint, to: CanvasPoint) => string;
+}
+
+interface ApplyViewportDomOptions {
+  syncGrid?: boolean;
 }
 
 export function useCanvasInteractionLayer({
@@ -46,9 +50,12 @@ export function useCanvasInteractionLayer({
     edgeIndexRef.current = buildCanvasEdgeIndex(edges);
   }, [edges]);
 
-  const applyViewportDom = useCallback((nextViewport: CanvasViewport) => {
+  const applyViewportDom = useCallback((nextViewport: CanvasViewport, options?: ApplyViewportDomOptions) => {
     if (worldRef.current) {
       worldRef.current.style.transform = `translate3d(${nextViewport.x}px, ${nextViewport.y}px, 0) scale(${nextViewport.zoom})`;
+    }
+    if (options?.syncGrid === false) {
+      return;
     }
     if (gridRef.current) {
       gridRef.current.style.setProperty('--grid-x', `${nextViewport.x}px`);
@@ -277,6 +284,41 @@ export function useCanvasInteractionLayer({
     });
     syncConnectedEdgeDomPositions(resizedIds, previewPositionsRef.current);
   }, [syncConnectedEdgeDomPositions]);
+
+  useLayoutEffect(() => {
+    const previewPositions = previewPositionsRef.current;
+    const previewSizes = previewSizesRef.current;
+    if (!previewPositions?.size && !previewSizes?.size) {
+      return;
+    }
+
+    const changedIds = new Set<string>();
+    previewPositions?.forEach((position, id) => {
+      const element = nodeElementByIdRef.current.get(id);
+      if (element) {
+        element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
+        changedIds.add(id);
+      }
+    });
+    previewSizes?.forEach((size, id) => {
+      const element = nodeElementByIdRef.current.get(id);
+      const card = element ? nodeCardElement(element) : null;
+      const node = nodeByIdRef.current.get(id);
+      if (card) {
+        card.style.width = `${size.width}px`;
+        if (node?.type === 'image') {
+          card.style.height = `${size.height}px`;
+        } else {
+          card.style.minHeight = `${size.height}px`;
+        }
+        changedIds.add(id);
+      }
+    });
+
+    if (changedIds.size) {
+      syncConnectedEdgeDomPositions(changedIds, previewPositions, previewSizes);
+    }
+  });
 
   return {
     previewPositionsRef,

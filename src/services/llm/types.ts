@@ -86,6 +86,7 @@ export interface GenerateImageInput {
 
 export interface GenerateImageResult {
   ok: boolean;
+  model?: string;
   imageDataUrl?: string;
   images?: Array<{
     dataUrl: string;

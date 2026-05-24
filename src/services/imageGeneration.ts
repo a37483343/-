@@ -196,7 +196,12 @@ function shouldUseOpenAICompatibleChatImage(provider: ImageProviderConfig, model
   }
 
   const cleanModel = (model || provider.model).trim().toLowerCase();
-  return cleanModel.includes('gemini') || cleanModel.includes('nano banana');
+  const compactModel = cleanModel.replace(/[\s_-]+/g, '');
+  return compactModel.includes('gemini') || compactModel.includes('nanobanana');
+}
+
+function normalizeImageModelForRequest(model?: string) {
+  return (model ?? '').trim();
 }
 
 function createTimeoutSignal(timeoutMs = 15000) {
@@ -216,6 +221,69 @@ function extractConnectionError(payload: unknown, fallback: string) {
     }
   }
   return fallback;
+}
+
+function collectModelIds(payload: unknown, ids = new Set<string>(), depth = 0) {
+  if (depth > 6 || !payload) {
+    return ids;
+  }
+
+  if (Array.isArray(payload)) {
+    payload.forEach((item) => collectModelIds(item, ids, depth + 1));
+    return ids;
+  }
+
+  if (typeof payload !== 'object') {
+    return ids;
+  }
+
+  const record = payload as Record<string, unknown>;
+  ['id', 'model', 'name'].forEach((key) => {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) {
+      ids.add(value.trim());
+    }
+  });
+  ['data', 'models', 'items'].forEach((key) => {
+    if (key in record) {
+      collectModelIds(record[key], ids, depth + 1);
+    }
+  });
+
+  return ids;
+}
+
+function normalizeModelKey(model: string) {
+  return model.trim().toLowerCase().replace(/^models\//, '');
+}
+
+function modelIdsContain(modelIds: Iterable<string>, model: string) {
+  const key = normalizeModelKey(model);
+  for (const candidate of modelIds) {
+    if (normalizeModelKey(candidate) === key) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function modelChannelUnavailable(error?: string) {
+  return Boolean(error && /no available channel|under group|model.+(not found|not available|does not exist|unsupported)|unsupported.+model|invalid.+model|channel.+model/i.test(error));
+}
+
+function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: string) {
+  const models = [requestedModel, ...(provider.modelList ?? [])]
+    .map((model) => normalizeImageModelForRequest(model))
+    .filter(Boolean);
+  const seen = new Set<string>();
+  return models.filter((model) => {
+    const key = normalizeModelKey(model);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
 }
 
 function normalizeApiBaseUrl(baseUrl: string) {
@@ -287,9 +355,19 @@ async function probeOpenAICompatibleConnection(provider: ImageProviderConfig): P
       window.clearTimeout(timeoutId);
 
       if (response.ok) {
+        const modelIds = collectModelIds(payload);
+        if (modelIds.size && !modelIdsContain(modelIds, provider.model)) {
+          const available = Array.from(modelIds).slice(0, 8).join(', ');
+          return {
+            ok: false,
+            error: `Image API is reachable, but model "${provider.model}" was not found in the model list. Available models include: ${available}.`,
+            raw: payload,
+          };
+        }
         return {
           ok: true,
-          text: 'Connection verified without generating an image.',
+          model: provider.model,
+          text: 'Connection and model lookup verified without generating an image.',
           raw: payload,
         };
       }
@@ -333,6 +411,7 @@ async function probeGeminiConnection(provider: ImageProviderConfig): Promise<Gen
 
     return {
       ok: true,
+      model: provider.model,
       text: 'Connection verified without generating an image.',
       raw: payload,
     };
@@ -353,20 +432,32 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
     providerType: provider.type,
     baseUrl: provider.baseUrl,
     apiKey: provider.apiKey,
-    model: input.model || provider.model,
+    model: normalizeImageModelForRequest(input.model || provider.model),
   };
 
   if (shouldUseOpenAICompatibleChatImage(provider, request.model)) {
-    const result = await generateOpenAIChatImage({ ...request, providerType: 'openai' });
-    return enforceGeminiOutputSpec(result, request);
+    let lastResult: GenerateImageResult | undefined;
+    for (const model of modelRetryCandidates(provider, request.model)) {
+      const candidateRequest = { ...request, model };
+      const result = await generateOpenAIChatImage({ ...candidateRequest, providerType: 'openai' });
+      if (result.ok) {
+        return enforceGeminiOutputSpec({ ...result, model }, candidateRequest);
+      }
+      lastResult = { ...result, model };
+      if (!modelChannelUnavailable(result.error)) {
+        break;
+      }
+    }
+    return lastResult ?? { ok: false, model: request.model, error: 'Image generation failed.' };
   }
 
   if (isOpenAICompatibleImageGateway(provider)) {
-    return generateOpenAIImage({ ...request, providerType: 'openai' });
+    const result = await generateOpenAIImage({ ...request, providerType: 'openai' });
+    return { ...result, model: request.model };
   }
 
   const result = await generateGeminiImage(request);
-  return enforceGeminiOutputSpec(result, request);
+  return enforceGeminiOutputSpec({ ...result, model: request.model }, request);
 }
 
 export async function testImageProvider(provider: ImageProviderConfig): Promise<GenerateImageResult> {

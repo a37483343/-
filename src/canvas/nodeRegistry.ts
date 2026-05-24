@@ -11,6 +11,10 @@ import type {
   CanvasRunResult,
 } from '../types';
 import { createAssetId, getImageAsset, saveImageAsset, withImageDimensions, type ImageAssetRecord } from '../utils/imageAssets';
+import {
+  GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS,
+  imageNodeSizeForAsset,
+} from './imageNodeSizing';
 
 export const PORTS = {
   textOut: 'text',
@@ -23,30 +27,8 @@ export const PORTS = {
   textIn: 'sourceText',
 } as const;
 
-const IMAGE_PREVIEW_MAX_WIDTH = 560;
-const IMAGE_PREVIEW_MAX_HEIGHT = 520;
-const IMAGE_PREVIEW_MIN_WIDTH = 260;
-const IMAGE_PREVIEW_MIN_HEIGHT = 180;
-
 function createCanvasRuntimeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function sizeForAspectRatio(aspectRatio: NonNullable<CanvasNodeData['generationConfig']>['aspectRatio']) {
-  const [width = 16, height = 9] = aspectRatio.split(':').map((part) => Number(part) || 1);
-  const ratio = width / height;
-
-  if (ratio >= 1) {
-    return {
-      width: IMAGE_PREVIEW_MAX_WIDTH,
-      height: Math.max(IMAGE_PREVIEW_MIN_HEIGHT, Math.round(IMAGE_PREVIEW_MAX_WIDTH / ratio)),
-    };
-  }
-
-  return {
-    width: Math.max(IMAGE_PREVIEW_MIN_WIDTH, Math.round(IMAGE_PREVIEW_MAX_HEIGHT * ratio)),
-    height: IMAGE_PREVIEW_MAX_HEIGHT,
-  };
 }
 
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
@@ -327,7 +309,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }));
 
   const resultNodes = assets.map((asset, index) => {
-    const nodeSize = sizeForAspectRatio(config.aspectRatio);
+    const nodeSize = imageNodeSizeForAsset(asset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS);
     const resultNode = context.addNode('image', {
       x: node.position.x + node.size.width + 96,
       y: node.position.y + index * (nodeSize.height + 56),
@@ -335,7 +317,6 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
       prompt: `Source: ${node.title}\n\n${prompt}`,
       assetId: asset.id,
-      displayAspectRatio: config.aspectRatio,
       size: nodeSize,
     });
     context.addEdge({

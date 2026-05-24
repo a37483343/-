@@ -8,7 +8,7 @@ import { compileCanvasRun } from './graphCompiler';
 const MAX_GENERATION_HISTORY = 30;
 
 function failNode(nodeId: string, error: string): CanvasRunResult {
-  useWorkflowStore.getState().updateCanvasNode(nodeId, { status: 'error', error });
+  useWorkflowStore.getState().updateCanvasNode(nodeId, { status: 'error', error }, { undo: false });
   useToastStore.getState().pushToast({ tone: 'error', title: '运行失败', detail: error });
   return { ok: false, error };
 }
@@ -24,9 +24,9 @@ function createRunContext(): CanvasRunContext {
     edges: workflow.canvasEdges,
     textProviders: api.providers,
     imageProviders: workflow.imageProviders,
-    updateNode: workflow.updateCanvasNode,
-    addNode: workflow.addCanvasNode,
-    addEdge: workflow.addCanvasEdge,
+    updateNode: (id, patch) => workflow.updateCanvasNode(id, patch, { undo: false }),
+    addNode: (type, position, patch) => workflow.addCanvasNode(type, position, patch, { undo: false }),
+    addEdge: (edge) => workflow.addCanvasEdge(edge, { undo: false }),
     addLog: workflow.addLog,
     pushToast: toast.pushToast,
   };
@@ -69,7 +69,7 @@ export async function runCanvasNode(targetNodeId: string): Promise<CanvasRunResu
       textOutput: result.outputs?.textOutput ?? latestNode.textOutput,
       outputAssetIds: result.outputs?.imageAssetIds ?? latestNode.outputAssetIds,
       generationHistory,
-    });
+    }, { undo: false });
   }
 
   if (lastResult.ok) {

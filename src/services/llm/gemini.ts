@@ -31,7 +31,12 @@ type GeminiImagePayloadMode = 'responseFormat' | 'imageConfig';
 
 const MODEL_ALIASES: Record<string, string> = {
   'nano banana': 'gemini-2.5-flash-image',
+  'nano banana 2': 'gemini-3.1-flash-image-preview',
+  'nano-banana-2': 'gemini-3.1-flash-image-preview',
+  nanobanana2: 'gemini-3.1-flash-image-preview',
   'nano banana pro': 'gemini-3-pro-image-preview',
+  'nano-banana-pro': 'gemini-3-pro-image-preview',
+  nanobananapro: 'gemini-3-pro-image-preview',
   'gemini 3 pro image preview': 'gemini-3-pro-image-preview',
 };
 const GEMINI_PROXY_PREFIX = '/__gemini';

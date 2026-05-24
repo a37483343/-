@@ -105,6 +105,14 @@ export async function getImageAsset(id?: string) {
   });
 }
 
+export async function listImageAssets() {
+  return createTransaction<ImageAssetRecord[]>('readonly', (store, resolve, reject) => {
+    const request = store.getAll();
+    request.onsuccess = () => resolve(request.result as ImageAssetRecord[]);
+    request.onerror = () => reject(request.error);
+  });
+}
+
 export async function deleteImageAsset(id?: string) {
   if (!id) {
     return;

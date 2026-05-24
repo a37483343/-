@@ -1,0 +1,167 @@
+import {
+  BellRing,
+  BookOpen,
+  Eraser,
+  Image as ImageIcon,
+  Layers3,
+  Map as MapIcon,
+  MessageSquare,
+  Moon,
+  Play,
+  Send,
+  Settings2,
+  Square,
+  SunMedium,
+  TerminalSquare,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { GlassButton } from '../ui/GlassButton';
+import { GlassPanel } from '../ui/GlassPanel';
+
+type CanvasThemeMode = 'dark' | 'light';
+
+interface CanvasTopbarProps {
+  nodeCount: number;
+  edgeCount: number;
+  logCount: number;
+  showMinimap: boolean;
+  knowledgePanelOpen: boolean;
+  hasUnreadAnnouncement: boolean;
+  themeMode: CanvasThemeMode;
+  onAddApi: () => void;
+  onAddPrompt: () => void;
+  onAddModelCall: () => void;
+  onAddImagePreview: () => void;
+  onAddResult: () => void;
+  onRun: () => void;
+  onStop: () => void;
+  onImport: () => void;
+  onCleanup: () => void;
+  onClear: () => void;
+  onToggleMinimap: () => void;
+  onToggleKnowledge: () => void;
+  onOpenAnnouncements: () => void;
+  onToggleTheme: () => void;
+  onToggleLogs: () => void;
+}
+
+function CanvasToolButton({
+  label,
+  title,
+  children,
+  ...props
+}: Omit<Parameters<typeof GlassButton>[0], 'children'> & {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <GlassButton className={`compact-button canvas-tool-button ${props.className ?? ''}`.trim()} title={title ?? label} {...props}>
+      {children}
+      <span className="canvas-action-label">{label}</span>
+    </GlassButton>
+  );
+}
+
+export function CanvasTopbar({
+  nodeCount,
+  edgeCount,
+  logCount,
+  showMinimap,
+  knowledgePanelOpen,
+  hasUnreadAnnouncement,
+  themeMode,
+  onAddApi,
+  onAddPrompt,
+  onAddModelCall,
+  onAddImagePreview,
+  onAddResult,
+  onRun,
+  onStop,
+  onImport,
+  onCleanup,
+  onClear,
+  onToggleMinimap,
+  onToggleKnowledge,
+  onOpenAnnouncements,
+  onToggleTheme,
+  onToggleLogs,
+}: CanvasTopbarProps) {
+  return (
+    <GlassPanel className="canvas-topbar canvas-float floating-glass-toolbar canvas-topbar--miro">
+      <div className="canvas-brand" title="AI 节点画布">
+        <Layers3 size={18} />
+        <strong>AI 节点画布</strong>
+        <span>{nodeCount} 个节点 / {edgeCount} 条连线</span>
+      </div>
+
+      <div className="canvas-topbar-actions" aria-label="画布工具栏">
+        <div className="canvas-topbar-group canvas-topbar-group--create" aria-label="创建节点">
+          <CanvasToolButton label="API" title="添加 API 设置节点" onClick={onAddApi}>
+            <Settings2 size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="Prompt" title="添加 Prompt 节点" onClick={onAddPrompt}>
+            <MessageSquare size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="模型" title="添加模型调用节点" onClick={onAddModelCall}>
+            <Send size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="图片" title="添加图片预览节点" onClick={onAddImagePreview}>
+            <ImageIcon size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="结果" title="添加结果节点" onClick={onAddResult}>
+            <ImageIcon size={15} />
+          </CanvasToolButton>
+        </div>
+
+        <div className="canvas-topbar-group canvas-topbar-group--run" aria-label="运行">
+          <CanvasToolButton label="运行" title="运行选中节点" variant="primary" onClick={onRun}>
+            <Play size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="停止" title="停止正在运行的节点" variant="warning" onClick={onStop}>
+            <Square size={15} />
+          </CanvasToolButton>
+        </div>
+
+        <div className="canvas-topbar-group canvas-topbar-group--system" aria-label="视图与系统">
+          <CanvasToolButton label="导入" title="导入画布 JSON" onClick={onImport}>
+            <Upload size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="清理" title="清理缓存、无效历史和孤儿图片资产" onClick={onCleanup}>
+            <Eraser size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="清空" title="清空当前画布" variant="danger" onClick={onClear}>
+            <Trash2 size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="小地图" title="显示或隐藏小地图" active={showMinimap} onClick={onToggleMinimap}>
+            <MapIcon size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton label="知识库" title="打开或关闭知识库面板" active={knowledgePanelOpen} onClick={onToggleKnowledge}>
+            <BookOpen size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton
+            label="公告"
+            title="查看系统公告"
+            className={`system-announcement-trigger ${hasUnreadAnnouncement ? 'is-unread' : ''}`}
+            onClick={onOpenAnnouncements}
+          >
+            <BellRing size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton
+            label={themeMode === 'light' ? '夜间' : '日间'}
+            title={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'}
+            className="theme-toggle-button"
+            active={themeMode === 'light'}
+            onClick={onToggleTheme}
+          >
+            {themeMode === 'light' ? <Moon size={15} /> : <SunMedium size={15} />}
+          </CanvasToolButton>
+          <CanvasToolButton label={`日志 ${logCount}`} title="打开或关闭运行日志" onClick={onToggleLogs}>
+            <TerminalSquare size={15} />
+          </CanvasToolButton>
+        </div>
+      </div>
+    </GlassPanel>
+  );
+}

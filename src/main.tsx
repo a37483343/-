@@ -5,6 +5,7 @@ import './styles/tokens.css';
 import './styles/glass.css';
 import './styles/theme.css';
 import './styles/appModes.css';
+import './styles/canvasMiro.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

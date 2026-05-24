@@ -1403,3 +1403,58 @@ body.studio-mode-active::before {
     padding: 12px;
   }
 }
+
+/* Studio pages keep a dark workbench even when the canvas theme is set to daytime. */
+html[data-canvas-theme="light"] .studio-shell :where(
+  .studio-field select,
+  .studio-field input,
+  .studio-field textarea,
+  .studio-assistant select,
+  .studio-assistant textarea
+),
+.studio-shell :where(
+  .studio-field select,
+  .studio-field input,
+  .studio-field textarea,
+  .studio-assistant select,
+  .studio-assistant textarea
+) {
+  border-color: rgba(232, 255, 241, 0.14) !important;
+  color: rgba(247, 255, 249, 0.94) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.072), rgba(255, 255, 255, 0.045)),
+    rgba(255, 255, 255, 0.055) !important;
+  box-shadow: none !important;
+  caret-color: #cbff24 !important;
+  color-scheme: dark !important;
+}
+
+html[data-canvas-theme="light"] .studio-shell :where(
+  .studio-field select:focus,
+  .studio-field input:focus,
+  .studio-field textarea:focus,
+  .studio-assistant select:focus,
+  .studio-assistant textarea:focus
+),
+.studio-shell :where(
+  .studio-field select:focus,
+  .studio-field input:focus,
+  .studio-field textarea:focus,
+  .studio-assistant select:focus,
+  .studio-assistant textarea:focus
+) {
+  border-color: rgba(203, 255, 36, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(203, 255, 36, 0.09) !important;
+}
+
+html[data-canvas-theme="light"] .studio-shell :where(input::placeholder, textarea::placeholder),
+.studio-shell :where(input::placeholder, textarea::placeholder) {
+  color: rgba(230, 244, 235, 0.46) !important;
+  opacity: 1 !important;
+}
+
+html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option, .studio-assistant select option),
+.studio-shell :where(.studio-field select option, .studio-assistant select option) {
+  color: rgba(247, 255, 249, 0.94) !important;
+  background: #202624 !important;
+}

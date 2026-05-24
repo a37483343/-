@@ -1,0 +1,253 @@
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  Layers3,
+  Map as MapIcon,
+  Minus,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import type { CanvasEdgeData, CanvasNodeData, CanvasNodeType, CanvasPrefs } from '../../types';
+import { GlassButton } from '../ui/GlassButton';
+import { GlassPanel } from '../ui/GlassPanel';
+
+type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
+
+interface MinimapBounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface CanvasHudProps {
+  nodes: CanvasNodeData[];
+  edges: CanvasEdgeData[];
+  zoom: number;
+  canvasPrefs: CanvasPrefs;
+  selectedNodes: CanvasNodeData[];
+  selectedNodeIds: string[];
+  selectedEdgeId?: string;
+  minimapBounds: MinimapBounds;
+  minimapViewportStyle: CSSProperties;
+  getNodeTypeLabel: (type: CanvasNodeType) => string;
+  onZoomOut: () => void;
+  onZoomIn: () => void;
+  onResetViewport: () => void;
+  onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
+  onUpdateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
+  onDeleteSelected: () => void;
+  onAlignSelectedNodes: (mode: AlignMode) => void;
+}
+
+function AlignmentButton({
+  title,
+  disabled,
+  onClick,
+  children,
+}: {
+  title: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      className="icon-button"
+      type="button"
+      title={title}
+      disabled={disabled}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function CanvasHud({
+  nodes,
+  edges,
+  zoom,
+  canvasPrefs,
+  selectedNodes,
+  selectedNodeIds,
+  selectedEdgeId,
+  minimapBounds,
+  minimapViewportStyle,
+  getNodeTypeLabel,
+  onZoomOut,
+  onZoomIn,
+  onResetViewport,
+  onFocusMinimapPoint,
+  onUpdateCanvasPrefs,
+  onDeleteSelected,
+  onAlignSelectedNodes,
+}: CanvasHudProps) {
+  const showSelectedNodeMini = selectedNodes.length > 1;
+  const [hintExpanded, setHintExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!hintExpanded) {
+      return undefined;
+    }
+
+    const collapseHintOutside = (event: PointerEvent) => {
+      const target = event.target;
+      const targetElement = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+
+      if (targetElement?.closest('.canvas-hint')) {
+        return;
+      }
+
+      setHintExpanded(false);
+    };
+
+    window.addEventListener('pointerdown', collapseHintOutside, true);
+
+    return () => {
+      window.removeEventListener('pointerdown', collapseHintOutside, true);
+    };
+  }, [hintExpanded]);
+
+  return (
+    <>
+      <GlassPanel className="canvas-float canvas-zoom canvas-hud-panel">
+        <GlassButton className="icon-button" title="缩小" onClick={onZoomOut}>
+          <Minus size={16} />
+        </GlassButton>
+        <span>{Math.round(zoom * 100)}%</span>
+        <GlassButton className="icon-button" title="放大" onClick={onZoomIn}>
+          <Plus size={16} />
+        </GlassButton>
+        <GlassButton className="canvas-fit-button" title="适应视图" onClick={onResetViewport}>
+          适应视图
+        </GlassButton>
+      </GlassPanel>
+
+      <GlassPanel
+        className={`canvas-float canvas-hint canvas-hud-panel${hintExpanded ? ' is-expanded' : ''}`}
+        role="button"
+        tabIndex={0}
+        aria-expanded={hintExpanded}
+        aria-label="Canvas shortcut hints"
+        title={hintExpanded ? 'Click to collapse hints' : 'Click to expand hints'}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          setHintExpanded((value) => !value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          setHintExpanded((value) => !value);
+        }}
+      >
+        左键框选 / 滚轮缩放 / 鼠标滚轮移动画布 / 右键菜单 / Delete 删除 / Ctrl+C 复制 / Ctrl+V 粘贴 / Ctrl+Z 撤回
+      </GlassPanel>
+
+      {canvasPrefs.showMinimap ? (
+        <GlassPanel className="canvas-minimap canvas-float canvas-hud-panel" onClick={onFocusMinimapPoint}>
+          <div className="canvas-minimap-title">
+            <MapIcon size={14} />
+            <span>Minimap</span>
+          </div>
+          <div className="canvas-minimap-stage">
+            {nodes.map((node) => (
+              <span
+                key={node.id}
+                className={`canvas-minimap-node ${selectedNodeIds.includes(node.id) ? 'is-selected' : ''}`}
+                style={{
+                  left: `${((node.position.x - minimapBounds.left) / minimapBounds.width) * 100}%`,
+                  top: `${((node.position.y - minimapBounds.top) / minimapBounds.height) * 100}%`,
+                  width: `${Math.max(2, (node.size.width / minimapBounds.width) * 100)}%`,
+                  height: `${Math.max(2, (node.size.height / minimapBounds.height) * 100)}%`,
+                }}
+              />
+            ))}
+            <span className="canvas-minimap-viewport" style={minimapViewportStyle} />
+          </div>
+        </GlassPanel>
+      ) : null}
+
+      <GlassPanel className="canvas-status-bar canvas-float canvas-hud-panel">
+        <span>{nodes.length} nodes</span>
+        <span>{edges.length} edges</span>
+        <label>
+          <input
+            type="checkbox"
+            checked={canvasPrefs.reduceTransparency}
+            onChange={(event) => onUpdateCanvasPrefs({ reduceTransparency: event.target.checked })}
+          />
+          减少透明
+        </label>
+      </GlassPanel>
+
+      {showSelectedNodeMini ? (
+        <GlassPanel className="canvas-float selected-node-mini canvas-hud-panel">
+          <div className="selected-node-mini-main">
+            <div>
+              <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
+              <span>{selectedNodes.length === 1 ? getNodeTypeLabel(selectedNodes[0].type) : '多选'}</span>
+            </div>
+            <button
+              className="icon-button selected-node-delete"
+              type="button"
+              title="删除所选节点"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onDeleteSelected();
+              }}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+          <div className="selected-node-align-tools" aria-label="对齐所选节点">
+            <AlignmentButton title="左对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('left')}>
+              <AlignStartVertical size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="水平居中对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('centerX')}>
+              <AlignCenterVertical size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="右对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('right')}>
+              <AlignEndVertical size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="顶部对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('top')}>
+              <AlignStartHorizontal size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="垂直居中对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('centerY')}>
+              <AlignCenterHorizontal size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="底部对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('bottom')}>
+              <AlignEndHorizontal size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="横向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeX')}>
+              <AlignCenterHorizontal size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="纵向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeY')}>
+              <AlignCenterVertical size={15} />
+            </AlignmentButton>
+            <AlignmentButton title="吸附到网格" disabled={false} onClick={() => onAlignSelectedNodes('grid')}>
+              <Layers3 size={15} />
+            </AlignmentButton>
+          </div>
+        </GlassPanel>
+      ) : selectedEdgeId ? (
+        <GlassPanel className="canvas-float selected-node-mini canvas-hud-panel">
+          <strong>已选择连线</strong>
+          <span>按 Delete 删除</span>
+        </GlassPanel>
+      ) : null}
+    </>
+  );
+}
