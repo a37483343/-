@@ -3,6 +3,7 @@ export type ProviderType =
   | 'deepseek'
   | 'glm'
   | 'gemini'
+  | 'anthropic'
   | 'qwen'
   | 'kimi'
   | 'minimax'

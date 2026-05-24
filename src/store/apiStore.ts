@@ -5,25 +5,9 @@ import { readStorage, writeStorage } from '../utils/storage';
 const STORE_KEY = 'dark-ai-workflow-profiles-v3';
 
 export const MODEL_PRESETS = [
-  'gpt-5.2',
-  'gpt-4o',
-  'gpt-4o-mini',
+  'gemini-3.1-pro-preview',
   'gpt-5.5',
-  'gemini-3-pro-preview',
-  'gemini-3-flash-preview',
-  'gemini-3.1-pro',
-  'gemini-3.0-pro',
   'deepseek-v4-pro',
-  'deepseek-v3.2',
-  'deepseek-chat',
-  'deepseek-reasoner',
-  'qwen3-max',
-  'kimi-k2.5',
-  'MiniMax-M2.5',
-  'glm-4.5',
-  'gemini-2.5-pro',
-  'gemini-2.5-flash',
-  'gemini-3-pro-image-preview',
 ];
 
 export const PROVIDER_META: Record<
@@ -65,9 +49,17 @@ export const PROVIDER_META: Record<
     apiLabel: 'Gemini API',
     label: 'Gemini',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-3-pro-preview',
+    defaultModel: 'gemini-3.1-pro-preview',
     officialUrl: 'https://aistudio.google.com/app/apikey',
     docsUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
+  },
+  anthropic: {
+    apiLabel: 'Anthropic API',
+    label: 'Claude',
+    defaultBaseUrl: 'https://api.anthropic.com/v1',
+    defaultModel: 'claude-opus-4-7',
+    officialUrl: 'https://console.anthropic.com/settings/keys',
+    docsUrl: 'https://platform.claude.com/docs',
   },
   qwen: {
     apiLabel: 'DashScope API',
@@ -155,12 +147,8 @@ function createProfile(
 
 const defaultProfiles: ProviderConfig[] = [
   createProfile('openai-compatible', 'OpenAI 主账号', 'openai-main'),
-  createProfile('gemini', 'Gemini 3 Pro', 'gemini-main'),
+  createProfile('gemini', 'Gemini 3.1 Pro', 'gemini-main'),
   createProfile('deepseek', 'DeepSeek 生产', 'deepseek-main'),
-  createProfile('glm', '智谱 GLM', 'glm-main'),
-  createProfile('qwen', 'Qwen3 Max', 'qwen-main'),
-  createProfile('kimi', 'Kimi K2.5', 'kimi-main'),
-  createProfile('minimax', 'MiniMax M2.5', 'minimax-main'),
 ];
 
 function shouldUpgradeDefaultOpenAIModel(profile: LegacyProvider) {

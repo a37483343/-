@@ -20,6 +20,7 @@ import {
 
 const DEFAULT_OPENAI_EMBEDDING_MODEL = 'text-embedding-3-small';
 const EMBEDDING_BATCH_SIZE = 24;
+const NON_EMBEDDING_PROVIDER_TYPES = new Set<ProviderConfig['providerType']>(['gemini', 'anthropic', 'minimax']);
 
 export interface KnowledgeVectorIndexStatus {
   enabled: boolean;
@@ -57,7 +58,7 @@ export function resolveEmbeddingModel(provider: ProviderConfig) {
 function canEmbedWithProvider(provider: ProviderConfig, model?: string) {
   return Boolean(
     model &&
-    provider.providerType !== 'gemini' &&
+    !NON_EMBEDDING_PROVIDER_TYPES.has(provider.providerType) &&
     provider.baseUrl.trim() &&
     provider.apiKey.trim(),
   );
@@ -67,8 +68,8 @@ export function getEmbeddingProviderIssue(provider?: ProviderConfig) {
   if (!provider) {
     return '请先选择文本 Provider。';
   }
-  if (provider.providerType === 'gemini') {
-    return '当前向量 MVP 先支持 OpenAI-compatible Embedding 端点，Gemini Embedding 还未接入。';
+  if (NON_EMBEDDING_PROVIDER_TYPES.has(provider.providerType)) {
+    return '当前向量 MVP 先支持 OpenAI-compatible Embedding 端点，Gemini / Anthropic / MiniMax 目前不接入向量索引。';
   }
   if (!provider.baseUrl.trim()) {
     return '请先填写 Embedding 可用的 Base URL。';

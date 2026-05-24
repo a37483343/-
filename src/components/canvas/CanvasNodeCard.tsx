@@ -49,7 +49,7 @@ import {
 } from '../../knowledge-base/knowledgeVectorSearch';
 import { testImageProvider } from '../../services/imageGeneration';
 import { callLLM, embedTexts } from '../../services/llm';
-import type { ImageGenerationSize, LLMMessage, ProviderType } from '../../services/llm';
+import type { ImageGenerationSize, LLMMessage, ProviderConfig, ProviderType } from '../../services/llm';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiStore';
 import { createWorkflowId, useWorkflowStore } from '../../store/workflowStore';
@@ -66,9 +66,13 @@ import type {
   RunLogKnowledgeSource,
 } from '../../types';
 import {
+  ensureImageAssetPreview,
   getImageAsset,
+  saveImageAsset,
   type ImageAssetRecord,
 } from '../../utils/imageAssets';
+import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
+import { PromptOptimizerNodePanel } from './PromptOptimizerNodePanel';
 
 const MAX_WHEEL_DELTA = 120;
 type ResizeHandle = 'right' | 'bottom' | 'corner';
@@ -107,6 +111,7 @@ function formatKnowledgeSourceMeta(source: RunLogKnowledgeSource) {
 }
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
+  'prompt-optimizer': { label: 'Prompt Optimizer', icon: <WandSparkles size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
   result: { label: '结果节点', icon: <ImageIcon size={18} /> },
@@ -123,7 +128,18 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
 
 const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
 const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
-const providerTypes = Object.keys(PROVIDER_META) as ProviderType[];
+const generationModeLabels: Record<CanvasGenerationConfig['mode'], string> = {
+  image: '图片生成',
+  video: '视频生成',
+  audio: '音频生成',
+  text: '文本生成',
+  agent: 'Agent 模式',
+};
+const providerTypes = ['gemini', 'openai-compatible', 'deepseek'] as const satisfies readonly ProviderType[];
+
+function isSelectableProviderType(providerType: ProviderType): providerType is (typeof providerTypes)[number] {
+  return (providerTypes as readonly ProviderType[]).includes(providerType);
+}
 const imagePreviewFutureTools: Array<{
   key: string;
   label: string;
@@ -149,6 +165,12 @@ const imageModelLabels: Record<string, string> = {
   'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
 };
 
+interface TextModelOption {
+  label: string;
+  model: string;
+  providerType: ProviderType;
+}
+
 interface ImageModelOption {
   key: string;
   providerId: string;
@@ -159,15 +181,12 @@ interface ImageModelOption {
   shortLabel: string;
 }
 
-const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
-  { label: 'Gemini 3 Pro', model: 'gemini-3-pro-preview', providerType: 'gemini' },
-  { label: 'Gemini 3.1 Pro', model: 'gemini-3.1-pro', providerType: 'gemini' },
-  { label: 'Gemini 3.0 Pro', model: 'gemini-3.0-pro', providerType: 'gemini' },
-  { label: 'GPT-5.2', model: 'gpt-5.2', providerType: 'openai-compatible' },
-  { label: 'DeepSeek V3.2', model: 'deepseek-v3.2', providerType: 'deepseek' },
-  { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
-  { label: 'Kimi K2.5', model: 'kimi-k2.5', providerType: 'kimi' },
-  { label: 'MiniMax M2.5', model: 'MiniMax-M2.5', providerType: 'minimax' },
+const defaultTextModel = 'gpt-5.5';
+
+const textModelOptions: TextModelOption[] = [
+  { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
+  { label: 'GPT', model: 'gpt-5.5', providerType: 'openai-compatible' },
+  { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
 ];
 
 function fullImageModelLabel(model: string) {
@@ -201,6 +220,40 @@ function isImageProviderReady(provider: ImageProviderConfig) {
   );
 }
 
+function textProviderForOption(providers: ProviderConfig[], option: TextModelOption) {
+  return providers.find((provider) => provider.providerType === option.providerType && isTextProviderConnected(provider)) ??
+    providers.find((provider) => provider.providerType === option.providerType);
+}
+
+function isTextProviderConnected(provider?: ProviderConfig) {
+  return Boolean(
+    provider?.baseUrl.trim() &&
+      provider.apiKey.trim() &&
+      provider.model.trim() &&
+      provider.status === 'success',
+  );
+}
+
+function textProviderUnavailableMessage(option: TextModelOption, provider?: ProviderConfig) {
+  const providerName = option.label;
+  if (!provider) {
+    return `未找到 ${providerName} 的 API Profile，请先在 API 设置中新增并连接。`;
+  }
+  if (!provider.baseUrl.trim()) {
+    return `${providerName} API 缺少 Base URL，请先在 API 设置中补全。`;
+  }
+  if (!provider.apiKey.trim()) {
+    return `${providerName} API 未配置 API Key，请先在 API 设置中填写并测试连接。`;
+  }
+  if (!provider.model.trim()) {
+    return `${providerName} API 未选择模型，请先在 API 设置中填写模型名称。`;
+  }
+  if (provider.status !== 'success') {
+    return `${providerName} API 尚未连接成功，请先在 API 设置中点击测试连接。`;
+  }
+  return `${providerName} API 暂不可用，请检查 API 设置。`;
+}
+
 function imageModelOptionsForProviders(providers: ImageProviderConfig[]): ImageModelOption[] {
   return providers.flatMap((provider) => (
     providerImageModels(provider).map((model) => ({
@@ -216,12 +269,16 @@ function imageModelOptionsForProviders(providers: ImageProviderConfig[]): ImageM
 }
 
 function textModelLabel(model: string) {
-  return textModelOptions.find((option) => option.model === model)?.label ?? model;
+  return textModelOptions.find((option) => option.model === model)?.label ?? '选择大模型';
+}
+
+function defaultTextModelOption() {
+  return textModelOptions.find((option) => option.model === defaultTextModel) ?? textModelOptions[0];
 }
 
 function createTextGenerationConfig(
   providerId = 'openai-main',
-  model = 'gpt-5.2',
+  model = defaultTextModel,
 ): NonNullable<CanvasNodeData['generationConfig']> {
   return {
     mode: 'text',
@@ -521,9 +578,8 @@ function sourcePortForNode(node: CanvasNodeData) {
 }
 
 const imageAssetRequestCache = new Map<string, Promise<ImageAssetRecord | undefined>>();
-const imageAssetPreviewSourceCache = new Map<string, Promise<string>>();
+const imageAssetPreviewSourceCache = new Map<string, Promise<ImageAssetRecord>>();
 let imagePreviewSourceQueue = Promise.resolve();
-const CANVAS_IMAGE_PREVIEW_MAX_EDGE = 720;
 
 function getCachedImageAsset(assetId?: string) {
   if (!assetId) {
@@ -548,6 +604,11 @@ function getCachedImageAsset(assetId?: string) {
   return request;
 }
 
+function cacheImageAsset(record: ImageAssetRecord) {
+  imageAssetRequestCache.set(record.id, Promise.resolve(record));
+  return record;
+}
+
 function runImagePreviewSourceTask<T>(task: () => Promise<T>) {
   const next = imagePreviewSourceQueue.then(task, task);
   imagePreviewSourceQueue = next.catch(() => undefined).then(() => undefined);
@@ -570,57 +631,33 @@ function whenBrowserIdle<T>(task: () => Promise<T>) {
   });
 }
 
-function createPreviewSource(asset: ImageAssetRecord, maxEdge = CANVAS_IMAGE_PREVIEW_MAX_EDGE) {
-  return new Promise<string>((resolve) => {
-    const knownMaxEdge = Math.max(asset.width ?? 0, asset.height ?? 0);
-    if (knownMaxEdge > 0 && knownMaxEdge <= maxEdge) {
-      resolve(asset.dataUrl);
-      return;
-    }
-
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
-      const width = image.naturalWidth || image.width;
-      const height = image.naturalHeight || image.height;
-      const imageMaxEdge = Math.max(width, height);
-      if (!width || !height || imageMaxEdge <= maxEdge) {
-        resolve(asset.dataUrl);
-        return;
-      }
-
-      const scale = maxEdge / imageMaxEdge;
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      const context = canvas.getContext('2d', { alpha: true });
-      if (!context) {
-        resolve(asset.dataUrl);
-        return;
-      }
-
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = 'medium';
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      try {
-        resolve(canvas.toDataURL('image/webp', 0.82));
-      } catch {
-        resolve(asset.dataUrl);
-      }
-    };
-    image.onerror = () => resolve(asset.dataUrl);
-    image.src = asset.dataUrl;
-  });
+function previewSourceForAsset(asset: ImageAssetRecord) {
+  return asset.previewDataUrl ?? asset.dataUrl;
 }
 
-function getCachedPreviewSource(asset: ImageAssetRecord) {
-  const key = `${asset.id}:${asset.width ?? ''}:${asset.height ?? ''}:${CANVAS_IMAGE_PREVIEW_MAX_EDGE}`;
+function getCachedPreviewAsset(asset: ImageAssetRecord) {
+  if (asset.previewDataUrl && asset.previewWidth && asset.previewHeight) {
+    return Promise.resolve(asset);
+  }
+
+  const key = `${asset.id}:${asset.width ?? ''}:${asset.height ?? ''}:${asset.previewGeneratedAt ?? ''}`;
   const cached = imageAssetPreviewSourceCache.get(key);
   if (cached) {
     return cached;
   }
 
-  const request = runImagePreviewSourceTask(() => whenBrowserIdle(() => createPreviewSource(asset)));
+  const request = runImagePreviewSourceTask(async () => {
+    const upgraded = await whenBrowserIdle(() => ensureImageAssetPreview(asset));
+    if (upgraded.previewGeneratedAt !== asset.previewGeneratedAt || upgraded.previewDataUrl !== asset.previewDataUrl) {
+      try {
+        await saveImageAsset(upgraded);
+        cacheImageAsset(upgraded);
+      } catch {
+        // A failed lazy upgrade should not prevent the image from rendering.
+      }
+    }
+    return upgraded;
+  });
   imageAssetPreviewSourceCache.set(key, request);
   return request;
 }
@@ -646,19 +683,32 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
     let mounted = true;
     setAsset(undefined);
     setSource(undefined);
+    markCanvasPerf(`assetPreview.load.${assetId ?? 'empty'}`);
     getCachedImageAsset(assetId)
       .then(async (record) => {
+        measureCanvasPerf('CanvasAssetPreview.assetLoad', `assetPreview.load.${assetId ?? 'empty'}`);
         if (mounted) {
           setAsset(record);
         }
         if (!record) {
           return;
         }
-        const nextSource = renderMode === 'full'
+        markCanvasPerf(`assetPreview.source.${record.id}`);
+        const immediateSource = renderMode === 'full'
           ? record.dataUrl
-          : await getCachedPreviewSource(record);
+          : previewSourceForAsset(record);
         if (mounted) {
-          setSource(nextSource);
+          setSource(immediateSource);
+        }
+        if (renderMode === 'preview' && !record.previewDataUrl) {
+          const upgraded = await getCachedPreviewAsset(record);
+          measureCanvasPerf('CanvasAssetPreview.previewSource', `assetPreview.source.${record.id}`);
+          if (mounted) {
+            setAsset(upgraded);
+            setSource(previewSourceForAsset(upgraded));
+          }
+        } else {
+          measureCanvasPerf('CanvasAssetPreview.previewSource', `assetPreview.source.${record.id}`);
         }
       })
       .catch(() => {
@@ -867,11 +917,6 @@ function GenerationProgressOverlay() {
 
   return (
     <div className="node-generation-progress" aria-live="polite" style={progressStyle}>
-      <div className="node-generation-progress__lightfield" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
       <div className="node-generation-progress__mark">
         <Loader2 className="is-spinning" size={20} />
       </div>
@@ -993,8 +1038,8 @@ function NodePreviewStage({
 function NodeModeChips({ mode, nodeType }: { mode?: string; nodeType: CanvasNodeType }) {
   const labels = mode === 'video'
     ? ['文生视频', '图生视频', '首尾帧', '高清']
-    : mode === 'audio'
-      ? ['音频生成', '配音', '音乐', '降噪']
+      : mode === 'audio'
+        ? ['音频生成', '配音', '音乐', '降噪']
       : mode === 'text'
         ? ['文本生成', '优化', '扩写', '提炼']
         : mode === 'agent' || nodeType === 'agent'
@@ -1037,9 +1082,21 @@ export function ImagePreviewModal({
   onDownload: (assetId: string, title: string) => void;
 }) {
   const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const [previewDragging, setPreviewDragging] = useState(false);
+  const previewDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
 
   useEffect(() => {
     setPreviewZoom(1);
+    setPreviewPan({ x: 0, y: 0 });
+    setPreviewDragging(false);
+    previewDragRef.current = null;
   }, [image.assetId]);
 
   useEffect(() => {
@@ -1057,8 +1114,83 @@ export function ImagePreviewModal({
     event.preventDefault();
     event.stopPropagation();
     const nextZoom = previewZoom * Math.exp(-normalizeWheelDelta(event) * 0.0018);
-    setPreviewZoom(Number(clamp(nextZoom, 0.5, 4).toFixed(3)));
+    const clampedZoom = Number(clamp(nextZoom, 0.5, 4).toFixed(3));
+    setPreviewZoom(clampedZoom);
+    if (clampedZoom === 1) {
+      const drag = previewDragRef.current;
+      if (drag && event.currentTarget.hasPointerCapture(drag.pointerId)) {
+        event.currentTarget.releasePointerCapture(drag.pointerId);
+      }
+      setPreviewPan({ x: 0, y: 0 });
+      setPreviewDragging(false);
+      previewDragRef.current = null;
+    }
   }
+
+  function resetPreviewTransform() {
+    setPreviewZoom(1);
+    setPreviewPan({ x: 0, y: 0 });
+    setPreviewDragging(false);
+    previewDragRef.current = null;
+  }
+
+  function startPreviewPan(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || previewZoom === 1) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    previewDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: previewPan.x,
+      originY: previewPan.y,
+    };
+    setPreviewDragging(true);
+  }
+
+  function movePreviewPan(event: PointerEvent<HTMLDivElement>) {
+    const drag = previewDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    if ((event.buttons & 1) !== 1) {
+      stopPreviewPan(event);
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    setPreviewPan({
+      x: drag.originX + event.clientX - drag.startX,
+      y: drag.originY + event.clientY - drag.startY,
+    });
+  }
+
+  function stopPreviewPan(event: PointerEvent<HTMLDivElement>) {
+    const drag = previewDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    previewDragRef.current = null;
+    setPreviewDragging(false);
+  }
+
+  const previewTransformStyle = {
+    '--image-preview-zoom': previewZoom,
+    '--image-preview-pan-x': `${previewPan.x}px`,
+    '--image-preview-pan-y': `${previewPan.y}px`,
+  } as CSSProperties;
 
   return (
     <div
@@ -1076,7 +1208,7 @@ export function ImagePreviewModal({
       <div className="image-preview-modal__panel" onPointerDown={(event) => event.stopPropagation()}>
         <div className="image-preview-modal__actions">
           <span className="image-preview-modal__zoom-status">{Math.round(previewZoom * 100)}%</span>
-          <button type="button" title="重置缩放" onClick={() => setPreviewZoom(1)}>
+          <button type="button" title="重置缩放" onClick={resetPreviewTransform}>
             <RulerDimensionLine size={15} />
             重置
           </button>
@@ -1090,13 +1222,17 @@ export function ImagePreviewModal({
           </button>
         </div>
         <div
-          className={`image-preview-modal__image ${previewZoom !== 1 ? 'is-zoomed' : ''}`}
+          className={`image-preview-modal__image ${previewZoom !== 1 ? 'is-zoomed' : ''} ${
+            previewDragging ? 'is-panning' : ''
+          }`}
           onWheel={zoomPreview}
+          onPointerDown={startPreviewPan}
+          onPointerMove={movePreviewPan}
+          onPointerUp={stopPreviewPan}
+          onPointerCancel={stopPreviewPan}
+          onLostPointerCapture={stopPreviewPan}
         >
-          <div
-            className="image-preview-modal__zoom-layer"
-            style={{ '--image-preview-zoom': previewZoom } as CSSProperties}
-          >
+          <div className="image-preview-modal__zoom-layer" style={previewTransformStyle}>
             <CanvasAssetPreview assetId={image.assetId} alt={image.title} renderMode="full" />
           </div>
         </div>
@@ -1180,18 +1316,29 @@ function GeneratorReferencePreview({
 
 function TextModelPicker({
   selectedModel,
+  selectedProviderType,
+  providers,
   open,
   onOpenChange,
   onSelect,
   className = '',
 }: {
   selectedModel: string;
+  selectedProviderType?: ProviderType;
+  providers: ProviderConfig[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (model: string) => void;
+  onSelect: (option: TextModelOption) => void;
   className?: string;
 }) {
   const pickerRef = useRef<HTMLDivElement | null>(null);
+  const selectedOption = textModelOptions.find((option) => option.providerType === selectedProviderType) ??
+    textModelOptions.find((option) => option.model === selectedModel);
+  const selectedProvider = selectedOption ? textProviderForOption(providers, selectedOption) : undefined;
+  const selectedLabel = selectedOption?.label ?? textModelLabel(selectedModel);
+  const selectedTitle = selectedOption
+    ? `${selectedOption.label}${selectedProvider?.profileName ? ` / ${selectedProvider.profileName}` : ''}${selectedProvider?.model ? ` / ${selectedProvider.model}` : ''}`
+    : textModelLabel(selectedModel);
 
   useEffect(() => {
     if (!open) {
@@ -1221,36 +1368,51 @@ function TextModelPicker({
   return (
     <div
       ref={pickerRef}
-      className={`generator-select-shell generator-select-shell--model generator-select-shell--custom ${className}`.trim()}
-      title={textModelLabel(selectedModel)}
+      className={`generator-select-shell generator-select-shell--model generator-select-shell--custom ${open ? 'is-open' : ''} ${className}`.trim()}
+      title={selectedTitle}
       onPointerDown={stopNodeInput}
     >
       <button
         type="button"
-        className="generator-model-trigger"
+        className={`generator-model-trigger ${open ? 'is-open' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="选择大模型语言"
         onClick={() => onOpenChange(!open)}
       >
         <Type size={14} />
-        <span className="generator-select-value">{textModelLabel(selectedModel)}</span>
-        <span className="select-caret" aria-hidden="true">⌄</span>
+        <span className="generator-select-value">{selectedLabel}</span>
+        <span className="select-caret" aria-hidden="true">
+          <ChevronDown size={14} />
+        </span>
       </button>
       {open ? (
         <div className="generator-model-menu" role="menu">
-          {textModelOptions.map((option) => (
-            <button
-              key={option.model}
-              type="button"
-              role="menuitemradio"
-              aria-checked={option.model === selectedModel}
-              className={option.model === selectedModel ? 'is-selected' : ''}
-              onClick={() => onSelect(option.model)}
-            >
-              <span>{option.label}</span>
-              {option.model === selectedModel ? <span aria-hidden="true">✓</span> : null}
-            </button>
-          ))}
+          {textModelOptions.map((option) => {
+            const provider = textProviderForOption(providers, option);
+            const connected = isTextProviderConnected(provider);
+            const selected = option.providerType === selectedOption?.providerType;
+            return (
+              <button
+                key={option.providerType}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                aria-disabled={!connected}
+                className={`${selected ? 'is-selected' : ''} ${connected ? '' : 'is-unavailable'}`.trim()}
+                title={connected
+                  ? `${provider?.profileName ?? option.label} / ${provider?.model ?? option.model}`
+                  : textProviderUnavailableMessage(option, provider)}
+                onClick={() => onSelect(option)}
+              >
+                <span className="generator-model-option-text">
+                  <strong>{option.label}</strong>
+                  <small>{connected ? provider?.model ?? option.model : '未连接 API'}</small>
+                </span>
+                {selected ? <CheckCircle2 size={13} aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -1305,13 +1467,13 @@ function ImageModelPicker({
   return (
     <div
       ref={pickerRef}
-      className="generator-select-shell generator-select-shell--model generator-select-shell--custom"
+      className={`generator-select-shell generator-select-shell--model generator-select-shell--custom ${open ? 'is-open' : ''}`.trim()}
       title={selectedOption?.label ?? fullImageModelLabel(selectedModel)}
       onPointerDown={stopNodeInput}
     >
       <button
         type="button"
-        className="generator-model-trigger"
+        className={`generator-model-trigger ${open ? 'is-open' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="图片模型"
@@ -1319,7 +1481,9 @@ function ImageModelPicker({
       >
         <ImageIcon size={14} />
         <span className="generator-select-value">{selectedOption?.label ?? shortImageModelLabel(selectedModel)}</span>
-        <ChevronDown size={13} />
+        <span className="select-caret" aria-hidden="true">
+          <ChevronDown size={14} />
+        </span>
       </button>
       {open ? (
         <div className="generator-model-menu generator-model-menu--image" role="menu">
@@ -1840,7 +2004,12 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           ))}
         </div>
         <div className="api-mini-actions">
-          <button type="button" className="ghost-button compact-button" onPointerDown={stopNodeInput} onClick={() => addProfile(activeProvider.providerType)}>
+          <button
+            type="button"
+            className="ghost-button compact-button"
+            onPointerDown={stopNodeInput}
+            onClick={() => addProfile(isSelectableProviderType(activeProvider.providerType) ? activeProvider.providerType : 'openai-compatible')}
+          >
             <Plus size={14} /> 新增
           </button>
           <button
@@ -2060,6 +2229,7 @@ interface CanvasNodeProps {
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   selected: boolean;
+  isDragging?: boolean;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
   onSelect: (id: string, additive: boolean) => void;
   onDelete: (id: string) => void;
@@ -2105,6 +2275,7 @@ function CanvasNodeCard({
   knowledgeRecordCount,
   knowledgeVectorStatus,
   selected,
+  isDragging = false,
   onPointerDown,
   onSelect,
   onDelete,
@@ -2145,6 +2316,7 @@ function CanvasNodeCard({
   const isResult = isResultNode(node);
   const isImagePreview = node.type === 'image';
   const isAgent = node.type === 'agent';
+  const isPromptOptimizer = node.type === 'prompt-optimizer';
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
   const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
@@ -2196,16 +2368,18 @@ function CanvasNodeCard({
   const creditEstimate = config ? estimateImageCredits(config) : 0;
   const showImageSizeSelect = config?.mode === 'image' && selectedProvider?.type === 'gemini';
   const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
+  const selectedTextOption = textModelOptions.find((option) => option.providerType === selectedTextProvider?.providerType) ??
+    textModelOptions.find((option) => option.model === selectedTextModel);
+  const selectedTextProviderReady = Boolean(selectedTextOption && isTextProviderConnected(selectedTextProvider));
+  const selectedTextProviderIssue = selectedTextOption
+    ? textProviderUnavailableMessage(selectedTextOption, selectedTextProvider)
+    : '当前文本模型不在可用列表内，请在 API 设置中选择 Gemini、GPT 或 DeepSeek 并测试连接。';
   const generateTitle = config?.mode === 'text' || config?.mode === 'agent'
-    ? !selectedTextProvider?.baseUrl.trim()
-      ? '请先在 API 节点填写文本 API Base URL'
-      : !selectedTextProvider?.apiKey.trim()
-        ? '请先在 API 节点填写文本 API Key'
-        : !(config.model.trim() || selectedTextProvider.model.trim())
-          ? '请先选择文本生成模型'
-          : !hasPromptSource
-            ? '请先填写生成描述，或连接文本节点提供提示词'
-            : config.mode === 'agent' ? '运行 Agent' : '生成文本'
+    ? !selectedTextProviderReady
+      ? selectedTextProviderIssue
+      : !hasPromptSource
+        ? '请先填写生成描述，或连接文本节点提供提示词'
+        : config.mode === 'agent' ? '运行 Agent' : '生成文本'
     : generationDisabledReason(node, selectedProvider, config, inputSummary);
   const canGenerate = Boolean(
     isGenerator &&
@@ -2216,27 +2390,21 @@ function CanvasNodeCard({
             selectedProvider?.apiKey.trim() &&
             (config.model.trim() || selectedProvider.model.trim())
           : (config.mode === 'text' || config.mode === 'agent') &&
-            selectedTextProvider?.baseUrl.trim() &&
-            selectedTextProvider?.apiKey.trim() &&
-            (config.model.trim() || selectedTextProvider.model.trim())
+            selectedTextProviderReady
       ) &&
       hasPromptSource &&
       !isNodeRunning(node.status),
   );
   const canInlineGenerate = Boolean(
     isInlineTextNode &&
-      selectedTextProvider?.baseUrl.trim() &&
-      selectedTextProvider?.apiKey.trim() &&
-      (selectedTextModel.trim() || selectedTextProvider.model.trim()) &&
+      selectedTextProviderReady &&
       node.prompt?.trim() &&
       !inlineTextLoading &&
       !isNodeRunning(node.status),
   );
   const canRunAgent = Boolean(
     isAgent &&
-      selectedTextProvider?.baseUrl.trim() &&
-      selectedTextProvider?.apiKey.trim() &&
-      (selectedTextModel.trim() || selectedTextProvider.model.trim()) &&
+      selectedTextProviderReady &&
       node.prompt?.trim() &&
       !isNodeRunning(node.status),
   );
@@ -2244,12 +2412,12 @@ function CanvasNodeCard({
   const agentReadinessItems: AgentReadinessItem[] = [
     {
       label: '文本模型',
-      status: selectedTextProvider?.baseUrl.trim() && selectedTextProvider?.apiKey.trim() && (selectedTextModel.trim() || selectedTextProvider.model.trim())
+      status: selectedTextProviderReady
         ? 'ready'
         : 'blocked',
-      detail: selectedTextProvider?.baseUrl.trim() && selectedTextProvider?.apiKey.trim()
-        ? `${selectedTextProvider.profileName} / ${selectedTextModel || selectedTextProvider.model || '未选择模型'}`
-        : '请先在 API 设置中填写 Base URL 和 API Key。',
+      detail: selectedTextProviderReady
+        ? `${selectedTextProvider?.profileName ?? selectedTextOption?.label ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'}`
+        : selectedTextProviderIssue,
     },
     {
       label: 'Agent 任务',
@@ -2282,6 +2450,7 @@ function CanvasNodeCard({
     `free-node--${node.type}`,
     selected ? 'is-selected' : '',
     selected ? 'selected' : '',
+    isDragging ? 'is-dragging-node' : '',
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
@@ -2313,15 +2482,23 @@ function CanvasNodeCard({
     onPatch(node.id, nextPatch);
   }
 
-  function selectTextModel(model: string) {
-    const option = textModelOptions.find((item) => item.model === model);
-    const provider = option
-      ? textProviders.find((item) => item.providerType === option.providerType)
-      : selectedTextProvider;
+  function selectTextModel(option: TextModelOption) {
+    const provider = textProviderForOption(textProviders, option);
+    if (!provider || !isTextProviderConnected(provider)) {
+      pushToast({
+        tone: 'error',
+        title: 'API 未连接',
+        detail: textProviderUnavailableMessage(option, provider),
+      });
+      setTextModelMenuOpen(false);
+      return;
+    }
+
+    const model = provider.model.trim() || option.model;
     if (config) {
-      patchConfig({ mode: config.mode === 'agent' ? 'agent' : 'text', providerId: provider?.id ?? textConfig.providerId, model });
+      patchConfig({ mode: config.mode === 'agent' ? 'agent' : 'text', providerId: provider.id, model });
     } else {
-      onPatch(node.id, { generationConfig: createTextGenerationConfig(provider?.id ?? textConfig.providerId, model) });
+      onPatch(node.id, { generationConfig: createTextGenerationConfig(provider.id, model) });
     }
     setTextModelMenuOpen(false);
   }
@@ -2521,7 +2698,7 @@ function CanvasNodeCard({
         <Trash2 size={15} />
       </button>
       {node.type === 'text' || node.type === 'image' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
-      {isImagePreview && selected ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
+      {isImagePreview && selected && !isDragging ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
 
       <div className="free-node-title">
         <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
@@ -2554,20 +2731,24 @@ function CanvasNodeCard({
         ) : null}
       </div>
 
-      <div className="node-media-shell" style={mediaShellStyle}>
-        <NodePreviewStage
-          node={node}
-          meta={meta}
-          isResult={isResult}
-          isGenerator={isGenerator}
-          onOpenImagePreview={onOpenImagePreview}
-          onDownloadImage={onDownloadImage}
-          onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
-        />
+      <div className={`node-media-shell ${isPromptOptimizer ? 'node-media-shell--prompt-optimizer' : ''}`} style={mediaShellStyle}>
+        {isPromptOptimizer ? (
+          <PromptOptimizerNodePanel node={node} selected={selected} onPatch={onPatch} />
+        ) : (
+          <NodePreviewStage
+            node={node}
+            meta={meta}
+            isResult={isResult}
+            isGenerator={isGenerator}
+            onOpenImagePreview={onOpenImagePreview}
+            onDownloadImage={onDownloadImage}
+            onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
+          />
+        )}
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} />
       </div>
 
-      {selected && !isImagePreview ? (
+      {selected && !isImagePreview && !isPromptOptimizer ? (
         <>
           <NodeControlDock>
             {isResult ? (
@@ -2601,17 +2782,23 @@ function CanvasNodeCard({
                   onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
                 />
                 <div className="generator-toolbar">
-                  <label>
+                  <label className="generator-select-shell generator-select-shell--mode" title={generationModeLabels[config.mode]}>
                     <ImageIcon size={14} />
+                    <span className="generator-select-value">{generationModeLabels[config.mode]}</span>
+                    <span className="generator-select-chevron" aria-hidden="true">
+                      <ChevronDown size={14} />
+                    </span>
                     <select
                       value={config.mode}
+                      aria-label="生成模式"
                       onPointerDown={stopNodeInput}
                       onChange={(event) => {
                         const mode = event.target.value as typeof config.mode;
                         if (mode === 'text' || mode === 'agent') {
-                          const option = textModelOptions[2];
-                          const provider = textProviders.find((item) => item.providerType === option.providerType) ?? textProviders[0];
-                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: option.model });
+                          const option = textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ??
+                            defaultTextModelOption();
+                          const provider = textProviderForOption(textProviders, option);
+                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model.trim() || option.model });
                           return;
                         }
                         if (mode === 'image') {
@@ -2632,6 +2819,8 @@ function CanvasNodeCard({
                   {config.mode === 'text' || config.mode === 'agent' ? (
                     <TextModelPicker
                       selectedModel={selectedTextModel}
+                      selectedProviderType={selectedTextProvider?.providerType}
+                      providers={textProviders}
                       open={textModelMenuOpen}
                       onOpenChange={setTextModelMenuOpen}
                       onSelect={selectTextModel}
@@ -2651,6 +2840,9 @@ function CanvasNodeCard({
                       <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedAspectRatio}`}>
                         <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
                         <span className="generator-select-value">{selectedAspectRatio}</span>
+                        <span className="generator-select-chevron" aria-hidden="true">
+                          <ChevronDown size={14} />
+                        </span>
                         <select value={config.aspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchImageAspectRatio(event.target.value as CanvasGenerationConfig['aspectRatio'])}>
                           {aspectRatios.map((ratio) => (
                             <option key={ratio} value={ratio}>{ratio}</option>
@@ -2661,6 +2853,9 @@ function CanvasNodeCard({
                         <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
                           <RulerDimensionLine size={14} />
                           <span className="generator-select-value">{selectedImageSize}</span>
+                          <span className="generator-select-chevron" aria-hidden="true">
+                            <ChevronDown size={14} />
+                          </span>
                           <select
                             value={selectedImageSize}
                             aria-label="图片分辨率"
@@ -2676,6 +2871,9 @@ function CanvasNodeCard({
                       <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张`}>
                         <Images size={14} />
                         <span className="generator-select-value">x{config.count}</span>
+                        <span className="generator-select-chevron" aria-hidden="true">
+                          <ChevronDown size={14} />
+                        </span>
                         <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
                           {[1, 2, 3, 4].map((count) => (
                             <option key={count} value={count}>x{count}</option>
@@ -2709,7 +2907,9 @@ function CanvasNodeCard({
 
             {!isResult && !isGenerator ? (
               <>
-                <NodeModeChips mode={node.type === 'agent' ? 'agent' : undefined} nodeType={node.type} />
+                {isInlineTextNode ? null : (
+                  <NodeModeChips mode={node.type === 'agent' ? 'agent' : undefined} nodeType={node.type} />
+                )}
                 <textarea
                   ref={textAreaRef}
                   className="node-prompt-field"
@@ -2765,6 +2965,8 @@ function CanvasNodeCard({
                       </span>
                       <TextModelPicker
                         selectedModel={selectedTextModel}
+                        selectedProviderType={selectedTextProvider?.providerType}
+                        providers={textProviders}
                         open={textModelMenuOpen}
                         onOpenChange={setTextModelMenuOpen}
                         onSelect={selectTextModel}
@@ -2792,6 +2994,8 @@ function CanvasNodeCard({
                     </span>
                     <TextModelPicker
                       selectedModel={selectedTextModel}
+                      selectedProviderType={selectedTextProvider?.providerType}
+                      providers={textProviders}
                       open={textModelMenuOpen}
                       onOpenChange={setTextModelMenuOpen}
                       onSelect={selectTextModel}
@@ -2834,6 +3038,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.knowledgeRecordCount === next.knowledgeRecordCount &&
     sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
     previous.selected === next.selected &&
+    previous.isDragging === next.isDragging &&
     previous.onPointerDown === next.onPointerDown &&
     previous.onSelect === next.onSelect &&
     previous.onDelete === next.onDelete &&

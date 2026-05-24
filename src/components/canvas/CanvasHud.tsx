@@ -11,20 +11,21 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { CanvasEdgeData, CanvasNodeData, CanvasNodeType, CanvasPrefs } from '../../types';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
+import { timeCanvasPerf } from '../../utils/canvasPerf';
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
-const minimapNodeDimension = 'var(--canvas-minimap-node-size, 12px)';
 
-interface MinimapBounds {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+export interface CanvasMinimapNodeItem {
+  id: string;
+  left: string;
+  top: string;
+  width: string;
+  height: string;
 }
 
 interface CanvasHudProps {
@@ -35,7 +36,7 @@ interface CanvasHudProps {
   selectedNodes: CanvasNodeData[];
   selectedNodeIds: string[];
   selectedEdgeId?: string;
-  minimapBounds: MinimapBounds;
+  minimapNodes: CanvasMinimapNodeItem[];
   minimapViewportStyle: CSSProperties;
   getNodeTypeLabel: (type: CanvasNodeType) => string;
   onZoomOut: () => void;
@@ -45,18 +46,6 @@ interface CanvasHudProps {
   onUpdateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   onDeleteSelected: () => void;
   onAlignSelectedNodes: (mode: AlignMode) => void;
-}
-
-function minimapNodeStyle(node: CanvasNodeData, bounds: MinimapBounds): CSSProperties {
-  const centerX = node.position.x + node.size.width / 2;
-  const centerY = node.position.y + node.size.height / 2;
-
-  return {
-    left: `${((centerX - bounds.left) / bounds.width) * 100}%`,
-    top: `${((centerY - bounds.top) / bounds.height) * 100}%`,
-    width: minimapNodeDimension,
-    height: minimapNodeDimension,
-  };
 }
 
 function AlignmentButton({
@@ -92,7 +81,7 @@ export function CanvasHud({
   selectedNodes,
   selectedNodeIds,
   selectedEdgeId,
-  minimapBounds,
+  minimapNodes,
   minimapViewportStyle,
   getNodeTypeLabel,
   onZoomOut,
@@ -105,6 +94,10 @@ export function CanvasHud({
 }: CanvasHudProps) {
   const showSelectedNodeMini = selectedNodes.length > 1;
   const [hintExpanded, setHintExpanded] = useState(false);
+  const selectedNodeIdSet = useMemo(
+    () => timeCanvasPerf('CanvasHud.selectedNodeSet', () => new Set(selectedNodeIds)),
+    [selectedNodeIds],
+  );
 
   useEffect(() => {
     if (!hintExpanded) {
@@ -175,11 +168,16 @@ export function CanvasHud({
             <span>Minimap</span>
           </div>
           <div className="canvas-minimap-stage">
-            {nodes.map((node) => (
+            {minimapNodes.map((node) => (
               <span
                 key={node.id}
-                className={`canvas-minimap-node ${selectedNodeIds.includes(node.id) ? 'is-selected' : ''}`}
-                style={minimapNodeStyle(node, minimapBounds)}
+                className={`canvas-minimap-node ${selectedNodeIdSet.has(node.id) ? 'is-selected' : ''}`}
+                style={{
+                  left: node.left,
+                  top: node.top,
+                  width: node.width,
+                  height: node.height,
+                }}
               />
             ))}
             <span className="canvas-minimap-viewport" style={minimapViewportStyle} />

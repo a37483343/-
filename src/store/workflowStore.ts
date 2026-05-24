@@ -19,6 +19,11 @@ import type {
   WorkflowNodeType,
 } from '../types';
 import { inferEdgePorts } from '../canvas/nodeRegistry';
+import {
+  DEFAULT_PROMPT_OPTIMIZATION_TYPE,
+  normalizePromptOptimizationHistory,
+  normalizePromptOptimizationType,
+} from '../canvas/promptOptimizer';
 import { readStorage, writeStorage } from '../utils/storage';
 import {
   LEGACY_WORKFLOW_KEY,
@@ -26,6 +31,7 @@ import {
   readCurrentProjectId,
   touchProjectUpdatedAt,
 } from '../utils/projectStorage';
+import { timeCanvasPerf } from '../utils/canvasPerf';
 
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
 const PERSIST_DEBOUNCE_MS = 420;
@@ -266,7 +272,7 @@ function createDefaultTextGenerationConfig(providerId = 'openai-main'): CanvasGe
   return {
     mode: 'text',
     providerId,
-    model: 'gpt-5.2',
+    model: 'gpt-5.5',
     aspectRatio: '16:9',
     imageSize: '2K',
     count: 1,
@@ -312,6 +318,11 @@ function nodeDefaults(type: CanvasNodeType) {
       size: { width: 560, height: 315 },
       prompt: '\u5728\u8fd9\u91cc\u8f93\u5165 Prompt...',
       generationConfig: createDefaultTextGenerationConfig(),
+    },
+    'prompt-optimizer': {
+      title: 'Prompt Optimizer \u63d0\u793a\u8bcd\u4f18\u5316',
+      size: { width: 520, height: 220 },
+      prompt: '',
     },
     'model-call': {
       title: '\u6a21\u578b\u8c03\u7528\u8282\u70b9',
@@ -464,7 +475,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
           ? normalizeImageModel(node.generationConfig.model)
           : node.generationConfig.model,
         imageSize: node.generationConfig.imageSize ?? '2K',
-        ...(!defaultImageProviderIds.has(node.generationConfig.providerId)
+        ...(node.generationConfig.mode === 'image' && !defaultImageProviderIds.has(node.generationConfig.providerId)
           ? {
             providerId: defaultImageProvider.id,
             model: defaultImageProvider.model,
@@ -480,6 +491,12 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       title: node.title || nodeDefaults(type).title,
       size: node.size ?? nodeDefaults(type).size,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
+      promptOptimizationType: type === 'prompt-optimizer'
+        ? normalizePromptOptimizationType(node.promptOptimizationType ?? DEFAULT_PROMPT_OPTIMIZATION_TYPE)
+        : node.promptOptimizationType,
+      promptOptimizationHistory: type === 'prompt-optimizer'
+        ? normalizePromptOptimizationHistory(node.promptOptimizationHistory)
+        : node.promptOptimizationHistory,
       status: normalizeCanvasNodeStatus(node.status),
     };
   });
@@ -1072,7 +1089,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     });
   },
   selectCanvasNode: (id, mode = 'replace') => {
-    set((state) => {
+    timeCanvasPerf('workflowStore.selectCanvasNode', () => set((state) => {
       let selectedCanvasNodeIds: string[];
       if (!id) {
         selectedCanvasNodeIds = [];
@@ -1103,10 +1120,10 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasEdgeId: undefined,
       };
       return next;
-    });
+    }));
   },
   selectCanvasNodes: (ids) => {
-    set((state) => {
+    timeCanvasPerf('workflowStore.selectCanvasNodes', () => set((state) => {
       const validIds = ids.filter((id) => state.canvasNodes.some((node) => node.id === id));
       if (
         sameStringList(validIds, state.selectedCanvasNodeIds) &&
@@ -1123,7 +1140,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         selectedCanvasEdgeId: undefined,
       };
       return next;
-    });
+    }));
   },
   addCanvasEdge: (edge, options) => {
     const id = createWorkflowId('edge');

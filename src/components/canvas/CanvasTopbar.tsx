@@ -2,21 +2,18 @@ import {
   BellRing,
   BookOpen,
   Eraser,
-  Image as ImageIcon,
-  Images,
   Layers3,
-  Link2,
   Map as MapIcon,
   MessageSquare,
   Moon,
   Play,
-  Send,
   Settings2,
   Square,
   SunMedium,
   TerminalSquare,
   Trash2,
   Upload,
+  WandSparkles,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { GlassButton } from '../ui/GlassButton';
@@ -34,9 +31,7 @@ interface CanvasTopbarProps {
   themeMode: CanvasThemeMode;
   onAddApi: () => void;
   onAddPrompt: () => void;
-  onAddModelCall: () => void;
-  onAddImagePreview: () => void;
-  onAddResult: () => void;
+  onAddPromptOptimizer: () => void;
   onRun: () => void;
   onStop: () => void;
   onImport: () => void;
@@ -78,9 +73,7 @@ export function CanvasTopbar({
   themeMode,
   onAddApi,
   onAddPrompt,
-  onAddModelCall,
-  onAddImagePreview,
-  onAddResult,
+  onAddPromptOptimizer,
   onRun,
   onStop,
   onImport,
@@ -99,15 +92,8 @@ export function CanvasTopbar({
       <div className="canvas-brand" title="AI 节点画布">
         <Layers3 size={18} />
         <strong>AI 节点画布</strong>
-        <span className="canvas-brand-stats">
-          <span>
-            <Layers3 size={11} />
-            {nodeCount} 个节点
-          </span>
-          <span>
-            <Link2 size={11} />
-            {edgeCount} 条连线
-          </span>
+        <span className="canvas-brand-stats" aria-label={`${nodeCount} 个节点，${edgeCount} 条连线`}>
+          <span>{nodeCount} 节点 · {edgeCount} 连线</span>
         </span>
       </div>
 
@@ -119,14 +105,8 @@ export function CanvasTopbar({
           <CanvasToolButton className="canvas-tool-button--prompt" label="Prompt" title="添加 Prompt 节点" onClick={onAddPrompt}>
             <MessageSquare size={15} />
           </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--model" label="模型" title="添加模型调用节点" onClick={onAddModelCall}>
-            <Send size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--image" label="图片" title="添加图片预览节点" onClick={onAddImagePreview}>
-            <ImageIcon size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--result" label="结果" title="添加结果节点" onClick={onAddResult}>
-            <Images size={15} />
+          <CanvasToolButton className="canvas-tool-button--optimizer" label="优化" title="添加提示词优化节点" onClick={onAddPromptOptimizer}>
+            <WandSparkles size={15} />
           </CanvasToolButton>
         </div>
 

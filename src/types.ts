@@ -11,6 +11,7 @@ export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
 
 export type CanvasNodeType =
   | 'prompt'
+  | 'prompt-optimizer'
   | 'model-call'
   | 'result'
   | 'text-organize'
@@ -122,6 +123,25 @@ export interface CanvasGenerationHistoryItem {
   error?: string;
 }
 
+export type PromptOptimizationType =
+  | 'user-prompt'
+  | 'system-prompt'
+  | 'image-prompt'
+  | 'agent-instruction'
+  | 'code-task';
+
+export interface PromptOptimizationHistoryItem {
+  id: string;
+  type: PromptOptimizationType;
+  source: string;
+  optimized: string;
+  optimizer?: 'local' | 'llm';
+  providerId?: string;
+  providerLabel?: string;
+  model?: string;
+  createdAt: string;
+}
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -131,6 +151,8 @@ export interface CanvasNodeData {
   assetId?: string;
   prompt?: string;
   textOutput?: string;
+  promptOptimizationType?: PromptOptimizationType;
+  promptOptimizationHistory?: PromptOptimizationHistoryItem[];
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   generationConfig?: CanvasGenerationConfig;
   outputAssetIds?: string[];

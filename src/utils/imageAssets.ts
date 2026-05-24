@@ -10,10 +10,31 @@ export interface ImageAssetRecord {
   createdAt: string;
   width?: number;
   height?: number;
+  previewDataUrl?: string;
+  previewWidth?: number;
+  previewHeight?: number;
+  previewGeneratedAt?: string;
+}
+
+export const IMAGE_ASSET_PREVIEW_MAX_EDGE = 720;
+
+function runWhenBrowserIdle(callback: () => void) {
+  const idleWindow = typeof window !== 'undefined'
+    ? (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number })
+    : undefined;
+  if (idleWindow?.requestIdleCallback) {
+    idleWindow.requestIdleCallback(callback, { timeout: 900 });
+    return;
+  }
+  globalThis.setTimeout(callback, 0);
 }
 
 export function readImageDimensions(dataUrl: string): Promise<Pick<ImageAssetRecord, 'width' | 'height'>> {
   return new Promise((resolve) => {
+    if (typeof Image === 'undefined') {
+      resolve({});
+      return;
+    }
     const image = new Image();
     image.onload = () => resolve({
       width: image.naturalWidth || image.width,
@@ -32,6 +53,80 @@ export async function withImageDimensions(asset: ImageAssetRecord): Promise<Imag
   return {
     ...asset,
     ...(await readImageDimensions(asset.dataUrl)),
+  };
+}
+
+export function createImagePreviewDataUrl(dataUrl: string, maxEdge = IMAGE_ASSET_PREVIEW_MAX_EDGE): Promise<{
+  dataUrl: string;
+  width?: number;
+  height?: number;
+}> {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') {
+      resolve({ dataUrl });
+      return;
+    }
+
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      const imageMaxEdge = Math.max(width, height);
+      if (!width || !height || imageMaxEdge <= maxEdge) {
+        resolve({ dataUrl, width, height });
+        return;
+      }
+
+      runWhenBrowserIdle(() => {
+        const scale = maxEdge / imageMaxEdge;
+        const previewWidth = Math.max(1, Math.round(width * scale));
+        const previewHeight = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = previewWidth;
+        canvas.height = previewHeight;
+        const context = canvas.getContext('2d', { alpha: true });
+        if (!context) {
+          resolve({ dataUrl, width, height });
+          return;
+        }
+
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'medium';
+        context.drawImage(image, 0, 0, previewWidth, previewHeight);
+        try {
+          resolve({
+            dataUrl: canvas.toDataURL('image/webp', 0.82),
+            width: previewWidth,
+            height: previewHeight,
+          });
+        } catch {
+          resolve({ dataUrl, width, height });
+        }
+      });
+    };
+    image.onerror = () => resolve({ dataUrl });
+    image.src = dataUrl;
+  });
+}
+
+export async function ensureImageAssetPreview(asset: ImageAssetRecord): Promise<ImageAssetRecord> {
+  if (asset.previewDataUrl && asset.previewWidth && asset.previewHeight) {
+    return asset;
+  }
+
+  const dimensions = asset.width && asset.height
+    ? { width: asset.width, height: asset.height }
+    : await readImageDimensions(asset.dataUrl);
+  const preview = await createImagePreviewDataUrl(asset.dataUrl);
+
+  return {
+    ...asset,
+    ...dimensions,
+    previewDataUrl: preview.dataUrl,
+    previewWidth: preview.width ?? dimensions.width,
+    previewHeight: preview.height ?? dimensions.height,
+    previewGeneratedAt: new Date().toISOString(),
   };
 }
 

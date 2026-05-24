@@ -1299,12 +1299,49 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   z-index: 30 !important;
 }
 
+.workflow-canvas .canvas-node.generator-node .generator-toolbar .generator-select-shell--custom.is-open {
+  z-index: 120 !important;
+}
+
 .workflow-canvas .canvas-node.generator-node .generator-model-trigger {
   border-radius: var(--canvas-radius-inner) !important;
 }
 
+.workflow-canvas .canvas-node.generator-node .generator-select-shell {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-select-value {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-select-chevron {
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  color: var(--miro-muted) !important;
+  opacity: 0.95 !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-select-chevron svg {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-select-shell:hover .generator-select-chevron {
+  color: var(--miro-ink) !important;
+}
+
 .workflow-canvas .canvas-node.generator-node .generator-model-menu {
   top: calc(100% + 6px) !important;
+  z-index: 140 !important;
+  max-width: min(360px, calc(100vw - 32px)) !important;
   overflow: hidden !important;
   border-radius: var(--canvas-radius-inner) !important;
   padding: 4px !important;
@@ -1328,6 +1365,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   width: 44px !important;
   height: 44px !important;
   margin: 0 !important;
+  z-index: 2 !important;
 }
 
 /* Light mode: keep API embedding status surfaces consistent with the surrounding card. */
@@ -1366,6 +1404,36 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   clip-path: inset(0 round var(--canvas-radius-node));
 }
 
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node,
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node.free-node--image {
+  transition: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node.is-selected,
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node.selected {
+  box-shadow: 0 0 0 2px var(--miro-blue-soft) !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node::before,
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node::after {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node .node-media-shell,
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node .node-preview-stage,
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node .result-image-preview {
+  transition: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node .image-preview-future-toolbar {
+  display: none !important;
+}
+
 /* Topbar scanability: semantic icon chips make dense actions easier to find. */
 .workflow-canvas .canvas-brand .canvas-brand-stats {
   display: inline-flex !important;
@@ -1385,6 +1453,9 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   grid-column: auto !important;
   grid-row: auto !important;
   min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   color: var(--miro-muted) !important;
   font-size: 11px !important;
   line-height: 1.18 !important;
@@ -1573,6 +1644,77 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   }
 }
 
+/* Topbar no-overlap guard: action buttons must never paint over the brand title. */
+.workflow-canvas .canvas-topbar,
+.workflow-canvas .floating-glass-toolbar.canvas-topbar.canvas-topbar--miro {
+  grid-template-columns: minmax(232px, 252px) minmax(0, 1fr) !important;
+  column-gap: 14px !important;
+}
+
+.workflow-canvas .canvas-topbar .canvas-brand {
+  position: relative !important;
+  z-index: 2 !important;
+  width: auto !important;
+  max-width: 252px !important;
+  padding-right: 0 !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-brand strong {
+  max-width: 100% !important;
+  font-size: 14px !important;
+  line-height: 1.22 !important;
+  font-weight: 780 !important;
+  text-shadow: none !important;
+}
+
+.workflow-canvas .canvas-brand .canvas-brand-stats,
+.workflow-canvas .canvas-brand .canvas-brand-stats > span {
+  max-width: 100% !important;
+}
+
+.workflow-canvas .canvas-topbar-actions {
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+  min-width: 0 !important;
+  isolation: isolate !important;
+}
+
+.workflow-canvas .canvas-topbar-group {
+  flex: 0 0 auto !important;
+}
+
+@media (max-width: 1360px) {
+  .workflow-canvas .canvas-topbar,
+  .workflow-canvas .floating-glass-toolbar.canvas-topbar.canvas-topbar--miro {
+    grid-template-columns: minmax(172px, 188px) minmax(0, 1fr) !important;
+    column-gap: 8px !important;
+  }
+
+  .workflow-canvas .canvas-topbar .canvas-brand {
+    max-width: 188px !important;
+  }
+
+  .workflow-canvas .canvas-brand strong {
+    font-size: 13px !important;
+  }
+
+  .workflow-canvas .canvas-brand .canvas-brand-stats {
+    display: none !important;
+  }
+
+  .workflow-canvas .canvas-topbar-actions .canvas-action-label {
+    display: none !important;
+  }
+
+  .workflow-canvas .canvas-tool-button {
+    width: 34px !important;
+    min-width: 34px !important;
+    padding: 0 7px !important;
+    justify-content: center !important;
+  }
+}
+
 /* Canvas radius scale enforcement. */
 .workflow-canvas .canvas-topbar,
 .workflow-canvas .floating-glass-toolbar.canvas-topbar.canvas-topbar--miro,
@@ -1638,4 +1780,757 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
 
 .workflow-canvas .system-announcement-close {
   border-radius: var(--canvas-radius-pill) !important;
+}
+
+.workflow-canvas .canvas-cleanup-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 260;
+  display: grid;
+  place-items: center;
+  padding: clamp(18px, 4vw, 42px);
+  background:
+    radial-gradient(circle at 47% 39%, rgba(88, 183, 122, 0.16), transparent 30rem),
+    rgba(0, 0, 0, 0.68) !important;
+  backdrop-filter: blur(9px) saturate(112%);
+  -webkit-backdrop-filter: blur(9px) saturate(112%);
+  cursor: default;
+  touch-action: auto;
+}
+
+.workflow-canvas .canvas-cleanup-dialog {
+  width: min(520px, calc(100vw - 36px));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--canvas-radius-panel) !important;
+  padding: 30px 28px 28px;
+  color: rgba(246, 255, 249, 0.94);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018)),
+    rgba(31, 34, 32, 0.96);
+  box-shadow:
+    0 34px 110px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.workflow-canvas .canvas-cleanup-dialog h2 {
+  margin: 0 0 22px;
+  color: rgba(250, 255, 252, 0.98);
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+.workflow-canvas .canvas-cleanup-dialog p {
+  margin: 0 0 10px;
+  color: rgba(250, 255, 252, 0.92);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.45;
+}
+
+.workflow-canvas .canvas-cleanup-dialog small {
+  display: block;
+  max-width: 440px;
+  color: rgba(231, 245, 236, 0.64);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.workflow-canvas .canvas-cleanup-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 30px;
+}
+
+.workflow-canvas .canvas-cleanup-dialog-actions .glass-button {
+  min-width: 106px !important;
+  min-height: 38px !important;
+  border-radius: var(--canvas-radius-control) !important;
+  color: rgba(246, 255, 249, 0.82) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+.workflow-canvas .canvas-cleanup-dialog-actions .glass-button:hover {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: rgba(250, 255, 252, 0.96) !important;
+  background: rgba(255, 255, 255, 0.085) !important;
+}
+
+.workflow-canvas .canvas-cleanup-dialog-actions .glass-button--primary {
+  border-color: rgba(130, 246, 165, 0.78) !important;
+  color: #082313 !important;
+  background: linear-gradient(180deg, #93ffb3, #69e990) !important;
+  box-shadow: 0 14px 30px rgba(73, 235, 128, 0.2) !important;
+}
+
+.workflow-canvas .canvas-cleanup-dialog-actions .glass-button--primary:hover {
+  border-color: rgba(154, 255, 196, 0.92) !important;
+  color: #061d10 !important;
+  background: linear-gradient(180deg, #a4ffc0, #76ef9c) !important;
+}
+
+/* Prompt Optimizer node */
+.workflow-canvas .free-node--prompt-optimizer,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer {
+  padding: 14px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 48px),
+    color-mix(in srgb, var(--miro-node-prompt) 72%, var(--miro-node-text) 28%) !important;
+}
+
+.workflow-canvas .node-media-shell--prompt-optimizer {
+  width: 100% !important;
+}
+
+.workflow-canvas .prompt-optimizer-panel {
+  display: grid !important;
+  gap: 10px !important;
+  width: 100% !important;
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas .prompt-optimizer-compact-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+}
+
+.workflow-canvas .prompt-optimizer-input {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 92px !important;
+  max-height: 150px !important;
+  resize: vertical !important;
+  padding: 10px 11px !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+.workflow-canvas .prompt-optimizer-run,
+.workflow-canvas .prompt-optimizer-type-row button,
+.workflow-canvas .prompt-optimizer-send-row button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 1px solid var(--miro-primary) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  background: var(--miro-primary) !important;
+  color: var(--miro-board-2) !important;
+  font-weight: 750 !important;
+  letter-spacing: 0 !important;
+  cursor: pointer !important;
+}
+
+.workflow-canvas.theme-dark .prompt-optimizer-run,
+.workflow-canvas.theme-dark .prompt-optimizer-type-row button,
+.workflow-canvas.theme-dark .prompt-optimizer-send-row button {
+  color: #141618 !important;
+}
+
+.workflow-canvas .prompt-optimizer-run {
+  width: 72px !important;
+  min-width: 72px !important;
+}
+
+.workflow-canvas .prompt-optimizer-compact-preview {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+}
+
+.workflow-canvas .prompt-optimizer-compact-preview span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .prompt-optimizer-type-row,
+.workflow-canvas .prompt-optimizer-send-row,
+.workflow-canvas .prompt-optimizer-history header {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .prompt-optimizer-type-row label,
+.workflow-canvas .prompt-optimizer-send-row,
+.workflow-canvas .prompt-optimizer-history {
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-inner) !important;
+  background: rgba(255, 255, 255, 0.46) !important;
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas.theme-dark .prompt-optimizer-type-row label,
+.workflow-canvas.theme-dark .prompt-optimizer-send-row,
+.workflow-canvas.theme-dark .prompt-optimizer-history {
+  background: rgba(20, 23, 25, 0.52) !important;
+}
+
+.workflow-canvas .prompt-optimizer-type-row label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  min-width: 220px !important;
+  height: 34px !important;
+  padding: 0 9px !important;
+}
+
+.workflow-canvas .prompt-optimizer-type-row select {
+  min-width: 0 !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.workflow-canvas .prompt-optimizer-type-row button {
+  min-height: 34px !important;
+  padding: 0 10px !important;
+}
+
+.workflow-canvas .prompt-optimizer-compare {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+.workflow-canvas .prompt-optimizer-compare section {
+  min-width: 0 !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-inner) !important;
+  background: var(--miro-surface-strong) !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .prompt-optimizer-compare header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  border-bottom: 1px solid var(--miro-border) !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+}
+
+.workflow-canvas .prompt-optimizer-compare pre {
+  box-sizing: border-box !important;
+  min-height: 140px !important;
+  max-height: 220px !important;
+  margin: 0 !important;
+  padding: 10px !important;
+  overflow: auto !important;
+  color: var(--miro-ink) !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  line-height: 1.52 !important;
+}
+
+.workflow-canvas .prompt-optimizer-send-row {
+  padding: 8px !important;
+}
+
+.workflow-canvas .prompt-optimizer-send-row span,
+.workflow-canvas .prompt-optimizer-history header span {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+}
+
+.workflow-canvas .prompt-optimizer-send-row button {
+  min-height: 28px !important;
+  padding: 0 8px !important;
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+.workflow-canvas .prompt-optimizer-history {
+  padding: 9px !important;
+}
+
+.workflow-canvas .prompt-optimizer-history header {
+  justify-content: space-between !important;
+  margin-bottom: 8px !important;
+}
+
+.workflow-canvas .prompt-optimizer-history small,
+.workflow-canvas .prompt-optimizer-history p {
+  margin: 0 !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+}
+
+.workflow-canvas .prompt-optimizer-history-list {
+  display: grid !important;
+  gap: 6px !important;
+  max-height: 132px !important;
+  overflow: auto !important;
+}
+
+.workflow-canvas .prompt-optimizer-history-list button {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto auto !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 7px 8px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-ink) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+.workflow-canvas .prompt-optimizer-history-list button:hover {
+  border-color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+}
+
+.workflow-canvas .prompt-optimizer-history-list button span {
+  padding: 2px 6px !important;
+  border-radius: var(--canvas-radius-pill) !important;
+  background: var(--miro-blue-soft) !important;
+  color: var(--miro-blue) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+.workflow-canvas .prompt-optimizer-history-list button strong {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 12px !important;
+}
+
+@media (max-width: 720px) {
+  .workflow-canvas .prompt-optimizer-compare {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Prompt Optimizer visual refinement: keep it as a canvas tool card, not a large prompt note. */
+.workflow-canvas .canvas-node.free-node--prompt-optimizer,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer:hover,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.is-selected,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.selected {
+  box-sizing: border-box !important;
+  min-height: 0 !important;
+  padding: 12px !important;
+  border-color: var(--miro-border) !important;
+  border-radius: var(--canvas-radius-node) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 64px),
+    var(--miro-surface) !important;
+  box-shadow: var(--miro-shadow) !important;
+}
+
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer,
+html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node--prompt-optimizer {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 64px),
+    rgba(22, 25, 27, 0.9) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer:not(.is-selected):not(.selected),
+.workflow-canvas .canvas-node.free-node--prompt-optimizer:not(.is-selected):not(.selected):hover {
+  width: 480px !important;
+  padding: 10px !important;
+  border-color: var(--miro-border) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 52px),
+    var(--miro-surface) !important;
+  box-shadow: 0 10px 28px rgba(31, 39, 50, 0.12) !important;
+}
+
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer:not(.is-selected):not(.selected),
+html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node--prompt-optimizer:not(.is-selected):not(.selected) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 52px),
+    rgba(21, 24, 26, 0.92) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.is-selected,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.selected {
+  width: 640px !important;
+  padding: 12px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.is-selected .node-delete-button,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.selected .node-delete-button {
+  top: -12px !important;
+  right: -12px !important;
+  border: 1px solid var(--miro-border-strong) !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-muted) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .node-media-shell--prompt-optimizer {
+  display: block !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--canvas-radius-inner) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-panel {
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-compact-row {
+  grid-template-columns: minmax(0, 1fr) 58px !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.is-selected .prompt-optimizer-compact-row,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.selected .prompt-optimizer-compact-row {
+  grid-template-columns: minmax(0, 1fr) 70px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-input {
+  min-height: 84px !important;
+  max-height: 112px !important;
+  border-color: var(--miro-border) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  color: var(--miro-ink) !important;
+  resize: none !important;
+}
+
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-input,
+html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-input {
+  background: rgba(7, 10, 12, 0.42) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-run {
+  width: 58px !important;
+  min-width: 58px !important;
+  min-height: 84px !important;
+  flex-direction: column !important;
+  border-color: var(--miro-border-strong) !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-ink) !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-run:hover {
+  border-color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+  color: var(--miro-blue) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.is-selected .prompt-optimizer-run,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer.selected .prompt-optimizer-run {
+  width: 70px !important;
+  min-width: 70px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-compact-preview {
+  min-height: 22px !important;
+  padding: 0 2px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row label,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row button,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-send-row,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-history,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-compare section {
+  border-color: var(--miro-border) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row label,
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row button,
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-send-row,
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-history,
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-compare section {
+  background: rgba(7, 10, 12, 0.28) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row label {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-type-row button {
+  min-height: 34px !important;
+  border-color: var(--miro-border-strong) !important;
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-compare {
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-compare pre {
+  min-height: 112px !important;
+  max-height: 160px !important;
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-send-row {
+  padding: 7px 8px !important;
+  gap: 6px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-send-row button {
+  min-height: 26px !important;
+  border-color: var(--miro-border) !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-muted) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-history {
+  padding: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-history-list {
+  max-height: 96px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-history-list button small {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-model-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-model-row label,
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-action-row {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  min-height: 34px !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-inner) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-model-row label,
+.workflow-canvas.theme-dark .canvas-node.free-node--prompt-optimizer .prompt-optimizer-action-row {
+  background: rgba(7, 10, 12, 0.28) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-model-row select {
+  min-width: 0 !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-action-row {
+  justify-content: space-between !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-action-row button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  min-height: 26px !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--miro-border-strong) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-ink) !important;
+  cursor: pointer !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-action-row span {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-action-row button:hover {
+  border-color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+  color: var(--miro-blue) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--prompt-optimizer .prompt-optimizer-run:disabled {
+  opacity: 0.68 !important;
+  cursor: wait !important;
+}
+
+/* Text nodes use the same neutral preview surface as image preview nodes. */
+.workflow-canvas .canvas-node.free-node.free-node--text,
+.workflow-canvas .canvas-node.free-node.free-node--text:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
+.workflow-canvas .canvas-node.free-node.free-node--text:not(.is-selected):not(.selected) .node-preview-stage,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
+html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
+.workflow-canvas.theme-light .canvas-node.free-node.free-node--text .node-preview-stage,
+.workflow-canvas.theme-dark .canvas-node.free-node.free-node--text .node-preview-stage {
+  border-color: var(--miro-border) !important;
+  background:
+    linear-gradient(180deg, var(--miro-empty-preview-gloss-start), var(--miro-empty-preview-gloss-end)),
+    var(--miro-empty-preview) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 18px 46px rgba(0, 0, 0, 0.24) !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--text.is-selected .node-preview-stage,
+.workflow-canvas .canvas-node.free-node.free-node--text.selected .node-preview-stage {
+  border-color: rgba(247, 250, 248, 0.76) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.13),
+    0 24px 62px rgba(0, 0, 0, 0.34) !important;
+}
+
+/* Topbar alignment: keep every tool button, icon chip, and label on one center line. */
+.workflow-canvas.canvas-root {
+  --canvas-topbar-button-h: 34px;
+  --canvas-topbar-icon-size: 23px;
+  --canvas-topbar-icon-svg-size: 14px;
+  --canvas-topbar-label-h: 14px;
+}
+
+.workflow-canvas .canvas-topbar-actions {
+  align-items: center !important;
+}
+
+.workflow-canvas .canvas-topbar-group {
+  align-items: center !important;
+  height: var(--canvas-topbar-button-h) !important;
+  padding-block: 0 !important;
+}
+
+.workflow-canvas .canvas-tool-button,
+.workflow-canvas .canvas-topbar-actions .glass-button.canvas-tool-button,
+.workflow-canvas .canvas-topbar-actions .compact-button.canvas-tool-button {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: var(--canvas-topbar-button-h) !important;
+  min-height: var(--canvas-topbar-button-h) !important;
+  padding-block: 0 !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+}
+
+.workflow-canvas .canvas-tool-icon {
+  display: inline-grid !important;
+  place-items: center !important;
+  align-self: center !important;
+  width: var(--canvas-topbar-icon-size) !important;
+  height: var(--canvas-topbar-icon-size) !important;
+  min-width: var(--canvas-topbar-icon-size) !important;
+  flex: 0 0 var(--canvas-topbar-icon-size) !important;
+  margin: 0 !important;
+  line-height: 0 !important;
+  transform: none !important;
+}
+
+.workflow-canvas .canvas-tool-icon svg {
+  display: block !important;
+  width: var(--canvas-topbar-icon-svg-size) !important;
+  height: var(--canvas-topbar-icon-svg-size) !important;
+  margin: 0 !important;
+}
+
+.workflow-canvas .canvas-action-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: var(--canvas-topbar-label-h) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: var(--canvas-topbar-label-h) !important;
+  transform: none !important;
+}
+
+@media (max-width: 1360px) {
+  .workflow-canvas.canvas-root {
+    --canvas-topbar-icon-size: 20px;
+    --canvas-topbar-icon-svg-size: 13px;
+  }
+
+  .workflow-canvas .canvas-topbar-actions .canvas-action-label {
+    display: none !important;
+  }
+}
+
+/* Generated image progress should stay static and avoid decorative inner frame lines. */
+.workflow-canvas .node-preview-stage--progressing,
+.workflow-canvas .node-preview-stage--progressing *,
+.workflow-canvas .node-preview-stage--progressing::before,
+.workflow-canvas .node-preview-stage--progressing::after,
+.workflow-canvas .node-generation-progress::before,
+.workflow-canvas .node-generation-progress::after,
+.workflow-canvas .node-generation-progress__mark,
+.workflow-canvas .node-generation-progress__mark::before,
+.workflow-canvas .node-generation-progress__mark::after,
+.workflow-canvas .node-generation-progress__bar span,
+.workflow-canvas .node-generation-progress__bar span::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.workflow-canvas .node-preview-stage--progressing {
+  border-color: var(--miro-border) !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .node-preview-stage--progressing::before,
+.workflow-canvas .node-preview-stage--progressing::after,
+.workflow-canvas .node-generation-progress::before,
+.workflow-canvas .node-generation-progress::after,
+.workflow-canvas .node-generation-progress__mark::before,
+.workflow-canvas .node-generation-progress__mark::after,
+.workflow-canvas .node-generation-progress__bar span::after {
+  content: none !important;
+  display: none !important;
+}
+
+.workflow-canvas .node-generation-progress__mark,
+.workflow-canvas .node-generation-progress__bar {
+  border-color: transparent !important;
+  box-shadow: none !important;
 }

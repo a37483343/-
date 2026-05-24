@@ -1,4 +1,4 @@
-import { FileVideo, Image, Send, Sparkles, Type } from 'lucide-react';
+import { FileVideo, Image, Send, Sparkles, Type, WandSparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useWorkflowStore } from '../store/workflowStore';
 import type { CanvasNodeType } from '../types';
@@ -9,6 +9,7 @@ const nodeTemplates: Array<{
   description: string;
   icon: ReactNode;
 }> = [
+  { type: 'prompt-optimizer', title: '提示词优化节点', description: '把原始提示词整理为结构化可控版本。', icon: <WandSparkles size={18} /> },
   { type: 'prompt', title: 'Prompt 节点', description: '输入原始提示词、设定和上下文。', icon: <Sparkles size={18} /> },
   { type: 'model-call', title: '模型调用节点', description: '连接 Prompt 或参考图并执行模型调用。', icon: <Send size={18} /> },
   { type: 'result', title: '结果节点', description: '承接模型输出、图片或最终结果。', icon: <Image size={18} /> },

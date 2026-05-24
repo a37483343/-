@@ -1,5 +1,5 @@
 import type { CanvasNodeData, CanvasNodeType, CanvasPoint } from '../types';
-import type { ImageAssetRecord } from '../utils/imageAssets';
+import { ensureImageAssetPreview, type ImageAssetRecord } from '../utils/imageAssets';
 import {
   IMPORTED_IMAGE_NODE_SIZE_CONSTRAINTS,
   imageNodeSizeForAsset,
@@ -28,12 +28,13 @@ export async function createImageNodeFromAsset({
   titleFallback?: string;
   prompt?: string;
 }) {
-  await deps.saveImageAsset(asset);
+  const assetWithPreview = await ensureImageAssetPreview(asset);
+  await deps.saveImageAsset(assetWithPreview);
   return deps.addNode('image', position, {
-    title: asset.name.replace(/\.[^.]+$/, '') || titleFallback,
+    title: assetWithPreview.name.replace(/\.[^.]+$/, '') || titleFallback,
     prompt,
-    assetId: asset.id,
-    size: imagePreviewNodeSize(asset),
+    assetId: assetWithPreview.id,
+    size: imagePreviewNodeSize(assetWithPreview),
   });
 }
 

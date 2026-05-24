@@ -11,11 +11,22 @@ import type {
   CanvasRunResult,
   ImageProviderConfig,
 } from '../types';
-import { createAssetId, getImageAsset, saveImageAsset, withImageDimensions, type ImageAssetRecord } from '../utils/imageAssets';
 import {
-  GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS,
-  imageNodeSizeForAsset,
-} from './imageNodeSizing';
+  buildPromptOptimizationMessages,
+  createPromptOptimizationHistoryItem,
+  MAX_PROMPT_OPTIMIZATION_HISTORY,
+  normalizeOptimizedPromptOutput,
+  normalizePromptOptimizationType,
+  optimizePromptSource,
+} from './promptOptimizer';
+import {
+  createAssetId,
+  ensureImageAssetPreview,
+  getImageAsset,
+  saveImageAsset,
+  withImageDimensions,
+  type ImageAssetRecord,
+} from '../utils/imageAssets';
 
 export const PORTS = {
   textOut: 'text',
@@ -25,6 +36,7 @@ export const PORTS = {
   generatorReferencesIn: 'references',
   generatorImagesOut: 'generatedImages',
   generatorTextOut: 'generatedText',
+  optimizerInput: 'input',
   textIn: 'sourceText',
 } as const;
 
@@ -44,6 +56,27 @@ function imageProviderSupportsModel(provider: ImageProviderConfig, model?: strin
   return Boolean(cleanModel && imageProviderModels(provider).includes(cleanModel));
 }
 
+function textProviderModels(provider: CanvasRunContext['textProviders'][number]) {
+  return Array.from(new Set([
+    provider.model,
+    ...(provider.modelList ?? []),
+  ].map((model) => model.trim()).filter(Boolean)));
+}
+
+function textProviderSupportsModel(provider: CanvasRunContext['textProviders'][number] | undefined, model?: string) {
+  const cleanModel = model?.trim();
+  return Boolean(provider && cleanModel && textProviderModels(provider).includes(cleanModel));
+}
+
+function resolveTextProviderForConfig(context: CanvasRunContext, config: CanvasNodeData['generationConfig']) {
+  const configuredProvider = context.textProviders.find((item) => item.id === config?.providerId);
+  const modelProvider = context.textProviders.find((item) => textProviderSupportsModel(item, config?.model));
+  return configuredProvider &&
+    (textProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
+    ? configuredProvider
+    : modelProvider ?? configuredProvider ?? context.textProviders[0];
+}
+
 function resolveImageProviderForConfig(context: CanvasRunContext, config: CanvasNodeData['generationConfig']) {
   const configuredProvider = context.imageProviders.find((item) => item.id === config?.providerId);
   const modelProvider = context.imageProviders.find((item) => imageProviderSupportsModel(item, config?.model));
@@ -60,6 +93,16 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
     ports: [
       { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
     ],
+  },
+  'prompt-optimizer': {
+    type: 'prompt-optimizer',
+    title: 'Prompt optimizer node',
+    executable: true,
+    ports: [
+      { id: PORTS.optimizerInput, name: 'Raw prompt', type: 'text', direction: 'input', multiple: true },
+      { id: PORTS.textOut, name: 'Optimized prompt', type: 'text', direction: 'output' },
+    ],
+    executor: runPromptOptimizer,
   },
   'model-call': {
     type: 'model-call',
@@ -221,8 +264,9 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
       continue;
     }
 
-    if (edge.toPortId === PORTS.generatorPromptIn && source.prompt?.trim()) {
-      promptParts.push(`${source.title}: ${source.prompt.trim()}`);
+    const sourceText = textOutputForNode(source);
+    if (edge.toPortId === PORTS.generatorPromptIn && sourceText) {
+      promptParts.push(`${source.title}: ${sourceText}`);
     }
 
     if (edge.toPortId === PORTS.generatorReferencesIn) {
@@ -238,6 +282,123 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
   return {
     prompt: promptParts.join('\n\n'),
     referenceImages,
+  };
+}
+
+function textOutputForNode(node: CanvasNodeData) {
+  return node.textOutput?.trim() || node.prompt?.trim() || '';
+}
+
+function collectTextInputs(node: CanvasNodeData, context: CanvasRunContext) {
+  const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
+  const incomingEdges = context.edges.filter((edge) => edge.toNodeId === node.id);
+
+  for (const edge of incomingEdges) {
+    const source = context.nodes.find((item) => item.id === edge.fromNodeId);
+    if (!source) {
+      continue;
+    }
+    const sourceText = textOutputForNode(source);
+    if (sourceText) {
+      promptParts.push(`${source.title}: ${sourceText}`);
+    }
+  }
+
+  return promptParts.join('\n\n');
+}
+
+async function runPromptOptimizer(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
+  const source = collectTextInputs(node, context).trim();
+  if (!source) {
+    return { ok: false, error: 'Please enter a prompt before optimizing.' };
+  }
+
+  const type = normalizePromptOptimizationType(node.promptOptimizationType);
+  const config = node.generationConfig?.mode === 'text' ? node.generationConfig : undefined;
+  const provider = resolveTextProviderForConfig(context, config);
+  const model = config?.model || provider?.model || '';
+  const hasLLMConfig = Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && model.trim());
+  const shouldUseLLM = Boolean(config) || hasLLMConfig;
+
+  if (shouldUseLLM && !hasLLMConfig) {
+    const error = 'Please configure the selected text model provider before running AI prompt optimization.';
+    context.updateNode(node.id, { status: 'error', error });
+    return { ok: false, error };
+  }
+
+  const optimizerResult = hasLLMConfig && provider
+    ? await (async () => {
+      context.updateNode(node.id, { status: 'running', error: undefined });
+      const result = await callLLM({
+        provider: provider.providerType,
+        baseUrl: provider.baseUrl,
+        apiKey: provider.apiKey,
+        model,
+        messages: buildPromptOptimizationMessages(source, type),
+        temperature: 0.25,
+        maxTokens: 2400,
+        timeoutMs: 90000,
+      });
+
+      if (!result.ok || !result.content?.trim()) {
+        return {
+          ok: false as const,
+          error: result.error ?? 'Prompt optimization failed.',
+        };
+      }
+
+      return {
+        ok: true as const,
+        optimized: normalizeOptimizedPromptOutput(result.content),
+        optimizer: 'llm' as const,
+        providerId: provider.id,
+        providerLabel: provider.profileName,
+        model,
+      };
+    })()
+    : {
+      ok: true as const,
+      optimized: optimizePromptSource(source, type),
+      optimizer: 'local' as const,
+    };
+
+  if (!optimizerResult.ok || !optimizerResult.optimized.trim()) {
+    const error = !optimizerResult.ok
+      ? optimizerResult.error
+      : 'Prompt optimization returned empty content.';
+    context.updateNode(node.id, { status: 'error', error });
+    return { ok: false, error };
+  }
+
+  const optimized = optimizerResult.optimized.trim();
+  const version = createPromptOptimizationHistoryItem({
+    type,
+    source,
+    optimized,
+    optimizer: optimizerResult.optimizer,
+    providerId: 'providerId' in optimizerResult ? optimizerResult.providerId : undefined,
+    providerLabel: 'providerLabel' in optimizerResult ? optimizerResult.providerLabel : undefined,
+    model: 'model' in optimizerResult ? optimizerResult.model : undefined,
+  });
+  const history = [
+    version,
+    ...(node.promptOptimizationHistory ?? []),
+  ].slice(0, MAX_PROMPT_OPTIMIZATION_HISTORY);
+
+  context.updateNode(node.id, {
+    status: 'success',
+    error: undefined,
+    textOutput: optimized,
+    promptOptimizationType: type,
+    promptOptimizationHistory: history,
+  });
+
+  return {
+    ok: true,
+    outputs: {
+      text: [optimized],
+      textOutput: optimized,
+    },
   };
 }
 
@@ -315,7 +476,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
 
   const assets = await Promise.all(images.map(async (image, index) => {
     const createdAt = new Date().toISOString();
-    const asset = await withImageDimensions({
+    const asset = await ensureImageAssetPreview(await withImageDimensions({
       id: createAssetId('generated'),
       name: `generated-${index + 1}.png`,
       mimeType: image.mimeType,
@@ -323,7 +484,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       createdAt,
       width: image.width,
       height: image.height,
-    });
+    }));
     await saveImageAsset(asset);
     return asset;
   }));
@@ -340,39 +501,13 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     status: 'success' as const,
   }));
 
-  const resultNodes = context.addNodes(assets.map((asset, index) => {
-    const nodeSize = imageNodeSizeForAsset(asset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS);
-    return {
-      type: 'image' as const,
-      position: {
-        x: node.position.x + node.size.width + 96,
-        y: node.position.y + index * (nodeSize.height + 56),
-      },
-      patch: {
-        title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
-        prompt: `Source: ${node.title}\n\n${prompt}`,
-        assetId: asset.id,
-        size: nodeSize,
-      },
-    };
-  }));
-  context.addEdges(resultNodes.map((resultNode) => ({
-      fromNodeId: node.id,
-      fromHandle: 'right',
-      fromPortId: PORTS.generatorImagesOut,
-      toNodeId: resultNode.id,
-      toHandle: 'left',
-      toPortId: PORTS.imageIn,
-      type: 'result',
-  })));
-
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName: provider.label,
     model: completedModel,
     status: 'success',
-    message: `Image generation completed: ${assets.length} image(s), created ${resultNodes.length} result node(s).`,
+    message: `Image generation completed: ${assets.length} image(s).`,
     startedAt,
     endedAt,
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -384,7 +519,6 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       imageAssetIds: assets.map((asset) => asset.id),
       generationHistory: historyItems,
     },
-    createdNodeIds: resultNodes.map((item) => item.id),
   };
 }
 

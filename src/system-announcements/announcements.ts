@@ -51,6 +51,42 @@ export type DraftSystemAnnouncementUpdateEvent = Omit<SystemAnnouncementUpdateEv
 // Any content change creates a new unread version.
 const bundledSystemAnnouncementEvents: SystemAnnouncementUpdateEvent[] = [
   {
+    id: 'canvas-text-model-dropdown-visible-2026-05-24',
+    kind: 'fix',
+    area: '画布文本节点',
+    title: '文本模型下拉可完整弹出',
+    summary: '将文本节点底部左侧文案统一为“文本生成”，并修复模型选择器外层裁切导致新增大语言模型下拉列表不易看到的问题；点击 GPT、Gemini、DeepSeek 等模型名称或下拉图标即可展开选择。',
+    tags: ['文本生成', '模型下拉', '裁切修复'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-inline-text-panel-simplified-2026-05-24',
+    kind: 'optimization',
+    area: '画布文本节点',
+    title: '文本生成面板参考轻量排版',
+    summary: '将文本节点选中后的生成面板调整为更接近轻量生成卡片的排版：移除无关模式标签和多余内框，输入区与工具栏融入外层面板，生成按钮固定为圆形，同时让模型下拉菜单可完整展开查看新增大模型。',
+    tags: ['文本节点', '轻量排版', '模型下拉'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-model-dropdown-affordance-2026-05-24',
+    kind: 'optimization',
+    area: '画布节点工具栏',
+    title: '模型下拉入口更容易识别',
+    summary: '将大模型语言和图片模型选择框右侧的字符箭头替换为统一的下拉图标区域，点击目标更明确，并在展开时增加旋转和高亮反馈。',
+    tags: ['下拉入口', '模型选择', '图标优化'],
+    publishedAt: '2026-05-24',
+  },
+  {
+    id: 'canvas-language-model-toolbar-alignment-2026-05-24',
+    kind: 'optimization',
+    area: '画布节点工具栏',
+    title: '统一大模型语言控件对齐并更新模型下拉',
+    summary: '优化节点底部“大模型语言”和模型选择框的文字基线、图标对齐、高度与圆角一致性；模型下拉新增 Gemini 3.1 Pro Preview、GPT-5.5、GPT-5.2 Pro、DeepSeek V4 Pro 和 DeepSeek V4 Flash，并保留旧模型便于已有项目继续使用。',
+    tags: ['大模型语言', '控件对齐', '模型下拉'],
+    publishedAt: '2026-05-24',
+  },
+  {
     id: 'project-workspace-home-entry-visibility-2026-05-24',
     kind: 'optimization',
     area: '项目工作台',

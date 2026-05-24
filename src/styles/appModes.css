@@ -605,7 +605,7 @@ body.studio-mode-active::before {
 .studio-secondary-button,
 .studio-launch-button,
 .studio-assistant-composer button,
-.agent-tool-grid button,
+.agent-task-grid button,
 .studio-assistant-context button {
   display: inline-flex;
   align-items: center;
@@ -628,7 +628,7 @@ body.studio-mode-active::before {
 .studio-upload:hover,
 .studio-secondary-button:hover,
 .studio-assistant-composer button:hover,
-.agent-tool-grid button:hover,
+.agent-task-grid button:hover,
 .studio-assistant-context button:hover {
   border-color: rgba(203, 255, 36, 0.54);
   transform: translateY(-1px);
@@ -652,7 +652,7 @@ body.studio-mode-active::before {
 .studio-secondary-button:disabled,
 .studio-launch-button:disabled,
 .studio-assistant-composer button:disabled,
-.agent-tool-grid button:disabled,
+.agent-task-grid button:disabled,
 .studio-assistant-context button:disabled {
   cursor: not-allowed;
   opacity: 0.58;
@@ -793,7 +793,7 @@ body.studio-mode-active::before {
 
 .ratio-grid button.is-selected,
 .choice-grid button.is-selected,
-.agent-tool-grid button.is-selected,
+.agent-task-grid button.is-selected,
 .studio-assistant-context button.is-selected {
   color: #cbff24;
   border-color: rgba(203, 255, 36, 0.86);
@@ -810,10 +810,34 @@ body.studio-mode-active::before {
   gap: 10px;
 }
 
-.agent-tool-grid {
+.agent-task-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.agent-task-grid button {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  min-height: 66px;
+  padding: 10px;
+  text-align: left;
+}
+
+.agent-task-grid button strong {
+  font-size: 13px;
+}
+
+.agent-task-grid button small {
+  color: rgba(230, 244, 235, 0.58);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.agent-task-grid button.is-selected small {
+  color: rgba(234, 255, 183, 0.78);
 }
 
 .studio-stage {
@@ -1194,7 +1218,7 @@ body.studio-mode-active::before {
 
 .studio-assistant {
   display: grid;
-  grid-template-rows: auto minmax(220px, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(220px, 1fr) auto;
   gap: 10px;
   overflow: hidden;
   padding: 12px;

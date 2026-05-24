@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
 import { generateImage, testImageProvider } from '../services/imageGeneration';
 import { callLLM, type GenerateImageInput, type ImageGenerationSize, type ProviderConfig } from '../services/llm';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
@@ -111,7 +112,29 @@ const videoModelOptions = [
   { value: 'pika-2.2', label: 'Pika 2.2' },
 ];
 const durationOptions = ['5s', '8s', '12s', '20s'];
-const agentToolOptions = ['联网', '深度思考', '原画创作', '画布检索'];
+type AgentTaskType = 'ecommerce-image' | 'aigc-video';
+type AgentReferenceSource = 'none' | 'task' | 'canvas' | 'knowledge';
+type AgentOutputMode = 'plan' | 'prompts' | 'storyboard' | 'checklist';
+
+const agentTaskTypeOptions: Array<{ value: AgentTaskType; label: string; description: string }> = [
+  { value: 'ecommerce-image', label: '电商图方案', description: '卖点、画面、Prompt、检查标准' },
+  { value: 'aigc-video', label: 'AIGC 视频分镜', description: '导演意图、镜头、连续性、节奏' },
+];
+
+const agentReferenceOptions: Array<{ value: AgentReferenceSource; label: string }> = [
+  { value: 'task', label: '当前任务' },
+  { value: 'canvas', label: '当前画布' },
+  { value: 'knowledge', label: '知识库' },
+  { value: 'none', label: '不使用上下文' },
+];
+
+const agentOutputOptions: Array<{ value: AgentOutputMode; label: string }> = [
+  { value: 'plan', label: '执行方案' },
+  { value: 'prompts', label: 'Prompt 组' },
+  { value: 'storyboard', label: '分镜表' },
+  { value: 'checklist', label: '检查清单' },
+];
+
 const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux|midjourney)/i;
 
 function videoModelLabel(value: string) {
@@ -190,6 +213,36 @@ function textProviderLabel(provider?: ProviderConfig) {
   return `${typeLabel} · ${provider.profileName}`;
 }
 
+function agentTaskTypeLabel(value: AgentTaskType) {
+  return agentTaskTypeOptions.find((option) => option.value === value)?.label ?? value;
+}
+
+function agentReferenceLabel(value: AgentReferenceSource) {
+  return agentReferenceOptions.find((option) => option.value === value)?.label ?? value;
+}
+
+function agentOutputLabel(value: AgentOutputMode) {
+  return agentOutputOptions.find((option) => option.value === value)?.label ?? value;
+}
+
+function agentOutputInstruction(value: AgentOutputMode) {
+  switch (value) {
+    case 'prompts':
+      return '输出一组可直接复制使用的 Prompt，并按用途分组。';
+    case 'storyboard':
+      return '输出分镜表，包含镜头、画面、动作、节奏和生成提示词。';
+    case 'checklist':
+      return '输出检查清单，按执行前、生成中、交付前分组。';
+    case 'plan':
+    default:
+      return '输出可执行方案，包含目标、步骤、关键产物和下一步。';
+  }
+}
+
+function agentDomainTag(value: AgentTaskType) {
+  return value === 'ecommerce-image' ? 'domain:ecommerce-image' : 'domain:aigc-video';
+}
+
 function statusText(status?: string) {
   if (status === 'loading') {
     return '测试中';
@@ -250,6 +303,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
   const setActiveImageProvider = useWorkflowStore((state) => state.setActiveImageProvider);
   const updateImageProvider = useWorkflowStore((state) => state.updateImageProvider);
+  const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
+  const canvasNodes = useWorkflowStore((state) => state.canvasNodes);
   const textProviders = useApiStore((state) => state.providers);
   const activeTextProviderId = useApiStore((state) => state.activeProviderId);
   const setActiveTextProvider = useApiStore((state) => state.setActiveProvider);
@@ -287,9 +342,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [videoDraft, setVideoDraft] = useState<VideoDraft | undefined>();
 
   const [agentTask, setAgentTask] = useState('你是一个专业的绘图助手，请基于当前任务给出可执行方案。');
-  const [agentTools, setAgentTools] = useState<string[]>(['原画创作']);
-  const [agentContext, setAgentContext] = useState('canvas');
-  const [agentOutput, setAgentOutput] = useState('plan');
+  const [agentTaskType, setAgentTaskType] = useState<AgentTaskType>('ecommerce-image');
+  const [agentReferenceSource, setAgentReferenceSource] = useState<AgentReferenceSource>('task');
+  const [agentOutputMode, setAgentOutputMode] = useState<AgentOutputMode>('plan');
   const [agentLoading, setAgentLoading] = useState(false);
   const [showTextKey, setShowTextKey] = useState(false);
   const [activeQuickActionId, setActiveQuickActionId] = useState('');
@@ -299,7 +354,6 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   ]);
 
   const activeMode = studioModes.find((item) => item.key === mode) ?? studioModes[0];
-  const activeToolSet = useMemo(() => new Set(agentTools), [agentTools]);
   const promptMentionMatches = useMemo(() => {
     const query = promptMentionQuery.trim().toLocaleLowerCase();
     if (!query) {
@@ -427,10 +481,6 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     });
   }
 
-  function toggleAgentTool(tool: string) {
-    setAgentTools((tools) => (tools.includes(tool) ? tools.filter((item) => item !== tool) : [...tools, tool]));
-  }
-
   function validateImageProvider(provider?: ImageProviderConfig) {
     if (!provider) {
       return '请先在画布 API 设置节点里配置图片供应商。';
@@ -501,6 +551,61 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       title: result.ok ? '文本 API 连接成功' : '文本 API 连接失败',
       detail: result.ok ? `${textProviderLabel(provider)} 可以正常调用。` : result.error,
     });
+  }
+
+  function canvasReferenceContext() {
+    if (!canvasNodes.length) {
+      return '当前画布暂无节点。';
+    }
+    return canvasNodes.slice(0, 16).map((node, index) => [
+      `${index + 1}. ${node.title || node.type}`,
+      `类型：${node.type}`,
+      node.prompt ? `Prompt：${truncateText(node.prompt, 240)}` : '',
+      node.textOutput ? `输出：${truncateText(node.textOutput, 240)}` : '',
+    ].filter(Boolean).join('\n')).join('\n\n');
+  }
+
+  function knowledgeReferenceContext(task: string) {
+    const domainTag = agentDomainTag(agentTaskType);
+    let results = searchKnowledge({
+      projectId: currentProjectId,
+      keyword: task,
+      tags: [domainTag],
+      type: 'all',
+      limit: 6,
+    });
+    if (!results.length) {
+      results = searchKnowledge({
+        projectId: currentProjectId,
+        keyword: task,
+        type: 'all',
+        limit: 6,
+      });
+    }
+    if (!results.length) {
+      return '未检索到匹配知识。请基于当前任务输出，并说明建议补充哪些知识库资料。';
+    }
+    return results.map((result, index) => [
+      `${index + 1}. ${result.record.title}`,
+      `类型：${result.record.type}`,
+      result.record.tags.length ? `标签：${result.record.tags.join(', ')}` : '',
+      result.record.summary ? `摘要：${truncateText(result.record.summary, 260)}` : '',
+      `内容：${truncateText(result.record.content, 520)}`,
+    ].filter(Boolean).join('\n')).join('\n\n');
+  }
+
+  function agentReferenceContext(task: string) {
+    switch (agentReferenceSource) {
+      case 'canvas':
+        return canvasReferenceContext();
+      case 'knowledge':
+        return knowledgeReferenceContext(task);
+      case 'none':
+        return '不附加额外上下文。';
+      case 'task':
+      default:
+        return '仅使用当前任务描述。';
+    }
   }
 
   async function runImageGeneration() {
@@ -630,16 +735,18 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         {
           role: 'system',
           content:
-            '你是 AI 创作工作台中的专业 Agent。请围绕图片、视频、画布节点和创作任务给出可执行、结构清晰、不过度展开的建议。',
+            '你是 AI 创作工作台中的创意任务 Agent。你服务两类任务：电商图方案和 AIGC 视频分镜。请给出结构化、可执行、适合后续转成画布节点的结果；不要声称使用了没有提供的工具或资料。',
         },
         ...recentMessages,
         {
           role: 'user',
           content: [
             `当前板块：${activeMode.label}`,
-            `上下文范围：${agentContext}`,
-            `期望输出：${agentOutput}`,
-            `可用工具：${agentTools.length ? agentTools.join('、') : '未启用'}`,
+            `任务类型：${agentTaskTypeLabel(agentTaskType)}`,
+            `参考来源：${agentReferenceLabel(agentReferenceSource)}`,
+            `输出形式：${agentOutputLabel(agentOutputMode)}`,
+            `输出要求：${agentOutputInstruction(agentOutputMode)}`,
+            `参考内容：\n${agentReferenceContext(prompt)}`,
             `任务：${prompt}`,
           ].join('\n'),
         },
@@ -697,10 +804,6 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     await runAgentPrompt(text, true);
   }
 
-  function ensureAgentTool(tool: string) {
-    setAgentTools((tools) => (tools.includes(tool) ? tools : [...tools, tool]));
-  }
-
   function latestImageContext() {
     const latest = imageResults.find((result) => result.dataUrl) ?? imageResults[0];
     return [
@@ -724,11 +827,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     ].join('\n');
   }
 
-  function runAssistantShortcut(id: string, content: string, tool?: string) {
+  function runAssistantShortcut(id: string, content: string) {
     setActiveQuickActionId(id);
-    if (tool) {
-      ensureAgentTool(tool);
-    }
     void runAgentPrompt(content, true);
   }
 
@@ -759,11 +859,10 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           id: 'image-original',
           label: '原图创作',
           icon: BrainCircuit,
-          selected: activeQuickActionId === 'image-original' || activeToolSet.has('原画创作'),
+          selected: activeQuickActionId === 'image-original',
           run: () => runAssistantShortcut(
             'image-original',
             `请围绕当前图片任务给出一套原图创作方案，包含画面目标、构图、材质、光线、负面规避和可直接用于生成的提示词。\n\n${latestImageContext()}`,
-            '原画创作',
           ),
         },
       ];
@@ -804,41 +903,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       ];
     }
 
-    return [
-      {
-        id: 'agent-web',
-        label: '联网',
-        icon: Wifi,
-        selected: activeQuickActionId === 'agent-web' || activeToolSet.has('联网'),
-        run: () => runAssistantShortcut(
-          'agent-web',
-          `请以“联网资料补充”的方式处理当前 Agent 任务，列出需要检索的信息、关键词和可执行结论。\n\n当前任务：${agentTask}`,
-          '联网',
-        ),
-      },
-      {
-        id: 'agent-think',
-        label: '深度思考',
-        icon: BrainCircuit,
-        selected: activeQuickActionId === 'agent-think' || activeToolSet.has('深度思考'),
-        run: () => runAssistantShortcut(
-          'agent-think',
-          `请对当前 Agent 任务做更严格的推理拆解，输出目标、约束、风险、执行步骤和最终建议。\n\n当前任务：${agentTask}`,
-          '深度思考',
-        ),
-      },
-      {
-        id: 'agent-canvas',
-        label: '画布检索',
-        icon: Workflow,
-        selected: activeQuickActionId === 'agent-canvas' || activeToolSet.has('画布检索'),
-        run: () => runAssistantShortcut(
-          'agent-canvas',
-          `请以“画布检索上下文”的方式处理当前任务，说明需要从画布节点中读取哪些信息，并给出可执行的整理方案。\n\n当前任务：${agentTask}`,
-          '画布检索',
-        ),
-      },
-    ];
+    return [];
   }
 
   function renderImageControls() {
@@ -1236,18 +1301,18 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         <div className="studio-field">
           <span>
             <SlidersHorizontal size={13} />
-            工具
+            任务类型
           </span>
-          <div className="agent-tool-grid">
-            {agentToolOptions.map((tool) => (
+          <div className="agent-task-grid">
+            {agentTaskTypeOptions.map((option) => (
               <button
-                key={tool}
-                className={activeToolSet.has(tool) ? 'is-selected' : ''}
+                key={option.value}
+                className={agentTaskType === option.value ? 'is-selected' : ''}
                 type="button"
-                onClick={() => toggleAgentTool(tool)}
+                onClick={() => setAgentTaskType(option.value)}
               >
-                {activeToolSet.has(tool) ? <Check size={14} /> : null}
-                {tool}
+                <strong>{option.label}</strong>
+                <small>{option.description}</small>
               </button>
             ))}
           </div>
@@ -1255,19 +1320,19 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
         <div className="studio-two-col">
           <label className="studio-field">
-            <span>上下文</span>
-            <select value={agentContext} onChange={(event) => setAgentContext(event.target.value)}>
-              <option value="canvas">当前画布</option>
-              <option value="project">当前项目</option>
-              <option value="none">不附加</option>
+            <span>参考来源</span>
+            <select value={agentReferenceSource} onChange={(event) => setAgentReferenceSource(event.target.value as AgentReferenceSource)}>
+              {agentReferenceOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
             </select>
           </label>
           <label className="studio-field">
-            <span>输出</span>
-            <select value={agentOutput} onChange={(event) => setAgentOutput(event.target.value)}>
-              <option value="plan">计划</option>
-              <option value="prompt">提示词</option>
-              <option value="node">节点草稿</option>
+            <span>输出形式</span>
+            <select value={agentOutputMode} onChange={(event) => setAgentOutputMode(event.target.value as AgentOutputMode)}>
+              {agentOutputOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
             </select>
           </label>
         </div>
@@ -1334,7 +1399,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             <strong>{activeTextProvider?.model ?? '未配置模型'}</strong>
             <span>{agentTask}</span>
             <div>
-              {agentTools.length ? agentTools.map((tool) => <em key={tool}>{tool}</em>) : <em>未启用工具</em>}
+              <em>{agentTaskTypeLabel(agentTaskType)}</em>
+              <em>{agentReferenceLabel(agentReferenceSource)}</em>
+              <em>{agentOutputLabel(agentOutputMode)}</em>
             </div>
           </div>
         </>
@@ -1479,28 +1546,32 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               </p>
             ) : null}
           </div>
-          <div className="studio-assistant-context">
-            {assistantActions.map((action) => {
-              const ActionIcon = action.icon;
-              return (
-              <button
-                key={action.id}
-                className={action.selected ? 'is-selected' : ''}
-                type="button"
-                disabled={agentLoading}
-                onClick={() => void action.run()}
-              >
-                {action.selected ? <Check size={13} /> : <ActionIcon size={13} />}
-                {action.label}
-              </button>
-              );
-            })}
-          </div>
-          <select value={activeTextProvider?.id ?? ''} onChange={(event) => setActiveTextProvider(event.target.value)}>
-            {textProviders.map((provider) => (
-              <option key={provider.id} value={provider.id}>{textProviderLabel(provider)} · {provider.model}</option>
-            ))}
-          </select>
+          {mode !== 'agent' && assistantActions.length ? (
+            <div className="studio-assistant-context">
+              {assistantActions.map((action) => {
+                const ActionIcon = action.icon;
+                return (
+                  <button
+                    key={action.id}
+                    className={action.selected ? 'is-selected' : ''}
+                    type="button"
+                    disabled={agentLoading}
+                    onClick={() => void action.run()}
+                  >
+                    {action.selected ? <Check size={13} /> : <ActionIcon size={13} />}
+                    {action.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          {mode !== 'agent' ? (
+            <select value={activeTextProvider?.id ?? ''} onChange={(event) => setActiveTextProvider(event.target.value)}>
+              {textProviders.map((provider) => (
+                <option key={provider.id} value={provider.id}>{textProviderLabel(provider)} · {provider.model}</option>
+              ))}
+            </select>
+          ) : null}
           <div className="studio-assistant-composer">
             <textarea value={assistantInput} placeholder="输入消息或粘贴参考图" onChange={(event) => setAssistantInput(event.target.value)} />
             <button type="button" disabled={agentLoading} onClick={() => void handleAssistantSend()}>
