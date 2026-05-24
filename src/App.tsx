@@ -1,4 +1,16 @@
-import { ArrowRight, BriefcaseBusiness, Clock3, FolderOpen, House, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Check,
+  Clock3,
+  FolderOpen,
+  House,
+  Image as ImageIcon,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { GenerationStudio, type StudioMode } from './components/GenerationStudio';
 import { ModeLanding, type ModeKey } from './components/ModeLanding';
@@ -14,10 +26,12 @@ import {
   getProject,
   readCurrentProjectId,
   readProjects,
+  renameProject,
   removeProject,
   writeCurrentProjectId,
   writeCurrentView,
 } from './utils/projectStorage';
+import { createProjectPreview, type ProjectPreviewResult } from './utils/projectPreview';
 import { readStorage, writeStorage } from './utils/storage';
 
 type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
@@ -77,22 +91,99 @@ function getInitialAppState() {
 interface ProjectCardProps {
   project: Project;
   selected: boolean;
+  preview?: ProjectPreviewResult;
   onEnter: (projectId: string) => void;
+  onRename: (projectId: string, name: string) => void;
   onDelete: (projectId: string) => void;
 }
 
-function ProjectCard({ project, selected, onEnter, onDelete }: ProjectCardProps) {
+function ProjectCard({ project, selected, preview, onEnter, onRename, onDelete }: ProjectCardProps) {
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(project.name);
+
+  useEffect(() => {
+    if (!editingName) {
+      setDraftName(project.name);
+    }
+  }, [editingName, project.name]);
+
+  function startRename() {
+    setDraftName(project.name);
+    setEditingName(true);
+  }
+
+  function cancelRename() {
+    setDraftName(project.name);
+    setEditingName(false);
+  }
+
+  function submitRename() {
+    const nextName = draftName.trim();
+    if (!nextName || nextName === project.name) {
+      cancelRename();
+      return;
+    }
+    onRename(project.id, nextName);
+    setEditingName(false);
+  }
+
   return (
     <article className={`project-card ${selected ? 'is-current' : ''}`}>
       <div className="project-card-icon" aria-hidden="true">
         <BriefcaseBusiness size={18} />
       </div>
       <div className="project-card-main">
-        <h2>{project.name}</h2>
+        <div className="project-card-title-row">
+          {editingName ? (
+            <>
+              <input
+                className="project-rename-input"
+                value={draftName}
+                aria-label="项目名称"
+                autoFocus
+                onChange={(event) => setDraftName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    submitRename();
+                  }
+                  if (event.key === 'Escape') {
+                    cancelRename();
+                  }
+                }}
+              />
+              <button className="project-card-icon-button" type="button" title="确认重命名" onClick={submitRename}>
+                <Check size={15} />
+              </button>
+              <button className="project-card-icon-button" type="button" title="取消重命名" onClick={cancelRename}>
+                <X size={15} />
+              </button>
+            </>
+          ) : (
+            <>
+              <h2>{project.name}</h2>
+              <button className="project-card-icon-button" type="button" title="重命名项目" onClick={startRename}>
+                <Pencil size={14} />
+              </button>
+            </>
+          )}
+        </div>
         <p>
           <Clock3 size={14} />
           更新时间 {formatProjectTime(project.updatedAt)}
         </p>
+        <div className={`project-preview ${preview?.dataUrl ? 'has-preview' : ''}`}>
+          {preview?.dataUrl ? (
+            <img src={preview.dataUrl} alt={`${project.name} 画布图片预览`} draggable={false} />
+          ) : (
+            <div className="project-preview-empty">
+              <ImageIcon size={22} />
+              <span>暂无画布图片</span>
+            </div>
+          )}
+        </div>
+        <small className="project-preview-meta">
+          {preview?.imageCount ? `${preview.imageCount} 张图片 / ${preview.nodeCount} 个图片节点` : '画布图片会在这里汇总预览'}
+        </small>
       </div>
       <div className="project-card-actions">
         <button className="ghost-button compact-button" type="button" onClick={() => onEnter(project.id)}>
@@ -115,6 +206,7 @@ interface ProjectWorkspaceProps {
   onCreateProject: () => void;
   onEnterProject: (projectId: string) => void;
   onReturnCurrent: () => void;
+  onRenameProject: (projectId: string, name: string) => void;
   onDeleteProject: (projectId: string) => void;
 }
 
@@ -125,12 +217,32 @@ function ProjectWorkspace({
   onCreateProject,
   onEnterProject,
   onReturnCurrent,
+  onRenameProject,
   onDeleteProject,
 }: ProjectWorkspaceProps) {
+  const [projectPreviews, setProjectPreviews] = useState<Record<string, ProjectPreviewResult>>({});
   const currentProject = useMemo(
     () => projects.find((project) => project.id === currentProjectId),
     [currentProjectId, projects],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadProjectPreviews() {
+      const entries = await Promise.all(
+        projects.map(async (project) => [project.id, await createProjectPreview(project.id)] as const),
+      );
+      if (!cancelled) {
+        setProjectPreviews(Object.fromEntries(entries));
+      }
+    }
+
+    void loadProjectPreviews();
+    return () => {
+      cancelled = true;
+    };
+  }, [projects]);
 
   return (
     <main className="project-workspace-shell">
@@ -171,7 +283,9 @@ function ProjectWorkspace({
                   key={project.id}
                   project={project}
                   selected={project.id === currentProjectId}
+                  preview={projectPreviews[project.id]}
                   onEnter={onEnterProject}
+                  onRename={onRenameProject}
                   onDelete={onDeleteProject}
                 />
               ))
@@ -205,10 +319,15 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
     writeCurrentScreen('canvas');
   }, [loadProject, projectId]);
 
+  function handleBackToProjects() {
+    useWorkflowStore.getState().persistCanvasState();
+    onBackToProjects();
+  }
+
   return (
     <main className="app-shell app-shell--canvas-first">
       <div className="canvas-project-switch canvas-float">
-        <button className="ghost-button compact-button" type="button" onClick={onBackToProjects}>
+        <button className="ghost-button compact-button" type="button" onClick={handleBackToProjects}>
           <House size={15} />
           项目工作台
         </button>
@@ -318,6 +437,21 @@ export default function App() {
     enterProject(projectId);
   }
 
+  function renameExistingProject(projectId: string, name: string) {
+    const renamed = renameProject(projectId, name);
+    if (!renamed) {
+      pushToast({ tone: 'error', title: '项目名称不能为空' });
+      return;
+    }
+
+    setAppState((state) => ({
+      ...state,
+      projects: readProjects(),
+      currentProjectId: readCurrentProjectId(),
+    }));
+    pushToast({ tone: 'success', title: '项目已重命名', detail: renamed.name });
+  }
+
   async function deleteProject(projectId: string) {
     const project = getProject(projectId);
     if (!project) {
@@ -367,6 +501,7 @@ export default function App() {
         onCreateProject={createAndEnterProject}
         onEnterProject={enterProject}
         onReturnCurrent={returnToCurrentCanvas}
+        onRenameProject={renameExistingProject}
         onDeleteProject={deleteProject}
       />
     );

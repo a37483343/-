@@ -98,6 +98,29 @@ export function touchProjectUpdatedAt(projectId: string, updatedAt = Date.now())
   );
 }
 
+export function renameProject(projectId: string, name: string) {
+  const nextName = name.trim();
+  if (!nextName) {
+    return undefined;
+  }
+
+  let renamed: Project | undefined;
+  writeProjects(
+    readProjects().map((project) => {
+      if (project.id !== projectId) {
+        return project;
+      }
+      renamed = {
+        ...project,
+        name: nextName,
+        updatedAt: Date.now(),
+      };
+      return renamed;
+    }),
+  );
+  return renamed;
+}
+
 export function getProject(projectId?: string) {
   if (!projectId) {
     return undefined;

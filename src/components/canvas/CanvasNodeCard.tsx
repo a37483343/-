@@ -1688,12 +1688,15 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           </label>
           <label>
             <span>模型</span>
-            <input value={activeImageProvider.model} list="api-node-image-models" onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })} />
-            <datalist id="api-node-image-models">
-              {activeImageProvider.modelList.map((model) => (
-                <option key={model} value={model} />
+            <select
+              value={activeImageProvider.model}
+              onPointerDown={stopNodeInput}
+              onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
+            >
+              {Array.from(new Set([activeImageProvider.model, ...(activeImageProvider.modelList ?? [])])).map((model) => (
+                <option key={model} value={model}>{fullImageModelLabel(model)}</option>
               ))}
-            </datalist>
+            </select>
           </label>
           <label className="span-2">
             <span>Base URL</span>

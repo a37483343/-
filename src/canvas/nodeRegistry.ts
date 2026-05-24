@@ -270,6 +270,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     });
     return { ok: false, error: result.error ?? 'Image generation failed' };
   }
+  const completedModel = result.model ?? model;
 
   const images = result.images?.length
     ? result.images
@@ -300,7 +301,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     id: createCanvasRuntimeId('history'),
     assetId: asset.id,
     providerLabel: provider.label,
-    model,
+    model: completedModel,
     prompt,
     aspectRatio: config.aspectRatio,
     imageSize: config.imageSize ?? '2K',
@@ -335,7 +336,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName: provider.label,
-    model,
+    model: completedModel,
     status: 'success',
     message: `Image generation completed: ${assets.length} image(s), created ${resultNodes.length} result node(s).`,
     startedAt,

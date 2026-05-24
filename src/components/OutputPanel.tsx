@@ -166,7 +166,7 @@ export const OutputPanel = forwardRef<HTMLElement, OutputPanelProps>(function Ou
       imageStatus: 'success',
       imageDataUrl: result.imageDataUrl,
       imageMimeType: result.mimeType,
-      imageModel: activeProvider.model,
+      imageModel: result.model ?? activeProvider.model,
       imageGeneratedAt: endedAt,
       imageError: undefined,
     });

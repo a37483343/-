@@ -170,6 +170,17 @@ function imageProviderLabel(provider?: ImageProviderConfig) {
   return provider.label;
 }
 
+function imageModelLabel(model: string) {
+  const labels: Record<string, string> = {
+    'gpt-image-2': 'GPT Image 2 / OpenAI',
+    nanobanana2: 'Nano Banana 2 大模型 / Gemini',
+    'nano-banana-pro': 'Nano Banana Pro / Gemini',
+    'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
+    'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
+  };
+  return labels[model] ?? model;
+}
+
 function textProviderLabel(provider?: ProviderConfig) {
   if (!provider) {
     return '未配置文本供应商';
@@ -530,7 +541,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           ratio: imageRatio,
           resolution: size,
           providerLabel: imageProviderLabel(provider),
-          model: provider.model,
+          model: result.model ?? provider.model,
           createdAt,
           error: result.error ?? '图片生成失败',
         }]);
@@ -546,13 +557,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         throw new Error('图片 API 没有返回可展示的图片。');
       }
 
+      const completedModel = result.model ?? provider.model;
+
       setImageResults(images.map((image, index) => ({
         id: createId(`image-${index}`),
         prompt,
         ratio: imageRatio,
         resolution: size,
         providerLabel: imageProviderLabel(provider),
-        model: provider.model,
+        model: completedModel,
         createdAt,
         dataUrl: image.dataUrl,
         mimeType: image.mimeType,
@@ -561,7 +574,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       pushToast({
         tone: 'success',
         title: '图片已生成',
-        detail: `${imageProviderLabel(provider)} · ${provider.model} · ${images.length} 张`,
+        detail: `${imageProviderLabel(provider)} · ${completedModel} · ${images.length} 张`,
       });
       addAssistantMessage('assistant', `图片生成完成：${imageRatio}，${size}，${images.length} 张。`);
     } catch (error) {
@@ -944,7 +957,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
           >
             {imageModelOptions.map((model) => (
-              <option key={model} value={model}>{model}</option>
+              <option key={model} value={model}>{imageModelLabel(model)}</option>
             ))}
           </select>
         </label>
