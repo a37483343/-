@@ -63,7 +63,6 @@ import type {
   CanvasPoint,
   CanvasSize,
   ImageProviderConfig,
-  RunLogKnowledgeSource,
 } from '../../types';
 import type { ImageAssetRecord } from '../../utils/assetRepository';
 import {
@@ -85,8 +84,6 @@ type ResizeHandle = 'right' | 'bottom' | 'corner';
 
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|qwen-image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
-const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
-const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 const AGENT_KNOWLEDGE_TEST_PROMPT = [
   '请基于当前项目知识库完成一次 Agent 连通性检查：',
   '1. 总结你检索到的关键资料。',
@@ -94,26 +91,6 @@ const AGENT_KNOWLEDGE_TEST_PROMPT = [
   '3. 给出下一步可执行建议。',
   '如果没有命中知识库，请明确说明缺少哪些资料。',
 ].join('\n');
-type CanvasThemeMode = 'dark' | 'light';
-
-const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
-  vector: '向量',
-  keyword: '关键词',
-  hybrid: '混合',
-  memory: '记忆',
-  template: '模板',
-  recent: '最近',
-  feedback: '反馈',
-  unknown: '未知',
-};
-
-function formatKnowledgeSourceMeta(source: RunLogKnowledgeSource) {
-  return [
-    `score ${source.score.toFixed(1)}`,
-    typeof source.tokens === 'number' ? `${source.tokens} tokens` : '',
-    source.matchedFields?.length ? `matched: ${source.matchedFields.join(', ')}` : '',
-  ].filter(Boolean).join(' / ');
-}
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'prompt-optimizer': { label: 'Prompt Optimizer', icon: <WandSparkles size={18} /> },
@@ -140,6 +117,8 @@ const generationModeLabels: Record<CanvasGenerationConfig['mode'], string> = {
   text: '文本生成',
   agent: 'Agent 模式',
 };
+const NEXT_PHASE_DETAIL = '将在下一阶段接入。';
+const AGENT_NEXT_PHASE_MESSAGE = 'Agent 节点功能将在下一阶段接入。';
 const providerTypes = ['gemini', 'openai-compatible', 'deepseek'] as const satisfies readonly ProviderType[];
 
 function isSelectableProviderType(providerType: ProviderType): providerType is (typeof providerTypes)[number] {
@@ -1165,21 +1144,89 @@ const NodePreviewStage = memo(function NodePreviewStage({
   );
 });
 
-function NodeModeChips({ mode, nodeType }: { mode?: string; nodeType: CanvasNodeType }) {
-  const labels = mode === 'video'
-    ? ['文生视频', '图生视频', '首尾帧', '高清']
+interface NodeModeChip {
+  key: string;
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  nextPhase?: boolean;
+  onClick?: () => void;
+}
+
+function NodeModeChips({
+  mode,
+  nodeType,
+  hasReferenceInput = false,
+  onTextToImage,
+  onReferenceMode,
+  onNextPhase,
+}: {
+  mode?: string;
+  nodeType: CanvasNodeType;
+  hasReferenceInput?: boolean;
+  onTextToImage?: () => void;
+  onReferenceMode?: () => void;
+  onNextPhase?: (label: string) => void;
+}) {
+  const chips: NodeModeChip[] = mode === 'video'
+    ? [
+        { key: 'video-text', label: '文生视频', active: true, nextPhase: true },
+        { key: 'video-reference', label: '参考图', nextPhase: true },
+        { key: 'video-panorama', label: '全景图', nextPhase: true },
+        { key: 'video-control', label: '高级控制', nextPhase: true },
+      ]
       : mode === 'audio'
-        ? ['音频生成', '配音', '音乐', '降噪']
+        ? [
+            { key: 'audio-generate', label: '音频生成', active: true, nextPhase: true },
+            { key: 'voiceover', label: '配音', nextPhase: true },
+            { key: 'music', label: '音乐', nextPhase: true },
+            { key: 'denoise', label: '降噪', nextPhase: true },
+          ]
       : mode === 'text'
-        ? ['文本生成', '优化', '扩写', '提炼']
+        ? [
+            { key: 'text-generate', label: '文本生成', active: true },
+            { key: 'optimize', label: '优化', nextPhase: true },
+            { key: 'expand', label: '扩写', nextPhase: true },
+            { key: 'extract', label: '提炼', nextPhase: true },
+          ]
         : mode === 'agent' || nodeType === 'agent'
-          ? ['Agent模式', '知识', '联网搜索', '工具调用']
-          : ['文生图', '参考图', '全景图', '高级控制'];
+          ? [
+              { key: 'agent', label: 'Agent模式', active: true, nextPhase: true },
+              { key: 'knowledge', label: '知识', nextPhase: true },
+              { key: 'web', label: '联网搜索', nextPhase: true },
+              { key: 'tools', label: '工具调用', nextPhase: true },
+            ]
+          : [
+              { key: 'text-image', label: '文生图', active: !hasReferenceInput, onClick: onTextToImage },
+              { key: 'reference-image', label: '参考图', active: hasReferenceInput, onClick: onReferenceMode },
+              { key: 'panorama', label: '全景图', nextPhase: true },
+              { key: 'advanced', label: '高级控制', nextPhase: true },
+            ];
 
   return (
     <div className="node-mode-chips" aria-label="节点快捷模式">
-      {labels.map((label, index) => (
-        <span key={label} className={index === 0 ? 'is-active' : ''}>{label}</span>
+      {chips.map((chip) => (
+        <button
+          key={chip.key}
+          type="button"
+          className={[
+            chip.active ? 'is-active' : '',
+            chip.nextPhase ? 'is-next-phase' : '',
+          ].filter(Boolean).join(' ')}
+          disabled={chip.disabled}
+          onPointerDown={stopNodeInput}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (chip.nextPhase) {
+              onNextPhase?.(chip.label);
+              return;
+            }
+            chip.onClick?.();
+          }}
+        >
+          {chip.label}
+        </button>
       ))}
     </div>
   );
@@ -2803,6 +2850,7 @@ interface CanvasNodeProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+  onClearReferenceInputs?: (nodeId: string) => number;
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
   referenceAssetIds?: string[];
@@ -2850,6 +2898,7 @@ function CanvasNodeCard({
   onDownloadImage,
   onConnectStart,
   onResizeStart,
+  onClearReferenceInputs,
   isConnectTarget,
   inputSummary,
   referenceAssetIds,
@@ -2941,6 +2990,8 @@ function CanvasNodeCard({
   const creditEstimate = config ? estimateImageCredits(config) : 0;
   const showImageSizeSelect = config?.mode === 'image' && selectedProvider?.type === 'gemini';
   const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
+  const hasReferenceInput = Boolean((inputSummary?.images ?? 0) > 0 || referenceAssetIds?.length);
+  const isAgentPending = isAgent || config?.mode === 'agent';
   const selectedTextOption = textModelOptions.find((option) => option.providerType === selectedTextProvider?.providerType) ??
     textModelOptions.find((option) => option.model === selectedTextModel);
   const selectedTextProviderReady = Boolean(selectedTextOption && isTextProviderConnected(selectedTextProvider));
@@ -2952,18 +3003,20 @@ function CanvasNodeCard({
       ? selectedTextProviderIssue
       : !hasPromptSource
         ? '请先填写生成描述，或连接文本节点提供提示词'
-        : config.mode === 'agent' ? '运行 Agent' : '生成文本'
+        : config.mode === 'agent' ? AGENT_NEXT_PHASE_MESSAGE : '生成文本'
     : generationDisabledReason(node, selectedProvider, config, inputSummary);
   const canGenerate = Boolean(
     isGenerator &&
       config &&
+      config.mode !== 'agent' &&
       (
         config.mode === 'image'
           ? selectedProvider?.baseUrl.trim() &&
             selectedProvider?.apiKey.trim() &&
             (config.model.trim() || selectedProvider.model.trim())
-          : (config.mode === 'text' || config.mode === 'agent') &&
-            selectedTextProviderReady
+          : config.mode === 'text'
+            ? selectedTextProviderReady
+            : false
       ) &&
       hasPromptSource &&
       !isNodeRunning(node.status),
@@ -2975,12 +3028,7 @@ function CanvasNodeCard({
       !inlineTextLoading &&
       !isNodeRunning(node.status),
   );
-  const canRunAgent = Boolean(
-    isAgent &&
-      selectedTextProviderReady &&
-      node.prompt?.trim() &&
-      !isNodeRunning(node.status),
-  );
+  const canRunAgent = false;
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
   const agentReadinessItems: AgentReadinessItem[] = [
     {
@@ -3016,7 +3064,6 @@ function CanvasNodeCard({
             : '尚未建立向量索引，将回退关键词检索。',
     },
   ];
-  const agentRunIssue = agentReadinessItems.find((item) => item.status === 'blocked')?.detail;
   const className = [
     'free-node',
     'canvas-node',
@@ -3195,12 +3242,14 @@ function CanvasNodeCard({
     if (isNodeRunning(node.status)) {
       return;
     }
+    if (config?.mode === 'agent') {
+      pushNextPhaseToast('Agent');
+      return;
+    }
     if (!canGenerate) {
       const title = config?.mode === 'image'
         ? '暂不能生成图片'
-        : config?.mode === 'agent'
-          ? '暂不能运行 Agent'
-          : '暂不能生成内容';
+        : '暂不能生成内容';
       pushToast({ tone: 'error', title, detail: generateTitle });
       onPatch(node.id, { status: 'error', error: generateTitle }, { undo: false });
       return;
@@ -3224,13 +3273,7 @@ function CanvasNodeCard({
     if (isNodeRunning(node.status)) {
       return;
     }
-    if (!canRunAgent) {
-      const error = agentRunIssue ?? 'Agent 暂不能运行，请先补齐运行检查中的必需项。';
-      onPatch(node.id, { status: 'error', error }, { undo: false });
-      pushToast({ tone: 'error', title: '暂不能运行 Agent', detail: error });
-      return;
-    }
-    onGenerate(node);
+    pushNextPhaseToast('Agent');
   }
 
   const syncImagePreviewAspectRatio = useCallback((ratio: number) => {
@@ -3251,11 +3294,40 @@ function CanvasNodeCard({
   }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
 
   function handleImagePreviewFutureAction(label: string) {
+    pushNextPhaseToast(label);
+  }
+
+  function pushNextPhaseToast(label: string) {
     pushToast({
       tone: 'info',
-      title: `${label} 功能规划中`,
-      detail: '下一步会接入真实图片处理能力。',
+      title: `${label} ${NEXT_PHASE_DETAIL}`,
+      detail: label === 'Agent' || label === 'Agent模式'
+        ? AGENT_NEXT_PHASE_MESSAGE
+        : '当前节点会保留配置占位，真实能力将在后续阶段开放。',
     });
+  }
+
+  function switchToTextToImageMode() {
+    if (!isGenerator || config?.mode !== 'image') {
+      return;
+    }
+    const removedCount = onClearReferenceInputs?.(node.id) ?? 0;
+    if (node.referencedAssetIds?.length) {
+      onPatch(node.id, { referencedAssetIds: undefined });
+    }
+    pushToast({
+      tone: 'info',
+      title: removedCount ? '已切换为文生图' : '当前已是文生图',
+      detail: removedCount ? `已断开 ${removedCount} 条参考图连接。` : '未发现参考图连接。',
+    });
+  }
+
+  function switchToReferenceMode() {
+    if (hasReferenceInput) {
+      pushToast({ tone: 'info', title: '已切换为参考图', detail: '当前节点会使用已连接图片作为参考图。' });
+      return;
+    }
+    pushToast({ tone: 'info', title: '参考图模式', detail: '从图片节点拖线到左侧参考图槽后会自动切换。' });
   }
 
   return (
@@ -3289,6 +3361,7 @@ function CanvasNodeCard({
             title={`节点状态：${canvasStatusLabel(node.status)}`}
           />
         </label>
+        {isAgentPending ? <span className="node-stage-tag">下一阶段</span> : null}
         {isInlineTextNode ? (
           <div className="text-node-actions text-node-actions--title">
             <button type="button" title="复制文本" onPointerDown={stopNodeInput} onClick={() => void copyNodeText()}>
@@ -3327,7 +3400,7 @@ function CanvasNodeCard({
           <NodeControlDock>
             {isResult ? (
               <>
-                <NodeModeChips nodeType={node.type} />
+                <NodeModeChips nodeType={node.type} onNextPhase={pushNextPhaseToast} />
                 <textarea
                   className="node-prompt-field"
                   value={node.prompt ?? ''}
@@ -3340,7 +3413,23 @@ function CanvasNodeCard({
 
             {isGenerator && config ? (
               <>
-                <NodeModeChips mode={config.mode} nodeType={node.type} />
+                <NodeModeChips
+                  mode={config.mode}
+                  nodeType={node.type}
+                  hasReferenceInput={hasReferenceInput}
+                  onTextToImage={switchToTextToImageMode}
+                  onReferenceMode={switchToReferenceMode}
+                  onNextPhase={pushNextPhaseToast}
+                />
+                {config.mode === 'agent' ? (
+                  <div className="node-next-phase-banner">
+                    <span>
+                      <Bot size={14} />
+                      下一阶段接入
+                    </span>
+                    <strong>{AGENT_NEXT_PHASE_MESSAGE}</strong>
+                  </div>
+                ) : null}
                 <div className="node-source-row">
                   <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
                   <div className="generator-input-summary">
@@ -3366,7 +3455,11 @@ function CanvasNodeCard({
                       onPointerDown={stopNodeInput}
                       onChange={(event) => {
                         const mode = event.target.value as typeof config.mode;
-                        if (mode === 'text' || mode === 'agent') {
+                        if (mode === 'video' || mode === 'audio' || mode === 'agent') {
+                          pushNextPhaseToast(generationModeLabels[mode]);
+                          return;
+                        }
+                        if (mode === 'text') {
                           const option = textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ??
                             defaultTextModelOption();
                           const provider = textProviderForOption(textProviders, option);
@@ -3483,7 +3576,11 @@ function CanvasNodeCard({
             {!isResult && !isGenerator ? (
               <>
                 {isInlineTextNode ? null : (
-                  <NodeModeChips mode={node.type === 'agent' ? 'agent' : undefined} nodeType={node.type} />
+                  <NodeModeChips
+                    mode={node.type === 'agent' ? 'agent' : undefined}
+                    nodeType={node.type}
+                    onNextPhase={pushNextPhaseToast}
+                  />
                 )}
                 <textarea
                   ref={textAreaRef}
@@ -3495,6 +3592,13 @@ function CanvasNodeCard({
                 />
                 {isAgent ? (
                   <>
+                    <div className="node-next-phase-banner">
+                      <span>
+                        <Bot size={14} />
+                        下一阶段接入
+                      </span>
+                      <strong>{AGENT_NEXT_PHASE_MESSAGE}</strong>
+                    </div>
                     <div className="agent-template-bar">
                       <select
                         value={selectedAgentTemplateId}
@@ -3552,7 +3656,7 @@ function CanvasNodeCard({
                         type="button"
                         disabled={isNodeRunning(node.status)}
                         aria-disabled={!canRunAgent}
-                        title={canRunAgent ? '检索知识库并执行 Agent 任务' : agentRunIssue ?? '请先填写 Agent 任务、API Key、Base URL 和模型'}
+                        title={AGENT_NEXT_PHASE_MESSAGE}
                         onPointerDown={stopNodeInput}
                         onClick={handleAgentRunClick}
                       >
@@ -3623,6 +3727,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onConnectStart === next.onConnectStart &&
     previous.onResizeStart === next.onResizeStart &&
+    previous.onClearReferenceInputs === next.onClearReferenceInputs &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
     sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&

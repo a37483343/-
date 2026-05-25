@@ -26,6 +26,7 @@ interface NodeLayerProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+  onClearReferenceInputs?: (nodeId: string) => number;
 }
 
 export const NodeLayer = memo(function NodeLayer({
@@ -48,6 +49,7 @@ export const NodeLayer = memo(function NodeLayer({
   onDownloadImage,
   onConnectStart,
   onResizeStart,
+  onClearReferenceInputs,
 }: NodeLayerProps) {
   const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
 
@@ -84,6 +86,7 @@ export const NodeLayer = memo(function NodeLayer({
               onDownloadImage={onDownloadImage}
               onConnectStart={onConnectStart}
               onResizeStart={onResizeStart}
+              onClearReferenceInputs={onClearReferenceInputs}
             />
           </div>
         );

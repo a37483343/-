@@ -1,4 +1,4 @@
-import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../types';
+import type { CanvasEdgeData, CanvasEdgeHandle, CanvasPoint } from '../types';
 
 export interface ReferenceInputSlot {
   handle: CanvasEdgeHandle;
@@ -33,7 +33,6 @@ export function referenceInputSlotLabel(index: number) {
 }
 
 export function referenceInputSlotPoint(
-  node: CanvasNodeData,
   handle: CanvasEdgeHandle,
   frame: { x: number; y: number; width: number; height: number },
 ): CanvasPoint | undefined {

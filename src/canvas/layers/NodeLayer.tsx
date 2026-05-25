@@ -30,6 +30,7 @@ interface NodeLayerProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+  onClearReferenceInputs?: (nodeId: string) => number;
 }
 
 interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputReferenceSlotsByNodeId'> {
@@ -59,6 +60,7 @@ const NodeFrame = memo(function NodeFrame({
   onDownloadImage,
   onConnectStart,
   onResizeStart,
+  onClearReferenceInputs,
 }: NodeFrameProps) {
   const node = useCanvasDataStore((state) => state.nodesById[nodeId]);
   const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
@@ -105,6 +107,7 @@ const NodeFrame = memo(function NodeFrame({
         onDownloadImage={onDownloadImage}
         onConnectStart={onConnectStart}
         onResizeStart={onResizeStart}
+        onClearReferenceInputs={onClearReferenceInputs}
       />
     </div>
   );

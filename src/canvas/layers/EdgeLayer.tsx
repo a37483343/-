@@ -1,5 +1,5 @@
 import { memo, useCallback, type MouseEvent } from 'react';
-import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../../types';
+import type { CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';

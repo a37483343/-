@@ -1,53 +1,20 @@
 ﻿import {
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  BellRing,
-  BookOpen,
   Bot,
-  CheckCircle2,
   Clipboard,
-  Database,
-  Download,
-  Eraser,
-  Eye,
-  EyeOff,
-  ExternalLink,
   FileAudio,
   FileVideo,
   Image as ImageIcon,
-  KeyRound,
-  Layers3,
-  Link2,
-  Loader2,
   Maximize2,
   MessageSquare,
-  Minus,
-  Moon,
-  Plus,
-  RulerDimensionLine,
   Send,
   Settings2,
-  Images,
-  Map as MapIcon,
-  PanelRight,
-  Pencil,
-  Play,
-  Square,
-  SunMedium,
-  TerminalSquare,
-  Trash2,
   Type,
   Upload,
   WandSparkles,
-  Wifi,
   X,
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, SetStateAction, WheelEvent } from 'react';
-import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { runCanvasNode } from '../canvas/execution/canvasRunner';
 import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
@@ -66,24 +33,19 @@ import {
   referenceInputSlotPoint,
   type ReferenceInputSlot,
 } from '../canvas/referenceInputSlots';
-import { testImageProvider } from '../services/imageGeneration';
-import { callLLM, embedTexts } from '../services/llm';
-import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
+import type { ProviderType } from '../services/llm';
 import { listKnowledge } from '../knowledge-base/knowledgeStore';
 import {
-  getEmbeddingProviderIssue,
   readProjectKnowledgeVectorIndexStatus,
-  resolveEmbeddingModel,
   type KnowledgeVectorIndexStatus,
 } from '../knowledge-base/knowledgeVectorSearch';
 import { createAcceptanceCanvasFixture } from '../knowledge-base/acceptanceFixture';
-import { DEFAULT_WORKFLOW_TEMPLATES } from '../knowledge-base/workflowTemplates';
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
 import type { CanvasSnapGuide } from '../hooks/useCanvasInteractionLayer';
-import { useCanvasCommands, type CanvasMutationOptions } from '../canvas/hooks/useCanvasCommands';
+import { useCanvasCommands } from '../canvas/hooks/useCanvasCommands';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 import { useNodeDragController, type NodeDragSession, type NodeDragSnapInput } from '../canvas/hooks/useNodeDragController';
-import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
+import { useApiStore } from '../store/apiStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import { selectCanvasEdges as selectCanvasDataEdges, selectCanvasNodes as selectCanvasDataNodes, useCanvasDataStore } from '../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../stores/canvasInteractionStore';
@@ -98,7 +60,6 @@ import type {
   CanvasSize,
   CanvasViewport,
   CanvasGenerationHistoryItem,
-  ImageProviderConfig,
 } from '../types';
 import {
   createAssetId,
@@ -170,17 +131,8 @@ const DROPPED_IMAGE_NODE_GAP = 32;
 const DROPPED_IMAGE_NODE_COLUMNS = 3;
 const SOURCE_HANDLE_OFFSET = 0;
 const TARGET_INPUT_OFFSET = 0;
-const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
-const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
-const AGENT_KNOWLEDGE_TEST_PROMPT = [
-  '请基于当前项目知识库完成一次 Agent 连通性检查：',
-  '1. 总结你检索到的关键资料。',
-  '2. 列出命中的知识标题或来源。',
-  '3. 给出下一步可执行建议。',
-  '如果没有命中知识库，请明确说明缺少哪些资料。',
-].join('\n');
 type CanvasThemeMode = 'dark' | 'light';
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
@@ -199,19 +151,6 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
-const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
-const providerTypes = ['gemini', 'openai-compatible', 'deepseek'] as const satisfies readonly ProviderType[];
-
-const imageModelLabels: Record<string, string> = {
-  'gpt-image-2': 'GPT Image 2 / OpenAI',
-  nanobanana2: 'Nano Banana 2 大模型 / Gemini',
-  'nano-banana-pro': 'Nano Banana Pro / Gemini',
-  'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
-  'gemini-2.5-flash-image': 'Nano Banana 2 大模型 / Gemini',
-  'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
-};
-
 const defaultTextModel = 'gpt-5.5';
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
@@ -219,18 +158,6 @@ const textModelOptions: Array<{ label: string; model: string; providerType: Prov
   { label: 'GPT', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
 ];
-
-function fullImageModelLabel(model: string) {
-  return imageModelLabels[model] ?? model;
-}
-
-function shortImageModelLabel(model: string) {
-  return fullImageModelLabel(model).split('/')[0].trim();
-}
-
-function textModelLabel(model: string) {
-  return textModelOptions.find((option) => option.model === model)?.label ?? model;
-}
 
 function defaultTextModelOption() {
   return textModelOptions.find((option) => option.model === defaultTextModel) ?? textModelOptions[0];
@@ -251,61 +178,6 @@ function createTextGenerationConfig(
   };
 }
 
-function officialUrlForProvider(provider: ReturnType<typeof useApiStore.getState>['providers'][number]) {
-  return provider.providerType === 'custom'
-    ? provider.officialUrl.trim()
-    : PROVIDER_META[provider.providerType].officialUrl;
-}
-
-function openExternal(url?: string) {
-  const cleanUrl = url?.trim();
-  if (cleanUrl) {
-    window.open(cleanUrl, '_blank', 'noopener,noreferrer');
-  }
-}
-
-function estimateImageCredits(config: NonNullable<CanvasNodeData['generationConfig']>) {
-  return Math.max(1, Number(config.count) || 1);
-}
-
-function aspectRatioIconMeta(ratio: string) {
-  const [width = 1, height = 1] = ratio.split(':').map((part) => Number(part) || 1);
-  if (width === height) {
-    return { className: 'ratio-icon ratio-icon--square', label: '方形比例' };
-  }
-  if (width > height) {
-    return { className: 'ratio-icon ratio-icon--landscape', label: '横向比例' };
-  }
-  return { className: 'ratio-icon ratio-icon--portrait', label: '竖向比例' };
-}
-
-function generationDisabledReason(
-  node: CanvasNodeData,
-  provider: ImageProviderConfig | undefined,
-  config: CanvasNodeData['generationConfig'],
-  inputSummary?: { images: number; texts: number },
-) {
-  if (isNodeRunning(node.status)) {
-    return '正在生成图片';
-  }
-  if (!config || config.mode !== 'image') {
-    return '当前只支持图片生成模式';
-  }
-  if (!provider?.baseUrl.trim()) {
-    return '请先在 API 节点填写图片 API Base URL';
-  }
-  if (!provider?.apiKey.trim()) {
-    return '请先在 API 节点填写图片 API Key';
-  }
-  if (!provider?.model.trim() && !config.model.trim()) {
-    return '请先选择图片生成模型';
-  }
-  if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
-    return '请先填写生成描述，或连接文本/图片节点提供提示词';
-  }
-  return '生成图片';
-}
-
 function isNodeRunning(status: CanvasNodeData['status']) {
   return status === 'running' || status === 'generating';
 }
@@ -314,16 +186,8 @@ function isNodeError(status: CanvasNodeData['status']) {
   return status === 'error' || status === 'failed';
 }
 
-function isResultNode(node: CanvasNodeData) {
-  return node.type === 'result' || node.type === 'image';
-}
-
 function isModelCallNode(node: CanvasNodeData) {
   return node.type === 'model-call' || node.type === 'generator';
-}
-
-function hasInputPorts(node: CanvasNodeData) {
-  return getNodeDefinition(node.type).ports.some((port) => port.direction === 'input');
 }
 
 function canvasStatusClass(status: CanvasNodeData['status']) {
@@ -344,13 +208,6 @@ function canvasStatusLabel(status: CanvasNodeData['status']) {
     return 'error';
   }
   return status;
-}
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  tone?: 'normal' | 'error';
 }
 
 interface SelectionBox {
@@ -628,10 +485,6 @@ function sameStringList(a?: string[], b?: string[]) {
   return a.every((value, index) => value === b[index]);
 }
 
-function sameInputSummary(a?: { images: number; texts: number }, b?: { images: number; texts: number }) {
-  return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
-}
-
 function sameSelectedNodeSummaryList(a: CanvasSelectedNodeSummary[], b: CanvasSelectedNodeSummary[]) {
   if (a === b) {
     return true;
@@ -785,12 +638,6 @@ function useCanvasKeyboardShortcuts({
   }, [canvasRef, copyCanvasSelection, deleteSelectedCanvasItems, pasteCanvasClipboard, pasteImageFromClipboard, undoCanvas]);
 }
 
-function textModelWarning(model: string) {
-  return IMAGE_MODEL_PATTERN.test(model)
-    ? '当前选择的是图片生成模型，不适合用于临时对话。文本测试请换成 gemini-2.5-flash、gemini-2.5-pro、deepseek-chat 或其他聊天模型。'
-    : undefined;
-}
-
 function isSupportedImageFile(file: File) {
   return file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
 }
@@ -867,15 +714,6 @@ function previewAssetIdsForNode(node?: CanvasNodeData) {
   ].filter(Boolean) as string[]));
 }
 
-function aspectRatioCssValue(ratio?: string) {
-  if (!ratio) {
-    return undefined;
-  }
-
-  const [width = 16, height = 9] = ratio.split(':').map((part) => Number(part) || 1);
-  return `${width} / ${height}`;
-}
-
 function sizeForDisplayAspectRatio(ratio?: string) {
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
   const value = width / height;
@@ -902,38 +740,6 @@ function numericAspectRatio(ratio?: string) {
   return width / height;
 }
 
-function assetAspectRatio(asset?: Pick<ImageAssetRecord, 'width' | 'height'>) {
-  const width = Number(asset?.width);
-  const height = Number(asset?.height);
-  if (!width || !height) {
-    return undefined;
-  }
-  return {
-    cssValue: `${width} / ${height}`,
-    ratio: width / height,
-  };
-}
-
-function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolean, isResult: boolean) {
-  if (isGenerator && node.generationConfig?.mode === 'image') {
-    return aspectRatioCssValue(node.generationConfig.aspectRatio);
-  }
-
-  if (isResult && node.size.width > 0 && node.size.height > 0) {
-    return `${node.size.width} / ${node.size.height}`;
-  }
-
-  if (node.displayAspectRatio) {
-    return aspectRatioCssValue(node.displayAspectRatio);
-  }
-
-  return undefined;
-}
-
-function stopNodeInput(event: PointerEvent<HTMLElement>) {
-  event.stopPropagation();
-}
-
 function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; width: number; height: number } {
   if (isModelCallNode(node) && node.generationConfig?.mode === 'image') {
     const displaySize = sizeForDisplayAspectRatio(node.generationConfig.aspectRatio);
@@ -957,7 +763,7 @@ function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; widt
 
 function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle): CanvasPoint {
   const frame = nodeConnectionFrame(node);
-  const referencePoint = referenceInputSlotPoint(node, handle, frame);
+  const referencePoint = referenceInputSlotPoint(handle, frame);
   if (referencePoint) {
     return referencePoint;
   }
@@ -1301,7 +1107,6 @@ function gridSnapMatch(
 }
 
 function snapDragToNodes(
-  draggedOrigins: Array<{ id: string; x: number; y: number; width: number; height: number }>,
   draggedIds: Set<string>,
   originBounds: CanvasRect,
   nodes: CanvasNodeData[],
@@ -1903,7 +1708,6 @@ export function WorkflowCanvas() {
     edgePath,
   });
   const resolveNodeDragSnap = useStableEvent((input: NodeDragSnapInput) => snapDragToNodes(
-    input.nodeOrigins,
     input.draggedIdSet,
     input.originBounds,
     input.nodes,
@@ -2369,6 +2173,14 @@ export function WorkflowCanvas() {
       window.cancelAnimationFrame(dragFrameRef.current);
       flushDragFrame();
     }
+  }
+
+  function clearReferenceInputsForNode(nodeId: string) {
+    const referenceEdges = useWorkflowStore.getState().canvasEdges.filter((edge) => (
+      edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn
+    ));
+    referenceEdges.forEach((edge) => deleteCanvasEdge(edge.id));
+    return referenceEdges.length;
   }
 
   function zoomViewportAtScreenPoint(nextZoom: number, screenPoint: CanvasPoint, options?: { persist?: boolean }) {
@@ -2859,13 +2671,6 @@ export function WorkflowCanvas() {
       setCleanupRunning(false);
       setCleanupDialogOpen(false);
     }
-  }
-
-  function clearCanvasSelection() {
-    selectCanvasNode(undefined);
-    selectCanvasEdge(undefined);
-    setMenu(null);
-    setConnectionActionMenu(null);
   }
 
   async function runSelectedNode() {
@@ -3586,6 +3391,7 @@ export function WorkflowCanvas() {
   const stableScheduleHideEdgeCutAction = useStableEvent(scheduleHideEdgeCutAction);
   const stableClearEdgeCutHideTimer = useStableEvent(clearEdgeCutHideTimer);
   const stableCutCanvasEdge = useStableEvent(cutCanvasEdge);
+  const stableClearReferenceInputs = useStableEvent(clearReferenceInputsForNode);
   const stableOpenContextMenu = useStableEvent(openContextMenu);
   const stableAddApiNode = useStableEvent(() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180)));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
@@ -3788,6 +3594,7 @@ export function WorkflowCanvas() {
             onDownloadImage={stableDownloadImage}
             onConnectStart={stableStartConnect}
             onResizeStart={stableStartNodeResize}
+            onClearReferenceInputs={stableClearReferenceInputs}
           />
 
           <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />

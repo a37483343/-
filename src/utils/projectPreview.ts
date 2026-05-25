@@ -1,12 +1,12 @@
-import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../types';
+import type { CanvasEdgeData, CanvasNodeData } from '../types';
 import { getImageAssetThumbnail, type ImageAssetRecord } from './assetRepository';
 import { projectWorkflowStorageKey } from './projectRepository';
 import { readRawStorage } from './storage';
 
 const PREVIEW_WIDTH = 420;
-const PREVIEW_HEIGHT = 260;
+const PREVIEW_HEIGHT = 236;
 const PREVIEW_PADDING = 18;
-const MIN_NODE_SIZE = 36;
+const PREVIEW_TILE_GAP = 10;
 const CANVAS_DOT_SPACING = 30;
 
 export const PROJECT_PREVIEW_CHANGED_EVENT = 'project-preview:changed';
@@ -23,11 +23,19 @@ interface CanvasRect {
   height: number;
 }
 
+interface CanvasBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
 interface PreviewNodeSlot {
   nodeId: string;
   type: CanvasNodeData['type'];
   title: string;
-  frame: CanvasRect;
   assetIds: string[];
 }
 
@@ -148,56 +156,6 @@ function previewSourceSignature(asset: ImageAssetRecord) {
   ].join(':');
 }
 
-function numericAspectRatio(ratio?: string) {
-  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
-  return width / height;
-}
-
-function sizeForDisplayAspectRatio(ratio?: string) {
-  const value = numericAspectRatio(ratio);
-  const maxWidth = 560;
-  const maxHeight = 520;
-  const minWidth = 260;
-  const minHeight = 180;
-
-  if (value >= 1) {
-    return {
-      width: maxWidth,
-      height: Math.max(minHeight, Math.round(maxWidth / value)),
-    };
-  }
-
-  return {
-    width: Math.max(minWidth, Math.round(maxHeight * value)),
-    height: maxHeight,
-  };
-}
-
-function isImageGeneratorNode(node: CanvasNodeData) {
-  return (node.type === 'model-call' || node.type === 'generator') && node.generationConfig?.mode === 'image';
-}
-
-function frameForNode(node: CanvasNodeData): CanvasRect {
-  const width = Math.max(MIN_NODE_SIZE, Number(node.size?.width) || 160);
-  const height = Math.max(MIN_NODE_SIZE, Number(node.size?.height) || 100);
-  const x = Number(node.position?.x) || 0;
-  const y = Number(node.position?.y) || 0;
-
-  if (isImageGeneratorNode(node)) {
-    const displaySize = sizeForDisplayAspectRatio(node.generationConfig?.aspectRatio);
-    const frameWidth = Math.min(width, displaySize.width);
-    const frameHeight = Math.round(frameWidth / numericAspectRatio(node.generationConfig?.aspectRatio));
-    return {
-      x: x + Math.round((width - frameWidth) / 2),
-      y,
-      width: frameWidth,
-      height: Math.min(height, frameHeight),
-    };
-  }
-
-  return { x, y, width, height };
-}
-
 function connectedComponentNodeIds(
   slots: PreviewNodeSlot[],
   edges: CanvasEdgeData[],
@@ -245,7 +203,6 @@ function collectPreviewSlots(nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
       nodeId: node.id,
       type: node.type,
       title: node.title,
-      frame: frameForNode(node),
       assetIds,
     };
   });
@@ -311,38 +268,6 @@ function loadPreviewImage(asset: ImageAssetRecord): Promise<HTMLImageElement | u
   return imageRequest;
 }
 
-function boundsForSlots(slots: PreviewNodeSlot[]) {
-  const left = Math.min(...slots.map((slot) => slot.frame.x));
-  const top = Math.min(...slots.map((slot) => slot.frame.y));
-  const right = Math.max(...slots.map((slot) => slot.frame.x + slot.frame.width));
-  const bottom = Math.max(...slots.map((slot) => slot.frame.y + slot.frame.height));
-  return {
-    left,
-    top,
-    right,
-    bottom,
-    width: Math.max(1, right - left),
-    height: Math.max(1, bottom - top),
-  };
-}
-
-function scaledRect(rect: CanvasRect, scale: number, offsetX: number, offsetY: number): CanvasRect {
-  return {
-    x: rect.x * scale + offsetX,
-    y: rect.y * scale + offsetY,
-    width: rect.width * scale,
-    height: rect.height * scale,
-  };
-}
-
-function handlePoint(rect: CanvasRect, handle: CanvasEdgeHandle): CanvasPoint {
-  const centerY = rect.y + rect.height / 2;
-  if (handle === 'left' || handle === 'input') {
-    return { x: rect.x, y: centerY };
-  }
-  return { x: rect.x + rect.width, y: centerY };
-}
-
 function roundedRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
   const value = Math.max(0, Math.min(radius, width / 2, height / 2));
   context.beginPath();
@@ -358,12 +283,7 @@ function roundedRect(context: CanvasRenderingContext2D, x: number, y: number, wi
   context.closePath();
 }
 
-function edgePath(from: CanvasPoint, to: CanvasPoint) {
-  const distance = Math.max(20, Math.abs(to.x - from.x) * 0.48);
-  return { cp1x: from.x + distance, cp1y: from.y, cp2x: to.x - distance, cp2y: to.y };
-}
-
-function drawCanvasBackground(context: CanvasRenderingContext2D, bounds: ReturnType<typeof boundsForSlots>, scale: number, offsetX: number, offsetY: number) {
+function drawCanvasBackground(context: CanvasRenderingContext2D, bounds: CanvasBounds, scale: number, offsetX: number, offsetY: number) {
   const gradient = context.createLinearGradient(0, 0, 0, PREVIEW_HEIGHT);
   gradient.addColorStop(0, '#202326');
   gradient.addColorStop(1, '#191b1d');
@@ -394,33 +314,6 @@ function drawCanvasBackground(context: CanvasRenderingContext2D, bounds: ReturnT
       context.fill();
     }
   }
-}
-
-function drawEdge(context: CanvasRenderingContext2D, from: CanvasPoint, to: CanvasPoint, edge: CanvasEdgeData) {
-  const control = edgePath(from, to);
-  const edgeColor = edge.type === 'result' || edge.type === 'text-result'
-    ? 'rgba(110, 160, 255, 0.78)'
-    : 'rgba(132, 174, 255, 0.64)';
-
-  context.save();
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.strokeStyle = edgeColor;
-  context.lineWidth = 1.7;
-  context.shadowColor = 'rgba(36, 83, 180, 0.3)';
-  context.shadowBlur = 4;
-  context.beginPath();
-  context.moveTo(from.x, from.y);
-  context.bezierCurveTo(control.cp1x, control.cp1y, control.cp2x, control.cp2y, to.x, to.y);
-  context.stroke();
-
-  context.fillStyle = edgeColor;
-  [from, to].forEach((point) => {
-    context.beginPath();
-    context.arc(point.x, point.y, 2.3, 0, Math.PI * 2);
-    context.fill();
-  });
-  context.restore();
 }
 
 function coverImageRect(image: HTMLImageElement, target: { x: number; y: number; width: number; height: number }) {
@@ -456,6 +349,31 @@ function imageGridRects(rect: { x: number; y: number; width: number; height: num
       y: rect.y + row * (itemHeight + gap),
       width: itemWidth,
       height: itemHeight,
+    };
+  });
+}
+
+function previewTileRects(count: number) {
+  const columns = count <= 1 ? 1 : count === 2 ? 2 : Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / columns);
+  const gap = count > 1 ? PREVIEW_TILE_GAP : 0;
+  const area = {
+    x: PREVIEW_PADDING,
+    y: PREVIEW_PADDING,
+    width: PREVIEW_WIDTH - PREVIEW_PADDING * 2,
+    height: PREVIEW_HEIGHT - PREVIEW_PADDING * 2,
+  };
+  const tileWidth = (area.width - gap * (columns - 1)) / columns;
+  const tileHeight = (area.height - gap * (rows - 1)) / rows;
+
+  return Array.from({ length: count }, (_, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    return {
+      x: area.x + column * (tileWidth + gap),
+      y: area.y + row * (tileHeight + gap),
+      width: tileWidth,
+      height: tileHeight,
     };
   });
 }
@@ -555,37 +473,18 @@ export async function createProjectPreview(
     return { imageCount, nodeCount: imageSlots.length };
   }
 
-  const bounds = boundsForSlots(slots);
-  const scale = Math.min(
-    (PREVIEW_WIDTH - PREVIEW_PADDING * 2) / bounds.width,
-    (PREVIEW_HEIGHT - PREVIEW_PADDING * 2) / bounds.height,
-  );
-  const offsetX = (PREVIEW_WIDTH - bounds.width * scale) / 2 - bounds.left * scale;
-  const offsetY = (PREVIEW_HEIGHT - bounds.height * scale) / 2 - bounds.top * scale;
-  const slotRectById = new Map(slots.map((slot) => [slot.nodeId, scaledRect(slot.frame, scale, offsetX, offsetY)]));
+  drawCanvasBackground(context, {
+    left: 0,
+    top: 0,
+    right: PREVIEW_WIDTH,
+    bottom: PREVIEW_HEIGHT,
+    width: PREVIEW_WIDTH,
+    height: PREVIEW_HEIGHT,
+  }, 1, 0, 0);
 
-  drawCanvasBackground(context, bounds, scale, offsetX, offsetY);
-
-  edges.forEach((edge) => {
-    const from = slotRectById.get(edge.fromNodeId);
-    const to = slotRectById.get(edge.toNodeId);
-    if (!from || !to) {
-      return;
-    }
-    drawEdge(context, handlePoint(from, edge.fromHandle), handlePoint(to, edge.toHandle), edge);
-  });
-
-  for (const slot of slots) {
-    const rect = slotRectById.get(slot.nodeId);
-    if (!rect) {
-      continue;
-    }
-
-    if (slot.assets.length) {
-      await drawImageNode(context, slot, rect);
-    } else {
-      drawPlaceholderNode(context, slot, rect);
-    }
+  const tileRects = previewTileRects(imageSlots.length);
+  for (const [index, slot] of imageSlots.entries()) {
+    await drawImageNode(context, slot, tileRects[index]);
   }
 
   return {

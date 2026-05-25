@@ -14,6 +14,10 @@ interface StoredWorkflowAssetState {
   canvasNodes?: StoredWorkflowAssetNode[];
 }
 
+interface StoredStudioAssetRef {
+  assetId?: string;
+}
+
 export interface CanvasCleanupResult {
   cleanedNodes: CanvasNodeData[];
   changedNodeIds: string[];
@@ -23,6 +27,13 @@ export interface CanvasCleanupResult {
   totalIndexedAssets: number;
   retainedAssetRefs: number;
 }
+
+const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1:';
+const STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX = 'dark-ai-studio-reference-images-v1:';
+const STUDIO_ASSET_STORAGE_PREFIXES = [
+  STUDIO_IMAGE_RESULTS_STORAGE_PREFIX,
+  STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX,
+];
 
 function uniqueIds(ids: Array<string | undefined>) {
   return Array.from(new Set(ids.filter(Boolean) as string[]));
@@ -49,6 +60,38 @@ function readWorkflowAssetIds(projectId: string) {
   } catch {
     return [];
   }
+}
+
+function readStorageKeysWithPrefix(prefix: string) {
+  if (typeof window === 'undefined') {
+    return [];
+  }
+
+  try {
+    return Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
+      .filter((key): key is string => Boolean(key?.startsWith(prefix)));
+  } catch {
+    return [];
+  }
+}
+
+function assetIdsFromStoredStudioRecords(raw: string | null) {
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    const records = JSON.parse(raw) as StoredStudioAssetRef[];
+    return uniqueIds(Array.isArray(records) ? records.map((record) => record.assetId) : []);
+  } catch {
+    return [];
+  }
+}
+
+function readStudioAssetIds() {
+  return uniqueIds(STUDIO_ASSET_STORAGE_PREFIXES.flatMap((prefix) => (
+    readStorageKeysWithPrefix(prefix).flatMap((key) => assetIdsFromStoredStudioRecords(readRawStorage(key)))
+  )));
 }
 
 function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>) {
@@ -121,6 +164,14 @@ export async function cleanupCanvasStorage({
   });
 
   assetIdsFromNodes(cleanedNodes).forEach((assetId) => {
+    if (existingAssetIds.has(assetId)) {
+      retainedAssetIds.add(assetId);
+    }
+  });
+
+  // Studio image results and reference uploads share the same IndexedDB asset store.
+  // Canvas cleanup must not treat those project workbench images as orphaned canvas assets.
+  readStudioAssetIds().forEach((assetId) => {
     if (existingAssetIds.has(assetId)) {
       retainedAssetIds.add(assetId);
     }
