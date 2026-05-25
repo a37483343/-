@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
-import type { CanvasEdgeData, CanvasNodeData, CanvasNodeType, CanvasPrefs } from '../../types';
+import type { CanvasNodeType, CanvasPrefs } from '../../types';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
 import { timeCanvasPerf } from '../../utils/canvasPerf';
+import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
 
@@ -28,12 +29,18 @@ export interface CanvasMinimapNodeItem {
   height: string;
 }
 
+export interface CanvasSelectedNodeSummary {
+  id: string;
+  title: string;
+  type: CanvasNodeType;
+}
+
 interface CanvasHudProps {
-  nodes: CanvasNodeData[];
-  edges: CanvasEdgeData[];
+  nodeCount: number;
+  edgeCount: number;
   zoom: number;
   canvasPrefs: CanvasPrefs;
-  selectedNodes: CanvasNodeData[];
+  selectedNodes: CanvasSelectedNodeSummary[];
   selectedNodeIds: string[];
   selectedEdgeId?: string;
   minimapNodes: CanvasMinimapNodeItem[];
@@ -74,8 +81,8 @@ function AlignmentButton({
 }
 
 export const CanvasHud = memo(function CanvasHud({
-  nodes,
-  edges,
+  nodeCount,
+  edgeCount,
   zoom,
   canvasPrefs,
   selectedNodes,
@@ -92,6 +99,12 @@ export const CanvasHud = memo(function CanvasHud({
   onDeleteSelected,
   onAlignSelectedNodes,
 }: CanvasHudProps) {
+  useCanvasRenderDiagnostics('CanvasHud', {
+    nodeCount,
+    edgeCount,
+    selectedNodes: selectedNodes.length,
+    minimapNodes: minimapNodes.length,
+  });
   const showSelectedNodeMini = selectedNodes.length > 1;
   const [hintExpanded, setHintExpanded] = useState(false);
   const selectedNodeIdSet = useMemo(
@@ -186,8 +199,8 @@ export const CanvasHud = memo(function CanvasHud({
       ) : null}
 
       <GlassPanel className="canvas-status-bar canvas-float canvas-hud-panel">
-        <span>{nodes.length} nodes</span>
-        <span>{edges.length} edges</span>
+        <span>{nodeCount} nodes</span>
+        <span>{edgeCount} edges</span>
         <label>
           <input
             type="checkbox"

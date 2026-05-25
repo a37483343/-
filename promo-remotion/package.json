@@ -1,0 +1,21 @@
+{
+  "name": "ai-canvas-promo-remotion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "render": "remotion render src/index.ts CanvasPromo30 ../promo-video/ai-canvas-promo-remotion-30s.mp4 --codec=h264 --pixel-format=yuv420p --crf=18 --browser-executable=\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\"",
+    "still": "remotion still src/index.ts CanvasPromo30 ../promo-video/ai-canvas-promo-remotion-30s-still.png --frame=360 --browser-executable=\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\""
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.384",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "remotion": "^4.0.384"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "~5.9.3"
+  }
+}

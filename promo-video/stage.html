@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Canvas Promo Stage</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #07090f; }
+  canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+const W = 1920;
+const H = 1080;
+const FPS = 24;
+const DURATION = 40;
+const ASSETS = {"project":"project-workspace.png","canvas":"canvas-overview.png","detail":"canvas-context.png"};
+const FONT = '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif';
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const images = {};
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(undefined);
+    image.src = src;
+  });
+}
+
+window.__stageReady = Promise.all(Object.entries(ASSETS).map(async ([key, src]) => {
+  images[key] = await loadImage(src);
+})).then(() => true);
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function lerp(a, b, p) {
+  return a + (b - a) * p;
+}
+
+function ease(p) {
+  const v = clamp(p, 0, 1);
+  return v * v * (3 - 2 * v);
+}
+
+function smoothstep(edge0, edge1, value) {
+  const x = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function sceneAlpha(p, isFirst, isLast) {
+  const fadeIn = isFirst ? 1 : smoothstep(0, 0.12, p);
+  const fadeOut = isLast ? 1 : 1 - smoothstep(0.88, 1, p);
+  return fadeIn * fadeOut;
+}
+
+function roundRectPath(x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function fillRoundRect(x, y, w, h, r, fill) {
+  roundRectPath(x, y, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function strokeRoundRect(x, y, w, h, r, stroke, lineWidth) {
+  roundRectPath(x, y, w, h, r);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+}
+
+function drawText(text, x, y, options = {}) {
+  const size = options.size || 42;
+  const weight = options.weight || 700;
+  ctx.save();
+  ctx.globalAlpha *= options.alpha == null ? 1 : options.alpha;
+  ctx.fillStyle = options.color || '#f8fafc';
+  ctx.textAlign = options.align || 'left';
+  ctx.textBaseline = options.baseline || 'alphabetic';
+  ctx.font = weight + ' ' + size + 'px ' + FONT;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawLines(lines, x, y, options = {}) {
+  const size = options.size || 32;
+  const lineHeight = options.lineHeight || Math.round(size * 1.48);
+  lines.forEach((line, index) => {
+    drawText(line, x, y + index * lineHeight, { ...options, size });
+  });
+}
+
+function drawPill(text, x, y, color, p) {
+  ctx.save();
+  ctx.globalAlpha *= p == null ? 1 : p;
+  ctx.font = '700 22px ' + FONT;
+  const width = ctx.measureText(text).width + 34;
+  fillRoundRect(x, y, width, 44, 22, 'rgba(255,255,255,0.075)');
+  strokeRoundRect(x, y, width, 44, 22, color, 1.3);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x + 17, y + 29);
+  ctx.restore();
+}
+
+function drawBackground(t) {
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#071019');
+  bg.addColorStop(0.38, '#0b1119');
+  bg.addColorStop(0.72, '#101018');
+  bg.addColorStop(1, '#12130c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.globalAlpha = 0.58;
+  ctx.strokeStyle = 'rgba(110, 160, 255, 0.07)';
+  ctx.lineWidth = 1;
+  const offset = (t * 18) % 48;
+  for (let x = -80 - offset; x < W + 80; x += 48) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 260, H);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(98, 201, 160, 0.055)';
+  for (let y = -60 + offset; y < H + 60; y += 54) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y - 170);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.strokeStyle = '#d6a948';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i += 1) {
+    const y = 120 + i * 190 + Math.sin(t * 0.8 + i) * 20;
+    ctx.beginPath();
+    ctx.moveTo(-100, y);
+    ctx.bezierCurveTo(360, y - 90, 930, y + 120, W + 120, y - 30);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function coverImage(img, x, y, w, h, zoom = 1) {
+  if (!img) {
+    fillRoundRect(x, y, w, h, 26, 'rgba(255,255,255,0.08)');
+    return;
+  }
+  const sourceRatio = img.naturalWidth / img.naturalHeight;
+  const targetRatio = w / h;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (sourceRatio > targetRatio) {
+    sw = img.naturalHeight * targetRatio;
+  } else {
+    sh = img.naturalWidth / targetRatio;
+  }
+  sw /= zoom;
+  sh /= zoom;
+  const sx = (img.naturalWidth - sw) / 2;
+  const sy = (img.naturalHeight - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function drawImagePanel(img, x, y, w, h, options = {}) {
+  const radius = options.radius || 34;
+  ctx.save();
+  ctx.shadowColor = options.shadow || 'rgba(0, 0, 0, 0.42)';
+  ctx.shadowBlur = options.blur || 48;
+  ctx.shadowOffsetY = options.offsetY || 28;
+  fillRoundRect(x, y, w, h, radius, 'rgba(255,255,255,0.06)');
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(x, y, w, h, radius);
+  ctx.clip();
+  coverImage(img, x, y, w, h, options.zoom || 1);
+  if (options.tint) {
+    ctx.fillStyle = options.tint;
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+
+  strokeRoundRect(x, y, w, h, radius, options.border || 'rgba(255,255,255,0.18)', 1.5);
+}
+
+function drawNodeCard(x, y, w, h, title, meta, accent, p) {
+  ctx.save();
+  ctx.globalAlpha *= p == null ? 1 : p;
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 18;
+  fillRoundRect(x, y, w, h, 20, 'rgba(14, 18, 27, 0.88)');
+  ctx.shadowBlur = 0;
+  strokeRoundRect(x, y, w, h, 20, 'rgba(255,255,255,0.15)', 1.4);
+  ctx.fillStyle = accent;
+  ctx.fillRect(x + 22, y + 20, 46, 5);
+  drawText(title, x + 22, y + 74, { size: 29, weight: 800 });
+  drawText(meta, x + 22, y + 114, { size: 19, weight: 600, color: 'rgba(248,250,252,0.56)' });
+  ctx.restore();
+}
+
+function drawConnector(x1, y1, x2, y2, color, p) {
+  ctx.save();
+  ctx.globalAlpha *= p == null ? 1 : p;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  const dx = Math.max(80, Math.abs(x2 - x1) * 0.45);
+  ctx.moveTo(x1, y1);
+  ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x2, y2, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawProgressBar(t) {
+  const p = clamp(t / DURATION, 0, 1);
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  fillRoundRect(120, H - 58, W - 240, 4, 2, 'rgba(255,255,255,0.12)');
+  const gradient = ctx.createLinearGradient(120, 0, W - 120, 0);
+  gradient.addColorStop(0, '#62c9a0');
+  gradient.addColorStop(0.55, '#6ea0ff');
+  gradient.addColorStop(1, '#d6a948');
+  fillRoundRect(120, H - 58, (W - 240) * p, 4, 2, gradient);
+  ctx.restore();
+}
+
+function drawHero(p) {
+  const inP = ease(p);
+  const titleY = lerp(642, 532, inP);
+  drawText('AI 节点画布', 132, titleY, { size: 92, weight: 900 });
+  drawLines(['把 Prompt、图片、模型调用、结果和知识上下文', '放进同一张可运行的自由画布'], 138, titleY + 78, {
+    size: 34,
+    weight: 600,
+    color: 'rgba(248,250,252,0.72)',
+    lineHeight: 48,
+  });
+  drawPill('Local-first', 140, titleY + 202, '#62c9a0', inP);
+  drawPill('Typed ports', 298, titleY + 202, '#6ea0ff', inP);
+  drawPill('Text + Image models', 468, titleY + 202, '#d6a948', inP);
+
+  const baseX = lerp(1180, 930, inP);
+  const baseY = 210 + Math.sin(p * Math.PI * 2) * 10;
+  drawConnector(baseX + 240, baseY + 128, baseX + 470, baseY + 200, 'rgba(110,160,255,0.85)', inP);
+  drawConnector(baseX + 238, baseY + 372, baseX + 470, baseY + 260, 'rgba(98,201,160,0.82)', inP);
+  drawConnector(baseX + 760, baseY + 240, baseX + 995, baseY + 230, 'rgba(214,169,72,0.82)', inP);
+  drawNodeCard(baseX, baseY + 58, 280, 150, 'Prompt', '文本输入', '#d6a948', inP);
+  drawNodeCard(baseX, baseY + 305, 280, 150, '参考图', '图片输入', '#62c9a0', inP);
+  drawNodeCard(baseX + 470, baseY + 145, 340, 190, '模型调用', '运行节点', '#6ea0ff', inP);
+  drawNodeCard(baseX + 1000, baseY + 142, 310, 182, '结果沉淀', '回到画布', '#f4b740', inP);
+}
+
+function drawProjectScene(p) {
+  const slide = ease(p);
+  drawText('01', 120, 155, { size: 24, weight: 900, color: '#62c9a0' });
+  drawText('本地项目工作台', 120, 230, { size: 64, weight: 900 });
+  drawLines(['每个项目独立保存画布、历史记录、节点状态、', '图片资产和知识上下文。'], 124, 302, {
+    size: 31,
+    weight: 600,
+    color: 'rgba(248,250,252,0.72)',
+    lineHeight: 46,
+  });
+  drawPill('项目切换', 126, 430, '#6ea0ff', slide);
+  drawPill('本地持久化', 264, 430, '#62c9a0', slide);
+  drawPill('预览汇总', 440, 430, '#d6a948', slide);
+
+  const x = lerp(960, 760, slide);
+  const y = lerp(260, 156, slide);
+  drawImagePanel(images.project, x, y, 1020, 688, { zoom: 1.02, tint: 'rgba(7,10,16,0.10)' });
+  drawText('新建项目后直接进入独立画布', 1080, 908, { size: 25, weight: 700, color: 'rgba(248,250,252,0.76)' });
+}
+
+function drawCanvasScene(p) {
+  const zoom = 1 + p * 0.06;
+  drawImagePanel(images.canvas, 126, 132, 1668, 786, {
+    radius: 36,
+    zoom,
+    tint: 'rgba(4,8,13,0.14)',
+    border: 'rgba(110,160,255,0.34)',
+  });
+  drawText('02  自由编排创作流程', 154, 212, { size: 48, weight: 900 });
+  drawLines(['拖拽节点、连接端口、缩放画布，', '把创作流程从线性文档变成可运行结构。'], 156, 272, {
+    size: 28,
+    weight: 600,
+    color: 'rgba(248,250,252,0.72)',
+    lineHeight: 42,
+  });
+  const pulse = 0.5 + 0.5 * Math.sin(p * Math.PI * 6);
+  drawConnector(520, 566, 885, 556, 'rgba(214,169,72,' + (0.45 + pulse * 0.35) + ')', 1);
+  drawConnector(992, 555, 1280, 560, 'rgba(110,160,255,' + (0.45 + pulse * 0.35) + ')', 1);
+  drawPill('Prompt → 模型调用 → 结果', 744, 846, '#6ea0ff', 1);
+}
+
+function drawNodesScene(p) {
+  drawText('03', 124, 150, { size: 24, weight: 900, color: '#d6a948' });
+  drawText('节点即能力', 124, 222, { size: 66, weight: 900 });
+  drawLines(['API 设置、Prompt、提示词优化、模型调用、', '图片预览、结果节点和 Agent，可以按项目自由组合。'], 128, 295, {
+    size: 31,
+    weight: 600,
+    color: 'rgba(248,250,252,0.72)',
+    lineHeight: 46,
+  });
+
+  const cards = [
+    [196, 500, 'API', 'Provider / Key', '#62c9a0'],
+    [488, 390, 'Prompt', '文本输出', '#d6a948'],
+    [780, 500, '模型调用', '图片 + 文本', '#6ea0ff'],
+    [1118, 386, '结果', '图片沉淀', '#f4b740'],
+    [1392, 548, 'Agent', '知识上下文', '#62c9a0'],
+  ];
+  cards.forEach((card, index) => {
+    const local = smoothstep(index * 0.09, index * 0.09 + 0.32, p);
+    drawNodeCard(card[0], card[1], index === 2 ? 290 : 240, 142, card[2], card[3], card[4], local);
+  });
+  drawConnector(436, 571, 488, 462, 'rgba(98,201,160,0.72)', smoothstep(0.18, 0.38, p));
+  drawConnector(728, 462, 780, 570, 'rgba(214,169,72,0.72)', smoothstep(0.28, 0.5, p));
+  drawConnector(1070, 570, 1118, 458, 'rgba(110,160,255,0.78)', smoothstep(0.38, 0.62, p));
+  drawConnector(1358, 458, 1392, 618, 'rgba(244,183,64,0.72)', smoothstep(0.48, 0.72, p));
+  drawPill('类型化端口避免错误连接', 124, 860, '#6ea0ff', smoothstep(0.64, 0.82, p));
+  drawPill('多选对齐、吸附网格、小地图', 450, 860, '#62c9a0', smoothstep(0.7, 0.9, p));
+}
+
+function drawRunScene(p) {
+  drawImagePanel(images.detail, 110, 116, 1700, 804, {
+    radius: 38,
+    zoom: 1.03,
+    tint: 'rgba(4,8,13,0.26)',
+    border: 'rgba(98,201,160,0.32)',
+  });
+  drawText('04  选择节点，一键运行', 158, 208, { size: 51, weight: 900 });
+  drawLines(['在 Inspector 里配置 Provider 和模型，', '模型返回后，图片与文本自动写回下游节点。'], 160, 270, {
+    size: 28,
+    weight: 600,
+    color: 'rgba(248,250,252,0.76)',
+    lineHeight: 42,
+  });
+  const barP = smoothstep(0.08, 0.78, p);
+  fillRoundRect(1220, 740, 430, 122, 28, 'rgba(9, 14, 22, 0.82)');
+  strokeRoundRect(1220, 740, 430, 122, 28, 'rgba(110,160,255,0.35)', 1.5);
+  drawText('生成进度', 1252, 790, { size: 26, weight: 800 });
+  fillRoundRect(1252, 817, 330, 10, 5, 'rgba(255,255,255,0.12)');
+  const progress = ctx.createLinearGradient(1252, 0, 1582, 0);
+  progress.addColorStop(0, '#62c9a0');
+  progress.addColorStop(1, '#6ea0ff');
+  fillRoundRect(1252, 817, 330 * barP, 10, 5, progress);
+  drawText(Math.round(barP * 100) + '%', 1600, 830, { size: 23, weight: 800, color: '#d6a948' });
+}
+
+function drawKnowledgeScene(p) {
+  drawImagePanel(images.detail, 170, 118, 1580, 804, {
+    radius: 38,
+    zoom: 1.08,
+    tint: 'rgba(4,8,13,0.36)',
+    border: 'rgba(214,169,72,0.28)',
+  });
+  drawText('05  知识库 + AI 助手', 136, 196, { size: 58, weight: 900 });
+  drawLines(['项目资料、选中节点和对话记录进入同一个上下文，', 'Agent 可以基于画布继续规划、整理和复用。'], 140, 270, {
+    size: 30,
+    weight: 600,
+    color: 'rgba(248,250,252,0.74)',
+    lineHeight: 44,
+  });
+  const items = [
+    ['项目知识', '品牌语气、分镜规则、素材说明'],
+    ['选中节点', 'Prompt、参考图、运行状态'],
+    ['助手上下文', '继续追问、改写、沉淀结果'],
+  ];
+  items.forEach((item, index) => {
+    const y = 506 + index * 96;
+    const a = smoothstep(0.15 + index * 0.12, 0.38 + index * 0.12, p);
+    ctx.save();
+    ctx.globalAlpha *= a;
+    fillRoundRect(126, y, 600, 68, 18, 'rgba(255,255,255,0.07)');
+    strokeRoundRect(126, y, 600, 68, 18, index === 1 ? 'rgba(110,160,255,0.35)' : 'rgba(98,201,160,0.28)', 1);
+    drawText(item[0], 154, y + 43, { size: 25, weight: 800 });
+    drawText(item[1], 302, y + 43, { size: 22, weight: 600, color: 'rgba(248,250,252,0.62)' });
+    ctx.restore();
+  });
+}
+
+function drawClosing(p) {
+  drawImagePanel(images.canvas, 80, 88, 1760, 884, {
+    radius: 42,
+    zoom: 1.13,
+    tint: 'rgba(4,7,12,0.72)',
+    border: 'rgba(255,255,255,0.12)',
+  });
+  const centerY = 456;
+  drawText('AI 节点画布', W / 2, centerY, {
+    size: 92,
+    weight: 900,
+    align: 'center',
+  });
+  drawText('本地项目驱动的创作工作台', W / 2, centerY + 78, {
+    size: 39,
+    weight: 700,
+    align: 'center',
+    color: 'rgba(248,250,252,0.76)',
+  });
+  const tagP = smoothstep(0.18, 0.48, p);
+  drawPill('自由画布', 636, 624, '#62c9a0', tagP);
+  drawPill('节点编排', 788, 624, '#6ea0ff', tagP);
+  drawPill('知识上下文', 940, 624, '#d6a948', tagP);
+  drawText('从想法到可复用资产，全都沉淀在画布上', W / 2, 760, {
+    size: 31,
+    weight: 600,
+    align: 'center',
+    color: 'rgba(248,250,252,0.64)',
+  });
+}
+
+const scenes = [
+  [0, 5.6, drawHero],
+  [5.2, 11.4, drawProjectScene],
+  [10.9, 17.4, drawCanvasScene],
+  [16.9, 23.2, drawNodesScene],
+  [22.7, 29.2, drawRunScene],
+  [28.7, 35.0, drawKnowledgeScene],
+  [34.4, 40.0, drawClosing],
+];
+
+function drawFrame(frame, t) {
+  ctx.clearRect(0, 0, W, H);
+  drawBackground(t);
+  scenes.forEach(([start, end, draw], index) => {
+    if (t < start || t > end) {
+      return;
+    }
+    const p = clamp((t - start) / (end - start), 0, 1);
+    const alpha = sceneAlpha(p, index === 0, index === scenes.length - 1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    draw(p);
+    ctx.restore();
+  });
+  drawProgressBar(t);
+}
+
+window.__renderFrame = drawFrame;
+</script>
+</body>
+</html>

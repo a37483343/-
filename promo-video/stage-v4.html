@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #03050a; }
+canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+const W = 1920;
+const H = 1080;
+const DURATION = 110;
+const ASSETS = {"project":"project-workspace.png","canvas":"canvas-overview.png","detail":"canvas-context.png"};
+const CAPTIONS = [{"start":0.53,"end":15.315999999999999,"text":"创意最怕散落。文字在一个地方，参考图在另一个地方，模型结果又变成新的文件。现在，把它们放回同一张画布：灵感、素材、调用和结果，开始有了清晰的位置。"},{"start":15.696,"end":29.305999999999997,"text":"第一步，创建本地项目。画布状态、图片资产、运行历史和知识库都会跟项目一起保存。每一个项目，都像一间独立工作室，可以随时回来，继续上一次的制作。"},{"start":29.635999999999996,"end":44.062,"text":"进入画布后，从 Prompt 节点开始。写下创作 brief，拖入参考图，再放置模型调用节点。连接线不是装饰，它代表真实的数据流：文本、图片、参数，沿着端口向前传递。"},{"start":44.342,"end":57.376000000000005,"text":"当流程变复杂，类型化端口会保持秩序。文本走文本通道，图片走图片通道；执行前先检查图结构，让每一步都能追踪、能复用，也能快速定位问题。"},{"start":57.706,"end":70.524,"text":"选中模型节点，配置服务、模型、比例、尺寸和数量，然后运行。画布会按依赖顺序执行节点，生成结果自动写回下游，成为可以继续连接的新素材。"},{"start":70.904,"end":83.986,"text":"制作过程不会中断在一次生成。结果会变成图片节点，进入历史记录，也可以再次作为参考图加入下一轮。创意不是线性的，它可以在画布上反复生长。"},{"start":84.316,"end":98.358,"text":"知识库和 AI 助手读取项目上下文，理解选中的节点、脚本资料和已经生成的资产。它可以帮你整理分镜、优化提示词、沉淀风格规则，让团队经验留在项目里。"},{"start":98.638,"end":107.328,"text":"这就是 AI 节点画布。把想法变成流程，把流程变成结果，再把结果变成下一次创作的起点。"}];
+const VISUAL_SCENES = [{"id":"01-opening","visual":"opening","start":0.030000000000000027,"end":16.316},{"id":"02-project","visual":"project","start":15.196,"end":30.255999999999997},{"id":"03-build","visual":"build","start":29.135999999999996,"end":44.962},{"id":"04-ports","visual":"ports","start":43.842,"end":58.32600000000001},{"id":"05-run","visual":"run","start":57.206,"end":71.524},{"id":"06-loop","visual":"loop","start":70.404,"end":84.936},{"id":"07-context","visual":"context","start":83.816,"end":99.25800000000001},{"id":"08-close","visual":"close","start":98.138,"end":110}];
+const FONT = '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",Arial,sans-serif';
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const images = {};
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(undefined);
+    img.src = src;
+  });
+}
+
+window.__ready = Promise.all(Object.entries(ASSETS).map(async ([key, src]) => {
+  images[key] = await loadImage(src);
+})).then(() => true);
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, p) { return a + (b - a) * p; }
+function smooth(a, b, v) {
+  const x = clamp((v - a) / Math.max(0.0001, b - a), 0, 1);
+  return x * x * (3 - 2 * x);
+}
+function easeOut(p) { return 1 - Math.pow(1 - clamp(p, 0, 1), 3); }
+function easeInOut(p) { const x = clamp(p, 0, 1); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+function pulse(t, f) { return 0.5 + 0.5 * Math.sin(t * f * Math.PI * 2); }
+
+function rr(x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+function fillRound(x, y, w, h, r, fill) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); }
+function strokeRound(x, y, w, h, r, stroke, line) { rr(x, y, w, h, r); ctx.strokeStyle = stroke; ctx.lineWidth = line || 1; ctx.stroke(); }
+
+function text(value, x, y, opt) {
+  const o = opt || {};
+  ctx.save();
+  ctx.globalAlpha *= o.alpha == null ? 1 : o.alpha;
+  ctx.fillStyle = o.color || '#f8fafc';
+  ctx.textAlign = o.align || 'left';
+  ctx.textBaseline = o.baseline || 'alphabetic';
+  ctx.font = (o.weight || 800) + ' ' + (o.size || 42) + 'px ' + FONT;
+  ctx.fillText(value, x, y);
+  ctx.restore();
+}
+
+function wrap(value, max, size) {
+  ctx.save();
+  ctx.font = '760 ' + size + 'px ' + FONT;
+  const out = [];
+  let current = '';
+  Array.from(value).forEach((char) => {
+    const next = current + char;
+    if (current && ctx.measureText(next).width > max) {
+      out.push(current);
+      current = char;
+    } else {
+      current = next;
+    }
+  });
+  if (current) out.push(current);
+  ctx.restore();
+  return out;
+}
+
+function background(t) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#02040a');
+  g.addColorStop(0.34, '#061018');
+  g.addColorStop(0.66, '#101113');
+  g.addColorStop(1, '#1c1709');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.globalAlpha = 0.56;
+  ctx.strokeStyle = 'rgba(126, 167, 255, 0.085)';
+  ctx.lineWidth = 1;
+  const horizon = 610 + Math.sin(t * 0.28) * 18;
+  for (let i = -18; i <= 18; i += 1) {
+    const x = W / 2 + i * 82 + Math.sin(t * 0.45 + i) * 8;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 + (x - W / 2) * 0.1, horizon);
+    ctx.lineTo(x + (x - W / 2) * 2.1, H + 90);
+    ctx.stroke();
+  }
+  for (let j = 0; j < 20; j += 1) {
+    const p = j / 20;
+    const y = lerp(horizon, H + 80, p * p);
+    ctx.globalAlpha = 0.13 * (1 - p) + 0.02;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  for (let i = 0; i < 120; i += 1) {
+    const x = (i * 317 + t * (22 + i % 9 * 7)) % (W + 140) - 70;
+    const y = (i * 151 + Math.sin(t * 0.9 + i * 1.7) * 62 + H) % H;
+    ctx.globalAlpha = 0.035 + (i % 7) * 0.01;
+    ctx.fillStyle = i % 3 === 0 ? '#60d6a5' : i % 3 === 1 ? '#7ea7ff' : '#f0b84f';
+    ctx.beginPath();
+    ctx.arc(x, y, 1.1 + (i % 5) * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function cover(img, x, y, w, h, zoom, panX, panY) {
+  if (!img) return;
+  const sr = img.naturalWidth / img.naturalHeight;
+  const tr = w / h;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (sr > tr) sw = img.naturalHeight * tr; else sh = img.naturalWidth / tr;
+  sw /= zoom || 1;
+  sh /= zoom || 1;
+  const sx = clamp((img.naturalWidth - sw) / 2 + (panX || 0) * img.naturalWidth, 0, img.naturalWidth - sw);
+  const sy = clamp((img.naturalHeight - sh) / 2 + (panY || 0) * img.naturalHeight, 0, img.naturalHeight - sh);
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function glassPanel(x, y, w, h, r, fill, border) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.58)';
+  ctx.shadowBlur = 46;
+  ctx.shadowOffsetY = 24;
+  fillRound(x, y, w, h, r, fill || 'rgba(9,14,22,0.76)');
+  ctx.restore();
+  strokeRound(x, y, w, h, r, border || 'rgba(255,255,255,0.16)', 1.2);
+}
+
+function screen(img, x, y, w, h, opt) {
+  const o = opt || {};
+  ctx.save();
+  ctx.shadowColor = o.shadow || 'rgba(0,0,0,0.58)';
+  ctx.shadowBlur = o.blur || 62;
+  ctx.shadowOffsetY = o.offsetY || 26;
+  fillRound(x, y, w, h, o.radius || 32, 'rgba(255,255,255,0.055)');
+  ctx.restore();
+  ctx.save();
+  rr(x, y, w, h, o.radius || 32);
+  ctx.clip();
+  cover(img, x, y, w, h, o.zoom || 1, o.panX || 0, o.panY || 0);
+  if (o.tint) {
+    ctx.fillStyle = o.tint;
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+  strokeRound(x, y, w, h, o.radius || 32, o.border || 'rgba(255,255,255,0.18)', 1.4);
+}
+
+function tiltedScreen(img, x, y, w, h, opt) {
+  const o = opt || {};
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate(o.rotate || 0);
+  screen(img, -w / 2, -h / 2, w, h, o);
+  ctx.restore();
+}
+
+function pill(value, x, y, color, a) {
+  ctx.save();
+  ctx.globalAlpha *= a == null ? 1 : a;
+  ctx.font = '760 22px ' + FONT;
+  const w = ctx.measureText(value).width + 34;
+  fillRound(x, y, w, 42, 21, 'rgba(255,255,255,0.075)');
+  strokeRound(x, y, w, 42, 21, color, 1.2);
+  text(value, x + 17, y + 28, { size: 22, weight: 760, color });
+  ctx.restore();
+}
+
+function connector(x1, y1, x2, y2, color, a, width) {
+  ctx.save();
+  ctx.globalAlpha *= a == null ? 1 : a;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width || 4;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 16;
+  const dx = Math.max(80, Math.abs(x2 - x1) * 0.45);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function bezierPoint(x1, y1, x2, y2, p) {
+  const dx = Math.max(80, Math.abs(x2 - x1) * 0.45);
+  const cx1 = x1 + dx;
+  const cy1 = y1;
+  const cx2 = x2 - dx;
+  const cy2 = y2;
+  const inv = 1 - p;
+  return {
+    x: inv * inv * inv * x1 + 3 * inv * inv * p * cx1 + 3 * inv * p * p * cx2 + p * p * p * x2,
+    y: inv * inv * inv * y1 + 3 * inv * inv * p * cy1 + 3 * inv * p * p * cy2 + p * p * p * y2,
+  };
+}
+
+function packet(x1, y1, x2, y2, progress, color, size) {
+  const p = clamp(progress, 0, 1);
+  const pos = bezierPoint(x1, y1, x2, y2, p);
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, size || 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function cursor(x, y, a, scale) {
+  ctx.save();
+  ctx.globalAlpha *= a == null ? 1 : a;
+  ctx.translate(x, y);
+  ctx.scale(scale || 1, scale || 1);
+  ctx.shadowColor = 'rgba(126,167,255,0.85)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 38);
+  ctx.lineTo(10, 30);
+  ctx.lineTo(18, 48);
+  ctx.lineTo(29, 43);
+  ctx.lineTo(20, 26);
+  ctx.lineTo(35, 26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(2,5,10,0.9)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function projectPoint(point, camera) {
+  const yaw = camera.yaw || 0;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const x0 = point.x - (camera.x || 0);
+  const y0 = point.y - (camera.y || 0);
+  const z0 = point.z - (camera.z || 0);
+  const x = x0 * cos - z0 * sin;
+  const z = x0 * sin + z0 * cos + 760;
+  const scale = 760 / Math.max(220, z);
+  return {
+    x: W / 2 + x * scale,
+    y: 572 + y0 * scale,
+    scale,
+    depth: z,
+  };
+}
+
+function worldNode(point, title, meta, color, camera, a, opt) {
+  const p = projectPoint(point, camera);
+  const o = opt || {};
+  const w = (o.w || 280) * p.scale;
+  const h = (o.h || 145) * p.scale;
+  const x = p.x - w / 2;
+  const y = p.y - h / 2;
+  ctx.save();
+  ctx.globalAlpha *= a == null ? 1 : a;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 24 * p.scale;
+  fillRound(x, y, w, h, 18 * p.scale, 'rgba(9,14,22,0.9)');
+  ctx.shadowBlur = 0;
+  strokeRound(x, y, w, h, 18 * p.scale, 'rgba(255,255,255,0.17)', 1.2);
+  fillRound(x + 20 * p.scale, y + 18 * p.scale, 52 * p.scale, 6 * p.scale, 3 * p.scale, color);
+  text(title, x + 22 * p.scale, y + 74 * p.scale, { size: 28 * p.scale, weight: 880 });
+  text(meta, x + 22 * p.scale, y + 112 * p.scale, { size: 19 * p.scale, weight: 650, color: 'rgba(248,250,252,0.62)' });
+  ctx.restore();
+  return { x: p.x, y: p.y, scale: p.scale, w, h };
+}
+
+function worldConnector(aNode, bNode, color, alpha, t, offset) {
+  connector(aNode.x + aNode.w / 2 - 10, aNode.y, bNode.x - bNode.w / 2 + 10, bNode.y, color, alpha, 4 * Math.min(1.2, aNode.scale + bNode.scale));
+  packet(aNode.x + aNode.w / 2 - 10, aNode.y, bNode.x - bNode.w / 2 + 10, bNode.y, (t * 0.5 + offset) % 1, color, 7 * Math.min(1.2, aNode.scale + bNode.scale));
+}
+
+function caption(t) {
+  const item = CAPTIONS.find((line) => t >= line.start && t <= line.end);
+  if (!item) return;
+  const a = smooth(item.start, item.start + 0.35, t) * (1 - smooth(item.end - 0.35, item.end, t));
+  const rows = wrap(item.text, 1320, 32).slice(0, 2);
+  const boxW = 1460;
+  const boxH = 58 + (rows.length - 1) * 40;
+  const x = (W - boxW) / 2;
+  const y = H - 150 - (rows.length - 1) * 20;
+  ctx.save();
+  ctx.globalAlpha = a;
+  fillRound(x, y, boxW, boxH, 23, 'rgba(2,6,12,0.72)');
+  strokeRound(x, y, boxW, boxH, 23, 'rgba(255,255,255,0.17)', 1.1);
+  rows.forEach((row, i) => text(row, W / 2, y + 39 + i * 40, {
+    size: 32,
+    weight: 740,
+    align: 'center',
+    color: 'rgba(248,250,252,0.95)',
+  }));
+  ctx.restore();
+}
+
+function progress(t) {
+  const p = clamp(t / DURATION, 0, 1);
+  fillRound(120, H - 54, W - 240, 4, 2, 'rgba(255,255,255,0.11)');
+  const g = ctx.createLinearGradient(120, 0, W - 120, 0);
+  g.addColorStop(0, '#60d6a5');
+  g.addColorStop(0.54, '#7ea7ff');
+  g.addColorStop(1, '#f0b84f');
+  fillRound(120, H - 54, (W - 240) * p, 4, 2, g);
+}
+
+function sceneAlpha(p, first, last) {
+  const input = first ? 1 : smooth(0, 0.13, p);
+  const output = last ? 1 : 1 - smooth(0.88, 1, p);
+  return input * output;
+}
+
+function opening(p, t) {
+  const q = easeOut(p);
+  const camera = { x: lerp(-160, 90, q), y: lerp(40, -10, q), z: lerp(-380, -120, q), yaw: lerp(-0.18, 0.08, q) };
+  const prompt = worldNode({ x: -520, y: -170, z: 360 }, 'Prompt', '创作 brief', '#f0b84f', camera, smooth(0.08, 0.25, p), { w: 300 });
+  const image = worldNode({ x: -440, y: 70, z: 240 }, '参考图', 'image asset', '#60d6a5', camera, smooth(0.15, 0.32, p), { w: 280 });
+  const model = worldNode({ x: 40, y: -30, z: 170 }, '模型调用', 'provider / model', '#7ea7ff', camera, smooth(0.24, 0.42, p), { w: 350, h: 168 });
+  const result = worldNode({ x: 560, y: -95, z: 260 }, '结果', 'new asset', '#f0b84f', camera, smooth(0.34, 0.52, p), { w: 280 });
+  const context = worldNode({ x: 520, y: 150, z: 430 }, '知识上下文', 'project memory', '#60d6a5', camera, smooth(0.42, 0.62, p), { w: 340 });
+  worldConnector(prompt, model, 'rgba(240,184,79,0.88)', smooth(0.28, 0.5, p), t, 0.04);
+  worldConnector(image, model, 'rgba(96,214,165,0.85)', smooth(0.35, 0.58, p), t, 0.28);
+  worldConnector(model, result, 'rgba(126,167,255,0.88)', smooth(0.48, 0.72, p), t, 0.48);
+  worldConnector(result, context, 'rgba(240,184,79,0.72)', smooth(0.58, 0.8, p), t, 0.7);
+
+  text('AI 节点画布', 120, lerp(518, 310, q), { size: 104, weight: 930 });
+  text('把创作过程，变成可以运行的空间', 126, lerp(596, 396, q), { size: 38, weight: 680, color: 'rgba(248,250,252,0.74)' });
+  pill('Local project', 126, 476, '#60d6a5', smooth(0.5, 0.68, p));
+  pill('Typed ports', 306, 476, '#7ea7ff', smooth(0.55, 0.73, p));
+  pill('Reusable results', 466, 476, '#f0b84f', smooth(0.6, 0.78, p));
+}
+
+function projectScene(p, t) {
+  const q = easeOut(p);
+  tiltedScreen(images.project, lerp(980, 690, q), lerp(220, 110, q), 1070, 704, {
+    radius: 34,
+    zoom: 1.05 + p * 0.04,
+    panX: -0.03,
+    panY: 0.01,
+    rotate: 0.018,
+    tint: 'rgba(5,9,14,0.14)',
+    border: 'rgba(96,214,165,0.30)',
+  });
+  text('01', 120, 142, { size: 24, weight: 900, color: '#60d6a5' });
+  text('创建本地项目', 120, 226, { size: 76, weight: 930 });
+  text('先建立边界，再开始创作。', 126, 292, { size: 34, weight: 680, color: 'rgba(248,250,252,0.74)' });
+  const items = [
+    ['画布状态', '节点、连线、视图位置'],
+    ['图片资产', '参考图、生成图、本地索引'],
+    ['运行历史', '参数、模型、生成记录'],
+    ['知识库', '脚本资料、风格规则、上下文'],
+  ];
+  items.forEach((item, index) => {
+    const y = 392 + index * 70;
+    const a = smooth(0.12 + index * 0.08, 0.34 + index * 0.08, p);
+    ctx.save();
+    ctx.globalAlpha *= a;
+    glassPanel(126, y, 540, 54, 16, 'rgba(255,255,255,0.066)', index % 2 ? 'rgba(126,167,255,0.26)' : 'rgba(96,214,165,0.26)');
+    text(item[0], 154, y + 36, { size: 24, weight: 840 });
+    text(item[1], 286, y + 36, { size: 21, weight: 640, color: 'rgba(248,250,252,0.62)' });
+    ctx.restore();
+  });
+  const cx = lerp(1130, 1436, smooth(0.42, 0.78, p));
+  const cy = lerp(602, 790, smooth(0.42, 0.78, p));
+  cursor(cx, cy, smooth(0.28, 0.48, p), 1.06);
+  pill('进入画布', 1324, 760, '#60d6a5', smooth(0.55, 0.82, p));
+}
+
+function buildScene(p, t) {
+  screen(images.canvas, 72, 84, 1776, 866, {
+    radius: 40,
+    zoom: 1.04 + p * 0.14,
+    panX: lerp(-0.08, 0.06, p),
+    panY: lerp(-0.03, 0.03, p),
+    tint: 'rgba(4,8,13,0.42)',
+    border: 'rgba(126,167,255,0.33)',
+  });
+  text('02  制作流程', 132, 178, { size: 54, weight: 930 });
+  text('Prompt、参考图、模型调用，在同一空间里搭起来。', 136, 238, { size: 29, weight: 660, color: 'rgba(248,250,252,0.74)' });
+  const promptA = smooth(0.08, 0.24, p);
+  const refA = smooth(0.22, 0.40, p);
+  const modelA = smooth(0.38, 0.56, p);
+  const edgeA = smooth(0.52, 0.78, p);
+  drawNode2d(370, 426, 290, 150, 'Prompt 节点', '创作 brief', '#f0b84f', promptA);
+  drawNode2d(366, 646, 290, 150, '参考图', 'image input', '#60d6a5', refA);
+  drawNode2d(840, 532, 370, 178, '模型调用', 'provider / ratio / count', '#7ea7ff', modelA);
+  drawNode2d(1370, 542, 300, 154, '生成结果', 'asset output', '#f0b84f', smooth(0.74, 0.92, p));
+  connector(660, 501, 840, 606, 'rgba(240,184,79,0.86)', edgeA);
+  connector(656, 721, 840, 642, 'rgba(96,214,165,0.82)', edgeA);
+  connector(1210, 626, 1370, 618, 'rgba(126,167,255,0.86)', smooth(0.68, 0.92, p));
+  packet(660, 501, 840, 606, (t * 0.72) % 1, '#f0b84f');
+  packet(656, 721, 840, 642, (t * 0.72 + 0.45) % 1, '#60d6a5');
+  packet(1210, 626, 1370, 618, (t * 0.72 + 0.22) % 1, '#7ea7ff');
+  const pathP = smooth(0.05, 0.86, p);
+  cursor(lerp(198, 1476, pathP), lerp(326, 706, pathP) + Math.sin(pathP * Math.PI * 4) * 52, 0.95, 0.92);
+  timelineStrip(['写 Prompt', '拖参考图', '连模型', '生成结果'], 482, 838, p);
+}
+
+function drawNode2d(x, y, w, h, title, meta, color, a) {
+  ctx.save();
+  ctx.globalAlpha *= a == null ? 1 : a;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 18;
+  fillRound(x, y, w, h, 20, 'rgba(9,14,22,0.91)');
+  ctx.shadowBlur = 0;
+  strokeRound(x, y, w, h, 20, 'rgba(255,255,255,0.16)', 1.3);
+  fillRound(x + 22, y + 20, 56, 7, 4, color);
+  text(title, x + 24, y + 78, { size: 28, weight: 860 });
+  text(meta, x + 24, y + 116, { size: 20, weight: 650, color: 'rgba(248,250,252,0.61)' });
+  ctx.restore();
+}
+
+function timelineStrip(items, x, y, p) {
+  items.forEach((item, index) => {
+    const a = smooth(index * 0.16, index * 0.16 + 0.24, p);
+    pill(String(index + 1).padStart(2, '0') + ' ' + item, x + index * 220, y, index % 2 ? '#7ea7ff' : '#60d6a5', a);
+  });
+}
+
+function portsScene(p, t) {
+  const camera = { x: lerp(-120, 140, easeInOut(p)), y: -20, z: lerp(-260, -80, p), yaw: lerp(0.16, -0.12, p) };
+  text('03', 122, 148, { size: 24, weight: 900, color: '#7ea7ff' });
+  text('复杂流程，也保持清楚', 122, 224, { size: 74, weight: 930 });
+  text('端口类型、图结构检查、运行计划，让创作不是黑箱。', 128, 292, { size: 32, weight: 660, color: 'rgba(248,250,252,0.74)' });
+  const api = worldNode({ x: -640, y: -70, z: 330 }, 'API 节点', 'providers', '#60d6a5', camera, smooth(0.05, 0.25, p), { w: 250 });
+  const prompt = worldNode({ x: -250, y: -190, z: 210 }, 'Prompt', 'text port', '#f0b84f', camera, smooth(0.14, 0.34, p), { w: 265 });
+  const ref = worldNode({ x: -260, y: 72, z: 270 }, '图片节点', 'image port', '#60d6a5', camera, smooth(0.22, 0.42, p), { w: 270 });
+  const model = worldNode({ x: 210, y: -40, z: 175 }, '模型调用', 'checked input', '#7ea7ff', camera, smooth(0.32, 0.54, p), { w: 350, h: 166 });
+  const result = worldNode({ x: 670, y: -70, z: 280 }, '结果节点', 'asset output', '#f0b84f', camera, smooth(0.48, 0.68, p), { w: 280 });
+  worldConnector(api, model, 'rgba(96,214,165,0.58)', smooth(0.44, 0.62, p), t, 0.2);
+  worldConnector(prompt, model, 'rgba(240,184,79,0.88)', smooth(0.48, 0.68, p), t, 0.36);
+  worldConnector(ref, model, 'rgba(96,214,165,0.84)', smooth(0.54, 0.74, p), t, 0.56);
+  worldConnector(model, result, 'rgba(126,167,255,0.88)', smooth(0.64, 0.86, p), t, 0.76);
+  glassPanel(1260, 680, 438, 178, 28, 'rgba(9,14,22,0.82)', 'rgba(126,167,255,0.32)');
+  text('Graph compiler', 1300, 736, { size: 29, weight: 860 });
+  text('检查端口类型、依赖顺序和循环引用', 1300, 778, { size: 22, weight: 650, color: 'rgba(248,250,252,0.62)' });
+  const ok = smooth(0.66, 0.88, p);
+  fillRound(1300, 808, 178, 38, 19, 'rgba(96,214,165,0.12)');
+  strokeRound(1300, 808, 178, 38, 19, 'rgba(96,214,165,0.45)', 1.2);
+  text('Validated', 1324, 835, { size: 22, weight: 850, color: '#60d6a5', alpha: ok });
+}
+
+function runScene(p, t) {
+  screen(images.detail, 88, 94, 1744, 842, {
+    radius: 38,
+    zoom: 1.05 + p * 0.13,
+    panX: lerp(-0.04, 0.07, p),
+    panY: lerp(-0.02, 0.04, p),
+    tint: 'rgba(4,8,13,0.36)',
+    border: 'rgba(96,214,165,0.32)',
+  });
+  text('04  配置，然后运行', 148, 192, { size: 55, weight: 930 });
+  text('服务、模型、比例、尺寸、数量，在节点里完成。', 152, 254, { size: 30, weight: 660, color: 'rgba(248,250,252,0.75)' });
+  const bar = smooth(0.12, 0.76, p);
+  glassPanel(1194, 726, 482, 144, 30, 'rgba(9,14,22,0.86)', 'rgba(126,167,255,0.38)');
+  text('Canvas runner', 1230, 782, { size: 28, weight: 860 });
+  fillRound(1230, 816, 350, 12, 6, 'rgba(255,255,255,0.13)');
+  const g = ctx.createLinearGradient(1230, 0, 1580, 0);
+  g.addColorStop(0, '#60d6a5');
+  g.addColorStop(1, '#7ea7ff');
+  fillRound(1230, 816, 350 * bar, 12, 6, g);
+  text(Math.round(bar * 100) + '%', 1602, 831, { size: 24, weight: 850, color: '#f0b84f' });
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = smooth(0.38, 0.86, p) * 0.68;
+  for (let i = 0; i < 20; i += 1) {
+    const angle = i / 20 * Math.PI * 2 + p * 2.8;
+    const r = 42 + i * 8 + p * 70;
+    ctx.strokeStyle = i % 2 ? '#7ea7ff' : '#60d6a5';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(1012, 524, r, angle, angle + 0.34);
+    ctx.stroke();
+  }
+  ctx.restore();
+  const flash = smooth(0.72, 0.83, p) * (1 - smooth(0.91, 1, p));
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = flash * 0.22;
+  ctx.fillStyle = '#7ea7ff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+function loopScene(p, t) {
+  text('05', 122, 146, { size: 24, weight: 900, color: '#f0b84f' });
+  text('结果继续成为素材', 122, 222, { size: 74, weight: 930 });
+  text('生成不是终点，而是下一轮创作的起点。', 128, 288, { size: 32, weight: 660, color: 'rgba(248,250,252,0.74)' });
+  screen(images.canvas, 756, 96, 1010, 610, {
+    radius: 34,
+    zoom: 1.18 + p * 0.08,
+    panX: lerp(0.04, -0.05, p),
+    panY: 0.02,
+    tint: 'rgba(4,8,13,0.48)',
+    border: 'rgba(240,184,79,0.28)',
+  });
+  const nodes = [
+    [188, 496, '结果图片', 'generation history', '#f0b84f'],
+    [540, 610, '参考图', 'next round input', '#60d6a5'],
+    [900, 756, '模型调用', 'rerun / remix', '#7ea7ff'],
+    [1304, 620, '新结果', 'version 02', '#f0b84f'],
+  ];
+  nodes.forEach((n, index) => drawNode2d(n[0], n[1], index === 2 ? 320 : 278, 142, n[2], n[3], n[4], smooth(index * 0.12, index * 0.12 + 0.28, p)));
+  connector(466, 566, 540, 682, 'rgba(240,184,79,0.84)', smooth(0.28, 0.48, p));
+  connector(818, 682, 900, 828, 'rgba(96,214,165,0.82)', smooth(0.42, 0.62, p));
+  connector(1220, 828, 1304, 692, 'rgba(126,167,255,0.86)', smooth(0.56, 0.78, p));
+  packet(466, 566, 540, 682, (t * 0.66) % 1, '#f0b84f');
+  packet(818, 682, 900, 828, (t * 0.66 + 0.32) % 1, '#60d6a5');
+  packet(1220, 828, 1304, 692, (t * 0.66 + 0.58) % 1, '#7ea7ff');
+  pill('history', 122, 372, '#f0b84f', smooth(0.26, 0.46, p));
+  pill('asset reuse', 262, 372, '#60d6a5', smooth(0.34, 0.54, p));
+  pill('iteration', 434, 372, '#7ea7ff', smooth(0.42, 0.62, p));
+}
+
+function contextScene(p, t) {
+  screen(images.detail, 146, 104, 1628, 842, {
+    radius: 38,
+    zoom: 1.13,
+    panX: lerp(0.05, -0.08, p),
+    panY: 0.01,
+    tint: 'rgba(4,8,13,0.50)',
+    border: 'rgba(240,184,79,0.28)',
+  });
+  text('06  知识库 + AI 助手', 126, 184, { size: 61, weight: 930 });
+  text('让画布拥有长期记忆，也能继续对话。', 132, 250, { size: 31, weight: 660, color: 'rgba(248,250,252,0.74)' });
+  const items = [
+    ['项目知识', '品牌语气、分镜规则、素材说明'],
+    ['选中节点', 'Prompt、参考图、运行状态'],
+    ['助手上下文', '继续追问、改写、沉淀结果'],
+  ];
+  items.forEach((it, i) => {
+    const y = 486 + i * 96;
+    const a = smooth(0.12 + i * 0.12, 0.36 + i * 0.12, p);
+    ctx.save();
+    ctx.globalAlpha *= a;
+    glassPanel(126, y, 622, 68, 18, 'rgba(255,255,255,0.07)', i === 1 ? 'rgba(126,167,255,0.35)' : 'rgba(96,214,165,0.28)');
+    text(it[0], 154, y + 43, { size: 25, weight: 850 });
+    text(it[1], 302, y + 43, { size: 22, weight: 650, color: 'rgba(248,250,252,0.62)' });
+    ctx.restore();
+  });
+  const a = smooth(0.42, 0.86, p);
+  for (let i = 0; i < 7; i += 1) {
+    const color = i % 2 ? 'rgba(126,167,255,0.48)' : 'rgba(96,214,165,0.42)';
+    connector(760, 526 + i * 26, 1210, 436 + i * 42, color, a, 2.6);
+    packet(760, 526 + i * 26, 1210, 436 + i * 42, (t * 0.42 + i * 0.13) % 1, i % 2 ? '#7ea7ff' : '#60d6a5', 5);
+  }
+  glassPanel(1210, 394, 390, 254, 30, 'rgba(9,14,22,0.83)', 'rgba(240,184,79,0.34)');
+  text('Assistant', 1248, 456, { size: 32, weight: 880 });
+  text('整理分镜', 1248, 514, { size: 24, weight: 740, color: '#60d6a5' });
+  text('优化提示词', 1248, 564, { size: 24, weight: 740, color: '#7ea7ff' });
+  text('沉淀风格规则', 1248, 614, { size: 24, weight: 740, color: '#f0b84f' });
+}
+
+function closeScene(p, t) {
+  const q = easeOut(p);
+  tiltedScreen(images.canvas, 72, 72, 1776, 906, {
+    radius: 42,
+    zoom: 1.14 + p * 0.08,
+    panX: -0.02 + p * 0.04,
+    panY: 0.02,
+    rotate: lerp(-0.012, 0.006, p),
+    tint: 'rgba(4,7,12,0.76)',
+    border: 'rgba(255,255,255,0.13)',
+  });
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  const r = 260 + Math.sin(t * 0.9) * 16;
+  const grad = ctx.createRadialGradient(W / 2, 440, 40, W / 2, 440, r);
+  grad.addColorStop(0, 'rgba(126,167,255,0.23)');
+  grad.addColorStop(0.54, 'rgba(96,214,165,0.08)');
+  grad.addColorStop(1, 'rgba(240,184,79,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  text('AI 节点画布', W / 2, lerp(500, 430, q), { size: 106, weight: 930, align: 'center' });
+  text('让创作流程真正可视、可运行、可复用', W / 2, lerp(580, 514, q), { size: 38, weight: 760, align: 'center', color: 'rgba(248,250,252,0.76)' });
+  const a = smooth(0.24, 0.54, p);
+  pill('自由画布', 638, 624, '#60d6a5', a);
+  pill('节点编排', 788, 624, '#7ea7ff', a);
+  pill('项目上下文', 940, 624, '#f0b84f', a);
+  text('从想法到资产，全部留在同一张画布上', W / 2, 744, { size: 31, weight: 650, align: 'center', color: 'rgba(248,250,252,0.64)', alpha: smooth(0.45, 0.78, p) });
+}
+
+const DRAWERS = {
+  opening,
+  project: projectScene,
+  build: buildScene,
+  ports: portsScene,
+  run: runScene,
+  loop: loopScene,
+  context: contextScene,
+  close: closeScene,
+};
+
+function glitch(t, amount) {
+  if (amount <= 0.001) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  for (let i = 0; i < 12; i += 1) {
+    ctx.globalAlpha = amount * (0.035 + i % 3 * 0.02);
+    ctx.fillStyle = i % 2 ? '#7ea7ff' : '#60d6a5';
+    ctx.fillRect(Math.sin(t * 18 + i) * 90 * amount, (i * 101 + t * 620) % H, W, 2 + i % 4 * 4);
+  }
+  ctx.restore();
+}
+
+window.__draw = function(frame, t) {
+  background(t);
+  VISUAL_SCENES.forEach((scene, index) => {
+    const draw = DRAWERS[scene.visual];
+    if (!draw || t < scene.start || t > scene.end) return;
+    const p = clamp((t - scene.start) / Math.max(0.0001, scene.end - scene.start), 0, 1);
+    ctx.save();
+    ctx.globalAlpha = sceneAlpha(p, index === 0, index === VISUAL_SCENES.length - 1);
+    draw(p, t);
+    ctx.restore();
+  });
+  let g = 0;
+  VISUAL_SCENES.forEach((scene) => {
+    g = Math.max(g, smooth(scene.start, scene.start + 0.18, t) * (1 - smooth(scene.start + 0.42, scene.start + 0.7, t)));
+  });
+  glitch(t, g * 0.8);
+  caption(t);
+  progress(t);
+};
+</script>
+</body>
+</html>

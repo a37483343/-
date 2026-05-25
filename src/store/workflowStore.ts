@@ -613,6 +613,7 @@ let pendingPersist:
     }
   | undefined;
 let pendingPersistTimer: ReturnType<typeof setTimeout> | undefined;
+let persistenceSuspendDepth = 0;
 
 function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState {
   return {
@@ -696,6 +697,9 @@ function flushPendingPersistence() {
 }
 
 function schedulePersistenceFlush() {
+  if (persistenceSuspendDepth > 0) {
+    return;
+  }
   if (pendingPersistTimer) {
     clearTimeout(pendingPersistTimer);
   }
@@ -724,6 +728,28 @@ export function flushWorkflowPersistence() {
 
 export function deferWorkflowPersistence(delayMs = PERSIST_DEBOUNCE_MS) {
   if (!pendingPersist) {
+    return;
+  }
+  if (persistenceSuspendDepth > 0) {
+    return;
+  }
+  if (pendingPersistTimer) {
+    clearTimeout(pendingPersistTimer);
+  }
+  pendingPersistTimer = setTimeout(flushPendingPersistence, delayMs);
+}
+
+export function suspendWorkflowPersistence() {
+  persistenceSuspendDepth += 1;
+  if (pendingPersistTimer) {
+    clearTimeout(pendingPersistTimer);
+    pendingPersistTimer = undefined;
+  }
+}
+
+export function resumeWorkflowPersistence(delayMs = PERSIST_DEBOUNCE_MS) {
+  persistenceSuspendDepth = Math.max(0, persistenceSuspendDepth - 1);
+  if (persistenceSuspendDepth > 0 || !pendingPersist) {
     return;
   }
   if (pendingPersistTimer) {

@@ -1,0 +1,114 @@
+import { create } from 'zustand';
+import { useWorkflowStore } from '../store/workflowStore';
+import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
+
+export type CanvasNodeId = string;
+export type CanvasEdgeId = string;
+
+export interface CanvasDataState {
+  projectId?: string;
+  nodes: CanvasNodeData[];
+  nodesById: Record<CanvasNodeId, CanvasNodeData>;
+  nodeOrder: CanvasNodeId[];
+  edges: CanvasEdgeData[];
+  edgesById: Record<CanvasEdgeId, CanvasEdgeData>;
+  edgeOrder: CanvasEdgeId[];
+  graphVersion: number;
+  setGraph: (input: { projectId?: string; nodes: CanvasNodeData[]; edges: CanvasEdgeData[] }) => void;
+  commitNodePositions: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean; undo?: boolean }) => void;
+}
+
+function indexById<T extends { id: string }>(items: T[]) {
+  return Object.fromEntries(items.map((item) => [item.id, item])) as Record<string, T>;
+}
+
+function idOrder<T extends { id: string }>(items: T[]) {
+  return items.map((item) => item.id);
+}
+
+function sameOrder(left: string[], right: string[]) {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+function sameIndexedRefs<T>(left: Record<string, T>, right: Record<string, T>, order: string[]) {
+  return order.every((id) => left[id] === right[id]);
+}
+
+export function selectCanvasNodes(state: CanvasDataState) {
+  return state.nodes;
+}
+
+export function selectCanvasEdges(state: CanvasDataState) {
+  return state.edges;
+}
+
+export const useCanvasDataStore = create<CanvasDataState>((set) => ({
+  projectId: undefined,
+  nodes: [],
+  nodesById: {},
+  nodeOrder: [],
+  edges: [],
+  edgesById: {},
+  edgeOrder: [],
+  graphVersion: 0,
+  setGraph: ({ projectId, nodes, edges }) => {
+    const nodesById = indexById(nodes);
+    const nodeOrder = idOrder(nodes);
+    const edgesById = indexById(edges);
+    const edgeOrder = idOrder(edges);
+
+    set((state) => {
+      const unchanged = state.projectId === projectId &&
+        sameOrder(state.nodeOrder, nodeOrder) &&
+        sameOrder(state.edgeOrder, edgeOrder) &&
+        sameIndexedRefs(state.nodesById, nodesById, nodeOrder) &&
+        sameIndexedRefs(state.edgesById, edgesById, edgeOrder);
+      if (unchanged) {
+        return state;
+      }
+      return {
+        projectId,
+        nodes,
+        nodesById,
+        nodeOrder,
+        edges,
+        edgesById,
+        edgeOrder,
+        graphVersion: state.graphVersion + 1,
+      };
+    });
+  },
+  commitNodePositions: (positions, options) => {
+    if (!positions.length) {
+      return;
+    }
+    useWorkflowStore.getState().moveCanvasNodesBatch(positions, options);
+  },
+}));
+
+function syncFromWorkflowState(state = useWorkflowStore.getState()) {
+  useCanvasDataStore.getState().setGraph({
+    projectId: state.currentProjectId,
+    nodes: state.canvasNodes,
+    edges: state.canvasEdges,
+  });
+}
+
+syncFromWorkflowState();
+
+const unsubscribeCanvasDataWorkflowSync = useWorkflowStore.subscribe((state, previous) => {
+  if (
+    state.currentProjectId === previous.currentProjectId &&
+    state.canvasNodes === previous.canvasNodes &&
+    state.canvasEdges === previous.canvasEdges
+  ) {
+    return;
+  }
+  syncFromWorkflowState(state);
+});
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    unsubscribeCanvasDataWorkflowSync();
+  });
+}

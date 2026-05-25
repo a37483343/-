@@ -1,0 +1,129 @@
+import { memo, useCallback, type PointerEvent } from 'react';
+import type { ProviderConfig } from '../../services/llm';
+import type { KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
+import type { CanvasEdgeHandle, CanvasNodeData, ImageProviderConfig } from '../../types';
+import { useCanvasDataStore } from '../../stores/canvasDataStore';
+import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
+import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
+import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
+
+type ResizeHandle = 'right' | 'bottom' | 'corner';
+
+interface NodeLayerProps {
+  nodeIds: string[];
+  textProviders: ProviderConfig[];
+  imageProviders: ImageProviderConfig[];
+  knowledgeRecordCount: number;
+  knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
+  inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
+  inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  isModelCallNode: (node: CanvasNodeData) => boolean;
+  registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
+  onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
+  onSelect: (id: string, additive: boolean) => void;
+  onDelete: (id: string) => void;
+  onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
+  onGenerate: (node: CanvasNodeData) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+  onDownloadImage: (assetId: string, title: string) => void;
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
+}
+
+interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputReferenceAssetIdsByNodeId'> {
+  nodeId: string;
+  inputSummary?: { images: number; texts: number };
+  referenceAssetIds?: string[];
+}
+
+const NodeFrame = memo(function NodeFrame({
+  nodeId,
+  textProviders,
+  imageProviders,
+  knowledgeRecordCount,
+  knowledgeVectorStatus,
+  inputSummary,
+  referenceAssetIds,
+  isModelCallNode,
+  registerNodeElement,
+  onPointerDown,
+  onSelect,
+  onDelete,
+  onPatch,
+  onGenerate,
+  onOpenImagePreview,
+  onDownloadImage,
+  onConnectStart,
+  onResizeStart,
+}: NodeFrameProps) {
+  const node = useCanvasDataStore((state) => state.nodesById[nodeId]);
+  const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
+  useCanvasRenderDiagnostics('NodeFrame', {
+    nodeId,
+    nodeType: node?.type,
+    selected,
+  });
+  const setNodeElement = useCallback((element: HTMLDivElement | null) => {
+    registerNodeElement(nodeId, element);
+  }, [nodeId, registerNodeElement]);
+
+  if (!node) {
+    return null;
+  }
+
+  const modelCall = isModelCallNode(node);
+
+  return (
+    <div
+      ref={setNodeElement}
+      className={`node-position ${selected ? 'is-selected' : ''}`}
+      data-node-id={node.id}
+      style={{ transform: `translate3d(${node.position.x}px, ${node.position.y}px, 0)` }}
+    >
+      <MemoCanvasNode
+        node={node}
+        textProviders={textProviders}
+        imageProviders={imageProviders}
+        knowledgeRecordCount={knowledgeRecordCount}
+        knowledgeVectorStatus={knowledgeVectorStatus}
+        selected={selected}
+        isDragging={false}
+        isConnectTarget={false}
+        inputSummary={modelCall ? inputSummary : undefined}
+        referenceAssetIds={modelCall ? referenceAssetIds : undefined}
+        onPointerDown={onPointerDown}
+        onSelect={onSelect}
+        onDelete={onDelete}
+        onPatch={onPatch}
+        onGenerate={onGenerate}
+        onOpenImagePreview={onOpenImagePreview}
+        onDownloadImage={onDownloadImage}
+        onConnectStart={onConnectStart}
+        onResizeStart={onResizeStart}
+      />
+    </div>
+  );
+});
+
+export const NodeLayer = memo(function NodeLayer({
+  nodeIds,
+  inputSummaryByNodeId,
+  inputReferenceAssetIdsByNodeId,
+  ...nodeFrameProps
+}: NodeLayerProps) {
+  useCanvasRenderDiagnostics('NodeLayer', { nodeCount: nodeIds.length });
+
+  return (
+    <>
+      {nodeIds.map((nodeId) => (
+        <NodeFrame
+          key={nodeId}
+          nodeId={nodeId}
+          {...nodeFrameProps}
+          inputSummary={inputSummaryByNodeId.get(nodeId)}
+          referenceAssetIds={inputReferenceAssetIdsByNodeId.get(nodeId)}
+        />
+      ))}
+    </>
+  );
+});

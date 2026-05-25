@@ -65,13 +65,14 @@ import type {
   ImageProviderConfig,
   RunLogKnowledgeSource,
 } from '../../types';
+import type { ImageAssetRecord } from '../../utils/assetRepository';
 import {
-  ensureImageAssetPreview,
-  getImageAsset,
-  getImageAssetThumbnail,
-  saveImageAsset,
-  type ImageAssetRecord,
-} from '../../utils/assetRepository';
+  getCachedCanvasImageAsset,
+  getCachedCanvasImageSource,
+  getCachedCanvasImageThumbnail,
+  getCachedCanvasPreviewAsset,
+} from '../../stores/canvasAssetStore';
+import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
 import { PromptOptimizerNodePanel } from './PromptOptimizerNodePanel';
 
@@ -578,216 +579,20 @@ function sourcePortForNode(node: CanvasNodeData) {
   return getNodeDefinition(node.type).ports.find((port) => port.direction === 'output')?.id;
 }
 
-const imageAssetRequestCache = new Map<string, Promise<ImageAssetRecord | undefined>>();
-const imageAssetThumbnailRequestCache = new Map<string, Promise<ImageAssetRecord | undefined>>();
-const imageAssetPreviewSourceCache = new Map<string, Promise<ImageAssetRecord>>();
-const imageAssetObjectUrlCache = new Map<string, { url: string; lastUsedAt: number }>();
-const imageAssetObjectUrlRequestCache = new Map<string, Promise<string>>();
-let imagePreviewSourceQueue = Promise.resolve();
-let imageAssetObjectUrlCacheEpoch = 0;
-const MAX_IMAGE_OBJECT_URL_CACHE = 180;
-
 function getCachedImageAsset(assetId?: string) {
-  if (!assetId) {
-    return Promise.resolve(undefined);
-  }
-  const cached = imageAssetRequestCache.get(assetId);
-  if (cached) {
-    return cached;
-  }
-  const request = getImageAsset(assetId)
-    .then((record) => {
-      if (!record) {
-        imageAssetRequestCache.delete(assetId);
-      }
-      return record;
-    })
-    .catch((error) => {
-      imageAssetRequestCache.delete(assetId);
-      throw error;
-    });
-  imageAssetRequestCache.set(assetId, request);
-  return request;
+  return getCachedCanvasImageAsset(assetId);
 }
 
 function getCachedImageThumbnail(assetId?: string) {
-  if (!assetId) {
-    return Promise.resolve(undefined);
-  }
-  const cached = imageAssetThumbnailRequestCache.get(assetId);
-  if (cached) {
-    return cached;
-  }
-  const request = getImageAssetThumbnail(assetId)
-    .then((record) => {
-      if (!record) {
-        imageAssetThumbnailRequestCache.delete(assetId);
-      }
-      return record;
-    })
-    .catch((error) => {
-      imageAssetThumbnailRequestCache.delete(assetId);
-      throw error;
-    });
-  imageAssetThumbnailRequestCache.set(assetId, request);
-  return request;
-}
-
-function cacheImageAsset(record: ImageAssetRecord) {
-  imageAssetRequestCache.set(record.id, Promise.resolve(record));
-  if (record.thumbnailDataUrl || record.previewDataUrl) {
-    imageAssetThumbnailRequestCache.set(record.id, Promise.resolve({
-      ...record,
-      dataUrl: record.thumbnailDataUrl ?? record.previewDataUrl ?? record.dataUrl,
-    }));
-  }
-  return record;
-}
-
-function runImagePreviewSourceTask<T>(task: () => Promise<T>) {
-  const next = imagePreviewSourceQueue.then(task, task);
-  imagePreviewSourceQueue = next.catch(() => undefined).then(() => undefined);
-  return next;
-}
-
-function whenBrowserIdle<T>(task: () => Promise<T>) {
-  return new Promise<T>((resolve, reject) => {
-    const run = () => {
-      task().then(resolve, reject);
-    };
-    const idleWindow = typeof window !== 'undefined'
-      ? (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number })
-      : undefined;
-    if (idleWindow?.requestIdleCallback) {
-      idleWindow.requestIdleCallback(run, { timeout: 900 });
-      return;
-    }
-    globalThis.setTimeout(run, 0);
-  });
-}
-
-function previewSourceForAsset(asset: ImageAssetRecord) {
-  return asset.thumbnailDataUrl ?? asset.previewDataUrl ?? asset.dataUrl;
-}
-
-function imageSourceForRenderMode(asset: ImageAssetRecord, renderMode: 'preview' | 'full') {
-  return renderMode === 'full' ? asset.dataUrl : previewSourceForAsset(asset);
-}
-
-function imageSourceCacheKey(asset: ImageAssetRecord, renderMode: 'preview' | 'full') {
-  const source = imageSourceForRenderMode(asset, renderMode);
-  return [
-    asset.id,
-    renderMode,
-    renderMode === 'full' ? asset.createdAt : asset.thumbnailGeneratedAt ?? asset.previewGeneratedAt ?? 'raw',
-    renderMode === 'full' ? asset.width ?? '' : asset.thumbnailWidth ?? asset.previewWidth ?? asset.width ?? '',
-    renderMode === 'full' ? asset.height ?? '' : asset.thumbnailHeight ?? asset.previewHeight ?? asset.height ?? '',
-    source.length,
-  ].join(':');
-}
-
-function pruneImageObjectUrlCache() {
-  if (imageAssetObjectUrlCache.size <= MAX_IMAGE_OBJECT_URL_CACHE) {
-    return;
-  }
-
-  const removable = [...imageAssetObjectUrlCache.entries()]
-    .sort((left, right) => left[1].lastUsedAt - right[1].lastUsedAt)
-    .slice(0, imageAssetObjectUrlCache.size - MAX_IMAGE_OBJECT_URL_CACHE);
-
-  removable.forEach(([key, entry]) => {
-    URL.revokeObjectURL(entry.url);
-    imageAssetObjectUrlCache.delete(key);
-  });
-}
-
-async function createObjectUrlFromDataUrl(dataUrl: string) {
-  const response = await fetch(dataUrl);
-  const blob = await response.blob();
-  return URL.createObjectURL(blob);
+  return getCachedCanvasImageThumbnail(assetId);
 }
 
 function getCachedImageSource(asset: ImageAssetRecord, renderMode: 'preview' | 'full') {
-  const source = imageSourceForRenderMode(asset, renderMode);
-  if (!source.startsWith('data:image/')) {
-    return Promise.resolve(source);
-  }
-
-  const key = imageSourceCacheKey(asset, renderMode);
-  const cached = imageAssetObjectUrlCache.get(key);
-  if (cached) {
-    cached.lastUsedAt = Date.now();
-    return Promise.resolve(cached.url);
-  }
-
-  const pending = imageAssetObjectUrlRequestCache.get(key);
-  if (pending) {
-    return pending;
-  }
-
-  const requestEpoch = imageAssetObjectUrlCacheEpoch;
-  const request = createObjectUrlFromDataUrl(source)
-    .then((url) => {
-      imageAssetObjectUrlRequestCache.delete(key);
-      if (requestEpoch !== imageAssetObjectUrlCacheEpoch) {
-        URL.revokeObjectURL(url);
-        return source;
-      }
-      imageAssetObjectUrlCache.set(key, { url, lastUsedAt: Date.now() });
-      pruneImageObjectUrlCache();
-      return url;
-    })
-    .catch(() => {
-      imageAssetObjectUrlRequestCache.delete(key);
-      return source;
-    });
-  imageAssetObjectUrlRequestCache.set(key, request);
-  return request;
-}
-
-export function releaseCanvasAssetPreviewUrls() {
-  imageAssetObjectUrlCacheEpoch += 1;
-  imageAssetObjectUrlCache.forEach((entry) => {
-    URL.revokeObjectURL(entry.url);
-  });
-  imageAssetObjectUrlCache.clear();
-  imageAssetObjectUrlRequestCache.clear();
-  imageAssetPreviewSourceCache.clear();
-  imageAssetRequestCache.clear();
-  imageAssetThumbnailRequestCache.clear();
-  imagePreviewSourceQueue = Promise.resolve();
+  return getCachedCanvasImageSource(asset, renderMode);
 }
 
 function getCachedPreviewAsset(asset: ImageAssetRecord) {
-  if (asset.thumbnailDataUrl && asset.thumbnailWidth && asset.thumbnailHeight) {
-    return Promise.resolve(asset);
-  }
-
-  const key = `${asset.id}:${asset.width ?? ''}:${asset.height ?? ''}:${asset.thumbnailGeneratedAt ?? asset.previewGeneratedAt ?? ''}`;
-  const cached = imageAssetPreviewSourceCache.get(key);
-  if (cached) {
-    return cached;
-  }
-
-  const request = runImagePreviewSourceTask(async () => {
-    const upgraded = await whenBrowserIdle(() => ensureImageAssetPreview(asset));
-    if (
-      upgraded.thumbnailGeneratedAt !== asset.thumbnailGeneratedAt ||
-      upgraded.thumbnailDataUrl !== asset.thumbnailDataUrl ||
-      upgraded.previewGeneratedAt !== asset.previewGeneratedAt ||
-      upgraded.previewDataUrl !== asset.previewDataUrl
-    ) {
-      try {
-        await saveImageAsset(upgraded);
-        cacheImageAsset(upgraded);
-      } catch {
-        // A failed lazy upgrade should not prevent the image from rendering.
-      }
-    }
-    return upgraded;
-  });
-  imageAssetPreviewSourceCache.set(key, request);
-  return request;
+  return getCachedCanvasPreviewAsset(asset);
 }
 
 const CanvasAssetPreview = memo(function CanvasAssetPreview({
@@ -917,7 +722,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   );
 });
 
-function ResultImagePreview({
+const ResultImagePreview = memo(function ResultImagePreview({
   node,
   onOpen,
   onDownload,
@@ -957,7 +762,7 @@ function ResultImagePreview({
       ) : null}
     </div>
   );
-}
+});
 
 function NodeConnectionHandles({
   node,
@@ -1072,7 +877,7 @@ function GenerationProgressOverlay() {
   );
 }
 
-function NodePreviewStage({
+const NodePreviewStage = memo(function NodePreviewStage({
   node,
   meta,
   isResult,
@@ -1163,7 +968,7 @@ function NodePreviewStage({
       {showGenerationProgress ? <GenerationProgressOverlay /> : null}
     </div>
   );
-}
+});
 
 function NodeModeChips({ mode, nodeType }: { mode?: string; nodeType: CanvasNodeType }) {
   const labels = mode === 'video'
@@ -2421,6 +2226,12 @@ function CanvasNodeCard({
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  useCanvasRenderDiagnostics('CanvasNodeCard', {
+    nodeId: node.id,
+    nodeType: node.type,
+    selected,
+    isDragging,
+  });
   usePointerGlow(nodeGlowRef);
   const pushToast = useToastStore((state) => state.pushToast);
   const [textModelMenuOpen, setTextModelMenuOpen] = useState(false);

@@ -8,7 +8,7 @@ import type {
 } from './assistantTypes';
 
 export const AI_ASSISTANT_IMAGE_DRAG_TYPE = 'application/x-dark-ai-assistant-image';
-export const AI_ASSISTANT_COLLAPSED_KEY = 'dark-ai-assistant-sidebar-collapsed-v1';
+export const AI_ASSISTANT_COLLAPSED_KEY = 'dark-ai-assistant-sidebar-collapsed-v2';
 
 const CHAT_KEY_PREFIX = 'dark-ai-assistant-sidebar-chat-v1';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;

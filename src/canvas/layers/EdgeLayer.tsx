@@ -1,0 +1,120 @@
+import { memo, useCallback, type MouseEvent } from 'react';
+import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../../types';
+import { useCanvasDataStore } from '../../stores/canvasDataStore';
+import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
+import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
+
+interface EdgeLayerProps {
+  edgeIds: string[];
+  registerEdgeElement: (edgeId: string, kind: 'visible' | 'hit', element: SVGPathElement | null) => void;
+  nodeHandlePoint: (node: CanvasNodeData, handle: CanvasEdgeHandle) => CanvasPoint;
+  edgePath: (from: CanvasPoint, to: CanvasPoint) => string;
+  onSelectEdge: (edgeId: string) => void;
+  onShowEdgeCutAction: (edgeId: string, event: MouseEvent<SVGPathElement>) => void;
+  onScheduleHideEdgeCutAction: () => void;
+  onContextMenu: (event: MouseEvent<Element>) => void;
+}
+
+interface EdgeItemProps extends Omit<EdgeLayerProps, 'edgeIds'> {
+  edgeId: string;
+}
+
+const EdgeItem = memo(function EdgeItem({
+  edgeId,
+  registerEdgeElement,
+  nodeHandlePoint,
+  edgePath,
+  onSelectEdge,
+  onShowEdgeCutAction,
+  onScheduleHideEdgeCutAction,
+  onContextMenu,
+}: EdgeItemProps) {
+  const edge = useCanvasDataStore((state) => state.edgesById[edgeId]);
+  const from = useCanvasDataStore((state) => (edge ? state.nodesById[edge.fromNodeId] : undefined));
+  const to = useCanvasDataStore((state) => (edge ? state.nodesById[edge.toNodeId] : undefined));
+  const selected = useCanvasInteractionStore((state) => state.selectedEdgeId === edgeId);
+  const hovered = useCanvasInteractionStore((state) => state.hoveredEdgeId === edgeId);
+  useCanvasRenderDiagnostics('EdgeItem', {
+    edgeId,
+    edgeType: edge?.type,
+    selected,
+    hovered,
+  });
+
+  const registerVisible = useCallback((element: SVGPathElement | null) => {
+    registerEdgeElement(edgeId, 'visible', element);
+  }, [edgeId, registerEdgeElement]);
+  const registerHit = useCallback((element: SVGPathElement | null) => {
+    registerEdgeElement(edgeId, 'hit', element);
+  }, [edgeId, registerEdgeElement]);
+
+  if (!edge || !from || !to) {
+    return null;
+  }
+
+  const runningEdge = from.status === 'running' || to.status === 'running' || from.status === 'generating' || to.status === 'generating';
+  const pathD = edgePath(nodeHandlePoint(from, edge.fromHandle), nodeHandlePoint(to, edge.toHandle));
+
+  return (
+    <g>
+      <path
+        ref={registerVisible}
+        data-edge-id={edge.id}
+        className={[
+          'canvas-edge',
+          'connection-path',
+          selected ? 'is-selected active' : '',
+          hovered ? 'is-edge-hovered' : '',
+          runningEdge ? 'is-running active' : '',
+          `canvas-edge--${edge.type}`,
+        ].filter(Boolean).join(' ')}
+        d={pathD}
+      />
+      <path
+        ref={registerHit}
+        data-edge-id={edge.id}
+        className="canvas-edge-hit-path"
+        d={pathD}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelectEdge(edge.id);
+        }}
+        onMouseEnter={(event) => onShowEdgeCutAction(edge.id, event)}
+        onMouseMove={(event) => onShowEdgeCutAction(edge.id, event)}
+        onMouseLeave={onScheduleHideEdgeCutAction}
+        onContextMenu={onContextMenu}
+      />
+    </g>
+  );
+});
+
+export const EdgeLayer = memo(function EdgeLayer({
+  edgeIds,
+  registerEdgeElement,
+  nodeHandlePoint,
+  edgePath,
+  onSelectEdge,
+  onShowEdgeCutAction,
+  onScheduleHideEdgeCutAction,
+  onContextMenu,
+}: EdgeLayerProps) {
+  useCanvasRenderDiagnostics('EdgeLayer', { edgeCount: edgeIds.length });
+
+  return (
+    <svg className="canvas-edge-layer">
+      {edgeIds.map((edgeId) => (
+        <EdgeItem
+          key={edgeId}
+          edgeId={edgeId}
+          registerEdgeElement={registerEdgeElement}
+          nodeHandlePoint={nodeHandlePoint}
+          edgePath={edgePath}
+          onSelectEdge={onSelectEdge}
+          onShowEdgeCutAction={onShowEdgeCutAction}
+          onScheduleHideEdgeCutAction={onScheduleHideEdgeCutAction}
+          onContextMenu={onContextMenu}
+        />
+      ))}
+    </svg>
+  );
+});

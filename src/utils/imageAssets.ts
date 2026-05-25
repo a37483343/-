@@ -456,7 +456,7 @@ export async function getImageAsset(id?: string) {
   });
 }
 
-export async function getImageAssetThumbnail(id?: string) {
+export async function getImageAssetThumbnail(id?: string, options?: { generateIfMissing?: boolean }) {
   if (!id) {
     return undefined;
   }
@@ -477,6 +477,10 @@ export async function getImageAssetThumbnail(id?: string) {
   });
   if (thumbnail) {
     return thumbnailRecordToAsset(thumbnail);
+  }
+
+  if (options?.generateIfMissing === false) {
+    return undefined;
   }
 
   const asset = await getImageAsset(id);

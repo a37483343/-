@@ -19,6 +19,7 @@ import { memo, type ReactNode } from 'react';
 import { useWorkflowStore } from '../../store/workflowStore';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
+import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 
 type CanvasThemeMode = 'dark' | 'light';
 
@@ -86,6 +87,13 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleLogs,
 }: CanvasTopbarProps) {
   const logCount = useWorkflowStore((state) => state.logs.length);
+  useCanvasRenderDiagnostics('CanvasTopbar', {
+    nodeCount,
+    edgeCount,
+    logCount,
+    showMinimap,
+    knowledgePanelOpen,
+  });
 
   return (
     <GlassPanel className="canvas-topbar canvas-float floating-glass-toolbar canvas-topbar--miro">

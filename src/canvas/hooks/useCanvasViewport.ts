@@ -1,0 +1,29 @@
+import { useCallback, type RefObject } from 'react';
+import type { CanvasViewport } from '../../types';
+
+interface UseCanvasViewportOptions {
+  worldRef: RefObject<HTMLDivElement | null>;
+  gridRef: RefObject<HTMLDivElement | null>;
+}
+
+export interface ApplyViewportDomOptions {
+  syncGrid?: boolean;
+}
+
+export function useCanvasViewport({ worldRef, gridRef }: UseCanvasViewportOptions) {
+  const applyViewportDom = useCallback((nextViewport: CanvasViewport, options?: ApplyViewportDomOptions) => {
+    if (worldRef.current) {
+      worldRef.current.style.transform = `translate3d(${nextViewport.x}px, ${nextViewport.y}px, 0) scale(${nextViewport.zoom})`;
+    }
+    if (options?.syncGrid === false) {
+      return;
+    }
+    if (gridRef.current) {
+      gridRef.current.style.setProperty('--grid-x', `${nextViewport.x}px`);
+      gridRef.current.style.setProperty('--grid-y', `${nextViewport.y}px`);
+      gridRef.current.style.setProperty('--grid-size', `${Math.max(18, Math.round(32 * nextViewport.zoom))}px`);
+    }
+  }, [gridRef, worldRef]);
+
+  return { applyViewportDom };
+}

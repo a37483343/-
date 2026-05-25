@@ -1,5 +1,5 @@
 import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../types';
-import { getImageAsset, type ImageAssetRecord } from './assetRepository';
+import { getImageAssetThumbnail, type ImageAssetRecord } from './assetRepository';
 import { projectWorkflowStorageKey } from './projectRepository';
 import { readRawStorage } from './storage';
 
@@ -41,10 +41,22 @@ export interface ProjectPreviewResult {
   nodeCount: number;
 }
 
-const previewCache = new Map<string, ProjectPreviewResult>();
+interface CachedProjectPreview {
+  signature: string;
+  assetSignature: string;
+  preview: ProjectPreviewResult;
+}
+
+const previewCache = new Map<string, CachedProjectPreview>();
+const previewAssetCache = new Map<string, Promise<ImageAssetRecord | undefined>>();
+const previewImageCache = new Map<string, Promise<HTMLImageElement | undefined>>();
+const previewSlotAssetCache = new Map<string, {
+  assetSignature: string;
+  assetsByNodeId: Map<string, ImageAssetRecord[]>;
+}>();
 
 export function getCachedProjectPreview(projectId: string) {
-  return previewCache.get(projectId);
+  return previewCache.get(projectId)?.preview;
 }
 
 function notifyPreviewChanged(projectId: string, preview: ProjectPreviewResult) {
@@ -72,6 +84,68 @@ function parseProjectState(projectId: string) {
 
 function uniqueStrings(values: Array<string | undefined>) {
   return Array.from(new Set(values.filter(Boolean) as string[]));
+}
+
+function projectPreviewSignature(nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
+  return JSON.stringify({
+    nodes: nodes.map((node) => ({
+      id: node.id,
+      type: node.type,
+      title: node.title,
+      position: node.position,
+      size: node.size,
+      assetId: node.assetId,
+      outputAssetIds: node.outputAssetIds,
+      generationConfig: node.generationConfig,
+      displayAspectRatio: node.displayAspectRatio,
+    })),
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      fromNodeId: edge.fromNodeId,
+      fromHandle: edge.fromHandle,
+      fromPortId: edge.fromPortId,
+      toNodeId: edge.toNodeId,
+      toHandle: edge.toHandle,
+      toPortId: edge.toPortId,
+      type: edge.type,
+    })),
+  });
+}
+
+function projectPreviewAssetSignature(nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
+  return JSON.stringify({
+    nodes: nodes.map((node) => ({
+      id: node.id,
+      type: node.type,
+      assetId: node.assetId,
+      outputAssetIds: node.outputAssetIds,
+      generationConfig: node.generationConfig,
+      displayAspectRatio: node.displayAspectRatio,
+    })),
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      fromNodeId: edge.fromNodeId,
+      fromHandle: edge.fromHandle,
+      fromPortId: edge.fromPortId,
+      toNodeId: edge.toNodeId,
+      toHandle: edge.toHandle,
+      toPortId: edge.toPortId,
+      type: edge.type,
+    })),
+  });
+}
+
+function previewSourceForAsset(asset: ImageAssetRecord) {
+  return asset.thumbnailDataUrl ?? asset.previewDataUrl ?? asset.dataUrl;
+}
+
+function previewSourceSignature(asset: ImageAssetRecord) {
+  return [
+    asset.id,
+    asset.thumbnailGeneratedAt ?? asset.previewGeneratedAt ?? asset.createdAt,
+    asset.thumbnailWidth ?? asset.previewWidth ?? asset.width ?? '',
+    asset.thumbnailHeight ?? asset.previewHeight ?? asset.height ?? '',
+  ].join(':');
 }
 
 function numericAspectRatio(ratio?: string) {
@@ -184,18 +258,38 @@ function collectPreviewSlots(nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
   return slots.filter((slot) => visibleNodeIds.has(slot.nodeId));
 }
 
-async function resolveSlots(slots: PreviewNodeSlot[]) {
-  return Promise.all(slots.map(async (slot) => {
+async function resolveSlots(projectId: string, slots: PreviewNodeSlot[], assetSignature: string) {
+  const cached = previewSlotAssetCache.get(projectId);
+  if (cached?.assetSignature === assetSignature) {
+    return slots.map((slot) => ({
+      ...slot,
+      assets: cached.assetsByNodeId.get(slot.nodeId) ?? [],
+    }));
+  }
+
+  const resolved = await Promise.all(slots.map(async (slot) => {
     const assets = (await Promise.all(slot.assetIds.map(async (assetId) => {
       try {
-        return await getImageAsset(assetId);
+        let assetRequest = previewAssetCache.get(assetId);
+        if (!assetRequest) {
+          assetRequest = getImageAssetThumbnail(assetId, { generateIfMissing: false });
+          previewAssetCache.set(assetId, assetRequest);
+        }
+        return await assetRequest;
       } catch {
+        previewAssetCache.delete(assetId);
         return undefined;
       }
     })))
       .filter(Boolean) as ImageAssetRecord[];
     return { ...slot, assets };
   }));
+
+  previewSlotAssetCache.set(projectId, {
+    assetSignature,
+    assetsByNodeId: new Map(resolved.map((slot) => [slot.nodeId, slot.assets])),
+  });
+  return resolved;
 }
 
 function loadImage(dataUrl: string): Promise<HTMLImageElement | undefined> {
@@ -205,6 +299,16 @@ function loadImage(dataUrl: string): Promise<HTMLImageElement | undefined> {
     image.onerror = () => resolve(undefined);
     image.src = dataUrl;
   });
+}
+
+function loadPreviewImage(asset: ImageAssetRecord): Promise<HTMLImageElement | undefined> {
+  const key = previewSourceSignature(asset);
+  let imageRequest = previewImageCache.get(key);
+  if (!imageRequest) {
+    imageRequest = loadImage(previewSourceForAsset(asset));
+    previewImageCache.set(key, imageRequest);
+  }
+  return imageRequest;
 }
 
 function boundsForSlots(slots: PreviewNodeSlot[]) {
@@ -405,7 +509,7 @@ function drawImageTile(context: CanvasRenderingContext2D, image: HTMLImageElemen
 }
 
 async function drawImageNode(context: CanvasRenderingContext2D, slot: ResolvedPreviewNodeSlot, rect: CanvasRect) {
-  const images = (await Promise.all(slot.assets.map((asset) => loadImage(asset.dataUrl))))
+  const images = (await Promise.all(slot.assets.map(loadPreviewImage)))
     .filter(Boolean) as HTMLImageElement[];
   if (!images.length) {
     drawPlaceholderNode(context, slot, rect);
@@ -429,7 +533,14 @@ export async function createProjectPreview(
   const state = stateOverride ?? parseProjectState(projectId);
   const nodes = state?.canvasNodes ?? [];
   const edges = state?.canvasEdges ?? [];
-  const slots = await resolveSlots(collectPreviewSlots(nodes, edges));
+  const signature = projectPreviewSignature(nodes, edges);
+  const assetSignature = projectPreviewAssetSignature(nodes, edges);
+  const cached = previewCache.get(projectId);
+  if (cached?.signature === signature) {
+    return cached.preview;
+  }
+
+  const slots = await resolveSlots(projectId, collectPreviewSlots(nodes, edges), assetSignature);
   const imageSlots = slots.filter((slot) => slot.assets.length);
   const imageCount = imageSlots.reduce((total, slot) => total + slot.assets.length, 0);
   if (!imageSlots.length || !imageCount) {
@@ -486,7 +597,12 @@ export async function createProjectPreview(
 
 export async function refreshProjectPreview(projectId: string, stateOverride?: ProjectPreviewState) {
   const preview = await createProjectPreview(projectId, stateOverride);
-  previewCache.set(projectId, preview);
+  const state = stateOverride ?? parseProjectState(projectId);
+  previewCache.set(projectId, {
+    signature: projectPreviewSignature(state?.canvasNodes ?? [], state?.canvasEdges ?? []),
+    assetSignature: projectPreviewAssetSignature(state?.canvasNodes ?? [], state?.canvasEdges ?? []),
+    preview,
+  });
   notifyPreviewChanged(projectId, preview);
   return preview;
 }

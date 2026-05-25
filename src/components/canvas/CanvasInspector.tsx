@@ -12,6 +12,7 @@ import type {
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
 import { GenerationHistoryPanel } from './CanvasNodeCard';
+import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 
 interface CanvasInspectorProps {
   selectedNode?: CanvasNodeData;
@@ -52,6 +53,12 @@ export const CanvasInspector = memo(function CanvasInspector({
   onDeleteHistoryItem,
   onOpenImagePreview,
 }: CanvasInspectorProps) {
+  useCanvasRenderDiagnostics('CanvasInspector', {
+    nodeId: selectedNode?.id,
+    nodeType: selectedNode?.type,
+    historyExpanded,
+  });
+
   return (
     <GlassPanel className="canvas-inspector canvas-float">
       <div className="canvas-inspector-header">

@@ -2,6 +2,7 @@ import { GlassPanel } from '../ui/GlassPanel';
 import { useWorkflowStore } from '../../store/workflowStore';
 import type { RunLogKnowledgeSource } from '../../types';
 import { memo } from 'react';
+import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 
 const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
   vector: '向量',
@@ -31,6 +32,11 @@ interface CanvasLogDrawerProps {
 export const CanvasLogDrawer = memo(function CanvasLogDrawer({ open, hasMinimap, onClose }: CanvasLogDrawerProps) {
   const logs = useWorkflowStore((state) => state.logs);
   const clearLogs = useWorkflowStore((state) => state.clearLogs);
+  useCanvasRenderDiagnostics('CanvasLogDrawer', {
+    open,
+    hasMinimap,
+    logCount: logs.length,
+  });
 
   return (
     <GlassPanel className={`canvas-log-drawer ${open ? 'is-open' : ''} ${hasMinimap ? 'has-minimap' : ''}`}>

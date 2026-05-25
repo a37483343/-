@@ -45,6 +45,25 @@ import { readStorage, writeStorage } from './utils/storage';
 type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
 
+function scheduleAppIdle(callback: () => void, timeout = 1000) {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+
+  if (idleWindow.requestIdleCallback) {
+    const handle = idleWindow.requestIdleCallback(callback, { timeout });
+    return () => idleWindow.cancelIdleCallback?.(handle);
+  }
+
+  const handle = window.setTimeout(callback, 0);
+  return () => window.clearTimeout(handle);
+}
+
 function isAppScreen(value: unknown): value is AppScreen {
   return value === 'home' ||
     value === 'projects' ||
@@ -332,8 +351,7 @@ function ProjectWorkspace({
 
   useEffect(() => {
     let cancelled = false;
-
-    projects.forEach((project) => {
+    const cancelPreviewRefreshes = projects.map((project) => scheduleAppIdle(() => {
       void refreshProjectPreview(project.id).then((preview) => {
         if (cancelled) {
           return;
@@ -343,10 +361,11 @@ function ProjectWorkspace({
           [project.id]: preview,
         }));
       });
-    });
+    }, 1400));
 
     return () => {
       cancelled = true;
+      cancelPreviewRefreshes.forEach((cancel) => cancel());
     };
   }, [projects]);
 
@@ -469,9 +488,6 @@ function ProjectWorkspace({
 
 function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBackToProjects: () => void }) {
   const loadProject = useWorkflowStore((state) => state.loadProject);
-  const loadedProjectId = useWorkflowStore((state) => state.currentProjectId);
-  const canvasNodes = useWorkflowStore((state) => state.canvasNodes);
-  const canvasEdges = useWorkflowStore((state) => state.canvasEdges);
   const project = getProject(projectId);
 
   useEffect(() => {
@@ -481,31 +497,17 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
     writeCurrentScreen('canvas');
   }, [loadProject, projectId]);
 
-  useEffect(() => {
-    if (loadedProjectId !== projectId) {
-      return undefined;
-    }
-
-    const timer = window.setTimeout(() => {
-      void refreshProjectPreview(projectId, { canvasNodes, canvasEdges });
-    }, 180);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [canvasEdges, canvasNodes, loadedProjectId, projectId]);
-
-  async function handleBackToProjects() {
+  function handleBackToProjects() {
     const workflow = useWorkflowStore.getState();
     workflow.persistCanvasState();
-    try {
-      await refreshProjectPreview(projectId, {
-        canvasNodes: workflow.canvasNodes,
-        canvasEdges: workflow.canvasEdges,
-      });
-    } finally {
-      onBackToProjects();
-    }
+    const previewState = {
+      canvasNodes: workflow.canvasNodes,
+      canvasEdges: workflow.canvasEdges,
+    };
+    onBackToProjects();
+    scheduleAppIdle(() => {
+      void refreshProjectPreview(projectId, previewState);
+    }, 300);
   }
 
   return (

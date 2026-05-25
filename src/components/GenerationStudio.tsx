@@ -96,6 +96,15 @@ interface PersistedImageResult {
   error?: string;
 }
 
+interface PersistedReferenceImage {
+  key: string;
+  assetId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  lastModified: number;
+}
+
 interface ReferenceImagePreview {
   key: string;
   name: string;
@@ -173,6 +182,7 @@ interface StudioUndoSnapshot {
   imageCount: string;
   imageResolution: ImageGenerationSize;
   referenceImages: File[];
+  referenceImageRecords: PersistedReferenceImage[];
   mentionedReferenceKeys: string[];
   imageResults: ImageResult[];
   videoModel: string;
@@ -193,6 +203,7 @@ interface StudioUndoSnapshot {
 
 const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux|midjourney)/i;
 const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
+const STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX = 'dark-ai-studio-reference-images-v1';
 const STUDIO_UNDO_LIMIT = 40;
 
 function videoModelLabel(value: string) {
@@ -243,6 +254,10 @@ function studioImageResultsStorageKey(projectId?: string | null) {
   return `${STUDIO_IMAGE_RESULTS_STORAGE_PREFIX}:${projectId ?? 'default'}`;
 }
 
+function studioReferenceImagesStorageKey(projectId?: string | null) {
+  return `${STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
 function serializeImageResult(result: ImageResult): PersistedImageResult {
   return {
     id: result.id,
@@ -264,6 +279,26 @@ function hydrateImageResult(result: PersistedImageResult): ImageResult {
   return {
     ...result,
   };
+}
+
+function serializeReferenceImage(file: File, assetId: string): PersistedReferenceImage {
+  return {
+    key: fileKey(file),
+    assetId,
+    name: file.name,
+    mimeType: file.type || 'image/png',
+    size: file.size,
+    lastModified: file.lastModified,
+  };
+}
+
+async function dataUrlToFile(dataUrl: string, name: string, mimeType: string, lastModified: number) {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  return new File([blob], name, {
+    type: mimeType || blob.type || 'image/png',
+    lastModified,
+  });
 }
 
 function hasResultImage(result: ImageResult) {
@@ -613,6 +648,20 @@ async function readReferenceImages(files: File[]): Promise<NonNullable<GenerateI
   );
 }
 
+async function saveReferenceImageAsset(file: File) {
+  const dataUrl = await fileToDataUrl(file);
+  const createdAt = new Date().toISOString();
+  const asset = await ensureImageAssetPreview(await withImageDimensions({
+    id: createAssetId('studio-reference'),
+    name: file.name,
+    mimeType: file.type || 'image/png',
+    dataUrl,
+    createdAt,
+  }));
+  await saveImageAsset(asset);
+  return serializeReferenceImage(file, asset.id);
+}
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : '未知错误';
 }
@@ -706,12 +755,17 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     () => studioImageResultsStorageKey(currentProjectId),
     [currentProjectId],
   );
+  const referenceImagesStorageKey = useMemo(
+    () => studioReferenceImagesStorageKey(currentProjectId),
+    [currentProjectId],
+  );
 
   const [imagePrompt, setImagePrompt] = useState('保湿不油腻，4K 高清，产品质感真实');
   const [imageRatio, setImageRatio] = useState<StudioAspectRatio>('2:3');
   const [imageCount, setImageCount] = useState('2');
   const [imageResolution, setImageResolution] = useState<ImageGenerationSize>('4K');
   const [referenceImages, setReferenceImages] = useState<File[]>([]);
+  const [referenceImageRecords, setReferenceImageRecords] = useState<PersistedReferenceImage[]>([]);
   const [referenceImagePreviews, setReferenceImagePreviews] = useState<ReferenceImagePreview[]>([]);
   const [imageResults, setImageResults] = useState<ImageResult[]>([]);
   const [selectedImageResult, setSelectedImageResult] = useState<ImageResult | undefined>();
@@ -751,6 +805,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       imageCount,
       imageResolution,
       referenceImages: [...referenceImages],
+      referenceImageRecords: referenceImageRecords.map((record) => ({ ...record })),
       mentionedReferenceKeys: [...mentionedReferenceKeys],
       imageResults: imageResults.map((result) => ({ ...result })),
       videoModel,
@@ -787,6 +842,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     setImageCount(snapshot.imageCount);
     setImageResolution(snapshot.imageResolution);
     setReferenceImages([...snapshot.referenceImages]);
+    setReferenceImageRecords(snapshot.referenceImageRecords.map((record) => ({ ...record })));
+    writeStorage(referenceImagesStorageKey, snapshot.referenceImageRecords);
     setImageResults(snapshot.imageResults.map((result) => ({ ...result })));
     writeStorage(imageResultsStorageKey, snapshot.imageResults.filter(hasResultImage).map(serializeImageResult));
     setSelectedImageResult(undefined);
@@ -854,7 +911,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
   useEffect(() => {
     undoStackRef.current = [];
-  }, [imageResultsStorageKey]);
+  }, [imageResultsStorageKey, referenceImagesStorageKey]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -904,6 +961,56 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }, [imageResultsStorageKey]);
 
   useEffect(() => {
+    let cancelled = false;
+    const storedReferences = readStorage<PersistedReferenceImage[]>(referenceImagesStorageKey, []);
+    setReferenceImageRecords(storedReferences);
+    setReferenceImages([]);
+
+    void Promise.all(storedReferences.map(async (reference) => {
+      try {
+        const asset = await getImageAsset(reference.assetId);
+        if (!asset) {
+          return undefined;
+        }
+        const file = await dataUrlToFile(
+          asset.dataUrl,
+          reference.name || asset.name,
+          reference.mimeType || asset.mimeType,
+          reference.lastModified,
+        );
+        return {
+          reference: {
+            ...reference,
+            key: fileKey(file),
+            size: file.size,
+            mimeType: file.type || reference.mimeType,
+          },
+          file,
+        };
+      } catch {
+        return undefined;
+      }
+    })).then((restoredReferences) => {
+      if (cancelled) {
+        return;
+      }
+      const restored = restoredReferences.filter((
+        item,
+      ): item is { reference: PersistedReferenceImage; file: File } => Boolean(item));
+      const nextReferences = restored.map((item) => item.reference);
+      setReferenceImageRecords(nextReferences);
+      setReferenceImages(restored.map((item) => item.file));
+      if (nextReferences.length !== storedReferences.length) {
+        writeStorage(referenceImagesStorageKey, nextReferences);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [referenceImagesStorageKey]);
+
+  useEffect(() => {
     const previews = referenceImages.map((file) => ({
       key: fileKey(file),
       name: file.name,
@@ -924,7 +1031,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     setAssistantMessages((messages) => [...messages, { id: createId(role), role, text, tone }].slice(-8));
   }
 
-  function addReferenceImages(files: File[]) {
+  async function addReferenceImages(files: File[]) {
     const imageFiles = files.filter(isImageFile);
     if (!imageFiles.length) {
       pushToast({ tone: 'info', title: '未选择图片', detail: '请上传 PNG、JPG、WebP 等图片文件。' });
@@ -933,17 +1040,31 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
     const known = new Set(referenceImages.map(fileKey));
     const nextImages = [...referenceImages];
+    const nextRecords = referenceImageRecords.filter((record) => known.has(record.key));
+    const newFiles: File[] = [];
     imageFiles.forEach((file) => {
       const key = fileKey(file);
       if (!known.has(key) && nextImages.length < 10) {
         known.add(key);
         nextImages.push(file);
+        newFiles.push(file);
       }
     });
     if (nextImages.length !== referenceImages.length) {
       pushStudioUndo();
     }
-    setReferenceImages(nextImages);
+
+    try {
+      const newRecords = await Promise.all(newFiles.map(saveReferenceImageAsset));
+      const resolvedRecords = [...nextRecords, ...newRecords].slice(0, 10);
+      setReferenceImages(nextImages);
+      setReferenceImageRecords(resolvedRecords);
+      writeStorage(referenceImagesStorageKey, resolvedRecords);
+    } catch (error) {
+      pushToast({ tone: 'error', title: '图片保存失败', detail: errorMessage(error) });
+      return;
+    }
+
     pushToast({
       tone: 'success',
       title: '本地图片已载入',
@@ -951,8 +1072,23 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     });
   }
 
+  function removeReferenceImage(key: string) {
+    if (!referenceImages.some((file) => fileKey(file) === key)) {
+      return;
+    }
+
+    pushStudioUndo();
+    setReferenceImages((images) => images.filter((file) => fileKey(file) !== key));
+    setReferenceImageRecords((records) => {
+      const nextRecords = records.filter((record) => record.key !== key);
+      writeStorage(referenceImagesStorageKey, nextRecords);
+      return nextRecords;
+    });
+    setMentionedReferenceKeys((keys) => keys.filter((item) => item !== key));
+  }
+
   function updateFolder(event: ChangeEvent<HTMLInputElement>) {
-    addReferenceImages(Array.from(event.target.files ?? []));
+    void addReferenceImages(Array.from(event.target.files ?? []));
     event.target.value = '';
   }
 
@@ -967,7 +1103,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   function handleReferenceDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setIsImageDragActive(false);
-    addReferenceImages(Array.from(event.dataTransfer.files ?? []));
+    void addReferenceImages(Array.from(event.dataTransfer.files ?? []));
   }
 
   function updatePromptMentionState(target: HTMLTextAreaElement) {
@@ -1577,9 +1713,22 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             <div className="studio-reference-dock">
               <div className="studio-reference-scroll" aria-label="已上传图片">
                 {referenceImagePreviews.map((image) => (
-                  <button className="studio-reference-thumb" key={image.key} type="button" title={image.name}>
+                  <div className="studio-reference-thumb" key={image.key} title={image.name}>
                     <img src={image.url} alt="" />
-                  </button>
+                    <button
+                      className="studio-reference-delete"
+                      type="button"
+                      aria-label={`删除 ${image.name}`}
+                      title="删除图片"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        removeReferenceImage(image.key);
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 ))}
               </div>
               <button

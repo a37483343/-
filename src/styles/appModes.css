@@ -377,6 +377,7 @@ body.studio-mode-active::before {
 }
 
 .studio-reference-thumb {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -389,10 +390,8 @@ body.studio-mode-active::before {
   background: rgba(255, 255, 255, 0.055);
 }
 
-.studio-reference-thumb:hover,
-.studio-reference-thumb:focus-visible {
+.studio-reference-thumb:hover {
   border-color: rgba(203, 255, 36, 0.62);
-  outline: none;
 }
 
 .studio-reference-thumb img,
@@ -402,6 +401,42 @@ body.studio-mode-active::before {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.studio-reference-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.94);
+  background: rgba(7, 10, 8, 0.72);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.studio-reference-thumb:hover .studio-reference-delete,
+.studio-reference-delete:focus-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.studio-reference-delete:hover,
+.studio-reference-delete:focus-visible {
+  border-color: rgba(255, 120, 120, 0.72);
+  background: rgba(190, 44, 44, 0.86);
+  outline: none;
 }
 
 .studio-reference-add {

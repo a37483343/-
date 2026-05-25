@@ -58,24 +58,76 @@ export type { AssistantImageDragPayload };
 interface AIAssistantSidebarProps {
   projectId: string;
   selectedNodes: CanvasNodeData[];
+  selectedCount?: number;
   activeTextProvider?: ProviderConfig;
   onCreateImageNodeFromAsset: (asset: ImageAssetRecord, screenPoint?: { x: number; y: number }) => void | Promise<void>;
   onAppendPromptToSelectedNodes: (instruction: string) => void;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
+function stopCanvasEvent(event: PointerEvent<HTMLElement>) {
+  event.stopPropagation();
+}
+
 export const AIAssistantSidebar = memo(function AIAssistantSidebar({
+  selectedNodes,
+  selectedCount: selectedCountProp,
+  onCollapsedChange,
+  ...expandedProps
+}: AIAssistantSidebarProps) {
+  const [collapsed, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, false));
+  const selectedCount = selectedCountProp ?? selectedNodes.length;
+
+  useEffect(() => {
+    onCollapsedChange?.(collapsed);
+  }, [collapsed, onCollapsedChange]);
+
+  function setCollapsed(next: boolean) {
+    setCollapsedState(next);
+    writeStorage(AI_ASSISTANT_COLLAPSED_KEY, next);
+    onCollapsedChange?.(next);
+  }
+
+  return (
+    <GlassPanel
+      className={`canvas-float ai-assistant-sidebar ${collapsed ? 'is-collapsed' : ''}`}
+      onPointerDown={stopCanvasEvent}
+    >
+      <header className="ai-assistant-header">
+        <div>
+          <p className="eyebrow">AI COPILOT</p>
+          <strong>AI 助手</strong>
+          {!collapsed ? <span>{selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}</span> : null}
+        </div>
+        <GlassButton
+          className="icon-button"
+          title={collapsed ? '展开 AI 助手' : '折叠 AI 助手'}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          {collapsed ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
+        </GlassButton>
+      </header>
+
+      {!collapsed ? (
+        <AIAssistantExpandedPanel
+          {...expandedProps}
+          selectedNodes={selectedNodes}
+        />
+      ) : null}
+    </GlassPanel>
+  );
+});
+
+const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   projectId,
   selectedNodes,
   activeTextProvider,
   onCreateImageNodeFromAsset,
   onAppendPromptToSelectedNodes,
-  onCollapsedChange,
-}: AIAssistantSidebarProps) {
+}: Omit<AIAssistantSidebarProps, 'onCollapsedChange' | 'selectedCount'>) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const draftInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const [collapsed, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
   const [composerParts, setComposerParts] = useState<AssistantComposerPart[]>([]);
   const [draftText, setDraftText] = useState('');
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
@@ -88,7 +140,6 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
     y: number;
   } | null>(null);
 
-  const selectedCount = selectedNodes.length;
   const warning = providerWarning(activeTextProvider);
   const currentComposerText = useMemo(() => composerText(composerParts, draftText), [composerParts, draftText]);
   const currentMentions = useMemo(() => mentionSnapshots(composerParts, attachments), [attachments, composerParts]);
@@ -115,29 +166,16 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, collapsed]);
-
-  useEffect(() => {
-    onCollapsedChange?.(collapsed);
-  }, [collapsed, onCollapsedChange]);
+  }, [messages]);
 
   useEffect(() => {
     if (!hoverPreview) {
       return;
     }
-    if (collapsed || !attachments.some((item) => item.id === hoverPreview.attachment.id)) {
+    if (!attachments.some((item) => item.id === hoverPreview.attachment.id)) {
       setHoverPreview(null);
     }
-  }, [attachments, collapsed, hoverPreview]);
-
-  function setCollapsed(next: boolean) {
-    setCollapsedState(next);
-    writeStorage(AI_ASSISTANT_COLLAPSED_KEY, next);
-  }
-
-  function stopCanvasEvent(event: PointerEvent<HTMLElement>) {
-    event.stopPropagation();
-  }
+  }, [attachments, hoverPreview]);
 
   function focusDraftInput() {
     window.setTimeout(() => draftInputRef.current?.focus(), 0);
@@ -394,27 +432,6 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
 
   return (
     <>
-    <GlassPanel
-      className={`canvas-float ai-assistant-sidebar ${collapsed ? 'is-collapsed' : ''}`}
-      onPointerDown={stopCanvasEvent}
-    >
-      <header className="ai-assistant-header">
-        <div>
-          <p className="eyebrow">AI COPILOT</p>
-          <strong>AI 助手</strong>
-          {!collapsed ? <span>{selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}</span> : null}
-        </div>
-        <GlassButton
-          className="icon-button"
-          title={collapsed ? '展开 AI 助手' : '折叠 AI 助手'}
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          {collapsed ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
-        </GlassButton>
-      </header>
-
-      {!collapsed ? (
-        <>
           <div className="ai-assistant-actions" aria-label="AI 助手功能">
             <GlassButton title="自动优化输入区里的提示词" disabled={!canRunTextAction} onClick={() => void optimizePrompt()}>
               <Wand2 size={15} /> 提示词优化
@@ -480,10 +497,7 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
               <ImageIcon size={13} /> 输入 @ 选择已上传图片，图片卡片仍可拖放到无限画布
             </div>
           </footer>
-        </>
-      ) : null}
-    </GlassPanel>
-    {hoverPreview ? createPortal(
+      {hoverPreview ? createPortal(
       <aside
         className="ai-assistant-image-hover-preview"
         style={{ left: hoverPreview.x, top: hoverPreview.y }}

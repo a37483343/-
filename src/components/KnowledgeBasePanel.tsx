@@ -32,6 +32,7 @@ import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
 import { readStorage, writeStorage } from '../utils/storage';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
+import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 
 const knowledgeTypes: Array<{ value: KnowledgeType | 'all'; label: string }> = [
   { value: 'all', label: '全部类型' },
@@ -305,6 +306,11 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   onCreateAcceptanceFixture,
   onClose,
 }: KnowledgeBasePanelProps) {
+  useCanvasRenderDiagnostics('KnowledgeBasePanel', {
+    nodeCount: nodes.length,
+    edgeCount: edges.length,
+    selectedNodeId: selectedNode?.id,
+  });
   const [version, setVersion] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [tagInput, setTagInput] = useState('');
