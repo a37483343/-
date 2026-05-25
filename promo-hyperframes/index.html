@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>牛肉丸AI画布 Promo</title>
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #050806;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 68% 22%, rgba(203, 255, 36, 0.13), transparent 32%),
+          radial-gradient(circle at 16% 82%, rgba(53, 242, 143, 0.16), transparent 35%),
+          linear-gradient(145deg, #08110c 0%, #050806 48%, #020403 100%);
+        color: #e9fff1;
+        font-family:
+          system-ui,
+          sans-serif;
+      }
+
+      .scene-content {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        width: 100%;
+        height: 100%;
+        padding: 72px 86px;
+        box-sizing: border-box;
+      }
+
+      .ambient-layer,
+      .stage-perspective,
+      .overlay-layer {
+        position: absolute;
+        inset: 0;
+      }
+
+      .ambient-layer {
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .grain {
+        position: absolute;
+        inset: 0;
+        opacity: 0.16;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
+        background-size: 48px 48px, 48px 48px;
+        mask-image: radial-gradient(circle at center, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 82%);
+      }
+
+      .glow {
+        position: absolute;
+        width: 760px;
+        height: 760px;
+        border-radius: 50%;
+        filter: blur(78px);
+        opacity: 0.34;
+      }
+
+      .glow-primary {
+        left: 980px;
+        top: -180px;
+        background: rgba(203, 255, 36, 0.24);
+      }
+
+      .glow-secondary {
+        left: -220px;
+        top: 580px;
+        background: rgba(53, 242, 143, 0.22);
+      }
+
+      .stage-perspective {
+        z-index: 1;
+        perspective: 1380px;
+        perspective-origin: 50% 47%;
+      }
+
+      .camera {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        will-change: transform;
+      }
+
+      .world {
+        position: absolute;
+        left: -190px;
+        top: -130px;
+        width: 2300px;
+        height: 1420px;
+        transform-style: preserve-3d;
+      }
+
+      .grid-plane {
+        position: absolute;
+        left: 120px;
+        top: 230px;
+        width: 2040px;
+        height: 980px;
+        border-radius: 32px;
+        transform: rotateX(67deg) translateZ(-260px);
+        transform-origin: center;
+        background:
+          linear-gradient(rgba(203, 255, 36, 0.16) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(203, 255, 36, 0.16) 1px, transparent 1px),
+          linear-gradient(135deg, rgba(53, 242, 143, 0.08), rgba(255, 217, 154, 0.03));
+        background-size: 86px 86px, 86px 86px, 100% 100%;
+        box-shadow:
+          inset 0 0 80px rgba(203, 255, 36, 0.08),
+          0 60px 140px rgba(0, 0, 0, 0.42);
+        opacity: 0.42;
+      }
+
+      .horizon-line {
+        position: absolute;
+        left: 260px;
+        top: 318px;
+        width: 1660px;
+        height: 2px;
+        transform: translateZ(-120px);
+        background: linear-gradient(90deg, transparent, rgba(203, 255, 36, 0.42), transparent);
+        opacity: 0.46;
+      }
+
+      .workspace {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        will-change: transform, opacity;
+      }
+
+      .logo-seed {
+        position: absolute;
+        left: 50%;
+        top: 48%;
+        width: 154px;
+        height: 154px;
+        margin-left: -77px;
+        margin-top: -77px;
+        border-radius: 34px;
+        box-shadow:
+          0 0 52px rgba(203, 255, 36, 0.28),
+          0 28px 80px rgba(0, 0, 0, 0.48);
+        overflow: hidden;
+      }
+
+      .logo-art {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: url('assets/logo.svg') center / cover no-repeat;
+      }
+
+      .node-shell,
+      .link-shell,
+      .result-wall,
+      .context-stack {
+        position: absolute;
+        transform-style: preserve-3d;
+      }
+
+      .node-card {
+        width: 292px;
+        min-height: 148px;
+        border: 1px solid rgba(210, 255, 230, 0.16);
+        border-radius: 18px;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03)),
+          rgba(18, 32, 24, 0.74);
+        box-shadow:
+          0 28px 80px rgba(0, 0, 0, 0.44),
+          inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        padding: 20px 22px;
+        backdrop-filter: blur(18px);
+        will-change: transform, opacity;
+        opacity: 0;
+        transform: translateY(42px) scale(0.94);
+      }
+
+      .node-kicker {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 15px;
+        color: #cbff24;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .node-dot {
+        width: 13px;
+        height: 13px;
+        border-radius: 999px;
+        background: #cbff24;
+        box-shadow: 0 0 20px rgba(203, 255, 36, 0.72);
+      }
+
+      .node-title {
+        margin: 0 0 10px;
+        color: #f4fff8;
+        font-size: 34px;
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: 0;
+      }
+
+      .node-copy {
+        margin: 0;
+        color: #a8b9ad;
+        font-size: 20px;
+        line-height: 1.45;
+      }
+
+      .node-chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin-top: 16px;
+      }
+
+      .node-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        padding: 4px 10px;
+        border: 1px solid rgba(203, 255, 36, 0.23);
+        border-radius: 999px;
+        color: #d9ffc6;
+        background: rgba(203, 255, 36, 0.08);
+        font-size: 16px;
+      }
+
+      .node-idea {
+        left: 350px;
+        top: 425px;
+        transform: translateZ(120px) rotateY(10deg);
+      }
+
+      .node-prompt {
+        left: 690px;
+        top: 352px;
+        transform: translateZ(160px) rotateY(-8deg);
+      }
+
+      .node-model {
+        left: 1038px;
+        top: 470px;
+        transform: translateZ(190px) rotateY(-4deg);
+      }
+
+      .node-generate {
+        left: 1308px;
+        top: 330px;
+        transform: translateZ(140px) rotateY(-14deg);
+      }
+
+      .node-knowledge {
+        left: 540px;
+        top: 690px;
+        transform: translateZ(54px) rotateY(8deg) scale(0.88);
+      }
+
+      .node-assistant {
+        left: 1136px;
+        top: 735px;
+        transform: translateZ(82px) rotateY(-10deg) scale(0.9);
+      }
+
+      .node-warm .node-kicker {
+        color: #ffd99a;
+      }
+
+      .node-warm .node-dot {
+        background: #ffd99a;
+        box-shadow: 0 0 22px rgba(255, 217, 154, 0.68);
+      }
+
+      .link-shell {
+        height: 24px;
+        transform-origin: 0 50%;
+      }
+
+      .link-core {
+        position: absolute;
+        left: 0;
+        top: 10px;
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(203, 255, 36, 0), #cbff24, #35f28f);
+        box-shadow:
+          0 0 22px rgba(203, 255, 36, 0.48),
+          0 0 52px rgba(53, 242, 143, 0.18);
+        transform: scaleX(0);
+        transform-origin: 0 50%;
+        opacity: 0;
+        will-change: transform, opacity;
+      }
+
+      .link-core::after {
+        content: '';
+        position: absolute;
+        right: -8px;
+        top: -6px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #e5ff87;
+        box-shadow: 0 0 24px rgba(203, 255, 36, 0.84);
+      }
+
+      .link-idea-prompt {
+        left: 590px;
+        top: 496px;
+        width: 214px;
+        transform: translateZ(178px) rotate(-18deg);
+      }
+
+      .link-prompt-model {
+        left: 952px;
+        top: 438px;
+        width: 244px;
+        transform: translateZ(210px) rotate(17deg);
+      }
+
+      .link-model-generate {
+        left: 1280px;
+        top: 510px;
+        width: 178px;
+        transform: translateZ(196px) rotate(-32deg);
+      }
+
+      .link-generate-result {
+        left: 1498px;
+        top: 424px;
+        width: 238px;
+        transform: translateZ(166px) rotate(24deg);
+      }
+
+      .link-context-a {
+        left: 760px;
+        top: 697px;
+        width: 310px;
+        transform: translateZ(116px) rotate(-18deg);
+      }
+
+      .link-context-b {
+        left: 1278px;
+        top: 742px;
+        width: 262px;
+        transform: translateZ(126px) rotate(-34deg);
+      }
+
+      .result-wall {
+        left: 1578px;
+        top: 522px;
+        width: 480px;
+        height: 318px;
+        transform: translateZ(158px) rotateY(-17deg);
+      }
+
+      .result-card {
+        position: absolute;
+        width: 206px;
+        height: 142px;
+        border: 1px solid rgba(255, 240, 196, 0.25);
+        border-radius: 18px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 34% 24%, rgba(255, 217, 154, 0.9), transparent 26%),
+          radial-gradient(circle at 70% 72%, rgba(53, 242, 143, 0.44), transparent 28%),
+          linear-gradient(135deg, #17211d, #62321f 70%);
+        box-shadow:
+          0 24px 62px rgba(0, 0, 0, 0.46),
+          0 0 28px rgba(255, 217, 154, 0.14);
+        opacity: 0;
+        transform: translateY(40px) scale(0.9);
+        will-change: transform, opacity;
+      }
+
+      .result-card::before {
+        content: '';
+        position: absolute;
+        inset: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 14px;
+      }
+
+      .result-card::after {
+        content: attr(data-label);
+        position: absolute;
+        left: 18px;
+        bottom: 14px;
+        color: #fff2c2;
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      .result-a {
+        left: 0;
+        top: 0;
+      }
+
+      .result-b {
+        left: 238px;
+        top: 36px;
+        background:
+          radial-gradient(circle at 62% 22%, rgba(203, 255, 36, 0.72), transparent 25%),
+          radial-gradient(circle at 30% 70%, rgba(255, 217, 154, 0.6), transparent 31%),
+          linear-gradient(135deg, #08110c, #1d4630 72%);
+      }
+
+      .result-c {
+        left: 104px;
+        top: 168px;
+        background:
+          radial-gradient(circle at 46% 28%, rgba(255, 217, 154, 0.84), transparent 27%),
+          radial-gradient(circle at 76% 74%, rgba(203, 255, 36, 0.38), transparent 26%),
+          linear-gradient(135deg, #17211d, #362014 70%);
+      }
+
+      .top-hud {
+        position: relative;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 62px;
+        padding: 0 12px;
+        color: rgba(233, 255, 241, 0.76);
+        opacity: 0;
+      }
+
+      .hud-brand {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        font-size: 22px;
+        font-weight: 800;
+      }
+
+      .hud-brand img {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+      }
+
+      .hud-logo {
+        display: block;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: url('assets/logo.svg') center / cover no-repeat;
+      }
+
+      .hud-tools {
+        display: flex;
+        gap: 12px;
+      }
+
+      .hud-pill {
+        min-width: 88px;
+        padding: 10px 16px;
+        border: 1px solid rgba(210, 255, 230, 0.13);
+        border-radius: 999px;
+        background: rgba(18, 32, 24, 0.46);
+        color: rgba(233, 255, 241, 0.8);
+        font-size: 17px;
+        text-align: center;
+        backdrop-filter: blur(16px);
+      }
+
+      .overlay-layer {
+        z-index: 5;
+        pointer-events: none;
+      }
+
+      .screen-word {
+        position: absolute;
+        display: inline-flex;
+        align-items: center;
+        min-height: 58px;
+        padding: 12px 22px;
+        border: 1px solid rgba(203, 255, 36, 0.22);
+        border-radius: 999px;
+        background: rgba(8, 17, 12, 0.52);
+        color: #eaffc1;
+        font-size: 26px;
+        font-weight: 800;
+        box-shadow: 0 0 36px rgba(203, 255, 36, 0.12);
+        opacity: 0;
+        transform: translateY(24px);
+        backdrop-filter: blur(14px);
+      }
+
+      .word-idea {
+        left: 142px;
+        top: 722px;
+      }
+
+      .word-prompt {
+        left: 598px;
+        top: 194px;
+      }
+
+      .word-model {
+        right: 420px;
+        top: 206px;
+      }
+
+      .word-result {
+        right: 154px;
+        bottom: 194px;
+      }
+
+      .word-free {
+        left: 50%;
+        bottom: 102px;
+        font-size: 31px;
+      }
+
+      .final-lockup {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 8;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 980px;
+        margin-left: -490px;
+        margin-top: -220px;
+        opacity: 0;
+        transform: translateY(34px) scale(0.96);
+        text-align: center;
+      }
+
+      .final-logo {
+        width: 138px;
+        height: 138px;
+        border-radius: 32px;
+        overflow: hidden;
+        box-shadow:
+          0 0 58px rgba(203, 255, 36, 0.34),
+          0 34px 100px rgba(0, 0, 0, 0.52);
+      }
+
+      .final-title {
+        margin: 28px 0 0;
+        color: #f6fff8;
+        font-size: 92px;
+        font-weight: 850;
+        line-height: 1.05;
+        letter-spacing: 0;
+      }
+
+      .final-copy {
+        margin: 26px 0 0;
+        color: #d8ffc2;
+        font-size: 42px;
+        font-weight: 700;
+        line-height: 1.28;
+      }
+
+      .final-line {
+        width: 640px;
+        height: 3px;
+        margin-top: 34px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #cbff24, #35f28f, transparent);
+        box-shadow: 0 0 26px rgba(203, 255, 36, 0.5);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="42"
+      data-width="1920"
+      data-height="1080"
+    >
+      <audio
+        id="music-bed"
+        src="audio/bed.wav"
+        data-start="0"
+        data-duration="42"
+        data-track-index="1"
+        data-volume="0.46"
+      ></audio>
+      <audio
+        id="narration"
+        src="audio/narration-zh.mp3"
+        data-start="0"
+        data-duration="42"
+        data-track-index="2"
+        data-volume="1"
+      ></audio>
+
+      <div class="ambient-layer" data-layout-ignore>
+        <div class="grain"></div>
+        <div class="glow glow-primary"></div>
+        <div class="glow glow-secondary"></div>
+      </div>
+
+      <div class="scene-content">
+        <div class="top-hud">
+          <div class="hud-brand">
+            <span class="hud-logo" aria-hidden="true"></span>
+            <span>牛肉丸AI画布</span>
+          </div>
+          <div class="hud-tools">
+            <span class="hud-pill">Prompt</span>
+            <span class="hud-pill">模型</span>
+            <span class="hud-pill">图片</span>
+            <span class="hud-pill">知识库</span>
+          </div>
+        </div>
+
+        <div class="stage-perspective">
+          <div class="camera">
+            <div class="world">
+              <div class="grid-plane" data-layout-ignore></div>
+              <div class="horizon-line" data-layout-ignore></div>
+              <div class="logo-seed">
+                <span class="logo-art" aria-hidden="true"></span>
+              </div>
+
+              <div class="workspace">
+                <div class="link-shell link-idea-prompt">
+                  <div class="link-core"></div>
+                </div>
+                <div class="link-shell link-prompt-model">
+                  <div class="link-core"></div>
+                </div>
+                <div class="link-shell link-model-generate">
+                  <div class="link-core"></div>
+                </div>
+                <div class="link-shell link-generate-result">
+                  <div class="link-core"></div>
+                </div>
+                <div class="link-shell link-context-a">
+                  <div class="link-core"></div>
+                </div>
+                <div class="link-shell link-context-b">
+                  <div class="link-core"></div>
+                </div>
+
+                <div class="node-shell node-idea">
+                  <div class="node-card">
+                    <div class="node-kicker"><span class="node-dot"></span>Idea</div>
+                    <h2 class="node-title">灵感节点</h2>
+                    <p class="node-copy">一句话，一张图，一个还没成形的方向。</p>
+                    <div class="node-chip-row">
+                      <span class="node-chip">角色</span>
+                      <span class="node-chip">场景</span>
+                      <span class="node-chip">风格</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="node-shell node-prompt">
+                  <div class="node-card">
+                    <div class="node-kicker"><span class="node-dot"></span>Prompt</div>
+                    <h2 class="node-title">提示词</h2>
+                    <p class="node-copy">把想法拆成可推演的创作指令。</p>
+                    <div class="node-chip-row">
+                      <span class="node-chip">优化</span>
+                      <span class="node-chip">分支</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="node-shell node-model">
+                  <div class="node-card">
+                    <div class="node-kicker"><span class="node-dot"></span>Model</div>
+                    <h2 class="node-title">模型调用</h2>
+                    <p class="node-copy">文本、图片和参数沿着端口向前流动。</p>
+                    <div class="node-chip-row">
+                      <span class="node-chip">GPT</span>
+                      <span class="node-chip">Gemini</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="node-shell node-generate">
+                  <div class="node-card node-warm">
+                    <div class="node-kicker"><span class="node-dot"></span>Generate</div>
+                    <h2 class="node-title">生成结果</h2>
+                    <p class="node-copy">每次尝试都回到画布，成为下一轮素材。</p>
+                  </div>
+                </div>
+
+                <div class="node-shell node-knowledge">
+                  <div class="node-card">
+                    <div class="node-kicker"><span class="node-dot"></span>Context</div>
+                    <h2 class="node-title">知识库</h2>
+                    <p class="node-copy">风格资料、项目上下文和创作经验被保留下来。</p>
+                  </div>
+                </div>
+
+                <div class="node-shell node-assistant">
+                  <div class="node-card">
+                    <div class="node-kicker"><span class="node-dot"></span>Assistant</div>
+                    <h2 class="node-title">AI 助手</h2>
+                    <p class="node-copy">理解当前画布，帮你继续改写、整理和生成。</p>
+                  </div>
+                </div>
+
+                <div class="result-wall">
+                  <div class="result-card result-a" data-label="结果 A"></div>
+                  <div class="result-card result-b" data-label="结果 B"></div>
+                  <div class="result-card result-c" data-label="结果 C"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="overlay-layer">
+          <div class="screen-word word-idea">灵感，还不完整</div>
+          <div class="screen-word word-prompt">提示词开始成形</div>
+          <div class="screen-word word-model">模型被连接</div>
+          <div class="screen-word word-result">结果回到画布</div>
+          <div class="screen-word word-free">让创作自由连接</div>
+        </div>
+
+        <div class="final-lockup">
+          <div class="final-logo">
+            <span class="logo-art" aria-hidden="true"></span>
+          </div>
+          <h1 class="final-title">牛肉丸AI画布</h1>
+          <p class="final-copy">让灵感、提示词、模型和结果自由连接。</p>
+          <div class="final-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+
+      const DURATION = 42;
+      const tl = gsap.timeline({
+        paused: true,
+        defaults: { ease: 'power3.out' },
+      });
+
+      gsap.set('.camera', {
+        x: 92,
+        y: 70,
+        z: -560,
+        rotationX: 58,
+        rotationY: 0,
+        rotationZ: -8,
+        transformOrigin: '50% 50%',
+      });
+      gsap.set('.workspace', { opacity: 1, scale: 1, transformOrigin: '50% 50%' });
+      gsap.set('.link-core', { scaleX: 0, opacity: 0 });
+      gsap.set('.result-card', { opacity: 0, y: 40, scale: 0.9 });
+      gsap.set('.node-card', { opacity: 0, y: 42, scale: 0.94 });
+      gsap.set('.screen-word', { opacity: 0, y: 24 });
+      gsap.set('.word-free', { opacity: 0, xPercent: -50, y: 24 });
+      gsap.set('.top-hud', { opacity: 0, y: -18 });
+      gsap.set('.final-lockup', { opacity: 0, y: 34, scale: 0.96 });
+      gsap.set('.logo-seed', { opacity: 0, z: 300, scale: 0.72, y: 26 });
+
+      const glowLoop = gsap.timeline({
+        repeat: Math.max(0, Math.floor(DURATION / 3) - 1),
+        yoyo: true,
+        defaults: { duration: 3, ease: 'sine.inOut' },
+      });
+      glowLoop
+        .to('.glow-primary', { scale: 1.13, opacity: 0.48 }, 0)
+        .to('.glow-secondary', { scale: 1.09, opacity: 0.42 }, 0);
+      tl.add(glowLoop, 0);
+
+      const gridLoop = gsap.timeline({
+        repeat: Math.max(0, Math.floor(DURATION / 4) - 1),
+        yoyo: true,
+        defaults: { duration: 4, ease: 'sine.inOut' },
+      });
+      gridLoop.to('.grid-plane', { y: 18, opacity: 0.52 }, 0);
+      tl.add(gridLoop, 0);
+
+      tl.to('.logo-seed', { opacity: 1, scale: 1, y: 0, duration: 0.95 }, 0.25)
+        .to('.camera', { x: 10, y: 32, z: -430, rotationX: 56, rotationZ: -6, duration: 4.8, ease: 'power2.inOut' }, 0)
+        .to('.word-idea', { opacity: 1, y: 0, duration: 0.55 }, 2.1)
+        .to('.word-idea', { opacity: 0, y: -18, duration: 0.42, ease: 'power2.in' }, 4.5)
+        .to('.logo-seed', { opacity: 0, scale: 0.62, y: -36, duration: 0.7, ease: 'power2.in' }, 4.75);
+
+      tl.to('.node-idea .node-card', { opacity: 1, y: 0, scale: 1, duration: 0.68 }, 5.0)
+        .to('.top-hud', { opacity: 1, y: 0, duration: 0.62 }, 5.35)
+        .to('.camera', { x: -126, y: 12, z: -332, rotationX: 54, rotationZ: -4, duration: 5.5, ease: 'power2.inOut' }, 5.0)
+        .to('.link-idea-prompt .link-core', { opacity: 1, scaleX: 1, duration: 0.72 }, 7.3)
+        .to('.node-prompt .node-card', { opacity: 1, y: 0, scale: 1, duration: 0.66 }, 7.9)
+        .to('.word-prompt', { opacity: 1, y: 0, duration: 0.52 }, 8.2)
+        .to('.word-prompt', { opacity: 0, y: -18, duration: 0.36, ease: 'power2.in' }, 11.25);
+
+      tl.to('.link-prompt-model .link-core', { opacity: 1, scaleX: 1, duration: 0.76 }, 12.0)
+        .to('.node-model .node-card', { opacity: 1, y: 0, scale: 1, duration: 0.68 }, 12.65)
+        .to('.word-model', { opacity: 1, y: 0, duration: 0.52 }, 13.1)
+        .to('.camera', { x: -260, y: -18, z: -260, rotationX: 52, rotationY: -2, rotationZ: -2, duration: 7.2, ease: 'power2.inOut' }, 12.2)
+        .to('.link-model-generate .link-core', { opacity: 1, scaleX: 1, duration: 0.68 }, 16.4)
+        .to('.node-generate .node-card', { opacity: 1, y: 0, scale: 1, duration: 0.68 }, 17.0)
+        .to('.link-generate-result .link-core', { opacity: 1, scaleX: 1, duration: 0.76 }, 18.4)
+        .to('.result-card', { opacity: 1, y: 0, scale: 1, duration: 0.58, stagger: 0.17 }, 19.0)
+        .to('.word-model', { opacity: 0, y: -18, duration: 0.36, ease: 'power2.in' }, 19.8)
+        .to('.word-result', { opacity: 1, y: 0, duration: 0.52 }, 20.25)
+        .to('.word-result', { opacity: 0, y: -18, duration: 0.36, ease: 'power2.in' }, 23.2);
+
+      tl.to('.camera', { x: -170, y: -92, z: -620, rotationX: 58, rotationY: 0, rotationZ: -7, duration: 8.5, ease: 'power2.inOut' }, 21.0)
+        .to('.node-knowledge .node-card', { opacity: 1, y: 0, scale: 1, duration: 0.68 }, 23.2)
+        .to('.link-context-a .link-core', { opacity: 1, scaleX: 1, duration: 0.72 }, 24.0)
+        .to('.node-assistant .node-card', { opacity: 1, y: 0, scale: 1, duration: 0.68 }, 25.4)
+        .to('.link-context-b .link-core', { opacity: 1, scaleX: 1, duration: 0.72 }, 26.1);
+
+      tl.to('.camera', { x: -46, y: -44, z: -820, rotationX: 61, rotationY: 0, rotationZ: -4, duration: 5.8, ease: 'power2.inOut' }, 31.0)
+        .to('.word-free', { opacity: 1, y: 0, duration: 0.58 }, 33.2)
+        .to('.link-core', { opacity: 0.78, duration: 0.35, stagger: 0.05 }, 34.2)
+        .to('.node-card', { boxShadow: '0 28px 90px rgba(0,0,0,0.46), 0 0 30px rgba(203,255,36,0.14), inset 0 1px 0 rgba(255,255,255,0.3)', duration: 0.7 }, 34.5);
+
+      tl.to('.word-free', { opacity: 0, y: -18, duration: 0.45, ease: 'power2.in' }, 37.0)
+        .to('.top-hud', { opacity: 0, y: -18, duration: 0.45, ease: 'power2.in' }, 37.1)
+        .to('.workspace', { opacity: 0.12, scale: 0.72, duration: 1.25, ease: 'power3.inOut' }, 37.15)
+        .to('.camera', { x: 0, y: 0, z: -940, rotationX: 62, rotationY: 0, rotationZ: 0, duration: 1.3, ease: 'power3.inOut' }, 37.15)
+        .to('.final-lockup', { opacity: 1, y: 0, scale: 1, duration: 0.9 }, 38.15)
+        .to('.final-line', { scaleX: 1.08, duration: 1.0, yoyo: true, repeat: 2, ease: 'sine.inOut' }, 39.2);
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>
