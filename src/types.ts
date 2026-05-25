@@ -30,7 +30,9 @@ export type ImageProviderType = 'gemini' | 'openai';
 
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
-export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output';
+export type CanvasReferenceInputHandle = `reference-${number}`;
+
+export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output' | CanvasReferenceInputHandle;
 
 export type CanvasEdgeType = 'reference' | 'prompt' | 'result' | 'text-result';
 
@@ -155,6 +157,7 @@ export interface CanvasNodeData {
   promptOptimizationHistory?: PromptOptimizationHistoryItem[];
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   generationConfig?: CanvasGenerationConfig;
+  referencedAssetIds?: string[];
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
   status: CanvasNodeStatus;

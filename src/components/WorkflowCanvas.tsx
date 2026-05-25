@@ -58,6 +58,14 @@ import {
   imageNodeSizeForAspectRatioString,
   imageNodeSizeForAsset,
 } from '../canvas/imageNodeSizing';
+import {
+  compareReferenceInputEdges,
+  isReferenceInputHandle,
+  referenceInputHandleForIndex,
+  referenceInputSlotLabel,
+  referenceInputSlotPoint,
+  type ReferenceInputSlot,
+} from '../canvas/referenceInputSlots';
 import { testImageProvider } from '../services/imageGeneration';
 import { callLLM, embedTexts } from '../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderType } from '../services/llm';
@@ -158,6 +166,8 @@ const NODE_SNAP_MAX_NODES = 40;
 const NODE_SNAP_MAX_IMAGES = 0;
 const NODE_DRAG_EDGE_SYNC_INTERVAL = 1;
 const ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG = false;
+const DROPPED_IMAGE_NODE_GAP = 32;
+const DROPPED_IMAGE_NODE_COLUMNS = 3;
 const SOURCE_HANDLE_OFFSET = 0;
 const TARGET_INPUT_OFFSET = 0;
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
@@ -547,6 +557,16 @@ function isInteractiveTarget(target: EventTarget) {
   );
 }
 
+function referenceSlotTargetFromElement(element: Element | null) {
+  const slot = element?.closest<HTMLElement>('[data-reference-slot]');
+  const nodeId = slot?.dataset.referenceSlotNodeId;
+  const handle = slot?.dataset.referenceSlotHandle;
+  if (!slot || !nodeId || !isReferenceInputHandle(handle)) {
+    return undefined;
+  }
+  return { element: slot, nodeId, handle: handle as CanvasEdgeHandle };
+}
+
 function isEditableShortcutTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -643,6 +663,7 @@ function sameInspectorNode(a?: CanvasNodeData, b?: CanvasNodeData) {
     a.status === b.status &&
     a.error === b.error &&
     a.generationConfig === b.generationConfig &&
+    a.referencedAssetIds === b.referencedAssetIds &&
     a.outputAssetIds === b.outputAssetIds &&
     a.generationHistory === b.generationHistory &&
     a.promptOptimizationHistory === b.promptOptimizationHistory;
@@ -657,6 +678,7 @@ function sameKnowledgeNode(a: CanvasNodeData, b: CanvasNodeData) {
     a.textOutput === b.textOutput &&
     a.createdAt === b.createdAt &&
     a.generationConfig === b.generationConfig &&
+    a.referencedAssetIds === b.referencedAssetIds &&
     a.outputAssetIds === b.outputAssetIds;
 }
 
@@ -767,6 +789,10 @@ function textModelWarning(model: string) {
   return IMAGE_MODEL_PATTERN.test(model)
     ? '当前选择的是图片生成模型，不适合用于临时对话。文本测试请换成 gemini-2.5-flash、gemini-2.5-pro、deepseek-chat 或其他聊天模型。'
     : undefined;
+}
+
+function isSupportedImageFile(file: File) {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
 }
 
 async function fileToAsset(file: File): Promise<ImageAssetRecord> {
@@ -931,6 +957,10 @@ function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; widt
 
 function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle): CanvasPoint {
   const frame = nodeConnectionFrame(node);
+  const referencePoint = referenceInputSlotPoint(node, handle, frame);
+  if (referencePoint) {
+    return referencePoint;
+  }
   const centerY = frame.y + frame.height / 2;
   if (handle === 'input') {
     return { x: frame.x - TARGET_INPUT_OFFSET, y: centerY };
@@ -1580,6 +1610,48 @@ export function WorkflowCanvas() {
     return references;
   }, [canvasEdges, nodeById]);
 
+  const inputReferenceSlotsByNodeId = useMemo(() => {
+    const edgeGroups = new Map<string, CanvasEdgeData[]>();
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.generatorReferencesIn) {
+        return;
+      }
+      const group = edgeGroups.get(edge.toNodeId) ?? [];
+      group.push(edge);
+      edgeGroups.set(edge.toNodeId, group);
+    });
+
+    const slotsByNodeId = new Map<string, ReferenceInputSlot[]>();
+    nodes.forEach((node) => {
+      if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
+        return;
+      }
+
+      const connectedSlots = (edgeGroups.get(node.id) ?? [])
+        .slice()
+        .sort(compareReferenceInputEdges)
+        .map((edge, index): ReferenceInputSlot => ({
+          handle: isReferenceInputHandle(edge.toHandle)
+            ? edge.toHandle
+            : referenceInputHandleForIndex(index + 1),
+          label: referenceInputSlotLabel(index + 1),
+          edgeId: edge.id,
+          assetIds: previewAssetIdsForNode(nodeById.get(edge.fromNodeId)),
+        }));
+
+      slotsByNodeId.set(node.id, [
+        ...connectedSlots,
+        {
+          handle: referenceInputHandleForIndex(connectedSlots.length + 1),
+          label: referenceInputSlotLabel(connectedSlots.length + 1),
+          assetIds: [],
+        },
+      ]);
+    });
+
+    return slotsByNodeId;
+  }, [canvasEdges, nodeById, nodes]);
+
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
     canvasEdges.forEach((edge) => {
@@ -2163,8 +2235,9 @@ export function WorkflowCanvas() {
 
   function updateConnectTargetPreview(clientX: number, clientY: number, drag: Extract<DragState, { kind: 'connect' }>) {
     const element = document.elementFromPoint(clientX, clientY);
-    const nodeElement = element?.closest<HTMLElement>('.node-position');
-    const nodeId = nodeElement?.dataset.nodeId;
+    const slotTarget = referenceSlotTargetFromElement(element);
+    const nodeElement = slotTarget?.element.closest<HTMLElement>('.node-position') ?? element?.closest<HTMLElement>('.node-position');
+    const nodeId = slotTarget?.nodeId ?? nodeElement?.dataset.nodeId;
     const card = nodeElement?.querySelector<HTMLElement>('.canvas-node');
     if (!nodeId || !card) {
       clearConnectTargetPreview();
@@ -2181,7 +2254,11 @@ export function WorkflowCanvas() {
       fromNode &&
       targetNode &&
       targetNode.id !== drag.fromNodeId &&
-      compatibleInputPortForTarget(fromNode, drag.fromPortId, targetNode),
+      (
+        slotTarget
+          ? canConnectPorts(fromNode, drag.fromPortId, targetNode, PORTS.generatorReferencesIn)
+          : compatibleInputPortForTarget(fromNode, drag.fromPortId, targetNode)
+      ),
     );
     if (connectionTargetElementRef.current !== card) {
       clearConnectTargetPreview();
@@ -2397,20 +2474,77 @@ export function WorkflowCanvas() {
     pushToast({ tone: 'success', title: '历史记录已删除' });
   }
 
-  async function addImageFile(file: File, position: CanvasPoint) {
-    if (!file.type.startsWith('image/')) {
-      pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
-      return;
+  async function addImageFile(file: File, position: CanvasPoint, options?: { quiet?: boolean }) {
+    if (!isSupportedImageFile(file)) {
+      if (!options?.quiet) {
+        pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
+      }
+      return undefined;
     }
     const asset = await fileToAsset(file);
-    await createImageNodeFromAsset({
+    const node = await createImageNodeFromAsset({
       asset,
       position,
       deps: { addNode: addCanvasNode, saveImageAsset },
       titleFallback: '图片',
       prompt: '',
     });
-    pushToast({ tone: 'success', title: '图片已加入画布' });
+    if (!options?.quiet) {
+      pushToast({ tone: 'success', title: '图片已加入画布' });
+    }
+    return node;
+  }
+
+  async function addImageFiles(files: File[], position: CanvasPoint) {
+    const imageFiles = files.filter(isSupportedImageFile);
+    if (!imageFiles.length) {
+      if (files.length) {
+        pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
+      }
+      return;
+    }
+
+    const createdNodes: CanvasNodeData[] = [];
+    let nextPosition = { ...position };
+    let rowHeight = 0;
+    let column = 0;
+
+    for (const file of imageFiles) {
+      const node = await addImageFile(file, nextPosition, { quiet: true });
+      if (!node) {
+        continue;
+      }
+
+      createdNodes.push(node);
+      rowHeight = Math.max(rowHeight, node.size.height);
+      column += 1;
+
+      if (column >= DROPPED_IMAGE_NODE_COLUMNS) {
+        column = 0;
+        nextPosition = {
+          x: position.x,
+          y: nextPosition.y + rowHeight + DROPPED_IMAGE_NODE_GAP,
+        };
+        rowHeight = 0;
+      } else {
+        nextPosition = {
+          x: nextPosition.x + node.size.width + DROPPED_IMAGE_NODE_GAP,
+          y: nextPosition.y,
+        };
+      }
+    }
+
+    if (!createdNodes.length) {
+      return;
+    }
+
+    selectCanvasNodes(createdNodes.map((node) => node.id));
+    const skippedCount = files.length - imageFiles.length;
+    pushToast({
+      tone: 'success',
+      title: createdNodes.length === 1 ? '图片已加入画布' : `已加入 ${createdNodes.length} 张图片`,
+      detail: skippedCount ? `已跳过 ${skippedCount} 个非图片文件。` : undefined,
+    });
   }
 
   async function addAssistantImageAsset(asset: ImageAssetRecord, position?: CanvasPoint) {
@@ -2487,22 +2621,35 @@ export function WorkflowCanvas() {
     return 'prompt';
   }
 
+  function nextReferenceInputHandleForNode(nodeId: string) {
+    const count = canvasEdges.filter((edge) => (
+      edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn
+    )).length;
+    return referenceInputHandleForIndex(count + 1);
+  }
+
   function connectCanvasNodes(
     fromNode: CanvasNodeData,
     fromHandle: CanvasEdgeHandle,
     fromPortId: string,
     toNode: CanvasNodeData,
+    requestedToHandle?: CanvasEdgeHandle,
   ) {
     const toPortId = compatibleInputPortForTarget(fromNode, fromPortId, toNode);
     if (!toPortId) {
       return undefined;
     }
+    const toHandle = toPortId === PORTS.generatorReferencesIn
+      ? requestedToHandle && isReferenceInputHandle(requestedToHandle)
+        ? requestedToHandle
+        : nextReferenceInputHandleForNode(toNode.id)
+      : 'input';
     return addCanvasEdge({
       fromNodeId: fromNode.id,
       fromHandle,
       fromPortId,
       toNodeId: toNode.id,
-      toHandle: 'input',
+      toHandle,
       toPortId,
       type: edgeTypeForInputPort(toPortId),
     });
@@ -3030,9 +3177,10 @@ export function WorkflowCanvas() {
 
   function completeConnection(event: PointerEvent<HTMLDivElement>, drag: Extract<DragState, { kind: 'connect' }>) {
     const element = document.elementFromPoint(event.clientX, event.clientY);
+    const slotTarget = referenceSlotTargetFromElement(element);
     const target = element?.closest<HTMLElement>('[data-connect-target]');
-    const hoveredNode = element?.closest<HTMLElement>('.node-position');
-    const targetNodeId = target?.dataset.connectTarget;
+    const hoveredNode = slotTarget?.element.closest<HTMLElement>('.node-position') ?? element?.closest<HTMLElement>('.node-position');
+    const targetNodeId = slotTarget?.nodeId ?? target?.dataset.connectTarget;
     const hoveredNodeId = hoveredNode?.dataset.nodeId;
     const fromNode = nodes.find((node) => node.id === drag.fromNodeId);
     if (!fromNode) {
@@ -3041,6 +3189,13 @@ export function WorkflowCanvas() {
     }
 
     let toNode = nodes.find((node) => node.id === targetNodeId);
+    if (slotTarget && toNode) {
+      const canUseReferenceSlot = canConnectPorts(fromNode, drag.fromPortId, toNode, PORTS.generatorReferencesIn);
+      if (!canUseReferenceSlot) {
+        pushToast({ tone: 'error', title: '参考图连接失败', detail: '参考图槽只接受图片输出节点。' });
+        return;
+      }
+    }
     if (!toNode && hoveredNodeId && hoveredNodeId !== fromNode.id) {
       const hovered = nodes.find((node) => node.id === hoveredNodeId);
       pushToast({
@@ -3077,7 +3232,7 @@ export function WorkflowCanvas() {
       return;
     }
 
-    const edge = connectCanvasNodes(fromNode, drag.fromHandle, drag.fromPortId, toNode);
+    const edge = connectCanvasNodes(fromNode, drag.fromHandle, drag.fromPortId, toNode, slotTarget?.handle);
     if (edge) {
       pushToast({ tone: 'success', title: '已创建节点连接' });
     } else {
@@ -3267,9 +3422,9 @@ export function WorkflowCanvas() {
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      await addImageFile(file, menu?.world ?? { x: 140, y: 140 });
+    const files = Array.from(event.target.files ?? []);
+    if (files.length) {
+      await addImageFiles(files, menu?.world ?? { x: 140, y: 140 });
     }
     event.target.value = '';
     setMenu(null);
@@ -3490,7 +3645,7 @@ export function WorkflowCanvas() {
 
   return (
     <section className="canvas-stage">
-      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleFileChange} />
+      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={handleFileChange} />
       <input ref={canvasImportRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importCanvasFile(event)} />
       <div
         className={[
@@ -3551,9 +3706,9 @@ export function WorkflowCanvas() {
               return;
             }
           }
-          const file = Array.from(event.dataTransfer.files).find((item) => item.type.startsWith('image/'));
-          if (file) {
-            await addImageFile(file, toWorld(event.clientX, event.clientY));
+          const files = Array.from(event.dataTransfer.files);
+          if (files.length) {
+            await addImageFiles(files, toWorld(event.clientX, event.clientY));
           }
         }}
       >
@@ -3621,6 +3776,7 @@ export function WorkflowCanvas() {
             knowledgeVectorStatus={knowledgeVectorStatus}
             inputSummaryByNodeId={inputSummaryByNodeId}
             inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
+            inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
             isModelCallNode={isModelCallNode}
             registerNodeElement={registerNodeElement}
             onPointerDown={stableStartNodeDrag}

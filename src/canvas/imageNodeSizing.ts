@@ -12,8 +12,8 @@ export interface ImageNodeSizeConstraints {
 export const IMPORTED_IMAGE_NODE_SIZE_CONSTRAINTS: ImageNodeSizeConstraints = {
   minWidth: 180,
   minHeight: 120,
-  maxWidth: 900,
-  maxHeight: 720,
+  maxWidth: 560,
+  maxHeight: 520,
   fallback: { width: 560, height: 315 },
 };
 

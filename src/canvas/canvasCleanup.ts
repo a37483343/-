@@ -5,6 +5,7 @@ import { readRawStorage } from '../utils/storage';
 
 interface StoredWorkflowAssetNode {
   assetId?: string;
+  referencedAssetIds?: string[];
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
 }
@@ -30,6 +31,7 @@ function uniqueIds(ids: Array<string | undefined>) {
 function assetIdsFromNodes(nodes: StoredWorkflowAssetNode[]) {
   return uniqueIds(nodes.flatMap((node) => [
     node.assetId,
+    ...(node.referencedAssetIds ?? []),
     ...(node.outputAssetIds ?? []),
     ...(node.generationHistory ?? []).map((item) => item.assetId),
   ]));
@@ -50,6 +52,8 @@ function readWorkflowAssetIds(projectId: string) {
 }
 
 function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>) {
+  const referencedAssetIds = uniqueIds(node.referencedAssetIds ?? [])
+    .filter((assetId) => existingAssetIds.has(assetId));
   const outputAssetIds = uniqueIds(node.outputAssetIds ?? [])
     .filter((assetId) => existingAssetIds.has(assetId));
   const generationHistory = (node.generationHistory ?? [])
@@ -57,6 +61,7 @@ function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>)
     .filter((item, index, items) => items.findIndex((candidate) => candidate.assetId === item.assetId) === index);
   const assetId = node.assetId && existingAssetIds.has(node.assetId) ? node.assetId : undefined;
 
+  const removedReferenceRefs = (node.referencedAssetIds ?? []).length - referencedAssetIds.length;
   const removedOutputRefs = (node.outputAssetIds ?? []).length - outputAssetIds.length;
   const removedHistoryItems = (node.generationHistory ?? []).length - generationHistory.length;
   const removedDirectRefs = node.assetId && !assetId ? 1 : 0;
@@ -65,16 +70,18 @@ function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>)
     node: {
       ...node,
       assetId,
+      referencedAssetIds: referencedAssetIds.length ? referencedAssetIds : undefined,
       outputAssetIds,
       generationHistory: generationHistory.length ? generationHistory : undefined,
     },
     removedHistoryItems,
-    removedInvalidAssetRefs: removedOutputRefs + removedDirectRefs,
+    removedInvalidAssetRefs: removedReferenceRefs + removedOutputRefs + removedDirectRefs,
   };
 }
 
 function sameNodeAssetRefs(left: CanvasNodeData, right: CanvasNodeData) {
   return left.assetId === right.assetId &&
+    JSON.stringify(left.referencedAssetIds ?? []) === JSON.stringify(right.referencedAssetIds ?? []) &&
     JSON.stringify(left.outputAssetIds ?? []) === JSON.stringify(right.outputAssetIds ?? []) &&
     JSON.stringify(left.generationHistory ?? []) === JSON.stringify(right.generationHistory ?? []);
 }

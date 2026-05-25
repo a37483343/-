@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Eye,
   EyeOff,
+  ExternalLink,
   FolderOpen,
   Gauge,
   House,
@@ -396,6 +397,16 @@ function imageProviderLabel(provider?: ImageProviderConfig) {
   return provider.label;
 }
 
+function officialUrlForImageProvider(provider?: ImageProviderConfig) {
+  if (!provider) {
+    return '';
+  }
+  if (provider.type === 'gemini') {
+    return 'https://aistudio.google.com/app/apikey';
+  }
+  return 'https://platform.openai.com/api-keys';
+}
+
 function imageModelLabel(model: string) {
   const labels: Record<string, string> = {
     'gpt-image-2': 'GPT Image 2 / OpenAI',
@@ -751,6 +762,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const activeTextWarning = activeTextProvider ? textModelWarning(activeTextProvider.model) : undefined;
   const activeTextProviderIssue = textProviderConnectionIssue(activeTextProvider);
   const activeTextProviderReady = isTextProviderConnected(activeTextProvider);
+
   const imageResultsStorageKey = useMemo(
     () => studioImageResultsStorageKey(currentProjectId),
     [currentProjectId],
@@ -1181,6 +1193,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       status: result.ok ? 'success' : 'error',
       error: result.ok ? undefined : result.error,
       lastCheckedAt: new Date().toISOString(),
+      model: result.model ?? provider.model,
     });
     pushToast({
       tone: result.ok ? 'success' : 'error',
@@ -1305,7 +1318,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       const createdAt = new Date().toISOString();
 
       if (!result.ok) {
-        updateImageProvider(provider.id, { status: 'error', error: result.error, lastCheckedAt: new Date().toISOString() });
+        updateImageProvider(provider.id, {
+          status: 'error',
+          error: result.error,
+          lastCheckedAt: new Date().toISOString(),
+          model: result.model ?? provider.model,
+        });
         pushToast({ tone: 'error', title: '图片生成失败', detail: result.error });
         pushStudioUndo();
         setImageResults((current) => [{
@@ -1352,7 +1370,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         ...storedResults,
         ...current.filter((item) => !item.error),
       ]);
-      updateImageProvider(provider.id, { status: 'success', error: undefined, lastCheckedAt: new Date().toISOString() });
+      updateImageProvider(provider.id, {
+        status: 'success',
+        error: undefined,
+        lastCheckedAt: new Date().toISOString(),
+        model: completedModel,
+      });
       const partialError = result.error?.trim();
       pushToast({
         tone: partialError ? 'info' : 'success',
@@ -1685,6 +1708,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       activeImageProvider.model,
       ...(activeImageProvider.modelList ?? []),
     ].filter(Boolean)));
+    const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
 
     return (
       <>
@@ -1763,11 +1787,25 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             <Sparkles size={13} />
             图片供应商
           </span>
-          <select value={activeImageProvider.id} onChange={(event) => setActiveImageProvider(event.target.value)}>
-            {imageProviders.map((provider) => (
-              <option key={provider.id} value={provider.id}>{imageProviderLabel(provider)}</option>
-            ))}
-          </select>
+          <div className="studio-secret-field">
+            <select value={activeImageProvider.id} onChange={(event) => setActiveImageProvider(event.target.value)}>
+              {imageProviders.map((provider) => (
+                <option key={provider.id} value={provider.id}>{imageProviderLabel(provider)}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              title={activeImageProviderOfficialUrl ? `打开 ${activeImageProvider.label} API 配置页面` : '当前图片供应商没有官网链接'}
+              disabled={!activeImageProviderOfficialUrl}
+              onClick={() => {
+                if (activeImageProviderOfficialUrl) {
+                  window.open(activeImageProviderOfficialUrl, '_blank', 'noopener,noreferrer');
+                }
+              }}
+            >
+              <ExternalLink size={15} />
+            </button>
+          </div>
         </label>
 
         <label className="studio-field">
@@ -1825,7 +1863,6 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           {(activeImageProvider.status ?? 'idle') === 'loading' ? <Loader2 className="is-spinning" size={15} /> : <Wifi size={15} />}
           测试图片连接
         </button>
-
         <label className="studio-field studio-field--prompt">
           <span>
             <MessageSquare size={13} />

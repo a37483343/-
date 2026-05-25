@@ -18,7 +18,8 @@ import type {
   WorkflowNodeData,
   WorkflowNodeType,
 } from '../types';
-import { inferEdgePorts } from '../canvas/nodeRegistry';
+import { inferEdgePorts, PORTS } from '../canvas/nodeRegistry';
+import { normalizeReferenceInputHandles } from '../canvas/referenceInputSlots';
 import {
   DEFAULT_PROMPT_OPTIMIZATION_TYPE,
   normalizePromptOptimizationHistory,
@@ -32,7 +33,6 @@ import {
   touchProjectUpdatedAt,
 } from '../utils/projectRepository';
 import { timeCanvasPerf } from '../utils/canvasPerf';
-
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
 const PERSIST_DEBOUNCE_MS = 420;
 
@@ -88,7 +88,6 @@ const defaultEdges: WorkflowEdge[] = [
 
 const openAIImageModels = ['gpt-image-2'];
 const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
-
 function normalizeImageModel(model?: string) {
   return (model ?? '').trim();
 }
@@ -118,6 +117,7 @@ const defaultImageProviders: ImageProviderConfig[] = [
 
 const defaultImageProvider = defaultImageProviders[0];
 const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
+const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
 
 function lockedDefaultImageModels(providerId: string) {
   if (providerId === 'openai-image') {
@@ -463,6 +463,13 @@ function normalizeDirector(director?: Partial<DirectorConfig>, projectId?: strin
   };
 }
 
+function normalizeNodeReferenceAssetIds(assetIds?: string[]) {
+  const normalized = Array.from(new Set((assetIds ?? [])
+    .map((assetId) => typeof assetId === 'string' ? assetId.trim() : '')
+    .filter(Boolean)));
+  return normalized.length ? normalized : undefined;
+}
+
 function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const fallback = defaultState().canvasNodes;
   const canvasNodes = Array.isArray(nodes) ? nodes : fallback;
@@ -497,6 +504,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       promptOptimizationHistory: type === 'prompt-optimizer'
         ? normalizePromptOptimizationHistory(node.promptOptimizationHistory)
         : node.promptOptimizationHistory,
+      referencedAssetIds: normalizeNodeReferenceAssetIds(node.referencedAssetIds),
       status: normalizeCanvasNodeStatus(node.status),
     };
   });
@@ -510,7 +518,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
 
 function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]) {
   const nodeIds = new Set((nodes ?? []).map((node) => node.id));
-  return (Array.isArray(edges) ? edges : [])
+  const normalized = (Array.isArray(edges) ? edges : [])
     .filter((edge) => nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId))
     .map((edge) => {
       const fromNode = nodes?.find((node) => node.id === edge.fromNodeId);
@@ -523,30 +531,54 @@ function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]
       };
     })
     .filter((edge) => edge.fromPortId && edge.toPortId);
+  return normalizeReferenceInputHandles(normalized, PORTS.generatorReferencesIn);
 }
 
 function normalizeImageProviders(providers?: ImageProviderConfig[]) {
-  const byId = new Map((providers ?? []).map((provider) => [provider.id, provider]));
+  const supportedProviders = (providers ?? []).filter((provider) => supportedImageProviderTypes.has(provider.type));
+  const byId = new Map(supportedProviders.map((provider) => [provider.id, provider]));
   const normalizedDefaults = defaultImageProviders.map((provider) => {
     const persisted = byId.get(provider.id);
-    const lockedModels = lockedDefaultImageModels(provider.id) ?? provider.modelList;
+    const lockedModels = lockedDefaultImageModels(provider.id) ?? provider.modelList ?? [];
     const persistedModel = normalizeImageModel(persisted?.model ?? provider.model);
-    const model = lockedModels.includes(persistedModel) ? persistedModel : lockedModels[0];
+    const model = lockedModels.length
+      ? lockedModels.includes(persistedModel) ? persistedModel : lockedModels[0]
+      : persistedModel || provider.model;
+    const modelWasMigrated = Boolean(persisted && persistedModel && model !== persistedModel);
+    const modelList = lockedModels.length ? lockedModels : Array.from(new Set([
+      ...(provider.modelList ?? []),
+      ...(persisted?.modelList ?? []),
+      model,
+    ]
+      .map(normalizeImageModel)
+      .filter(Boolean)));
 
     return {
       ...provider,
       ...persisted,
       model,
-      modelList: lockedModels,
-      status: persisted?.status ?? provider.status ?? 'idle',
+      modelList,
+      status: modelWasMigrated ? 'idle' : persisted?.status ?? provider.status ?? 'idle',
+      error: modelWasMigrated ? undefined : persisted?.error,
+      lastCheckedAt: modelWasMigrated ? undefined : persisted?.lastCheckedAt,
     };
   });
-  const customProviders = (providers ?? [])
+  const customProviders = supportedProviders
     .filter((provider) => !defaultImageProviderIds.has(provider.id))
-    .map((provider) => ({
-      ...provider,
-      modelList: Array.from(new Set([...(provider.modelList ?? []), provider.model])),
-    }));
+    .map((provider) => {
+      const model = normalizeImageModel(provider.model);
+      const modelList = Array.from(new Set([...(provider.modelList ?? []), model]
+        .map(normalizeImageModel)
+        .filter(Boolean)));
+      return {
+        ...provider,
+        model,
+        modelList,
+        status: provider.status,
+        error: provider.error,
+        lastCheckedAt: provider.lastCheckedAt,
+      };
+    });
 
   return [...normalizedDefaults, ...customProviders];
 }
@@ -1274,7 +1306,10 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
   },
   deleteCanvasEdge: (id, options) => {
     set((state) => {
-      const canvasEdges = state.canvasEdges.filter((edge) => edge.id !== id);
+      const canvasEdges = normalizeReferenceInputHandles(
+        state.canvasEdges.filter((edge) => edge.id !== id),
+        PORTS.generatorReferencesIn,
+      );
       if (canvasEdges.length === state.canvasEdges.length) {
         return state;
       }
@@ -1393,21 +1428,29 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
             const model = lockedModels
               ? lockedModels.includes(requestedModel) ? requestedModel : lockedModels[0]
               : requestedModel;
+            const modelWasNormalized = model !== requestedModel;
+            const modelList = lockedModels ?? Array.from(new Set([
+              ...(provider.modelList ?? []),
+              ...(patch.modelList ?? []),
+              model,
+            ]
+              .map(normalizeImageModel)
+              .filter(Boolean)));
             return {
               ...provider,
               ...patch,
               model,
-              modelList: lockedModels ?? Array.from(new Set([...(provider.modelList ?? []), ...(patch.modelList ?? []), model])),
-              status: patch.status ?? (connectionChanged ? 'idle' : provider.status ?? 'idle'),
+              modelList,
+              status: patch.status ?? (connectionChanged || modelWasNormalized ? 'idle' : provider.status ?? 'idle'),
               error:
                 'error' in patch
                   ? patch.error
                   : patch.status === 'success' || patch.status === 'loading'
                     ? undefined
-                    : connectionChanged
+                    : connectionChanged || modelWasNormalized
                       ? undefined
                       : provider.error,
-              lastCheckedAt: patch.lastCheckedAt ?? (connectionChanged ? undefined : provider.lastCheckedAt),
+              lastCheckedAt: patch.lastCheckedAt ?? (connectionChanged || modelWasNormalized ? undefined : provider.lastCheckedAt),
             };
           })()
           : provider

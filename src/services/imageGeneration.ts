@@ -569,7 +569,7 @@ export async function generateImagesByCount(
   let completedModel = input.model || provider.model;
 
   for (let index = 0; index < count; index += 1) {
-    const result = await generateImage(provider, singleImageInput);
+    const result = await generateImage(provider, { ...singleImageInput, model: completedModel });
     completedModel = result.model ?? completedModel;
     if (result.raw !== undefined) {
       rawResults.push(result.raw);

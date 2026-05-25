@@ -1,4 +1,4 @@
-import { canConnectPorts, getNodeDefinition, getPortDefinition } from '../nodeRegistry';
+import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../nodeRegistry';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPortDefinition } from '../../types';
 
 export interface CanvasExecutionPlan {
@@ -56,6 +56,10 @@ function validateRequiredInputs(node: CanvasNodeData, planEdges: CanvasEdgeData[
   return undefined;
 }
 
+function isPassiveRuntimeInputEdge(edge: CanvasEdgeData) {
+  return edge.toPortId === PORTS.generatorReferencesIn;
+}
+
 export function compileCanvasRun(
   targetNodeId: string,
   nodes: CanvasNodeData[],
@@ -107,6 +111,9 @@ export function compileCanvasRun(
     visiting.add(nodeId);
     for (const edge of incomingByNode.get(nodeId) ?? []) {
       planEdgeIds.add(edge.id);
+      if (isPassiveRuntimeInputEdge(edge)) {
+        continue;
+      }
       const error = visit(edge.fromNodeId);
       if (error) {
         return error;

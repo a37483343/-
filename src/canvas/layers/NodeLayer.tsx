@@ -6,6 +6,7 @@ import { useCanvasDataStore } from '../../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
+import type { ReferenceInputSlot } from '../referenceInputSlots';
 
 type ResizeHandle = 'right' | 'bottom' | 'corner';
 
@@ -17,6 +18,7 @@ interface NodeLayerProps {
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
   isModelCallNode: (node: CanvasNodeData) => boolean;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
@@ -30,10 +32,11 @@ interface NodeLayerProps {
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
 }
 
-interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputReferenceAssetIdsByNodeId'> {
+interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputReferenceSlotsByNodeId'> {
   nodeId: string;
   inputSummary?: { images: number; texts: number };
   referenceAssetIds?: string[];
+  referenceInputSlots?: ReferenceInputSlot[];
 }
 
 const NodeFrame = memo(function NodeFrame({
@@ -44,6 +47,7 @@ const NodeFrame = memo(function NodeFrame({
   knowledgeVectorStatus,
   inputSummary,
   referenceAssetIds,
+  referenceInputSlots,
   isModelCallNode,
   registerNodeElement,
   onPointerDown,
@@ -91,6 +95,7 @@ const NodeFrame = memo(function NodeFrame({
         isConnectTarget={false}
         inputSummary={modelCall ? inputSummary : undefined}
         referenceAssetIds={modelCall ? referenceAssetIds : undefined}
+        referenceInputSlots={modelCall ? referenceInputSlots : undefined}
         onPointerDown={onPointerDown}
         onSelect={onSelect}
         onDelete={onDelete}
@@ -109,6 +114,7 @@ export const NodeLayer = memo(function NodeLayer({
   nodeIds,
   inputSummaryByNodeId,
   inputReferenceAssetIdsByNodeId,
+  inputReferenceSlotsByNodeId,
   ...nodeFrameProps
 }: NodeLayerProps) {
   useCanvasRenderDiagnostics('NodeLayer', { nodeCount: nodeIds.length });
@@ -122,6 +128,7 @@ export const NodeLayer = memo(function NodeLayer({
           {...nodeFrameProps}
           inputSummary={inputSummaryByNodeId.get(nodeId)}
           referenceAssetIds={inputReferenceAssetIdsByNodeId.get(nodeId)}
+          referenceInputSlots={inputReferenceSlotsByNodeId.get(nodeId)}
         />
       ))}
     </>

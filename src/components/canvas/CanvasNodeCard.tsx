@@ -34,7 +34,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
-import type { CSSProperties, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
+import type { CSSProperties, ChangeEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
 import {
@@ -75,13 +75,16 @@ import {
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
 import { PromptOptimizerNodePanel } from './PromptOptimizerNodePanel';
+import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
 
 const MAX_WHEEL_DELTA = 120;
+const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
+const IMAGE_PREVIEW_MAX_ZOOM = 8;
 type ResizeHandle = 'right' | 'bottom' | 'corner';
 
 
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
-const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+const IMAGE_MODEL_PATTERN = /(image|qwen-image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 const AGENT_KNOWLEDGE_TEST_PROMPT = [
@@ -299,6 +302,16 @@ function officialUrlForProvider(provider: ReturnType<typeof useApiStore.getState
     : PROVIDER_META[provider.providerType].officialUrl;
 }
 
+function officialUrlForImageProvider(provider?: ImageProviderConfig) {
+  if (!provider) {
+    return '';
+  }
+  if (provider.type === 'gemini') {
+    return 'https://aistudio.google.com/app/apikey';
+  }
+  return 'https://platform.openai.com/api-keys';
+}
+
 function openExternal(url?: string) {
   const cleanUrl = url?.trim();
   if (cleanUrl) {
@@ -399,6 +412,54 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
+function roundPreviewZoom(value: number) {
+  return Number(value.toFixed(3));
+}
+
+function clampPreviewZoom(value: number) {
+  return roundPreviewZoom(clamp(value, IMAGE_PREVIEW_MIN_ZOOM, IMAGE_PREVIEW_MAX_ZOOM));
+}
+
+function previewFitZoomForSize(imageSize: CanvasSize | null, frameSize: CanvasSize) {
+  if (!imageSize?.width || !imageSize.height || !frameSize.width || !frameSize.height) {
+    return 1;
+  }
+
+  return clampPreviewZoom(Math.min(frameSize.width / imageSize.width, frameSize.height / imageSize.height, 1));
+}
+
+function centerPanOnFittedAxes(
+  pan: CanvasPoint,
+  imageSize: CanvasSize | null,
+  frameSize: CanvasSize,
+  zoom: number,
+) {
+  if (!imageSize?.width || !imageSize.height || !frameSize.width || !frameSize.height) {
+    return pan;
+  }
+
+  const displayWidth = imageSize.width * zoom;
+  const displayHeight = imageSize.height * zoom;
+  return {
+    x: displayWidth <= frameSize.width ? 0 : pan.x,
+    y: displayHeight <= frameSize.height ? 0 : pan.y,
+  };
+}
+
+function scalePanAroundViewportCenter(
+  pan: CanvasPoint,
+  currentZoom: number,
+  nextZoom: number,
+  imageSize: CanvasSize | null,
+  frameSize: CanvasSize,
+) {
+  const ratio = nextZoom / Math.max(currentZoom, IMAGE_PREVIEW_MIN_ZOOM);
+  return centerPanOnFittedAxes({
+    x: Math.round(pan.x * ratio),
+    y: Math.round(pan.y * ratio),
+  }, imageSize, frameSize, nextZoom);
+}
+
 function sameCanvasSize(first: CanvasSize, second: CanvasSize) {
   return first.width === second.width && first.height === second.height;
 }
@@ -424,6 +485,88 @@ function sameStringList(a?: string[], b?: string[]) {
 
 function sameInputSummary(a?: { images: number; texts: number }, b?: { images: number; texts: number }) {
   return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
+}
+
+interface ReferenceMentionOption {
+  assetId: string;
+  name: string;
+  label: string;
+  searchText: string;
+}
+
+interface PromptMentionRange {
+  start: number;
+  end: number;
+  query: string;
+}
+
+function fileStem(name: string) {
+  const dotIndex = name.lastIndexOf('.');
+  return dotIndex > 0 ? name.slice(0, dotIndex) : name;
+}
+
+function compactMentionLabel(value: string) {
+  return value.length > 18 ? `${value.slice(0, 18)}...` : value;
+}
+
+function normalizeMentionLabel(name: string, fallback: string) {
+  const stem = fileStem(name).trim() || fallback;
+  const compact = compactMentionLabel(stem)
+    .replace(/\s+/g, '_')
+    .replace(/@/g, '')
+    .trim();
+  return compact || fallback;
+}
+
+function createReferenceMentionOptions(assetIds: string[], assetsById: Map<string, ImageAssetRecord>) {
+  const labelCounts = new Map<string, number>();
+  const baseOptions = assetIds.map((assetId, index) => {
+    const asset = assetsById.get(assetId);
+    const name = asset?.name?.trim() || `参考图${index + 1}`;
+    const label = normalizeMentionLabel(name, `参考图${index + 1}`);
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+    return { assetId, name, label };
+  });
+  const duplicateIndexes = new Map<string, number>();
+
+  return baseOptions.map((option) => {
+    const duplicateCount = labelCounts.get(option.label) ?? 0;
+    const duplicateIndex = duplicateCount > 1
+      ? (duplicateIndexes.set(option.label, (duplicateIndexes.get(option.label) ?? 0) + 1), duplicateIndexes.get(option.label))
+      : undefined;
+    const label = duplicateIndex ? `${option.label}_${duplicateIndex}` : option.label;
+    return {
+      ...option,
+      label,
+      searchText: `${label} ${option.name}`.toLowerCase(),
+    };
+  });
+}
+
+function findPromptMention(value: string, cursor: number): PromptMentionRange | undefined {
+  const beforeCursor = value.slice(0, cursor);
+  const start = beforeCursor.lastIndexOf('@');
+  if (start < 0) {
+    return undefined;
+  }
+  const query = beforeCursor.slice(start + 1);
+  if (query.includes('@') || /\s/.test(query)) {
+    return undefined;
+  }
+  return {
+    start,
+    end: cursor,
+    query,
+  };
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function removeMentionToken(prompt: string, label: string) {
+  const tokenPattern = new RegExp(`@${escapeRegExp(label)}(?=\\s|$)`, 'g');
+  return prompt.replace(tokenPattern, '').replace(/[ \t]{2,}/g, ' ');
 }
 
 function textModelWarning(model: string) {
@@ -601,12 +744,14 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   onOpen,
   onAssetReady,
   renderMode = 'preview',
+  imageStyle,
 }: {
   assetId?: string;
   alt: string;
   onOpen?: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
   renderMode?: 'preview' | 'full';
+  imageStyle?: CSSProperties;
 }) {
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
   const [source, setSource] = useState<string | undefined>();
@@ -685,9 +830,11 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
       alt={alt}
       draggable={false}
       title={onOpen ? '双击放大预览' : undefined}
+      style={imageStyle}
       onLoad={(event) => {
         reportAssetReady(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
       }}
+      onDragStart={(event) => event.preventDefault()}
       decoding="async"
       onPointerDown={(event) => {
         if (!onOpen || event.button !== 0) {
@@ -768,10 +915,12 @@ function NodeConnectionHandles({
   node,
   selected,
   onConnectStart,
+  hideLeftHandle = false,
 }: {
   node: CanvasNodeData;
   selected: boolean;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  hideLeftHandle?: boolean;
 }) {
   if (!selected || !sourcePortForNode(node)) {
     return null;
@@ -779,15 +928,17 @@ function NodeConnectionHandles({
 
   return (
     <>
-      <button
-        className="connection-handle connection-handle--left"
-        type="button"
-        data-connect-source={node.id}
-        title="从左侧拖拽连接下一步"
-        onPointerDown={(event) => onConnectStart(event, node, 'left')}
-      >
-        <Plus size={18} />
-      </button>
+      {hideLeftHandle ? null : (
+        <button
+          className="connection-handle connection-handle--left"
+          type="button"
+          data-connect-source={node.id}
+          title="从左侧拖拽连接下一步"
+          onPointerDown={(event) => onConnectStart(event, node, 'left')}
+        >
+          <Plus size={18} />
+        </button>
+      )}
       <button
         className="connection-handle connection-handle--right"
         type="button"
@@ -873,6 +1024,50 @@ function GenerationProgressOverlay() {
         <span>{progress}%</span>
         <span>{stage}</span>
       </div>
+    </div>
+  );
+}
+
+function ReferenceInputRail({
+  node,
+  slots,
+}: {
+  node: CanvasNodeData;
+  slots?: ReferenceInputSlot[];
+}) {
+  if (!slots?.length) {
+    return null;
+  }
+
+  return (
+    <div className="reference-input-rail" aria-label="参考图输入槽">
+      {slots.map((slot) => {
+        const occupied = Boolean(slot.edgeId);
+        const title = occupied
+          ? `${slot.label}：已连接 ${Math.max(1, slot.assetIds.length)} 张参考图`
+          : `${slot.label}：拖入图片连接后自动新增下一槽`;
+        return (
+          <button
+            className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'}`}
+            type="button"
+            key={slot.handle}
+            title={title}
+            data-reference-slot="true"
+            data-reference-slot-node-id={node.id}
+            data-reference-slot-handle={slot.handle}
+            onPointerDown={stopNodeInput}
+          >
+            <span className="reference-input-slot__dot" aria-hidden="true">
+              {slot.assetIds[0] ? (
+                <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
+              ) : (
+                <Plus size={18} />
+              )}
+            </span>
+            <span className="reference-input-slot__label">{slot.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -1019,6 +1214,16 @@ export function ImagePreviewModal({
   const [previewZoom, setPreviewZoom] = useState(1);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
   const [previewDragging, setPreviewDragging] = useState(false);
+  const [previewImageSize, setPreviewImageSize] = useState<CanvasSize | null>(null);
+  const [previewFrameSize, setPreviewFrameSize] = useState<CanvasSize>({ width: 0, height: 0 });
+  const previewFrameRef = useRef<HTMLDivElement | null>(null);
+  const previewTransformRef = useRef<{
+    zoom: number;
+    pan: CanvasPoint;
+  }>({
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+  });
   const previewDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -1028,49 +1233,147 @@ export function ImagePreviewModal({
   } | null>(null);
 
   useEffect(() => {
+    previewTransformRef.current = {
+      zoom: 1,
+      pan: { x: 0, y: 0 },
+    };
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
     setPreviewDragging(false);
+    setPreviewImageSize(null);
     previewDragRef.current = null;
   }, [image.assetId]);
+
+  useEffect(() => {
+    const frame = previewFrameRef.current;
+    if (!frame) {
+      return undefined;
+    }
+
+    const updateFrameSize = () => {
+      setPreviewFrameSize({
+        width: frame.clientWidth,
+        height: frame.clientHeight,
+      });
+    };
+
+    updateFrameSize();
+    window.addEventListener('resize', updateFrameSize);
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.removeEventListener('resize', updateFrameSize);
+    }
+
+    const observer = new ResizeObserver(updateFrameSize);
+    observer.observe(frame);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateFrameSize);
+    };
+  }, []);
+
+  const previewFitZoom = previewFitZoomForSize(previewImageSize, previewFrameSize);
+  const previewCanPan = Boolean(previewImageSize);
+  const previewIsFit = Math.abs(previewZoom - previewFitZoom) <= 0.01;
+
+  useEffect(() => {
+    const constrainedPan = centerPanOnFittedAxes(
+      previewTransformRef.current.pan,
+      previewImageSize,
+      previewFrameSize,
+      previewTransformRef.current.zoom,
+    );
+    if (constrainedPan.x === previewTransformRef.current.pan.x && constrainedPan.y === previewTransformRef.current.pan.y) {
+      return;
+    }
+
+    previewTransformRef.current = {
+      ...previewTransformRef.current,
+      pan: constrainedPan,
+    };
+    setPreviewPan(constrainedPan);
+  }, [previewFrameSize, previewImageSize, previewZoom]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         onClose();
+        return;
+      }
+      if (event.key === '0' || event.key === '1') {
+        event.preventDefault();
+        resetPreviewTransform();
+        return;
+      }
+      if (event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        fitPreviewToFrame();
+        return;
+      }
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        setPreviewTransform(previewTransformRef.current.zoom * 1.18);
+        return;
+      }
+      if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        setPreviewTransform(previewTransformRef.current.zoom / 1.18);
       }
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, previewFitZoom, previewFrameSize, previewImageSize, previewZoom]);
+
+  function setPreviewTransform(
+    nextZoom: number,
+    options?: {
+      center?: boolean;
+    },
+  ) {
+    const clampedZoom = clampPreviewZoom(nextZoom);
+    const currentTransform = previewTransformRef.current;
+    const nextPan = options?.center
+      ? { x: 0, y: 0 }
+      : scalePanAroundViewportCenter(
+          currentTransform.pan,
+          currentTransform.zoom,
+          clampedZoom,
+          previewImageSize,
+          previewFrameSize,
+        );
+    previewTransformRef.current = {
+      zoom: clampedZoom,
+      pan: nextPan,
+    };
+    setPreviewZoom(clampedZoom);
+    setPreviewPan(nextPan);
+  }
+
+  function fitPreviewToFrame() {
+    setPreviewTransform(previewFitZoom, { center: true });
+  }
+
+  function resetPreviewTransform() {
+    setPreviewTransform(1, { center: true });
+  }
+
+  function togglePreviewFit() {
+    if (previewIsFit && previewFitZoom !== 1) {
+      resetPreviewTransform();
+      return;
+    }
+    fitPreviewToFrame();
+  }
 
   function zoomPreview(event: WheelEvent<HTMLDivElement>) {
     event.preventDefault();
     event.stopPropagation();
-    const nextZoom = previewZoom * Math.exp(-normalizeWheelDelta(event) * 0.0018);
-    const clampedZoom = Number(clamp(nextZoom, 0.5, 4).toFixed(3));
-    setPreviewZoom(clampedZoom);
-    if (clampedZoom === 1) {
-      const drag = previewDragRef.current;
-      if (drag && event.currentTarget.hasPointerCapture(drag.pointerId)) {
-        event.currentTarget.releasePointerCapture(drag.pointerId);
-      }
-      setPreviewPan({ x: 0, y: 0 });
-      setPreviewDragging(false);
-      previewDragRef.current = null;
-    }
-  }
-
-  function resetPreviewTransform() {
-    setPreviewZoom(1);
-    setPreviewPan({ x: 0, y: 0 });
-    setPreviewDragging(false);
-    previewDragRef.current = null;
+    const { zoom: currentZoom } = previewTransformRef.current;
+    setPreviewTransform(currentZoom * Math.exp(-normalizeWheelDelta(event) * 0.0018));
   }
 
   function startPreviewPan(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || previewZoom === 1) {
+    if (event.button !== 0 || !previewCanPan) {
       return;
     }
 
@@ -1081,8 +1384,8 @@ export function ImagePreviewModal({
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      originX: previewPan.x,
-      originY: previewPan.y,
+      originX: previewTransformRef.current.pan.x,
+      originY: previewTransformRef.current.pan.y,
     };
     setPreviewDragging(true);
   }
@@ -1100,10 +1403,21 @@ export function ImagePreviewModal({
 
     event.preventDefault();
     event.stopPropagation();
-    setPreviewPan({
+    const nextPan = {
       x: drag.originX + event.clientX - drag.startX,
       y: drag.originY + event.clientY - drag.startY,
-    });
+    };
+    const constrainedPan = centerPanOnFittedAxes(
+      nextPan,
+      previewImageSize,
+      previewFrameSize,
+      previewTransformRef.current.zoom,
+    );
+    previewTransformRef.current = {
+      ...previewTransformRef.current,
+      pan: constrainedPan,
+    };
+    setPreviewPan(constrainedPan);
   }
 
   function stopPreviewPan(event: PointerEvent<HTMLDivElement>) {
@@ -1121,11 +1435,35 @@ export function ImagePreviewModal({
     setPreviewDragging(false);
   }
 
-  const previewTransformStyle = {
-    '--image-preview-zoom': previewZoom,
-    '--image-preview-pan-x': `${previewPan.x}px`,
-    '--image-preview-pan-y': `${previewPan.y}px`,
-  } as CSSProperties;
+  const previewDisplaySize = previewImageSize
+    ? {
+        width: previewImageSize.width * previewZoom,
+        height: previewImageSize.height * previewZoom,
+      }
+    : undefined;
+  const previewImageLayerStyle = previewDisplaySize
+    ? ({
+        width: `${previewDisplaySize.width}px`,
+        height: `${previewDisplaySize.height}px`,
+        ...(previewFrameSize.width && previewFrameSize.height
+          ? {
+              left: `${previewFrameSize.width / 2 + previewPan.x - previewDisplaySize.width / 2}px`,
+              top: `${previewFrameSize.height / 2 + previewPan.y - previewDisplaySize.height / 2}px`,
+              transform: 'none',
+            }
+          : {}),
+      } as CSSProperties)
+    : undefined;
+  const originalImageStyle = previewDisplaySize
+    ? ({
+        display: 'block',
+        width: '100%',
+        height: '100%',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        minHeight: 0,
+      } as CSSProperties)
+    : undefined;
 
   return (
     <div
@@ -1143,9 +1481,13 @@ export function ImagePreviewModal({
       <div className="image-preview-modal__panel" onPointerDown={(event) => event.stopPropagation()}>
         <div className="image-preview-modal__actions">
           <span className="image-preview-modal__zoom-status">{Math.round(previewZoom * 100)}%</span>
-          <button type="button" title="重置缩放" onClick={resetPreviewTransform}>
+          <button type="button" title="适应窗口" onClick={fitPreviewToFrame}>
+            <Maximize2 size={15} />
+            适应
+          </button>
+          <button type="button" title="按原图大小显示" onClick={resetPreviewTransform}>
             <RulerDimensionLine size={15} />
-            重置
+            原图
           </button>
           <button type="button" title="下载图片" onClick={() => onDownload(image.assetId, image.title)}>
             <Download size={15} />
@@ -1157,7 +1499,8 @@ export function ImagePreviewModal({
           </button>
         </div>
         <div
-          className={`image-preview-modal__image ${previewZoom !== 1 ? 'is-zoomed' : ''} ${
+          ref={previewFrameRef}
+          className={`image-preview-modal__image ${previewCanPan ? 'is-zoomed' : ''} ${
             previewDragging ? 'is-panning' : ''
           }`}
           onWheel={zoomPreview}
@@ -1166,9 +1509,29 @@ export function ImagePreviewModal({
           onPointerUp={stopPreviewPan}
           onPointerCancel={stopPreviewPan}
           onLostPointerCapture={stopPreviewPan}
+          onDoubleClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            togglePreviewFit();
+          }}
         >
-          <div className="image-preview-modal__zoom-layer" style={previewTransformStyle}>
-            <CanvasAssetPreview assetId={image.assetId} alt={image.title} renderMode="full" />
+          <div className="image-preview-modal__image-layer" style={previewImageLayerStyle}>
+            <CanvasAssetPreview
+              assetId={image.assetId}
+              alt={image.title}
+              renderMode="full"
+              imageStyle={originalImageStyle}
+              onAssetReady={(asset) => {
+                if (asset.width && asset.height) {
+                  const nextImageSize = { width: asset.width, height: asset.height };
+                  setPreviewImageSize((currentImageSize) => (
+                    currentImageSize && sameCanvasSize(currentImageSize, nextImageSize)
+                      ? currentImageSize
+                      : nextImageSize
+                  ));
+                }
+              }}
+            />
           </div>
         </div>
       </div>
@@ -1245,6 +1608,254 @@ function GeneratorReferencePreview({
         ))}
       </div>
       {hiddenCount ? <span className="generator-reference-more">+{hiddenCount}</span> : null}
+    </div>
+  );
+}
+
+function GeneratorPromptMentionEditor({
+  node,
+  referenceAssetIds,
+  onPatch,
+}: {
+  node: CanvasNodeData;
+  referenceAssetIds?: string[];
+  onPatch: CanvasNodeProps['onPatch'];
+}) {
+  const promptTextAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [assetRecordsById, setAssetRecordsById] = useState<Map<string, ImageAssetRecord>>(new Map());
+  const [mentionOpen, setMentionOpen] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState('');
+  const [mentionRange, setMentionRange] = useState<PromptMentionRange | undefined>();
+  const [activeMentionIndex, setActiveMentionIndex] = useState(0);
+  const uniqueReferenceAssetIds = useMemo(
+    () => Array.from(new Set(referenceAssetIds ?? [])),
+    [referenceAssetIds],
+  );
+  const referenceAssetKey = uniqueReferenceAssetIds.join('\u0001');
+  const referenceOptions = useMemo(
+    () => createReferenceMentionOptions(uniqueReferenceAssetIds, assetRecordsById),
+    [assetRecordsById, referenceAssetKey],
+  );
+  const optionByAssetId = useMemo(
+    () => new Map(referenceOptions.map((option) => [option.assetId, option])),
+    [referenceOptions],
+  );
+  const selectedAssetIds = useMemo(() => {
+    const availableAssetIds = new Set(uniqueReferenceAssetIds);
+    return Array.from(new Set(node.referencedAssetIds ?? []))
+      .filter((assetId) => availableAssetIds.has(assetId));
+  }, [node.referencedAssetIds, referenceAssetKey]);
+  const selectedOptions = selectedAssetIds
+    .map((assetId) => optionByAssetId.get(assetId))
+    .filter(Boolean) as ReferenceMentionOption[];
+  const filteredMentionOptions = useMemo(() => {
+    if (!mentionOpen || !referenceOptions.length) {
+      return [];
+    }
+    const query = mentionQuery.trim().toLowerCase();
+    return (query
+      ? referenceOptions.filter((option) => option.searchText.includes(query))
+      : referenceOptions).slice(0, 8);
+  }, [mentionOpen, mentionQuery, referenceOptions]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!uniqueReferenceAssetIds.length) {
+      setAssetRecordsById(new Map());
+      return undefined;
+    }
+
+    Promise.all(uniqueReferenceAssetIds.map(async (assetId) => {
+      const thumbnail = await getCachedImageThumbnail(assetId).catch(() => undefined);
+      const asset = thumbnail ?? await getCachedImageAsset(assetId).catch(() => undefined);
+      return asset ? [assetId, asset] as const : undefined;
+    })).then((records) => {
+      if (!mounted) {
+        return;
+      }
+      setAssetRecordsById(new Map(records.filter(Boolean) as Array<readonly [string, ImageAssetRecord]>));
+    }).catch(() => {
+      if (mounted) {
+        setAssetRecordsById(new Map());
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [referenceAssetKey]);
+
+  useEffect(() => {
+    setActiveMentionIndex((index) => Math.min(index, Math.max(0, filteredMentionOptions.length - 1)));
+  }, [filteredMentionOptions.length]);
+
+  function updateMentionState(target: HTMLTextAreaElement) {
+    const range = findPromptMention(target.value, target.selectionStart ?? target.value.length);
+    setMentionRange(range);
+    setMentionQuery(range?.query ?? '');
+    setMentionOpen(Boolean(range));
+    setActiveMentionIndex(0);
+  }
+
+  function selectedAssetIdsForPrompt(value: string) {
+    return selectedAssetIds.filter((assetId) => {
+      const option = optionByAssetId.get(assetId);
+      return option ? value.includes(`@${option.label}`) : false;
+    });
+  }
+
+  function patchPromptValue(value: string) {
+    const patch: Partial<CanvasNodeData> = { prompt: value };
+    if (node.referencedAssetIds?.length) {
+      const nextSelectedAssetIds = selectedAssetIdsForPrompt(value);
+      if (!sameStringList(node.referencedAssetIds, nextSelectedAssetIds)) {
+        patch.referencedAssetIds = nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined;
+      }
+    }
+    onPatch(node.id, patch);
+  }
+
+  function insertMention(option: ReferenceMentionOption) {
+    const target = promptTextAreaRef.current;
+    const prompt = target?.value ?? node.prompt ?? '';
+    const selectionStart = target?.selectionStart ?? prompt.length;
+    const selectionEnd = target?.selectionEnd ?? selectionStart;
+    const liveRange = target ? findPromptMention(prompt, selectionStart) : undefined;
+    const range = liveRange ?? mentionRange;
+    const insertStart = range?.start ?? selectionStart;
+    const insertEnd = Math.max(range?.end ?? selectionStart, selectionEnd);
+    const mention = `@${option.label} `;
+    const nextPrompt = `${prompt.slice(0, insertStart)}${mention}${prompt.slice(insertEnd)}`;
+    const nextCursor = insertStart + mention.length;
+    const nextSelectedAssetIds = Array.from(new Set([...selectedAssetIds, option.assetId]));
+
+    onPatch(node.id, {
+      prompt: nextPrompt,
+      referencedAssetIds: nextSelectedAssetIds,
+    });
+    setMentionOpen(false);
+    setMentionRange(undefined);
+    setMentionQuery('');
+
+    window.setTimeout(() => {
+      target?.focus();
+      target?.setSelectionRange(nextCursor, nextCursor);
+    }, 0);
+  }
+
+  function removeSelectedReference(assetId: string) {
+    const option = optionByAssetId.get(assetId);
+    const nextSelectedAssetIds = selectedAssetIds.filter((item) => item !== assetId);
+    onPatch(node.id, {
+      prompt: option ? removeMentionToken(node.prompt ?? '', option.label) : node.prompt,
+      referencedAssetIds: nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined,
+    });
+  }
+
+  function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    patchPromptValue(event.currentTarget.value);
+    updateMentionState(event.currentTarget);
+  }
+
+  function handlePromptKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    if (!mentionOpen) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setMentionOpen(false);
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveMentionIndex((index) => Math.min(index + 1, Math.max(0, filteredMentionOptions.length - 1)));
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveMentionIndex((index) => Math.max(0, index - 1));
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === 'Tab') && filteredMentionOptions.length) {
+      event.preventDefault();
+      insertMention(filteredMentionOptions[activeMentionIndex] ?? filteredMentionOptions[0]);
+    }
+  }
+
+  return (
+    <div className="node-mention-editor" onPointerDown={stopNodeInput}>
+      {selectedOptions.length ? (
+        <div className="node-mentioned-images" aria-label="已选择参考图">
+          {selectedOptions.map((option) => (
+            <span className="node-mentioned-image" key={option.assetId} title={option.name}>
+              <span className="node-mentioned-image__thumb" aria-hidden="true">
+                <CanvasAssetPreview assetId={option.assetId} alt={option.name} />
+              </span>
+              <span>@{option.label}</span>
+              <button
+                type="button"
+                aria-label={`移除 ${option.label}`}
+                onPointerDown={stopNodeInput}
+                onClick={() => removeSelectedReference(option.assetId)}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div className="node-mention-input-shell">
+        <textarea
+          ref={promptTextAreaRef}
+          className="node-prompt-field node-prompt-field--generator"
+          value={node.prompt ?? ''}
+          placeholder={uniqueReferenceAssetIds.length ? '描述你想生成的画面，输入 @ 选择已连接参考图...' : '描述你想生成的画面...'}
+          onPointerDown={stopNodeInput}
+          onChange={handlePromptChange}
+          onKeyDown={handlePromptKeyDown}
+          onKeyUp={(event) => {
+            if (['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+              return;
+            }
+            updateMentionState(event.currentTarget);
+          }}
+          onClick={(event) => updateMentionState(event.currentTarget)}
+          onFocus={(event) => updateMentionState(event.currentTarget)}
+          onBlur={() => window.setTimeout(() => setMentionOpen(false), 140)}
+        />
+        {mentionOpen ? (
+          <div className="node-mention-menu" role="listbox" aria-label="选择参考图">
+            {!uniqueReferenceAssetIds.length ? (
+              <p className="node-mention-empty">先连接图片节点后再使用 @ 选择参考图</p>
+            ) : filteredMentionOptions.length ? (
+              filteredMentionOptions.map((option, index) => (
+                <button
+                  className={index === activeMentionIndex ? 'is-active' : ''}
+                  key={option.assetId}
+                  type="button"
+                  role="option"
+                  aria-selected={index === activeMentionIndex}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onClick={() => insertMention(option)}
+                >
+                  <span className="node-mention-menu__thumb" aria-hidden="true">
+                    <CanvasAssetPreview assetId={option.assetId} alt={option.name} />
+                  </span>
+                  <span className="node-mention-menu__copy">
+                    <strong>@{option.label}</strong>
+                    <small>{option.name}</small>
+                  </span>
+                </button>
+              ))
+            ) : (
+              <p className="node-mention-empty">没有匹配的参考图</p>
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -1605,6 +2216,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const imageProviderStatus = activeImageProvider.status ?? 'idle';
+  const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
   const warning = textModelWarning(activeProvider.model);
   const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
   const embeddingModel = resolveEmbeddingModel(activeProvider);
@@ -1808,12 +2420,13 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       status: result.ok ? 'success' : 'error',
       error: result.ok ? undefined : result.error,
       lastCheckedAt: endedAt,
+      model: result.model ?? activeImageProvider.model,
     });
     addLog({
       id: createWorkflowId('log'),
       nodeId: 'api',
       providerName: activeImageProvider.label,
-      model: activeImageProvider.model,
+      model: result.model ?? activeImageProvider.model,
       status: result.ok ? 'success' : 'failed',
       message: result.ok ? '图片 API 连接测试成功' : '图片 API 连接测试失败',
       startedAt,
@@ -1835,7 +2448,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       return;
     }
 
-    testableProviders.forEach((provider) => updateImageProvider(provider.id, { status: 'loading', error: undefined }));
+    testableProviders.forEach((provider) => updateImageProvider(provider.id, { status: 'loading', error: undefined, model: provider.model }));
     const results = await Promise.all(testableProviders.map(async (provider) => {
       const startedAt = new Date().toISOString();
       addLog({
@@ -1853,12 +2466,13 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
         status: result.ok ? 'success' : 'error',
         error: result.ok ? undefined : result.error,
         lastCheckedAt: endedAt,
+        model: result.model ?? provider.model,
       });
       addLog({
         id: createWorkflowId('log'),
         nodeId: 'api',
         providerName: provider.label,
-        model: provider.model,
+        model: result.model ?? provider.model,
         status: result.ok ? 'success' : 'failed',
         message: result.ok ? 'Image API batch test succeeded.' : 'Image API batch test failed.',
         startedAt,
@@ -2079,15 +2693,30 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
         <div className="api-form-grid">
           <label className="span-2">
             <span>服务商</span>
-            <select
-              value={activeImageProvider.id}
-              onPointerDown={stopNodeInput}
-              onChange={(event) => setActiveImageProvider(event.target.value)}
-            >
-              {imageProviders.map((provider) => (
-                <option key={provider.id} value={provider.id}>{provider.label}</option>
-              ))}
-            </select>
+            <div className="inline-input-button">
+              <select
+                value={activeImageProvider.id}
+                onPointerDown={stopNodeInput}
+                onChange={(event) => setActiveImageProvider(event.target.value)}
+              >
+                {imageProviders.map((provider) => (
+                  <option key={provider.id} value={provider.id}>{provider.label}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="icon-button"
+                title={activeImageProviderOfficialUrl ? `打开 ${activeImageProvider.label} API 配置页面` : '当前图片供应商没有官网链接'}
+                disabled={!activeImageProviderOfficialUrl}
+                onPointerDown={stopNodeInput}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openExternal(activeImageProviderOfficialUrl);
+                }}
+              >
+                <ExternalLink size={15} />
+              </button>
+            </div>
           </label>
           <label>
             <span>名称</span>
@@ -2151,7 +2780,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
             测试全部
           </button>
         </div>
-        <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；第三方 /v1 网关会按模型自动选择 chat 或 images 图像端点。</p>
+        <p className="free-node-note">官方 Gemini 请填 v1beta API 端点；GPT/OpenAI 供应商请填兼容的 /v1 API 端点。</p>
       </div>
     </div>
   );
@@ -2177,6 +2806,7 @@ interface CanvasNodeProps {
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
   referenceAssetIds?: string[];
+  referenceInputSlots?: ReferenceInputSlot[];
 }
 
 interface AgentReadinessItem {
@@ -2223,6 +2853,7 @@ function CanvasNodeCard({
   isConnectTarget,
   inputSummary,
   referenceAssetIds,
+  referenceInputSlots,
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -2259,6 +2890,7 @@ function CanvasNodeCard({
   const isAgent = node.type === 'agent';
   const isPromptOptimizer = node.type === 'prompt-optimizer';
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
+  const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
   const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
   const modelMatchedImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, config?.model));
@@ -2686,7 +3318,8 @@ function CanvasNodeCard({
             onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
           />
         )}
-        <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} />
+        {showReferenceInputRail ? <ReferenceInputRail node={node} slots={referenceInputSlots} /> : null}
+        <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
       </div>
 
       {selected && !isImagePreview && !isPromptOptimizer ? (
@@ -2715,12 +3348,10 @@ function CanvasNodeCard({
                     <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
                   </div>
                 </div>
-                <textarea
-                  className="node-prompt-field node-prompt-field--generator"
-                  value={node.prompt ?? ''}
-                  placeholder="描述你想生成的画面..."
-                  onPointerDown={stopNodeInput}
-                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                <GeneratorPromptMentionEditor
+                  node={node}
+                  referenceAssetIds={referenceAssetIds}
+                  onPatch={onPatch}
                 />
                 <div className="generator-toolbar">
                   <label className="generator-select-shell generator-select-shell--mode" title={generationModeLabels[config.mode]}>
@@ -2994,7 +3625,8 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onResizeStart === next.onResizeStart &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
-    sameStringList(previous.referenceAssetIds, next.referenceAssetIds);
+    sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&
+    previous.referenceInputSlots === next.referenceInputSlots;
 }
 
 export const MemoCanvasNode = memo(CanvasNodeCard, areCanvasNodePropsEqual);

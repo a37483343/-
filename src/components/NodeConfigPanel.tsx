@@ -214,6 +214,7 @@ export const NodeConfigPanel = forwardRef<NodeConfigPanelHandle, NodeConfigPanel
         status: result.ok ? 'success' : 'error',
         error: result.ok ? undefined : result.error,
         lastCheckedAt: endedAt,
+        model: result.model ?? activeImageProvider.model,
       });
       logImageApiTest(
         result.ok ? 'success' : 'failed',

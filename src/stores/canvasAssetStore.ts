@@ -50,6 +50,22 @@ function imageSourceCacheKey(asset: ImageAssetRecord, renderMode: 'preview' | 'f
   ].join(':');
 }
 
+function isThumbnailOnlyAsset(asset: ImageAssetRecord) {
+  const thumbnailSource = asset.thumbnailDataUrl ?? asset.previewDataUrl;
+  return Boolean(thumbnailSource && asset.dataUrl === thumbnailSource);
+}
+
+function cacheThumbnailAsset(state: CanvasAssetState, record: ImageAssetRecord) {
+  if (!record.thumbnailDataUrl && !record.previewDataUrl) {
+    return;
+  }
+
+  state.thumbnailAssetsById.set(record.id, {
+    ...record,
+    dataUrl: record.thumbnailDataUrl ?? record.previewDataUrl ?? record.dataUrl,
+  });
+}
+
 async function createObjectUrlFromDataUrl(dataUrl: string) {
   const response = await fetch(dataUrl);
   const blob = await response.blob();
@@ -105,12 +121,9 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
   objectUrlEpoch: 0,
   cacheAsset: (record) => {
     set((state) => {
-      state.imageAssetsById.set(record.id, record);
-      if (record.thumbnailDataUrl || record.previewDataUrl) {
-        state.thumbnailAssetsById.set(record.id, {
-          ...record,
-          dataUrl: record.thumbnailDataUrl ?? record.previewDataUrl ?? record.dataUrl,
-        });
+      cacheThumbnailAsset(state, record);
+      if (!isThumbnailOnlyAsset(record)) {
+        state.imageAssetsById.set(record.id, record);
       }
       return state;
     });
@@ -159,7 +172,10 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     const request = getImageAssetThumbnail(assetId)
       .then((record) => {
         if (record) {
-          get().cacheAsset(record);
+          set((state) => {
+            cacheThumbnailAsset(state, record);
+            return state;
+          });
         } else {
           get().pendingThumbnailById.delete(assetId);
         }

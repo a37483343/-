@@ -19,6 +19,7 @@ import {
   normalizePromptOptimizationType,
   optimizePromptSource,
 } from './promptOptimizer';
+import { compareReferenceInputEdges } from './referenceInputSlots';
 import {
   createAssetId,
   ensureImageAssetPreview,
@@ -248,7 +249,17 @@ export function canConnectPorts(fromNode: CanvasNodeData, fromPortId: string, to
 async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunContext) {
   const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
   const referenceImages: ImageAssetRecord[] = [];
-  const incomingEdges = context.edges.filter((edge) => edge.toNodeId === node.id);
+  const connectedReferenceAssetIds: string[] = [];
+  const incomingEdges = context.edges
+    .filter((edge) => edge.toNodeId === node.id)
+    .sort((left, right) => {
+      const leftIsReference = left.toPortId === PORTS.generatorReferencesIn;
+      const rightIsReference = right.toPortId === PORTS.generatorReferencesIn;
+      if (leftIsReference && rightIsReference) {
+        return compareReferenceInputEdges(left, right);
+      }
+      return 0;
+    });
 
   function referenceAssetIdsForNode(source: CanvasNodeData) {
     return Array.from(new Set([
@@ -270,11 +281,26 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
 
     if (edge.toPortId === PORTS.generatorReferencesIn) {
       for (const assetId of referenceAssetIdsForNode(source)) {
-        const asset = await getImageAsset(assetId);
-        if (asset) {
-          referenceImages.push(asset);
+        if (!connectedReferenceAssetIds.includes(assetId)) {
+          connectedReferenceAssetIds.push(assetId);
         }
       }
+    }
+  }
+
+  const selectedReferenceAssetIds = (node.referencedAssetIds ?? [])
+    .filter((assetId, index, assetIds) => (
+      assetIds.indexOf(assetId) === index &&
+      connectedReferenceAssetIds.includes(assetId)
+    ));
+  const effectiveReferenceAssetIds = selectedReferenceAssetIds.length
+    ? selectedReferenceAssetIds
+    : connectedReferenceAssetIds;
+
+  for (const assetId of effectiveReferenceAssetIds) {
+    const asset = await getImageAsset(assetId);
+    if (asset) {
+      referenceImages.push(asset);
     }
   }
 
