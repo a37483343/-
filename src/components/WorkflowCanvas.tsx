@@ -2863,7 +2863,30 @@ export function WorkflowCanvas() {
 
   function stopRunningNodes() {
     const running = nodes.filter((node) => isNodeRunning(node.status));
-    running.forEach((node) => updateCanvasNode(node.id, { status: 'error', error: '已手动停止。' }, { undo: false }));
+    running.forEach((node) => {
+      const metaInstructionState = node.metaInstructionState
+        ? {
+          ...node.metaInstructionState,
+          status: 'error' as const,
+          endedAt: new Date().toISOString(),
+          branches: node.metaInstructionState.branches.map((branch) => (
+            branch.status === 'running' || branch.status === 'queued'
+              ? {
+                ...branch,
+                status: 'error' as const,
+                error: '已手动停止。',
+                endedAt: new Date().toISOString(),
+              }
+              : branch
+          )),
+        }
+        : undefined;
+      updateCanvasNode(node.id, {
+        status: 'error',
+        error: '已手动停止。',
+        ...(metaInstructionState ? { metaInstructionState } : {}),
+      }, { undo: false });
+    });
     pushToast({
       tone: running.length ? 'error' : 'info',
       title: running.length ? '已停止运行节点' : '当前没有运行中的节点',

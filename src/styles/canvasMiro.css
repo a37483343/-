@@ -2678,7 +2678,11 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .generate-submit svg.is-spinning,
 .workflow-canvas .inline-text-submit svg.is-spinning,
 .workflow-canvas .selected-node-run svg.is-spinning,
-.workflow-canvas .node-preview-stage--progressing svg.is-spinning {
+.workflow-canvas .node-preview-stage--progressing svg.is-spinning,
+.workflow-canvas .meta-instruction-preview-header svg.is-spinning,
+.workflow-canvas .meta-branch-tile svg.is-spinning,
+.workflow-canvas .meta-instruction-branch-result svg.is-spinning,
+.workflow-canvas .meta-instruction-branch-retry svg.is-spinning {
   display: block !important;
   transform-box: fill-box !important;
   transform-origin: center !important;

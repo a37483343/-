@@ -3206,12 +3206,7 @@ function CanvasNodeCard({
   const failedMetaInstructionBranches = metaInstructionBranches.filter((branch) => branch.status === 'error');
   const isMetaInstructionBusy = Boolean(
     isMetaInstruction &&
-      (
-        isNodeRunning(node.status) ||
-        node.metaInstructionState?.status === 'planning' ||
-        node.metaInstructionState?.status === 'generating' ||
-        metaInstructionBranches.some((branch) => branch.status === 'queued' || branch.status === 'running')
-      ),
+      isNodeRunning(node.status),
   );
   const canRerunMetaInstructionBranches = Boolean(
     isMetaInstruction &&

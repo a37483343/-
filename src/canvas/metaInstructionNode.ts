@@ -462,6 +462,141 @@ function metaInstructionAssetIds(branches: CanvasMetaInstructionBranch[]) {
   return branches.flatMap((branch) => branch.assetIds);
 }
 
+function metaInstructionErrorMessage(error: unknown) {
+  if (error instanceof Error) {
+    return error.message || error.name;
+  }
+  return 'Unknown image generation error.';
+}
+
+async function runMetaInstructionImageBranchBatch({
+  nodeId,
+  initialState,
+  branches,
+  context,
+  imageProvider,
+  imageSettings,
+  targetDimensions,
+  productImages,
+}: {
+  nodeId: string;
+  initialState: CanvasMetaInstructionState;
+  branches: CanvasMetaInstructionBranch[];
+  context: CanvasRunContext;
+  imageProvider: ImageProviderConfig;
+  imageSettings: NonNullable<CanvasMetaInstructionState['settings']>;
+  targetDimensions: ReturnType<typeof resolveImageGenerationDimensions>;
+  productImages: ProductReferenceImage[];
+}) {
+  let metaState = {
+    ...initialState,
+    concurrency: Math.max(1, branches.length),
+  };
+  const generationHistory: CanvasGenerationHistoryItem[] = [];
+  let newImageCount = 0;
+  let nextIndex = 0;
+
+  function publishState() {
+    const outputAssetIds = metaInstructionAssetIds(metaState.branches);
+    context.updateNode(nodeId, {
+      metaInstructionState: metaState,
+      outputAssetIds,
+      textOutput: compoundBranchesToText(metaState.branches, outputAssetIds.length, metaState.summary),
+    });
+  }
+
+  async function runOne(branch: CanvasMetaInstructionBranch) {
+    const branchStartedAt = new Date().toISOString();
+    metaState = updateBranch(metaState, branch.id, {
+      status: 'running',
+      assetIds: [],
+      error: undefined,
+      startedAt: branchStartedAt,
+      endedAt: undefined,
+    });
+    publishState();
+
+    try {
+      const imageResult = await generateImagesByCount(imageProvider, {
+        prompt: branch.prompt,
+        model: imageSettings.model ?? imageProvider.model,
+        aspectRatio: imageSettings.aspectRatio,
+        imageSize: imageSettings.imageSize,
+        targetDimensions,
+        count: 1,
+        referenceImages: productImages.map((reference) => reference.asset),
+      });
+      const branchEndedAt = new Date().toISOString();
+
+      if (!imageResult.ok) {
+        metaState = updateBranch(metaState, branch.id, {
+          status: 'error',
+          error: imageResult.error ?? 'Image generation failed.',
+          endedAt: branchEndedAt,
+        });
+        publishState();
+        return;
+      }
+
+      const images = imagesFromResult(imageResult);
+      if (!images.length) {
+        metaState = updateBranch(metaState, branch.id, {
+          status: 'error',
+          error: 'The image generation API did not return image data.',
+          endedAt: branchEndedAt,
+        });
+        publishState();
+        return;
+      }
+
+      const assets = await saveGeneratedImages(images);
+      const assetIds = assets.map((asset) => asset.id);
+      newImageCount += assetIds.length;
+      generationHistory.push(...assets.map((asset) => ({
+        id: createCanvasRuntimeId('history'),
+        assetId: asset.id,
+        providerLabel: imageProvider.label,
+        model: imageResult.model ?? imageSettings.model ?? imageProvider.model,
+        prompt: branch.prompt,
+        aspectRatio: imageSettings.aspectRatio,
+        imageSize: imageSettings.imageSize,
+        createdAt: asset.createdAt,
+        status: 'success' as const,
+      })));
+      metaState = updateBranch(metaState, branch.id, {
+        status: 'success',
+        assetIds,
+        endedAt: branchEndedAt,
+      });
+      publishState();
+    } catch (error) {
+      metaState = updateBranch(metaState, branch.id, {
+        status: 'error',
+        error: metaInstructionErrorMessage(error),
+        endedAt: new Date().toISOString(),
+      });
+      publishState();
+    }
+  }
+
+  const workers = Array.from({ length: metaState.concurrency }, async () => {
+    while (nextIndex < branches.length) {
+      const branch = branches[nextIndex];
+      nextIndex += 1;
+      await runOne(branch);
+    }
+  });
+
+  await Promise.all(workers);
+
+  return {
+    metaState,
+    generationHistory,
+    newImageCount,
+    outputAssetIds: metaInstructionAssetIds(metaState.branches),
+  };
+}
+
 export async function rerunMetaInstructionImageBranches(
   node: CanvasNodeData,
   context: CanvasRunContext,
@@ -531,85 +666,20 @@ export async function rerunMetaInstructionImageBranches(
     ),
   });
 
-  const generationHistory: CanvasGenerationHistoryItem[] = [];
-  let newImageCount = 0;
-
-  for (const target of targetBranches) {
-    const branch = metaState.branches.find((item) => item.id === target.id) ?? target;
-    const branchStartedAt = new Date().toISOString();
-    metaState = updateBranch(metaState, branch.id, {
-      status: 'running',
-      assetIds: [],
-      error: undefined,
-      startedAt: branchStartedAt,
-      endedAt: undefined,
-    });
-    context.updateNode(node.id, { metaInstructionState: metaState });
-
-    const imageResult = await generateImagesByCount(imageProvider, {
-      prompt: branch.prompt,
-      model: imageSettings.model,
-      aspectRatio: imageSettings.aspectRatio,
-      imageSize: imageSettings.imageSize,
-      targetDimensions,
-      count: 1,
-      referenceImages: productImages.map((reference) => reference.asset),
-    });
-    const branchEndedAt = new Date().toISOString();
-
-    if (!imageResult.ok) {
-      metaState = updateBranch(metaState, branch.id, {
-        status: 'error',
-        error: imageResult.error ?? 'Image generation failed.',
-        endedAt: branchEndedAt,
-      });
-      context.updateNode(node.id, { metaInstructionState: metaState });
-      continue;
-    }
-
-    const images = imagesFromResult(imageResult);
-    if (!images.length) {
-      metaState = updateBranch(metaState, branch.id, {
-        status: 'error',
-        error: 'The image generation API did not return image data.',
-        endedAt: branchEndedAt,
-      });
-      context.updateNode(node.id, { metaInstructionState: metaState });
-      continue;
-    }
-
-    const assets = await saveGeneratedImages(images);
-    const assetIds = assets.map((asset) => asset.id);
-    newImageCount += assetIds.length;
-    generationHistory.push(...assets.map((asset) => ({
-      id: createCanvasRuntimeId('history'),
-      assetId: asset.id,
-      providerLabel: imageProvider.label,
-      model: imageResult.model ?? imageSettings.model,
-      prompt: branch.prompt,
-      aspectRatio: imageSettings.aspectRatio,
-      imageSize: imageSettings.imageSize,
-      createdAt: asset.createdAt,
-      status: 'success' as const,
-    })));
-    metaState = updateBranch(metaState, branch.id, {
-      status: 'success',
-      assetIds,
-      endedAt: branchEndedAt,
-    });
-    context.updateNode(node.id, {
-      metaInstructionState: metaState,
-      outputAssetIds: metaInstructionAssetIds(metaState.branches),
-      textOutput: compoundBranchesToText(
-        metaState.branches,
-        metaInstructionAssetIds(metaState.branches).length,
-        metaState.summary,
-      ),
-    });
-  }
+  const rerunResult = await runMetaInstructionImageBranchBatch({
+    nodeId: node.id,
+    initialState: metaState,
+    branches: targetBranches,
+    context,
+    imageProvider,
+    imageSettings,
+    targetDimensions,
+    productImages,
+  });
+  metaState = rerunResult.metaState;
 
   const finishedAt = new Date().toISOString();
-  const outputAssetIds = metaInstructionAssetIds(metaState.branches);
+  const outputAssetIds = rerunResult.outputAssetIds;
   const failedTargets = metaState.branches.filter((branch) => targetIds.has(branch.id) && branch.status === 'error').length;
   const remainingFailures = metaState.branches.filter((branch) => branch.status === 'error').length;
   metaState = {
@@ -625,15 +695,15 @@ export async function rerunMetaInstructionImageBranches(
   });
 
   return {
-    ok: newImageCount > 0,
-    error: newImageCount
+    ok: rerunResult.newImageCount > 0,
+    error: rerunResult.newImageCount
       ? failedTargets ? `重新生成完成，但仍有 ${failedTargets} 个分支失败。` : undefined
       : '所选分支图片重新生成失败。',
     outputs: {
       text: metaState.branches.map((branch) => branch.prompt),
       textOutput,
       imageAssetIds: outputAssetIds,
-      generationHistory,
+      generationHistory: rerunResult.generationHistory,
     },
   };
 }
@@ -799,7 +869,7 @@ export async function runMetaInstructionNode(
   let metaState: CanvasMetaInstructionState = {
     status: 'generating',
     branchCount,
-    concurrency: 1,
+    concurrency: Math.max(1, branchCount),
     summary: plan.summary,
     productName: productAnalysis?.productName,
     productCategory: productAnalysis?.category,
@@ -815,83 +885,30 @@ export async function runMetaInstructionNode(
     outputAssetIds: [],
   });
 
-  const generatedAssetIds: string[] = [];
-  const generationHistory: CanvasGenerationHistoryItem[] = [];
-  for (const branch of metaState.branches) {
-    const branchStartedAt = new Date().toISOString();
-    metaState = updateBranch(metaState, branch.id, { status: 'running', error: undefined, startedAt: branchStartedAt });
-    context.updateNode(node.id, { metaInstructionState: metaState });
-
-    const imageResult = await generateImagesByCount(imageProvider, {
-      prompt: branch.prompt,
-      model: imageModel,
-      aspectRatio: imageSettings.aspectRatio,
-      imageSize: imageSettings.imageSize,
-      targetDimensions,
-      count: 1,
-      referenceImages: productImages.map((reference) => reference.asset),
-    });
-    const branchEndedAt = new Date().toISOString();
-
-    if (!imageResult.ok) {
-      metaState = updateBranch(metaState, branch.id, {
-        status: 'error',
-        error: imageResult.error ?? 'Image generation failed.',
-        endedAt: branchEndedAt,
-      });
-      context.updateNode(node.id, { metaInstructionState: metaState });
-      continue;
-    }
-
-    const images = imagesFromResult(imageResult);
-    if (!images.length) {
-      metaState = updateBranch(metaState, branch.id, {
-        status: 'error',
-        error: 'The image generation API did not return image data.',
-        endedAt: branchEndedAt,
-      });
-      context.updateNode(node.id, { metaInstructionState: metaState });
-      continue;
-    }
-
-    const assets = await saveGeneratedImages(images);
-    const assetIds = assets.map((asset) => asset.id);
-    generatedAssetIds.push(...assetIds);
-    generationHistory.push(...assets.map((asset) => ({
-      id: createCanvasRuntimeId('history'),
-      assetId: asset.id,
-      providerLabel: imageProvider.label,
-      model: imageResult.model ?? imageModel,
-      prompt: branch.prompt,
-      aspectRatio: imageSettings.aspectRatio,
-      imageSize: imageSettings.imageSize,
-      createdAt: asset.createdAt,
-      status: 'success' as const,
-    })));
-    metaState = updateBranch(metaState, branch.id, {
-      status: 'success',
-      assetIds,
-      endedAt: branchEndedAt,
-    });
-    context.updateNode(node.id, {
-      metaInstructionState: metaState,
-      outputAssetIds: generatedAssetIds,
-      textOutput: compoundBranchesToText(metaState.branches, generatedAssetIds.length, plan.summary),
-    });
-  }
+  const imageBatchResult = await runMetaInstructionImageBranchBatch({
+    nodeId: node.id,
+    initialState: metaState,
+    branches: metaState.branches,
+    context,
+    imageProvider,
+    imageSettings,
+    targetDimensions,
+    productImages,
+  });
+  metaState = imageBatchResult.metaState;
 
   const failedCount = metaState.branches.filter((branch) => branch.status === 'error').length;
   const finishedAt = new Date().toISOString();
   metaState = {
     ...metaState,
-    status: generatedAssetIds.length ? 'success' : 'error',
+    status: imageBatchResult.outputAssetIds.length ? 'success' : 'error',
     endedAt: finishedAt,
   };
-  const textOutput = compoundBranchesToText(metaState.branches, generatedAssetIds.length, plan.summary);
+  const textOutput = compoundBranchesToText(metaState.branches, imageBatchResult.outputAssetIds.length, plan.summary);
   context.updateNode(node.id, {
     metaInstructionState: metaState,
     textOutput,
-    outputAssetIds: generatedAssetIds,
+    outputAssetIds: imageBatchResult.outputAssetIds,
   });
 
   context.addLog({
@@ -899,21 +916,21 @@ export async function runMetaInstructionNode(
     nodeId: 'output',
     providerName: provider.profileName,
     model,
-    status: generatedAssetIds.length ? 'success' : 'failed',
-    message: `Meta instruction generated ${metaState.branches.length} internal branch(es), ${generatedAssetIds.length} image(s), ${failedCount} failed.`,
+    status: imageBatchResult.outputAssetIds.length ? 'success' : 'failed',
+    message: `Meta instruction generated ${metaState.branches.length} internal branch(es), ${imageBatchResult.outputAssetIds.length} image(s), ${failedCount} failed.`,
     startedAt,
     endedAt: finishedAt,
     durationMs: Date.parse(finishedAt) - Date.parse(startedAt),
   });
 
   return {
-    ok: generatedAssetIds.length > 0,
-    error: generatedAssetIds.length ? undefined : '所有内部图片生成任务都失败了。',
+    ok: imageBatchResult.outputAssetIds.length > 0,
+    error: imageBatchResult.outputAssetIds.length ? undefined : '所有内部图片生成任务都失败了。',
     outputs: {
       text: branches.map((branch) => branch.prompt),
       textOutput,
-      imageAssetIds: generatedAssetIds,
-      generationHistory,
+      imageAssetIds: imageBatchResult.outputAssetIds,
+      generationHistory: imageBatchResult.generationHistory,
     },
   };
 }
