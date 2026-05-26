@@ -28,6 +28,7 @@ interface NodeLayerProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
@@ -60,6 +61,7 @@ const NodeFrame = memo(function NodeFrame({
   onDelete,
   onPatch,
   onGenerate,
+  onRerunMetaInstructionBranches,
   onOpenImagePreview,
   onDownloadImage,
   onConnectStart,
@@ -108,6 +110,7 @@ const NodeFrame = memo(function NodeFrame({
         onDelete={onDelete}
         onPatch={onPatch}
         onGenerate={onGenerate}
+        onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}
         onConnectStart={onConnectStart}

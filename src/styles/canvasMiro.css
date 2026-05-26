@@ -42,8 +42,8 @@
 }
 
 .workflow-canvas.canvas-root.theme-dark {
-  --miro-board: #191b1d;
-  --miro-board-2: #202326;
+  --miro-board: #101315;
+  --miro-board-2: #15191c;
   --miro-ink: #f2f5f3;
   --miro-muted: #a6b0b5;
   --miro-soft: #252a2e;
@@ -68,7 +68,7 @@
   --miro-empty-preview-gloss-start: rgba(255, 255, 255, 0.055);
   --miro-empty-preview-gloss-end: rgba(255, 255, 255, 0.014);
   background:
-    radial-gradient(circle, rgba(235, 242, 239, 0.13) 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(221, 232, 228, 0.11) 1px, transparent 1.5px),
     linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
   background-size: 30px 30px, auto !important;
 }
@@ -81,9 +81,9 @@
 
 .workflow-canvas .canvas-grid {
   background-image:
-    linear-gradient(rgba(47, 109, 246, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(47, 109, 246, 0.055) 1px, transparent 1px) !important;
-  opacity: 0.42 !important;
+    linear-gradient(rgba(112, 137, 154, 0.048) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(112, 137, 154, 0.048) 1px, transparent 1px) !important;
+  opacity: 0.36 !important;
 }
 
 .workflow-canvas .canvas-world,
@@ -2691,7 +2691,10 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   justify-content: start !important;
   gap: 12px !important;
   padding: 16px !important;
-  overflow: hidden !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  scrollbar-gutter: stable !important;
 }
 
 .workflow-canvas .meta-instruction-preview-stage--empty {
@@ -2751,24 +2754,29 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .meta-branch-gallery {
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+  align-content: stretch !important;
   gap: 8px !important;
   min-height: 0 !important;
 }
 
 .workflow-canvas .meta-branch-tile {
   display: grid !important;
-  gap: 6px !important;
+  grid-template-rows: minmax(0, 1fr) auto auto !important;
+  gap: 4px !important;
   min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
   border: 1px solid var(--miro-border) !important;
   border-radius: var(--canvas-radius-inner) !important;
-  padding: 7px !important;
+  padding: 6px !important;
   background: var(--miro-surface) !important;
 }
 
 .workflow-canvas .meta-branch-tile__media {
   display: grid !important;
   place-items: center !important;
-  aspect-ratio: 1 / 1 !important;
+  min-height: 0 !important;
   overflow: hidden !important;
   border: 1px solid var(--miro-border) !important;
   border-radius: 8px !important;
@@ -2823,7 +2831,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 
 .workflow-canvas .meta-instruction-state-strip {
   display: grid !important;
-  grid-template-columns: max-content max-content minmax(0, 1fr) !important;
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content !important;
   align-items: center !important;
   gap: 8px !important;
   border: 1px solid var(--miro-border) !important;
@@ -2833,29 +2841,61 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   background: var(--miro-surface) !important;
 }
 
-.workflow-canvas .meta-instruction-state-strip span,
-.workflow-canvas .meta-instruction-state-strip strong,
-.workflow-canvas .meta-instruction-state-strip small {
+.workflow-canvas .meta-instruction-state-strip > span,
+.workflow-canvas .meta-instruction-state-strip > strong,
+.workflow-canvas .meta-instruction-state-strip > small {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
 
-.workflow-canvas .meta-instruction-state-strip span {
+.workflow-canvas .meta-instruction-state-strip > span {
   text-transform: uppercase !important;
   font-size: 10px !important;
   font-weight: 900 !important;
 }
 
-.workflow-canvas .meta-instruction-state-strip strong {
+.workflow-canvas .meta-instruction-state-strip > strong {
   color: var(--miro-ink) !important;
   font-size: 13px !important;
 }
 
-.workflow-canvas .meta-instruction-state-strip small {
+.workflow-canvas .meta-instruction-state-strip > small {
   min-width: 0 !important;
   text-align: right !important;
   font-size: 11px !important;
+}
+
+.workflow-canvas .meta-instruction-state-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .meta-instruction-state-actions button,
+.workflow-canvas .meta-instruction-branch-retry {
+  display: inline-grid !important;
+  grid-auto-flow: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  height: 28px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: 999px !important;
+  padding: 0 9px !important;
+  color: var(--miro-ink) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+}
+
+.workflow-canvas .meta-instruction-state-actions button:disabled,
+.workflow-canvas .meta-instruction-branch-retry:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.42 !important;
 }
 
 .workflow-canvas .meta-instruction-branch-list {
@@ -2868,7 +2908,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 
 .workflow-canvas .meta-instruction-branch-row {
   display: grid !important;
-  grid-template-columns: 24px minmax(0, 1fr) 72px !important;
+  grid-template-columns: 24px minmax(0, 1fr) 72px 74px !important;
   gap: 10px !important;
   align-items: center !important;
   border: 1px solid var(--miro-border) !important;
@@ -2942,4 +2982,10 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
+}
+
+.workflow-canvas .meta-instruction-branch-retry {
+  width: 74px !important;
+  height: 34px !important;
+  padding: 0 8px !important;
 }

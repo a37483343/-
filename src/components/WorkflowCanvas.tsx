@@ -16,7 +16,7 @@
 import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, SetStateAction, WheelEvent } from 'react';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
-import { runCanvasNode } from '../canvas/execution/canvasRunner';
+import { rerunMetaInstructionNodeBranches, runCanvasNode } from '../canvas/execution/canvasRunner';
 import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
 import { cleanupCanvasStorage } from '../canvas/canvasCleanup';
 import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
@@ -3560,6 +3560,9 @@ export function WorkflowCanvas() {
   const stableNodeGenerate = useStableEvent((node: CanvasNodeData) => {
     void generateForNode(node);
   });
+  const stableRerunMetaInstructionBranches = useStableEvent((node: CanvasNodeData, branchIds?: string[]) => {
+    void rerunMetaInstructionNodeBranches(node.id, branchIds);
+  });
   const stableOpenImagePreview = useStableEvent((assetId: string, title: string) => {
     openImagePreview(assetId, title);
   });
@@ -3776,6 +3779,7 @@ export function WorkflowCanvas() {
             onDelete={stableNodeDelete}
             onPatch={updateCanvasNode}
             onGenerate={stableNodeGenerate}
+            onRerunMetaInstructionBranches={stableRerunMetaInstructionBranches}
             onOpenImagePreview={stableOpenImagePreview}
             onDownloadImage={stableDownloadImage}
             onConnectStart={stableStartConnect}

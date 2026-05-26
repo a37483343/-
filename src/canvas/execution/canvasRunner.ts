@@ -1,4 +1,5 @@
 import { getNodeDefinition } from '../nodeRegistry';
+import { rerunMetaInstructionImageBranches } from '../metaInstructionNode';
 import { useApiStore } from '../../store/apiStore';
 import { useToastStore } from '../../store/toastStore';
 import { useWorkflowStore } from '../../store/workflowStore';
@@ -88,4 +89,41 @@ export async function runCanvasNode(targetNodeId: string): Promise<CanvasRunResu
   }
 
   return lastResult;
+}
+
+export async function rerunMetaInstructionNodeBranches(
+  targetNodeId: string,
+  branchIds?: string[],
+): Promise<CanvasRunResult> {
+  const workflow = useWorkflowStore.getState();
+  const node = workflow.canvasNodes.find((item) => item.id === targetNodeId);
+  if (!node || node.type !== 'meta-instruction') {
+    return failNode(targetNodeId, '请先选择一个通用元指令节点。');
+  }
+
+  const result = await rerunMetaInstructionImageBranches(node, createRunContext(), { branchIds });
+  const latestNode = useWorkflowStore.getState().canvasNodes.find((item) => item.id === targetNodeId) ?? node;
+  const generationHistory = result.outputs?.generationHistory?.length
+    ? [
+      ...result.outputs.generationHistory,
+      ...(latestNode.generationHistory ?? []),
+    ].slice(0, MAX_GENERATION_HISTORY)
+    : latestNode.generationHistory;
+  const hasFailedBranches = Boolean(latestNode.metaInstructionState?.branches.some((branch) => branch.status === 'error'));
+
+  useWorkflowStore.getState().updateCanvasNode(targetNodeId, {
+    status: result.ok && !hasFailedBranches ? 'success' : 'error',
+    error: result.ok && !hasFailedBranches ? undefined : result.error ?? '仍有分支图片生成失败。',
+    textOutput: result.outputs?.textOutput ?? latestNode.textOutput,
+    outputAssetIds: result.outputs?.imageAssetIds ?? latestNode.outputAssetIds,
+    generationHistory,
+  }, { undo: false });
+
+  useToastStore.getState().pushToast({
+    tone: result.ok && !hasFailedBranches ? 'success' : 'error',
+    title: result.ok && !hasFailedBranches ? '图片分支已重新生成' : '重新生成完成，仍有失败分支',
+    detail: result.error,
+  });
+
+  return result;
 }

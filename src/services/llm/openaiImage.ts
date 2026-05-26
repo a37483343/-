@@ -94,6 +94,19 @@ function createTimeoutSignal(timeoutMs = 180000) {
   return { signal: controller.signal, timeoutId };
 }
 
+function normalizeOpenAIImageError(error: unknown, timeoutMessage: string, fallbackMessage: string) {
+  if (error instanceof Error && error.name === 'AbortError') {
+    return timeoutMessage;
+  }
+  if (error instanceof Error) {
+    if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
+      return '图片 API 请求失败：浏览器没有拿到响应。请检查 Base URL 是否正确、该接口是否允许浏览器跨域调用，以及网络/代理是否可访问。';
+    }
+    return error.message;
+  }
+  return fallbackMessage;
+}
+
 function timeoutForImageRequest(input: GenerateImageInput) {
   if (input.imageSize === '4K') {
     return 300000;
@@ -168,7 +181,10 @@ async function downloadGeneratedImageUrl(url: string, fallbackMimeType: string):
     if (error instanceof Error && error.name === 'AbortError') {
       throw new Error('Returned image URL download timed out.');
     }
-    throw error;
+    return {
+      dataUrl: url,
+      mimeType: fallbackMimeType || 'image/png',
+    };
   } finally {
     window.clearTimeout(timeoutId);
   }
@@ -445,9 +461,11 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out. The OpenAI image edit API did not return an image in time.'
-        : error instanceof Error ? error.message : 'Unknown image edit error.',
+      error: normalizeOpenAIImageError(
+        error,
+        'Request timed out. The OpenAI image edit API did not return an image in time.',
+        'Unknown image edit error.',
+      ),
     };
   } finally {
     window.clearTimeout(timeoutId);
@@ -520,9 +538,11 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out. The OpenAI image API did not return an image in time.'
-        : error instanceof Error ? error.message : 'Unknown image generation error.',
+      error: normalizeOpenAIImageError(
+        error,
+        'Request timed out. The OpenAI image API did not return an image in time.',
+        'Unknown image generation error.',
+      ),
     };
   } finally {
     window.clearTimeout(timeoutId);
@@ -655,9 +675,11 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out. The OpenAI-compatible chat image API did not return an image in time.'
-        : error instanceof Error ? error.message : 'Unknown image generation error.',
+      error: normalizeOpenAIImageError(
+        error,
+        'Request timed out. The OpenAI-compatible chat image API did not return an image in time.',
+        'Unknown image generation error.',
+      ),
     };
   }
 }

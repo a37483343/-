@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  RefreshCcw,
   RulerDimensionLine,
   ScanEye,
   Send,
@@ -652,6 +653,10 @@ function stopNodeInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+function stopNodeWheel(event: WheelEvent<HTMLElement>) {
+  event.stopPropagation();
+}
+
 function ImagePreviewFutureToolbar({ onAction }: { onAction: (label: string) => void }) {
   return (
     <div
@@ -1120,9 +1125,13 @@ function MetaInstructionPreviewStage({
 function MetaInstructionBranchList({
   branches,
   onOpenImagePreview,
+  onRerunBranch,
+  rerunDisabled = false,
 }: {
   branches: CanvasMetaInstructionBranch[];
   onOpenImagePreview: (assetId: string, title: string) => void;
+  onRerunBranch?: (branchId: string) => void;
+  rerunDisabled?: boolean;
 }) {
   if (!branches.length) {
     return null;
@@ -1149,6 +1158,24 @@ function MetaInstructionBranchList({
                 <span>{metaBranchStatusLabel(branch.status)}</span>
               )}
             </div>
+            {onRerunBranch ? (
+              <button
+                className="meta-instruction-branch-retry"
+                type="button"
+                disabled={rerunDisabled || branch.status === 'running' || branch.status === 'queued'}
+                title={branch.status === 'error' ? '重新生成这个失败分支' : '重新生成这个分支图片'}
+                onPointerDown={stopNodeInput}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRerunBranch(branch.id);
+                }}
+              >
+                {branch.status === 'running' || branch.status === 'queued'
+                  ? <Loader2 className="is-spinning" size={13} />
+                  : <RefreshCcw size={13} />}
+                <span>{branch.status === 'error' ? '重试' : '重生'}</span>
+              </button>
+            ) : null}
           </article>
         );
       })}
@@ -2704,6 +2731,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       className={`free-node canvas-node api-node ${selected ? 'is-selected selected' : ''}`}
       style={{ width: node.size.width, minHeight: node.size.height }}
       onPointerDown={(event) => onPointerDown(event, node.id)}
+      onWheel={stopNodeWheel}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
       <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
@@ -2974,6 +3002,7 @@ interface CanvasNodeProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
@@ -3023,6 +3052,7 @@ function CanvasNodeCard({
   onDelete,
   onPatch,
   onGenerate,
+  onRerunMetaInstructionBranches,
   onOpenImagePreview,
   onDownloadImage,
   onConnectStart,
@@ -3171,6 +3201,23 @@ function CanvasNodeCard({
       selectedTextProviderReady &&
       node.prompt?.trim() &&
       !isNodeRunning(node.status),
+  );
+  const metaInstructionBranches = node.metaInstructionState?.branches ?? [];
+  const failedMetaInstructionBranches = metaInstructionBranches.filter((branch) => branch.status === 'error');
+  const isMetaInstructionBusy = Boolean(
+    isMetaInstruction &&
+      (
+        isNodeRunning(node.status) ||
+        node.metaInstructionState?.status === 'planning' ||
+        node.metaInstructionState?.status === 'generating' ||
+        metaInstructionBranches.some((branch) => branch.status === 'queued' || branch.status === 'running')
+      ),
+  );
+  const canRerunMetaInstructionBranches = Boolean(
+    isMetaInstruction &&
+      onRerunMetaInstructionBranches &&
+      metaInstructionBranches.length &&
+      !isMetaInstructionBusy,
   );
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
   const agentReadinessItems: AgentReadinessItem[] = [
@@ -3444,6 +3491,21 @@ function CanvasNodeCard({
     onGenerate(node);
   }
 
+  function handleMetaInstructionRerun(branchIds?: string[]) {
+    if (!onRerunMetaInstructionBranches || isMetaInstructionBusy) {
+      return;
+    }
+    if (!metaInstructionBranches.length) {
+      pushToast({ tone: 'error', title: '没有可重新生成的分支' });
+      return;
+    }
+    if (branchIds && !branchIds.length) {
+      pushToast({ tone: 'error', title: '没有失败分支需要重试' });
+      return;
+    }
+    onRerunMetaInstructionBranches(node, branchIds);
+  }
+
   const syncImagePreviewAspectRatio = useCallback((ratio: number) => {
     if (!isImagePreview) {
       return;
@@ -3505,6 +3567,7 @@ function CanvasNodeCard({
       {...(hasInputPorts(node) ? { 'data-connect-target': node.id } : {})}
       style={nodeStyle}
       onPointerDown={(event) => onPointerDown(event, node.id)}
+      onWheel={stopNodeWheel}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
       <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
@@ -3811,13 +3874,43 @@ function CanvasNodeCard({
                     {node.metaInstructionState ? (
                       <div className="meta-instruction-state-strip">
                         <span>{node.metaInstructionState.status}</span>
-                        <strong>{node.metaInstructionState.branches.filter((branch) => branch.status === 'success').length}/{node.metaInstructionState.branches.length}</strong>
+                        <strong>{metaInstructionBranches.filter((branch) => branch.status === 'success').length}/{metaInstructionBranches.length}</strong>
                         {node.metaInstructionState.settings?.imageProviderLabel ? <small>{node.metaInstructionState.settings.imageProviderLabel} / {node.metaInstructionState.settings.model}</small> : null}
+                        <div className="meta-instruction-state-actions">
+                          <button
+                            type="button"
+                            disabled={!canRerunMetaInstructionBranches || !failedMetaInstructionBranches.length}
+                            title={failedMetaInstructionBranches.length ? '只重新生成失败的图片分支' : '当前没有失败分支'}
+                            onPointerDown={stopNodeInput}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleMetaInstructionRerun(failedMetaInstructionBranches.map((branch) => branch.id));
+                            }}
+                          >
+                            <RefreshCcw size={13} />
+                            <span>重试失败</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canRerunMetaInstructionBranches}
+                            title="重新生成全部内部图片分支"
+                            onPointerDown={stopNodeInput}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleMetaInstructionRerun(metaInstructionBranches.map((branch) => branch.id));
+                            }}
+                          >
+                            <RefreshCcw size={13} />
+                            <span>全部重生</span>
+                          </button>
+                        </div>
                       </div>
                     ) : null}
                     <MetaInstructionBranchList
-                      branches={node.metaInstructionState?.branches ?? []}
+                      branches={metaInstructionBranches}
                       onOpenImagePreview={onOpenImagePreview}
+                      rerunDisabled={!canRerunMetaInstructionBranches}
+                      onRerunBranch={(branchId) => handleMetaInstructionRerun([branchId])}
                     />
                     {node.textOutput ? <div className="generator-text-output">{node.textOutput}</div> : null}
                   </>
@@ -3955,6 +4048,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onDelete === next.onDelete &&
     previous.onPatch === next.onPatch &&
     previous.onGenerate === next.onGenerate &&
+    previous.onRerunMetaInstructionBranches === next.onRerunMetaInstructionBranches &&
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onConnectStart === next.onConnectStart &&

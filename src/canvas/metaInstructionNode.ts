@@ -22,6 +22,7 @@ import {
 const DEFAULT_BRANCH_COUNT = 5;
 const MAX_BRANCH_COUNT = 12;
 const META_INSTRUCTION_OUTPUT_TOKENS = 4096;
+const PRODUCT_IMAGE_ANALYSIS_TIMEOUT_MS = 120000;
 const IMAGE_INPUT_PORT = 'source';
 
 export interface MetaInstructionBranch {
@@ -59,6 +60,20 @@ function clampBranchCount(value?: number) {
     return DEFAULT_BRANCH_COUNT;
   }
   return Math.min(MAX_BRANCH_COUNT, Math.max(1, count));
+}
+
+function metaInstructionPlanningTimeoutMs(branchCount: number) {
+  return Math.min(360000, 120000 + clampBranchCount(branchCount) * 20000);
+}
+
+function normalizeMetaInstructionPlanningError(error?: string) {
+  if (!error) {
+    return '通用元指令规划失败。';
+  }
+  if (/timed out|timeout|abort/i.test(error)) {
+    return '通用元指令规划超时：当前需求或分支数量较大，文本模型没有在限定时间内返回。请重试，或减少分支数量、简化需求后再运行。';
+  }
+  return error;
 }
 
 function providerModels(provider: ProviderConfig) {
@@ -221,7 +236,7 @@ async function identifyProductImage({
     ],
     temperature: 0.1,
     maxTokens: 1024,
-    timeoutMs: 60000,
+    timeoutMs: PRODUCT_IMAGE_ANALYSIS_TIMEOUT_MS,
   });
 
   if (!result.ok || !result.content?.trim()) {
@@ -443,6 +458,186 @@ function compoundBranchesToText(branches: CanvasMetaInstructionBranch[], imageCo
   ].join('\n').trim();
 }
 
+function metaInstructionAssetIds(branches: CanvasMetaInstructionBranch[]) {
+  return branches.flatMap((branch) => branch.assetIds);
+}
+
+export async function rerunMetaInstructionImageBranches(
+  node: CanvasNodeData,
+  context: CanvasRunContext,
+  options: { branchIds?: string[] } = {},
+): Promise<CanvasRunResult> {
+  const currentState = node.metaInstructionState;
+  if (!currentState?.branches.length) {
+    return { ok: false, error: '当前通用元指令节点还没有可重新生成的分支。' };
+  }
+
+  const requestedIds = new Set((options.branchIds ?? []).filter(Boolean));
+  const targetBranches = requestedIds.size
+    ? currentState.branches.filter((branch) => requestedIds.has(branch.id))
+    : currentState.branches.filter((branch) => branch.status === 'error');
+
+  if (!targetBranches.length) {
+    return {
+      ok: false,
+      error: requestedIds.size ? '没有找到要重新生成的分支。' : '当前没有失败分支需要重试。',
+    };
+  }
+
+  const imageProvider = resolveImageProvider(context, currentState);
+  if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
+    return { ok: false, error: '请先配置图片生成 Provider 的 Base URL 和 API Key。' };
+  }
+
+  const imageSettings = {
+    imageProviderId: imageProvider.id,
+    imageProviderLabel: imageProvider.label,
+    model: currentState.settings?.model || imageProvider.model,
+    aspectRatio: currentState.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? '16:9',
+    imageSize: currentState.settings?.imageSize ?? node.generationConfig?.imageSize ?? '2K',
+  };
+  const targetDimensions = resolveImageGenerationDimensions(imageSettings.aspectRatio, imageSettings.imageSize);
+  const productImages = await collectProductReferenceImages(node, context);
+  const targetIds = new Set(targetBranches.map((branch) => branch.id));
+  const startedAt = new Date().toISOString();
+  let metaState: CanvasMetaInstructionState = {
+    ...currentState,
+    status: 'generating',
+    settings: imageSettings,
+    startedAt: currentState.startedAt ?? startedAt,
+    endedAt: undefined,
+    branches: currentState.branches.map((branch) => (
+      targetIds.has(branch.id)
+        ? {
+          ...branch,
+          status: 'queued',
+          assetIds: [],
+          error: undefined,
+          startedAt: undefined,
+          endedAt: undefined,
+        }
+        : branch
+    )),
+  };
+  context.updateNode(node.id, {
+    status: 'running',
+    error: undefined,
+    metaInstructionState: metaState,
+    outputAssetIds: metaInstructionAssetIds(metaState.branches),
+    textOutput: compoundBranchesToText(
+      metaState.branches,
+      metaInstructionAssetIds(metaState.branches).length,
+      metaState.summary,
+    ),
+  });
+
+  const generationHistory: CanvasGenerationHistoryItem[] = [];
+  let newImageCount = 0;
+
+  for (const target of targetBranches) {
+    const branch = metaState.branches.find((item) => item.id === target.id) ?? target;
+    const branchStartedAt = new Date().toISOString();
+    metaState = updateBranch(metaState, branch.id, {
+      status: 'running',
+      assetIds: [],
+      error: undefined,
+      startedAt: branchStartedAt,
+      endedAt: undefined,
+    });
+    context.updateNode(node.id, { metaInstructionState: metaState });
+
+    const imageResult = await generateImagesByCount(imageProvider, {
+      prompt: branch.prompt,
+      model: imageSettings.model,
+      aspectRatio: imageSettings.aspectRatio,
+      imageSize: imageSettings.imageSize,
+      targetDimensions,
+      count: 1,
+      referenceImages: productImages.map((reference) => reference.asset),
+    });
+    const branchEndedAt = new Date().toISOString();
+
+    if (!imageResult.ok) {
+      metaState = updateBranch(metaState, branch.id, {
+        status: 'error',
+        error: imageResult.error ?? 'Image generation failed.',
+        endedAt: branchEndedAt,
+      });
+      context.updateNode(node.id, { metaInstructionState: metaState });
+      continue;
+    }
+
+    const images = imagesFromResult(imageResult);
+    if (!images.length) {
+      metaState = updateBranch(metaState, branch.id, {
+        status: 'error',
+        error: 'The image generation API did not return image data.',
+        endedAt: branchEndedAt,
+      });
+      context.updateNode(node.id, { metaInstructionState: metaState });
+      continue;
+    }
+
+    const assets = await saveGeneratedImages(images);
+    const assetIds = assets.map((asset) => asset.id);
+    newImageCount += assetIds.length;
+    generationHistory.push(...assets.map((asset) => ({
+      id: createCanvasRuntimeId('history'),
+      assetId: asset.id,
+      providerLabel: imageProvider.label,
+      model: imageResult.model ?? imageSettings.model,
+      prompt: branch.prompt,
+      aspectRatio: imageSettings.aspectRatio,
+      imageSize: imageSettings.imageSize,
+      createdAt: asset.createdAt,
+      status: 'success' as const,
+    })));
+    metaState = updateBranch(metaState, branch.id, {
+      status: 'success',
+      assetIds,
+      endedAt: branchEndedAt,
+    });
+    context.updateNode(node.id, {
+      metaInstructionState: metaState,
+      outputAssetIds: metaInstructionAssetIds(metaState.branches),
+      textOutput: compoundBranchesToText(
+        metaState.branches,
+        metaInstructionAssetIds(metaState.branches).length,
+        metaState.summary,
+      ),
+    });
+  }
+
+  const finishedAt = new Date().toISOString();
+  const outputAssetIds = metaInstructionAssetIds(metaState.branches);
+  const failedTargets = metaState.branches.filter((branch) => targetIds.has(branch.id) && branch.status === 'error').length;
+  const remainingFailures = metaState.branches.filter((branch) => branch.status === 'error').length;
+  metaState = {
+    ...metaState,
+    status: remainingFailures ? 'error' : 'success',
+    endedAt: finishedAt,
+  };
+  const textOutput = compoundBranchesToText(metaState.branches, outputAssetIds.length, metaState.summary);
+  context.updateNode(node.id, {
+    metaInstructionState: metaState,
+    textOutput,
+    outputAssetIds,
+  });
+
+  return {
+    ok: newImageCount > 0,
+    error: newImageCount
+      ? failedTargets ? `重新生成完成，但仍有 ${failedTargets} 个分支失败。` : undefined
+      : '所选分支图片重新生成失败。',
+    outputs: {
+      text: metaState.branches.map((branch) => branch.prompt),
+      textOutput,
+      imageAssetIds: outputAssetIds,
+      generationHistory,
+    },
+  };
+}
+
 export async function runMetaInstructionNode(
   node: CanvasNodeData,
   context: CanvasRunContext,
@@ -522,12 +717,12 @@ export async function runMetaInstructionNode(
     messages: buildMetaInstructionPlannerMessages({ source, branchCount }),
     temperature: 0.42,
     maxTokens: META_INSTRUCTION_OUTPUT_TOKENS,
-    timeoutMs: 60000,
+    timeoutMs: metaInstructionPlanningTimeoutMs(branchCount),
   });
   const endedAt = new Date().toISOString();
 
   if (!result.ok || !result.content?.trim()) {
-    const error = result.error ?? '通用元指令规划失败。';
+    const error = normalizeMetaInstructionPlanningError(result.error);
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
@@ -592,7 +787,6 @@ export async function runMetaInstructionNode(
   if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
     return { ok: false, error: '请先配置图片生成 Provider 的 Base URL 和 API Key。' };
   }
-
   const imageModel = node.metaInstructionState?.settings?.model || imageProvider.model;
   const imageSettings = {
     imageProviderId: imageProvider.id,
