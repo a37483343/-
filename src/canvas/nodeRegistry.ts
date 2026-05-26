@@ -32,6 +32,8 @@ import {
 import {
   collectGeneratorReferenceAssetIds,
 } from './generatorInputSources';
+import { ECOMMERCE_POSTER_NODE_TYPE } from './metaInstructionKinds';
+import { saveGeneratedImageHistoryFromAssets } from '../utils/generatedHistoryStorage';
 
 export const PORTS = {
   textOut: 'text',
@@ -157,6 +159,17 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
       { id: PORTS.textIn, name: 'Requirement', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.imageIn, name: 'Product image', type: 'image', direction: 'input', multiple: true },
       { id: PORTS.textOut, name: 'Branches', type: 'text', direction: 'output' },
+    ],
+    executor: runMetaInstructionNode,
+  },
+  [ECOMMERCE_POSTER_NODE_TYPE]: {
+    type: ECOMMERCE_POSTER_NODE_TYPE,
+    title: 'E-commerce poster universal node',
+    executable: true,
+    ports: [
+      { id: PORTS.textIn, name: 'Requirement', type: 'text', direction: 'input', multiple: true },
+      { id: PORTS.imageIn, name: 'Product image', type: 'image', direction: 'input', multiple: true },
+      { id: PORTS.textOut, name: 'Poster prompts', type: 'text', direction: 'output' },
     ],
     executor: runMetaInstructionNode,
   },
@@ -609,6 +622,21 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     createdAt: asset.createdAt,
     status: 'success' as const,
   }));
+
+  try {
+    await saveGeneratedImageHistoryFromAssets(assets, {
+      title: node.title || '生成图片',
+      prompt,
+      providerLabel: provider.label,
+      model: completedModel,
+      aspectRatio: config.aspectRatio,
+      imageSize: config.imageSize ?? '2K',
+      sourceNodeId: node.id,
+      sourceNodeTitle: node.title,
+    });
+  } catch {
+    // History is a secondary archive; generation should still succeed if it cannot be written.
+  }
 
   context.addLog({
     id: createCanvasRuntimeId('log'),

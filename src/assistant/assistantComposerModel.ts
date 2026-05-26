@@ -78,6 +78,8 @@ export function mentionSnapshots(parts: AssistantComposerPart[], attachments: As
       mimeType: attachment.mimeType,
       dataUrl: attachment.dataUrl,
       createdAt: part.createdAt,
+      previewDataUrl: attachment.previewDataUrl,
+      previewMimeType: attachment.previewMimeType,
     }];
   });
 }

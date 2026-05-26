@@ -1,5 +1,6 @@
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../nodeRegistry';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPortDefinition } from '../../types';
+import { isMetaInstructionNode } from '../metaInstructionKinds';
 
 export interface CanvasExecutionPlan {
   targetNodeId: string;
@@ -66,7 +67,7 @@ function isPassiveRuntimeInputEdge(edge: CanvasEdgeData, nodesById: Map<string, 
   }
 
   const fromNode = nodesById.get(edge.fromNodeId);
-  return fromNode?.type === 'meta-instruction';
+  return isMetaInstructionNode(fromNode);
 }
 
 export function compileCanvasRun(

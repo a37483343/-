@@ -91,6 +91,7 @@ const NodeFrame = memo(function NodeFrame({
       className={`node-position ${selected ? 'is-selected' : ''}`}
       data-node-id={node.id}
       style={{ transform: `translate3d(${node.position.x}px, ${node.position.y}px, 0)` }}
+      onDoubleClick={(event) => event.stopPropagation()}
     >
       <MemoCanvasNode
         node={node}

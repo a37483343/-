@@ -1,5 +1,6 @@
 import { getNodeDefinition } from '../nodeRegistry';
 import { rerunMetaInstructionImageBranches } from '../metaInstructionNode';
+import { isMetaInstructionNode, metaInstructionNodeLabel } from '../metaInstructionKinds';
 import { useApiStore } from '../../store/apiStore';
 import { useToastStore } from '../../store/toastStore';
 import { useWorkflowStore } from '../../store/workflowStore';
@@ -97,9 +98,10 @@ export async function rerunMetaInstructionNodeBranches(
 ): Promise<CanvasRunResult> {
   const workflow = useWorkflowStore.getState();
   const node = workflow.canvasNodes.find((item) => item.id === targetNodeId);
-  if (!node || node.type !== 'meta-instruction') {
-    return failNode(targetNodeId, '请先选择一个通用元指令节点。');
+  if (!isMetaInstructionNode(node)) {
+    return failNode(targetNodeId, '请先选择一个通用元指令节点或电商海报通用节点。');
   }
+  const nodeLabel = metaInstructionNodeLabel(node.type);
 
   const result = await rerunMetaInstructionImageBranches(node, createRunContext(), { branchIds });
   const latestNode = useWorkflowStore.getState().canvasNodes.find((item) => item.id === targetNodeId) ?? node;
@@ -121,7 +123,7 @@ export async function rerunMetaInstructionNodeBranches(
 
   useToastStore.getState().pushToast({
     tone: result.ok && !hasFailedBranches ? 'success' : 'error',
-    title: result.ok && !hasFailedBranches ? '图片分支已重新生成' : '重新生成完成，仍有失败分支',
+    title: result.ok && !hasFailedBranches ? `${nodeLabel}图片分支已重新生成` : '重新生成完成，仍有失败分支',
     detail: result.error,
   });
 

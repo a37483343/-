@@ -219,6 +219,10 @@ function modelChannelUnavailable(error?: string) {
   return Boolean(error && /no available channel|under group|model.+(not found|not available|does not exist|unsupported)|unsupported.+model|invalid.+model|channel.+model/i.test(error));
 }
 
+function openAICompatibleGeminiAliasRetryable(error?: string) {
+  return Boolean(error && /(authentication fails|api key.+invalid|invalid.+api key|unauthorized|permission denied|forbidden|request failed with (401|403))/i.test(error));
+}
+
 function transientImageGenerationUnavailable(error?: string) {
   return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request failed with (429|500|502|503|504))/i.test(error));
 }
@@ -266,6 +270,7 @@ function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: str
     if (compact === 'nanobananapro' || compact === 'gemini3proimagepreview') {
       return [
         model,
+        'nanobananapro',
         'nano-banana-pro',
         'gemini-3-pro-image-preview',
       ];
@@ -280,7 +285,12 @@ function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: str
     return [model];
   }
 
-  const models = [requestedModel, provider.model, ...(provider.modelList ?? [])]
+  const requested = normalizeImageModelForRequest(requestedModel);
+  const providerDefault = normalizeImageModelForRequest(provider.model);
+  const models = [
+    requested,
+    providerDefault && normalizeModelKey(providerDefault) !== normalizeModelKey(requested) ? providerDefault : '',
+  ]
     .map((model) => normalizeImageModelForRequest(model))
     .filter(Boolean)
     .flatMap(aliasesFor);
@@ -295,8 +305,12 @@ function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: str
   });
 }
 
+function shouldTryNextOpenAICompatibleGeminiAlias(error?: string) {
+  return modelChannelUnavailable(error) || openAICompatibleGeminiAliasRetryable(error);
+}
+
 function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[]) {
-  if (!modelChannelUnavailable(result.error)) {
+  if (!modelChannelUnavailable(result.error) && !openAICompatibleGeminiAliasRetryable(result.error)) {
     return result;
   }
 
@@ -305,9 +319,16 @@ function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[
     error: [
       result.error,
       `Tried model aliases: ${models.join(', ')}.`,
-      'The API key is accepted by the gateway, but the current account group has no available image channel for these models. Use a model id shown by this API website, or enable the image model channel for this key/group.',
+      'The image gateway rejected the requested model route or alias. The API key may still be valid for other configured image models; use a model id shown by this API website, or enable the image model channel for this key/group.',
     ].filter(Boolean).join(' '),
   };
+}
+
+function removeReferenceImagesForTextOnlyFallback(
+  request: GenerateImageInput,
+): GenerateImageInput {
+  const { referenceImages: _referenceImages, ...textOnlyRequest } = request;
+  return textOnlyRequest;
 }
 
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
@@ -330,7 +351,7 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
         return enforceImageOutputSpec({ ...result, model }, candidateRequest);
       }
       lastResult = { ...result, model };
-      if (!modelChannelUnavailable(result.error)) {
+      if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {
         break;
       }
     }
@@ -343,7 +364,20 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
           return enforceImageOutputSpec({ ...result, model }, candidateRequest);
         }
         lastResult = { ...result, model };
-        if (!modelChannelUnavailable(result.error)) {
+        if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {
+          break;
+        }
+      }
+    } else if (lastResult && shouldTryNextOpenAICompatibleGeminiAlias(lastResult.error)) {
+      const textOnlyRequest = removeReferenceImagesForTextOnlyFallback(request);
+      for (const model of candidates) {
+        const candidateRequest = { ...textOnlyRequest, providerType: 'openai' as const, model };
+        const result = await generateOpenAIImage(candidateRequest);
+        if (result.ok) {
+          return enforceImageOutputSpec({ ...result, model }, candidateRequest);
+        }
+        lastResult = { ...result, model };
+        if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {
           break;
         }
       }

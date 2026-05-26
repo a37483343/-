@@ -8,6 +8,7 @@
   MessageSquare,
   Send,
   Settings2,
+  ShoppingBag,
   Type,
   Upload,
   WandSparkles,
@@ -17,6 +18,11 @@ import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, R
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { rerunMetaInstructionNodeBranches, runCanvasNode } from '../canvas/execution/canvasRunner';
+import {
+  ECOMMERCE_POSTER_NODE_TYPE,
+  isMetaInstructionNodeType,
+  metaInstructionNodeLabel,
+} from '../canvas/metaInstructionKinds';
 import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
 import { cleanupCanvasStorage } from '../canvas/canvasCleanup';
 import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
@@ -39,7 +45,7 @@ import {
   previewAssetIdsForGeneratorSource,
   type GeneratorTextInputSource,
 } from '../canvas/generatorInputSources';
-import type { ProviderType } from '../services/llm';
+import type { ProviderConfig, ProviderType } from '../services/llm';
 import { listKnowledge } from '../knowledge-base/knowledgeStore';
 import {
   readProjectKnowledgeVectorIndexStatus,
@@ -52,6 +58,7 @@ import { useCanvasCommands } from '../canvas/hooks/useCanvasCommands';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 import { useNodeDragController, type NodeDragSession, type NodeDragSnapInput } from '../canvas/hooks/useNodeDragController';
 import { useApiStore } from '../store/apiStore';
+import { useGeneratedHistoryStore } from '../store/generatedHistoryStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import { selectCanvasEdges as selectCanvasDataEdges, selectCanvasNodes as selectCanvasDataNodes, useCanvasDataStore } from '../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../stores/canvasInteractionStore';
@@ -66,6 +73,7 @@ import type {
   CanvasSize,
   CanvasViewport,
   CanvasGenerationHistoryItem,
+  CanvasMetaInstructionState,
 } from '../types';
 import {
   createAssetId,
@@ -92,15 +100,18 @@ import {
   AI_ASSISTANT_IMAGE_DRAG_TYPE,
   type AssistantImageDragPayload,
 } from './AIAssistantSidebar';
+import type { AssistantImageAttachment } from '../assistant/assistantTypes';
 import { CanvasTopbar } from './canvas/CanvasTopbar';
 import { CanvasHud, type CanvasMinimapNodeItem, type CanvasSelectedNodeSummary } from './canvas/CanvasHud';
 import { CanvasInspector } from './canvas/CanvasInspector';
+import { GeneratedHistoryPanel } from './canvas/GeneratedHistoryPanel';
 import { CanvasViewport as CanvasViewportLayer } from '../canvas/layers/CanvasViewport';
 import { EdgeLayer } from '../canvas/layers/EdgeLayer';
 import { InteractionLayer } from '../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../canvas/layers/NodeLayer';
 import { ImagePreviewModal } from './canvas/CanvasNodeCard';
 import { SelectionLayer, WorldSelectionLayer } from '../canvas/layers/SelectionLayer';
+import type { GeneratedHistoryItem } from '../utils/generatedHistoryStorage';
 
 const LazyKnowledgeBasePanel = lazy(() => (
   import('./KnowledgeBasePanel').then((module) => ({ default: module.KnowledgeBasePanel }))
@@ -149,6 +160,7 @@ const GENERATOR_INPUT_PORTS = {
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'prompt-optimizer': { label: '提示词优化节点', icon: <WandSparkles size={18} /> },
   'meta-instruction': { label: '通用元指令节点', icon: <WandSparkles size={18} /> },
+  [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
   result: { label: '结果节点', icon: <ImageIcon size={18} /> },
@@ -167,7 +179,7 @@ const defaultTextModel = 'gpt-5.5';
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
   { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
-  { label: 'GPT', model: 'gpt-5.5', providerType: 'openai-compatible' },
+  { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
 ];
 
@@ -187,6 +199,92 @@ function createTextGenerationConfig(
     imageSize: '2K',
     count: 1,
     strength: 85,
+  };
+}
+
+function normalizeTextModelKey(model?: string) {
+  return (model ?? '').trim().toLowerCase();
+}
+
+function textProviderSupportsModel(provider: ProviderConfig | undefined, model?: string) {
+  const cleanModel = normalizeTextModelKey(model);
+  if (!provider || !cleanModel) {
+    return false;
+  }
+
+  return [provider.model, ...(provider.modelList ?? [])].some((candidate) => (
+    normalizeTextModelKey(candidate) === cleanModel
+  ));
+}
+
+function hasTextProviderConfig(provider: ProviderConfig | undefined, model?: string) {
+  const selectedModel = model?.trim() || provider?.model.trim();
+  return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && selectedModel);
+}
+
+function isVerifiedTextProvider(provider: ProviderConfig | undefined, model?: string) {
+  return Boolean(
+    provider &&
+      provider.status === 'success' &&
+      hasTextProviderConfig(provider, model) &&
+      (!model || textProviderSupportsModel(provider, model)),
+  );
+}
+
+function canAttemptTextProvider(provider: ProviderConfig | undefined, model?: string) {
+  return Boolean(
+    provider &&
+      provider.status !== 'error' &&
+      hasTextProviderConfig(provider, model) &&
+      (!model || textProviderSupportsModel(provider, model)),
+  );
+}
+
+function planningModelForProvider(provider: ProviderConfig | undefined, preferredModel?: string) {
+  if (!provider) {
+    return preferredModel?.trim() || defaultTextModel;
+  }
+  if (preferredModel?.trim() && textProviderSupportsModel(provider, preferredModel)) {
+    return preferredModel.trim();
+  }
+  if (textProviderSupportsModel(provider, defaultTextModel)) {
+    return defaultTextModel;
+  }
+  return provider.model.trim() || preferredModel?.trim() || defaultTextModel;
+}
+
+function resolveMetaInstructionPlanningConfig(
+  node: CanvasNodeData,
+  textProviders: ProviderConfig[],
+  activeProviderId: string,
+) {
+  const config = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
+    ? node.generationConfig
+    : undefined;
+  const currentProvider = textProviders.find((provider) => provider.id === config?.providerId);
+  const currentModel = config?.model?.trim() || currentProvider?.model || defaultTextModel;
+  const activeProvider = textProviders.find((provider) => provider.id === activeProviderId);
+  const openAIProvider = textProviders.find((provider) => provider.id === 'openai-main');
+  const gpt55Providers = textProviders.filter((provider) => textProviderSupportsModel(provider, defaultTextModel));
+
+  const selectedProvider =
+    (isVerifiedTextProvider(currentProvider, currentModel) ? currentProvider : undefined) ??
+    gpt55Providers.find((provider) => isVerifiedTextProvider(provider, defaultTextModel)) ??
+    (isVerifiedTextProvider(activeProvider) ? activeProvider : undefined) ??
+    gpt55Providers.find((provider) => canAttemptTextProvider(provider, defaultTextModel)) ??
+    (canAttemptTextProvider(activeProvider) ? activeProvider : undefined) ??
+    textProviders.find((provider) => isVerifiedTextProvider(provider)) ??
+    textProviders.find((provider) => canAttemptTextProvider(provider)) ??
+    openAIProvider ??
+    textProviders[0];
+
+  const selectedModel = selectedProvider === currentProvider
+    ? planningModelForProvider(selectedProvider, currentModel)
+    : planningModelForProvider(selectedProvider, textProviderSupportsModel(selectedProvider, defaultTextModel) ? defaultTextModel : undefined);
+
+  return {
+    providerId: selectedProvider?.id ?? 'openai-main',
+    model: selectedModel,
   };
 }
 
@@ -428,6 +526,50 @@ function isInteractiveTarget(target: EventTarget) {
   return Boolean(
     (target as HTMLElement).closest('button, input, select, textarea, a, .canvas-float, .canvas-menu, .connection-handle'),
   );
+}
+
+function isCanvasDoubleClickBlockedTarget(target: EventTarget) {
+  return Boolean(
+    (target as HTMLElement).closest([
+      '.node-position',
+      '[data-edge-id]',
+      '.free-image',
+      '.node-preview-stage',
+      '.meta-branch-tile',
+      '.meta-instruction-branch-row',
+      '.image-preview-modal',
+      '.canvas-float',
+      '.canvas-menu',
+      '.connection-handle',
+      'button',
+      'input',
+      'select',
+      'textarea',
+      'a',
+    ].join(', ')),
+  );
+}
+
+function isPointInsideCanvasNode(root: HTMLElement | null, x: number, y: number) {
+  if (!root) {
+    return false;
+  }
+
+  const nodeElements = root.querySelectorAll<HTMLElement>('.node-position');
+  for (const element of nodeElements) {
+    const rect = element.getBoundingClientRect();
+    if (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      x >= rect.left &&
+      x <= rect.right &&
+      y >= rect.top &&
+      y <= rect.bottom
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function referenceSlotTargetFromElement(element: Element | null) {
@@ -749,6 +891,123 @@ function assetIdsForNode(node?: CanvasNodeData) {
 
 function previewAssetIdsForNode(node?: CanvasNodeData) {
   return previewAssetIdsForGeneratorSource(node);
+}
+
+function textForAssistantNode(node?: CanvasNodeData) {
+  return node?.textOutput?.trim() || node?.prompt?.trim() || '';
+}
+
+function collectAssistantUpstreamContext(
+  selectedNodes: CanvasNodeData[],
+  allNodes: CanvasNodeData[],
+  edges: CanvasEdgeData[],
+) {
+  const nodeById = new Map(allNodes.map((node) => [node.id, node]));
+  const incomingByNodeId = new Map<string, CanvasEdgeData[]>();
+  edges.forEach((edge) => {
+    const incoming = incomingByNodeId.get(edge.toNodeId) ?? [];
+    incoming.push(edge);
+    incomingByNodeId.set(edge.toNodeId, incoming);
+  });
+
+  const assetIds: string[] = [];
+  const textSources: Array<{ nodeId: string; title: string; content: string }> = [];
+  const seenAssetIds = new Set<string>();
+  const seenTextNodeIds = new Set<string>();
+  const visitedNodeIds = new Set<string>();
+
+  function addAssetIds(ids: Array<string | undefined>) {
+    ids.filter(Boolean).forEach((assetId) => {
+      if (!assetId || seenAssetIds.has(assetId)) {
+        return;
+      }
+      seenAssetIds.add(assetId);
+      assetIds.push(assetId);
+    });
+  }
+
+  function addTextSource(node: CanvasNodeData) {
+    const content = textForAssistantNode(node);
+    if (!content || seenTextNodeIds.has(node.id) || node.type === 'image' || node.type === 'result') {
+      return;
+    }
+    seenTextNodeIds.add(node.id);
+    textSources.push({
+      nodeId: node.id,
+      title: node.title.trim() || '上游文本',
+      content,
+    });
+  }
+
+  function visitUpstream(nodeId: string) {
+    if (visitedNodeIds.has(nodeId)) {
+      return;
+    }
+    visitedNodeIds.add(nodeId);
+
+    (incomingByNodeId.get(nodeId) ?? []).forEach((edge) => {
+      const source = nodeById.get(edge.fromNodeId);
+      if (!source) {
+        return;
+      }
+      addTextSource(source);
+      addAssetIds(assetIdsForNode(source));
+      visitUpstream(source.id);
+    });
+  }
+
+  selectedNodes.forEach((node) => visitUpstream(node.id));
+
+  return { assetIds, textSources };
+}
+
+const ASSISTANT_SELECTED_NODE_TEXT_LIMIT = 12000;
+const ASSISTANT_SELECTED_NODE_OUTPUT_LIMIT = 6000;
+const ASSISTANT_UPSTREAM_TEXT_LIMIT = 2200;
+const ASSISTANT_CONTEXT_TOTAL_LIMIT = 36000;
+
+function truncateAssistantContextText(value: string, limit: number) {
+  const clean = value.trim();
+  if (clean.length <= limit) {
+    return clean;
+  }
+  return `${clean.slice(0, limit)}\n\n[内容较长，已截取前 ${limit} 字。]`;
+}
+
+function assistantContextTextForNodes(
+  selectedNodes: CanvasNodeData[],
+  allNodes: CanvasNodeData[],
+  edges: CanvasEdgeData[],
+) {
+  if (!selectedNodes.length) {
+    return '';
+  }
+
+  const upstream = collectAssistantUpstreamContext(selectedNodes, allNodes, edges);
+  const nodeBlocks = selectedNodes.slice(0, 4).map((node, index) => {
+    const config = node.generationConfig;
+    const lines = [
+      `${index + 1}. ${node.title} (${node.type})`,
+      config ? `节点配置：模式=${config.mode}，文本/模型=${config.model || '未设置'}，分支/生成数量=${config.count || 1}，图片比例=${config.aspectRatio}，图片尺寸=${config.imageSize}` : '',
+      node.prompt?.trim() ? `节点内置或当前 Prompt：\n${truncateAssistantContextText(node.prompt, ASSISTANT_SELECTED_NODE_TEXT_LIMIT)}` : '',
+      node.textOutput?.trim() ? `节点已有输出：\n${truncateAssistantContextText(node.textOutput, ASSISTANT_SELECTED_NODE_OUTPUT_LIMIT)}` : '',
+    ].filter(Boolean);
+    return lines.join('\n');
+  });
+
+  const upstreamTextBlocks = upstream.textSources.slice(0, 8).map((source, index) => (
+    `${index + 1}. ${source.title} (${source.nodeId})\n${truncateAssistantContextText(source.content, ASSISTANT_UPSTREAM_TEXT_LIMIT)}`
+  ));
+
+  return truncateAssistantContextText([
+    '请把以下内容作为本次 AI 助手任务的主要上下文。若选中节点包含内置 Prompt 或模板，优先按该模板执行。',
+    '',
+    '当前选中节点完整信息：',
+    ...nodeBlocks,
+    upstreamTextBlocks.length ? '\n上游文本输入：' : '',
+    ...upstreamTextBlocks,
+    upstream.assetIds.length ? `\n上游图片输入：已作为多模态图片附件传入 ${upstream.assetIds.length} 张。请先识别图片中的产品/主体/包装文字/外观信息，再结合节点内置 Prompt 输出。` : '',
+  ].filter(Boolean).join('\n\n'), ASSISTANT_CONTEXT_TOTAL_LIMIT);
 }
 
 function sizeForDisplayAspectRatio(ratio?: string) {
@@ -1234,7 +1493,7 @@ const connectionActionItems: Array<{
   subtitle: string;
   icon: ReactNode;
 }> = [
-  { type: 'text', title: '大模型语言', subtitle: 'Gemini、GPT、DeepSeek 文本推理', icon: <Type size={19} /> },
+  { type: 'text', title: '大模型语言', subtitle: 'Gemini、GPT5.5、DeepSeek 文本推理', icon: <Type size={19} /> },
   { type: 'image', title: '图片', subtitle: '生成图像或参考图延展', icon: <ImageIcon size={19} /> },
   { type: 'video', title: '视频', subtitle: '视频提示词与占位节点', icon: <FileVideo size={19} /> },
   { type: 'audio', title: '音频', subtitle: '音频生成占位节点', icon: <FileAudio size={19} /> },
@@ -1381,6 +1640,7 @@ export function WorkflowCanvas() {
   const [knowledgeVectorStatus, setKnowledgeVectorStatus] = useState<KnowledgeVectorIndexStatus>();
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
+  const [assistantNodeContextImages, setAssistantNodeContextImages] = useState<AssistantImageAttachment[]>([]);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
   const [cleanupRunning, setCleanupRunning] = useState(false);
@@ -1409,6 +1669,8 @@ export function WorkflowCanvas() {
   const commitViewport = useWorkflowStore((state) => state.commitViewport);
   const resetViewport = useWorkflowStore((state) => state.resetViewport);
   const pushToast = useToastStore((state) => state.pushToast);
+  const generatedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.panelOpen);
+  const setGeneratedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.setPanelOpen);
   const canvasCommands = useCanvasCommands();
   const addCanvasNode = canvasCommands.addNode;
   const updateCanvasNode = canvasCommands.patchNode;
@@ -1565,6 +1827,13 @@ export function WorkflowCanvas() {
     [deferredSelectedNodeIds, nodeById],
   );
   const deferredSelectedNode = deferredSelectedNodes[0];
+  const assistantNodeContext = useMemo(() => {
+    const upstream = collectAssistantUpstreamContext(deferredSelectedNodes, nodes, canvasEdges);
+    return {
+      text: assistantContextTextForNodes(deferredSelectedNodes, nodes, canvasEdges),
+      assetIds: upstream.assetIds,
+    };
+  }, [canvasEdges, deferredSelectedNodes, nodes]);
   const deferredSelectedNodeSummaries = useStableSelectedNodeSummaries(deferredSelectedNodes);
   const deferredInspectorNode = useStableInspectorNode(deferredSelectedNode);
   const deferredSelectedImageGeneratorCount = useMemo(
@@ -1589,6 +1858,51 @@ export function WorkflowCanvas() {
     () => textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0],
     [activeTextProviderId, textProviders],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    const assetIds = assistantNodeContext.assetIds.slice(0, 8);
+    if (!assetIds.length) {
+      setAssistantNodeContextImages([]);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void Promise.all(assetIds.map((assetId) => getImageAsset(assetId)))
+      .then((assets) => {
+        if (cancelled) {
+          return;
+        }
+        setAssistantNodeContextImages(
+          assets.flatMap((asset): AssistantImageAttachment[] => {
+            if (!asset) {
+              return [];
+            }
+            const previewDataUrl = asset.previewDataUrl ?? asset.thumbnailDataUrl;
+            return [{
+              id: asset.id,
+              assetId: asset.id,
+              name: asset.name,
+              mimeType: asset.mimeType,
+              dataUrl: asset.dataUrl,
+              previewDataUrl,
+              previewMimeType: previewDataUrl ? (asset.thumbnailMimeType ?? 'image/webp') : undefined,
+            }];
+          }),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAssistantNodeContextImages([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assistantNodeContext.assetIds]);
+
   function setKnowledgePanelOpen(next: SetStateAction<boolean>) {
     setKnowledgePanelOpenState((current) => {
       const resolved = typeof next === 'function'
@@ -2453,6 +2767,36 @@ export function WorkflowCanvas() {
     pushToast({ tone: 'success', title: 'AI 助手图片已加入画布' });
   }
 
+  async function createNodeFromGeneratedHistoryItem(item: GeneratedHistoryItem) {
+    if (item.type !== 'image') {
+      pushToast({ tone: 'error', title: '该类型暂不支持加入画布' });
+      return;
+    }
+    const asset: ImageAssetRecord = {
+      id: createAssetId('history-image'),
+      name: `${item.title || '历史图片'}.png`,
+      mimeType: item.mimeType,
+      dataUrl: item.dataUrl,
+      createdAt: new Date().toISOString(),
+      width: item.width,
+      height: item.height,
+      thumbnailDataUrl: item.thumbnailDataUrl,
+      thumbnailWidth: item.thumbnailWidth,
+      thumbnailHeight: item.thumbnailHeight,
+      previewDataUrl: item.thumbnailDataUrl,
+      previewWidth: item.thumbnailWidth,
+      previewHeight: item.thumbnailHeight,
+    };
+    await createImageNodeFromAsset({
+      asset,
+      position: toWorld(Math.round(window.innerWidth / 2 - 160), Math.round(window.innerHeight / 2 - 120)),
+      deps: { addNode: addCanvasNode, saveImageAsset },
+      titleFallback: item.title || '历史图片',
+      prompt: item.prompt ? `来自历史记录\n\n${item.prompt}` : '来自历史记录',
+    });
+    pushToast({ tone: 'success', title: '历史图片已加入画布' });
+  }
+
   function appendPromptToSelectedNodes(instruction: string) {
     const updatedCount = appendPromptToNodes({
       nodes,
@@ -2473,35 +2817,83 @@ export function WorkflowCanvas() {
     return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
   }
 
-  function writeToSelectedMetaInstructionNode(instruction: string, options?: { run?: boolean }) {
+  function metaInstructionImageStateForNode(
+    node: CanvasNodeData,
+    branchCount: number | undefined,
+    imageProviderId: string | undefined,
+    imageModel: string | undefined,
+  ): CanvasMetaInstructionState | undefined {
+    if (!imageProviderId) {
+      return undefined;
+    }
+
+    const provider = imageProviders.find((item) => item.id === imageProviderId);
+    if (!provider) {
+      return undefined;
+    }
+
+    return {
+      status: 'idle',
+      branchCount: branchCount ?? node.generationConfig?.count ?? 5,
+      concurrency: 1,
+      settings: {
+        imageProviderId: provider.id,
+        imageProviderLabel: provider.label,
+        model: imageModel || provider.model,
+        aspectRatio: node.generationConfig?.aspectRatio ?? (node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9'),
+        imageSize: node.generationConfig?.imageSize ?? '2K',
+      },
+      branches: [],
+    };
+  }
+
+  function writeToSelectedMetaInstructionNode(
+    instruction: string,
+    options?: { run?: boolean; imageProviderId?: string; imageModel?: string },
+  ) {
     const cleanInstruction = instruction.trim();
     if (!cleanInstruction) {
-      return { ok: false, message: '没有可写入通用元指令节点的内容。' };
+      return { ok: false, message: '没有可写入元指令类节点的内容。' };
     }
 
     const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
-    const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && node.type === 'meta-instruction');
+    const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isMetaInstructionNodeType(node.type));
     if (!targetNodes.length) {
-      pushToast({ tone: 'error', title: '未选择通用元指令节点', detail: '请先在画布中选择一个通用元指令节点。' });
-      return { ok: false, message: '请先在画布中选择一个通用元指令节点。' };
+      pushToast({ tone: 'error', title: '未选择元指令类节点', detail: '请先在画布中选择一个通用元指令节点或电商海报通用节点。' });
+      return { ok: false, message: '请先在画布中选择一个通用元指令节点或电商海报通用节点。' };
     }
+    const targetLabel = targetNodes.length === 1
+      ? metaInstructionNodeLabel(targetNodes[0].type)
+      : '元指令类节点';
 
     const branchCount = metaInstructionBranchCountFromText(cleanInstruction);
     targetNodes.forEach((node) => {
+      const selectedImageState = metaInstructionImageStateForNode(
+        node,
+        branchCount,
+        options?.imageProviderId,
+        options?.imageModel,
+      );
+      const planningConfig = resolveMetaInstructionPlanningConfig(node, textProviders, activeTextProviderId);
+      const baseGenerationConfig = node.generationConfig ?? createTextGenerationConfig(
+        planningConfig.providerId,
+        planningConfig.model,
+      );
       updateCanvasNode(node.id, {
         prompt: cleanInstruction,
         textOutput: undefined,
         outputAssetIds: [],
         generationHistory: [],
-        metaInstructionState: undefined,
+        metaInstructionState: selectedImageState,
         status: 'idle',
         error: undefined,
-        generationConfig: node.generationConfig
-          ? {
-            ...node.generationConfig,
-            ...(branchCount ? { count: branchCount } : {}),
-          }
-          : node.generationConfig,
+        generationConfig: {
+          ...baseGenerationConfig,
+          mode: 'text',
+          providerId: planningConfig.providerId,
+          model: planningConfig.model,
+          ...(branchCount ? { count: branchCount } : {}),
+        },
       });
     });
 
@@ -2509,17 +2901,17 @@ export function WorkflowCanvas() {
       targetNodes.forEach((node) => {
         void runCanvasNode(node.id);
       });
-      pushToast({ tone: 'success', title: '已写入并开始生成', detail: `${targetNodes.length} 个通用元指令节点已启动。` });
+      pushToast({ tone: 'success', title: '已写入并开始生成', detail: `${targetNodes.length} 个${targetLabel}已启动。` });
       return {
         ok: true,
-        message: `已写入 ${targetNodes.length} 个通用元指令节点，并开始规划生成。`,
+        message: `已写入 ${targetNodes.length} 个${targetLabel}，并开始规划生成。`,
       };
     }
 
-    pushToast({ tone: 'success', title: '已写入通用元指令节点', detail: `${targetNodes.length} 个节点已更新。` });
+    pushToast({ tone: 'success', title: `已写入${targetLabel}`, detail: `${targetNodes.length} 个节点已更新。` });
     return {
       ok: true,
-      message: `已写入 ${targetNodes.length} 个通用元指令节点。你可以检查内容后点击节点生成。`,
+      message: `已写入 ${targetNodes.length} 个${targetLabel}。你可以检查内容后点击节点生成。`,
     };
   }
 
@@ -3135,6 +3527,9 @@ export function WorkflowCanvas() {
     }
     event.preventDefault();
     focusCanvas();
+    if (generatedHistoryPanelOpen) {
+      setGeneratedHistoryPanelOpen(false);
+    }
     setMenu(null);
     setConnectionActionMenu(null);
 
@@ -3409,14 +3804,18 @@ export function WorkflowCanvas() {
   }
 
   function openMenuOnCanvasDoubleClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.button !== 0 || isInteractiveTarget(event.target)) {
+    if (event.button !== 0 || isInteractiveTarget(event.target) || isCanvasDoubleClickBlockedTarget(event.target)) {
       return;
     }
 
-    const target = event.target as HTMLElement;
-    if (target.closest('.node-position') || target.closest('[data-edge-id]')) {
-      return;
-    }
+  const target = event.target as HTMLElement;
+  if (
+    target.closest('.node-position') ||
+    target.closest('[data-edge-id]') ||
+    isPointInsideCanvasNode(canvasRef.current, event.clientX, event.clientY)
+  ) {
+    return;
+  }
 
     event.preventDefault();
     event.stopPropagation();
@@ -3602,6 +4001,7 @@ export function WorkflowCanvas() {
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
   const stableAddPromptOptimizerNode = useStableEvent(() => addNode('prompt-optimizer', toWorld(window.innerWidth / 2 - 360, 180)));
   const stableAddMetaInstructionNode = useStableEvent(() => addNode('meta-instruction', toWorld(window.innerWidth / 2 - 360, 180)));
+  const stableAddEcommercePosterNode = useStableEvent(() => addNode(ECOMMERCE_POSTER_NODE_TYPE, toWorld(window.innerWidth / 2 - 360, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
     void runSelectedNode();
   });
@@ -3627,6 +4027,7 @@ export function WorkflowCanvas() {
       screenPoint ? toWorld(screenPoint.x, screenPoint.y) : undefined,
     )
   ));
+  const stableCreateNodeFromGeneratedHistory = useStableEvent(createNodeFromGeneratedHistoryItem);
   const stableAppendPromptToSelectedNodes = useStableEvent(appendPromptToSelectedNodes);
   const stableWriteMetaInstructionNode = useStableEvent(writeToSelectedMetaInstructionNode);
   const stableZoomOut = useStableEvent(() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR));
@@ -3739,6 +4140,7 @@ export function WorkflowCanvas() {
           onAddPrompt={stableAddPromptNode}
           onAddPromptOptimizer={stableAddPromptOptimizerNode}
           onAddMetaInstruction={stableAddMetaInstructionNode}
+          onAddEcommercePoster={stableAddEcommercePosterNode}
           onRun={stableRunSelectedNode}
           onStop={stableStopRunningNodes}
           onImport={stableOpenCanvasImport}
@@ -3750,6 +4152,8 @@ export function WorkflowCanvas() {
           onToggleTheme={stableToggleThemeMode}
           onToggleLogs={stableToggleLogs}
         />
+
+        <GeneratedHistoryPanel onCreateImageNode={stableCreateNodeFromGeneratedHistory} />
 
         {announcementOpen ? (
           <Suspense fallback={null}>
@@ -3832,6 +4236,9 @@ export function WorkflowCanvas() {
           selectedNodes={aiAssistantCollapsed ? EMPTY_CANVAS_NODES : deferredSelectedNodes}
           selectedCount={deferredSelectedNodeIds.length}
           activeTextProvider={activeTextProvider}
+          imageProviders={imageProviders}
+          selectedNodeContextText={assistantNodeContext.text}
+          selectedNodeContextImages={assistantNodeContextImages}
           onCreateImageNodeFromAsset={stableCreateAssistantImageNode}
           onAppendPromptToSelectedNodes={stableAppendPromptToSelectedNodes}
           onWriteMetaInstructionNode={stableWriteMetaInstructionNode}
@@ -3884,6 +4291,9 @@ export function WorkflowCanvas() {
             </MenuItem>
             <MenuItem icon={<WandSparkles size={16} />} onClick={() => addNode('meta-instruction')}>
               添加通用元指令节点
+            </MenuItem>
+            <MenuItem icon={<ShoppingBag size={16} />} onClick={() => addNode(ECOMMERCE_POSTER_NODE_TYPE)}>
+              添加电商海报通用节点
             </MenuItem>
             <MenuItem icon={<ImageIcon size={16} />} onClick={() => addImagePreviewNode()}>
               添加图片预览节点

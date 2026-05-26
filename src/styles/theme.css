@@ -435,14 +435,15 @@
 .ai-assistant-composer-box {
   position: relative;
   width: 100%;
-  min-height: 98px;
-  max-height: 184px;
+  min-height: 112px;
+  max-height: 228px;
   display: flex;
   align-content: flex-start;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
   gap: 7px;
-  overflow: visible;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 12px;
   border: 1px solid rgba(171, 207, 181, 0.18);
   border-radius: 16px;
@@ -452,7 +453,7 @@
 }
 
 .ai-assistant-composer-box.is-plain-input {
-  align-content: center;
+  align-content: flex-start;
 }
 
 .ai-assistant-composer-box:focus-within,
@@ -464,17 +465,23 @@
 .ai-assistant-composer-box .ai-assistant-composer-input {
   flex: 1 1 170px;
   min-width: 120px;
-  height: 30px;
-  min-height: 30px;
+  height: auto;
+  min-height: 78px;
+  max-height: 186px;
   padding: 0;
   border: 0 !important;
   border-radius: 0;
   outline: 0;
+  overflow-y: auto;
+  resize: none;
   box-shadow: none !important;
   color: inherit;
   background: transparent !important;
   font: inherit;
-  line-height: 30px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   appearance: none;
   -webkit-appearance: none;
 }
@@ -1789,6 +1796,101 @@ button:disabled {
 .selected-node-run span {
   color: currentColor;
   font-size: 12px;
+}
+
+.ai-assistant-model-choice {
+  display: grid;
+  gap: 10px;
+  margin: 10px 12px 0;
+  padding: 12px;
+  border: 1px solid rgba(146, 238, 172, 0.26);
+  border-radius: 16px;
+  background: rgba(11, 24, 17, 0.86);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.3);
+}
+
+.ai-assistant-model-choice__header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(228, 244, 232, 0.7);
+}
+
+.ai-assistant-model-choice__header svg {
+  flex: 0 0 auto;
+  color: rgba(141, 229, 166, 0.95);
+}
+
+.ai-assistant-model-choice__header div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ai-assistant-model-choice__header strong {
+  color: rgba(248, 255, 250, 0.94);
+  font-size: 13px;
+}
+
+.ai-assistant-model-choice__header span {
+  color: rgba(220, 235, 224, 0.58);
+  font-size: 12px;
+}
+
+.ai-assistant-model-choice__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ai-assistant-model-choice__options button,
+.ai-assistant-model-choice__cancel {
+  min-width: 0;
+  border: 1px solid rgba(188, 222, 197, 0.2);
+  border-radius: 12px;
+  color: rgba(238, 248, 241, 0.88);
+  background: rgba(255, 255, 255, 0.06);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ai-assistant-model-choice__options button {
+  display: grid;
+  gap: 4px;
+  min-height: 64px;
+  padding: 10px;
+  text-align: left;
+}
+
+.ai-assistant-model-choice__options button:hover {
+  border-color: rgba(146, 238, 172, 0.45);
+  background: rgba(133, 236, 161, 0.14);
+}
+
+.ai-assistant-model-choice__options button strong {
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.ai-assistant-model-choice__options button span {
+  overflow: hidden;
+  color: rgba(220, 235, 224, 0.62);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+
+.ai-assistant-model-choice__options button:disabled,
+.ai-assistant-model-choice__cancel:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ai-assistant-model-choice__cancel {
+  justify-self: end;
+  min-height: 30px;
+  padding: 0 12px;
+  color: rgba(220, 235, 224, 0.68);
 }
 
 .selected-node-align-tools {
@@ -6592,6 +6694,7 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
 .free-node--text,
 .free-node--prompt,
 .free-node--meta-instruction,
+.free-node--ecommerce-poster,
 .free-node--video,
 .free-node--audio,
 .free-node--agent,
@@ -10579,6 +10682,54 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
 .workflow-canvas .api-node .node-chat-input {
   border-color: rgba(210, 255, 230, 0.13);
   background: rgba(2, 7, 5, 0.46);
+}
+
+.workflow-canvas .api-node .api-form-grid .base-url-input-shell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid rgba(210, 255, 230, 0.13);
+  border-radius: 8px;
+  background: rgba(2, 7, 5, 0.46);
+}
+
+.workflow-canvas .api-node .api-form-grid .base-url-input-shell input {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 0 10px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.workflow-canvas .api-node .api-form-grid .base-url-site-name {
+  flex: 0 1 auto;
+  max-width: 42%;
+  padding: 0 10px 0 6px;
+  overflow: hidden;
+  color: rgba(178, 242, 197, 0.76);
+  font-size: 12px;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-url-input-shell {
+  border-color: rgba(39, 72, 53, 0.16);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-url-input-shell input {
+  background: transparent;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-url-site-name {
+  color: rgba(19, 120, 74, 0.76);
 }
 
 .workflow-canvas .api-node .profile-strip {

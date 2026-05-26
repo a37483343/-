@@ -28,14 +28,12 @@ import {
   AI_ASSISTANT_IMAGE_DRAG_TYPE,
   assistantChatStorageKey,
   attachmentLabel,
-  attachmentSummary,
   composerText,
   createAssistantId,
   extractMetaInstructionInput,
   instructionForLighting,
   mentionMarkerIndex,
   mentionSnapshots,
-  nodeSummary,
   providerWarning,
   serializeMessages,
 } from '../assistant/assistantComposerModel';
@@ -44,12 +42,19 @@ import type {
   AssistantComposerPart,
   AssistantImageAttachment,
   AssistantImageDragPayload,
+  AssistantImageMention,
   AssistantMessage,
 } from '../assistant/assistantTypes';
 import { callLLM } from '../services/llm';
-import type { ProviderConfig } from '../services/llm';
-import type { CanvasNodeData } from '../types';
-import { createAssetId, fileToDataUrl, type ImageAssetRecord } from '../utils/assetRepository';
+import type { LLMImageAttachment, ProviderConfig } from '../services/llm';
+import { isMetaInstructionNodeType } from '../canvas/metaInstructionKinds';
+import type { CanvasNodeData, ImageProviderConfig } from '../types';
+import {
+  createAssetId,
+  createImageThumbnailFromBlob,
+  fileToDataUrl,
+  type ImageAssetRecord,
+} from '../utils/assetRepository';
 import { readStorage, removeStorage, writeStorage } from '../utils/storage';
 import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
@@ -65,14 +70,48 @@ interface AIAssistantSidebarProps {
   selectedNodes: CanvasNodeData[];
   selectedCount?: number;
   activeTextProvider?: ProviderConfig;
+  imageProviders: ImageProviderConfig[];
+  selectedNodeContextText?: string;
+  selectedNodeContextImages?: AssistantImageAttachment[];
   onCreateImageNodeFromAsset: (asset: ImageAssetRecord, screenPoint?: { x: number; y: number }) => void | Promise<void>;
   onAppendPromptToSelectedNodes: (instruction: string) => void;
-  onWriteMetaInstructionNode: (instruction: string, options?: { run?: boolean }) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
+  onWriteMetaInstructionNode: (instruction: string, options?: { run?: boolean; imageProviderId?: string; imageModel?: string }) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
 function stopCanvasEvent(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
+}
+
+interface ImageModelChoice {
+  id: 'nanobanana2' | 'nano-banana-pro' | 'gpt-image-2';
+  title: string;
+  detail: string;
+  provider?: ImageProviderConfig;
+  model?: string;
+  disabled?: boolean;
+}
+
+const ASSISTANT_LLM_IMAGE_MAX_EDGE = 1280;
+const ASSISTANT_HEAVY_ACTION_TIMEOUT_MS = 150000;
+const ASSISTANT_HEAVY_IMAGE_ACTION_TIMEOUT_MS = 180000;
+const ASSISTANT_IMAGE_CHAT_TIMEOUT_MS = 120000;
+
+function assistantActionTimeoutMs(action: AssistantAction, imageCount: number) {
+  if (action === 'finalize-requirement' || action === 'co-create-brief') {
+    return imageCount ? ASSISTANT_HEAVY_IMAGE_ACTION_TIMEOUT_MS : ASSISTANT_HEAVY_ACTION_TIMEOUT_MS;
+  }
+  if (imageCount) {
+    return ASSISTANT_IMAGE_CHAT_TIMEOUT_MS;
+  }
+  return 60000;
+}
+
+function normalizeAssistantError(error?: string) {
+  if (error?.includes('Request timed out. The API did not return a chat response in time.')) {
+    return '请求超时：本次上下文或图片较多，模型没有在限定时间内返回。已减少图片传输体积并延长重任务等待时间，请重新点击一次。';
+  }
+  return error || 'AI 请求失败。';
 }
 
 export const AIAssistantSidebar = memo(function AIAssistantSidebar({
@@ -128,12 +167,15 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   projectId,
   selectedNodes,
   activeTextProvider,
+  imageProviders,
+  selectedNodeContextText,
+  selectedNodeContextImages = [],
   onCreateImageNodeFromAsset,
   onAppendPromptToSelectedNodes,
   onWriteMetaInstructionNode,
 }: Omit<AIAssistantSidebarProps, 'onCollapsedChange' | 'selectedCount'>) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const draftInputRef = useRef<HTMLInputElement | null>(null);
+  const draftInputRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [composerParts, setComposerParts] = useState<AssistantComposerPart[]>([]);
   const [draftText, setDraftText] = useState('');
@@ -146,6 +188,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     x: number;
     y: number;
   } | null>(null);
+  const [pendingImageRun, setPendingImageRun] = useState<{ content: string } | null>(null);
 
   const warning = providerWarning(activeTextProvider);
   const currentComposerText = useMemo(() => composerText(composerParts, draftText), [composerParts, draftText]);
@@ -154,7 +197,48 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const canRunTextAction = Boolean(currentComposerText.trim() && !loadingAction);
   const canCoCreateBrief = Boolean(selectedNodes.length && !loadingAction);
   const canFinalizeRequirement = Boolean((messages.length || currentComposerText.trim() || attachments.length || selectedNodes.length) && !loadingAction);
-  const selectedMetaInstructionCount = selectedNodes.filter((node) => node.type === 'meta-instruction').length;
+  const selectedMetaInstructionCount = selectedNodes.filter((node) => isMetaInstructionNodeType(node.type)).length;
+  const imageModelChoices = useMemo<ImageModelChoice[]>(() => {
+    const geminiProvider = imageProviders.find((provider) => provider.type === 'gemini');
+    const openAiProvider = imageProviders.find((provider) => (
+      provider.type === 'openai' &&
+      [provider.model, ...(provider.modelList ?? [])].includes('gpt-image-2')
+    )) ?? imageProviders.find((provider) => provider.id === 'openai-image') ??
+      imageProviders.find((provider) => provider.type === 'openai');
+
+    return [
+      {
+        id: 'nanobanana2',
+        title: 'Nano Banana 2',
+        detail: geminiProvider
+          ? `${geminiProvider.label} / nanobanana2`
+          : '未找到 Gemini 图片 Provider',
+        provider: geminiProvider,
+        model: 'nanobanana2',
+        disabled: !geminiProvider,
+      },
+      {
+        id: 'nano-banana-pro',
+        title: 'Nano Banana Pro',
+        detail: geminiProvider
+          ? `${geminiProvider.label} / nano-banana-pro`
+          : '未找到 Gemini 图片 Provider',
+        provider: geminiProvider,
+        model: 'nano-banana-pro',
+        disabled: !geminiProvider,
+      },
+      {
+        id: 'gpt-image-2',
+        title: 'GPT Image 2',
+        detail: openAiProvider
+          ? `${openAiProvider.label} / gpt-image-2`
+          : '未找到 OpenAI 图片 Provider',
+        provider: openAiProvider,
+        model: 'gpt-image-2',
+        disabled: !openAiProvider,
+      },
+    ];
+  }, [imageProviders]);
   const mentionQuery = useMemo(() => {
     const atIndex = mentionMarkerIndex(draftText);
     return atIndex >= 0 ? draftText.slice(atIndex + 1).trim().toLowerCase() : '';
@@ -212,12 +296,20 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
   async function addFiles(files: FileList | File[]) {
     const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
-    const next = await Promise.all(imageFiles.map(async (file) => ({
-      id: createAssetId('assistant-image'),
-      name: file.name || 'assistant-image.png',
-      mimeType: file.type || 'image/png',
-      dataUrl: await fileToDataUrl(file),
-    })));
+    const next = await Promise.all(imageFiles.map(async (file) => {
+      const [dataUrl, preview] = await Promise.all([
+        fileToDataUrl(file),
+        createImageThumbnailFromBlob(file, ASSISTANT_LLM_IMAGE_MAX_EDGE).catch(() => undefined),
+      ]);
+      return {
+        id: createAssetId('assistant-image'),
+        name: file.name || 'assistant-image.png',
+        mimeType: file.type || 'image/png',
+        dataUrl,
+        previewDataUrl: preview?.dataUrl,
+        previewMimeType: preview?.mimeType,
+      };
+    }));
     setAttachments((items) => [...items, ...next].slice(-16));
   }
 
@@ -263,7 +355,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     setMentionPickerOpen(mentionMarkerIndex(value) >= 0);
   }
 
-  function handleDraftKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function handleDraftKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
       void sendChat();
@@ -283,7 +375,54 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     }
   }
 
-  async function callAssistant(action: AssistantAction, system: string, userContent: string, options?: { updateInput?: boolean }) {
+  function assistantLlmImages({
+    attachments: sourceAttachments,
+    mentions,
+    includeNodeContext = true,
+  }: {
+    attachments: AssistantImageAttachment[];
+    mentions: AssistantImageMention[];
+    includeNodeContext?: boolean;
+  }): LLMImageAttachment[] {
+    const images: LLMImageAttachment[] = [];
+    const seen = new Set<string>();
+
+    function addImage(image: {
+      name?: string;
+      mimeType: string;
+      dataUrl: string;
+      assetId?: string;
+      previewDataUrl?: string;
+      previewMimeType?: string;
+    }) {
+      const dataUrl = image.previewDataUrl || image.dataUrl;
+      const key = image.assetId || dataUrl;
+      if (!dataUrl || seen.has(key)) {
+        return;
+      }
+      seen.add(key);
+      images.push({
+        name: image.name,
+        mimeType: image.previewDataUrl ? (image.previewMimeType || 'image/webp') : image.mimeType,
+        dataUrl,
+      });
+    }
+
+    mentions.forEach(addImage);
+    sourceAttachments.forEach(addImage);
+    if (includeNodeContext) {
+      selectedNodeContextImages.forEach(addImage);
+    }
+
+    return images.slice(0, 8);
+  }
+
+  async function callAssistant(
+    action: AssistantAction,
+    system: string,
+    userContent: string,
+    options?: { updateInput?: boolean; images?: LLMImageAttachment[] },
+  ) {
     if (loadingAction) {
       return undefined;
     }
@@ -295,6 +434,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     }
 
     setLoadingAction(action);
+    const requestImages = options?.images ?? [];
     const result = await callLLM({
       provider: activeTextProvider!.providerType,
       baseUrl: activeTextProvider!.baseUrl,
@@ -303,7 +443,11 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       messages: [
         { role: 'system', content: system },
         ...chatHistory,
-        { role: 'user', content: userContent },
+        {
+          role: 'user',
+          content: userContent,
+          ...(requestImages.length ? { images: requestImages } : {}),
+        },
       ],
       temperature: action === 'optimize-prompt'
         ? 0.25
@@ -315,14 +459,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       maxTokens: action === 'write-script'
         ? 1800
         : action === 'finalize-requirement' || action === 'co-create-brief'
-          ? 2400
+          ? 4096
           : 1000,
-      timeoutMs: 60000,
+      timeoutMs: assistantActionTimeoutMs(action, requestImages.length),
     });
     setLoadingAction(null);
 
     if (!result.ok) {
-      appendMessage({ role: 'assistant', content: result.error || 'AI 请求失败。', tone: 'error' });
+      appendMessage({ role: 'assistant', content: normalizeAssistantError(result.error), tone: 'error' });
       return undefined;
     }
 
@@ -350,7 +494,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     await callAssistant(
       'chat',
       assistantSystemPrompt,
-      buildAssistantUserContent({ content, attachments: currentAttachments, mentions, selectedNodes }),
+      buildAssistantUserContent({
+        content,
+        attachments: currentAttachments,
+        mentions,
+        selectedNodes,
+        selectedNodeContextText,
+      }),
+      { images: assistantLlmImages({ attachments: currentAttachments, mentions }) },
     );
   }
 
@@ -362,7 +513,9 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     const currentAttachments = attachments;
     const mentions = currentMentions;
     const content = currentComposerText.trim() ||
-      (mentions.length || currentAttachments.length
+      (selectedNodeContextText?.trim() || selectedNodeContextImages.length
+        ? '请基于当前选中节点的内置提示词、上游输入和图片，先判断信息是否足够；如果足够，直接整理可写入节点的最终需求。'
+        : mentions.length || currentAttachments.length
         ? '请根据我上传或 @ 的图片和当前画布上下文，先帮我澄清需求。'
         : '请基于当前选中节点，先帮我澄清需求。');
     appendMessage({ role: 'user', content: `需求共创：\n${content}`, attachments: currentAttachments, imageMentions: mentions });
@@ -372,7 +525,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     await callAssistant(
       'co-create-brief',
       coCreateMetaInstructionSystemPrompt,
-      buildAssistantUserContent({ content, attachments: currentAttachments, mentions, selectedNodes }),
+      buildAssistantUserContent({
+        content,
+        attachments: currentAttachments,
+        mentions,
+        selectedNodes,
+        selectedNodeContextText,
+      }),
+      { images: assistantLlmImages({ attachments: currentAttachments, mentions }) },
     );
   }
 
@@ -385,7 +545,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     const mentions = currentMentions;
     const latestInput = currentComposerText.trim();
     const content = [
-      '请基于我们到目前为止的完整对话，整理一份可以直接写入通用元指令节点的最终需求。',
+      '请基于我们到目前为止的完整对话，整理一份可以直接写入通用元指令节点或电商海报通用节点的最终需求。',
       latestInput ? `用户最新补充：\n${latestInput}` : '用户没有在输入区追加新内容，请以聊天记录中的最新共识为准。',
     ].join('\n\n');
 
@@ -402,7 +562,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     await callAssistant(
       'finalize-requirement',
       finalizeMetaInstructionSystemPrompt,
-      buildAssistantUserContent({ content, attachments: currentAttachments, mentions, selectedNodes }),
+      buildAssistantUserContent({
+        content,
+        attachments: currentAttachments,
+        mentions,
+        selectedNodes,
+        selectedNodeContextText,
+      }),
+      { images: assistantLlmImages({ attachments: currentAttachments, mentions }) },
     );
   }
 
@@ -412,17 +579,44 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       return;
     }
     if (!selectedMetaInstructionCount) {
-      appendMessage({ role: 'assistant', content: '请先在画布中选择一个通用元指令节点。', tone: 'error' });
+      appendMessage({ role: 'assistant', content: '请先在画布中选择一个通用元指令节点或电商海报通用节点。', tone: 'error' });
+      return;
+    }
+    if (run) {
+      setPendingImageRun({ content });
       return;
     }
 
-    const action: AssistantAction = run ? 'write-run-meta-instruction' : 'write-meta-instruction';
+    const action: AssistantAction = 'write-meta-instruction';
     setLoadingAction(action);
     try {
-      const result = await onWriteMetaInstructionNode(content, { run });
+      const result = await onWriteMetaInstructionNode(content, { run: false });
       appendMessage({
         role: 'assistant',
         content: result.message,
+        tone: result.ok ? 'success' : 'error',
+      });
+    } finally {
+      setLoadingAction(null);
+    }
+  }
+
+  async function confirmImageModelAndRun(choice: ImageModelChoice) {
+    if (!pendingImageRun || !choice.provider || !choice.model || choice.disabled) {
+      return;
+    }
+
+    setPendingImageRun(null);
+    setLoadingAction('write-run-meta-instruction');
+    try {
+      const result = await onWriteMetaInstructionNode(pendingImageRun.content, {
+        run: true,
+        imageProviderId: choice.provider.id,
+        imageModel: choice.model,
+      });
+      appendMessage({
+        role: 'assistant',
+        content: `${result.message}\n生图模型：${choice.detail}`,
         tone: result.ok ? 'success' : 'error',
       });
     } finally {
@@ -440,8 +634,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     await callAssistant(
       'optimize-prompt',
       optimizePromptSystemPrompt,
-      `原始提示词：\n${content}${attachmentSummary(attachments, mentions)}\n\n当前选中节点：\n${nodeSummary(selectedNodes)}`,
-      { updateInput: true },
+      buildAssistantUserContent({
+        content: `原始提示词：\n${content}`,
+        attachments,
+        mentions,
+        selectedNodes,
+        selectedNodeContextText,
+      }),
+      { updateInput: true, images: assistantLlmImages({ attachments, mentions }) },
     );
   }
 
@@ -455,7 +655,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     await callAssistant(
       'write-script',
       writeScriptSystemPrompt,
-      `创作要求：\n${content}${attachmentSummary(attachments, mentions)}\n\n当前选中节点：\n${nodeSummary(selectedNodes)}`,
+      buildAssistantUserContent({
+        content: `创作要求：\n${content}`,
+        attachments,
+        mentions,
+        selectedNodes,
+        selectedNodeContextText,
+      }),
+      { images: assistantLlmImages({ attachments, mentions }) },
     );
   }
 
@@ -545,7 +752,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
           </div>
 
           <div className="ai-assistant-actions" aria-label="AI 助手功能">
-            <GlassButton title="基于聊天记录整理最终需求，并生成可写入元指令节点的草稿卡片" disabled={!canFinalizeRequirement} onClick={() => void finalizeMetaInstructionRequirement()}>
+            <GlassButton title="基于聊天记录整理最终需求，并生成可写入元指令类节点的草稿卡片" disabled={!canFinalizeRequirement} onClick={() => void finalizeMetaInstructionRequirement()}>
               {loadingAction === 'finalize-requirement' ? <Loader2 className="is-spinning" size={15} /> : <Sparkles size={15} />} 整理最终需求
             </GlassButton>
             <GlassButton title="自动优化输入区里的提示词" disabled={!canRunTextAction} onClick={() => void optimizePrompt()}>
@@ -572,6 +779,39 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
               void writeMetaInstructionDraft(content, Boolean(options?.run));
             }}
           />
+
+          {pendingImageRun ? (
+            <div className="ai-assistant-model-choice" role="dialog" aria-modal="false" aria-label="选择生图模型">
+              <div className="ai-assistant-model-choice__header">
+                <ImageIcon size={15} />
+                <div>
+                  <strong>选择生图模型</strong>
+                  <span>写入节点后使用所选模型生成图片分支。</span>
+                </div>
+              </div>
+              <div className="ai-assistant-model-choice__options">
+                {imageModelChoices.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={Boolean(loadingAction) || choice.disabled}
+                    onClick={() => void confirmImageModelAndRun(choice)}
+                  >
+                    <strong>{choice.title}</strong>
+                    <span>{choice.detail}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                className="ai-assistant-model-choice__cancel"
+                type="button"
+                disabled={Boolean(loadingAction)}
+                onClick={() => setPendingImageRun(null)}
+              >
+                取消
+              </button>
+            </div>
+          ) : null}
 
           <footer className="ai-assistant-composer">
             {warning ? <p className="ai-assistant-warning">{warning}</p> : null}

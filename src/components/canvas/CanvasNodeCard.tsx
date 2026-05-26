@@ -26,6 +26,7 @@ import {
   ScanEye,
   Send,
   Settings2,
+  ShoppingBag,
   Sparkles,
   StretchHorizontal,
   Trash2,
@@ -37,6 +38,12 @@ import {
 import type { CSSProperties, ChangeEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
+import {
+  ECOMMERCE_POSTER_NODE_TYPE,
+  ECOMMERCE_POSTER_PROMPT,
+  isMetaInstructionNodeType,
+  metaInstructionNodeShortLabel,
+} from '../../canvas/metaInstructionKinds';
 import {
   LIVE_IMAGE_NODE_SIZE_CONSTRAINTS,
   imageNodeSizeForAspectRatio,
@@ -100,6 +107,7 @@ const AGENT_KNOWLEDGE_TEST_PROMPT = [
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'prompt-optimizer': { label: 'Prompt Optimizer', icon: <WandSparkles size={18} /> },
   'meta-instruction': { label: '通用元指令', icon: <Sparkles size={18} /> },
+  [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
   result: { label: '结果节点', icon: <ImageIcon size={18} /> },
@@ -175,7 +183,7 @@ const defaultTextModel = 'gpt-5.5';
 
 const textModelOptions: TextModelOption[] = [
   { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
-  { label: 'GPT', model: 'gpt-5.5', providerType: 'openai-compatible' },
+  { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
 ];
 
@@ -295,6 +303,94 @@ function officialUrlForImageProvider(provider?: ImageProviderConfig) {
     return 'https://aistudio.google.com/app/apikey';
   }
   return 'https://platform.openai.com/api-keys';
+}
+
+const baseUrlSiteNames: Array<{ domain: string; label: string }> = [
+  { domain: 'thinkai.tv', label: 'ThinkAI' },
+  { domain: 'geeknow.top', label: 'GeekNow' },
+  { domain: 'openai.com', label: 'OpenAI' },
+  { domain: 'deepseek.com', label: 'DeepSeek' },
+  { domain: 'bigmodel.cn', label: 'Zhipu AI' },
+  { domain: 'googleapis.com', label: 'Google Gemini' },
+  { domain: 'anthropic.com', label: 'Claude' },
+  { domain: 'dashscope.aliyuncs.com', label: 'Alibaba Bailian' },
+  { domain: 'moonshot.cn', label: 'Moonshot Kimi' },
+  { domain: 'minimax.io', label: 'MiniMax' },
+];
+
+const providerTypeSiteNames: Record<ProviderType, string> = {
+  'openai-compatible': 'OpenAI',
+  deepseek: 'DeepSeek',
+  glm: 'Zhipu AI',
+  gemini: 'Google Gemini',
+  anthropic: 'Claude',
+  qwen: 'Alibaba Bailian',
+  kimi: 'Moonshot Kimi',
+  minimax: 'MiniMax',
+  custom: '',
+};
+
+function hostnameFromBaseUrl(baseUrl: string) {
+  const cleanUrl = baseUrl.trim();
+  if (!cleanUrl) {
+    return '';
+  }
+
+  try {
+    const url = new URL(cleanUrl.includes('://') ? cleanUrl : `https://${cleanUrl}`);
+    return url.hostname.replace(/^www\./i, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function siteNameForBaseUrl(baseUrl: string, fallback = '') {
+  const hostname = hostnameFromBaseUrl(baseUrl);
+  if (!hostname) {
+    return fallback.trim();
+  }
+
+  const matched = baseUrlSiteNames.find(({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`));
+  return matched?.label ?? fallback.trim() ?? hostname;
+}
+
+function baseUrlInputWidth(value: string, placeholder?: string) {
+  const length = (value || placeholder || '').length;
+  return `${Math.min(Math.max(length + 2, 20), 48)}ch`;
+}
+
+interface BaseUrlInputWithSiteProps {
+  value: string;
+  placeholder?: string;
+  fallbackSiteName?: string;
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+}
+
+function BaseUrlInputWithSite({
+  value,
+  placeholder,
+  fallbackSiteName,
+  onPointerDown,
+  onChange,
+}: BaseUrlInputWithSiteProps) {
+  const siteName = siteNameForBaseUrl(value, fallbackSiteName);
+
+  return (
+    <div className="base-url-input-shell" onPointerDown={onPointerDown}>
+      <input
+        value={value}
+        placeholder={placeholder}
+        style={{ width: baseUrlInputWidth(value, placeholder) }}
+        onChange={onChange}
+      />
+      {siteName ? (
+        <span className="base-url-site-name" title={`当前 Base URL 对应：${siteName}`}>
+          （{siteName}）
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 function openExternal(url?: string) {
@@ -653,6 +749,11 @@ function stopNodeInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+function stopNodeDoubleClick(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 function stopNodeWheel(event: WheelEvent<HTMLElement>) {
   event.stopPropagation();
 }
@@ -856,18 +957,20 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
         }
       }}
       onClick={(event) => {
-        if (!onOpen || event.detail < 2) {
+        if (event.detail < 2) {
           return;
         }
         event.stopPropagation();
-        openPreview();
+        if (onOpen) {
+          openPreview();
+        }
       }}
       onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
         if (!onOpen) {
           return;
         }
-        event.preventDefault();
-        event.stopPropagation();
         openPreview();
       }}
     />
@@ -1060,7 +1163,11 @@ function MetaInstructionBranchTile({
 }) {
   const assetId = branch.assetIds[0];
   return (
-    <article className={`meta-branch-tile is-${branch.status}`}>
+    <article
+      className={`meta-branch-tile is-${branch.status}`}
+      title={`${branch.title}\n${branch.prompt}`}
+      onDoubleClick={stopNodeDoubleClick}
+    >
       <div className="meta-branch-tile__media">
         {assetId ? (
           <CanvasAssetPreview assetId={assetId} alt={branch.title} onOpen={onOpenImagePreview} />
@@ -1072,9 +1179,9 @@ function MetaInstructionBranchTile({
       </div>
       <div className="meta-branch-tile__body">
         <span>{index + 1}</span>
-        <strong>{branch.title}</strong>
+        <strong title={branch.title}>{branch.title}</strong>
       </div>
-      <small>{metaBranchStatusLabel(branch.status)}</small>
+      <small title={branch.error || metaBranchStatusLabel(branch.status)}>{metaBranchStatusLabel(branch.status)}</small>
     </article>
   );
 }
@@ -1102,7 +1209,7 @@ function MetaInstructionPreviewStage({
   }
 
   return (
-    <div className="node-preview-stage meta-instruction-preview-stage">
+    <div className="node-preview-stage meta-instruction-preview-stage" onDoubleClick={stopNodeDoubleClick}>
       <div className="meta-instruction-preview-header">
         <span>{state?.status === 'generating' ? '生成中' : '内部结果'}</span>
         <strong>{doneCount}/{branches.length}</strong>
@@ -1142,12 +1249,16 @@ function MetaInstructionBranchList({
       {branches.map((branch, index) => {
         const assetId = branch.assetIds[0];
         return (
-          <article className={`meta-instruction-branch-row is-${branch.status}`} key={branch.id}>
+          <article
+            className={`meta-instruction-branch-row is-${branch.status}`}
+            key={branch.id}
+            onDoubleClick={stopNodeDoubleClick}
+          >
             <div className="meta-instruction-branch-index">{index + 1}</div>
             <div className="meta-instruction-branch-copy">
-              <strong>{branch.title}</strong>
-              <p>{branch.prompt}</p>
-              {branch.error ? <small>{branch.error}</small> : null}
+              <strong title={branch.title}>{branch.title}</strong>
+              <p title={branch.prompt}>{branch.prompt}</p>
+              {branch.error ? <small title={branch.error}>{branch.error}</small> : null}
             </div>
             <div className="meta-instruction-branch-result">
               {assetId ? (
@@ -1289,7 +1400,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     onImageAspectRatio?.(ratio.ratio);
   }, [onImageAspectRatio, previewAssetId]);
 
-  if (node.type === 'meta-instruction') {
+  if (isMetaInstructionNodeType(node.type)) {
     return (
       <MetaInstructionPreviewStage
         node={node}
@@ -2160,8 +2271,8 @@ function TextModelPicker({
   className?: string;
 }) {
   const pickerRef = useRef<HTMLDivElement | null>(null);
-  const selectedOption = textModelOptions.find((option) => option.providerType === selectedProviderType) ??
-    textModelOptions.find((option) => option.model === selectedModel);
+  const selectedOption = textModelOptions.find((option) => option.model === selectedModel) ??
+    textModelOptions.find((option) => option.providerType === selectedProviderType);
   const selectedProvider = selectedOption ? textProviderForOption(providers, selectedOption) : undefined;
   const selectedLabel = selectedOption?.label ?? textModelLabel(selectedModel);
   const selectedTitle = selectedOption
@@ -2219,7 +2330,7 @@ function TextModelPicker({
           {textModelOptions.map((option) => {
             const provider = textProviderForOption(providers, option);
             const connected = isTextProviderConnected(provider);
-            const selected = option.providerType === selectedOption?.providerType;
+            const selected = option.model === selectedOption?.model || option.providerType === selectedOption?.providerType;
             return (
               <button
                 key={option.providerType}
@@ -2829,7 +2940,13 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           </label>
           <label className="span-2">
             <span>Base URL</span>
-            <input value={activeProvider.baseUrl} placeholder="https://api.example.com/v1" onPointerDown={stopNodeInput} onChange={(event) => updateProvider(activeProvider.id, { baseUrl: event.target.value })} />
+            <BaseUrlInputWithSite
+              value={activeProvider.baseUrl}
+              placeholder="https://api.example.com/v1"
+              fallbackSiteName={providerTypeSiteNames[activeProvider.providerType] || activeProvider.profileName}
+              onPointerDown={stopNodeInput}
+              onChange={(event) => updateProvider(activeProvider.id, { baseUrl: event.target.value })}
+            />
           </label>
           <label>
             <span>API Key</span>
@@ -2939,7 +3056,12 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
           </label>
           <label className="span-2">
             <span>Base URL</span>
-            <input value={activeImageProvider.baseUrl} onPointerDown={stopNodeInput} onChange={(event) => updateImageProvider(activeImageProvider.id, { baseUrl: event.target.value })} />
+            <BaseUrlInputWithSite
+              value={activeImageProvider.baseUrl}
+              fallbackSiteName={activeImageProvider.type === 'gemini' ? 'Google Gemini' : activeImageProvider.label}
+              onPointerDown={stopNodeInput}
+              onChange={(event) => updateImageProvider(activeImageProvider.id, { baseUrl: event.target.value })}
+            />
           </label>
           <label className="span-2">
             <span>API Key</span>
@@ -3098,7 +3220,8 @@ function CanvasNodeCard({
   const isImagePreview = node.type === 'image';
   const isAgent = node.type === 'agent';
   const isPromptOptimizer = node.type === 'prompt-optimizer';
-  const isMetaInstruction = node.type === 'meta-instruction';
+  const isMetaInstruction = isMetaInstructionNodeType(node.type);
+  const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
@@ -3151,11 +3274,23 @@ function CanvasNodeCard({
         } as CSSProperties);
   const creditEstimate = config ? estimateImageCredits(config) : 0;
   const showImageSizeSelect = config?.mode === 'image';
-  const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
+  const nodePromptText = node.prompt?.trim() ?? '';
+  const hasPromptSource = Boolean(nodePromptText || inputSummary?.texts || inputSummary?.images);
+  const hasEffectiveMetaInstructionSource = Boolean(
+    isMetaInstruction &&
+      (
+        (
+          nodePromptText &&
+          (node.type !== ECOMMERCE_POSTER_NODE_TYPE || nodePromptText !== ECOMMERCE_POSTER_PROMPT.trim())
+        ) ||
+        inputSummary?.texts ||
+        inputSummary?.images
+      ),
+  );
   const hasReferenceInput = Boolean((inputSummary?.images ?? 0) > 0 || referenceAssetIds?.length);
   const isAgentPending = config?.mode === 'agent' && !isAgent;
-  const selectedTextOption = textModelOptions.find((option) => option.providerType === selectedTextProvider?.providerType) ??
-    textModelOptions.find((option) => option.model === selectedTextModel);
+  const selectedTextOption = textModelOptions.find((option) => option.model === selectedTextModel) ??
+    textModelOptions.find((option) => option.providerType === selectedTextProvider?.providerType);
   const selectedTextProviderReady = Boolean(selectedTextOption && isTextProviderConnected(selectedTextProvider));
   const selectedTextProviderIssue = selectedTextOption
     ? textProviderUnavailableMessage(selectedTextOption, selectedTextProvider)
@@ -3193,7 +3328,7 @@ function CanvasNodeCard({
   const canRunMetaInstruction = Boolean(
     isMetaInstruction &&
       selectedTextProviderReady &&
-      node.prompt?.trim() &&
+      hasEffectiveMetaInstructionSource &&
       !isNodeRunning(node.status),
   );
   const canRunAgent = Boolean(
@@ -3204,6 +3339,9 @@ function CanvasNodeCard({
   );
   const metaInstructionBranches = node.metaInstructionState?.branches ?? [];
   const failedMetaInstructionBranches = metaInstructionBranches.filter((branch) => branch.status === 'error');
+  const metaInstructionModelInfo = node.metaInstructionState?.settings?.imageProviderLabel
+    ? `规划模型：${selectedTextProvider?.profileName ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'} · 生图模型：${node.metaInstructionState.settings.imageProviderLabel} / ${node.metaInstructionState.settings.model}`
+    : '';
   const isMetaInstructionBusy = Boolean(
     isMetaInstruction &&
       isNodeRunning(node.status),
@@ -3478,8 +3616,8 @@ function CanvasNodeCard({
     if (!canRunMetaInstruction) {
       pushToast({
         tone: 'error',
-        title: '通用元指令暂不能运行',
-        detail: !node.prompt?.trim() ? '请先填写需求。' : selectedTextProviderIssue,
+        title: `${metaInstructionLabel}暂不能运行`,
+        detail: !hasEffectiveMetaInstructionSource ? '请先填写需求，或连接文本/产品图片。' : selectedTextProviderIssue,
       });
       return;
     }
@@ -3687,8 +3825,10 @@ function CanvasNodeCard({
                           return;
                         }
                         if (mode === 'text') {
-                          const option = textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ??
-                            defaultTextModelOption();
+                          const defaultOption = defaultTextModelOption();
+                          const option = isTextProviderConnected(textProviderForOption(textProviders, defaultOption))
+                            ? defaultOption
+                            : textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ?? defaultOption;
                           const provider = textProviderForOption(textProviders, option);
                           patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model.trim() || option.model });
                           return;
@@ -3825,7 +3965,7 @@ function CanvasNodeCard({
                     <div className="inline-text-toolbar meta-instruction-toolbar">
                       <span className="inline-text-mode">
                         <Sparkles size={13} />
-                        通用元指令
+                        {metaInstructionLabel}
                       </span>
                       <TextModelPicker
                         selectedModel={selectedTextModel}
@@ -3858,7 +3998,7 @@ function CanvasNodeCard({
                         type="button"
                         disabled={isNodeRunning(node.status)}
                         aria-disabled={!canRunMetaInstruction}
-                        title={canRunMetaInstruction ? '运行通用元指令' : selectedTextProviderIssue}
+                        title={canRunMetaInstruction ? `运行${metaInstructionLabel}` : selectedTextProviderIssue}
                         onPointerDown={stopNodeInput}
                         onClick={handleMetaInstructionRunClick}
                       >
@@ -3870,7 +4010,11 @@ function CanvasNodeCard({
                       <div className="meta-instruction-state-strip">
                         <span>{node.metaInstructionState.status}</span>
                         <strong>{metaInstructionBranches.filter((branch) => branch.status === 'success').length}/{metaInstructionBranches.length}</strong>
-                        {node.metaInstructionState.settings?.imageProviderLabel ? <small>{node.metaInstructionState.settings.imageProviderLabel} / {node.metaInstructionState.settings.model}</small> : null}
+                        {metaInstructionModelInfo ? (
+                          <small title={metaInstructionModelInfo}>
+                            {metaInstructionModelInfo}
+                          </small>
+                        ) : null}
                         <div className="meta-instruction-state-actions">
                           <button
                             type="button"

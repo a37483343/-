@@ -14,6 +14,8 @@ export interface AssistantImageAttachment {
   mimeType: string;
   dataUrl: string;
   assetId?: string;
+  previewDataUrl?: string;
+  previewMimeType?: string;
 }
 
 export interface AssistantImageMention {
@@ -24,6 +26,8 @@ export interface AssistantImageMention {
   mimeType: string;
   dataUrl: string;
   createdAt: string;
+  previewDataUrl?: string;
+  previewMimeType?: string;
 }
 
 export interface AssistantMessage {

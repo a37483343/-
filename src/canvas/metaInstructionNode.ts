@@ -18,6 +18,12 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
+import { saveGeneratedImageHistoryFromAssets } from '../utils/generatedHistoryStorage';
+import {
+  ECOMMERCE_POSTER_NODE_TYPE,
+  ECOMMERCE_POSTER_PROMPT,
+  metaInstructionNodeLabel,
+} from './metaInstructionKinds';
 
 const DEFAULT_BRANCH_COUNT = 5;
 const MAX_BRANCH_COUNT = 12;
@@ -50,8 +56,29 @@ interface ProductImageAnalysis {
   description?: string;
 }
 
+interface MetaInstructionRuntimeConfig {
+  label: string;
+  shortLabel: string;
+  outputScopeLabel: string;
+  defaultImageAspectRatio: NonNullable<CanvasNodeData['generationConfig']>['aspectRatio'];
+  requireProductName: boolean;
+  planningTemperature: number;
+}
+
 function createCanvasRuntimeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function runtimeConfigForNode(node: CanvasNodeData): MetaInstructionRuntimeConfig {
+  const ecommerce = node.type === ECOMMERCE_POSTER_NODE_TYPE;
+  return {
+    label: metaInstructionNodeLabel(node.type),
+    shortLabel: ecommerce ? '电商海报' : '通用元指令',
+    outputScopeLabel: ecommerce ? '当前电商海报通用节点' : '当前通用元指令节点',
+    defaultImageAspectRatio: ecommerce ? '9:16' : '16:9',
+    requireProductName: !ecommerce,
+    planningTemperature: ecommerce ? 0.38 : 0.42,
+  };
 }
 
 function clampBranchCount(value?: number) {
@@ -66,14 +93,26 @@ function metaInstructionPlanningTimeoutMs(branchCount: number) {
   return Math.min(360000, 120000 + clampBranchCount(branchCount) * 20000);
 }
 
-function normalizeMetaInstructionPlanningError(error?: string) {
+function normalizeTextPlanningError(error?: string, label = '通用元指令', stage = '提示词规划') {
+  const prefix = `${label}文本规划失败`;
   if (!error) {
-    return '通用元指令规划失败。';
+    return `${prefix}：${stage}没有返回结果。`;
+  }
+  const detail = error.trim();
+  if (detail.includes('文本规划失败')) {
+    return detail;
   }
   if (/timed out|timeout|abort/i.test(error)) {
-    return '通用元指令规划超时：当前需求或分支数量较大，文本模型没有在限定时间内返回。请重试，或减少分支数量、简化需求后再运行。';
+    return `${prefix}：${stage}超时，当前需求或分支数量较大，文本模型没有在限定时间内返回。请重试，或减少分支数量、简化需求后再运行。原始错误：${detail}`;
   }
-  return error;
+  if (/authentication fails|api key.+invalid|invalid.+api key|unauthorized|permission denied|forbidden|request failed with (401|403)/i.test(error)) {
+    return `${prefix}：当前文本模型 Provider 鉴权失败/不可用。请检查文本模型 API 设置，不是图片生成模型失败。原始错误：${detail}`;
+  }
+  return `${prefix}：${stage}失败。原始错误：${detail}`;
+}
+
+function normalizeMetaInstructionPlanningError(error?: string, label = '通用元指令') {
+  return normalizeTextPlanningError(error, label, '提示词规划');
 }
 
 function providerModels(provider: ProviderConfig) {
@@ -206,10 +245,12 @@ async function identifyProductImage({
   references,
   provider,
   model,
+  requireProductName = true,
 }: {
   references: ProductReferenceImage[];
   provider: ProviderConfig;
   model: string;
+  requireProductName?: boolean;
 }) {
   const result = await callLLM({
     provider: provider.providerType,
@@ -244,8 +285,20 @@ async function identifyProductImage({
   }
 
   const analysis = parseProductImageAnalysis(result.content);
-  if (!analysis?.productName?.trim()) {
+  if (!analysis) {
+    return { ok: false as const, error: '产品图识别结果无法解析，请重试或手动在节点需求里写明产品信息。' };
+  }
+  const hasUsefulProductSignal = Boolean(
+    analysis.productName?.trim() ||
+      analysis.category?.trim() ||
+      analysis.description?.trim() ||
+      analysis.visibleText?.length,
+  );
+  if (requireProductName && !analysis.productName?.trim()) {
     return { ok: false as const, error: '识别不到图中的产品信息：图片里没有清晰可读的产品名、品牌名或标签。请换一张带包装/标签的产品图，或手动在节点需求里写明产品名称。' };
+  }
+  if (!hasUsefulProductSignal) {
+    return { ok: false as const, error: '识别不到图中的产品信息：请换一张主体更清晰的产品图，或手动在节点需求里写明产品名称、品类和卖点。' };
   }
 
   return { ok: true as const, analysis };
@@ -254,7 +307,7 @@ async function identifyProductImage({
 function productAnalysisText(analysis: ProductImageAnalysis) {
   return [
     '已连接产品图识别信息：',
-    `产品名称：${analysis.productName}`,
+    analysis.productName ? `产品名称：${analysis.productName}` : '',
     analysis.category ? `品类：${analysis.category}` : '',
     analysis.visibleText?.length ? `图片可见文字：${analysis.visibleText.join(' / ')}` : '',
     analysis.description ? `外观描述：${analysis.description}` : '',
@@ -340,6 +393,7 @@ export function buildMetaInstructionPlannerMessages({
         '你是“通用智能元指令设计专家”。你的任务是先判断用户需求是否足够明确，再把需求转化为可执行、结构清晰、可复用的生成指令。',
         '当前运行在一个 AI 节点画布里。若信息足够，请生成多个互不重复的图像生成提示词分支；每个分支会被写入一个文本节点，并自动连接一个图片生成节点。',
         '每个分支提示词必须能直接交给图像生成模型使用，包含主体、场景、视觉风格、构图、光线、材质、情绪、必要限制。避免空泛词，避免互相重复。',
+        '每个分支都必须根据产品图、包装主色、材质、品类属性、目标受众和品牌调性自适应规划色彩体系，写明主色、辅助色、文字色、背景/信息区底色和点缀色；不要默认套用蓝色、深蓝信息卡或固定金色徽章。',
         '若关键信息不足，请不要创建分支，改为提出最多 5 个澄清问题。',
         '只输出合法 JSON，不要输出 Markdown、解释或代码块。',
       ].join('\n'),
@@ -358,6 +412,59 @@ export function buildMetaInstructionPlannerMessages({
       ].join('\n'),
     },
   ];
+}
+
+export function buildEcommercePosterPlannerMessages({
+  source,
+  branchCount,
+}: {
+  source: string;
+  branchCount: number;
+}): LLMMessage[] {
+  return [
+    {
+      role: 'system',
+      content: [
+        '你是“电商海报通用节点”的提示词规划专家。你的任务是根据产品信息、用户补充需求和内置电商海报规范，生成可直接交给图像模型的电商竖版海报提示词。',
+        '如果连接了产品图，必须把识别到的产品作为画面主体，并要求后续图像生成保持产品外观、包装形状、主要文字和品牌识别一致。',
+        '每个分支都必须生成不同的海报方案：场景、标题角度、卖点组合、促销文案、信息卡片表达或背景氛围需要明显差异，但都要严格遵守同一套版式规则。',
+        '每条提示词必须为完整中文图像生成提示词，包含主体、产品识别信息、画幅、上下75%/25%布局、四个卖点、四个信息卡、净含量区、材质、光影、自适应色彩体系、中文排版限制和负面约束。',
+        '色彩必须根据产品图和品类调性自动生成：提取包装主色和材质感，推断适合的主色、辅助色、信息卡底色、标签色、文字色和徽章点缀色。禁止默认写“蓝色标签”“深蓝底色”“天蓝主色”，除非产品或用户明确要求蓝色。',
+        '只输出合法 JSON，不要输出 Markdown、解释或代码块。',
+        '',
+        '内置电商海报规范：',
+        ECOMMERCE_POSTER_PROMPT,
+      ].join('\n'),
+    },
+    {
+      role: 'user',
+      content: [
+        `需要生成的电商海报提示词数量：${branchCount}`,
+        '输出 JSON 结构：',
+        '{"status":"ready","summary":"一句话总结","branches":[{"title":"海报方案标题","prompt":"完整电商海报图像生成提示词","rationale":"这个方案的差异化设计理由"}]}',
+        '若产品、品类、核心卖点或规格完全无法确定，输出：',
+        '{"status":"needs_clarification","summary":"缺少的信息","questions":["问题1","问题2"]}',
+        '',
+        '产品与用户需求：',
+        source,
+      ].join('\n'),
+    },
+  ];
+}
+
+function stripBuiltInEcommercePrompt(source: string) {
+  const trimmedSource = source.trim();
+  const builtInPrompt = ECOMMERCE_POSTER_PROMPT.trim();
+  if (!trimmedSource) {
+    return '';
+  }
+  if (trimmedSource === builtInPrompt) {
+    return '';
+  }
+  if (trimmedSource.startsWith(builtInPrompt)) {
+    return trimmedSource.slice(builtInPrompt.length).trim();
+  }
+  return trimmedSource;
 }
 
 function questionsToText(plan: MetaInstructionPlan) {
@@ -445,12 +552,17 @@ function imagesFromResult(result: Awaited<ReturnType<typeof generateImagesByCoun
       : [];
 }
 
-function compoundBranchesToText(branches: CanvasMetaInstructionBranch[], imageCount: number, summary?: string) {
+function compoundBranchesToText(
+  branches: CanvasMetaInstructionBranch[],
+  imageCount: number,
+  summary?: string,
+  outputScopeLabel = '当前通用元指令节点',
+) {
   const branchLines = branches.map((branch, index) => `${index + 1}. ${branch.title}`);
   return [
     summary?.trim() || `已生成 ${branches.length} 条图像提示词分支。`,
     '',
-    '已写入当前通用元指令节点内部：',
+    `已写入${outputScopeLabel}内部：`,
     `- 提示词分支：${branches.length}`,
     `- 图片结果：${imageCount}`,
     '',
@@ -469,6 +581,19 @@ function metaInstructionErrorMessage(error: unknown) {
   return 'Unknown image generation error.';
 }
 
+function imageGenerationErrorMessage(
+  error: string | undefined,
+  imageProvider: ImageProviderConfig,
+  imageSettings: NonNullable<CanvasMetaInstructionState['settings']>,
+) {
+  const model = imageSettings.model || imageProvider.model;
+  const detail = error?.trim() || 'Image generation failed.';
+  if (detail.includes('图片生成失败')) {
+    return detail;
+  }
+  return `图片生成失败：${imageProvider.label} / ${model}。${detail}`;
+}
+
 async function runMetaInstructionImageBranchBatch({
   nodeId,
   initialState,
@@ -478,6 +603,8 @@ async function runMetaInstructionImageBranchBatch({
   imageSettings,
   targetDimensions,
   productImages,
+  outputScopeLabel,
+  sourceNodeTitle,
 }: {
   nodeId: string;
   initialState: CanvasMetaInstructionState;
@@ -487,6 +614,8 @@ async function runMetaInstructionImageBranchBatch({
   imageSettings: NonNullable<CanvasMetaInstructionState['settings']>;
   targetDimensions: ReturnType<typeof resolveImageGenerationDimensions>;
   productImages: ProductReferenceImage[];
+  outputScopeLabel?: string;
+  sourceNodeTitle?: string;
 }) {
   let metaState = {
     ...initialState,
@@ -501,7 +630,7 @@ async function runMetaInstructionImageBranchBatch({
     context.updateNode(nodeId, {
       metaInstructionState: metaState,
       outputAssetIds,
-      textOutput: compoundBranchesToText(metaState.branches, outputAssetIds.length, metaState.summary),
+      textOutput: compoundBranchesToText(metaState.branches, outputAssetIds.length, metaState.summary, outputScopeLabel),
     });
   }
 
@@ -531,7 +660,7 @@ async function runMetaInstructionImageBranchBatch({
       if (!imageResult.ok) {
         metaState = updateBranch(metaState, branch.id, {
           status: 'error',
-          error: imageResult.error ?? 'Image generation failed.',
+          error: imageGenerationErrorMessage(imageResult.error, imageProvider, imageSettings),
           endedAt: branchEndedAt,
         });
         publishState();
@@ -542,7 +671,7 @@ async function runMetaInstructionImageBranchBatch({
       if (!images.length) {
         metaState = updateBranch(metaState, branch.id, {
           status: 'error',
-          error: 'The image generation API did not return image data.',
+          error: imageGenerationErrorMessage('The image generation API did not return image data.', imageProvider, imageSettings),
           endedAt: branchEndedAt,
         });
         publishState();
@@ -563,6 +692,20 @@ async function runMetaInstructionImageBranchBatch({
         createdAt: asset.createdAt,
         status: 'success' as const,
       })));
+      try {
+        await saveGeneratedImageHistoryFromAssets(assets, {
+          title: branch.title,
+          prompt: branch.prompt,
+          providerLabel: imageProvider.label,
+          model: imageResult.model ?? imageSettings.model ?? imageProvider.model,
+          aspectRatio: imageSettings.aspectRatio,
+          imageSize: imageSettings.imageSize,
+          sourceNodeId: nodeId,
+          sourceNodeTitle: sourceNodeTitle ?? '通用元指令节点',
+        });
+      } catch {
+        // The independent history panel should not block the node result.
+      }
       metaState = updateBranch(metaState, branch.id, {
         status: 'success',
         assetIds,
@@ -572,7 +715,7 @@ async function runMetaInstructionImageBranchBatch({
     } catch (error) {
       metaState = updateBranch(metaState, branch.id, {
         status: 'error',
-        error: metaInstructionErrorMessage(error),
+        error: imageGenerationErrorMessage(metaInstructionErrorMessage(error), imageProvider, imageSettings),
         endedAt: new Date().toISOString(),
       });
       publishState();
@@ -602,9 +745,10 @@ export async function rerunMetaInstructionImageBranches(
   context: CanvasRunContext,
   options: { branchIds?: string[] } = {},
 ): Promise<CanvasRunResult> {
+  const runtimeConfig = runtimeConfigForNode(node);
   const currentState = node.metaInstructionState;
   if (!currentState?.branches.length) {
-    return { ok: false, error: '当前通用元指令节点还没有可重新生成的分支。' };
+    return { ok: false, error: `当前${runtimeConfig.shortLabel}节点还没有可重新生成的分支。` };
   }
 
   const requestedIds = new Set((options.branchIds ?? []).filter(Boolean));
@@ -621,14 +765,14 @@ export async function rerunMetaInstructionImageBranches(
 
   const imageProvider = resolveImageProvider(context, currentState);
   if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
-    return { ok: false, error: '请先配置图片生成 Provider 的 Base URL 和 API Key。' };
+    return { ok: false, error: '图片生成失败：请先配置图片生成 Provider 的 Base URL 和 API Key。' };
   }
 
   const imageSettings = {
     imageProviderId: imageProvider.id,
     imageProviderLabel: imageProvider.label,
     model: currentState.settings?.model || imageProvider.model,
-    aspectRatio: currentState.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? '16:9',
+    aspectRatio: currentState.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? runtimeConfig.defaultImageAspectRatio,
     imageSize: currentState.settings?.imageSize ?? node.generationConfig?.imageSize ?? '2K',
   };
   const targetDimensions = resolveImageGenerationDimensions(imageSettings.aspectRatio, imageSettings.imageSize);
@@ -663,6 +807,7 @@ export async function rerunMetaInstructionImageBranches(
       metaState.branches,
       metaInstructionAssetIds(metaState.branches).length,
       metaState.summary,
+      runtimeConfig.outputScopeLabel,
     ),
   });
 
@@ -675,6 +820,8 @@ export async function rerunMetaInstructionImageBranches(
     imageSettings,
     targetDimensions,
     productImages,
+    outputScopeLabel: runtimeConfig.outputScopeLabel,
+    sourceNodeTitle: runtimeConfig.label,
   });
   metaState = rerunResult.metaState;
 
@@ -687,7 +834,7 @@ export async function rerunMetaInstructionImageBranches(
     status: remainingFailures ? 'error' : 'success',
     endedAt: finishedAt,
   };
-  const textOutput = compoundBranchesToText(metaState.branches, outputAssetIds.length, metaState.summary);
+  const textOutput = compoundBranchesToText(metaState.branches, outputAssetIds.length, metaState.summary, runtimeConfig.outputScopeLabel);
   context.updateNode(node.id, {
     metaInstructionState: metaState,
     textOutput,
@@ -712,7 +859,11 @@ export async function runMetaInstructionNode(
   node: CanvasNodeData,
   context: CanvasRunContext,
 ): Promise<CanvasRunResult> {
-  const textSource = collectTextInputs(node, context).trim();
+  const runtimeConfig = runtimeConfigForNode(node);
+  const rawTextSource = collectTextInputs(node, context).trim();
+  const textSource = node.type === ECOMMERCE_POSTER_NODE_TYPE
+    ? stripBuiltInEcommercePrompt(rawTextSource)
+    : rawTextSource;
   const productImages = await collectProductReferenceImages(node, context);
   const startedAt = new Date().toISOString();
   const provider = resolveTextProvider(context, node);
@@ -726,7 +877,7 @@ export async function runMetaInstructionNode(
       providerName: provider?.profileName ?? 'Text Provider',
       model: model || 'not configured',
       status: 'failed',
-      message: 'Meta instruction preflight failed',
+      message: `${runtimeConfig.label} preflight failed`,
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -737,19 +888,19 @@ export async function runMetaInstructionNode(
   }
 
   if (!provider) {
-    return fail('请先添加文本模型 Provider。');
+    return fail('文本规划失败：请先添加可用的文本模型 Provider。');
   }
   if (!provider.baseUrl.trim()) {
-    return fail('请先配置文本模型 Base URL。');
+    return fail('文本规划失败：请先配置文本模型 Base URL。');
   }
   if (!provider.apiKey.trim()) {
-    return fail('请先配置文本模型 API Key。');
+    return fail('文本规划失败：请先配置文本模型 API Key。');
   }
   if (!model.trim()) {
-    return fail('请先选择文本模型。');
+    return fail('文本规划失败：请先选择文本模型。');
   }
   if (!textSource && !productImages.length) {
-    return fail('请先填写需求，或连接一张带产品名称/标签的产品图。');
+    return fail(`请先填写需求，或连接一张产品图后再运行${runtimeConfig.label}。`);
   }
 
   const branchCount = clampBranchCount(node.generationConfig?.count);
@@ -760,46 +911,54 @@ export async function runMetaInstructionNode(
     providerName: provider.profileName,
     model,
     status: 'started',
-    message: `Meta instruction planning started for ${branchCount} branch(es).`,
+    message: `${runtimeConfig.label} planning started for ${branchCount} branch(es).`,
     startedAt,
   });
 
   let source = textSource;
   let productAnalysis: ProductImageAnalysis | undefined;
   if (productImages.length) {
-    const productResult = await identifyProductImage({ references: productImages, provider, model });
+    const productResult = await identifyProductImage({
+      references: productImages,
+      provider,
+      model,
+      requireProductName: runtimeConfig.requireProductName,
+    });
     if (!productResult.ok) {
-      return fail(productResult.error);
+      return fail(normalizeTextPlanningError(productResult.error, runtimeConfig.label, '产品图识别'));
     }
     productAnalysis = productResult.analysis;
     source = [
-      source || '请基于已连接产品图生成图像提示词分支。',
+      source || `请基于已连接产品图生成${runtimeConfig.shortLabel}提示词分支。`,
       productAnalysisText(productAnalysis),
-      '后续图片生成节点必须把该产品作为主体，并保持产品外观、包装和品牌识别一致。',
+      '后续图片生成节点必须把该产品作为主体，并保持产品外观、包装、主要可见文字和品牌识别一致。',
     ].join('\n\n');
   }
 
+  const plannerMessages = node.type === ECOMMERCE_POSTER_NODE_TYPE
+    ? buildEcommercePosterPlannerMessages({ source, branchCount })
+    : buildMetaInstructionPlannerMessages({ source, branchCount });
   const result = await callLLM({
     provider: provider.providerType,
     baseUrl: provider.baseUrl,
     apiKey: provider.apiKey,
     model,
-    messages: buildMetaInstructionPlannerMessages({ source, branchCount }),
-    temperature: 0.42,
+    messages: plannerMessages,
+    temperature: runtimeConfig.planningTemperature,
     maxTokens: META_INSTRUCTION_OUTPUT_TOKENS,
     timeoutMs: metaInstructionPlanningTimeoutMs(branchCount),
   });
   const endedAt = new Date().toISOString();
 
   if (!result.ok || !result.content?.trim()) {
-    const error = normalizeMetaInstructionPlanningError(result.error);
+    const error = normalizeMetaInstructionPlanningError(result.error, runtimeConfig.label);
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
       providerName: provider.profileName,
       model,
       status: 'failed',
-      message: 'Meta instruction planning failed',
+      message: `${runtimeConfig.label} planning failed`,
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -810,14 +969,14 @@ export async function runMetaInstructionNode(
 
   const plan = parseMetaInstructionPlan(result.content);
   if (!plan) {
-    const error = '模型没有返回可解析的 JSON 规划结果，请重试或简化需求。';
+    const error = normalizeTextPlanningError('模型没有返回可解析的 JSON 规划结果，请重试或简化需求。', runtimeConfig.label, '提示词规划');
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
       providerName: provider.profileName,
       model,
       status: 'failed',
-      message: 'Meta instruction parse failed',
+      message: `${runtimeConfig.label} parse failed`,
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -834,7 +993,7 @@ export async function runMetaInstructionNode(
       providerName: provider.profileName,
       model,
       status: 'success',
-      message: 'Meta instruction needs clarification.',
+      message: `${runtimeConfig.label} needs clarification.`,
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -850,19 +1009,19 @@ export async function runMetaInstructionNode(
 
   const branches = (plan.branches ?? []).slice(0, branchCount);
   if (!branches.length) {
-    return { ok: false, error: '模型没有返回可用的分支提示词。' };
+    return { ok: false, error: normalizeTextPlanningError('模型没有返回可用的分支提示词。', runtimeConfig.label, '提示词规划') };
   }
 
   const imageProvider = resolveImageProvider(context, node.metaInstructionState);
   if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
-    return { ok: false, error: '请先配置图片生成 Provider 的 Base URL 和 API Key。' };
+    return { ok: false, error: '图片生成失败：请先配置图片生成 Provider 的 Base URL 和 API Key。' };
   }
   const imageModel = node.metaInstructionState?.settings?.model || imageProvider.model;
   const imageSettings = {
     imageProviderId: imageProvider.id,
     imageProviderLabel: imageProvider.label,
     model: imageModel,
-    aspectRatio: node.generationConfig?.aspectRatio ?? '16:9',
+    aspectRatio: node.generationConfig?.aspectRatio ?? runtimeConfig.defaultImageAspectRatio,
     imageSize: node.generationConfig?.imageSize ?? '2K',
   };
   const targetDimensions = resolveImageGenerationDimensions(imageSettings.aspectRatio, imageSettings.imageSize);
@@ -881,7 +1040,7 @@ export async function runMetaInstructionNode(
   };
   context.updateNode(node.id, {
     metaInstructionState: metaState,
-    textOutput: compoundBranchesToText(metaState.branches, 0, plan.summary),
+    textOutput: compoundBranchesToText(metaState.branches, 0, plan.summary, runtimeConfig.outputScopeLabel),
     outputAssetIds: [],
   });
 
@@ -894,6 +1053,8 @@ export async function runMetaInstructionNode(
     imageSettings,
     targetDimensions,
     productImages,
+    outputScopeLabel: runtimeConfig.outputScopeLabel,
+    sourceNodeTitle: runtimeConfig.label,
   });
   metaState = imageBatchResult.metaState;
 
@@ -904,7 +1065,12 @@ export async function runMetaInstructionNode(
     status: imageBatchResult.outputAssetIds.length ? 'success' : 'error',
     endedAt: finishedAt,
   };
-  const textOutput = compoundBranchesToText(metaState.branches, imageBatchResult.outputAssetIds.length, plan.summary);
+  const textOutput = compoundBranchesToText(
+    metaState.branches,
+    imageBatchResult.outputAssetIds.length,
+    plan.summary,
+    runtimeConfig.outputScopeLabel,
+  );
   context.updateNode(node.id, {
     metaInstructionState: metaState,
     textOutput,
@@ -917,7 +1083,7 @@ export async function runMetaInstructionNode(
     providerName: provider.profileName,
     model,
     status: imageBatchResult.outputAssetIds.length ? 'success' : 'failed',
-    message: `Meta instruction generated ${metaState.branches.length} internal branch(es), ${imageBatchResult.outputAssetIds.length} image(s), ${failedCount} failed.`,
+    message: `${runtimeConfig.label} generated ${metaState.branches.length} internal branch(es), ${imageBatchResult.outputAssetIds.length} image(s), ${failedCount} failed.`,
     startedAt,
     endedAt: finishedAt,
     durationMs: Date.parse(finishedAt) - Date.parse(startedAt),
@@ -925,7 +1091,7 @@ export async function runMetaInstructionNode(
 
   return {
     ok: imageBatchResult.outputAssetIds.length > 0,
-    error: imageBatchResult.outputAssetIds.length ? undefined : '所有内部图片生成任务都失败了。',
+    error: imageBatchResult.outputAssetIds.length ? undefined : '图片生成失败：所有内部图片生成任务都失败了。',
     outputs: {
       text: branches.map((branch) => branch.prompt),
       textOutput,

@@ -26,6 +26,11 @@ import {
   normalizePromptOptimizationHistory,
   normalizePromptOptimizationType,
 } from '../canvas/promptOptimizer';
+import {
+  ECOMMERCE_POSTER_NODE_TYPE,
+  ECOMMERCE_POSTER_PROMPT,
+  isMetaInstructionNodeType,
+} from '../canvas/metaInstructionKinds';
 import { readStorage, writeStorage } from '../utils/storage';
 import {
   LEGACY_WORKFLOW_KEY,
@@ -358,6 +363,16 @@ function nodeDefaults(type: CanvasNodeType) {
         count: 5,
       },
     },
+    [ECOMMERCE_POSTER_NODE_TYPE]: {
+      title: '电商海报通用节点',
+      size: { width: 600, height: 420 },
+      prompt: ECOMMERCE_POSTER_PROMPT,
+      generationConfig: {
+        ...createDefaultTextGenerationConfig(),
+        aspectRatio: '9:16',
+        count: 5,
+      },
+    },
     'prompt-optimizer': {
       title: 'Prompt Optimizer \u63d0\u793a\u8bcd\u4f18\u5316',
       size: { width: 520, height: 220 },
@@ -543,7 +558,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       promptOptimizationHistory: type === 'prompt-optimizer'
         ? normalizePromptOptimizationHistory(node.promptOptimizationHistory)
         : node.promptOptimizationHistory,
-      metaInstructionState: type === 'meta-instruction'
+      metaInstructionState: isMetaInstructionNodeType(type)
         ? normalizeMetaInstructionState(node.metaInstructionState)
         : node.metaInstructionState,
       referencedAssetIds: normalizeNodeReferenceAssetIds(node.referencedAssetIds),

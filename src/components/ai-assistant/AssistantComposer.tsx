@@ -1,4 +1,5 @@
 import { Image as ImageIcon, X } from 'lucide-react';
+import { useEffect } from 'react';
 import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
 import type { AssistantComposerPart, AssistantImageAttachment } from '../../assistant/assistantTypes';
 import { attachmentLabel } from '../../assistant/assistantComposerModel';
@@ -9,10 +10,10 @@ interface AssistantComposerProps {
   attachments: AssistantImageAttachment[];
   mentionPickerOpen: boolean;
   mentionOptions: AssistantImageAttachment[];
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   onFocusInput: () => void;
   onDraftChange: (value: string) => void;
-  onDraftKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onDraftKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onInsertMention: (attachment: AssistantImageAttachment) => void;
   onRemoveMention: (mentionId: string) => void;
   onPointerDownInput: (event: PointerEvent<HTMLElement>) => void;
@@ -34,6 +35,15 @@ export function AssistantComposer({
 }: AssistantComposerProps) {
   const plainInput = parts.length === 0;
 
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    input.style.height = '0px';
+    input.style.height = `${input.scrollHeight}px`;
+  }, [draftText, inputRef, parts.length]);
+
   return (
     <div
       className={`ai-assistant-composer-box ${plainInput ? 'is-plain-input' : ''} ${mentionPickerOpen ? 'is-mentioning' : ''}`.trim()}
@@ -54,7 +64,7 @@ export function AssistantComposer({
           </span>
         );
       })}
-      <input
+      <textarea
         className="ai-assistant-composer-input"
         ref={inputRef}
         value={draftText}

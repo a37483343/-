@@ -12,6 +12,7 @@ export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
 export type CanvasNodeType =
   | 'prompt'
   | 'meta-instruction'
+  | 'ecommerce-poster'
   | 'prompt-optimizer'
   | 'model-call'
   | 'result'

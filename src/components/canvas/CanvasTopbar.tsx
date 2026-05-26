@@ -8,6 +8,7 @@ import {
   Moon,
   Play,
   Settings2,
+  ShoppingBag,
   Square,
   SunMedium,
   TerminalSquare,
@@ -34,6 +35,7 @@ interface CanvasTopbarProps {
   onAddPrompt: () => void;
   onAddPromptOptimizer: () => void;
   onAddMetaInstruction: () => void;
+  onAddEcommercePoster: () => void;
   onRun: () => void;
   onStop: () => void;
   onImport: () => void;
@@ -77,6 +79,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onAddPrompt,
   onAddPromptOptimizer,
   onAddMetaInstruction,
+  onAddEcommercePoster,
   onRun,
   onStop,
   onImport,
@@ -120,6 +123,9 @@ export const CanvasTopbar = memo(function CanvasTopbar({
           </CanvasToolButton>
           <CanvasToolButton className="canvas-tool-button--meta-instruction" label="元指令" title="添加通用元指令节点" onClick={onAddMetaInstruction}>
             <WandSparkles size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton className="canvas-tool-button--ecommerce-poster" label="电商" title="添加电商海报通用节点" onClick={onAddEcommercePoster}>
+            <ShoppingBag size={15} />
           </CanvasToolButton>
         </div>
 
