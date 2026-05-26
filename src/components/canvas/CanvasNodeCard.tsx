@@ -1092,9 +1092,6 @@ function MetaInstructionPreviewStage({
   const branches = state?.branches ?? [];
   const doneCount = branches.filter((branch) => branch.status === 'success').length;
   const runningCount = branches.filter((branch) => branch.status === 'running').length;
-  const isGenerating = state?.status === 'generating' || branches.some((branch) => (
-    branch.status === 'queued' || branch.status === 'running'
-  ));
 
   if (!branches.length) {
     return (
@@ -1105,7 +1102,7 @@ function MetaInstructionPreviewStage({
   }
 
   return (
-    <div className={`node-preview-stage meta-instruction-preview-stage ${isGenerating ? 'is-generating' : ''}`}>
+    <div className="node-preview-stage meta-instruction-preview-stage">
       <div className="meta-instruction-preview-header">
         <span>{state?.status === 'generating' ? '生成中' : '内部结果'}</span>
         <strong>{doneCount}/{branches.length}</strong>
@@ -3875,7 +3872,7 @@ function CanvasNodeCard({
                     </div>
                     {node.error ? <p className="free-node-error">{node.error}</p> : null}
                     {node.metaInstructionState ? (
-                      <div className={`meta-instruction-state-strip ${isMetaInstructionBusy ? 'is-generating' : ''}`}>
+                      <div className="meta-instruction-state-strip">
                         <span>{node.metaInstructionState.status}</span>
                         <strong>{metaInstructionBranches.filter((branch) => branch.status === 'success').length}/{metaInstructionBranches.length}</strong>
                         {node.metaInstructionState.settings?.imageProviderLabel ? <small>{node.metaInstructionState.settings.imageProviderLabel} / {node.metaInstructionState.settings.model}</small> : null}

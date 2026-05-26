@@ -2686,52 +2686,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   will-change: transform;
 }
 
-@keyframes metaGeneratingPulse {
-  0%,
-  100% {
-    border-color: rgba(115, 245, 163, 0.28);
-    box-shadow:
-      0 0 0 1px rgba(115, 245, 163, 0.04),
-      0 18px 44px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  }
-  50% {
-    border-color: rgba(115, 245, 163, 0.68);
-    box-shadow:
-      0 0 0 1px rgba(115, 245, 163, 0.16),
-      0 0 28px rgba(115, 245, 163, 0.18),
-      0 18px 44px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  }
-}
-
-@keyframes metaGeneratingSweep {
-  0% {
-    transform: translateX(-120%);
-    opacity: 0;
-  }
-  18%,
-  62% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(120%);
-    opacity: 0;
-  }
-}
-
-@keyframes metaGeneratingGlow {
-  0%,
-  100% {
-    background-color: rgba(255, 255, 255, 0.04);
-  }
-  50% {
-    background-color: rgba(115, 245, 163, 0.1);
-  }
-}
-
 .workflow-canvas .meta-instruction-preview-stage {
-  position: relative !important;
   align-items: stretch !important;
   justify-content: start !important;
   gap: 12px !important;
@@ -2740,41 +2695,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
   scrollbar-gutter: stable !important;
-}
-
-.workflow-canvas .meta-instruction-preview-stage.is-generating,
-.workflow-canvas .meta-instruction-state-strip.is-generating,
-.workflow-canvas .meta-branch-tile.is-running,
-.workflow-canvas .meta-instruction-branch-row.is-running {
-  animation: metaGeneratingPulse 1500ms ease-in-out infinite !important;
-}
-
-.workflow-canvas .meta-instruction-preview-stage.is-generating::after,
-.workflow-canvas .meta-branch-tile.is-running .meta-branch-tile__media::after,
-.workflow-canvas .meta-instruction-branch-row.is-running .meta-instruction-branch-result::after {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0 !important;
-  pointer-events: none !important;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    rgba(115, 245, 163, 0.0) 36%,
-    rgba(115, 245, 163, 0.2) 50%,
-    rgba(255, 255, 255, 0.12) 56%,
-    rgba(115, 245, 163, 0.0) 70%,
-    transparent 100%
-  ) !important;
-  animation: metaGeneratingSweep 1600ms ease-in-out infinite !important;
-}
-
-.workflow-canvas .meta-instruction-preview-stage.is-generating::after {
-  z-index: 0 !important;
-}
-
-.workflow-canvas .meta-instruction-preview-stage.is-generating > * {
-  position: relative !important;
-  z-index: 1 !important;
 }
 
 .workflow-canvas .meta-instruction-preview-stage--empty {
@@ -2841,7 +2761,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .meta-branch-tile {
-  position: relative !important;
   display: grid !important;
   grid-template-rows: minmax(0, 1fr) auto auto !important;
   gap: 4px !important;
@@ -2854,12 +2773,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   background: var(--miro-surface) !important;
 }
 
-.workflow-canvas .meta-branch-tile.is-queued {
-  animation: metaGeneratingGlow 1800ms ease-in-out infinite !important;
-}
-
 .workflow-canvas .meta-branch-tile__media {
-  position: relative !important;
   display: grid !important;
   place-items: center !important;
   min-height: 0 !important;
@@ -2916,7 +2830,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .meta-instruction-state-strip {
-  position: relative !important;
   display: grid !important;
   grid-template-columns: max-content max-content minmax(0, 1fr) max-content !important;
   align-items: center !important;
@@ -2994,7 +2907,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .meta-instruction-branch-row {
-  position: relative !important;
   display: grid !important;
   grid-template-columns: 24px minmax(0, 1fr) 72px 74px !important;
   gap: 10px !important;
@@ -3003,10 +2915,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   border-radius: var(--canvas-radius-inner) !important;
   padding: 8px !important;
   background: var(--miro-surface) !important;
-}
-
-.workflow-canvas .meta-instruction-branch-row.is-queued {
-  animation: metaGeneratingGlow 1800ms ease-in-out infinite !important;
 }
 
 .workflow-canvas .meta-instruction-branch-index {
@@ -3056,7 +2964,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .meta-instruction-branch-result {
-  position: relative !important;
   display: grid !important;
   place-items: center !important;
   width: 72px !important;
