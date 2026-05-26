@@ -39,6 +39,8 @@ interface ImageAssetThumbnailRecord {
 export const IMAGE_ASSET_THUMBNAIL_MAX_EDGE = 512;
 export const IMAGE_ASSET_THUMBNAIL_QUALITY = 0.78;
 export const IMAGE_ASSET_PREVIEW_MAX_EDGE = IMAGE_ASSET_THUMBNAIL_MAX_EDGE;
+const IMAGE_ASSET_DIMENSION_TIMEOUT_MS = 15000;
+const IMAGE_ASSET_PREVIEW_TIMEOUT_MS = 30000;
 
 interface ThumbnailWorkerResponse {
   id: string;
@@ -138,13 +140,48 @@ function createImageThumbnailInWorker(source: string | Blob, maxEdge = IMAGE_ASS
 
   const id = `thumbnail-${Date.now()}-${thumbnailRequestId += 1}`;
   return new Promise((resolve, reject) => {
-    thumbnailWorkerRequests.set(id, { resolve, reject });
-    worker.postMessage({
-      id,
-      ...(typeof source === 'string' ? { dataUrl: source } : { blob: source }),
-      maxEdge,
-      quality: IMAGE_ASSET_THUMBNAIL_QUALITY,
+    let settled = false;
+    const timeoutId = globalThis.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      thumbnailWorkerRequests.delete(id);
+      reject(new Error('Creating the local image preview timed out.'));
+    }, IMAGE_ASSET_PREVIEW_TIMEOUT_MS);
+
+    thumbnailWorkerRequests.set(id, {
+      resolve: (result) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        globalThis.clearTimeout(timeoutId);
+        resolve(result);
+      },
+      reject: (error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        globalThis.clearTimeout(timeoutId);
+        reject(error);
+      },
     });
+
+    try {
+      worker.postMessage({
+        id,
+        ...(typeof source === 'string' ? { dataUrl: source } : { blob: source }),
+        maxEdge,
+        quality: IMAGE_ASSET_THUMBNAIL_QUALITY,
+      });
+    } catch (error) {
+      settled = true;
+      globalThis.clearTimeout(timeoutId);
+      thumbnailWorkerRequests.delete(id);
+      reject(error);
+    }
   });
 }
 
@@ -159,11 +196,26 @@ export function readImageDimensions(dataUrl: string): Promise<Pick<ImageAssetRec
       return;
     }
     const image = new Image();
-    image.onload = () => resolve({
+    let settled = false;
+    let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
+    const finish = (dimensions: Pick<ImageAssetRecord, 'width' | 'height'>) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (timeoutId) {
+        globalThis.clearTimeout(timeoutId);
+      }
+      image.onload = null;
+      image.onerror = null;
+      resolve(dimensions);
+    };
+    timeoutId = globalThis.setTimeout(() => finish({}), IMAGE_ASSET_DIMENSION_TIMEOUT_MS);
+    image.onload = () => finish({
       width: image.naturalWidth || image.width,
       height: image.naturalHeight || image.height,
     });
-    image.onerror = () => resolve({});
+    image.onerror = () => finish({});
     image.src = dataUrl;
   });
 }
@@ -208,17 +260,42 @@ function createImagePreviewDataUrlOnMainThread(dataUrl: string, maxEdge = IMAGE_
     }
 
     const image = new Image();
+    let settled = false;
+    let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
+    const finish = (result: {
+      dataUrl: string;
+      width?: number;
+      height?: number;
+      originalWidth?: number;
+      originalHeight?: number;
+      mimeType?: string;
+    }) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (timeoutId) {
+        globalThis.clearTimeout(timeoutId);
+      }
+      image.onload = null;
+      image.onerror = null;
+      resolve(result);
+    };
+    timeoutId = globalThis.setTimeout(() => finish({ dataUrl }), IMAGE_ASSET_PREVIEW_TIMEOUT_MS);
     image.decoding = 'async';
     image.onload = () => {
       const width = image.naturalWidth || image.width;
       const height = image.naturalHeight || image.height;
       const imageMaxEdge = Math.max(width, height);
       if (!width || !height) {
-        resolve({ dataUrl, width, height, originalWidth: width, originalHeight: height });
+        finish({ dataUrl, width, height, originalWidth: width, originalHeight: height });
         return;
       }
 
       runWhenBrowserIdle(() => {
+        if (settled) {
+          return;
+        }
         const scale = imageMaxEdge > maxEdge ? maxEdge / imageMaxEdge : 1;
         const previewWidth = Math.max(1, Math.round(width * scale));
         const previewHeight = Math.max(1, Math.round(height * scale));
@@ -227,15 +304,15 @@ function createImagePreviewDataUrlOnMainThread(dataUrl: string, maxEdge = IMAGE_
         canvas.height = previewHeight;
         const context = canvas.getContext('2d', { alpha: true });
         if (!context) {
-          resolve({ dataUrl, width, height, originalWidth: width, originalHeight: height });
+          finish({ dataUrl, width, height, originalWidth: width, originalHeight: height });
           return;
         }
 
         context.imageSmoothingEnabled = true;
         context.imageSmoothingQuality = 'medium';
-        context.drawImage(image, 0, 0, previewWidth, previewHeight);
         try {
-          resolve({
+          context.drawImage(image, 0, 0, previewWidth, previewHeight);
+          finish({
             dataUrl: canvas.toDataURL('image/webp', 0.82),
             width: previewWidth,
             height: previewHeight,
@@ -244,11 +321,11 @@ function createImagePreviewDataUrlOnMainThread(dataUrl: string, maxEdge = IMAGE_
             mimeType: 'image/webp',
           });
         } catch {
-          resolve({ dataUrl, width, height, originalWidth: width, originalHeight: height });
+          finish({ dataUrl, width, height, originalWidth: width, originalHeight: height });
         }
       });
     };
-    image.onerror = () => resolve({ dataUrl });
+    image.onerror = () => finish({ dataUrl });
     image.src = dataUrl;
   });
 }

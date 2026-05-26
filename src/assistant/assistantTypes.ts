@@ -1,4 +1,12 @@
-export type AssistantAction = 'chat' | 'optimize-prompt' | 'write-script' | 'unify-lighting';
+export type AssistantAction =
+  | 'chat'
+  | 'co-create-brief'
+  | 'finalize-requirement'
+  | 'optimize-prompt'
+  | 'write-script'
+  | 'unify-lighting'
+  | 'write-meta-instruction'
+  | 'write-run-meta-instruction';
 
 export interface AssistantImageAttachment {
   id: string;

@@ -39,6 +39,7 @@ export type {
   GenerateImageInput,
   GenerateImageResult,
   ImageGenerationSize,
+  LLMImageAttachment,
   LLMMessage,
   ProviderConfig,
   ProviderType,

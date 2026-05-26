@@ -6,7 +6,9 @@ import {
   Loader2,
   Paperclip,
   Send,
+  Sparkles,
   SunMedium,
+  Trash2,
   Wand2,
 } from 'lucide-react';
 import type { ChangeEvent, DragEvent, KeyboardEvent, PointerEvent } from 'react';
@@ -16,6 +18,8 @@ import {
   assistantChatHistory,
   assistantSystemPrompt,
   buildAssistantUserContent,
+  coCreateMetaInstructionSystemPrompt,
+  finalizeMetaInstructionSystemPrompt,
   optimizePromptSystemPrompt,
   writeScriptSystemPrompt,
 } from '../assistant/assistantContext';
@@ -27,6 +31,7 @@ import {
   attachmentSummary,
   composerText,
   createAssistantId,
+  extractMetaInstructionInput,
   instructionForLighting,
   mentionMarkerIndex,
   mentionSnapshots,
@@ -45,7 +50,7 @@ import { callLLM } from '../services/llm';
 import type { ProviderConfig } from '../services/llm';
 import type { CanvasNodeData } from '../types';
 import { createAssetId, fileToDataUrl, type ImageAssetRecord } from '../utils/assetRepository';
-import { readStorage, writeStorage } from '../utils/storage';
+import { readStorage, removeStorage, writeStorage } from '../utils/storage';
 import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
 import { AssistantMessageList } from './ai-assistant/AssistantMessageList';
@@ -62,6 +67,7 @@ interface AIAssistantSidebarProps {
   activeTextProvider?: ProviderConfig;
   onCreateImageNodeFromAsset: (asset: ImageAssetRecord, screenPoint?: { x: number; y: number }) => void | Promise<void>;
   onAppendPromptToSelectedNodes: (instruction: string) => void;
+  onWriteMetaInstructionNode: (instruction: string, options?: { run?: boolean }) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
@@ -124,6 +130,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   activeTextProvider,
   onCreateImageNodeFromAsset,
   onAppendPromptToSelectedNodes,
+  onWriteMetaInstructionNode,
 }: Omit<AIAssistantSidebarProps, 'onCollapsedChange' | 'selectedCount'>) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const draftInputRef = useRef<HTMLInputElement | null>(null);
@@ -145,6 +152,9 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const currentMentions = useMemo(() => mentionSnapshots(composerParts, attachments), [attachments, composerParts]);
   const canSend = Boolean((currentComposerText.trim() || attachments.length) && !loadingAction);
   const canRunTextAction = Boolean(currentComposerText.trim() && !loadingAction);
+  const canCoCreateBrief = Boolean(selectedNodes.length && !loadingAction);
+  const canFinalizeRequirement = Boolean((messages.length || currentComposerText.trim() || attachments.length || selectedNodes.length) && !loadingAction);
+  const selectedMetaInstructionCount = selectedNodes.filter((node) => node.type === 'meta-instruction').length;
   const mentionQuery = useMemo(() => {
     const atIndex = mentionMarkerIndex(draftText);
     return atIndex >= 0 ? draftText.slice(atIndex + 1).trim().toLowerCase() : '';
@@ -190,6 +200,14 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
         ...message,
       },
     ].slice(-40));
+  }
+
+  function clearChatHistory() {
+    if (loadingAction) {
+      return;
+    }
+    setMessages([]);
+    removeStorage(assistantChatStorageKey(projectId));
   }
 
   async function addFiles(files: FileList | File[]) {
@@ -267,13 +285,13 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
   async function callAssistant(action: AssistantAction, system: string, userContent: string, options?: { updateInput?: boolean }) {
     if (loadingAction) {
-      return;
+      return undefined;
     }
 
     const missing = providerWarning(activeTextProvider);
     if (missing) {
       appendMessage({ role: 'assistant', content: missing, tone: 'error' });
-      return;
+      return undefined;
     }
 
     setLoadingAction(action);
@@ -287,15 +305,25 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
         ...chatHistory,
         { role: 'user', content: userContent },
       ],
-      temperature: action === 'optimize-prompt' ? 0.25 : 0.55,
-      maxTokens: action === 'write-script' ? 1800 : 1000,
+      temperature: action === 'optimize-prompt'
+        ? 0.25
+        : action === 'finalize-requirement'
+          ? 0.42
+          : action === 'co-create-brief'
+            ? 0.42
+            : 0.55,
+      maxTokens: action === 'write-script'
+        ? 1800
+        : action === 'finalize-requirement' || action === 'co-create-brief'
+          ? 2400
+          : 1000,
       timeoutMs: 60000,
     });
     setLoadingAction(null);
 
     if (!result.ok) {
       appendMessage({ role: 'assistant', content: result.error || 'AI 请求失败。', tone: 'error' });
-      return;
+      return undefined;
     }
 
     const content = result.content?.trim() || '模型返回了空内容。';
@@ -303,6 +331,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     if (options?.updateInput && content) {
       setComposerFromText(content);
     }
+    return content;
   }
 
   async function sendChat() {
@@ -323,6 +352,82 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       assistantSystemPrompt,
       buildAssistantUserContent({ content, attachments: currentAttachments, mentions, selectedNodes }),
     );
+  }
+
+  async function coCreateMetaInstructionBrief() {
+    if (!canCoCreateBrief) {
+      return;
+    }
+
+    const currentAttachments = attachments;
+    const mentions = currentMentions;
+    const content = currentComposerText.trim() ||
+      (mentions.length || currentAttachments.length
+        ? '请根据我上传或 @ 的图片和当前画布上下文，先帮我澄清需求。'
+        : '请基于当前选中节点，先帮我澄清需求。');
+    appendMessage({ role: 'user', content: `需求共创：\n${content}`, attachments: currentAttachments, imageMentions: mentions });
+    setComposerParts([]);
+    setDraftText('');
+    setMentionPickerOpen(false);
+    await callAssistant(
+      'co-create-brief',
+      coCreateMetaInstructionSystemPrompt,
+      buildAssistantUserContent({ content, attachments: currentAttachments, mentions, selectedNodes }),
+    );
+  }
+
+  async function finalizeMetaInstructionRequirement() {
+    if (!canFinalizeRequirement) {
+      return;
+    }
+
+    const currentAttachments = attachments;
+    const mentions = currentMentions;
+    const latestInput = currentComposerText.trim();
+    const content = [
+      '请基于我们到目前为止的完整对话，整理一份可以直接写入通用元指令节点的最终需求。',
+      latestInput ? `用户最新补充：\n${latestInput}` : '用户没有在输入区追加新内容，请以聊天记录中的最新共识为准。',
+    ].join('\n\n');
+
+    appendMessage({
+      role: 'user',
+      content: `整理最终需求：\n${latestInput || '请根据以上对话整理。'}`,
+      attachments: currentAttachments,
+      imageMentions: mentions,
+    });
+    setComposerParts([]);
+    setDraftText('');
+    setMentionPickerOpen(false);
+
+    await callAssistant(
+      'finalize-requirement',
+      finalizeMetaInstructionSystemPrompt,
+      buildAssistantUserContent({ content, attachments: currentAttachments, mentions, selectedNodes }),
+    );
+  }
+
+  async function writeMetaInstructionDraft(rawContent: string, run: boolean) {
+    const content = (extractMetaInstructionInput(rawContent) || rawContent).trim();
+    if (!content) {
+      return;
+    }
+    if (!selectedMetaInstructionCount) {
+      appendMessage({ role: 'assistant', content: '请先在画布中选择一个通用元指令节点。', tone: 'error' });
+      return;
+    }
+
+    const action: AssistantAction = run ? 'write-run-meta-instruction' : 'write-meta-instruction';
+    setLoadingAction(action);
+    try {
+      const result = await onWriteMetaInstructionNode(content, { run });
+      appendMessage({
+        role: 'assistant',
+        content: result.message,
+        tone: result.ok ? 'success' : 'error',
+      });
+    } finally {
+      setLoadingAction(null);
+    }
   }
 
   async function optimizePrompt() {
@@ -432,23 +537,40 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
   return (
     <>
+          <div className="ai-assistant-controls">
+          <div className="ai-assistant-toolbar">
+            <GlassButton title="清空当前项目的 AI 助手聊天记录" disabled={!messages.length || Boolean(loadingAction)} onClick={clearChatHistory}>
+              <Trash2 size={15} /> 清空记录
+            </GlassButton>
+          </div>
+
           <div className="ai-assistant-actions" aria-label="AI 助手功能">
+            <GlassButton title="基于聊天记录整理最终需求，并生成可写入元指令节点的草稿卡片" disabled={!canFinalizeRequirement} onClick={() => void finalizeMetaInstructionRequirement()}>
+              {loadingAction === 'finalize-requirement' ? <Loader2 className="is-spinning" size={15} /> : <Sparkles size={15} />} 整理最终需求
+            </GlassButton>
             <GlassButton title="自动优化输入区里的提示词" disabled={!canRunTextAction} onClick={() => void optimizePrompt()}>
-              <Wand2 size={15} /> 提示词优化
+              {loadingAction === 'optimize-prompt' ? <Loader2 className="is-spinning" size={15} /> : <Wand2 size={15} />} 提示词优化
             </GlassButton>
             <GlassButton title="根据输入内容生成剧本文本" disabled={!canRunTextAction} onClick={() => void writeScript()}>
-              <Clapperboard size={15} /> 写剧本
+              {loadingAction === 'write-script' ? <Loader2 className="is-spinning" size={15} /> : <Clapperboard size={15} />} 写剧本
             </GlassButton>
             <GlassButton title="把统一光影说明追加到画布选中节点" disabled={Boolean(loadingAction)} onClick={unifyLighting}>
               <SunMedium size={15} /> 批量统一光影
             </GlassButton>
           </div>
 
+          </div>
+
           <AssistantMessageList
             messages={messages}
-            loading={Boolean(loadingAction)}
+            loading={Boolean(loadingAction && loadingAction !== 'write-meta-instruction' && loadingAction !== 'write-run-meta-instruction')}
             messagesEndRef={messagesEndRef}
             renderAttachment={renderAttachment}
+            selectedMetaInstructionCount={selectedMetaInstructionCount}
+            writingAction={loadingAction}
+            onWriteMetaInstructionDraft={(content, options) => {
+              void writeMetaInstructionDraft(content, Boolean(options?.run));
+            }}
           />
 
           <footer className="ai-assistant-composer">
@@ -489,8 +611,11 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
               <GlassButton title="上传图片，可拖到画布生成节点，也可用 @ 引用" onClick={() => fileInputRef.current?.click()}>
                 <Paperclip size={15} /> 图片
               </GlassButton>
+              <GlassButton title={selectedNodes.length ? '把当前输入、图片和选中节点上下文交给 AI 做需求共创' : '请先在画布中选中一个节点'} disabled={!canCoCreateBrief} onClick={() => void coCreateMetaInstructionBrief()}>
+                {loadingAction === 'co-create-brief' ? <Loader2 className="is-spinning" size={15} /> : <Sparkles size={15} />} 需求共创
+              </GlassButton>
               <GlassButton variant="primary" title="发送，Ctrl/Cmd + Enter" disabled={!canSend} onClick={() => void sendChat()}>
-                {loadingAction === 'chat' ? <Loader2 size={15} /> : <Send size={15} />} 发送
+                {loadingAction === 'chat' ? <Loader2 className="is-spinning" size={15} /> : <Send size={15} />} 发送
               </GlassButton>
             </div>
             <div className="ai-assistant-drop-hint">

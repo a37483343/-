@@ -6,8 +6,10 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   Layers3,
+  Loader2,
   Map as MapIcon,
   Minus,
+  Play,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -42,6 +44,8 @@ interface CanvasHudProps {
   canvasPrefs: CanvasPrefs;
   selectedNodes: CanvasSelectedNodeSummary[];
   selectedNodeIds: string[];
+  selectedImageGeneratorCount: number;
+  selectedImageGeneratorRunningCount: number;
   selectedEdgeId?: string;
   minimapNodes: CanvasMinimapNodeItem[];
   minimapViewportStyle: CSSProperties;
@@ -52,6 +56,7 @@ interface CanvasHudProps {
   onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
   onUpdateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   onDeleteSelected: () => void;
+  onRunSelectedGenerators: (nodeIds: string[]) => void;
   onAlignSelectedNodes: (mode: AlignMode) => void;
 }
 
@@ -87,6 +92,8 @@ export const CanvasHud = memo(function CanvasHud({
   canvasPrefs,
   selectedNodes,
   selectedNodeIds,
+  selectedImageGeneratorCount,
+  selectedImageGeneratorRunningCount,
   selectedEdgeId,
   minimapNodes,
   minimapViewportStyle,
@@ -97,6 +104,7 @@ export const CanvasHud = memo(function CanvasHud({
   onFocusMinimapPoint,
   onUpdateCanvasPrefs,
   onDeleteSelected,
+  onRunSelectedGenerators,
   onAlignSelectedNodes,
 }: CanvasHudProps) {
   useCanvasRenderDiagnostics('CanvasHud', {
@@ -111,6 +119,7 @@ export const CanvasHud = memo(function CanvasHud({
     () => timeCanvasPerf('CanvasHud.selectedNodeSet', () => new Set(selectedNodeIds)),
     [selectedNodeIds],
   );
+  const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;
 
   useEffect(() => {
     if (!hintExpanded) {
@@ -218,6 +227,24 @@ export const CanvasHud = memo(function CanvasHud({
               <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
               <span>{selectedNodes.length === 1 ? getNodeTypeLabel(selectedNodes[0].type) : '多选'}</span>
             </div>
+            <button
+              className={`selected-node-run ${selectedImageGeneratorsRunning ? 'is-running' : ''}`}
+              type="button"
+              title={`批量生成 ${selectedImageGeneratorCount} 个图片节点`}
+              disabled={!selectedImageGeneratorCount}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onRunSelectedGenerators(selectedNodeIds);
+              }}
+            >
+              {selectedImageGeneratorsRunning ? <Loader2 className="is-spinning" size={14} /> : <Play size={14} />}
+              <span>生成 {selectedImageGeneratorCount}</span>
+            </button>
             <button
               className="icon-button selected-node-delete"
               type="button"

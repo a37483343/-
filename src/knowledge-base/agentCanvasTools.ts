@@ -1,3 +1,7 @@
+import {
+  createMetaInstructionBranchGraph,
+  type MetaInstructionBranch,
+} from '../canvas/metaInstructionBranchGraph';
 import type { CanvasNodeData, CanvasPoint, CanvasRunContext } from '../types';
 
 const TEXT_OUT_PORT = 'text';
@@ -13,6 +17,7 @@ export interface AgentCanvasTools {
   readNodes: () => CanvasNodeData[];
   readCurrentNode: () => CanvasNodeData;
   createTextNode: (title: string, content: string, position?: CanvasPoint) => AgentCanvasObservation;
+  createImagePromptBranches: (branches: MetaInstructionBranch[]) => AgentCanvasObservation;
   updateNodeText: (nodeId: string, content: string) => AgentCanvasObservation;
   connectTextNodes: (fromNodeId: string, toNodeId: string) => AgentCanvasObservation;
 }
@@ -55,6 +60,22 @@ export function createAgentCanvasTools(currentNode: CanvasNodeData, context: Can
         ok: true,
         message: `Created text node ${node.id}.`,
         nodeIds: [node.id],
+      };
+    },
+    createImagePromptBranches: (branches) => {
+      const graph = createMetaInstructionBranchGraph({
+        sourceNode: currentNode,
+        context,
+        branches,
+        sourceOutputPortId: 'output',
+      });
+      const nodeIds = [...graph.textNodeIds, ...graph.generatorNodeIds];
+      return {
+        ok: Boolean(nodeIds.length),
+        message: nodeIds.length
+          ? `Created ${graph.textNodeIds.length} prompt node(s) and ${graph.generatorNodeIds.length} image generator node(s).`
+          : 'No image prompt branches were created.',
+        nodeIds,
       };
     },
     updateNodeText: (nodeId, content) => {

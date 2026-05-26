@@ -1,4 +1,4 @@
-import { BookOpen, Database, FileText, FlaskConical, Plus, RefreshCw, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, Database, Download, FileText, FlaskConical, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
@@ -6,6 +6,16 @@ import {
   ingestKnowledgeBatch,
   splitIngestionText,
 } from '../knowledge-base/knowledgeIngestion';
+import {
+  autoSaveKnowledgeLibrary,
+  bindKnowledgeLibraryFolder,
+  exportKnowledgeBaseJson,
+  importKnowledgeBaseJson,
+  readKnowledgeLibraryBindingStatus,
+  saveKnowledgeSourceFiles,
+  type KnowledgeLibraryBindingStatus,
+  type KnowledgeLibrarySaveResult,
+} from '../knowledge-base/knowledgeLibrarySync';
 import { createKnowledgeItemFromFile, isSupportedKnowledgeFile } from '../knowledge-base/knowledgeFileImport';
 import { deleteKnowledge, listKnowledge, upsertKnowledge } from '../knowledge-base/knowledgeStore';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
@@ -333,11 +343,17 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const [vectorLoading, setVectorLoading] = useState(false);
   const [fileImporting, setFileImporting] = useState(false);
   const [fileImportSummary, setFileImportSummary] = useState('');
+  const [libraryStatus, setLibraryStatus] = useState<KnowledgeLibraryBindingStatus>();
+  const [librarySaveResult, setLibrarySaveResult] = useState<KnowledgeLibrarySaveResult>();
+  const [libraryBusy, setLibraryBusy] = useState(false);
   const [activeSection, setActiveSection] = useState<KnowledgeSectionId>('list');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [panelPosition, setPanelPosition] = useState(() => readPanelPosition(projectId, initialPosition));
   const [isDraggingPanel, setIsDraggingPanel] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const knowledgeImportInputRef = useRef<HTMLInputElement>(null);
+  const autoSaveTimerRef = useRef<number | undefined>(undefined);
+  const autoSaveReadyRef = useRef(false);
   const panelDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -352,6 +368,12 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const pushToast = useToastStore((state) => state.pushToast);
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
 
+  async function refreshLibraryStatus() {
+    const status = await readKnowledgeLibraryBindingStatus(projectId);
+    setLibraryStatus(status);
+    return status;
+  }
+
   useEffect(() => {
     function refresh() {
       setVersion((value) => value + 1);
@@ -359,6 +381,59 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     window.addEventListener('knowledge-base:changed', refresh);
     return () => window.removeEventListener('knowledge-base:changed', refresh);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    autoSaveReadyRef.current = false;
+    setLibrarySaveResult(undefined);
+    void readKnowledgeLibraryBindingStatus(projectId)
+      .then((status) => {
+        if (active) {
+          setLibraryStatus(status);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setLibraryStatus({
+            supported: true,
+            bound: false,
+            error: error instanceof Error ? error.message : 'Unable to read project library binding.',
+          });
+        }
+      });
+    return () => {
+      active = false;
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!libraryStatus?.bound || libraryStatus.permission !== 'granted') {
+      return undefined;
+    }
+    if (!autoSaveReadyRef.current) {
+      autoSaveReadyRef.current = true;
+      return undefined;
+    }
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      void autoSaveKnowledgeLibrary(projectId).then((result) => {
+        setLibrarySaveResult(result);
+        if (result.status === 'error') {
+          pushToast({ tone: 'error', title: '项目资料库保存失败', detail: result.message });
+        }
+      });
+    }, 900);
+    return () => {
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [libraryStatus?.bound, libraryStatus?.permission, projectId, pushToast, version]);
 
   useEffect(() => {
     const nextKey = knowledgePanelPositionKey(projectId);
@@ -606,6 +681,114 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     }
   }
 
+  function libraryStatusText() {
+    if (!libraryStatus) {
+      return '正在读取项目资料库状态...';
+    }
+    if (!libraryStatus.supported) {
+      return libraryStatus.error ?? '当前浏览器不支持绑定项目文件夹。';
+    }
+    if (!libraryStatus.bound) {
+      return libraryStatus.error ?? '尚未绑定文件夹，可导出 JSON，也可绑定后自动保存。';
+    }
+    if (libraryStatus.permission !== 'granted') {
+      return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，需要重新授权写入。`;
+    }
+    if (librarySaveResult?.status === 'saved') {
+      return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，最近保存 ${librarySaveResult.recordCount ?? 0} 条资料。`;
+    }
+    if (librarySaveResult?.status === 'error') {
+      return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，保存失败：${librarySaveResult.message}`;
+    }
+    return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，新资料会自动保存。`;
+  }
+
+  async function saveLibrarySnapshot(mode: 'auto' | 'manual' = 'manual') {
+    setLibraryBusy(true);
+    try {
+      const result = await autoSaveKnowledgeLibrary(projectId);
+      setLibrarySaveResult(result);
+      const status = await refreshLibraryStatus();
+      if (mode === 'manual' || result.status === 'error') {
+        pushToast({
+          tone: result.status === 'saved' ? 'success' : result.status === 'error' ? 'error' : 'info',
+          title: result.status === 'saved' ? '项目资料库已保存' : '项目资料库未保存',
+          detail: result.status === 'skipped' && status.bound && status.permission !== 'granted'
+            ? '请重新绑定文件夹并允许写入。'
+            : result.message,
+        });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '项目资料库保存失败。';
+      setLibrarySaveResult({ status: 'error', message });
+      pushToast({ tone: 'error', title: '项目资料库保存失败', detail: message });
+    } finally {
+      setLibraryBusy(false);
+    }
+  }
+
+  function exportKnowledgeJson() {
+    try {
+      const count = exportKnowledgeBaseJson(projectId);
+      pushToast({ tone: 'success', title: 'JSON 已导出', detail: `已导出 ${count} 条知识资料。` });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: 'JSON 导出失败',
+        detail: error instanceof Error ? error.message : '无法导出知识库 JSON。',
+      });
+    }
+  }
+
+  async function bindLibraryFolder() {
+    setLibraryBusy(true);
+    try {
+      const result = await bindKnowledgeLibraryFolder(projectId);
+      setLibraryStatus(result.status);
+      setLibrarySaveResult(result.saveResult);
+      autoSaveReadyRef.current = true;
+      pushToast({
+        tone: 'success',
+        title: '项目资料库已绑定',
+        detail: `已保存 ${result.saveResult.recordCount ?? 0} 条资料到 ${result.status.directoryName ?? '项目文件夹'}。`,
+      });
+    } catch (error) {
+      const isAbort = error instanceof DOMException && error.name === 'AbortError';
+      pushToast({
+        tone: isAbort ? 'info' : 'error',
+        title: isAbort ? '已取消绑定' : '项目资料库绑定失败',
+        detail: isAbort ? '没有选择文件夹。' : error instanceof Error ? error.message : '无法绑定项目资料库文件夹。',
+      });
+    } finally {
+      setLibraryBusy(false);
+      void refreshLibraryStatus();
+    }
+  }
+
+  async function importKnowledgeJson(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) {
+      return;
+    }
+
+    setLibraryBusy(true);
+    try {
+      const count = await importKnowledgeBaseJson(file, projectId);
+      bumpVersion();
+      refreshVectorIndexIfAvailable();
+      pushToast({ tone: 'success', title: 'JSON 已导入', detail: `已合并 ${count} 条知识资料。` });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: 'JSON 导入失败',
+        detail: error instanceof Error ? error.message : '无法导入知识库 JSON。',
+      });
+    } finally {
+      setLibraryBusy(false);
+    }
+  }
+
   async function importKnowledgeFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
@@ -657,6 +840,12 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       let vectorDetail = '未配置 Embedding 时，Agent 会使用关键词检索。';
       if (result.applied.length) {
         bumpVersion();
+        void saveKnowledgeSourceFiles(projectId, supportedFiles).then((saveResult) => {
+          if (saveResult.status === 'error') {
+            setLibrarySaveResult(saveResult);
+            pushToast({ tone: 'error', title: '源文件保存失败', detail: saveResult.message });
+          }
+        });
         const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
         if (activeProvider && !embeddingIssue) {
           const status = await refreshVectorIndex();
@@ -876,6 +1065,14 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       onPointerDown={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
     >
+      <input
+        ref={knowledgeImportInputRef}
+        className="knowledge-hidden-input"
+        type="file"
+        accept=".json,application/json"
+        onChange={(event) => void importKnowledgeJson(event)}
+      />
+
       <div
         className="knowledge-panel-header"
         onPointerDown={startPanelDrag}
@@ -927,6 +1124,37 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         <GlassButton className="compact-button" onClick={() => setAdvancedOpen((value) => !value)}>
           <Database size={14} /> {advancedOpen ? '收起高级' : '高级工具'}
         </GlassButton>
+      </div>
+
+      <div className={`knowledge-library-status ${libraryStatus?.bound ? 'is-ready' : ''} ${libraryStatus?.error || librarySaveResult?.status === 'error' ? 'is-error' : ''}`}>
+        <div>
+          <strong>项目资料库</strong>
+          <span>{libraryStatusText()}</span>
+        </div>
+        <div className="knowledge-library-actions">
+          <GlassButton
+            className="compact-button"
+            onClick={() => void bindLibraryFolder()}
+            disabled={libraryBusy || libraryStatus?.supported === false}
+          >
+            <FolderOpen size={14} /> {libraryStatus?.bound ? '重新绑定' : '绑定文件夹'}
+          </GlassButton>
+          <GlassButton className="compact-button" onClick={exportKnowledgeJson} disabled={libraryBusy}>
+            <Download size={14} /> 导出 JSON
+          </GlassButton>
+          <GlassButton className="compact-button" onClick={() => knowledgeImportInputRef.current?.click()} disabled={libraryBusy}>
+            <Upload size={14} /> 导入 JSON
+          </GlassButton>
+          {libraryStatus?.bound ? (
+            <GlassButton
+              className="compact-button"
+              onClick={() => void saveLibrarySnapshot('manual')}
+              disabled={libraryBusy || libraryStatus.permission !== 'granted'}
+            >
+              <Save size={14} /> 立即保存
+            </GlassButton>
+          ) : null}
+        </div>
       </div>
 
       {advancedOpen ? (

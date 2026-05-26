@@ -55,6 +55,28 @@ function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
   };
 }
 
+function toOpenAIMessage(message: CallLLMInput['messages'][number]) {
+  if (!message.images?.length) {
+    return {
+      role: message.role,
+      content: message.content,
+    };
+  }
+
+  return {
+    role: message.role,
+    content: [
+      { type: 'text', text: message.content },
+      ...message.images.map((image) => ({
+        type: 'image_url',
+        image_url: {
+          url: image.dataUrl,
+        },
+      })),
+    ],
+  };
+}
+
 export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLMResult> {
   if (!input.baseUrl.trim()) {
     return { ok: false, error: 'Base URL is required.' };
@@ -81,7 +103,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
       },
       body: JSON.stringify({
         model: input.model,
-        messages: input.messages,
+        messages: input.messages.map(toOpenAIMessage),
         temperature: input.temperature ?? 0.3,
         max_tokens: input.maxTokens ?? 512,
       }),

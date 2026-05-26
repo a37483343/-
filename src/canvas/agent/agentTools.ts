@@ -32,6 +32,11 @@ export const CANVAS_AGENT_TOOL_DESCRIPTORS: AgentToolDescriptor[] = [
     description: 'Create a text node for the final Agent result and connect it to the Agent node.',
   },
   {
+    name: 'canvas.createImagePromptBranches',
+    phase: 'action',
+    description: 'Create multiple prompt text nodes, image generator nodes, and compatible edges from a structured branch plan.',
+  },
+  {
     name: 'canvas.updateNodeText',
     phase: 'action',
     description: 'Update an existing canvas text field when an explicit node id is provided.',

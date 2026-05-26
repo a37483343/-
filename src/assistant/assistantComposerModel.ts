@@ -9,6 +9,7 @@ import type {
 
 export const AI_ASSISTANT_IMAGE_DRAG_TYPE = 'application/x-dark-ai-assistant-image';
 export const AI_ASSISTANT_COLLAPSED_KEY = 'dark-ai-assistant-sidebar-collapsed-v2';
+export const META_INSTRUCTION_INPUT_MARKER = '\u3010\u5143\u6307\u4ee4\u8f93\u5165\u3011';
 
 const CHAT_KEY_PREFIX = 'dark-ai-assistant-sidebar-chat-v1';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
@@ -19,6 +20,15 @@ export function assistantChatStorageKey(projectId: string) {
 
 export function createAssistantId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export function extractMetaInstructionInput(content: string) {
+  const markerIndex = content.indexOf(META_INSTRUCTION_INPUT_MARKER);
+  if (markerIndex < 0) {
+    return undefined;
+  }
+
+  return content.slice(markerIndex).trim();
 }
 
 export function attachmentLabel(attachment: AssistantImageAttachment) {

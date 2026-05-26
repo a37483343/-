@@ -1,3 +1,4 @@
+import { resolveImageGenerationInputDimensions } from '../imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './types';
 
 interface OpenAIImagePayload {
@@ -25,7 +26,12 @@ interface OpenAIChatImagePayload {
 type NormalizedImage = {
   dataUrl: string;
   mimeType: string;
+  width?: number;
+  height?: number;
 };
+
+const GENERATED_IMAGE_DIMENSION_TIMEOUT_MS = 30000;
+const GENERATED_IMAGE_DOWNLOAD_TIMEOUT_MS = 60000;
 
 function normalizeBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, '');
@@ -95,12 +101,12 @@ function timeoutForImageRequest(input: GenerateImageInput) {
   return input.referenceImages?.length ? 240000 : 180000;
 }
 
-function sizeForAspectRatio(aspectRatio?: GenerateImageInput['aspectRatio']) {
-  if (!aspectRatio) {
+function openAIImageRequestSizeParam(input: Pick<GenerateImageInput, 'aspectRatio'>) {
+  if (!input.aspectRatio) {
     return 'auto';
   }
 
-  const [width = 1, height = 1] = aspectRatio.split(':').map((part) => Number(part) || 1);
+  const [width = 1, height = 1] = input.aspectRatio.split(':').map((part) => Number(part) || 1);
   if (width === height) {
     return '1024x1024';
   }
@@ -136,6 +142,47 @@ function dataUrlToBlob(dataUrl: string, fallbackMimeType: string) {
   return new Blob([bytes], { type: mimeType });
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read returned image data.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function downloadGeneratedImageUrl(url: string, fallbackMimeType: string): Promise<NormalizedImage> {
+  const { signal, timeoutId } = createTimeoutSignal(GENERATED_IMAGE_DOWNLOAD_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      throw new Error(`Returned image URL could not be downloaded: ${response.status}`);
+    }
+    const blob = await response.blob();
+    const mimeType = blob.type || fallbackMimeType || 'image/png';
+    return {
+      dataUrl: await blobToDataUrl(blob),
+      mimeType,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Returned image URL download timed out.');
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+async function inlineGeneratedImageUrls(images: NormalizedImage[]): Promise<NormalizedImage[]> {
+  return Promise.all(images.map((image) => {
+    if (/^https?:\/\//i.test(image.dataUrl)) {
+      return downloadGeneratedImageUrl(image.dataUrl, image.mimeType);
+    }
+    return Promise.resolve(image);
+  }));
+}
+
 async function imageToBlob(image: NonNullable<GenerateImageInput['referenceImages']>[number]) {
   const fallbackMimeType = image.mimeType || dataUrlMimeType(image.dataUrl);
   if (/^https?:\/\//i.test(image.dataUrl)) {
@@ -150,11 +197,14 @@ async function imageToBlob(image: NonNullable<GenerateImageInput['referenceImage
 }
 
 function createImageGenerationInstruction(input: GenerateImageInput) {
+  const target = resolveImageGenerationInputDimensions(input);
   const settings = [
-    `Output resolution: ${input.imageSize ?? '2K'}.`,
+    'The app-selected output settings below override any conflicting resolution wording in the prompt.',
+    `Output resolution: ${input.imageSize ?? '2K'}${target ? ` (${target.size})` : ''}.`,
     `Aspect ratio: ${input.aspectRatio ?? '16:9'}.`,
+    target ? `Target pixel dimensions: ${target.size}.` : '',
     'Return the generated image in the response.',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   return `${input.prompt.trim()}\n\n[Image generation settings]\n${settings}`;
 }
@@ -165,6 +215,74 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function dataUrlMimeType(dataUrl: string) {
   return dataUrl.match(/^data:([^;,]+);base64,/)?.[1] ?? 'image/png';
+}
+
+function readGeneratedImageDimensions(dataUrl: string): Promise<{ width: number; height: number } | undefined> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || typeof window.Image === 'undefined') {
+      resolve(undefined);
+      return;
+    }
+    const image = new window.Image();
+    let settled = false;
+    let timeoutId: ReturnType<typeof window.setTimeout> | undefined;
+    const finish = (dimensions?: { width: number; height: number }) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (timeoutId) {
+        window.clearTimeout(timeoutId);
+      }
+      image.onload = null;
+      image.onerror = null;
+      resolve(dimensions);
+    };
+    timeoutId = window.setTimeout(() => finish(undefined), GENERATED_IMAGE_DIMENSION_TIMEOUT_MS);
+    image.onload = () => {
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      finish(width && height ? { width, height } : undefined);
+    };
+    image.onerror = () => finish(undefined);
+    image.src = dataUrl;
+  });
+}
+
+async function normalizeGeneratedImageDimensions(images: NormalizedImage[]) {
+  return Promise.all(images.map(async (image) => {
+    if (image.width && image.height) {
+      return image;
+    }
+    const dimensions = await readGeneratedImageDimensions(image.dataUrl);
+    return dimensions ? { ...image, ...dimensions } : image;
+  }));
+}
+
+async function normalizeOpenAIImageResultDimensions(result: GenerateImageResult): Promise<GenerateImageResult> {
+  if (!result.ok) {
+    return result;
+  }
+
+  const images = result.images?.length
+    ? result.images
+    : result.imageDataUrl
+      ? [{ dataUrl: result.imageDataUrl, mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl) }]
+      : [];
+  if (!images.length) {
+    return result;
+  }
+
+  const normalizedImages = await normalizeGeneratedImageDimensions(images);
+
+  return {
+    ...result,
+    imageDataUrl: normalizedImages[0].dataUrl,
+    images: normalizedImages,
+    mimeType: normalizedImages[0].mimeType,
+    width: normalizedImages[0].width,
+    height: normalizedImages[0].height,
+  };
 }
 
 function normalizeImageUrl(value: string): NormalizedImage | undefined {
@@ -273,8 +391,8 @@ function imagesFromOpenAIPayload(payload: OpenAIImagePayload) {
 async function generateOpenAIImageEdit(input: GenerateImageInput, model: string): Promise<GenerateImageResult> {
   const formData = new FormData();
   formData.append('model', model);
-  formData.append('prompt', input.prompt);
-  formData.append('size', sizeForAspectRatio(input.aspectRatio));
+  formData.append('prompt', createImageGenerationInstruction(input));
+  formData.append('size', openAIImageRequestSizeParam(input));
   formData.append('n', String(normalizeCount(input.count)));
 
   const imageParts = await Promise.all((input.referenceImages ?? []).slice(0, 16).map(async (image, index) => {
@@ -307,7 +425,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
       };
     }
 
-    const images = imagesFromOpenAIPayload(payload);
+    const images = await inlineGeneratedImageUrls(imagesFromOpenAIPayload(payload));
     if (!images.length) {
       return {
         ok: false,
@@ -316,14 +434,14 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
       };
     }
 
-    return {
+    return normalizeOpenAIImageResultDimensions({
       ok: true,
       imageDataUrl: images[0].dataUrl,
       images,
       mimeType: images[0].mimeType,
       text: payload.data?.map((image) => image.revised_prompt).filter(Boolean).join('\n\n'),
       raw: payload,
-    };
+    });
   } catch (error) {
     return {
       ok: false,
@@ -354,8 +472,8 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
     return generateOpenAIImageEdit(input, model);
   }
 
+  const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(input));
   try {
-    const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(input));
     const response = await fetch(resolveImagesUrl(input.baseUrl), {
       method: 'POST',
       signal,
@@ -365,13 +483,11 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
       },
       body: JSON.stringify({
         model,
-        prompt: input.prompt,
-        size: sizeForAspectRatio(input.aspectRatio),
+        prompt: createImageGenerationInstruction(input),
+        size: openAIImageRequestSizeParam(input),
         n: normalizeCount(input.count),
       }),
     });
-    window.clearTimeout(timeoutId);
-
     const text = await response.text();
     const payload = parseOpenAIImagePayload(text);
 
@@ -383,7 +499,7 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
       };
     }
 
-    const images = imagesFromOpenAIPayload(payload);
+    const images = await inlineGeneratedImageUrls(imagesFromOpenAIPayload(payload));
 
     if (!images.length) {
       return {
@@ -393,14 +509,14 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
       };
     }
 
-    return {
+    return normalizeOpenAIImageResultDimensions({
       ok: true,
       imageDataUrl: images[0].dataUrl,
       images,
       mimeType: images[0].mimeType,
       text: payload.data?.map((image) => image.revised_prompt).filter(Boolean).join('\n\n'),
       raw: payload,
-    };
+    });
   } catch (error) {
     return {
       ok: false,
@@ -408,6 +524,8 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
         ? 'Request timed out. The OpenAI image API did not return an image in time.'
         : error instanceof Error ? error.message : 'Unknown image generation error.',
     };
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 
@@ -437,6 +555,7 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
     : prompt;
   const aspectRatio = input.aspectRatio ?? '16:9';
   const imageSize = input.imageSize ?? '2K';
+  const target = resolveImageGenerationInputDimensions(input);
 
   try {
     const { signal, timeoutId } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : 180000);
@@ -457,13 +576,22 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
       image_config: {
         aspect_ratio: aspectRatio,
         image_size: imageSize,
+        size: target?.size,
+        width: target?.width,
+        height: target?.height,
       },
       imageConfig: {
         aspectRatio,
         imageSize,
+        size: target?.size,
+        width: target?.width,
+        height: target?.height,
       },
       aspect_ratio: aspectRatio,
       image_size: imageSize,
+      size: target?.size,
+      width: target?.width,
+      height: target?.height,
     };
     let response = await fetch(url, {
       method: 'POST',

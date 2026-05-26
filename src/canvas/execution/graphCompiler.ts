@@ -56,8 +56,17 @@ function validateRequiredInputs(node: CanvasNodeData, planEdges: CanvasEdgeData[
   return undefined;
 }
 
-function isPassiveRuntimeInputEdge(edge: CanvasEdgeData) {
-  return edge.toPortId === PORTS.generatorReferencesIn;
+function isPassiveRuntimeInputEdge(edge: CanvasEdgeData, nodesById: Map<string, CanvasNodeData>) {
+  if (edge.toPortId === PORTS.generatorReferencesIn) {
+    return true;
+  }
+
+  if (edge.toPortId === PORTS.textIn || edge.toPortId === PORTS.imageIn) {
+    return true;
+  }
+
+  const fromNode = nodesById.get(edge.fromNodeId);
+  return fromNode?.type === 'meta-instruction';
 }
 
 export function compileCanvasRun(
@@ -111,7 +120,7 @@ export function compileCanvasRun(
     visiting.add(nodeId);
     for (const edge of incomingByNode.get(nodeId) ?? []) {
       planEdgeIds.add(edge.id);
-      if (isPassiveRuntimeInputEdge(edge)) {
+      if (isPassiveRuntimeInputEdge(edge, nodesById)) {
         continue;
       }
       const error = visit(edge.fromNodeId);

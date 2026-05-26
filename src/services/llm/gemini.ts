@@ -137,6 +137,17 @@ function toGeminiRole(role: LLMMessage['role']) {
   return role === 'assistant' ? 'model' : 'user';
 }
 
+function messageText(message: LLMMessage) {
+  return message.content.trim();
+}
+
+function messageParts(message: LLMMessage) {
+  return [
+    messageText(message) ? { text: messageText(message) } : undefined,
+    ...(message.images ?? []).map((image) => dataUrlToInlineData(image.dataUrl, image.mimeType)),
+  ].filter(Boolean) as Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>;
+}
+
 function extractGeminiError(payload: unknown, fallback: string) {
   if (payload && typeof payload === 'object' && 'error' in payload) {
     const error = payload.error;
@@ -271,14 +282,14 @@ export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
 
   const systemText = input.messages
     .filter((message) => message.role === 'system')
-    .map((message) => message.content)
+    .map(messageText)
     .join('\n\n')
     .trim();
   const contents = input.messages
     .filter((message) => message.role !== 'system')
     .map((message) => ({
       role: toGeminiRole(message.role),
-      parts: [{ text: message.content }],
+      parts: messageParts(message),
     }));
 
   let cleanupTimeout: (() => void) | undefined;

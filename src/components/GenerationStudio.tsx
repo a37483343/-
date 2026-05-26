@@ -41,6 +41,7 @@ import {
   useState,
 } from 'react';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
+import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
 import { callLLM, type GenerateImageInput, type ImageGenerationSize, type ProviderConfig } from '../services/llm';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
@@ -90,6 +91,21 @@ interface ImageResult {
   dataUrl?: string;
   mimeType?: string;
   error?: string;
+}
+
+interface PendingImageResult extends ImageResult {
+  pending: true;
+  pendingIndex: number;
+  pendingTotal: number;
+  startedAt: string;
+}
+
+interface ImageGenerationRunOptions {
+  prompt?: string;
+  ratio?: StudioAspectRatio;
+  resolution?: ImageGenerationSize;
+  count?: number;
+  replaceResultId?: string;
 }
 
 interface PersistedImageResult {
@@ -226,6 +242,12 @@ const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|
 const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
 const STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX = 'dark-ai-studio-reference-images-v1';
 const STUDIO_UNDO_LIMIT = 40;
+const IMAGE_LOADING_MESSAGES = [
+  '正在等待模型返回...',
+  '正在处理高清输出...',
+  '正在保存到本地素材库...',
+];
+const STUDIO_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
 
 function videoModelLabel(value: string) {
   return videoModelOptions.find((option) => option.value === value)?.label ?? value;
@@ -326,6 +348,10 @@ function hasResultImage(result: ImageResult) {
   return Boolean(result.assetId || result.dataUrl || result.previewDataUrl);
 }
 
+function isPendingImageResult(result: ImageResult): result is PendingImageResult {
+  return 'pending' in result && result.pending === true;
+}
+
 function resultPreviewSource(result: ImageResult) {
   return result.previewDataUrl ?? result.dataUrl;
 }
@@ -374,6 +400,30 @@ function imageResultMediaStyle(result: ImageResult): CSSProperties {
   return {
     '--studio-result-aspect': String(imageResultAspectRatio(result)),
   } as CSSProperties;
+}
+
+function imageResultDimensionsLabel(result: Pick<ImageResult, 'ratio' | 'resolution' | 'width' | 'height'>) {
+  if (result.width && result.height && result.width > 0 && result.height > 0) {
+    return `${Math.round(result.width)} x ${Math.round(result.height)}`;
+  }
+  const ratio = ratioOptions.includes(result.ratio as StudioAspectRatio)
+    ? result.ratio as StudioAspectRatio
+    : 'auto';
+  return imageGenerationDimensionsLabel(imageAspectRatio(ratio), imageSize(result.resolution));
+}
+
+function imageResultSpecLabel(result: Pick<ImageResult, 'ratio' | 'resolution' | 'width' | 'height'>) {
+  const dimensions = imageResultDimensionsLabel(result);
+  return dimensions === 'auto'
+    ? `${result.ratio} · ${result.resolution}`
+    : `${result.ratio} · ${result.resolution} · ${dimensions}`;
+}
+
+function imageLoadingMessage(result: ImageResult, tick: number) {
+  if (tick % IMAGE_LOADING_MESSAGES.length === 1) {
+    return `正在处理 ${result.resolution} 输出...`;
+  }
+  return IMAGE_LOADING_MESSAGES[tick % IMAGE_LOADING_MESSAGES.length];
 }
 
 const STUDIO_IMAGE_DETAIL_MIN_ZOOM = 0.04;
@@ -799,7 +849,45 @@ async function saveReferenceImageAsset(file: File) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : '未知错误';
+  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
+    return `${error.name}: ${error.message || '浏览器本地存储操作失败'}`;
+  }
+  if (error instanceof Error) {
+    return error.message || error.name;
+  }
+  return '未知错误';
+}
+
+function withStudioTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      reject(new Error(message));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timeoutId);
+        reject(error);
+      },
+    );
+  });
 }
 
 function formatResultTime(value?: string) {
@@ -831,16 +919,18 @@ async function ensureStoredStudioImageAsset(
   createdAt: string,
   index: number,
 ) {
-  const asset: ImageAssetRecord = {
-    id: createAssetId('studio-image'),
-    name: imageAssetName(createdAt, index, image.mimeType),
-    mimeType: image.mimeType ?? 'image/png',
-    dataUrl: image.dataUrl,
-    createdAt,
-  };
-  const readyAsset = await ensureImageAssetPreview(await withImageDimensions(asset));
-  await saveImageAsset(readyAsset);
-  return readyAsset;
+  return withStudioTimeout((async () => {
+    const asset: ImageAssetRecord = {
+      id: createAssetId('studio-image'),
+      name: imageAssetName(createdAt, index, image.mimeType),
+      mimeType: image.mimeType ?? 'image/png',
+      dataUrl: image.dataUrl,
+      createdAt,
+    };
+    const readyAsset = await ensureImageAssetPreview(await withImageDimensions(asset));
+    await saveImageAsset(readyAsset);
+    return readyAsset;
+  })(), STUDIO_IMAGE_ASSET_SAVE_TIMEOUT_MS, `图片 ${index + 1} 保存到本地素材库超时，可能是 4K 图片过大、浏览器存储空间不足，或本地预览解码卡住。`);
 }
 
 async function loadStudioImageAsset(result: Pick<ImageResult, 'assetId'>) {
@@ -1202,7 +1292,7 @@ function StudioImageDetailModal({
             </div>
             <div>
               <dt>规格</dt>
-              <dd>{result.ratio} · {result.resolution}</dd>
+              <dd>{imageResultSpecLabel(result)}</dd>
             </div>
             <div>
               <dt>时间</dt>
@@ -1261,6 +1351,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [imageResults, setImageResults] = useState<ImageResult[]>([]);
   const [selectedImageResult, setSelectedImageResult] = useState<ImageResult | undefined>();
   const [imageLoading, setImageLoading] = useState(false);
+  const [imageLoadingTick, setImageLoadingTick] = useState(0);
+  const [pendingImageResults, setPendingImageResults] = useState<PendingImageResult[]>([]);
   const [showImageKey, setShowImageKey] = useState(false);
   const [isImageDragActive, setIsImageDragActive] = useState(false);
   const [promptMentionOpen, setPromptMentionOpen] = useState(false);
@@ -1399,6 +1491,18 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     document.body.classList.add('studio-mode-active');
     return () => document.body.classList.remove('studio-mode-active');
   }, []);
+
+  useEffect(() => {
+    if (!imageLoading) {
+      setImageLoadingTick(0);
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setImageLoadingTick((current) => current + 1);
+    }, 8500);
+    return () => window.clearInterval(timer);
+  }, [imageLoading]);
 
   useEffect(() => {
     undoStackRef.current = [];
@@ -1766,10 +1870,14 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
   }
 
-  async function runImageGeneration() {
+  async function runImageGeneration(options: ImageGenerationRunOptions = {}) {
+    if (imageLoading) {
+      return;
+    }
+
     const provider = activeImageProvider;
     const validation = validateImageProvider(provider);
-    const prompt = imagePrompt.trim();
+    const prompt = (options.prompt ?? imagePrompt).trim();
     if (!prompt) {
       pushToast({ tone: 'info', title: '请输入提示词' });
       return;
@@ -1779,17 +1887,35 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       return;
     }
 
-    const count = Math.max(1, Math.min(4, Number(imageCount) || 1));
-    const size = imageSize(imageResolution);
+    const count = Math.max(1, Math.min(4, options.count ?? (Number(imageCount) || 1)));
+    const ratio = options.ratio ?? imageRatio;
+    const size = imageSize(options.resolution ?? imageResolution);
+    const aspectRatio = imageAspectRatio(ratio);
+    const targetDimensions = resolveImageGenerationDimensions(aspectRatio, size);
+    const providerLabel = imageProviderLabel(provider);
+    const requestStartedAt = new Date().toISOString();
     setImageLoading(true);
-    updateImageProvider(provider.id, { status: 'loading', error: undefined });
-
+    setImageLoadingTick(0);
+    updateImageProvider(provider.id, { status: 'loading', error: undefined, model: provider.model });
+    setPendingImageResults(Array.from({ length: count }, (_, index) => ({
+      id: createId(`image-pending-${index}`),
+      prompt,
+      ratio,
+      resolution: size,
+      providerLabel,
+      model: provider.model,
+      startedAt: requestStartedAt,
+      pending: true,
+      pendingIndex: index + 1,
+      pendingTotal: count,
+    })));
     try {
       const result = await generateImagesByCount(provider, {
         prompt,
         model: provider.model,
-        aspectRatio: imageAspectRatio(imageRatio),
+        aspectRatio,
         imageSize: size,
+        targetDimensions,
         count,
         referenceImages: await readReferenceImages(referenceImages),
       });
@@ -1797,24 +1923,24 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       const createdAt = new Date().toISOString();
 
       if (!result.ok) {
+        pushToast({ tone: 'error', title: '图片生成失败', detail: result.error });
         updateImageProvider(provider.id, {
           status: 'error',
-          error: result.error,
+          error: result.error ?? '图片生成失败',
           lastCheckedAt: new Date().toISOString(),
           model: result.model ?? provider.model,
         });
-        pushToast({ tone: 'error', title: '图片生成失败', detail: result.error });
         pushStudioUndo();
         setImageResults((current) => [{
           id: createId('image-error'),
           prompt,
-          ratio: imageRatio,
+          ratio,
           resolution: size,
-          providerLabel: imageProviderLabel(provider),
+          providerLabel,
           model: result.model ?? provider.model,
           createdAt,
           error: result.error ?? '图片生成失败',
-        }, ...current]);
+        }, ...current.filter((item) => item.id !== options.replaceResultId)]);
         return;
       }
 
@@ -1834,9 +1960,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         return imageResultWithAssetPreview({
           id: createId(`image-${index}`),
           prompt,
-          ratio: imageRatio,
+          ratio,
           resolution: size,
-          providerLabel: imageProviderLabel(provider),
+          providerLabel,
           model: completedModel,
           createdAt,
           assetId: asset.id,
@@ -1847,7 +1973,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       pushStudioUndo();
       commitImageResults((current) => [
         ...storedResults,
-        ...current.filter((item) => !item.error),
+        ...current.filter((item) => !item.error && item.id !== options.replaceResultId),
       ]);
       updateImageProvider(provider.id, {
         status: 'success',
@@ -1860,31 +1986,37 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         tone: partialError ? 'info' : 'success',
         title: partialError ? '图片部分生成成功' : '图片已生成',
         detail: [
-          `${imageProviderLabel(provider)} · ${completedModel} · 调用 ${count} 次 · 返回 ${images.length} 张`,
+          `${providerLabel} · ${completedModel} · 调用 ${count} 次 · 返回 ${images.length} 张`,
           partialError,
         ].filter(Boolean).join(' · '),
       });
       addAssistantMessage(
         'assistant',
-        `图片生成完成：${imageRatio}，${size}，调用 ${count} 次，返回 ${images.length} 张。${partialError ? `\n部分失败：${partialError}` : ''}`,
+        `图片生成完成：${ratio}，${size}，调用 ${count} 次，返回 ${images.length} 张。${partialError ? `\n部分失败：${partialError}` : ''}`,
       );
     } catch (error) {
       const message = errorMessage(error);
-      updateImageProvider(provider.id, { status: 'error', error: message, lastCheckedAt: new Date().toISOString() });
       pushToast({ tone: 'error', title: '图片生成失败', detail: message });
+      updateImageProvider(provider.id, {
+        status: 'error',
+        error: message,
+        lastCheckedAt: new Date().toISOString(),
+        model: provider.model,
+      });
       pushStudioUndo();
       setImageResults((current) => [{
         id: createId('image-error'),
         prompt,
-        ratio: imageRatio,
+        ratio,
         resolution: size,
-        providerLabel: imageProviderLabel(provider),
+        providerLabel,
         model: provider.model,
         createdAt: new Date().toISOString(),
         error: message,
-      }, ...current]);
+      }, ...current.filter((item) => item.id !== options.replaceResultId)]);
     } finally {
       setImageLoading(false);
+      setPendingImageResults([]);
     }
   }
 
@@ -2076,6 +2208,29 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     pushToast({ tone: 'success', title: result.error ? '记录已删除' : '图片已删除' });
   }
 
+  async function retryImageResult(result: ImageResult) {
+    if (imageLoading) {
+      return;
+    }
+
+    const ratio = ratioOptions.includes(result.ratio as StudioAspectRatio)
+      ? result.ratio as StudioAspectRatio
+      : imageRatio;
+    const resolution = imageSize(result.resolution);
+    pushStudioUndo();
+    setImagePrompt(result.prompt);
+    setImageRatio(ratio);
+    setImageResolution(resolution);
+    setImageCount('1');
+    await runImageGeneration({
+      prompt: result.prompt,
+      ratio,
+      resolution,
+      count: 1,
+      replaceResultId: result.id,
+    });
+  }
+
   function latestImageContext() {
     const latest = imageResults.find(hasResultImage) ?? imageResults[0];
     return [
@@ -2084,7 +2239,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       `当前图片供应商：${imageProviderLabel(activeImageProvider)}`,
       `出图规格：${imageRatio} / ${imageResolution} / ${imageCount} 张`,
       `参考图：${referenceImages.length ? referenceImages.map((file) => file.name).join('、') : '未上传'}`,
-      `最近生成图：${latest ? `${latest.providerLabel} / ${latest.model} / ${latest.ratio} / ${latest.resolution}` : '暂无'}`,
+      `最近生成图：${latest ? `${latest.providerLabel} / ${latest.model} / ${imageResultSpecLabel(latest)}` : '暂无'}`,
       latest?.prompt ? `最近生成提示词：${latest.prompt}` : '',
     ].filter(Boolean).join('\n');
   }
@@ -2188,6 +2343,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       ...(activeImageProvider.modelList ?? []),
     ].filter(Boolean)));
     const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
+    const targetImageDimensionsLabel = imageGenerationDimensionsLabel(imageAspectRatio(imageRatio), imageResolution);
 
     return (
       <>
@@ -2457,6 +2613,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                 <option key={size} value={size}>{size}</option>
               ))}
             </select>
+            <small className="studio-field-note">目标尺寸：{targetImageDimensionsLabel}</small>
           </label>
         </div>
 
@@ -2780,8 +2937,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       );
     }
 
-    const previewItems: ImageResult[] = imageResults.length
-      ? imageResults
+    const previewItems: ImageResult[] = pendingImageResults.length || imageResults.length
+      ? [...pendingImageResults, ...imageResults]
       : Array.from({ length: 3 }, (_, index) => ({
         id: `empty-${index}`,
         prompt: imagePrompt,
@@ -2791,10 +2948,11 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         model: activeImageProvider?.model ?? '',
       }));
 
+    const hasVisibleResults = Boolean(pendingImageResults.length || imageResults.length);
     const outputClassName = [
       'studio-output-strip',
-      imageResults.length === 1 ? 'studio-output-strip--single' : '',
-      imageResults.length > 1 ? 'studio-output-strip--grid' : '',
+      previewItems.length === 1 ? 'studio-output-strip--single' : '',
+      previewItems.length > 1 ? 'studio-output-strip--grid' : '',
     ].filter(Boolean).join(' ');
 
     return (
@@ -2807,7 +2965,13 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           {previewItems.map((result, index) => (
             <article
               key={result.id}
-              className={`studio-result-card ${hasResultImage(result) ? 'is-ready' : ''} ${imageResults.length ? 'has-delete' : ''}`.trim()}
+              className={[
+                'studio-result-card',
+                hasResultImage(result) ? 'is-ready' : '',
+                isPendingImageResult(result) ? 'is-pending' : '',
+                result.error ? 'is-error' : '',
+                hasVisibleResults && !isPendingImageResult(result) ? 'has-delete' : '',
+              ].filter(Boolean).join(' ')}
               role={hasResultImage(result) ? 'button' : undefined}
               tabIndex={hasResultImage(result) ? 0 : undefined}
               onClick={() => {
@@ -2824,18 +2988,64 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               }}
             >
               <span className="studio-result-media" style={imageResultMediaStyle(result)}>
-                {resultPreviewSource(result) ? <img src={resultPreviewSource(result)} alt={`生成图片 ${index + 1}`} /> : <ImageIcon size={24} />}
+                {resultPreviewSource(result) ? (
+                  <img src={resultPreviewSource(result)} alt={`生成图片 ${index + 1}`} />
+                ) : isPendingImageResult(result) ? (
+                  <span className="studio-result-loader">
+                    <Loader2 className="is-spinning" size={24} />
+                  </span>
+                ) : (
+                  <ImageIcon size={24} />
+                )}
               </span>
               <div className="studio-result-meta">
                 <div>
-                  <strong>{result.error ? '生成失败' : imageResults.length ? `图片 ${index + 1}` : '等待生成'}</strong>
+                  <strong>
+                    {isPendingImageResult(result)
+                      ? `正在生成图片 ${result.pendingIndex}/${result.pendingTotal}`
+                      : result.error
+                        ? '生成失败'
+                        : imageResults.length
+                          ? `图片 ${index + 1 - pendingImageResults.length}`
+                          : '等待生成'}
+                  </strong>
                   {hasResultImage(result) ? <em>点击查看大图</em> : null}
                 </div>
                 <span>{result.providerLabel} · {result.model}</span>
-                <span>{result.ratio} · {result.resolution}</span>
+                <span>{imageResultSpecLabel(result)}</span>
+                {isPendingImageResult(result) ? <small className="studio-result-progress-copy">{imageLoadingMessage(result, imageLoadingTick)}</small> : null}
                 {result.error ? <small>{result.error}</small> : null}
               </div>
-              {imageResults.length ? (
+              {result.error ? (
+                <div className="studio-result-actions">
+                  <button
+                    className="studio-result-retry"
+                    type="button"
+                    disabled={imageLoading}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void retryImageResult(result);
+                    }}
+                  >
+                    {imageLoading ? <Loader2 className="is-spinning" size={14} /> : <Sparkles size={14} />}
+                    重试
+                  </button>
+                  <button
+                    className="studio-result-delete"
+                    type="button"
+                    title="删除记录"
+                    aria-label="删除记录"
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void deleteImageResult(result);
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ) : hasVisibleResults && !isPendingImageResult(result) ? (
                 <button
                   className="studio-result-delete"
                   type="button"

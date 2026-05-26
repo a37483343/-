@@ -72,21 +72,3 @@ export function appendPromptToNodes({
   return updated;
 }
 
-export function createTextNodeFromAssistantOutput({
-  content,
-  position,
-  deps,
-  title = 'AI 助手输出',
-}: {
-  content: string;
-  position: CanvasPoint;
-  deps: Pick<CanvasCommandDeps, 'addNode'>;
-  title?: string;
-}) {
-  return deps.addNode('text', position, {
-    title,
-    prompt: content,
-    textOutput: content,
-    size: { width: 420, height: 240 },
-  });
-}

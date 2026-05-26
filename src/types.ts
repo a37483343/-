@@ -11,6 +11,7 @@ export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
 
 export type CanvasNodeType =
   | 'prompt'
+  | 'meta-instruction'
   | 'prompt-optimizer'
   | 'model-call'
   | 'result'
@@ -125,6 +126,55 @@ export interface CanvasGenerationHistoryItem {
   error?: string;
 }
 
+export type CanvasMetaInstructionStatus =
+  | 'idle'
+  | 'planning'
+  | 'generating'
+  | 'success'
+  | 'error'
+  | 'needs_clarification';
+
+export type CanvasMetaInstructionBranchStatus =
+  | 'idle'
+  | 'queued'
+  | 'running'
+  | 'success'
+  | 'error';
+
+export interface CanvasMetaInstructionBranch {
+  id: string;
+  title: string;
+  prompt: string;
+  rationale?: string;
+  status: CanvasMetaInstructionBranchStatus;
+  assetIds: string[];
+  error?: string;
+  startedAt?: string;
+  endedAt?: string;
+}
+
+export interface CanvasMetaInstructionState {
+  status: CanvasMetaInstructionStatus;
+  branchCount: number;
+  concurrency: number;
+  summary?: string;
+  questions?: string[];
+  productName?: string;
+  productCategory?: string;
+  productDescription?: string;
+  visibleText?: string[];
+  settings?: {
+    imageProviderId?: string;
+    imageProviderLabel?: string;
+    model?: string;
+    aspectRatio: CanvasGenerationConfig['aspectRatio'];
+    imageSize: ImageGenerationSize;
+  };
+  branches: CanvasMetaInstructionBranch[];
+  startedAt?: string;
+  endedAt?: string;
+}
+
 export type PromptOptimizationType =
   | 'user-prompt'
   | 'system-prompt'
@@ -155,6 +205,7 @@ export interface CanvasNodeData {
   textOutput?: string;
   promptOptimizationType?: PromptOptimizationType;
   promptOptimizationHistory?: PromptOptimizationHistoryItem[];
+  metaInstructionState?: CanvasMetaInstructionState;
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   generationConfig?: CanvasGenerationConfig;
   referencedAssetIds?: string[];

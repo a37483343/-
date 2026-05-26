@@ -1,63 +1,11 @@
 import { generateGeminiImage, generateOpenAIChatImage, generateOpenAIImage } from './llm';
+import { resolveImageGenerationInputDimensions } from './imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
 
-type AspectRatio = NonNullable<GenerateImageInput['aspectRatio']>;
 type NormalizedImage = { dataUrl: string; mimeType: string; width?: number; height?: number };
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
-
-const GEMINI_IMAGE_DIMENSIONS: Record<AspectRatio, Record<NonNullable<GenerateImageInput['imageSize']>, { width: number; height: number }>> = {
-  '1:1': {
-    '1K': { width: 1024, height: 1024 },
-    '2K': { width: 2048, height: 2048 },
-    '4K': { width: 4096, height: 4096 },
-  },
-  '2:3': {
-    '1K': { width: 832, height: 1248 },
-    '2K': { width: 1664, height: 2496 },
-    '4K': { width: 3328, height: 4992 },
-  },
-  '3:2': {
-    '1K': { width: 1248, height: 832 },
-    '2K': { width: 2496, height: 1664 },
-    '4K': { width: 4992, height: 3328 },
-  },
-  '3:4': {
-    '1K': { width: 896, height: 1184 },
-    '2K': { width: 1792, height: 2368 },
-    '4K': { width: 3584, height: 4736 },
-  },
-  '4:3': {
-    '1K': { width: 1184, height: 896 },
-    '2K': { width: 2368, height: 1792 },
-    '4K': { width: 4736, height: 3584 },
-  },
-  '4:5': {
-    '1K': { width: 896, height: 1152 },
-    '2K': { width: 1792, height: 2304 },
-    '4K': { width: 3584, height: 4608 },
-  },
-  '5:4': {
-    '1K': { width: 1152, height: 896 },
-    '2K': { width: 2304, height: 1792 },
-    '4K': { width: 4608, height: 3584 },
-  },
-  '9:16': {
-    '1K': { width: 768, height: 1376 },
-    '2K': { width: 1536, height: 2752 },
-    '4K': { width: 3072, height: 5504 },
-  },
-  '16:9': {
-    '1K': { width: 1376, height: 768 },
-    '2K': { width: 2752, height: 1536 },
-    '4K': { width: 5504, height: 3072 },
-  },
-  '21:9': {
-    '1K': { width: 1536, height: 640 },
-    '2K': { width: 3072, height: 1280 },
-    '4K': { width: 6144, height: 2560 },
-  },
-};
+const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
 
 function dataUrlMimeType(dataUrl: string, fallback = 'image/png') {
   return dataUrl.match(/^data:([^;,]+);base64,/)?.[1] ?? fallback;
@@ -92,8 +40,32 @@ function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImag
 function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new window.Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Generated image could not be decoded for size validation.'));
+    let settled = false;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      image.onload = null;
+      image.onerror = null;
+      reject(new Error('Generated image could not be decoded before the output-size timeout.'));
+    }, IMAGE_OUTPUT_DECODE_TIMEOUT_MS);
+    image.onload = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timeoutId);
+      resolve(image);
+    };
+    image.onerror = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timeoutId);
+      reject(new Error('Generated image could not be decoded for size validation.'));
+    };
     image.src = dataUrl;
   });
 }
@@ -115,27 +87,33 @@ async function enforceImageDimensions(
   }
 
   const source = await loadImage(image.dataUrl);
-  if (source.naturalWidth === target.width && source.naturalHeight === target.height) {
+  const sourceWidth = source.naturalWidth || source.width;
+  const sourceHeight = source.naturalHeight || source.height;
+  if (!sourceWidth || !sourceHeight) {
+    throw new Error('Generated image decoded without readable pixel dimensions.');
+  }
+
+  if (sourceWidth === target.width && sourceHeight === target.height) {
     return {
       ...image,
       mimeType: fallbackMimeType,
-      width: source.naturalWidth,
-      height: source.naturalHeight,
+      width: sourceWidth,
+      height: sourceHeight,
     };
   }
 
   const targetRatio = target.width / target.height;
-  const sourceRatio = source.naturalWidth / source.naturalHeight;
-  let cropWidth = source.naturalWidth;
-  let cropHeight = source.naturalHeight;
+  const sourceRatio = sourceWidth / sourceHeight;
+  let cropWidth = sourceWidth;
+  let cropHeight = sourceHeight;
   if (sourceRatio > targetRatio) {
-    cropWidth = Math.round(source.naturalHeight * targetRatio);
+    cropWidth = Math.round(sourceHeight * targetRatio);
   } else if (sourceRatio < targetRatio) {
-    cropHeight = Math.round(source.naturalWidth / targetRatio);
+    cropHeight = Math.round(sourceWidth / targetRatio);
   }
 
-  const cropX = Math.max(0, Math.round((source.naturalWidth - cropWidth) / 2));
-  const cropY = Math.max(0, Math.round((source.naturalHeight - cropHeight) / 2));
+  const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
+  const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
   const canvas = document.createElement('canvas');
   canvas.width = target.width;
   canvas.height = target.height;
@@ -144,8 +122,8 @@ async function enforceImageDimensions(
     return {
       ...image,
       mimeType: fallbackMimeType,
-      width: source.naturalWidth,
-      height: source.naturalHeight,
+      width: sourceWidth,
+      height: sourceHeight,
     };
   }
 
@@ -160,14 +138,12 @@ async function enforceImageDimensions(
   };
 }
 
-async function enforceGeminiOutputSpec(result: GenerateImageResult, input: GenerateImageInput): Promise<GenerateImageResult> {
+async function enforceImageOutputSpec(result: GenerateImageResult, input: GenerateImageInput): Promise<GenerateImageResult> {
   if (!result.ok) {
     return result;
   }
 
-  const aspectRatio = input.aspectRatio ?? '16:9';
-  const imageSize = input.imageSize ?? '2K';
-  const target = GEMINI_IMAGE_DIMENSIONS[aspectRatio]?.[imageSize];
+  const target = resolveImageGenerationInputDimensions(input);
   if (!target) {
     return result;
   }
@@ -243,6 +219,38 @@ function modelChannelUnavailable(error?: string) {
   return Boolean(error && /no available channel|under group|model.+(not found|not available|does not exist|unsupported)|unsupported.+model|invalid.+model|channel.+model/i.test(error));
 }
 
+function transientImageGenerationUnavailable(error?: string) {
+  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request failed with (429|500|502|503|504))/i.test(error));
+}
+
+function waitForTransientImageRetry(attempt: number) {
+  const delayMs = 1200 + attempt * 1800;
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, delayMs);
+  });
+}
+
+async function generateImageWithTransientRetry(
+  provider: ImageProviderConfig,
+  input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>,
+) {
+  const maxRetries = 2;
+  let lastResult: GenerateImageResult | undefined;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const result = await generateImage(provider, input);
+    lastResult = result;
+
+    if (result.ok || !transientImageGenerationUnavailable(result.error) || attempt === maxRetries) {
+      return result;
+    }
+
+    await waitForTransientImageRetry(attempt);
+  }
+
+  return lastResult ?? { ok: false, model: input.model, error: 'Image generation failed.' };
+}
+
 function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: string) {
   function aliasesFor(model: string) {
     const compact = compactModelKey(model);
@@ -305,6 +313,7 @@ function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
   const request = {
     ...input,
+    targetDimensions: input.targetDimensions ?? resolveImageGenerationInputDimensions(input),
     providerType: provider.type,
     baseUrl: provider.baseUrl,
     apiKey: provider.apiKey,
@@ -318,7 +327,7 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
       const candidateRequest = { ...request, model };
       const result = await generateOpenAIChatImage({ ...candidateRequest, providerType: 'openai' });
       if (result.ok) {
-        return enforceGeminiOutputSpec({ ...result, model }, candidateRequest);
+        return enforceImageOutputSpec({ ...result, model }, candidateRequest);
       }
       lastResult = { ...result, model };
       if (!modelChannelUnavailable(result.error)) {
@@ -328,9 +337,10 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
 
     if (!request.referenceImages?.length) {
       for (const model of candidates) {
-        const result = await generateOpenAIImage({ ...request, providerType: 'openai', model });
+        const candidateRequest = { ...request, providerType: 'openai' as const, model };
+        const result = await generateOpenAIImage(candidateRequest);
         if (result.ok) {
-          return { ...result, model };
+          return enforceImageOutputSpec({ ...result, model }, candidateRequest);
         }
         lastResult = { ...result, model };
         if (!modelChannelUnavailable(result.error)) {
@@ -346,11 +356,11 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
 
   if (isOpenAICompatibleImageGateway(provider)) {
     const result = await generateOpenAIImage({ ...request, providerType: 'openai' });
-    return { ...result, model: request.model };
+    return enforceImageOutputSpec({ ...result, model: request.model }, request);
   }
 
   const result = await generateGeminiImage(request);
-  return enforceGeminiOutputSpec({ ...result, model: request.model }, request);
+  return enforceImageOutputSpec({ ...result, model: request.model }, request);
 }
 
 export async function generateImagesByCount(
@@ -361,7 +371,7 @@ export async function generateImagesByCount(
   const singleImageInput = { ...input, count: 1 };
 
   if (count === 1) {
-    return generateImage(provider, singleImageInput);
+    return generateImageWithTransientRetry(provider, singleImageInput);
   }
 
   const images: NormalizedImage[] = [];
@@ -370,7 +380,7 @@ export async function generateImagesByCount(
   let completedModel = input.model || provider.model;
 
   for (let index = 0; index < count; index += 1) {
-    const result = await generateImage(provider, { ...singleImageInput, model: completedModel });
+    const result = await generateImageWithTransientRetry(provider, { ...singleImageInput, model: completedModel });
     completedModel = result.model ?? completedModel;
     if (result.raw !== undefined) {
       rawResults.push(result.raw);

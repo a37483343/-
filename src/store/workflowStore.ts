@@ -3,6 +3,7 @@ import type {
   CanvasGenerationConfig,
   CanvasNodeData,
   CanvasEdgeData,
+  CanvasMetaInstructionState,
   CanvasPrefs,
   CanvasGenerationHistoryItem,
   CanvasNodeType,
@@ -90,6 +91,10 @@ const openAIImageModels = ['gpt-image-2'];
 const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
 function normalizeImageModel(model?: string) {
   return (model ?? '').trim();
+}
+
+function isTransientImageGenerationError(error?: string) {
+  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request timed out|timed out|timeout|request failed with (429|500|502|503|504))/i.test(error));
 }
 
 const defaultImageProviders: ImageProviderConfig[] = [
@@ -311,6 +316,31 @@ function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
     .slice(0, 30);
 }
 
+function normalizeMetaInstructionState(state?: CanvasMetaInstructionState) {
+  if (!state || typeof state !== 'object') {
+    return undefined;
+  }
+
+  const branches = Array.isArray(state.branches)
+    ? state.branches
+        .filter((branch) => branch && branch.id && branch.prompt)
+        .map((branch) => ({
+          ...branch,
+          title: branch.title || 'Prompt branch',
+          status: branch.status ?? 'idle',
+          assetIds: Array.isArray(branch.assetIds) ? branch.assetIds.filter(Boolean) : [],
+        }))
+    : [];
+
+  return {
+    ...state,
+    status: state.status ?? 'idle',
+    branchCount: Math.max(1, Math.round(state.branchCount || branches.length || 5)),
+    concurrency: Math.max(1, Math.round(state.concurrency || 1)),
+    branches,
+  } satisfies CanvasMetaInstructionState;
+}
+
 function nodeDefaults(type: CanvasNodeType) {
   const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
     prompt: {
@@ -318,6 +348,15 @@ function nodeDefaults(type: CanvasNodeType) {
       size: { width: 560, height: 315 },
       prompt: '\u5728\u8fd9\u91cc\u8f93\u5165 Prompt...',
       generationConfig: createDefaultTextGenerationConfig(),
+    },
+    'meta-instruction': {
+      title: '\u901a\u7528\u5143\u6307\u4ee4\u8282\u70b9',
+      size: { width: 560, height: 360 },
+      prompt: '\u4f8b\uff1a\u6211\u7684\u4ea7\u54c1\u662f\u5316\u5986\u54c1\uff0c\u4ea7\u54c1\u540d\u662f...\uff0c\u529f\u6548\u662f...\uff0c\u8bf7\u751f\u6210 5 \u4e2a\u4e0d\u540c\u573a\u666f\u7684\u56fe\u50cf\u63d0\u793a\u8bcd\u5206\u652f\u3002',
+      generationConfig: {
+        ...createDefaultTextGenerationConfig(),
+        count: 5,
+      },
     },
     'prompt-optimizer': {
       title: 'Prompt Optimizer \u63d0\u793a\u8bcd\u4f18\u5316',
@@ -504,6 +543,9 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       promptOptimizationHistory: type === 'prompt-optimizer'
         ? normalizePromptOptimizationHistory(node.promptOptimizationHistory)
         : node.promptOptimizationHistory,
+      metaInstructionState: type === 'meta-instruction'
+        ? normalizeMetaInstructionState(node.metaInstructionState)
+        : node.metaInstructionState,
       referencedAssetIds: normalizeNodeReferenceAssetIds(node.referencedAssetIds),
       status: normalizeCanvasNodeStatus(node.status),
     };
@@ -553,14 +595,16 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
       .map(normalizeImageModel)
       .filter(Boolean)));
 
+    const shouldClearStatus = modelWasMigrated || isTransientImageGenerationError(persisted?.error);
+
     return {
       ...provider,
       ...persisted,
       model,
       modelList,
-      status: modelWasMigrated ? 'idle' : persisted?.status ?? provider.status ?? 'idle',
-      error: modelWasMigrated ? undefined : persisted?.error,
-      lastCheckedAt: modelWasMigrated ? undefined : persisted?.lastCheckedAt,
+      status: shouldClearStatus ? 'idle' : persisted?.status ?? provider.status ?? 'idle',
+      error: shouldClearStatus ? undefined : persisted?.error,
+      lastCheckedAt: shouldClearStatus ? undefined : persisted?.lastCheckedAt,
     };
   });
   const customProviders = supportedProviders
@@ -570,13 +614,14 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
       const modelList = Array.from(new Set([...(provider.modelList ?? []), model]
         .map(normalizeImageModel)
         .filter(Boolean)));
+      const shouldClearStatus = isTransientImageGenerationError(provider.error);
       return {
         ...provider,
         model,
         modelList,
-        status: provider.status,
-        error: provider.error,
-        lastCheckedAt: provider.lastCheckedAt,
+        status: shouldClearStatus ? 'idle' : provider.status,
+        error: shouldClearStatus ? undefined : provider.error,
+        lastCheckedAt: shouldClearStatus ? undefined : provider.lastCheckedAt,
       };
     });
 
@@ -1436,21 +1481,28 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
             ]
               .map(normalizeImageModel)
               .filter(Boolean)));
+            const shouldClearStatus = patch.status === 'error' && isTransientImageGenerationError(patch.error);
             return {
               ...provider,
               ...patch,
               model,
               modelList,
-              status: patch.status ?? (connectionChanged || modelWasNormalized ? 'idle' : provider.status ?? 'idle'),
+              status: shouldClearStatus
+                ? 'idle'
+                : patch.status ?? (connectionChanged || modelWasNormalized ? 'idle' : provider.status ?? 'idle'),
               error:
-                'error' in patch
-                  ? patch.error
-                  : patch.status === 'success' || patch.status === 'loading'
-                    ? undefined
-                    : connectionChanged || modelWasNormalized
+                shouldClearStatus
+                  ? undefined
+                  : 'error' in patch
+                    ? patch.error
+                    : patch.status === 'success' || patch.status === 'loading'
                       ? undefined
-                      : provider.error,
-              lastCheckedAt: patch.lastCheckedAt ?? (connectionChanged || modelWasNormalized ? undefined : provider.lastCheckedAt),
+                      : connectionChanged || modelWasNormalized
+                        ? undefined
+                        : provider.error,
+              lastCheckedAt: shouldClearStatus
+                ? undefined
+                : patch.lastCheckedAt ?? (connectionChanged || modelWasNormalized ? undefined : provider.lastCheckedAt),
             };
           })()
           : provider

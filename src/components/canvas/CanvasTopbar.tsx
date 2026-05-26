@@ -33,6 +33,7 @@ interface CanvasTopbarProps {
   onAddApi: () => void;
   onAddPrompt: () => void;
   onAddPromptOptimizer: () => void;
+  onAddMetaInstruction: () => void;
   onRun: () => void;
   onStop: () => void;
   onImport: () => void;
@@ -75,6 +76,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onAddApi,
   onAddPrompt,
   onAddPromptOptimizer,
+  onAddMetaInstruction,
   onRun,
   onStop,
   onImport,
@@ -114,6 +116,9 @@ export const CanvasTopbar = memo(function CanvasTopbar({
             <MessageSquare size={15} />
           </CanvasToolButton>
           <CanvasToolButton className="canvas-tool-button--optimizer" label="优化" title="添加提示词优化节点" onClick={onAddPromptOptimizer}>
+            <WandSparkles size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton className="canvas-tool-button--meta-instruction" label="元指令" title="添加通用元指令节点" onClick={onAddMetaInstruction}>
             <WandSparkles size={15} />
           </CanvasToolButton>
         </div>

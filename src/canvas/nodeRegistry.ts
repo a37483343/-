@@ -1,4 +1,6 @@
 import { runCanvasAgent } from './agent/agentOrchestrator';
+import { runMetaInstructionNode } from './metaInstructionNode';
+import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import type {
@@ -27,6 +29,9 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
+import {
+  collectGeneratorReferenceAssetIds,
+} from './generatorInputSources';
 
 export const PORTS = {
   textOut: 'text',
@@ -40,8 +45,58 @@ export const PORTS = {
   textIn: 'sourceText',
 } as const;
 
+const GENERATOR_INPUT_PORTS = {
+  generatorPromptIn: PORTS.generatorPromptIn,
+  generatorReferencesIn: PORTS.generatorReferencesIn,
+  imageIn: PORTS.imageIn,
+} as const;
+
 function createCanvasRuntimeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+const CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
+
+function canvasErrorMessage(error: unknown) {
+  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
+    return `${error.name}: ${error.message || 'Local image storage failed'}`;
+  }
+  if (error instanceof Error) {
+    return error.message || error.name;
+  }
+  return 'Unknown error';
+}
+
+function withCanvasTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timeoutId = globalThis.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      reject(new Error(message));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        globalThis.clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        globalThis.clearTimeout(timeoutId);
+        reject(error);
+      },
+    );
+  });
 }
 
 function imageProviderModels(provider: ImageProviderConfig) {
@@ -93,6 +148,17 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
     ports: [
       { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
     ],
+  },
+  'meta-instruction': {
+    type: 'meta-instruction',
+    title: 'Universal meta-instruction node',
+    executable: true,
+    ports: [
+      { id: PORTS.textIn, name: 'Requirement', type: 'text', direction: 'input', multiple: true },
+      { id: PORTS.imageIn, name: 'Product image', type: 'image', direction: 'input', multiple: true },
+      { id: PORTS.textOut, name: 'Branches', type: 'text', direction: 'output' },
+    ],
+    executor: runMetaInstructionNode,
   },
   'prompt-optimizer': {
     type: 'prompt-optimizer',
@@ -249,7 +315,6 @@ export function canConnectPorts(fromNode: CanvasNodeData, fromPortId: string, to
 async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunContext) {
   const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
   const referenceImages: ImageAssetRecord[] = [];
-  const connectedReferenceAssetIds: string[] = [];
   const incomingEdges = context.edges
     .filter((edge) => edge.toNodeId === node.id)
     .sort((left, right) => {
@@ -261,13 +326,6 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
       return 0;
     });
 
-  function referenceAssetIdsForNode(source: CanvasNodeData) {
-    return Array.from(new Set([
-      source.assetId,
-      ...(source.outputAssetIds ?? []),
-    ].filter(Boolean) as string[]));
-  }
-
   for (const edge of incomingEdges) {
     const source = context.nodes.find((item) => item.id === edge.fromNodeId);
     if (!source) {
@@ -278,15 +336,14 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
     if (edge.toPortId === PORTS.generatorPromptIn && sourceText) {
       promptParts.push(`${source.title}: ${sourceText}`);
     }
-
-    if (edge.toPortId === PORTS.generatorReferencesIn) {
-      for (const assetId of referenceAssetIdsForNode(source)) {
-        if (!connectedReferenceAssetIds.includes(assetId)) {
-          connectedReferenceAssetIds.push(assetId);
-        }
-      }
-    }
   }
+
+  const connectedReferenceAssetIds = collectGeneratorReferenceAssetIds(
+    node.id,
+    context.nodes,
+    context.edges,
+    GENERATOR_INPUT_PORTS,
+  );
 
   const selectedReferenceAssetIds = (node.referencedAssetIds ?? [])
     .filter((assetId, index, assetIds) => (
@@ -451,6 +508,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
 
   const model = config.model || provider.model;
   const requestCount = Math.max(1, Math.min(4, Math.round(config.count || 1)));
+  const imageSize = config.imageSize ?? '2K';
+  const targetDimensions = resolveImageGenerationDimensions(config.aspectRatio, imageSize);
   const startedAt = new Date().toISOString();
   context.updateNode(node.id, { status: 'running', error: undefined });
   context.addLog({
@@ -468,10 +527,11 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     model,
     aspectRatio: config.aspectRatio,
     count: requestCount,
-    imageSize: config.imageSize ?? '2K',
+    imageSize,
+    targetDimensions,
     referenceImages,
   });
-  const endedAt = new Date().toISOString();
+  const apiEndedAt = new Date().toISOString();
 
   if (!result.ok) {
     context.addLog({
@@ -482,8 +542,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       status: 'failed',
       message: 'Image generation failed',
       startedAt,
-      endedAt,
-      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      endedAt: apiEndedAt,
+      durationMs: Date.parse(apiEndedAt) - Date.parse(startedAt),
       error: result.error,
     });
     return { ok: false, error: result.error ?? 'Image generation failed' };
@@ -500,20 +560,43 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     return { ok: false, error: 'The image generation API did not return any images.' };
   }
 
-  const assets = await Promise.all(images.map(async (image, index) => {
-    const createdAt = new Date().toISOString();
-    const asset = await ensureImageAssetPreview({
-      id: createAssetId('generated'),
-      name: `generated-${index + 1}.png`,
-      mimeType: image.mimeType,
-      dataUrl: image.dataUrl,
-      createdAt,
-      width: image.width,
-      height: image.height,
+  let assets: ImageAssetRecord[];
+  try {
+    assets = await Promise.all(images.map((image, index) => (
+      withCanvasTimeout((async () => {
+        const createdAt = new Date().toISOString();
+        const asset = await ensureImageAssetPreview({
+          id: createAssetId('generated'),
+          name: `generated-${index + 1}.png`,
+          mimeType: image.mimeType,
+          dataUrl: image.dataUrl,
+          createdAt,
+          width: image.width,
+          height: image.height,
+        });
+        await saveImageAsset(asset);
+        return asset;
+      })(), CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS, `Generated image ${index + 1} timed out while saving to local storage.`)
+    )));
+  } catch (error) {
+    const endedAt = new Date().toISOString();
+    const saveError = `Image generation succeeded, but saving the generated image failed: ${canvasErrorMessage(error)}`;
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName: provider.label,
+      model: completedModel,
+      status: 'failed',
+      message: 'Image save failed',
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      error: saveError,
     });
-    await saveImageAsset(asset);
-    return asset;
-  }));
+    return { ok: false, error: saveError };
+  }
+
+  const endedAt = new Date().toISOString();
 
   const historyItems = assets.map((asset) => ({
     id: createCanvasRuntimeId('history'),

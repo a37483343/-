@@ -33,6 +33,12 @@ import {
   referenceInputSlotPoint,
   type ReferenceInputSlot,
 } from '../canvas/referenceInputSlots';
+import {
+  collectGeneratorReferenceAssetIds,
+  createGeneratorTextInputSource,
+  previewAssetIdsForGeneratorSource,
+  type GeneratorTextInputSource,
+} from '../canvas/generatorInputSources';
 import type { ProviderType } from '../services/llm';
 import { listKnowledge } from '../knowledge-base/knowledgeStore';
 import {
@@ -134,9 +140,15 @@ const TARGET_INPUT_OFFSET = 0;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 type CanvasThemeMode = 'dark' | 'light';
+const GENERATOR_INPUT_PORTS = {
+  generatorPromptIn: PORTS.generatorPromptIn,
+  generatorReferencesIn: PORTS.generatorReferencesIn,
+  imageIn: PORTS.imageIn,
+} as const;
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'prompt-optimizer': { label: '提示词优化节点', icon: <WandSparkles size={18} /> },
+  'meta-instruction': { label: '通用元指令节点', icon: <WandSparkles size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
   result: { label: '结果节点', icon: <ImageIcon size={18} /> },
@@ -188,6 +200,10 @@ function isNodeError(status: CanvasNodeData['status']) {
 
 function isModelCallNode(node: CanvasNodeData) {
   return node.type === 'model-call' || node.type === 'generator';
+}
+
+function isImageGeneratorNode(node: CanvasNodeData) {
+  return isModelCallNode(node) && node.generationConfig?.mode === 'image';
 }
 
 function canvasStatusClass(status: CanvasNodeData['status']) {
@@ -432,6 +448,30 @@ function isEditableShortcutTarget(target: EventTarget | null) {
     target.isContentEditable;
 }
 
+function isAiAssistantTarget(target: EventTarget | null) {
+  return target instanceof HTMLElement && Boolean(target.closest('.ai-assistant-sidebar'));
+}
+
+function isNodeInsideAiAssistant(node: Node | null) {
+  if (!node) {
+    return false;
+  }
+  const element = node instanceof HTMLElement ? node : node.parentElement;
+  return Boolean(element?.closest('.ai-assistant-sidebar'));
+}
+
+function hasAiAssistantTextSelection() {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) {
+    return false;
+  }
+  return isNodeInsideAiAssistant(selection.anchorNode) || isNodeInsideAiAssistant(selection.focusNode);
+}
+
+function shouldIgnoreCanvasKeyboardShortcut(target: EventTarget | null) {
+  return isEditableShortcutTarget(target) || isAiAssistantTarget(target) || hasAiAssistantTextSelection();
+}
+
 function useStableEvent<T extends (...args: any[]) => unknown>(handler: T): T {
   const handlerRef = useRef(handler);
   handlerRef.current = handler;
@@ -582,7 +622,7 @@ function useCanvasKeyboardShortcuts({
 }) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (isEditableShortcutTarget(event.target)) {
+      if (shouldIgnoreCanvasKeyboardShortcut(event.target)) {
         return;
       }
       const isUndoShortcut = event.ctrlKey &&
@@ -624,6 +664,9 @@ function useCanvasKeyboardShortcuts({
 
     function handlePaste(event: ClipboardEvent) {
       if (!canvasRef.current) {
+        return;
+      }
+      if (isEditableShortcutTarget(event.target) || isAiAssistantTarget(event.target)) {
         return;
       }
       pasteImageFromClipboard(event);
@@ -705,13 +748,7 @@ function assetIdsForNode(node?: CanvasNodeData) {
 }
 
 function previewAssetIdsForNode(node?: CanvasNodeData) {
-  if (!node) {
-    return [];
-  }
-  return Array.from(new Set([
-    node.assetId,
-    ...(node.outputAssetIds ?? []),
-  ].filter(Boolean) as string[]));
+  return previewAssetIdsForGeneratorSource(node);
 }
 
 function sizeForDisplayAspectRatio(ratio?: string) {
@@ -1400,20 +1437,23 @@ export function WorkflowCanvas() {
 
   const inputReferenceAssetIdsByNodeId = useMemo(() => {
     const references = new Map<string, string[]>();
-    canvasEdges.forEach((edge) => {
-      if (edge.toPortId !== PORTS.generatorReferencesIn) {
+    nodes.forEach((node) => {
+      if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
         return;
       }
-      const source = nodeById.get(edge.fromNodeId);
-      const assetIds = previewAssetIdsForNode(source);
+      const assetIds = collectGeneratorReferenceAssetIds(
+        node.id,
+        nodes,
+        canvasEdges,
+        GENERATOR_INPUT_PORTS,
+      );
       if (!assetIds.length) {
         return;
       }
-      const current = references.get(edge.toNodeId) ?? [];
-      references.set(edge.toNodeId, Array.from(new Set([...current, ...assetIds])));
+      references.set(node.id, assetIds);
     });
     return references;
-  }, [canvasEdges, nodeById]);
+  }, [canvasEdges, nodes]);
 
   const inputReferenceSlotsByNodeId = useMemo(() => {
     const edgeGroups = new Map<string, CanvasEdgeData[]>();
@@ -1459,17 +1499,52 @@ export function WorkflowCanvas() {
 
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
+    const directReferenceEdgeCounts = new Map<string, number>();
+    const textEdgeCounts = new Map<string, number>();
+
     canvasEdges.forEach((edge) => {
-      const summary = summaries.get(edge.toNodeId) ?? { images: 0, texts: 0 };
       if (edge.toPortId === PORTS.generatorReferencesIn) {
-        summary.images += Math.max(1, previewAssetIdsForNode(nodeById.get(edge.fromNodeId)).length);
+        directReferenceEdgeCounts.set(edge.toNodeId, (directReferenceEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
       }
       if (edge.toPortId === PORTS.generatorPromptIn) {
-        summary.texts += 1;
+        textEdgeCounts.set(edge.toNodeId, (textEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
       }
-      summaries.set(edge.toNodeId, summary);
+    });
+
+    nodes.forEach((node) => {
+      if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
+        return;
+      }
+      const referenceAssetIds = collectGeneratorReferenceAssetIds(
+        node.id,
+        nodes,
+        canvasEdges,
+        GENERATOR_INPUT_PORTS,
+      );
+      const images = referenceAssetIds.length || directReferenceEdgeCounts.get(node.id) || 0;
+      const texts = textEdgeCounts.get(node.id) ?? 0;
+      if (images || texts) {
+        summaries.set(node.id, { images, texts });
+      }
     });
     return summaries;
+  }, [canvasEdges, nodes]);
+
+  const inputTextSourcesByNodeId = useMemo(() => {
+    const sourcesByNodeId = new Map<string, GeneratorTextInputSource[]>();
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.generatorPromptIn) {
+        return;
+      }
+      const source = nodeById.get(edge.fromNodeId);
+      if (!source) {
+        return;
+      }
+      const current = sourcesByNodeId.get(edge.toNodeId) ?? [];
+      current.push(createGeneratorTextInputSource(edge.id, source));
+      sourcesByNodeId.set(edge.toNodeId, current);
+    });
+    return sourcesByNodeId;
   }, [canvasEdges, nodeById]);
 
   const selectedNodes = useMemo(
@@ -1492,6 +1567,14 @@ export function WorkflowCanvas() {
   const deferredSelectedNode = deferredSelectedNodes[0];
   const deferredSelectedNodeSummaries = useStableSelectedNodeSummaries(deferredSelectedNodes);
   const deferredInspectorNode = useStableInspectorNode(deferredSelectedNode);
+  const deferredSelectedImageGeneratorCount = useMemo(
+    () => deferredSelectedNodes.filter(isImageGeneratorNode).length,
+    [deferredSelectedNodes],
+  );
+  const deferredSelectedImageGeneratorRunningCount = useMemo(
+    () => deferredSelectedNodes.filter((node) => isImageGeneratorNode(node) && isNodeRunning(node.status)).length,
+    [deferredSelectedNodes],
+  );
   const knowledgeGraph = useStableKnowledgeGraph(
     knowledgePanelOpen ? nodes : EMPTY_CANVAS_NODES,
     knowledgePanelOpen ? canvasEdges : EMPTY_CANVAS_EDGES,
@@ -2380,7 +2463,64 @@ export function WorkflowCanvas() {
     if (!updatedCount) {
       return;
     }
-    pushToast({ tone: 'success', title: '已追加统一光影要求', detail: `${updatedCount} 个节点已更新。` });
+    pushToast({ tone: 'success', title: '已追加提示词内容', detail: `${updatedCount} 个节点已更新。` });
+  }
+
+  function metaInstructionBranchCountFromText(instruction: string) {
+    const labeledMatch = instruction.match(/(?:分支数量|生成数量|场景方向|方向数量|图片数量|生成)\s*[：:为是]?\s*(\d{1,2})/);
+    const looseMatch = labeledMatch ?? instruction.match(/(\d{1,2})\s*(?:个|条|组|张)?\s*(?:分支|方向|场景|图片)/);
+    const count = looseMatch ? Number(looseMatch[1]) : undefined;
+    return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
+  }
+
+  function writeToSelectedMetaInstructionNode(instruction: string, options?: { run?: boolean }) {
+    const cleanInstruction = instruction.trim();
+    if (!cleanInstruction) {
+      return { ok: false, message: '没有可写入通用元指令节点的内容。' };
+    }
+
+    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
+    const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && node.type === 'meta-instruction');
+    if (!targetNodes.length) {
+      pushToast({ tone: 'error', title: '未选择通用元指令节点', detail: '请先在画布中选择一个通用元指令节点。' });
+      return { ok: false, message: '请先在画布中选择一个通用元指令节点。' };
+    }
+
+    const branchCount = metaInstructionBranchCountFromText(cleanInstruction);
+    targetNodes.forEach((node) => {
+      updateCanvasNode(node.id, {
+        prompt: cleanInstruction,
+        textOutput: undefined,
+        outputAssetIds: [],
+        generationHistory: [],
+        metaInstructionState: undefined,
+        status: 'idle',
+        error: undefined,
+        generationConfig: node.generationConfig
+          ? {
+            ...node.generationConfig,
+            ...(branchCount ? { count: branchCount } : {}),
+          }
+          : node.generationConfig,
+      });
+    });
+
+    if (options?.run) {
+      targetNodes.forEach((node) => {
+        void runCanvasNode(node.id);
+      });
+      pushToast({ tone: 'success', title: '已写入并开始生成', detail: `${targetNodes.length} 个通用元指令节点已启动。` });
+      return {
+        ok: true,
+        message: `已写入 ${targetNodes.length} 个通用元指令节点，并开始规划生成。`,
+      };
+    }
+
+    pushToast({ tone: 'success', title: '已写入通用元指令节点', detail: `${targetNodes.length} 个节点已更新。` });
+    return {
+      ok: true,
+      message: `已写入 ${targetNodes.length} 个通用元指令节点。你可以检查内容后点击节点生成。`,
+    };
   }
 
   function defaultImageProviderForNewNode() {
@@ -2673,7 +2813,46 @@ export function WorkflowCanvas() {
     }
   }
 
+  async function runImageGeneratorNodesBatch(targetNodes: CanvasNodeData[]) {
+    const runnableNodes = targetNodes.filter((node) => isImageGeneratorNode(node) && !isNodeRunning(node.status));
+    if (!runnableNodes.length) {
+      pushToast({ tone: 'info', title: '没有可批量生成的图片节点' });
+      return;
+    }
+
+    pushToast({
+      tone: 'info',
+      title: `开始批量生成 ${runnableNodes.length} 个图片节点`,
+    });
+    const results = await Promise.allSettled(runnableNodes.map((node) => generateForNode(node)));
+    const failedCount = results.reduce((count, result) => (
+      result.status === 'rejected' || (result.status === 'fulfilled' && !result.value.ok)
+        ? count + 1
+        : count
+    ), 0);
+
+    pushToast({
+      tone: failedCount ? 'error' : 'success',
+      title: failedCount
+        ? `批量生成完成，${failedCount} 个节点失败`
+        : `批量生成完成：${runnableNodes.length} 个图片节点`,
+    });
+  }
+
+  async function runSelectedGeneratorNodes(nodeIds = selectedCanvasNodeIdsRef.current) {
+    const selectedIdSet = new Set(nodeIds);
+    const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isImageGeneratorNode(node));
+    await runImageGeneratorNodesBatch(targetNodes);
+  }
+
   async function runSelectedNode() {
+    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
+    const selectedImageGenerators = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isImageGeneratorNode(node));
+    if (selectedImageGenerators.length > 1) {
+      await runImageGeneratorNodesBatch(selectedImageGenerators);
+      return;
+    }
+
     const node = selectedNode ?? nodes.find(isModelCallNode);
     if (!node) {
       pushToast({ tone: 'error', title: '没有可运行节点', detail: '请先创建或选中模型调用节点。' });
@@ -3255,7 +3434,7 @@ export function WorkflowCanvas() {
   }
 
   async function generateForNode(node: CanvasNodeData) {
-    await runCanvasNode(node.id);
+    return runCanvasNode(node.id);
   }
 
   const copyCanvasSelection = useStableEvent(() => {
@@ -3396,8 +3575,12 @@ export function WorkflowCanvas() {
   const stableAddApiNode = useStableEvent(() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180)));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
   const stableAddPromptOptimizerNode = useStableEvent(() => addNode('prompt-optimizer', toWorld(window.innerWidth / 2 - 360, 180)));
+  const stableAddMetaInstructionNode = useStableEvent(() => addNode('meta-instruction', toWorld(window.innerWidth / 2 - 360, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
     void runSelectedNode();
+  });
+  const stableRunSelectedGenerators = useStableEvent((nodeIds: string[]) => {
+    void runSelectedGeneratorNodes(nodeIds);
   });
   const stableStopRunningNodes = useStableEvent(stopRunningNodes);
   const stableOpenCanvasImport = useStableEvent(() => {
@@ -3419,6 +3602,7 @@ export function WorkflowCanvas() {
     )
   ));
   const stableAppendPromptToSelectedNodes = useStableEvent(appendPromptToSelectedNodes);
+  const stableWriteMetaInstructionNode = useStableEvent(writeToSelectedMetaInstructionNode);
   const stableZoomOut = useStableEvent(() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR));
   const stableZoomIn = useStableEvent(() => zoomViewportFromCenter(BUTTON_ZOOM_FACTOR));
   const stableFocusMinimapPoint = useStableEvent(focusMinimapPoint);
@@ -3528,6 +3712,7 @@ export function WorkflowCanvas() {
           onAddApi={stableAddApiNode}
           onAddPrompt={stableAddPromptNode}
           onAddPromptOptimizer={stableAddPromptOptimizerNode}
+          onAddMetaInstruction={stableAddMetaInstructionNode}
           onRun={stableRunSelectedNode}
           onStop={stableStopRunningNodes}
           onImport={stableOpenCanvasImport}
@@ -3581,6 +3766,7 @@ export function WorkflowCanvas() {
             knowledgeRecordCount={knowledgeRecordCount}
             knowledgeVectorStatus={knowledgeVectorStatus}
             inputSummaryByNodeId={inputSummaryByNodeId}
+            inputTextSourcesByNodeId={inputTextSourcesByNodeId}
             inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
             inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
             isModelCallNode={isModelCallNode}
@@ -3621,6 +3807,7 @@ export function WorkflowCanvas() {
           activeTextProvider={activeTextProvider}
           onCreateImageNodeFromAsset={stableCreateAssistantImageNode}
           onAppendPromptToSelectedNodes={stableAppendPromptToSelectedNodes}
+          onWriteMetaInstructionNode={stableWriteMetaInstructionNode}
           onCollapsedChange={setAiAssistantCollapsed}
         />
 
@@ -3633,6 +3820,8 @@ export function WorkflowCanvas() {
           canvasPrefs={canvasPrefs}
           selectedNodes={deferredSelectedNodeSummaries}
           selectedNodeIds={deferredSelectedNodeIds}
+          selectedImageGeneratorCount={deferredSelectedImageGeneratorCount}
+          selectedImageGeneratorRunningCount={deferredSelectedImageGeneratorRunningCount}
           selectedEdgeId={selectedCanvasEdgeId}
           minimapNodes={minimapNodes}
           minimapViewportStyle={minimapViewportOverlayStyle}
@@ -3643,6 +3832,7 @@ export function WorkflowCanvas() {
           onFocusMinimapPoint={stableFocusMinimapPoint}
           onUpdateCanvasPrefs={updateCanvasPrefs}
           onDeleteSelected={stableDeleteSelected}
+          onRunSelectedGenerators={stableRunSelectedGenerators}
           onAlignSelectedNodes={stableAlignSelectedNodes}
         />
 
@@ -3664,6 +3854,9 @@ export function WorkflowCanvas() {
             </MenuItem>
             <MenuItem icon={<WandSparkles size={16} />} onClick={() => addNode('prompt-optimizer')}>
               添加提示词优化节点
+            </MenuItem>
+            <MenuItem icon={<WandSparkles size={16} />} onClick={() => addNode('meta-instruction')}>
+              添加通用元指令节点
             </MenuItem>
             <MenuItem icon={<ImageIcon size={16} />} onClick={() => addImagePreviewNode()}>
               添加图片预览节点

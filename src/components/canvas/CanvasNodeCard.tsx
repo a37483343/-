@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Clipboard,
-  Database,
   Download,
   Eye,
   EyeOff,
@@ -44,11 +43,11 @@ import {
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../../knowledge-base/workflowTemplates';
 import {
   getEmbeddingProviderIssue,
-  resolveEmbeddingModel,
   type KnowledgeVectorIndexStatus,
 } from '../../knowledge-base/knowledgeVectorSearch';
+import { imageGenerationDimensionsLabel } from '../../services/imageDimensions';
 import { testImageProvider } from '../../services/imageGeneration';
-import { callLLM, embedTexts } from '../../services/llm';
+import { callLLM } from '../../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderConfig, ProviderType } from '../../services/llm';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiStore';
@@ -58,6 +57,7 @@ import type {
   CanvasEdgeHandle,
   CanvasGenerationConfig,
   CanvasGenerationHistoryItem,
+  CanvasMetaInstructionBranch,
   CanvasNodeData,
   CanvasNodeType,
   CanvasPoint,
@@ -75,6 +75,10 @@ import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDi
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
 import { PromptOptimizerNodePanel } from './PromptOptimizerNodePanel';
 import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
+import {
+  compactGeneratorTextInput,
+  type GeneratorTextInputSource,
+} from '../../canvas/generatorInputSources';
 
 const MAX_WHEEL_DELTA = 120;
 const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
@@ -94,6 +98,7 @@ const AGENT_KNOWLEDGE_TEST_PROMPT = [
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'prompt-optimizer': { label: 'Prompt Optimizer', icon: <WandSparkles size={18} /> },
+  'meta-instruction': { label: '通用元指令', icon: <Sparkles size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
   result: { label: '结果节点', icon: <ImageIcon size={18} /> },
@@ -464,6 +469,22 @@ function sameStringList(a?: string[], b?: string[]) {
 
 function sameInputSummary(a?: { images: number; texts: number }, b?: { images: number; texts: number }) {
   return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
+}
+
+function sameGeneratorTextInputSources(a?: GeneratorTextInputSource[], b?: GeneratorTextInputSource[]) {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false;
+  }
+  return a.every((source, index) => {
+    const next = b[index];
+    return source.edgeId === next.edgeId &&
+      source.nodeId === next.nodeId &&
+      source.title === next.title &&
+      source.content === next.content;
+  });
 }
 
 interface ReferenceMentionOption {
@@ -1007,6 +1028,134 @@ function GenerationProgressOverlay() {
   );
 }
 
+function metaBranchStatusLabel(status: CanvasMetaInstructionBranch['status']) {
+  if (status === 'queued') {
+    return '排队';
+  }
+  if (status === 'running') {
+    return '生成中';
+  }
+  if (status === 'success') {
+    return '完成';
+  }
+  if (status === 'error') {
+    return '失败';
+  }
+  return '待生成';
+}
+
+function MetaInstructionBranchTile({
+  branch,
+  index,
+  onOpenImagePreview,
+}: {
+  branch: CanvasMetaInstructionBranch;
+  index: number;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+}) {
+  const assetId = branch.assetIds[0];
+  return (
+    <article className={`meta-branch-tile is-${branch.status}`}>
+      <div className="meta-branch-tile__media">
+        {assetId ? (
+          <CanvasAssetPreview assetId={assetId} alt={branch.title} onOpen={onOpenImagePreview} />
+        ) : branch.status === 'running' ? (
+          <Loader2 className="is-spinning" size={22} />
+        ) : (
+          <Sparkles size={22} />
+        )}
+      </div>
+      <div className="meta-branch-tile__body">
+        <span>{index + 1}</span>
+        <strong>{branch.title}</strong>
+      </div>
+      <small>{metaBranchStatusLabel(branch.status)}</small>
+    </article>
+  );
+}
+
+function MetaInstructionPreviewStage({
+  node,
+  meta,
+  onOpenImagePreview,
+}: {
+  node: CanvasNodeData;
+  meta: { label: string; icon: ReactNode };
+  onOpenImagePreview: (assetId: string, title: string) => void;
+}) {
+  const state = node.metaInstructionState;
+  const branches = state?.branches ?? [];
+  const doneCount = branches.filter((branch) => branch.status === 'success').length;
+  const runningCount = branches.filter((branch) => branch.status === 'running').length;
+
+  if (!branches.length) {
+    return (
+      <div className="node-preview-stage meta-instruction-preview-stage meta-instruction-preview-stage--empty">
+        <span className="node-preview-stage__icon">{meta.icon}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="node-preview-stage meta-instruction-preview-stage">
+      <div className="meta-instruction-preview-header">
+        <span>{state?.status === 'generating' ? '生成中' : '内部结果'}</span>
+        <strong>{doneCount}/{branches.length}</strong>
+        {runningCount ? <Loader2 className="is-spinning" size={14} /> : null}
+      </div>
+      <div className="meta-branch-gallery">
+        {branches.slice(0, 8).map((branch, index) => (
+          <MetaInstructionBranchTile
+            key={branch.id}
+            branch={branch}
+            index={index}
+            onOpenImagePreview={onOpenImagePreview}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MetaInstructionBranchList({
+  branches,
+  onOpenImagePreview,
+}: {
+  branches: CanvasMetaInstructionBranch[];
+  onOpenImagePreview: (assetId: string, title: string) => void;
+}) {
+  if (!branches.length) {
+    return null;
+  }
+
+  return (
+    <div className="meta-instruction-branch-list">
+      {branches.map((branch, index) => {
+        const assetId = branch.assetIds[0];
+        return (
+          <article className={`meta-instruction-branch-row is-${branch.status}`} key={branch.id}>
+            <div className="meta-instruction-branch-index">{index + 1}</div>
+            <div className="meta-instruction-branch-copy">
+              <strong>{branch.title}</strong>
+              <p>{branch.prompt}</p>
+              {branch.error ? <small>{branch.error}</small> : null}
+            </div>
+            <div className="meta-instruction-branch-result">
+              {assetId ? (
+                <CanvasAssetPreview assetId={assetId} alt={branch.title} onOpen={onOpenImagePreview} />
+              ) : branch.status === 'running' ? (
+                <Loader2 className="is-spinning" size={18} />
+              ) : (
+                <span>{metaBranchStatusLabel(branch.status)}</span>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
 function ReferenceInputRail({
   node,
   slots,
@@ -1112,6 +1261,16 @@ const NodePreviewStage = memo(function NodePreviewStage({
     ));
     onImageAspectRatio?.(ratio.ratio);
   }, [onImageAspectRatio, previewAssetId]);
+
+  if (node.type === 'meta-instruction') {
+    return (
+      <MetaInstructionPreviewStage
+        node={node}
+        meta={meta}
+        onOpenImagePreview={onOpenImagePreview}
+      />
+    );
+  }
 
   if (isResult) {
     return (
@@ -1659,13 +1818,53 @@ function GeneratorReferencePreview({
   );
 }
 
+function GeneratorTextInputPreview({ sources }: { sources?: GeneratorTextInputSource[] }) {
+  if (!sources?.length) {
+    return null;
+  }
+
+  const visibleSources = sources.slice(0, 3);
+  const hiddenCount = Math.max(0, sources.length - visibleSources.length);
+
+  return (
+    <div className="generator-text-inputs" aria-label="已连接文字输入">
+      <div className="generator-text-inputs__header">
+        <span>
+          <Type size={13} />
+          已连接文字
+        </span>
+        <small>{sources.length} 段</small>
+      </div>
+      <div className="generator-text-inputs__list">
+        {visibleSources.map((source) => (
+          <div
+            className={`generator-text-source ${source.content ? '' : 'is-empty'}`.trim()}
+            key={source.edgeId}
+            title={`${source.title}\n${source.content || '暂无文字内容'}`}
+          >
+            <span className="generator-text-source__name">{source.title}</span>
+            <span className="generator-text-source__excerpt">{compactGeneratorTextInput(source.content)}</span>
+          </div>
+        ))}
+        {hiddenCount ? (
+          <div className="generator-text-source generator-text-source--more">
+            +{hiddenCount} 段文字
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function GeneratorPromptMentionEditor({
   node,
   referenceAssetIds,
+  textInputSources,
   onPatch,
 }: {
   node: CanvasNodeData;
   referenceAssetIds?: string[];
+  textInputSources?: GeneratorTextInputSource[];
   onPatch: CanvasNodeProps['onPatch'];
 }) {
   const promptTextAreaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1704,6 +1903,14 @@ function GeneratorPromptMentionEditor({
       ? referenceOptions.filter((option) => option.searchText.includes(query))
       : referenceOptions).slice(0, 8);
   }, [mentionOpen, mentionQuery, referenceOptions]);
+  const hasConnectedTextInputs = Boolean(textInputSources?.length);
+  const promptPlaceholder = uniqueReferenceAssetIds.length
+    ? hasConnectedTextInputs
+      ? '补充画面细节，输入 @ 选择已连接参考图...'
+      : '描述你想生成的画面，输入 @ 选择已连接参考图...'
+    : hasConnectedTextInputs
+      ? '补充画面细节...'
+      : '描述你想生成的画面...';
 
   useEffect(() => {
     let mounted = true;
@@ -1851,12 +2058,13 @@ function GeneratorPromptMentionEditor({
           ))}
         </div>
       ) : null}
+      <GeneratorTextInputPreview sources={textInputSources} />
       <div className="node-mention-input-shell">
         <textarea
           ref={promptTextAreaRef}
           className="node-prompt-field node-prompt-field--generator"
           value={node.prompt ?? ''}
-          placeholder={uniqueReferenceAssetIds.length ? '描述你想生成的画面，输入 @ 选择已连接参考图...' : '描述你想生成的画面...'}
+          placeholder={promptPlaceholder}
           onPointerDown={stopNodeInput}
           onChange={handlePromptChange}
           onKeyDown={handlePromptKeyDown}
@@ -2155,7 +2363,7 @@ export function GenerationHistoryPanel({
         </div>
         <div className="history-summary-copy">
           <strong>生成历史</strong>
-          <span>{history.length} 张 / {latest.model} / {latest.imageSize ?? '2K'}</span>
+          <span>{history.length} 张 / {latest.model} / {latest.imageSize ?? '2K'} / {imageGenerationDimensionsLabel(latest.aspectRatio, latest.imageSize ?? '2K')}</span>
           <small>{formatHistoryTime(latest.createdAt)}</small>
         </div>
         <span className="history-toggle-text">{expanded ? '收起' : '展开'}</span>
@@ -2170,7 +2378,7 @@ export function GenerationHistoryPanel({
               </div>
               <div className="generation-history-meta">
                 <strong>{item.model}</strong>
-                <span>{item.providerLabel} / {item.aspectRatio} / {item.imageSize ?? '2K'}</span>
+                <span>{item.providerLabel} / {item.aspectRatio} / {item.imageSize ?? '2K'} / {imageGenerationDimensionsLabel(item.aspectRatio, item.imageSize ?? '2K')}</span>
                 <small>{formatHistoryTime(item.createdAt)}</small>
               </div>
               <div className="generation-history-actions">
@@ -2257,16 +2465,12 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
-  const [embeddingLoading, setEmbeddingLoading] = useState(false);
-  const [embeddingTestSummary, setEmbeddingTestSummary] = useState<{ ok: boolean; message: string }>();
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const imageProviderStatus = activeImageProvider.status ?? 'idle';
   const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
   const warning = textModelWarning(activeProvider.model);
-  const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
-  const embeddingModel = resolveEmbeddingModel(activeProvider);
   const chatHistory = useMemo<LLMMessage[]>(
     () => chatMessages
       .filter((message) => message.tone !== 'error')
@@ -2287,8 +2491,6 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   );
   const canTestAllImageProviders = imageProviders.some(isImageProviderReady) &&
     !imageProviders.some((provider) => provider.status === 'loading');
-  const canTestEmbedding = Boolean(!embeddingIssue && !embeddingLoading && embeddingModel);
-
   function appendChat(message: Omit<ChatMessage, 'id'>) {
     setChatMessages((items) => [...items, { ...message, id: createWorkflowId('chat') }].slice(-10));
   }
@@ -2343,50 +2545,6 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       tone: result.ok ? 'success' : 'error',
       title: result.ok ? '连接成功' : '连接失败',
       detail: result.ok ? `${activeProvider.profileName} 可以正常调用。` : result.error,
-    });
-  }
-
-  async function testEmbeddingConnection() {
-    const startedAt = new Date().toISOString();
-    if (embeddingIssue || !embeddingModel) {
-      const message = embeddingIssue ?? 'Embedding Model is required.';
-      setEmbeddingTestSummary({ ok: false, message });
-      writeApiLog('failed', 'Embedding API 测试失败：配置不完整', startedAt, message, startedAt);
-      pushToast({ tone: 'error', title: 'Embedding 不可用', detail: message });
-      return;
-    }
-
-    setEmbeddingLoading(true);
-    setEmbeddingTestSummary(undefined);
-    writeApiLog('started', '开始测试 Embedding API', startedAt);
-    const result = await embedTexts({
-      provider: activeProvider.providerType,
-      baseUrl: activeProvider.baseUrl,
-      apiKey: activeProvider.apiKey,
-      model: embeddingModel,
-      inputs: ['canvas vector connectivity check'],
-      timeoutMs: 15000,
-    });
-    const endedAt = new Date().toISOString();
-    setEmbeddingLoading(false);
-
-    const dimensions = result.embeddings?.[0]?.length;
-    const successMessage = dimensions
-      ? `${embeddingModel} 返回 ${dimensions} 维向量。`
-      : `${embeddingModel} 已返回向量。`;
-    const message = result.ok ? successMessage : result.error ?? 'Embedding API test failed.';
-    setEmbeddingTestSummary({ ok: result.ok, message });
-    writeApiLog(
-      result.ok ? 'success' : 'failed',
-      result.ok ? 'Embedding API 测试成功' : 'Embedding API 测试失败',
-      startedAt,
-      result.ok ? undefined : result.error,
-      endedAt,
-    );
-    pushToast({
-      tone: result.ok ? 'success' : 'error',
-      title: result.ok ? 'Embedding 连接成功' : 'Embedding 连接失败',
-      detail: message,
     });
   }
 
@@ -2663,37 +2821,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
               ))}
             </datalist>
           </label>
-          <label className="span-2">
-            <span>Embedding Model</span>
-            <input
-              value={activeProvider.embeddingModel ?? ''}
-              placeholder="text-embedding-3-small"
-              onPointerDown={stopNodeInput}
-              onChange={(event) => updateProvider(activeProvider.id, { embeddingModel: event.target.value })}
-            />
-          </label>
         </div>
-        <div className="api-embedding-status">
-          <div>
-            <strong>向量检索</strong>
-            <span>{embeddingIssue ?? `索引重建将调用 ${embeddingModel}。`}</span>
-          </div>
-          <button
-            className="ghost-button compact-button"
-            type="button"
-            disabled={!canTestEmbedding}
-            onPointerDown={stopNodeInput}
-            onClick={() => void testEmbeddingConnection()}
-            title={embeddingIssue ?? '发送一段固定文本验证 Embedding API，不写入知识索引'}
-          >
-            <Database size={14} /> {embeddingLoading ? '测试中...' : '测试 Embedding'}
-          </button>
-        </div>
-        {embeddingTestSummary ? (
-          <p className={embeddingTestSummary.ok ? 'free-node-success' : 'free-node-error'}>
-            {embeddingTestSummary.message}
-          </p>
-        ) : null}
         {warning ? <p className="free-node-error">{warning}</p> : null}
         {activeProvider.error ? <p className="free-node-error">{activeProvider.error}</p> : null}
         <button className="primary-button node-wide-button" type="button" disabled={activeProvider.status === 'loading' || Boolean(warning)} onPointerDown={stopNodeInput} onClick={() => void testConnection()}>
@@ -2853,6 +2981,7 @@ interface CanvasNodeProps {
   onClearReferenceInputs?: (nodeId: string) => number;
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
+  inputTextSources?: GeneratorTextInputSource[];
   referenceAssetIds?: string[];
   referenceInputSlots?: ReferenceInputSlot[];
 }
@@ -2901,6 +3030,7 @@ function CanvasNodeCard({
   onClearReferenceInputs,
   isConnectTarget,
   inputSummary,
+  inputTextSources,
   referenceAssetIds,
   referenceInputSlots,
 }: CanvasNodeProps) {
@@ -2938,6 +3068,7 @@ function CanvasNodeCard({
   const isImagePreview = node.type === 'image';
   const isAgent = node.type === 'agent';
   const isPromptOptimizer = node.type === 'prompt-optimizer';
+  const isMetaInstruction = node.type === 'meta-instruction';
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
@@ -2955,6 +3086,7 @@ function CanvasNodeCard({
   const selectedTextModel = textConfig.model || selectedTextProvider?.model || '';
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
   const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
+  const selectedTargetImageDimensionsLabel = imageGenerationDimensionsLabel(selectedAspectRatio, selectedImageSize);
   const selectedAspectRatioIcon = aspectRatioIconMeta(selectedAspectRatio);
   const mediaShellStyle = isGenerator && config?.mode === 'image'
     ? ({ width: `min(100%, ${sizeForDisplayAspectRatio(selectedAspectRatio).width}px)`, marginInline: 'auto' } as CSSProperties)
@@ -2988,10 +3120,10 @@ function CanvasNodeCard({
             : {}),
         } as CSSProperties);
   const creditEstimate = config ? estimateImageCredits(config) : 0;
-  const showImageSizeSelect = config?.mode === 'image' && selectedProvider?.type === 'gemini';
+  const showImageSizeSelect = config?.mode === 'image';
   const hasPromptSource = Boolean(node.prompt?.trim() || inputSummary?.texts || inputSummary?.images);
   const hasReferenceInput = Boolean((inputSummary?.images ?? 0) > 0 || referenceAssetIds?.length);
-  const isAgentPending = isAgent || config?.mode === 'agent';
+  const isAgentPending = config?.mode === 'agent' && !isAgent;
   const selectedTextOption = textModelOptions.find((option) => option.providerType === selectedTextProvider?.providerType) ??
     textModelOptions.find((option) => option.model === selectedTextModel);
   const selectedTextProviderReady = Boolean(selectedTextOption && isTextProviderConnected(selectedTextProvider));
@@ -3028,7 +3160,18 @@ function CanvasNodeCard({
       !inlineTextLoading &&
       !isNodeRunning(node.status),
   );
-  const canRunAgent = false;
+  const canRunMetaInstruction = Boolean(
+    isMetaInstruction &&
+      selectedTextProviderReady &&
+      node.prompt?.trim() &&
+      !isNodeRunning(node.status),
+  );
+  const canRunAgent = Boolean(
+    isAgent &&
+      selectedTextProviderReady &&
+      node.prompt?.trim() &&
+      !isNodeRunning(node.status),
+  );
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
   const agentReadinessItems: AgentReadinessItem[] = [
     {
@@ -3273,7 +3416,32 @@ function CanvasNodeCard({
     if (isNodeRunning(node.status)) {
       return;
     }
-    pushNextPhaseToast('Agent');
+    if (!canRunAgent) {
+      pushToast({
+        tone: 'error',
+        title: 'Agent 暂不能运行',
+        detail: !node.prompt?.trim() ? '请先填写 Agent 任务。' : selectedTextProviderIssue,
+      });
+      return;
+    }
+    onGenerate(node);
+  }
+
+  function handleMetaInstructionRunClick(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isNodeRunning(node.status)) {
+      return;
+    }
+    if (!canRunMetaInstruction) {
+      pushToast({
+        tone: 'error',
+        title: '通用元指令暂不能运行',
+        detail: !node.prompt?.trim() ? '请先填写需求。' : selectedTextProviderIssue,
+      });
+      return;
+    }
+    onGenerate(node);
   }
 
   const syncImagePreviewAspectRatio = useCallback((ratio: number) => {
@@ -3425,9 +3593,9 @@ function CanvasNodeCard({
                   <div className="node-next-phase-banner">
                     <span>
                       <Bot size={14} />
-                      下一阶段接入
+                      Agent 编排
                     </span>
-                    <strong>{AGENT_NEXT_PHASE_MESSAGE}</strong>
+                    <strong>可读取画布上下文并创建提示词分支。</strong>
                   </div>
                 ) : null}
                 <div className="node-source-row">
@@ -3440,6 +3608,7 @@ function CanvasNodeCard({
                 <GeneratorPromptMentionEditor
                   node={node}
                   referenceAssetIds={referenceAssetIds}
+                  textInputSources={inputTextSources}
                   onPatch={onPatch}
                 />
                 <div className="generator-toolbar">
@@ -3515,7 +3684,7 @@ function CanvasNodeCard({
                         </select>
                       </label>
                       {showImageSizeSelect ? (
-                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize}`}>
+                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize} · ${selectedTargetImageDimensionsLabel}`}>
                           <RulerDimensionLine size={14} />
                           <span className="generator-select-value">{selectedImageSize}</span>
                           <span className="generator-select-chevron" aria-hidden="true">
@@ -3545,13 +3714,16 @@ function CanvasNodeCard({
                           ))}
                         </select>
                       </label>
+                      <span className="credit-estimate" title={`当前比例和分辨率对应 ${selectedTargetImageDimensionsLabel}`}>
+                        目标：{selectedTargetImageDimensionsLabel}
+                      </span>
                       <span className="credit-estimate" title="当前设置的实时积分消耗">
                         消耗：{creditEstimate} 积分
                       </span>
                     </>
                   ) : null}
                   <button
-                    className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''}`}
+                    className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
                     type="button"
                     disabled={isNodeRunning(node.status)}
                     aria-disabled={!canGenerate}
@@ -3575,7 +3747,7 @@ function CanvasNodeCard({
 
             {!isResult && !isGenerator ? (
               <>
-                {isInlineTextNode ? null : (
+                {isInlineTextNode || isMetaInstruction ? null : (
                   <NodeModeChips
                     mode={node.type === 'agent' ? 'agent' : undefined}
                     nodeType={node.type}
@@ -3590,14 +3762,74 @@ function CanvasNodeCard({
                   onPointerDown={stopNodeInput}
                   onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
                 />
+                {isMetaInstruction ? (
+                  <>
+                    <div className="inline-text-toolbar meta-instruction-toolbar">
+                      <span className="inline-text-mode">
+                        <Sparkles size={13} />
+                        通用元指令
+                      </span>
+                      <TextModelPicker
+                        selectedModel={selectedTextModel}
+                        selectedProviderType={selectedTextProvider?.providerType}
+                        providers={textProviders}
+                        open={textModelMenuOpen}
+                        onOpenChange={setTextModelMenuOpen}
+                        onSelect={selectTextModel}
+                        className="inline-text-model-picker"
+                      />
+                      <label className="generator-select-shell meta-instruction-count" title="分支数量">
+                        <Images size={14} />
+                        <span className="generator-select-value">x{textConfig.count || 5}</span>
+                        <span className="generator-select-chevron" aria-hidden="true">
+                          <ChevronDown size={14} />
+                        </span>
+                        <select
+                          value={textConfig.count || 5}
+                          aria-label="分支数量"
+                          onPointerDown={stopNodeInput}
+                          onChange={(event) => patchConfig({ count: Number(event.target.value) })}
+                        >
+                          {[3, 5, 8, 10, 12].map((count) => (
+                            <option key={count} value={count}>x{count}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        className={`inline-text-submit ${!canRunMetaInstruction ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
+                        type="button"
+                        disabled={isNodeRunning(node.status)}
+                        aria-disabled={!canRunMetaInstruction}
+                        title={canRunMetaInstruction ? '运行通用元指令' : selectedTextProviderIssue}
+                        onPointerDown={stopNodeInput}
+                        onClick={handleMetaInstructionRunClick}
+                      >
+                        {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
+                      </button>
+                    </div>
+                    {node.error ? <p className="free-node-error">{node.error}</p> : null}
+                    {node.metaInstructionState ? (
+                      <div className="meta-instruction-state-strip">
+                        <span>{node.metaInstructionState.status}</span>
+                        <strong>{node.metaInstructionState.branches.filter((branch) => branch.status === 'success').length}/{node.metaInstructionState.branches.length}</strong>
+                        {node.metaInstructionState.settings?.imageProviderLabel ? <small>{node.metaInstructionState.settings.imageProviderLabel} / {node.metaInstructionState.settings.model}</small> : null}
+                      </div>
+                    ) : null}
+                    <MetaInstructionBranchList
+                      branches={node.metaInstructionState?.branches ?? []}
+                      onOpenImagePreview={onOpenImagePreview}
+                    />
+                    {node.textOutput ? <div className="generator-text-output">{node.textOutput}</div> : null}
+                  </>
+                ) : null}
                 {isAgent ? (
                   <>
                     <div className="node-next-phase-banner">
                       <span>
                         <Bot size={14} />
-                        下一阶段接入
+                        Agent 编排
                       </span>
-                      <strong>{AGENT_NEXT_PHASE_MESSAGE}</strong>
+                      <strong>可读取画布上下文并创建提示词分支。</strong>
                     </div>
                     <div className="agent-template-bar">
                       <select
@@ -3652,11 +3884,11 @@ function CanvasNodeCard({
                         className="inline-text-model-picker"
                       />
                       <button
-                        className={`inline-text-submit ${!canRunAgent ? 'is-unavailable' : ''}`}
+                        className={`inline-text-submit ${!canRunAgent ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
                         type="button"
                         disabled={isNodeRunning(node.status)}
                         aria-disabled={!canRunAgent}
-                        title={AGENT_NEXT_PHASE_MESSAGE}
+                        title={canRunAgent ? '运行 Agent' : selectedTextProviderIssue}
                         onPointerDown={stopNodeInput}
                         onClick={handleAgentRunClick}
                       >
@@ -3681,7 +3913,7 @@ function CanvasNodeCard({
                       className="inline-text-model-picker"
                     />
                     <button
-                      className="inline-text-submit"
+                      className={`inline-text-submit ${inlineTextLoading || isNodeRunning(node.status) ? 'is-running' : ''}`}
                       type="button"
                       disabled={!canInlineGenerate}
                       title={canInlineGenerate ? '调用所选大语言模型生成文本' : '请先填写文本、API Key、Base URL 和模型'}
@@ -3692,7 +3924,7 @@ function CanvasNodeCard({
                     </button>
                   </div>
                 ) : null}
-                {node.type !== 'prompt' && node.type !== 'text' ? (
+                {node.type !== 'prompt' && node.type !== 'text' && !isMetaInstruction && !isAgent ? (
                   <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
                 ) : null}
               </>
@@ -3730,6 +3962,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onClearReferenceInputs === next.onClearReferenceInputs &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
+    sameGeneratorTextInputSources(previous.inputTextSources, next.inputTextSources) &&
     sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&
     previous.referenceInputSlots === next.referenceInputSlots;
 }
