@@ -53,6 +53,7 @@ import {
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../../knowledge-base/workflowTemplates';
 import {
   getEmbeddingProviderIssue,
+  knowledgeVectorModelLabel,
   type KnowledgeVectorIndexStatus,
 } from '../../knowledge-base/knowledgeVectorSearch';
 import { imageGenerationDimensionsLabel } from '../../services/imageDimensions';
@@ -89,12 +90,12 @@ import {
   compactGeneratorTextInput,
   type GeneratorTextInputSource,
 } from '../../canvas/generatorInputSources';
+import { selectCanvasIsPanning, useCanvasInteractionModeStore } from '../../stores/canvasInteractionModeStore';
 
 const MAX_WHEEL_DELTA = 120;
 const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
 const IMAGE_PREVIEW_MAX_ZOOM = 8;
 type ResizeHandle = 'right' | 'bottom' | 'corner';
-export type CanvasNodePerformanceMode = 'normal' | 'pan';
 
 
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
@@ -1242,13 +1243,12 @@ function MetaInstructionPreviewStage({
   node,
   meta,
   onOpenImagePreview,
-  lightweight = false,
 }: {
   node: CanvasNodeData;
   meta: { label: string; icon: ReactNode };
   onOpenImagePreview: (assetId: string, title: string) => void;
-  lightweight?: boolean;
 }) {
+  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
   const state = node.metaInstructionState;
   const branches = state?.branches ?? [];
   const doneCount = branches.filter((branch) => branch.status === 'success').length;
@@ -1306,15 +1306,14 @@ function MetaInstructionBranchList({
   onRerunBranch,
   onCopyBranch,
   rerunDisabled = false,
-  lightweight = false,
 }: {
   branches: CanvasMetaInstructionBranch[];
   onOpenImagePreview: (assetId: string, title: string) => void;
   onRerunBranch?: (branchId: string) => void;
   onCopyBranch?: (branch: CanvasMetaInstructionBranch) => void;
   rerunDisabled?: boolean;
-  lightweight?: boolean;
 }) {
+  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
   if (lightweight || !branches.length) {
     return null;
   }
@@ -1388,12 +1387,11 @@ function MetaInstructionBranchList({
 function ReferenceInputRail({
   node,
   slots,
-  lightweight = false,
 }: {
   node: CanvasNodeData;
   slots?: ReferenceInputSlot[];
-  lightweight?: boolean;
 }) {
+  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
   if (!slots?.length) {
     return null;
   }
@@ -1436,7 +1434,6 @@ const NodePreviewStage = memo(function NodePreviewStage({
   meta,
   isResult,
   isGenerator,
-  lightweight = false,
   onOpenImagePreview,
   onDownloadImage,
   onImageAspectRatio,
@@ -1445,7 +1442,6 @@ const NodePreviewStage = memo(function NodePreviewStage({
   meta: { label: string; icon: ReactNode };
   isResult: boolean;
   isGenerator: boolean;
-  lightweight?: boolean;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onImageAspectRatio?: (ratio: number) => void;
@@ -1460,7 +1456,6 @@ const NodePreviewStage = memo(function NodePreviewStage({
     : undefined;
   const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
   const showGenerationProgress = isGenerator && node.generationConfig?.mode === 'image' && isNodeRunning(node.status);
-  const renderGenerationProgress = showGenerationProgress && !lightweight;
   const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
   const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
   const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
@@ -1476,8 +1471,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     'node-preview-stage',
     'node-preview-stage--empty',
     isGenerator ? 'node-preview-stage--generator' : '',
-    lightweight ? 'node-preview-stage--pan-lightweight' : '',
-    renderGenerationProgress ? 'node-preview-stage--progressing' : '',
+    showGenerationProgress ? 'node-preview-stage--progressing' : '',
     node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
     node.type === 'video' ? 'node-preview-stage--video' : '',
     node.type === 'audio' ? 'node-preview-stage--audio' : '',
@@ -1502,7 +1496,6 @@ const NodePreviewStage = memo(function NodePreviewStage({
       <MetaInstructionPreviewStage
         node={node}
         meta={meta}
-        lightweight={lightweight}
         onOpenImagePreview={onOpenImagePreview}
       />
     );
@@ -1523,9 +1516,9 @@ const NodePreviewStage = memo(function NodePreviewStage({
 
   if (isGenerator && previewAssetId) {
     return (
-      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${lightweight ? 'node-preview-stage--pan-lightweight' : ''} ${renderGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
         <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
-        {renderGenerationProgress ? <GenerationProgressOverlay /> : null}
+        {showGenerationProgress ? <GenerationProgressOverlay /> : null}
       </div>
     );
   }
@@ -1534,7 +1527,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     <div className={previewClassName} style={previewStyle}>
       <span className="node-preview-stage__icon">{fallbackIcon}</span>
       <span>{isGenerator ? '生成预览区域' : meta.label}</span>
-      {renderGenerationProgress ? <GenerationProgressOverlay /> : null}
+      {showGenerationProgress ? <GenerationProgressOverlay /> : null}
     </div>
   );
 });
@@ -3303,7 +3296,6 @@ interface CanvasNodeProps {
   imageProviders: ImageProviderConfig[];
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
-  performanceMode?: CanvasNodePerformanceMode;
   selected: boolean;
   isDragging?: boolean;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
@@ -3354,7 +3346,6 @@ function CanvasNodeCard({
   imageProviders,
   knowledgeRecordCount,
   knowledgeVectorStatus,
-  performanceMode = 'normal',
   selected,
   isDragging = false,
   onPointerDown,
@@ -3376,7 +3367,6 @@ function CanvasNodeCard({
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
-  const lightweightPreview = performanceMode === 'pan';
   useCanvasRenderDiagnostics('CanvasNodeCard', {
     nodeId: node.id,
     nodeType: node.type,
@@ -3572,7 +3562,7 @@ function CanvasNodeCard({
       label: '检索模式',
       status: knowledgeVectorStatus?.enabled ? 'ready' : 'warning',
       detail: knowledgeVectorStatus?.enabled
-        ? `向量索引 ${knowledgeVectorStatus.indexedChunks} 个分块${knowledgeVectorStatus.model ? ` / ${knowledgeVectorStatus.model}` : ''}`
+        ? `向量索引 ${knowledgeVectorStatus.indexedChunks} 个分块${knowledgeVectorStatus.model ? ` / ${knowledgeVectorModelLabel(knowledgeVectorStatus.model)}` : ''}`
         : agentEmbeddingIssue
           ? `向量不可用，将回退关键词检索：${agentEmbeddingIssue}`
           : knowledgeVectorStatus?.error
@@ -3587,7 +3577,6 @@ function CanvasNodeCard({
     selected ? 'is-selected' : '',
     selected ? 'selected' : '',
     isDragging ? 'is-dragging-node' : '',
-    lightweightPreview ? 'is-pan-lightweight' : '',
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
@@ -3975,13 +3964,12 @@ function CanvasNodeCard({
             meta={meta}
             isResult={isResult}
             isGenerator={isGenerator}
-            lightweight={lightweightPreview}
             onOpenImagePreview={onOpenImagePreview}
             onDownloadImage={onDownloadImage}
             onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
           />
         )}
-        {showReferenceInputRail ? <ReferenceInputRail node={node} slots={referenceInputSlots} lightweight={lightweightPreview} /> : null}
+        {showReferenceInputRail ? <ReferenceInputRail node={node} slots={referenceInputSlots} /> : null}
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
       </div>
 
@@ -4138,12 +4126,16 @@ function CanvasNodeCard({
                           ))}
                         </select>
                       </label>
-                      <span className="credit-estimate" title={`当前比例和分辨率对应 ${selectedTargetImageDimensionsLabel}`}>
-                        目标：{selectedTargetImageDimensionsLabel}
-                      </span>
-                      <span className="credit-estimate" title="当前设置的实时积分消耗">
-                        消耗：{creditEstimate} 积分
-                      </span>
+                      <div className="generator-output-metrics">
+                        <span className="generator-output-metric generator-output-metric--dimensions" title={`当前比例和分辨率对应 ${selectedTargetImageDimensionsLabel}`}>
+                          <small>目标</small>
+                          <strong>{selectedTargetImageDimensionsLabel}</strong>
+                        </span>
+                        <span className="generator-output-metric" title="当前设置的实时积分消耗">
+                          <small>消耗</small>
+                          <strong>{creditEstimate} 积分</strong>
+                        </span>
+                      </div>
                     </>
                   ) : null}
                   <button
@@ -4290,7 +4282,6 @@ function CanvasNodeCard({
                       rerunDisabled={!canRerunMetaInstructionBranches}
                       onCopyBranch={(branch) => void copyMetaInstructionBranch(branch)}
                       onRerunBranch={(branchId) => handleMetaInstructionRerun([branchId])}
-                      lightweight={lightweightPreview}
                     />
                     {node.textOutput ? <div className="generator-text-output">{node.textOutput}</div> : null}
                   </>
@@ -4421,7 +4412,6 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.imageProviders === next.imageProviders &&
     previous.knowledgeRecordCount === next.knowledgeRecordCount &&
     sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
-    previous.performanceMode === next.performanceMode &&
     previous.selected === next.selected &&
     previous.isDragging === next.isDragging &&
     previous.onPointerDown === next.onPointerDown &&

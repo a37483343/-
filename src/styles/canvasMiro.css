@@ -190,6 +190,31 @@
   pointer-events: none !important;
 }
 
+.workflow-canvas.is-panning .canvas-edge-hit-path {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas.is-panning .connection-path.is-running,
+.workflow-canvas.is-panning .canvas-edge--draft,
+.workflow-canvas.is-panning .canvas-node.is-running,
+.workflow-canvas.is-panning .canvas-node.is-generating,
+.workflow-canvas.is-panning .canvas-node.is-running::before,
+.workflow-canvas.is-panning .canvas-node.is-running::after,
+.workflow-canvas.is-panning .canvas-node.is-generating::before,
+.workflow-canvas.is-panning .canvas-node.is-generating::after {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+}
+
+.workflow-canvas.is-panning .canvas-node.is-running::before,
+.workflow-canvas.is-panning .canvas-node.is-running::after,
+.workflow-canvas.is-panning .canvas-node.is-generating::before,
+.workflow-canvas.is-panning .canvas-node.is-generating::after {
+  display: none !important;
+}
+
 .workflow-canvas .reference-input-slot.is-lightweight {
   gap: 0 !important;
   width: 34px !important;
@@ -1813,6 +1838,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   display: grid !important;
   grid-template-columns: 122px 170px 108px !important;
   grid-auto-rows: 38px !important;
+  grid-template-rows: 38px 38px 34px !important;
   width: 452px !important;
   min-width: 0 !important;
   max-width: none !important;
@@ -1895,6 +1921,61 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-output-metrics {
+  grid-column: 1 / 3 !important;
+  grid-row: 3 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.35fr) minmax(92px, 0.65fr) !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  height: 34px !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-output-metric {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  height: 34px !important;
+  padding: 0 10px !important;
+  overflow: hidden !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-inner) !important;
+  color: var(--miro-ink) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+}
+
+.workflow-canvas.theme-dark .canvas-node.generator-node .generator-output-metric {
+  background: rgba(7, 10, 12, 0.24) !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-output-metric small {
+  flex: 0 0 auto !important;
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-output-metric strong {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  color: var(--miro-ink) !important;
+  font-size: 12px !important;
+  font-weight: 950 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-output-metric--dimensions strong {
+  font-variant-numeric: tabular-nums !important;
 }
 
 .workflow-canvas .canvas-node.generator-node .generator-toolbar .generate-submit {

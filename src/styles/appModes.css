@@ -1951,6 +1951,30 @@ body.studio-mode-active::before {
   resize: vertical;
 }
 
+.studio-assistant-composer.is-image-dragging textarea {
+  border-color: rgba(203, 255, 36, 0.86);
+  background:
+    linear-gradient(180deg, rgba(203, 255, 36, 0.1), rgba(255, 255, 255, 0.045)),
+    rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 3px rgba(203, 255, 36, 0.14);
+}
+
+.studio-assistant-composer.is-image-dragging::after {
+  content: "松开添加参考图";
+  position: absolute;
+  top: 10px;
+  right: 92px;
+  z-index: 1;
+  padding: 5px 8px;
+  border: 1px solid rgba(203, 255, 36, 0.52);
+  border-radius: 999px;
+  color: #e6ff97;
+  background: rgba(12, 19, 14, 0.9);
+  font-size: 12px;
+  font-weight: 900;
+  pointer-events: none;
+}
+
 .studio-assistant-composer button {
   position: absolute;
   right: 8px;

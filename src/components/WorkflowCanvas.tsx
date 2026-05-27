@@ -62,6 +62,7 @@ import { useGeneratedHistoryStore } from '../store/generatedHistoryStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import { selectCanvasEdges as selectCanvasDataEdges, selectCanvasNodes as selectCanvasDataNodes, useCanvasDataStore } from '../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../stores/canvasInteractionStore';
+import { setCanvasInteractionMode } from '../stores/canvasInteractionModeStore';
 import { releaseCanvasAssetPreviewUrls } from '../stores/canvasAssetStore';
 import { useToastStore } from '../store/toastStore';
 import type {
@@ -140,6 +141,9 @@ const CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD = 10;
 const CANVAS_CULLING_OVERSCAN_SCREEN = 1400;
 const CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN = 520;
 const CANVAS_EDGE_CULLING_PADDING = 360;
+const PAN_CULLING_REFRESH_INTERVAL_MS = 125;
+const PAN_CULLING_REFRESH_MIN_SCREEN = 260;
+const PAN_CULLING_REFRESH_THRESHOLD_RATIO = 0.45;
 const NODE_SNAP_MAX_NODES = 40;
 const NODE_SNAP_MAX_IMAGES = 0;
 const NODE_DRAG_EDGE_SYNC_INTERVAL = 1;
@@ -1263,24 +1267,19 @@ function boundsForNodes(nodes: CanvasNodeData[]) {
 
 function minimapBoundsForCanvas(
   nodes: CanvasNodeData[],
-  viewport: CanvasViewport,
   canvasSize: { width: number; height: number },
 ): MinimapBounds {
-  const viewportWidth = canvasSize.width / viewport.zoom;
-  const viewportHeight = canvasSize.height / viewport.zoom;
-  const viewportLeft = -viewport.x / viewport.zoom;
-  const viewportTop = -viewport.y / viewport.zoom;
-  const viewportRect: CanvasRect = {
-    left: viewportLeft,
-    top: viewportTop,
-    right: viewportLeft + viewportWidth,
-    bottom: viewportTop + viewportHeight,
-    centerX: viewportLeft + viewportWidth / 2,
-    centerY: viewportTop + viewportHeight / 2,
-    width: viewportWidth,
-    height: viewportHeight,
+  const fallbackRect: CanvasRect = {
+    left: 0,
+    top: 0,
+    right: Math.max(1, canvasSize.width),
+    bottom: Math.max(1, canvasSize.height),
+    centerX: Math.max(1, canvasSize.width) / 2,
+    centerY: Math.max(1, canvasSize.height) / 2,
+    width: Math.max(1, canvasSize.width),
+    height: Math.max(1, canvasSize.height),
   };
-  const contentBounds = boundsForRects([viewportRect, ...nodes.map(nodeRect)]) ?? viewportRect;
+  const contentBounds = boundsForRects(nodes.map(nodeRect)) ?? fallbackRect;
   const width = Math.max(MINIMAP_MIN_WIDTH, contentBounds.width + MINIMAP_PADDING * 2);
   const height = Math.max(MINIMAP_MIN_HEIGHT, contentBounds.height + MINIMAP_PADDING * 2);
   const centerX = contentBounds.centerX;
@@ -1297,18 +1296,26 @@ function minimapBoundsForCanvas(
     centerY,
     width,
     height,
-    viewportLeft,
-    viewportTop,
-    viewportWidth,
-    viewportHeight,
+    viewportLeft: 0,
+    viewportTop: 0,
+    viewportWidth: 1,
+    viewportHeight: 1,
   };
 }
 
-function minimapViewportStyle(bounds: MinimapBounds): CSSProperties {
-  const left = ((bounds.viewportLeft - bounds.left) / bounds.width) * 100;
-  const top = ((bounds.viewportTop - bounds.top) / bounds.height) * 100;
-  const right = left + (bounds.viewportWidth / bounds.width) * 100;
-  const bottom = top + (bounds.viewportHeight / bounds.height) * 100;
+function minimapViewportStyle(
+  bounds: MinimapBounds,
+  viewport: CanvasViewport,
+  canvasSize: { width: number; height: number },
+): CSSProperties {
+  const viewportWidth = canvasSize.width / viewport.zoom;
+  const viewportHeight = canvasSize.height / viewport.zoom;
+  const viewportLeft = -viewport.x / viewport.zoom;
+  const viewportTop = -viewport.y / viewport.zoom;
+  const left = ((viewportLeft - bounds.left) / bounds.width) * 100;
+  const top = ((viewportTop - bounds.top) / bounds.height) * 100;
+  const right = left + (viewportWidth / bounds.width) * 100;
+  const bottom = top + (viewportHeight / bounds.height) * 100;
   const clippedLeft = clamp(left, 0, 100);
   const clippedTop = clamp(top, 0, 100);
   const clippedRight = clamp(right, 0, 100);
@@ -1690,7 +1697,8 @@ export function WorkflowCanvas() {
   const cullingPerfKeyRef = useRef('');
   const interactionActiveRef = useRef(false);
   const panningActiveRef = useRef(false);
-  const [canvasPerformanceMode, setCanvasPerformanceMode] = useState<'normal' | 'pan'>('normal');
+  const panCullingViewportRef = useRef<CanvasViewport | null>(null);
+  const panCullingSyncAtRef = useRef(0);
   const [canvasSize, setCanvasSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 720 : window.innerHeight,
@@ -1728,6 +1736,8 @@ export function WorkflowCanvas() {
   const selectedCanvasEdgeId = useCanvasInteractionStore((state) => state.selectedEdgeId);
   const viewport = useWorkflowStore((state) => state.viewport);
   const [liveViewport, setLiveViewport] = useState(viewport);
+  const [cullingViewport, setCullingViewport] = useState(viewport);
+  const cullingViewportRef = useRef(viewport);
   const canvasPrefs = useWorkflowStore((state) => state.canvasPrefs);
   const textProviders = useApiStore((state) => state.providers);
   const activeTextProviderId = useApiStore((state) => state.activeProviderId);
@@ -2009,10 +2019,10 @@ export function WorkflowCanvas() {
   const minimapBounds = useMemo(
     () => (
       canvasPrefs.showMinimap
-        ? minimapBoundsForCanvas(nodes, liveViewport, canvasSize)
+        ? minimapBoundsForCanvas(nodes, canvasSize)
         : EMPTY_MINIMAP_BOUNDS
     ),
-    [canvasPrefs.showMinimap, canvasSize, liveViewport, nodes],
+    [canvasPrefs.showMinimap, canvasSize, nodes],
   );
   const minimapNodes = useMemo<CanvasMinimapNodeItem[]>(
     () => {
@@ -2038,8 +2048,8 @@ export function WorkflowCanvas() {
     ? CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN
     : CANVAS_CULLING_OVERSCAN_SCREEN;
   const cullingRect = useMemo(
-    () => viewportWorldRect(liveViewport, canvasSize, cullingOverscanScreen),
-    [canvasSize, cullingOverscanScreen, liveViewport],
+    () => viewportWorldRect(cullingViewport, canvasSize, cullingOverscanScreen),
+    [canvasSize, cullingOverscanScreen, cullingViewport],
   );
   const forcedVisibleNodeIds = useMemo(() => {
     const ids = new Set<string>(selectedCanvasNodeIds);
@@ -2129,7 +2139,7 @@ export function WorkflowCanvas() {
         edgeWorldRect(
           nodeHandlePoint(from, edge.fromHandle),
           nodeHandlePoint(to, edge.toHandle),
-          CANVAS_EDGE_CULLING_PADDING / liveViewport.zoom,
+          CANVAS_EDGE_CULLING_PADDING / cullingViewport.zoom,
         ),
         cullingRect,
       );
@@ -2139,7 +2149,7 @@ export function WorkflowCanvas() {
     cullingEnabled,
     cullingRect,
     edgeCutAction?.edgeId,
-    liveViewport.zoom,
+    cullingViewport.zoom,
     nodeById,
     selectedCanvasEdgeId,
     visibleCanvasNodeIds,
@@ -2400,6 +2410,12 @@ export function WorkflowCanvas() {
     }
   }, [setViewport, viewport]);
 
+  useEffect(() => {
+    if (!panningActiveRef.current) {
+      syncCullingViewport(liveViewport);
+    }
+  }, [liveViewport]);
+
   useEffect(() => () => {
     if (dragFrameRef.current !== null) {
       window.cancelAnimationFrame(dragFrameRef.current);
@@ -2439,6 +2455,37 @@ export function WorkflowCanvas() {
     };
   }
 
+  function syncCullingViewport(nextViewport: CanvasViewport) {
+    cullingViewportRef.current = nextViewport;
+    setCullingViewport((current) => (
+      sameViewport(current, nextViewport) ? current : nextViewport
+    ));
+  }
+
+  function maybeSyncPanCullingViewport(nextViewport: CanvasViewport) {
+    if (!cullingEnabled || !panningActiveRef.current) {
+      return;
+    }
+    const baseline = panCullingViewportRef.current ?? cullingViewportRef.current;
+    const threshold = Math.max(
+      PAN_CULLING_REFRESH_MIN_SCREEN,
+      cullingOverscanScreen * PAN_CULLING_REFRESH_THRESHOLD_RATIO,
+    );
+    if (
+      Math.abs(nextViewport.x - baseline.x) < threshold &&
+      Math.abs(nextViewport.y - baseline.y) < threshold
+    ) {
+      return;
+    }
+    const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+    if (now - panCullingSyncAtRef.current < PAN_CULLING_REFRESH_INTERVAL_MS) {
+      return;
+    }
+    panCullingSyncAtRef.current = now;
+    panCullingViewportRef.current = nextViewport;
+    syncCullingViewport(nextViewport);
+  }
+
   function applyViewport(nextViewport: CanvasViewport, options?: { persist?: boolean; syncGrid?: boolean }) {
     viewportRef.current = nextViewport;
     applyViewportDom(nextViewport, { syncGrid: options?.syncGrid });
@@ -2453,10 +2500,14 @@ export function WorkflowCanvas() {
     panningActiveRef.current = panning;
     canvasRef.current?.classList.toggle('is-interacting', active);
     canvasRef.current?.classList.toggle('is-panning', panning);
-    const nextPerformanceMode = active && panning ? 'pan' : 'normal';
-    setCanvasPerformanceMode((current) => (
-      current === nextPerformanceMode ? current : nextPerformanceMode
-    ));
+    setCanvasInteractionMode(panning ? 'pan' : active ? 'interacting' : 'idle');
+    if (panning) {
+      panCullingViewportRef.current = viewportRef.current;
+      panCullingSyncAtRef.current = 0;
+    } else if (!active) {
+      panCullingViewportRef.current = null;
+      panCullingSyncAtRef.current = 0;
+    }
   }
 
   function setNodeDraggingDomState(active: boolean) {
@@ -2567,6 +2618,7 @@ export function WorkflowCanvas() {
       const nextViewport = viewportRef.current;
       applyInteractionDomState(false);
       setLiveViewport(nextViewport);
+      syncCullingViewport(nextViewport);
       commitViewport(nextViewport);
     }, delay);
   }
@@ -2583,14 +2635,13 @@ export function WorkflowCanvas() {
     const activeNodes = nodesRef.current;
 
     if (drag.kind === 'pan') {
-      applyViewport(
-        normalizeViewport({
-          ...activeViewport,
-          x: Math.round(drag.originX + point.clientX - drag.startX),
-          y: Math.round(drag.originY + point.clientY - drag.startY),
-        }),
-        { persist: false, syncGrid: false },
-      );
+      const nextViewport = normalizeViewport({
+        ...activeViewport,
+        x: Math.round(drag.originX + point.clientX - drag.startX),
+        y: Math.round(drag.originY + point.clientY - drag.startY),
+      });
+      applyViewport(nextViewport, { persist: false, syncGrid: false });
+      maybeSyncPanCullingViewport(nextViewport);
       return;
     }
 
@@ -3754,6 +3805,7 @@ export function WorkflowCanvas() {
       const nextViewport = viewportRef.current;
       applyViewportDom(nextViewport, { syncGrid: true });
       setLiveViewport(nextViewport);
+      syncCullingViewport(nextViewport);
       commitViewport(nextViewport);
     }
     clearNodePreviewPositions();
@@ -3824,7 +3876,9 @@ export function WorkflowCanvas() {
 
     if (options.commitPreview === false) {
       if (drag.kind === 'pan') {
-        applyViewport(normalizeViewport(viewport), { persist: false });
+        const restoredViewport = normalizeViewport(viewport);
+        applyViewport(restoredViewport, { persist: false });
+        syncCullingViewport(restoredViewport);
       }
       if (drag.kind === 'node' || drag.kind === 'resize') {
         canvasCommands.cancelTransaction();
@@ -4148,8 +4202,8 @@ export function WorkflowCanvas() {
     y: 86,
   }), [canvasSize.width]);
   const minimapViewportOverlayStyle = useMemo(
-    () => (canvasPrefs.showMinimap ? minimapViewportStyle(minimapBounds) : EMPTY_MINIMAP_STYLE),
-    [canvasPrefs.showMinimap, minimapBounds],
+    () => (canvasPrefs.showMinimap ? minimapViewportStyle(minimapBounds, liveViewport, canvasSize) : EMPTY_MINIMAP_STYLE),
+    [canvasPrefs.showMinimap, canvasSize, liveViewport, minimapBounds],
   );
 
   return (
@@ -4287,7 +4341,6 @@ export function WorkflowCanvas() {
             imageProviders={imageProviders}
             knowledgeRecordCount={knowledgeRecordCount}
             knowledgeVectorStatus={knowledgeVectorStatus}
-            performanceMode={canvasPerformanceMode}
             inputSummaryByNodeId={inputSummaryByNodeId}
             inputTextSourcesByNodeId={inputTextSourcesByNodeId}
             inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}

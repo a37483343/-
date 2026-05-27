@@ -19,6 +19,8 @@ import {
 } from './vectorSearchAdapter';
 
 const DEFAULT_OPENAI_EMBEDDING_MODEL = 'text-embedding-3-small';
+const LOCAL_FALLBACK_EMBEDDING_MODEL = 'local-keyword-vector-v1';
+const LOCAL_EMBEDDING_DIMENSIONS = 384;
 const EMBEDDING_BATCH_SIZE = 24;
 const NON_EMBEDDING_PROVIDER_TYPES = new Set<ProviderConfig['providerType']>(['gemini', 'anthropic', 'minimax']);
 
@@ -55,7 +57,20 @@ export function resolveEmbeddingModel(provider: ProviderConfig) {
   return undefined;
 }
 
+export function knowledgeVectorModelLabel(model?: string) {
+  if (!model) {
+    return '';
+  }
+  if (model === LOCAL_FALLBACK_EMBEDDING_MODEL) {
+    return '本地轻量向量索引';
+  }
+  return model;
+}
+
 function canEmbedWithProvider(provider: ProviderConfig, model?: string) {
+  if (model === LOCAL_FALLBACK_EMBEDDING_MODEL) {
+    return true;
+  }
   return Boolean(
     model &&
     !NON_EMBEDDING_PROVIDER_TYPES.has(provider.providerType) &&
@@ -81,6 +96,40 @@ export function getEmbeddingProviderIssue(provider?: ProviderConfig) {
     return '请先填写 Embedding Model。';
   }
   return undefined;
+}
+
+function hashEmbeddingToken(token: string) {
+  let hash = 2166136261;
+  for (let index = 0; index < token.length; index += 1) {
+    hash ^= token.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function localEmbeddingTokens(text: string) {
+  const normalized = text.toLowerCase();
+  const tokens = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const cjkChars = normalized.match(/[\u3400-\u9fff]/g) ?? [];
+  const cjkBigrams = cjkChars.slice(0, -1).map((char, index) => `${char}${cjkChars[index + 1]}`);
+  return [...tokens, ...cjkBigrams];
+}
+
+function createLocalEmbedding(text: string) {
+  const vector = new Array<number>(LOCAL_EMBEDDING_DIMENSIONS).fill(0);
+  const tokens = localEmbeddingTokens(text);
+  if (!tokens.length) {
+    return vector;
+  }
+
+  tokens.forEach((token) => {
+    const hash = hashEmbeddingToken(token);
+    const index = hash % LOCAL_EMBEDDING_DIMENSIONS;
+    vector[index] += (hash & 1) ? 1 : -1;
+  });
+
+  const magnitude = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return magnitude ? vector.map((value) => value / magnitude) : vector;
 }
 
 function sourceHashForRecord(record: KnowledgeRecord) {
@@ -114,6 +163,10 @@ function chunksMatchRecord(
 }
 
 async function embedInBatches(provider: ProviderConfig, model: string, inputs: string[]) {
+  if (model === LOCAL_FALLBACK_EMBEDDING_MODEL) {
+    return inputs.map(createLocalEmbedding);
+  }
+
   const embeddings: number[][] = [];
   for (let index = 0; index < inputs.length; index += EMBEDDING_BATCH_SIZE) {
     const batch = inputs.slice(index, index + EMBEDDING_BATCH_SIZE);
@@ -173,7 +226,8 @@ export async function ensureProjectKnowledgeVectorIndex(
   provider: ProviderConfig,
   embeddingModel = resolveEmbeddingModel(provider),
 ): Promise<KnowledgeVectorIndexStatus> {
-  const issue = getEmbeddingProviderIssue(provider);
+  const localFallback = embeddingModel === LOCAL_FALLBACK_EMBEDDING_MODEL;
+  const issue = localFallback ? undefined : getEmbeddingProviderIssue(provider);
   if (issue || !canEmbedWithProvider(provider, embeddingModel) || !embeddingModel) {
     return {
       enabled: false,
@@ -213,6 +267,19 @@ export async function ensureProjectKnowledgeVectorIndex(
     indexedChunks: validChunks.length,
     reindexedRecords,
     model: embeddingModel,
+  };
+}
+
+async function prepareLocalFallbackVectorSearch(
+  projectId: string | undefined,
+  provider: ProviderConfig,
+): Promise<KnowledgeVectorIndexStatus> {
+  const status = await ensureProjectKnowledgeVectorIndex(projectId, provider, LOCAL_FALLBACK_EMBEDDING_MODEL);
+  setKnowledgeVectorSearchAdapter(createVectorSearchAdapter(provider, LOCAL_FALLBACK_EMBEDDING_MODEL));
+  return {
+    ...status,
+    model: LOCAL_FALLBACK_EMBEDDING_MODEL,
+    error: undefined,
   };
 }
 
@@ -345,14 +412,18 @@ export async function prepareProjectKnowledgeVectorSearch(
   const embeddingModel = resolveEmbeddingModel(provider);
   const issue = getEmbeddingProviderIssue(provider);
   if (issue || !canEmbedWithProvider(provider, embeddingModel) || !embeddingModel) {
-    setKnowledgeVectorSearchAdapter(undefined);
-    return {
-      enabled: false,
-      indexedRecords: 0,
-      indexedChunks: 0,
-      reindexedRecords: 0,
-      error: issue,
-    };
+    try {
+      return await prepareLocalFallbackVectorSearch(projectId, provider);
+    } catch {
+      setKnowledgeVectorSearchAdapter(undefined);
+      return {
+        enabled: false,
+        indexedRecords: 0,
+        indexedChunks: 0,
+        reindexedRecords: 0,
+        error: issue,
+      };
+    }
   }
 
   try {
@@ -360,14 +431,18 @@ export async function prepareProjectKnowledgeVectorSearch(
     setKnowledgeVectorSearchAdapter(createVectorSearchAdapter(provider, embeddingModel));
     return status;
   } catch (error) {
-    setKnowledgeVectorSearchAdapter(undefined);
-    return {
-      enabled: false,
-      indexedRecords: 0,
-      indexedChunks: 0,
-      reindexedRecords: 0,
-      model: embeddingModel,
-      error: error instanceof Error ? error.message : 'Knowledge vector indexing failed.',
-    };
+    try {
+      return await prepareLocalFallbackVectorSearch(projectId, provider);
+    } catch {
+      setKnowledgeVectorSearchAdapter(undefined);
+      return {
+        enabled: false,
+        indexedRecords: 0,
+        indexedChunks: 0,
+        reindexedRecords: 0,
+        model: embeddingModel,
+        error: error instanceof Error ? error.message : 'Knowledge vector indexing failed.',
+      };
+    }
   }
 }

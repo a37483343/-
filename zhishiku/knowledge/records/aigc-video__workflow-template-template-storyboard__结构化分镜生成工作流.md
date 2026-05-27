@@ -1,14 +1,14 @@
 ---
 id: workflow-template:template-storyboard
 type: workflow-template
-title: "生成分镜"
+title: "结构化分镜生成工作流"
 createdAt: 2026-05-22T14:43:07.603Z
-updatedAt: 2026-05-22T14:43:07.603Z
-tags: ["workflow","storyboard","shot"]
+updatedAt: 2026-05-27T04:04:57.425Z
+tags: ["workflow","storyboard","shot","分镜生成","镜头语言","提示词","ai-classified","角色动作","光色风格","视频提示词","工作流","domain:aigc-video","category:director-storyboard"]
 relatedNodeIds: []
 ---
-# 生成分镜
-> 把项目、角色和风格上下文拆成可执行分镜。
+# 结构化分镜生成工作流
+> 基于画布上下文和知识库生成可执行分镜，包含主体、动作、镜头、光色风格和生成提示词。
 请基于当前画布上下文和知识库生成结构化分镜。
 输出格式：
 1. 镜头编号
@@ -29,7 +29,8 @@ relatedNodeIds: []
   "fingerprint": "hb7d48ee8",
   "sourceHash": "h8d0765d",
   "aliases": [
-    "生成分镜"
+    "生成分镜",
+    "结构化分镜生成工作流"
   ]
 }
 ```

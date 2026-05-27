@@ -1,6 +1,6 @@
 import { Image as ImageIcon, X } from 'lucide-react';
 import { useEffect } from 'react';
-import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
+import type { ClipboardEvent, DragEvent, KeyboardEvent, PointerEvent, RefObject } from 'react';
 import type { AssistantComposerPart, AssistantImageAttachment } from '../../assistant/assistantTypes';
 import { attachmentLabel } from '../../assistant/assistantComposerModel';
 
@@ -8,12 +8,18 @@ interface AssistantComposerProps {
   parts: AssistantComposerPart[];
   draftText: string;
   attachments: AssistantImageAttachment[];
+  dragActive?: boolean;
   mentionPickerOpen: boolean;
   mentionOptions: AssistantImageAttachment[];
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onFocusInput: () => void;
   onDraftChange: (value: string) => void;
   onDraftKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onDraftPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+  onDragEnterImages?: (event: DragEvent<HTMLElement>) => void;
+  onDragOverImages?: (event: DragEvent<HTMLElement>) => void;
+  onDragLeaveImages?: (event: DragEvent<HTMLElement>) => void;
+  onDropImages?: (event: DragEvent<HTMLElement>) => void;
   onInsertMention: (attachment: AssistantImageAttachment) => void;
   onRemoveMention: (mentionId: string) => void;
   onPointerDownInput: (event: PointerEvent<HTMLElement>) => void;
@@ -23,12 +29,18 @@ export function AssistantComposer({
   parts,
   draftText,
   attachments,
+  dragActive = false,
   mentionPickerOpen,
   mentionOptions,
   inputRef,
   onFocusInput,
   onDraftChange,
   onDraftKeyDown,
+  onDraftPaste,
+  onDragEnterImages,
+  onDragOverImages,
+  onDragLeaveImages,
+  onDropImages,
   onInsertMention,
   onRemoveMention,
   onPointerDownInput,
@@ -46,8 +58,12 @@ export function AssistantComposer({
 
   return (
     <div
-      className={`ai-assistant-composer-box ${plainInput ? 'is-plain-input' : ''} ${mentionPickerOpen ? 'is-mentioning' : ''}`.trim()}
+      className={`ai-assistant-composer-box ${plainInput ? 'is-plain-input' : ''} ${mentionPickerOpen ? 'is-mentioning' : ''} ${dragActive ? 'is-image-dragging' : ''}`.trim()}
       onClick={onFocusInput}
+      onDragEnter={onDragEnterImages}
+      onDragOver={onDragOverImages}
+      onDragLeave={onDragLeaveImages}
+      onDrop={onDropImages}
     >
       {parts.map((part) => {
         if (part.type === 'text') {
@@ -71,6 +87,7 @@ export function AssistantComposer({
         placeholder={parts.length ? '' : '输入任务，或输入 @ 选择已上传图片...'}
         onPointerDown={onPointerDownInput}
         onKeyDown={onDraftKeyDown}
+        onPaste={onDraftPaste}
         onChange={(event) => onDraftChange(event.target.value)}
       />
       {mentionPickerOpen ? (

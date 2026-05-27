@@ -1,28 +1,119 @@
 {
   "kind": "dark-ai-knowledge-records-manifest",
   "version": 1,
-  "savedAt": "2026-05-27T02:41:11.633Z",
+  "savedAt": "2026-05-27T04:14:44.378Z",
   "records": [
     {
-      "id": "workflow-template:template-video-prompt",
-      "fileName": "general__workflow-template-template-video-prompt__生成视频提示词.md",
-      "title": "生成视频提示词",
+      "id": "project-context-1779850485370-dd5e63d98d6a1",
+      "fileName": "general__project-context-1779850485370-dd5e63d98d6a1__产品商业场景海报元指令.md",
+      "title": "产品商业场景海报元指令",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:14:43.455Z"
+    },
+    {
+      "id": "project-context-1779850485367-022b8747a3a83",
+      "fileName": "general__project-context-1779850485367-022b8747a3a83__4张品牌视觉提案提示词.md",
+      "title": "4张品牌视觉提案提示词",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:14:43.453Z"
+    },
+    {
+      "id": "project-context-1779850485361-5cc6d803f415a8",
+      "fileName": "general__project-context-1779850485361-5cc6d803f415a8__3x3宫格分镜JSON模板.md",
+      "title": "3x3宫格分镜JSON模板",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:14:43.452Z"
+    },
+    {
+      "id": "project-context-1779850485361-ab7e4706da1688",
+      "fileName": "general__project-context-1779850485361-ab7e4706da1688__AI视觉概念生成工作流.md",
+      "title": "AI视觉概念生成工作流",
       "type": "workflow-template",
-      "updatedAt": "2026-05-22T14:43:07.604Z"
+      "updatedAt": "2026-05-27T04:14:43.451Z"
+    },
+    {
+      "id": "project-context-1779850485363-4eb7f3b500296",
+      "fileName": "general__project-context-1779850485363-4eb7f3b500296__电商详情页9张切片图指令.md",
+      "title": "电商详情页9张切片图指令",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:14:43.450Z"
+    },
+    {
+      "id": "project-context-1779850485366-3e59f2e89b5dc8",
+      "fileName": "general__project-context-1779850485366-3e59f2e89b5dc8__高端产品主视觉海报提示词.md",
+      "title": "高端产品主视觉海报提示词",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:14:43.448Z"
+    },
+    {
+      "id": "project-context-1779855250125-ff0635614ec038",
+      "fileName": "aigc-video__project-context-1779855250125-ff0635614ec038__分镜导演兼AI视频提示词专家.md",
+      "title": "分镜导演兼AI视频提示词专家",
+      "type": "project-context",
+      "updatedAt": "2026-05-27T04:14:10.125Z"
+    },
+    {
+      "id": "project-context-1779850485365-1860b287d18218",
+      "fileName": "ecommerce-image__project-context-1779850485365-1860b287d18218__亚马逊产品信息图拼贴提示词.md",
+      "title": "亚马逊产品信息图拼贴提示词",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:05:10.894Z"
+    },
+    {
+      "id": "project-context-1779850485363-71feec6b6e688",
+      "fileName": "ecommerce-image__project-context-1779850485363-71feec6b6e688__产品商业广告海报提示词.md",
+      "title": "产品商业广告海报提示词",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:04:57.446Z"
+    },
+    {
+      "id": "project-context-1779850485360-4cb948cad00b1",
+      "fileName": "ecommerce-image__project-context-1779850485360-4cb948cad00b1__视觉提示词英文词块库.md",
+      "title": "视觉提示词英文词块库",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:04:57.443Z"
+    },
+    {
+      "id": "project-context-1779850485359-1cc9ed2add8298",
+      "fileName": "ecommerce-image__project-context-1779850485359-1cc9ed2add8298__电商竖版详情页海报模板.md",
+      "title": "电商竖版详情页海报模板",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:04:57.440Z"
+    },
+    {
+      "id": "project-context-1779850485359-2578796d95992",
+      "fileName": "ecommerce-image__project-context-1779850485359-2578796d95992__视觉提示词规则与流程规范.md",
+      "title": "视觉提示词规则与流程规范",
+      "type": "workflow-template",
+      "updatedAt": "2026-05-27T04:04:57.436Z"
+    },
+    {
+      "id": "workflow-template:template-video-prompt",
+      "fileName": "aigc-video__workflow-template-template-video-prompt__视频生成提示词工作流.md",
+      "title": "视频生成提示词工作流",
+      "type": "workflow-template",
+      "updatedAt": "2026-05-27T04:04:57.433Z"
     },
     {
       "id": "workflow-template:template-music-prompt",
-      "fileName": "general__workflow-template-template-music-prompt__生成音乐提示词.md",
-      "title": "生成音乐提示词",
+      "fileName": "aigc-video__workflow-template-template-music-prompt__音乐提示词生成工作流.md",
+      "title": "音乐提示词生成工作流",
       "type": "workflow-template",
-      "updatedAt": "2026-05-22T14:43:07.604Z"
+      "updatedAt": "2026-05-27T04:04:57.431Z"
+    },
+    {
+      "id": "project-context-1779850485368-44d0850602e0a8",
+      "fileName": "ecommerce-image__project-context-1779850485368-44d0850602e0a8__视觉图像反推提示词模板.md",
+      "title": "视觉图像反推提示词模板",
+      "type": "prompt-template",
+      "updatedAt": "2026-05-27T04:04:57.428Z"
     },
     {
       "id": "workflow-template:template-storyboard",
-      "fileName": "general__workflow-template-template-storyboard__生成分镜.md",
-      "title": "生成分镜",
+      "fileName": "aigc-video__workflow-template-template-storyboard__结构化分镜生成工作流.md",
+      "title": "结构化分镜生成工作流",
       "type": "workflow-template",
-      "updatedAt": "2026-05-22T14:43:07.603Z"
+      "updatedAt": "2026-05-27T04:04:57.425Z"
     }
   ]
 }

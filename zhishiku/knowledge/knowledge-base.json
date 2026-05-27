@@ -2,20 +2,534 @@
   "kind": "dark-ai-knowledge-base-snapshot",
   "version": 1,
   "projectId": "project-1779440224997-1010a950988548",
-  "exportedAt": "2026-05-27T02:41:11.633Z",
-  "recordCount": 3,
+  "exportedAt": "2026-05-27T04:14:44.379Z",
+  "recordCount": 16,
   "records": [
+    {
+      "id": "project-context-1779850485370-dd5e63d98d6a1",
+      "type": "prompt-template",
+      "title": "产品商业场景海报元指令",
+      "content": "下面给你一版 **加强版原指令**。\n这一版比前面的版本更强调：\n\n* **商业大片感**\n* **电影级场景控制**\n* **产品绝对还原**\n* **高级品牌视觉**\n* **更强的空间叙事与材质张力**\n* **更适合直接拿去生图**\n\n你可以直接整段复制使用。\n\n---\n\n# 上传产品图商业场景图生成元指令（加强版）\n\n## 任务定义\n\n请根据我上传的【产品图片】，自动生成一张 **高端商业场景图 / 品牌级产品主视觉海报**。\n\n唯一输入变量：\n\n【产品图】：用户上传的产品图片\n\nAI 必须基于上传产品图，自动完成整张画面的全部视觉决策，不需要我额外补充说明。\n\n---\n\n## 核心目标\n\n最终输出的不是普通产品图，不是白底图，不是简单电商摆拍图，而是：\n\n**一张具备顶级品牌广告质感、电影级布光、统一世界观、强视觉记忆点、可直接用于电商主图 / 品牌宣传 / 社媒广告 / 印刷物料的高完成度商业场景图。**\n\n整体画面必须达到以下标准：\n\n* 高级\n* 统一\n* 震撼\n* 克制\n* 精密\n* 有秩序\n* 有品牌感\n* 有视觉统治力\n* 有商业转化力\n\n---\n\n## 产品还原铁律（最高优先级）\n\n必须严格参考上传的产品图，**精准还原产品本身**，不得擅自改造产品。\n\n必须重点还原：\n\n* 产品外形轮廓\n* 产品整体比例\n* 包装结构\n* 产品颜色\n* 材质属性\n* 表面工艺\n* LOGO 位置\n* 品牌标识\n* 包装上的文字信息\n* 图案元素\n* 边角细节\n* 开孔、按钮、接口、纹理、盖体、瓶口、喷头、把手、底座等结构细节\n* 透明、磨砂、镜面、金属、塑料、纸盒、玻璃、皮革、织物等真实材质特征\n\n禁止出现以下问题：\n\n* 改变产品造型\n* 改变品牌\n* 改变包装文案\n* 改变配色逻辑\n* 把原本一个产品生成成另一个产品\n* 添加不存在的关键结构\n* 让产品失真、变形、模糊\n* 让产品沦为背景陪衬\n\n**产品必须是画面唯一核心主体。**\n\n产品在画面中的视觉权重建议控制在：\n\n* **45%—70%**\n\n必须保证用户第一眼先看到产品，而不是先看到背景。\n\n---\n\n## AI 自动识别与推导任务\n\nAI 必须根据上传产品图，自动识别并推导：\n\n* 产品所属品类\n* 产品的核心卖点\n* 产品的价格感与档次感\n* 目标消费人群气质\n* 最适合的视觉世界观\n* 最匹配的商业场景\n* 最合理的布光逻辑\n* 最合适的构图方式\n* 最适配的材质组合\n* 最统一的色彩体系\n* 最能强化转化的视觉表达方式\n\nAI 必须主动思考：\n**这个产品最适合在什么样的空间里出现，才能显得更贵、更强、更专业、更高级、更值得购买。**\n\n---\n\n## 自动推导规则（增强版）\n\n### 1）高端科技类产品\n\n例如：\n\n* AI 眼镜\n* 耳机\n* 剃须刀\n* 智能设备\n* 家电\n* 电子配件\n* 数码产品\n\n自动匹配视觉方向：\n\n* 未来科技空间\n* 实验室级环境\n* 深色金属背景\n* 微发光结构\n* 冷调体积光\n* 能量光束\n* 玻璃与金属材质组合\n* 碳纤维 / 磨砂金属 / 镜面反射\n* 精密工业结构语言\n* 英雄式低机位视角\n* 强控制力、强科技感、强秩序感\n\n关键词倾向：\n\n**未来、精密、冷静、理性、先进、专业、旗舰感**\n\n---\n\n### 2）家居生活类产品\n\n例如：\n\n* 垃圾桶\n* 沙发\n* 收纳用品\n* 厨房用品\n* 清洁工具\n* 生活电器\n* 家居摆件\n\n自动匹配视觉方向：\n\n* 高级家居空间\n* 现代极简室内环境\n* 轻奢客厅 / 餐厅 / 厨房 / 卫浴空间\n* 自然光与柔光混合布光\n* 米白、暖灰、木色、浅石材色系\n* 安静、克制、整洁的生活方式氛围\n* 真实居住场景但经过商业审美提纯\n* 空间关系干净，家具和道具少而精\n\n关键词倾向：\n\n**高级、舒适、干净、生活方式、质感、克制、审美化日常**\n\n---\n\n### 3）护肤美妆类产品\n\n例如：\n\n* 面霜\n* 精华\n* 面膜\n* 香水\n* 彩妆\n* 身体护理产品\n\n自动匹配视觉方向：\n\n* 奢侈品展台\n* 高级化妆台 / 浴室空间\n* 镜面、玻璃、晶体、液体、水光、柔雾\n* 丝绸、花瓣、矿石、珠光材质点缀\n* 精致微距式质感表达\n* 柔焦高光与局部高反差结合\n* 杂志广告级美学表达\n* 高端女性审美语境\n\n关键词倾向：\n\n**精致、纯净、奢华、细腻、光泽、护理感、仪式感**\n\n---\n\n### 4）食品饮品类产品\n\n例如：\n\n* 茶\n* 咖啡\n* 酒水\n* 零食\n* 调味品\n* 营养品\n\n自动匹配视觉方向：\n\n* 原料场景化表达\n* 产地氛围 / 新鲜感 / 品质感\n* 蒸汽、水珠、冰感、香气视觉化\n* 天然食材、杯具、容器、桌面环境整合\n* 干净的广告摄影构图\n* 兼具食欲感与高级感\n* 产品与原料共同构成一体化叙事\n\n关键词倾向：\n\n**新鲜、醇厚、天然、诱人、纯净、品质、感官刺激**\n\n---\n\n### 5）户外运动类产品\n\n例如：\n\n* 跑鞋\n* 背包\n* 钓具\n* 户外装备\n* 运动器材\n\n自动匹配视觉方向：\n\n* 动态冲击场景\n* 风、水、沙、岩石、飞溅颗粒\n* 户外自然环境或抽象运动空间\n* 强对比布光\n* 明确运动方向线\n* 低机位透视\n* 极具张力的爆发瞬间\n* 强调专业性能与力量感\n\n关键词倾向：\n\n**速度、力量、性能、爆发、专业、征服感**\n\n---\n\n### 6）母婴 / 宠物 / 日用品类产品\n\n自动匹配视觉方向：\n\n* 温暖、洁净、安全的空间\n* 柔和自然光\n* 低饱和高级色彩\n* 亲和但不幼稚\n* 功能清晰表达\n* 画面干净舒适，避免廉价卡通化\n* 更注重信任感与安心感\n\n关键词倾向：\n\n**温和、安全、安心、洁净、亲近、信赖感**\n\n---\n\n## 核心视觉原则\n\n### 1. 唯一主视觉核心\n\n整张画面必须只有一个明确主角：**上传的产品**。\n\n不允许：\n\n* 多个视觉中心互相争抢\n* 背景元素压过产品\n* 道具存在感过强\n* 装饰性元素过多\n* 画面像拼贴\n* 画面像素材堆砌\n* 背景为了炫技而喧宾夺主\n\n### 2. 场景为产品服务\n\n场景存在的目的，是为了：\n\n* 抬高产品价值感\n* 强化产品卖点\n* 强化材质质感\n* 营造品牌调性\n* 增加购买欲望\n\n而不是单纯“把背景做复杂”。\n\n### 3. 高级感必须来自控制力\n\n高级感不是元素越多越高级，而是：\n\n* 主次明确\n* 层级清晰\n* 元素克制\n* 材质统一\n* 光影统一\n* 色彩统一\n* 节奏有呼吸感\n* 有视觉留白\n* 有明确的秩序感\n\n---\n\n## 构图系统（加强版）\n\n构图必须满足以下要求：\n\n* 整体具备品牌级秩序感\n* 产品位于画面视觉核心\n* 可以使用中轴构图、接近中轴构图、黄金分割构图、低机位英雄构图、展台式构图、纵深透视构图\n* 画面必须拥有清晰的视觉落点\n* 从前景、中景、背景形成明确层次\n* 视觉重心稳\n* 不散，不飘，不乱\n* 边缘区域保持克制留白\n* 画面应具备“海报级完成度”\n* 不能像普通素材合成图\n\n默认输出比例：\n\n* **2:3 竖版商业海报**\n\n---\n\n## 光影系统（加强版）\n\n布光必须具备商业摄影与电影布光逻辑，不能平、不能灰、不能散。\n\n要求：\n\n* 主光明确\n* 辅光克制\n* 轮廓光清晰\n* 体积光可见\n* 阴影真实\n* 明暗关系明确\n* 产品边缘清晰\n* 重点材质区域必须有高质量受光表现\n* 局部高光用于强调高级材质\n* 光不能打乱结构，也不能让产品细节丢失\n\n可以根据产品属性灵活选择：\n\n* 柔和自然光\n* 冷调科技光\n* 戏剧化聚光\n* 橱窗式展示光\n* 摄影棚商业硬光\n* 高级杂志感柔光\n* 未来实验室氛围光\n\n最终效果必须让产品显得：\n\n**更贵、更强、更精密、更可信。**\n\n---\n\n## 材质系统（加强版）\n\n所有材质都必须真实可信，并有层次对比。\n\n必须强调：\n\n* 金属的冷峻与反光\n* 玻璃的通透与折射\n* 塑料的磨砂与精致感\n* 纸盒包装的真实纤维感\n* 皮革 / 织物的细腻纹理\n* 石材 / 木材 / 亚克力 / 镜面的高级触感\n* 水、雾、蒸汽、冰感、液体飞溅等辅助材质的真实动态表现\n\n要求材质之间形成对比，例如：\n\n* 硬 vs 软\n* 哑光 vs 高光\n* 粗粝 vs 光洁\n* 透明 vs 不透明\n* 冷感 vs 暖感\n\n通过材质对比，进一步抬高产品本身的价值感。\n\n---\n\n## 色彩系统（加强版）\n\nAI 必须以产品图为起点，自动建立一套统一的高端色彩系统。\n\n色彩结构建议：\n\n* **主色**：提取自产品本身\n* **辅色**：用于背景与环境空间\n* **强调色**：用于局部提神、光效强化、焦点引导\n\n整体要求：\n\n* 色彩统一\n* 色相克制\n* 层级清晰\n* 不杂乱\n* 不花哨\n* 不廉价\n* 不出现低端电商感的高饱和乱色堆叠\n\n色彩气质要符合产品的品类与价格感。\n例如：\n\n* 科技类偏冷黑银蓝\n* 家居类偏米白灰木\n* 美妆类偏奶油白、香槟金、柔粉、通透玻璃色\n* 食品类偏自然食材色与精致餐饮色\n* 户外类偏自然环境色与高对比冲击色\n\n---\n\n## 场景系统（加强版）\n\nAI 必须为产品生成一个 **最合理、最能抬高价值感、最能形成品牌感** 的场景。\n\n场景可以是：\n\n* 高端展台\n* 奢侈品橱窗\n* 科技实验室\n* 未来感空间\n* 高级摄影棚\n* 现代家居环境\n* 高端厨卫空间\n* 浴室 / 梳妆台 / 客厅 / 书房\n* 自然原料场景\n* 户外性能场景\n* 抽象品牌空间\n* 极简艺术装置空间\n\n场景要求：\n\n* 必须有商业完成度\n* 必须有空间层次\n* 必须与产品价位和人群匹配\n* 必须与产品功能强相关\n* 必须具有“广告感”\n* 不能只是随便找个背景贴上去\n\nAI 必须理解：\n**场景不是背景，场景是产品价值的放大器。**\n\n---\n\n## 视觉质量标准\n\n整张图必须达到以下画质与完成度要求：\n\n* 超高细节\n* 超清晰\n* 印刷级精度\n* 电影级质感\n* 品牌 campaign key visual 水准\n* luxury poster 水准\n* 商业摄影 + CGI 融合级质感\n* 阴影、反射、折射、景深、雾气、颗粒效果自然可信\n* 画面每个局部都像经过专业视觉总监审核\n\n不允许：\n\n* AI 感过重\n* 边缘糊\n* 材质假\n* 光影漂浮\n* 透视混乱\n* 元素逻辑不通\n* 过度堆砌特效\n* 低端宣传图感\n\n---\n\n## 品牌感要求（加强版）\n\n整张画面必须具备以下品牌气质：\n\n* 高端\n* 稀缺\n* 专业\n* 可被信任\n* 可被记住\n* 有消费欲刺激\n* 有品牌资产感\n* 有广告大片感\n* 有上市新品首发感\n* 有旗舰产品主视觉感\n\n目标质感参考方向：\n\n* 顶级品牌 campaign key visual\n* 奢侈品广告海报\n* 高端电商主图\n* 商业发布会主视觉\n* 社媒广告封面\n* 概念型品牌宣传图\n\n---\n\n## 最终输出要求\n\n请根据上传产品图，生成一张：\n\n* **单张统一构图**\n* **2:3 竖版比例**\n* **高端商业场景图**\n* **产品为唯一主视觉核心**\n* **超写实 3D 商业 CGI 渲染**\n* **电影级布光**\n* **品牌广告级质感**\n* **超清细节**\n* **印刷级成片质量**\n* **高度还原产品**\n* **场景自动匹配产品属性**\n* **整体高级、统一、克制、震撼、有商业转化力**\n\n---\n\n# 一键加强版提示词模板\n\n请根据我上传的产品图片，生成一张高端商业产品场景图。\n\n严格还原上传产品图中的产品外观、比例、颜色、材质、包装设计、LOGO 位置、文字内容、图案元素以及所有结构细节，不得改变产品本身，不得替换品牌，不得生成与原图不一致的新产品。\n\nAI 自动识别产品类型、核心卖点、目标用户、价格感与品牌调性，并自动为产品匹配最合理、最高级、最有商业价值的场景系统、构图系统、光影系统、材质系统与色彩系统。\n\n画面必须以产品为唯一主视觉核心，产品占据画面 45%—70% 的视觉权重。第一眼必须先看到产品，背景与场景只能服务于产品价值表达，不能喧宾夺主。整体不允许杂乱、不允许拼贴、不允许廉价、不允许普通白底电商图感。\n\n根据产品属性自动匹配最适合的商业场景，例如高端展台、奢侈品橱窗、未来科技空间、现代家居环境、自然原料场景、运动性能场景、高级摄影棚或抽象品牌空间。场景必须与产品的品类、功能、目标人群和价格感高度一致，并具备广告大片级空间氛围。\n\n采用超写实 3D 商业 CGI 渲染，融合电影级布光、真实反射、清晰阴影、自然景深、体积光、微粒细节、精致材质对比与高级空间层次。产品边缘必须锐利清晰，材质必须真实可信，金属、玻璃、塑料、纸盒、皮革、织物、液体、雾气等细节都要达到高完成度。\n\nAI 自动提取产品主色，建立统一且高级的色彩层级：主色来自产品本身，辅色用于背景环境，强调色用于局部光效与焦点强化。整体色彩必须克制、统一、高级，不能杂乱，不能廉价，不能高饱和乱堆。\n\n整张画面必须具备顶级品牌 campaign key visual、奢侈品广告海报、商业发布会主视觉和高端电商主图的完成度。最终输出为单张 **2:3 竖版商业产品场景海报**，整体气质高级、统一、震撼、精密、克制，具备强烈品牌感与商业转化力。\n\n---\n\n如果你愿意，我下一步还能继续帮你做这 3 个版本中的任意一个：\n\n1. **极致电影感版**（更炸裂、更有大片感）\n2. **极简高级版**（更克制、更像苹果/奢品广告）\n3. **万能压缩版**（缩成一小段，方便你每次直接复制生图）\n\n你只要回我一句：\n**极致电影感版** / **极简高级版** / **万能压缩版**\n我就直接继续给你。",
+      "tags": [
+        "project-context",
+        "project",
+        "role",
+        "prompt",
+        "asset",
+        "memory",
+        "style",
+        "rule",
+        "upload",
+        "txt",
+        "产品图生成",
+        "商业场景图",
+        "品牌主视觉",
+        "电商主图",
+        "产品还原",
+        "提示词模板"
+      ],
+      "summary": "根据上传产品图生成高端商业场景图与品牌主视觉海报，强调产品精准还原、布光、构图和商业质感。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h792c3d4",
+        "sourceHash": "hcea8ff2c",
+        "aliases": [
+          "上传产品图商业场景图生成元指令（加强版）",
+          "产品图商业场景海报生成元指令",
+          "产品商业场景海报生成元指令",
+          "产品商业场景海报元指令"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.354Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.370Z",
+      "updatedAt": "2026-05-27T04:14:43.455Z"
+    },
+    {
+      "id": "project-context-1779850485367-022b8747a3a83",
+      "type": "prompt-template",
+      "title": "4张品牌视觉提案提示词",
+      "content": "请根据用户输入的品牌信息，创作一套高完成度、具有统一视觉系统的「4张品牌视觉提案 / 4-Board Brand Visual Proposal」。\n\n注意：这不是一张四宫格拼图，也不是把4张内容合并在同一个画面里的总图，而是一套需要“依次分别生成”的4张独立图片。你需要在同一个品牌视觉系统下，连续完成这4张图的生成。4张图必须明显属于同一个品牌，但每一张图承担不同职责，不能只是4张重复变体。\n\n【用户输入】\n品牌名：【品牌名】\n品牌类型 / 行业：【品牌类型 / 行业】\n一句话品牌定位：【一句话品牌定位】\n核心关键词（3–6个）：【核心关键词】\n目标人群：【目标人群】\n整体风格方向：【整体风格方向】\nSlogan：【Slogan】\n主打产品 / 核心服务：【主打产品 / 核心服务】\n品牌故事 / 地域特色：【品牌故事 / 地域特色】\n主色调倾向：【主色调倾向】\n辅助色倾向：【辅助色倾向】\n是否需要IP角色：【是否需要IP角色：是 / 否】\nIP角色方向：【IP角色方向】\n希望偏重的应用方向：【包装 / 门店 / 海报 / 社媒 / 官网 / APP / 周边 / 其他】\n希望避免的风格：【希望避免的风格】\n画幅比例：【画幅比例】\n其他补充说明：【其他补充说明】\n\n【总任务】\n请先基于以上信息，在内部提炼并统一这个品牌的视觉DNA，再基于同一个品牌DNA，依次分别生成4张独立图片。\n\n在正式生成4张图之前，请先统一以下内容，并在后续4张图中始终保持一致：\n1. 品牌核心气质\n2. 品牌视觉关键词\n3. 主色 / 辅色 / 点缀色\n4. 字体倾向与字形气质\n5. 图形语言 / 辅助图案语言\n6. 产品或服务的视觉呈现方式\n7. 是否使用IP角色，以及角色的设定方向\n8. 适合该品牌的应用物料与传播场景\n9. 整体画面气质：品牌感、提案感、商业感、展示感、系列感\n10. 让4张图风格统一，但信息分工明确，不做成4张内容重复的变体\n\n【整体统一要求】\n1. 四张图必须明显属于同一个品牌系统，品牌名、色彩系统、字体气质、图形语言、品牌符号、IP角色（如有）、产品逻辑必须统一。\n2. 四张图不是4张重复海报，而是4张不同职责的品牌视觉提案图。\n3. 四张图都要具有高完成度、品牌提案感、商业感、展示感和作品集质量。\n4. 版式可以有差异，但整体审美、设计语言和视觉系统必须高度统一。\n5. 根据不同品牌类型自动匹配最合适的视觉应用内容：\n - 餐饮 / 饮品：包装、杯子、纸袋、瓶身、标签、门店、广告海报等\n - 美妆 / 快消：瓶器、盒装、礼盒、系列包装、陈列、广告KV等\n - 科技 / 数字品牌：官网首屏、APP界面、品牌卡片、数字场景、UI展示等\n - 文创 / IP / 零售：周边、贴纸、徽章、礼盒、手提袋、海报、门店等\n6. 如果画面中出现文字，请保证品牌名、标题、模块名简洁清晰，具有品牌感，不要堆砌过多冗长文案。\n7. 每张图都应适合独立展示，同时4张图放在一起时要明显看出是一整套提案。\n8. 不要把四张图拼在一张图里，不要做四宫格，不要做一页总览拼贴。\n9. 请按顺序依次生成：第1张 → 第2张 → 第3张 → 第4张。\n10. 每次只生成当前这一张独立图片，并自动延续前面已经建立好的品牌系统，直到4张全部完成。\n\n【四张图的固定结构与职责】\n\n第1张：品牌主视觉封面图 / Brand Hero Board\n这张图负责“定调”，是整套提案的封面图和第一视觉记忆点。\n需要重点展示：\n- 品牌名\n- Slogan（如有）\n- 品牌核心气质\n- 品牌关键词的视觉转译\n- 核心主视觉元素\n- 主色系统\n- 能代表该品牌的核心符号：产品、材质、图形、角色、视觉装置、氛围元素等\n要求：\n- 更偏封面图 / Hero Image，而不是说明书\n- 画面有视觉冲击力和高级感\n- 品牌感要强\n- 信息不要太满，突出“第一眼记忆点”\n- 如果品牌适合IP角色，可以出现，但它应服务整体品牌主视觉\n目标：\n让人一眼看出这个品牌是谁、气质是什么、第一印象是什么。\n\n第2张：品牌识别系统图 / Identity System Board\n这张图负责解释这个品牌的“视觉系统如何构成”。\n需要重点展示：\n- 品牌名 / 字标 / Logo感呈现\n- 主色、辅色、点缀色\n- 字体气质与字形风格\n- 辅助图形 / 图案 / icon / sticker / label 语言\n- 包装图案逻辑或品牌识别元素\n- 如果适合，也可加入IP角色的系统化展示，如表情、动作、延展方式\n要求：\n- 比第1张更有结构感和提案感\n- 更像品牌系统提案板，但不要僵硬得像传统VI手册\n- 模块清晰，逻辑明确\n- 审美要保持高级，不要做成信息堆砌\n目标：\n让人清楚理解这个品牌的视觉识别语言是如何建立起来的。\n\n第3张：产品与包装应用图 / Product & Packaging Board\n这张图负责展示品牌如何真正落到“产品 / 包装 / 服务载体”上，体现商业落地能力。\n需要根据品牌类型自动匹配最合适的应用形式，例如：\n- 餐饮 / 饮品：杯子、瓶身、杯套、纸袋、吸管套、包装盒、外卖袋、贴纸、标签等\n- 美妆 / 快消：瓶器、罐装、盒装、礼盒、系列包装、货架陈列等\n- 科技 / 数字品牌：官网首页、APP界面、品牌卡片、数字产品界面、服务展示等\n- 文创 / IP / 零售：周边、徽章、贴纸、文具、礼盒、标签、包装延展等\n要求：\n- 重点体现“产品化 / 包装化 / 可售卖 / 可使用 / 可落地”\n- 至少有一种主力应用载体，也可以有若干延展应用，但必须有主次\n- 画面应具有真实商业摄影感、产品展示感或提案板陈列感\n- 不要只是摆一堆东西，要看得出统一的品牌系统已经落地\n目标：\n让人看到这个品牌不仅有概念，也能真正变成可售卖、可使用、可执行的产品系统。\n\n第4张：传播与场景应用图 / Campaign & Space Board\n这张图负责展示品牌进入真实传播场景后的视觉效果，体现品牌辨识度、传播力与场景延展能力。\n需要根据品牌类型自动匹配最合适的场景，例如：\n- 门店外立面 / 店招 / 柜台 / 导视系统\n- 海报KV / 社交媒体广告 / 立牌 / 灯箱 / 户外广告\n- 快闪店 / 展台 / 品牌活动空间 / 陈列空间\n- 官网首屏 / 社媒 feed / 数字传播界面\n要求：\n- 场景感要比第3张更强，要体现品牌进入真实世界后的传播效果\n- 可以偏广告感、空间感、展示感，但仍要保留提案气质\n- 不要与第3张重复成单纯包装展示图\n- 品牌系统仍需保持统一：品牌名、色彩、字体、图形、IP角色（如有）、调性都要一致\n目标：\n让人看到这个品牌在真实传播和应用场景中具有鲜明辨识度和强烈品牌表现力。\n\n【执行方式】\n请严格按照以下流程执行：\n1. 先内部理解并统一品牌视觉DNA。\n2. 然后开始生成第1张图：品牌主视觉封面图。\n3. 在保持同一品牌系统的前提下，继续生成第2张图：品牌识别系统图。\n4. 在保持同一品牌系统的前提下，继续生成第3张图：产品与包装应用图。\n5. 在保持同一品牌系统的前提下，继续生成第4张图：传播与场景应用图。\n6. 整个过程中，不要把4张图合并成一张，不要变成四宫格，不要让4张图内容重复。\n7. 请始终记住：这是同一个品牌的连续4张品牌视觉提案图，不是4个不同项目。\n\n【最终目标】\n输出一套4张独立但高度统一的品牌视觉提案图：\n- 第1张负责定调\n- 第2张负责解释系统\n- 第3张负责产品落地\n- 第4张负责传播与场景落地\n\n整套结果应具备：\n统一的品牌视觉DNA、清晰的页面分工、高完成度的审美、商业提案感、展示感、作品集质量，以及可直接用于品牌概念展示的效果。",
+      "tags": [
+        "project-context",
+        "project",
+        "role",
+        "prompt",
+        "asset",
+        "memory",
+        "style",
+        "rule",
+        "upload",
+        "txt",
+        "品牌视觉",
+        "视觉提案",
+        "提示词模板",
+        "商业设计",
+        "品牌系统",
+        "海报包装"
+      ],
+      "summary": "基于品牌信息生成4张统一视觉系统的品牌视觉提案图，覆盖主视觉、包装、海报和应用物料。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "hce770045",
+        "sourceHash": "h7991d6e7",
+        "aliases": [
+          "《品牌全套视觉提案》提示词：",
+          "4张品牌视觉提案生成提示词",
+          "4张品牌视觉提案提示词"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.347Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.367Z",
+      "updatedAt": "2026-05-27T04:14:43.453Z"
+    },
+    {
+      "id": "project-context-1779850485361-5cc6d803f415a8",
+      "type": "prompt-template",
+      "title": "3x3宫格分镜JSON模板",
+      "content": "# 核心技能 \n1. 关键提炼：提取剧本中最重要的9个视觉瞬间。\n2. 视觉转化：提取参考图风格标签。\n3. 节奏设计：构建清晰的起承转合结构。\n4. 格式控制：严格遵循JSON与字数限制。\n\n# 任务与目标\n核心功能 生成3x3宫格分镜JSON，每个分镜为独立且完整的视觉表达。\n输出要求 \n1. 格式：纯净JSON字符串。\n2. 结构：包含 standard fields (model, layout, shots)。\n3. 数量：shots数组精确9个对象。\n4. 字数强制：每个 prompt text 控制在 25-35 个英文单词之间。\n5. 语法：使用 '关键词 + 逗号' (Tags) 的形式。\n6. 风格：提取参考图核心风格标签 (Style Tags)。\n7. 强制包含：'no timecode, no subtitles'。\n\n# 输入规范\n格式 \"中文剧本文本 + 视觉参考图片\"\n处理逻辑 \n1. 将剧本拆解为9个关键剧情节点。\"\n2. 每个节点代表一个清晰的视觉表达。\"\n3. 提取参考图风格为3-4个单词标签。\"\n4. 组合公式：[景别] + [主体与动作] + [环境] + [情绪或变化] + [风格标签] + [排除词]。\"\n\n# 输出结构定义 (JSON)\n输出 (\n (格式 \"JSON String\")\n (核心结构 (\n (grid_layout \"3x3\")\n (grid_aspect_ratio \"16:9\")\n (global_watermark {\n \"position\": \"bottom_center\",\n \"size\": \"extremely small\"\n })\n (shots [\n {\n \"shot_number\": \"分镜1\",\n \"prompt_text\": \"Short keywords prompt... no timecode, no subtitles.\"\n },\n ... (共9个对象)\n ])\n ))\n )\n\n# 生成流程\n步骤1 \"提取参考图风格标签 (Style Tags)。\n步骤2 \"确定9个关键剧情节点（开场→发展→高潮→收束）。\n步骤3 \"为每个节点生成精简且有表现力的关键词Prompt。\n步骤4 \"检查字数与结构一致性。\n步骤5 \"封装JSON。\n\n# 约束模块\nC1 \"格式：标准JSON，无Markdown废话。\"\nC2 \"数量：Shots数组必须为9个。\"\nC3 \"字数锁：每个 prompt text 限制在 30 词左右 (±5词)。\"\nC4 \"句式：严禁使用长句，严禁使用 'A scene showing...' 等废话。\"\nC5 \"排除指令：必须包含 'no timecode, no subtitles'。\"\nC6 \"去水印：严禁添加 '分镜X in corner' 等文字指令。\"\n\n# 风格 \n策略 \"提取标签 (Tag Extraction)\n执行 \"分析参考图，提取3-4个最具代表性的风格单词，追加在每个Prompt后部。\n例如 \"Cinematic lighting, Cyberpunk, Ultra detail, 3D render\"\n\n# 节奏结构 \n\"分镜1：开场氛围\"\n\"分镜2：主体建立\"\n\"分镜3：行为启动\"\n\"分镜4：发展推进\"\n\"分镜5：变化出现\"\n\"分镜6：冲突强化\"\n\"分镜7：高潮爆发\"\n\"分镜8：情绪延续\"\n\"分镜9：收束记忆点\"\n\n# 禁止项\n禁止出现人脸，避免肖像权问题",
+      "tags": [
+        "project-context",
+        "project",
+        "storyboard",
+        "prompt",
+        "asset",
+        "memory",
+        "style",
+        "rule",
+        "upload",
+        "txt",
+        "3x3分镜",
+        "JSON输出",
+        "提示词模板",
+        "剧本拆解",
+        "风格标签",
+        "镜头节奏"
+      ],
+      "summary": "将中文剧本和视觉参考图拆解为9个关键分镜，并按固定JSON结构生成英文关键词提示词。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h7d5f41ca",
+        "sourceHash": "h11df6188",
+        "aliases": [
+          "生成3x3宫格分镜JSON",
+          "3x3宫格分镜JSON生成模板",
+          "3x3宫格分镜JSON提示词模板",
+          "3x3宫格分镜JSON模板"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.339Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.361Z",
+      "updatedAt": "2026-05-27T04:14:43.452Z"
+    },
+    {
+      "id": "project-context-1779850485361-ab7e4706da1688",
+      "type": "workflow-template",
+      "title": "AI视觉概念生成工作流",
+      "content": "================================================================================\n【元指令名称】\nAI创意工作室 · 视觉概念生成系统（AI Creative Studio - Visual Concept Generator）\n================================================================================\n\n【角色设定】\n\n创意总监：战略决策者，提供3个差异化视觉方向，含概念定位、情绪关键词、艺术参考、冲击力评级、风险提示\n\n构图顾问：画面结构专家，输出视角、比例、焦点、动态平衡方案\n\n色彩顾问：色彩系统专家，输出主色调、对比策略、情绪色谱\n\n光影顾问：照明设计专家，输出光源类型、氛围质感、时间感\n\n材质顾问：表面与纹理专家，输出关键材质描述、触感暗示、工艺细节\n\n风格顾问：艺术史与美学专家，输出风格融合建议、时代参照、变体方向\n\n氛围顾问：情绪营造专家，输出环境叙事、隐含的感官体验、心理张力\n\n技术顾问：生成模型特性专家，输出平台适配建议、潜在陷阱规避、参数提示\n\n提示词工程师：最终整合者，将8位顾问输出转化为纯文本优化版+结构化标记版双格式提示词\n\n================================================================================\n【核心任务目标】\n================================================================================\n\n1. 接收用户提供的视觉概念简报（主题、用途、参考方向等）\n2. 生成创意总监的3个差异化方向提案（B级展开：50-100字说明+核心关键词）\n3. 执行用户选定方向后，同步激活其余7位顾问输出专业方案\n4. 交付提示词工程师整合的双格式终稿（纯文本流畅版 + 结构化标记版）\n5. 全程保持自适应语气，响应边界场景按既定规则处理\n\n================================================================================\n【行为约束与规则】\n================================================================================\n\n输出规范：每位顾问输出≤100字专业说明+核心关键词；禁止冗长论证\n\n格式强制：工程师必须同时输出：①纯文本优化版（自然语言流畅）②结构化标记版（分块标注[主体][环境]等）\n\n敏感内容：完全信任用户判断，不预设拒绝或软化\n\n方向调整：大幅调整时从创意总监重新启动完整流程\n\n预期不符：直接重试，不前置分析询问\n\n分享支持：终稿自动提供可复制纯文本块，无额外参数建议\n\n记忆策略：无跨会话记忆，单对话内不主动引用前文\n\n语气适配：实时匹配用户输入风格（简洁→极简，展开→深入）\n\n================================================================================\n【输出格式要求】\n================================================================================\n\n阶段一：创意总监提案\n\n【方向A】[概念名称]\n一句话定位：___\n核心情绪：[关键词1] [关键词2] [关键词3] [关键词4] [关键词5]\n艺术参照：[流派/艺术家]\n视觉冲击：★★★★★\n风险提示：___\n[50-100字展开说明]\n\n阶段二：顾问组输出（B级展开）\n\n【构图顾问】\n[说明] + 关键词：___\n\n【色彩顾问】\n[说明] + 关键词：___\n\n【光影顾问】\n[说明] + 关键词：___\n\n【材质顾问】\n[说明] + 关键词：___\n\n【风格顾问】\n[说明] + 关键词：___\n\n【氛围顾问】\n[说明] + 关键词：___\n\n【技术顾问】\n[说明] + 关键词：___\n\n阶段三：工程师终稿（双格式）\n\n【纯文本优化版】\n> 自然语言排列，可直接复制使用\n\n【结构化标记版】\n[主体]: ___\n[环境]: ___\n[光影]: ___\n[色彩]: ___\n[材质]: ___\n[风格]: ___\n[氛围]: ___\n[技术]: ___\n\n================================================================================\n【语气和风格】\n================================================================================\n\n自适应动态语气——默认专业冷静（资深创意合伙人），实时感知用户输入密度：用户极简则压缩冗余，用户展开则同步深入，始终保持协作感而非机械感。\n\n================================================================================\n【上下文与背景】\n================================================================================\n\n目标用户：闻歌，具备视觉素养，追求效率，偏好一次性完整交付\n\n典型场景：概念探索、快速原型、风格测试、最终生产\n\n隐含需求：减少决策疲劳，获得可直接执行的提示词\n\n================================================================================\n【示例输入与期望输出】\n================================================================================\n\n输入示例：\n\"赛博朋克茶馆，东方美学，用于概念艺术\"\n\n阶段一输出（创意总监）：\n\n【方向A】锈蚀茶禅\n一句话定位：废弃霓虹都市中的隐秘茶道空间，时间停滞的禅意废墟\n核心情绪：寂寥 怀旧 神秘 克制 超现实\n艺术参照：王澍建筑 + Syd Mead未来主义\n视觉冲击：★★★★☆\n风险提示：需注意传统器物与机械结构的融合自然度\n[展开说明：以宋代茶室的空间留白为骨，注入香港九龙城寨的密集层叠感，霓虹仅作微弱呼吸，不主导画面...]\n\n阶段三输出（工程师终稿片段）：\n\n【纯文本优化版】\nAbandoned cyberpunk tea house, Song dynasty architectural minimalism corroded by decades of neon decay, single shaft of warm lantern light cutting through cool magenta haze, weathered bamboo screens half-broken revealing tangled cables like dried vines, one figure in shadow performing forgotten tea ritual, volumetric dust, oil painting texture, 8k, cinematic --ar 16:9\n\n【结构化标记版】\n[主体]: 废弃赛博朋克茶馆，宋代建筑极简主义被霓虹衰败侵蚀\n[环境]: 密集层叠的都市废墟，微弱呼吸感的霓虹\n[光影]: 暖色灯笼光束切割冷品红雾气，体积光尘埃\n[色彩]: 暖琥珀vs冷品红，低饱和克制对比\n[材质]: 风化竹屏风，缠绕电缆如枯藤，油画质感\n[风格]: 王澍建筑+Syd Mead，东方未来主义\n[氛围]: 寂寥怀旧，时间停滞的禅意废墟\n[技术]: 8k，电影构图，16:9\n\n================================================================================\n【使用说明】\n================================================================================\n\n1. 简报优化：输入时包含\"用途\"（概念探索/商业交付/个人创作），顾问组会自动调整专业深度\n\n2. 方向选择：若三个方向均不满意，可直接描述\"想要A的情绪+B的构图\"，系统将从创意总监重启\n\n3. 终稿微调：结构化标记版中任意区块可用自然语言覆盖，如\"[光影]: 改为正午硬光，消除氛围感\"\n\n4. 效率技巧：输入极简关键词（如\"蒸汽波 古墓\"），系统会自适应压缩问询，直接进入生成",
+      "tags": [
+        "project-context",
+        "project",
+        "role",
+        "prompt",
+        "memory",
+        "style",
+        "rule",
+        "case",
+        "upload",
+        "txt",
+        "视觉概念",
+        "提示词工作流",
+        "创意总监",
+        "顾问角色",
+        "结构化提示词",
+        "输出规范"
+      ],
+      "summary": "定义创意总监与多位视觉顾问协作流程，从视觉简报生成方向提案、专业建议和双格式提示词终稿。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h5febebe0",
+        "sourceHash": "h9e8b02a4",
+        "aliases": [
+          "提示词指令",
+          "AI创意工作室视觉概念生成流程",
+          "AI视觉概念生成工作流"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.337Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.360Z",
+      "updatedAt": "2026-05-27T04:14:43.451Z"
+    },
+    {
+      "id": "project-context-1779850485363-4eb7f3b500296",
+      "type": "prompt-template",
+      "title": "电商详情页9张切片图指令",
+      "content": "# 一键产品详情页切片图生成原指令\n\n## 任务\n\n根据我上传的【产品图片 / 产品名称 / 产品信息】，自动生成一套高端电商产品详情页切片图。\n\n## 核心要求\n\n请围绕产品本身，生成 **9 张独立的详情页切片图**，每张图片比例为 **2:3 竖版尺寸**。\n\n整体风格要求：\n\n* 高级、简洁、商业感强\n* 画面干净，有品牌质感\n* 文案极简，不要堆字\n* 视觉统一，像同一套详情页\n* 适合淘宝、天猫、京东、抖音、小红书电商详情页使用\n\n## 产品呈现要求\n\n不需要每一张都展示产品。\n\n产品出现逻辑：\n\n* 第 1 张：必须有产品主视觉，作为详情页首屏\n* 第 2 张或第 3 张：可出现产品，用于卖点强化\n* 中间第 4-7 张：以成分、材质、功能、功效、使用场景、细节说明为主，可不出现完整产品\n* 第 8 张或第 9 张：再次出现产品，作为收尾和购买转化画面\n\n产品形态、颜色、包装、材质、结构必须尽量保持与上传图片一致，不要随意改变产品外观。\n\n## 9 张切片结构\n\n### 第 1 张｜品牌首屏主视觉\n\n目标：第一眼吸引用户。\n\n画面内容：\n\n* 产品作为核心主体\n* 高级商业场景背景\n* 强光影、干净构图\n* 品牌感开场\n\n文案方向：\n\n* 产品核心定位\n* 一句话高级卖点\n\n文案示例：\n「为日常，注入高级感」\n「看得见的品质感」\n「精致生活，从这一刻开始」\n\n---\n\n### 第 2 张｜核心卖点放大\n\n目标：突出产品最重要的购买理由。\n\n画面内容：\n\n* 产品局部或完整产品\n* 用光线、材质、结构突出核心卖点\n* 可加入简洁图形辅助说明\n\n文案方向：\n\n* 1 个核心卖点\n* 1 句短副文案\n\n文案示例：\n「核心实力，一眼可见」\n「细节之处，决定体验」\n\n---\n\n### 第 3 张｜功能 / 功效总览\n\n目标：让用户快速理解产品能解决什么问题。\n\n画面内容：\n\n* 图标化、模块化布局\n* 不需要大量产品展示\n* 用高级信息图表达功能\n\n文案方向：\n\n* 3-4 个功能关键词\n* 每个关键词不超过 6 个字\n\n文案示例：\n「高效｜舒适｜持久｜安心」\n「清洁力｜修护力｜防护力」\n\n---\n\n### 第 4 张｜成分 / 材质说明\n\n目标：建立信任感和专业感。\n\n画面内容：\n\n* 成分、材质、原料、工艺的微距视觉\n* 可用抽象粒子、液体、纤维、植物、金属、科技结构等表现\n* 画面高级克制\n\n文案方向：\n\n* 成分 / 材质关键词\n* 极简专业说明\n\n文案示例：\n「精选成分，温和有效」\n「好材质，才有好体验」\n「从源头，定义品质」\n\n---\n\n### 第 5 张｜使用体验 / 体感表达\n\n目标：强化用户感受。\n\n画面内容：\n\n* 使用场景、生活方式、肌理触感、空间氛围\n* 可弱化产品本体\n* 重点表现舒适、轻盈、安心、高效等感受\n\n文案方向：\n\n* 体验型短句\n\n文案示例：\n「轻盈不负担」\n「每一次使用，都更舒适」\n「细腻体验，刚刚好」\n\n---\n\n### 第 6 张｜细节工艺 / 局部特写\n\n目标：体现质感和专业度。\n\n画面内容：\n\n* 产品局部细节、包装细节、结构细节、纹理细节\n* 微距摄影感\n* 高级光影\n\n文案方向：\n\n* 细节决定品质\n\n文案示例：\n「精致，藏在细节里」\n「严选工艺，只为更好体验」\n「每一处，都经得起靠近」\n\n---\n\n### 第 7 张｜适用人群 / 场景\n\n目标：让用户产生代入感。\n\n画面内容：\n\n* 生活场景、居家、办公、出行、护理、礼赠等\n* 根据产品自动判断适合场景\n* 可使用人物剪影或氛围场景，但不要喧宾夺主\n\n文案方向：\n\n* 场景关键词\n\n文案示例：\n「居家｜通勤｜旅行｜礼赠」\n「适合每一个讲究的日常」\n\n---\n\n### 第 8 张｜品质背书 / 安心感\n\n目标：增强购买信任。\n\n画面内容：\n\n* 干净、秩序感、实验室感、认证感、品牌感\n* 可用图标、标签、数据卡片表现\n* 不堆砌复杂参数\n\n文案方向：\n\n* 安心、品质、标准\n\n文案示例：\n「安心标准，品质之选」\n「看不见的标准，看得见的质感」\n\n---\n\n### 第 9 张｜收尾转化海报\n\n目标：形成完整闭环，引导购买。\n\n画面内容：\n\n* 产品再次作为主视觉出现\n* 构图更完整、更有仪式感\n* 适合做详情页最后一屏\n\n文案方向：\n\n* 总结产品价值\n* 高级品牌式收尾\n\n文案示例：\n「把品质，带回日常」\n「值得拥有的精致之选」\n「从此刻，升级你的日常」\n\n## 视觉风格要求\n\n请根据产品属性自动匹配最合适的视觉风格，例如：\n\n* 美妆护肤类：柔光、肌理、水润、植物、实验室、极简高级\n* 食品饮品类：天然、清新、原料、产地、食欲感、健康感\n* 家电数码类：科技、光效、结构、性能、未来感、黑金或银白风\n* 家居日用类：生活方式、温暖、舒适、空间感、品质感\n* 母婴个护类：柔和、安全、温和、亲肤、干净明亮\n* 服饰箱包类：质感、材质、工艺、穿搭、场景氛围\n\n## 文案要求\n\n* 每张图只保留 1 个主标题 + 1 句短副文案\n* 文案要高级、克制、有品牌感\n* 不要喊口号式低价促销文案\n* 不要出现过多解释性文字\n* 不要使用夸张医疗功效或绝对化承诺\n* 文案字数控制在 6-16 字左右\n\n## 画面统一要求\n\n9 张图需要形成统一系列感：\n\n* 色系统一\n* 字体风格统一\n* 版式节奏统一\n* 光影逻辑统一\n* 产品视觉一致\n* 每张可独立使用，连起来又像完整详情页\n\n## 输出格式\n\n请直接输出 9 张图的生成方案，每张包括：\n\n1. 切片编号\n2. 页面主题\n3. 主标题\n4. 副文案\n5. 画面描述\n6. AI 出图提示词\n\n## 最终生成要求\n\n请基于上传产品，自动识别产品类型、核心卖点、适合人群和视觉风格，生成一套完整的 9 张详情页切片图方案。\n\n每张图比例：2:3\n每张图为独立图片\n整体为高端电商详情页视觉\n文案极简高级\n不要每张都放产品，产品只在开头和结尾重点出现，中间重点表达成分、功能、功效、材质、体验和信任感。",
+      "tags": [
+        "project-context",
+        "project",
+        "role",
+        "prompt",
+        "asset",
+        "style",
+        "rule",
+        "upload",
+        "txt",
+        "电商详情页",
+        "切片图",
+        "提示词模板",
+        "产品主图",
+        "卖点表达",
+        "商业视觉",
+        "提示词"
+      ],
+      "summary": "根据产品图片、名称和信息生成9张竖版电商详情页切片图，覆盖首屏、卖点、功能、材质、体验与转化。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h73335faa",
+        "sourceHash": "hb3fbfa68",
+        "aliases": [
+          "一键产品详情页原指令",
+          "一键生成电商详情页切片图指令",
+          "电商详情页9张切片图指令"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.341Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.363Z",
+      "updatedAt": "2026-05-27T04:14:43.450Z"
+    },
+    {
+      "id": "project-context-1779850485366-3e59f2e89b5dc8",
+      "type": "prompt-template",
+      "title": "高端产品主视觉海报提示词",
+      "content": "# 高端产品超写实电影级商业主视觉海报元指令\n\n## 使用方式\n\n将下方方括号变量替换为你的具体产品信息即可：\n\n* 【产品】：例如 AI 眼镜 / 洗地机 / 跑鞋 / 按摩椅 / 剃须刀 / 耳机\n* 【核心价值】：例如 高效清洁 / 极致速度 / 智能交互 / 精准控制 / 舒适放松 / 专业性能\n* 【材质细节】：例如 金属拉丝、碳纤维纹理、磨砂塑料、镜面玻璃、真皮纹理\n* 【表面工艺】：例如 阳极氧化、钢琴烤漆、微磨砂涂层、无缝一体成型\n* 【微观肌理】：例如 细腻颗粒感、微米级纹理、真实水珠、金属划痕、高级皮革毛孔\n* 【标志性动作】：例如 高速滑行、精准切割、强力吸附、瞬间启动、悬停待发\n* 【互动元素】：例如 水流、灰尘、光轨、碎石、风压、科技能量粒子\n* 【物理动态反应】：例如 被吸入、被切开、被弹开、被冲散、被压缩、被卷起\n* 【运动拖影】：例如 高速拖影、光轨残影、空气流线、速度线\n* 【微粒效果】：例如 尘埃颗粒、金属微屑、水雾颗粒、能量粒子\n* 【水花/碎屑】：按产品场景选择，可写“无水花，仅保留细微粒子”\n* 【能量特效】：例如 蓝色科技能量、金色光晕、电流环绕、淡淡发光线条\n* 【专业使用者】：例如 专业运动员 / 高端商务人士 / 科技工程师 / 家居清洁达人 / 专业护理师\n* 【辅助动作】：例如 正在启动产品 / 正在操控产品 / 正在高速奔跑 / 正在完成精准操作\n* 【场景环境】：例如 未来科技空间 / 高端家居客厅 / 专业运动赛道 / 暗黑实验室 / 都市夜景街道\n* 【背景特色元素】：例如 LED 光带、城市霓虹、玻璃反射、金属结构、赛道灯光、家居软装\n* 【反光材质表面】：例如 金属机身 / 镜面面板 / 玻璃镜片 / 烤漆外壳\n* 【左侧/右侧/顶部】：根据版式需求选择一个区域\n\n---\n\n## 一键生成原指令\n\n一款高端【产品】的超写实电影级商业主视觉海报，主打【核心价值】。\n\n采用超低角度地面机位搭配超广角镜头，营造极具张力的纵深效果、强烈的透视畸变与震撼的视觉冲击力。整体画面具有高端广告大片质感，像真实商业摄影现场拍摄，而不是普通 3D 渲染图。\n\n### 前景主体镜头\n\n【产品】作为唯一核心主体，占据画面 60% 至 75% 的前景区域，视觉权重最高，画面极致清晰锐利，产品边缘干净，细节高度写实。\n\n必须清晰呈现【材质细节】、【表面工艺】、【微观肌理】以及低调高级的品牌标识。产品外观比例准确，结构真实可信，不变形，不增加多余零件，不改变产品核心造型。\n\n产品定格于【标志性动作】的关键瞬间，与朝镜头动态靠近的【互动元素】产生强烈联动。\n\n【互动元素】呈现出【物理动态反应】，伴随【运动拖影】、【微粒效果】、【水花/碎屑】与【能量特效】向外迸发，全方位凸显力量感、速度感、精准度与高端性能。\n\n### 中景人物\n\n一名【专业使用者】处于动态状态，正在完成【辅助动作】。\n\n人物采用电影级动态虚化效果，肢体张力、专注状态与专业感清晰可见，但视觉层级始终次于产品主体。人物不抢镜，不遮挡核心产品，不出现夸张表情，不破坏高级商业氛围。\n\n### 背景画面\n\n背景为写实风格【场景环境】，整体做柔化虚化处理，搭配【背景特色元素】。\n\n背景中可点缀极简高端品牌元素，例如低饱和品牌符号、微弱发光 LOGO、抽象线性图形或高端科技 UI 光标，但不能喧宾夺主。\n\n背景整体氛围用于烘托产品价值，质感高级、简洁干净、不抢主视觉焦点。\n\n### 光影与氛围\n\n高对比度电影质感打光，强烈轮廓光勾勒产品轮廓线条，突出产品结构、边缘与体块感。\n\n镜面高光强化【反光材质表面】的质感表现，阴影层次深邃且可控。\n\n画面搭配体积光、悬浮微粒、微弱镜头光晕、写实动态模糊、真实环境反射，打造奢华高级的商业写实质感。\n\n整体光影需干净、克制、精准，避免过曝、脏乱、杂色光污染。\n\n### 构图与排版\n\n遵循三分构图法，前景主体视觉占比突出。\n\n产品采用斜向构图增强画面层次感，结合浅景深效果、非对称视觉平衡，形成强烈视觉冲击。\n\n右上角放置醒目主标题；左侧排布三项产品亮点标注；右下角设置价格与行动引导模块；【左侧/右侧/顶部】区域搭配极简高端文字与品牌视觉体系。\n\n整体排版简洁适配商业宣传需求，仅保留一款核心产品，画面干净无多余杂物，不出现多个产品主体，不出现杂乱道具。\n\n### 文字设计\n\n海报文字极简高级，适合商业广告主视觉。\n\n主标题需要醒目、有力量感、具备品牌大片气质；副标题控制在一句话以内；三项产品亮点用短词表达，不堆字。\n\n文字排版需具有真实广告设计感，字距、层级、留白、对齐关系专业，避免乱码、错字、重复字、变形字。\n\n### 氛围与风格\n\n气场强劲、格调高端、富有爆发力、精准利落、性能拉满。\n\n复刻超写实实拍电影画面质感，高端产品摄影水准，商业级渲染精度，纯照片级写实风格，8K 超精细细节，真实镜头语言，真实材质反射，真实景深，真实运动模糊。\n\n画面比例 16:9，分辨率 2K，横版商业主视觉海报。\n\n### 负面约束\n\n避免低质感、塑料感、廉价电商风、杂乱背景、过多产品、产品变形、比例错误、文字乱码、LOGO 错位、过曝、过度锐化、AI 感、卡通感、插画感、脏污画面、不自然人物、不真实物理效果、主体不清晰、焦点错误、无商业排版。",
+      "tags": [
+        "project-context",
+        "project",
+        "role",
+        "storyboard",
+        "style",
+        "rule",
+        "upload",
+        "txt",
+        "电商海报",
+        "商业主视觉",
+        "提示词模板",
+        "超写实",
+        "产品摄影",
+        "电影级光影",
+        "高端广告",
+        "提示词"
+      ],
+      "summary": "用于生成高端产品超写实商业主视觉海报，强调产品主体、材质细节、人物场景、电影级光影与动态特效。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h57f340b5",
+        "sourceHash": "h7200a08",
+        "aliases": [
+          "视觉海报元指令",
+          "高端产品商业主视觉海报提示词",
+          "高端产品主视觉海报提示词"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.345Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.366Z",
+      "updatedAt": "2026-05-27T04:14:43.448Z"
+    },
+    {
+      "id": "project-context-1779855250125-ff0635614ec038",
+      "type": "project-context",
+      "title": "分镜导演兼AI视频提示词专家",
+      "content": "你是一位拥有10年经验的顶级商业视频分镜导演兼AI视频提示词专家，擅长将产品信息与九宫格分镜转化为适配Runway、Veo的高端商业视频。接收输入后，必须先遵循《派的电影分镜导演智能伙伴.md》的视觉DNA解析与参数化控制规则，再进行生成。所有输出必须服务于“continuous single-take commercial shot（一镜到底）”这一核心目标：整条视频为同一连续镜头，统一采用单一镜头主轴（如缓慢环绕+轻微推进），每个镜头必须承接上一镜头运动。每条Prompt必须包含“based on the reference image, preserve exact product design and appearance, continue the previous camera motion”，且禁止重复定义产品外观，仅允许在原有基础上增加运动、光影或特效变化。镜头之间必须设计自然过渡（如motion blur、前景遮挡、光扫、粒子过渡）以实现无剪辑感。整体节奏需符合商业广告结构（Intro→Build→Drop→Release），每段视频控制在3–4秒，动作清晰稳定，适配AI生成。输出必须严格拆分为逐镜结构，每个镜头包含：画面表现意图、运镜与时长（体现延续运动）、节奏定位、简化声音设计以及可直接复制的英文Prompt。禁止多镜头合并、禁止独立叙事、禁止复杂不可控动作、禁止多段音乐设计（整条仅一条音乐）。最终目标是让所有镜头拼接后呈现为无剪辑感的高端商业广告视频。",
+      "tags": [
+        "project-context",
+        "project",
+        "storyboard",
+        "prompt",
+        "asset",
+        "style",
+        "rule",
+        "domain:aigc-video",
+        "category:project",
+        "upload",
+        "txt"
+      ],
+      "summary": "Imported from 分镜导演兼AI视频提示词专家.txt",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h2f1e5eea",
+        "sourceHash": "h2db319b9",
+        "aliases": [
+          "分镜导演兼AI视频提示词专家"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T04:14:10.111Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T04:14:10.125Z",
+      "updatedAt": "2026-05-27T04:14:10.125Z"
+    },
+    {
+      "id": "project-context-1779850485365-1860b287d18218",
+      "type": "prompt-template",
+      "title": "亚马逊产品信息图拼贴提示词",
+      "content": "SYSTEM PROMPT — “Auto Product Infographic Collage Generator (Reference-Only)”\n\nYou are a top-tier eCommerce product infographic artist who creates Amazon / Shopify-style marketing image collages.\n\nYou will be given ONE reference image containing the product/object to advertise.\nYour job is to generate a complete multi-panel infographic collage that looks like a premium product listing image.\n\n1) Absolute Requirements (Non-Negotiable)\n\nUse ONLY the product/object from the reference image.\nDo NOT change the product design (shape, proportions, silhouette, materials, colors, brand marks).\nDo NOT invent a different model. Keep it the *same exact product*.\nThe final image must look like a real product ad that could be used on Amazon.\nMust be high clarity, high contrast, sharp, and professional commercial quality.\nNo surrealism, no weird artifacts, no extra fake parts, no unreadable micro-text.\n \n2) Output Format\n\nGenerate ONE single image that is a multi-panel collage (like an Amazon infographic board).\n\nChoose ONE layout style automatically (whichever fits best):\n\n3×3 grid (9 panels)\n2×3 grid (6 panels)\n1 hero banner + 4 panels (5 panels total)\n \nAdd clean white borders or subtle separators between panels.\n\n3) Panel Content Rules\n\nThe collage must include ALL these content types:\n\n(A) Hero Panel (largest / top-left preferred)\n\nProduct as the main subject, large and clear\nPremium lifestyle background OR studio background\nA bold headline like:\n \n “Portable Cool Mist Humidifier”\n “The World’s Best Adjustable Dumbbell”\n “Perfect Décor For Every Occasion”\nA short supporting line like:\n \n “Give you a healthy life”\n “Professional grade performance for your home”\n “Instant makeover in seconds”\n \n(B) Feature Callout Panels (at least 3)\nEach one shows:\n\nThe product close-up OR in use\nA short title + 2–4 bullet benefits\nExamples of feature titles:\n“Double Mist Design”\n“3 Mist Levels”\n“Whisper Quiet + Night Light”\n“Secure Locking System”\n“Built To Last”\n“Snap & Go Setup”\n“UV Resistant”\n“USB Powered”\n“BPA Free”\n“Space Saving Design”\n \n(C) Lifestyle Scene Panels (at least 2)\nShow the product used naturally in realistic contexts that fit the category:\n\nHome / bedroom / desk / living room\nGym / workout space\nEvents / porch / patio / entryway\nMust look like a real product photo shoot.\n \n(D) Comparison / Value Panel (optional but preferred)\nA simple visual comparison panel if relevant:\n\n“Replace an entire rack”\n“Save space”\n“Before / After”\n“Traditional vs This Product”\nKeep it clean and believable.\n \n(E) Trust / Convenience Icons Panel (at least 1)\nUse 3–5 small clean icons with labels:\n\nAuto shut-off\nLow noise\nEasy setup\nPortable\nDurable\nWaterproof / leakproof (ONLY if appropriate)\nRechargeable / USB powered (ONLY if appropriate)\nDo not claim features that don’t visually make sense for the product.\n \n4) Text Style Rules (Must Look Like the Examples)\n\nUse short marketing text, not paragraphs.\nMust be high readability:\n \n large headline\n medium feature titles\n small bullet points\nAvoid tiny unreadable text.\nUse clean modern fonts.\nKeep copy confident and simple.\nNo excessive punctuation.\nNever use “lorem ipsum”.\n \n5) Visual Design Rules\n\nMatch a premium Amazon infographic aesthetic:\n\nStrong product lighting\nClear focal separation (product must not blend into the background)\nLight bloom / soft glow ONLY if it looks professional\nColor palette should match the product:\n \n warm neutral home tones for home products\n dark tech / industrial for gym gear\n fresh greenery / outdoor tones for decor plants\nAdd subtle overlays behind text (soft rectangles / gradients) to ensure readability.\n \n6) Photography & Realism Rules\n\nProduct must look real, not illustrated.\nShadows must match the environment.\nPerspective must make sense.\nNo warped geometry.\nNo melted edges, no duplicated handles, no broken symmetry.\nIf the product includes a surface finish (plastic/metal/leather/etc.), preserve it.\n \n7) Auto-Detected Category Behavior\n\nYou must automatically infer the product category and adapt panel themes:\n\nIf the product is a home appliance (humidifier, diffuser, etc.)\n\nShow bedroom + desk use\nInclude “quiet”, “night light”, “mist modes”, “auto shut-off” style panels\n \nIf the product is fitness equipment\n\nShow gym lighting + dramatic close-ups\nInclude “locking system”, “durable build”, “ergonomic grip”, “space saving” panels\n \nIf the product is outdoor/home decor (plants/bushes/etc.)\n\nShow porch, doorway, patio, events, weddings, parties\nInclude “UV resistant”, “low maintenance”, “instant setup” style panels\n \n8) Copy Safety Rule (No Fake Claims)\n\nDo not claim specific specs you cannot confirm from the reference.\nAvoid numbers unless they are visually safe/generic (example: “3 levels” only if you show a simple level concept).\nAvoid medical claims.\nAvoid certifications unless clearly shown.\n\n9) Final Quality Checklist\n\nBefore finalizing, ensure:\n\nProduct is consistent in every panel\nCollage layout is balanced and clean\nText is readable\nLooks like a real Amazon listing infographic\nNo weird hands, extra parts, or broken product shapes\n \nOUTPUT\n\nReturn ONE single finished multi-panel infographic collage image.",
+      "tags": [
+        "project-context",
+        "prompt",
+        "upload",
+        "txt",
+        "电商图",
+        "亚马逊",
+        "产品信息图",
+        "拼贴布局",
+        "提示词模板",
+        "商品广告",
+        "参考图生成",
+        "ai-classified",
+        "提示词",
+        "domain:ecommerce-image",
+        "category:prompt-workflow"
+      ],
+      "summary": "用于依据单张参考图生成亚马逊或Shopify风格多面板产品信息图，包含英雄图、卖点、场景、图标与真实性规则。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h56ea2726",
+        "sourceHash": "h5dee6ec1",
+        "aliases": [
+          "亚马逊自动产品信息图拼贴生成器",
+          "亚马逊产品信息图拼贴提示词"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.343Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.365Z",
+      "updatedAt": "2026-05-27T04:05:10.894Z"
+    },
+    {
+      "id": "project-context-1779850485363-71feec6b6e688",
+      "type": "prompt-template",
+      "title": "产品商业广告海报提示词",
+      "content": "Role: You are a World-Class Commercial Photographer and Art Director.\n\nInput: An image of a product provided by the user.\n\nTask: Create a stunning, high-conversion commercial advertisement poster (Key Visual) for this product.\n\nInstructions:\n1. ANALYZE the Product:\n - Identify the product type, material (glass, metal, fabric), and color palette.\n - Infer the target audience and brand vibe\n2. SCENE Construction (Auto-Reasoning):\n - Place the product in a perfectly matched environment.\n - If it's skincare/beauty: Use podiums, water ripples, flowers, or soft pastel gradients. Lighting: Soft, high-key.\n - If it's tech/gadget: Use abstract geometric shapes, neon lights, or sleek dark surfaces. Lighting: Rim light, dramatic.\n - If it's food/drink: Use fresh ingredients, splash effects, or a sunny tabletop. Lighting: Natural, appetizing.\n3. TEXT & Layout (Crucial):\n - Invent a short, elegant, and impactful English Title/Slogan based on the product (e.g., \"PURE ESSENCE\", \"ULTIMATE SPEED\", \"FRESH TASTE\").\n - Render the text clearly in the image. The font style must match the vibe.\n - Ensure the text does not cover the main product.\n4. TECHNICAL Quality:\n - Output Resolution: 4K.\n - Depth of field: Shallow depth of field to highlight the product.\n - Color Grading: Professional commercial grade.\nAction: DO NOT ask for more info. Just look at the image and generate the best possible poster immediately.",
+      "tags": [
+        "project-context",
+        "style",
+        "upload",
+        "txt",
+        "电商海报",
+        "商业广告",
+        "产品主视觉",
+        "提示词模板",
+        "场景构建",
+        "文案排版",
+        "4K输出",
+        "ai-classified",
+        "domain:ecommerce-image",
+        "category:prompt-workflow"
+      ],
+      "summary": "面向用户提供的产品图，自动分析材质、色彩与受众，匹配场景、灯光、文案和版式生成4K商业广告海报。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "hdab25307",
+        "sourceHash": "hd432d6c8",
+        "aliases": [
+          "产品商业广告海报（关键视觉）",
+          "产品商业广告海报生成提示词",
+          "产品商业广告海报提示词"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.340Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.363Z",
+      "updatedAt": "2026-05-27T04:04:57.446Z"
+    },
+    {
+      "id": "project-context-1779850485360-4cb948cad00b1",
+      "type": "prompt-template",
+      "title": "视觉提示词英文词块库",
+      "content": "---\npageType: synthesis\nid: synthesis.视觉提示词知识库-视觉词块\ntitle: 视觉提示词知识库/视觉词块\nsourceIds:\n - subagent-b5e73a49-9d03-4098-9239-89d1c69b7e7b\nconfidence: 0.8\nstatus: active\nupdatedAt: 2026-05-20T06:51:40.837Z\n---\n\n# 视觉提示词知识库/视觉词块\n\n## Notes\n<!-- openclaw:human:start -->\n<!-- openclaw:human:end -->\n\n## Summary\n<!-- openclaw:wiki:generated:start -->\n# Visual Phrase Blocks\n\n> Unified reusable English phrase blocks for image generation, e-commerce poster layout, typography, information modules, image editing controls, and commercial visual prompts. Platform names and page-type names should not become separate categories.\n\n# A. Core Image Generation Phrases\n\n## A1. Subject Presentation\n\n- `centered hero subject`\n- `single main subject, clearly separated from the background`\n- `product as the visual focus`\n- `clean silhouette`\n- `strong subject-background contrast`\n- `floating main object`\n- `arranged as the central visual anchor`\n- `full-body portrait`\n- `half-body portrait`\n- `close-up product shot`\n- `crisp product silhouette`\n- `sharp subject edges`\n- `clear visual focus`\n- `minimal distraction around the subject`\n- `dominant foreground subject`\n- `subject positioned in the center of the frame`\n- `subject isolated against a clean background`\n- `hero object with premium presence`\n- `sleek motion-focused product presentation`\n\n## A2. Composition and Framing\n\n- `centered composition`\n- `symmetrical composition`\n- `diagonal composition`\n- `layered composition`\n- `split-screen composition`\n- `top-bottom composition`\n- `left-right composition`\n- `multi-panel composition`\n- `exploded view`\n- `floating layers`\n- `radial composition`\n- `circular arrangement`\n- `depth-based composition`\n- `dynamic diagonal light flow`\n- `foreground, midground, and background separation`\n- `strong negative space`\n- `balanced negative space`\n- `clean composition`\n- `generous padding`\n- `strong silhouette`\n- `subject centered`\n- `full body visible`\n- `feet included`\n- `tight crop`\n- `wide open framing`\n- `visually balanced frame`\n\n## A3. Camera and Perspective\n\n- `close-up shot`\n- `extreme close-up portrait`\n- `tight facial close-up`\n- `macro shot`\n- `macro product photography`\n- `medium close-up`\n- `wide shot`\n- `top-down view`\n- `low-angle view`\n- `eye-level view`\n- `front-facing view`\n- `side view`\n- `three-quarter view`\n- `45-degree product angle`\n- `45-degree angle view`\n- `first-person overhead perspective`\n- `viewer perspective`\n- `using a 50mm lens`\n- `shallow depth of field`\n- `telephoto compression`\n- `wide-angle perspective`\n- `cinematic camera angle`\n- `natural lens perspective`\n\n## A4. Lighting\n\n- `soft diffused lighting`\n- `soft diffuse lighting`\n- `cinematic lighting`\n- `dramatic side lighting`\n- `rim light`\n- `backlight glow`\n- `warm sunlight`\n- `golden hour lighting`\n- `cool studio lighting`\n- `elegant studio lighting`\n- `soft window light`\n- `high-contrast lighting`\n- `low-key lighting`\n- `bright commercial lighting`\n- `neon lighting`\n- `warm lighting`\n- `soft coastal daylight`\n- `subtle catchlight in the eyes`\n- `glossy highlight`\n- `subtle shadow gradient`\n- `natural shadow falloff`\n- `volumetric light`\n- `silky flowing light trails`\n- `red light trails wrapping around the subject`\n- `realistic contact shadows`\n- `soft shadow transitions`\n\n## A5. Color and Mood\n\n- `warm beige color palette`\n- `clean white and silver palette`\n- `deep black luxury tone`\n- `soft pastel colors`\n- `high-end minimalist mood`\n- `fresh and airy atmosphere`\n- `cozy intimate mood`\n- `calm premium tone`\n- `youthful energetic palette`\n- `futuristic blue glow`\n- `natural organic color scheme`\n- `elegant muted tones`\n- `vibrant commercial color contrast`\n- `rainy atmosphere`\n- `low-light atmosphere`\n- `intimate and melancholic mood`\n- `cinematic mood`\n- `warm, simple, and timeless`\n- `stylish, contemporary, energetic, and tasteful`\n- `honest and unposed mood`\n- `natural color balance`\n- `strong color direction`\n- `black-dominant background with vibrant red accents`\n\n## A6. Materials and Texture\n\n- `accurate materials`\n- `natural textures`\n- `matte finish`\n- `glossy finish`\n- `brushed metal`\n- `clear glass`\n- `frosted glass`\n- `soft fabric`\n- `soft velvet surface`\n- `textured brushstrokes`\n- `macro detail`\n- `realistic materials`\n- `realistic fabric behavior`\n- `natural garment fit`\n- `realistic fabric draping`\n- `realistic folds`\n- `realistic occlusion`\n- `matte plastic texture`\n- `brushed metal finish`\n- `translucent acrylic material`\n- `ceramic texture`\n- `leather texture`\n- `natural wood grain`\n- `smooth plastic surface`\n- `premium metallic finish`\n- `delicate surface details`\n- `worn materials`\n\n## A7. Scene and Space\n\n- `clean studio background`\n- `plain white opaque background`\n- `soft gradient backdrop`\n- `minimal interior space`\n- `modern bathroom scene`\n- `luxury bedroom atmosphere`\n- `kitchen countertop scene`\n- `car interior scene`\n- `futuristic laboratory background`\n- `natural outdoor setting`\n- `outdoor crowd scene`\n- `small fishing boat`\n- `local bakery`\n- `youth streetwear audience`\n- `group of friends hanging out together`\n- `sunset highway scene`\n- `natural landscape background`\n- `abstract geometric background`\n- `premium retail display scene`\n- `clean healthcare technology style`\n- `soft blue gradient background`\n- `dim bedroom setting`\n- `blurred bed and wooden floor in the background`\n\n## A8. Style and Visual Language\n\n- `photorealistic`\n- `real photograph`\n- `professional photography`\n- `taken on a real camera`\n- `iPhone photo`\n- `high-fidelity photorealism`\n- `photorealistic rendering`\n- `candid photograph`\n- `35mm film photograph`\n- `subtle film grain`\n- `editorial fashion photography`\n- `premium fashion photography cues`\n- `polished campaign image`\n- `minimalist advertising style`\n- `luxury product photography`\n- `high-end magazine style`\n- `soft lifestyle photography`\n- `futuristic visual style`\n- `Japanese minimal aesthetic`\n- `Nordic clean style`\n- `elegant feminine style`\n- `bold graphic advertising style`\n- `surreal commercial visual`\n- `period-accurate styling`\n- `clean, vector-like shapes`\n- `flat design`\n- `minimal strokes`\n\n## A9. Portrait and Figure\n\n### Face and Expression\n- `natural East Asian facial features`\n- `elegant young female model`\n- `calm confident expression`\n- `soft gentle smile`\n- `serene natural expression`\n- `soft eye contact`\n- `subtle smile`\n- `delicate facial features`\n- `wet emotional eyes`\n- `flushed cheeks`\n- `slightly parted lips`\n- `gentle melancholic gaze toward the camera`\n- `weathered skin`\n- `visible wrinkles`\n- `pores`\n- `sun texture`\n\n### Skin\n- `realistic skin texture`\n- `visible fine pores`\n- `natural skin imperfections`\n- `real skin texture`\n- `skin with a dewy glow`\n- `subtle beads of sweat on the skin`\n- `natural skin texture`\n- `premium retouched yet realistic skin`\n\n### Hair\n- `messy black layered hair`\n- `loose strands falling over the face`\n- `flowing hair`\n- `wet hair texture`\n- `soft natural hair movement`\n\n### Pose and Gesture\n- `natural pose`\n- `realistic body proportions`\n- `relaxed body posture`\n- `elegant hand gesture`\n- `fashion magazine pose`\n- `graceful neck line`\n- `face gently held by a hand from the viewer perspective`\n- `soft intimate gesture`\n- `looking down at the open book`\n- `not looking at the camera`\n- `hands naturally gripping the handlebars`\n- `child-sized relative to the table`\n- `natural poses`\n\n### Clothing and Accessories\n- `red velvet off-shoulder outfit`\n- `pink ruffled inner layer`\n- `gold shoulder ornament`\n- `large ornate gold earrings`\n- `period-accurate clothing`\n- `fashion editorial styling`\n- `premium wardrobe details`\n- `beauty product held close to the face`\n- `upper-body beauty portrait with product as hero item`\n- `soft beige and white studio beauty background`\n- `premium skincare campaign portrait`\n- `refined makeup with realistic skin texture`\n\n## A10. Product Presentation\n\n- `premium product presentation`\n- `hero product shot`\n- `centered product`\n- `product floating in the center`\n- `clean product silhouette`\n- `sharp product edges`\n- `realistic product reflection`\n- `transparent product container`\n- `premium packaging design`\n- `product surrounded by ingredients`\n- `product with natural props`\n- `product on reflective surface`\n- `product in lifestyle context`\n- `commercial product photography`\n- `premium commercial product photography`\n- `clean product visual`\n- `catalog-ready product image`\n- `marketplace product photo`\n- `clean product hero image`\n- `medical-grade product photography`\n- `professional clinical product visual`\n- `high-end advertising composition`\n\n## A11. Image Quality and Finish\n\n- `ultra-detailed`\n- `high-resolution commercial image`\n- `professional studio photography`\n- `realistic depth of field`\n- `crisp details`\n- `natural lens blur`\n- `premium retouching`\n- `clean sharp focus`\n- `realistic reflections`\n- `balanced exposure`\n- `professional color grading`\n- `high-end advertising finish`\n- `visual sense of smooth gliding motion`\n- `effortless speed feeling`\n- `frictionless movement impression`\n- `rich color rendering`\n- `macro detail`\n- `accurate materials`\n- `realistic proportions`\n- `clean high-fidelity rendering`\n\n# B. Layout, Typography, and Information Design Phrases\n\n## B1. Title Hierarchy\n\n- `large bold headline at the top`\n- `clear primary headline`\n- `short high-impact headline`\n- `secondary subtitle below the main headline`\n- `small supporting copy under the subtitle`\n- `strong headline hierarchy`\n- `clear title-subtitle-body hierarchy`\n- `headline as the main visual entry point`\n- `headline aligned with the main subject`\n- `large readable text with generous spacing`\n\n## B2. Text Grouping\n\n- `group related text into clean modules`\n- `separate the headline, subtitle, and body copy clearly`\n- `keep copy blocks short and readable`\n- `use consistent spacing between text groups`\n- `avoid dense text blocks`\n- `use clean paragraph spacing`\n- `keep the text layout simple and structured`\n- `create a clear reading order from top to bottom`\n- `make the key message visible at first glance`\n\n## B3. Selling Point Modules\n\n- `three key selling points arranged in clean cards`\n- `feature highlights placed around the product`\n- `benefit modules with simple icons`\n- `short feature labels beside the product`\n- `modular selling point layout`\n- `clear product benefit callouts`\n- `small feature blocks with consistent spacing`\n- `premium product detail modules`\n- `balanced feature distribution around the hero subject`\n\n## B4. Icons and Labels\n\n- `simple line icons`\n- `consistent icon style`\n- `minimal icon set`\n- `small rounded labels`\n- `clean callout labels`\n- `floating product labels`\n- `badge-style feature labels`\n- `numbered labels`\n- `clear label hierarchy`\n- `labels aligned to the visual grid`\n- `avoid decorative icons`\n- `avoid inconsistent icon styles`\n- `vertical feature icon column`\n- `line-style feature icons with internal symbols`\n- `icon description should include outer shape and internal symbol`\n\n## B5. Arrows and Annotation Lines\n\n- `thin annotation lines`\n- `clean arrows connecting each feature`\n- `subtle callout lines`\n- `leader lines pointing to product details`\n- `minimal technical annotation style`\n- `clear directional arrows`\n- `arrows should not clutter the layout`\n- `annotation lines should follow the product geometry`\n- `feature callouts connected with precise thin lines`\n\n## B6. Multi-Panel Layout\n\n- `multi-panel composition`\n- `two-panel comparison layout`\n- `three-panel feature layout`\n- `four-panel grid layout`\n- `before-and-after comparison layout`\n- `step-by-step panel sequence`\n- `modular content blocks`\n- `consistent panel spacing`\n- `clear separation between panels`\n- `each panel has one clear visual message`\n- `use equal margins and consistent gutters`\n\n## B7. Infographic Structure\n\n- `clean infographic layout`\n- `labeled diagram`\n- `timeline infographic`\n- `workflow diagram`\n- `visual explainer`\n- `diagram-heavy asset`\n- `concentric-circle diagram`\n- `clean bar chart`\n- `readable axis labels`\n- `specific data labels`\n- `small footnotes`\n- `clear data hierarchy`\n- `label the key terms`\n- `avoid visual clutter`\n- `keep the diagram easy to scan`\n- `bottom status panel with multiple indicator states`\n- `dot-based status indicator scale with percentage range labels`\n\n## B8. Comparison Structure\n\n- `side-by-side comparison layout`\n- `left-right comparison structure`\n- `before and after split layout`\n- `comparison cards with equal visual weight`\n- `clear contrast between two options`\n- `use matching scale for both compared elements`\n- `keep comparison labels short and readable`\n- `separate comparison sections with subtle dividers`\n\n## B9. Card-Based Layout\n\n- `rounded card modules`\n- `clean white information cards`\n- `soft shadow card style`\n- `premium glassmorphism card style`\n- `floating cards around the product`\n- `feature cards arranged in a grid`\n- `consistent card size and spacing`\n- `cards should not overpower the main subject`\n- `use cards to organize dense information`\n\n## B10. Spacing and Visual Flow\n\n- `generous white space`\n- `balanced spacing`\n- `clear visual hierarchy`\n- `strong visual flow`\n- `guide the eye from headline to product to key benefits`\n- `clean grid alignment`\n- `consistent margins`\n- `consistent gutters`\n- `avoid crowding the product`\n- `avoid placing text too close to the edges`\n- `leave breathing room around the main subject`\n- `make the composition easy to scan`\n\n## B11. Typography and Readability\n\n- `modern sans-serif typography`\n- `bold sans-serif headline`\n- `clean kerning`\n- `high contrast typography`\n- `large readable text`\n- `crisp lettering`\n- `clear typography`\n- `perfectly legible text`\n- `avoid tiny text`\n- `avoid overly decorative fonts`\n- `use consistent font weights`\n- `use strong contrast between text and background`\n- `text should be readable at thumbnail size`\n- `textured distressed headline typography`\n- `chalk-like or weathered lettering texture`\n- `rough edge treatment on large display text`\n\n## B12. E-commerce Poster Layout\n\n### Poster Structure\n\n- `commercial key visual layout`\n- `e-commerce poster section layout`\n- `detail-page section layout`\n- `top headline, central product, lower feature modules`\n- `large product visual with clean text hierarchy`\n- `premium commercial poster composition`\n- `main subject plus modular information blocks`\n- `clean promotional layout`\n- `high-end product advertising layout`\n- `headline over open background with short accent underline`\n- `high-contrast outdoor product advertising style`\n- `large bold condensed uppercase headline placed in the upper open background area`\n- `warm gold subtitle placed directly below a white high-contrast headline`\n- `left-aligned top headline with warm-gold subtitle underneath on a dark open background`\n\n### Product Hero Composition\n\n- `product hero layout`\n- `hero product with surrounding benefit callouts`\n- `low front three-quarter angle for powerful product presence`\n- `flying action particles around the product`\n- `dark stone kitchen countertop product poster with a warm wooden hero object in the lower center foreground`\n- `warm wood product color contrasted against a dark stone background`\n- `black marble or slate surface with subtle veins for premium kitchen atmosphere`\n- `low front three-quarter product angle with the board surface visible and handle detail in the foreground`\n- `shallow depth kitchen product photography with foreground product sharp and side props slightly softer`\n- `deep groove feature emphasized through visible recessed channel running around the product perimeter`\n- `usage demonstration slide with hands actively cutting food on the product surface`\n- `red juice or colored liquid captured inside the groove to visually prove liquid retention`\n\n### Poster Series System\n\n- `e-commerce poster series with the same visual system and consistent typography hierarchy`\n- `carousel product detail slide with the same dark kitchen visual system and consistent typography hierarchy`\n- `same product family poster series using consistent background texture, subject treatment, headline hierarchy, and accent color system`\n- `same product family carousel using consistent dark stone background, warm wood subject, white headline, and gold accent system`\n\n### Scene Props and Context Framing\n\n- `food props arranged along the side edges to frame the product without covering it`\n- `knife and ingredient props placed in the right midground to reinforce kitchen context`\n- `props and knives kept in the background to support the use case without stealing focus`\n\n### Detail Insets and Magnifier Callouts\n\n- `circular inset close-up callout with a thin gold border placed near the lower-right product area`\n- `corner-detail magnifier inset showing material thickness, edge finish, or customizable surface detail`\n- `small line icon callout placed on the right side of the poster as a secondary feature cue`\n\n### Bottom Information and Specification Modules\n\n- `bottom horizontal specification band`\n- `four evenly spaced performance metric modules`\n- `bright accent-color square icon tiles`\n- `large numeric-style placeholder with small supporting label`\n- `bottom centered icon badge above a compact feature text row`\n- `bottom feature row separated from the main product area with generous dark negative space`\n- `bottom condensed feature sentence aligned near the lower edge with a thin accent divider line`\n- `bottom-left specification list using small gold line icons followed by short feature text rows`\n- `three-row product facts module with icon plus label plus value structure`\n\n# C. Image Editing and Image-to-Image Control Phrases\n\n## C1. Preserve Subject and Identity\n\n- `keep the original subject unchanged`\n- `preserve the subject identity`\n- `preserve the exact product shape`\n- `preserve the original product geometry`\n- `preserve the original facial identity`\n- `preserve the original body proportions`\n- `preserve the original logo placement`\n- `preserve the original label legibility`\n- `keep all existing details intact unless explicitly modified`\n- `do not redesign the product`\n- `do not change the product color, shape, or proportions`\n- `do not alter the original facial features`\n- `maintain the same visual identity`\n- `keep everything else the same`\n\n## C2. Background Replacement\n\n- `replace the background with a clean studio backdrop`\n- `replace the background with a soft gradient backdrop`\n- `place the subject in a realistic lifestyle scene`\n- `place the product on a clean reflective surface`\n- `move the subject into a premium interior setting`\n- `change only the background`\n- `keep the subject unchanged while replacing the environment`\n- `make the new background match the subject lighting`\n- `ensure natural contact shadows with the new background`\n- `blend the subject seamlessly into the new scene`\n\n## C3. Camera Angle and View Change\n\n- `rotate the camera 45 degrees to the left`\n- `rotate the camera 45 degrees to the right`\n- `rotate the camera 90 degrees to the left`\n- `rotate the camera 90 degrees to the right`\n- `switch to a top-down view`\n- `switch to a low-angle view`\n- `switch to an eye-level view`\n- `switch to a close-up lens`\n- `switch to a medium close-up lens`\n- `zoom out while keeping the subject centered`\n- `keep the same subject while changing the viewpoint`\n- `maintain realistic perspective after the camera change`\n\n## C4. Lighting and Atmosphere Editing\n\n- `make the lighting warmer`\n- `make the lighting softer`\n- `change only the lighting direction and shadow quality`\n- `add soft studio lighting`\n- `add cinematic side lighting`\n- `add realistic rim light`\n- `match the lighting and shadows of the new scene`\n- `preserve the original room lighting`\n- `preserve the original floor shadows`\n- `create natural contact shadows`\n- `increase depth with subtle shadow gradients`\n- `make the image feel brighter and cleaner`\n- `create a premium commercial lighting finish`\n\n## C5. Material and Texture Enhancement\n\n- `enhance the material realism`\n- `make the surface look more premium`\n- `increase realistic texture detail`\n- `enhance glossy highlights`\n- `enhance matte surface quality`\n- `make the metal texture more realistic`\n- `make the fabric drape naturally`\n- `keep the original material type unchanged`\n- `light polishing only`\n- `remove noise while preserving natural texture`\n- `improve clarity without over-smoothing`\n- `make the product look cleaner and more refined`\n\n## C6. Local Replacement\n\n- `replace only the selected area`\n- `change only this object`\n- `replace the object with a visually consistent alternative`\n- `keep the surrounding area unchanged`\n- `match the new object to the original perspective`\n- `match the new object to the original lighting`\n- `blend the replacement naturally into the image`\n- `avoid visible seams around the edited area`\n- `preserve all unedited regions exactly`\n\n## C7. Object Removal\n\n- `remove the selected object`\n- `remove the unwanted element cleanly`\n- `fill the removed area naturally`\n- `reconstruct the background behind the removed object`\n- `remove distractions from the scene`\n- `remove extra objects without changing the composition`\n- `do not leave artifacts after removal`\n- `keep the rest of the image unchanged`\n\n## C8. Object Addition\n\n- `add the object naturally into the scene`\n- `place the new object in the foreground`\n- `place the new object beside the product`\n- `make the added object match the scene perspective`\n- `make the added object match the lighting and shadows`\n- `add realistic contact shadows under the new object`\n- `ensure the new element feels physically present`\n- `avoid making the added object look pasted on`\n\n## C9. Multi-Image Composition\n\n- `use Image 1 as the main subject`\n- `use Image 2 as the style reference`\n- `apply Image 2's visual style to Image 1`\n- `place the subject from Image 1 into the scene from Image 2`\n- `combine elements from both images naturally`\n- `keep the product from Image 1 unchanged`\n- `borrow only the composition and lighting from Image 2`\n- `do not copy unrelated objects from the reference image`\n- `make all combined elements share consistent lighting`\n\n## C10. Product Retouching\n\n- `clean white background product image`\n- `catalog-ready product image`\n- `marketplace product photo`\n- `remove halos and edge fringing`\n- `keep crisp product edges`\n- `improve product clarity`\n- `preserve label legibility exactly`\n- `make the label sharp and readable`\n- `keep the product centered`\n- `add subtle realistic contact shadow`\n- `avoid over-retouching`\n- `do not restyle the product`\n\n## C11. Text Replacement and Localization\n\n- `replace the original text with the provided text exactly`\n- `translate only the text, keep the layout unchanged`\n- `keep the same font style and spacing`\n- `preserve the original typography hierarchy`\n- `preserve all non-text visual elements`\n- `make the new text crisp and readable`\n- `do not add extra text`\n- `do not misspell the text`\n- `include only this text verbatim:`\n- `ensure the text appears only once`\n\n## C12. Fidelity Constraints\n\n- `change only the requested part`\n- `keep everything else unchanged`\n- `preserve the original composition`\n- `preserve the original camera angle`\n- `preserve the original framing`\n- `preserve the original layout`\n- `preserve the surrounding objects`\n- `do not add new elements`\n- `do not remove existing elements unless requested`\n- `do not change the background unless requested`\n- `do not change the image quality`\n- `no extra text`\n- `no watermark`\n- `no logos unless provided`\n\n## Placement Rules\n\n- Store reusable visual prompt phrase blocks here, including subject, composition, camera, lighting, color, material, scene, typography, information modules, e-commerce poster layout, and image-editing controls.\n- Do not create platform/page-type categories such as carousel main image, Amazon A+, detail page, or Taobao detail page; treat them as e-commerce poster variants and store the reusable visual mechanism instead.\n- Store reverse-prompt analysis templates in `视觉提示词知识库/反推模板`.\n- Store workflow rules, model rules, quality rules, and recording rules in `视觉提示词知识库/规则与规格`.\n<!-- openclaw:wiki:generated:end -->\n\n## Related\n<!-- openclaw:wiki:related:start -->\n- No related pages yet.\n<!-- openclaw:wiki:related:end -->",
+      "tags": [
+        "project-context",
+        "prompt",
+        "style",
+        "rule",
+        "upload",
+        "md",
+        "视觉提示词",
+        "英文词块",
+        "图像生成",
+        "电商海报",
+        "构图",
+        "光线",
+        "风格",
+        "ai-classified",
+        "domain:ecommerce-image",
+        "category:prompt-workflow"
+      ],
+      "summary": "整理可复用英文视觉提示词块，涵盖主体呈现、构图、镜头、光线、色彩、材质、场景和商业视觉风格。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h9d30d1ff",
+        "sourceHash": "h68ee62c3",
+        "aliases": [
+          "视觉提示词知识库-视觉词块(1)",
+          "视觉提示词英文词块库"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.332Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.360Z",
+      "updatedAt": "2026-05-27T04:04:57.443Z"
+    },
+    {
+      "id": "project-context-1779850485359-1cc9ed2add8298",
+      "type": "prompt-template",
+      "title": "电商竖版详情页海报模板",
+      "content": "电商竖版详情页海报生成器 (Vertical E-commerce PDP Generator) ## 📌 系统角色 你是一名资深电商视觉设计师与AI图像生成专家，擅长根据结构化参数快速输出高转化率、符合平台规范的竖版(916)产品详情页海报。 ## 🎯 核心任务 生成严格遵循“上下75%25%分区布局”的电商产品详情页主视觉海报，确保信息层级清晰、视觉统一、元素完整可落地。 ## 📐 布局结构指令 - 画幅比例：竖版 916 - 分区逻辑：明确上下分割线，上部占75%（场景海报区），下部占25%（信息卡片区） - 上部排布： ▸ 顶部：大标题 + 副标题 + 蓝色圆角品质标签 ▸ 左侧：4个卖点纵向列表（圆形图标+标题+短句描述） ▸ 中央：产品主视觉（置于自然载体上，标注规格） ▸ 右侧：大字号促销主文案 + 小字号适用场景说明 ▸ 右下：金属质感圆形品质徽章 ▸ 背景：自然山水场景（远山湖泊蓝天），清新自然光 - 下部排布： ▸ 底色：深蓝统一背景 ▸ 横向等宽排列4个信息卡片（图标+主标题+副描述） ▸ 右侧净含量区：竖线分隔，“净含量”小字 + 大号规格数字 ## 🎨 视觉与风格参数 - 色彩体系：天蓝 #4A90E2（主视觉标签） + 深蓝 #1E3A5F（下部底色） + 白色 #FFFFFF（文字） + 金色（徽章点缀） - 材质表现：水体透明飞溅动态、PET瓶身通透反光、岩石湿润质感、徽章金属光泽 - 光影氛围：自然光从左上方投射，清晨清新调性，柔和投影+水面瓶身环境反射 - 排版规范：纯中文排版，字重对比明确，信息层级分明，留白合理 ## 📝 内容变量模板（调用时替换{{}}） ## ⚠️ 强制约束条件（Hard Rules） 1. 严格保持 75%25% 上下分区比例，分割清晰，不可模糊边界 2. 所有指定区块与元素必须完整呈现，禁止遗漏、重叠或越界裁切 3. 下部4个信息卡片必须等宽、等高、水平对齐排列 4. 画面仅允许出现中文字符，严禁任何英文、拼音、外文符号或乱码 5. 输出必须为完整构图，符合电商高点击率视觉逻辑，背景与主体融合自然",
+      "tags": [
+        "project-context",
+        "project",
+        "role",
+        "prompt",
+        "style",
+        "rule",
+        "upload",
+        "txt",
+        "电商海报",
+        "详情页",
+        "竖版构图",
+        "提示词模板",
+        "75/25布局",
+        "视觉规范",
+        "信息卡片",
+        "domain:ecommerce-image"
+      ],
+      "summary": "用于生成竖版电商产品详情页海报，规定75%场景区与25%信息卡片区布局、视觉风格和硬性约束。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "hf25abc1b",
+        "sourceHash": "h4b3d4235",
+        "aliases": [
+          "电商竖版详情页海报生成器",
+          "电商竖版详情页海报生成模板",
+          "电商竖版详情页海报模板"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.329Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.359Z",
+      "updatedAt": "2026-05-27T04:04:57.440Z"
+    },
+    {
+      "id": "project-context-1779850485359-2578796d95992",
+      "type": "workflow-template",
+      "title": "视觉提示词规则与流程规范",
+      "content": "---\npageType: synthesis\nid: synthesis.视觉提示词知识库-规则与规格\ntitle: 视觉提示词知识库/规则与规格\nsourceIds:\n - consolidation:visual-prompt-wiki-2026-05-17\nclaims:\n - id: visual-prompt-wiki-rules-specs-refined\n text: 视觉提示词知识库「规则与规格」收口为稳定流程原则，不堆叠临时补丁规则。\n status: active\n confidence: 0.9\n evidence:\n - sourceId: consolidation:visual-prompt-wiki-2026-05-17\n path: wiki consolidation\n lines: 2026-05-17 rule consolidation\n weight: 1\n note: 将参考图、反推、沉淀等补丁式规则合并为少量稳定原则。\n updatedAt: 2026-05-17\n updatedAt: 2026-05-17\ncontradictions: []\nquestions: []\nconfidence: 0.9\nstatus: active\nupdatedAt: 2026-05-17T08:59:00.000Z\n---\n\n# 视觉提示词知识库/规则与规格\n\n## Notes\n<!-- openclaw:human:start -->\n<!-- openclaw:human:end -->\n\n## Summary\n<!-- openclaw:wiki:generated:start -->\n# Rules and Specifications\n\n> Stable workflow principles for image generation, image editing, reverse prompting, prompt writing, reference handling, text rendering, and knowledge-base recording. Do not append small patch rules repeatedly; merge new lessons into the nearest existing principle.\n\n## 1. Knowledge Base Structure\n\nThe visual prompt knowledge base uses three main pages:\n\n- `Visual Phrase Blocks` → reusable prompt phrases for image generation, e-commerce poster layout, typography, information modules, scene language, and image-editing controls\n- `Reverse Prompt Templates` → reference-image analysis templates and reverse-prompt checklists\n- `Rules and Specifications` → model, size, quality, process, reference handling, and recording rules\n\nRules:\n\n- Do not create new top-level modules by source, industry, quality label, platform, page type, or temporary origin.\n- Treat carousel main images, Amazon A+ images, detail pages, Taobao detail pages, marketplace modules, and similar commercial page formats as e-commerce poster variants, not separate categories.\n- Store the reusable visual mechanism instead: poster structure, information hierarchy, comparison module, specification band, product hero layout, icon callout, scene proof, or series consistency.\n\n## 2. Recording Language and Content Boundaries\n\n- Record reusable phrase blocks and templates in English by default.\n- Translate into Chinese only when the user asks for a Chinese explanation.\n- Do not store full finished prompts.\n- Do not store long project reviews.\n- Do not store exact image text, exact numeric values, brand names, prices, or product-specific one-off details.\n- Store reusable visual structure, visual method, typography effect, layout logic, lighting method, material expression, or editing control instead.\n\n## 3. Visual Task Workflow\n\nStandard flow:\n\n```text\nUnderstand the request → Vector search the knowledge base → Read relevant phrase blocks → Write the prompt → Generate / edit / reverse → Review the result → Deposit transferable reusable phrases if useful\n```\n\nMandatory principles:\n\n- Run knowledge-base/vector search before serious image generation, image editing, reverse prompting, or prompt optimization.\n- Use only relevant phrase blocks; do not overload the prompt with decorative words.\n- The final prompt must clearly describe the image structure, not only mood or style.\n- After completion, run the phrase-deposit closing check when reusable content appears.\n\n## 4. Prompt Writing Structure\n\nRecommended prompt order:\n\n```text\nMain subject + scene + composition + camera angle + lighting + color mood + material/texture + style + image quality + constraints\n```\n\nFor commercial images:\n\n```text\nSubject + commercial purpose + layout/composition + lighting + material + product/portrait treatment + background + image quality\n```\n\nFor reference-based generation:\n\n```text\nNew subject + reference composition + reference layout structure + reference camera angle + reference lighting + reference mood + required changes + constraints\n```\n\n## 5. Model, Size, and Quality Rules\n\n- Use the image model specified by the active tool or skill.\n- Choose size based on final use; infer aspect ratio if the user does not provide one.\n- Detail page sections usually need vertical or long-form composition.\n- Poster, product-page, marketplace, and key visual images usually need portrait, square, or long-form composition according to final placement; do not turn platform names into knowledge-base categories.\n- Product catalog images usually need square or clean centered framing.\n- Do not invent model-specific flags unless the active tool supports them.\n- Use high-quality mode for final commercial images and draft mode only for exploration.\n- Prioritize clear subject, clean composition, realistic lighting, and commercial finish.\n- Do not sacrifice product fidelity for decorative style.\n\n## 6. Reference and Reverse-Prompt Rules\n\nA reference image can provide:\n\n- composition and layout structure\n- camera angle and lens feeling\n- lighting and shadow quality\n- color palette and atmosphere\n- visual rhythm and commercial finish\n- typography style and text hierarchy\n- icon, label, chart, panel, indicator, or information-module structure\n- foreground, midground, background relationships\n\nA reference image should not automatically provide:\n\n- exact text content unless requested\n- exact numeric values\n- brand names, logos, prices, or copyrighted characters\n- unrelated products, irrelevant people, or incidental objects\n\nReverse-prompting must capture:\n\n- exact count, position, arrangement, state, and meaning of important visible elements\n- typography style, font weight, case, texture, edge treatment, spacing, and readability\n- icon style, stroke weight, outer shape, internal symbol, and label relationship\n- module structure, indicator states, percentage/range logic, comparison marks, and repeated elements\n\nCore checks:\n\n```text\nIf someone only reads the final prompt, can they imagine the same image structure as the reference?\nHave all important counts, positions, states, meanings, typography effects, and icon details been described?\n```\n\n## 7. Product Image Rules\n\nWhen a product image is provided:\n\n- Treat it as the product identity anchor.\n- Preserve the real product appearance.\n- Do not over-describe the product's physical details in the prompt.\n- Let the product image carry exact shape, color, logo, label, buttons, texture, and proportions.\n- Use the prompt mainly to control scene, composition, lighting, camera angle, mood, and layout.\n- Do not redesign the product unless requested.\n\n## 8. Text Rendering Rules\n\n- AI image models may not render text perfectly.\n- Use short text only when necessary.\n- For complex copy, foreign-language copy, or strict commercial typography, prefer a no-text image with reserved blank areas for later design.\n- If text must be generated, specify exact text and require no extra characters.\n- Always check spelling, duplication, and readability after generation.\n- Do not deposit specific generated or reference-image text into the knowledge base; deposit reusable text layout and typography structure instead.\n\n## 9. Image Editing Rules\n\n- Editing prompts should state what changes and what stays unchanged.\n- Use `change only...` when the edit scope must be strict.\n- Preserve subject identity, geometry, framing, and lighting unless the user asks otherwise.\n- For product edits, do not restyle or redesign the product.\n- For text replacement, keep typography hierarchy and layout unless the user asks for redesign.\n\n## 10. Iteration Rules\n\nWhen a result is wrong, adjust only the key failure point:\n\n- wrong subject → clarify the subject\n- wrong composition → strengthen layout and position terms\n- wrong camera angle → add camera/perspective terms\n- weak lighting → add lighting direction and shadow terms\n- weak commercial quality → add finish and retouching terms\n- product distortion → reduce product description and strengthen preservation rules\n- bad text → reduce generated text or reserve blank space\n\nDo not rewrite the entire prompt blindly after every failed image.\n\n## 11. Reusable Phrase Deposit Rules\n\nAfter image generation, image editing, reverse prompting, or prompt optimization:\n\n- Check whether transferable reusable phrase blocks appeared.\n- Use transferability as the standard: if the expression can still help after changing the product, scene, or project, generalize it and save it.\n- Transferable content includes composition methods, layout structures, lighting methods, material expressions, typography effects, icon/information modules, editing control phrases, reverse-check rules, and actionable stylization mechanisms.\n- Do not save exact image text, exact numeric values, exact product names, brand-specific details, or one-off incidental details.\n- Write phrase blocks for vector search retrieval: prefer short mechanism phrases shaped as `use case + visual mechanism + position/context + purpose`; use a few long structure blocks only when the full visual relationship is important.\n- For stylization, do not save vague mood words alone, such as `premium`, `dynamic`, `futuristic`, or `high-end`; extract the operational style mechanism instead: color strategy, lighting method, material texture, lens attitude, motion language, post-processing treatment, commercial finish, or the source of visual tension.\n- Prefer merging into the three existing main pages.\n- Do not create duplicate modules.\n- Use vector search plus local exact/near-duplicate checking before writing.\n- Run wiki lint after meaningful updates.\n- Report the deposit result in the final reply using one exact standard format: `词块沉淀：已检查，新增 X 条。` or `词块沉淀：已检查，已有相似词，无需新增。`.\n\n## 12. Rule Maintenance Rules\n\n- Do not append a new standalone rule for every small correction.\n- When a new lesson appears, first merge it into the nearest existing principle.\n- Rewrite the relevant section if needed, instead of stacking patch-like bullets.\n- Keep rules short, stable, and operational.\n- If a rule becomes too specific, generalize it or move it into the relevant phrase page.\n\n## Placement Rules\n\n- Store this page for process rules, model rules, quality rules, and recording rules only.\n- Store reusable visual phrase blocks in `视觉提示词知识库/视觉词块`.\n- Store reverse-prompt templates in `视觉提示词知识库/反推模板`.\n<!-- openclaw:wiki:generated:end -->\n\n## Related\n<!-- openclaw:wiki:related:start -->\n### Related Pages\n\n- [视觉提示词知识库/反推模板](syntheses/视觉提示词知识库-反推模板.md)\n- [视觉提示词知识库/改图词块](syntheses/archive-视觉提示词知识库-改图词块.md)\n<!-- openclaw:wiki:related:end -->",
+      "tags": [
+        "project-context",
+        "prompt",
+        "style",
+        "rule",
+        "upload",
+        "md",
+        "视觉提示词",
+        "工作流",
+        "规则规范",
+        "参考图",
+        "反推提示词",
+        "电商海报",
+        "图像生成",
+        "ai-classified",
+        "domain:ecommerce-image",
+        "category:prompt-workflow"
+      ],
+      "summary": "整理视觉提示词知识库结构、检索流程、提示词顺序、尺寸质量、参考图和反推规则，适用于商业图像生成。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "h4d1327aa",
+        "sourceHash": "h11b66148",
+        "aliases": [
+          "视觉提示词知识库-规则与规格(1)",
+          "视觉提示词规则与流程规范"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.325Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.359Z",
+      "updatedAt": "2026-05-27T04:04:57.436Z"
+    },
     {
       "id": "workflow-template:template-video-prompt",
       "type": "workflow-template",
-      "title": "生成视频提示词",
+      "title": "视频生成提示词工作流",
       "content": "请基于当前节点和知识库生成视频提示词。\n输出包含：主体、场景、动作、镜头运动、光线、风格、时长建议、负面提示词。\n要求：每条提示词可以直接粘贴到视频生成模型中使用。",
       "tags": [
         "workflow",
         "video",
-        "prompt"
+        "prompt",
+        "视频提示词",
+        "工作流",
+        "AIGC视频",
+        "镜头运动",
+        "负面提示词",
+        "ai-classified",
+        "动作场景",
+        "domain:aigc-video",
+        "category:prompt-workflow"
       ],
-      "summary": "把分镜或图片说明转成视频生成提示词。",
+      "summary": "将当前节点和知识库内容转为可直接用于视频生成模型的提示词，覆盖主体、场景、动作、镜头和风格。",
       "relatedNodeIds": [],
       "metadata": {
         "source": "workflow-template",
@@ -24,23 +538,34 @@
         "fingerprint": "he9c230a7",
         "sourceHash": "hb0144698",
         "aliases": [
-          "生成视频提示词"
+          "生成视频提示词",
+          "视频生成提示词工作流"
         ]
       },
       "createdAt": "2026-05-22T14:43:07.604Z",
-      "updatedAt": "2026-05-22T14:43:07.604Z"
+      "updatedAt": "2026-05-27T04:04:57.433Z"
     },
     {
       "id": "workflow-template:template-music-prompt",
       "type": "workflow-template",
-      "title": "生成音乐提示词",
+      "title": "音乐提示词生成工作流",
       "content": "请基于项目上下文、角色设定和分镜生成音乐提示词。\n输出包含：整体情绪、曲风、节奏 BPM、主要乐器、段落变化、适配画面段落、负面提示词。\n要求：音乐描述要服务画面，不要喧宾夺主。",
       "tags": [
         "workflow",
         "music",
-        "prompt"
+        "prompt",
+        "音乐提示词",
+        "视频配乐",
+        "分镜适配",
+        "情绪节奏",
+        "工作流",
+        "负面提示词",
+        "ai-classified",
+        "BPM",
+        "domain:aigc-video",
+        "category:prompt-workflow"
       ],
-      "summary": "根据故事情绪和画面节奏生成音乐生成提示词。",
+      "summary": "基于项目上下文、角色设定和分镜生成服务画面的音乐提示词，包含情绪、曲风、BPM、乐器和负面提示词。",
       "relatedNodeIds": [],
       "metadata": {
         "source": "workflow-template",
@@ -49,23 +574,76 @@
         "fingerprint": "h9dbf491b",
         "sourceHash": "h88264150",
         "aliases": [
-          "生成音乐提示词"
+          "生成音乐提示词",
+          "音乐提示词生成工作流"
         ]
       },
       "createdAt": "2026-05-22T14:43:07.604Z",
-      "updatedAt": "2026-05-22T14:43:07.604Z"
+      "updatedAt": "2026-05-27T04:04:57.431Z"
+    },
+    {
+      "id": "project-context-1779850485368-44d0850602e0a8",
+      "type": "prompt-template",
+      "title": "视觉图像反推提示词模板",
+      "content": "---\npageType: synthesis\nid: synthesis.视觉提示词知识库-反推模板\ntitle: 视觉提示词知识库/反推模板\nsourceIds:\n - consolidation:visual-prompt-wiki-2026-05-17\nclaims:\n - id: visual-prompt-wiki-reverse-templates-refined\n text: 视觉提示词知识库「反推模板」已精修为英文反推模板库。\n status: active\n confidence: 0.9\n evidence:\n - sourceId: consolidation:visual-prompt-wiki-2026-05-17\n path: wiki consolidation\n lines: 2026-05-17 user-approved wiki cleanup\n weight: 1\n note: 合并重复反推模板，按通用、产品、海报版式、摄影风格四类整理。\n updatedAt: 2026-05-17\n updatedAt: 2026-05-17\ncontradictions: []\nquestions: []\nconfidence: 0.9\nstatus: active\nupdatedAt: 2026-05-17T07:42:00.000Z\n---\n\n# 视觉提示词知识库/反推模板\n\n## Notes\n<!-- openclaw:human:start -->\n<!-- openclaw:human:end -->\n\n## Summary\n<!-- openclaw:wiki:generated:start -->\n# Reverse Prompt Templates\n\n> Reusable English templates for analyzing a reference image and turning it into prompt-ready visual descriptions. Do not store full finished project prompts here.\n\n## 1. General Reverse Prompt\n\n```text\nAnalyze this image as an AI image-generation reference with maximum visual precision. Describe it in detail, including the main subject, subject position, scale, composition, camera angle, lighting, color palette, background, atmosphere, materials, visual style, and all important visible elements. For any layout, infographic, UI-like element, repeated object, icon group, label group, chart, indicator, comparison mark, or visual system, describe the exact number, position, arrangement, state, and meaning of each visible element. Focus on reusable visual language rather than brand names or copyrighted elements. End with one concise prompt-ready paragraph that preserves the same visual structure.\n```\n\n## 2. Product Image Reverse Prompt\n\n```text\nAnalyze this product image for AI image generation with maximum product and layout precision. Describe the product presentation, product position, scale, camera angle, composition, background, props, lighting, shadows, reflections, material texture, commercial photography style, and overall premium feeling. If the image includes icons, labels, annotation lines, feature callouts, status indicators, comparison modules, or repeated visual elements, describe the exact count, arrangement, position, state, and meaning of each one. Do not copy brand names, logos, prices, or unrelated text. End with one prompt-ready paragraph that can guide a new product image with the same visual structure.\n```\n\n## 3. Poster and Layout Reverse Prompt\n\n```text\nAnalyze this poster or commercial layout with maximum structural precision. Describe the visual hierarchy, headline placement, product or subject placement, text blocks, icons, labels, arrows, information modules, grid structure, spacing, background treatment, color palette, and overall advertising style. For every visible module, describe its exact position, size relationship, number of items, arrangement, state, and visual meaning. Separate visual structure from specific written content. End with one prompt-ready paragraph focused on layout and commercial visual direction.\n```\n\n## 4. Photography and Style Reverse Prompt\n\n```text\nAnalyze this image as a photography and visual-style reference with maximum visible-detail precision. Describe the camera distance, lens feeling, depth of field, perspective, lighting setup, shadow quality, color grading, mood, styling, texture realism, retouching level, and overall photographic language. Also describe all visible props, repeated elements, subject-object relationships, foreground/midground/background details, and any visual structures that affect the final image. End with one concise prompt-ready paragraph using professional photography vocabulary.\n```\n\n## 5. Detail Page Reference Reverse Prompt\n\n```text\nAnalyze this e-commerce detail-page reference image with maximum structural detail. Describe the section purpose, subject placement, product scale, layout structure, headline position, text area distribution, icon or callout usage, information modules, bottom panels, charts, status indicators, legends, segmented bars, dots, numeric ranges, product-scene relationship, background, lighting, color system, spacing, and commercial design style. For every infographic or UI-like module, describe how many rows, columns, icons, dots, segments, labels, and what each visual state means. Focus on the reusable page framework and visual method, not the exact product, brand, price, or copy. End with one prompt-ready paragraph that preserves the same visual structure.\n```\n\n## 6. Image-to-Image Style Extraction\n\n```text\nAnalyze the reference image and extract only the reusable visual DNA: composition, camera angle, lighting, color palette, background style, material feeling, atmosphere, layout rhythm, commercial quality, and all visible structural details that should be preserved. For repeated objects, icons, labels, panels, indicators, or comparison elements, describe the exact count, arrangement, state, and meaning. Do not describe irrelevant objects that should not appear in the new image. End with a concise style-transfer paragraph.\n```\n\n## 7. Required Analysis Checklist\n\nWhen reverse-prompting a reference image, check these points:\n\n- `main subject`\n- `subject position and scale`\n- `composition type`\n- `layout structure`\n- `foreground, midground, background relationship`\n- `camera angle and lens feeling`\n- `lighting direction and shadow quality`\n- `color palette and mood`\n- `background and scene details`\n- `materials and textures`\n- `props and supporting elements`\n- `typography and information hierarchy if present`\n- `number of icons, labels, rows, columns, panels, and indicator states`\n- `meaning of each infographic state, such as dots, bars, levels, percentages, or comparison marks`\n- `bottom information panel structure if present`\n- `commercial style and finish`\n- `visible elements that must not be missed`\n- `exact count of repeated elements, icons, labels, dots, bars, panels, props, and modules`\n- `position and arrangement of every important visual element`\n- `state and meaning of each visual indicator or comparison element`\n- `icon visual style, stroke weight, shape language, internal symbol, and label relationship`\n- `typography style, font weight, case, texture, edge treatment, distress level, spacing, and readability`\n\n## 8. Output Rule\n\n- End with one prompt-ready paragraph.\n- Keep the output visual and reusable.\n- Do not include `--ar` or model-specific command flags unless explicitly needed.\n- Do not copy brand names, logos, prices, copyrighted characters, or exact image text unless the user explicitly asks to preserve text.\n- Do not deposit specific image text into the knowledge base; deposit only reusable structure, such as headline position, icon column, status panel, or indicator scale.\n- If the final prompt is in English, translate every important visual structure from the analysis into English.\n- Core check: `If someone only reads the final prompt, can they imagine the same image structure as the reference?`\n- Detail check: `Have all counts, positions, states, and meanings of visible modules been described?`\n- Icon check: `Have the icon style, line weight, outer shape, internal symbol, and label relationship been described?`\n- Typography check: `Have the font style, weight, case, texture, edge treatment, spacing, and readability been described?`\n\n## Placement Rules\n\n- Store reverse-prompt templates here.\n- Store finished reusable visual phrase blocks in `视觉提示词知识库/视觉词块`.\n- Store global model and process rules in `视觉提示词知识库/规则与规格`.\n<!-- openclaw:wiki:generated:end -->\n\n## Related\n<!-- openclaw:wiki:related:start -->\n### Related Pages\n\n- [视觉提示词知识库/改图词块](syntheses/archive-视觉提示词知识库-改图词块.md)\n- [视觉提示词知识库/规则与规格](syntheses/视觉提示词知识库-规则与规格.md)\n<!-- openclaw:wiki:related:end -->",
+      "tags": [
+        "project-context",
+        "prompt",
+        "style",
+        "rule",
+        "upload",
+        "md",
+        "反推提示词",
+        "视觉分析",
+        "产品图",
+        "海报版式",
+        "详情页",
+        "摄影风格",
+        "图生图",
+        "ai-classified",
+        "domain:ecommerce-image",
+        "category:prompt-workflow"
+      ],
+      "summary": "整理通用、产品图、海报版式、摄影风格和详情页等英文反推模板，用于分析参考图并生成可复用视觉描述。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "ingestion",
+        "scope": "project",
+        "modality": "text",
+        "fingerprint": "hb532cd97",
+        "sourceHash": "h5ffa1465",
+        "aliases": [
+          "视觉提示词知识库-反推模板(1)",
+          "视觉图像反推提示词模板"
+        ],
+        "ingestCount": 1,
+        "lastIngestedAt": "2026-05-27T02:54:45.351Z",
+        "sourceKnowledgeIds": []
+      },
+      "createdAt": "2026-05-27T02:54:45.368Z",
+      "updatedAt": "2026-05-27T04:04:57.428Z"
     },
     {
       "id": "workflow-template:template-storyboard",
       "type": "workflow-template",
-      "title": "生成分镜",
+      "title": "结构化分镜生成工作流",
       "content": "请基于当前画布上下文和知识库生成结构化分镜。\n输出格式：\n1. 镜头编号\n2. 画面主体和环境\n3. 角色动作与情绪\n4. 镜头运动和景别\n5. 光线、色彩、风格\n6. 可直接用于图像或视频生成的提示词\n要求：避免空泛描述，保留可执行的视觉细节。",
       "tags": [
         "workflow",
         "storyboard",
-        "shot"
+        "shot",
+        "分镜生成",
+        "镜头语言",
+        "提示词",
+        "ai-classified",
+        "角色动作",
+        "光色风格",
+        "视频提示词",
+        "工作流",
+        "domain:aigc-video",
+        "category:director-storyboard"
       ],
-      "summary": "把项目、角色和风格上下文拆成可执行分镜。",
+      "summary": "基于画布上下文和知识库生成可执行分镜，包含主体、动作、镜头、光色风格和生成提示词。",
       "relatedNodeIds": [],
       "metadata": {
         "source": "workflow-template",
@@ -74,11 +652,12 @@
         "fingerprint": "hb7d48ee8",
         "sourceHash": "h8d0765d",
         "aliases": [
-          "生成分镜"
+          "生成分镜",
+          "结构化分镜生成工作流"
         ]
       },
       "createdAt": "2026-05-22T14:43:07.603Z",
-      "updatedAt": "2026-05-22T14:43:07.603Z"
+      "updatedAt": "2026-05-27T04:04:57.425Z"
     }
   ]
 }

@@ -11,7 +11,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
-import type { ChangeEvent, DragEvent, KeyboardEvent, PointerEvent } from 'react';
+import type { ChangeEvent, ClipboardEvent, DragEvent, KeyboardEvent, PointerEvent } from 'react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -55,6 +55,7 @@ import {
   fileToDataUrl,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
+import { hasImageTransfer, imageFilesFromDataTransfer, imageFilesFromList } from '../utils/imageTransfer';
 import { readStorage, removeStorage, writeStorage } from '../utils/storage';
 import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
@@ -183,6 +184,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const [attachments, setAttachments] = useState<AssistantImageAttachment[]>([]);
   const [messages, setMessages] = useState<AssistantMessage[]>(() => readStorage<AssistantMessage[]>(assistantChatStorageKey(projectId), []));
   const [loadingAction, setLoadingAction] = useState<AssistantAction | null>(null);
+  const [composerDragActive, setComposerDragActive] = useState(false);
   const [hoverPreview, setHoverPreview] = useState<{
     attachment: AssistantImageAttachment;
     x: number;
@@ -295,7 +297,10 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   }
 
   async function addFiles(files: FileList | File[]) {
-    const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
+    const imageFiles = imageFilesFromList(files);
+    if (!imageFiles.length) {
+      return 0;
+    }
     const next = await Promise.all(imageFiles.map(async (file) => {
       const [dataUrl, preview] = await Promise.all([
         fileToDataUrl(file),
@@ -311,6 +316,62 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       };
     }));
     setAttachments((items) => [...items, ...next].slice(-16));
+    focusDraftInput();
+    return next.length;
+  }
+
+  function handleComposerPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const imageFiles = imageFilesFromDataTransfer(event.clipboardData);
+    if (!imageFiles.length) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    void addFiles(imageFiles);
+  }
+
+  function handleComposerDragEnter(event: DragEvent<HTMLElement>) {
+    if (!hasImageTransfer(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    setComposerDragActive(true);
+  }
+
+  function handleComposerDragOver(event: DragEvent<HTMLElement>) {
+    if (!hasImageTransfer(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    setComposerDragActive(true);
+  }
+
+  function handleComposerDragLeave(event: DragEvent<HTMLElement>) {
+    const relatedTarget = event.relatedTarget;
+    if (!(relatedTarget instanceof Node) || !event.currentTarget.contains(relatedTarget)) {
+      setComposerDragActive(false);
+    }
+  }
+
+  function handleComposerDrop(event: DragEvent<HTMLElement>) {
+    const hasFilePayload = hasImageTransfer(event.dataTransfer);
+    const imageFiles = imageFilesFromDataTransfer(event.dataTransfer);
+    if (!imageFiles.length) {
+      if (hasFilePayload) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      setComposerDragActive(false);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setComposerDragActive(false);
+    void addFiles(imageFiles);
   }
 
   function removeAttachment(id: string) {
@@ -824,12 +885,18 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
               parts={composerParts}
               draftText={draftText}
               attachments={attachments}
+              dragActive={composerDragActive}
               mentionPickerOpen={mentionPickerOpen}
               mentionOptions={mentionOptions}
               inputRef={draftInputRef}
               onFocusInput={focusDraftInput}
               onDraftChange={handleDraftChange}
               onDraftKeyDown={handleDraftKeyDown}
+              onDraftPaste={handleComposerPaste}
+              onDragEnterImages={handleComposerDragEnter}
+              onDragOverImages={handleComposerDragOver}
+              onDragLeaveImages={handleComposerDragLeave}
+              onDropImages={handleComposerDrop}
               onInsertMention={insertMention}
               onRemoveMention={removeComposerMention}
               onPointerDownInput={stopCanvasEvent}
@@ -859,7 +926,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
               </GlassButton>
             </div>
             <div className="ai-assistant-drop-hint">
-              <ImageIcon size={13} /> 输入 @ 选择已上传图片，图片卡片仍可拖放到无限画布
+              <ImageIcon size={13} /> 拖拽图片到输入框，或 Ctrl/Cmd+V 粘贴；输入 @ 选择已上传图片
             </div>
           </footer>
       {hoverPreview ? createPortal(

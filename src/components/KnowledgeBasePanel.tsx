@@ -1,4 +1,4 @@
-import { BookOpen, Database, Download, FileText, FlaskConical, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, BrainCircuit, Database, Download, FileText, FlaskConical, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
@@ -16,11 +16,20 @@ import {
   type KnowledgeLibraryBindingStatus,
   type KnowledgeLibrarySaveResult,
 } from '../knowledge-base/knowledgeLibrarySync';
+import {
+  applyKnowledgeClassificationSuggestion,
+  classifyKnowledgeRecord,
+  classifyKnowledgeRecordBatch,
+  classifyKnowledgeRecordsBatch,
+  findDefaultClassifiedKnowledge,
+  planKnowledgeClassificationBatches,
+  type KnowledgeClassificationSuggestion,
+} from '../knowledge-base/knowledgeAutoClassifier';
 import { createKnowledgeItemFromFile, isSupportedKnowledgeFile } from '../knowledge-base/knowledgeFileImport';
 import { deleteKnowledge, listKnowledge, upsertKnowledge } from '../knowledge-base/knowledgeStore';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
 import {
-  getEmbeddingProviderIssue,
+  knowledgeVectorModelLabel,
   prepareProjectKnowledgeVectorSearch,
   readProjectKnowledgeVectorIndexStatus,
   type KnowledgeVectorIndexStatus,
@@ -74,6 +83,20 @@ type KnowledgeFilterId = 'all' | KnowledgeCategoryId;
 
 const KNOWLEDGE_DOMAIN_TAG_PREFIX = 'domain:';
 const KNOWLEDGE_CATEGORY_TAG_PREFIX = 'category:';
+const KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS = 60000;
+
+interface KnowledgeClassificationProgress {
+  current: number;
+  total: number;
+  currentTitle?: string;
+  autoApplied: number;
+  pending: number;
+  failures: number;
+  skipped: number;
+  currentBatch?: number;
+  totalBatches?: number;
+  stopped?: boolean;
+}
 
 const knowledgeDomainFilterOptions: Array<{ value: KnowledgeDomainFilterId; label: string; tag?: string }> = [
   { value: 'all', label: '全部方向' },
@@ -344,6 +367,10 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const [fileImporting, setFileImporting] = useState(false);
   const [fileImportSummary, setFileImportSummary] = useState('');
   const [fileDragActive, setFileDragActive] = useState(false);
+  const [classificationLoading, setClassificationLoading] = useState(false);
+  const [classificationSummary, setClassificationSummary] = useState('');
+  const [classificationProgress, setClassificationProgress] = useState<KnowledgeClassificationProgress>();
+  const [classificationSuggestions, setClassificationSuggestions] = useState<KnowledgeClassificationSuggestion[]>([]);
   const [libraryStatus, setLibraryStatus] = useState<KnowledgeLibraryBindingStatus>();
   const [librarySaveResult, setLibrarySaveResult] = useState<KnowledgeLibrarySaveResult>();
   const [libraryBusy, setLibraryBusy] = useState(false);
@@ -356,6 +383,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const autoSaveTimerRef = useRef<number | undefined>(undefined);
   const autoSaveReadyRef = useRef(false);
   const fileDragDepthRef = useRef(0);
+  const classificationAbortRef = useRef<AbortController | undefined>(undefined);
   const panelDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -382,6 +410,10 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     }
     window.addEventListener('knowledge-base:changed', refresh);
     return () => window.removeEventListener('knowledge-base:changed', refresh);
+  }, []);
+
+  useEffect(() => () => {
+    classificationAbortRef.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -678,7 +710,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   }
 
   function refreshVectorIndexIfAvailable() {
-    if (activeProvider && !getEmbeddingProviderIssue(activeProvider)) {
+    if (activeProvider) {
       void refreshVectorIndex();
     }
   }
@@ -791,6 +823,398 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     }
   }
 
+  function knowledgeClassifierProviderIssue() {
+    if (!activeProvider) {
+      return '请先配置文本模型后再进行 AI 分类。';
+    }
+    if (!activeProvider.baseUrl.trim()) {
+      return '文本模型缺少 Base URL，无法进行 AI 分类。';
+    }
+    if (!activeProvider.apiKey.trim()) {
+      return '文本模型缺少 API Key，无法进行 AI 分类。';
+    }
+    if (!activeProvider.model.trim()) {
+      return '文本模型缺少模型名称，无法进行 AI 分类。';
+    }
+    return undefined;
+  }
+
+  function recordForClassificationSuggestion(suggestion: KnowledgeClassificationSuggestion) {
+    return listKnowledge(projectId).find((record) => record.id === suggestion.recordId);
+  }
+
+  function applyClassificationSuggestion(suggestion: KnowledgeClassificationSuggestion) {
+    const record = recordForClassificationSuggestion(suggestion);
+    if (!record) {
+      setClassificationSuggestions((items) => items.filter((item) => item.recordId !== suggestion.recordId));
+      return;
+    }
+    applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
+    setClassificationSuggestions((items) => items.filter((item) => item.recordId !== suggestion.recordId));
+    bumpVersion();
+    refreshVectorIndexIfAvailable();
+  }
+
+  function skipClassificationSuggestion(suggestion: KnowledgeClassificationSuggestion) {
+    setClassificationSuggestions((items) => items.filter((item) => item.recordId !== suggestion.recordId));
+  }
+
+  async function runKnowledgeAutoClassification(recordsToClassify: KnowledgeRecord[], label: string) {
+    const uniqueRecords = Array.from(new Map(recordsToClassify.map((record) => [record.id, record])).values());
+    if (!uniqueRecords.length) {
+      pushToast({ tone: 'info', title: '没有需要分类的资料' });
+      return;
+    }
+    const issue = knowledgeClassifierProviderIssue();
+    if (issue || !activeProvider) {
+      const message = `${label}已入库，但 AI 分类未执行：${issue}`;
+      setClassificationSummary(message);
+      pushToast({ tone: 'info', title: 'AI 分类未执行', detail: issue });
+      return;
+    }
+
+    setClassificationLoading(true);
+    setClassificationSummary(`正在分析 ${uniqueRecords.length} 条资料...`);
+    try {
+      const result = await classifyKnowledgeRecordsBatch(uniqueRecords, activeProvider);
+      const autoApplied: KnowledgeClassificationSuggestion[] = [];
+      const pending: KnowledgeClassificationSuggestion[] = [];
+      result.suggestions.forEach((suggestion) => {
+        if (suggestion.confidence >= 0.82) {
+          const record = uniqueRecords.find((item) => item.id === suggestion.recordId) ?? recordForClassificationSuggestion(suggestion);
+          if (record) {
+            applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
+            autoApplied.push(suggestion);
+          }
+          return;
+        }
+        pending.push(suggestion);
+      });
+      if (autoApplied.length) {
+        bumpVersion();
+        refreshVectorIndexIfAvailable();
+      }
+      if (pending.length) {
+        setClassificationSuggestions((current) => [
+          ...pending,
+          ...current.filter((item) => !pending.some((next) => next.recordId === item.recordId)),
+        ]);
+      }
+      const summary = [
+        `AI 已分析 ${result.suggestions.length} 条资料`,
+        `自动应用 ${autoApplied.length} 条`,
+        pending.length ? `${pending.length} 条待确认` : '',
+        result.failures.length ? `${result.failures.length} 条失败` : '',
+      ].filter(Boolean).join('，');
+      setClassificationSummary(summary);
+      pushToast({
+        tone: result.failures.length && !result.suggestions.length ? 'error' : 'success',
+        title: 'AI 分类完成',
+        detail: summary,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'AI 分类失败。';
+      setClassificationSummary(message);
+      pushToast({ tone: 'error', title: 'AI 分类失败', detail: message });
+    } finally {
+      setClassificationLoading(false);
+    }
+  }
+
+  async function runControlledKnowledgeAutoClassification(recordsToClassify: KnowledgeRecord[], label: string) {
+    if (classificationLoading) {
+      pushToast({ tone: 'info', title: 'AI 分类正在运行', detail: '可以先停止当前任务，再重新开始。' });
+      return;
+    }
+    const uniqueRecords = Array.from(new Map(recordsToClassify.map((record) => [record.id, record])).values());
+    if (!uniqueRecords.length) {
+      pushToast({ tone: 'info', title: '没有需要分类的资料' });
+      return;
+    }
+    const issue = knowledgeClassifierProviderIssue();
+    const provider = activeProvider;
+    if (issue || !provider) {
+      const message = `${label}已入库，但 AI 分类未执行：${issue}`;
+      setClassificationSummary(message);
+      pushToast({ tone: 'info', title: 'AI 分类未执行', detail: issue });
+      return;
+    }
+
+    const recordsForRun = uniqueRecords;
+    const skippedCount = 0;
+    const controller = new AbortController();
+    const autoApplied: KnowledgeClassificationSuggestion[] = [];
+    const pending: KnowledgeClassificationSuggestion[] = [];
+    const failures: Array<{ record: KnowledgeRecord; error: string }> = [];
+    classificationAbortRef.current = controller;
+
+    setClassificationLoading(true);
+    setClassificationProgress({
+      current: 0,
+      total: recordsForRun.length,
+      autoApplied: 0,
+      pending: 0,
+      failures: 0,
+      skipped: skippedCount,
+    });
+    setClassificationSummary(`准备分析 ${recordsForRun.length} 条资料${skippedCount ? `，本次先处理前 ${recordsForRun.length} 条` : ''}...`);
+
+    try {
+      for (let index = 0; index < recordsForRun.length; index += 1) {
+        const record = recordsForRun[index];
+        if (controller.signal.aborted) {
+          break;
+        }
+        setClassificationProgress({
+          current: index + 1,
+          total: recordsForRun.length,
+          currentTitle: record.title,
+          autoApplied: autoApplied.length,
+          pending: pending.length,
+          failures: failures.length,
+          skipped: skippedCount,
+        });
+        setClassificationSummary(`正在分析 ${index + 1} / ${recordsForRun.length}：${record.title}`);
+        try {
+          const suggestion = await classifyKnowledgeRecord(record, provider, {
+            signal: controller.signal,
+            timeoutMs: KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS,
+          });
+          if (controller.signal.aborted) {
+            break;
+          }
+          if (suggestion.confidence >= 0.82) {
+            applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
+            autoApplied.push(suggestion);
+          } else {
+            pending.push(suggestion);
+          }
+        } catch (error) {
+          if (controller.signal.aborted) {
+            break;
+          }
+          failures.push({
+            record,
+            error: error instanceof Error ? error.message : 'AI 分类失败。',
+          });
+        }
+        setClassificationProgress({
+          current: index + 1,
+          total: recordsForRun.length,
+          currentTitle: record.title,
+          autoApplied: autoApplied.length,
+          pending: pending.length,
+          failures: failures.length,
+          skipped: skippedCount,
+        });
+      }
+
+      if (autoApplied.length) {
+        bumpVersion();
+        refreshVectorIndexIfAvailable();
+      }
+      if (pending.length) {
+        setClassificationSuggestions((current) => [
+          ...pending,
+          ...current.filter((item) => !pending.some((next) => next.recordId === item.recordId)),
+        ]);
+      }
+
+      const stopped = controller.signal.aborted;
+      const processedCount = autoApplied.length + pending.length + failures.length;
+      const summary = [
+        stopped ? `AI 分类已停止，已处理 ${processedCount} 条资料` : `AI 已处理 ${processedCount} 条资料`,
+        `自动应用 ${autoApplied.length} 条`,
+        pending.length ? `${pending.length} 条待确认` : '',
+        failures.length ? `${failures.length} 条失败` : '',
+        skippedCount ? `${skippedCount} 条未处理` : '',
+      ].filter(Boolean).join('，');
+      setClassificationProgress({
+        current: Math.min(recordsForRun.length, processedCount || recordsForRun.length),
+        total: recordsForRun.length,
+        autoApplied: autoApplied.length,
+        pending: pending.length,
+        failures: failures.length,
+        skipped: skippedCount,
+        stopped,
+      });
+      setClassificationSummary(summary);
+      pushToast({
+        tone: failures.length && !autoApplied.length && !pending.length ? 'error' : 'success',
+        title: stopped ? 'AI 分类已停止' : 'AI 分类完成',
+        detail: summary,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'AI 分类失败。';
+      setClassificationSummary(message);
+      pushToast({ tone: 'error', title: 'AI 分类失败', detail: message });
+    } finally {
+      if (classificationAbortRef.current === controller) {
+        classificationAbortRef.current = undefined;
+      }
+      setClassificationLoading(false);
+    }
+  }
+
+  async function runKnowledgeAutoClassificationAll(recordsToClassify: KnowledgeRecord[], label: string) {
+    if (classificationLoading) {
+      pushToast({ tone: 'info', title: 'AI 分类正在运行', detail: '可以先停止当前任务，再重新开始。' });
+      return;
+    }
+    const uniqueRecords = Array.from(new Map(recordsToClassify.map((record) => [record.id, record])).values());
+    if (!uniqueRecords.length) {
+      pushToast({ tone: 'info', title: '没有需要分类的资料' });
+      return;
+    }
+    const issue = knowledgeClassifierProviderIssue();
+    const provider = activeProvider;
+    if (issue || !provider) {
+      const message = `${label}已入库，但 AI 分类未执行：${issue}`;
+      setClassificationSummary(message);
+      pushToast({ tone: 'info', title: 'AI 分类未执行', detail: issue });
+      return;
+    }
+
+    const batches = planKnowledgeClassificationBatches(uniqueRecords);
+    const controller = new AbortController();
+    const autoApplied: KnowledgeClassificationSuggestion[] = [];
+    const pending: KnowledgeClassificationSuggestion[] = [];
+    const failures: Array<{ recordId: string; title: string; error: string }> = [];
+    let processedRecords = 0;
+    let completedBatches = 0;
+    classificationAbortRef.current = controller;
+
+    setClassificationLoading(true);
+    setClassificationProgress({
+      current: 0,
+      total: uniqueRecords.length,
+      autoApplied: 0,
+      pending: 0,
+      failures: 0,
+      skipped: 0,
+      currentBatch: 0,
+      totalBatches: batches.length,
+    });
+    setClassificationSummary(`准备分析 ${uniqueRecords.length} 条资料，共 ${batches.length} 批...`);
+
+    try {
+      for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+        const batch = batches[batchIndex];
+        if (controller.signal.aborted) {
+          break;
+        }
+
+        const batchLabel = `第 ${batchIndex + 1} / ${batches.length} 批，${batch.records.length} 条资料`;
+        setClassificationProgress({
+          current: processedRecords,
+          total: uniqueRecords.length,
+          currentTitle: batchLabel,
+          autoApplied: autoApplied.length,
+          pending: pending.length,
+          failures: failures.length,
+          skipped: 0,
+          currentBatch: batchIndex + 1,
+          totalBatches: batches.length,
+        });
+        setClassificationSummary(`正在分析 ${batchLabel}`);
+
+        const result = await classifyKnowledgeRecordBatch(batch.records, provider, {
+          signal: controller.signal,
+          timeoutMs: KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS,
+        });
+        if (controller.signal.aborted) {
+          break;
+        }
+
+        result.suggestions.forEach((suggestion) => {
+          const record = batch.records.find((item) => item.id === suggestion.recordId) ?? recordForClassificationSuggestion(suggestion);
+          if (suggestion.confidence >= 0.82 && record) {
+            applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
+            autoApplied.push(suggestion);
+            return;
+          }
+          pending.push(suggestion);
+        });
+        failures.push(...result.failures);
+        processedRecords += batch.records.length;
+        completedBatches = batchIndex + 1;
+
+        setClassificationProgress({
+          current: processedRecords,
+          total: uniqueRecords.length,
+          currentTitle: batchLabel,
+          autoApplied: autoApplied.length,
+          pending: pending.length,
+          failures: failures.length,
+          skipped: 0,
+          currentBatch: batchIndex + 1,
+          totalBatches: batches.length,
+        });
+      }
+
+      if (autoApplied.length) {
+        bumpVersion();
+        refreshVectorIndexIfAvailable();
+      }
+      if (pending.length) {
+        setClassificationSuggestions((current) => [
+          ...pending,
+          ...current.filter((item) => !pending.some((next) => next.recordId === item.recordId)),
+        ]);
+      }
+
+      const stopped = controller.signal.aborted;
+      const summary = [
+        stopped ? `AI 分类已停止，已处理 ${processedRecords} / ${uniqueRecords.length} 条资料` : `AI 已处理 ${processedRecords} 条资料`,
+        `自动应用 ${autoApplied.length} 条`,
+        pending.length ? `${pending.length} 条待确认` : '',
+        failures.length ? `${failures.length} 条失败` : '',
+        batches.length > 1 ? `共 ${batches.length} 批` : '',
+      ].filter(Boolean).join('，');
+      setClassificationProgress({
+        current: processedRecords,
+        total: uniqueRecords.length,
+        autoApplied: autoApplied.length,
+        pending: pending.length,
+        failures: failures.length,
+        skipped: 0,
+        currentBatch: completedBatches,
+        totalBatches: batches.length,
+        stopped,
+      });
+      setClassificationSummary(summary);
+      pushToast({
+        tone: failures.length && !autoApplied.length && !pending.length ? 'error' : 'success',
+        title: stopped ? 'AI 分类已停止' : 'AI 分类完成',
+        detail: summary,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'AI 分类失败。';
+      setClassificationSummary(message);
+      pushToast({ tone: 'error', title: 'AI 分类失败', detail: message });
+    } finally {
+      if (classificationAbortRef.current === controller) {
+        classificationAbortRef.current = undefined;
+      }
+      setClassificationLoading(false);
+    }
+  }
+
+  function stopKnowledgeAutoClassification() {
+    classificationAbortRef.current?.abort();
+    setClassificationSummary('正在停止 AI 分类...');
+    setClassificationProgress((progress) => progress ? { ...progress, stopped: true } : progress);
+  }
+
+  function classifyDefaultKnowledgeRecords() {
+    const candidates = findDefaultClassifiedKnowledge(records);
+    void runKnowledgeAutoClassificationAll(candidates, '默认分类资料');
+  }
+
+  function classifyVisibleKnowledgeRecords() {
+    void runKnowledgeAutoClassificationAll(visibleRecords.length ? visibleRecords : records, '当前资料');
+  }
+
   async function importKnowledgeFileList(files: File[]) {
     if (!files.length) {
       return;
@@ -846,21 +1270,13 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
             pushToast({ tone: 'error', title: '源文件保存失败', detail: saveResult.message });
           }
         });
-        const embeddingIssue = getEmbeddingProviderIssue(activeProvider);
-        if (activeProvider && !embeddingIssue) {
+        setClassificationProgress(undefined);
+        setClassificationSummary(`已入库 ${result.applied.length} 条资料，AI 分类未自动启动。需要时点击“AI 自动分类”或“整理默认分类资料”。`);
+        if (activeProvider) {
           const status = await refreshVectorIndex();
           vectorDetail = status?.enabled
             ? `向量索引已更新：${status.indexedRecords} 条知识 / ${status.indexedChunks} 个分块。`
             : `向量索引未建立：${status?.error ?? '当前使用关键词检索。'}`;
-        } else if (embeddingIssue) {
-          setVectorStatus({
-            enabled: false,
-            indexedRecords: 0,
-            indexedChunks: 0,
-            reindexedRecords: 0,
-            error: embeddingIssue,
-          });
-          vectorDetail = `向量索引未建立：${embeddingIssue}`;
         }
       }
 
@@ -1257,7 +1673,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
             {vectorLoading
               ? '正在重建索引...'
               : vectorStatus?.enabled
-                ? `${vectorStatus.indexedRecords} 条知识 / ${vectorStatus.indexedChunks} 个分块${vectorStatus.model ? ` / ${vectorStatus.model}` : ''}`
+                ? `${vectorStatus.indexedRecords} 条知识 / ${vectorStatus.indexedChunks} 个分块${vectorStatus.model ? ` / ${knowledgeVectorModelLabel(vectorStatus.model)}` : ''}`
                 : vectorStatus?.error ?? '尚未建立索引，Agent 会回退关键词检索。'}
           </span>
         </div>
@@ -1362,6 +1778,72 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
                   从选中节点投喂
                 </GlassButton>
               </div>
+
+              <div className="knowledge-feed-actions">
+                <GlassButton className="compact-button" onClick={classifyVisibleKnowledgeRecords} disabled={classificationLoading || !records.length}>
+                  <BrainCircuit size={14} /> {classificationLoading ? 'AI 分类中' : 'AI 自动分类'}
+                </GlassButton>
+                <GlassButton className="compact-button" onClick={classifyDefaultKnowledgeRecords} disabled={classificationLoading || !records.length}>
+                  整理默认分类资料
+                </GlassButton>
+                {classificationLoading ? (
+                  <GlassButton className="compact-button" onClick={stopKnowledgeAutoClassification}>
+                    停止分类
+                  </GlassButton>
+                ) : null}
+              </div>
+
+              {classificationSummary || classificationSuggestions.length ? (
+                <div className="knowledge-classification-panel">
+                  <div className="knowledge-classification-header">
+                    <div>
+                      <strong>AI 分类整理</strong>
+                      <span>{classificationSummary || `${classificationSuggestions.length} 条建议待确认`}</span>
+                    </div>
+                    {classificationLoading ? <RefreshCw className="is-spinning" size={14} /> : null}
+                  </div>
+                  {classificationProgress ? (
+                    <div className="knowledge-classification-progress">
+                      <div>
+                        <span>
+                          {classificationProgress.stopped ? '已停止' : classificationLoading ? '分析中' : '已完成'}
+                          {' '}
+                          {classificationProgress.current} / {classificationProgress.total}
+                        </span>
+                        <small>
+                          自动应用 {classificationProgress.autoApplied} 条
+                          {classificationProgress.pending ? ` / 待确认 ${classificationProgress.pending} 条` : ''}
+                          {classificationProgress.failures ? ` / 失败 ${classificationProgress.failures} 条` : ''}
+                          {classificationProgress.totalBatches && classificationProgress.totalBatches > 1 ? ` / 批次 ${classificationProgress.currentBatch ?? 0}/${classificationProgress.totalBatches}` : ''}
+                        </small>
+                      </div>
+                      <div className={`knowledge-classification-progressbar ${classificationLoading ? 'is-active' : ''}`} aria-hidden="true">
+                        <i style={{ width: `${Math.max(0, Math.min(100, (classificationProgress.current / Math.max(1, classificationProgress.total)) * 100))}%` }} />
+                      </div>
+                      {classificationProgress.currentTitle ? <p>{classificationProgress.currentTitle}</p> : null}
+                    </div>
+                  ) : null}
+                  {classificationSuggestions.length ? (
+                    <div className="knowledge-classification-list">
+                      {classificationSuggestions.map((suggestion) => (
+                        <article className="knowledge-classification-item" key={suggestion.recordId}>
+                          <div>
+                            <strong>{suggestion.title}</strong>
+                            <small>
+                              {domainOption(suggestion.domain).label} / {categoryOption(suggestion.category).label} / {typeLabel(suggestion.type)} / {(suggestion.confidence * 100).toFixed(0)}%
+                            </small>
+                            <p>{suggestion.reason}</p>
+                          </div>
+                          <div>
+                            <button type="button" onClick={() => applyClassificationSuggestion(suggestion)}>应用建议</button>
+                            <button type="button" onClick={() => skipClassificationSuggestion(suggestion)}>跳过</button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
               {ingestionCandidates.length ? (
                 <div className="knowledge-ingestion-queue">

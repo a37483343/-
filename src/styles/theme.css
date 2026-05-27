@@ -462,6 +462,31 @@
   box-shadow: 0 0 0 3px rgba(107, 220, 139, 0.12);
 }
 
+.ai-assistant-composer-box.is-image-dragging {
+  border-color: rgba(203, 255, 36, 0.78);
+  background:
+    linear-gradient(180deg, rgba(203, 255, 36, 0.12), rgba(91, 217, 133, 0.08)),
+    rgba(3, 10, 7, 0.68);
+  box-shadow:
+    0 0 0 3px rgba(203, 255, 36, 0.14),
+    inset 0 0 0 1px rgba(203, 255, 36, 0.18);
+}
+
+.ai-assistant-composer-box.is-image-dragging::after {
+  content: "松开添加图片";
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  padding: 5px 8px;
+  border: 1px solid rgba(203, 255, 36, 0.46);
+  border-radius: 999px;
+  color: #dfff8b;
+  background: rgba(10, 18, 12, 0.9);
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
 .ai-assistant-composer-box .ai-assistant-composer-input {
   flex: 1 1 170px;
   min-width: 120px;
@@ -7594,7 +7619,8 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
 
 .knowledge-panel-tools {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 118px 132px;
+  grid-template-columns: minmax(180px, 1.15fr) minmax(180px, 1fr) 128px 144px;
+  align-items: center;
 }
 
 .knowledge-panel-tools label,
@@ -7621,6 +7647,26 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
   padding: 0 10px;
 }
 
+.knowledge-panel-tools select {
+  height: 38px;
+  border-radius: 11px;
+  padding: 0 32px 0 12px;
+  font-size: 12px;
+  font-weight: 800;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)),
+    rgba(5, 10, 8, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.knowledge-panel-tools select:focus {
+  outline: none;
+  border-color: rgba(164, 247, 202, 0.46);
+  box-shadow:
+    0 0 0 3px rgba(164, 247, 202, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
 .knowledge-panel textarea {
   min-height: 92px;
   max-height: 160px;
@@ -7629,16 +7675,56 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
 }
 
 .knowledge-panel-tools label {
+  position: relative;
+  height: 38px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 8px;
-  padding: 0 8px;
-  background: rgba(5, 10, 8, 0.48);
+  border-radius: 11px;
+  padding: 0 12px;
+  color: rgba(208, 231, 220, 0.58);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02)),
+    rgba(5, 10, 8, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
+}
+
+.knowledge-panel-tools label:focus-within {
+  border-color: rgba(164, 247, 202, 0.48);
+  color: rgba(185, 255, 218, 0.9);
+  background:
+    linear-gradient(180deg, rgba(164, 247, 202, 0.1), rgba(164, 247, 202, 0.025)),
+    rgba(5, 10, 8, 0.62);
+  box-shadow:
+    0 0 0 3px rgba(164, 247, 202, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.knowledge-panel-tools label svg {
+  flex: 0 0 auto;
 }
 
 .knowledge-panel-tools label input {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 100%;
   border: 0;
   padding: 0;
+  color: rgba(245, 255, 250, 0.92);
   background: transparent;
+  box-shadow: none;
+  outline: 0;
+  caret-color: rgba(185, 255, 218, 0.95);
+}
+
+.knowledge-panel-tools label input:focus,
+.knowledge-panel-tools label input:focus-visible {
+  border-color: transparent;
+  outline: 0;
+  box-shadow: none;
 }
 
 .knowledge-sync-actions,
@@ -7987,6 +8073,193 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.knowledge-classification-panel {
+  display: grid;
+  gap: 9px;
+  border: 1px solid rgba(164, 247, 202, 0.16);
+  border-radius: 10px;
+  padding: 10px;
+  background:
+    linear-gradient(180deg, rgba(164, 247, 202, 0.07), rgba(164, 247, 202, 0.018)),
+    rgba(5, 10, 8, 0.28);
+}
+
+.knowledge-classification-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.knowledge-classification-header > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.knowledge-classification-header strong,
+.knowledge-classification-item strong {
+  color: rgba(245, 255, 250, 0.94);
+  font-size: 12px;
+}
+
+.knowledge-classification-header span,
+.knowledge-classification-item small,
+.knowledge-classification-item p {
+  margin: 0;
+  color: rgba(218, 236, 226, 0.62);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-classification-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.knowledge-classification-progress > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.knowledge-classification-progress span {
+  color: rgba(245, 255, 250, 0.9);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.knowledge-classification-progress small,
+.knowledge-classification-progress p {
+  margin: 0;
+  color: rgba(218, 236, 226, 0.6);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-classification-progressbar {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.knowledge-classification-progressbar i {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(164, 247, 202, 0.95), rgba(215, 255, 95, 0.92));
+  transition: width 0.18s ease;
+}
+
+.knowledge-classification-progressbar.is-active {
+  background:
+    linear-gradient(90deg, rgba(164, 247, 202, 0.08), rgba(215, 255, 95, 0.2), rgba(164, 247, 202, 0.08)),
+    rgba(255, 255, 255, 0.08);
+  background-size: 220% 100%;
+  animation: knowledge-classification-track 1.2s linear infinite;
+}
+
+.knowledge-classification-progressbar.is-active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 36%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(231, 255, 186, 0.92), rgba(164, 247, 202, 0.72), transparent);
+  box-shadow: 0 0 12px rgba(215, 255, 95, 0.4);
+  animation: knowledge-classification-sweep 1s ease-in-out infinite;
+}
+
+.knowledge-classification-progressbar.is-active i {
+  background:
+    linear-gradient(90deg, rgba(164, 247, 202, 0.96), rgba(215, 255, 95, 0.94), rgba(164, 247, 202, 0.96));
+  background-size: 180% 100%;
+  animation: knowledge-classification-fill 1.4s linear infinite;
+}
+
+@keyframes knowledge-classification-track {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: -220% 50%;
+  }
+}
+
+@keyframes knowledge-classification-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+@keyframes knowledge-classification-fill {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 180% 50%;
+  }
+}
+
+.knowledge-classification-list {
+  display: grid;
+  gap: 8px;
+}
+
+.knowledge-classification-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  border: 1px solid rgba(210, 255, 230, 0.1);
+  border-radius: 9px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.knowledge-classification-item > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.knowledge-classification-item > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.knowledge-classification-item button {
+  min-height: 28px;
+  border: 1px solid rgba(210, 255, 230, 0.12);
+  border-radius: 8px;
+  padding: 0 8px;
+  color: rgba(238, 255, 247, 0.86);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.knowledge-classification-item button:hover {
+  border-color: rgba(164, 247, 202, 0.38);
+  background: rgba(164, 247, 202, 0.1);
 }
 
 .knowledge-ingestion-queue {
@@ -8647,6 +8920,27 @@ html[data-canvas-theme="light"] .knowledge-panel textarea {
   border-color: rgba(30, 90, 56, 0.18);
   background: rgba(255, 255, 255, 0.82);
   color: #17231c;
+}
+
+html[data-canvas-theme="light"] .knowledge-panel-tools label,
+html[data-canvas-theme="light"] .knowledge-panel-tools select {
+  border-color: rgba(30, 90, 56, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(246, 250, 247, 0.78)),
+    rgba(255, 255, 255, 0.72);
+  color: rgba(23, 35, 28, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+html[data-canvas-theme="light"] .knowledge-panel-tools label:focus-within,
+html[data-canvas-theme="light"] .knowledge-panel-tools select:focus {
+  border-color: rgba(31, 148, 89, 0.34);
+  background:
+    linear-gradient(180deg, rgba(228, 251, 236, 0.92), rgba(255, 255, 255, 0.78)),
+    rgba(255, 255, 255, 0.76);
+  box-shadow:
+    0 0 0 3px rgba(31, 148, 89, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .workflow-canvas.theme-light input::placeholder,
@@ -9443,6 +9737,26 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-ti
 html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-title-badge .canvas-node-status-dot {
   display: none !important;
 }
+
+/* Knowledge toolbar fields use the wrapper as the visible control. */
+.workflow-canvas .knowledge-panel .knowledge-panel-tools label > input,
+.workflow-canvas .knowledge-panel .knowledge-panel-tools label > input:hover,
+.workflow-canvas .knowledge-panel .knowledge-panel-tools label > input:focus,
+.workflow-canvas .knowledge-panel .knowledge-panel-tools label > input:focus-visible,
+html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-panel-tools label > input,
+html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-panel-tools label > input:hover,
+html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-panel-tools label > input:focus,
+html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-panel-tools label > input:focus-visible {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  outline-color: transparent !important;
+  outline-offset: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 /* Final image-node hover cleanup: later node rules must not reintroduce dark hit boxes. */
 .workflow-canvas .canvas-node.free-node.free-node--image,
 .workflow-canvas .canvas-node.free-node.free-node--image:hover,
@@ -9813,6 +10127,16 @@ html[data-canvas-theme="light"] .knowledge-panel input::placeholder,
 html[data-canvas-theme="light"] .knowledge-panel textarea::placeholder {
   color: var(--day-text-soft) !important;
   opacity: 1;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-composer-box.is-image-dragging {
+  border-color: rgba(20, 125, 70, 0.62) !important;
+  background:
+    linear-gradient(180deg, rgba(203, 255, 36, 0.2), rgba(255, 255, 255, 0.9)),
+    rgba(255, 255, 255, 0.94) !important;
+  box-shadow:
+    0 0 0 3px rgba(20, 125, 70, 0.12),
+    inset 0 0 0 1px rgba(20, 125, 70, 0.18) !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-node-title,

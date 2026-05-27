@@ -31,6 +31,7 @@ import {
 import {
   type CSSProperties,
   type ChangeEvent,
+  type ClipboardEvent,
   type DragEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -58,6 +59,7 @@ import {
   withImageDimensions,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
+import { hasImageTransfer, imageFilesFromDataTransfer } from '../utils/imageTransfer';
 import { readStorage, writeStorage } from '../utils/storage';
 import { ToastViewport } from './ToastViewport';
 
@@ -1379,6 +1381,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [showTextKey, setShowTextKey] = useState(false);
   const [activeQuickActionId, setActiveQuickActionId] = useState('');
   const [assistantInput, setAssistantInput] = useState('');
+  const [assistantComposerDragActive, setAssistantComposerDragActive] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([
     { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。' },
   ]);
@@ -1703,6 +1706,60 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     event.preventDefault();
     setIsImageDragActive(false);
     void addReferenceImages(Array.from(event.dataTransfer.files ?? []));
+  }
+
+  function handleAssistantComposerPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const imageFiles = imageFilesFromDataTransfer(event.clipboardData);
+    if (!imageFiles.length) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    void addReferenceImages(imageFiles);
+  }
+
+  function handleAssistantComposerDragEnter(event: DragEvent<HTMLElement>) {
+    if (!hasImageTransfer(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    setAssistantComposerDragActive(true);
+  }
+
+  function handleAssistantComposerDragOver(event: DragEvent<HTMLElement>) {
+    if (!hasImageTransfer(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    setAssistantComposerDragActive(true);
+  }
+
+  function handleAssistantComposerDragLeave(event: DragEvent<HTMLElement>) {
+    const relatedTarget = event.relatedTarget;
+    if (!(relatedTarget instanceof Node) || !event.currentTarget.contains(relatedTarget)) {
+      setAssistantComposerDragActive(false);
+    }
+  }
+
+  function handleAssistantComposerDrop(event: DragEvent<HTMLElement>) {
+    const hasFilePayload = hasImageTransfer(event.dataTransfer);
+    const imageFiles = imageFilesFromDataTransfer(event.dataTransfer);
+    if (!imageFiles.length) {
+      if (hasFilePayload) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      setAssistantComposerDragActive(false);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setAssistantComposerDragActive(false);
+    void addReferenceImages(imageFiles);
   }
 
   function updatePromptMentionState(target: HTMLTextAreaElement) {
@@ -3323,8 +3380,19 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               ))}
             </select>
           ) : null}
-          <div className="studio-assistant-composer">
-            <textarea value={assistantInput} placeholder="输入消息或粘贴参考图" onChange={(event) => setAssistantInput(event.target.value)} />
+          <div
+            className={`studio-assistant-composer ${assistantComposerDragActive ? 'is-image-dragging' : ''}`.trim()}
+            onDragEnter={handleAssistantComposerDragEnter}
+            onDragOver={handleAssistantComposerDragOver}
+            onDragLeave={handleAssistantComposerDragLeave}
+            onDrop={handleAssistantComposerDrop}
+          >
+            <textarea
+              value={assistantInput}
+              placeholder="输入消息，拖拽或粘贴参考图"
+              onPaste={handleAssistantComposerPaste}
+              onChange={(event) => setAssistantInput(event.target.value)}
+            />
             <button
               type="button"
               disabled={agentLoading || Boolean(activeTextProviderIssue)}
