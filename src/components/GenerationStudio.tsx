@@ -45,13 +45,14 @@ import { composeImagePromptWithKnowledge, type ComposeImagePromptResult } from '
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
-import { callLLM, type GenerateImageInput, type ImageGenerationSize, type ProviderConfig } from '../services/llm';
+import { callLLM, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
 import type { ImageProviderConfig } from '../types';
 import {
   createAssetId,
+  createImageThumbnailFromBlob,
   ensureImageAssetPreview,
   fileToDataUrl,
   getImageAsset,
@@ -61,6 +62,18 @@ import {
 } from '../utils/assetRepository';
 import { hasImageTransfer, imageFilesFromDataTransfer } from '../utils/imageTransfer';
 import { readStorage, writeStorage } from '../utils/storage';
+import {
+  readStudioAgentDraft,
+  readStudioAgentRuns,
+  STUDIO_AGENT_RUN_LIMIT,
+  writeStudioAgentDraft,
+  writeStudioAgentRuns,
+  type AgentOutputMode,
+  type AgentReferenceSource,
+  type AgentTaskType,
+  type StudioAgentRun,
+} from '../utils/studioAgentStorage';
+import { AgentResultStage } from './studio/AgentResultStage';
 import { ToastViewport } from './ToastViewport';
 
 export type StudioMode = 'image' | 'video' | 'agent';
@@ -193,9 +206,6 @@ const videoModelOptions = [
   { value: 'pika-2.2', label: 'Pika 2.2' },
 ];
 const durationOptions = ['5s', '8s', '12s', '20s'];
-type AgentTaskType = 'ecommerce-image' | 'aigc-video';
-type AgentReferenceSource = 'none' | 'task' | 'canvas' | 'knowledge';
-type AgentOutputMode = 'plan' | 'prompts' | 'storyboard' | 'checklist';
 
 const agentTaskTypeOptions: Array<{ value: AgentTaskType; label: string; description: string }> = [
   { value: 'ecommerce-image', label: '电商图方案', description: '卖点、画面、Prompt、检查标准' },
@@ -236,6 +246,8 @@ interface StudioUndoSnapshot {
   agentTaskType: AgentTaskType;
   agentReferenceSource: AgentReferenceSource;
   agentOutputMode: AgentOutputMode;
+  agentRuns: StudioAgentRun[];
+  selectedAgentRunId?: string;
   assistantInput: string;
   assistantMessages: AssistantMessage[];
   activeQuickActionId: string;
@@ -245,6 +257,7 @@ const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|
 const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
 const STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX = 'dark-ai-studio-reference-images-v1';
 const STUDIO_UNDO_LIMIT = 40;
+const STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE = 1280;
 const IMAGE_LOADING_MESSAGES = [
   '正在等待模型返回...',
   '正在处理高清输出...',
@@ -294,6 +307,14 @@ function compactFileLabel(name: string) {
 
 function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+const DEFAULT_AGENT_TASK = '你是一个专业的绘图助手，请基于当前任务给出可执行方案。';
+
+function defaultAssistantMessages(): AssistantMessage[] {
+  return [
+    { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。' },
+  ];
 }
 
 function studioImageResultsStorageKey(projectId?: string | null) {
@@ -837,6 +858,19 @@ async function readReferenceImages(files: File[]): Promise<NonNullable<GenerateI
   );
 }
 
+async function readAssistantReferenceImages(files: File[]): Promise<LLMImageAttachment[]> {
+  return Promise.all(
+    files.slice(0, 8).map(async (file) => {
+      const preview = await createImageThumbnailFromBlob(file, STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE).catch(() => undefined);
+      return {
+        name: file.name,
+        mimeType: preview?.mimeType || file.type || 'image/png',
+        dataUrl: preview?.dataUrl || await fileToDataUrl(file),
+      };
+    }),
+  );
+}
+
 async function saveReferenceImageAsset(file: File) {
   const dataUrl = await fileToDataUrl(file);
   const createdAt = new Date().toISOString();
@@ -1343,6 +1377,13 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     () => studioReferenceImagesStorageKey(currentProjectId),
     [currentProjectId],
   );
+  const initialAgentStateRef = useRef<{ draft?: ReturnType<typeof readStudioAgentDraft>; runs: StudioAgentRun[] } | undefined>(undefined);
+  if (!initialAgentStateRef.current) {
+    initialAgentStateRef.current = {
+      draft: readStudioAgentDraft(currentProjectId),
+      runs: readStudioAgentRuns(currentProjectId),
+    };
+  }
 
   const [imagePrompt, setImagePrompt] = useState('保湿不油腻，4K 高清，产品质感真实');
   const [imageRatio, setImageRatio] = useState<StudioAspectRatio>('2:3');
@@ -1353,6 +1394,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [referenceImagePreviews, setReferenceImagePreviews] = useState<ReferenceImagePreview[]>([]);
   const [imageResults, setImageResults] = useState<ImageResult[]>([]);
   const [selectedImageResult, setSelectedImageResult] = useState<ImageResult | undefined>();
+  const [selectedReferencePreviewKey, setSelectedReferencePreviewKey] = useState<string | undefined>();
   const [imageLoading, setImageLoading] = useState(false);
   const [imageLoadingTick, setImageLoadingTick] = useState(0);
   const [pendingImageResults, setPendingImageResults] = useState<PendingImageResult[]>([]);
@@ -1377,6 +1419,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [agentTaskType, setAgentTaskType] = useState<AgentTaskType>('ecommerce-image');
   const [agentReferenceSource, setAgentReferenceSource] = useState<AgentReferenceSource>('task');
   const [agentOutputMode, setAgentOutputMode] = useState<AgentOutputMode>('plan');
+  const [agentRuns, setAgentRuns] = useState<StudioAgentRun[]>(initialAgentStateRef.current.runs);
+  const [selectedAgentRunId, setSelectedAgentRunId] = useState<string | undefined>(initialAgentStateRef.current.runs[0]?.id);
   const [agentLoading, setAgentLoading] = useState(false);
   const [showTextKey, setShowTextKey] = useState(false);
   const [activeQuickActionId, setActiveQuickActionId] = useState('');
@@ -1386,6 +1430,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。' },
   ]);
   const undoStackRef = useRef<StudioUndoSnapshot[]>([]);
+  const hydratingAgentStateRef = useRef(true);
   const restoringUndoRef = useRef(false);
 
   function createStudioUndoSnapshot(): StudioUndoSnapshot {
@@ -1409,6 +1454,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       agentTaskType,
       agentReferenceSource,
       agentOutputMode,
+      agentRuns: agentRuns.map((run) => ({ ...run })),
+      selectedAgentRunId,
       assistantInput,
       assistantMessages: assistantMessages.map((message) => ({ ...message })),
       activeQuickActionId,
@@ -1451,6 +1498,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     setAgentTaskType(snapshot.agentTaskType);
     setAgentReferenceSource(snapshot.agentReferenceSource);
     setAgentOutputMode(snapshot.agentOutputMode);
+    setAgentRuns(snapshot.agentRuns.map((run) => ({ ...run })));
+    writeStudioAgentRuns(currentProjectId, snapshot.agentRuns);
+    setSelectedAgentRunId(snapshot.selectedAgentRunId);
     setAssistantInput(snapshot.assistantInput);
     setAssistantMessages(snapshot.assistantMessages.map((message) => ({ ...message })));
     setActiveQuickActionId(snapshot.activeQuickActionId);
@@ -1479,6 +1529,17 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     });
   }
 
+  function commitAgentRuns(nextRuns: StudioAgentRun[] | ((current: StudioAgentRun[]) => StudioAgentRun[])) {
+    setAgentRuns((current) => {
+      const resolvedRuns = typeof nextRuns === 'function'
+        ? nextRuns(current)
+        : nextRuns;
+      const visibleRuns = resolvedRuns.slice(0, STUDIO_AGENT_RUN_LIMIT);
+      writeStudioAgentRuns(currentProjectId, visibleRuns);
+      return visibleRuns;
+    });
+  }
+
   const activeMode = studioModes.find((item) => item.key === mode) ?? studioModes[0];
   const promptMentionMatches = useMemo(() => {
     const query = promptMentionQuery.trim().toLocaleLowerCase();
@@ -1492,6 +1553,10 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       .map((key) => referenceImagePreviews.find((image) => image.key === key))
       .filter((image): image is ReferenceImagePreview => Boolean(image)),
     [mentionedReferenceKeys, referenceImagePreviews],
+  );
+  const selectedReferencePreview = useMemo(
+    () => referenceImagePreviews.find((image) => image.key === selectedReferencePreviewKey),
+    [referenceImagePreviews, selectedReferencePreviewKey],
   );
 
   useEffect(() => {
@@ -1514,6 +1579,38 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   useEffect(() => {
     undoStackRef.current = [];
   }, [imageResultsStorageKey, referenceImagesStorageKey]);
+
+  useEffect(() => {
+    hydratingAgentStateRef.current = true;
+    const draft = readStudioAgentDraft(currentProjectId);
+    const runs = readStudioAgentRuns(currentProjectId);
+    setAgentTask(draft?.agentTask ?? DEFAULT_AGENT_TASK);
+    setAgentTaskType(draft?.agentTaskType ?? 'ecommerce-image');
+    setAgentReferenceSource(draft?.agentReferenceSource ?? 'task');
+    setAgentOutputMode(draft?.agentOutputMode ?? 'plan');
+    setAssistantInput('');
+    setAssistantMessages(draft?.assistantMessages?.length ? draft.assistantMessages : defaultAssistantMessages());
+    setAgentRuns(runs);
+    setSelectedAgentRunId(runs[0]?.id);
+
+    const timer = window.setTimeout(() => {
+      hydratingAgentStateRef.current = false;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [currentProjectId]);
+
+  useEffect(() => {
+    if (hydratingAgentStateRef.current) {
+      return;
+    }
+    writeStudioAgentDraft(currentProjectId, {
+      agentTask,
+      agentTaskType,
+      agentReferenceSource,
+      agentOutputMode,
+      assistantMessages,
+    });
+  }, [agentOutputMode, agentReferenceSource, agentTask, agentTaskType, assistantMessages, currentProjectId]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -1627,10 +1724,28 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   useEffect(() => {
     const activeKeys = new Set(referenceImagePreviews.map((image) => image.key));
     setMentionedReferenceKeys((keys) => keys.filter((key) => activeKeys.has(key)));
-  }, [referenceImagePreviews]);
+    if (selectedReferencePreviewKey && !activeKeys.has(selectedReferencePreviewKey)) {
+      setSelectedReferencePreviewKey(undefined);
+    }
+  }, [referenceImagePreviews, selectedReferencePreviewKey]);
 
   function addAssistantMessage(role: AssistantMessage['role'], text: string, tone: AssistantMessage['tone'] = 'normal') {
     setAssistantMessages((messages) => [...messages, { id: createId(role), role, text, tone }].slice(-8));
+  }
+
+  function clearAssistantContent() {
+    if (agentLoading) {
+      return;
+    }
+    const hasUserContent = assistantInput.trim() || assistantMessages.some((message) => message.id !== 'assistant-ready');
+    if (!hasUserContent) {
+      pushToast({ tone: 'info', title: 'AI 助手内容已是空的' });
+      return;
+    }
+    pushStudioUndo();
+    setAssistantInput('');
+    setAssistantMessages(defaultAssistantMessages());
+    pushToast({ tone: 'success', title: 'AI 助手内容已清空' });
   }
 
   async function addReferenceImages(files: File[]) {
@@ -1888,8 +2003,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     ].filter(Boolean).join('\n')).join('\n\n');
   }
 
-  function knowledgeReferenceContext(task: string) {
-    const domainTag = agentDomainTag(agentTaskType);
+  function knowledgeReferenceContext(task: string, taskType: AgentTaskType = agentTaskType) {
+    const domainTag = agentDomainTag(taskType);
     let results = searchKnowledge({
       projectId: currentProjectId,
       keyword: task,
@@ -1917,12 +2032,16 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     ].filter(Boolean).join('\n')).join('\n\n');
   }
 
-  function agentReferenceContext(task: string) {
-    switch (agentReferenceSource) {
+  function agentReferenceContext(
+    task: string,
+    referenceSource: AgentReferenceSource = agentReferenceSource,
+    taskType: AgentTaskType = agentTaskType,
+  ) {
+    switch (referenceSource) {
       case 'canvas':
         return canvasReferenceContext();
       case 'knowledge':
-        return knowledgeReferenceContext(task);
+        return knowledgeReferenceContext(task, taskType);
       case 'none':
         return '不附加额外上下文。';
       case 'task':
@@ -2150,7 +2269,13 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
   }
 
-  async function runAgentPrompt(content: string, showUserMessage: boolean, options?: { recordUndo?: boolean }) {
+  async function runAgentPrompt(content: string, showUserMessage: boolean, options?: {
+    recordUndo?: boolean;
+    source?: 'primary' | 'assistant';
+    taskType?: AgentTaskType;
+    referenceSource?: AgentReferenceSource;
+    outputMode?: AgentOutputMode;
+  }) {
     const provider = activeTextProvider;
     const validation = validateTextProvider(provider);
     const prompt = content.trim();
@@ -2170,6 +2295,21 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       return;
     }
 
+    const runTaskType = options?.taskType ?? agentTaskType;
+    const runReferenceSource = options?.referenceSource ?? agentReferenceSource;
+    const runOutputMode = options?.outputMode ?? agentOutputMode;
+    const runSource = options?.source ?? 'assistant';
+
+    let requestImages: LLMImageAttachment[] = [];
+    try {
+      requestImages = await readAssistantReferenceImages(referenceImages);
+    } catch (error) {
+      const message = errorMessage(error);
+      addAssistantMessage('assistant', `参考图读取失败：${message}`, 'error');
+      pushToast({ tone: 'error', title: '参考图读取失败', detail: message });
+      return;
+    }
+
     setAgentLoading(true);
     setTextProviderStatus(provider.id, 'loading');
     const recentMessages = assistantMessages
@@ -2177,6 +2317,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       .slice(-6)
       .map((message) => ({ role: message.role, content: message.text }));
 
+    const requestStartedAt = new Date().toISOString();
     const result = await callLLM({
       provider: provider.providerType,
       baseUrl: provider.baseUrl,
@@ -2193,29 +2334,58 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           role: 'user',
           content: [
             `当前板块：${activeMode.label}`,
-            `任务类型：${agentTaskTypeLabel(agentTaskType)}`,
-            `参考来源：${agentReferenceLabel(agentReferenceSource)}`,
-            `输出形式：${agentOutputLabel(agentOutputMode)}`,
-            `输出要求：${agentOutputInstruction(agentOutputMode)}`,
-            `参考内容：\n${agentReferenceContext(prompt)}`,
+            `任务类型：${agentTaskTypeLabel(runTaskType)}`,
+            `参考来源：${agentReferenceLabel(runReferenceSource)}`,
+            `输出形式：${agentOutputLabel(runOutputMode)}`,
+            `输出要求：${agentOutputInstruction(runOutputMode)}`,
+            `参考内容：\n${agentReferenceContext(prompt, runReferenceSource, runTaskType)}`,
+            requestImages.length
+              ? `随消息附加参考图：${requestImages.map((image, index) => `${index + 1}. ${image.name || '参考图'}`).join('、')}`
+              : '随消息附加参考图：无',
             `任务：${prompt}`,
           ].join('\n'),
+          ...(requestImages.length ? { images: requestImages } : {}),
         },
       ],
       temperature: 0.35,
       maxTokens: 900,
-      timeoutMs: 45000,
-    });
+      timeoutMs: requestImages.length ? 90000 : 45000,
+    }).catch((error) => ({
+      ok: false as const,
+      error: errorMessage(error),
+    }));
 
     setAgentLoading(false);
     setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+    const agentResponseText = result.ok ? result.content || '模型已返回空内容。' : undefined;
+    const agentErrorText = result.ok ? undefined : result.error || '调用失败。';
+    if (mode === 'agent') {
+      const run: StudioAgentRun = {
+        id: createId('agent-run'),
+        task: prompt,
+        taskType: runTaskType,
+        referenceSource: runReferenceSource,
+        outputMode: runOutputMode,
+        providerLabel: textProviderLabel(provider),
+        model: provider.model,
+        createdAt: requestStartedAt,
+        status: result.ok ? 'success' : 'error',
+        source: runSource,
+        content: agentResponseText,
+        error: agentErrorText,
+        referenceImageKeys: referenceImages.map(fileKey),
+        referenceImageNames: referenceImages.map((file) => file.name),
+      };
+      commitAgentRuns((current) => [run, ...current]);
+      setSelectedAgentRunId(run.id);
+    }
     if (result.ok) {
-      addAssistantMessage('assistant', result.content || '模型已返回空内容。');
+      addAssistantMessage('assistant', agentResponseText || '模型已返回空内容。');
       pushToast({ tone: 'success', title: 'Agent 已返回结果', detail: `${textProviderLabel(provider)} · ${provider.model}` });
       return;
     }
 
-    addAssistantMessage('assistant', result.error || '调用失败。', 'error');
+    addAssistantMessage('assistant', agentErrorText || '调用失败。', 'error');
     pushToast({ tone: 'error', title: 'Agent 调用失败', detail: result.error });
   }
 
@@ -2243,18 +2413,23 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       return;
     }
 
-    await runAgentPrompt(agentTask, true);
+    await runAgentPrompt(agentTask, true, {
+      source: 'primary',
+      taskType: agentTaskType,
+      referenceSource: agentReferenceSource,
+      outputMode: agentOutputMode,
+    });
   }
 
   async function handleAssistantSend() {
-    const text = assistantInput.trim();
+    const text = assistantInput.trim() || (referenceImages.length ? '请根据当前参考图给出可执行方案。' : '');
     if (!text) {
       pushToast({ tone: 'info', title: '请输入消息' });
       return;
     }
     pushStudioUndo();
     setAssistantInput('');
-    await runAgentPrompt(text, true, { recordUndo: false });
+    await runAgentPrompt(text, true, { recordUndo: false, source: 'assistant' });
   }
 
   function selectUsableTextProvider(providerId: string) {
@@ -2358,6 +2533,59 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       resolution,
       count: 1,
       replaceResultId: result.id,
+    });
+  }
+
+  async function copyAgentRun(run: StudioAgentRun) {
+    const text = run.status === 'error' ? run.error : run.content;
+    if (!text?.trim()) {
+      pushToast({ tone: 'info', title: '没有可复制的内容' });
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      pushToast({ tone: 'success', title: 'Agent 结果已复制' });
+    } catch (error) {
+      pushToast({ tone: 'error', title: '复制失败', detail: errorMessage(error) });
+    }
+  }
+
+  function deleteAgentRun(run: StudioAgentRun) {
+    const nextRuns = agentRuns.filter((item) => item.id !== run.id);
+    pushStudioUndo();
+    commitAgentRuns(nextRuns);
+    setSelectedAgentRunId((current) => (current === run.id ? nextRuns[0]?.id : current));
+    pushToast({ tone: 'success', title: 'Agent 结果已删除' });
+  }
+
+  async function retryAgentRun(run: StudioAgentRun) {
+    if (agentLoading) {
+      return;
+    }
+
+    pushStudioUndo();
+    setAgentTask(run.task);
+    setAgentTaskType(run.taskType);
+    setAgentReferenceSource(run.referenceSource);
+    setAgentOutputMode(run.outputMode);
+    await runAgentPrompt(run.task, true, {
+      recordUndo: false,
+      source: 'primary',
+      taskType: run.taskType,
+      referenceSource: run.referenceSource,
+      outputMode: run.outputMode,
     });
   }
 
@@ -3106,22 +3334,23 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
     if (mode === 'agent') {
       return (
-        <>
-          <div className="studio-stage-hint">
-            <Sparkles size={16} />
-            <span>{activeMode.placeholder}</span>
-          </div>
-          <div className="studio-agent-summary">
-            <BrainCircuit size={28} />
-            <strong>{activeTextProvider?.model ?? '未配置模型'}</strong>
-            <span>{agentTask}</span>
-            <div>
-              <em>{agentTaskTypeLabel(agentTaskType)}</em>
-              <em>{agentReferenceLabel(agentReferenceSource)}</em>
-              <em>{agentOutputLabel(agentOutputMode)}</em>
-            </div>
-          </div>
-        </>
+        <AgentResultStage
+          loading={agentLoading}
+          runs={agentRuns}
+          selectedRunId={selectedAgentRunId}
+          task={agentTask}
+          modelLabel={activeTextProvider?.model ?? '未配置模型'}
+          taskTypeLabel={agentTaskTypeLabel(agentTaskType)}
+          referenceLabel={agentReferenceLabel(agentReferenceSource)}
+          outputLabel={agentOutputLabel(agentOutputMode)}
+          referenceImageCount={referenceImages.length}
+          providerReady={activeTextProviderReady}
+          providerIssue={activeTextProviderIssue}
+          onSelectRun={setSelectedAgentRunId}
+          onCopyRun={copyAgentRun}
+          onDeleteRun={deleteAgentRun}
+          onRetryRun={retryAgentRun}
+        />
       );
     }
 
@@ -3323,9 +3552,21 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           <header>
             <span>
               <Bot size={17} />
-              AI助手
+              {mode === 'agent' ? '追问与参考' : 'AI助手'}
             </span>
-            <strong>{textProviderConnectionLabel(activeTextProvider)}</strong>
+            <div className="studio-assistant-header-actions">
+              <strong>{textProviderConnectionLabel(activeTextProvider)}</strong>
+              <button
+                type="button"
+                title="清空 AI 助手消息和输入框"
+                aria-label="清空 AI 助手内容"
+                disabled={agentLoading}
+                onClick={clearAssistantContent}
+              >
+                <Trash2 size={13} />
+                清空
+              </button>
+            </div>
           </header>
           <div className="studio-assistant-canvas">
             {assistantMessages.map((message) => (
@@ -3380,6 +3621,42 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
               ))}
             </select>
           ) : null}
+          {referenceImagePreviews.length ? (
+            <section className="studio-assistant-reference-tray" aria-label="已载入参考图">
+              <div className="studio-assistant-reference-tray__header">
+                <span>
+                  <ImageIcon size={13} />
+                  参考图
+                </span>
+                <strong>{referenceImagePreviews.length}/10</strong>
+              </div>
+              <div className="studio-assistant-reference-tray__list">
+                {referenceImagePreviews.map((image, index) => (
+                  <figure className="studio-assistant-reference-card" key={image.key} title={image.name}>
+                    <button
+                      className="studio-assistant-reference-card__preview"
+                      type="button"
+                      aria-label={`预览参考图 ${index + 1}`}
+                      onClick={() => setSelectedReferencePreviewKey(image.key)}
+                    >
+                      <img src={image.url} alt="" />
+                      <span>{index + 1}</span>
+                    </button>
+                    <figcaption>{compactFileLabel(image.name)}</figcaption>
+                    <button
+                      className="studio-assistant-reference-card__remove"
+                      type="button"
+                      aria-label={`删除参考图 ${image.name}`}
+                      title="删除参考图"
+                      onClick={() => removeReferenceImage(image.key)}
+                    >
+                      <X size={12} />
+                    </button>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          ) : null}
           <div
             className={`studio-assistant-composer ${assistantComposerDragActive ? 'is-image-dragging' : ''}`.trim()}
             onDragEnter={handleAssistantComposerDragEnter}
@@ -3389,7 +3666,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           >
             <textarea
               value={assistantInput}
-              placeholder="输入消息，拖拽或粘贴参考图"
+              placeholder={mode === 'agent' ? '追问当前结果，拖拽或粘贴参考图' : '输入消息，拖拽或粘贴参考图'}
               onPaste={handleAssistantComposerPaste}
               onChange={(event) => setAssistantInput(event.target.value)}
             />
@@ -3411,6 +3688,33 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           onClose={() => setSelectedImageResult(undefined)}
           onDownload={downloadImageResult}
         />
+      ) : null}
+      {selectedReferencePreview ? (
+        <div
+          className="studio-reference-preview-backdrop"
+          role="presentation"
+          onClick={() => setSelectedReferencePreviewKey(undefined)}
+        >
+          <section
+            className="studio-reference-preview-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`参考图预览：${selectedReferencePreview.name}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header>
+              <span>{selectedReferencePreview.name}</span>
+              <button
+                type="button"
+                aria-label="关闭参考图预览"
+                onClick={() => setSelectedReferencePreviewKey(undefined)}
+              >
+                <X size={16} />
+              </button>
+            </header>
+            <img src={selectedReferencePreview.url} alt={selectedReferencePreview.name} />
+          </section>
+        </div>
       ) : null}
       <ToastViewport />
     </main>

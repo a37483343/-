@@ -1,8 +1,15 @@
 {
   "kind": "dark-ai-knowledge-records-manifest",
   "version": 1,
-  "savedAt": "2026-05-27T04:14:44.378Z",
+  "savedAt": "2026-05-27T05:14:01.106Z",
   "records": [
+    {
+      "id": "project-context-1779858840178-2b5054d248045",
+      "fileName": "general__project-context-1779858840178-2b5054d248045__SKILL.md",
+      "title": "SKILL",
+      "type": "project-context",
+      "updatedAt": "2026-05-27T05:14:00.178Z"
+    },
     {
       "id": "project-context-1779850485370-dd5e63d98d6a1",
       "fileName": "general__project-context-1779850485370-dd5e63d98d6a1__产品商业场景海报元指令.md",

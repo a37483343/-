@@ -2171,27 +2171,6 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   --tool-icon-shadow: rgba(109, 242, 155, 0.15);
 }
 
-.workflow-canvas .canvas-tool-button--model {
-  --tool-icon-bg: linear-gradient(180deg, #b9f7ff, #5bbfe9);
-  --tool-icon-border: rgba(91, 191, 233, 0.68);
-  --tool-icon-ink: #072c3a;
-  --tool-icon-shadow: rgba(91, 191, 233, 0.15);
-}
-
-.workflow-canvas .canvas-tool-button--image {
-  --tool-icon-bg: linear-gradient(180deg, #d8f7ff, #83d6ff);
-  --tool-icon-border: rgba(131, 214, 255, 0.68);
-  --tool-icon-ink: #092d42;
-  --tool-icon-shadow: rgba(131, 214, 255, 0.14);
-}
-
-.workflow-canvas .canvas-tool-button--result {
-  --tool-icon-bg: linear-gradient(180deg, #e6eaff, #aeb9ff);
-  --tool-icon-border: rgba(174, 185, 255, 0.68);
-  --tool-icon-ink: #171f54;
-  --tool-icon-shadow: rgba(174, 185, 255, 0.13);
-}
-
 .workflow-canvas .canvas-tool-button--run {
   --tool-icon-bg: linear-gradient(180deg, #e2ffd9, #82f46e);
   --tool-icon-border: rgba(130, 244, 110, 0.72);

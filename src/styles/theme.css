@@ -8262,6 +8262,107 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   background: rgba(164, 247, 202, 0.1);
 }
 
+.knowledge-duplicate-panel {
+  display: grid;
+  gap: 9px;
+  border: 1px solid rgba(255, 211, 105, 0.18);
+  border-radius: 10px;
+  padding: 10px;
+  background:
+    linear-gradient(180deg, rgba(255, 211, 105, 0.07), rgba(255, 211, 105, 0.018)),
+    rgba(5, 10, 8, 0.28);
+}
+
+.knowledge-duplicate-header,
+.knowledge-duplicate-group__summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.knowledge-duplicate-header > div,
+.knowledge-duplicate-group__summary > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.knowledge-duplicate-header strong,
+.knowledge-duplicate-group strong,
+.knowledge-duplicate-records strong {
+  color: rgba(245, 255, 250, 0.94);
+  font-size: 12px;
+}
+
+.knowledge-duplicate-header span,
+.knowledge-duplicate-group small,
+.knowledge-duplicate-records p {
+  margin: 0;
+  color: rgba(218, 236, 226, 0.62);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-duplicate-header button,
+.knowledge-duplicate-group button {
+  min-height: 28px;
+  border: 1px solid rgba(255, 211, 105, 0.16);
+  border-radius: 8px;
+  padding: 0 8px;
+  color: rgba(255, 246, 220, 0.88);
+  background: rgba(255, 211, 105, 0.06);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.knowledge-duplicate-header button:hover,
+.knowledge-duplicate-group button:hover {
+  border-color: rgba(255, 211, 105, 0.42);
+  background: rgba(255, 211, 105, 0.12);
+}
+
+.knowledge-duplicate-list {
+  display: grid;
+  gap: 8px;
+}
+
+.knowledge-duplicate-group {
+  display: grid;
+  gap: 9px;
+  border: 1px solid rgba(255, 211, 105, 0.12);
+  border-radius: 9px;
+  padding: 9px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.knowledge-duplicate-group__summary > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.knowledge-duplicate-records {
+  display: grid;
+  gap: 6px;
+}
+
+.knowledge-duplicate-records > div {
+  display: grid;
+  gap: 3px;
+  border: 1px solid rgba(210, 255, 230, 0.08);
+  border-radius: 8px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.knowledge-duplicate-records > div.is-newest {
+  border-color: rgba(164, 247, 202, 0.22);
+  background: rgba(164, 247, 202, 0.06);
+}
+
 .knowledge-ingestion-queue {
   display: grid;
   gap: 8px;
@@ -8852,7 +8953,10 @@ html[data-canvas-theme="light"] .canvas-project-switch {
 .workflow-canvas.theme-light .ai-assistant-header strong,
 html[data-canvas-theme="light"] .knowledge-panel-header strong,
 html[data-canvas-theme="light"] .knowledge-module-heading strong,
-html[data-canvas-theme="light"] .knowledge-list-item strong {
+html[data-canvas-theme="light"] .knowledge-list-item strong,
+html[data-canvas-theme="light"] .knowledge-duplicate-header strong,
+html[data-canvas-theme="light"] .knowledge-duplicate-group strong,
+html[data-canvas-theme="light"] .knowledge-duplicate-records strong {
   color: #17231c;
 }
 
@@ -8861,7 +8965,10 @@ html[data-canvas-theme="light"] .knowledge-list-item strong {
 .workflow-canvas.theme-light .ai-assistant-drop-hint,
 html[data-canvas-theme="light"] .knowledge-panel-header span,
 html[data-canvas-theme="light"] .knowledge-module-heading span,
-html[data-canvas-theme="light"] .knowledge-list-item small {
+html[data-canvas-theme="light"] .knowledge-list-item small,
+html[data-canvas-theme="light"] .knowledge-duplicate-header span,
+html[data-canvas-theme="light"] .knowledge-duplicate-group small,
+html[data-canvas-theme="light"] .knowledge-duplicate-records p {
   color: rgba(39, 66, 49, 0.66);
 }
 
@@ -8941,6 +9048,29 @@ html[data-canvas-theme="light"] .knowledge-panel-tools select:focus {
   box-shadow:
     0 0 0 3px rgba(31, 148, 89, 0.09),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-canvas-theme="light"] .knowledge-duplicate-panel,
+html[data-canvas-theme="light"] .knowledge-duplicate-group,
+html[data-canvas-theme="light"] .knowledge-duplicate-records > div {
+  border-color: rgba(143, 103, 25, 0.16);
+  background:
+    linear-gradient(180deg, rgba(255, 248, 224, 0.86), rgba(255, 255, 255, 0.68)),
+    rgba(255, 255, 255, 0.72);
+}
+
+html[data-canvas-theme="light"] .knowledge-duplicate-records > div.is-newest {
+  border-color: rgba(31, 148, 89, 0.28);
+  background:
+    linear-gradient(180deg, rgba(228, 251, 236, 0.92), rgba(255, 255, 255, 0.72)),
+    rgba(255, 255, 255, 0.76);
+}
+
+html[data-canvas-theme="light"] .knowledge-duplicate-header button,
+html[data-canvas-theme="light"] .knowledge-duplicate-group button {
+  border-color: rgba(143, 103, 25, 0.18);
+  color: #4a3510;
+  background: rgba(255, 248, 224, 0.78);
 }
 
 .workflow-canvas.theme-light input::placeholder,

@@ -2,7 +2,10 @@ import { BookOpen, BrainCircuit, Database, Download, FileText, FlaskConical, Fol
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
+  analyzeKnowledgeDuplicateGroups,
   applyKnowledgeIngestionCandidate,
+  keepOnlyKnowledgeDuplicateRecord,
+  mergeKnowledgeDuplicateGroup,
   ingestKnowledgeBatch,
   splitIngestionText,
 } from '../knowledge-base/knowledgeIngestion';
@@ -40,6 +43,7 @@ import { ensureDefaultWorkflowTemplates } from '../knowledge-base/workflowTempla
 import type {
   KnowledgeIngestionCandidate,
   KnowledgeIngestionDecision,
+  KnowledgeDuplicateGroup,
   KnowledgeIngestionItem,
   KnowledgeRecord,
   KnowledgeScope,
@@ -186,6 +190,60 @@ const decisionLabels: Record<KnowledgeIngestionDecision, string> = {
   skip: '跳过',
   'needs-review': '待确认',
 };
+
+function shouldAutoApplyCandidate(candidate: KnowledgeIngestionCandidate) {
+  return candidate.decision !== 'needs-review' && candidate.confidence >= 0.85;
+}
+
+function summarizeIngestionResult(candidates: KnowledgeIngestionCandidate[], pendingCount: number, failedCount = 0) {
+  const autoApplied = candidates.filter(shouldAutoApplyCandidate);
+  const createCount = autoApplied.filter((candidate) => candidate.decision === 'create').length;
+  const mergeCount = autoApplied.filter((candidate) => candidate.decision === 'merge').length;
+  const updateCount = autoApplied.filter((candidate) => candidate.decision === 'update').length;
+  const skipCount = autoApplied.filter((candidate) => candidate.decision === 'skip').length;
+  const parts = [
+    `新增 ${createCount} 条`,
+    `合并 ${mergeCount} 条`,
+    `已存在/更新 ${updateCount} 条`,
+    `跳过重复 ${skipCount} 条`,
+    `待确认 ${pendingCount} 条`,
+  ];
+  if (failedCount) {
+    parts.push(`失败 ${failedCount} 个文件`);
+  }
+  return `识别完成：${parts.join('，')}。`;
+}
+
+function buildDuplicateUploadNotice(items: Array<{ fileName: string; candidate: KnowledgeIngestionCandidate }>) {
+  const duplicates = items.filter(({ candidate }) => (
+    (candidate.decision === 'update' || candidate.decision === 'skip') && candidate.confidence >= 0.85
+  ));
+  if (!duplicates.length) {
+    return '';
+  }
+
+  const shown = duplicates.slice(0, 3).map(({ fileName, candidate }) => {
+    const target = candidate.matches[0]?.record;
+    if (candidate.decision === 'skip') {
+      return target
+        ? `${fileName} 与本批次《${target.title}》重复`
+        : `${fileName} 与本批次其他资料重复`;
+    }
+    return target
+      ? `${fileName} 已存在于知识库《${target.title}》`
+      : `${fileName} 已存在于知识库`;
+  });
+  const extra = duplicates.length > shown.length ? `，另有 ${duplicates.length - shown.length} 条` : '';
+  return `重复资料：已检测到 ${duplicates.length} 条重复内容，本次未重复入库，也未保存重复源文件。${shown.join('；')}${extra}。`;
+}
+
+function newestKnowledgeRecord(records: KnowledgeRecord[]) {
+  return [...records].sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+}
+
+function oldestKnowledgeRecord(records: KnowledgeRecord[]) {
+  return [...records].sort((left, right) => Date.parse(left.updatedAt) - Date.parse(right.updatedAt))[0];
+}
 
 type KnowledgeSectionId = 'feed' | 'editor' | 'feedback' | 'list';
 const KNOWLEDGE_PANEL_POSITION_KEY = 'dark-ai-knowledge-panel-screen-position-v1';
@@ -371,6 +429,8 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const [classificationSummary, setClassificationSummary] = useState('');
   const [classificationProgress, setClassificationProgress] = useState<KnowledgeClassificationProgress>();
   const [classificationSuggestions, setClassificationSuggestions] = useState<KnowledgeClassificationSuggestion[]>([]);
+  const [duplicateGroups, setDuplicateGroups] = useState<KnowledgeDuplicateGroup[]>([]);
+  const [duplicateAuditSummary, setDuplicateAuditSummary] = useState('');
   const [libraryStatus, setLibraryStatus] = useState<KnowledgeLibraryBindingStatus>();
   const [librarySaveResult, setLibrarySaveResult] = useState<KnowledgeLibrarySaveResult>();
   const [libraryBusy, setLibraryBusy] = useState(false);
@@ -688,6 +748,17 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         candidate.decision === 'needs-review' || candidate.confidence < 0.85
       ))
       : result.candidates);
+    const pendingCount = result.candidates.filter((candidate) => !shouldAutoApplyCandidate(candidate)).length;
+    setFileImportSummary(autoApply
+      ? summarizeIngestionResult(result.candidates, pendingCount)
+      : `已识别 ${result.candidates.length} 条投喂内容，请在下方确认新增、合并或跳过。`);
+    pushToast({
+      tone: autoApply ? 'success' : 'info',
+      title: autoApply ? '投喂内容已自动处理' : '投喂内容已识别',
+      detail: autoApply
+        ? summarizeIngestionResult(result.candidates, pendingCount)
+        : `共 ${result.candidates.length} 条识别结果，建议先确认重复项。`,
+    });
     if (result.applied.length) {
       bumpVersion();
     }
@@ -1059,12 +1130,12 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   async function runKnowledgeAutoClassificationAll(recordsToClassify: KnowledgeRecord[], label: string) {
     if (classificationLoading) {
       pushToast({ tone: 'info', title: 'AI 分类正在运行', detail: '可以先停止当前任务，再重新开始。' });
-      return;
+      return 'AI 分类正在运行，本次新增资料已入库，可稍后再整理默认分类资料。';
     }
     const uniqueRecords = Array.from(new Map(recordsToClassify.map((record) => [record.id, record])).values());
     if (!uniqueRecords.length) {
       pushToast({ tone: 'info', title: '没有需要分类的资料' });
-      return;
+      return '没有需要 AI 分类的新增资料。';
     }
     const issue = knowledgeClassifierProviderIssue();
     const provider = activeProvider;
@@ -1072,7 +1143,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       const message = `${label}已入库，但 AI 分类未执行：${issue}`;
       setClassificationSummary(message);
       pushToast({ tone: 'info', title: 'AI 分类未执行', detail: issue });
-      return;
+      return `AI 分类未执行：${issue}`;
     }
 
     const batches = planKnowledgeClassificationBatches(uniqueRecords);
@@ -1188,10 +1259,12 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         title: stopped ? 'AI 分类已停止' : 'AI 分类完成',
         detail: summary,
       });
+      return summary;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'AI 分类失败。';
       setClassificationSummary(message);
       pushToast({ tone: 'error', title: 'AI 分类失败', detail: message });
+      return message;
     } finally {
       if (classificationAbortRef.current === controller) {
         classificationAbortRef.current = undefined;
@@ -1213,6 +1286,49 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
 
   function classifyVisibleKnowledgeRecords() {
     void runKnowledgeAutoClassificationAll(visibleRecords.length ? visibleRecords : records, '当前资料');
+  }
+
+  function runDuplicateAudit() {
+    setActiveSection('feed');
+    const groups = analyzeKnowledgeDuplicateGroups(projectId);
+    setDuplicateGroups(groups);
+    setDuplicateAuditSummary(groups.length
+      ? `发现 ${groups.length} 组疑似重复资料，建议逐组确认后合并或只保留一条。`
+      : '未发现需要处理的重复资料。');
+    pushToast({
+      tone: groups.length ? 'info' : 'success',
+      title: groups.length ? '发现疑似重复资料' : '重复资料体检完成',
+      detail: groups.length ? `共 ${groups.length} 组，已放入投喂页待确认。` : '当前知识库没有明显重复项。',
+    });
+  }
+
+  function clearDuplicateGroup(groupId: string) {
+    const nextGroups = duplicateGroups.filter((group) => group.id !== groupId);
+    setDuplicateGroups(nextGroups);
+    setDuplicateAuditSummary(nextGroups.length
+      ? `还有 ${nextGroups.length} 组疑似重复资料待处理。`
+      : '重复资料已处理完成。');
+  }
+
+  function mergeDuplicateGroup(group: KnowledgeDuplicateGroup, targetId?: string) {
+    const saved = mergeKnowledgeDuplicateGroup(projectId, group.records, targetId);
+    clearDuplicateGroup(group.id);
+    if (saved) {
+      bumpVersion();
+      refreshVectorIndexIfAvailable();
+      pushToast({ tone: 'success', title: '重复资料已合并', detail: `已合并到《${saved.title}》。` });
+    }
+  }
+
+  function keepDuplicateRecord(group: KnowledgeDuplicateGroup, record: KnowledgeRecord | undefined, label: string) {
+    if (!record) {
+      return;
+    }
+    keepOnlyKnowledgeDuplicateRecord(projectId, group.records, record.id);
+    clearDuplicateGroup(group.id);
+    bumpVersion();
+    refreshVectorIndexIfAvailable();
+    pushToast({ tone: 'success', title: `已${label}`, detail: `保留《${record.title}》，移除 ${Math.max(0, group.records.length - 1)} 条重复资料。` });
   }
 
   async function importKnowledgeFileList(files: File[]) {
@@ -1238,9 +1354,11 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         ...unsupportedFiles.map((file) => ({ fileName: file.name, error: '不支持的文件类型。' })),
         ...parsed.filter((result) => result.error),
       ];
-      const items = parsed
-        .map((result) => result.item)
-        .filter((item): item is KnowledgeIngestionItem => Boolean(item));
+      const importableFilePairs = parsed.flatMap((result, index) => {
+        const file = supportedFiles[index];
+        return result.item && file ? [{ file, item: result.item }] : [];
+      });
+      const items = importableFilePairs.map((entry) => entry.item);
 
       if (!items.length) {
         const detail = failed.map((item) => `${item.fileName}: ${item.error}`).join(' / ');
@@ -1260,18 +1378,41 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         candidate.decision === 'needs-review' || candidate.confidence < 0.85
       ));
       setIngestionCandidates((current) => [...pendingReview, ...current]);
+      const recognitionSummary = summarizeIngestionResult(result.candidates, pendingReview.length, failed.length);
+      const duplicateNotice = buildDuplicateUploadNotice(result.candidates.map((candidate, index) => ({
+        candidate,
+        fileName: importableFilePairs[index]?.file.name ?? candidate.input.title ?? candidate.normalized.title,
+      })));
+      const autoClassifyRecords = result.appliedResults
+        .filter(({ candidate }) => candidate.decision === 'create' || candidate.decision === 'merge')
+        .map(({ record }) => record);
+      const appliedCandidateIds = new Set(result.appliedResults.map(({ candidate }) => candidate.id));
+      const sourceFilesToSave = importableFilePairs
+        .filter((_, index) => {
+          const candidate = result.candidates[index];
+          return Boolean(candidate && appliedCandidateIds.has(candidate.id) && candidate.decision !== 'update' && candidate.decision !== 'skip');
+        })
+        .map((entry) => entry.file);
 
       let vectorDetail = '未配置 Embedding 时，Agent 会使用关键词检索。';
+      let classificationDetail = '';
       if (result.applied.length) {
         bumpVersion();
-        void saveKnowledgeSourceFiles(projectId, supportedFiles).then((saveResult) => {
+        void saveKnowledgeSourceFiles(projectId, sourceFilesToSave).then((saveResult) => {
           if (saveResult.status === 'error') {
             setLibrarySaveResult(saveResult);
             pushToast({ tone: 'error', title: '源文件保存失败', detail: saveResult.message });
           }
         });
         setClassificationProgress(undefined);
-        setClassificationSummary(`已入库 ${result.applied.length} 条资料，AI 分类未自动启动。需要时点击“AI 自动分类”或“整理默认分类资料”。`);
+        if (autoClassifyRecords.length) {
+          setClassificationSummary(`已入库 ${result.applied.length} 条资料，正在自动分类 ${autoClassifyRecords.length} 条新增/合并资料...`);
+          const autoClassificationSummary = await runKnowledgeAutoClassificationAll(autoClassifyRecords, '上传资料');
+          classificationDetail = autoClassificationSummary ? `AI 分类：${autoClassificationSummary}` : '';
+        } else {
+          classificationDetail = 'AI 分类：本次没有新增资料需要分类。';
+          setClassificationSummary(`已处理 ${result.applied.length} 条已存在资料，没有新增资料需要 AI 分类。`);
+        }
         if (activeProvider) {
           const status = await refreshVectorIndex();
           vectorDetail = status?.enabled
@@ -1280,12 +1421,13 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         }
       }
 
-      const failedText = failed.length ? `，${failed.length} 个文件失败` : '';
-      const summary = `已入库 ${result.applied.length} 条知识，${pendingReview.length} 条待确认${failedText}。${vectorDetail}`;
+      const summary = [recognitionSummary, duplicateNotice, classificationDetail, vectorDetail].filter(Boolean).join(' ');
       setFileImportSummary(summary);
       pushToast({
         tone: result.applied.length ? 'success' : 'info',
-        title: result.applied.length ? '资料已入库' : '资料已解析',
+        title: duplicateNotice
+          ? pendingReview.length ? '已跳过重复资料，存在待确认项' : '已跳过重复资料'
+          : pendingReview.length ? '资料已识别，存在待确认项' : result.applied.length ? '资料已入库' : '资料已解析',
         detail: summary,
       });
     } catch (error) {
@@ -1364,10 +1506,10 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
 
   function applyHighConfidenceCandidates() {
     ingestionCandidates
-      .filter((candidate) => candidate.decision !== 'needs-review' && candidate.confidence >= 0.85)
+      .filter(shouldAutoApplyCandidate)
       .forEach((candidate) => applyKnowledgeIngestionCandidate(projectId, candidate));
     setIngestionCandidates((items) => items.filter((candidate) => (
-      candidate.decision === 'needs-review' || candidate.confidence < 0.85
+      !shouldAutoApplyCandidate(candidate)
     )));
     bumpVersion();
     refreshVectorIndexIfAvailable();
@@ -1647,6 +1789,9 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
             <GlassButton className="compact-button" onClick={feedCanvasNodes} disabled={!nodes.length}>
               全画布投喂
             </GlassButton>
+            <GlassButton className="compact-button" onClick={runDuplicateAudit} disabled={records.length < 2}>
+              <Search size={14} /> 重复资料体检
+            </GlassButton>
             <GlassButton className="compact-button" onClick={importTemplates}>
               <Star size={14} /> 工作流模板
             </GlassButton>
@@ -1840,6 +1985,54 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
                           </div>
                         </article>
                       ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {duplicateAuditSummary || duplicateGroups.length ? (
+                <div className="knowledge-duplicate-panel">
+                  <div className="knowledge-duplicate-header">
+                    <div>
+                      <strong>重复资料体检</strong>
+                      <span>{duplicateAuditSummary || `${duplicateGroups.length} 组疑似重复资料待处理`}</span>
+                    </div>
+                    <button type="button" onClick={runDuplicateAudit}>重新扫描</button>
+                  </div>
+                  {duplicateGroups.length ? (
+                    <div className="knowledge-duplicate-list">
+                      {duplicateGroups.map((group) => {
+                        const newest = newestKnowledgeRecord(group.records);
+                        const oldest = oldestKnowledgeRecord(group.records);
+                        return (
+                          <article className="knowledge-duplicate-group" key={group.id}>
+                            <div className="knowledge-duplicate-group__summary">
+                              <div>
+                                <strong>{group.records.length} 条相似资料</strong>
+                                <small>最高相似度 {(group.bestScore * 100).toFixed(0)}% / {group.reason}</small>
+                              </div>
+                              <div>
+                                <button type="button" onClick={() => mergeDuplicateGroup(group, newest?.id)} disabled={!newest}>合并到最新</button>
+                                <button type="button" onClick={() => keepDuplicateRecord(group, newest, '保留最新')} disabled={!newest}>只保留最新</button>
+                                <button type="button" onClick={() => keepDuplicateRecord(group, oldest, '保留最早')} disabled={!oldest}>只保留最早</button>
+                                <button type="button" onClick={() => clearDuplicateGroup(group.id)}>忽略</button>
+                              </div>
+                            </div>
+                            <div className="knowledge-duplicate-records">
+                              {group.records.map((record) => (
+                                <div className={record.id === newest?.id ? 'is-newest' : ''} key={record.id}>
+                                  <strong>{record.title}</strong>
+                                  <small>
+                                    {typeLabel(record.type)} / 更新 {new Date(record.updatedAt).toLocaleString()}
+                                    {record.metadata?.ingestCount ? ` / 投喂 ${record.metadata.ingestCount} 次` : ''}
+                                  </small>
+                                  <p>{knowledgePreview(record)}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>

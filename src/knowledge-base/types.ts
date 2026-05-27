@@ -195,6 +195,14 @@ export interface KnowledgeDuplicateMatch {
   reasons: string[];
 }
 
+export interface KnowledgeDuplicateGroup {
+  id: string;
+  records: KnowledgeRecord[];
+  matches: KnowledgeDuplicateMatch[];
+  bestScore: number;
+  reason: string;
+}
+
 export interface KnowledgeIngestionCandidate {
   id: string;
   input: KnowledgeIngestionItem;

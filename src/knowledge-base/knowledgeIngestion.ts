@@ -1,5 +1,6 @@
-import { listKnowledge, upsertKnowledge } from './knowledgeStore';
+import { deleteKnowledge, listKnowledge, upsertKnowledge } from './knowledgeStore';
 import type {
+  KnowledgeDuplicateGroup,
   KnowledgeDuplicateMatch,
   KnowledgeIngestionCandidate,
   KnowledgeIngestionDecision,
@@ -13,6 +14,7 @@ import type {
 const MAX_SUMMARY_LENGTH = 180;
 const HIGH_SIMILARITY_THRESHOLD = 0.72;
 const RELATED_SIMILARITY_THRESHOLD = 0.45;
+const AUDIT_DUPLICATE_THRESHOLD = 0.72;
 
 const TYPE_RULES: Array<{ type: KnowledgeType; terms: string[] }> = [
   { type: 'role', terms: ['角色', '人物', '性格', '外貌', '口头禅', '主角', '配角'] },
@@ -277,22 +279,51 @@ function decideCandidate(matches: KnowledgeDuplicateMatch[]): Pick<KnowledgeInge
   return { decision: 'create', confidence: 0.7, reason: `有相近知识《${best.record.title}》，但内容不同，建议新增为关联知识。` };
 }
 
+function decideBatchDuplicate(match: KnowledgeDuplicateMatch): Pick<KnowledgeIngestionCandidate, 'decision' | 'confidence' | 'reason'> | undefined {
+  if (match.score >= 0.99) {
+    return {
+      decision: 'skip',
+      confidence: 0.99,
+      reason: `本批次内与《${match.record.title}》完全重复，已自动跳过，避免重复入库。`,
+    };
+  }
+  if (match.score >= HIGH_SIMILARITY_THRESHOLD) {
+    return {
+      decision: 'needs-review',
+      confidence: match.score,
+      reason: `本批次内与《${match.record.title}》高度相似，请确认是否只保留一条或合并。`,
+    };
+  }
+  return undefined;
+}
+
 export function analyzeKnowledgeIngestionBatch(
   projectId: string | undefined,
   items: KnowledgeIngestionItem[],
   options: KnowledgeIngestionOptions = {},
 ): KnowledgeIngestionCandidate[] {
   const existingRecords = listKnowledge(projectId);
+  const acceptedInBatch: KnowledgeRecord[] = [];
   return items
     .filter((item) => cleanIngestionText(item.content).length > 0)
     .map((item) => {
       const normalized = normalizeIngestionItem(item, options);
-      const matches = existingRecords
+      const existingMatches = existingRecords
         .map((record) => matchExistingRecord(record, normalized))
         .filter((match): match is KnowledgeDuplicateMatch => Boolean(match))
+        .sort((a, b) => b.score - a.score);
+      const batchMatches = acceptedInBatch
+        .map((record) => matchExistingRecord(record, normalized))
+        .filter((match): match is KnowledgeDuplicateMatch => Boolean(match))
+        .sort((a, b) => b.score - a.score);
+      const batchDecision = batchMatches[0] ? decideBatchDuplicate(batchMatches[0]) : undefined;
+      const matches = [...existingMatches, ...batchMatches]
         .sort((a, b) => b.score - a.score)
         .slice(0, 4);
-      const decision = decideCandidate(matches);
+      const decision = batchDecision ?? decideCandidate(existingMatches.slice(0, 4));
+      if (decision.decision === 'create') {
+        acceptedInBatch.push(normalized);
+      }
       return {
         id: normalized.id,
         input: item,
@@ -399,11 +430,132 @@ export function ingestKnowledgeBatch(
   options: KnowledgeIngestionOptions = {},
 ) {
   const candidates = analyzeKnowledgeIngestionBatch(projectId, items, options);
-  const applied = options.autoApply
+  const appliedResults = options.autoApply
     ? candidates
       .filter((candidate) => candidate.decision !== 'needs-review' && candidate.confidence >= 0.85)
-      .map((candidate) => applyKnowledgeIngestionCandidate(projectId, candidate))
-      .filter((record): record is KnowledgeRecord => Boolean(record))
+      .map((candidate) => ({
+        candidate,
+        record: applyKnowledgeIngestionCandidate(projectId, candidate),
+      }))
+      .filter((result): result is { candidate: KnowledgeIngestionCandidate; record: KnowledgeRecord } => Boolean(result.record))
     : [];
-  return { candidates, applied };
+  return {
+    candidates,
+    applied: appliedResults.map((result) => result.record),
+    appliedResults,
+  };
+}
+
+function sortRecordsByUpdatedAt(records: KnowledgeRecord[], direction: 'newest' | 'oldest') {
+  return [...records].sort((left, right) => {
+    const diff = Date.parse(left.updatedAt) - Date.parse(right.updatedAt);
+    return direction === 'newest' ? -diff : diff;
+  });
+}
+
+function duplicateGroupId(records: KnowledgeRecord[]) {
+  return records
+    .map((record) => record.id)
+    .sort()
+    .join('__');
+}
+
+export function analyzeKnowledgeDuplicateGroups(projectId: string | undefined): KnowledgeDuplicateGroup[] {
+  const records = listKnowledge(projectId);
+  const parent = new Map(records.map((record) => [record.id, record.id]));
+  const matchMap = new Map<string, KnowledgeDuplicateMatch[]>();
+
+  function find(id: string): string {
+    const current = parent.get(id) ?? id;
+    if (current === id) {
+      return current;
+    }
+    const root = find(current);
+    parent.set(id, root);
+    return root;
+  }
+
+  function union(left: string, right: string) {
+    const leftRoot = find(left);
+    const rightRoot = find(right);
+    if (leftRoot !== rightRoot) {
+      parent.set(rightRoot, leftRoot);
+    }
+  }
+
+  for (let leftIndex = 0; leftIndex < records.length; leftIndex += 1) {
+    for (let rightIndex = leftIndex + 1; rightIndex < records.length; rightIndex += 1) {
+      const left = records[leftIndex];
+      const right = records[rightIndex];
+      const match = matchExistingRecord(left, right);
+      if (!match || match.score < AUDIT_DUPLICATE_THRESHOLD) {
+        continue;
+      }
+      union(left.id, right.id);
+      const key = [left.id, right.id].sort().join('__');
+      matchMap.set(key, [match]);
+    }
+  }
+
+  const groupsByRoot = new Map<string, KnowledgeRecord[]>();
+  records.forEach((record) => {
+    const root = find(record.id);
+    groupsByRoot.set(root, [...(groupsByRoot.get(root) ?? []), record]);
+  });
+
+  return Array.from(groupsByRoot.values())
+    .filter((groupRecords) => groupRecords.length > 1)
+    .map((groupRecords) => {
+      const matches = Array.from(matchMap.entries())
+        .filter(([key]) => groupRecords.some((record) => key.includes(record.id)))
+        .flatMap(([, groupMatches]) => groupMatches)
+        .sort((a, b) => b.score - a.score);
+      const bestScore = matches[0]?.score ?? 0;
+      return {
+        id: duplicateGroupId(groupRecords),
+        records: sortRecordsByUpdatedAt(groupRecords, 'newest'),
+        matches,
+        bestScore,
+        reason: bestScore >= 0.99
+          ? '发现完全重复资料，可只保留一条。'
+          : '发现高度相似资料，建议确认后合并或保留一条。',
+      };
+    })
+    .sort((left, right) => right.bestScore - left.bestScore);
+}
+
+export function mergeKnowledgeDuplicateGroup(
+  projectId: string | undefined,
+  records: KnowledgeRecord[],
+  targetId?: string,
+) {
+  if (records.length < 2) {
+    return undefined;
+  }
+  const target = records.find((record) => record.id === targetId) ?? sortRecordsByUpdatedAt(records, 'newest')[0];
+  const incomingRecords = sortRecordsByUpdatedAt(records.filter((record) => record.id !== target.id), 'oldest');
+  const merged = incomingRecords.reduce((current, incoming) => ({
+    ...current,
+    content: appendContent(current, incoming),
+    tags: mergeUnique(current.tags, incoming.tags),
+    summary: current.summary || incoming.summary,
+    relatedNodeIds: mergeUnique(current.relatedNodeIds, incoming.relatedNodeIds),
+    metadata: mergeMetadata(current, incoming),
+  }), target);
+
+  const saved = upsertKnowledge(merged, projectId);
+  incomingRecords.forEach((record) => deleteKnowledge(record.id, projectId));
+  return saved;
+}
+
+export function keepOnlyKnowledgeDuplicateRecord(
+  projectId: string | undefined,
+  records: KnowledgeRecord[],
+  keepId: string,
+) {
+  const keep = records.find((record) => record.id === keepId);
+  records
+    .filter((record) => record.id !== keepId)
+    .forEach((record) => deleteKnowledge(record.id, projectId));
+  return keep;
 }

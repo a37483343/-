@@ -3410,9 +3410,15 @@ function CanvasNodeCard({
     (imageProviderSupportsModel(configuredImageProvider, config?.model) || !modelMatchedImageProvider)
     ? configuredImageProvider
     : modelMatchedImageProvider ?? configuredImageProvider ?? imageProviders[0];
-  const selectedTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId) ??
-    textProviders.find((provider) => provider.model === textConfig.model) ??
-    textProviders[0];
+  const configuredTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId);
+  const modelMatchedTextOption = textModelOptions.find((option) => option.model === textConfig.model);
+  const providerTypeMatchedTextOption = textModelOptions.find((option) => option.providerType === configuredTextProvider?.providerType);
+  const selectedTextOption = modelMatchedTextOption ?? providerTypeMatchedTextOption;
+  const optionMatchedTextProvider = selectedTextOption ? textProviderForOption(textProviders, selectedTextOption) : undefined;
+  const selectedTextProvider =
+    configuredTextProvider && (!selectedTextOption || configuredTextProvider.providerType === selectedTextOption.providerType)
+      ? configuredTextProvider
+      : optionMatchedTextProvider ?? configuredTextProvider ?? textProviders.find((provider) => provider.model === textConfig.model) ?? textProviders[0];
   const selectedModel = config?.model || selectedProvider?.model || '';
   const imageModelOptions = imageModelOptionsForProviders(imageProviders);
   const selectedTextModel = textConfig.model || selectedTextProvider?.model || '';
@@ -3468,8 +3474,6 @@ function CanvasNodeCard({
   );
   const hasReferenceInput = Boolean((inputSummary?.images ?? 0) > 0 || referenceAssetIds?.length);
   const isAgentPending = config?.mode === 'agent' && !isAgent;
-  const selectedTextOption = textModelOptions.find((option) => option.model === selectedTextModel) ??
-    textModelOptions.find((option) => option.providerType === selectedTextProvider?.providerType);
   const selectedTextProviderReady = Boolean(selectedTextOption && isTextProviderConnected(selectedTextProvider));
   const selectedTextProviderIssue = selectedTextOption
     ? textProviderUnavailableMessage(selectedTextOption, selectedTextProvider)
