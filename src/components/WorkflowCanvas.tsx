@@ -109,7 +109,7 @@ import { CanvasViewport as CanvasViewportLayer } from '../canvas/layers/CanvasVi
 import { EdgeLayer } from '../canvas/layers/EdgeLayer';
 import { InteractionLayer } from '../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../canvas/layers/NodeLayer';
-import { ImagePreviewModal } from './canvas/CanvasNodeCard';
+import { ImagePreviewModal, type ImagePreviewGalleryItem, type ImagePreviewSelection } from './canvas/CanvasNodeCard';
 import { SelectionLayer, WorldSelectionLayer } from '../canvas/layers/SelectionLayer';
 import type { GeneratedHistoryItem } from '../utils/generatedHistoryStorage';
 
@@ -175,12 +175,14 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const defaultTextModel = 'gpt-5.5';
+const defaultTextModel = 'claude-opus-4-7';
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
+  { label: 'Claude Opus', model: 'claude-opus-4-7', providerType: 'anthropic' },
   { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
   { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
+  { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
 ];
 
 function defaultTextModelOption() {
@@ -188,7 +190,7 @@ function defaultTextModelOption() {
 }
 
 function createTextGenerationConfig(
-  providerId = 'openai-main',
+  providerId = 'anthropic-main',
   model = defaultTextModel,
 ): NonNullable<CanvasNodeData['generationConfig']> {
   return {
@@ -264,18 +266,18 @@ function resolveMetaInstructionPlanningConfig(
   const currentProvider = textProviders.find((provider) => provider.id === config?.providerId);
   const currentModel = config?.model?.trim() || currentProvider?.model || defaultTextModel;
   const activeProvider = textProviders.find((provider) => provider.id === activeProviderId);
-  const openAIProvider = textProviders.find((provider) => provider.id === 'openai-main');
-  const gpt55Providers = textProviders.filter((provider) => textProviderSupportsModel(provider, defaultTextModel));
+  const defaultModelProvider = textProviders.find((provider) => provider.id === 'anthropic-main');
+  const defaultModelProviders = textProviders.filter((provider) => textProviderSupportsModel(provider, defaultTextModel));
 
   const selectedProvider =
     (isVerifiedTextProvider(currentProvider, currentModel) ? currentProvider : undefined) ??
-    gpt55Providers.find((provider) => isVerifiedTextProvider(provider, defaultTextModel)) ??
+    defaultModelProviders.find((provider) => isVerifiedTextProvider(provider, defaultTextModel)) ??
     (isVerifiedTextProvider(activeProvider) ? activeProvider : undefined) ??
-    gpt55Providers.find((provider) => canAttemptTextProvider(provider, defaultTextModel)) ??
+    defaultModelProviders.find((provider) => canAttemptTextProvider(provider, defaultTextModel)) ??
     (canAttemptTextProvider(activeProvider) ? activeProvider : undefined) ??
     textProviders.find((provider) => isVerifiedTextProvider(provider)) ??
     textProviders.find((provider) => canAttemptTextProvider(provider)) ??
-    openAIProvider ??
+    defaultModelProvider ??
     textProviders[0];
 
   const selectedModel = selectedProvider === currentProvider
@@ -283,7 +285,7 @@ function resolveMetaInstructionPlanningConfig(
     : planningModelForProvider(selectedProvider, textProviderSupportsModel(selectedProvider, defaultTextModel) ? defaultTextModel : undefined);
 
   return {
-    providerId: selectedProvider?.id ?? 'openai-main',
+    providerId: selectedProvider?.id ?? 'anthropic-main',
     model: selectedModel,
   };
 }
@@ -887,6 +889,79 @@ function assetIdsForNode(node?: CanvasNodeData) {
     ...(node.outputAssetIds ?? []),
     ...(node.generationHistory ?? []).map((item) => item.assetId),
   ];
+}
+
+function uniqueImagePreviewItems(items: ImagePreviewGalleryItem[]) {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (!item.assetId || seen.has(item.assetId)) {
+      return false;
+    }
+    seen.add(item.assetId);
+    return true;
+  });
+}
+
+function titleForPreviewItem(title: string | undefined, fallback: string) {
+  return title?.trim() || fallback;
+}
+
+function metaInstructionPreviewItems(node: CanvasNodeData) {
+  return uniqueImagePreviewItems(
+    (node.metaInstructionState?.branches ?? []).flatMap((branch, branchIndex) => (
+      branch.assetIds.map((assetId, assetIndex) => ({
+        assetId,
+        title: titleForPreviewItem(
+          branch.title,
+          assetIndex > 0 ? `${node.title} ${branchIndex + 1}-${assetIndex + 1}` : `${node.title} ${branchIndex + 1}`,
+        ),
+      }))
+    )),
+  );
+}
+
+function outputPreviewItems(node: CanvasNodeData) {
+  return uniqueImagePreviewItems(
+    (node.outputAssetIds ?? []).map((assetId, index) => ({
+      assetId,
+      title: titleForPreviewItem(node.title, `输出图片 ${index + 1}`),
+    })),
+  );
+}
+
+function historyPreviewItems(node: CanvasNodeData) {
+  return uniqueImagePreviewItems(
+    (node.generationHistory ?? [])
+      .filter((item) => item.status === 'success')
+      .map((item, index) => ({
+        assetId: item.assetId,
+        title: titleForPreviewItem(item.prompt.split('\n')[0], `${node.title} 历史 ${index + 1}`),
+      })),
+  );
+}
+
+function assetPreviewItems(node: CanvasNodeData) {
+  return node.assetId
+    ? [{ assetId: node.assetId, title: titleForPreviewItem(node.title, '图片预览') }]
+    : [];
+}
+
+function previewSelectionForAsset(assetId: string, title: string, nodes: CanvasNodeData[]): ImagePreviewSelection {
+  const candidateGroups = nodes.flatMap((node) => [
+    metaInstructionPreviewItems(node),
+    outputPreviewItems(node),
+    historyPreviewItems(node),
+    assetPreviewItems(node),
+  ]);
+  const group = candidateGroups.find((items) => items.some((item) => item.assetId === assetId));
+  const items = group?.length ? group : [{ assetId, title }];
+  const index = Math.max(0, items.findIndex((item) => item.assetId === assetId));
+  const current = items[index] ?? { assetId, title };
+  return {
+    ...current,
+    items,
+    index,
+  };
 }
 
 function previewAssetIdsForNode(node?: CanvasNodeData) {
@@ -1615,6 +1690,7 @@ export function WorkflowCanvas() {
   const cullingPerfKeyRef = useRef('');
   const interactionActiveRef = useRef(false);
   const panningActiveRef = useRef(false);
+  const [canvasPerformanceMode, setCanvasPerformanceMode] = useState<'normal' | 'pan'>('normal');
   const [canvasSize, setCanvasSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 720 : window.innerHeight,
@@ -1639,7 +1715,7 @@ export function WorkflowCanvas() {
   const [knowledgeRecordCount, setKnowledgeRecordCount] = useState(0);
   const [knowledgeVectorStatus, setKnowledgeVectorStatus] = useState<KnowledgeVectorIndexStatus>();
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
-  const [previewImage, setPreviewImage] = useState<{ assetId: string; title: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<ImagePreviewSelection | null>(null);
   const [assistantNodeContextImages, setAssistantNodeContextImages] = useState<AssistantImageAttachment[]>([]);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
@@ -2377,6 +2453,10 @@ export function WorkflowCanvas() {
     panningActiveRef.current = panning;
     canvasRef.current?.classList.toggle('is-interacting', active);
     canvasRef.current?.classList.toggle('is-panning', panning);
+    const nextPerformanceMode = active && panning ? 'pan' : 'normal';
+    setCanvasPerformanceMode((current) => (
+      current === nextPerformanceMode ? current : nextPerformanceMode
+    ));
   }
 
   function setNodeDraggingDomState(active: boolean) {
@@ -3027,7 +3107,7 @@ export function WorkflowCanvas() {
         prompt: '',
         size: { width: 520, height: 292 },
         generationConfig: {
-          ...createTextGenerationConfig(textProvider?.id ?? 'openai-main', textOption.model),
+          ...createTextGenerationConfig(textProvider?.id ?? 'anthropic-main', textOption.model),
           mode: 'agent',
         },
       })
@@ -3042,7 +3122,7 @@ export function WorkflowCanvas() {
         prompt: '',
         size: { width: 560, height: 315 },
         generationConfig: type === 'text'
-          ? createTextGenerationConfig(textProvider?.id ?? 'openai-main', textOption.model)
+          ? createTextGenerationConfig(textProvider?.id ?? 'anthropic-main', textOption.model)
           : { ...baseGenerationConfig, mode: type },
       });
 
@@ -3076,7 +3156,18 @@ export function WorkflowCanvas() {
   }
 
   function openImagePreview(assetId: string, title: string) {
-    setPreviewImage({ assetId, title });
+    setPreviewImage(previewSelectionForAsset(assetId, title, nodesRef.current));
+  }
+
+  function navigateImagePreview(index: number) {
+    setPreviewImage((current) => {
+      if (!current?.items?.length) {
+        return current;
+      }
+      const nextIndex = Math.max(0, Math.min(index, current.items.length - 1));
+      const next = current.items[nextIndex];
+      return next ? { ...next, items: current.items, index: nextIndex } : current;
+    });
   }
 
   async function downloadImageAsset(assetId: string, title: string) {
@@ -3988,6 +4079,7 @@ export function WorkflowCanvas() {
   const stableOpenImagePreview = useStableEvent((assetId: string, title: string) => {
     openImagePreview(assetId, title);
   });
+  const stableNavigateImagePreview = useStableEvent(navigateImagePreview);
   const stableDownloadImage = useStableEvent((assetId: string, title: string) => {
     void downloadImageAsset(assetId, title);
   });
@@ -4195,6 +4287,7 @@ export function WorkflowCanvas() {
             imageProviders={imageProviders}
             knowledgeRecordCount={knowledgeRecordCount}
             knowledgeVectorStatus={knowledgeVectorStatus}
+            performanceMode={canvasPerformanceMode}
             inputSummaryByNodeId={inputSummaryByNodeId}
             inputTextSourcesByNodeId={inputTextSourcesByNodeId}
             inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
@@ -4325,6 +4418,7 @@ export function WorkflowCanvas() {
             image={previewImage}
             onClose={() => setPreviewImage(null)}
             onDownload={stableDownloadImage}
+            onNavigate={stableNavigateImagePreview}
           />
         ) : null}
 

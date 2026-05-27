@@ -5,9 +5,11 @@ import { readStorage, writeStorage } from '../utils/storage';
 const STORE_KEY = 'dark-ai-workflow-profiles-v3';
 
 export const MODEL_PRESETS = [
+  'claude-opus-4-7',
   'gemini-3.1-pro-preview',
   'gpt-5.5',
   'deepseek-v4-pro',
+  'qwen3-max',
 ];
 
 export const PROVIDER_META: Record<
@@ -133,7 +135,7 @@ function createProfile(
   const meta = PROVIDER_META[providerType];
   return {
     id,
-    profileName: name ?? `${meta.label} Profile`,
+    profileName: name ?? (providerType === 'anthropic' ? 'Claude Opus' : `${meta.label} Profile`),
     providerType,
     baseUrl: meta.defaultBaseUrl,
     apiKey: '',
@@ -146,10 +148,31 @@ function createProfile(
 }
 
 const defaultProfiles: ProviderConfig[] = [
-  createProfile('openai-compatible', 'OpenAI 主账号', 'openai-main'),
+  createProfile('anthropic', 'Claude Opus', 'anthropic-main'),
   createProfile('gemini', 'Gemini 3.1 Pro', 'gemini-main'),
-  createProfile('deepseek', 'DeepSeek 生产', 'deepseek-main'),
+  createProfile('openai-compatible', 'OpenAI', 'openai-main'),
+  createProfile('deepseek', 'DeepSeek', 'deepseek-main'),
+  createProfile('qwen', 'Qwen3 Max', 'qwen-main'),
 ];
+
+const obsoleteDefaultProfileIds = new Set([
+  'kimi-main',
+  'minimax-main',
+]);
+
+const obsoleteDefaultProfileNames = new Set([
+  'DeepSeek 生产',
+  'Kimi K2.5',
+  'MiniMax M2.5',
+]);
+
+function isObsoleteDefaultProfile(profile: LegacyProvider) {
+  const profileName = profile.profileName ?? profile.providerName ?? '';
+  return Boolean(
+    (profile.id && obsoleteDefaultProfileIds.has(profile.id)) ||
+      obsoleteDefaultProfileNames.has(profileName),
+  );
+}
 
 function shouldUpgradeDefaultOpenAIModel(profile: LegacyProvider) {
   const providerType = profile.providerType ?? 'openai-compatible';
@@ -190,6 +213,109 @@ function normalizeProfile(profile: LegacyProvider, index: number): ProviderConfi
   };
 }
 
+const defaultProfileNameAliases: Partial<Record<ProviderType, string[]>> = {
+  anthropic: ['claude', 'claude opus'],
+  gemini: ['gemini', 'gemini 3.1 pro'],
+  'openai-compatible': ['openai', 'openai profile', 'gpt5.5', 'gpt 5.5', 'gpt-5.5'],
+  deepseek: ['deepseek', 'deepseek 生产'],
+  qwen: ['qwen', 'qwen3 max'],
+};
+
+function normalizeProfileText(value?: string) {
+  return (value ?? '').trim().toLowerCase();
+}
+
+function normalizeProfileBaseUrl(value?: string) {
+  return normalizeProfileText(value).replace(/\/+$/, '');
+}
+
+function defaultProfileForProviderType(providerType: ProviderType) {
+  return defaultProfiles.find((profile) => profile.providerType === providerType);
+}
+
+function defaultProfileGroupKey(provider: ProviderConfig) {
+  const meta = PROVIDER_META[provider.providerType];
+  const defaultProfile = defaultProfileForProviderType(provider.providerType);
+  if (!defaultProfile) {
+    return undefined;
+  }
+
+  const baseUrl = normalizeProfileBaseUrl(provider.baseUrl);
+  const defaultBaseUrl = normalizeProfileBaseUrl(meta.defaultBaseUrl);
+  const model = normalizeProfileText(provider.model);
+  const defaultModel = normalizeProfileText(meta.defaultModel);
+
+  if (baseUrl !== defaultBaseUrl || model !== defaultModel) {
+    return undefined;
+  }
+
+  return `${provider.providerType}:${baseUrl}:${model}`;
+}
+
+function isBuiltinDefaultProfile(provider: ProviderConfig) {
+  const defaultProfile = defaultProfileForProviderType(provider.providerType);
+  const groupKey = defaultProfileGroupKey(provider);
+  if (!defaultProfile || !groupKey) {
+    return false;
+  }
+
+  const profileName = normalizeProfileText(provider.profileName);
+  const aliases = new Set([
+    normalizeProfileText(defaultProfile.profileName),
+    normalizeProfileText(PROVIDER_META[provider.providerType].label),
+    ...(defaultProfileNameAliases[provider.providerType] ?? []),
+  ]);
+
+  return Boolean(
+    provider.id === defaultProfile.id ||
+      aliases.has(profileName) ||
+      !provider.apiKey.trim(),
+  );
+}
+
+function defaultProfileScore(provider: ProviderConfig) {
+  return (
+    (provider.apiKey.trim() ? 16 : 0) +
+    (provider.status === 'success' ? 8 : 0) +
+    (provider.id === defaultProfileForProviderType(provider.providerType)?.id ? 4 : 0) +
+    (provider.model.trim() === PROVIDER_META[provider.providerType].defaultModel ? 2 : 0)
+  );
+}
+
+function dedupeBuiltinDefaultProfiles(providers: ProviderConfig[]) {
+  const defaultProfilesByGroup = new Map<string, ProviderConfig[]>();
+  providers.forEach((provider) => {
+    if (!isBuiltinDefaultProfile(provider)) {
+      return;
+    }
+    const key = defaultProfileGroupKey(provider);
+    if (!key) {
+      return;
+    }
+    defaultProfilesByGroup.set(key, [...(defaultProfilesByGroup.get(key) ?? []), provider]);
+  });
+
+  if ([...defaultProfilesByGroup.values()].every((items) => items.length <= 1)) {
+    return providers;
+  }
+
+  const keepers = new Set<ProviderConfig>();
+  defaultProfilesByGroup.forEach((items) => {
+    const keeper = items.reduce((best, provider) => (
+      defaultProfileScore(provider) > defaultProfileScore(best) ? provider : best
+    ));
+    keepers.add(keeper);
+  });
+
+  return providers.filter((provider) => {
+    if (!isBuiltinDefaultProfile(provider)) {
+      return true;
+    }
+    const key = defaultProfileGroupKey(provider);
+    return !key || keepers.has(provider);
+  });
+}
+
 function createDefaultState(): PersistedState {
   return {
     providers: defaultProfiles,
@@ -199,13 +325,14 @@ function createDefaultState(): PersistedState {
 
 function loadState(): PersistedState {
   const persisted = readStorage<Partial<PersistedState>>(STORE_KEY, createDefaultState());
-  const sourceProviders = persisted.providers?.length
+  const persistedProviders = persisted.providers?.filter((provider) => !isObsoleteDefaultProfile(provider)) ?? [];
+  const sourceProviders = persistedProviders.length
     ? [
-      ...persisted.providers,
-      ...defaultProfiles.filter((profile) => !persisted.providers?.some((provider) => provider.id === profile.id)),
+      ...persistedProviders,
+      ...defaultProfiles.filter((profile) => !persistedProviders.some((provider) => provider.id === profile.id)),
     ]
     : defaultProfiles;
-  const providers = sourceProviders.map((provider, index) => normalizeProfile(provider, index));
+  const providers = dedupeBuiltinDefaultProfiles(sourceProviders.map((provider, index) => normalizeProfile(provider, index)));
   const normalizedProviders = providers.length
     ? providers
     : defaultProfiles.map((provider, index) => normalizeProfile(provider, index));
@@ -238,10 +365,27 @@ export const useApiStore = create<ApiStore>((set, get) => ({
   },
   addProfile: (providerType = 'openai-compatible') => {
     const profile = createProfile(providerType);
+    const profileGroupKey = defaultProfileGroupKey(profile);
+    const existingDefaultProfile = get().providers.find((provider) => (
+      isBuiltinDefaultProfile(provider) &&
+      defaultProfileGroupKey(provider) === profileGroupKey
+    ));
+    if (existingDefaultProfile) {
+      const providers = dedupeBuiltinDefaultProfiles(get().providers);
+      const activeProviderId = providers.find((provider) => defaultProfileGroupKey(provider) === profileGroupKey)?.id ??
+        existingDefaultProfile.id;
+      set((state) => {
+        const next = { ...state, providers, activeProviderId };
+        persist(next);
+        return next;
+      });
+      return activeProviderId;
+    }
+
     set((state) => {
       const next = {
         ...state,
-        providers: [...state.providers, profile],
+        providers: dedupeBuiltinDefaultProfiles([...state.providers, profile]),
         activeProviderId: profile.id,
       };
       persist(next);
@@ -268,7 +412,7 @@ export const useApiStore = create<ApiStore>((set, get) => ({
   },
   updateProvider: (id, patch) => {
     set((state) => {
-      const providers = state.providers.map((provider) => {
+      const providers = dedupeBuiltinDefaultProfiles(state.providers.map((provider) => {
         if (provider.id !== id) {
           return provider;
         }
@@ -305,8 +449,14 @@ export const useApiStore = create<ApiStore>((set, get) => ({
                   ? undefined
                   : provider.error,
         };
-      });
-      const next = { ...state, providers };
+      }));
+      const next = {
+        ...state,
+        providers,
+        activeProviderId: providers.some((provider) => provider.id === state.activeProviderId)
+          ? state.activeProviderId
+          : providers[0]?.id ?? state.activeProviderId,
+      };
       persist(next);
       return next;
     });

@@ -40,6 +40,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { composeImagePromptWithKnowledge, type ComposeImagePromptResult } from '../knowledge-base/imagePromptComposer';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
@@ -1358,6 +1359,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [promptMentionOpen, setPromptMentionOpen] = useState(false);
   const [promptMentionQuery, setPromptMentionQuery] = useState('');
   const [mentionedReferenceKeys, setMentionedReferenceKeys] = useState<string[]>([]);
+  const [knowledgePromptEnabled, setKnowledgePromptEnabled] = useState(true);
+  const [knowledgePromptLoading, setKnowledgePromptLoading] = useState(false);
+  const [knowledgePromptResult, setKnowledgePromptResult] = useState<ComposeImagePromptResult>();
 
   const [videoModel, setVideoModel] = useState('veo-3');
   const [videoPrompt, setVideoPrompt] = useState('产品缓慢旋转，柔和棚拍光，背景保持干净');
@@ -1868,6 +1872,75 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       default:
         return '仅使用当前任务描述。';
     }
+  }
+
+  async function runKnowledgePromptComposer() {
+    if (knowledgePromptLoading) {
+      return;
+    }
+
+    const provider = activeTextProvider;
+    const validation = textProviderConnectionIssue(provider);
+    const prompt = imagePrompt.trim();
+    if (!prompt) {
+      pushToast({ tone: 'info', title: '请先输入图片需求' });
+      return;
+    }
+    if (validation || !provider) {
+      pushToast({ tone: 'error', title: '无法生成提示词', detail: validation });
+      return;
+    }
+
+    setKnowledgePromptLoading(true);
+    setKnowledgePromptResult(undefined);
+    setTextProviderStatus(provider.id, 'loading');
+    try {
+      const result = await composeImagePromptWithKnowledge({
+        projectId: currentProjectId,
+        userPrompt: prompt,
+        taskType: agentTaskType,
+        aspectRatio: imageRatio,
+        imageSize: imageResolution,
+        referenceImageNames: referenceImages.map((file) => file.name),
+        provider,
+      });
+      setKnowledgePromptResult(result);
+      setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+      if (result.ok) {
+        pushToast({ tone: 'success', title: '知识库提示词已生成', detail: `引用 ${result.sources.length} 条知识资料。` });
+        addAssistantMessage('assistant', `已基于知识库生成图片提示词，引用 ${result.sources.length} 条资料。请在左侧预览区确认后应用。`);
+        return;
+      }
+      pushToast({ tone: 'error', title: '知识库提示词生成失败', detail: result.error });
+      addAssistantMessage('assistant', result.error ?? '知识库提示词生成失败。', 'error');
+    } catch (error) {
+      const message = errorMessage(error);
+      setKnowledgePromptResult({
+        ok: false,
+        finalPrompt: '',
+        structuredBrief: '',
+        negativePrompt: '',
+        missingInfo: [],
+        sources: [],
+        error: message,
+      });
+      setTextProviderStatus(provider.id, 'error', message);
+      pushToast({ tone: 'error', title: '知识库提示词生成失败', detail: message });
+      addAssistantMessage('assistant', message, 'error');
+    } finally {
+      setKnowledgePromptLoading(false);
+    }
+  }
+
+  function applyKnowledgePrompt() {
+    const finalPrompt = knowledgePromptResult?.finalPrompt.trim();
+    if (!knowledgePromptResult?.ok || !finalPrompt) {
+      return;
+    }
+    pushStudioUndo();
+    updateImagePromptValue(finalPrompt);
+    pushToast({ tone: 'success', title: '已应用到图片提示词' });
+    window.setTimeout(() => imagePromptRef.current?.focus(), 0);
   }
 
   async function runImageGeneration(options: ImageGenerationRunOptions = {}) {
@@ -2551,6 +2624,64 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </div>
         </label>
 
+        <div className="studio-knowledge-composer">
+          <div className="studio-knowledge-composer__top">
+            <label className="studio-toggle-row">
+              <input
+                type="checkbox"
+                checked={knowledgePromptEnabled}
+                onChange={(event) => setKnowledgePromptEnabled(event.target.checked)}
+              />
+              <span>使用知识库优化提示词</span>
+            </label>
+            <button
+              className="studio-secondary-button"
+              type="button"
+              disabled={!knowledgePromptEnabled || knowledgePromptLoading || Boolean(activeTextProviderIssue) || !imagePrompt.trim()}
+              title={activeTextProviderIssue ?? '检索知识库并生成可直接出图的提示词'}
+              onClick={() => void runKnowledgePromptComposer()}
+            >
+              {knowledgePromptLoading ? <Loader2 className="is-spinning" size={15} /> : <BrainCircuit size={15} />}
+              {knowledgePromptLoading ? '生成中...' : 'AI 生成提示词'}
+            </button>
+          </div>
+          <small>使用右侧已连接的文本模型读取知识库，生成后先预览，不会自动出图。</small>
+          {knowledgePromptResult ? (
+            <div className={`studio-knowledge-preview ${knowledgePromptResult.ok ? 'is-ready' : 'is-error'}`}>
+              <div className="studio-knowledge-preview__header">
+                <strong>{knowledgePromptResult.ok ? '知识库提示词预览' : '知识库提示词生成失败'}</strong>
+                <span>{knowledgePromptResult.ok ? `引用 ${knowledgePromptResult.sources.length} 条资料` : knowledgePromptResult.error}</span>
+              </div>
+              {knowledgePromptResult.ok ? (
+                <>
+                  {knowledgePromptResult.structuredBrief ? <p>{knowledgePromptResult.structuredBrief}</p> : null}
+                  <textarea readOnly value={knowledgePromptResult.finalPrompt} />
+                  {knowledgePromptResult.negativePrompt ? (
+                    <small>避免：{knowledgePromptResult.negativePrompt}</small>
+                  ) : null}
+                  {knowledgePromptResult.sources.length ? (
+                    <div className="studio-knowledge-sources">
+                      {knowledgePromptResult.sources.slice(0, 4).map((source) => (
+                        <span key={source.id}>{source.title}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {knowledgePromptResult.missingInfo.length ? (
+                    <div className="studio-knowledge-missing">
+                      <strong>还缺：</strong>
+                      <span>{knowledgePromptResult.missingInfo.join(' / ')}</span>
+                    </div>
+                  ) : null}
+                  <button className="studio-secondary-button" type="button" onClick={applyKnowledgePrompt}>
+                    <Check size={15} />
+                    应用到提示词框
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
         <div className="studio-field">
           <span>
             <Monitor size={13} />
@@ -3068,7 +3199,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }
 
   const ActiveIcon = activeMode.icon;
-  const primaryBusy = imageLoading || agentLoading;
+  const primaryBusy = imageLoading || agentLoading || knowledgePromptLoading;
   const assistantActions = getAssistantActions();
 
   return (

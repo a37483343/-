@@ -1,0 +1,28 @@
+{
+  "kind": "dark-ai-knowledge-records-manifest",
+  "version": 1,
+  "savedAt": "2026-05-27T02:41:11.633Z",
+  "records": [
+    {
+      "id": "workflow-template:template-video-prompt",
+      "fileName": "general__workflow-template-template-video-prompt__生成视频提示词.md",
+      "title": "生成视频提示词",
+      "type": "workflow-template",
+      "updatedAt": "2026-05-22T14:43:07.604Z"
+    },
+    {
+      "id": "workflow-template:template-music-prompt",
+      "fileName": "general__workflow-template-template-music-prompt__生成音乐提示词.md",
+      "title": "生成音乐提示词",
+      "type": "workflow-template",
+      "updatedAt": "2026-05-22T14:43:07.604Z"
+    },
+    {
+      "id": "workflow-template:template-storyboard",
+      "fileName": "general__workflow-template-template-storyboard__生成分镜.md",
+      "title": "生成分镜",
+      "type": "workflow-template",
+      "updatedAt": "2026-05-22T14:43:07.603Z"
+    }
+  ]
+}

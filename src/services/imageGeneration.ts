@@ -4,6 +4,7 @@ import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
 
 type NormalizedImage = { dataUrl: string; mimeType: string; width?: number; height?: number };
+type ImageOutputFit = NonNullable<GenerateImageInput['outputFit']>;
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
 
@@ -77,9 +78,44 @@ function canvasToDataUrl(canvas: HTMLCanvasElement, mimeType: string): Promise<s
   return Promise.resolve(canvas.toDataURL('image/png'));
 }
 
+function averageCornerColor(source: HTMLImageElement) {
+  const sourceWidth = source.naturalWidth || source.width;
+  const sourceHeight = source.naturalHeight || source.height;
+  const sampleSize = Math.max(2, Math.min(24, Math.floor(Math.min(sourceWidth, sourceHeight) / 8)));
+  const sampleCanvas = document.createElement('canvas');
+  sampleCanvas.width = sampleSize * 4;
+  sampleCanvas.height = sampleSize;
+  const sampleContext = sampleCanvas.getContext('2d', { willReadFrequently: true });
+  if (!sampleContext) {
+    return '#111111';
+  }
+
+  try {
+    sampleContext.drawImage(source, 0, 0, sampleSize, sampleSize, 0, 0, sampleSize, sampleSize);
+    sampleContext.drawImage(source, sourceWidth - sampleSize, 0, sampleSize, sampleSize, sampleSize, 0, sampleSize, sampleSize);
+    sampleContext.drawImage(source, 0, sourceHeight - sampleSize, sampleSize, sampleSize, sampleSize * 2, 0, sampleSize, sampleSize);
+    sampleContext.drawImage(source, sourceWidth - sampleSize, sourceHeight - sampleSize, sampleSize, sampleSize, sampleSize * 3, 0, sampleSize, sampleSize);
+    const pixels = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    let count = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      red += pixels[index];
+      green += pixels[index + 1];
+      blue += pixels[index + 2];
+      count += 1;
+    }
+    return `rgb(${Math.round(red / count)}, ${Math.round(green / count)}, ${Math.round(blue / count)})`;
+  } catch {
+    return '#111111';
+  }
+}
+
 async function enforceImageDimensions(
   image: { dataUrl: string; mimeType?: string },
   target: { width: number; height: number },
+  outputFit: ImageOutputFit,
 ): Promise<NormalizedImage> {
   const fallbackMimeType = image.mimeType ?? dataUrlMimeType(image.dataUrl);
   if (!image.dataUrl.startsWith('data:image/')) {
@@ -104,16 +140,6 @@ async function enforceImageDimensions(
 
   const targetRatio = target.width / target.height;
   const sourceRatio = sourceWidth / sourceHeight;
-  let cropWidth = sourceWidth;
-  let cropHeight = sourceHeight;
-  if (sourceRatio > targetRatio) {
-    cropWidth = Math.round(sourceHeight * targetRatio);
-  } else if (sourceRatio < targetRatio) {
-    cropHeight = Math.round(sourceWidth / targetRatio);
-  }
-
-  const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
-  const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
   const canvas = document.createElement('canvas');
   canvas.width = target.width;
   canvas.height = target.height;
@@ -129,7 +155,30 @@ async function enforceImageDimensions(
 
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  context.drawImage(source, cropX, cropY, cropWidth, cropHeight, 0, 0, target.width, target.height);
+
+  if (outputFit === 'contain') {
+    const scale = Math.min(target.width / sourceWidth, target.height / sourceHeight);
+    const drawWidth = Math.round(sourceWidth * scale);
+    const drawHeight = Math.round(sourceHeight * scale);
+    const drawX = Math.round((target.width - drawWidth) / 2);
+    const drawY = Math.round((target.height - drawHeight) / 2);
+    context.fillStyle = averageCornerColor(source);
+    context.fillRect(0, 0, target.width, target.height);
+    context.drawImage(source, 0, 0, sourceWidth, sourceHeight, drawX, drawY, drawWidth, drawHeight);
+  } else {
+    let cropWidth = sourceWidth;
+    let cropHeight = sourceHeight;
+    if (sourceRatio > targetRatio) {
+      cropWidth = Math.round(sourceHeight * targetRatio);
+    } else if (sourceRatio < targetRatio) {
+      cropHeight = Math.round(sourceWidth / targetRatio);
+    }
+
+    const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
+    const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
+    context.drawImage(source, cropX, cropY, cropWidth, cropHeight, 0, 0, target.width, target.height);
+  }
+
   return {
     dataUrl: await canvasToDataUrl(canvas, fallbackMimeType),
     mimeType: fallbackMimeType === 'image/jpeg' || fallbackMimeType === 'image/webp' ? fallbackMimeType : 'image/png',
@@ -157,7 +206,7 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
     return result;
   }
 
-  const normalizedImages = await Promise.all(images.map((image) => enforceImageDimensions(image, target)));
+  const normalizedImages = await Promise.all(images.map((image) => enforceImageDimensions(image, target, input.outputFit ?? 'cover')));
 
   return {
     ...result,

@@ -88,6 +88,7 @@ export interface GenerateImageInput {
     width: number;
     height: number;
   };
+  outputFit?: 'cover' | 'contain';
   count?: number;
   referenceImages?: Array<{
     name?: string;

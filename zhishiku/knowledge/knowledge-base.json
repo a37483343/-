@@ -1,0 +1,84 @@
+{
+  "kind": "dark-ai-knowledge-base-snapshot",
+  "version": 1,
+  "projectId": "project-1779440224997-1010a950988548",
+  "exportedAt": "2026-05-27T02:41:11.633Z",
+  "recordCount": 3,
+  "records": [
+    {
+      "id": "workflow-template:template-video-prompt",
+      "type": "workflow-template",
+      "title": "生成视频提示词",
+      "content": "请基于当前节点和知识库生成视频提示词。\n输出包含：主体、场景、动作、镜头运动、光线、风格、时长建议、负面提示词。\n要求：每条提示词可以直接粘贴到视频生成模型中使用。",
+      "tags": [
+        "workflow",
+        "video",
+        "prompt"
+      ],
+      "summary": "把分镜或图片说明转成视频生成提示词。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "workflow-template",
+        "taskType": "video-prompt",
+        "modality": "text",
+        "fingerprint": "he9c230a7",
+        "sourceHash": "hb0144698",
+        "aliases": [
+          "生成视频提示词"
+        ]
+      },
+      "createdAt": "2026-05-22T14:43:07.604Z",
+      "updatedAt": "2026-05-22T14:43:07.604Z"
+    },
+    {
+      "id": "workflow-template:template-music-prompt",
+      "type": "workflow-template",
+      "title": "生成音乐提示词",
+      "content": "请基于项目上下文、角色设定和分镜生成音乐提示词。\n输出包含：整体情绪、曲风、节奏 BPM、主要乐器、段落变化、适配画面段落、负面提示词。\n要求：音乐描述要服务画面，不要喧宾夺主。",
+      "tags": [
+        "workflow",
+        "music",
+        "prompt"
+      ],
+      "summary": "根据故事情绪和画面节奏生成音乐生成提示词。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "workflow-template",
+        "taskType": "music-prompt",
+        "modality": "text",
+        "fingerprint": "h9dbf491b",
+        "sourceHash": "h88264150",
+        "aliases": [
+          "生成音乐提示词"
+        ]
+      },
+      "createdAt": "2026-05-22T14:43:07.604Z",
+      "updatedAt": "2026-05-22T14:43:07.604Z"
+    },
+    {
+      "id": "workflow-template:template-storyboard",
+      "type": "workflow-template",
+      "title": "生成分镜",
+      "content": "请基于当前画布上下文和知识库生成结构化分镜。\n输出格式：\n1. 镜头编号\n2. 画面主体和环境\n3. 角色动作与情绪\n4. 镜头运动和景别\n5. 光线、色彩、风格\n6. 可直接用于图像或视频生成的提示词\n要求：避免空泛描述，保留可执行的视觉细节。",
+      "tags": [
+        "workflow",
+        "storyboard",
+        "shot"
+      ],
+      "summary": "把项目、角色和风格上下文拆成可执行分镜。",
+      "relatedNodeIds": [],
+      "metadata": {
+        "source": "workflow-template",
+        "taskType": "storyboard",
+        "modality": "text",
+        "fingerprint": "hb7d48ee8",
+        "sourceHash": "h8d0765d",
+        "aliases": [
+          "生成分镜"
+        ]
+      },
+      "createdAt": "2026-05-22T14:43:07.603Z",
+      "updatedAt": "2026-05-22T14:43:07.603Z"
+    }
+  ]
+}

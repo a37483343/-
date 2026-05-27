@@ -642,6 +642,115 @@ body.studio-mode-active::before {
   display: block;
 }
 
+.studio-knowledge-composer {
+  display: grid;
+  gap: 9px;
+  border: 1px solid rgba(232, 255, 241, 0.1);
+  border-radius: 12px;
+  padding: 10px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.018)),
+    rgba(255, 255, 255, 0.032);
+}
+
+.studio-knowledge-composer__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: rgba(247, 255, 249, 0.9);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.studio-toggle-row input {
+  flex: 0 0 auto;
+  width: 16px !important;
+  min-height: 16px !important;
+  accent-color: #cbff24;
+}
+
+.studio-knowledge-composer > small {
+  color: rgba(230, 244, 235, 0.58);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.studio-knowledge-preview {
+  display: grid;
+  gap: 8px;
+  border: 1px solid rgba(203, 255, 36, 0.18);
+  border-radius: 10px;
+  padding: 9px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.studio-knowledge-preview.is-error {
+  border-color: rgba(255, 145, 145, 0.24);
+}
+
+.studio-knowledge-preview__header {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.studio-knowledge-preview__header strong,
+.studio-knowledge-missing strong {
+  color: rgba(247, 255, 249, 0.92);
+  font-size: 12px;
+}
+
+.studio-knowledge-preview__header span,
+.studio-knowledge-preview p,
+.studio-knowledge-preview small,
+.studio-knowledge-missing span {
+  margin: 0;
+  color: rgba(230, 244, 235, 0.66);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.studio-knowledge-preview textarea {
+  min-height: 132px;
+  resize: vertical;
+}
+
+.studio-knowledge-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-knowledge-sources span {
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(203, 255, 36, 0.2);
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: rgba(235, 255, 204, 0.88);
+  background: rgba(203, 255, 36, 0.075);
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-knowledge-missing {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid rgba(232, 255, 241, 0.08);
+  padding-top: 8px;
+}
+
 .studio-mention-menu {
   position: absolute;
   right: 8px;

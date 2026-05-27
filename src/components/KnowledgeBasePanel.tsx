@@ -1,5 +1,5 @@
 import { BookOpen, Database, Download, FileText, FlaskConical, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
   applyKnowledgeIngestionCandidate,
@@ -343,6 +343,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const [vectorLoading, setVectorLoading] = useState(false);
   const [fileImporting, setFileImporting] = useState(false);
   const [fileImportSummary, setFileImportSummary] = useState('');
+  const [fileDragActive, setFileDragActive] = useState(false);
   const [libraryStatus, setLibraryStatus] = useState<KnowledgeLibraryBindingStatus>();
   const [librarySaveResult, setLibrarySaveResult] = useState<KnowledgeLibrarySaveResult>();
   const [libraryBusy, setLibraryBusy] = useState(false);
@@ -354,6 +355,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const knowledgeImportInputRef = useRef<HTMLInputElement>(null);
   const autoSaveTimerRef = useRef<number | undefined>(undefined);
   const autoSaveReadyRef = useRef(false);
+  const fileDragDepthRef = useRef(0);
   const panelDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -789,9 +791,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     }
   }
 
-  async function importKnowledgeFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.currentTarget.files ?? []);
-    event.currentTarget.value = '';
+  async function importKnowledgeFileList(files: File[]) {
     if (!files.length) {
       return;
     }
@@ -879,6 +879,64 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     } finally {
       setFileImporting(false);
     }
+  }
+
+  async function importKnowledgeFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    await importKnowledgeFileList(files);
+  }
+
+  function dragEventHasFiles(event: DragEvent<HTMLElement>) {
+    return Array.from(event.dataTransfer.types).includes('Files');
+  }
+
+  function startFileDrag(event: DragEvent<HTMLElement>) {
+    if (!dragEventHasFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    fileDragDepthRef.current += 1;
+    setFileDragActive(true);
+    event.dataTransfer.dropEffect = fileImporting ? 'none' : 'copy';
+  }
+
+  function moveFileDrag(event: DragEvent<HTMLElement>) {
+    if (!dragEventHasFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = fileImporting ? 'none' : 'copy';
+    setFileDragActive(true);
+  }
+
+  function stopFileDrag(event: DragEvent<HTMLElement>) {
+    if (!dragEventHasFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    fileDragDepthRef.current = Math.max(0, fileDragDepthRef.current - 1);
+    if (!fileDragDepthRef.current) {
+      setFileDragActive(false);
+    }
+  }
+
+  function dropKnowledgeFiles(event: DragEvent<HTMLElement>) {
+    if (!dragEventHasFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    fileDragDepthRef.current = 0;
+    setFileDragActive(false);
+    if (fileImporting) {
+      return;
+    }
+    const files = Array.from(event.dataTransfer.files ?? []);
+    void importKnowledgeFileList(files);
   }
 
   function applyCandidate(candidate: KnowledgeIngestionCandidate, decision?: KnowledgeIngestionDecision) {
@@ -1258,7 +1316,13 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
                   <option value="session">会话短期</option>
                 </select>
               </div>
-              <div className="knowledge-file-upload">
+              <div
+                className={`knowledge-file-upload ${fileDragActive ? 'is-dragging' : ''}`}
+                onDragEnter={startFileDrag}
+                onDragOver={moveFileDrag}
+                onDragLeave={stopFileDrag}
+                onDrop={dropKnowledgeFiles}
+              >
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1270,7 +1334,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
                   <FileText size={15} />
                   <span>
                     <strong>上传资料</strong>
-                    <small>{fileImportSummary || '支持 txt / md / json / csv，上传后自动入库；Embedding 可用时会自动更新向量索引。'}</small>
+                    <small>{fileImportSummary || (fileDragActive ? '松开即可批量上传这些资料。' : '支持拖拽多个 txt / md / json / csv，上传后自动入库；Embedding 可用时会自动更新向量索引。')}</small>
                   </span>
                 </div>
                 <GlassButton

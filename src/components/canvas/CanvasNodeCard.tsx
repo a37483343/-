@@ -3,6 +3,8 @@ import {
   Bot,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clipboard,
   Download,
   Eye,
@@ -92,6 +94,7 @@ const MAX_WHEEL_DELTA = 120;
 const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
 const IMAGE_PREVIEW_MAX_ZOOM = 8;
 type ResizeHandle = 'right' | 'bottom' | 'corner';
+export type CanvasNodePerformanceMode = 'normal' | 'pan';
 
 
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
@@ -133,7 +136,7 @@ const generationModeLabels: Record<CanvasGenerationConfig['mode'], string> = {
 };
 const NEXT_PHASE_DETAIL = '将在下一阶段接入。';
 const AGENT_NEXT_PHASE_MESSAGE = 'Agent 节点功能将在下一阶段接入。';
-const providerTypes = ['gemini', 'openai-compatible', 'deepseek'] as const satisfies readonly ProviderType[];
+const providerTypes = ['anthropic', 'gemini', 'openai-compatible', 'deepseek', 'qwen'] as const satisfies readonly ProviderType[];
 
 function isSelectableProviderType(providerType: ProviderType): providerType is (typeof providerTypes)[number] {
   return (providerTypes as readonly ProviderType[]).includes(providerType);
@@ -179,12 +182,14 @@ interface ImageModelOption {
   shortLabel: string;
 }
 
-const defaultTextModel = 'gpt-5.5';
+const defaultTextModel = 'claude-opus-4-7';
 
 const textModelOptions: TextModelOption[] = [
+  { label: 'Claude Opus', model: 'claude-opus-4-7', providerType: 'anthropic' },
   { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
   { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
+  { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
 ];
 
 function fullImageModelLabel(model: string) {
@@ -270,12 +275,16 @@ function textModelLabel(model: string) {
   return textModelOptions.find((option) => option.model === model)?.label ?? '选择大模型';
 }
 
+function providerTypeSelectLabel(providerType: ProviderType) {
+  return `${providerTypeLabel(providerType)} / ${PROVIDER_META[providerType].defaultModel}`;
+}
+
 function defaultTextModelOption() {
   return textModelOptions.find((option) => option.model === defaultTextModel) ?? textModelOptions[0];
 }
 
 function createTextGenerationConfig(
-  providerId = 'openai-main',
+  providerId = 'anthropic-main',
   model = defaultTextModel,
 ): NonNullable<CanvasNodeData['generationConfig']> {
   return {
@@ -758,6 +767,49 @@ function stopNodeWheel(event: WheelEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+async function writeTextToClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.top = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  try {
+    if (!document.execCommand('copy')) {
+      throw new Error('Copy command failed');
+    }
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
+function metaInstructionBranchCopyText(branch: CanvasMetaInstructionBranch) {
+  return [branch.title.trim(), branch.prompt.trim()].filter(Boolean).join('\n\n');
+}
+
+function hasMetaInstructionBranchCopy(branch: CanvasMetaInstructionBranch) {
+  return Boolean(metaInstructionBranchCopyText(branch).trim());
+}
+
+function metaInstructionBranchesCopyText(branches: CanvasMetaInstructionBranch[]) {
+  return branches
+    .map((branch, index) => {
+      const title = branch.title.trim() || `分支 ${index + 1}`;
+      const prompt = branch.prompt.trim();
+      return prompt ? `${index + 1}. ${title}\n${prompt}` : `${index + 1}. ${title}`;
+    })
+    .filter((item) => item.trim())
+    .join('\n\n');
+}
+
 function ImagePreviewFutureToolbar({ onAction }: { onAction: (label: string) => void }) {
   return (
     <div
@@ -1190,10 +1242,12 @@ function MetaInstructionPreviewStage({
   node,
   meta,
   onOpenImagePreview,
+  lightweight = false,
 }: {
   node: CanvasNodeData;
   meta: { label: string; icon: ReactNode };
   onOpenImagePreview: (assetId: string, title: string) => void;
+  lightweight?: boolean;
 }) {
   const state = node.metaInstructionState;
   const branches = state?.branches ?? [];
@@ -1204,6 +1258,23 @@ function MetaInstructionPreviewStage({
     return (
       <div className="node-preview-stage meta-instruction-preview-stage meta-instruction-preview-stage--empty">
         <span className="node-preview-stage__icon">{meta.icon}</span>
+      </div>
+    );
+  }
+
+  if (lightweight) {
+    return (
+      <div className="node-preview-stage meta-instruction-preview-stage meta-instruction-preview-stage--lightweight" onDoubleClick={stopNodeDoubleClick}>
+        <div className="meta-instruction-preview-header">
+          <span>{state?.status === 'generating' ? '生成中' : '内部结果'}</span>
+          <strong>{doneCount}/{branches.length}</strong>
+          {runningCount ? <Loader2 className="is-spinning" size={14} /> : null}
+        </div>
+        <div className="meta-branch-progress-strip" aria-hidden="true">
+          {branches.slice(0, 12).map((branch) => (
+            <span className={`meta-branch-progress-dot is-${branch.status}`} key={branch.id} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -1233,14 +1304,18 @@ function MetaInstructionBranchList({
   branches,
   onOpenImagePreview,
   onRerunBranch,
+  onCopyBranch,
   rerunDisabled = false,
+  lightweight = false,
 }: {
   branches: CanvasMetaInstructionBranch[];
   onOpenImagePreview: (assetId: string, title: string) => void;
   onRerunBranch?: (branchId: string) => void;
+  onCopyBranch?: (branch: CanvasMetaInstructionBranch) => void;
   rerunDisabled?: boolean;
+  lightweight?: boolean;
 }) {
-  if (!branches.length) {
+  if (lightweight || !branches.length) {
     return null;
   }
 
@@ -1260,6 +1335,22 @@ function MetaInstructionBranchList({
               <p title={branch.prompt}>{branch.prompt}</p>
               {branch.error ? <small title={branch.error}>{branch.error}</small> : null}
             </div>
+            {onCopyBranch ? (
+              <button
+                className="meta-instruction-branch-copy-button"
+                type="button"
+                disabled={!hasMetaInstructionBranchCopy(branch)}
+                title="复制这条提示词"
+                aria-label={`复制第 ${index + 1} 条提示词`}
+                onPointerDown={stopNodeInput}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onCopyBranch(branch);
+                }}
+              >
+                <Clipboard size={13} />
+              </button>
+            ) : null}
             <div className="meta-instruction-branch-result">
               {assetId ? (
                 <CanvasAssetPreview assetId={assetId} alt={branch.title} onOpen={onOpenImagePreview} />
@@ -1297,9 +1388,11 @@ function MetaInstructionBranchList({
 function ReferenceInputRail({
   node,
   slots,
+  lightweight = false,
 }: {
   node: CanvasNodeData;
   slots?: ReferenceInputSlot[];
+  lightweight?: boolean;
 }) {
   if (!slots?.length) {
     return null;
@@ -1314,7 +1407,7 @@ function ReferenceInputRail({
           : `${slot.label}：拖入图片连接后自动新增下一槽`;
         return (
           <button
-            className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'}`}
+            className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'} ${lightweight ? 'is-lightweight' : ''}`}
             type="button"
             key={slot.handle}
             title={title}
@@ -1325,7 +1418,7 @@ function ReferenceInputRail({
           >
             <span className="reference-input-slot__dot" aria-hidden="true">
               {slot.assetIds[0] ? (
-                <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
+                lightweight ? <ImageIcon size={14} /> : <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
               ) : (
                 <Plus size={18} />
               )}
@@ -1343,6 +1436,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   meta,
   isResult,
   isGenerator,
+  lightweight = false,
   onOpenImagePreview,
   onDownloadImage,
   onImageAspectRatio,
@@ -1351,6 +1445,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   meta: { label: string; icon: ReactNode };
   isResult: boolean;
   isGenerator: boolean;
+  lightweight?: boolean;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onImageAspectRatio?: (ratio: number) => void;
@@ -1365,6 +1460,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     : undefined;
   const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
   const showGenerationProgress = isGenerator && node.generationConfig?.mode === 'image' && isNodeRunning(node.status);
+  const renderGenerationProgress = showGenerationProgress && !lightweight;
   const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
   const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
   const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
@@ -1380,7 +1476,8 @@ const NodePreviewStage = memo(function NodePreviewStage({
     'node-preview-stage',
     'node-preview-stage--empty',
     isGenerator ? 'node-preview-stage--generator' : '',
-    showGenerationProgress ? 'node-preview-stage--progressing' : '',
+    lightweight ? 'node-preview-stage--pan-lightweight' : '',
+    renderGenerationProgress ? 'node-preview-stage--progressing' : '',
     node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
     node.type === 'video' ? 'node-preview-stage--video' : '',
     node.type === 'audio' ? 'node-preview-stage--audio' : '',
@@ -1405,6 +1502,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
       <MetaInstructionPreviewStage
         node={node}
         meta={meta}
+        lightweight={lightweight}
         onOpenImagePreview={onOpenImagePreview}
       />
     );
@@ -1425,9 +1523,9 @@ const NodePreviewStage = memo(function NodePreviewStage({
 
   if (isGenerator && previewAssetId) {
     return (
-      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${lightweight ? 'node-preview-stage--pan-lightweight' : ''} ${renderGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
         <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
-        {showGenerationProgress ? <GenerationProgressOverlay /> : null}
+        {renderGenerationProgress ? <GenerationProgressOverlay /> : null}
       </div>
     );
   }
@@ -1436,7 +1534,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     <div className={previewClassName} style={previewStyle}>
       <span className="node-preview-stage__icon">{fallbackIcon}</span>
       <span>{isGenerator ? '生成预览区域' : meta.label}</span>
-      {showGenerationProgress ? <GenerationProgressOverlay /> : null}
+      {renderGenerationProgress ? <GenerationProgressOverlay /> : null}
     </div>
   );
 });
@@ -1546,14 +1644,26 @@ function NodeControlDock({ children }: { children: ReactNode }) {
   );
 }
 
+export interface ImagePreviewGalleryItem {
+  assetId: string;
+  title: string;
+}
+
+export interface ImagePreviewSelection extends ImagePreviewGalleryItem {
+  items?: ImagePreviewGalleryItem[];
+  index?: number;
+}
+
 export function ImagePreviewModal({
   image,
   onClose,
   onDownload,
+  onNavigate,
 }: {
-  image: { assetId: string; title: string };
+  image: ImagePreviewSelection;
   onClose: () => void;
   onDownload: (assetId: string, title: string) => void;
+  onNavigate?: (index: number) => void;
 }) {
   const [previewZoom, setPreviewZoom] = useState(1);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
@@ -1575,6 +1685,18 @@ export function ImagePreviewModal({
     originX: number;
     originY: number;
   } | null>(null);
+  const previewNeedsInitialFitRef = useRef(true);
+  const previewItems = image.items?.length ? image.items : [{ assetId: image.assetId, title: image.title }];
+  const previewIndex = clamp(image.index ?? previewItems.findIndex((item) => item.assetId === image.assetId), 0, previewItems.length - 1);
+  const hasPreviewNavigation = previewItems.length > 1;
+
+  function navigatePreviewImage(direction: -1 | 1) {
+    if (!hasPreviewNavigation || !onNavigate) {
+      return;
+    }
+    const nextIndex = (previewIndex + direction + previewItems.length) % previewItems.length;
+    onNavigate(nextIndex);
+  }
 
   useEffect(() => {
     previewTransformRef.current = {
@@ -1586,6 +1708,7 @@ export function ImagePreviewModal({
     setPreviewDragging(false);
     setPreviewImageSize(null);
     previewDragRef.current = null;
+    previewNeedsInitialFitRef.current = true;
   }, [image.assetId]);
 
   useEffect(() => {
@@ -1620,6 +1743,19 @@ export function ImagePreviewModal({
   const previewIsFit = Math.abs(previewZoom - previewFitZoom) <= 0.01;
 
   useEffect(() => {
+    if (!previewNeedsInitialFitRef.current || !previewImageSize || !previewFrameSize.width || !previewFrameSize.height) {
+      return;
+    }
+    previewNeedsInitialFitRef.current = false;
+    previewTransformRef.current = {
+      zoom: previewFitZoom,
+      pan: { x: 0, y: 0 },
+    };
+    setPreviewZoom(previewFitZoom);
+    setPreviewPan({ x: 0, y: 0 });
+  }, [previewFitZoom, previewFrameSize.height, previewFrameSize.width, previewImageSize]);
+
+  useEffect(() => {
     const constrainedPan = centerPanOnFittedAxes(
       previewTransformRef.current.pan,
       previewImageSize,
@@ -1641,6 +1777,16 @@ export function ImagePreviewModal({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         onClose();
+        return;
+      }
+      if (event.key === 'ArrowLeft' && hasPreviewNavigation) {
+        event.preventDefault();
+        navigatePreviewImage(-1);
+        return;
+      }
+      if (event.key === 'ArrowRight' && hasPreviewNavigation) {
+        event.preventDefault();
+        navigatePreviewImage(1);
         return;
       }
       if (event.key === '0' || event.key === '1') {
@@ -1666,7 +1812,7 @@ export function ImagePreviewModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, previewFitZoom, previewFrameSize, previewImageSize, previewZoom]);
+  }, [hasPreviewNavigation, onClose, onNavigate, previewFitZoom, previewFrameSize, previewImageSize, previewIndex, previewItems.length, previewZoom]);
 
   function setPreviewTransform(
     nextZoom: number,
@@ -1825,6 +1971,9 @@ export function ImagePreviewModal({
       <div className="image-preview-modal__panel" onPointerDown={(event) => event.stopPropagation()}>
         <div className="image-preview-modal__actions">
           <span className="image-preview-modal__zoom-status">{Math.round(previewZoom * 100)}%</span>
+          {hasPreviewNavigation ? (
+            <span className="image-preview-modal__gallery-status">{previewIndex + 1}/{previewItems.length}</span>
+          ) : null}
           <button type="button" title="适应窗口" onClick={fitPreviewToFrame}>
             <Maximize2 size={15} />
             适应
@@ -1859,6 +2008,40 @@ export function ImagePreviewModal({
             togglePreviewFit();
           }}
         >
+          {hasPreviewNavigation ? (
+            <>
+              <button
+                className="image-preview-modal__nav image-preview-modal__nav--prev"
+                type="button"
+                title="Previous image"
+                aria-label="Previous image"
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  navigatePreviewImage(-1);
+                }}
+              >
+                <ChevronLeft size={28} />
+              </button>
+              <button
+                className="image-preview-modal__nav image-preview-modal__nav--next"
+                type="button"
+                title="Next image"
+                aria-label="Next image"
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  navigatePreviewImage(1);
+                }}
+              >
+                <ChevronRight size={28} />
+              </button>
+            </>
+          ) : null}
           <div className="image-preview-modal__image-layer" style={previewImageLayerStyle}>
             <CanvasAssetPreview
               assetId={image.assetId}
@@ -2930,11 +3113,14 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
               onPointerDown={stopNodeInput}
               onChange={(event) => {
                 const providerType = event.target.value as ProviderType;
-                updateProvider(activeProvider.id, { providerType, profileName: PROVIDER_META[providerType].label });
+                updateProvider(activeProvider.id, {
+                  providerType,
+                  profileName: providerType === 'anthropic' ? 'Claude Opus' : PROVIDER_META[providerType].label,
+                });
               }}
             >
               {providerTypes.map((type) => (
-                <option key={type} value={type}>{providerTypeLabel(type)}</option>
+                <option key={type} value={type}>{providerTypeSelectLabel(type)}</option>
               ))}
             </select>
           </label>
@@ -3117,6 +3303,7 @@ interface CanvasNodeProps {
   imageProviders: ImageProviderConfig[];
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
+  performanceMode?: CanvasNodePerformanceMode;
   selected: boolean;
   isDragging?: boolean;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
@@ -3167,6 +3354,7 @@ function CanvasNodeCard({
   imageProviders,
   knowledgeRecordCount,
   knowledgeVectorStatus,
+  performanceMode = 'normal',
   selected,
   isDragging = false,
   onPointerDown,
@@ -3188,6 +3376,7 @@ function CanvasNodeCard({
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const lightweightPreview = performanceMode === 'pan';
   useCanvasRenderDiagnostics('CanvasNodeCard', {
     nodeId: node.id,
     nodeType: node.type,
@@ -3352,6 +3541,10 @@ function CanvasNodeCard({
       metaInstructionBranches.length &&
       !isMetaInstructionBusy,
   );
+  const canCopyMetaInstructionBranches = Boolean(
+    isMetaInstruction &&
+      metaInstructionBranches.some(hasMetaInstructionBranchCopy),
+  );
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
   const agentReadinessItems: AgentReadinessItem[] = [
     {
@@ -3394,6 +3587,7 @@ function CanvasNodeCard({
     selected ? 'is-selected' : '',
     selected ? 'selected' : '',
     isDragging ? 'is-dragging-node' : '',
+    lightweightPreview ? 'is-pan-lightweight' : '',
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
@@ -3535,6 +3729,37 @@ function CanvasNodeCard({
     try {
       await navigator.clipboard.writeText(text);
       pushToast({ tone: 'success', title: '文本已复制' });
+    } catch {
+      pushToast({ tone: 'error', title: '复制失败', detail: '请手动选择文本复制。' });
+    }
+  }
+
+  async function copyMetaInstructionBranch(branch: CanvasMetaInstructionBranch) {
+    const text = metaInstructionBranchCopyText(branch);
+    if (!text.trim()) {
+      pushToast({ tone: 'error', title: '没有可复制的提示词' });
+      return;
+    }
+
+    try {
+      await writeTextToClipboard(text);
+      pushToast({ tone: 'success', title: '已复制提示词' });
+    } catch {
+      pushToast({ tone: 'error', title: '复制失败', detail: '请手动选择文本复制。' });
+    }
+  }
+
+  async function copyAllMetaInstructionBranches() {
+    const text = metaInstructionBranchesCopyText(metaInstructionBranches);
+    if (!text.trim()) {
+      pushToast({ tone: 'error', title: '没有可复制的提示词' });
+      return;
+    }
+
+    try {
+      await writeTextToClipboard(text);
+      const count = metaInstructionBranches.filter(hasMetaInstructionBranchCopy).length;
+      pushToast({ tone: 'success', title: `已复制 ${count} 条提示词` });
     } catch {
       pushToast({ tone: 'error', title: '复制失败', detail: '请手动选择文本复制。' });
     }
@@ -3750,12 +3975,13 @@ function CanvasNodeCard({
             meta={meta}
             isResult={isResult}
             isGenerator={isGenerator}
+            lightweight={lightweightPreview}
             onOpenImagePreview={onOpenImagePreview}
             onDownloadImage={onDownloadImage}
             onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
           />
         )}
-        {showReferenceInputRail ? <ReferenceInputRail node={node} slots={referenceInputSlots} /> : null}
+        {showReferenceInputRail ? <ReferenceInputRail node={node} slots={referenceInputSlots} lightweight={lightweightPreview} /> : null}
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
       </div>
 
@@ -4018,6 +4244,19 @@ function CanvasNodeCard({
                         <div className="meta-instruction-state-actions">
                           <button
                             type="button"
+                            disabled={!canCopyMetaInstructionBranches}
+                            title="复制全部提示词"
+                            onPointerDown={stopNodeInput}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void copyAllMetaInstructionBranches();
+                            }}
+                          >
+                            <Clipboard size={13} />
+                            <span>复制全部</span>
+                          </button>
+                          <button
+                            type="button"
                             disabled={!canRerunMetaInstructionBranches || !failedMetaInstructionBranches.length}
                             title={failedMetaInstructionBranches.length ? '只重新生成失败的图片分支' : '当前没有失败分支'}
                             onPointerDown={stopNodeInput}
@@ -4049,7 +4288,9 @@ function CanvasNodeCard({
                       branches={metaInstructionBranches}
                       onOpenImagePreview={onOpenImagePreview}
                       rerunDisabled={!canRerunMetaInstructionBranches}
+                      onCopyBranch={(branch) => void copyMetaInstructionBranch(branch)}
                       onRerunBranch={(branchId) => handleMetaInstructionRerun([branchId])}
+                      lightweight={lightweightPreview}
                     />
                     {node.textOutput ? <div className="generator-text-output">{node.textOutput}</div> : null}
                   </>
@@ -4180,6 +4421,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.imageProviders === next.imageProviders &&
     previous.knowledgeRecordCount === next.knowledgeRecordCount &&
     sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
+    previous.performanceMode === next.performanceMode &&
     previous.selected === next.selected &&
     previous.isDragging === next.isDragging &&
     previous.onPointerDown === next.onPointerDown &&

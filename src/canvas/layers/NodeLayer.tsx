@@ -4,7 +4,7 @@ import type { KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeV
 import type { CanvasEdgeHandle, CanvasNodeData, ImageProviderConfig } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
-import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
+import { MemoCanvasNode, type CanvasNodePerformanceMode } from '../../components/canvas/CanvasNodeCard';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
@@ -17,6 +17,7 @@ interface NodeLayerProps {
   imageProviders: ImageProviderConfig[];
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
+  performanceMode?: CanvasNodePerformanceMode;
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
   inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
@@ -50,6 +51,7 @@ const NodeFrame = memo(function NodeFrame({
   imageProviders,
   knowledgeRecordCount,
   knowledgeVectorStatus,
+  performanceMode,
   inputSummary,
   inputTextSources,
   referenceAssetIds,
@@ -99,6 +101,7 @@ const NodeFrame = memo(function NodeFrame({
         imageProviders={imageProviders}
         knowledgeRecordCount={knowledgeRecordCount}
         knowledgeVectorStatus={knowledgeVectorStatus}
+        performanceMode={performanceMode}
         selected={selected}
         isDragging={false}
         isConnectTarget={false}

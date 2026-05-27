@@ -20,6 +20,12 @@ import {
 } from '../utils/assetRepository';
 import { saveGeneratedImageHistoryFromAssets } from '../utils/generatedHistoryStorage';
 import {
+  createGptImage2EcommercePosterPrompt,
+  createGptImage2EcommercePosterRetryPrompt,
+  detectPosterCropRisk,
+  shouldUseGptImage2EcommercePosterAdapter,
+} from './gptImage2EcommercePosterAdapter';
+import {
   ECOMMERCE_POSTER_NODE_TYPE,
   ECOMMERCE_POSTER_PROMPT,
   metaInstructionNodeLabel,
@@ -596,6 +602,7 @@ function imageGenerationErrorMessage(
 
 async function runMetaInstructionImageBranchBatch({
   nodeId,
+  nodeType,
   initialState,
   branches,
   context,
@@ -607,6 +614,7 @@ async function runMetaInstructionImageBranchBatch({
   sourceNodeTitle,
 }: {
   nodeId: string;
+  nodeType: CanvasNodeData['type'];
   initialState: CanvasMetaInstructionState;
   branches: CanvasMetaInstructionBranch[];
   context: CanvasRunContext;
@@ -646,17 +654,52 @@ async function runMetaInstructionImageBranchBatch({
     publishState();
 
     try {
-      const imageResult = await generateImagesByCount(imageProvider, {
-        prompt: branch.prompt,
-        model: imageSettings.model ?? imageProvider.model,
+      const generationModel = imageSettings.model ?? imageProvider.model;
+      const useGptImage2PosterAdapter = shouldUseGptImage2EcommercePosterAdapter({
+        nodeType,
+        model: generationModel,
+      });
+      let generationPrompt = useGptImage2PosterAdapter
+        ? createGptImage2EcommercePosterPrompt({
+            prompt: branch.prompt,
+            aspectRatio: imageSettings.aspectRatio,
+          })
+        : branch.prompt;
+      const imageRequest = {
+        prompt: generationPrompt,
+        model: generationModel,
         aspectRatio: imageSettings.aspectRatio,
         imageSize: imageSettings.imageSize,
         targetDimensions,
         count: 1,
         referenceImages: productImages.map((reference) => reference.asset),
-      });
-      const branchEndedAt = new Date().toISOString();
+        outputFit: useGptImage2PosterAdapter ? 'contain' as const : undefined,
+      };
+      let imageResult = await generateImagesByCount(imageProvider, imageRequest);
 
+      if (useGptImage2PosterAdapter && imageResult.ok) {
+        const firstPassImages = imagesFromResult(imageResult);
+        if (firstPassImages.length) {
+          const cropRisk = await detectPosterCropRisk(firstPassImages[0].dataUrl);
+          if (cropRisk.risky) {
+            const retryPrompt = createGptImage2EcommercePosterRetryPrompt({
+              prompt: generationPrompt,
+              aspectRatio: imageSettings.aspectRatio,
+              reasons: cropRisk.reasons,
+            });
+            const retryResult = await generateImagesByCount(imageProvider, {
+              ...imageRequest,
+              prompt: retryPrompt,
+            });
+            if (retryResult.ok && imagesFromResult(retryResult).length) {
+              imageResult = retryResult;
+              generationPrompt = retryPrompt;
+            }
+          }
+        }
+      }
+
+      const branchEndedAt = new Date().toISOString();
       if (!imageResult.ok) {
         metaState = updateBranch(metaState, branch.id, {
           status: 'error',
@@ -686,7 +729,7 @@ async function runMetaInstructionImageBranchBatch({
         assetId: asset.id,
         providerLabel: imageProvider.label,
         model: imageResult.model ?? imageSettings.model ?? imageProvider.model,
-        prompt: branch.prompt,
+        prompt: generationPrompt,
         aspectRatio: imageSettings.aspectRatio,
         imageSize: imageSettings.imageSize,
         createdAt: asset.createdAt,
@@ -695,7 +738,7 @@ async function runMetaInstructionImageBranchBatch({
       try {
         await saveGeneratedImageHistoryFromAssets(assets, {
           title: branch.title,
-          prompt: branch.prompt,
+          prompt: generationPrompt,
           providerLabel: imageProvider.label,
           model: imageResult.model ?? imageSettings.model ?? imageProvider.model,
           aspectRatio: imageSettings.aspectRatio,
@@ -813,6 +856,7 @@ export async function rerunMetaInstructionImageBranches(
 
   const rerunResult = await runMetaInstructionImageBranchBatch({
     nodeId: node.id,
+    nodeType: node.type,
     initialState: metaState,
     branches: targetBranches,
     context,
@@ -1046,6 +1090,7 @@ export async function runMetaInstructionNode(
 
   const imageBatchResult = await runMetaInstructionImageBranchBatch({
     nodeId: node.id,
+    nodeType: node.type,
     initialState: metaState,
     branches: metaState.branches,
     context,

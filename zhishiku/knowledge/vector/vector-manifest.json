@@ -1,0 +1,7 @@
+{
+  "kind": "dark-ai-knowledge-vector-manifest",
+  "version": 1,
+  "projectId": "project-1779440224997-1010a950988548",
+  "savedAt": "2026-05-27T02:41:11.633Z",
+  "note": "The vector index is rebuilt inside the app from knowledge-base.json and local embedding settings."
+}

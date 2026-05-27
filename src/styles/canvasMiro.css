@@ -159,6 +159,49 @@
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24) !important;
 }
 
+.workflow-canvas.is-panning .node-control-dock,
+.workflow-canvas.is-panning .canvas-node-footer,
+.workflow-canvas.is-panning .node-delete-button,
+.workflow-canvas.is-panning .node-resize-handle,
+.workflow-canvas.is-panning .image-preview-future-toolbar,
+.workflow-canvas.is-panning .node-generation-progress,
+.workflow-canvas.is-panning .generator-toolbar,
+.workflow-canvas.is-panning .generator-reference-thumb .free-image,
+.workflow-canvas.is-panning .generator-reference-thumb .free-image-placeholder,
+.workflow-canvas.is-panning .node-mentioned-image__thumb .free-image,
+.workflow-canvas.is-panning .node-mentioned-image__thumb .free-image-placeholder,
+.workflow-canvas.is-panning .meta-instruction-branch-list,
+.workflow-canvas.is-panning .meta-branch-gallery,
+.workflow-canvas.is-panning .reference-input-slot__label {
+  display: none !important;
+}
+
+.workflow-canvas.is-panning .node-preview-stage,
+.workflow-canvas.is-panning .result-image-preview,
+.workflow-canvas.is-panning .node-media-shell {
+  filter: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+.workflow-canvas.is-panning .reference-input-rail,
+.workflow-canvas.is-panning .reference-input-slot {
+  pointer-events: none !important;
+}
+
+.workflow-canvas .reference-input-slot.is-lightweight {
+  gap: 0 !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+}
+
+.workflow-canvas .reference-input-slot.is-lightweight .reference-input-slot__dot {
+  width: 24px !important;
+  height: 24px !important;
+}
+
 .workflow-canvas.canvas-root::after {
   display: none !important;
 }
@@ -1711,6 +1754,17 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   overflow: visible !important;
 }
 
+.workflow-canvas.is-panning .canvas-node,
+.workflow-canvas.is-panning .canvas-node.is-selected,
+.workflow-canvas.is-panning .canvas-node.selected,
+.workflow-canvas.is-panning .canvas-node.generator-node,
+.workflow-canvas.is-panning .canvas-node.generator-node.is-selected,
+.workflow-canvas.is-panning .canvas-node.generator-node.selected {
+  contain: layout paint style !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+
 .workflow-canvas .canvas-node.free-node .free-node-title,
 .workflow-canvas .canvas-node.free-node.generator-node .free-node-title,
 html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-node-title {
@@ -3132,6 +3186,40 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   font-size: 13px !important;
 }
 
+.workflow-canvas .meta-instruction-preview-stage--lightweight {
+  align-content: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .meta-branch-progress-strip {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  align-items: center !important;
+  min-height: 0 !important;
+}
+
+.workflow-canvas .meta-branch-progress-dot {
+  display: block !important;
+  height: 6px !important;
+  border-radius: var(--canvas-radius-pill) !important;
+  background: var(--miro-border-strong) !important;
+}
+
+.workflow-canvas .meta-branch-progress-dot.is-success {
+  background: var(--miro-primary) !important;
+}
+
+.workflow-canvas .meta-branch-progress-dot.is-running,
+.workflow-canvas .meta-branch-progress-dot.is-queued {
+  background: rgba(251, 191, 36, 0.86) !important;
+}
+
+.workflow-canvas .meta-branch-progress-dot.is-error {
+  background: rgba(239, 68, 68, 0.86) !important;
+}
+
 .workflow-canvas .meta-branch-gallery {
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -3256,6 +3344,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .meta-instruction-state-actions button,
+.workflow-canvas .meta-instruction-branch-copy-button,
 .workflow-canvas .meta-instruction-branch-retry {
   display: inline-grid !important;
   grid-auto-flow: column !important;
@@ -3274,6 +3363,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .meta-instruction-state-actions button:disabled,
+.workflow-canvas .meta-instruction-branch-copy-button:disabled,
 .workflow-canvas .meta-instruction-branch-retry:disabled {
   cursor: not-allowed !important;
   opacity: 0.42 !important;
@@ -3289,7 +3379,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 
 .workflow-canvas .meta-instruction-branch-row {
   display: grid !important;
-  grid-template-columns: 24px minmax(0, 1fr) 72px 74px !important;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 72px 74px !important;
   gap: 10px !important;
   align-items: center !important;
   border: 1px solid var(--miro-border) !important;
@@ -3342,6 +3432,19 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .meta-instruction-branch-copy small {
   color: var(--miro-red) !important;
   font-size: 10px !important;
+}
+
+.workflow-canvas .meta-instruction-branch-copy-button {
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  opacity: 0.68 !important;
+}
+
+.workflow-canvas .meta-instruction-branch-row:hover .meta-instruction-branch-copy-button,
+.workflow-canvas .meta-instruction-branch-copy-button:focus-visible {
+  opacity: 1 !important;
 }
 
 .workflow-canvas .meta-instruction-branch-result {
