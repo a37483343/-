@@ -8,6 +8,7 @@ import type {
   CanvasGenerationHistoryItem,
   CanvasNodeType,
   CanvasPoint,
+  CanvasSize,
   CanvasViewport,
   DirectorConfig,
   ImageProviderConfig,
@@ -21,6 +22,13 @@ import type {
 } from '../types';
 import { inferEdgePorts, PORTS } from '../canvas/nodeRegistry';
 import { normalizeReferenceInputHandles } from '../canvas/referenceInputSlots';
+import {
+  OPENAI_IMAGE_DEFAULT_MODEL,
+  OPENAI_IMAGE_MODEL_2K,
+  OPENAI_IMAGE_MODEL_4K,
+  OPENAI_IMAGE_MODEL_LEGACY,
+  OPENAI_IMAGE_MODELS,
+} from '../services/llm/openaiImageModels';
 import {
   DEFAULT_PROMPT_OPTIMIZATION_TYPE,
   normalizePromptOptimizationHistory,
@@ -41,6 +49,10 @@ import {
 import { timeCanvasPerf } from '../utils/canvasPerf';
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
 const PERSIST_DEBOUNCE_MS = 420;
+const MAX_PERSISTED_CANVAS_COORDINATE = 200_000;
+const MAX_PERSISTED_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
+const RECOVERY_VIEWPORT_SIZE: CanvasSize = { width: 1440, height: 900 };
+const RECOVERY_VIEWPORT_PADDING = 180;
 
 const defaultNodes: WorkflowNodeData[] = [
   {
@@ -92,14 +104,52 @@ const defaultEdges: WorkflowEdge[] = [
   { id: 'polish-output', from: 'polish', to: 'output' },
 ];
 
-const openAIImageModels = ['gpt-image-2'];
+const openAIImageModels = [...OPENAI_IMAGE_MODELS];
 const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
-function normalizeImageModel(model?: string) {
-  return (model ?? '').trim();
+function normalizeImageModel(model?: string, imageSize?: string) {
+  const cleanModel = (model ?? '').trim();
+  if (cleanModel === OPENAI_IMAGE_MODEL_LEGACY) {
+    return imageSize === '4K' ? OPENAI_IMAGE_MODEL_4K : OPENAI_IMAGE_MODEL_2K;
+  }
+  return cleanModel;
+}
+
+function normalizeGeminiImageModel(model?: string) {
+  const cleanModel = (model ?? '').trim();
+  const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
+  if (compactModel === 'nanobanana2' || compactModel === 'gemini3.1flashimagepreview' || compactModel === 'gemini31flashimagepreview') {
+    return 'nanobanana2';
+  }
+  if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
+    return 'nano-banana-pro';
+  }
+  return '';
+}
+
+function normalizeProviderImageModel(
+  provider: Pick<ImageProviderConfig, 'type'>,
+  model?: string,
+  fallbackModel?: string,
+) {
+  if (provider.type === 'gemini') {
+    return normalizeGeminiImageModel(model) || normalizeGeminiImageModel(fallbackModel) || geminiImageModels[0];
+  }
+  return normalizeImageModel(model) || normalizeImageModel(fallbackModel);
 }
 
 function isTransientImageGenerationError(error?: string) {
-  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request timed out|timed out|timeout|request failed with (429|500|502|503|504))/i.test(error));
+  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request timed out|timed out|timeout|request failed with (429|500|502|503|504)|gpt-image-2 base model is disabled|please use gpt-image-2-(2k|4k)|auth_unavailable.+providers=codex|size 4096x4096 is not allowed for gpt-image-2-4k)/i.test(error));
+}
+
+function isStaleOpenAIImageRoutingLog(log: RunLog) {
+  const error = log.error ?? '';
+  return log.nodeId === 'api' &&
+    /(?:gpt-image-2 base model is disabled|auth_unavailable.+providers=codex.+model=gpt-image-2\b)/i.test(error) &&
+    !/model=gpt-image-2-(?:2k|4k)\b/i.test(error);
+}
+
+function normalizeRunLogs(logs?: RunLog[]) {
+  return (Array.isArray(logs) ? logs : []).filter((log) => !isStaleOpenAIImageRoutingLog(log));
 }
 
 const defaultImageProviders: ImageProviderConfig[] = [
@@ -109,7 +159,7 @@ const defaultImageProviders: ImageProviderConfig[] = [
     type: 'openai',
     baseUrl: 'https://api.openai.com/v1',
     apiKey: '',
-    model: 'gpt-image-2',
+    model: OPENAI_IMAGE_DEFAULT_MODEL,
     modelList: openAIImageModels,
     status: 'idle',
   },
@@ -129,7 +179,7 @@ const defaultImageProvider = defaultImageProviders[0];
 const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
 const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
 
-function lockedDefaultImageModels(providerId: string) {
+function defaultImageModelList(providerId: string) {
   if (providerId === 'openai-image') {
     return openAIImageModels;
   }
@@ -139,10 +189,38 @@ function lockedDefaultImageModels(providerId: string) {
   return undefined;
 }
 
+function recommendedImageModelList(provider: Pick<ImageProviderConfig, 'id' | 'type'>) {
+  return defaultImageModelList(provider.id) ??
+    (provider.type === 'gemini'
+      ? geminiImageModels
+      : provider.type === 'openai'
+        ? openAIImageModels
+        : []);
+}
+
 const defaultCanvasPrefs: CanvasPrefs = {
+  compactTopbar: false,
   reduceTransparency: false,
   showMinimap: true,
 };
+
+const canvasNodeTypes = new Set<string>([
+  'prompt',
+  'meta-instruction',
+  ECOMMERCE_POSTER_NODE_TYPE,
+  'prompt-optimizer',
+  'model-call',
+  'result',
+  'text-organize',
+  'media-prompt',
+  'api',
+  'text',
+  'image',
+  'video',
+  'audio',
+  'agent',
+  'generator',
+]);
 
 const MAX_CANVAS_UNDO_HISTORY = 80;
 
@@ -290,11 +368,179 @@ function createDefaultTextGenerationConfig(providerId = 'openai-main'): CanvasGe
   };
 }
 
-function normalizeCanvasNodeType(type: CanvasNodeType): CanvasNodeType {
+function finiteNumber(value: unknown, fallback: number) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function clampNumber(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function finiteClampedNumber(value: unknown, fallback: number, min: number, max: number) {
+  return clampNumber(finiteNumber(value, fallback), min, max);
+}
+
+function isCanvasNodeType(type: unknown): type is CanvasNodeType {
+  return typeof type === 'string' && canvasNodeTypes.has(type);
+}
+
+function fallbackCanvasNodeType(node: Partial<CanvasNodeData>): CanvasNodeType {
+  if (node.assetId || node.outputAssetIds?.length) {
+    return 'image';
+  }
+  if (node.textOutput || node.prompt) {
+    return 'text';
+  }
+  return 'model-call';
+}
+
+function normalizeCanvasNodeType(type: unknown, node?: Partial<CanvasNodeData>): CanvasNodeType {
   if (type === 'generator') {
     return 'model-call';
   }
+  if (!isCanvasNodeType(type)) {
+    return node ? fallbackCanvasNodeType(node) : 'model-call';
+  }
   return type;
+}
+
+function normalizeCanvasPoint(point: Partial<CanvasPoint> | undefined, fallback: CanvasPoint): CanvasPoint {
+  const source = isRecord(point) ? point : {};
+  return {
+    x: finiteClampedNumber(source.x, fallback.x, -MAX_PERSISTED_CANVAS_COORDINATE, MAX_PERSISTED_CANVAS_COORDINATE),
+    y: finiteClampedNumber(source.y, fallback.y, -MAX_PERSISTED_CANVAS_COORDINATE, MAX_PERSISTED_CANVAS_COORDINATE),
+  };
+}
+
+function normalizeCanvasSize(size: Partial<CanvasSize> | undefined, fallback: CanvasSize): CanvasSize {
+  const source = isRecord(size) ? size : {};
+  return {
+    width: finiteClampedNumber(source.width, fallback.width, 120, MAX_PERSISTED_NODE_SIZE.width),
+    height: finiteClampedNumber(source.height, fallback.height, 80, MAX_PERSISTED_NODE_SIZE.height),
+  };
+}
+
+function normalizeViewportState(viewport: Partial<CanvasViewport> | undefined, fallback: CanvasViewport): CanvasViewport {
+  const source = isRecord(viewport) ? viewport : {};
+  const zoom = finiteNumber(source.zoom, fallback.zoom);
+  return {
+    x: finiteClampedNumber(source.x, fallback.x, -MAX_PERSISTED_CANVAS_COORDINATE, MAX_PERSISTED_CANVAS_COORDINATE),
+    y: finiteClampedNumber(source.y, fallback.y, -MAX_PERSISTED_CANVAS_COORDINATE, MAX_PERSISTED_CANVAS_COORDINATE),
+    zoom: Math.min(1.8, Math.max(0.25, zoom)),
+  };
+}
+
+function nodeRect(node: CanvasNodeData) {
+  const left = node.position.x;
+  const top = node.position.y;
+  const width = node.size.width;
+  const height = node.size.height;
+  const right = left + width;
+  const bottom = top + height;
+
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width,
+    height,
+    centerX: left + width / 2,
+    centerY: top + height / 2,
+  };
+}
+
+function boundsForCanvasNodes(nodes: CanvasNodeData[]) {
+  if (!nodes.length) {
+    return undefined;
+  }
+
+  const rects = nodes.map(nodeRect);
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.right));
+  const bottom = Math.max(...rects.map((rect) => rect.bottom));
+  const width = right - left;
+  const height = bottom - top;
+
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width,
+    height,
+    centerX: left + width / 2,
+    centerY: top + height / 2,
+  };
+}
+
+function rectsIntersect(
+  left: { left: number; right: number; top: number; bottom: number },
+  right: { left: number; right: number; top: number; bottom: number },
+) {
+  return left.left <= right.right &&
+    left.right >= right.left &&
+    left.top <= right.bottom &&
+    left.bottom >= right.top;
+}
+
+function viewportRect(viewport: CanvasViewport, padding = 0) {
+  const zoom = Math.max(viewport.zoom, 0.25);
+  const width = RECOVERY_VIEWPORT_SIZE.width / zoom;
+  const height = RECOVERY_VIEWPORT_SIZE.height / zoom;
+  const left = -viewport.x / zoom - padding;
+  const top = -viewport.y / zoom - padding;
+
+  return {
+    left,
+    top,
+    right: left + width + padding * 2,
+    bottom: top + height + padding * 2,
+  };
+}
+
+function viewportForCanvasNodes(nodes: CanvasNodeData[], fallback: CanvasViewport): CanvasViewport {
+  const bounds = boundsForCanvasNodes(nodes);
+  if (!bounds) {
+    return fallback;
+  }
+
+  const availableWidth = Math.max(320, RECOVERY_VIEWPORT_SIZE.width - RECOVERY_VIEWPORT_PADDING * 2);
+  const availableHeight = Math.max(240, RECOVERY_VIEWPORT_SIZE.height - RECOVERY_VIEWPORT_PADDING * 2);
+  const zoom = clampNumber(
+    Math.min(1, availableWidth / Math.max(bounds.width, 1), availableHeight / Math.max(bounds.height, 1)),
+    0.25,
+    1,
+  );
+
+  return normalizeViewportState({
+    x: Math.round(RECOVERY_VIEWPORT_SIZE.width / 2 - bounds.centerX * zoom),
+    y: Math.round(RECOVERY_VIEWPORT_SIZE.height / 2 - bounds.centerY * zoom),
+    zoom,
+  }, fallback);
+}
+
+function normalizeViewportForCanvas(
+  viewport: Partial<CanvasViewport> | undefined,
+  fallback: CanvasViewport,
+  nodes: CanvasNodeData[],
+) {
+  const normalized = normalizeViewportState(viewport, fallback);
+  const bounds = boundsForCanvasNodes(nodes);
+  if (!bounds) {
+    return normalized;
+  }
+
+  if (rectsIntersect(viewportRect(normalized, RECOVERY_VIEWPORT_PADDING * 2), bounds)) {
+    return normalized;
+  }
+
+  return viewportForCanvasNodes(nodes, fallback);
 }
 
 function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNodeData['status'] {
@@ -411,8 +657,8 @@ function nodeDefaults(type: CanvasNodeType) {
       prompt: '\u5728\u8fd9\u91cc\u8f93\u5165\u6587\u672c\u5185\u5bb9...',
     },
     image: {
-      title: '\u56fe\u7247\u9884\u89c8',
-      size: { width: 560, height: 315 },
+      title: '\u56fe\u7247\u9884\u89c8\u8282\u70b9',
+      size: { width: 640, height: 420 },
     },
     video: {
       title: '\u89c6\u9891',
@@ -496,12 +742,16 @@ function defaultState(projectId?: string): PersistedWorkflowState {
 }
 
 function mergeNodes(nodes?: WorkflowNodeData[]) {
-  const persisted = new Map((nodes ?? []).map((node) => [node.id, node]));
+  const persisted = new Map(
+    (Array.isArray(nodes) ? nodes : [])
+      .filter((node): node is WorkflowNodeData => isRecord(node) && typeof node.id === 'string')
+      .map((node) => [node.id, node]),
+  );
   return defaultNodes.map((node) => {
     const existing = persisted.get(node.id);
     return {
       ...node,
-      position: existing?.position ?? node.position,
+      position: normalizeCanvasPoint(existing?.position, node.position),
       status: existing?.status ?? node.status,
     };
   });
@@ -518,39 +768,75 @@ function normalizeDirector(director?: Partial<DirectorConfig>, projectId?: strin
 }
 
 function normalizeNodeReferenceAssetIds(assetIds?: string[]) {
-  const normalized = Array.from(new Set((assetIds ?? [])
+  const normalized = Array.from(new Set((Array.isArray(assetIds) ? assetIds : [])
     .map((assetId) => typeof assetId === 'string' ? assetId.trim() : '')
     .filter(Boolean)));
   return normalized.length ? normalized : undefined;
 }
 
+function normalizeGenerationConfig(config: Partial<CanvasGenerationConfig> | undefined, nodeType: CanvasNodeType) {
+  if (!config || typeof config !== 'object') {
+    return undefined;
+  }
+
+  const fallback = nodeType === 'agent'
+    ? createDefaultTextGenerationConfig()
+    : config.mode === 'text' || config.mode === 'agent'
+      ? createDefaultTextGenerationConfig()
+      : createDefaultGenerationConfig();
+  const mode = ['image', 'video', 'audio', 'text', 'agent'].includes(config.mode ?? '')
+    ? config.mode as CanvasGenerationConfig['mode']
+    : fallback.mode;
+  const providerId = typeof config.providerId === 'string' && config.providerId.trim()
+    ? config.providerId
+    : fallback.providerId;
+  const rawModel = typeof config.model === 'string' ? config.model : fallback.model;
+  const aspectRatio = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'].includes(config.aspectRatio ?? '')
+    ? config.aspectRatio as CanvasGenerationConfig['aspectRatio']
+    : fallback.aspectRatio;
+  const imageSize = config.imageSize === '1K' || config.imageSize === '2K' || config.imageSize === '4K'
+    ? config.imageSize
+    : fallback.imageSize;
+
+  const normalized: CanvasGenerationConfig = {
+    mode,
+    providerId,
+    model: mode === 'image' ? normalizeImageModel(rawModel, imageSize) : rawModel,
+    aspectRatio,
+    imageSize,
+    count: Math.max(1, Math.min(16, Math.round(finiteNumber(config.count, fallback.count)))),
+    strength: Math.max(0, Math.min(100, Math.round(finiteNumber(config.strength, fallback.strength)))),
+  };
+
+  if (normalized.mode === 'image' && !defaultImageProviderIds.has(normalized.providerId)) {
+    normalized.providerId = defaultImageProvider.id;
+    normalized.model = defaultImageProvider.model;
+  }
+
+  return normalized;
+}
+
 function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const fallback = defaultState().canvasNodes;
-  const canvasNodes = Array.isArray(nodes) ? nodes : fallback;
-  const normalized = canvasNodes.map((node) => {
-    const type = normalizeCanvasNodeType(node.type);
-    const generationConfig = node.generationConfig
-      ? {
-        ...node.generationConfig,
-        model: node.generationConfig.mode === 'image'
-          ? normalizeImageModel(node.generationConfig.model)
-          : node.generationConfig.model,
-        imageSize: node.generationConfig.imageSize ?? '2K',
-        ...(node.generationConfig.mode === 'image' && !defaultImageProviderIds.has(node.generationConfig.providerId)
-          ? {
-            providerId: defaultImageProvider.id,
-            model: defaultImageProvider.model,
-          }
-          : {}),
-      }
-      : node.generationConfig;
+  const sourceNodes = Array.isArray(nodes) ? nodes : fallback;
+  const normalized = sourceNodes.flatMap((sourceNode) => {
+    if (!isRecord(sourceNode)) {
+      return [];
+    }
 
-    return {
+    const node = sourceNode as Partial<CanvasNodeData>;
+    const type = normalizeCanvasNodeType(node.type, node);
+    const defaults = nodeDefaults(type);
+    const generationConfig = normalizeGenerationConfig(node.generationConfig, type);
+
+    return [{
       ...node,
+      id: typeof node.id === 'string' && node.id.trim() ? node.id : createWorkflowId(type),
       type,
       generationConfig,
-      title: node.title || nodeDefaults(type).title,
-      size: node.size ?? nodeDefaults(type).size,
+      title: node.title || defaults.title,
+      position: normalizeCanvasPoint(node.position, { x: 0, y: 0 }),
+      size: normalizeCanvasSize(node.size, defaults.size),
       generationHistory: normalizeGenerationHistory(node.generationHistory),
       promptOptimizationType: type === 'prompt-optimizer'
         ? normalizePromptOptimizationType(node.promptOptimizationType ?? DEFAULT_PROMPT_OPTIMIZATION_TYPE)
@@ -563,10 +849,12 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
         : node.metaInstructionState,
       referencedAssetIds: normalizeNodeReferenceAssetIds(node.referencedAssetIds),
       status: normalizeCanvasNodeStatus(node.status),
-    };
+      createdAt: typeof node.createdAt === 'string' ? node.createdAt : new Date().toISOString(),
+      updatedAt: typeof node.updatedAt === 'string' ? node.updatedAt : new Date().toISOString(),
+    }];
   });
   if (!normalized.length) {
-    return [];
+    return sourceNodes.length ? fallback : [];
   }
   return normalized.some((node) => node.type === 'model-call')
     ? normalized
@@ -576,13 +864,20 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
 function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]) {
   const nodeIds = new Set((nodes ?? []).map((node) => node.id));
   const normalized = (Array.isArray(edges) ? edges : [])
-    .filter((edge) => nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId))
+    .filter((edge): edge is CanvasEdgeData => (
+      isRecord(edge) &&
+      typeof edge.fromNodeId === 'string' &&
+      typeof edge.toNodeId === 'string' &&
+      nodeIds.has(edge.fromNodeId) &&
+      nodeIds.has(edge.toNodeId)
+    ))
     .map((edge) => {
       const fromNode = nodes?.find((node) => node.id === edge.fromNodeId);
       const toNode = nodes?.find((node) => node.id === edge.toNodeId);
       const inferred = inferEdgePorts(edge, fromNode, toNode);
       return {
         ...edge,
+        id: typeof edge.id === 'string' && edge.id.trim() ? edge.id : createWorkflowId('edge'),
         fromPortId: edge.fromPortId || inferred.fromPortId,
         toPortId: edge.toPortId || inferred.toPortId,
       };
@@ -592,23 +887,31 @@ function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]
 }
 
 function normalizeImageProviders(providers?: ImageProviderConfig[]) {
-  const supportedProviders = (providers ?? []).filter((provider) => supportedImageProviderTypes.has(provider.type));
+  const supportedProviders = (Array.isArray(providers) ? providers : [])
+    .filter((provider): provider is ImageProviderConfig => (
+      isRecord(provider) &&
+      typeof provider.id === 'string' &&
+      typeof provider.type === 'string' &&
+      supportedImageProviderTypes.has(provider.type as ImageProviderConfig['type'])
+    ));
   const byId = new Map(supportedProviders.map((provider) => [provider.id, provider]));
   const normalizedDefaults = defaultImageProviders.map((provider) => {
     const persisted = byId.get(provider.id);
-    const lockedModels = lockedDefaultImageModels(provider.id) ?? provider.modelList ?? [];
-    const persistedModel = normalizeImageModel(persisted?.model ?? provider.model);
-    const model = lockedModels.length
-      ? lockedModels.includes(persistedModel) ? persistedModel : lockedModels[0]
-      : persistedModel || provider.model;
-    const modelWasMigrated = Boolean(persisted && persistedModel && model !== persistedModel);
-    const modelList = lockedModels.length ? lockedModels : Array.from(new Set([
-      ...(provider.modelList ?? []),
-      ...(persisted?.modelList ?? []),
-      model,
-    ]
-      .map(normalizeImageModel)
-      .filter(Boolean)));
+    const recommendedModels = recommendedImageModelList(provider);
+    const rawPersistedModel = typeof persisted?.model === 'string' ? persisted.model : undefined;
+    const persistedModel = normalizeProviderImageModel(provider, rawPersistedModel ?? provider.model, provider.model);
+    const model = persistedModel || provider.model;
+    const modelWasMigrated = Boolean(rawPersistedModel && model !== rawPersistedModel.trim());
+    const modelList = provider.type === 'gemini'
+      ? geminiImageModels
+      : Array.from(new Set([
+        ...(provider.modelList ?? []),
+        ...recommendedModels,
+        ...(persisted?.modelList ?? []),
+        model,
+      ]
+        .map((item) => normalizeProviderImageModel(provider, item, model))
+        .filter(Boolean)));
 
     const shouldClearStatus = modelWasMigrated || isTransientImageGenerationError(persisted?.error);
 
@@ -625,10 +928,13 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
   const customProviders = supportedProviders
     .filter((provider) => !defaultImageProviderIds.has(provider.id))
     .map((provider) => {
-      const model = normalizeImageModel(provider.model);
-      const modelList = Array.from(new Set([...(provider.modelList ?? []), model]
-        .map(normalizeImageModel)
-        .filter(Boolean)));
+      const model = normalizeProviderImageModel(provider, provider.model);
+      const modelList = provider.type === 'gemini'
+        ? geminiImageModels
+        : Array.from(new Set([...(provider.modelList ?? []), model]
+          .concat(recommendedImageModelList(provider))
+          .map((item) => normalizeProviderImageModel(provider, item, model))
+          .filter(Boolean)));
       const shouldClearStatus = isTransientImageGenerationError(provider.error);
       return {
         ...provider,
@@ -645,6 +951,7 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
 
 function normalizeCanvasPrefs(prefs?: Partial<CanvasPrefs>): CanvasPrefs {
   return {
+    compactTopbar: prefs?.compactTopbar ?? defaultCanvasPrefs.compactTopbar,
     reduceTransparency: prefs?.reduceTransparency ?? defaultCanvasPrefs.reduceTransparency,
     showMinimap: prefs?.showMinimap ?? defaultCanvasPrefs.showMinimap,
   };
@@ -669,14 +976,14 @@ function loadState(projectId?: string): PersistedWorkflowState {
 
   return {
     nodes: mergeNodes(persisted.nodes),
-    edges: persisted.edges?.length ? persisted.edges : fallback.edges,
+    edges: Array.isArray(persisted.edges) && persisted.edges.length ? persisted.edges : fallback.edges,
     selectedNodeId: persisted.selectedNodeId ?? fallback.selectedNodeId,
-    viewport: persisted.viewport ?? fallback.viewport,
+    viewport: normalizeViewportForCanvas(persisted.viewport, fallback.viewport, canvasNodes),
     director: normalizeDirector(persisted.director, projectId),
     modelCall: { ...fallback.modelCall, ...persisted.modelCall },
     shots,
-    selectedShotIds: (persisted.selectedShotIds ?? []).filter((id) => shotIds.has(id)),
-    logs: Array.isArray(persisted.logs) ? persisted.logs : [],
+    selectedShotIds: (Array.isArray(persisted.selectedShotIds) ? persisted.selectedShotIds : []).filter((id) => shotIds.has(id)),
+    logs: normalizeRunLogs(persisted.logs),
     canvasNodes,
     selectedCanvasNodeId: selectedCanvasNodeIds[0],
     selectedCanvasNodeIds,
@@ -1483,19 +1790,21 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
               patch.baseUrl !== undefined ||
               patch.apiKey !== undefined ||
               patch.model !== undefined;
-            const lockedModels = lockedDefaultImageModels(provider.id);
-            const requestedModel = normalizeImageModel(patch.model ?? provider.model);
-            const model = lockedModels
-              ? lockedModels.includes(requestedModel) ? requestedModel : lockedModels[0]
-              : requestedModel;
-            const modelWasNormalized = model !== requestedModel;
-            const modelList = lockedModels ?? Array.from(new Set([
-              ...(provider.modelList ?? []),
-              ...(patch.modelList ?? []),
-              model,
-            ]
-              .map(normalizeImageModel)
-              .filter(Boolean)));
+            const recommendedModels = recommendedImageModelList(provider);
+            const rawRequestedModel = patch.model ?? provider.model;
+            const requestedModel = normalizeProviderImageModel(provider, rawRequestedModel, provider.model);
+            const model = requestedModel || provider.model;
+            const modelWasNormalized = typeof rawRequestedModel === 'string' && model !== rawRequestedModel.trim();
+            const modelList = provider.type === 'gemini'
+              ? geminiImageModels
+              : Array.from(new Set([
+                ...recommendedModels,
+                ...(provider.modelList ?? []),
+                ...(patch.modelList ?? []),
+                model,
+              ]
+                .map((item) => normalizeProviderImageModel(provider, item, model))
+                .filter(Boolean)));
             const shouldClearStatus = patch.status === 'error' && isTransientImageGenerationError(patch.error);
             return {
               ...provider,

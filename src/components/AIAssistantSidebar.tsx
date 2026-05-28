@@ -46,9 +46,14 @@ import type {
   AssistantMessage,
 } from '../assistant/assistantTypes';
 import { callLLM } from '../services/llm';
-import type { LLMImageAttachment, ProviderConfig } from '../services/llm';
-import { isMetaInstructionNodeType } from '../canvas/metaInstructionKinds';
-import type { CanvasNodeData, ImageProviderConfig } from '../types';
+import type { ImageGenerationSize, LLMImageAttachment, ProviderConfig } from '../services/llm';
+import {
+  OPENAI_IMAGE_DEFAULT_MODEL,
+  isOpenAIImageModel,
+} from '../services/llm/openaiImageModels';
+import { imageGenerationDimensionsLabel } from '../services/imageDimensions';
+import { ECOMMERCE_POSTER_NODE_TYPE, isMetaInstructionNodeType } from '../canvas/metaInstructionKinds';
+import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig } from '../types';
 import {
   createAssetId,
   createImageThumbnailFromBlob,
@@ -59,12 +64,27 @@ import { hasImageTransfer, imageFilesFromDataTransfer, imageFilesFromList } from
 import { readStorage, removeStorage, writeStorage } from '../utils/storage';
 import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
+import { AssistantMascot, type AssistantMascotExpression } from './ai-assistant/AssistantMascot';
 import { AssistantMessageList } from './ai-assistant/AssistantMessageList';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 
 export { AI_ASSISTANT_COLLAPSED_KEY, AI_ASSISTANT_IMAGE_DRAG_TYPE };
 export type { AssistantImageDragPayload };
+
+interface AIAssistantExpandedPanelProps extends Omit<AIAssistantSidebarProps, 'onCollapsedChange' | 'selectedCount'> {
+  onAssistantBusyChange?: (busy: boolean) => void;
+}
+
+interface MetaInstructionImageRunOptions {
+  run?: boolean;
+  imageProviderId?: string;
+  imageModel?: string;
+  imageAspectRatio?: CanvasGenerationConfig['aspectRatio'];
+  imageSize?: ImageGenerationSize;
+  branchCount?: number;
+  imageConcurrency?: number;
+}
 
 interface AIAssistantSidebarProps {
   projectId: string;
@@ -76,7 +96,7 @@ interface AIAssistantSidebarProps {
   selectedNodeContextImages?: AssistantImageAttachment[];
   onCreateImageNodeFromAsset: (asset: ImageAssetRecord, screenPoint?: { x: number; y: number }) => void | Promise<void>;
   onAppendPromptToSelectedNodes: (instruction: string) => void;
-  onWriteMetaInstructionNode: (instruction: string, options?: { run?: boolean; imageProviderId?: string; imageModel?: string }) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
+  onWriteMetaInstructionNode: (instruction: string, options?: MetaInstructionImageRunOptions) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
@@ -93,9 +113,23 @@ interface ImageModelChoice {
   disabled?: boolean;
 }
 
+interface PendingImageRun {
+  content: string;
+  modelChoiceId: ImageModelChoice['id'];
+  aspectRatio: CanvasGenerationConfig['aspectRatio'];
+  imageSize: ImageGenerationSize;
+  count: number;
+}
+
+const metaInstructionAspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
+const metaInstructionImageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
+const metaInstructionCountOptions = [1, 2, 3, 5, 8, 10, 12] as const;
+const META_INSTRUCTION_IMAGE_CONCURRENCY = 2;
 const ASSISTANT_LLM_IMAGE_MAX_EDGE = 1280;
+const ASSISTANT_LLM_IMAGE_MAX_COUNT = 4;
+const ASSISTANT_DEFAULT_TIMEOUT_MS = 120000;
 const ASSISTANT_HEAVY_ACTION_TIMEOUT_MS = 150000;
-const ASSISTANT_HEAVY_IMAGE_ACTION_TIMEOUT_MS = 180000;
+const ASSISTANT_HEAVY_IMAGE_ACTION_TIMEOUT_MS = 240000;
 const ASSISTANT_IMAGE_CHAT_TIMEOUT_MS = 120000;
 
 function assistantActionTimeoutMs(action: AssistantAction, imageCount: number) {
@@ -105,14 +139,45 @@ function assistantActionTimeoutMs(action: AssistantAction, imageCount: number) {
   if (imageCount) {
     return ASSISTANT_IMAGE_CHAT_TIMEOUT_MS;
   }
-  return 60000;
+  return ASSISTANT_DEFAULT_TIMEOUT_MS;
 }
 
 function normalizeAssistantError(error?: string) {
-  if (error?.includes('Request timed out. The API did not return a chat response in time.')) {
-    return '请求超时：本次上下文或图片较多，模型没有在限定时间内返回。已减少图片传输体积并延长重任务等待时间，请重新点击一次。';
+  if (error && /(concurrency limit exceeded|too many requests|rate limit|retry later|request failed with 429)/i.test(error)) {
+    return '模型服务当前并发已满：已自动重试但仍未成功。请稍等 10-30 秒后再发送，或切换到另一个可用文本模型。';
+  }
+  if (error && /(request timed out|请求超时|timed out|timeout|abort)/i.test(error)) {
+    return '请求超时：本次上下文、图片或模型响应时间超过了等待上限。已缩小默认图片上下文并延长复杂任务等待时间；如果仍失败，请减少选中节点上下文或分批处理。';
   }
   return error || 'AI 请求失败。';
+}
+
+function isAssistantRetryableError(error?: string) {
+  return Boolean(error && /(concurrency limit exceeded|too many requests|rate limit|retry later|temporarily unavailable|server.+busy|overload|request failed with (429|500|502|503|504))/i.test(error));
+}
+
+function assistantRetryDelayMs(attempt: number) {
+  return 1200 + attempt * 1800;
+}
+
+function waitForAssistantRetry(attempt: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, assistantRetryDelayMs(attempt));
+  });
+}
+
+function formatAssistantSeconds(ms: number) {
+  return `${Math.max(1, Math.round(ms / 1000))}s`;
+}
+
+function clampMetaInstructionCount(count?: number) {
+  return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
+}
+
+function assistantBranchCountFromText(instruction: string) {
+  const labeledMatch = instruction.match(/(?:分支数量|生成数量|场景方向|方向数量|图片数量|生成)\s*[：:为是]?\s*(\d{1,2})/);
+  const looseMatch = labeledMatch ?? instruction.match(/(\d{1,2})\s*(?:个|条|组|张)?\s*(?:分支|方向|场景|图片)/);
+  return clampMetaInstructionCount(looseMatch ? Number(looseMatch[1]) : undefined);
 }
 
 export const AIAssistantSidebar = memo(function AIAssistantSidebar({
@@ -122,7 +187,9 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
   ...expandedProps
 }: AIAssistantSidebarProps) {
   const [collapsed, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, false));
+  const [assistantBusy, setAssistantBusy] = useState(false);
   const selectedCount = selectedCountProp ?? selectedNodes.length;
+  const mascotExpression: AssistantMascotExpression = assistantBusy ? 'thinking' : 'idle';
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);
@@ -140,10 +207,18 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
       onPointerDown={stopCanvasEvent}
     >
       <header className="ai-assistant-header">
-        <div>
-          <p className="eyebrow">AI COPILOT</p>
-          <strong>AI 助手</strong>
-          {!collapsed ? <span>{selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}</span> : null}
+        <div className="ai-assistant-header__brand">
+          <AssistantMascot
+            active={assistantBusy}
+            className="ai-assistant-header__mascot"
+            expression={mascotExpression}
+            size={collapsed ? 30 : 38}
+          />
+          <div className="ai-assistant-header__copy">
+            <p className="eyebrow">AI COPILOT</p>
+            <strong>AI 助手</strong>
+            {!collapsed ? <span>{selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}</span> : null}
+          </div>
         </div>
         <GlassButton
           className="icon-button"
@@ -158,6 +233,7 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
         <AIAssistantExpandedPanel
           {...expandedProps}
           selectedNodes={selectedNodes}
+          onAssistantBusyChange={setAssistantBusy}
         />
       ) : null}
     </GlassPanel>
@@ -174,7 +250,8 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   onCreateImageNodeFromAsset,
   onAppendPromptToSelectedNodes,
   onWriteMetaInstructionNode,
-}: Omit<AIAssistantSidebarProps, 'onCollapsedChange' | 'selectedCount'>) {
+  onAssistantBusyChange,
+}: AIAssistantExpandedPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const draftInputRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -184,13 +261,16 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const [attachments, setAttachments] = useState<AssistantImageAttachment[]>([]);
   const [messages, setMessages] = useState<AssistantMessage[]>(() => readStorage<AssistantMessage[]>(assistantChatStorageKey(projectId), []));
   const [loadingAction, setLoadingAction] = useState<AssistantAction | null>(null);
+  const [loadingStartedAt, setLoadingStartedAt] = useState<number | null>(null);
+  const [loadingElapsedMs, setLoadingElapsedMs] = useState(0);
+  const [loadingTimeoutMs, setLoadingTimeoutMs] = useState<number | null>(null);
   const [composerDragActive, setComposerDragActive] = useState(false);
   const [hoverPreview, setHoverPreview] = useState<{
     attachment: AssistantImageAttachment;
     x: number;
     y: number;
   } | null>(null);
-  const [pendingImageRun, setPendingImageRun] = useState<{ content: string } | null>(null);
+  const [pendingImageRun, setPendingImageRun] = useState<PendingImageRun | null>(null);
 
   const warning = providerWarning(activeTextProvider);
   const currentComposerText = useMemo(() => composerText(composerParts, draftText), [composerParts, draftText]);
@@ -200,11 +280,12 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const canCoCreateBrief = Boolean(selectedNodes.length && !loadingAction);
   const canFinalizeRequirement = Boolean((messages.length || currentComposerText.trim() || attachments.length || selectedNodes.length) && !loadingAction);
   const selectedMetaInstructionCount = selectedNodes.filter((node) => isMetaInstructionNodeType(node.type)).length;
+  const firstSelectedMetaInstructionNode = selectedNodes.find((node) => isMetaInstructionNodeType(node.type));
   const imageModelChoices = useMemo<ImageModelChoice[]>(() => {
     const geminiProvider = imageProviders.find((provider) => provider.type === 'gemini');
     const openAiProvider = imageProviders.find((provider) => (
       provider.type === 'openai' &&
-      [provider.model, ...(provider.modelList ?? [])].includes('gpt-image-2')
+      [provider.model, ...(provider.modelList ?? [])].some(isOpenAIImageModel)
     )) ?? imageProviders.find((provider) => provider.id === 'openai-image') ??
       imageProviders.find((provider) => provider.type === 'openai');
 
@@ -233,14 +314,19 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
         id: 'gpt-image-2',
         title: 'GPT Image 2',
         detail: openAiProvider
-          ? `${openAiProvider.label} / gpt-image-2`
+          ? `${openAiProvider.label} / 2K 或 4K`
           : '未找到 OpenAI 图片 Provider',
         provider: openAiProvider,
-        model: 'gpt-image-2',
+        model: OPENAI_IMAGE_DEFAULT_MODEL,
         disabled: !openAiProvider,
       },
     ];
   }, [imageProviders]);
+  const defaultImageModelChoice = useMemo(() => (
+    imageModelChoices.find((choice) => choice.id === 'gpt-image-2' && !choice.disabled) ??
+    imageModelChoices.find((choice) => !choice.disabled) ??
+    imageModelChoices[0]
+  ), [imageModelChoices]);
   const mentionQuery = useMemo(() => {
     const atIndex = mentionMarkerIndex(draftText);
     return atIndex >= 0 ? draftText.slice(atIndex + 1).trim().toLowerCase() : '';
@@ -251,6 +337,26 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       : attachments
   ), [attachments, mentionQuery]);
   const chatHistory = useMemo(() => assistantChatHistory(messages), [messages]);
+  const loadingStatus = loadingAction && loadingTimeoutMs
+    ? {
+      elapsed: loadingElapsedMs,
+      timeout: loadingTimeoutMs,
+      detail: `已等待 ${formatAssistantSeconds(loadingElapsedMs)} / 最多 ${formatAssistantSeconds(loadingTimeoutMs)}`,
+    }
+    : undefined;
+
+  function defaultPendingImageRun(content: string): PendingImageRun {
+    const node = firstSelectedMetaInstructionNode;
+    const textCount = assistantBranchCountFromText(content);
+    const config = node?.generationConfig;
+    return {
+      content,
+      modelChoiceId: defaultImageModelChoice.id,
+      aspectRatio: config?.aspectRatio ?? (node?.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9'),
+      imageSize: config?.imageSize ?? '2K',
+      count: textCount ?? clampMetaInstructionCount(config?.count) ?? 5,
+    };
+  }
 
   useEffect(() => {
     setMessages(readStorage<AssistantMessage[]>(assistantChatStorageKey(projectId), []));
@@ -263,6 +369,27 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'end' });
   }, [messages]);
+
+  useEffect(() => {
+    if (!loadingAction || !loadingStartedAt) {
+      return undefined;
+    }
+
+    setLoadingElapsedMs(Math.max(0, performance.now() - loadingStartedAt));
+    const timerId = window.setInterval(() => {
+      setLoadingElapsedMs(Math.max(0, performance.now() - loadingStartedAt));
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [loadingAction, loadingStartedAt]);
+
+  useEffect(() => {
+    onAssistantBusyChange?.(Boolean(loadingAction));
+  }, [loadingAction, onAssistantBusyChange]);
+
+  useEffect(() => () => {
+    onAssistantBusyChange?.(false);
+  }, [onAssistantBusyChange]);
 
   useEffect(() => {
     if (!hoverPreview) {
@@ -475,7 +602,21 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       selectedNodeContextImages.forEach(addImage);
     }
 
-    return images.slice(0, 8);
+    return images.slice(0, ASSISTANT_LLM_IMAGE_MAX_COUNT);
+  }
+
+  function startAssistantLoading(action: AssistantAction, timeoutMs?: number) {
+    setLoadingAction(action);
+    setLoadingStartedAt(performance.now());
+    setLoadingElapsedMs(0);
+    setLoadingTimeoutMs(timeoutMs ?? null);
+  }
+
+  function stopAssistantLoading() {
+    setLoadingAction(null);
+    setLoadingStartedAt(null);
+    setLoadingElapsedMs(0);
+    setLoadingTimeoutMs(null);
   }
 
   async function callAssistant(
@@ -494,40 +635,54 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       return undefined;
     }
 
-    setLoadingAction(action);
     const requestImages = options?.images ?? [];
-    const result = await callLLM({
-      provider: activeTextProvider!.providerType,
-      baseUrl: activeTextProvider!.baseUrl,
-      apiKey: activeTextProvider!.apiKey,
-      model: activeTextProvider!.model,
-      messages: [
-        { role: 'system', content: system },
-        ...chatHistory,
-        {
-          role: 'user',
-          content: userContent,
-          ...(requestImages.length ? { images: requestImages } : {}),
-        },
-      ],
-      temperature: action === 'optimize-prompt'
-        ? 0.25
-        : action === 'finalize-requirement'
-          ? 0.42
-          : action === 'co-create-brief'
-            ? 0.42
-            : 0.55,
-      maxTokens: action === 'write-script'
-        ? 1800
-        : action === 'finalize-requirement' || action === 'co-create-brief'
-          ? 4096
-          : 1000,
-      timeoutMs: assistantActionTimeoutMs(action, requestImages.length),
-    });
-    setLoadingAction(null);
+    const timeoutMs = assistantActionTimeoutMs(action, requestImages.length);
+    startAssistantLoading(action, timeoutMs);
+    const maxRetries = 2;
+    let result: Awaited<ReturnType<typeof callLLM>> | undefined;
+    try {
+      for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+        result = await callLLM({
+          provider: activeTextProvider!.providerType,
+          baseUrl: activeTextProvider!.baseUrl,
+          apiKey: activeTextProvider!.apiKey,
+          model: activeTextProvider!.model,
+          messages: [
+            { role: 'system', content: system },
+            ...chatHistory,
+            {
+              role: 'user',
+              content: userContent,
+              ...(requestImages.length ? { images: requestImages } : {}),
+            },
+          ],
+          temperature: action === 'optimize-prompt'
+            ? 0.25
+            : action === 'finalize-requirement'
+              ? 0.42
+              : action === 'co-create-brief'
+                ? 0.42
+                : 0.55,
+          maxTokens: action === 'write-script'
+            ? 1800
+            : action === 'finalize-requirement' || action === 'co-create-brief'
+              ? 4096
+              : 1000,
+          timeoutMs,
+        });
 
-    if (!result.ok) {
-      appendMessage({ role: 'assistant', content: normalizeAssistantError(result.error), tone: 'error' });
+        if (result.ok || !isAssistantRetryableError(result.error) || attempt === maxRetries) {
+          break;
+        }
+
+        await waitForAssistantRetry(attempt);
+      }
+    } finally {
+      stopAssistantLoading();
+    }
+
+    if (!result?.ok) {
+      appendMessage({ role: 'assistant', content: normalizeAssistantError(result?.error), tone: 'error' });
       return undefined;
     }
 
@@ -537,6 +692,13 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       setComposerFromText(content);
     }
     return content;
+  }
+
+  function runLocalAssistantAction(action: AssistantAction, task: () => Promise<void>) {
+    startAssistantLoading(action);
+    return task().finally(() => {
+      stopAssistantLoading();
+    });
   }
 
   async function sendChat() {
@@ -644,45 +806,85 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       return;
     }
     if (run) {
-      setPendingImageRun({ content });
+      setPendingImageRun(defaultPendingImageRun(content));
       return;
     }
 
-    const action: AssistantAction = 'write-meta-instruction';
-    setLoadingAction(action);
-    try {
+    await runLocalAssistantAction('write-meta-instruction', async () => {
       const result = await onWriteMetaInstructionNode(content, { run: false });
       appendMessage({
         role: 'assistant',
         content: result.message,
         tone: result.ok ? 'success' : 'error',
       });
-    } finally {
-      setLoadingAction(null);
-    }
+    });
   }
 
-  async function confirmImageModelAndRun(choice: ImageModelChoice) {
-    if (!pendingImageRun || !choice.provider || !choice.model || choice.disabled) {
+  async function writePendingImageRunOnly() {
+    if (!pendingImageRun) {
       return;
     }
 
+    const runContent = pendingImageRun.content;
+    const choice = imageModelChoices.find((item) => item.id === pendingImageRun.modelChoiceId) ?? defaultImageModelChoice;
+    const provider = choice.provider;
+    const model = choice.id === 'gpt-image-2'
+      ? OPENAI_IMAGE_DEFAULT_MODEL
+      : choice.model;
     setPendingImageRun(null);
-    setLoadingAction('write-run-meta-instruction');
-    try {
-      const result = await onWriteMetaInstructionNode(pendingImageRun.content, {
-        run: true,
-        imageProviderId: choice.provider.id,
-        imageModel: choice.model,
+    await runLocalAssistantAction('write-meta-instruction', async () => {
+      const result = await onWriteMetaInstructionNode(runContent, {
+        run: false,
+        imageProviderId: provider?.id,
+        imageModel: model,
+        imageAspectRatio: pendingImageRun.aspectRatio,
+        imageSize: pendingImageRun.imageSize,
+        branchCount: pendingImageRun.count,
+        imageConcurrency: META_INSTRUCTION_IMAGE_CONCURRENCY,
       });
       appendMessage({
         role: 'assistant',
-        content: `${result.message}\n生图模型：${choice.detail}`,
+        content: result.message,
         tone: result.ok ? 'success' : 'error',
       });
-    } finally {
-      setLoadingAction(null);
+    });
+  }
+
+  async function confirmImageModelAndRun() {
+    if (!pendingImageRun) {
+      return;
     }
+
+    const runContent = pendingImageRun.content;
+    const choice = imageModelChoices.find((item) => item.id === pendingImageRun.modelChoiceId) ?? defaultImageModelChoice;
+    const provider = choice.provider;
+    const model = choice.id === 'gpt-image-2'
+      ? OPENAI_IMAGE_DEFAULT_MODEL
+      : choice.model;
+    const modelDetail = choice.detail;
+    if (!provider || !model || choice.disabled) {
+      appendMessage({ role: 'assistant', content: '请先选择可用的生图模型。', tone: 'error' });
+      return;
+    }
+
+    const generationSummary = `${modelDetail} / ${pendingImageRun.aspectRatio} / ${pendingImageRun.imageSize} / x${pendingImageRun.count} / 并发 ${META_INSTRUCTION_IMAGE_CONCURRENCY}`;
+    setPendingImageRun(null);
+    await runLocalAssistantAction('write-run-meta-instruction', async () => {
+      const result = await onWriteMetaInstructionNode(runContent, {
+        run: true,
+        imageProviderId: provider.id,
+        imageModel: model,
+        imageAspectRatio: pendingImageRun.aspectRatio,
+        imageSize: pendingImageRun.imageSize,
+        branchCount: pendingImageRun.count,
+        imageConcurrency: META_INSTRUCTION_IMAGE_CONCURRENCY,
+      });
+      appendMessage({
+        role: 'assistant',
+        content: `${result.message}\n生图设置：${generationSummary}`,
+        tone: result.ok ? 'success' : 'error',
+      });
+    });
   }
 
   async function optimizePrompt() {
@@ -803,6 +1005,17 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     );
   }
 
+  const pendingImageChoice = pendingImageRun
+    ? imageModelChoices.find((choice) => choice.id === pendingImageRun.modelChoiceId) ?? defaultImageModelChoice
+    : undefined;
+  const pendingTargetDimensionsLabel = pendingImageRun
+    ? imageGenerationDimensionsLabel(pendingImageRun.aspectRatio, pendingImageRun.imageSize)
+    : '';
+
+  function patchPendingImageRun(patch: Partial<Omit<PendingImageRun, 'content'>>) {
+    setPendingImageRun((current) => (current ? { ...current, ...patch } : current));
+  }
+
   return (
     <>
           <div className="ai-assistant-controls">
@@ -836,41 +1049,114 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
             renderAttachment={renderAttachment}
             selectedMetaInstructionCount={selectedMetaInstructionCount}
             writingAction={loadingAction}
+            loadingStatus={loadingStatus}
             onWriteMetaInstructionDraft={(content, options) => {
               void writeMetaInstructionDraft(content, Boolean(options?.run));
             }}
           />
 
           {pendingImageRun ? (
-            <div className="ai-assistant-model-choice" role="dialog" aria-modal="false" aria-label="选择生图模型">
+            <div className="ai-assistant-model-choice ai-assistant-generation-confirm" role="dialog" aria-modal="false" aria-label="生成设置确认">
               <div className="ai-assistant-model-choice__header">
                 <ImageIcon size={15} />
                 <div>
-                  <strong>选择生图模型</strong>
-                  <span>写入节点后使用所选模型生成图片分支。</span>
+                  <strong>生成设置确认</strong>
+                  <span>只按下方规格生成，不额外预览。</span>
                 </div>
               </div>
-              <div className="ai-assistant-model-choice__options">
-                {imageModelChoices.map((choice) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    disabled={Boolean(loadingAction) || choice.disabled}
-                    onClick={() => void confirmImageModelAndRun(choice)}
+              <div className="ai-assistant-generation-grid">
+                <label>
+                  <span>模型</span>
+                  <select
+                    value={pendingImageRun.modelChoiceId}
+                    disabled={Boolean(loadingAction)}
+                    onChange={(event) => patchPendingImageRun({ modelChoiceId: event.target.value as ImageModelChoice['id'] })}
                   >
-                    <strong>{choice.title}</strong>
-                    <span>{choice.detail}</span>
-                  </button>
-                ))}
+                    {imageModelChoices.map((choice) => (
+                      <option key={choice.id} value={choice.id} disabled={choice.disabled}>
+                        {choice.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>比例</span>
+                  <select
+                    value={pendingImageRun.aspectRatio}
+                    disabled={Boolean(loadingAction)}
+                    onChange={(event) => patchPendingImageRun({ aspectRatio: event.target.value as CanvasGenerationConfig['aspectRatio'] })}
+                  >
+                    {metaInstructionAspectRatios.map((ratio) => (
+                      <option key={ratio} value={ratio}>{ratio}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="ai-assistant-generation-field ai-assistant-generation-field--wide">
+                  <span>分辨率</span>
+                  <div className="ai-assistant-generation-segmented" role="group" aria-label="图片分辨率">
+                    {metaInstructionImageSizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        className={pendingImageRun.imageSize === size ? 'is-active' : ''}
+                        disabled={Boolean(loadingAction)}
+                        onClick={() => patchPendingImageRun({ imageSize: size })}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label>
+                  <span>数量</span>
+                  <select
+                    value={pendingImageRun.count}
+                    disabled={Boolean(loadingAction)}
+                    onChange={(event) => patchPendingImageRun({ count: Number(event.target.value) })}
+                  >
+                    {metaInstructionCountOptions.map((count) => (
+                      <option key={count} value={count}>x{count}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="ai-assistant-generation-chip">
+                  <span>并发</span>
+                  <strong>{META_INSTRUCTION_IMAGE_CONCURRENCY}</strong>
+                </div>
+                <div className="ai-assistant-generation-chip ai-assistant-generation-field--wide">
+                  <span>目标</span>
+                  <strong>{pendingTargetDimensionsLabel}</strong>
+                </div>
               </div>
-              <button
-                className="ai-assistant-model-choice__cancel"
-                type="button"
-                disabled={Boolean(loadingAction)}
-                onClick={() => setPendingImageRun(null)}
-              >
-                取消
-              </button>
+              <p className="ai-assistant-generation-note">
+                {pendingImageChoice?.detail ?? '请选择生图模型'} · 共 {pendingImageRun.count} 张
+              </p>
+              <div className="ai-assistant-generation-actions">
+                <button
+                  type="button"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void writePendingImageRunOnly()}
+                >
+                  只写入节点
+                </button>
+                <button
+                  className="is-primary"
+                  type="button"
+                  disabled={Boolean(loadingAction) || Boolean(pendingImageChoice?.disabled)}
+                  onClick={() => void confirmImageModelAndRun()}
+                >
+                  {loadingAction === 'write-run-meta-instruction' ? <Loader2 className="is-spinning" size={14} /> : <Send size={14} />}
+                  确认生成
+                </button>
+                <button
+                  className="is-ghost"
+                  type="button"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => setPendingImageRun(null)}
+                >
+                  取消
+                </button>
+              </div>
             </div>
           ) : null}
 

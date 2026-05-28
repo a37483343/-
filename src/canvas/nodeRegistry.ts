@@ -1,8 +1,10 @@
 import { runCanvasAgent } from './agent/agentOrchestrator';
 import { runMetaInstructionNode } from './metaInstructionNode';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
-import { generateImagesByCount } from '../services/imageGeneration';
+import { MAX_IMAGE_GENERATION_COUNT, generateImagesByCount } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
+import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
+import { TEXT_GENERATION_TIMEOUT_MS } from '../services/llm/timeouts';
 import type {
   CanvasEdgeData,
   CanvasNodeData,
@@ -58,6 +60,7 @@ function createCanvasRuntimeId(prefix: string) {
 }
 
 const CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
+const CANVAS_IMAGE_ASSET_SAVE_CONCURRENCY = 3;
 
 function canvasErrorMessage(error: unknown) {
   if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
@@ -101,15 +104,36 @@ function withCanvasTimeout<T>(promise: Promise<T>, timeoutMs: number, message: s
   });
 }
 
+async function mapWithCanvasConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  task: (item: T, index: number) => Promise<R>,
+) {
+  const results: R[] = new Array(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+
+  async function runNext() {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      results[index] = await task(items[index], index);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runNext()));
+  return results;
+}
+
 function imageProviderModels(provider: ImageProviderConfig) {
   return Array.from(new Set([
     provider.model,
     ...(provider.modelList ?? []),
-  ].map((model) => model.trim()).filter(Boolean)));
+  ].map((model) => canonicalOpenAIImageModel(model)).filter(Boolean)));
 }
 
 function imageProviderSupportsModel(provider: ImageProviderConfig, model?: string) {
-  const cleanModel = model?.trim();
+  const cleanModel = canonicalOpenAIImageModel(model);
   return Boolean(cleanModel && imageProviderModels(provider).includes(cleanModel));
 }
 
@@ -159,6 +183,7 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
       { id: PORTS.textIn, name: 'Requirement', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.imageIn, name: 'Product image', type: 'image', direction: 'input', multiple: true },
       { id: PORTS.textOut, name: 'Branches', type: 'text', direction: 'output' },
+      { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
     ],
     executor: runMetaInstructionNode,
   },
@@ -170,6 +195,7 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
       { id: PORTS.textIn, name: 'Requirement', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.imageIn, name: 'Product image', type: 'image', direction: 'input', multiple: true },
       { id: PORTS.textOut, name: 'Poster prompts', type: 'text', direction: 'output' },
+      { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
     ],
     executor: runMetaInstructionNode,
   },
@@ -520,7 +546,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }
 
   const model = config.model || provider.model;
-  const requestCount = Math.max(1, Math.min(4, Math.round(config.count || 1)));
+  const requestCount = Math.max(1, Math.min(MAX_IMAGE_GENERATION_COUNT, Math.round(config.count || 1)));
   const imageSize = config.imageSize ?? '2K';
   const targetDimensions = resolveImageGenerationDimensions(config.aspectRatio, imageSize);
   const startedAt = new Date().toISOString();
@@ -575,7 +601,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
 
   let assets: ImageAssetRecord[];
   try {
-    assets = await Promise.all(images.map((image, index) => (
+    assets = await mapWithCanvasConcurrency(images, CANVAS_IMAGE_ASSET_SAVE_CONCURRENCY, (image, index) => (
       withCanvasTimeout((async () => {
         const createdAt = new Date().toISOString();
         const asset = await ensureImageAssetPreview({
@@ -590,7 +616,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
         await saveImageAsset(asset);
         return asset;
       })(), CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS, `Generated image ${index + 1} timed out while saving to local storage.`)
-    )));
+    ));
   } catch (error) {
     const endedAt = new Date().toISOString();
     const saveError = `Image generation succeeded, but saving the generated image failed: ${canvasErrorMessage(error)}`;
@@ -710,7 +736,7 @@ async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext)
     ],
     temperature: 0.35,
     maxTokens: 2048,
-    timeoutMs: 60000,
+    timeoutMs: TEXT_GENERATION_TIMEOUT_MS,
   });
   const endedAt = new Date().toISOString();
 
@@ -736,7 +762,7 @@ async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext)
     y: node.position.y,
   }, {
     title: 'Generated text',
-    prompt: content,
+    prompt: '',
     textOutput: content,
     size: { width: 560, height: 315 },
   });

@@ -18,6 +18,14 @@ export type KnowledgeScope = 'project' | 'session';
 
 export type KnowledgeModality = 'text' | 'image' | 'audio' | 'video' | 'mixed';
 
+export type KnowledgeVisualRole =
+  | 'product-fact'
+  | 'brand-rule'
+  | 'visual-style'
+  | 'prompt-template'
+  | 'avoid-rule'
+  | 'example-case';
+
 export type AgentTaskType =
   | 'storyboard'
   | 'music-prompt'
@@ -39,6 +47,10 @@ export interface KnowledgeMetadata {
   fingerprint?: string;
   sourceHash?: string;
   aliases?: string[];
+  productNames?: string[];
+  productCategories?: string[];
+  visualRoles?: KnowledgeVisualRole[];
+  usageContexts?: string[];
   ingestCount?: number;
   lastIngestedAt?: string;
   mergedFromIds?: string[];

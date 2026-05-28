@@ -11,11 +11,12 @@ import {
   Minus,
   Play,
   Plus,
+  Settings2,
   Trash2,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
-import type { CanvasNodeType, CanvasPrefs } from '../../types';
+import type { CanvasNodeType, CanvasPanMode, CanvasPrefs } from '../../types';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
 import { timeCanvasPerf } from '../../utils/canvasPerf';
@@ -42,6 +43,8 @@ interface CanvasHudProps {
   edgeCount: number;
   zoom: number;
   canvasPrefs: CanvasPrefs;
+  canvasPanMode: CanvasPanMode;
+  spacePanActive: boolean;
   selectedNodes: CanvasSelectedNodeSummary[];
   selectedNodeIds: string[];
   selectedImageGeneratorCount: number;
@@ -55,6 +58,7 @@ interface CanvasHudProps {
   onResetViewport: () => void;
   onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
   onUpdateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
+  onCanvasPanModeChange: (mode: CanvasPanMode) => void;
   onDeleteSelected: () => void;
   onRunSelectedGenerators: (nodeIds: string[]) => void;
   onAlignSelectedNodes: (mode: AlignMode) => void;
@@ -90,6 +94,8 @@ export const CanvasHud = memo(function CanvasHud({
   edgeCount,
   zoom,
   canvasPrefs,
+  canvasPanMode,
+  spacePanActive,
   selectedNodes,
   selectedNodeIds,
   selectedImageGeneratorCount,
@@ -103,6 +109,7 @@ export const CanvasHud = memo(function CanvasHud({
   onResetViewport,
   onFocusMinimapPoint,
   onUpdateCanvasPrefs,
+  onCanvasPanModeChange,
   onDeleteSelected,
   onRunSelectedGenerators,
   onAlignSelectedNodes,
@@ -115,11 +122,16 @@ export const CanvasHud = memo(function CanvasHud({
   });
   const showSelectedNodeMini = selectedNodes.length > 1;
   const [hintExpanded, setHintExpanded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const selectedNodeIdSet = useMemo(
     () => timeCanvasPerf('CanvasHud.selectedNodeSet', () => new Set(selectedNodeIds)),
     [selectedNodeIds],
   );
   const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;
+  const spacePanModeEnabled = canvasPanMode === 'space-left';
+  const shortcutHint = spacePanModeEnabled
+    ? '左键框选 / 按住 Space + 左键移动画布 / 滚轮缩放 / 右键菜单 / Delete 删除 / Ctrl+C 复制 / Ctrl+V 粘贴 / Ctrl+Z 撤回'
+    : '左键框选 / 滚轮缩放 / 鼠标滚轮移动画布 / 右键菜单 / Delete 删除 / Ctrl+C 复制 / Ctrl+V 粘贴 / Ctrl+Z 撤回';
 
   useEffect(() => {
     if (!hintExpanded) {
@@ -143,6 +155,29 @@ export const CanvasHud = memo(function CanvasHud({
       window.removeEventListener('pointerdown', collapseHintOutside, true);
     };
   }, [hintExpanded]);
+
+  useEffect(() => {
+    if (!settingsOpen) {
+      return undefined;
+    }
+
+    const closeSettingsOutside = (event: PointerEvent) => {
+      const target = event.target;
+      const targetElement = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+
+      if (targetElement?.closest('.canvas-pan-settings')) {
+        return;
+      }
+
+      setSettingsOpen(false);
+    };
+
+    window.addEventListener('pointerdown', closeSettingsOutside, true);
+
+    return () => {
+      window.removeEventListener('pointerdown', closeSettingsOutside, true);
+    };
+  }, [settingsOpen]);
 
   return (
     <>
@@ -180,8 +215,86 @@ export const CanvasHud = memo(function CanvasHud({
           setHintExpanded((value) => !value);
         }}
       >
-        左键框选 / 滚轮缩放 / 鼠标滚轮移动画布 / 右键菜单 / Delete 删除 / Ctrl+C 复制 / Ctrl+V 粘贴 / Ctrl+Z 撤回
+        {shortcutHint}
       </GlassPanel>
+
+      <div className="canvas-bottom-right-hud">
+        <GlassPanel
+          className={`canvas-pan-settings canvas-hud-panel${settingsOpen ? ' is-open' : ''}`}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            className="canvas-pan-settings-trigger"
+            type="button"
+            aria-expanded={settingsOpen}
+            aria-haspopup="dialog"
+            title="打开画布设置"
+            onClick={(event) => {
+              event.stopPropagation();
+              setSettingsOpen((value) => !value);
+            }}
+          >
+            <Settings2 size={14} aria-hidden="true" />
+            <span>画布设置</span>
+            <strong>{spacePanModeEnabled ? 'Space' : '滚轮'}</strong>
+          </button>
+          {settingsOpen ? (
+            <div className="canvas-pan-settings-popover" role="dialog" aria-label="画布设置">
+              <header>
+                <strong>画布设置</strong>
+                <span>只保存为本机操作习惯，不写入画布内容。</span>
+              </header>
+              <section aria-label="画布移动方式">
+                <span>画布移动方式</span>
+                <div className="canvas-pan-mode-toggle" role="radiogroup" aria-label="画布移动方式">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={canvasPanMode === 'wheel'}
+                    className={canvasPanMode === 'wheel' ? 'is-selected' : ''}
+                    onClick={() => onCanvasPanModeChange('wheel')}
+                  >
+                    滚轮/中键
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={spacePanModeEnabled}
+                    className={spacePanModeEnabled ? 'is-selected' : ''}
+                    onClick={() => onCanvasPanModeChange('space-left')}
+                  >
+                    Space + 左键
+                  </button>
+                </div>
+              </section>
+              <ul>
+                <li>按住 Space 时，左键拖动画布。</li>
+                <li>不按 Space 时，左键仍用于框选节点。</li>
+              </ul>
+            </div>
+          ) : null}
+        </GlassPanel>
+
+        <GlassPanel className="canvas-status-bar canvas-hud-panel">
+          <span>{nodeCount} nodes</span>
+          <span>{edgeCount} edges</span>
+          <label>
+            <input
+              type="checkbox"
+              checked={canvasPrefs.reduceTransparency}
+              onChange={(event) => onUpdateCanvasPrefs({ reduceTransparency: event.target.checked })}
+            />
+            减少透明
+          </label>
+        </GlassPanel>
+      </div>
+
+      {spacePanModeEnabled && spacePanActive ? (
+        <GlassPanel className="canvas-space-pan-cue canvas-float canvas-hud-panel" aria-live="polite">
+          <strong>Space 已按下</strong>
+          <span>左键拖动将移动画布</span>
+        </GlassPanel>
+      ) : null}
 
       {canvasPrefs.showMinimap ? (
         <GlassPanel className="canvas-minimap canvas-float canvas-hud-panel" onClick={onFocusMinimapPoint}>
@@ -206,19 +319,6 @@ export const CanvasHud = memo(function CanvasHud({
           </div>
         </GlassPanel>
       ) : null}
-
-      <GlassPanel className="canvas-status-bar canvas-float canvas-hud-panel">
-        <span>{nodeCount} nodes</span>
-        <span>{edgeCount} edges</span>
-        <label>
-          <input
-            type="checkbox"
-            checked={canvasPrefs.reduceTransparency}
-            onChange={(event) => onUpdateCanvasPrefs({ reduceTransparency: event.target.checked })}
-          />
-          减少透明
-        </label>
-      </GlassPanel>
 
       {showSelectedNodeMini ? (
         <GlassPanel className="canvas-float selected-node-mini canvas-hud-panel">

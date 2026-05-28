@@ -45,13 +45,13 @@ import {
   previewAssetIdsForGeneratorSource,
   type GeneratorTextInputSource,
 } from '../canvas/generatorInputSources';
-import type { ProviderConfig, ProviderType } from '../services/llm';
+import type { ImageGenerationSize, ProviderConfig, ProviderType } from '../services/llm';
+import { OPENAI_IMAGE_DEFAULT_MODEL, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import { listKnowledge } from '../knowledge-base/knowledgeStore';
 import {
   readProjectKnowledgeVectorIndexStatus,
   type KnowledgeVectorIndexStatus,
 } from '../knowledge-base/knowledgeVectorSearch';
-import { createAcceptanceCanvasFixture } from '../knowledge-base/acceptanceFixture';
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
 import type { CanvasSnapGuide } from '../hooks/useCanvasInteractionLayer';
 import { useCanvasCommands } from '../canvas/hooks/useCanvasCommands';
@@ -70,9 +70,11 @@ import type {
   CanvasEdgeHandle,
   CanvasNodeData,
   CanvasNodeType,
+  CanvasPanMode,
   CanvasPoint,
   CanvasSize,
   CanvasViewport,
+  CanvasGenerationConfig,
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionState,
 } from '../types';
@@ -154,6 +156,7 @@ const SOURCE_HANDLE_OFFSET = 0;
 const TARGET_INPUT_OFFSET = 0;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
+const CANVAS_PAN_MODE_KEY = 'dark-ai-canvas-pan-mode-v1';
 type CanvasThemeMode = 'dark' | 'light';
 const GENERATOR_INPUT_PORTS = {
   generatorPromptIn: PORTS.generatorPromptIn,
@@ -179,12 +182,13 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const defaultTextModel = 'claude-opus-4-7';
+const defaultTextProviderId = 'openai-main';
+const defaultTextModel = 'gpt-5.5';
 
 const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
+  { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'Claude Opus', model: 'claude-opus-4-7', providerType: 'anthropic' },
   { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
-  { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
   { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
 ];
@@ -194,7 +198,7 @@ function defaultTextModelOption() {
 }
 
 function createTextGenerationConfig(
-  providerId = 'anthropic-main',
+  providerId = defaultTextProviderId,
   model = defaultTextModel,
 ): NonNullable<CanvasNodeData['generationConfig']> {
   return {
@@ -206,6 +210,28 @@ function createTextGenerationConfig(
     count: 1,
     strength: 85,
   };
+}
+
+interface MetaInstructionWriteOptions {
+  run?: boolean;
+  imageProviderId?: string;
+  imageModel?: string;
+  imageAspectRatio?: CanvasGenerationConfig['aspectRatio'];
+  imageSize?: ImageGenerationSize;
+  branchCount?: number;
+  imageConcurrency?: number;
+}
+
+const META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY = 2;
+
+function normalizeMetaInstructionBranchCount(count?: number) {
+  return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
+}
+
+function normalizeMetaInstructionImageConcurrency(concurrency?: number) {
+  return Number.isFinite(concurrency)
+    ? Math.min(4, Math.max(1, Math.round(concurrency!)))
+    : META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY;
 }
 
 function normalizeTextModelKey(model?: string) {
@@ -270,7 +296,7 @@ function resolveMetaInstructionPlanningConfig(
   const currentProvider = textProviders.find((provider) => provider.id === config?.providerId);
   const currentModel = config?.model?.trim() || currentProvider?.model || defaultTextModel;
   const activeProvider = textProviders.find((provider) => provider.id === activeProviderId);
-  const defaultModelProvider = textProviders.find((provider) => provider.id === 'anthropic-main');
+  const defaultModelProvider = textProviders.find((provider) => provider.id === defaultTextProviderId);
   const defaultModelProviders = textProviders.filter((provider) => textProviderSupportsModel(provider, defaultTextModel));
 
   const selectedProvider =
@@ -289,7 +315,7 @@ function resolveMetaInstructionPlanningConfig(
     : planningModelForProvider(selectedProvider, textProviderSupportsModel(selectedProvider, defaultTextModel) ? defaultTextModel : undefined);
 
   return {
-    providerId: selectedProvider?.id ?? 'anthropic-main',
+    providerId: selectedProvider?.id ?? defaultTextProviderId,
     model: selectedModel,
   };
 }
@@ -618,6 +644,20 @@ function hasAiAssistantTextSelection() {
 
 function shouldIgnoreCanvasKeyboardShortcut(target: EventTarget | null) {
   return isEditableShortcutTarget(target) || isAiAssistantTarget(target) || hasAiAssistantTextSelection();
+}
+
+function shouldIgnoreSpacePanShortcut(target: EventTarget | null) {
+  if (isEditableShortcutTarget(target) || isAiAssistantTarget(target)) {
+    return true;
+  }
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return Boolean(target.closest('button, [role="button"], input, textarea, select, a, .canvas-float, .canvas-menu, .image-preview-modal'));
+}
+
+function isSpaceKeyEvent(event: KeyboardEvent) {
+  return event.code === 'Space' || event.key === ' ';
 }
 
 function useStableEvent<T extends (...args: any[]) => unknown>(handler: T): T {
@@ -1161,6 +1201,9 @@ function edgePath(from: CanvasPoint, to: CanvasPoint) {
 }
 
 function sourcePortForNode(node: CanvasNodeData) {
+  if (isMetaInstructionNodeType(node.type) && getPortDefinition(node, PORTS.generatorImagesOut, 'output')) {
+    return PORTS.generatorImagesOut;
+  }
   if (isModelCallNode(node)) {
     const outputId = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
       ? PORTS.generatorTextOut
@@ -1387,6 +1430,22 @@ function viewportWorldRect(viewport: CanvasViewport, canvasSize: { width: number
     width,
     height,
   }, overscanScreen / viewport.zoom);
+}
+
+function viewportForRect(rect: CanvasRect, canvasSize: { width: number; height: number }, paddingScreen = 160): CanvasViewport {
+  const availableWidth = Math.max(320, canvasSize.width - paddingScreen * 2);
+  const availableHeight = Math.max(240, canvasSize.height - paddingScreen * 2);
+  const zoom = Number(clamp(
+    Math.min(1, availableWidth / Math.max(rect.width, 1), availableHeight / Math.max(rect.height, 1)),
+    MIN_ZOOM,
+    1,
+  ).toFixed(3));
+
+  return normalizeViewport({
+    x: Math.round(canvasSize.width / 2 - rect.centerX * zoom),
+    y: Math.round(canvasSize.height / 2 - rect.centerY * zoom),
+    zoom,
+  });
 }
 
 function edgeWorldRect(from: CanvasPoint, to: CanvasPoint, padding: number): CanvasRect {
@@ -1695,6 +1754,7 @@ export function WorkflowCanvas() {
   const connectionTargetElementRef = useRef<HTMLElement | null>(null);
   const deferredSelectionFrameRef = useRef<number | null>(null);
   const cullingPerfKeyRef = useRef('');
+  const recoveredViewportProjectRef = useRef<string | undefined>(undefined);
   const interactionActiveRef = useRef(false);
   const panningActiveRef = useRef(false);
   const panCullingViewportRef = useRef<CanvasViewport | null>(null);
@@ -1719,6 +1779,12 @@ export function WorkflowCanvas() {
   const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
     readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'light') === 'dark' ? 'dark' : 'light'
   ));
+  const [canvasPanMode, setCanvasPanModeState] = useState<CanvasPanMode>(() => (
+    readStorage<CanvasPanMode>(CANVAS_PAN_MODE_KEY, 'wheel') === 'space-left' ? 'space-left' : 'wheel'
+  ));
+  const [spacePanActive, setSpacePanActiveState] = useState(false);
+  const canvasPanModeRef = useRef<CanvasPanMode>(canvasPanMode);
+  const spacePanActiveRef = useRef(false);
   const [knowledgeVersion, setKnowledgeVersion] = useState(0);
   const [knowledgeRecordCount, setKnowledgeRecordCount] = useState(0);
   const [knowledgeVectorStatus, setKnowledgeVectorStatus] = useState<KnowledgeVectorIndexStatus>();
@@ -1802,6 +1868,35 @@ export function WorkflowCanvas() {
     });
     return references;
   }, [canvasEdges, nodes]);
+
+  const inputPreviewAssetIdsByNodeId = useMemo(() => {
+    const previews = new Map<string, string[]>();
+
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.imageIn && edge.type !== 'result') {
+        return;
+      }
+
+      const target = nodeById.get(edge.toNodeId);
+      const source = nodeById.get(edge.fromNodeId);
+      if (target?.type !== 'image' || !source) {
+        return;
+      }
+
+      const current = previews.get(target.id) ?? [];
+      previewAssetIdsForNode(source).forEach((assetId) => {
+        if (!current.includes(assetId)) {
+          current.push(assetId);
+        }
+      });
+
+      if (current.length) {
+        previews.set(target.id, current);
+      }
+    });
+
+    return previews;
+  }, [canvasEdges, nodeById]);
 
   const inputReferenceSlotsByNodeId = useMemo(() => {
     const edgeGroups = new Map<string, CanvasEdgeData[]>();
@@ -2400,6 +2495,57 @@ export function WorkflowCanvas() {
   }, [themeMode]);
 
   useEffect(() => {
+    canvasPanModeRef.current = canvasPanMode;
+    writeStorage(CANVAS_PAN_MODE_KEY, canvasPanMode);
+    if (canvasPanMode !== 'space-left') {
+      setSpacePanActiveValue(false);
+    }
+  }, [canvasPanMode]);
+
+  useEffect(() => {
+    if (canvasPanMode !== 'space-left') {
+      return undefined;
+    }
+
+    function handleSpacePanKeyDown(event: KeyboardEvent) {
+      if (
+        !isSpaceKeyEvent(event) ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        shouldIgnoreSpacePanShortcut(event.target)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (!spacePanActiveRef.current) {
+        setSpacePanActiveValue(true);
+      }
+    }
+
+    function handleSpacePanKeyUp(event: KeyboardEvent) {
+      if (!isSpaceKeyEvent(event)) {
+        return;
+      }
+      setSpacePanActiveValue(false);
+    }
+
+    function resetSpacePan() {
+      setSpacePanActiveValue(false);
+    }
+
+    window.addEventListener('keydown', handleSpacePanKeyDown);
+    window.addEventListener('keyup', handleSpacePanKeyUp);
+    window.addEventListener('blur', resetSpacePan);
+
+    return () => {
+      window.removeEventListener('keydown', handleSpacePanKeyDown);
+      window.removeEventListener('keyup', handleSpacePanKeyUp);
+      window.removeEventListener('blur', resetSpacePan);
+    };
+  }, [canvasPanMode]);
+
+  useEffect(() => {
     if (!dragRef.current) {
       const normalizedViewport = normalizeViewport(viewport);
       viewportRef.current = normalizedViewport;
@@ -2409,6 +2555,28 @@ export function WorkflowCanvas() {
       }
     }
   }, [setViewport, viewport]);
+
+  useEffect(() => {
+    const recoveryKey = currentProjectId ?? 'default';
+    if (recoveredViewportProjectRef.current === recoveryKey || !nodes.length) {
+      return;
+    }
+
+    const contentBounds = boundsForNodes(nodes);
+    if (!contentBounds || canvasSize.width <= 1 || canvasSize.height <= 1) {
+      return;
+    }
+
+    const activeViewport = normalizeViewport(viewportRef.current);
+    const visibleWorld = viewportWorldRect(activeViewport, canvasSize, Math.max(canvasSize.width, canvasSize.height));
+    recoveredViewportProjectRef.current = recoveryKey;
+
+    if (rectsIntersect(visibleWorld, contentBounds)) {
+      return;
+    }
+
+    applyViewport(viewportForRect(contentBounds, canvasSize));
+  }, [canvasSize, currentProjectId, nodes]);
 
   useEffect(() => {
     if (!panningActiveRef.current) {
@@ -2507,6 +2675,33 @@ export function WorkflowCanvas() {
     } else if (!active) {
       panCullingViewportRef.current = null;
       panCullingSyncAtRef.current = 0;
+    }
+  }
+
+  function setSpacePanActiveValue(active: boolean) {
+    spacePanActiveRef.current = active;
+    setSpacePanActiveState(active);
+  }
+
+  function beginPanInteraction(clientX: number, clientY: number, pointerId: number) {
+    beginInteraction();
+    applyInteractionDomState(true, true);
+    dragRef.current = {
+      kind: 'pan',
+      pointerId,
+      startX: clientX,
+      startY: clientY,
+      originX: viewportRef.current.x,
+      originY: viewportRef.current.y,
+    };
+    capturePointer(pointerId);
+  }
+
+  function updateCanvasPanMode(mode: CanvasPanMode) {
+    setCanvasPanModeState(mode);
+    canvasPanModeRef.current = mode;
+    if (mode !== 'space-left') {
+      setSpacePanActiveValue(false);
     }
   }
 
@@ -2724,6 +2919,16 @@ export function WorkflowCanvas() {
       x: Math.round(canvasSize.width / 2),
       y: Math.round(canvasSize.height / 2),
     });
+  }
+
+  function fitCanvasContent() {
+    const contentBounds = boundsForNodes(nodes);
+    if (!contentBounds) {
+      resetViewport();
+      return;
+    }
+
+    applyViewport(viewportForRect(contentBounds, getCanvasSize()));
   }
 
   async function deleteNodesWithAssets(ids: string[]) {
@@ -2945,7 +3150,7 @@ export function WorkflowCanvas() {
     const labeledMatch = instruction.match(/(?:分支数量|生成数量|场景方向|方向数量|图片数量|生成)\s*[：:为是]?\s*(\d{1,2})/);
     const looseMatch = labeledMatch ?? instruction.match(/(\d{1,2})\s*(?:个|条|组|张)?\s*(?:分支|方向|场景|图片)/);
     const count = looseMatch ? Number(looseMatch[1]) : undefined;
-    return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
+    return normalizeMetaInstructionBranchCount(count);
   }
 
   function metaInstructionImageStateForNode(
@@ -2953,6 +3158,9 @@ export function WorkflowCanvas() {
     branchCount: number | undefined,
     imageProviderId: string | undefined,
     imageModel: string | undefined,
+    imageAspectRatio?: CanvasGenerationConfig['aspectRatio'],
+    imageSize?: ImageGenerationSize,
+    imageConcurrency?: number,
   ): CanvasMetaInstructionState | undefined {
     if (!imageProviderId) {
       return undefined;
@@ -2966,13 +3174,13 @@ export function WorkflowCanvas() {
     return {
       status: 'idle',
       branchCount: branchCount ?? node.generationConfig?.count ?? 5,
-      concurrency: 1,
+      concurrency: normalizeMetaInstructionImageConcurrency(imageConcurrency),
       settings: {
         imageProviderId: provider.id,
         imageProviderLabel: provider.label,
-        model: imageModel || provider.model,
-        aspectRatio: node.generationConfig?.aspectRatio ?? (node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9'),
-        imageSize: node.generationConfig?.imageSize ?? '2K',
+        model: canonicalOpenAIImageModel(imageModel || provider.model),
+        aspectRatio: imageAspectRatio ?? node.generationConfig?.aspectRatio ?? (node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9'),
+        imageSize: imageSize ?? node.generationConfig?.imageSize ?? '2K',
       },
       branches: [],
     };
@@ -2980,7 +3188,7 @@ export function WorkflowCanvas() {
 
   function writeToSelectedMetaInstructionNode(
     instruction: string,
-    options?: { run?: boolean; imageProviderId?: string; imageModel?: string },
+    options?: MetaInstructionWriteOptions,
   ) {
     const cleanInstruction = instruction.trim();
     if (!cleanInstruction) {
@@ -2997,13 +3205,16 @@ export function WorkflowCanvas() {
       ? metaInstructionNodeLabel(targetNodes[0].type)
       : '元指令类节点';
 
-    const branchCount = metaInstructionBranchCountFromText(cleanInstruction);
+    const branchCount = normalizeMetaInstructionBranchCount(options?.branchCount) ?? metaInstructionBranchCountFromText(cleanInstruction);
     targetNodes.forEach((node) => {
       const selectedImageState = metaInstructionImageStateForNode(
         node,
         branchCount,
         options?.imageProviderId,
         options?.imageModel,
+        options?.imageAspectRatio,
+        options?.imageSize,
+        options?.imageConcurrency,
       );
       const planningConfig = resolveMetaInstructionPlanningConfig(node, textProviders, activeTextProviderId);
       const baseGenerationConfig = node.generationConfig ?? createTextGenerationConfig(
@@ -3024,6 +3235,8 @@ export function WorkflowCanvas() {
           providerId: planningConfig.providerId,
           model: planningConfig.model,
           ...(branchCount ? { count: branchCount } : {}),
+          ...(options?.imageAspectRatio ? { aspectRatio: options.imageAspectRatio } : {}),
+          ...(options?.imageSize ? { imageSize: options.imageSize } : {}),
         },
       });
     });
@@ -3058,7 +3271,7 @@ export function WorkflowCanvas() {
       generationConfig: {
         mode: 'image',
         providerId: imageProvider?.id ?? 'openai-image',
-        model: imageProvider?.model ?? 'gpt-image-2',
+        model: imageProvider?.model ?? OPENAI_IMAGE_DEFAULT_MODEL,
         aspectRatio: '16:9',
         imageSize: '2K',
         count: 1,
@@ -3071,9 +3284,9 @@ export function WorkflowCanvas() {
 
   function addImagePreviewNode(position = menu?.world ?? { x: 140, y: 140 }) {
     addCanvasNode('image', position, {
-      title: '图片预览',
+      title: '图片预览节点',
       prompt: '',
-      size: { width: 560, height: 315 },
+      size: { width: 640, height: 420 },
     });
     setMenu(null);
   }
@@ -3139,13 +3352,14 @@ export function WorkflowCanvas() {
     }
 
     const position = { x: state.world.x + 56, y: state.world.y - 120 };
+    const fromPortType = getPortDefinition(fromNode, state.fromPortId, 'output')?.type;
     const imageProvider = defaultImageProviderForNewNode();
     const textOption = defaultTextModelOption();
     const textProvider = textProviders.find((item) => item.providerType === textOption.providerType) ?? textProviders[0];
     const baseGenerationConfig = {
       mode: type === 'text' || type === 'agent' ? type : type,
       providerId: imageProvider?.id ?? 'openai-image',
-      model: imageProvider?.model ?? 'gpt-image-2',
+      model: imageProvider?.model ?? OPENAI_IMAGE_DEFAULT_MODEL,
       aspectRatio: '16:9',
       imageSize: '2K',
       count: 1,
@@ -3158,10 +3372,16 @@ export function WorkflowCanvas() {
         prompt: '',
         size: { width: 520, height: 292 },
         generationConfig: {
-          ...createTextGenerationConfig(textProvider?.id ?? 'anthropic-main', textOption.model),
+          ...createTextGenerationConfig(textProvider?.id ?? defaultTextProviderId, textOption.model),
           mode: 'agent',
         },
       })
+      : type === 'image' && fromPortType === 'image'
+        ? addCanvasNode('image', position, {
+          title: '图片预览节点',
+          prompt: '',
+          size: { width: 640, height: 420 },
+        })
       : addCanvasNode('model-call', position, {
         title: type === 'text'
           ? '大模型语言'
@@ -3173,7 +3393,7 @@ export function WorkflowCanvas() {
         prompt: '',
         size: { width: 560, height: 315 },
         generationConfig: type === 'text'
-          ? createTextGenerationConfig(textProvider?.id ?? 'anthropic-main', textOption.model)
+          ? createTextGenerationConfig(textProvider?.id ?? defaultTextProviderId, textOption.model)
           : { ...baseGenerationConfig, mode: type },
       });
 
@@ -3186,24 +3406,6 @@ export function WorkflowCanvas() {
     } else {
       pushToast({ tone: 'info', title: '已创建节点', detail: '该节点类型与起点输出不兼容，未自动连线。' });
     }
-  }
-
-  function createAcceptanceFixture() {
-    const createdNodes = createAcceptanceCanvasFixture({
-      projectId: currentProjectId,
-      nodes,
-      addNode: addCanvasNode,
-      addEdge: addCanvasEdge,
-    });
-    if (createdNodes.length) {
-      selectCanvasNodes(createdNodes.map((node) => node.id));
-    }
-    setKnowledgePanelOpen(true);
-    pushToast({
-      tone: 'success',
-      title: '已导入验收样例',
-      detail: '已创建项目设定、Agent 模板节点和知识库验收数据。',
-    });
   }
 
   function openImagePreview(assetId: string, title: string) {
@@ -3554,6 +3756,15 @@ export function WorkflowCanvas() {
     event.preventDefault();
     event.stopPropagation();
     focusCanvas();
+    if (canvasPanModeRef.current === 'space-left' && spacePanActiveRef.current) {
+      if (generatedHistoryPanelOpen) {
+        setGeneratedHistoryPanelOpen(false);
+      }
+      setMenu(null);
+      setConnectionActionMenu(null);
+      beginPanInteraction(event.clientX, event.clientY, event.pointerId);
+      return;
+    }
     deferWorkflowPersistence();
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const node = nodes.find((item) => item.id === nodeId);
@@ -3675,18 +3886,12 @@ export function WorkflowCanvas() {
     setMenu(null);
     setConnectionActionMenu(null);
 
-    if (event.button === 1) {
-      beginInteraction();
-      applyInteractionDomState(true, true);
-      dragRef.current = {
-        kind: 'pan',
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: viewportRef.current.x,
-        originY: viewportRef.current.y,
-      };
-      capturePointer(event.pointerId);
+    const shouldStartSpacePan = event.button === 0 &&
+      canvasPanModeRef.current === 'space-left' &&
+      spacePanActiveRef.current;
+
+    if (event.button === 1 || shouldStartSpacePan) {
+      beginPanInteraction(event.clientX, event.clientY, event.pointerId);
       return;
     }
 
@@ -4165,8 +4370,8 @@ export function WorkflowCanvas() {
   const stableOpenSystemAnnouncement = useStableEvent(openSystemAnnouncement);
   const stableToggleThemeMode = useStableEvent(toggleThemeMode);
   const stableToggleLogs = useStableEvent(() => setLogsOpen((value) => !value));
+  const stableToggleTopbarCompact = useStableEvent(() => updateCanvasPrefs({ compactTopbar: !canvasPrefs.compactTopbar }));
   const stableCloseKnowledgePanel = useStableEvent(() => setKnowledgePanelOpen(false));
-  const stableCreateAcceptanceFixture = useStableEvent(createAcceptanceFixture);
   const stableCreateAssistantImageNode = useStableEvent((asset: ImageAssetRecord, screenPoint?: CanvasPoint) => (
     addAssistantImageAsset(
       asset,
@@ -4178,6 +4383,7 @@ export function WorkflowCanvas() {
   const stableWriteMetaInstructionNode = useStableEvent(writeToSelectedMetaInstructionNode);
   const stableZoomOut = useStableEvent(() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR));
   const stableZoomIn = useStableEvent(() => zoomViewportFromCenter(BUTTON_ZOOM_FACTOR));
+  const stableFitCanvasContent = useStableEvent(fitCanvasContent);
   const stableFocusMinimapPoint = useStableEvent(focusMinimapPoint);
   const stableDeleteSelected = useStableEvent(() => {
     void deleteSelectedCanvasItems();
@@ -4223,6 +4429,8 @@ export function WorkflowCanvas() {
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
           aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
           themeMode === 'light' ? 'theme-light' : 'theme-dark',
+          canvasPanMode === 'space-left' ? 'pan-mode-space-left' : 'pan-mode-wheel',
+          spacePanActive ? 'is-space-pan-ready' : '',
           'reduce-motion',
         ].filter(Boolean).join(' ')}
         ref={canvasRef}
@@ -4282,6 +4490,7 @@ export function WorkflowCanvas() {
           knowledgePanelOpen={knowledgePanelOpen}
           hasUnreadAnnouncement={seenAnnouncementVersion !== systemAnnouncement.version}
           themeMode={themeMode}
+          compactTopbar={canvasPrefs.compactTopbar}
           onAddApi={stableAddApiNode}
           onAddPrompt={stableAddPromptNode}
           onAddPromptOptimizer={stableAddPromptOptimizerNode}
@@ -4297,6 +4506,7 @@ export function WorkflowCanvas() {
           onOpenAnnouncements={stableOpenSystemAnnouncement}
           onToggleTheme={stableToggleThemeMode}
           onToggleLogs={stableToggleLogs}
+          onToggleTopbarCompact={stableToggleTopbarCompact}
         />
 
         <GeneratedHistoryPanel onCreateImageNode={stableCreateNodeFromGeneratedHistory} />
@@ -4344,6 +4554,7 @@ export function WorkflowCanvas() {
             inputSummaryByNodeId={inputSummaryByNodeId}
             inputTextSourcesByNodeId={inputTextSourcesByNodeId}
             inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
+            inputPreviewAssetIdsByNodeId={inputPreviewAssetIdsByNodeId}
             inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
             isModelCallNode={isModelCallNode}
             registerNodeElement={registerNodeElement}
@@ -4370,9 +4581,7 @@ export function WorkflowCanvas() {
               nodes={knowledgeGraph.nodes}
               edges={knowledgeGraph.edges}
               selectedNode={deferredInspectorNode}
-              initialPosition={knowledgePanelInitialPosition}
-              onCreateAcceptanceFixture={stableCreateAcceptanceFixture}
-              onClose={stableCloseKnowledgePanel}
+              initialPosition={knowledgePanelInitialPosition}              onClose={stableCloseKnowledgePanel}
             />
           </Suspense>
         ) : null}
@@ -4398,6 +4607,8 @@ export function WorkflowCanvas() {
           edgeCount={canvasEdges.length}
           zoom={liveViewport.zoom}
           canvasPrefs={canvasPrefs}
+          canvasPanMode={canvasPanMode}
+          spacePanActive={spacePanActive}
           selectedNodes={deferredSelectedNodeSummaries}
           selectedNodeIds={deferredSelectedNodeIds}
           selectedImageGeneratorCount={deferredSelectedImageGeneratorCount}
@@ -4408,9 +4619,10 @@ export function WorkflowCanvas() {
           getNodeTypeLabel={getNodeTypeLabel}
           onZoomOut={stableZoomOut}
           onZoomIn={stableZoomIn}
-          onResetViewport={resetViewport}
+          onResetViewport={stableFitCanvasContent}
           onFocusMinimapPoint={stableFocusMinimapPoint}
           onUpdateCanvasPrefs={updateCanvasPrefs}
+          onCanvasPanModeChange={updateCanvasPanMode}
           onDeleteSelected={stableDeleteSelected}
           onRunSelectedGenerators={stableRunSelectedGenerators}
           onAlignSelectedNodes={stableAlignSelectedNodes}
@@ -4456,7 +4668,7 @@ export function WorkflowCanvas() {
             <MenuItem icon={<Bot size={16} />} onClick={() => addNode('agent')}>
               添加Agent节点
             </MenuItem>
-            <MenuItem icon={<Maximize2 size={16} />} onClick={() => { resetViewport(); setMenu(null); }}>
+            <MenuItem icon={<Maximize2 size={16} />} onClick={() => { stableFitCanvasContent(); setMenu(null); }}>
               适应屏幕
             </MenuItem>
             <div className="canvas-menu-separator" role="separator" />

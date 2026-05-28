@@ -1,5 +1,13 @@
 import { resolveImageGenerationInputDimensions } from '../imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './types';
+import {
+  isOpenAIImageModel,
+  openAIImageApiModel,
+  normalizeOpenAIImageModel,
+  openAIImageGenerationSizeParam,
+  openAIImageSizeForModel,
+  resolveOpenAIImageGenerationInputDimensions,
+} from './openaiImageModels';
 
 interface OpenAIImagePayload {
   data?: Array<{
@@ -71,13 +79,25 @@ function extractErrorMessage(payload: unknown, fallback: string) {
   if (payload && typeof payload === 'object') {
     const maybeError = 'error' in payload ? payload.error : undefined;
     if (maybeError && typeof maybeError === 'object' && 'message' in maybeError) {
-      return String(maybeError.message);
+      return normalizeOpenAIImageGatewayError(String(maybeError.message));
     }
     if ('message' in payload) {
-      return String(payload.message);
+      return normalizeOpenAIImageGatewayError(String(payload.message));
     }
   }
-  return fallback;
+  return normalizeOpenAIImageGatewayError(fallback);
+}
+
+function normalizeOpenAIImageGatewayError(message: string) {
+  if (/auth_unavailable/i.test(message) && /providers=codex/i.test(message)) {
+      return [
+        '图片 API 网关没有可用的 Codex/GPT Image 授权，当前 API Key 无法调用该图像模型。',
+      '请在网关后台为 GPT Image/Codex 提供商配置授权，或换用支持 gpt-image-2-2k / gpt-image-2-4k 的 OpenAI 兼容 /v1 端点和 API Key。',
+      `原始错误：${message}`,
+    ].join(' ');
+  }
+
+  return message;
 }
 
 function shouldRetryWithoutImageOptions(errorMessage?: string) {
@@ -114,20 +134,32 @@ function timeoutForImageRequest(input: GenerateImageInput) {
   return input.referenceImages?.length ? 240000 : 180000;
 }
 
-function openAIImageRequestSizeParam(input: Pick<GenerateImageInput, 'aspectRatio'>) {
-  if (!input.aspectRatio) {
-    return 'auto';
-  }
+function openAIImageRequestSizeParam(
+  input: Pick<GenerateImageInput, 'aspectRatio' | 'imageSize' | 'targetDimensions'>,
+  model: string,
+) {
+  return openAIImageGenerationSizeParam(model, input);
+}
 
-  const [width = 1, height = 1] = input.aspectRatio.split(':').map((part) => Number(part) || 1);
-  if (width === height) {
-    return '1024x1024';
-  }
-  return width > height ? '1536x1024' : '1024x1536';
+function normalizedOpenAIImageRequestInput(input: GenerateImageInput, model: string): GenerateImageInput {
+  const imageSize = openAIImageSizeForModel(model, input.imageSize);
+  const targetDimensions = isOpenAIImageModel(model)
+    ? resolveOpenAIImageGenerationInputDimensions(model, {
+      aspectRatio: input.aspectRatio,
+      imageSize,
+      targetDimensions: input.targetDimensions,
+    })
+    : input.targetDimensions;
+
+  return {
+    ...input,
+    imageSize,
+    targetDimensions,
+  };
 }
 
 function normalizeCount(count?: number) {
-  return Math.min(Math.max(Math.round(count ?? 1), 1), 4);
+  return Math.min(Math.max(Math.round(count ?? 1), 1), 10);
 }
 
 function extensionForMimeType(mimeType: string) {
@@ -406,9 +438,9 @@ function imagesFromOpenAIPayload(payload: OpenAIImagePayload) {
 
 async function generateOpenAIImageEdit(input: GenerateImageInput, model: string): Promise<GenerateImageResult> {
   const formData = new FormData();
-  formData.append('model', model);
+  formData.append('model', openAIImageApiModel(model));
   formData.append('prompt', createImageGenerationInstruction(input));
-  formData.append('size', openAIImageRequestSizeParam(input));
+  formData.append('size', openAIImageRequestSizeParam(input, model));
   formData.append('n', String(normalizeCount(input.count)));
 
   const imageParts = await Promise.all((input.referenceImages ?? []).slice(0, 16).map(async (image, index) => {
@@ -427,7 +459,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
       method: 'POST',
       signal,
       headers: {
-        Authorization: `Bearer ${input.apiKey}`,
+        Authorization: `Bearer ${input.apiKey.trim()}`,
       },
       body: formData,
     });
@@ -485,25 +517,27 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
     return { ok: false, error: 'Image prompt is required.' };
   }
 
-  const model = input.model?.trim() || 'gpt-image-2';
-  if (input.referenceImages?.length) {
-    return generateOpenAIImageEdit(input, model);
+  const model = normalizeOpenAIImageModel(input.model, input.imageSize);
+  const requestInput = normalizedOpenAIImageRequestInput(input, model);
+  const requestModel = openAIImageApiModel(model);
+  if (requestInput.referenceImages?.length) {
+    return generateOpenAIImageEdit(requestInput, model);
   }
 
-  const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(input));
+  const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(requestInput));
   try {
     const response = await fetch(resolveImagesUrl(input.baseUrl), {
       method: 'POST',
       signal,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${input.apiKey}`,
+        Authorization: `Bearer ${input.apiKey.trim()}`,
       },
       body: JSON.stringify({
-        model,
-        prompt: createImageGenerationInstruction(input),
-        size: openAIImageRequestSizeParam(input),
-        n: normalizeCount(input.count),
+        model: requestModel,
+        prompt: createImageGenerationInstruction(requestInput),
+        size: openAIImageRequestSizeParam(requestInput, model),
+        n: normalizeCount(requestInput.count),
       }),
     });
     const text = await response.text();
@@ -582,7 +616,7 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
     const url = resolveChatCompletionsUrl(input.baseUrl);
     const headers = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${input.apiKey}`,
+      Authorization: `Bearer ${input.apiKey.trim()}`,
     };
     const baseBody = {
       model,

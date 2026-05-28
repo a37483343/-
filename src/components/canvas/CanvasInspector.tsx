@@ -2,6 +2,7 @@ import { PanelRight, Play, Trash2 } from 'lucide-react';
 import { memo } from 'react';
 import type { PointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
+import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel, openAIImageModelLabel } from '../../services/llm/openaiImageModels';
 import type {
   CanvasGenerationHistoryItem,
   CanvasNodeData,
@@ -36,6 +37,45 @@ function stopInspectorInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+const GEMINI_IMAGE_MODELS = ['nanobanana2', 'nano-banana-pro'];
+
+function recommendedImageModels(provider: ImageProviderConfig | undefined) {
+  if (provider?.type === 'gemini') {
+    return GEMINI_IMAGE_MODELS;
+  }
+  if (provider?.type === 'openai') {
+    return [...OPENAI_IMAGE_MODELS];
+  }
+  return [];
+}
+
+function imageModelOptions(provider: ImageProviderConfig | undefined, currentModel: string) {
+  if (provider?.type === 'gemini') {
+    return GEMINI_IMAGE_MODELS;
+  }
+  if (provider?.type === 'openai') {
+    return [...OPENAI_IMAGE_MODELS];
+  }
+
+  const seen = new Set<string>();
+  return [
+    currentModel,
+    provider?.model,
+    ...recommendedImageModels(provider),
+    ...(provider?.modelList ?? []),
+  ]
+    .map((model) => canonicalOpenAIImageModel(model))
+    .filter(Boolean)
+    .filter((model) => {
+      const key = model.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+}
+
 export const CanvasInspector = memo(function CanvasInspector({
   selectedNode,
   textProviders,
@@ -58,6 +98,15 @@ export const CanvasInspector = memo(function CanvasInspector({
     nodeType: selectedNode?.type,
     historyExpanded,
   });
+  const selectedImageProvider = selectedNode?.generationConfig?.mode === 'image'
+    ? imageProviders.find((provider) => provider.id === selectedNode.generationConfig?.providerId)
+    : undefined;
+  const selectedImageModel = selectedNode?.generationConfig?.mode === 'image'
+    ? canonicalOpenAIImageModel(selectedNode.generationConfig.model)
+    : '';
+  const selectedImageModelOptions = selectedNode?.generationConfig?.mode === 'image'
+    ? imageModelOptions(selectedImageProvider, selectedNode.generationConfig.model)
+    : [];
 
   return (
     <GlassPanel className="canvas-inspector canvas-float">
@@ -111,13 +160,27 @@ export const CanvasInspector = memo(function CanvasInspector({
               </label>
               <label>
                 <span>模型</span>
-                <input
-                  value={selectedNode.generationConfig.model}
-                  onPointerDown={stopInspectorInput}
-                  onChange={(event) => onPatchNode(selectedNode.id, {
-                    generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
-                  })}
-                />
+                {selectedNode.generationConfig.mode === 'image' ? (
+                  <select
+                    value={selectedImageModel}
+                    onPointerDown={stopInspectorInput}
+                    onChange={(event) => onPatchNode(selectedNode.id, {
+                      generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
+                    })}
+                  >
+                    {selectedImageModelOptions.map((model) => (
+                      <option key={model} value={model}>{openAIImageModelLabel(model)}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    value={selectedNode.generationConfig.model}
+                    onPointerDown={stopInspectorInput}
+                    onChange={(event) => onPatchNode(selectedNode.id, {
+                      generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
+                    })}
+                  />
+                )}
               </label>
             </>
           ) : null}

@@ -5,9 +5,9 @@ import { readStorage, writeStorage } from '../utils/storage';
 const STORE_KEY = 'dark-ai-workflow-profiles-v3';
 
 export const MODEL_PRESETS = [
+  'gpt-5.5',
   'claude-opus-4-7',
   'gemini-3.1-pro-preview',
-  'gpt-5.5',
   'deepseek-v4-pro',
   'qwen3-max',
 ];
@@ -148,9 +148,9 @@ function createProfile(
 }
 
 const defaultProfiles: ProviderConfig[] = [
+  createProfile('openai-compatible', 'OpenAI', 'openai-main'),
   createProfile('anthropic', 'Claude Opus', 'anthropic-main'),
   createProfile('gemini', 'Gemini 3.1 Pro', 'gemini-main'),
-  createProfile('openai-compatible', 'OpenAI', 'openai-main'),
   createProfile('deepseek', 'DeepSeek', 'deepseek-main'),
   createProfile('qwen', 'Qwen3 Max', 'qwen-main'),
 ];

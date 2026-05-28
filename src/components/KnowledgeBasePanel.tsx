@@ -1,4 +1,4 @@
-import { BookOpen, BrainCircuit, Database, Download, FileText, FlaskConical, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, BrainCircuit, Database, Download, FileText, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
 import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
 import {
@@ -21,9 +21,7 @@ import {
 } from '../knowledge-base/knowledgeLibrarySync';
 import {
   applyKnowledgeClassificationSuggestion,
-  classifyKnowledgeRecord,
   classifyKnowledgeRecordBatch,
-  classifyKnowledgeRecordsBatch,
   findDefaultClassifiedKnowledge,
   planKnowledgeClassificationBatches,
   type KnowledgeClassificationSuggestion,
@@ -254,7 +252,6 @@ interface KnowledgeBasePanelProps {
   edges: CanvasEdgeData[];
   selectedNode?: CanvasNodeData;
   initialPosition: CanvasPoint;
-  onCreateAcceptanceFixture?: () => void;
   onClose: () => void;
 }
 
@@ -394,7 +391,6 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   edges,
   selectedNode,
   initialPosition,
-  onCreateAcceptanceFixture,
   onClose,
 }: KnowledgeBasePanelProps) {
   useCanvasRenderDiagnostics('KnowledgeBasePanel', {
@@ -930,203 +926,6 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     setClassificationSuggestions((items) => items.filter((item) => item.recordId !== suggestion.recordId));
   }
 
-  async function runKnowledgeAutoClassification(recordsToClassify: KnowledgeRecord[], label: string) {
-    const uniqueRecords = Array.from(new Map(recordsToClassify.map((record) => [record.id, record])).values());
-    if (!uniqueRecords.length) {
-      pushToast({ tone: 'info', title: '没有需要分类的资料' });
-      return;
-    }
-    const issue = knowledgeClassifierProviderIssue();
-    if (issue || !activeProvider) {
-      const message = `${label}已入库，但 AI 分类未执行：${issue}`;
-      setClassificationSummary(message);
-      pushToast({ tone: 'info', title: 'AI 分类未执行', detail: issue });
-      return;
-    }
-
-    setClassificationLoading(true);
-    setClassificationSummary(`正在分析 ${uniqueRecords.length} 条资料...`);
-    try {
-      const result = await classifyKnowledgeRecordsBatch(uniqueRecords, activeProvider);
-      const autoApplied: KnowledgeClassificationSuggestion[] = [];
-      const pending: KnowledgeClassificationSuggestion[] = [];
-      result.suggestions.forEach((suggestion) => {
-        if (suggestion.confidence >= 0.82) {
-          const record = uniqueRecords.find((item) => item.id === suggestion.recordId) ?? recordForClassificationSuggestion(suggestion);
-          if (record) {
-            applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
-            autoApplied.push(suggestion);
-          }
-          return;
-        }
-        pending.push(suggestion);
-      });
-      if (autoApplied.length) {
-        bumpVersion();
-        refreshVectorIndexIfAvailable();
-      }
-      if (pending.length) {
-        setClassificationSuggestions((current) => [
-          ...pending,
-          ...current.filter((item) => !pending.some((next) => next.recordId === item.recordId)),
-        ]);
-      }
-      const summary = [
-        `AI 已分析 ${result.suggestions.length} 条资料`,
-        `自动应用 ${autoApplied.length} 条`,
-        pending.length ? `${pending.length} 条待确认` : '',
-        result.failures.length ? `${result.failures.length} 条失败` : '',
-      ].filter(Boolean).join('，');
-      setClassificationSummary(summary);
-      pushToast({
-        tone: result.failures.length && !result.suggestions.length ? 'error' : 'success',
-        title: 'AI 分类完成',
-        detail: summary,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'AI 分类失败。';
-      setClassificationSummary(message);
-      pushToast({ tone: 'error', title: 'AI 分类失败', detail: message });
-    } finally {
-      setClassificationLoading(false);
-    }
-  }
-
-  async function runControlledKnowledgeAutoClassification(recordsToClassify: KnowledgeRecord[], label: string) {
-    if (classificationLoading) {
-      pushToast({ tone: 'info', title: 'AI 分类正在运行', detail: '可以先停止当前任务，再重新开始。' });
-      return;
-    }
-    const uniqueRecords = Array.from(new Map(recordsToClassify.map((record) => [record.id, record])).values());
-    if (!uniqueRecords.length) {
-      pushToast({ tone: 'info', title: '没有需要分类的资料' });
-      return;
-    }
-    const issue = knowledgeClassifierProviderIssue();
-    const provider = activeProvider;
-    if (issue || !provider) {
-      const message = `${label}已入库，但 AI 分类未执行：${issue}`;
-      setClassificationSummary(message);
-      pushToast({ tone: 'info', title: 'AI 分类未执行', detail: issue });
-      return;
-    }
-
-    const recordsForRun = uniqueRecords;
-    const skippedCount = 0;
-    const controller = new AbortController();
-    const autoApplied: KnowledgeClassificationSuggestion[] = [];
-    const pending: KnowledgeClassificationSuggestion[] = [];
-    const failures: Array<{ record: KnowledgeRecord; error: string }> = [];
-    classificationAbortRef.current = controller;
-
-    setClassificationLoading(true);
-    setClassificationProgress({
-      current: 0,
-      total: recordsForRun.length,
-      autoApplied: 0,
-      pending: 0,
-      failures: 0,
-      skipped: skippedCount,
-    });
-    setClassificationSummary(`准备分析 ${recordsForRun.length} 条资料${skippedCount ? `，本次先处理前 ${recordsForRun.length} 条` : ''}...`);
-
-    try {
-      for (let index = 0; index < recordsForRun.length; index += 1) {
-        const record = recordsForRun[index];
-        if (controller.signal.aborted) {
-          break;
-        }
-        setClassificationProgress({
-          current: index + 1,
-          total: recordsForRun.length,
-          currentTitle: record.title,
-          autoApplied: autoApplied.length,
-          pending: pending.length,
-          failures: failures.length,
-          skipped: skippedCount,
-        });
-        setClassificationSummary(`正在分析 ${index + 1} / ${recordsForRun.length}：${record.title}`);
-        try {
-          const suggestion = await classifyKnowledgeRecord(record, provider, {
-            signal: controller.signal,
-            timeoutMs: KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS,
-          });
-          if (controller.signal.aborted) {
-            break;
-          }
-          if (suggestion.confidence >= 0.82) {
-            applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
-            autoApplied.push(suggestion);
-          } else {
-            pending.push(suggestion);
-          }
-        } catch (error) {
-          if (controller.signal.aborted) {
-            break;
-          }
-          failures.push({
-            record,
-            error: error instanceof Error ? error.message : 'AI 分类失败。',
-          });
-        }
-        setClassificationProgress({
-          current: index + 1,
-          total: recordsForRun.length,
-          currentTitle: record.title,
-          autoApplied: autoApplied.length,
-          pending: pending.length,
-          failures: failures.length,
-          skipped: skippedCount,
-        });
-      }
-
-      if (autoApplied.length) {
-        bumpVersion();
-        refreshVectorIndexIfAvailable();
-      }
-      if (pending.length) {
-        setClassificationSuggestions((current) => [
-          ...pending,
-          ...current.filter((item) => !pending.some((next) => next.recordId === item.recordId)),
-        ]);
-      }
-
-      const stopped = controller.signal.aborted;
-      const processedCount = autoApplied.length + pending.length + failures.length;
-      const summary = [
-        stopped ? `AI 分类已停止，已处理 ${processedCount} 条资料` : `AI 已处理 ${processedCount} 条资料`,
-        `自动应用 ${autoApplied.length} 条`,
-        pending.length ? `${pending.length} 条待确认` : '',
-        failures.length ? `${failures.length} 条失败` : '',
-        skippedCount ? `${skippedCount} 条未处理` : '',
-      ].filter(Boolean).join('，');
-      setClassificationProgress({
-        current: Math.min(recordsForRun.length, processedCount || recordsForRun.length),
-        total: recordsForRun.length,
-        autoApplied: autoApplied.length,
-        pending: pending.length,
-        failures: failures.length,
-        skipped: skippedCount,
-        stopped,
-      });
-      setClassificationSummary(summary);
-      pushToast({
-        tone: failures.length && !autoApplied.length && !pending.length ? 'error' : 'success',
-        title: stopped ? 'AI 分类已停止' : 'AI 分类完成',
-        detail: summary,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'AI 分类失败。';
-      setClassificationSummary(message);
-      pushToast({ tone: 'error', title: 'AI 分类失败', detail: message });
-    } finally {
-      if (classificationAbortRef.current === controller) {
-        classificationAbortRef.current = undefined;
-      }
-      setClassificationLoading(false);
-    }
-  }
-
   async function runKnowledgeAutoClassificationAll(recordsToClassify: KnowledgeRecord[], label: string) {
     if (classificationLoading) {
       pushToast({ tone: 'info', title: 'AI 分类正在运行', detail: '可以先停止当前任务，再重新开始。' });
@@ -1580,11 +1379,6 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     bumpVersion();
   }
 
-  function createAcceptanceFixture() {
-    onCreateAcceptanceFixture?.();
-    bumpVersion();
-  }
-
   async function rebuildVectorIndex() {
     const status = await refreshVectorIndex();
     if (!status) {
@@ -1794,9 +1588,6 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
             </GlassButton>
             <GlassButton className="compact-button" onClick={importTemplates}>
               <Star size={14} /> 工作流模板
-            </GlassButton>
-            <GlassButton className="compact-button" onClick={createAcceptanceFixture}>
-              <FlaskConical size={14} /> 验收样例
             </GlassButton>
             <GlassButton className="compact-button" onClick={feedLatestAgentOutput} disabled={!latestAgentOutput && selectedFeedbackRecord?.type !== 'agent-output'}>
               Agent 输出回流

@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { extractMetaInstructionInput } from '../../assistant/assistantComposerModel';
 import type { AssistantAction, AssistantImageAttachment, AssistantMessage } from '../../assistant/assistantTypes';
+import { AssistantMascot } from './AssistantMascot';
 
 interface AssistantMessageListProps {
   messages: AssistantMessage[];
@@ -11,6 +12,11 @@ interface AssistantMessageListProps {
   renderAttachment: (attachment: AssistantImageAttachment, compact?: boolean) => ReactNode;
   selectedMetaInstructionCount: number;
   writingAction: AssistantAction | null;
+  loadingStatus?: {
+    elapsed: number;
+    timeout: number;
+    detail: string;
+  };
   onWriteMetaInstructionDraft: (content: string, options?: { run?: boolean }) => void;
 }
 
@@ -21,6 +27,7 @@ export function AssistantMessageList({
   renderAttachment,
   selectedMetaInstructionCount,
   writingAction,
+  loadingStatus,
   onWriteMetaInstructionDraft,
 }: AssistantMessageListProps) {
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
@@ -134,14 +141,16 @@ export function AssistantMessageList({
         );
       }) : (
         <div className="ai-assistant-empty">
-          <Sparkles size={24} />
+          <AssistantMascot className="ai-assistant-empty__mascot" expression="idle" size={52} />
           <strong>从一个创作任务开始</strong>
           <span>输入提示词、剧本需求，或上传图片后用 @ 指定目标图片。</span>
         </div>
       )}
       {loading ? (
         <div className="ai-assistant-loading">
-          <Loader2 className="is-spinning" size={16} /> AI 正在处理...
+          <AssistantMascot className="ai-assistant-loading__mascot" active expression="thinking" size={34} />
+          <span>AI 正在处理...</span>
+          {loadingStatus ? <small>{loadingStatus.detail}</small> : null}
         </div>
       ) : null}
       <div ref={messagesEndRef} />

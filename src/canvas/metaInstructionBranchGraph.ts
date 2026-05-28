@@ -5,6 +5,7 @@ import type {
   CanvasPoint,
   CanvasRunContext,
 } from '../types';
+import { OPENAI_IMAGE_DEFAULT_MODEL } from '../services/llm/openaiImageModels';
 import { referenceInputHandleForIndex } from './referenceInputSlots';
 
 const TEXT_OUT_PORT = 'text';
@@ -75,7 +76,7 @@ function imageGenerationConfig(
   return {
     mode: 'image',
     providerId: provider?.id ?? 'openai-image',
-    model: provider?.model ?? 'gpt-image-2',
+    model: provider?.model ?? OPENAI_IMAGE_DEFAULT_MODEL,
     aspectRatio,
     imageSize,
     count: 1,

@@ -245,7 +245,7 @@ async function postGeminiImage(
   referenceParts: Array<{ inlineData: { mimeType: string; data: string } }>,
   mode: GeminiImagePayloadMode,
 ) {
-  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 180000 : 90000);
+  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : input.referenceImages?.length ? 180000 : 120000);
   try {
     const response = await fetch(resolveGeminiUrl(input.baseUrl, model), {
       method: 'POST',

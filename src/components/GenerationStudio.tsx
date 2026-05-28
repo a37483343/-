@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Check,
   Clapperboard,
+  Copy,
   Eye,
   EyeOff,
   ExternalLink,
@@ -41,11 +42,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { composeImagePromptWithKnowledge, type ComposeImagePromptResult } from '../knowledge-base/imagePromptComposer';
+import { composeImagePromptWithKnowledge, type ComposeImagePromptResult, type ImagePromptComposerStage } from '../knowledge-base/imagePromptComposer';
+import { productContextSummary, type ProductContext } from '../knowledge-base/productContext';
 import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
-import { callLLM, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';
+import { callLLM, type CallLLMInput, type CallLLMResult, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';
+import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel, openAIImageModelLabel } from '../services/llm/openaiImageModels';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
@@ -90,6 +93,7 @@ interface AssistantMessage {
   role: 'user' | 'assistant';
   text: string;
   tone?: 'normal' | 'error';
+  createdAt?: string;
 }
 
 interface ImageResult {
@@ -100,6 +104,8 @@ interface ImageResult {
   providerLabel: string;
   model: string;
   createdAt?: string;
+  startedAt?: string;
+  durationMs?: number;
   assetId?: string;
   previewDataUrl?: string;
   width?: number;
@@ -132,6 +138,8 @@ interface PersistedImageResult {
   providerLabel: string;
   model: string;
   createdAt?: string;
+  startedAt?: string;
+  durationMs?: number;
   assetId?: string;
   width?: number;
   height?: number;
@@ -148,11 +156,22 @@ interface PersistedReferenceImage {
   lastModified: number;
 }
 
+interface PersistedStudioImageDraft {
+  imagePrompt?: string;
+}
+
 interface ReferenceImagePreview {
   key: string;
   name: string;
   url: string;
 }
+
+type ProductContextTextListField =
+  | 'userFacts'
+  | 'visualAttributes'
+  | 'inferredUseCases'
+  | 'retrievalHints'
+  | 'uncertainty';
 
 interface VideoDraft {
   id: string;
@@ -254,10 +273,21 @@ interface StudioUndoSnapshot {
 }
 
 const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux|midjourney)/i;
+const STUDIO_IMAGE_DRAFT_STORAGE_PREFIX = 'dark-ai-studio-image-draft-v1';
 const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
 const STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX = 'dark-ai-studio-reference-images-v1';
 const STUDIO_UNDO_LIMIT = 40;
-const STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE = 1280;
+const STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE = 768;
+const STUDIO_ASSISTANT_LLM_IMAGE_MAX_COUNT = 3;
+const STUDIO_TEXT_TEST_TIMEOUT_MS = 60000;
+const STUDIO_AGENT_TEXT_TIMEOUT_MS = 180000;
+const STUDIO_AGENT_WITH_IMAGES_TIMEOUT_MS = 240000;
+const STUDIO_AGENT_MAX_TIMEOUT_MS = 300000;
+const STUDIO_AGENT_MAX_RETRIES = 1;
+const STUDIO_AGENT_HISTORY_LIMIT = 4;
+const STUDIO_AGENT_HISTORY_MESSAGE_MAX_LENGTH = 900;
+const STUDIO_AGENT_REFERENCE_CONTEXT_MAX_LENGTH = 1800;
+const STUDIO_KNOWLEDGE_PROMPT_TIMEOUT_MS = 150000;
 const IMAGE_LOADING_MESSAGES = [
   '正在等待模型返回...',
   '正在处理高清输出...',
@@ -313,8 +343,46 @@ const DEFAULT_AGENT_TASK = '你是一个专业的绘图助手，请基于当前�
 
 function defaultAssistantMessages(): AssistantMessage[] {
   return [
-    { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。' },
+    { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。', createdAt: new Date().toISOString() },
   ];
+}
+
+function isTodayAssistantMessage(message: AssistantMessage) {
+  if (!message.createdAt) {
+    return false;
+  }
+  const createdAt = new Date(message.createdAt);
+  if (Number.isNaN(createdAt.getTime())) {
+    return false;
+  }
+  const now = new Date();
+  return createdAt.getFullYear() === now.getFullYear() &&
+    createdAt.getMonth() === now.getMonth() &&
+    createdAt.getDate() === now.getDate();
+}
+
+function assistantHistoryForToday(messages: AssistantMessage[]) {
+  return messages
+    .filter((message) => message.id !== 'assistant-ready' && message.tone !== 'error' && isTodayAssistantMessage(message))
+    .slice(-STUDIO_AGENT_HISTORY_LIMIT)
+    .map((message) => ({ role: message.role, content: truncateText(message.text, STUDIO_AGENT_HISTORY_MESSAGE_MAX_LENGTH) }));
+}
+
+function shouldAttachStudioReferenceImages(text: string, force?: boolean) {
+  if (force) {
+    return true;
+  }
+  if (!text.trim()) {
+    return true;
+  }
+  return /参考图|这张图|这些图|看图|图片|原图|识别|分析图|图中|画面|主体|构图|风格|包装|产品|商品|海报|主图|商业视觉|商业视角/i.test(text);
+}
+
+function studioAgentTimeoutMs(imageCount: number, historyCount: number) {
+  const baseTimeout = imageCount ? STUDIO_AGENT_WITH_IMAGES_TIMEOUT_MS : STUDIO_AGENT_TEXT_TIMEOUT_MS;
+  const imageExtraMs = Math.max(0, imageCount - 1) * 30000;
+  const historyExtraMs = Math.max(0, historyCount - 2) * 10000;
+  return Math.min(STUDIO_AGENT_MAX_TIMEOUT_MS, baseTimeout + imageExtraMs + historyExtraMs);
 }
 
 function studioImageResultsStorageKey(projectId?: string | null) {
@@ -323,6 +391,23 @@ function studioImageResultsStorageKey(projectId?: string | null) {
 
 function studioReferenceImagesStorageKey(projectId?: string | null) {
   return `${STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
+function studioImageDraftStorageKey(projectId?: string | null) {
+  return `${STUDIO_IMAGE_DRAFT_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
+function readStudioImageDraft(projectId?: string | null): PersistedStudioImageDraft {
+  const draft = readStorage<Partial<PersistedStudioImageDraft>>(studioImageDraftStorageKey(projectId), {});
+  return {
+    imagePrompt: typeof draft.imagePrompt === 'string' ? draft.imagePrompt : '',
+  };
+}
+
+function writeStudioImageDraft(projectId: string | null | undefined, draft: PersistedStudioImageDraft) {
+  writeStorage(studioImageDraftStorageKey(projectId), {
+    imagePrompt: draft.imagePrompt ?? '',
+  });
 }
 
 function serializeImageResult(result: ImageResult): PersistedImageResult {
@@ -334,6 +419,8 @@ function serializeImageResult(result: ImageResult): PersistedImageResult {
     providerLabel: result.providerLabel,
     model: result.model,
     createdAt: result.createdAt,
+    startedAt: result.startedAt,
+    durationMs: result.durationMs,
     assetId: result.assetId,
     width: result.width,
     height: result.height,
@@ -608,14 +695,58 @@ function officialUrlForImageProvider(provider?: ImageProviderConfig) {
 
 function imageModelLabel(model: string) {
   const labels: Record<string, string> = {
-    'gpt-image-2': 'GPT Image 2 / OpenAI',
     nanobanana2: 'Nano Banana 2 大模型 / Gemini',
     'nano-banana-pro': 'Nano Banana Pro / Gemini',
     'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
     'gemini-2.5-flash-image': 'Nano Banana 2 大模型 / Gemini',
     'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
   };
-  return labels[model] ?? model;
+  return labels[model] ?? openAIImageModelLabel(model);
+}
+
+const GEMINI_IMAGE_MODELS = ['nanobanana2', 'nano-banana-pro'];
+
+function canonicalImageModel(model?: string) {
+  return canonicalOpenAIImageModel(model);
+}
+
+function recommendedImageModels(provider: ImageProviderConfig) {
+  if (provider.type === 'gemini') {
+    return GEMINI_IMAGE_MODELS;
+  }
+  if (provider.type === 'openai') {
+    return [...OPENAI_IMAGE_MODELS];
+  }
+  return [];
+}
+
+function uniqueImageModelOptions(models: Array<string | undefined>) {
+  const seen = new Set<string>();
+  return models
+    .map((model) => canonicalImageModel(model))
+    .filter(Boolean)
+    .filter((model) => {
+      const key = model.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+}
+
+function imageModelOptionsForProvider(provider: ImageProviderConfig) {
+  if (provider.type === 'gemini') {
+    return GEMINI_IMAGE_MODELS;
+  }
+  if (provider.type === 'openai') {
+    return [...OPENAI_IMAGE_MODELS];
+  }
+  return uniqueImageModelOptions([
+    provider.model,
+    ...recommendedImageModels(provider),
+    ...(provider.modelList ?? []),
+  ]);
 }
 
 function textProviderLabel(provider?: ProviderConfig) {
@@ -784,23 +915,42 @@ function textModelWarning(model: string) {
     : undefined;
 }
 
-function isTextProviderConnected(provider?: ProviderConfig) {
-  return Boolean(
-    provider?.status === 'success' &&
-      provider.baseUrl.trim() &&
-      provider.apiKey.trim() &&
-      provider.model.trim(),
-  );
+function isTextProviderUsable(provider?: ProviderConfig) {
+  return Boolean(provider && !textProviderConnectionIssue(provider));
 }
 
 function textProviderConnectionLabel(provider?: ProviderConfig) {
   if (!provider) {
-    return '模型未连接';
+    return '未配置模型';
   }
   if (provider.status === 'loading') {
-    return '连接测试中';
+    return '请求中';
   }
-  return isTextProviderConnected(provider) ? '已连接' : '模型未连接';
+  const configIssue = textProviderConfigIssue(provider);
+  if (configIssue) {
+    return '配置不完整';
+  }
+  if (provider.status === 'success') {
+    return '已连接';
+  }
+  if (provider.status === 'error') {
+    return '可重试';
+  }
+  return '已配置';
+}
+
+function textProviderStatusDetail(provider: ProviderConfig) {
+  const warning = textModelWarning(provider.model);
+  if (warning) {
+    return warning;
+  }
+  if (provider.status === 'error' && provider.error) {
+    return `上次请求失败：${provider.error}`;
+  }
+  if (provider.status === 'idle') {
+    return '已填写配置，可直接发送或测试连接。';
+  }
+  return textProviderLabel(provider);
 }
 
 function textProviderDropdownLabel(provider: ProviderConfig) {
@@ -813,13 +963,13 @@ function textProviderConfigIssue(provider?: ProviderConfig) {
     return '请先在 API 设置中配置文本模型。';
   }
   if (!provider.baseUrl.trim()) {
-    return '模型未连接：缺少 Base URL，请先在 API 设置中补全。';
+    return '配置不完整：缺少 Base URL，请先在 API 设置中补全。';
   }
   if (!provider.apiKey.trim()) {
-    return '模型未连接：未配置 API Key，请先在 API 设置中填写并测试连接。';
+    return '配置不完整：未配置 API Key，请先在 API 设置中填写。';
   }
   if (!provider.model.trim()) {
-    return '模型未连接：未选择模型，请先填写模型名称。';
+    return '配置不完整：未选择模型，请先填写模型名称。';
   }
   return textModelWarning(provider.model);
 }
@@ -830,12 +980,7 @@ function textProviderConnectionIssue(provider?: ProviderConfig) {
     return configIssue;
   }
   if (provider?.status === 'loading') {
-    return '模型连接测试中，请等待测试完成。';
-  }
-  if (provider?.status !== 'success') {
-    return provider?.error
-      ? `模型未连接：${provider.error}`
-      : '模型未连接，请先在 API 设置中测试连接成功。';
+    return '模型正在请求中，请等待当前请求完成。';
   }
   return undefined;
 }
@@ -858,9 +1003,22 @@ async function readReferenceImages(files: File[]): Promise<NonNullable<GenerateI
   );
 }
 
+async function readImageProviderTestReferenceImages(files: File[]): Promise<NonNullable<GenerateImageInput['referenceImages']>> {
+  return Promise.all(
+    files.slice(0, 1).map(async (file) => {
+      const preview = await createImageThumbnailFromBlob(file, STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE).catch(() => undefined);
+      return {
+        name: file.name,
+        mimeType: preview?.mimeType || file.type || 'image/png',
+        dataUrl: preview?.dataUrl || await fileToDataUrl(file),
+      };
+    }),
+  );
+}
+
 async function readAssistantReferenceImages(files: File[]): Promise<LLMImageAttachment[]> {
   return Promise.all(
-    files.slice(0, 8).map(async (file) => {
+    files.slice(0, STUDIO_ASSISTANT_LLM_IMAGE_MAX_COUNT).map(async (file) => {
       const preview = await createImageThumbnailFromBlob(file, STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE).catch(() => undefined);
       return {
         name: file.name,
@@ -893,6 +1051,55 @@ function errorMessage(error: unknown) {
     return error.message || error.name;
   }
   return '未知错误';
+}
+
+function normalizeAgentRequestError(error: string | undefined, withReferenceImages: boolean) {
+  const message = error?.trim();
+  if (!message) {
+    return 'Agent 请求失败。';
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    return withReferenceImages
+      ? '带参考图 Agent 请求失败：文本连接正常不代表图片消息可用。浏览器没有拿到可读响应，常见原因是网关/CORS 中断、大图片请求体被拒绝，或当前模型不支持视觉输入。'
+      : 'Agent 请求失败：浏览器没有拿到可读响应，请检查网关/CORS、代理或网络连接。';
+  }
+  if (/请求超时|timed out|timeout|abort/i.test(message)) {
+    return withReferenceImages
+      ? '带参考图 Agent 请求超时：已压缩参考图和对话上下文并自动重试，但模型或网关仍未及时返回。请减少参考图、换支持视觉输入且响应更快的模型，或稍后重试。'
+      : 'Agent 请求超时：已压缩对话上下文并自动重试，但模型或网关仍未及时返回。请稍后重试、切换更快的文本模型，或减少上下文。';
+  }
+  return message;
+}
+
+function isRetryableStudioAgentError(error?: string) {
+  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request timed out|请求超时|timed out|timeout|abort|request failed with (429|500|502|503|504))/i.test(error));
+}
+
+function waitForStudioAgentRetry(attempt: number) {
+  const delayMs = 1200 + attempt * 1800;
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, delayMs);
+  });
+}
+
+async function callStudioAgentWithRetry(input: CallLLMInput): Promise<CallLLMResult> {
+  let lastResult: CallLLMResult | undefined;
+
+  for (let attempt = 0; attempt <= STUDIO_AGENT_MAX_RETRIES; attempt += 1) {
+    const result = await callLLM(input).catch((error): CallLLMResult => ({
+      ok: false,
+      error: errorMessage(error),
+    }));
+    lastResult = result;
+
+    if (result.ok || !isRetryableStudioAgentError(result.error) || attempt === STUDIO_AGENT_MAX_RETRIES) {
+      return result;
+    }
+
+    await waitForStudioAgentRetry(attempt);
+  }
+
+  return lastResult ?? { ok: false, error: 'Agent 请求失败。' };
 }
 
 function withStudioTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
@@ -938,6 +1145,71 @@ function formatResultTime(value?: string) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function formatDurationMs(value?: number) {
+  if (!Number.isFinite(value) || !value || value < 0) {
+    return '未记录';
+  }
+  const totalSeconds = Math.max(1, Math.round(value / 1000));
+  if (totalSeconds < 60) {
+    return `${totalSeconds} 秒`;
+  }
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`;
+}
+
+function formatElapsedSeconds(value: number) {
+  return `${Math.max(1, Math.round(value / 1000))}s`;
+}
+
+function productContextTitle(context?: ProductContext) {
+  if (!context) {
+    return '未识别产品';
+  }
+  const product = context.canonicalProduct || context.candidates[0]?.label || '未识别产品';
+  return context.productCategory ? `${product} / ${context.productCategory}` : product;
+}
+
+function productContextStatusText(context?: ProductContext) {
+  if (!context) {
+    return '尚未生成产品上下文。';
+  }
+  const confidence = `${Math.round(context.confidence * 100)}%`;
+  const hints = context.retrievalHints.slice(0, 4).join('、');
+  return [
+    `已识别：${productContextTitle(context)}`,
+    `置信度 ${confidence}`,
+    hints ? `检索方向：${hints}` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+function productContextListText(items: string[] = []) {
+  return items.join('\n');
+}
+
+function productContextTextList(value: string) {
+  return Array.from(new Set(value
+    .split(/[;\n,，、]/)
+    .map((item) => item.trim())
+    .filter(Boolean)));
+}
+
+function knowledgePromptStageLabel(stage: ImagePromptComposerStage) {
+  if (stage === 'analyzing') {
+    return '识别产品信息';
+  }
+  if (stage === 'retrieving') {
+    return '检索知识库目录';
+  }
+  if (stage === 'screening') {
+    return '筛选相关资料';
+  }
+  if (stage === 'composing') {
+    return '汇总已选资料';
+  }
+  return '等待文本模型返回';
 }
 
 function imageResultWithAssetPreview(result: ImageResult, asset: ImageAssetRecord): ImageResult {
@@ -1325,7 +1597,7 @@ function StudioImageDetailModal({
             </div>
             <div>
               <dt>模型</dt>
-              <dd>{result.model}</dd>
+              <dd>{imageModelLabel(result.model)}</dd>
             </div>
             <div>
               <dt>规格</dt>
@@ -1333,7 +1605,10 @@ function StudioImageDetailModal({
             </div>
             <div>
               <dt>时间</dt>
-              <dd>{formatResultTime(result.createdAt)}</dd>
+              <dd>
+                {formatResultTime(result.createdAt)}
+                <small className="studio-image-detail__duration">耗时 {formatDurationMs(result.durationMs)}</small>
+              </dd>
             </div>
           </dl>
           <label>
@@ -1365,9 +1640,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
   const activeTextProvider = textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0];
-  const activeTextWarning = activeTextProvider ? textModelWarning(activeTextProvider.model) : undefined;
   const activeTextProviderIssue = textProviderConnectionIssue(activeTextProvider);
-  const activeTextProviderReady = isTextProviderConnected(activeTextProvider);
+  const activeTextProviderReady = isTextProviderUsable(activeTextProvider);
 
   const imageResultsStorageKey = useMemo(
     () => studioImageResultsStorageKey(currentProjectId),
@@ -1377,6 +1651,14 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     () => studioReferenceImagesStorageKey(currentProjectId),
     [currentProjectId],
   );
+  const imageDraftStorageKey = useMemo(
+    () => studioImageDraftStorageKey(currentProjectId),
+    [currentProjectId],
+  );
+  const initialImageDraftRef = useRef<PersistedStudioImageDraft | undefined>(undefined);
+  if (!initialImageDraftRef.current) {
+    initialImageDraftRef.current = readStudioImageDraft(currentProjectId);
+  }
   const initialAgentStateRef = useRef<{ draft?: ReturnType<typeof readStudioAgentDraft>; runs: StudioAgentRun[] } | undefined>(undefined);
   if (!initialAgentStateRef.current) {
     initialAgentStateRef.current = {
@@ -1385,7 +1667,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     };
   }
 
-  const [imagePrompt, setImagePrompt] = useState('保湿不油腻，4K 高清，产品质感真实');
+  const [imagePrompt, setImagePrompt] = useState(() => initialImageDraftRef.current?.imagePrompt ?? '');
   const [imageRatio, setImageRatio] = useState<StudioAspectRatio>('2:3');
   const [imageCount, setImageCount] = useState('2');
   const [imageResolution, setImageResolution] = useState<ImageGenerationSize>('4K');
@@ -1403,9 +1685,16 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [promptMentionOpen, setPromptMentionOpen] = useState(false);
   const [promptMentionQuery, setPromptMentionQuery] = useState('');
   const [mentionedReferenceKeys, setMentionedReferenceKeys] = useState<string[]>([]);
-  const [knowledgePromptEnabled, setKnowledgePromptEnabled] = useState(true);
+  const [knowledgePromptEnabled, setKnowledgePromptEnabled] = useState(false);
   const [knowledgePromptLoading, setKnowledgePromptLoading] = useState(false);
   const [knowledgePromptResult, setKnowledgePromptResult] = useState<ComposeImagePromptResult>();
+  const [knowledgeReviewOpen, setKnowledgeReviewOpen] = useState(false);
+  const [knowledgePromptStage, setKnowledgePromptStage] = useState<ImagePromptComposerStage>('retrieving');
+  const [knowledgePromptStartedAt, setKnowledgePromptStartedAt] = useState<number | null>(null);
+  const [knowledgePromptElapsedMs, setKnowledgePromptElapsedMs] = useState(0);
+  const [knowledgeProductContextDraft, setKnowledgeProductContextDraft] = useState<ProductContext>();
+  const [knowledgeProductContextEditing, setKnowledgeProductContextEditing] = useState(false);
+  const knowledgePromptAbortRef = useRef<AbortController | null>(null);
 
   const [videoModel, setVideoModel] = useState('veo-3');
   const [videoPrompt, setVideoPrompt] = useState('产品缓慢旋转，柔和棚拍光，背景保持干净');
@@ -1422,14 +1711,14 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [agentRuns, setAgentRuns] = useState<StudioAgentRun[]>(initialAgentStateRef.current.runs);
   const [selectedAgentRunId, setSelectedAgentRunId] = useState<string | undefined>(initialAgentStateRef.current.runs[0]?.id);
   const [agentLoading, setAgentLoading] = useState(false);
+  const [agentConnectionTestDetail, setAgentConnectionTestDetail] = useState<string | undefined>();
   const [showTextKey, setShowTextKey] = useState(false);
   const [activeQuickActionId, setActiveQuickActionId] = useState('');
   const [assistantInput, setAssistantInput] = useState('');
   const [assistantComposerDragActive, setAssistantComposerDragActive] = useState(false);
-  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([
-    { id: 'assistant-ready', role: 'assistant', text: '当前工作台已就绪，可以发送需求或调整左侧参数。' },
-  ]);
+  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>(() => defaultAssistantMessages());
   const undoStackRef = useRef<StudioUndoSnapshot[]>([]);
+  const hydratingImageDraftRef = useRef(true);
   const hydratingAgentStateRef = useRef(true);
   const restoringUndoRef = useRef(false);
 
@@ -1475,6 +1764,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   function restoreStudioUndoSnapshot(snapshot: StudioUndoSnapshot) {
     restoringUndoRef.current = true;
     setImagePrompt(snapshot.imagePrompt);
+    writeStudioImageDraft(currentProjectId, { imagePrompt: snapshot.imagePrompt });
     setImageRatio(snapshot.imageRatio);
     setImageCount(snapshot.imageCount);
     setImageResolution(snapshot.imageResolution);
@@ -1548,6 +1838,16 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
     return referenceImagePreviews.filter((image) => image.name.toLocaleLowerCase().includes(query));
   }, [promptMentionQuery, referenceImagePreviews]);
+  const referenceImageTestKey = useMemo(() => referenceImages.map(fileKey).join('\u0001'), [referenceImages]);
+  const agentProviderStatusDetail = activeTextProvider.status === 'success' && agentConnectionTestDetail
+    ? agentConnectionTestDetail
+    : textProviderStatusDetail(activeTextProvider);
+  const canRunKnowledgePrompt = Boolean(imagePrompt.trim() || referenceImages.length);
+  const knowledgePromptStatusText = knowledgePromptLoading
+    ? `${knowledgePromptStageLabel(knowledgePromptStage)} · 已等待 ${formatElapsedSeconds(knowledgePromptElapsedMs)} / 当前阶段最多 ${formatElapsedSeconds(STUDIO_KNOWLEDGE_PROMPT_TIMEOUT_MS)}`
+    : referenceImages.length
+      ? '会先识别产品图，再匹配知识库资料生成提示词。'
+      : '检索知识库目录并选用 1-3 条相关资料，生成后进入中间审核。';
   const mentionedReferenceImages = useMemo(
     () => mentionedReferenceKeys
       .map((key) => referenceImagePreviews.find((image) => image.key === key))
@@ -1578,7 +1878,27 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
   useEffect(() => {
     undoStackRef.current = [];
-  }, [imageResultsStorageKey, referenceImagesStorageKey]);
+  }, [imageDraftStorageKey, imageResultsStorageKey, referenceImagesStorageKey]);
+
+  useEffect(() => {
+    hydratingImageDraftRef.current = true;
+    const draft = readStudioImageDraft(currentProjectId);
+    setImagePrompt(draft.imagePrompt ?? '');
+    setPromptMentionOpen(false);
+    setPromptMentionQuery('');
+
+    const timer = window.setTimeout(() => {
+      hydratingImageDraftRef.current = false;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [currentProjectId]);
+
+  useEffect(() => {
+    if (hydratingImageDraftRef.current || restoringUndoRef.current) {
+      return;
+    }
+    writeStudioImageDraft(currentProjectId, { imagePrompt });
+  }, [currentProjectId, imagePrompt]);
 
   useEffect(() => {
     hydratingAgentStateRef.current = true;
@@ -1598,6 +1918,27 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }, 0);
     return () => window.clearTimeout(timer);
   }, [currentProjectId]);
+
+  useEffect(() => {
+    setAgentConnectionTestDetail(undefined);
+  }, [activeTextProvider?.id, activeTextProvider?.model, referenceImageTestKey]);
+
+  useEffect(() => {
+    if (!knowledgePromptLoading || !knowledgePromptStartedAt) {
+      return undefined;
+    }
+
+    setKnowledgePromptElapsedMs(Math.max(0, performance.now() - knowledgePromptStartedAt));
+    const timerId = window.setInterval(() => {
+      setKnowledgePromptElapsedMs(Math.max(0, performance.now() - knowledgePromptStartedAt));
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [knowledgePromptLoading, knowledgePromptStartedAt]);
+
+  useEffect(() => () => {
+    knowledgePromptAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (hydratingAgentStateRef.current) {
@@ -1730,7 +2071,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }, [referenceImagePreviews, selectedReferencePreviewKey]);
 
   function addAssistantMessage(role: AssistantMessage['role'], text: string, tone: AssistantMessage['tone'] = 'normal') {
-    setAssistantMessages((messages) => [...messages, { id: createId(role), role, text, tone }].slice(-8));
+    setAssistantMessages((messages) => [...messages, { id: createId(role), role, text, tone, createdAt: new Date().toISOString() }].slice(-8));
   }
 
   function clearAssistantContent() {
@@ -1809,8 +2150,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     event.target.value = '';
   }
 
-  function updateImagePromptValue(value: string) {
+  function commitImagePromptValue(value: string) {
     setImagePrompt(value);
+    if (!hydratingImageDraftRef.current && !restoringUndoRef.current) {
+      writeStudioImageDraft(currentProjectId, { imagePrompt: value });
+    }
+  }
+
+  function updateImagePromptValue(value: string) {
+    commitImagePromptValue(value);
     setMentionedReferenceKeys((keys) => keys.filter((key) => {
       const image = referenceImagePreviews.find((item) => item.key === key);
       return image ? value.includes(`@${mentionTokenLabel(image.name)}`) : false;
@@ -1890,7 +2238,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const key = fileKey(file);
     if (!target) {
       pushStudioUndo();
-      setImagePrompt((value) => `${value}${value.endsWith(' ') || !value ? '' : ' '}${mention}`);
+      commitImagePromptValue(`${imagePrompt}${imagePrompt.endsWith(' ') || !imagePrompt ? '' : ' '}${mention}`);
       setMentionedReferenceKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
       setPromptMentionOpen(false);
       return;
@@ -1904,7 +2252,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const nextValue = `${prefix}${mention}${imagePrompt.slice(selectionEnd)}`;
     const nextCursor = `${prefix}${mention}`.length;
     pushStudioUndo();
-    setImagePrompt(nextValue);
+    commitImagePromptValue(nextValue);
     setMentionedReferenceKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
     setPromptMentionOpen(false);
     window.setTimeout(() => {
@@ -1946,8 +2294,21 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       return;
     }
 
+    let requestReferenceImages: NonNullable<GenerateImageInput['referenceImages']> = [];
+    try {
+      requestReferenceImages = referenceImages.length ? await readImageProviderTestReferenceImages(referenceImages) : [];
+    } catch (error) {
+      const message = `参考图读取失败：${errorMessage(error)}`;
+      updateImageProvider(provider.id, { status: 'error', error: message, lastCheckedAt: new Date().toISOString() });
+      pushToast({ tone: 'error', title: '带参考图图片测试失败', detail: message });
+      return;
+    }
+
+    const withReferenceImages = requestReferenceImages.length > 0;
     updateImageProvider(provider.id, { status: 'loading', error: undefined });
-    const result = await testImageProvider(provider);
+    const result = await testImageProvider(provider, {
+      referenceImages: withReferenceImages ? requestReferenceImages : undefined,
+    });
     updateImageProvider(provider.id, {
       status: result.ok ? 'success' : 'error',
       error: result.ok ? undefined : result.error,
@@ -1956,8 +2317,12 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     });
     pushToast({
       tone: result.ok ? 'success' : 'error',
-      title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
-      detail: result.ok ? '已真实生成一张测试图并丢弃，接口、密钥和额度可用。' : result.error,
+      title: result.ok ? (withReferenceImages ? '带参考图图片连接成功' : '图片 API 连接成功') : (withReferenceImages ? '带参考图图片连接失败' : '图片 API 连接失败'),
+      detail: result.ok
+        ? (withReferenceImages
+          ? `已真实发送 ${requestReferenceImages.length} 张参考图并生成一张测试图，随后丢弃测试图。`
+          : '已真实生成一张测试图并丢弃，接口、密钥和额度可用。')
+        : result.error,
     });
   }
 
@@ -1968,26 +2333,65 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       if (provider) {
         setTextProviderStatus(provider.id, 'error', validation);
       }
+      setAgentConnectionTestDetail(undefined);
       pushToast({ tone: 'error', title: '文本 API 不可用', detail: validation });
       return;
     }
 
+    let requestImages: LLMImageAttachment[] = [];
+    try {
+      requestImages = referenceImages.length ? await readAssistantReferenceImages(referenceImages) : [];
+    } catch (error) {
+      const message = `参考图读取失败：${errorMessage(error)}`;
+      setTextProviderStatus(provider.id, 'error', message);
+      setAgentConnectionTestDetail(undefined);
+      pushToast({ tone: 'error', title: '带参考图测试失败', detail: message });
+      return;
+    }
+
+    const withReferenceImages = requestImages.length > 0;
     setTextProviderStatus(provider.id, 'loading');
+    setAgentConnectionTestDetail(undefined);
     const result = await callLLM({
       provider: provider.providerType,
       baseUrl: provider.baseUrl,
       apiKey: provider.apiKey,
       model: provider.model,
-      messages: [{ role: 'user', content: 'ping' }],
+      messages: [
+        {
+          role: 'user',
+          content: withReferenceImages
+            ? `Agent 连接测试：请只回答“已收到 ${requestImages.length} 张参考图”。不要输出图片分析。`
+            : 'ping',
+          ...(withReferenceImages ? { images: requestImages } : {}),
+        },
+      ],
       temperature: 0,
-      maxTokens: 16,
-      timeoutMs: 15000,
-    });
-    setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+      maxTokens: withReferenceImages ? 80 : 16,
+      timeoutMs: withReferenceImages ? STUDIO_AGENT_WITH_IMAGES_TIMEOUT_MS : STUDIO_TEXT_TEST_TIMEOUT_MS,
+    }).catch((error) => ({
+      ok: false as const,
+      error: errorMessage(error),
+    }));
+    const normalizedError = result.ok ? undefined : normalizeAgentRequestError(result.error, withReferenceImages);
+    const successDetail = withReferenceImages
+      ? `${textProviderLabel(provider)} 已通过 ${requestImages.length} 张参考图真实测试。`
+      : `${textProviderLabel(provider)} 文本连接测试通过。`;
+    setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', normalizedError);
+    setAgentConnectionTestDetail(result.ok ? successDetail : undefined);
+    addAssistantMessage(
+      'assistant',
+      result.ok
+        ? (withReferenceImages ? `带参考图连接测试成功：已真实发送 ${requestImages.length} 张参考图。` : '文本连接测试成功。')
+        : normalizedError ?? 'Agent 连接测试失败。',
+      result.ok ? 'normal' : 'error',
+    );
     pushToast({
       tone: result.ok ? 'success' : 'error',
-      title: result.ok ? '文本 API 连接成功' : '文本 API 连接失败',
-      detail: result.ok ? `${textProviderLabel(provider)} 可以正常调用。` : result.error,
+      title: result.ok
+        ? (withReferenceImages ? '带参考图 Agent 连接成功' : '文本 API 连接成功')
+        : (withReferenceImages ? '带参考图 Agent 连接失败' : '文本 API 连接失败'),
+      detail: result.ok ? successDetail : normalizedError,
     });
   }
 
@@ -2050,16 +2454,24 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
   }
 
-  async function runKnowledgePromptComposer() {
+  function cancelKnowledgePromptComposer() {
+    if (!knowledgePromptLoading) {
+      return;
+    }
+    knowledgePromptAbortRef.current?.abort();
+    pushToast({ tone: 'info', title: '已取消知识库提示词生成' });
+  }
+
+  async function runKnowledgePromptComposer(options?: { productContextOverride?: ProductContext }) {
     if (knowledgePromptLoading) {
       return;
     }
 
     const provider = activeTextProvider;
     const validation = textProviderConnectionIssue(provider);
-    const prompt = imagePrompt.trim();
+    const prompt = imagePrompt.trim() || (referenceImages.length ? '根据参考图生成产品商业视觉海报提示词' : '');
     if (!prompt) {
-      pushToast({ tone: 'info', title: '请先输入图片需求' });
+      pushToast({ tone: 'info', title: '请先输入图片需求或上传产品参考图' });
       return;
     }
     if (validation || !provider) {
@@ -2067,8 +2479,28 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       return;
     }
 
+    let requestImages: LLMImageAttachment[] = [];
+    try {
+      requestImages = referenceImages.length && !options?.productContextOverride
+        ? await readAssistantReferenceImages(referenceImages)
+        : [];
+    } catch (error) {
+      const message = errorMessage(error);
+      pushToast({ tone: 'error', title: '参考图读取失败', detail: message });
+      addAssistantMessage('assistant', `参考图读取失败：${message}`, 'error');
+      return;
+    }
+
+    const controller = new AbortController();
+    knowledgePromptAbortRef.current = controller;
     setKnowledgePromptLoading(true);
+    setKnowledgePromptStage('analyzing');
+    setKnowledgePromptStartedAt(performance.now());
+    setKnowledgePromptElapsedMs(0);
     setKnowledgePromptResult(undefined);
+    setKnowledgeProductContextDraft(options?.productContextOverride);
+    setKnowledgeProductContextEditing(false);
+    setKnowledgeReviewOpen(false);
     setTextProviderStatus(provider.id, 'loading');
     try {
       const result = await composeImagePromptWithKnowledge({
@@ -2078,18 +2510,38 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         aspectRatio: imageRatio,
         imageSize: imageResolution,
         referenceImageNames: referenceImages.map((file) => file.name),
+        referenceImages: requestImages,
+        productContextOverride: options?.productContextOverride,
         provider,
+        maxSources: 3,
+        signal: controller.signal,
+        onStage: setKnowledgePromptStage,
       });
+      if (controller.signal.aborted) {
+        setTextProviderStatus(provider.id, 'idle');
+        addAssistantMessage('assistant', '已取消知识库提示词生成。');
+        return;
+      }
       setKnowledgePromptResult(result);
+      setKnowledgeProductContextDraft(result.productContext);
+      if (result.ok) {
+        setKnowledgeReviewOpen(true);
+      }
       setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
       if (result.ok) {
-        pushToast({ tone: 'success', title: '知识库提示词已生成', detail: `引用 ${result.sources.length} 条知识资料。` });
-        addAssistantMessage('assistant', `已基于知识库生成图片提示词，引用 ${result.sources.length} 条资料。请在左侧预览区确认后应用。`);
+        const productDetail = productContextStatusText(result.productContext);
+        pushToast({ tone: 'success', title: '知识库提示词已生成', detail: `${productDetail}；检索 ${result.scannedCount} 条目录，选中 ${result.selectedCount} 条资料。` });
+        addAssistantMessage('assistant', `${productDetail}。已检索 ${result.scannedCount} 条知识目录，选中 ${result.selectedCount} 条资料用于生成图片提示词。请在中间审核面板确认后应用。`);
         return;
       }
       pushToast({ tone: 'error', title: '知识库提示词生成失败', detail: result.error });
       addAssistantMessage('assistant', result.error ?? '知识库提示词生成失败。', 'error');
     } catch (error) {
+      if (controller.signal.aborted) {
+        setTextProviderStatus(provider.id, 'idle');
+        addAssistantMessage('assistant', '已取消知识库提示词生成。');
+        return;
+      }
       const message = errorMessage(error);
       setKnowledgePromptResult({
         ok: false,
@@ -2098,13 +2550,20 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         negativePrompt: '',
         missingInfo: [],
         sources: [],
+        productContext: options?.productContextOverride,
+        scannedCount: 0,
+        selectedCount: 0,
         error: message,
       });
       setTextProviderStatus(provider.id, 'error', message);
       pushToast({ tone: 'error', title: '知识库提示词生成失败', detail: message });
       addAssistantMessage('assistant', message, 'error');
     } finally {
+      if (knowledgePromptAbortRef.current === controller) {
+        knowledgePromptAbortRef.current = null;
+      }
       setKnowledgePromptLoading(false);
+      setKnowledgePromptStartedAt(null);
     }
   }
 
@@ -2115,8 +2574,35 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
     pushStudioUndo();
     updateImagePromptValue(finalPrompt);
+    setKnowledgeReviewOpen(false);
     pushToast({ tone: 'success', title: '已应用到图片提示词' });
     window.setTimeout(() => imagePromptRef.current?.focus(), 0);
+  }
+
+  async function copyKnowledgePrompt() {
+    const finalPrompt = knowledgePromptResult?.finalPrompt.trim();
+    if (!knowledgePromptResult?.ok || !finalPrompt) {
+      pushToast({ tone: 'info', title: '没有可复制的提示词' });
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(finalPrompt);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = finalPrompt;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      pushToast({ tone: 'success', title: '提示词已复制' });
+    } catch (error) {
+      pushToast({ tone: 'error', title: '复制失败', detail: errorMessage(error) });
+    }
   }
 
   async function runImageGeneration(options: ImageGenerationRunOptions = {}) {
@@ -2188,6 +2674,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           providerLabel,
           model: result.model ?? provider.model,
           createdAt,
+          startedAt: requestStartedAt,
+          durationMs: Date.parse(createdAt) - Date.parse(requestStartedAt),
           error: result.error ?? '图片生成失败',
         }, ...current.filter((item) => item.id !== options.replaceResultId)]);
         return;
@@ -2214,6 +2702,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           providerLabel,
           model: completedModel,
           createdAt,
+          startedAt: requestStartedAt,
+          durationMs: Date.parse(createdAt) - Date.parse(requestStartedAt),
           assetId: asset.id,
           mimeType: image.mimeType,
         }, asset);
@@ -2261,6 +2751,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         providerLabel,
         model: provider.model,
         createdAt: new Date().toISOString(),
+        startedAt: requestStartedAt,
+        durationMs: Date.now() - Date.parse(requestStartedAt),
         error: message,
       }, ...current.filter((item) => item.id !== options.replaceResultId)]);
     } finally {
@@ -2275,6 +2767,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     taskType?: AgentTaskType;
     referenceSource?: AgentReferenceSource;
     outputMode?: AgentOutputMode;
+    attachReferenceImages?: boolean;
   }) {
     const provider = activeTextProvider;
     const validation = validateTextProvider(provider);
@@ -2299,10 +2792,11 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const runReferenceSource = options?.referenceSource ?? agentReferenceSource;
     const runOutputMode = options?.outputMode ?? agentOutputMode;
     const runSource = options?.source ?? 'assistant';
+    const shouldAttachReferenceImages = referenceImages.length > 0 && shouldAttachStudioReferenceImages(prompt, options?.attachReferenceImages);
 
     let requestImages: LLMImageAttachment[] = [];
     try {
-      requestImages = await readAssistantReferenceImages(referenceImages);
+      requestImages = shouldAttachReferenceImages ? await readAssistantReferenceImages(referenceImages) : [];
     } catch (error) {
       const message = errorMessage(error);
       addAssistantMessage('assistant', `参考图读取失败：${message}`, 'error');
@@ -2312,13 +2806,15 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
     setAgentLoading(true);
     setTextProviderStatus(provider.id, 'loading');
-    const recentMessages = assistantMessages
-      .filter((message) => message.tone !== 'error')
-      .slice(-6)
-      .map((message) => ({ role: message.role, content: message.text }));
+    const recentMessages = assistantHistoryForToday(assistantMessages);
+    const referenceContext = truncateText(
+      agentReferenceContext(prompt, runReferenceSource, runTaskType),
+      STUDIO_AGENT_REFERENCE_CONTEXT_MAX_LENGTH,
+    );
+    const timeoutMs = studioAgentTimeoutMs(requestImages.length, recentMessages.length);
 
     const requestStartedAt = new Date().toISOString();
-    const result = await callLLM({
+    const result = await callStudioAgentWithRetry({
       provider: provider.providerType,
       baseUrl: provider.baseUrl,
       apiKey: provider.apiKey,
@@ -2338,7 +2834,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             `参考来源：${agentReferenceLabel(runReferenceSource)}`,
             `输出形式：${agentOutputLabel(runOutputMode)}`,
             `输出要求：${agentOutputInstruction(runOutputMode)}`,
-            `参考内容：\n${agentReferenceContext(prompt, runReferenceSource, runTaskType)}`,
+            `参考内容：\n${referenceContext}`,
             requestImages.length
               ? `随消息附加参考图：${requestImages.map((image, index) => `${index + 1}. ${image.name || '参考图'}`).join('、')}`
               : '随消息附加参考图：无',
@@ -2349,16 +2845,14 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       ],
       temperature: 0.35,
       maxTokens: 900,
-      timeoutMs: requestImages.length ? 90000 : 45000,
-    }).catch((error) => ({
-      ok: false as const,
-      error: errorMessage(error),
-    }));
+      timeoutMs,
+    });
 
+    const normalizedError = result.ok ? undefined : normalizeAgentRequestError(result.error, requestImages.length > 0);
     setAgentLoading(false);
-    setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+    setTextProviderStatus(provider.id, result.ok ? 'success' : 'error', normalizedError);
     const agentResponseText = result.ok ? result.content || '模型已返回空内容。' : undefined;
-    const agentErrorText = result.ok ? undefined : result.error || '调用失败。';
+    const agentErrorText = result.ok ? undefined : normalizedError || '调用失败。';
     if (mode === 'agent') {
       const run: StudioAgentRun = {
         id: createId('agent-run'),
@@ -2386,7 +2880,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
 
     addAssistantMessage('assistant', agentErrorText || '调用失败。', 'error');
-    pushToast({ tone: 'error', title: 'Agent 调用失败', detail: result.error });
+    pushToast({ tone: 'error', title: 'Agent 调用失败', detail: agentErrorText });
   }
 
   async function handlePrimaryAction() {
@@ -2436,7 +2930,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const provider = textProviders.find((item) => item.id === providerId);
     const issue = textProviderConnectionIssue(provider);
     if (issue) {
-      pushToast({ tone: 'error', title: '模型未连接', detail: issue });
+      pushToast({ tone: 'error', title: '模型暂不可用', detail: issue });
       return;
     }
     setActiveTextProvider(providerId);
@@ -2523,7 +3017,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       : imageRatio;
     const resolution = imageSize(result.resolution);
     pushStudioUndo();
-    setImagePrompt(result.prompt);
+    commitImagePromptValue(result.prompt);
     setImageRatio(ratio);
     setImageResolution(resolution);
     setImageCount('1');
@@ -2597,7 +3091,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       `当前图片供应商：${imageProviderLabel(activeImageProvider)}`,
       `出图规格：${imageRatio} / ${imageResolution} / ${imageCount} 张`,
       `参考图：${referenceImages.length ? referenceImages.map((file) => file.name).join('、') : '未上传'}`,
-      `最近生成图：${latest ? `${latest.providerLabel} / ${latest.model} / ${imageResultSpecLabel(latest)}` : '暂无'}`,
+      `最近生成图：${latest ? `${latest.providerLabel} / ${imageModelLabel(latest.model)} / ${imageResultSpecLabel(latest)}` : '暂无'}`,
       latest?.prompt ? `最近生成提示词：${latest.prompt}` : '',
     ].filter(Boolean).join('\n');
   }
@@ -2612,10 +3106,10 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     ].join('\n');
   }
 
-  function runAssistantShortcut(id: string, content: string) {
+  function runAssistantShortcut(id: string, content: string, options?: { attachReferenceImages?: boolean }) {
     pushStudioUndo();
     setActiveQuickActionId(id);
-    void runAgentPrompt(content, true, { recordUndo: false });
+    void runAgentPrompt(content, true, { recordUndo: false, attachReferenceImages: options?.attachReferenceImages });
   }
 
   function getAssistantActions(): AssistantQuickAction[] {
@@ -2639,6 +3133,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           run: () => runAssistantShortcut(
             'image-reference',
             `请基于当前参考图文件、最近生成图的提示词和生成参数，整理可复用的主体、构图、风格、光线和风险点。不要声称看到了像素内容，只分析已提供的上下文。\n\n${latestImageContext()}`,
+            { attachReferenceImages: true },
           ),
         },
         {
@@ -2649,6 +3144,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           run: () => runAssistantShortcut(
             'image-original',
             `请围绕当前图片任务给出一套原图创作方案，包含画面目标、构图、材质、光线、负面规避和可直接用于生成的提示词。\n\n${latestImageContext()}`,
+            { attachReferenceImages: true },
           ),
         },
       ];
@@ -2696,10 +3192,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     if (!activeImageProvider) {
       return <p className="studio-empty-note">请先在无限画布的 API 设置节点中配置图片供应商。</p>;
     }
-    const imageModelOptions = Array.from(new Set([
-      activeImageProvider.model,
-      ...(activeImageProvider.modelList ?? []),
-    ].filter(Boolean)));
+    const imageModelOptions = imageModelOptionsForProvider(activeImageProvider);
+    const selectedImageModel = canonicalImageModel(activeImageProvider.model);
     const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
     const targetImageDimensionsLabel = imageGenerationDimensionsLabel(imageAspectRatio(imageRatio), imageResolution);
 
@@ -2834,7 +3328,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             模型
           </span>
           <select
-            value={activeImageProvider.model}
+            value={selectedImageModel}
             onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
           >
             {imageModelOptions.map((model) => (
@@ -2911,58 +3405,68 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
         <div className="studio-knowledge-composer">
           <div className="studio-knowledge-composer__top">
-            <label className="studio-toggle-row">
+            <label className="studio-knowledge-toggle">
               <input
                 type="checkbox"
                 checked={knowledgePromptEnabled}
                 onChange={(event) => setKnowledgePromptEnabled(event.target.checked)}
               />
-              <span>使用知识库优化提示词</span>
+              <span className="studio-knowledge-toggle__control" aria-hidden="true">
+                <Check size={15} />
+              </span>
+              <span className="studio-knowledge-toggle__copy">
+                <strong>使用知识库优化提示词</strong>
+                <small>支持只上传产品图；先识别主体，再选用相关资料，生成后先审核。</small>
+              </span>
             </label>
             <button
-              className="studio-secondary-button"
+              className="studio-knowledge-generate-button"
               type="button"
-              disabled={!knowledgePromptEnabled || knowledgePromptLoading || Boolean(activeTextProviderIssue) || !imagePrompt.trim()}
-              title={activeTextProviderIssue ?? '检索知识库并生成可直接出图的提示词'}
+              disabled={!knowledgePromptEnabled || knowledgePromptLoading || Boolean(activeTextProviderIssue) || !canRunKnowledgePrompt}
+              title={!canRunKnowledgePrompt ? '先输入提示词或上传产品参考图' : activeTextProviderIssue ?? '先识别产品，再检索知识库并生成提示词'}
               onClick={() => void runKnowledgePromptComposer()}
             >
               {knowledgePromptLoading ? <Loader2 className="is-spinning" size={15} /> : <BrainCircuit size={15} />}
-              {knowledgePromptLoading ? '生成中...' : 'AI 生成提示词'}
+              {knowledgePromptLoading ? knowledgePromptStageLabel(knowledgePromptStage) : 'AI 生成提示词'}
             </button>
           </div>
-          <small>使用右侧已连接的文本模型读取知识库，生成后先预览，不会自动出图。</small>
+          <div className={`studio-knowledge-progress ${knowledgePromptLoading ? 'is-loading' : ''}`} aria-live="polite">
+            <span>{knowledgePromptStatusText}</span>
+            {knowledgePromptLoading ? (
+              <button type="button" onClick={cancelKnowledgePromptComposer}>
+                <X size={13} />
+                取消
+              </button>
+            ) : null}
+          </div>
           {knowledgePromptResult ? (
-            <div className={`studio-knowledge-preview ${knowledgePromptResult.ok ? 'is-ready' : 'is-error'}`}>
-              <div className="studio-knowledge-preview__header">
-                <strong>{knowledgePromptResult.ok ? '知识库提示词预览' : '知识库提示词生成失败'}</strong>
-                <span>{knowledgePromptResult.ok ? `引用 ${knowledgePromptResult.sources.length} 条资料` : knowledgePromptResult.error}</span>
+            <div className={`studio-knowledge-status-card ${knowledgePromptResult.ok ? 'is-ready' : 'is-error'}`}>
+              <div>
+                <strong>{knowledgePromptResult.ok ? '提示词已生成' : '生成失败'}</strong>
+                <span>{knowledgePromptResult.ok ? `${productContextStatusText(knowledgePromptResult.productContext)}；检索 ${knowledgePromptResult.scannedCount} 条目录，选中 ${knowledgePromptResult.selectedCount} 条资料，进入中间区域审核。` : knowledgePromptResult.error}</span>
               </div>
-              {knowledgePromptResult.ok ? (
-                <>
-                  {knowledgePromptResult.structuredBrief ? <p>{knowledgePromptResult.structuredBrief}</p> : null}
-                  <textarea readOnly value={knowledgePromptResult.finalPrompt} />
-                  {knowledgePromptResult.negativePrompt ? (
-                    <small>避免：{knowledgePromptResult.negativePrompt}</small>
-                  ) : null}
-                  {knowledgePromptResult.sources.length ? (
-                    <div className="studio-knowledge-sources">
-                      {knowledgePromptResult.sources.slice(0, 4).map((source) => (
-                        <span key={source.id}>{source.title}</span>
-                      ))}
-                    </div>
-                  ) : null}
-                  {knowledgePromptResult.missingInfo.length ? (
-                    <div className="studio-knowledge-missing">
-                      <strong>还缺：</strong>
-                      <span>{knowledgePromptResult.missingInfo.join(' / ')}</span>
-                    </div>
-                  ) : null}
-                  <button className="studio-secondary-button" type="button" onClick={applyKnowledgePrompt}>
-                    <Check size={15} />
-                    应用到提示词框
-                  </button>
-                </>
-              ) : null}
+              <div className="studio-knowledge-status-actions">
+                {knowledgePromptResult.ok ? (
+                  <>
+                    <button type="button" onClick={() => setKnowledgeReviewOpen(true)}>
+                      <ExternalLink size={13} />
+                      查看审核
+                    </button>
+                    <button type="button" onClick={applyKnowledgePrompt}>
+                      <Check size={13} />
+                      应用
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={!knowledgePromptEnabled || knowledgePromptLoading || Boolean(activeTextProviderIssue) || !canRunKnowledgePrompt}
+                  onClick={() => void runKnowledgePromptComposer()}
+                >
+                  {knowledgePromptLoading ? <Loader2 className="is-spinning" size={13} /> : <BrainCircuit size={13} />}
+                  重新生成
+                </button>
+              </div>
             </div>
           ) : null}
         </div>
@@ -2996,7 +3500,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           </div>
         </div>
 
-        <div className="studio-two-col">
+        <div className="studio-two-col studio-two-col--image-options">
           <label className="studio-field">
             <span>数量</span>
             <select
@@ -3029,8 +3533,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                 <option key={size} value={size}>{size}</option>
               ))}
             </select>
-            <small className="studio-field-note">目标尺寸：{targetImageDimensionsLabel}</small>
           </label>
+          <small className="studio-field-note studio-field-note--target-size">目标尺寸：{targetImageDimensionsLabel}</small>
         </div>
 
       </>
@@ -3206,7 +3710,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
 
         <div className={`studio-status-line studio-status-line--${activeTextProviderReady ? 'success' : activeTextProvider.status}`}>
           <span>{textProviderConnectionLabel(activeTextProvider)}</span>
-          <small>{activeTextWarning ?? activeTextProvider.error ?? textProviderLabel(activeTextProvider)}</small>
+          <small>{agentProviderStatusDetail}</small>
         </div>
         <button
           className="studio-secondary-button"
@@ -3215,7 +3719,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           onClick={() => void testActiveTextProvider()}
         >
           {activeTextProvider.status === 'loading' ? <Loader2 className="is-spinning" size={15} /> : <Wifi size={15} />}
-          测试 Agent 连接
+          {referenceImages.length ? `测试带参考图连接 (${Math.min(referenceImages.length, STUDIO_ASSISTANT_LLM_IMAGE_MAX_COUNT)})` : '测试 Agent 连接'}
         </button>
 
         <label className="studio-field studio-field--prompt">
@@ -3293,6 +3797,199 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       return renderVideoControls();
     }
     return renderAgentControls();
+  }
+
+  function beginEditKnowledgeProductContext() {
+    const source = knowledgeProductContextDraft ?? knowledgePromptResult?.productContext;
+    if (!source) {
+      return;
+    }
+    setKnowledgeProductContextDraft({ ...source, candidates: source.candidates.map((candidate) => ({ ...candidate, evidence: [...candidate.evidence] })) });
+    setKnowledgeProductContextEditing(true);
+  }
+
+  function updateKnowledgeProductContextField(field: 'canonicalProduct' | 'productCategory' | 'taskIntent', value: string) {
+    setKnowledgeProductContextDraft((current) => {
+      if (!current) {
+        return current;
+      }
+      if (field === 'canonicalProduct') {
+        const clean = value.trim();
+        return {
+          ...current,
+          canonicalProduct: value,
+          candidates: clean ? [{ label: clean, confidence: 1, evidence: ['用户在审核面板修正。'] }] : current.candidates,
+          confidence: clean ? 1 : current.confidence,
+        };
+      }
+      return { ...current, [field]: value };
+    });
+  }
+
+  function updateKnowledgeProductContextListField(field: ProductContextTextListField, value: string) {
+    setKnowledgeProductContextDraft((current) => current ? { ...current, [field]: productContextTextList(value) } : current);
+  }
+
+  function cancelKnowledgeProductContextEdit() {
+    setKnowledgeProductContextDraft(knowledgePromptResult?.productContext);
+    setKnowledgeProductContextEditing(false);
+  }
+
+  function applyKnowledgeProductContextEdit() {
+    if (!knowledgeProductContextDraft) {
+      return;
+    }
+    void runKnowledgePromptComposer({ productContextOverride: knowledgeProductContextDraft });
+  }
+
+  function renderKnowledgePromptReview() {
+    if (!knowledgeReviewOpen || !knowledgePromptResult?.ok) {
+      return null;
+    }
+    const productContext = knowledgeProductContextDraft ?? knowledgePromptResult.productContext;
+
+    return (
+      <section className="studio-prompt-review-panel" role="dialog" aria-label="知识库提示词审核面板">
+        <header className="studio-prompt-review-panel__header">
+          <div>
+            <span>知识库提示词</span>
+            <strong>审核后再应用到出图提示词</strong>
+          </div>
+          <div className="studio-prompt-review-panel__meta">
+            <span>检索 {knowledgePromptResult.scannedCount} 条目录 · 选中 {knowledgePromptResult.selectedCount} 条资料</span>
+            <button type="button" title="关闭审核面板" aria-label="关闭审核面板" onClick={() => setKnowledgeReviewOpen(false)}>
+              <X size={16} />
+            </button>
+          </div>
+        </header>
+
+        {productContext ? (
+          <div className={`studio-product-context-card ${knowledgeProductContextEditing ? 'is-editing' : ''}`}>
+            <div className="studio-product-context-card__header">
+              <div>
+                <span>AI 已理解</span>
+                <strong>{productContextTitle(productContext)}</strong>
+              </div>
+              <div className="studio-product-context-card__actions">
+                {knowledgeProductContextEditing ? (
+                  <>
+                    <button type="button" onClick={cancelKnowledgeProductContextEdit} disabled={knowledgePromptLoading}>
+                      <X size={13} />
+                      取消修正
+                    </button>
+                    <button type="button" onClick={applyKnowledgeProductContextEdit} disabled={knowledgePromptLoading || Boolean(activeTextProviderIssue)}>
+                      {knowledgePromptLoading ? <Loader2 className="is-spinning" size={13} /> : <BrainCircuit size={13} />}
+                      按修正重新检索
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" onClick={beginEditKnowledgeProductContext} disabled={knowledgePromptLoading}>
+                    <SlidersHorizontal size={13} />
+                    修正识别
+                  </button>
+                )}
+              </div>
+            </div>
+            {knowledgeProductContextEditing ? (
+              <div className="studio-product-context-form">
+                <label>
+                  <span>产品</span>
+                  <input value={productContext.canonicalProduct} onChange={(event) => updateKnowledgeProductContextField('canonicalProduct', event.target.value)} />
+                </label>
+                <label>
+                  <span>品类</span>
+                  <input value={productContext.productCategory} onChange={(event) => updateKnowledgeProductContextField('productCategory', event.target.value)} />
+                </label>
+                <label>
+                  <span>任务目标</span>
+                  <input value={productContext.taskIntent} onChange={(event) => updateKnowledgeProductContextField('taskIntent', event.target.value)} />
+                </label>
+                <label>
+                  <span>用户事实</span>
+                  <textarea value={productContextListText(productContext.userFacts)} onChange={(event) => updateKnowledgeProductContextListField('userFacts', event.target.value)} />
+                </label>
+                <label>
+                  <span>视觉属性</span>
+                  <textarea value={productContextListText(productContext.visualAttributes)} onChange={(event) => updateKnowledgeProductContextListField('visualAttributes', event.target.value)} />
+                </label>
+                <label>
+                  <span>适用场景</span>
+                  <textarea value={productContextListText(productContext.inferredUseCases)} onChange={(event) => updateKnowledgeProductContextListField('inferredUseCases', event.target.value)} />
+                </label>
+                <label>
+                  <span>检索方向</span>
+                  <textarea value={productContextListText(productContext.retrievalHints)} onChange={(event) => updateKnowledgeProductContextListField('retrievalHints', event.target.value)} />
+                </label>
+                <label>
+                  <span>不确定信息</span>
+                  <textarea value={productContextListText(productContext.uncertainty)} onChange={(event) => updateKnowledgeProductContextListField('uncertainty', event.target.value)} />
+                </label>
+              </div>
+            ) : (
+              <div className="studio-product-context-summary">
+                <p>{productContextSummary(productContext)}</p>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <div className="studio-prompt-review-body">
+          <label className="studio-prompt-review-column">
+            <span>当前提示词</span>
+            <textarea readOnly value={imagePrompt || '根据参考图生成产品商业视觉海报提示词'} />
+          </label>
+          <label className="studio-prompt-review-column is-optimized">
+            <span>AI 优化后提示词</span>
+            <textarea readOnly value={knowledgePromptResult.finalPrompt} />
+          </label>
+        </div>
+
+        <div className="studio-prompt-review-context">
+          {knowledgePromptResult.structuredBrief ? (
+            <p>{knowledgePromptResult.structuredBrief}</p>
+          ) : null}
+          {knowledgePromptResult.negativePrompt ? (
+            <p>
+              <strong>避免：</strong>
+              {knowledgePromptResult.negativePrompt}
+            </p>
+          ) : null}
+          {knowledgePromptResult.sources.length ? (
+            <div className="studio-prompt-review-sources" aria-label="引用资料">
+              {knowledgePromptResult.sources.slice(0, 3).map((source) => (
+                <span key={source.id} title={source.selectionReason}>{source.title}</span>
+              ))}
+            </div>
+          ) : null}
+          {knowledgePromptResult.missingInfo.length ? (
+            <p>
+              <strong>还缺：</strong>
+              {knowledgePromptResult.missingInfo.join(' / ')}
+            </p>
+          ) : null}
+        </div>
+
+        <footer className="studio-prompt-review-actions">
+          <button className="studio-secondary-button" type="button" onClick={() => void copyKnowledgePrompt()}>
+            <Copy size={15} />
+            复制
+          </button>
+          <button
+            className="studio-secondary-button"
+            type="button"
+            disabled={!knowledgePromptEnabled || knowledgePromptLoading || Boolean(activeTextProviderIssue) || !canRunKnowledgePrompt}
+            onClick={() => void runKnowledgePromptComposer()}
+          >
+            {knowledgePromptLoading ? <Loader2 className="is-spinning" size={15} /> : <BrainCircuit size={15} />}
+            重新生成
+          </button>
+          <button className="studio-secondary-button studio-prompt-review-apply" type="button" onClick={applyKnowledgePrompt}>
+            <Check size={15} />
+            应用到提示词框
+          </button>
+        </footer>
+      </section>
+    );
   }
 
   function renderStage() {
@@ -3428,7 +4125,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                   </strong>
                   {hasResultImage(result) ? <em>点击查看大图</em> : null}
                 </div>
-                <span>{result.providerLabel} · {result.model}</span>
+                <span>{result.providerLabel} · {imageModelLabel(result.model)}</span>
                 <span>{imageResultSpecLabel(result)}</span>
                 {isPendingImageResult(result) ? <small className="studio-result-progress-copy">{imageLoadingMessage(result, imageLoadingTick)}</small> : null}
                 {result.error ? <small>{result.error}</small> : null}
@@ -3480,6 +4177,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             </article>
           ))}
         </div>
+        {renderKnowledgePromptReview()}
       </>
     );
   }
@@ -3614,7 +4312,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                 <option
                   key={provider.id}
                   value={provider.id}
-                  disabled={!isTextProviderConnected(provider)}
+                  disabled={!isTextProviderUsable(provider)}
                 >
                   {textProviderDropdownLabel(provider)}
                 </option>

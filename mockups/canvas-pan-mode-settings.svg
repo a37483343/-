@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="860" viewBox="0 0 1400 860">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="70%">
+      <stop offset="0%" stop-color="#1e2f27"/>
+      <stop offset="58%" stop-color="#111817"/>
+      <stop offset="100%" stop-color="#080c0d"/>
+    </radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17231f" stop-opacity="0.94"/>
+      <stop offset="1" stop-color="#0d1312" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9cf6bf"/>
+      <stop offset="1" stop-color="#d8ff5f"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000000" flood-opacity="0.44"/>
+    </filter>
+    <pattern id="dots" width="38" height="38" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="2" fill="#d9ffe0" opacity="0.08"/>
+    </pattern>
+  </defs>
+
+  <rect width="1400" height="860" fill="url(#bgGlow)"/>
+  <rect width="1400" height="860" fill="url(#dots)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="54" y="42" width="1292" height="86" rx="18" fill="#121a18" stroke="#d8ffe3" stroke-opacity="0.12"/>
+    <text x="88" y="94" fill="#effff5" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="26" font-weight="800">AI 节点画布</text>
+    <text x="248" y="94" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="16">12 节点 · 8 连线</text>
+    <g transform="translate(820 61)">
+      <rect width="76" height="40" rx="12" fill="#1e2c27" stroke="#d7ffe8" stroke-opacity="0.14"/>
+      <text x="38" y="26" fill="#e9fff0" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700">运行</text>
+    </g>
+    <g transform="translate(910 61)">
+      <rect width="88" height="40" rx="12" fill="#1e2c27" stroke="#d7ffe8" stroke-opacity="0.14"/>
+      <text x="44" y="26" fill="#e9fff0" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700">小地图</text>
+    </g>
+    <g transform="translate(1012 61)">
+      <rect width="88" height="40" rx="12" fill="#1e2c27" stroke="#d7ffe8" stroke-opacity="0.14"/>
+      <text x="44" y="26" fill="#e9fff0" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700">知识库</text>
+    </g>
+    <g transform="translate(1114 61)">
+      <rect width="88" height="40" rx="12" fill="#233028" stroke="#d7ffe8" stroke-opacity="0.22"/>
+      <text x="44" y="26" fill="#d9ff78" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="800">设置</text>
+    </g>
+  </g>
+
+  <g opacity="0.95">
+    <g transform="translate(220 250)">
+      <rect width="250" height="150" rx="18" fill="#18231f" stroke="#c7ffd8" stroke-opacity="0.16"/>
+      <text x="24" y="44" fill="#effff5" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="800">Prompt 节点</text>
+      <text x="24" y="76" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14">输入图片生成需求</text>
+      <rect x="24" y="104" width="142" height="14" rx="7" fill="#d8ff5f" opacity="0.5"/>
+    </g>
+    <g transform="translate(610 210)">
+      <rect width="280" height="180" rx="18" fill="#16211d" stroke="#c7ffd8" stroke-opacity="0.16"/>
+      <text x="24" y="46" fill="#effff5" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="800">模型调用</text>
+      <text x="24" y="80" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14">OpenAI · gpt-5.5</text>
+      <rect x="24" y="122" width="210" height="14" rx="7" fill="#9cf6bf" opacity="0.42"/>
+    </g>
+    <g transform="translate(990 275)">
+      <rect width="250" height="150" rx="18" fill="#18231f" stroke="#c7ffd8" stroke-opacity="0.16"/>
+      <text x="24" y="44" fill="#effff5" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="800">结果输出</text>
+      <text x="24" y="76" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14">展示生成内容</text>
+      <rect x="24" y="104" width="170" height="14" rx="7" fill="#ffffff" opacity="0.16"/>
+    </g>
+    <path d="M470 325 C520 300 555 300 610 300" fill="none" stroke="#9cf6bf" stroke-width="3" stroke-opacity="0.42"/>
+    <path d="M890 302 C930 302 950 325 990 350" fill="none" stroke="#9cf6bf" stroke-width="3" stroke-opacity="0.42"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="988" y="138" width="322" height="260" rx="16" fill="url(#panel)" stroke="#d8ffe3" stroke-opacity="0.22"/>
+    <text x="1016" y="178" fill="#effff5" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="800">画布设置</text>
+    <text x="1016" y="206" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13">切换个人操作习惯，不影响画布内容</text>
+
+    <text x="1016" y="246" fill="#dcefe4" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="700">画布移动方式</text>
+    <g transform="translate(1016 262)">
+      <rect width="262" height="48" rx="12" fill="#101715" stroke="#d8ffe3" stroke-opacity="0.12"/>
+      <rect x="8" y="8" width="118" height="32" rx="9" fill="#202a26" stroke="#d8ffe3" stroke-opacity="0.12"/>
+      <text x="67" y="29" fill="#c9ddd2" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700">滚轮/中键</text>
+      <rect x="132" y="8" width="122" height="32" rx="9" fill="url(#accent)"/>
+      <text x="193" y="29" fill="#0e1511" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="900">Space + 左键</text>
+    </g>
+
+    <g transform="translate(1016 334)">
+      <circle cx="8" cy="8" r="4" fill="#d8ff5f"/>
+      <text x="22" y="13" fill="#dcefe4" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13">按住 Space 时，左键拖动画布</text>
+    </g>
+    <g transform="translate(1016 362)">
+      <circle cx="8" cy="8" r="4" fill="#9cf6bf"/>
+      <text x="22" y="13" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13">不按 Space 时，左键仍用于框选</text>
+    </g>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="80" y="730" width="1000" height="58" rx="17" fill="#121a18" stroke="#d8ffe3" stroke-opacity="0.14"/>
+    <text x="112" y="766" fill="#effff5" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="800">12 nodes</text>
+    <text x="198" y="766" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="15">8 edges</text>
+    <rect x="294" y="744" width="94" height="30" rx="10" fill="#1e2c27" stroke="#d8ffe3" stroke-opacity="0.14"/>
+    <text x="341" y="765" fill="#dcefe4" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700">减少透明</text>
+    <rect x="410" y="744" width="118" height="30" rx="10" fill="#27352d" stroke="#d8ff5f" stroke-opacity="0.38"/>
+    <text x="469" y="765" fill="#d8ff5f" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="900">设置 · Space</text>
+    <text x="560" y="766" fill="#9eb6aa" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14">左键框选 / 按住 Space + 左键移动画布 / 滚轮缩放 / 右键菜单 / Delete 删除</text>
+  </g>
+
+  <g transform="translate(642 570)" filter="url(#shadow)">
+    <rect x="-118" y="-34" width="276" height="68" rx="17" fill="#111a17" stroke="#d8ff5f" stroke-opacity="0.34"/>
+    <text x="20" y="-6" fill="#d8ff5f" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="900">Space 已按下</text>
+    <text x="20" y="20" fill="#dcefe4" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13">左键拖动将移动画布</text>
+    <path d="M158 -10 l42 24 -20 7 12 24 -16 8 -12 -24 -17 14 z" fill="#effff5"/>
+  </g>
+</svg>

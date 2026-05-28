@@ -1,4 +1,12 @@
-import { generateGeminiImage, generateOpenAIChatImage, generateOpenAIImage } from './llm';
+import {
+  generateGeminiImage,
+  generateOpenAIChatImage,
+  generateOpenAIImage,
+  isOpenAIImageModel,
+  normalizeOpenAIImageModel,
+  openAIImageSizeForModel,
+  resolveOpenAIImageGenerationInputDimensions,
+} from './llm';
 import { resolveImageGenerationInputDimensions } from './imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
@@ -7,13 +15,20 @@ type NormalizedImage = { dataUrl: string; mimeType: string; width?: number; heig
 type ImageOutputFit = NonNullable<GenerateImageInput['outputFit']>;
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
+export const MAX_IMAGE_GENERATION_COUNT = 20;
+const IMAGE_GENERATION_BATCH_CONCURRENCY = 2;
+const IMAGE_PROVIDER_REFERENCE_TEST_PROMPT = [
+  'Connectivity test with reference image.',
+  'Use the uploaded reference as visual guidance and generate a clean square verification image.',
+  'No text, no watermark.',
+].join(' ');
 
 function dataUrlMimeType(dataUrl: string, fallback = 'image/png') {
   return dataUrl.match(/^data:([^;,]+);base64,/)?.[1] ?? fallback;
 }
 
 function normalizeGenerationCount(count?: number) {
-  return Math.min(Math.max(Math.round(count ?? 1), 1), 4);
+  return Math.min(Math.max(Math.round(count ?? 1), 1), MAX_IMAGE_GENERATION_COUNT);
 }
 
 function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImage[] {
@@ -380,6 +395,36 @@ function removeReferenceImagesForTextOnlyFallback(
   return textOnlyRequest;
 }
 
+function imageProviderTestSize(provider: ImageProviderConfig): NonNullable<GenerateImageInput['imageSize']> {
+  const model = normalizeOpenAIImageModel(provider.model);
+  if (isOpenAICompatibleImageGateway(provider) && isOpenAIImageModel(model)) {
+    return openAIImageSizeForModel(model, '2K');
+  }
+
+  return '1K';
+}
+
+function normalizeOpenAIImageGatewayRequest(provider: ImageProviderConfig, request: GenerateImageInput): GenerateImageInput {
+  if (!isOpenAICompatibleImageGateway(provider) || !isOpenAIImageModel(request.model)) {
+    return request;
+  }
+
+  const model = normalizeOpenAIImageModel(request.model, request.imageSize);
+  const imageSize = openAIImageSizeForModel(model, request.imageSize);
+  const targetDimensions = resolveOpenAIImageGenerationInputDimensions(model, {
+    aspectRatio: request.aspectRatio,
+    imageSize,
+    targetDimensions: request.targetDimensions,
+  }) ?? request.targetDimensions;
+
+  return {
+    ...request,
+    model,
+    imageSize,
+    targetDimensions,
+  };
+}
+
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
   const request = {
     ...input,
@@ -389,6 +434,7 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
     apiKey: provider.apiKey,
     model: normalizeImageModelForRequest(input.model || provider.model),
   };
+  const openAIImageRequest = normalizeOpenAIImageGatewayRequest(provider, request);
 
   if (shouldUseOpenAICompatibleChatImage(provider, request.model)) {
     let lastResult: GenerateImageResult | undefined;
@@ -438,8 +484,8 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
   }
 
   if (isOpenAICompatibleImageGateway(provider)) {
-    const result = await generateOpenAIImage({ ...request, providerType: 'openai' });
-    return enforceImageOutputSpec({ ...result, model: request.model }, request);
+    const result = await generateOpenAIImage({ ...openAIImageRequest, providerType: 'openai' });
+    return enforceImageOutputSpec({ ...result, model: openAIImageRequest.model }, openAIImageRequest);
   }
 
   const result = await generateGeminiImage(request);
@@ -457,13 +503,38 @@ export async function generateImagesByCount(
     return generateImageWithTransientRetry(provider, singleImageInput);
   }
 
+  const concurrency = Math.min(IMAGE_GENERATION_BATCH_CONCURRENCY, count);
+  const results: Array<{ index: number; result: GenerateImageResult }> = [];
+  let nextIndex = 0;
+
+  async function runNext() {
+    while (nextIndex < count) {
+      const index = nextIndex;
+      nextIndex += 1;
+      let result: GenerateImageResult;
+      try {
+        result = await generateImageWithTransientRetry(provider, singleImageInput);
+      } catch (error) {
+        result = {
+          ok: false,
+          model: singleImageInput.model,
+          error: error instanceof Error ? error.message : 'Image generation failed.',
+        };
+      }
+      results.push({ index, result });
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => runNext()));
+  results.sort((a, b) => a.index - b.index);
+
   const images: NormalizedImage[] = [];
   const rawResults: unknown[] = [];
   const textParts: string[] = [];
+  const errors: string[] = [];
   let completedModel = input.model || provider.model;
 
-  for (let index = 0; index < count; index += 1) {
-    const result = await generateImageWithTransientRetry(provider, { ...singleImageInput, model: completedModel });
+  results.forEach(({ index, result }) => {
     completedModel = result.model ?? completedModel;
     if (result.raw !== undefined) {
       rawResults.push(result.raw);
@@ -473,55 +544,26 @@ export async function generateImagesByCount(
     }
 
     if (!result.ok) {
-      const error = `Image generation ${index + 1}/${count} failed: ${result.error ?? 'Unknown image generation error.'}`;
-      if (images.length) {
-        return {
-          ok: true,
-          model: completedModel,
-          imageDataUrl: images[0]?.dataUrl,
-          images,
-          mimeType: images[0]?.mimeType,
-          width: images[0]?.width,
-          height: images[0]?.height,
-          text: textParts.length ? textParts.join('\n\n') : undefined,
-          error,
-          raw: rawResults.length ? rawResults : result.raw,
-        };
-      }
-      return {
-        ok: false,
-        model: completedModel,
-        error,
-        raw: result.raw,
-      };
+      errors.push(`Image generation ${index + 1}/${count} failed: ${result.error ?? 'Unknown image generation error.'}`);
+      return;
     }
 
     const generatedImages = imagesFromGenerationResult(result);
     if (!generatedImages.length) {
-      const error = `Image generation ${index + 1}/${count} did not return image data.`;
-      if (images.length) {
-        return {
-          ok: true,
-          model: completedModel,
-          imageDataUrl: images[0]?.dataUrl,
-          images,
-          mimeType: images[0]?.mimeType,
-          width: images[0]?.width,
-          height: images[0]?.height,
-          text: textParts.length ? textParts.join('\n\n') : undefined,
-          error,
-          raw: rawResults.length ? rawResults : result.raw,
-        };
-      }
-      return {
-        ok: false,
-        model: completedModel,
-        error,
-        raw: result.raw,
-      };
+      errors.push(`Image generation ${index + 1}/${count} did not return image data.`);
+      return;
     }
 
     images.push(generatedImages[0]);
+  });
+
+  if (!images.length) {
+    return {
+      ok: false,
+      model: completedModel,
+      error: errors[0] ?? 'Image generation failed.',
+      raw: rawResults.length ? rawResults : undefined,
+    };
   }
 
   return {
@@ -533,11 +575,15 @@ export async function generateImagesByCount(
     width: images[0]?.width,
     height: images[0]?.height,
     text: textParts.length ? textParts.join('\n\n') : undefined,
+    error: errors.length ? errors.join('\n') : undefined,
     raw: rawResults.length ? rawResults : undefined,
   };
 }
 
-export async function testImageProvider(provider: ImageProviderConfig): Promise<GenerateImageResult> {
+export async function testImageProvider(
+  provider: ImageProviderConfig,
+  options?: { referenceImages?: GenerateImageInput['referenceImages'] },
+): Promise<GenerateImageResult> {
   if (!provider.baseUrl.trim()) {
     return { ok: false, error: 'Image API Base URL is required.' };
   }
@@ -551,11 +597,12 @@ export async function testImageProvider(provider: ImageProviderConfig): Promise<
   }
 
   const result = await generateImage(provider, {
-    prompt: IMAGE_PROVIDER_TEST_PROMPT,
+    prompt: options?.referenceImages?.length ? IMAGE_PROVIDER_REFERENCE_TEST_PROMPT : IMAGE_PROVIDER_TEST_PROMPT,
     model: provider.model,
     aspectRatio: '1:1',
-    imageSize: '1K',
+    imageSize: imageProviderTestSize(provider),
     count: 1,
+    referenceImages: options?.referenceImages,
   });
 
   if (!result.ok) {
@@ -565,6 +612,8 @@ export async function testImageProvider(provider: ImageProviderConfig): Promise<
   return {
     ok: true,
     model: result.model ?? provider.model,
-    text: 'Image generation probe succeeded. The test image was generated and discarded.',
+    text: options?.referenceImages?.length
+      ? `Image generation probe succeeded with ${options.referenceImages.length} reference image(s). The test image was generated and discarded.`
+      : 'Image generation probe succeeded. The test image was generated and discarded.',
   };
 }

@@ -133,7 +133,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
     return {
       ok: false,
       error: error instanceof Error && error.name === 'AbortError'
-        ? (input.signal?.aborted ? '请求已取消。' : 'Request timed out. The API did not return a chat response in time.')
+        ? (input.signal?.aborted ? '请求已取消。' : '请求超时：API 未在限定时间内返回文本结果。接口可能可用但响应较慢，请稍后重试或减少上下文。')
         : error instanceof Error ? error.message : 'Unknown request error.',
     };
   }

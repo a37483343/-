@@ -59,7 +59,10 @@ export interface CanvasViewport extends CanvasPoint {
   zoom: number;
 }
 
+export type CanvasPanMode = 'wheel' | 'space-left';
+
 export interface CanvasPrefs {
+  compactTopbar: boolean;
   reduceTransparency: boolean;
   showMinimap: boolean;
 }

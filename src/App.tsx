@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
 import { GenerationStudio, type StudioMode } from './components/GenerationStudio';
 import { ModeLanding, type ModeKey } from './components/ModeLanding';
 import { ToastViewport } from './components/ToastViewport';
@@ -44,6 +44,52 @@ import { readStorage, writeStorage } from './utils/storage';
 
 type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
+
+interface CanvasErrorBoundaryProps {
+  children: ReactNode;
+  onBackToProjects: () => void;
+  onResetViewport: () => void;
+}
+
+interface CanvasErrorBoundaryState {
+  error?: Error;
+}
+
+class CanvasErrorBoundary extends Component<CanvasErrorBoundaryProps, CanvasErrorBoundaryState> {
+  state: CanvasErrorBoundaryState = {};
+
+  static getDerivedStateFromError(error: Error): CanvasErrorBoundaryState {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Canvas render failed', error, info.componentStack);
+  }
+
+  render() {
+    if (!this.state.error) {
+      return this.props.children;
+    }
+
+    return (
+      <main className="canvas-recovery-screen">
+        <section className="canvas-recovery-card">
+          <h1>画布启动失败</h1>
+          <p>当前项目里有一段旧画布状态无法渲染。项目数据没有被删除，可以先重置视口或回到项目工作台。</p>
+          <small>{this.state.error.message}</small>
+          <div>
+            <button className="primary-button" type="button" onClick={this.props.onResetViewport}>
+              重置视口并刷新
+            </button>
+            <button className="ghost-button" type="button" onClick={this.props.onBackToProjects}>
+              返回项目工作台
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+}
 
 function scheduleAppIdle(callback: () => void, timeout = 1000) {
   if (typeof window === 'undefined') {
@@ -510,6 +556,13 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
     }, 300);
   }
 
+  function handleResetCanvasViewport() {
+    const workflow = useWorkflowStore.getState();
+    workflow.resetViewport();
+    workflow.persistCanvasState();
+    window.location.reload();
+  }
+
   return (
     <main className="app-shell app-shell--canvas-first">
       <div className="canvas-project-switch canvas-float">
@@ -519,7 +572,9 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
         </button>
         <span>{project?.name ?? '当前项目'}</span>
       </div>
-      <WorkflowCanvas />
+      <CanvasErrorBoundary onBackToProjects={handleBackToProjects} onResetViewport={handleResetCanvasViewport}>
+        <WorkflowCanvas />
+      </CanvasErrorBoundary>
       <ToastViewport />
     </main>
   );

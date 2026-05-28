@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="牛肉丸AI画布">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#17211d"/>
+      <stop offset="1" stop-color="#030605"/>
+    </linearGradient>
+    <radialGradient id="ball" cx="36%" cy="30%" r="72%">
+      <stop offset="0" stop-color="#ffd99a"/>
+      <stop offset="0.48" stop-color="#b66b38"/>
+      <stop offset="1" stop-color="#62321f"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <path d="M13 40 C21 28 27 45 35 34 S47 26 52 36" fill="none" stroke="#cbff24" stroke-width="3.2" stroke-linecap="round" opacity="0.92" filter="url(#glow)"/>
+  <circle cx="20" cy="36" r="4.2" fill="#06120b" stroke="#cbff24" stroke-width="2.4"/>
+  <circle cx="44" cy="30" r="4.2" fill="#06120b" stroke="#cbff24" stroke-width="2.4"/>
+  <circle cx="32" cy="33" r="16" fill="url(#ball)" stroke="#fff0c4" stroke-width="1.7"/>
+  <path d="M26 24 C29 22 35 22 39 25" fill="none" stroke="#ffe7b1" stroke-width="2.2" stroke-linecap="round" opacity="0.72"/>
+  <path d="M25 38 C30 42 37 42 41 37" fill="none" stroke="#5a2c1c" stroke-width="2.2" stroke-linecap="round" opacity="0.42"/>
+  <path d="M49 12 L51.2 17.1 L56.4 19.2 L51.2 21.3 L49 26.5 L46.9 21.3 L41.7 19.2 L46.9 17.1 Z" fill="#cbff24" filter="url(#glow)"/>
+</svg>

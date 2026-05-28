@@ -20,6 +20,7 @@ interface NodeLayerProps {
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
   inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
   isModelCallNode: (node: CanvasNodeData) => boolean;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
@@ -36,11 +37,12 @@ interface NodeLayerProps {
   onClearReferenceInputs?: (nodeId: string) => number;
 }
 
-interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputTextSourcesByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputReferenceSlotsByNodeId'> {
+interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputTextSourcesByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputPreviewAssetIdsByNodeId' | 'inputReferenceSlotsByNodeId'> {
   nodeId: string;
   inputSummary?: { images: number; texts: number };
   inputTextSources?: GeneratorTextInputSource[];
   referenceAssetIds?: string[];
+  previewAssetIds?: string[];
   referenceInputSlots?: ReferenceInputSlot[];
 }
 
@@ -53,6 +55,7 @@ const NodeFrame = memo(function NodeFrame({
   inputSummary,
   inputTextSources,
   referenceAssetIds,
+  previewAssetIds,
   referenceInputSlots,
   isModelCallNode,
   registerNodeElement,
@@ -105,6 +108,7 @@ const NodeFrame = memo(function NodeFrame({
         inputSummary={modelCall ? inputSummary : undefined}
         inputTextSources={modelCall ? inputTextSources : undefined}
         referenceAssetIds={modelCall ? referenceAssetIds : undefined}
+        inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
         referenceInputSlots={modelCall ? referenceInputSlots : undefined}
         onPointerDown={onPointerDown}
         onSelect={onSelect}
@@ -127,6 +131,7 @@ export const NodeLayer = memo(function NodeLayer({
   inputSummaryByNodeId,
   inputTextSourcesByNodeId,
   inputReferenceAssetIdsByNodeId,
+  inputPreviewAssetIdsByNodeId,
   inputReferenceSlotsByNodeId,
   ...nodeFrameProps
 }: NodeLayerProps) {
@@ -142,6 +147,7 @@ export const NodeLayer = memo(function NodeLayer({
           inputSummary={inputSummaryByNodeId.get(nodeId)}
           inputTextSources={inputTextSourcesByNodeId.get(nodeId)}
           referenceAssetIds={inputReferenceAssetIdsByNodeId.get(nodeId)}
+          previewAssetIds={inputPreviewAssetIdsByNodeId.get(nodeId)}
           referenceInputSlots={inputReferenceSlotsByNodeId.get(nodeId)}
         />
       ))}

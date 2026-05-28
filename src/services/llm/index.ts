@@ -29,6 +29,22 @@ export async function embedTexts(input: EmbedTextsInput): Promise<EmbedTextsResu
 }
 
 export { generateGeminiImage, generateOpenAIChatImage, generateOpenAIImage };
+export {
+  OPENAI_IMAGE_DEFAULT_MODEL,
+  OPENAI_IMAGE_MODEL_2K,
+  OPENAI_IMAGE_MODEL_4K,
+  OPENAI_IMAGE_MODEL_LEGACY,
+  OPENAI_IMAGE_MODELS,
+  canonicalOpenAIImageModel,
+  isOpenAIImageModel,
+  normalizeOpenAIImageModel,
+  openAIImageSizeForModel,
+  openAIImageModelForSize,
+  openAIImageGenerationSizeParam,
+  openAIImageModelLabel,
+  resolveOpenAIImageGenerationDimensions,
+  resolveOpenAIImageGenerationInputDimensions,
+} from './openaiImageModels';
 
 export type {
   CallLLMInput,

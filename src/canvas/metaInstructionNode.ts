@@ -2,6 +2,7 @@ import { callLLM } from '../services/llm';
 import type { LLMImageAttachment, LLMMessage, ProviderConfig } from '../services/llm';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount } from '../services/imageGeneration';
+import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import type {
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionBranch,
@@ -33,6 +34,7 @@ import {
 
 const DEFAULT_BRANCH_COUNT = 5;
 const MAX_BRANCH_COUNT = 12;
+const META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY = 2;
 const META_INSTRUCTION_OUTPUT_TOKENS = 4096;
 const PRODUCT_IMAGE_ANALYSIS_TIMEOUT_MS = 120000;
 const IMAGE_INPUT_PORT = 'source';
@@ -93,6 +95,12 @@ function clampBranchCount(value?: number) {
     return DEFAULT_BRANCH_COUNT;
   }
   return Math.min(MAX_BRANCH_COUNT, Math.max(1, count));
+}
+
+function clampImageConcurrency(value: number | undefined, branchCount: number) {
+  const count = Math.round(Number(value ?? META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY));
+  const safeCount = Number.isFinite(count) ? count : META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY;
+  return Math.min(Math.max(1, branchCount), Math.max(1, safeCount));
 }
 
 function metaInstructionPlanningTimeoutMs(branchCount: number) {
@@ -200,19 +208,98 @@ async function collectProductReferenceImages(node: CanvasNodeData, context: Canv
   return references;
 }
 
+function isJsonCandidate(value: string) {
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function collectBalancedJsonCandidate(content: string, startIndex: number) {
+  const opening = content[startIndex];
+  if (opening !== '{' && opening !== '[') {
+    return undefined;
+  }
+
+  const stack = [opening];
+  let inString = false;
+  let escaping = false;
+
+  for (let index = startIndex + 1; index < content.length; index += 1) {
+    const char = content[index];
+
+    if (inString) {
+      if (escaping) {
+        escaping = false;
+      } else if (char === '\\') {
+        escaping = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+
+    if (char === '{' || char === '[') {
+      stack.push(char);
+      continue;
+    }
+
+    if (char !== '}' && char !== ']') {
+      continue;
+    }
+
+    const expectedOpening = char === '}' ? '{' : '[';
+    if (stack.at(-1) !== expectedOpening) {
+      return undefined;
+    }
+
+    stack.pop();
+    if (!stack.length) {
+      return content.slice(startIndex, index + 1).trim();
+    }
+  }
+
+  return undefined;
+}
+
+function findJsonCandidate(content: string) {
+  const trimmed = content.trim();
+  if (isJsonCandidate(trimmed)) {
+    return trimmed;
+  }
+
+  for (let index = 0; index < content.length; index += 1) {
+    const char = content[index];
+    if (char !== '{' && char !== '[') {
+      continue;
+    }
+
+    const candidate = collectBalancedJsonCandidate(content, index);
+    if (candidate && isJsonCandidate(candidate)) {
+      return candidate;
+    }
+  }
+
+  return undefined;
+}
+
 function extractJsonCandidate(content: string) {
-  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced?.[1]) {
-    return fenced[1].trim();
+  const fencedBlocks = Array.from(content.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi));
+  for (const block of fencedBlocks) {
+    const candidate = findJsonCandidate(block[1] ?? '');
+    if (candidate) {
+      return candidate;
+    }
   }
 
-  const start = content.indexOf('{');
-  const end = content.lastIndexOf('}');
-  if (start >= 0 && end > start) {
-    return content.slice(start, end + 1);
-  }
-
-  return content.trim();
+  return findJsonCandidate(content) ?? content.trim();
 }
 
 function asStringArray(value: unknown) {
@@ -485,11 +572,11 @@ function imageProviderModels(provider: ImageProviderConfig) {
   return Array.from(new Set([
     provider.model,
     ...(provider.modelList ?? []),
-  ].map((model) => model.trim()).filter(Boolean)));
+  ].map((model) => canonicalOpenAIImageModel(model)).filter(Boolean)));
 }
 
 function imageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
-  const cleanModel = model?.trim();
+  const cleanModel = canonicalOpenAIImageModel(model);
   return Boolean(provider && cleanModel && imageProviderModels(provider).includes(cleanModel));
 }
 
@@ -625,9 +712,10 @@ async function runMetaInstructionImageBranchBatch({
   outputScopeLabel?: string;
   sourceNodeTitle?: string;
 }) {
+  const concurrency = clampImageConcurrency(initialState.concurrency, branches.length);
   let metaState = {
     ...initialState,
-    concurrency: Math.max(1, branches.length),
+    concurrency,
   };
   const generationHistory: CanvasGenerationHistoryItem[] = [];
   let newImageCount = 0;
@@ -765,7 +853,7 @@ async function runMetaInstructionImageBranchBatch({
     }
   }
 
-  const workers = Array.from({ length: metaState.concurrency }, async () => {
+  const workers = Array.from({ length: concurrency }, async () => {
     while (nextIndex < branches.length) {
       const branch = branches[nextIndex];
       nextIndex += 1;
@@ -822,9 +910,11 @@ export async function rerunMetaInstructionImageBranches(
   const productImages = await collectProductReferenceImages(node, context);
   const targetIds = new Set(targetBranches.map((branch) => branch.id));
   const startedAt = new Date().toISOString();
+  const concurrency = clampImageConcurrency(currentState.concurrency, targetBranches.length);
   let metaState: CanvasMetaInstructionState = {
     ...currentState,
     status: 'generating',
+    concurrency,
     settings: imageSettings,
     startedAt: currentState.startedAt ?? startedAt,
     endedAt: undefined,
@@ -1065,14 +1155,14 @@ export async function runMetaInstructionNode(
     imageProviderId: imageProvider.id,
     imageProviderLabel: imageProvider.label,
     model: imageModel,
-    aspectRatio: node.generationConfig?.aspectRatio ?? runtimeConfig.defaultImageAspectRatio,
-    imageSize: node.generationConfig?.imageSize ?? '2K',
+    aspectRatio: node.metaInstructionState?.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? runtimeConfig.defaultImageAspectRatio,
+    imageSize: node.metaInstructionState?.settings?.imageSize ?? node.generationConfig?.imageSize ?? '2K',
   };
   const targetDimensions = resolveImageGenerationDimensions(imageSettings.aspectRatio, imageSettings.imageSize);
   let metaState: CanvasMetaInstructionState = {
     status: 'generating',
     branchCount,
-    concurrency: Math.max(1, branchCount),
+    concurrency: clampImageConcurrency(node.metaInstructionState?.concurrency, branchCount),
     summary: plan.summary,
     productName: productAnalysis?.productName,
     productCategory: productAnalysis?.category,

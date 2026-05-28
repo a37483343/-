@@ -1,0 +1,114 @@
+.assistant-mascot {
+  --assistant-mascot-size: 40px;
+  position: relative;
+  display: inline-flex;
+  width: var(--assistant-mascot-size);
+  height: var(--assistant-mascot-size);
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  vertical-align: middle;
+}
+
+.assistant-mascot__motion-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 22%;
+  transform-origin: center;
+  animation: assistantMascotFloat 3.2s ease-in-out infinite !important;
+  filter:
+    drop-shadow(0 0 calc(var(--assistant-mascot-size) * 0.18) rgba(111, 246, 232, 0.5))
+    drop-shadow(0 0 calc(var(--assistant-mascot-size) * 0.12) rgba(226, 248, 83, 0.24));
+}
+
+.assistant-mascot__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  animation: assistantMascotBreath 2.8s ease-in-out infinite !important;
+}
+
+.assistant-mascot.is-active .assistant-mascot__motion-frame {
+  animation: assistantMascotActiveFloat 860ms ease-in-out infinite !important;
+  filter:
+    drop-shadow(0 0 calc(var(--assistant-mascot-size) * 0.26) rgba(111, 246, 232, 0.78))
+    drop-shadow(0 0 calc(var(--assistant-mascot-size) * 0.22) rgba(226, 248, 83, 0.42));
+}
+
+.assistant-mascot.is-active .assistant-mascot__image {
+  animation: assistantMascotActiveBreath 760ms ease-in-out infinite !important;
+}
+
+.workflow-canvas.reduce-motion .assistant-mascot .assistant-mascot__motion-frame {
+  animation: assistantMascotFloat 3.2s ease-in-out infinite !important;
+}
+
+.workflow-canvas.reduce-motion .assistant-mascot .assistant-mascot__image {
+  animation: assistantMascotBreath 2.8s ease-in-out infinite !important;
+}
+
+.workflow-canvas.reduce-motion .assistant-mascot.is-active .assistant-mascot__motion-frame {
+  animation: assistantMascotActiveFloat 860ms ease-in-out infinite !important;
+}
+
+.workflow-canvas.reduce-motion .assistant-mascot.is-active .assistant-mascot__image {
+  animation: assistantMascotActiveBreath 760ms ease-in-out infinite !important;
+}
+
+@keyframes assistantMascotFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(calc(var(--assistant-mascot-size) * -0.055)) rotate(1.2deg);
+  }
+}
+
+@keyframes assistantMascotActiveFloat {
+  0%,
+  100% {
+    transform: translateY(0) scale(1) rotate(-1.4deg);
+  }
+  50% {
+    transform: translateY(calc(var(--assistant-mascot-size) * -0.09)) scale(1.045) rotate(1.8deg);
+  }
+}
+
+@keyframes assistantMascotBreath {
+  0%,
+  100% {
+    transform: scale(0.985);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(1.018);
+    opacity: 1;
+  }
+}
+
+@keyframes assistantMascotActiveBreath {
+  0%,
+  100% {
+    transform: scale(0.99);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-mascot *,
+  .assistant-mascot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
