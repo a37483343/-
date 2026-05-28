@@ -179,6 +179,20 @@ export interface CanvasMetaInstructionState {
   endedAt?: string;
 }
 
+export interface CanvasImagePreviewSourceState {
+  sourceNodeId: string;
+  sourceTitle: string;
+  status: CanvasNodeStatus | CanvasMetaInstructionStatus;
+  expectedCount: number;
+  completedCount: number;
+  failedCount: number;
+  runningCount: number;
+  queuedCount: number;
+  isRunning: boolean;
+  hasError: boolean;
+  aspectRatio?: CanvasGenerationConfig['aspectRatio'];
+}
+
 export type PromptOptimizationType =
   | 'user-prompt'
   | 'system-prompt'

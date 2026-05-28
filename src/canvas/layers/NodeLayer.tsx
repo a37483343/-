@@ -1,7 +1,7 @@
 import { memo, useCallback, type PointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
-import type { CanvasEdgeHandle, CanvasNodeData, ImageProviderConfig } from '../../types';
+import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
@@ -21,6 +21,7 @@ interface NodeLayerProps {
   inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
+  inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
   isModelCallNode: (node: CanvasNodeData) => boolean;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
@@ -35,14 +36,16 @@ interface NodeLayerProps {
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
+  onMoveReferenceInputSlot?: (nodeId: string, edgeId: string, direction: 'up' | 'down') => void;
 }
 
-interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputTextSourcesByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputPreviewAssetIdsByNodeId' | 'inputReferenceSlotsByNodeId'> {
+interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputTextSourcesByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputPreviewAssetIdsByNodeId' | 'inputPreviewSourceStateByNodeId' | 'inputReferenceSlotsByNodeId'> {
   nodeId: string;
   inputSummary?: { images: number; texts: number };
   inputTextSources?: GeneratorTextInputSource[];
   referenceAssetIds?: string[];
   previewAssetIds?: string[];
+  previewSourceState?: CanvasImagePreviewSourceState;
   referenceInputSlots?: ReferenceInputSlot[];
 }
 
@@ -56,6 +59,7 @@ const NodeFrame = memo(function NodeFrame({
   inputTextSources,
   referenceAssetIds,
   previewAssetIds,
+  previewSourceState,
   referenceInputSlots,
   isModelCallNode,
   registerNodeElement,
@@ -70,6 +74,7 @@ const NodeFrame = memo(function NodeFrame({
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
+  onMoveReferenceInputSlot,
 }: NodeFrameProps) {
   const node = useCanvasDataStore((state) => state.nodesById[nodeId]);
   const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
@@ -109,6 +114,7 @@ const NodeFrame = memo(function NodeFrame({
         inputTextSources={modelCall ? inputTextSources : undefined}
         referenceAssetIds={modelCall ? referenceAssetIds : undefined}
         inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
+        inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
         referenceInputSlots={modelCall ? referenceInputSlots : undefined}
         onPointerDown={onPointerDown}
         onSelect={onSelect}
@@ -121,6 +127,7 @@ const NodeFrame = memo(function NodeFrame({
         onConnectStart={onConnectStart}
         onResizeStart={onResizeStart}
         onClearReferenceInputs={onClearReferenceInputs}
+        onMoveReferenceInputSlot={onMoveReferenceInputSlot}
       />
     </div>
   );
@@ -132,6 +139,7 @@ export const NodeLayer = memo(function NodeLayer({
   inputTextSourcesByNodeId,
   inputReferenceAssetIdsByNodeId,
   inputPreviewAssetIdsByNodeId,
+  inputPreviewSourceStateByNodeId,
   inputReferenceSlotsByNodeId,
   ...nodeFrameProps
 }: NodeLayerProps) {
@@ -148,6 +156,7 @@ export const NodeLayer = memo(function NodeLayer({
           inputTextSources={inputTextSourcesByNodeId.get(nodeId)}
           referenceAssetIds={inputReferenceAssetIdsByNodeId.get(nodeId)}
           previewAssetIds={inputPreviewAssetIdsByNodeId.get(nodeId)}
+          previewSourceState={inputPreviewSourceStateByNodeId.get(nodeId)}
           referenceInputSlots={inputReferenceSlotsByNodeId.get(nodeId)}
         />
       ))}

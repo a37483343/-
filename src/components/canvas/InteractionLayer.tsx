@@ -44,11 +44,15 @@ export const InteractionLayer = memo(function InteractionLayer({
           onPointerEnter={onClearEdgeCutHideTimer}
           onPointerLeave={onScheduleHideEdgeCutAction}
           onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+            event.preventDefault();
             event.stopPropagation();
+            if (event.button === 0) {
+              onCutEdge(edgeCutAction.edgeId);
+            }
           }}
           onClick={(event) => {
+            event.preventDefault();
             event.stopPropagation();
-            onCutEdge(edgeCutAction.edgeId);
           }}
         >
           <Scissors size={16} />
