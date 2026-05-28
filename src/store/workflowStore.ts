@@ -28,6 +28,7 @@ import {
 } from '../utils/projectStorage';
 
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
+const COLLAPSED_IMAGE_PREVIEW_SIZE = { width: 360, height: 96 };
 
 const defaultNodes: WorkflowNodeData[] = [
   {
@@ -239,6 +240,26 @@ function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNod
   return status ?? 'idle';
 }
 
+function normalizeCanvasImagePreviewMode(mode?: CanvasNodeData['imagePreviewMode']) {
+  return mode === 'thumbnail' || mode === 'hidden' || mode === 'collapsed' ? mode : undefined;
+}
+
+function normalizeExpandedImagePreviewMode(mode?: CanvasNodeData['expandedImagePreviewMode']) {
+  return mode === 'thumbnail' || mode === 'hidden' ? mode : undefined;
+}
+
+function normalizeCanvasSize(size?: CanvasNodeData['size']) {
+  const width = Number(size?.width);
+  const height = Number(size?.height);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return undefined;
+  }
+  return {
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+}
+
 function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
   if (!Array.isArray(history)) {
     return undefined;
@@ -418,12 +439,27 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       }
       : node.generationConfig;
 
+    const imagePreviewMode = normalizeCanvasImagePreviewMode(node.imagePreviewMode);
+    const expandedImagePreviewSize = imagePreviewMode === 'collapsed'
+      ? normalizeCanvasSize(node.expandedImagePreviewSize)
+      : undefined;
+    const expandedImagePreviewMode = imagePreviewMode === 'collapsed'
+      ? normalizeExpandedImagePreviewMode(node.expandedImagePreviewMode)
+      : undefined;
+
+    const normalizedSize = imagePreviewMode === 'collapsed'
+      ? COLLAPSED_IMAGE_PREVIEW_SIZE
+      : node.size ?? nodeDefaults(type).size;
+
     return {
       ...node,
       type,
       generationConfig,
       title: node.title || nodeDefaults(type).title,
-      size: node.size ?? nodeDefaults(type).size,
+      size: normalizedSize,
+      imagePreviewMode,
+      expandedImagePreviewMode,
+      expandedImagePreviewSize,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
       status: normalizeCanvasNodeStatus(node.status),
     };

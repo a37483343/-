@@ -58,6 +58,7 @@ import { createAcceptanceCanvasFixture } from '../knowledge-base/acceptanceFixtu
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../knowledge-base/workflowTemplates';
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
 import type { CanvasSnapGuide } from '../hooks/useCanvasInteractionLayer';
+import { useAssetReorder } from '../hooks/useAssetReorder';
 import { usePointerGlow } from '../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../store/apiStore';
 import { createWorkflowId, useWorkflowStore } from '../store/workflowStore';
@@ -70,6 +71,7 @@ import type {
   CanvasPoint,
   CanvasSize,
   CanvasViewport,
+  CanvasImagePreviewSourceState,
   CanvasGenerationHistoryItem,
   ImageProviderConfig,
   RunLogKnowledgeSource,
@@ -79,6 +81,7 @@ import {
   deleteImageAssets,
   fileToDataUrl,
   getImageAsset,
+  getImageAssetThumbnail,
   readImageDimensions,
   saveImageAsset,
   withImageDimensions,
@@ -117,6 +120,12 @@ const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
 const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
+const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
+const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
+const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
+const IMAGE_PREVIEW_COLLAPSED_SIZE: CanvasSize = { width: 360, height: 96 };
+const IMAGE_FILE_IMPORT_GRID_GAP = 72;
+const IMAGE_FILE_IMPORT_GRID_COLUMNS = 3;
 type CanvasThemeMode = 'dark' | 'light';
 
 const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
@@ -273,6 +282,52 @@ function isResultNode(node: CanvasNodeData) {
 
 function isModelCallNode(node: CanvasNodeData) {
   return node.type === 'model-call' || node.type === 'generator';
+}
+
+function isImageGeneratorNode(node: CanvasNodeData) {
+  return isModelCallNode(node) && node.generationConfig?.mode === 'image';
+}
+
+function imagePreviewSourceStateForNode(node: CanvasNodeData): CanvasImagePreviewSourceState {
+  const assetIds = previewAssetIdsForNode(node);
+  const expectedCount = Math.max(1, assetIds.length, node.generationConfig?.count ?? 0);
+  const failedCount = isNodeError(node.status) && assetIds.length < expectedCount
+    ? expectedCount - assetIds.length
+    : 0;
+
+  return {
+    sourceNodeId: node.id,
+    sourceTitle: node.title,
+    status: node.status,
+    expectedCount,
+    completedCount: assetIds.length,
+    failedCount,
+    isRunning: isNodeRunning(node.status),
+    hasError: isNodeError(node.status) || failedCount > 0,
+    aspectRatio: node.generationConfig?.aspectRatio ?? node.displayAspectRatio,
+  };
+}
+
+function mergeImagePreviewSourceStates(
+  current: CanvasImagePreviewSourceState | undefined,
+  next: CanvasImagePreviewSourceState,
+): CanvasImagePreviewSourceState {
+  if (!current) {
+    return next;
+  }
+  const isRunning = current.isRunning || next.isRunning;
+  const hasError = current.hasError || next.hasError;
+  return {
+    sourceNodeId: current.sourceNodeId === next.sourceNodeId ? current.sourceNodeId : 'multiple',
+    sourceTitle: current.sourceNodeId === next.sourceNodeId ? current.sourceTitle : '多来源生成结果',
+    status: isRunning ? 'running' : hasError ? 'error' : next.status,
+    expectedCount: current.expectedCount + next.expectedCount,
+    completedCount: current.completedCount + next.completedCount,
+    failedCount: current.failedCount + next.failedCount,
+    isRunning,
+    hasError,
+    aspectRatio: current.aspectRatio === next.aspectRatio ? current.aspectRatio : undefined,
+  };
 }
 
 function hasInputPorts(node: CanvasNodeData) {
@@ -554,6 +609,36 @@ function sameInputSummary(a?: { images: number; texts: number }, b?: { images: n
   return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
 }
 
+function uniqueAssetIds(assetIds: Array<string | undefined>) {
+  return Array.from(new Set(assetIds.filter(Boolean) as string[]));
+}
+
+function orderedAssetIds(assetIds: Array<string | undefined>, preferredOrder?: string[]) {
+  const uniqueIds = uniqueAssetIds(assetIds);
+  if (!preferredOrder?.length) {
+    return uniqueIds;
+  }
+
+  const available = new Set(uniqueIds);
+  return uniqueAssetIds([
+    ...preferredOrder.filter((assetId) => available.has(assetId)),
+    ...uniqueIds,
+  ]);
+}
+
+function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: CanvasImagePreviewSourceState) {
+  return a === b || Boolean(a && b &&
+    a.sourceNodeId === b.sourceNodeId &&
+    a.sourceTitle === b.sourceTitle &&
+    a.status === b.status &&
+    a.expectedCount === b.expectedCount &&
+    a.completedCount === b.completedCount &&
+    a.failedCount === b.failedCount &&
+    a.isRunning === b.isRunning &&
+    a.hasError === b.hasError &&
+    a.aspectRatio === b.aspectRatio);
+}
+
 function useCanvasKeyboardShortcuts({
   canvasRef,
   deleteSelectedCanvasItems,
@@ -655,10 +740,55 @@ function previewAssetIdsForNode(node?: CanvasNodeData) {
   if (!node) {
     return [];
   }
-  return Array.from(new Set([
+  return uniqueAssetIds([
     node.assetId,
     ...(node.outputAssetIds ?? []),
-  ].filter(Boolean) as string[]));
+  ]);
+}
+
+function isImagePreviewHidden(node?: CanvasNodeData) {
+  return node?.imagePreviewMode === 'hidden';
+}
+
+function isImagePreviewCollapsed(node?: CanvasNodeData) {
+  return node?.imagePreviewMode === 'collapsed';
+}
+
+function expandedImagePreviewMode(node: CanvasNodeData): Exclude<NonNullable<CanvasNodeData['imagePreviewMode']>, 'collapsed'> {
+  if (node.imagePreviewMode === 'collapsed') {
+    return node.expandedImagePreviewMode ?? 'thumbnail';
+  }
+  return node.imagePreviewMode === 'hidden' ? 'hidden' : 'thumbnail';
+}
+
+function collapseImagePreviewPatch(node: CanvasNodeData): Partial<CanvasNodeData> {
+  return {
+    imagePreviewMode: 'collapsed',
+    expandedImagePreviewMode: expandedImagePreviewMode(node),
+    expandedImagePreviewSize: isImagePreviewCollapsed(node)
+      ? node.expandedImagePreviewSize ?? IMAGE_PREVIEW_COLLAPSED_SIZE
+      : node.size,
+    size: IMAGE_PREVIEW_COLLAPSED_SIZE,
+  };
+}
+
+function restoreImagePreviewPatch(
+  node: CanvasNodeData,
+  mode: Exclude<NonNullable<CanvasNodeData['imagePreviewMode']>, 'collapsed'>,
+): Partial<CanvasNodeData> {
+  const patch: Partial<CanvasNodeData> = {
+    imagePreviewMode: mode,
+    expandedImagePreviewMode: undefined,
+    expandedImagePreviewSize: undefined,
+  };
+  if (isImagePreviewCollapsed(node) && node.expandedImagePreviewSize) {
+    patch.size = node.expandedImagePreviewSize;
+  }
+  return patch;
+}
+
+function canToggleImagePreviewMode(node: CanvasNodeData) {
+  return previewAssetIdsForNode(node).length > 0;
 }
 
 function aspectRatioCssValue(ratio?: string) {
@@ -806,6 +936,41 @@ function nodeRect(node: Pick<CanvasNodeData, 'position' | 'size'>): CanvasRect {
     centerY: top + height / 2,
     width,
     height,
+  };
+}
+
+function canvasRectsOverlap(a: CanvasRect, b: CanvasRect, padding = 0) {
+  return a.left < b.right + padding &&
+    a.right > b.left - padding &&
+    a.top < b.bottom + padding &&
+    a.bottom > b.top - padding;
+}
+
+function autoImagePreviewPosition(sourceNode: CanvasNodeData, nodes: CanvasNodeData[]): CanvasPoint {
+  const baseX = sourceNode.position.x + sourceNode.size.width + AUTO_IMAGE_PREVIEW_OFFSET_X;
+  const baseY = sourceNode.position.y;
+  const columnStep = AUTO_IMAGE_PREVIEW_NODE_SIZE.width + AUTO_IMAGE_PREVIEW_OFFSET_X;
+  const rowStep = AUTO_IMAGE_PREVIEW_NODE_SIZE.height + AUTO_IMAGE_PREVIEW_OFFSET_Y;
+  const occupiedRects = nodes
+    .filter((node) => node.id !== sourceNode.id)
+    .map(nodeRect);
+
+  for (let column = 0; column < 4; column += 1) {
+    for (let row = 0; row < 18; row += 1) {
+      const position = {
+        x: baseX + column * columnStep,
+        y: baseY + row * rowStep,
+      };
+      const candidate = nodeRect({ position, size: AUTO_IMAGE_PREVIEW_NODE_SIZE });
+      if (!occupiedRects.some((rect) => canvasRectsOverlap(candidate, rect, 28))) {
+        return position;
+      }
+    }
+  }
+
+  return {
+    x: baseX,
+    y: baseY + occupiedRects.length * AUTO_IMAGE_PREVIEW_OFFSET_Y,
   };
 }
 
@@ -1122,18 +1287,23 @@ function CanvasAssetPreview({
   alt,
   onOpen,
   onAssetReady,
+  renderMode = 'preview',
 }: {
   assetId?: string;
   alt: string;
   onOpen?: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
+  renderMode?: 'preview' | 'full';
 }) {
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
   const lastOpenPointerDownRef = useRef(0);
 
   useEffect(() => {
     let mounted = true;
-    getImageAsset(assetId)
+    const request = renderMode === 'full'
+      ? getImageAsset(assetId)
+      : getImageAssetThumbnail(assetId);
+    request
       .then((record) => {
         if (mounted) {
           setAsset(record);
@@ -1147,7 +1317,7 @@ function CanvasAssetPreview({
     return () => {
       mounted = false;
     };
-  }, [assetId]);
+  }, [assetId, renderMode]);
 
   useEffect(() => {
     if (asset?.width && asset.height) {
@@ -1219,44 +1389,277 @@ function CanvasAssetPreview({
   );
 }
 
+function HiddenImagePreviewPlaceholder({
+  node,
+  assetIds,
+  onOpen,
+}: {
+  node: CanvasNodeData;
+  assetIds: string[];
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  const primaryAssetId = assetIds[0];
+  const countLabel = assetIds.length > 1 ? `${assetIds.length} 张图片` : '1 张图片';
+  return (
+    <div
+      className={`hidden-image-preview ${primaryAssetId ? 'is-zoomable' : ''}`.trim()}
+      title={primaryAssetId ? '双击查看原图' : '缩略图已隐藏'}
+      onDoubleClick={(event) => {
+        if (!primaryAssetId) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen(primaryAssetId, node.title);
+      }}
+    >
+      <span className="hidden-image-preview__icon">
+        <EyeOff size={18} />
+      </span>
+      <strong>缩略图已隐藏</strong>
+      <span>{countLabel}</span>
+      <small>{primaryAssetId ? '双击查看原图' : '保留节点和连线'}</small>
+    </div>
+  );
+}
+
+function CollapsedImagePreviewCard({
+  node,
+  assetIds,
+  sourceState,
+  onOpen,
+}: {
+  node: CanvasNodeData;
+  assetIds: string[];
+  sourceState?: CanvasImagePreviewSourceState;
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  const primaryAssetId = assetIds[0];
+  const countLabel = assetIds.length
+    ? `${assetIds.length} 张图片`
+    : sourceState?.isRunning
+      ? `生成中 ${sourceState.completedCount}/${Math.max(1, sourceState.expectedCount)}`
+      : '无图片';
+  const stateLabel = sourceState?.hasError
+    ? `${sourceState.failedCount || 1} 张失败`
+    : primaryAssetId
+      ? '双击查看原图'
+      : '保留节点和连线';
+
+  return (
+    <div
+      className={`collapsed-image-preview ${primaryAssetId ? 'is-zoomable' : ''}`.trim()}
+      title={primaryAssetId ? '双击查看原图' : '图片预览已折叠'}
+      onDoubleClick={(event) => {
+        if (!primaryAssetId) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen(primaryAssetId, node.title);
+      }}
+    >
+      <span className="collapsed-image-preview__icon">
+        <Layers3 size={18} />
+      </span>
+      <span className="collapsed-image-preview__copy">
+        <strong>{node.title || '图片预览'}</strong>
+        <span>{countLabel}</span>
+        <small>{stateLabel}</small>
+      </span>
+    </div>
+  );
+}
+
 function ResultImagePreview({
   node,
+  inputPreviewAssetIds,
+  inputPreviewSourceState,
   onOpen,
   onDownload,
   onAssetReady,
+  style,
 }: {
   node: CanvasNodeData;
+  inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpen: (assetId: string, title: string) => void;
   onDownload: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
+  style?: CSSProperties;
 }) {
+  const assetIds = uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...previewAssetIdsForNode(node)]);
+  const primaryAssetId = assetIds[0];
+  if (isImagePreviewCollapsed(node)) {
+    return (
+      <div className="node-preview-stage image-preview-node-stage is-collapsed-preview" style={style}>
+        <CollapsedImagePreviewCard
+          node={node}
+          assetIds={assetIds}
+          sourceState={inputPreviewSourceState}
+          onOpen={onOpen}
+        />
+      </div>
+    );
+  }
+  if (isImagePreviewHidden(node) && assetIds.length) {
+    return (
+      <div className="node-preview-stage image-preview-node-stage is-hidden-preview" style={style}>
+        <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpen} />
+      </div>
+    );
+  }
+
+  const nodeRunState = isNodeRunning(node.status) || isNodeError(node.status)
+    ? {
+      sourceNodeId: node.id,
+      sourceTitle: node.title,
+      status: node.status,
+      expectedCount: Math.max(1, inputPreviewSourceState?.expectedCount ?? 0, assetIds.length),
+      completedCount: assetIds.length,
+      failedCount: isNodeError(node.status)
+        ? Math.max(1, (inputPreviewSourceState?.expectedCount ?? 1) - assetIds.length)
+        : 0,
+      isRunning: isNodeRunning(node.status),
+      hasError: isNodeError(node.status),
+      aspectRatio: node.displayAspectRatio,
+    } satisfies CanvasImagePreviewSourceState
+    : undefined;
+  const sourceState = inputPreviewSourceState
+    ? {
+      ...inputPreviewSourceState,
+      status: nodeRunState?.isRunning ? 'running' : nodeRunState?.hasError ? 'error' : inputPreviewSourceState.status,
+      isRunning: inputPreviewSourceState.isRunning || Boolean(nodeRunState?.isRunning),
+      hasError: inputPreviewSourceState.hasError || Boolean(nodeRunState?.hasError),
+      failedCount: nodeRunState?.hasError
+        ? Math.max(inputPreviewSourceState.failedCount, nodeRunState.failedCount)
+        : inputPreviewSourceState.failedCount,
+    } satisfies CanvasImagePreviewSourceState
+    : nodeRunState;
+  const expectedCount = Math.max(sourceState?.expectedCount ?? 0, assetIds.length);
+  const failedCount = sourceState?.failedCount ?? 0;
+  const pendingCount = sourceState?.isRunning
+    ? Math.max(0, expectedCount - assetIds.length - failedCount)
+    : 0;
+  const visibleSlotCount = Math.max(1, assetIds.length + pendingCount + failedCount);
+  const columnCount = Math.min(3, Math.max(1, visibleSlotCount));
+  const rowCount = Math.max(1, Math.ceil(visibleSlotCount / columnCount));
+  const previewAspectRatio = aspectRatioCssValue(sourceState?.aspectRatio ?? node.displayAspectRatio);
+  const galleryStyle = {
+    '--image-preview-columns': String(columnCount),
+    '--image-preview-rows': String(rowCount),
+    ...(previewAspectRatio ? { '--image-preview-tile-aspect-ratio': previewAspectRatio } : {}),
+  } as CSSProperties;
+  const isGenerating = Boolean(sourceState?.isRunning);
+  const progressLabel = sourceState
+    ? `${isGenerating ? '生成中' : sourceState.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
+    : assetIds.length ? `${assetIds.length} 张` : '未连接';
+  const footerLabel = assetIds.length
+    ? [`${assetIds.length} 张图片`, isGenerating ? progressLabel : '双击查看真实分辨率'].join(' · ')
+    : sourceState
+      ? `${progressLabel}${failedCount ? ` · ${failedCount} 张失败` : ''}`
+      : '等待连接生成节点输出。';
+  const pendingSlots = Array.from({ length: pendingCount }, (_, index) => assetIds.length + index + 1);
+  const failedSlots = Array.from({ length: failedCount }, (_, index) => assetIds.length + pendingCount + index + 1);
+  const stageClassName = [
+    'node-preview-stage',
+    'image-preview-node-stage',
+    assetIds.length ? 'has-assets' : 'is-empty',
+    visibleSlotCount > 1 ? 'is-gallery' : 'is-single',
+    isGenerating ? 'is-generating' : '',
+    failedCount ? 'has-failures' : '',
+  ].filter(Boolean).join(' ');
+
+  function renderAssetTile(assetId: string, index: number) {
+    return (
+      <button
+        className="image-preview-node-tile"
+        type="button"
+        key={assetId}
+        title={`双击查看第 ${index + 1} 张真实分辨率图片`}
+        onPointerDown={stopNodeInput}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onOpen(assetId, `${node.title} ${index + 1}`);
+        }}
+      >
+        <CanvasAssetPreview assetId={assetId} alt={`${node.title} ${index + 1}`} onOpen={onOpen} />
+        <span className="image-preview-node-tile__index">{index + 1}</span>
+      </button>
+    );
+  }
+
+  function renderPendingTile(slot: number) {
+    return (
+      <div className="image-preview-node-tile image-preview-node-tile--pending" key={`pending-${slot}`} aria-label={`第 ${slot} 张生成中`}>
+        <i className="image-preview-node-skeleton__shine" aria-hidden="true" />
+        <div className="image-preview-node-skeleton__content">
+          <Loader2 size={16} />
+          <strong>生成中</strong>
+          <span>{slot}/{Math.max(1, expectedCount)}</span>
+        </div>
+      </div>
+    );
+  }
+
+  function renderFailedTile(slot: number) {
+    return (
+      <div className="image-preview-node-tile image-preview-node-tile--failed" key={`failed-${slot}`} aria-label={`第 ${slot} 张生成失败`}>
+        <X size={18} />
+        <strong>生成失败</strong>
+        <span>{slot}/{Math.max(1, expectedCount)}</span>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`result-image-preview ${node.assetId ? 'is-zoomable' : ''}`}
-      title={node.assetId ? '双击放大预览' : undefined}
-      onDoubleClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (node.assetId) {
-          onOpen(node.assetId, node.title);
-        }
-      }}
-    >
-      <CanvasAssetPreview assetId={node.assetId} alt={node.title} onOpen={onOpen} onAssetReady={onAssetReady} />
-      {node.assetId ? (
-        <button
-          className="image-node-download"
-          type="button"
-          title="下载图片"
-          onPointerDown={stopNodeInput}
-          onClick={(event) => {
-            event.stopPropagation();
-            onDownload(node.assetId!, node.title);
-          }}
-        >
-          <Download size={15} />
-        </button>
-      ) : null}
+    <div className={stageClassName} style={style} onDoubleClick={assetIds.length ? undefined : (event) => event.stopPropagation()}>
+      <div className="image-preview-node-stage__header">
+        <span>
+          <ImageIcon size={14} />
+          预览输出
+        </span>
+        <strong>{progressLabel}</strong>
+      </div>
+      <div className="image-preview-node-stage__body">
+        {visibleSlotCount > 1 || pendingCount || failedCount ? (
+          <div className="image-preview-node-gallery" aria-label="上游生成图片预览" style={galleryStyle}>
+            {assetIds.map(renderAssetTile)}
+            {pendingSlots.map(renderPendingTile)}
+            {failedSlots.map(renderFailedTile)}
+          </div>
+        ) : primaryAssetId ? (
+          <CanvasAssetPreview
+            assetId={primaryAssetId}
+            alt={node.title}
+            onOpen={onOpen}
+            onAssetReady={onAssetReady}
+          />
+        ) : (
+          <div className="image-preview-node-empty">
+            {isGenerating ? <Loader2 size={28} /> : <ImageIcon size={28} />}
+            <span>{isGenerating ? '图片生成中' : '等待生成节点图片输出'}</span>
+          </div>
+        )}
+      </div>
+      <div className="image-preview-node-stage__footer">
+        <span title={footerLabel}>{footerLabel}</span>
+        {primaryAssetId ? (
+          <button
+            className="image-node-download"
+            type="button"
+            title="下载第一张图片"
+            onPointerDown={stopNodeInput}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDownload(primaryAssetId, node.title);
+            }}
+          >
+            <Download size={14} />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -1320,6 +1723,8 @@ function NodePreviewStage({
   meta,
   isResult,
   isGenerator,
+  inputPreviewAssetIds,
+  inputPreviewSourceState,
   onOpenImagePreview,
   onDownloadImage,
   onImageAspectRatio,
@@ -1328,6 +1733,8 @@ function NodePreviewStage({
   meta: { label: string; icon: ReactNode };
   isResult: boolean;
   isGenerator: boolean;
+  inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onImageAspectRatio?: (ratio: number) => void;
@@ -1379,18 +1786,36 @@ function NodePreviewStage({
 
   if (isResult) {
     return (
-      <div className="node-preview-stage node-preview-stage--image" style={previewStyle}>
-        <ResultImagePreview
-          node={node}
-          onOpen={onOpenImagePreview}
-          onDownload={onDownloadImage}
-          onAssetReady={handleAssetReady}
-        />
-      </div>
+      <ResultImagePreview
+        node={node}
+        inputPreviewAssetIds={inputPreviewAssetIds}
+        inputPreviewSourceState={inputPreviewSourceState}
+        onOpen={onOpenImagePreview}
+        onDownload={onDownloadImage}
+        onAssetReady={handleAssetReady}
+        style={previewStyle}
+      />
     );
   }
 
   if (isGenerator && previewAssetId) {
+    if (isImagePreviewCollapsed(node)) {
+      return (
+        <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated is-collapsed-preview ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+          <CollapsedImagePreviewCard node={node} assetIds={previewAssetIdsForNode(node)} onOpen={onOpenImagePreview} />
+          {showGenerationProgress ? <GenerationProgressOverlay /> : null}
+        </div>
+      );
+    }
+    if (isImagePreviewHidden(node)) {
+      return (
+        <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+          <HiddenImagePreviewPlaceholder node={node} assetIds={previewAssetIdsForNode(node)} onOpen={onOpenImagePreview} />
+          {showGenerationProgress ? <GenerationProgressOverlay /> : null}
+        </div>
+      );
+    }
+
     return (
       <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
         <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
@@ -1490,7 +1915,7 @@ function ImagePreviewModal({
           </button>
         </div>
         <div className="image-preview-modal__image">
-          <CanvasAssetPreview assetId={image.assetId} alt={image.title} />
+          <CanvasAssetPreview assetId={image.assetId} alt={image.title} renderMode="full" />
         </div>
       </div>
     </div>
@@ -1500,18 +1925,34 @@ function ImagePreviewModal({
 function GeneratedStrip({
   assetIds,
   onOpen,
+  onReorder,
 }: {
   assetIds?: string[];
   onOpen: (assetId: string, title: string) => void;
+  onReorder?: (assetIds: string[]) => void;
 }) {
-  if (!assetIds?.length) {
+  const orderedIds = uniqueAssetIds(assetIds ?? []);
+  const { canReorder, displayAssetIds, dragState, itemProps, rootRef } = useAssetReorder(orderedIds, onReorder);
+
+  if (!orderedIds.length) {
     return null;
   }
 
   return (
-    <div className="generated-strip">
-      {assetIds.map((assetId) => (
-        <CanvasAssetPreview key={assetId} assetId={assetId} alt="生成图片" onOpen={onOpen} />
+    <div
+      ref={rootRef}
+      className={`generated-strip ${canReorder ? 'is-reorderable' : ''} ${dragState ? 'is-reordering' : ''}`.trim()}
+      aria-label="生成图片，可拖拽调整顺序"
+    >
+      {displayAssetIds.map((assetId, index) => (
+        <span
+          className="generated-strip-item"
+          key={assetId}
+          title={canReorder ? '拖拽调整顺序，双击查看图片' : '双击查看图片'}
+          {...itemProps(assetId)}
+        >
+          <CanvasAssetPreview assetId={assetId} alt={`生成图片 ${index + 1}`} onOpen={onOpen} />
+        </span>
       ))}
     </div>
   );
@@ -1520,13 +1961,16 @@ function GeneratedStrip({
 function GeneratorReferencePreview({
   assetIds,
   onOpen,
+  onReorder,
 }: {
   assetIds?: string[];
   onOpen: (assetId: string, title: string) => void;
+  onReorder?: (assetIds: string[]) => void;
 }) {
-  const uniqueAssetIds = Array.from(new Set(assetIds ?? []));
-  const visibleAssetIds = uniqueAssetIds.slice(0, 4);
-  const hiddenCount = Math.max(0, uniqueAssetIds.length - visibleAssetIds.length);
+  const referenceIds = uniqueAssetIds(assetIds ?? []);
+  const { canReorder, displayAssetIds, dragState, itemProps, rootRef } = useAssetReorder(referenceIds, onReorder);
+  const visibleAssetIds = displayAssetIds.slice(0, 4);
+  const hiddenCount = Math.max(0, referenceIds.length - visibleAssetIds.length);
 
   if (!visibleAssetIds.length) {
     return (
@@ -1537,15 +1981,65 @@ function GeneratorReferencePreview({
   }
 
   return (
-    <div className="generator-thumb generator-thumb--references" title={`${uniqueAssetIds.length} 张已连接参考图`}>
+    <div
+      ref={rootRef}
+      className={`generator-thumb generator-thumb--references ${canReorder ? 'is-reorderable' : ''} ${dragState ? 'is-reordering' : ''}`.trim()}
+      title={`${referenceIds.length} 张已连接参考图${canReorder ? '，拖拽缩略图可调整顺序' : ''}`}
+    >
       <div className={`generator-reference-grid generator-reference-grid--${visibleAssetIds.length}`}>
-        {visibleAssetIds.map((assetId) => (
-          <span className="generator-reference-thumb" key={assetId}>
+        {visibleAssetIds.map((assetId, index) => (
+          <span
+            className="generator-reference-thumb"
+            key={assetId}
+            title={canReorder ? `拖拽调整第 ${index + 1} 张参考图顺序` : '连接参考图'}
+            {...itemProps(assetId)}
+          >
             <CanvasAssetPreview assetId={assetId} alt="连接参考图" onOpen={onOpen} />
           </span>
         ))}
       </div>
       {hiddenCount ? <span className="generator-reference-more">+{hiddenCount}</span> : null}
+    </div>
+  );
+}
+
+function GeneratorReferenceRail({
+  assetIds,
+  onOpen,
+  onReorder,
+}: {
+  assetIds?: string[];
+  onOpen: (assetId: string, title: string) => void;
+  onReorder?: (assetIds: string[]) => void;
+}) {
+  const referenceIds = uniqueAssetIds(assetIds ?? []);
+  const { canReorder, displayAssetIds, dragState, itemProps, rootRef } = useAssetReorder(referenceIds, onReorder);
+
+  if (!referenceIds.length) {
+    return null;
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={`generator-reference-rail ${canReorder ? 'is-reorderable' : ''} ${dragState ? 'is-reordering' : ''}`.trim()}
+      role="list"
+      aria-label="参考图顺序，可直接拖拽调整"
+      onPointerDown={stopNodeInput}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      {displayAssetIds.map((assetId, index) => (
+        <span
+          className="generator-reference-rail-item"
+          key={assetId}
+          role="listitem"
+          title={canReorder ? `拖拽移动第 ${index + 1} 张参考图` : `第 ${index + 1} 张参考图`}
+          {...itemProps(assetId)}
+        >
+          <CanvasAssetPreview assetId={assetId} alt={`参考图 ${index + 1}`} onOpen={onOpen} />
+          <span className="generator-reference-rail-index">{index + 1}</span>
+        </span>
+      ))}
     </div>
   );
 }
@@ -2293,6 +2787,8 @@ interface CanvasNodeProps {
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
   referenceAssetIds?: string[];
+  inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
 }
 
 function CanvasNode({
@@ -2312,6 +2808,8 @@ function CanvasNode({
   isConnectTarget,
   inputSummary,
   referenceAssetIds,
+  inputPreviewAssetIds,
+  inputPreviewSourceState,
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -2406,6 +2904,8 @@ function CanvasNode({
     selected ? 'selected' : '',
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
+    isImagePreviewHidden(node) ? 'is-image-preview-hidden' : '',
+    isImagePreviewCollapsed(node) ? 'is-image-preview-collapsed' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
     node.status === 'success' ? 'is-success' : '',
     isNodeError(node.status) ? 'is-error' : '',
@@ -2416,6 +2916,25 @@ function CanvasNode({
       return;
     }
     onPatch(node.id, { generationConfig: { ...config, ...patch } });
+  }
+
+  const orderedReferenceAssetIds = config
+    ? orderedAssetIds(referenceAssetIds ?? [], config.referenceAssetOrder)
+    : referenceAssetIds;
+
+  function reorderReferenceAssets(nextAssetIds: string[]) {
+    if (!config) {
+      return;
+    }
+    patchConfig({ referenceAssetOrder: nextAssetIds });
+  }
+
+  function reorderOutputAssets(nextAssetIds: string[]) {
+    const patch: Partial<CanvasNodeData> = { outputAssetIds: nextAssetIds };
+    if (!node.assetId || (node.outputAssetIds ?? []).includes(node.assetId)) {
+      patch.assetId = nextAssetIds[0];
+    }
+    onPatch(node.id, patch);
   }
 
   function selectTextModel(model: string) {
@@ -2580,7 +3099,9 @@ function CanvasNode({
       <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
         <Trash2 size={15} />
       </button>
-      {node.type === 'text' || node.type === 'image' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
+      {(node.type === 'text' || node.type === 'image') && !isImagePreviewCollapsed(node) ? (
+        <NodeResizeHandles node={node} onResizeStart={onResizeStart} />
+      ) : null}
 
       <div className="free-node-title">
         <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
@@ -2619,10 +3140,19 @@ function CanvasNode({
           meta={meta}
           isResult={isResult}
           isGenerator={isGenerator}
+          inputPreviewAssetIds={inputPreviewAssetIds}
+          inputPreviewSourceState={inputPreviewSourceState}
           onOpenImagePreview={onOpenImagePreview}
           onDownloadImage={onDownloadImage}
           onImageAspectRatio={isImagePreview && !node.displayAspectRatio ? syncImagePreviewAspectRatio : undefined}
         />
+        {selected && isGenerator && orderedReferenceAssetIds?.length ? (
+          <GeneratorReferenceRail
+            assetIds={orderedReferenceAssetIds}
+            onOpen={onOpenImagePreview}
+            onReorder={reorderReferenceAssets}
+          />
+        ) : null}
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} />
       </div>
 
@@ -2646,7 +3176,11 @@ function CanvasNode({
               <>
                 <NodeModeChips mode={config.mode} nodeType={node.type} />
                 <div className="node-source-row">
-                  <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
+                  <GeneratorReferencePreview
+                    assetIds={orderedReferenceAssetIds}
+                    onOpen={onOpenImagePreview}
+                    onReorder={reorderReferenceAssets}
+                  />
                   <div className="generator-input-summary">
                     <Link2 size={14} />
                     <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
@@ -2771,7 +3305,13 @@ function CanvasNode({
                 {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
                   <div className="generator-text-output">{node.textOutput}</div>
                 ) : null}
-                <GeneratedStrip assetIds={node.outputAssetIds} onOpen={onOpenImagePreview} />
+                {isImagePreviewHidden(node) || isImagePreviewCollapsed(node) ? null : (
+                  <GeneratedStrip
+                    assetIds={node.outputAssetIds}
+                    onOpen={onOpenImagePreview}
+                    onReorder={reorderOutputAssets}
+                  />
+                )}
               </>
             ) : null}
 
@@ -2885,7 +3425,9 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onResizeStart === next.onResizeStart &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
-    sameStringList(previous.referenceAssetIds, next.referenceAssetIds);
+    sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&
+    sameStringList(previous.inputPreviewAssetIds, next.inputPreviewAssetIds) &&
+    sameImagePreviewSourceState(previous.inputPreviewSourceState, next.inputPreviewSourceState);
 }
 
 const MemoCanvasNode = memo(CanvasNode, areCanvasNodePropsEqual);
@@ -2939,6 +3481,7 @@ export function WorkflowCanvas() {
   const logs = useWorkflowStore((state) => state.logs);
   const addCanvasNode = useWorkflowStore((state) => state.addCanvasNode);
   const updateCanvasNode = useWorkflowStore((state) => state.updateCanvasNode);
+  const updateCanvasNodesBatch = useWorkflowStore((state) => state.updateCanvasNodesBatch);
   const moveCanvasNodesBatch = useWorkflowStore((state) => state.moveCanvasNodesBatch);
   const deleteCanvasNode = useWorkflowStore((state) => state.deleteCanvasNode);
   const selectCanvasNode = useWorkflowStore((state) => state.selectCanvasNode);
@@ -2980,6 +3523,42 @@ export function WorkflowCanvas() {
     return references;
   }, [canvasEdges, nodeById]);
 
+  const inputPreviewAssetIdsByNodeId = useMemo(() => {
+    const previews = new Map<string, string[]>();
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.imageIn && edge.type !== 'result') {
+        return;
+      }
+      const target = nodeById.get(edge.toNodeId);
+      const source = nodeById.get(edge.fromNodeId);
+      if (target?.type !== 'image' || !source || previewAssetIdsForNode(target).length || isNodeError(target.status)) {
+        return;
+      }
+      const current = previews.get(target.id) ?? [];
+      previews.set(target.id, uniqueAssetIds([...current, ...previewAssetIdsForNode(source)]));
+    });
+    return previews;
+  }, [canvasEdges, nodeById]);
+
+  const inputPreviewSourceStateByNodeId = useMemo(() => {
+    const states = new Map<string, CanvasImagePreviewSourceState>();
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.imageIn && edge.type !== 'result') {
+        return;
+      }
+      const target = nodeById.get(edge.toNodeId);
+      const source = nodeById.get(edge.fromNodeId);
+      if (target?.type !== 'image' || !source || previewAssetIdsForNode(target).length || isNodeError(target.status)) {
+        return;
+      }
+      states.set(
+        target.id,
+        mergeImagePreviewSourceStates(states.get(target.id), imagePreviewSourceStateForNode(source)),
+      );
+    });
+    return states;
+  }, [canvasEdges, nodeById]);
+
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
     canvasEdges.forEach((edge) => {
@@ -2998,6 +3577,21 @@ export function WorkflowCanvas() {
   const selectedNodes = useMemo(
     () => nodes.filter((node) => selectedCanvasNodeIds.includes(node.id)),
     [nodes, selectedCanvasNodeIds],
+  );
+  const selectedImagePreviewNodes = useMemo(
+    () => selectedNodes.filter((node) => (
+      canToggleImagePreviewMode(node) ||
+      Boolean(inputPreviewAssetIdsByNodeId.get(node.id)?.length)
+    )),
+    [inputPreviewAssetIdsByNodeId, selectedNodes],
+  );
+  const selectedHiddenImagePreviewCount = useMemo(
+    () => selectedImagePreviewNodes.filter(isImagePreviewHidden).length,
+    [selectedImagePreviewNodes],
+  );
+  const selectedCollapsedImagePreviewCount = useMemo(
+    () => selectedImagePreviewNodes.filter(isImagePreviewCollapsed).length,
+    [selectedImagePreviewNodes],
   );
   const selectedNode = selectedNodes[0];
   const activeTextProvider = useMemo(
@@ -3425,20 +4019,76 @@ export function WorkflowCanvas() {
     pushToast({ tone: 'success', title: '历史记录已删除' });
   }
 
-  async function addImageFile(file: File, position: CanvasPoint) {
+  async function addImageFile(file: File, position: CanvasPoint, options?: { notify?: boolean }) {
     if (!file.type.startsWith('image/')) {
       pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
-      return;
+      return undefined;
     }
     const asset = await fileToAsset(file);
-    await createImageNodeFromAsset({
+    const node = await createImageNodeFromAsset({
       asset,
       position,
       deps: { addNode: addCanvasNode, saveImageAsset },
       titleFallback: '图片',
       prompt: '',
     });
-    pushToast({ tone: 'success', title: '图片已加入画布' });
+    if (options?.notify !== false) {
+      pushToast({ tone: 'success', title: '图片已加入画布' });
+    }
+    return node;
+  }
+
+  async function addImageFiles(files: File[], basePosition: CanvasPoint) {
+    const imageFiles = files.filter((file) => file.type.startsWith('image/'));
+    if (!imageFiles.length) {
+      pushToast({ tone: 'error', title: '没有可导入的图片', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
+      return;
+    }
+
+    const createdNodeIds: string[] = [];
+    let column = 0;
+    let cursorX = basePosition.x;
+    let cursorY = basePosition.y;
+    let rowHeight = 0;
+    let failedCount = 0;
+    for (const file of imageFiles) {
+      try {
+        const node = await addImageFile(file, { x: cursorX, y: cursorY }, { notify: false });
+        if (node) {
+          createdNodeIds.push(node.id);
+          rowHeight = Math.max(rowHeight, node.size.height);
+          column += 1;
+          if (column >= IMAGE_FILE_IMPORT_GRID_COLUMNS) {
+            column = 0;
+            cursorX = basePosition.x;
+            cursorY += rowHeight + IMAGE_FILE_IMPORT_GRID_GAP;
+            rowHeight = 0;
+          } else {
+            cursorX += node.size.width + IMAGE_FILE_IMPORT_GRID_GAP;
+          }
+        } else {
+          cursorX += IMAGE_FILE_IMPORT_GRID_GAP;
+        }
+      } catch {
+        failedCount += 1;
+        cursorX += IMAGE_FILE_IMPORT_GRID_GAP;
+      }
+    }
+
+    if (createdNodeIds.length) {
+      selectCanvasNodes(createdNodeIds);
+      pushToast({
+        tone: 'success',
+        title: createdNodeIds.length > 1 ? '多张图片已加入画布' : '图片已加入画布',
+        detail: [
+          `${createdNodeIds.length} 张图片已创建为节点。`,
+          failedCount ? `${failedCount} 张导入失败。` : '',
+        ].filter(Boolean).join(' '),
+      });
+      return;
+    }
+
+    pushToast({ tone: 'error', title: '图片导入失败', detail: failedCount ? `${failedCount} 张图片无法读取。` : undefined });
   }
 
   async function addAssistantImageAsset(asset: ImageAssetRecord, position?: CanvasPoint) {
@@ -3491,6 +4141,50 @@ export function WorkflowCanvas() {
       size: { width: 560, height: 315 },
     });
     setMenu(null);
+  }
+
+  function restoreCanvasSelection(nodeIds: string[], edgeId?: string) {
+    if (edgeId) {
+      selectCanvasEdge(edgeId);
+      return;
+    }
+    if (nodeIds.length) {
+      selectCanvasNodes(nodeIds);
+      return;
+    }
+    selectCanvasNode(undefined);
+  }
+
+  function createAutoImagePreviewNode(sourceNode: CanvasNodeData) {
+    const previousNodeIds = selectedCanvasNodeIdsRef.current;
+    const previousEdgeId = selectedCanvasEdgeIdRef.current;
+    const sourceEdges = canvasEdges.filter((edge) => (
+      edge.fromNodeId === sourceNode.id &&
+      edge.toPortId === PORTS.imageIn &&
+      edge.type === 'result'
+    ));
+    const previewIndex = sourceEdges.length + 1;
+    const previewNode = addCanvasNode('image', autoImagePreviewPosition(sourceNode, nodesRef.current), {
+      title: `图片预览 ${previewIndex} · ${sourceNode.title}`,
+      prompt: sourceNode.prompt ? `来源：${sourceNode.title}\n\n${sourceNode.prompt}` : `来源：${sourceNode.title}`,
+      size: AUTO_IMAGE_PREVIEW_NODE_SIZE,
+      displayAspectRatio: sourceNode.generationConfig?.aspectRatio,
+      outputAssetIds: [],
+      status: 'running',
+      error: undefined,
+    });
+
+    addCanvasEdge({
+      fromNodeId: sourceNode.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.generatorImagesOut,
+      toNodeId: previewNode.id,
+      toHandle: 'input',
+      toPortId: PORTS.imageIn,
+      type: 'result',
+    });
+    restoreCanvasSelection(previousNodeIds, previousEdgeId);
+    return previewNode;
   }
 
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
@@ -3676,7 +4370,7 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '没有可运行节点', detail: '请先创建或选中模型调用节点。' });
       return;
     }
-    await runCanvasNode(node.id);
+    await generateForNode(node);
   }
 
   function stopRunningNodes() {
@@ -3718,6 +4412,45 @@ export function WorkflowCanvas() {
 
   function handleNodeSelect(id: string, additive: boolean) {
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
+  }
+
+  function setSelectedImagePreviewMode(mode: NonNullable<CanvasNodeData['imagePreviewMode']>) {
+    if (!selectedImagePreviewNodes.length) {
+      pushToast({ tone: 'info', title: '没有可切换的图片缩略图' });
+      return;
+    }
+
+    updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
+      id: node.id,
+      patch: mode === 'collapsed'
+        ? collapseImagePreviewPatch(node)
+        : restoreImagePreviewPatch(node, mode),
+    })));
+    pushToast({
+      tone: 'success',
+      title: mode === 'hidden' ? '已隐藏缩略图' : mode === 'collapsed' ? '已折叠为卡片' : '已显示缩略图',
+      detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
+    });
+  }
+
+  function restoreSelectedImagePreviews() {
+    if (!selectedImagePreviewNodes.length) {
+      pushToast({ tone: 'info', title: '没有可打开的图片预览' });
+      return;
+    }
+
+    updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
+      id: node.id,
+      patch: restoreImagePreviewPatch(
+        node,
+        isImagePreviewCollapsed(node) ? expandedImagePreviewMode(node) : 'thumbnail',
+      ),
+    })));
+    pushToast({
+      tone: 'success',
+      title: selectedCollapsedImagePreviewCount ? '已打开图片卡片' : '已显示缩略图',
+      detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
+    });
   }
 
   function alignSelectedNodes(mode: AlignMode) {
@@ -4118,9 +4851,9 @@ export function WorkflowCanvas() {
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      await addImageFile(file, menu?.world ?? { x: 140, y: 140 });
+    const files = Array.from(event.target.files ?? []);
+    if (files.length) {
+      await addImageFiles(files, menu?.world ?? { x: 140, y: 140 });
     }
     event.target.value = '';
     setMenu(null);
@@ -4146,7 +4879,38 @@ export function WorkflowCanvas() {
   }
 
   async function generateForNode(node: CanvasNodeData) {
-    await runCanvasNode(node.id);
+    const previewNode = isImageGeneratorNode(node) ? createAutoImagePreviewNode(node) : undefined;
+    const result = await runCanvasNode(node.id);
+    if (!previewNode) {
+      return;
+    }
+
+    if (!result.ok) {
+      updateCanvasNode(previewNode.id, {
+        status: 'error',
+        error: result.error ?? '图片生成失败',
+      });
+      return;
+    }
+
+    const generatedAssetIds = uniqueAssetIds(result.outputs?.imageAssetIds ?? []);
+    if (!generatedAssetIds.length) {
+      updateCanvasNode(previewNode.id, {
+        status: 'error',
+        error: '本次生成没有返回图片。',
+      });
+      return;
+    }
+
+    const generatedPrompt = result.outputs?.generationHistory?.[0]?.prompt ?? node.prompt ?? '';
+    updateCanvasNode(previewNode.id, {
+      assetId: generatedAssetIds[0],
+      outputAssetIds: generatedAssetIds,
+      displayAspectRatio: node.generationConfig?.aspectRatio,
+      prompt: generatedPrompt ? `来源：${node.title}\n\n${generatedPrompt}` : `来源：${node.title}`,
+      status: 'success',
+      error: undefined,
+    });
   }
 
   const deleteSelectedCanvasItems = useStableEvent(async () => {
@@ -4198,7 +4962,7 @@ export function WorkflowCanvas() {
 
   return (
     <section className="canvas-stage">
-      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleFileChange} />
+      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={handleFileChange} />
       <input ref={canvasImportRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importCanvasFile(event)} />
       <div
         className={[
@@ -4257,9 +5021,9 @@ export function WorkflowCanvas() {
               return;
             }
           }
-          const file = Array.from(event.dataTransfer.files).find((item) => item.type.startsWith('image/'));
-          if (file) {
-            await addImageFile(file, toWorld(event.clientX, event.clientY));
+          const files = Array.from(event.dataTransfer.files);
+          if (files.length) {
+            await addImageFiles(files, toWorld(event.clientX, event.clientY));
           }
         }}
       >
@@ -4434,6 +5198,8 @@ export function WorkflowCanvas() {
                 isConnectTarget={false}
                 inputSummary={isModelCallNode(node) ? inputSummaryByNodeId.get(node.id) : undefined}
                 referenceAssetIds={isModelCallNode(node) ? inputReferenceAssetIdsByNodeId.get(node.id) : undefined}
+                inputPreviewAssetIds={node.type === 'image' ? inputPreviewAssetIdsByNodeId.get(node.id) : undefined}
+                inputPreviewSourceState={node.type === 'image' ? inputPreviewSourceStateByNodeId.get(node.id) : undefined}
                 onPointerDown={stableStartNodeDrag}
                 onSelect={stableHandleNodeSelect}
                 onDelete={stableNodeDelete}
@@ -4646,7 +5412,7 @@ export function WorkflowCanvas() {
               ) : null}
               <div className="canvas-inspector-actions">
                 {selectedNode.type !== 'image' ? (
-                  <GlassButton variant="primary" onClick={() => void runCanvasNode(selectedNode.id)}>
+                  <GlassButton variant="primary" onClick={() => void generateForNode(selectedNode)}>
                     <Play size={15} /> 测试单节点运行
                   </GlassButton>
                 ) : null}
@@ -4707,6 +5473,49 @@ export function WorkflowCanvas() {
                 <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
                 <span>{selectedNodes.length === 1 ? typeMeta[selectedNodes[0].type].label : '多选'}</span>
               </div>
+              {selectedImagePreviewNodes.length ? (
+                <div className="selected-node-image-tools" aria-label="图片预览显示">
+                  <button
+                    className="icon-button"
+                    type="button"
+                    title={`隐藏所选 ${selectedImagePreviewNodes.length} 个图片缩略图`}
+                    disabled={selectedHiddenImagePreviewCount === selectedImagePreviewNodes.length}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedImagePreviewMode('hidden');
+                    }}
+                  >
+                    <EyeOff size={15} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    type="button"
+                    title={`折叠所选 ${selectedImagePreviewNodes.length} 个图片为卡片`}
+                    disabled={selectedCollapsedImagePreviewCount === selectedImagePreviewNodes.length}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedImagePreviewMode('collapsed');
+                    }}
+                  >
+                    <Layers3 size={15} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    type="button"
+                    title="打开所选图片预览"
+                    disabled={selectedHiddenImagePreviewCount + selectedCollapsedImagePreviewCount === 0}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      restoreSelectedImagePreviews();
+                    }}
+                  >
+                    <Eye size={15} />
+                  </button>
+                </div>
+              ) : null}
               <button
                 className="icon-button selected-node-delete"
                 type="button"

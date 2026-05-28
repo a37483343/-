@@ -23,30 +23,8 @@ export const PORTS = {
   textIn: 'sourceText',
 } as const;
 
-const IMAGE_PREVIEW_MAX_WIDTH = 560;
-const IMAGE_PREVIEW_MAX_HEIGHT = 520;
-const IMAGE_PREVIEW_MIN_WIDTH = 260;
-const IMAGE_PREVIEW_MIN_HEIGHT = 180;
-
 function createCanvasRuntimeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function sizeForAspectRatio(aspectRatio: NonNullable<CanvasNodeData['generationConfig']>['aspectRatio']) {
-  const [width = 16, height = 9] = aspectRatio.split(':').map((part) => Number(part) || 1);
-  const ratio = width / height;
-
-  if (ratio >= 1) {
-    return {
-      width: IMAGE_PREVIEW_MAX_WIDTH,
-      height: Math.max(IMAGE_PREVIEW_MIN_HEIGHT, Math.round(IMAGE_PREVIEW_MAX_WIDTH / ratio)),
-    };
-  }
-
-  return {
-    width: Math.max(IMAGE_PREVIEW_MIN_WIDTH, Math.round(IMAGE_PREVIEW_MAX_HEIGHT * ratio)),
-    height: IMAGE_PREVIEW_MAX_HEIGHT,
-  };
 }
 
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
@@ -199,9 +177,33 @@ export function canConnectPorts(fromNode: CanvasNodeData, fromPortId: string, to
   return Boolean(fromPort && toPort && fromPort.type === toPort.type);
 }
 
+function uniqueReferenceAssetIds(node: CanvasNodeData) {
+  return Array.from(new Set([
+    node.assetId,
+    ...(node.outputAssetIds ?? []),
+  ].filter(Boolean) as string[]));
+}
+
+function sortReferenceImages(
+  images: ImageAssetRecord[],
+  referenceAssetOrder?: string[],
+) {
+  if (!referenceAssetOrder?.length) {
+    return images;
+  }
+
+  const order = new Map(referenceAssetOrder.map((assetId, index) => [assetId, index]));
+  return [...images].sort((a, b) => {
+    const left = order.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+    const right = order.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+    return left === right ? 0 : left - right;
+  });
+}
+
 async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunContext) {
   const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
   const referenceImages: ImageAssetRecord[] = [];
+  const referenceAssetIds = new Set<string>();
   const incomingEdges = context.edges.filter((edge) => edge.toNodeId === node.id);
 
   for (const edge of incomingEdges) {
@@ -214,9 +216,16 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
       promptParts.push(`${source.title}: ${source.prompt.trim()}`);
     }
 
-    if (edge.toPortId === PORTS.generatorReferencesIn && source.assetId) {
-      const asset = await getImageAsset(source.assetId);
-      if (asset) {
+    if (edge.toPortId === PORTS.generatorReferencesIn) {
+      for (const assetId of uniqueReferenceAssetIds(source)) {
+        if (referenceAssetIds.has(assetId)) {
+          continue;
+        }
+        const asset = await getImageAsset(assetId);
+        if (!asset) {
+          continue;
+        }
+        referenceAssetIds.add(assetId);
         referenceImages.push(asset);
       }
     }
@@ -224,7 +233,7 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
 
   return {
     prompt: promptParts.join('\n\n'),
-    referenceImages,
+    referenceImages: sortReferenceImages(referenceImages, node.generationConfig?.referenceAssetOrder),
   };
 }
 
@@ -326,37 +335,13 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     status: 'success' as const,
   }));
 
-  const resultNodes = assets.map((asset, index) => {
-    const nodeSize = sizeForAspectRatio(config.aspectRatio);
-    const resultNode = context.addNode('image', {
-      x: node.position.x + node.size.width + 96,
-      y: node.position.y + index * (nodeSize.height + 56),
-    }, {
-      title: assets.length > 1 ? `Generated image ${index + 1}` : 'Generated image',
-      prompt: `Source: ${node.title}\n\n${prompt}`,
-      assetId: asset.id,
-      displayAspectRatio: config.aspectRatio,
-      size: nodeSize,
-    });
-    context.addEdge({
-      fromNodeId: node.id,
-      fromHandle: 'right',
-      fromPortId: PORTS.generatorImagesOut,
-      toNodeId: resultNode.id,
-      toHandle: 'left',
-      toPortId: PORTS.imageIn,
-      type: 'result',
-    });
-    return resultNode;
-  });
-
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName: provider.label,
     model,
     status: 'success',
-    message: `Image generation completed: ${assets.length} image(s), created ${resultNodes.length} result node(s).`,
+    message: `Image generation completed: ${assets.length} image(s).`,
     startedAt,
     endedAt,
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -368,7 +353,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       imageAssetIds: assets.map((asset) => asset.id),
       generationHistory: historyItems,
     },
-    createdNodeIds: resultNodes.map((item) => item.id),
+    createdNodeIds: [],
   };
 }
 

@@ -107,6 +107,7 @@ export interface CanvasGenerationConfig {
   imageSize: ImageGenerationSize;
   count: number;
   strength: number;
+  referenceAssetOrder?: string[];
 }
 
 export interface CanvasGenerationHistoryItem {
@@ -122,6 +123,20 @@ export interface CanvasGenerationHistoryItem {
   error?: string;
 }
 
+export interface CanvasImagePreviewSourceState {
+  sourceNodeId: string;
+  sourceTitle: string;
+  status: CanvasNodeStatus;
+  expectedCount: number;
+  completedCount: number;
+  failedCount: number;
+  isRunning: boolean;
+  hasError: boolean;
+  aspectRatio?: CanvasGenerationConfig['aspectRatio'];
+}
+
+export type CanvasImagePreviewMode = 'thumbnail' | 'hidden' | 'collapsed';
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -132,6 +147,9 @@ export interface CanvasNodeData {
   prompt?: string;
   textOutput?: string;
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
+  imagePreviewMode?: CanvasImagePreviewMode;
+  expandedImagePreviewMode?: Exclude<CanvasImagePreviewMode, 'collapsed'>;
+  expandedImagePreviewSize?: CanvasSize;
   generationConfig?: CanvasGenerationConfig;
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
