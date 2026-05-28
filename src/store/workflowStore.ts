@@ -553,6 +553,10 @@ function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNod
   return status ?? 'idle';
 }
 
+function normalizeCanvasImagePreviewMode(mode?: CanvasNodeData['imagePreviewMode']) {
+  return mode === 'thumbnail' || mode === 'hidden' ? mode : undefined;
+}
+
 function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
   if (!Array.isArray(history)) {
     return undefined;
@@ -837,6 +841,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       title: node.title || defaults.title,
       position: normalizeCanvasPoint(node.position, { x: 0, y: 0 }),
       size: normalizeCanvasSize(node.size, defaults.size),
+      imagePreviewMode: normalizeCanvasImagePreviewMode(node.imagePreviewMode),
       generationHistory: normalizeGenerationHistory(node.generationHistory),
       promptOptimizationType: type === 'prompt-optimizer'
         ? normalizePromptOptimizationType(node.promptOptimizationType ?? DEFAULT_PROMPT_OPTIMIZATION_TYPE)

@@ -71,6 +71,7 @@ import {
   TEXT_CONNECTION_TEST_TIMEOUT_MS,
   TEXT_GENERATION_TIMEOUT_MS,
 } from '../../services/llm/timeouts';
+import { useAssetReorder } from '../../hooks/useAssetReorder';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiStore';
 import { createWorkflowId, useWorkflowStore } from '../../store/workflowStore';
@@ -1861,6 +1862,82 @@ function ReferenceInputRail({
                 </button>
               </span>
             ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function DraggableReferenceInputRail({
+  node,
+  slots,
+  onConnectStart,
+  onReorderSlots,
+}: {
+  node: CanvasNodeData;
+  slots?: ReferenceInputSlot[];
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  onReorderSlots?: (nodeId: string, edgeIds: string[]) => void;
+}) {
+  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
+  if (!slots?.length) {
+    return null;
+  }
+
+  const occupiedEdgeIds = slots.map((slot) => slot.edgeId).filter(Boolean) as string[];
+  const { canReorder, dragState, itemProps, rootRef } = useAssetReorder(
+    occupiedEdgeIds,
+    occupiedEdgeIds.length > 1 && onReorderSlots ? (nextEdgeIds) => onReorderSlots(node.id, nextEdgeIds) : undefined,
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      className={`reference-input-rail ${canReorder ? 'is-reorderable' : ''} ${dragState ? 'is-reordering' : ''}`.trim()}
+      aria-label="Reference image inputs"
+    >
+      {slots.map((slot) => {
+        const occupied = Boolean(slot.edgeId);
+        const reorderProps = occupied && slot.edgeId && canReorder ? itemProps(slot.edgeId) : {};
+        const title = occupied
+          ? `${slot.label}: connected ${Math.max(1, slot.assetIds.length)} reference image${canReorder ? ', drag to reorder' : ''}`
+          : `${slot.label}: connect or start from this reference slot`;
+        return (
+          <div
+            className="reference-input-slot-wrap"
+            key={slot.edgeId ?? slot.handle}
+            data-reference-slot="true"
+            data-reference-slot-node-id={node.id}
+            data-reference-slot-handle={slot.handle}
+            {...reorderProps}
+          >
+            <button
+              className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'} ${lightweight ? 'is-lightweight' : ''}`}
+              type="button"
+              title={title}
+              data-reference-slot="true"
+              data-reference-slot-node-id={node.id}
+              data-reference-slot-handle={slot.handle}
+              onPointerDown={(event) => {
+                if (occupied) {
+                  if (!canReorder) {
+                    stopNodeInput(event);
+                  }
+                  return;
+                }
+                onConnectStart(event, node, slot.handle);
+              }}
+            >
+              <span className="reference-input-slot__dot" aria-hidden="true">
+                {slot.assetIds[0] ? (
+                  lightweight ? <ImageIcon size={14} /> : <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
+                ) : (
+                  <Plus size={18} />
+                )}
+              </span>
+              <span className="reference-input-slot__label">{slot.label}</span>
+            </button>
           </div>
         );
       })}
@@ -3807,7 +3884,7 @@ interface CanvasNodeProps {
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
-  onMoveReferenceInputSlot?: (nodeId: string, edgeId: string, direction: 'up' | 'down') => void;
+  onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
   inputTextSources?: GeneratorTextInputSource[];
@@ -3860,7 +3937,7 @@ function CanvasNodeCard({
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
-  onMoveReferenceInputSlot,
+  onReorderReferenceInputSlots,
   isConnectTarget,
   inputSummary,
   inputTextSources,
@@ -4593,11 +4670,11 @@ function CanvasNodeCard({
           />
         )}
         {showReferenceInputRail ? (
-          <ReferenceInputRail
+          <DraggableReferenceInputRail
             node={node}
             slots={referenceInputSlots}
             onConnectStart={onConnectStart}
-            onMoveSlot={onMoveReferenceInputSlot}
+            onReorderSlots={onReorderReferenceInputSlots}
           />
         ) : null}
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
@@ -5145,7 +5222,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onConnectStart === next.onConnectStart &&
     previous.onResizeStart === next.onResizeStart &&
     previous.onClearReferenceInputs === next.onClearReferenceInputs &&
-    previous.onMoveReferenceInputSlot === next.onMoveReferenceInputSlot &&
+    previous.onReorderReferenceInputSlots === next.onReorderReferenceInputSlots &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
     sameGeneratorTextInputSources(previous.inputTextSources, next.inputTextSources) &&

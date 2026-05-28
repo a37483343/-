@@ -36,7 +36,7 @@ interface NodeLayerProps {
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
-  onMoveReferenceInputSlot?: (nodeId: string, edgeId: string, direction: 'up' | 'down') => void;
+  onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
 }
 
 interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputTextSourcesByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputPreviewAssetIdsByNodeId' | 'inputPreviewSourceStateByNodeId' | 'inputReferenceSlotsByNodeId'> {
@@ -74,7 +74,7 @@ const NodeFrame = memo(function NodeFrame({
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
-  onMoveReferenceInputSlot,
+  onReorderReferenceInputSlots,
 }: NodeFrameProps) {
   const node = useCanvasDataStore((state) => state.nodesById[nodeId]);
   const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
@@ -127,7 +127,7 @@ const NodeFrame = memo(function NodeFrame({
         onConnectStart={onConnectStart}
         onResizeStart={onResizeStart}
         onClearReferenceInputs={onClearReferenceInputs}
-        onMoveReferenceInputSlot={onMoveReferenceInputSlot}
+        onReorderReferenceInputSlots={onReorderReferenceInputSlots}
       />
     </div>
   );

@@ -399,12 +399,13 @@ function openAssetDb(): Promise<IDBDatabase> {
 function createTransaction<T>(
   mode: IDBTransactionMode,
   run: (store: IDBObjectStore, resolve: (value: T) => void, reject: (reason?: unknown) => void) => void,
+  storeName = STORE_NAME,
 ) {
   return openAssetDb().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, mode);
-        const store = transaction.objectStore(STORE_NAME);
+        const transaction = db.transaction(storeName, mode);
+        const store = transaction.objectStore(storeName);
 
         transaction.oncomplete = () => db.close();
         transaction.onerror = () => {

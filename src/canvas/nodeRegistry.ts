@@ -351,6 +351,29 @@ export function canConnectPorts(fromNode: CanvasNodeData, fromPortId: string, to
   return Boolean(fromPort && toPort && fromPort.type === toPort.type);
 }
 
+function uniqueReferenceAssetIds(node: CanvasNodeData) {
+  return Array.from(new Set([
+    node.assetId,
+    ...(node.outputAssetIds ?? []),
+  ].filter(Boolean) as string[]));
+}
+
+function sortReferenceImages(
+  images: ImageAssetRecord[],
+  referenceAssetOrder?: string[],
+) {
+  if (!referenceAssetOrder?.length) {
+    return images;
+  }
+
+  const order = new Map(referenceAssetOrder.map((assetId, index) => [assetId, index]));
+  return [...images].sort((a, b) => {
+    const left = order.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+    const right = order.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+    return left === right ? 0 : left - right;
+  });
+}
+
 async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunContext) {
   const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
   const referenceImages: ImageAssetRecord[] = [];
@@ -402,7 +425,7 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
 
   return {
     prompt: promptParts.join('\n\n'),
-    referenceImages,
+    referenceImages: sortReferenceImages(referenceImages, node.generationConfig?.referenceAssetOrder),
   };
 }
 

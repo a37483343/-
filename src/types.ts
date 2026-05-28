@@ -115,6 +115,7 @@ export interface CanvasGenerationConfig {
   imageSize: ImageGenerationSize;
   count: number;
   strength: number;
+  referenceAssetOrder?: string[];
 }
 
 export interface CanvasGenerationHistoryItem {
@@ -193,6 +194,8 @@ export interface CanvasImagePreviewSourceState {
   aspectRatio?: CanvasGenerationConfig['aspectRatio'];
 }
 
+export type CanvasImagePreviewMode = 'thumbnail' | 'hidden';
+
 export type PromptOptimizationType =
   | 'user-prompt'
   | 'system-prompt'
@@ -225,6 +228,7 @@ export interface CanvasNodeData {
   promptOptimizationHistory?: PromptOptimizationHistoryItem[];
   metaInstructionState?: CanvasMetaInstructionState;
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
+  imagePreviewMode?: CanvasImagePreviewMode;
   generationConfig?: CanvasGenerationConfig;
   referencedAssetIds?: string[];
   outputAssetIds?: string[];

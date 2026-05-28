@@ -862,6 +862,23 @@ function sameCanvasEdgeList(a: CanvasEdgeData[], b: CanvasEdgeData[]) {
   });
 }
 
+function uniqueAssetIds(assetIds: Array<string | undefined>) {
+  return Array.from(new Set(assetIds.filter(Boolean) as string[]));
+}
+
+function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: CanvasImagePreviewSourceState) {
+  return a === b || Boolean(a && b &&
+    a.sourceNodeId === b.sourceNodeId &&
+    a.sourceTitle === b.sourceTitle &&
+    a.status === b.status &&
+    a.expectedCount === b.expectedCount &&
+    a.completedCount === b.completedCount &&
+    a.failedCount === b.failedCount &&
+    a.isRunning === b.isRunning &&
+    a.hasError === b.hasError &&
+    a.aspectRatio === b.aspectRatio);
+}
+
 function useCanvasKeyboardShortcuts({
   canvasRef,
   copyCanvasSelection,
@@ -1079,6 +1096,14 @@ function previewSelectionForAsset(assetId: string, title: string, nodes: CanvasN
 
 function previewAssetIdsForNode(node?: CanvasNodeData) {
   return previewAssetIdsForGeneratorSource(node);
+}
+
+function isImagePreviewHidden(node?: CanvasNodeData) {
+  return node?.imagePreviewMode === 'hidden';
+}
+
+function canToggleImagePreviewMode(node: CanvasNodeData) {
+  return previewAssetIdsForNode(node).length > 0;
 }
 
 function textForAssistantNode(node?: CanvasNodeData) {
@@ -1337,6 +1362,41 @@ function nodeRect(node: Pick<CanvasNodeData, 'position' | 'size'>): CanvasRect {
     centerY: top + height / 2,
     width,
     height,
+  };
+}
+
+function canvasRectsOverlap(a: CanvasRect, b: CanvasRect, padding = 0) {
+  return a.left < b.right + padding &&
+    a.right > b.left - padding &&
+    a.top < b.bottom + padding &&
+    a.bottom > b.top - padding;
+}
+
+function autoImagePreviewPosition(sourceNode: CanvasNodeData, nodes: CanvasNodeData[]): CanvasPoint {
+  const baseX = sourceNode.position.x + sourceNode.size.width + AUTO_IMAGE_PREVIEW_OFFSET_X;
+  const baseY = sourceNode.position.y;
+  const columnStep = AUTO_IMAGE_PREVIEW_NODE_SIZE.width + AUTO_IMAGE_PREVIEW_OFFSET_X;
+  const rowStep = AUTO_IMAGE_PREVIEW_NODE_SIZE.height + AUTO_IMAGE_PREVIEW_OFFSET_Y;
+  const occupiedRects = nodes
+    .filter((node) => node.id !== sourceNode.id)
+    .map(nodeRect);
+
+  for (let column = 0; column < 4; column += 1) {
+    for (let row = 0; row < 18; row += 1) {
+      const position = {
+        x: baseX + column * columnStep,
+        y: baseY + row * rowStep,
+      };
+      const candidate = nodeRect({ position, size: AUTO_IMAGE_PREVIEW_NODE_SIZE });
+      if (!occupiedRects.some((rect) => canvasRectsOverlap(candidate, rect, 28))) {
+        return position;
+      }
+    }
+  }
+
+  return {
+    x: baseX,
+    y: baseY + occupiedRects.length * AUTO_IMAGE_PREVIEW_OFFSET_Y,
   };
 }
 
@@ -1950,7 +2010,7 @@ export function WorkflowCanvas() {
 
       const target = nodeById.get(edge.toNodeId);
       const source = nodeById.get(edge.fromNodeId);
-      if (target?.type !== 'image' || !source) {
+      if (target?.type !== 'image' || !source || previewAssetIdsForNode(target).length || isNodeError(target.status)) {
         return;
       }
 
@@ -1979,7 +2039,7 @@ export function WorkflowCanvas() {
 
       const target = nodeById.get(edge.toNodeId);
       const source = nodeById.get(edge.fromNodeId);
-      if (target?.type !== 'image' || !source) {
+      if (target?.type !== 'image' || !source || previewAssetIdsForNode(target).length || isNodeError(target.status)) {
         return;
       }
 
@@ -2103,6 +2163,17 @@ export function WorkflowCanvas() {
         .filter(Boolean) as CanvasNodeData[]
     )),
     [nodeById, selectedCanvasNodeIds],
+  );
+  const selectedImagePreviewNodes = useMemo(
+    () => selectedNodes.filter((node) => (
+      canToggleImagePreviewMode(node) ||
+      Boolean(inputPreviewAssetIdsByNodeId.get(node.id)?.length)
+    )),
+    [inputPreviewAssetIdsByNodeId, selectedNodes],
+  );
+  const selectedHiddenImagePreviewCount = useMemo(
+    () => selectedImagePreviewNodes.filter(isImagePreviewHidden).length,
+    [selectedImagePreviewNodes],
   );
   const selectedNode = selectedNodes[0];
   const deferredSelectedNodes = useMemo(
@@ -3043,6 +3114,38 @@ export function WorkflowCanvas() {
     pushToast({ tone: 'info', title: '已调整参考图顺序' });
   }
 
+  function reorderReferenceInputSlots(nodeId: string, edgeIds: string[]) {
+    const state = useWorkflowStore.getState();
+    const referenceEdges = state.canvasEdges
+      .filter((edge) => edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn)
+      .slice()
+      .sort(compareReferenceInputEdges);
+    if (referenceEdges.length < 2) {
+      return;
+    }
+
+    const availableEdgeIds = new Set(referenceEdges.map((edge) => edge.id));
+    const requestedEdgeIds = edgeIds.filter((edgeId) => availableEdgeIds.has(edgeId));
+    if (requestedEdgeIds.length !== referenceEdges.length) {
+      return;
+    }
+    if (requestedEdgeIds.every((edgeId, index) => edgeId === referenceEdges[index].id)) {
+      return;
+    }
+
+    const handleByEdgeId = new Map(
+      requestedEdgeIds.map((edgeId, slotIndex) => [edgeId, referenceInputHandleForIndex(slotIndex + 1)]),
+    );
+    const nextEdges = state.canvasEdges.map((edge) => {
+      const toHandle = handleByEdgeId.get(edge.id);
+      return toHandle && edge.toHandle !== toHandle ? { ...edge, toHandle } : edge;
+    });
+
+    setCanvasGraph(state.canvasNodes, nextEdges);
+    selectCanvasNode(nodeId, 'replace');
+    pushToast({ tone: 'info', title: '已调整参考图顺序' });
+  }
+
   function zoomViewportAtScreenPoint(nextZoom: number, screenPoint: CanvasPoint, options?: { persist?: boolean }) {
     applyViewport(
       viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint),
@@ -3386,7 +3489,7 @@ export function WorkflowCanvas() {
         if (previewNode) {
           createdPreviewNodes.push(previewNode);
         }
-        void runCanvasNode(node.id);
+        void runCanvasNodeWithImagePreview(node, previewNode);
       });
       if (createdPreviewNodes.length) {
         selectCanvasNodes(initialSelectedNodeIds);
@@ -3467,16 +3570,29 @@ export function WorkflowCanvas() {
     return position;
   }
 
+  function shouldCreateAutoImagePreviewNode(sourceNode: CanvasNodeData) {
+    return Boolean(getPortDefinition(sourceNode, PORTS.generatorImagesOut, 'output')) &&
+      (isImageGeneratorNode(sourceNode) || isMetaInstructionNodeType(sourceNode.type));
+  }
+
   function createAutoImagePreviewNode(sourceNode: CanvasNodeData, occupiedNodes: CanvasNodeData[]) {
-    if (!getPortDefinition(sourceNode, PORTS.generatorImagesOut, 'output')) {
+    if (!shouldCreateAutoImagePreviewNode(sourceNode)) {
       return undefined;
     }
 
+    const previewIndex = canvasEdgesRef.current.filter((edge) => (
+      edge.fromNodeId === sourceNode.id &&
+      edge.toPortId === PORTS.imageIn &&
+      edge.type === 'result'
+    )).length + 1;
     const previewNode = addCanvasNode('image', autoImagePreviewPosition(sourceNode, occupiedNodes), {
-      title: `图片预览 · ${sourceNode.title}`,
-      prompt: '',
+      title: `图片预览 ${previewIndex} · ${sourceNode.title}`,
+      prompt: sourceNode.prompt ? `来源：${sourceNode.title}\n\n${sourceNode.prompt}` : `来源：${sourceNode.title}`,
       size: AUTO_IMAGE_PREVIEW_NODE_SIZE,
       displayAspectRatio: sourceNode.metaInstructionState?.settings?.aspectRatio ?? sourceNode.generationConfig?.aspectRatio,
+      outputAssetIds: [],
+      status: 'running',
+      error: undefined,
     });
 
     addCanvasEdge({
@@ -3490,6 +3606,64 @@ export function WorkflowCanvas() {
     });
 
     return previewNode;
+  }
+
+  function restoreCanvasSelection(nodeIds: string[], edgeId?: string) {
+    if (edgeId) {
+      selectCanvasEdge(edgeId);
+      return;
+    }
+    if (nodeIds.length) {
+      selectCanvasNodes(nodeIds);
+      return;
+    }
+    selectCanvasNode(undefined);
+  }
+
+  function finalizeAutoImagePreviewNode(
+    sourceNode: CanvasNodeData,
+    previewNode: CanvasNodeData | undefined,
+    result: Awaited<ReturnType<typeof runCanvasNode>>,
+  ) {
+    if (!previewNode) {
+      return;
+    }
+
+    if (!result.ok) {
+      updateCanvasNode(previewNode.id, {
+        status: 'error',
+        error: result.error ?? '图片生成失败',
+      });
+      return;
+    }
+
+    const generatedAssetIds = uniqueAssetIds(result.outputs?.imageAssetIds ?? []);
+    if (!generatedAssetIds.length) {
+      updateCanvasNode(previewNode.id, {
+        status: 'error',
+        error: '本次生成没有返回图片。',
+      });
+      return;
+    }
+
+    const generatedPrompt = result.outputs?.generationHistory?.[0]?.prompt ??
+      sourceNode.prompt ??
+      sourceNode.textOutput ??
+      '';
+    updateCanvasNode(previewNode.id, {
+      assetId: generatedAssetIds[0],
+      outputAssetIds: generatedAssetIds,
+      displayAspectRatio: sourceNode.metaInstructionState?.settings?.aspectRatio ?? sourceNode.generationConfig?.aspectRatio,
+      prompt: generatedPrompt ? `来源：${sourceNode.title}\n\n${generatedPrompt}` : `来源：${sourceNode.title}`,
+      status: 'success',
+      error: undefined,
+    });
+  }
+
+  async function runCanvasNodeWithImagePreview(sourceNode: CanvasNodeData, previewNode?: CanvasNodeData) {
+    const result = await runCanvasNode(sourceNode.id);
+    finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
+    return result;
   }
 
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
@@ -3761,7 +3935,19 @@ export function WorkflowCanvas() {
       tone: 'info',
       title: `开始批量生成 ${runnableNodes.length} 个图片节点`,
     });
-    const results = await Promise.allSettled(runnableNodes.map((node) => generateForNode(node)));
+    const previousNodeIds = selectedCanvasNodeIdsRef.current;
+    const previousEdgeId = selectedCanvasEdgeIdRef.current;
+    const createdPreviewNodes: CanvasNodeData[] = [];
+    const results = await Promise.allSettled(runnableNodes.map((node) => {
+      const previewNode = createAutoImagePreviewNode(node, [...nodesRef.current, ...createdPreviewNodes]);
+      if (previewNode) {
+        createdPreviewNodes.push(previewNode);
+      }
+      return runCanvasNodeWithImagePreview(node, previewNode);
+    }));
+    if (createdPreviewNodes.length) {
+      restoreCanvasSelection(previousNodeIds, previousEdgeId);
+    }
     const failedCount = results.reduce((count, result) => (
       result.status === 'rejected' || (result.status === 'fulfilled' && !result.value.ok)
         ? count + 1
@@ -3795,7 +3981,7 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '没有可运行节点', detail: '请先创建或选中模型调用节点。' });
       return;
     }
-    await runCanvasNode(node.id);
+    await generateForNode(node);
   }
 
   function stopRunningNodes() {
@@ -3864,6 +4050,23 @@ export function WorkflowCanvas() {
       return;
     }
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
+  }
+
+  function setSelectedImagePreviewMode(mode: NonNullable<CanvasNodeData['imagePreviewMode']>) {
+    if (!selectedImagePreviewNodes.length) {
+      pushToast({ tone: 'info', title: '没有可切换的图片缩略图' });
+      return;
+    }
+
+    updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
+      id: node.id,
+      patch: { imagePreviewMode: mode },
+    })));
+    pushToast({
+      tone: 'success',
+      title: mode === 'hidden' ? '已隐藏缩略图' : '已显示缩略图',
+      detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
+    });
   }
 
   function alignSelectedNodes(mode: AlignMode) {
@@ -4407,7 +4610,13 @@ export function WorkflowCanvas() {
   }
 
   async function generateForNode(node: CanvasNodeData) {
-    return runCanvasNode(node.id);
+    const previousNodeIds = selectedCanvasNodeIdsRef.current;
+    const previousEdgeId = selectedCanvasEdgeIdRef.current;
+    const previewNode = createAutoImagePreviewNode(node, nodesRef.current);
+    if (previewNode) {
+      restoreCanvasSelection(previousNodeIds, previousEdgeId);
+    }
+    return runCanvasNodeWithImagePreview(node, previewNode);
   }
 
   const copyCanvasSelection = useStableEvent(() => {
@@ -4548,7 +4757,7 @@ export function WorkflowCanvas() {
   const stableClearEdgeCutHideTimer = useStableEvent(clearEdgeCutHideTimer);
   const stableCutCanvasEdge = useStableEvent(cutCanvasEdge);
   const stableClearReferenceInputs = useStableEvent(clearReferenceInputsForNode);
-  const stableMoveReferenceInputSlot = useStableEvent(moveReferenceInputSlot);
+  const stableReorderReferenceInputSlots = useStableEvent(reorderReferenceInputSlots);
   const stableOpenContextMenu = useStableEvent(openContextMenu);
   const stableAddApiNode = useStableEvent(() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180)));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
@@ -4772,7 +4981,7 @@ export function WorkflowCanvas() {
             onConnectStart={stableStartConnect}
             onResizeStart={stableStartNodeResize}
             onClearReferenceInputs={stableClearReferenceInputs}
-            onMoveReferenceInputSlot={stableMoveReferenceInputSlot}
+            onReorderReferenceInputSlots={stableReorderReferenceInputSlots}
           />
 
           <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
