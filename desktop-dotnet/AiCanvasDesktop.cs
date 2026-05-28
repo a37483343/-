@@ -14,6 +14,7 @@ namespace AiCanvasDesktop
 {
     internal static class Program
     {
+        internal const string AppName = "AI牛肉丸画布";
         private const string Host = "127.0.0.1";
         private const int Port = 5176;
         private const string ResourcePublicZip = "ai-canvas-public.zip";
@@ -35,7 +36,7 @@ namespace AiCanvasDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not prepare embedded desktop resources.\r\n\r\n" + ex.Message, "AI Canvas", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Could not prepare embedded desktop resources.\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -46,7 +47,7 @@ namespace AiCanvasDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not start local desktop server on " + Host + ":" + Port + ".\r\n\r\n" + ex.Message, "AI Canvas", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Could not start local desktop server on " + Host + ":" + Port + ".\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -194,7 +195,7 @@ namespace AiCanvasDesktop
         public MainForm(string url)
         {
             _url = url;
-            Text = "AI Canvas";
+            Text = Program.AppName;
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(980, 640);
             Size = new Size(1280, 820);
@@ -221,7 +222,7 @@ namespace AiCanvasDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show("WebView2 Runtime is required to run the desktop EXE.\r\n\r\n" + ex.Message, "AI Canvas", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("WebView2 Runtime is required to run the desktop EXE.\r\n\r\n" + ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
         }

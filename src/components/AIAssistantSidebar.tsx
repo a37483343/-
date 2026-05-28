@@ -154,12 +154,12 @@ function normalizeAssistantError(error?: string) {
 
 function assistantErrorFromUnknown(error: unknown) {
   if (error instanceof Error) {
-    return error.message || error.name || 'AI request failed.';
+    return error.message || error.name || 'AI 请求失败。';
   }
   if (typeof error === 'string') {
     return error;
   }
-  return 'AI request failed.';
+  return 'AI 请求失败。';
 }
 
 function isAssistantRetryableError(error?: string) {
