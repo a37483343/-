@@ -152,6 +152,16 @@ function normalizeAssistantError(error?: string) {
   return error || 'AI 请求失败。';
 }
 
+function assistantErrorFromUnknown(error: unknown) {
+  if (error instanceof Error) {
+    return error.message || error.name || 'AI request failed.';
+  }
+  if (typeof error === 'string') {
+    return error;
+  }
+  return 'AI request failed.';
+}
+
 function isAssistantRetryableError(error?: string) {
   return Boolean(error && /(concurrency limit exceeded|too many requests|rate limit|retry later|temporarily unavailable|server.+busy|overload|request failed with (429|500|502|503|504))/i.test(error));
 }
@@ -677,6 +687,8 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
         await waitForAssistantRetry(attempt);
       }
+    } catch (error) {
+      result = { ok: false, error: assistantErrorFromUnknown(error) };
     } finally {
       stopAssistantLoading();
     }
@@ -782,17 +794,27 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     setDraftText('');
     setMentionPickerOpen(false);
 
-    await callAssistant(
-      'finalize-requirement',
-      finalizeMetaInstructionSystemPrompt,
-      buildAssistantUserContent({
+    let userContent: string;
+    let requestImages: LLMImageAttachment[];
+    try {
+      userContent = buildAssistantUserContent({
         content,
         attachments: currentAttachments,
         mentions,
         selectedNodes,
         selectedNodeContextText,
-      }),
-      { images: assistantLlmImages({ attachments: currentAttachments, mentions }) },
+      });
+      requestImages = assistantLlmImages({ attachments: currentAttachments, mentions });
+    } catch (error) {
+      appendMessage({ role: 'assistant', content: normalizeAssistantError(assistantErrorFromUnknown(error)), tone: 'error' });
+      return;
+    }
+
+    await callAssistant(
+      'finalize-requirement',
+      finalizeMetaInstructionSystemPrompt,
+      userContent,
+      { images: requestImages },
     );
   }
 
