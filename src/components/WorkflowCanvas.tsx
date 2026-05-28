@@ -153,6 +153,7 @@ const NODE_DRAG_EDGE_SYNC_INTERVAL = 1;
 const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
 const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
 const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
+const IMAGE_PREVIEW_COLLAPSED_SIZE: CanvasSize = { width: 360, height: 96 };
 const ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG = false;
 const DROPPED_IMAGE_NODE_GAP = 32;
 const DROPPED_IMAGE_NODE_COLUMNS = 3;
@@ -1100,6 +1101,43 @@ function previewAssetIdsForNode(node?: CanvasNodeData) {
 
 function isImagePreviewHidden(node?: CanvasNodeData) {
   return node?.imagePreviewMode === 'hidden';
+}
+
+function isImagePreviewCollapsed(node?: CanvasNodeData) {
+  return node?.imagePreviewMode === 'collapsed';
+}
+
+function expandedImagePreviewMode(node: CanvasNodeData): Exclude<NonNullable<CanvasNodeData['imagePreviewMode']>, 'collapsed'> {
+  if (node.imagePreviewMode === 'collapsed') {
+    return node.expandedImagePreviewMode ?? 'thumbnail';
+  }
+  return node.imagePreviewMode === 'hidden' ? 'hidden' : 'thumbnail';
+}
+
+function collapseImagePreviewPatch(node: CanvasNodeData): Partial<CanvasNodeData> {
+  return {
+    imagePreviewMode: 'collapsed',
+    expandedImagePreviewMode: expandedImagePreviewMode(node),
+    expandedImagePreviewSize: isImagePreviewCollapsed(node)
+      ? node.expandedImagePreviewSize ?? IMAGE_PREVIEW_COLLAPSED_SIZE
+      : node.size,
+    size: IMAGE_PREVIEW_COLLAPSED_SIZE,
+  };
+}
+
+function restoreImagePreviewPatch(
+  node: CanvasNodeData,
+  mode: Exclude<NonNullable<CanvasNodeData['imagePreviewMode']>, 'collapsed'>,
+): Partial<CanvasNodeData> {
+  const patch: Partial<CanvasNodeData> = {
+    imagePreviewMode: mode,
+    expandedImagePreviewMode: undefined,
+    expandedImagePreviewSize: undefined,
+  };
+  if (isImagePreviewCollapsed(node) && node.expandedImagePreviewSize) {
+    patch.size = node.expandedImagePreviewSize;
+  }
+  return patch;
 }
 
 function canToggleImagePreviewMode(node: CanvasNodeData) {
@@ -2173,6 +2211,10 @@ export function WorkflowCanvas() {
   );
   const selectedHiddenImagePreviewCount = useMemo(
     () => selectedImagePreviewNodes.filter(isImagePreviewHidden).length,
+    [selectedImagePreviewNodes],
+  );
+  const selectedCollapsedImagePreviewCount = useMemo(
+    () => selectedImagePreviewNodes.filter(isImagePreviewCollapsed).length,
     [selectedImagePreviewNodes],
   );
   const selectedNode = selectedNodes[0];
@@ -4060,11 +4102,33 @@ export function WorkflowCanvas() {
 
     updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
       id: node.id,
-      patch: { imagePreviewMode: mode },
+      patch: mode === 'collapsed'
+        ? collapseImagePreviewPatch(node)
+        : restoreImagePreviewPatch(node, mode),
     })));
     pushToast({
       tone: 'success',
-      title: mode === 'hidden' ? '已隐藏缩略图' : '已显示缩略图',
+      title: mode === 'hidden' ? '已隐藏缩略图' : mode === 'collapsed' ? '已折叠为卡片' : '已显示缩略图',
+      detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
+    });
+  }
+
+  function restoreSelectedImagePreviews() {
+    if (!selectedImagePreviewNodes.length) {
+      pushToast({ tone: 'info', title: '没有可打开的图片预览' });
+      return;
+    }
+
+    updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
+      id: node.id,
+      patch: restoreImagePreviewPatch(
+        node,
+        isImagePreviewCollapsed(node) ? expandedImagePreviewMode(node) : 'thumbnail',
+      ),
+    })));
+    pushToast({
+      tone: 'success',
+      title: selectedCollapsedImagePreviewCount ? '已打开图片卡片' : '已显示缩略图',
       detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
     });
   }
@@ -4748,6 +4812,13 @@ export function WorkflowCanvas() {
   const stableOpenImagePreview = useStableEvent((assetId: string, title: string) => {
     openImagePreview(assetId, title);
   });
+  const stableHideSelectedImagePreviews = useStableEvent(() => {
+    setSelectedImagePreviewMode('hidden');
+  });
+  const stableCollapseSelectedImagePreviews = useStableEvent(() => {
+    setSelectedImagePreviewMode('collapsed');
+  });
+  const stableRestoreSelectedImagePreviews = useStableEvent(restoreSelectedImagePreviews);
   const stableNavigateImagePreview = useStableEvent(navigateImagePreview);
   const stableDownloadImage = useStableEvent((assetId: string, title: string) => {
     void downloadImageAsset(assetId, title);
@@ -5026,6 +5097,9 @@ export function WorkflowCanvas() {
           selectedNodeIds={deferredSelectedNodeIds}
           selectedImageGeneratorCount={deferredSelectedImageGeneratorCount}
           selectedImageGeneratorRunningCount={deferredSelectedImageGeneratorRunningCount}
+          selectedImagePreviewCount={selectedImagePreviewNodes.length}
+          selectedHiddenImagePreviewCount={selectedHiddenImagePreviewCount}
+          selectedCollapsedImagePreviewCount={selectedCollapsedImagePreviewCount}
           selectedEdgeId={selectedCanvasEdgeId}
           minimapNodes={minimapNodes}
           minimapViewportStyle={minimapViewportOverlayStyle}
@@ -5039,6 +5113,9 @@ export function WorkflowCanvas() {
           onDeleteSelected={stableDeleteSelected}
           onRunSelectedGenerators={stableRunSelectedGenerators}
           onAlignSelectedNodes={stableAlignSelectedNodes}
+          onHideSelectedImagePreviews={stableHideSelectedImagePreviews}
+          onCollapseSelectedImagePreviews={stableCollapseSelectedImagePreviews}
+          onRestoreSelectedImagePreviews={stableRestoreSelectedImagePreviews}
         />
 
         {connectionActionMenu ? (

@@ -5,6 +5,8 @@ import {
   AlignEndVertical,
   AlignStartHorizontal,
   AlignStartVertical,
+  Eye,
+  EyeOff,
   Layers3,
   Loader2,
   Map as MapIcon,
@@ -49,6 +51,9 @@ interface CanvasHudProps {
   selectedNodeIds: string[];
   selectedImageGeneratorCount: number;
   selectedImageGeneratorRunningCount: number;
+  selectedImagePreviewCount: number;
+  selectedHiddenImagePreviewCount: number;
+  selectedCollapsedImagePreviewCount: number;
   selectedEdgeId?: string;
   minimapNodes: CanvasMinimapNodeItem[];
   minimapViewportStyle: CSSProperties;
@@ -62,6 +67,9 @@ interface CanvasHudProps {
   onDeleteSelected: () => void;
   onRunSelectedGenerators: (nodeIds: string[]) => void;
   onAlignSelectedNodes: (mode: AlignMode) => void;
+  onHideSelectedImagePreviews: () => void;
+  onCollapseSelectedImagePreviews: () => void;
+  onRestoreSelectedImagePreviews: () => void;
 }
 
 function AlignmentButton({
@@ -100,6 +108,9 @@ export const CanvasHud = memo(function CanvasHud({
   selectedNodeIds,
   selectedImageGeneratorCount,
   selectedImageGeneratorRunningCount,
+  selectedImagePreviewCount,
+  selectedHiddenImagePreviewCount,
+  selectedCollapsedImagePreviewCount,
   selectedEdgeId,
   minimapNodes,
   minimapViewportStyle,
@@ -113,6 +124,9 @@ export const CanvasHud = memo(function CanvasHud({
   onDeleteSelected,
   onRunSelectedGenerators,
   onAlignSelectedNodes,
+  onHideSelectedImagePreviews,
+  onCollapseSelectedImagePreviews,
+  onRestoreSelectedImagePreviews,
 }: CanvasHudProps) {
   useCanvasRenderDiagnostics('CanvasHud', {
     nodeCount,
@@ -120,7 +134,7 @@ export const CanvasHud = memo(function CanvasHud({
     selectedNodes: selectedNodes.length,
     minimapNodes: minimapNodes.length,
   });
-  const showSelectedNodeMini = selectedNodes.length > 1;
+  const showSelectedNodeMini = selectedNodes.length > 1 || selectedImagePreviewCount > 0;
   const [hintExpanded, setHintExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const selectedNodeIdSet = useMemo(
@@ -128,6 +142,7 @@ export const CanvasHud = memo(function CanvasHud({
     [selectedNodeIds],
   );
   const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;
+  const selectedImagePreviewsCompactCount = selectedHiddenImagePreviewCount + selectedCollapsedImagePreviewCount;
   const spacePanModeEnabled = canvasPanMode === 'space-left';
   const shortcutHint = spacePanModeEnabled
     ? '左键框选 / 按住 Space + 左键移动画布 / 滚轮缩放 / 右键菜单 / Delete 删除 / Ctrl+C 复制 / Ctrl+V 粘贴 / Ctrl+Z 撤回'
@@ -345,6 +360,49 @@ export const CanvasHud = memo(function CanvasHud({
               {selectedImageGeneratorsRunning ? <Loader2 className="is-spinning" size={14} /> : <Play size={14} />}
               <span>生成 {selectedImageGeneratorCount}</span>
             </button>
+            {selectedImagePreviewCount ? (
+              <div className="selected-node-image-tools" aria-label="图片预览显示方式">
+                <button
+                  className="icon-button"
+                  type="button"
+                  title={`隐藏所选 ${selectedImagePreviewCount} 个图片缩略图`}
+                  disabled={selectedHiddenImagePreviewCount === selectedImagePreviewCount}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onHideSelectedImagePreviews();
+                  }}
+                >
+                  <EyeOff size={15} />
+                </button>
+                <button
+                  className="icon-button"
+                  type="button"
+                  title={`折叠所选 ${selectedImagePreviewCount} 个图片为卡片`}
+                  disabled={selectedCollapsedImagePreviewCount === selectedImagePreviewCount}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCollapseSelectedImagePreviews();
+                  }}
+                >
+                  <Layers3 size={15} />
+                </button>
+                <button
+                  className="icon-button"
+                  type="button"
+                  title="打开所选图片预览"
+                  disabled={selectedImagePreviewsCompactCount === 0}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRestoreSelectedImagePreviews();
+                  }}
+                >
+                  <Eye size={15} />
+                </button>
+              </div>
+            ) : null}
             <button
               className="icon-button selected-node-delete"
               type="button"

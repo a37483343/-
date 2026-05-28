@@ -51,6 +51,7 @@ const STORE_KEY = LEGACY_WORKFLOW_KEY;
 const PERSIST_DEBOUNCE_MS = 420;
 const MAX_PERSISTED_CANVAS_COORDINATE = 200_000;
 const MAX_PERSISTED_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
+const COLLAPSED_IMAGE_PREVIEW_SIZE: CanvasSize = { width: 360, height: 96 };
 const RECOVERY_VIEWPORT_SIZE: CanvasSize = { width: 1440, height: 900 };
 const RECOVERY_VIEWPORT_PADDING = 180;
 
@@ -554,7 +555,13 @@ function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNod
 }
 
 function normalizeCanvasImagePreviewMode(mode?: CanvasNodeData['imagePreviewMode']) {
-  return mode === 'thumbnail' || mode === 'hidden' ? mode : undefined;
+  return mode === 'thumbnail' || mode === 'hidden' || mode === 'collapsed' ? mode : undefined;
+}
+
+function normalizeExpandedImagePreviewMode(
+  mode?: CanvasNodeData['expandedImagePreviewMode'],
+): CanvasNodeData['expandedImagePreviewMode'] {
+  return mode === 'hidden' ? 'hidden' : 'thumbnail';
 }
 
 function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
@@ -833,6 +840,12 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
     const defaults = nodeDefaults(type);
     const generationConfig = normalizeGenerationConfig(node.generationConfig, type);
 
+    const imagePreviewMode = normalizeCanvasImagePreviewMode(node.imagePreviewMode);
+    const normalizedSize = normalizeCanvasSize(node.size, defaults.size);
+    const expandedImagePreviewSize = imagePreviewMode === 'collapsed'
+      ? normalizeCanvasSize(node.expandedImagePreviewSize, normalizedSize)
+      : undefined;
+
     return [{
       ...node,
       id: typeof node.id === 'string' && node.id.trim() ? node.id : createWorkflowId(type),
@@ -840,8 +853,12 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       generationConfig,
       title: node.title || defaults.title,
       position: normalizeCanvasPoint(node.position, { x: 0, y: 0 }),
-      size: normalizeCanvasSize(node.size, defaults.size),
-      imagePreviewMode: normalizeCanvasImagePreviewMode(node.imagePreviewMode),
+      size: imagePreviewMode === 'collapsed' ? COLLAPSED_IMAGE_PREVIEW_SIZE : normalizedSize,
+      imagePreviewMode,
+      expandedImagePreviewMode: imagePreviewMode === 'collapsed'
+        ? normalizeExpandedImagePreviewMode(node.expandedImagePreviewMode)
+        : undefined,
+      expandedImagePreviewSize,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
       promptOptimizationType: type === 'prompt-optimizer'
         ? normalizePromptOptimizationType(node.promptOptimizationType ?? DEFAULT_PROMPT_OPTIMIZATION_TYPE)

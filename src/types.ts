@@ -194,7 +194,7 @@ export interface CanvasImagePreviewSourceState {
   aspectRatio?: CanvasGenerationConfig['aspectRatio'];
 }
 
-export type CanvasImagePreviewMode = 'thumbnail' | 'hidden';
+export type CanvasImagePreviewMode = 'thumbnail' | 'hidden' | 'collapsed';
 
 export type PromptOptimizationType =
   | 'user-prompt'
@@ -229,6 +229,8 @@ export interface CanvasNodeData {
   metaInstructionState?: CanvasMetaInstructionState;
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   imagePreviewMode?: CanvasImagePreviewMode;
+  expandedImagePreviewMode?: Exclude<CanvasImagePreviewMode, 'collapsed'>;
+  expandedImagePreviewSize?: CanvasSize;
   generationConfig?: CanvasGenerationConfig;
   referencedAssetIds?: string[];
   outputAssetIds?: string[];

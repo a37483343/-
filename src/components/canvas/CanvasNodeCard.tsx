@@ -772,6 +772,14 @@ function uniqueAssetIds(assetIds: Array<string | undefined>) {
   return Array.from(new Set(assetIds.filter(Boolean) as string[]));
 }
 
+function isImagePreviewHidden(node?: CanvasNodeData) {
+  return node?.imagePreviewMode === 'hidden';
+}
+
+function isImagePreviewCollapsed(node?: CanvasNodeData) {
+  return node?.imagePreviewMode === 'collapsed';
+}
+
 function aspectRatioCssValue(ratio?: string) {
   if (!ratio) {
     return undefined;
@@ -1155,6 +1163,89 @@ const ResultImagePreview = memo(function ResultImagePreview({
   );
 });
 
+function HiddenImagePreviewPlaceholder({
+  node,
+  assetIds,
+  onOpen,
+}: {
+  node: CanvasNodeData;
+  assetIds: string[];
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  const primaryAssetId = assetIds[0];
+  const countLabel = assetIds.length > 1 ? `${assetIds.length} 张图片` : assetIds.length ? '1 张图片' : '无图片';
+
+  return (
+    <div
+      className={`hidden-image-preview ${primaryAssetId ? 'is-zoomable' : ''}`.trim()}
+      title={primaryAssetId ? '双击查看原图' : '缩略图已隐藏'}
+      onDoubleClick={(event) => {
+        if (!primaryAssetId) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen(primaryAssetId, node.title);
+      }}
+    >
+      <span className="hidden-image-preview__icon">
+        <EyeOff size={18} />
+      </span>
+      <strong>缩略图已隐藏</strong>
+      <span>{countLabel}</span>
+      <small>{primaryAssetId ? '双击查看原图' : '保留节点和连线'}</small>
+    </div>
+  );
+}
+
+function CollapsedImagePreviewCard({
+  node,
+  assetIds,
+  sourceState,
+  onOpen,
+}: {
+  node: CanvasNodeData;
+  assetIds: string[];
+  sourceState?: CanvasImagePreviewSourceState;
+  onOpen: (assetId: string, title: string) => void;
+}) {
+  const primaryAssetId = assetIds[0];
+  const countLabel = assetIds.length
+    ? `${assetIds.length} 张图片`
+    : sourceState?.isRunning
+      ? `生成中 ${sourceState.completedCount}/${Math.max(1, sourceState.expectedCount)}`
+      : '无图片';
+  const stateLabel = sourceState?.hasError
+    ? `${sourceState.failedCount || 1} 张失败`
+    : primaryAssetId
+      ? '双击查看原图'
+      : '保留节点和连线';
+
+  return (
+    <div
+      className={`collapsed-image-preview ${primaryAssetId ? 'is-zoomable' : ''}`.trim()}
+      title={primaryAssetId ? '双击查看原图' : '图片预览已折叠'}
+      onDoubleClick={(event) => {
+        if (!primaryAssetId) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen(primaryAssetId, node.title);
+      }}
+    >
+      <span className="collapsed-image-preview__icon">
+        <Grid2X2 size={18} />
+      </span>
+      <span className="collapsed-image-preview__copy">
+        <strong>{node.title || '图片预览'}</strong>
+        <span>{countLabel}</span>
+        <small>{stateLabel}</small>
+      </span>
+    </div>
+  );
+}
+
 const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   node,
   inputPreviewAssetIds,
@@ -1244,6 +1335,27 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   ].filter(Boolean).join(' ');
   const pendingSlots = Array.from({ length: pendingCount }, (_, index) => assetIds.length + index + 1);
   const failedSlots = Array.from({ length: failedCount }, (_, index) => assetIds.length + pendingCount + index + 1);
+
+  if (isImagePreviewCollapsed(node)) {
+    return (
+      <div className="node-preview-stage image-preview-node-stage is-collapsed-preview">
+        <CollapsedImagePreviewCard
+          node={node}
+          assetIds={assetIds}
+          sourceState={inputPreviewSourceState}
+          onOpen={onOpen}
+        />
+      </div>
+    );
+  }
+
+  if (isImagePreviewHidden(node) && assetIds.length) {
+    return (
+      <div className="node-preview-stage image-preview-node-stage is-hidden-preview">
+        <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpen} />
+      </div>
+    );
+  }
 
   function renderAssetTile(assetId: string, index: number) {
     return (
@@ -2035,6 +2147,22 @@ const NodePreviewStage = memo(function NodePreviewStage({
   }
 
   if (isResult) {
+    const assetIds = previewAssetIdsForNode(node);
+    if (isImagePreviewCollapsed(node)) {
+      return (
+        <div className="node-preview-stage node-preview-stage--image is-collapsed-preview" style={previewStyle}>
+          <CollapsedImagePreviewCard node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+        </div>
+      );
+    }
+    if (isImagePreviewHidden(node) && assetIds.length) {
+      return (
+        <div className="node-preview-stage node-preview-stage--image is-hidden-preview" style={previewStyle}>
+          <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+        </div>
+      );
+    }
+
     return (
       <div className="node-preview-stage node-preview-stage--image" style={previewStyle}>
         <ResultImagePreview
@@ -2076,6 +2204,24 @@ const NodePreviewStage = memo(function NodePreviewStage({
   }
 
   if (isGenerator && previewAssetId) {
+    const assetIds = previewAssetIdsForNode(node);
+    if (isImagePreviewCollapsed(node)) {
+      return (
+        <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated is-collapsed-preview ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+          <CollapsedImagePreviewCard node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+          {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+        </div>
+      );
+    }
+    if (isImagePreviewHidden(node)) {
+      return (
+        <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated is-hidden-preview ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+          <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+          {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+        </div>
+      );
+    }
+
     return (
       <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
         <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
@@ -3979,6 +4125,8 @@ function CanvasNodeCard({
   const isGenerator = isModelCallNode(node);
   const isResult = isResultNode(node);
   const isImagePreview = node.type === 'image';
+  const imagePreviewCollapsed = isImagePreviewCollapsed(node);
+  const imagePreviewHidden = isImagePreviewHidden(node);
   const isAgent = node.type === 'agent';
   const isPromptOptimizer = node.type === 'prompt-optimizer';
   const isMetaInstruction = isMetaInstructionNodeType(node.type);
@@ -4192,6 +4340,8 @@ function CanvasNodeCard({
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isGenerator && config ? `generator-node--${config.mode}` : '',
+    imagePreviewHidden ? 'is-image-preview-hidden' : '',
+    imagePreviewCollapsed ? 'is-image-preview-collapsed' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
     node.status === 'success' ? 'is-success' : '',
     isNodeError(node.status) ? 'is-error' : '',
@@ -4608,8 +4758,8 @@ function CanvasNodeCard({
       <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
         <Trash2 size={15} />
       </button>
-      {node.type === 'text' || node.type === 'image' ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
-      {isImagePreview && selected && !isDragging ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
+      {(node.type === 'text' || node.type === 'image') && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
+      {isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
 
       <div className={`free-node-title ${isMetaInstruction ? 'meta-figure2-header' : ''}`.trim()}>
         <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
@@ -4861,10 +5011,12 @@ function CanvasNodeCard({
                 {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
                   <div className="generator-text-output">{node.textOutput}</div>
                 ) : null}
-                <GeneratedOutputSummary
-                  assetIds={node.outputAssetIds}
-                  onOpen={onOpenImagePreview}
-                />
+                {imagePreviewHidden || imagePreviewCollapsed ? null : (
+                  <GeneratedOutputSummary
+                    assetIds={node.outputAssetIds}
+                    onOpen={onOpenImagePreview}
+                  />
+                )}
               </>
             ) : null}
 
