@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clipboard,
   Download,
   Eye,
@@ -77,6 +78,7 @@ import { useToastStore } from '../../store/toastStore';
 import type {
   CanvasEdgeHandle,
   CanvasGenerationConfig,
+  CanvasImagePreviewSourceState,
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionBranch,
   CanvasMetaInstructionState,
@@ -636,6 +638,21 @@ function sameInputSummary(a?: { images: number; texts: number }, b?: { images: n
   return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
 }
 
+function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: CanvasImagePreviewSourceState) {
+  return a === b || Boolean(a && b &&
+    a.sourceNodeId === b.sourceNodeId &&
+    a.sourceTitle === b.sourceTitle &&
+    a.status === b.status &&
+    a.expectedCount === b.expectedCount &&
+    a.completedCount === b.completedCount &&
+    a.failedCount === b.failedCount &&
+    a.runningCount === b.runningCount &&
+    a.queuedCount === b.queuedCount &&
+    a.isRunning === b.isRunning &&
+    a.hasError === b.hasError &&
+    a.aspectRatio === b.aspectRatio);
+}
+
 function sameGeneratorTextInputSources(a?: GeneratorTextInputSource[], b?: GeneratorTextInputSource[]) {
   if (a === b) {
     return true;
@@ -1140,12 +1157,14 @@ const ResultImagePreview = memo(function ResultImagePreview({
 const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   node,
   inputPreviewAssetIds,
+  inputPreviewSourceState,
   onOpen,
   onDownload,
   onAssetReady,
 }: {
   node: CanvasNodeData;
   inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpen: (assetId: string, title: string) => void;
   onDownload: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
@@ -1186,16 +1205,87 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   const primaryDimensions = primaryAsset?.width && primaryAsset?.height
     ? `${primaryAsset.width} x ${primaryAsset.height}`
     : undefined;
-  const countLabel = assetIds.length ? `${assetIds.length} 张缩略图` : '等待连接生成节点';
+  const expectedCount = Math.max(
+    inputPreviewSourceState?.expectedCount ?? 0,
+    assetIds.length,
+  );
+  const failedCount = inputPreviewSourceState?.failedCount ?? 0;
+  const pendingCount = inputPreviewSourceState?.isRunning
+    ? Math.max(0, expectedCount - assetIds.length - failedCount)
+    : 0;
+  const visibleSlotCount = Math.max(1, assetIds.length + pendingCount + failedCount);
+  const columnCount = Math.min(3, Math.max(1, visibleSlotCount));
+  const rowCount = Math.max(1, Math.ceil(visibleSlotCount / columnCount));
+  const previewAspectRatio = aspectRatioCssValue(inputPreviewSourceState?.aspectRatio ?? node.displayAspectRatio);
+  const galleryStyle = {
+    '--image-preview-columns': String(columnCount),
+    '--image-preview-rows': String(rowCount),
+    ...(previewAspectRatio ? { '--image-preview-tile-aspect-ratio': previewAspectRatio } : {}),
+  } as CSSProperties;
+  const hasGenerationState = Boolean(inputPreviewSourceState);
+  const isGenerating = Boolean(inputPreviewSourceState?.isRunning);
+  const countLabel = assetIds.length ? `${assetIds.length} 张图片` : '等待图片输出';
+  const progressLabel = hasGenerationState
+    ? `${isGenerating ? '生成中' : inputPreviewSourceState?.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
+    : assetIds.length ? `${assetIds.length} 张` : '未连接';
   const footerLabel = assetIds.length
-    ? [countLabel, primaryDimensions, '双击查看真实分辨率'].filter(Boolean).join(' · ')
-    : '从生成节点右侧拖线到这里，预览会自动读取上游图片。';
+    ? [countLabel, primaryDimensions, isGenerating ? progressLabel : '双击查看真实分辨率'].filter(Boolean).join(' · ')
+    : hasGenerationState
+      ? `${progressLabel}${failedCount ? ` · ${failedCount} 张失败` : ''}`
+      : '从生成节点右侧拖线到这里，预览会自动读取上游图片。';
   const stageClassName = [
     'node-preview-stage',
     'image-preview-node-stage',
     assetIds.length ? 'has-assets' : 'is-empty',
-    assetIds.length > 1 ? 'is-gallery' : 'is-single',
+    visibleSlotCount > 1 ? 'is-gallery' : 'is-single',
+    isGenerating ? 'is-generating' : '',
+    failedCount ? 'has-failures' : '',
   ].filter(Boolean).join(' ');
+  const pendingSlots = Array.from({ length: pendingCount }, (_, index) => assetIds.length + index + 1);
+  const failedSlots = Array.from({ length: failedCount }, (_, index) => assetIds.length + pendingCount + index + 1);
+
+  function renderAssetTile(assetId: string, index: number) {
+    return (
+      <button
+        className="image-preview-node-tile"
+        type="button"
+        key={assetId}
+        title={`双击查看第 ${index + 1} 张真实分辨率图片`}
+        onPointerDown={stopNodeInput}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onOpen(assetId, `${node.title} ${index + 1}`);
+        }}
+      >
+        <CanvasAssetPreview assetId={assetId} alt={`${node.title} ${index + 1}`} onOpen={onOpen} />
+        <span className="image-preview-node-tile__index">{index + 1}</span>
+      </button>
+    );
+  }
+
+  function renderPendingTile(slot: number) {
+    return (
+      <div className="image-preview-node-tile image-preview-node-tile--pending" key={`pending-${slot}`} aria-label={`第 ${slot} 张生成中`}>
+        <i className="image-preview-node-skeleton__shine" aria-hidden="true" />
+        <div className="image-preview-node-skeleton__content">
+          <Loader2 size={16} />
+          <strong>生成中</strong>
+          <span>{slot}/{Math.max(1, expectedCount)}</span>
+        </div>
+      </div>
+    );
+  }
+
+  function renderFailedTile(slot: number) {
+    return (
+      <div className="image-preview-node-tile image-preview-node-tile--failed" key={`failed-${slot}`} aria-label={`第 ${slot} 张生成失败`}>
+        <X size={18} />
+        <strong>生成失败</strong>
+        <span>{slot}/{Math.max(1, expectedCount)}</span>
+      </div>
+    );
+  }
 
   return (
     <div className={stageClassName} onDoubleClick={assetIds.length ? undefined : stopNodeDoubleClick}>
@@ -1204,28 +1294,14 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
           <ImageIcon size={14} />
           预览输出
         </span>
-        <strong>{assetIds.length ? `${assetIds.length} 张` : '未连接'}</strong>
+        <strong>{progressLabel}</strong>
       </div>
       <div className="image-preview-node-stage__body">
-        {assetIds.length > 1 ? (
-          <div className="image-preview-node-gallery" aria-label="上游生成图片预览">
-            {assetIds.map((assetId, index) => (
-              <button
-                className="image-preview-node-tile"
-                type="button"
-                key={assetId}
-                title={`双击查看第 ${index + 1} 张真实分辨率图片`}
-                onPointerDown={stopNodeInput}
-                onDoubleClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onOpen(assetId, `${node.title} ${index + 1}`);
-                }}
-              >
-                <CanvasAssetPreview assetId={assetId} alt={`${node.title} ${index + 1}`} onOpen={onOpen} />
-                <span>{index + 1}</span>
-              </button>
-            ))}
+        {visibleSlotCount > 1 || pendingCount || failedCount ? (
+          <div className="image-preview-node-gallery" aria-label="上游生成图片预览" style={galleryStyle}>
+            {assetIds.map(renderAssetTile)}
+            {pendingSlots.map(renderPendingTile)}
+            {failedSlots.map(renderFailedTile)}
           </div>
         ) : primaryAssetId ? (
           <CanvasAssetPreview
@@ -1236,8 +1312,8 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
           />
         ) : (
           <div className="image-preview-node-empty">
-            <ImageIcon size={28} />
-            <span>等待生成节点图片输出</span>
+            {isGenerating ? <Loader2 size={28} /> : <ImageIcon size={28} />}
+            <span>{isGenerating ? '图片生成中' : '等待生成节点图片输出'}</span>
           </div>
         )}
       </div>
@@ -1691,42 +1767,101 @@ function MetaInstructionBranchList({
 function ReferenceInputRail({
   node,
   slots,
+  onConnectStart,
+  onMoveSlot,
 }: {
   node: CanvasNodeData;
   slots?: ReferenceInputSlot[];
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  onMoveSlot?: (nodeId: string, edgeId: string, direction: 'up' | 'down') => void;
 }) {
   const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
   if (!slots?.length) {
     return null;
   }
 
+  const occupiedSlots = slots.filter((slot) => slot.edgeId);
+  const slotDataAttributes = (slot: ReferenceInputSlot) => ({
+    'data-reference-slot': 'true',
+    'data-reference-slot-node-id': node.id,
+    'data-reference-slot-handle': slot.handle,
+  });
+
   return (
     <div className="reference-input-rail" aria-label="参考图输入槽">
       {slots.map((slot) => {
         const occupied = Boolean(slot.edgeId);
+        const occupiedIndex = occupiedSlots.findIndex((item) => item.edgeId === slot.edgeId);
+        const canMoveUp = occupied && occupiedIndex > 0;
+        const canMoveDown = occupied && occupiedIndex >= 0 && occupiedIndex < occupiedSlots.length - 1;
         const title = occupied
           ? `${slot.label}：已连接 ${Math.max(1, slot.assetIds.length)} 张参考图`
-          : `${slot.label}：拖入图片连接后自动新增下一槽`;
+          : `${slot.label}：拖入图片连接，或从这里拖出下一步`;
         return (
-          <button
-            className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'} ${lightweight ? 'is-lightweight' : ''}`}
-            type="button"
+          <div
+            className="reference-input-slot-wrap"
             key={slot.handle}
-            title={title}
-            data-reference-slot="true"
-            data-reference-slot-node-id={node.id}
-            data-reference-slot-handle={slot.handle}
-            onPointerDown={stopNodeInput}
+            {...slotDataAttributes(slot)}
           >
-            <span className="reference-input-slot__dot" aria-hidden="true">
-              {slot.assetIds[0] ? (
-                lightweight ? <ImageIcon size={14} /> : <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
-              ) : (
-                <Plus size={18} />
-              )}
-            </span>
-            <span className="reference-input-slot__label">{slot.label}</span>
-          </button>
+            <button
+              className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'} ${lightweight ? 'is-lightweight' : ''}`}
+              type="button"
+              title={title}
+              data-reference-slot="true"
+              data-reference-slot-node-id={node.id}
+              data-reference-slot-handle={slot.handle}
+              onPointerDown={(event) => {
+                if (occupied) {
+                  stopNodeInput(event);
+                  return;
+                }
+                onConnectStart(event, node, slot.handle);
+              }}
+            >
+              <span className="reference-input-slot__dot" aria-hidden="true">
+                {slot.assetIds[0] ? (
+                  lightweight ? <ImageIcon size={14} /> : <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
+                ) : (
+                  <Plus size={18} />
+                )}
+              </span>
+              <span className="reference-input-slot__label">{slot.label}</span>
+            </button>
+            {occupied && onMoveSlot && (canMoveUp || canMoveDown) ? (
+              <span className="reference-input-slot__order" onPointerDown={stopNodeInput}>
+                <button
+                  type="button"
+                  title="上移参考图"
+                  disabled={!canMoveUp}
+                  onPointerDown={stopNodeInput}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (slot.edgeId) {
+                      onMoveSlot(node.id, slot.edgeId, 'up');
+                    }
+                  }}
+                >
+                  <ChevronUp size={12} />
+                </button>
+                <button
+                  type="button"
+                  title="下移参考图"
+                  disabled={!canMoveDown}
+                  onPointerDown={stopNodeInput}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (slot.edgeId) {
+                      onMoveSlot(node.id, slot.edgeId, 'down');
+                    }
+                  }}
+                >
+                  <ChevronDown size={12} />
+                </button>
+              </span>
+            ) : null}
+          </div>
         );
       })}
     </div>
@@ -1739,6 +1874,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   isResult,
   isGenerator,
   inputPreviewAssetIds,
+  inputPreviewSourceState,
   onOpenImagePreview,
   onDownloadImage,
   onImageAspectRatio,
@@ -1751,6 +1887,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   isResult: boolean;
   isGenerator: boolean;
   inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onImageAspectRatio?: (ratio: number) => void;
@@ -1812,6 +1949,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
       <ImagePreviewNodeStage
         node={node}
         inputPreviewAssetIds={inputPreviewAssetIds}
+        inputPreviewSourceState={inputPreviewSourceState}
         onOpen={onOpenImagePreview}
         onDownload={onDownloadImage}
         onAssetReady={handleAssetReady}
@@ -3669,11 +3807,13 @@ interface CanvasNodeProps {
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
+  onMoveReferenceInputSlot?: (nodeId: string, edgeId: string, direction: 'up' | 'down') => void;
   isConnectTarget?: boolean;
   inputSummary?: { images: number; texts: number };
   inputTextSources?: GeneratorTextInputSource[];
   referenceAssetIds?: string[];
   inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
   referenceInputSlots?: ReferenceInputSlot[];
 }
 
@@ -3720,11 +3860,13 @@ function CanvasNodeCard({
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
+  onMoveReferenceInputSlot,
   isConnectTarget,
   inputSummary,
   inputTextSources,
   referenceAssetIds,
   inputPreviewAssetIds,
+  inputPreviewSourceState,
   referenceInputSlots,
 }: CanvasNodeProps) {
   const nodeGlowRef = useRef<HTMLDivElement | null>(null);
@@ -4441,6 +4583,7 @@ function CanvasNodeCard({
             isResult={isResult}
             isGenerator={isGenerator}
             inputPreviewAssetIds={inputPreviewAssetIds}
+            inputPreviewSourceState={inputPreviewSourceState}
             onOpenImagePreview={onOpenImagePreview}
             onDownloadImage={onDownloadImage}
             onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
@@ -4449,7 +4592,14 @@ function CanvasNodeCard({
             textEditorRef={textOutputRef}
           />
         )}
-        {showReferenceInputRail ? <ReferenceInputRail node={node} slots={referenceInputSlots} /> : null}
+        {showReferenceInputRail ? (
+          <ReferenceInputRail
+            node={node}
+            slots={referenceInputSlots}
+            onConnectStart={onConnectStart}
+            onMoveSlot={onMoveReferenceInputSlot}
+          />
+        ) : null}
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
       </div>
 
@@ -4995,11 +5145,13 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onConnectStart === next.onConnectStart &&
     previous.onResizeStart === next.onResizeStart &&
     previous.onClearReferenceInputs === next.onClearReferenceInputs &&
+    previous.onMoveReferenceInputSlot === next.onMoveReferenceInputSlot &&
     previous.isConnectTarget === next.isConnectTarget &&
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
     sameGeneratorTextInputSources(previous.inputTextSources, next.inputTextSources) &&
     sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&
     sameStringList(previous.inputPreviewAssetIds, next.inputPreviewAssetIds) &&
+    sameImagePreviewSourceState(previous.inputPreviewSourceState, next.inputPreviewSourceState) &&
     previous.referenceInputSlots === next.referenceInputSlots;
 }
 

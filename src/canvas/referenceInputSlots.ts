@@ -8,7 +8,9 @@ export interface ReferenceInputSlot {
 }
 
 export const REFERENCE_INPUT_HANDLE_PREFIX = 'reference-';
-export const REFERENCE_INPUT_SLOT_GAP = 36;
+export const REFERENCE_INPUT_SLOT_SIZE = 40;
+export const REFERENCE_INPUT_SLOT_GAP = 8;
+export const REFERENCE_INPUT_SLOT_PITCH = REFERENCE_INPUT_SLOT_SIZE + REFERENCE_INPUT_SLOT_GAP;
 export const REFERENCE_INPUT_SLOT_CENTER_X_OFFSET = 0;
 
 export function referenceInputHandleForIndex(index: number): CanvasEdgeHandle {
@@ -35,15 +37,18 @@ export function referenceInputSlotLabel(index: number) {
 export function referenceInputSlotPoint(
   handle: CanvasEdgeHandle,
   frame: { x: number; y: number; width: number; height: number },
+  slotCount = 1,
 ): CanvasPoint | undefined {
   const index = referenceInputIndexFromHandle(handle);
   if (!index) {
     return undefined;
   }
 
+  const normalizedSlotCount = Math.max(1, Math.round(slotCount));
+  const centeredOffset = (index - 1 - (normalizedSlotCount - 1) / 2) * REFERENCE_INPUT_SLOT_PITCH;
   return {
     x: frame.x - REFERENCE_INPUT_SLOT_CENTER_X_OFFSET,
-    y: frame.y + frame.height / 2 + (index - 1) * REFERENCE_INPUT_SLOT_GAP,
+    y: frame.y + frame.height / 2 + centeredOffset,
   };
 }
 

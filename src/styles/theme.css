@@ -3228,7 +3228,7 @@ textarea:focus {
 .canvas-edge-hit-path {
   fill: none;
   stroke: transparent;
-  stroke-width: 18;
+  stroke-width: 24;
   stroke-linecap: round;
   pointer-events: stroke;
   cursor: pointer;
@@ -10701,7 +10701,7 @@ html[data-canvas-theme="light"] .workflow-canvas .connection-path {
 
 html[data-canvas-theme="light"] .workflow-canvas .canvas-edge-hit-path {
   stroke: transparent !important;
-  stroke-width: 18 !important;
+  stroke-width: 24 !important;
   filter: none !important;
 }
 
@@ -12834,12 +12834,19 @@ html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-
 .workflow-canvas .reference-input-rail {
   position: absolute;
   left: -20px;
-  top: calc(50% - 20px);
+  top: 50%;
   z-index: 11;
   display: grid;
   grid-auto-rows: 40px;
   gap: 8px;
+  transform: translateY(-50%);
   pointer-events: auto;
+}
+
+.workflow-canvas .reference-input-slot-wrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
 }
 
 .workflow-canvas .reference-input-slot {
@@ -12859,6 +12866,51 @@ html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-
     0 12px 26px rgba(0, 0, 0, 0.38);
   cursor: copy;
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.workflow-canvas .reference-input-slot__order {
+  position: absolute;
+  right: -20px;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 120ms ease;
+}
+
+.workflow-canvas .reference-input-slot-wrap:hover .reference-input-slot__order,
+.workflow-canvas .reference-input-slot-wrap:focus-within .reference-input-slot__order {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.workflow-canvas .reference-input-slot__order button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(8, 10, 10, 0.82);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+}
+
+.workflow-canvas .reference-input-slot__order button:hover,
+.workflow-canvas .reference-input-slot__order button:focus-visible {
+  border-color: rgba(255, 255, 255, 0.62);
+  color: #07100c;
+  background: rgba(245, 249, 247, 0.96);
+}
+
+.workflow-canvas .reference-input-slot__order button:disabled {
+  opacity: 0.28;
+  cursor: default;
 }
 
 .workflow-canvas .reference-input-slot__dot {

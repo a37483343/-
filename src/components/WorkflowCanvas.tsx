@@ -75,6 +75,7 @@ import type {
   CanvasSize,
   CanvasViewport,
   CanvasGenerationConfig,
+  CanvasImagePreviewSourceState,
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionState,
 } from '../types';
@@ -149,6 +150,9 @@ const PAN_CULLING_REFRESH_THRESHOLD_RATIO = 0.45;
 const NODE_SNAP_MAX_NODES = 40;
 const NODE_SNAP_MAX_IMAGES = 0;
 const NODE_DRAG_EDGE_SYNC_INTERVAL = 1;
+const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
+const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
+const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
 const ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG = false;
 const DROPPED_IMAGE_NODE_GAP = 32;
 const DROPPED_IMAGE_NODE_COLUMNS = 3;
@@ -326,6 +330,71 @@ function isNodeRunning(status: CanvasNodeData['status']) {
 
 function isNodeError(status: CanvasNodeData['status']) {
   return status === 'error' || status === 'failed';
+}
+
+function imagePreviewSourceStateForNode(node: CanvasNodeData): CanvasImagePreviewSourceState {
+  const assetIds = previewAssetIdsForNode(node);
+  const metaState = isMetaInstructionNodeType(node.type) ? node.metaInstructionState : undefined;
+  const branches = metaState?.branches ?? [];
+  const completedCount = assetIds.length;
+  const branchFailedCount = branches.filter((branch) => branch.status === 'error').length;
+  const runningCount = branches.filter((branch) => branch.status === 'running').length;
+  const queuedCount = branches.filter((branch) => branch.status === 'queued').length;
+  const expectedCount = Math.max(
+    1,
+    completedCount,
+    branches.length,
+    metaState?.branchCount ?? 0,
+    node.generationConfig?.count ?? 0,
+  );
+  const failedCount = Math.max(
+    branchFailedCount,
+    isNodeError(node.status) && completedCount < expectedCount ? expectedCount - completedCount : 0,
+  );
+  const status = metaState?.status ?? node.status;
+  const isRunning = isNodeRunning(node.status) ||
+    status === 'planning' ||
+    status === 'generating' ||
+    runningCount > 0 ||
+    queuedCount > 0;
+
+  return {
+    sourceNodeId: node.id,
+    sourceTitle: node.title,
+    status,
+    expectedCount,
+    completedCount,
+    failedCount,
+    runningCount,
+    queuedCount,
+    isRunning,
+    hasError: isNodeError(node.status) || status === 'error' || failedCount > 0,
+    aspectRatio: metaState?.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? node.displayAspectRatio,
+  };
+}
+
+function mergeImagePreviewSourceStates(
+  current: CanvasImagePreviewSourceState | undefined,
+  next: CanvasImagePreviewSourceState,
+): CanvasImagePreviewSourceState {
+  if (!current) {
+    return next;
+  }
+  const isRunning = current.isRunning || next.isRunning;
+  const hasError = current.hasError || next.hasError;
+  return {
+    sourceNodeId: current.sourceNodeId === next.sourceNodeId ? current.sourceNodeId : 'multiple',
+    sourceTitle: current.sourceNodeId === next.sourceNodeId ? current.sourceTitle : '多来源生成结果',
+    status: isRunning ? 'generating' : hasError ? 'error' : next.status,
+    expectedCount: current.expectedCount + next.expectedCount,
+    completedCount: current.completedCount + next.completedCount,
+    failedCount: current.failedCount + next.failedCount,
+    runningCount: current.runningCount + next.runningCount,
+    queuedCount: current.queuedCount + next.queuedCount,
+    isRunning,
+    hasError,
+    aspectRatio: current.aspectRatio === next.aspectRatio ? current.aspectRatio : undefined,
+  };
 }
 
 function isModelCallNode(node: CanvasNodeData) {
@@ -1176,9 +1245,9 @@ function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; widt
   };
 }
 
-function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle): CanvasPoint {
+function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle, referenceSlotCount?: number): CanvasPoint {
   const frame = nodeConnectionFrame(node);
-  const referencePoint = referenceInputSlotPoint(handle, frame);
+  const referencePoint = referenceInputSlotPoint(handle, frame, referenceSlotCount);
   if (referencePoint) {
     return referencePoint;
   }
@@ -1197,7 +1266,8 @@ function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle): Canvas
 
 function edgePath(from: CanvasPoint, to: CanvasPoint) {
   const distance = Math.max(80, Math.abs(to.x - from.x) * 0.48);
-  return `M ${from.x} ${from.y} C ${from.x + distance} ${from.y}, ${to.x - distance} ${to.y}, ${to.x} ${to.y}`;
+  const direction = to.x >= from.x ? 1 : -1;
+  return `M ${from.x} ${from.y} C ${from.x + direction * distance} ${from.y}, ${to.x - direction * distance} ${to.y}, ${to.x} ${to.y}`;
 }
 
 function sourcePortForNode(node: CanvasNodeData) {
@@ -1833,6 +1903,7 @@ export function WorkflowCanvas() {
   const selectedCanvasNodeIdsRef = useLatestRef(selectedCanvasNodeIds);
   const selectedCanvasEdgeIdRef = useLatestRef(selectedCanvasEdgeId);
   const canvasEdgesRef = useLatestRef(canvasEdges);
+  const edgeCutActionRef = useLatestRef(edgeCutAction);
   const systemAnnouncementVersionRef = useLatestRef(systemAnnouncement.version);
   useCanvasRenderDiagnostics('WorkflowCanvas', {
     nodes: nodes.length,
@@ -1898,6 +1969,29 @@ export function WorkflowCanvas() {
     return previews;
   }, [canvasEdges, nodeById]);
 
+  const inputPreviewSourceStateByNodeId = useMemo(() => {
+    const states = new Map<string, CanvasImagePreviewSourceState>();
+
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.imageIn && edge.type !== 'result') {
+        return;
+      }
+
+      const target = nodeById.get(edge.toNodeId);
+      const source = nodeById.get(edge.fromNodeId);
+      if (target?.type !== 'image' || !source) {
+        return;
+      }
+
+      states.set(
+        target.id,
+        mergeImagePreviewSourceStates(states.get(target.id), imagePreviewSourceStateForNode(source)),
+      );
+    });
+
+    return states;
+  }, [canvasEdges, nodeById]);
+
   const inputReferenceSlotsByNodeId = useMemo(() => {
     const edgeGroups = new Map<string, CanvasEdgeData[]>();
     canvasEdges.forEach((edge) => {
@@ -1939,6 +2033,18 @@ export function WorkflowCanvas() {
 
     return slotsByNodeId;
   }, [canvasEdges, nodeById, nodes]);
+
+  const referenceInputSlotCountByNodeId = useMemo(() => {
+    const counts = new Map<string, number>();
+    inputReferenceSlotsByNodeId.forEach((slots, nodeId) => {
+      counts.set(nodeId, slots.length);
+    });
+    return counts;
+  }, [inputReferenceSlotsByNodeId]);
+
+  const nodeHandlePointForEdge = useCallback((node: CanvasNodeData, handle: CanvasEdgeHandle) => (
+    nodeHandlePoint(node, handle, referenceInputSlotCountByNodeId.get(node.id))
+  ), [referenceInputSlotCountByNodeId]);
 
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
@@ -2232,8 +2338,8 @@ export function WorkflowCanvas() {
       }
       return rectsIntersect(
         edgeWorldRect(
-          nodeHandlePoint(from, edge.fromHandle),
-          nodeHandlePoint(to, edge.toHandle),
+          nodeHandlePointForEdge(from, edge.fromHandle),
+          nodeHandlePointForEdge(to, edge.toHandle),
           CANVAS_EDGE_CULLING_PADDING / cullingViewport.zoom,
         ),
         cullingRect,
@@ -2246,6 +2352,7 @@ export function WorkflowCanvas() {
     edgeCutAction?.edgeId,
     cullingViewport.zoom,
     nodeById,
+    nodeHandlePointForEdge,
     selectedCanvasEdgeId,
     visibleCanvasNodeIds,
   ]);
@@ -2282,7 +2389,7 @@ export function WorkflowCanvas() {
     gridRef: canvasGridRef,
     nodes,
     edges: canvasEdges,
-    nodeHandlePoint,
+    nodeHandlePoint: nodeHandlePointForEdge,
     edgePath,
   });
   const resolveNodeDragSnap = useStableEvent((input: NodeDragSnapInput) => snapDragToNodes(
@@ -2730,6 +2837,9 @@ export function WorkflowCanvas() {
   function showEdgeCutAction(edgeId: string, event: MouseEvent<SVGPathElement>) {
     clearEdgeCutHideTimer();
     setHoveredEdgeId(edgeId);
+    if (edgeCutActionRef.current?.edgeId === edgeId) {
+      return;
+    }
     setEdgeCutAction({
       edgeId,
       world: clientToWorld(event.clientX, event.clientY, viewportRef.current),
@@ -2742,7 +2852,7 @@ export function WorkflowCanvas() {
       edgeCutHideTimerRef.current = null;
       setHoveredEdgeId(undefined);
       setEdgeCutAction(null);
-    }, 160);
+    }, 360);
   }
 
   function cutCanvasEdge(edgeId: string) {
@@ -2904,6 +3014,33 @@ export function WorkflowCanvas() {
     ));
     referenceEdges.forEach((edge) => deleteCanvasEdge(edge.id));
     return referenceEdges.length;
+  }
+
+  function moveReferenceInputSlot(nodeId: string, edgeId: string, direction: 'up' | 'down') {
+    const state = useWorkflowStore.getState();
+    const referenceEdges = state.canvasEdges
+      .filter((edge) => edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn)
+      .slice()
+      .sort(compareReferenceInputEdges);
+    const index = referenceEdges.findIndex((edge) => edge.id === edgeId);
+    const nextIndex = direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || nextIndex < 0 || nextIndex >= referenceEdges.length) {
+      return;
+    }
+
+    const reordered = [...referenceEdges];
+    [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+    const handleByEdgeId = new Map(
+      reordered.map((edge, slotIndex) => [edge.id, referenceInputHandleForIndex(slotIndex + 1)]),
+    );
+    const nextEdges = state.canvasEdges.map((edge) => {
+      const toHandle = handleByEdgeId.get(edge.id);
+      return toHandle && edge.toHandle !== toHandle ? { ...edge, toHandle } : edge;
+    });
+
+    setCanvasGraph(state.canvasNodes, nextEdges);
+    selectCanvasNode(nodeId, 'replace');
+    pushToast({ tone: 'info', title: '已调整参考图顺序' });
   }
 
   function zoomViewportAtScreenPoint(nextZoom: number, screenPoint: CanvasPoint, options?: { persist?: boolean }) {
@@ -3195,7 +3332,8 @@ export function WorkflowCanvas() {
       return { ok: false, message: '没有可写入元指令类节点的内容。' };
     }
 
-    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
+    const initialSelectedNodeIds = selectedCanvasNodeIdsRef.current;
+    const selectedIdSet = new Set(initialSelectedNodeIds);
     const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isMetaInstructionNodeType(node.type));
     if (!targetNodes.length) {
       pushToast({ tone: 'error', title: '未选择元指令类节点', detail: '请先在画布中选择一个通用元指令节点或电商海报通用节点。' });
@@ -3242,9 +3380,17 @@ export function WorkflowCanvas() {
     });
 
     if (options?.run) {
+      const createdPreviewNodes: CanvasNodeData[] = [];
       targetNodes.forEach((node) => {
+        const previewNode = createAutoImagePreviewNode(node, [...nodesRef.current, ...createdPreviewNodes]);
+        if (previewNode) {
+          createdPreviewNodes.push(previewNode);
+        }
         void runCanvasNode(node.id);
       });
+      if (createdPreviewNodes.length) {
+        selectCanvasNodes(initialSelectedNodeIds);
+      }
       pushToast({ tone: 'success', title: '已写入并开始生成', detail: `${targetNodes.length} 个${targetLabel}已启动。` });
       return {
         ok: true,
@@ -3289,6 +3435,61 @@ export function WorkflowCanvas() {
       size: { width: 640, height: 420 },
     });
     setMenu(null);
+  }
+
+  function canvasRectsOverlap(left: CanvasRect, right: CanvasRect, padding = 0) {
+    return left.left < right.right + padding &&
+      left.right > right.left - padding &&
+      left.top < right.bottom + padding &&
+      left.bottom > right.top - padding;
+  }
+
+  function autoImagePreviewPosition(sourceNode: CanvasNodeData, occupiedNodes: CanvasNodeData[]) {
+    let position = {
+      x: sourceNode.position.x + sourceNode.size.width + AUTO_IMAGE_PREVIEW_OFFSET_X,
+      y: sourceNode.position.y,
+    };
+
+    for (let attempt = 0; attempt < 18; attempt += 1) {
+      const candidateRect = nodeRect({ position, size: AUTO_IMAGE_PREVIEW_NODE_SIZE });
+      const hasCollision = occupiedNodes.some((node) => (
+        node.id !== sourceNode.id && canvasRectsOverlap(candidateRect, nodeRect(node), 28)
+      ));
+      if (!hasCollision) {
+        return position;
+      }
+      position = {
+        ...position,
+        y: position.y + AUTO_IMAGE_PREVIEW_OFFSET_Y,
+      };
+    }
+
+    return position;
+  }
+
+  function createAutoImagePreviewNode(sourceNode: CanvasNodeData, occupiedNodes: CanvasNodeData[]) {
+    if (!getPortDefinition(sourceNode, PORTS.generatorImagesOut, 'output')) {
+      return undefined;
+    }
+
+    const previewNode = addCanvasNode('image', autoImagePreviewPosition(sourceNode, occupiedNodes), {
+      title: `图片预览 · ${sourceNode.title}`,
+      prompt: '',
+      size: AUTO_IMAGE_PREVIEW_NODE_SIZE,
+      displayAspectRatio: sourceNode.metaInstructionState?.settings?.aspectRatio ?? sourceNode.generationConfig?.aspectRatio,
+    });
+
+    addCanvasEdge({
+      fromNodeId: sourceNode.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.generatorImagesOut,
+      toNodeId: previewNode.id,
+      toHandle: 'input',
+      toPortId: PORTS.imageIn,
+      type: 'result',
+    });
+
+    return previewNode;
   }
 
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
@@ -4347,6 +4548,7 @@ export function WorkflowCanvas() {
   const stableClearEdgeCutHideTimer = useStableEvent(clearEdgeCutHideTimer);
   const stableCutCanvasEdge = useStableEvent(cutCanvasEdge);
   const stableClearReferenceInputs = useStableEvent(clearReferenceInputsForNode);
+  const stableMoveReferenceInputSlot = useStableEvent(moveReferenceInputSlot);
   const stableOpenContextMenu = useStableEvent(openContextMenu);
   const stableAddApiNode = useStableEvent(() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180)));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
@@ -4529,7 +4731,7 @@ export function WorkflowCanvas() {
           <EdgeLayer
             edgeIds={visibleEdgeIds}
             registerEdgeElement={registerEdgeElement}
-            nodeHandlePoint={nodeHandlePoint}
+            nodeHandlePoint={nodeHandlePointForEdge}
             edgePath={edgePath}
             onSelectEdge={selectCanvasEdge}
             onShowEdgeCutAction={stableShowEdgeCutAction}
@@ -4555,6 +4757,7 @@ export function WorkflowCanvas() {
             inputTextSourcesByNodeId={inputTextSourcesByNodeId}
             inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
             inputPreviewAssetIdsByNodeId={inputPreviewAssetIdsByNodeId}
+            inputPreviewSourceStateByNodeId={inputPreviewSourceStateByNodeId}
             inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
             isModelCallNode={isModelCallNode}
             registerNodeElement={registerNodeElement}
@@ -4569,6 +4772,7 @@ export function WorkflowCanvas() {
             onConnectStart={stableStartConnect}
             onResizeStart={stableStartNodeResize}
             onClearReferenceInputs={stableClearReferenceInputs}
+            onMoveReferenceInputSlot={stableMoveReferenceInputSlot}
           />
 
           <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
