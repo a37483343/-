@@ -114,6 +114,7 @@ type ResizeHandle = 'right' | 'bottom' | 'corner';
 
 const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
 const IMAGE_MODEL_PATTERN = /(image|qwen-image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+const TEXT_PROVIDER_CONCURRENCY_RETRY_DELAY_MS = 1400;
 const AGENT_KNOWLEDGE_TEST_PROMPT = [
   '请基于当前项目知识库完成一次 Agent 连通性检查：',
   '1. 总结你检索到的关键资料。',
@@ -121,6 +122,32 @@ const AGENT_KNOWLEDGE_TEST_PROMPT = [
   '3. 给出下一步可执行建议。',
   '如果没有命中知识库，请明确说明缺少哪些资料。',
 ].join('\n');
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+function isTextProviderConcurrencyLimit(error?: string) {
+  return Boolean(error && /(concurrency limit exceeded|too many concurrent|too many requests|rate limit|request failed with 429)/i.test(error));
+}
+
+function normalizeTextProviderError(error?: string) {
+  const cleanError = error?.trim();
+  if (isTextProviderConcurrencyLimit(cleanError)) {
+    return '当前接口并发额度已满。已阻止重复请求并自动重试一次，请稍后再试或切换 API Profile。';
+  }
+  return cleanError || '请求失败，请检查 API 配置。';
+}
+
+async function callLLMWithConcurrencyRetry(input: Parameters<typeof callLLM>[0]) {
+  const firstResult = await callLLM(input);
+  if (firstResult.ok || !isTextProviderConcurrencyLimit(firstResult.error)) {
+    return firstResult;
+  }
+
+  await sleep(TEXT_PROVIDER_CONCURRENCY_RETRY_DELAY_MS);
+  return callLLM(input);
+}
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   'prompt-optimizer': { label: 'Prompt Optimizer', icon: <WandSparkles size={18} /> },
@@ -234,18 +261,12 @@ function recommendedImageModels(provider: ImageProviderConfig) {
 }
 
 function providerImageModels(provider: ImageProviderConfig) {
-  if (provider.type === 'gemini') {
-    return GEMINI_IMAGE_MODELS;
-  }
-  if (provider.type === 'openai') {
-    return [...OPENAI_IMAGE_MODELS];
-  }
-
+  const recommendedModels = recommendedImageModels(provider);
   const seen = new Set<string>();
   return [
     provider.model,
-    ...recommendedImageModels(provider),
     ...(provider.modelList ?? []),
+    ...recommendedModels,
   ]
     .map((model) => canonicalImageModel(model))
     .filter(Boolean)
@@ -322,12 +343,6 @@ function imageModelOptionsForProviders(providers: ImageProviderConfig[]): ImageM
     }))
   ));
 }
-
-const imageProviderSourceOrder: Array<ImageProviderConfig['type']> = ['openai', 'gemini'];
-const imageProviderSourceLabels: Record<ImageProviderConfig['type'], string> = {
-  openai: 'GPT',
-  gemini: 'Gemini',
-};
 
 function textModelLabel(model: string) {
   return textModelOptions.find((option) => option.model === model)?.label ?? '选择大模型';
@@ -545,10 +560,13 @@ function canvasStatusClass(status: CanvasNodeData['status']) {
 
 function canvasStatusLabel(status: CanvasNodeData['status']) {
   if (isNodeRunning(status)) {
-    return 'running';
+    return '生成中';
   }
   if (isNodeError(status)) {
-    return 'error';
+    return '异常';
+  }
+  if (status === 'success') {
+    return '完成';
   }
   return status;
 }
@@ -1382,8 +1400,8 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
       <div className="image-preview-node-tile image-preview-node-tile--pending" key={`pending-${slot}`} aria-label={`第 ${slot} 张生成中`}>
         <i className="image-preview-node-skeleton__shine" aria-hidden="true" />
         <div className="image-preview-node-skeleton__content">
-          <Loader2 size={16} />
-          <strong>生成中</strong>
+          <Loader2 className="is-spinning" size={16} />
+          <strong>上游生成中</strong>
           <span>{slot}/{Math.max(1, expectedCount)}</span>
         </div>
       </div>
@@ -1425,8 +1443,8 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
           />
         ) : (
           <div className="image-preview-node-empty">
-            {isGenerating ? <Loader2 size={28} /> : <ImageIcon size={28} />}
-            <span>{isGenerating ? '图片生成中' : '等待生成节点图片输出'}</span>
+            {isGenerating ? <Loader2 className="is-spinning" size={28} /> : <ImageIcon size={28} />}
+            <span>{isGenerating ? progressLabel : '等待生成节点图片输出'}</span>
           </div>
         )}
       </div>
@@ -1551,12 +1569,12 @@ function GenerationProgressOverlay({ count = 1 }: { count?: number }) {
       </div>
       <div className="node-generation-progress__copy">
         <strong>{isBatch ? `正在批量生成 ${normalizedCount} 张` : '正在生成图片'}</strong>
-        <span>{stage}，已等待 {formatElapsedSeconds(elapsedMs)}{isBatch ? `，约 ${batchCount} 轮并发请求` : ''}</span>
+        <span>{stage}，已等待 {formatElapsedSeconds(elapsedMs)}</span>
       </div>
       <div
         className="node-generation-progress__bar"
         role="progressbar"
-        aria-label="图片生成进度"
+        aria-label="图片生成进行中"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={progress}
@@ -1564,8 +1582,8 @@ function GenerationProgressOverlay({ count = 1 }: { count?: number }) {
         <span />
       </div>
       <div className="node-generation-progress__meta">
-        <span>{progress}%</span>
-        <span>{isBatch ? '分批生成，完成后统一写入节点' : stage}</span>
+        <span>{normalizedCount} 张</span>
+        <span>{isBatch ? `约 ${batchCount} 轮并发请求` : '完成后自动写入节点'}</span>
       </div>
     </div>
   );
@@ -1587,23 +1605,26 @@ function metaBranchStatusLabel(status: CanvasMetaInstructionBranch['status']) {
   return '待生成';
 }
 
-function metaInstructionStatusLabel(status?: CanvasMetaInstructionState['status']) {
+function metaInstructionStatusLabel(status?: CanvasMetaInstructionState['status'], nodeStatus?: CanvasNodeData['status']) {
+  if (isNodeRunning(nodeStatus ?? 'idle') && (!status || status === 'idle')) {
+    return '生成中';
+  }
   if (status === 'planning') {
-    return 'PLANNING';
+    return '规划中';
   }
   if (status === 'generating') {
-    return 'GENERATING';
+    return '生成中';
   }
   if (status === 'success') {
-    return 'COMPLETE';
+    return '完成';
   }
   if (status === 'error') {
-    return 'ERROR';
+    return '异常';
   }
   if (status === 'needs_clarification') {
-    return 'NEEDS INPUT';
+    return '需要补充';
   }
-  return 'READY';
+  return '待运行';
 }
 
 function MetaInstructionOutputStage({ node }: { node: CanvasNodeData }) {
@@ -1616,14 +1637,21 @@ function MetaInstructionOutputStage({ node }: { node: CanvasNodeData }) {
   ]).length;
   const runningCount = branches.filter((branch) => branch.status === 'running').length;
   const queuedCount = branches.filter((branch) => branch.status === 'queued').length;
-  const status = state?.status ?? 'idle';
-  const visibleDots = Array.from({ length: Math.min(12, totalCount) }, (_, index) => branches[index]?.status ?? 'queued');
+  const isNodeGenerating = isNodeRunning(node.status);
+  const status = state?.status === 'idle' && isNodeGenerating
+    ? 'generating'
+    : state?.status ?? (isNodeGenerating ? 'generating' : 'idle');
+  const visibleDots = Array.from({ length: Math.min(12, totalCount) }, (_, index) => {
+    const branchStatus = branches[index]?.status;
+    return branchStatus ?? (isNodeGenerating ? 'running' : 'queued');
+  });
+  const activeConcurrency = runningCount || (isNodeGenerating ? Math.min(META_INSTRUCTION_IMAGE_CONCURRENCY, totalCount) : 0);
 
   return (
     <div className={`node-preview-stage meta-instruction-output-stage is-${status}`} onDoubleClick={stopNodeDoubleClick}>
       <div className="meta-instruction-output-stage__summary">
         <span className={`meta-instruction-output-stage__dot is-${status}`} />
-        <strong>{metaInstructionStatusLabel(status)}</strong>
+        <strong>{metaInstructionStatusLabel(status, node.status)}</strong>
         <small>{generatedCount}/{totalCount} 张</small>
       </div>
       <div className="meta-instruction-output-stage__hint">
@@ -1635,9 +1663,9 @@ function MetaInstructionOutputStage({ node }: { node: CanvasNodeData }) {
           <span className={`is-${dotStatus}`} key={`${dotStatus}-${index}`} />
         ))}
       </div>
-      {runningCount || queuedCount ? (
+      {activeConcurrency || queuedCount ? (
         <span className="meta-instruction-output-stage__activity">
-          {Math.min(META_INSTRUCTION_IMAGE_CONCURRENCY, Math.max(1, runningCount || queuedCount))} 并发
+          {Math.min(META_INSTRUCTION_IMAGE_CONCURRENCY, Math.max(1, activeConcurrency || queuedCount))} 并发
         </span>
       ) : null}
     </div>
@@ -3489,6 +3517,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const textRequestInFlightRef = useRef<string | null>(null);
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
@@ -3497,6 +3526,8 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   const imageProviderStatus = activeImageProvider.status ?? 'idle';
   const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
   const warning = textModelWarning(activeProvider.model);
+  const textProviderStatusMessage = warning || activeProvider.error;
+  const textProviderStatusTone = warning || activeProvider.error ? 'error' : undefined;
   const chatHistory = useMemo<LLMMessage[]>(
     () => chatMessages
       .filter((message) => message.tone !== 'error')
@@ -3509,6 +3540,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       activeProvider.model.trim() &&
       chatInput.trim() &&
       !chatLoading &&
+      activeProvider.status !== 'loading' &&
       !warning,
   );
   const canTestImageProvider = Boolean(
@@ -3542,7 +3574,28 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
     });
   }
 
+  async function callActiveTextProvider(input: Parameters<typeof callLLM>[0]) {
+    const providerId = activeProvider.id;
+    textRequestInFlightRef.current = providerId;
+    try {
+      return await callLLMWithConcurrencyRetry(input);
+    } finally {
+      if (textRequestInFlightRef.current === providerId) {
+        textRequestInFlightRef.current = null;
+      }
+    }
+  }
+
   async function testConnection() {
+    if (textRequestInFlightRef.current === activeProvider.id || activeProvider.status === 'loading') {
+      pushToast({
+        tone: 'info',
+        title: '测试仍在进行',
+        detail: '请等待当前接口测试完成后再重试。',
+      });
+      return;
+    }
+
     const startedAt = new Date().toISOString();
     if (warning) {
       setProviderStatus(activeProvider.id, 'error', warning);
@@ -3553,7 +3606,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
 
     setProviderStatus(activeProvider.id, 'loading');
     writeApiLog('started', '开始测试文本大模型 API', startedAt);
-    const result = await callLLM({
+    const result = await callActiveTextProvider({
       provider: activeProvider.providerType,
       baseUrl: activeProvider.baseUrl,
       apiKey: activeProvider.apiKey,
@@ -3564,8 +3617,12 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
       timeoutMs: TEXT_CONNECTION_TEST_TIMEOUT_MS,
     });
     const endedAt = new Date().toISOString();
+    const errorMessage = result.ok ? undefined : normalizeTextProviderError(result.error);
+    if (!result.ok) {
+      result.error = errorMessage;
+    }
 
-    setProviderStatus(activeProvider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+    setProviderStatus(activeProvider.id, result.ok ? 'success' : 'error', errorMessage);
     writeApiLog(result.ok ? 'success' : 'failed', result.ok ? '文本 API 连接成功' : '文本 API 连接失败', startedAt, result.error, endedAt);
     pushToast({
       tone: result.ok ? 'success' : 'error',
@@ -3577,6 +3634,15 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   async function sendChat() {
     const content = chatInput.trim();
     if (!content) {
+      return;
+    }
+
+    if (textRequestInFlightRef.current === activeProvider.id || activeProvider.status === 'loading') {
+      pushToast({
+        tone: 'info',
+        title: '请求仍在进行',
+        detail: '请等待当前文本模型请求完成后再发送。',
+      });
       return;
     }
 
@@ -3601,7 +3667,7 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
     setProviderStatus(activeProvider.id, 'loading');
     writeApiLog('started', '开始临时对话测试', startedAt);
 
-    const result = await callLLM({
+    const result = await callActiveTextProvider({
       provider: activeProvider.providerType,
       baseUrl: activeProvider.baseUrl,
       apiKey: activeProvider.apiKey,
@@ -3613,7 +3679,11 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
     });
     const endedAt = new Date().toISOString();
     setChatLoading(false);
-    setProviderStatus(activeProvider.id, result.ok ? 'success' : 'error', result.ok ? undefined : result.error);
+    const errorMessage = result.ok ? undefined : normalizeTextProviderError(result.error);
+    if (!result.ok) {
+      result.error = errorMessage;
+    }
+    setProviderStatus(activeProvider.id, result.ok ? 'success' : 'error', errorMessage);
 
     if (result.ok) {
       appendChat({ role: 'assistant', content: result.content || '模型已返回空内容。' });
@@ -3858,8 +3928,11 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
             </datalist>
           </label>
         </div>
-        {warning ? <p className="free-node-error">{warning}</p> : null}
-        {activeProvider.error ? <p className="free-node-error">{activeProvider.error}</p> : null}
+        {textProviderStatusMessage && textProviderStatusTone ? (
+          <p className={`api-status-message api-status-message--${textProviderStatusTone}`}>
+            {textProviderStatusMessage}
+          </p>
+        ) : null}
         <div className="api-test-action-row">
           <button className="primary-button node-wide-button" type="button" disabled={activeProvider.status === 'loading' || Boolean(warning)} onPointerDown={stopNodeInput} onClick={() => void testConnection()}>
             <Wifi size={16} />
@@ -4015,6 +4088,7 @@ interface CanvasNodeProps {
   node: CanvasNodeData;
   textProviders: ReturnType<typeof useApiStore.getState>['providers'];
   imageProviders: ImageProviderConfig[];
+  activeImageProviderId?: string;
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   selected: boolean;
@@ -4068,6 +4142,7 @@ function CanvasNodeCard({
   node,
   textProviders,
   imageProviders,
+  activeImageProviderId,
   knowledgeRecordCount,
   knowledgeVectorStatus,
   selected,
@@ -4134,12 +4209,13 @@ function CanvasNodeCard({
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
+  const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId);
   const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
   const modelMatchedImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, config?.model));
   const selectedProvider = configuredImageProvider &&
     (imageProviderSupportsModel(configuredImageProvider, config?.model) || !modelMatchedImageProvider)
     ? configuredImageProvider
-    : modelMatchedImageProvider ?? configuredImageProvider ?? imageProviders[0];
+    : modelMatchedImageProvider ?? activeImageProvider ?? configuredImageProvider ?? imageProviders[0];
   const configuredTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId);
   const modelMatchedTextOption = textModelOptions.find((option) => option.model === textConfig.model);
   const providerTypeMatchedTextOption = textModelOptions.find((option) => option.providerType === configuredTextProvider?.providerType);
@@ -4162,7 +4238,7 @@ function CanvasNodeCard({
   const selectedMetaImageProvider = configuredMetaImageProvider &&
     (imageProviderSupportsModel(configuredMetaImageProvider, metaImageSettings?.model) || !modelMatchedMetaImageProvider)
     ? configuredMetaImageProvider
-    : modelMatchedMetaImageProvider ?? configuredMetaImageProvider ?? imageProviders[0];
+    : modelMatchedMetaImageProvider ?? configuredMetaImageProvider ?? activeImageProvider ?? imageProviders[0];
   const selectedMetaImageModel = metaImageSettings?.model || selectedMetaImageProvider?.model || '';
   const selectedMetaAspectRatio = metaImageSettings?.aspectRatio ?? textConfig.aspectRatio ?? (node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9');
   const selectedMetaImageSize: ImageGenerationSize = metaImageSettings?.imageSize ?? textConfig.imageSize ?? '2K';
@@ -4170,12 +4246,10 @@ function CanvasNodeCard({
   const selectedMetaCompactDimensionsLabel = selectedMetaTargetDimensionsLabel.replace(/\s+x\s+/i, 'x');
   const selectedMetaAspectRatioIcon = aspectRatioIconMeta(selectedMetaAspectRatio);
   const selectedMetaBranchCount = textConfig.count || node.metaInstructionState?.branchCount || 5;
-  const metaImageSourceOptions = imageProviderSourceOrder.map((type) => ({
-    type,
-    label: imageProviderSourceLabels[type],
-    provider: selectedMetaImageProvider?.type === type
-      ? selectedMetaImageProvider
-      : imageProviders.find((provider) => provider.type === type),
+  const metaImageSourceOptions = imageProviders.map((provider) => ({
+    key: provider.id,
+    label: provider.label,
+    provider,
   }));
   const scopedMetaImageModelOptions = imageModelOptions.filter((option) => option.providerId === selectedMetaImageProvider?.id);
   const metaImageModelPickerOptions = scopedMetaImageModelOptions.length ? scopedMetaImageModelOptions : imageModelOptions;
@@ -4389,7 +4463,7 @@ function CanvasNodeCard({
     const nextProvider = patch.providerId
       ? imageProviders.find((provider) => provider.id === patch.providerId)
       : selectedMetaImageProvider;
-    const nextModel = patch.model ?? selectedMetaImageModel ?? nextProvider?.model ?? '';
+    const nextModel = patch.model ?? nextProvider?.model ?? selectedMetaImageModel ?? '';
     const nextSettings = {
       imageProviderId: nextProvider?.id,
       imageProviderLabel: patch.providerLabel ?? nextProvider?.label,
@@ -4973,13 +5047,13 @@ function CanvasNodeCard({
                       ) : null}
                       <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张，超过 4 张会自动分批并发处理`}>
                         <Images size={14} />
-                        <span className="generator-select-value">x{config.count}</span>
+                        <span className="generator-select-value">{config.count} 张</span>
                         <span className="generator-select-chevron" aria-hidden="true">
                           <ChevronDown size={14} />
                         </span>
                         <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
                           {imageGenerationCountOptions.map((count) => (
-                            <option key={count} value={count}>x{count}</option>
+                            <option key={count} value={count}>{count} 张</option>
                           ))}
                         </select>
                       </label>
@@ -5049,21 +5123,18 @@ function CanvasNodeCard({
                         <div className="meta-instruction-provider-column">
                           <div className="meta-instruction-provider-tabs" role="tablist" aria-label="Image provider source">
                             {metaImageSourceOptions.map((source) => {
-                              const selectedSource = selectedMetaImageProvider?.type === source.type;
+                              const selectedSource = selectedMetaImageProvider?.id === source.provider.id;
                               return (
                                 <button
-                                  key={source.type}
+                                  key={source.key}
                                   type="button"
                                   role="tab"
                                   aria-selected={selectedSource}
-                                  disabled={!source.provider}
                                   className={selectedSource ? 'is-selected' : ''}
                                   onPointerDown={stopNodeInput}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    if (source.provider) {
-                                      selectMetaInstructionImageProvider(source.provider);
-                                    }
+                                    selectMetaInstructionImageProvider(source.provider);
                                   }}
                                 >
                                   {source.label}
@@ -5122,7 +5193,7 @@ function CanvasNodeCard({
                           </label>
                           <label className="generator-select-shell meta-instruction-count" title="生成数量">
                             <Images size={14} />
-                            <span className="generator-select-value">x{selectedMetaBranchCount}</span>
+                            <span className="generator-select-value">{selectedMetaBranchCount} 张</span>
                             <span className="generator-select-chevron" aria-hidden="true">
                               <ChevronDown size={14} />
                             </span>
@@ -5133,7 +5204,7 @@ function CanvasNodeCard({
                               onChange={(event) => patchMetaInstructionImageSettings({ count: Number(event.target.value) })}
                             >
                               {metaInstructionCountOptions.map((count) => (
-                                <option key={count} value={count}>x{count}</option>
+                                <option key={count} value={count}>{count} 张</option>
                               ))}
                             </select>
                           </label>
@@ -5167,7 +5238,7 @@ function CanvasNodeCard({
                           <span>{Math.min(META_INSTRUCTION_IMAGE_CONCURRENCY, Math.max(1, runningMetaInstructionBranchCount || queuedMetaInstructionBranchCount))} 个并发中</span>
                           <span>共 {metaInstructionBranches.length} 张</span>
                           <span>不额外预览</span>
-                          <strong>{metaInstructionStatusLabel(node.metaInstructionState?.status)}</strong>
+                          <strong>{metaInstructionStatusLabel(node.metaInstructionState?.status, node.status)}</strong>
                           <div className="meta-instruction-state-actions">
                           <button
                             type="button"
@@ -5359,6 +5430,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
   return previous.node === next.node &&
     previous.textProviders === next.textProviders &&
     previous.imageProviders === next.imageProviders &&
+    previous.activeImageProviderId === next.activeImageProviderId &&
     previous.knowledgeRecordCount === next.knowledgeRecordCount &&
     sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
     previous.selected === next.selected &&

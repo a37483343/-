@@ -2253,6 +2253,41 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   transform: none !important;
 }
 
+.workflow-canvas .selected-node-mini.has-image-preview-tools:not(.has-selected-generators) {
+  width: auto !important;
+  max-width: min(360px, calc(100vw - 32px)) !important;
+}
+
+.workflow-canvas .selected-node-mini.has-image-preview-tools .selected-node-mini-main {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .selected-node-mini.has-image-preview-tools .selected-node-mini-main > div:first-child {
+  flex: 1 1 124px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .selected-node-mini.has-image-preview-tools .selected-node-mini-main strong {
+  max-width: 180px !important;
+}
+
+.workflow-canvas .selected-node-mini.has-image-preview-tools .selected-node-image-tools {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .selected-node-mini.has-image-preview-tools .selected-node-image-tools .icon-button,
+.workflow-canvas .selected-node-mini.has-image-preview-tools .selected-node-delete {
+  flex: 0 0 30px !important;
+}
+
 .workflow-canvas.has-selection .canvas-hint {
   display: none !important;
 }
@@ -4245,7 +4280,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-more-menu::before,
   }
 }
 
-/* Generated image progress should stay static and avoid decorative inner frame lines. */
+/* Keep generated image progress lightweight, but preserve the essential live feedback. */
 .workflow-canvas .node-preview-stage--progressing,
 .workflow-canvas .node-preview-stage--progressing *,
 .workflow-canvas .node-preview-stage--progressing::before,
@@ -4281,6 +4316,30 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-more-menu::before,
 .workflow-canvas .node-generation-progress__bar {
   border-color: transparent !important;
   box-shadow: none !important;
+}
+
+.workflow-canvas .node-preview-stage--progressing svg.is-spinning,
+.workflow-canvas .node-generation-progress svg.is-spinning,
+.workflow-canvas .image-preview-node-empty svg.is-spinning,
+.workflow-canvas .image-preview-node-skeleton__content svg.is-spinning {
+  animation: spin 820ms linear infinite !important;
+}
+
+.workflow-canvas .node-generation-progress__bar span {
+  transition: width 180ms linear !important;
+}
+
+.workflow-canvas .node-generation-progress__bar span::after {
+  content: "" !important;
+  display: block !important;
+  animation: generation-progress-shimmer 1.45s ease-in-out infinite !important;
+}
+
+.workflow-canvas .meta-instruction-output-stage__dot.is-generating,
+.workflow-canvas .meta-instruction-output-stage__dot.is-planning,
+.workflow-canvas .meta-instruction-output-stage__queue span.is-running,
+.workflow-canvas .meta-instruction-output-stage__queue span.is-queued {
+  animation: status-pulse 1.1s ease-in-out infinite !important;
 }
 
 .workflow-canvas .generate-submit.is-running,
@@ -7398,6 +7457,34 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-more-menu::before,
   min-width: 0 !important;
 }
 
+.workflow-canvas .api-status-message {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  margin: 0 !important;
+  border: 1px solid rgba(236, 74, 92, 0.28) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 9px 10px !important;
+  color: var(--miro-red) !important;
+  background: rgba(236, 74, 92, 0.08) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.45 !important;
+  overflow-wrap: anywhere !important;
+}
+
+.workflow-canvas .api-status-message::before {
+  content: '' !important;
+  flex: 0 0 auto !important;
+  width: 7px !important;
+  height: 7px !important;
+  margin-top: 5px !important;
+  border-radius: 999px !important;
+  background: currentColor !important;
+}
+
 .workflow-canvas .api-test-loading-chip {
   display: inline-flex !important;
   align-items: center !important;
@@ -7850,6 +7937,13 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   animation: none !important;
   opacity: 0.18 !important;
   transform: translate3d(0, 0, 0) skewX(-18deg) !important;
+}
+
+.workflow-canvas.canvas-root.is-low-effects:not(.is-panning):not(.is-interacting) .image-preview-node-skeleton__shine,
+.workflow-canvas.canvas-root.reduce-motion:not(.is-panning):not(.is-interacting) .image-preview-node-skeleton__shine {
+  animation: imagePreviewSkeletonSweep 1.7s linear infinite !important;
+  opacity: 1 !important;
+  transform: translate3d(-145%, 0, 0) skewX(-18deg) !important;
 }
 
 .workflow-canvas .image-preview-node-empty {
@@ -9092,4 +9186,410 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.generator-node:not(
     width: 42px !important;
     min-width: 42px !important;
   }
+}
+
+/* Final connection/count layout pass. Keep after dense node overrides. */
+.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle,
+.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle {
+  top: 50% !important;
+  z-index: 18 !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-width: 1.5px !important;
+  background: rgba(8, 10, 10, 0.88) !important;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.52),
+    0 10px 22px rgba(0, 0, 0, 0.38) !important;
+  transform: translateY(-50%) !important;
+}
+
+.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--left,
+.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle--left,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--left {
+  left: -46px !important;
+}
+
+.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--right,
+.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle--right,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--right {
+  right: -46px !important;
+}
+
+.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle svg,
+.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle svg,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle svg {
+  width: 18px !important;
+  height: 18px !important;
+  stroke-width: 2.3 !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-toolbar {
+  grid-template-columns: 122px 170px 118px !important;
+  width: 482px !important;
+  padding-right: 46px !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar {
+  grid-template-columns: 122px 170px 118px !important;
+  width: 482px !important;
+  max-width: none !important;
+  padding-right: 46px !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-toolbar .generator-select-shell--count {
+  min-width: 118px !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-select-shell--count,
+.workflow-canvas .canvas-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-count {
+  display: grid !important;
+  grid-template-columns: 18px minmax(42px, 1fr) 14px !important;
+  align-items: center !important;
+  justify-items: center !important;
+  gap: 6px !important;
+  padding: 0 10px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .generator-select-shell--count .generator-select-value,
+.workflow-canvas .meta-instruction-control-row .meta-instruction-count .generator-select-value,
+.workflow-canvas .meta-instruction-image-toolbar .meta-instruction-count .generator-select-value {
+  min-width: 42px !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-align: center !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-control-row,
+.workflow-canvas .canvas-node.free-node--meta-instruction:is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-control-row,
+.workflow-canvas .canvas-node.free-node--ecommerce-poster:is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-control-row {
+  grid-template-columns: 94px minmax(136px, 1fr) 108px 52px !important;
+  gap: 8px !important;
+  justify-content: stretch !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count,
+.workflow-canvas .canvas-node.free-node--meta-instruction:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count,
+.workflow-canvas .canvas-node.free-node--ecommerce-poster:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count {
+  grid-column: 3 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button,
+.workflow-canvas .canvas-node.free-node--meta-instruction:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button,
+.workflow-canvas .canvas-node.free-node--ecommerce-poster:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button {
+  grid-column: 4 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-select-shell--count .generator-select-value,
+.workflow-canvas .canvas-node.free-node--meta-instruction.is-selected .meta-instruction-control-row .meta-instruction-count .generator-select-value,
+.workflow-canvas .canvas-node.free-node--meta-instruction.selected .meta-instruction-control-row .meta-instruction-count .generator-select-value,
+.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-control-row .meta-instruction-count .generator-select-value,
+.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-control-row .meta-instruction-count .generator-select-value,
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node.is-selected .meta-instruction-control-row .meta-instruction-count .generator-select-value,
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node.selected .meta-instruction-control-row .meta-instruction-count .generator-select-value {
+  display: block !important;
+  width: 50px !important;
+  min-width: 50px !important;
+  max-width: 50px !important;
+  overflow: visible !important;
+  text-align: center !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Final image preview and generator toolbar overlap fixes. */
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets .image-preview-node-stage__body {
+  align-items: stretch !important;
+  align-content: stretch !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image-placeholder {
+  display: block !important;
+  align-self: stretch !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  background: transparent !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar {
+  grid-template-columns: minmax(112px, 1fr) minmax(156px, 1.34fr) minmax(104px, 0.86fr) 56px !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding-right: 0 !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit {
+  position: static !important;
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 48px !important;
+  min-height: 0 !important;
+  border-radius: 12px !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-output-metrics {
+  grid-column: 1 / 4 !important;
+}
+
+/* Final stable layout for Meta/ecommerce generation settings. */
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-settings-panel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: 16px minmax(0, 1fr) !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+  height: 124px !important;
+  min-height: 124px !important;
+  padding: 12px 14px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-image-toolbar {
+  grid-row: 2 !important;
+  display: grid !important;
+  grid-template-columns: minmax(188px, 0.36fr) minmax(0, 0.64fr) !important;
+  align-items: stretch !important;
+  gap: 12px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 74px !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-provider-column,
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-parameter-column {
+  display: grid !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 74px !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-provider-column {
+  grid-template-rows: 24px 42px !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-provider-tabs {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 24px !important;
+  min-height: 24px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-image-model-picker {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 42px !important;
+  min-height: 42px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-image-model-picker .generator-model-trigger {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 10px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-parameter-column {
+  grid-template-rows: 42px 24px !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-control-row {
+  grid-row: 1 !important;
+  display: grid !important;
+  grid-template-columns: minmax(76px, 0.72fr) minmax(118px, 1.15fr) minmax(88px, 0.8fr) 44px !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  gap: 7px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-image-ratio {
+  grid-column: 1 !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-image-size {
+  grid-column: 2 !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count {
+  grid-column: 3 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button {
+  position: static !important;
+  grid-column: 4 !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .generator-select-shell,
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button {
+  box-sizing: border-box !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  border-radius: 10px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-image-ratio,
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-image-size,
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count {
+  display: grid !important;
+  grid-template-columns: 16px minmax(0, 1fr) 12px !important;
+  align-items: center !important;
+  justify-items: center !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  padding: 0 8px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count {
+  grid-template-columns: 16px minmax(42px, 1fr) 12px !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-count .generator-select-value {
+  display: block !important;
+  width: auto !important;
+  min-width: 42px !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  text-align: center !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-status-row {
+  grid-row: 2 !important;
+  justify-self: stretch !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image,
+.workflow-canvas .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image-placeholder,
+.workflow-canvas .meta-branch-tile__media .free-image,
+.workflow-canvas .meta-branch-tile__media .free-image-placeholder,
+.workflow-canvas .meta-preview-hero__media .free-image,
+.workflow-canvas .meta-preview-hero__media .free-image-placeholder,
+.workflow-canvas .meta-instruction-branch-result .free-image,
+.workflow-canvas .meta-instruction-branch-result .free-image-placeholder {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-settings-panel {
+    height: 188px !important;
+    min-height: 188px !important;
+  }
+
+  .workflow-canvas .canvas-node:is(.free-node--meta-instruction, .free-node--ecommerce-poster, .meta-figure2-node):is(.is-selected, .selected) .meta-instruction-image-toolbar {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 74px 74px !important;
+    height: 156px !important;
+  }
+}
+
+/* Specificity guard: older dense rules duplicate .meta-figure2-node. */
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-settings-panel {
+  grid-template-rows: 16px minmax(0, 1fr) !important;
+  height: 124px !important;
+  min-height: 124px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-image-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(188px, 0.36fr) minmax(0, 0.64fr) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 74px !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-provider-column,
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-parameter-column {
+  height: 74px !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-provider-column {
+  grid-template-rows: 24px 42px !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-parameter-column {
+  grid-template-rows: 42px 24px !important;
+  gap: 8px !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-control-row {
+  grid-template-columns: minmax(76px, 0.72fr) minmax(118px, 1.15fr) minmax(88px, 0.8fr) 44px !important;
+  gap: 7px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 42px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.meta-figure2-node.meta-figure2-node:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button {
+  position: static !important;
+  grid-column: 4 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  padding: 0 !important;
 }

@@ -50,19 +50,12 @@ function recommendedImageModels(provider: ImageProviderConfig | undefined) {
 }
 
 function imageModelOptions(provider: ImageProviderConfig | undefined, currentModel: string) {
-  if (provider?.type === 'gemini') {
-    return GEMINI_IMAGE_MODELS;
-  }
-  if (provider?.type === 'openai') {
-    return [...OPENAI_IMAGE_MODELS];
-  }
-
   const seen = new Set<string>();
   return [
     currentModel,
     provider?.model,
-    ...recommendedImageModels(provider),
     ...(provider?.modelList ?? []),
+    ...recommendedImageModels(provider),
   ]
     .map((model) => canonicalOpenAIImageModel(model))
     .filter(Boolean)

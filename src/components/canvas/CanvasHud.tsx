@@ -336,30 +336,39 @@ export const CanvasHud = memo(function CanvasHud({
       ) : null}
 
       {showSelectedNodeMini ? (
-        <GlassPanel className="canvas-float selected-node-mini canvas-hud-panel">
+        <GlassPanel
+          className={[
+            'canvas-float',
+            'selected-node-mini',
+            'canvas-hud-panel',
+            selectedImageGeneratorCount ? 'has-selected-generators' : '',
+            selectedImagePreviewCount ? 'has-image-preview-tools' : '',
+          ].filter(Boolean).join(' ')}
+        >
           <div className="selected-node-mini-main">
             <div>
               <strong>{selectedNodes.length === 1 ? selectedNodes[0].title : `${selectedNodes.length} 个节点`}</strong>
               <span>{selectedNodes.length === 1 ? getNodeTypeLabel(selectedNodes[0].type) : '多选'}</span>
             </div>
-            <button
-              className={`selected-node-run ${selectedImageGeneratorsRunning ? 'is-running' : ''}`}
-              type="button"
-              title={`批量生成 ${selectedImageGeneratorCount} 个图片节点`}
-              disabled={!selectedImageGeneratorCount}
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onRunSelectedGenerators(selectedNodeIds);
-              }}
-            >
-              {selectedImageGeneratorsRunning ? <Loader2 className="is-spinning" size={14} /> : <Play size={14} />}
-              <span>生成 {selectedImageGeneratorCount}</span>
-            </button>
+            {selectedImageGeneratorCount ? (
+              <button
+                className={`selected-node-run ${selectedImageGeneratorsRunning ? 'is-running' : ''}`}
+                type="button"
+                title={`批量生成 ${selectedImageGeneratorCount} 个图片节点`}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onRunSelectedGenerators(selectedNodeIds);
+                }}
+              >
+                {selectedImageGeneratorsRunning ? <Loader2 className="is-spinning" size={14} /> : <Play size={14} />}
+                <span>生成 {selectedImageGeneratorCount}</span>
+              </button>
+            ) : null}
             {selectedImagePreviewCount ? (
               <div className="selected-node-image-tools" aria-label="图片预览显示方式">
                 <button
@@ -416,35 +425,37 @@ export const CanvasHud = memo(function CanvasHud({
               <Trash2 size={15} />
             </button>
           </div>
-          <div className="selected-node-align-tools" aria-label="对齐所选节点">
-            <AlignmentButton title="左对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('left')}>
-              <AlignStartVertical size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="水平居中对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('centerX')}>
-              <AlignCenterVertical size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="右对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('right')}>
-              <AlignEndVertical size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="顶部对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('top')}>
-              <AlignStartHorizontal size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="垂直居中对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('centerY')}>
-              <AlignCenterHorizontal size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="底部对齐" disabled={selectedNodes.length < 2} onClick={() => onAlignSelectedNodes('bottom')}>
-              <AlignEndHorizontal size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="横向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeX')}>
-              <AlignCenterHorizontal size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="纵向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeY')}>
-              <AlignCenterVertical size={15} />
-            </AlignmentButton>
-            <AlignmentButton title="吸附到网格" disabled={false} onClick={() => onAlignSelectedNodes('grid')}>
-              <Layers3 size={15} />
-            </AlignmentButton>
-          </div>
+          {selectedNodes.length > 1 ? (
+            <div className="selected-node-align-tools" aria-label="对齐所选节点">
+              <AlignmentButton title="左对齐" disabled={false} onClick={() => onAlignSelectedNodes('left')}>
+                <AlignStartVertical size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="水平居中对齐" disabled={false} onClick={() => onAlignSelectedNodes('centerX')}>
+                <AlignCenterVertical size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="右对齐" disabled={false} onClick={() => onAlignSelectedNodes('right')}>
+                <AlignEndVertical size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="顶部对齐" disabled={false} onClick={() => onAlignSelectedNodes('top')}>
+                <AlignStartHorizontal size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="垂直居中对齐" disabled={false} onClick={() => onAlignSelectedNodes('centerY')}>
+                <AlignCenterHorizontal size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="底部对齐" disabled={false} onClick={() => onAlignSelectedNodes('bottom')}>
+                <AlignEndHorizontal size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="横向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeX')}>
+                <AlignCenterHorizontal size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="纵向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeY')}>
+                <AlignCenterVertical size={15} />
+              </AlignmentButton>
+              <AlignmentButton title="吸附到网格" disabled={false} onClick={() => onAlignSelectedNodes('grid')}>
+                <Layers3 size={15} />
+              </AlignmentButton>
+            </div>
+          ) : null}
         </GlassPanel>
       ) : selectedEdgeId ? (
         <GlassPanel className="canvas-float selected-node-mini canvas-hud-panel">

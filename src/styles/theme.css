@@ -2970,6 +2970,34 @@ textarea:focus {
   padding: 0 10px;
 }
 
+.api-status-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid rgba(255, 107, 129, 0.3);
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: #ffb3c0;
+  background: rgba(255, 107, 129, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.api-status-message::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
 .inline-input-button input {
   flex: 1;
 }
@@ -5802,6 +5830,20 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
 
 .canvas-root.reduce-motion .canvas-node:hover {
   transform: none;
+}
+
+.canvas-root.reduce-motion .node-preview-stage--progressing svg.is-spinning,
+.canvas-root.reduce-motion .node-generation-progress svg.is-spinning,
+.canvas-root.reduce-motion .image-preview-node-empty svg.is-spinning,
+.canvas-root.reduce-motion .image-preview-node-skeleton__content svg.is-spinning {
+  animation: spin 820ms linear infinite !important;
+}
+
+.canvas-root.reduce-motion .meta-instruction-output-stage__dot.is-generating,
+.canvas-root.reduce-motion .meta-instruction-output-stage__dot.is-planning,
+.canvas-root.reduce-motion .meta-instruction-output-stage__queue .is-running,
+.canvas-root.reduce-motion .meta-instruction-output-stage__queue .is-queued {
+  animation: status-pulse 1.1s ease-in-out infinite !important;
 }
 
 @keyframes liquid-line-flow {
@@ -10609,6 +10651,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
 
 .workflow-canvas .image-preview-node-stage__body {
   display: grid;
+  align-items: center;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -10630,6 +10673,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   position: relative;
   display: grid;
   place-items: center;
+  aspect-ratio: var(--image-preview-tile-aspect-ratio, auto);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -10650,12 +10694,28 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
 .workflow-canvas .image-preview-node-stage > .image-preview-node-stage__body > .free-image,
 .workflow-canvas .image-preview-node-stage > .image-preview-node-stage__body > .free-image-placeholder {
   width: 100% !important;
-  height: 100% !important;
+  height: auto !important;
   min-height: 0 !important;
   border: 0 !important;
   border-radius: 7px !important;
   object-fit: contain !important;
   background: rgba(8, 10, 9, 0.42) !important;
+}
+
+.workflow-canvas .image-preview-node-stage.is-single.has-assets .image-preview-node-stage__body {
+  align-content: center;
+}
+
+.workflow-canvas .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image,
+.workflow-canvas .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image-placeholder {
+  align-self: center;
+  aspect-ratio: var(--image-preview-tile-aspect-ratio, auto) !important;
+  max-height: 100% !important;
+}
+
+.workflow-canvas .image-preview-node-stage.is-gallery .image-preview-node-tile .free-image,
+.workflow-canvas .image-preview-node-stage.is-gallery .image-preview-node-tile .free-image-placeholder {
+  height: 100% !important;
 }
 
 .workflow-canvas .image-preview-node-tile__index {
@@ -10804,15 +10864,18 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
 }
 
 .canvas-root.is-interacting .image-preview-node-skeleton__shine,
-.canvas-root.is-panning .image-preview-node-skeleton__shine,
-.canvas-root.reduce-motion .image-preview-node-skeleton__shine,
-.canvas-root.is-low-effects .image-preview-node-skeleton__shine {
+.canvas-root.is-panning .image-preview-node-skeleton__shine {
   animation: none !important;
 }
 
 .canvas-root.is-interacting .image-preview-node-skeleton__shine,
 .canvas-root.is-panning .image-preview-node-skeleton__shine {
   opacity: 0.35;
+}
+
+.canvas-root.reduce-motion .image-preview-node-skeleton__shine,
+.canvas-root.is-low-effects .image-preview-node-skeleton__shine {
+  animation: image-preview-skeleton-sweep 1.55s linear infinite !important;
 }
 
 @keyframes image-preview-skeleton-sweep {

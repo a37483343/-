@@ -5031,6 +5031,7 @@ export function WorkflowCanvas() {
             nodeIds={visibleNodeIds}
             textProviders={textProviders}
             imageProviders={imageProviders}
+            activeImageProviderId={activeImageProviderId}
             knowledgeRecordCount={knowledgeRecordCount}
             knowledgeVectorStatus={knowledgeVectorStatus}
             inputSummaryByNodeId={inputSummaryByNodeId}

@@ -15,6 +15,7 @@ interface NodeLayerProps {
   nodeIds: string[];
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
+  activeImageProviderId?: string;
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
@@ -53,6 +54,7 @@ const NodeFrame = memo(function NodeFrame({
   nodeId,
   textProviders,
   imageProviders,
+  activeImageProviderId,
   knowledgeRecordCount,
   knowledgeVectorStatus,
   inputSummary,
@@ -105,6 +107,7 @@ const NodeFrame = memo(function NodeFrame({
         node={node}
         textProviders={textProviders}
         imageProviders={imageProviders}
+        activeImageProviderId={activeImageProviderId}
         knowledgeRecordCount={knowledgeRecordCount}
         knowledgeVectorStatus={knowledgeVectorStatus}
         selected={selected}
