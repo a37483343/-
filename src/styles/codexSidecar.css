@@ -1226,7 +1226,7 @@
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
-  top: 84px !important;
+  top: 14px !important;
   right: 14px !important;
   bottom: 14px !important;
   width: clamp(430px, 32vw, 520px) !important;
