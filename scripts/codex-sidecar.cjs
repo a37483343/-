@@ -4,16 +4,131 @@ const http = require('node:http');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
+let codexCommandVerified = false;
 const APP_DIR = process.env.CODEX_SIDECAR_HOME ||
   path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'AI Canvas Codex');
+const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 5000);
+const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 14000);
 
 const sessions = new Map();
+
+const CODEX_MODEL_ALIASES = new Map([
+  ['gpt-5.5', 'gpt-5.5'],
+  ['gpt-5.4', 'gpt-5.4'],
+  ['gpt-5.4-mini', 'gpt-5.4-mini'],
+  ['gpt-5.3-codex', 'gpt-5.3-codex'],
+  ['gpt-5.2', 'gpt-5.2'],
+]);
+
+function normalizeCodexModel(model) {
+  const clean = String(model || '').trim();
+  if (!clean) return 'gpt-5.5';
+  return CODEX_MODEL_ALIASES.get(clean.toLowerCase()) || clean;
+}
+
+function normalizeCodexAuthMode(authMode) {
+  return authMode === 'independent' ? 'independent' : 'default';
+}
+
+function normalizeCodexApiBaseUrl(apiBaseUrl) {
+  return String(apiBaseUrl || DEFAULT_CODEX_API_BASE_URL).trim().replace(/\/+$/, '') || DEFAULT_CODEX_API_BASE_URL;
+}
+
+function shortHash(value) {
+  return crypto.createHash('sha256').update(String(value || '')).digest('hex').slice(0, 16);
+}
+
+function tomlString(value) {
+  return JSON.stringify(String(value || ''));
+}
+
+function independentProfileId(runtime) {
+  return `independent-${shortHash(`${runtime.apiBaseUrl}\n${runtime.apiKey}`)}`;
+}
+
+function independentCodexHome(runtime) {
+  const home = path.join(APP_DIR, 'codex-profiles', independentProfileId(runtime));
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(
+    path.join(home, 'config.toml'),
+    [
+      'model_provider = "canvas-independent"',
+      'cli_auth_credentials_store = "file"',
+      '',
+      '[model_providers.canvas-independent]',
+      'name = "Canvas Independent"',
+      `base_url = ${tomlString(runtime.apiBaseUrl)}`,
+      'env_key = "OPENAI_API_KEY"',
+      'wire_api = "responses"',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(home, 'auth.json'),
+    JSON.stringify({
+      auth_mode: 'apikey',
+      OPENAI_API_KEY: runtime.apiKey,
+    }, null, 2),
+    'utf8',
+  );
+  return home;
+}
+
+function normalizeCodexRuntime(settings = {}) {
+  const authMode = normalizeCodexAuthMode(settings.authMode);
+  const model = normalizeCodexModel(settings.model);
+  const reasoningEffort = settings.reasoningEffort || 'high';
+  if (authMode !== 'independent') {
+    return {
+      authMode: 'default',
+      model,
+      reasoningEffort,
+      quotaLabel: '',
+      key: 'default',
+    };
+  }
+
+  const apiBaseUrl = normalizeCodexApiBaseUrl(settings.apiBaseUrl);
+  const apiKey = String(settings.apiKey || '').trim();
+  if (!apiKey) {
+    throw new Error('Independent Codex mode requires an API Key.');
+  }
+
+  const quotaLabel = String(settings.quotaLabel || '').trim();
+  return {
+    authMode: 'independent',
+    apiBaseUrl,
+    apiKey,
+    quotaLabel,
+    model,
+    reasoningEffort,
+    key: `independent:${apiBaseUrl}:${shortHash(apiKey)}`,
+  };
+}
+
+function envForCodexRuntime(runtime) {
+  if (runtime.authMode !== 'independent') {
+    return process.env;
+  }
+
+  const codexHome = independentCodexHome(runtime);
+  return {
+    ...process.env,
+    CODEX_HOME: codexHome,
+    OPENAI_API_KEY: runtime.apiKey,
+    OPENAI_BASE_URL: runtime.apiBaseUrl,
+    CODEX_API_BASE_URL: runtime.apiBaseUrl,
+  };
+}
 
 function splitCommandLine(command) {
   const text = String(command || '').trim();
@@ -113,7 +228,7 @@ function whereCodexCandidates() {
       resolve([]);
       return;
     }
-    execFile('where.exe', ['codex'], { windowsHide: true, timeout: 4000 }, (error, stdout) => {
+    execFile('where.exe', ['codex'], { windowsHide: true, timeout: 2000 }, (error, stdout) => {
       if (error) {
         resolve([]);
         return;
@@ -133,7 +248,7 @@ function testCodexCommand(command) {
         {
           windowsHide: true,
           shell: shouldUseShell(command),
-          timeout: 8000,
+          timeout: CODEX_DETECT_COMMAND_TIMEOUT_MS,
         },
         (error, stdout, stderr) => {
           if (error) {
@@ -226,16 +341,23 @@ function readBody(req) {
 }
 
 async function detectCodex() {
+  const started = Date.now();
+  let timedOut = false;
   const candidates = uniqueStrings([
     ...commonCodexCandidates(),
     ...await whereCodexCandidates(),
   ]);
   const checked = [];
   for (const candidate of candidates.length ? candidates : ['codex']) {
+    if (Date.now() - started > CODEX_DETECT_TOTAL_TIMEOUT_MS) {
+      timedOut = true;
+      break;
+    }
     const result = await testCodexCommand(candidate);
     checked.push(result);
     if (result.available) {
       codexCommand = result.command;
+      codexCommandVerified = true;
       return {
         ...result,
         candidates: checked,
@@ -247,8 +369,19 @@ async function detectCodex() {
     ...first,
     available: false,
     command: codexCommand,
+    error: timedOut ? 'Codex CLI detection timed out before all candidates were checked.' : first.error,
     candidates: checked,
   };
+}
+
+async function ensureCodexCommandAvailable() {
+  if (codexCommandVerified) {
+    return;
+  }
+  const result = await detectCodex();
+  if (!result.available) {
+    throw new Error(result.error || 'Codex CLI is not available.');
+  }
 }
 
 function pickThreadId(result) {
@@ -314,6 +447,49 @@ function saveImageResultFromItem(item, workspace) {
   }
 }
 
+function isIgnorableCodexStderr(message) {
+  const text = String(message || '');
+  return (
+    text.includes('failed to warm featured plugin ids cache') ||
+    text.includes('remote plugin sync request to https://chatgpt.com/backend-api/plugins/featured failed') ||
+    text.includes('remote installed plugin bundle sync failed') ||
+    text.includes('chatgpt authentication required for remote plugin catalog') ||
+    text.includes('failed to load skill ') ||
+    text.includes('Failed to create shell snapshot for powershell') ||
+    text.includes('Shell snapshot not supported yet for PowerShell')
+  );
+}
+
+function visibleCodexStderr(message) {
+  return String(message || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !isIgnorableCodexStderr(line))
+    .join('\n');
+}
+
+function codexItemLabel(item) {
+  return String(item?.type || item?.kind || item?.title || item?.name || '').trim();
+}
+
+function isMessageLikeCodexItem(item) {
+  return /^(userMessage|agentMessage|message)$/i.test(codexItemLabel(item));
+}
+
+function isReasoningCodexItem(item) {
+  return /reasoning|plan/i.test(codexItemLabel(item));
+}
+
+function isInternalCodexNotification(method) {
+  return (
+    method === 'remoteControl/status/changed' ||
+    method === 'thread/started' ||
+    method === 'thread/updated' ||
+    method === 'session/configured' ||
+    method.startsWith('mcpServer/startupStatus/')
+  );
+}
+
 function eventEnvelope(type, session, event) {
   return {
     type,
@@ -338,6 +514,7 @@ class CodexProjectSession {
     this.threadId = undefined;
     this.activeTurn = null;
     this.lastSettings = {};
+    this.runtimeKey = '';
   }
 
   broadcast(type, event = {}) {
@@ -362,7 +539,19 @@ class CodexProjectSession {
     });
   }
 
-  ensureProcess() {
+  ensureProcess(runtime) {
+    if (this.proc && !this.proc.killed && this.runtimeKey && this.runtimeKey !== runtime.key) {
+      this.proc.removeAllListeners('error');
+      this.proc.removeAllListeners('exit');
+      this.proc.stdout?.removeAllListeners('data');
+      this.proc.stderr?.removeAllListeners('data');
+      this.proc.kill();
+      this.proc = null;
+      this.initialized = false;
+      this.threadId = undefined;
+      this.runtimeKey = '';
+    }
+
     if (this.proc && !this.proc.killed) {
       return;
     }
@@ -370,17 +559,18 @@ class CodexProjectSession {
     const parsed = splitCommandLine(codexCommand);
     this.proc = spawn(parsed.file, [...parsed.args, 'app-server'], {
       cwd: this.workspace,
-      env: process.env,
+      env: envForCodexRuntime(runtime),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       shell: shouldUseShell(codexCommand),
     });
     this.initialized = false;
     this.threadId = undefined;
+    this.runtimeKey = runtime.key;
 
     this.proc.stdout.on('data', (chunk) => this.handleStdout(chunk));
     this.proc.stderr.on('data', (chunk) => {
-      const message = chunk.toString('utf8').trim();
+      const message = visibleCodexStderr(chunk.toString('utf8'));
       if (message) {
         this.broadcast('log', { title: 'codex stderr', message: message.slice(0, 4000) });
       }
@@ -390,6 +580,7 @@ class CodexProjectSession {
       this.broadcast('error', { message: error.message });
       this.proc = null;
       this.initialized = false;
+      this.runtimeKey = '';
     });
     this.proc.on('exit', (code, signal) => {
       const message = `codex app-server exited (${code ?? 'no-code'}${signal ? `, ${signal}` : ''})`;
@@ -398,6 +589,7 @@ class CodexProjectSession {
       this.proc = null;
       this.initialized = false;
       this.threadId = undefined;
+      this.runtimeKey = '';
     });
   }
 
@@ -413,8 +605,8 @@ class CodexProjectSession {
     }
   }
 
-  rpc(method, params = {}, timeoutMs = 30000) {
-    this.ensureProcess();
+  rpc(method, params = {}, timeoutMs = 30000, runtime = this.lastSettings.runtime) {
+    this.ensureProcess(runtime || normalizeCodexRuntime(this.lastSettings));
     const id = this.nextRpcId++;
     const message = { jsonrpc: '2.0', id, method, params };
 
@@ -434,8 +626,8 @@ class CodexProjectSession {
     });
   }
 
-  notify(method, params = {}) {
-    this.ensureProcess();
+  notify(method, params = {}, runtime = this.lastSettings.runtime) {
+    this.ensureProcess(runtime || normalizeCodexRuntime(this.lastSettings));
     this.proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
   }
 
@@ -458,10 +650,21 @@ class CodexProjectSession {
   }
 
   async start(settings = {}) {
+    await ensureCodexCommandAvailable();
+    const runtime = normalizeCodexRuntime({
+      ...this.lastSettings,
+      ...settings,
+    });
     this.lastSettings = {
-      model: settings.model || this.lastSettings.model || 'GPT-5.5',
-      reasoningEffort: settings.reasoningEffort || this.lastSettings.reasoningEffort || 'high',
+      authMode: runtime.authMode,
+      apiBaseUrl: runtime.apiBaseUrl,
+      apiKey: runtime.apiKey,
+      quotaLabel: runtime.quotaLabel,
+      model: runtime.model,
+      reasoningEffort: runtime.reasoningEffort,
+      runtime,
     };
+    this.ensureProcess(runtime);
     await this.initialize();
 
     if (!this.threadId) {
@@ -476,13 +679,19 @@ class CodexProjectSession {
           'The browser app passes selected canvas context as text. Do not read outside the workspace unless the user explicitly asks.',
         ].join('\n'),
         ephemeral: false,
-      }, 30000);
+      }, 30000, runtime);
       this.threadId = pickThreadId(result) || createId('thread');
     }
 
     this.broadcast('session', {
       message: 'Codex session ready',
-      data: { threadId: this.threadId, workspace: this.workspace },
+      data: {
+        threadId: this.threadId,
+        workspace: this.workspace,
+        authMode: runtime.authMode,
+        apiBaseUrl: runtime.authMode === 'independent' ? runtime.apiBaseUrl : undefined,
+        quotaLabel: runtime.quotaLabel,
+      },
     });
 
     return {
@@ -494,13 +703,14 @@ class CodexProjectSession {
     };
   }
 
-  async startTurn({ prompt, model, reasoningEffort, wait = false, timeoutMs = 240000 }) {
+  async startTurn({ prompt, model, reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel, wait = false, timeoutMs = 240000 }) {
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       throw new Error('Prompt is required.');
     }
 
-    await this.start({ model, reasoningEffort });
+    await this.start({ model, reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel });
+    const runtime = this.lastSettings.runtime;
 
     const turnId = createId('turn');
     const turn = {
@@ -520,7 +730,7 @@ class CodexProjectSession {
       await this.rpc('turn/start', {
         threadId: this.threadId,
         cwd: this.workspace,
-        model: model || this.lastSettings.model,
+        model: normalizeCodexModel(model || this.lastSettings.model),
         reasoningEffort: reasoningEffort || this.lastSettings.reasoningEffort,
         summary: 'concise',
         input: [
@@ -530,7 +740,7 @@ class CodexProjectSession {
             text_elements: [],
           },
         ],
-      }, 30000);
+      }, 30000, runtime);
     } catch (error) {
       if (this.activeTurn === turn) {
         this.activeTurn = null;
@@ -649,6 +859,10 @@ class CodexProjectSession {
   handleNotification(method, params) {
     const turnId = this.activeTurn?.id || params.turnId || params.turn_id;
 
+    if (isInternalCodexNotification(method)) {
+      return;
+    }
+
     if (method === 'turn/started') {
       this.broadcast('turnStarted', { turnId, data: params });
       return;
@@ -686,6 +900,9 @@ class CodexProjectSession {
 
     if (method === 'item/started') {
       const item = params.item || params;
+      if (isMessageLikeCodexItem(item) || isReasoningCodexItem(item)) {
+        return;
+      }
       this.broadcast('toolStart', {
         turnId,
         itemId: item.id,
@@ -699,12 +916,20 @@ class CodexProjectSession {
     if (method === 'item/completed') {
       const item = params.item || params;
       const itemType = String(item.type || item.kind || '');
-      if (/agent.?message|message/i.test(itemType) && this.activeTurn && !this.activeTurn.text) {
+      if (isMessageLikeCodexItem(item)) {
         const text = extractTextFromItem(item);
-        if (text) {
+        if (text && this.activeTurn && !this.activeTurn.text) {
           this.activeTurn.text += text;
           this.broadcast('textDelta', { turnId, delta: text, data: params });
         }
+        return;
+      }
+      if (isReasoningCodexItem(item)) {
+        const text = extractTextFromItem(item);
+        if (text) {
+          this.broadcast('thinkingDelta', { turnId, delta: text, data: params });
+        }
+        return;
       }
       if (/image/i.test(itemType)) {
         const imagePath = item.savedPath || item.path || saveImageResultFromItem(item, this.workspace);
@@ -818,6 +1043,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       codexCommand = command;
+      codexCommandVerified = false;
       for (const session of sessions.values()) {
         if (session.proc && !session.proc.killed) {
           session.proc.kill();
@@ -882,6 +1108,10 @@ const server = http.createServer(async (req, res) => {
         prompt: body.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
+        authMode: body.authMode,
+        apiBaseUrl: body.apiBaseUrl,
+        apiKey: body.apiKey,
+        quotaLabel: body.quotaLabel,
         wait: false,
       });
       jsonResponse(res, 200, result);
@@ -893,6 +1123,10 @@ const server = http.createServer(async (req, res) => {
         prompt: body.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
+        authMode: body.authMode,
+        apiBaseUrl: body.apiBaseUrl,
+        apiKey: body.apiKey,
+        quotaLabel: body.quotaLabel,
         wait: true,
         timeoutMs: Number(body.timeoutMs || 240000),
       });

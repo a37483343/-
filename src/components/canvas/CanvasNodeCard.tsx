@@ -77,6 +77,7 @@ import {
   textProviderSupportsModel,
   type TextModelOption,
 } from '../../services/llm/textModels';
+import { codexModelLabel } from '../../codex/codexModels';
 import {
   TEXT_CHAT_TEST_TIMEOUT_MS,
   TEXT_CONNECTION_TEST_TIMEOUT_MS,
@@ -85,12 +86,13 @@ import {
 import { useAssetReorder } from '../../hooks/useAssetReorder';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiStore';
-import { useAgentEngineStore } from '../../store/agentEngineStore';
+import { DEFAULT_CODEX_API_BASE_URL, useAgentEngineStore } from '../../store/agentEngineStore';
 import { createWorkflowId, useWorkflowStore } from '../../store/workflowStore';
 import { useToastStore } from '../../store/toastStore';
 import type {
   CanvasEdgeHandle,
   CanvasGenerationConfig,
+  CanvasCodexAuthMode,
   CanvasImagePreviewSourceState,
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionBranch,
@@ -110,7 +112,6 @@ import {
 } from '../../stores/canvasAssetStore';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
-import { PromptOptimizerNodePanel } from './PromptOptimizerNodePanel';
 import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
 import {
   compactGeneratorTextInput,
@@ -162,8 +163,6 @@ async function callLLMWithConcurrencyRetry(input: Parameters<typeof callLLM>[0])
 }
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
-  'prompt-optimizer': { label: 'Prompt Optimizer', icon: <WandSparkles size={18} /> },
-  'meta-instruction': { label: '通用元指令', icon: <Sparkles size={18} /> },
   [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
@@ -4245,8 +4244,12 @@ function CanvasNodeCard({
   usePointerGlow(nodeGlowRef);
   const pushToast = useToastStore((state) => state.pushToast);
   const globalAgentEngine = useAgentEngineStore((state) => state.engine);
+  const globalCodexAuthMode = useAgentEngineStore((state) => state.codexAuthMode);
   const globalAgentReasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
   const globalCodexModel = useAgentEngineStore((state) => state.model);
+  const globalCodexBaseUrl = useAgentEngineStore((state) => state.independentBaseUrl);
+  const globalCodexApiKey = useAgentEngineStore((state) => state.independentApiKey);
+  const globalCodexQuotaLabel = useAgentEngineStore((state) => state.independentQuotaLabel);
   const textOutputRef = useRef<HTMLTextAreaElement | null>(null);
   const [textModelMenuOpen, setTextModelMenuOpen] = useState(false);
   const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
@@ -4273,13 +4276,18 @@ function CanvasNodeCard({
   const imagePreviewCollapsed = isImagePreviewCollapsed(node);
   const imagePreviewHidden = isImagePreviewHidden(node);
   const isAgent = node.type === 'agent';
-  const isPromptOptimizer = node.type === 'prompt-optimizer';
   const isMetaInstruction = isMetaInstructionNodeType(node.type);
   const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const agentEngine = node.agentConfig?.engine ?? globalAgentEngine;
   const agentReasoningEffort = node.agentConfig?.reasoningEffort ?? globalAgentReasoningEffort;
   const isCodexAgent = isAgent && agentEngine === 'codex-sidecar';
+  const agentCodexAuthMode = node.agentConfig?.codexAuthMode ?? globalCodexAuthMode;
+  const agentCodexBaseUrl = (node.agentConfig?.codexBaseUrl || globalCodexBaseUrl || DEFAULT_CODEX_API_BASE_URL).trim();
+  const agentCodexApiKey = (node.agentConfig?.codexApiKey || globalCodexApiKey || '').trim();
+  const agentCodexQuotaLabel = (node.agentConfig?.codexQuotaLabel || globalCodexQuotaLabel || '').trim();
+  const isIndependentCodexAgent = isCodexAgent && agentCodexAuthMode === 'independent';
+  const codexAuthReady = !isIndependentCodexAgent || Boolean(agentCodexBaseUrl && agentCodexApiKey);
   const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
   const agentModel = node.agentConfig?.model || (agentEngine === 'codex-sidecar' ? globalCodexModel : textConfig.model);
@@ -4417,11 +4425,19 @@ function CanvasNodeCard({
       hasEffectiveMetaInstructionSource &&
       !isNodeRunning(node.status),
   );
+  const codexAgentIssue = isIndependentCodexAgent && !codexAuthReady
+    ? '请先在 Codex 独立模式里填写 API Base URL 和 API Key。'
+    : '请先填写 Agent 任务。';
   const canRunAgent = Boolean(
     isAgent &&
       node.prompt?.trim() &&
       !isNodeRunning(node.status),
-  ) && (isCodexAgent || selectedTextProviderReady);
+  ) && (isCodexAgent ? codexAuthReady : selectedTextProviderReady);
+  const agentRunTitle = canRunAgent
+    ? '运行 Agent'
+    : isCodexAgent
+      ? codexAgentIssue
+      : selectedTextProviderIssue;
   const metaInstructionBranches = node.metaInstructionState?.branches ?? [];
   const failedMetaInstructionBranches = metaInstructionBranches.filter((branch) => branch.status === 'error');
   const runningMetaInstructionBranchCount = metaInstructionBranches.filter((branch) => branch.status === 'running').length;
@@ -4447,11 +4463,13 @@ function CanvasNodeCard({
   const agentReadinessItems: AgentReadinessItem[] = [
     {
       label: isCodexAgent ? 'Codex Sidecar' : '文本模型',
-      status: isCodexAgent || selectedTextProviderReady
-        ? 'ready'
-        : 'blocked',
+      status: isCodexAgent
+        ? codexAuthReady ? 'ready' : 'blocked'
+        : selectedTextProviderReady
+          ? 'ready'
+          : 'blocked',
       detail: isCodexAgent
-        ? `${agentModel || 'GPT-5.5'} / ${agentReasoningEffort}`
+        ? `${codexModelLabel(agentModel)} / ${agentReasoningEffort} / ${agentCodexAuthMode === 'independent' ? agentCodexQuotaLabel || '独立 API' : '本机 Codex'}`
         : selectedTextProviderReady
           ? `${selectedTextProvider?.profileName ?? selectedTextOption?.label ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'}`
           : selectedTextProviderIssue,
@@ -4484,7 +4502,7 @@ function CanvasNodeCard({
     'free-node',
     'canvas-node',
     `free-node--${node.type}`,
-    isMetaInstruction ? 'meta-figure2-node' : '',
+    isMetaInstruction ? 'ecommerce-poster-node' : '',
     selected ? 'is-selected' : '',
     selected ? 'selected' : '',
     isDragging ? 'is-dragging-node' : '',
@@ -4632,6 +4650,15 @@ function CanvasNodeCard({
         ...textConfig,
         mode: 'agent',
       },
+    });
+  }
+
+  function patchAgentCodexAuthMode(codexAuthMode?: CanvasCodexAuthMode) {
+    patchAgentConfig({
+      codexAuthMode,
+      codexBaseUrl: undefined,
+      codexApiKey: undefined,
+      codexQuotaLabel: undefined,
     });
   }
 
@@ -4820,7 +4847,7 @@ function CanvasNodeCard({
         detail: !node.prompt?.trim()
           ? '请先填写 Agent 任务。'
           : isCodexAgent
-            ? 'Codex Sidecar 当前不可用，请先连接本机 Codex。'
+            ? codexAgentIssue
             : selectedTextProviderIssue,
       });
       return;
@@ -4930,7 +4957,7 @@ function CanvasNodeCard({
       {(node.type === 'text' || node.type === 'image') && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
       {isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
 
-      <div className={`free-node-title ${isMetaInstruction ? 'meta-figure2-header' : ''}`.trim()}>
+      <div className={`free-node-title ${isMetaInstruction ? 'ecommerce-poster-header' : ''}`.trim()}>
         <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
           {meta.icon}
           <input
@@ -4965,29 +4992,24 @@ function CanvasNodeCard({
       <div
         className={[
           'node-media-shell',
-          isPromptOptimizer ? 'node-media-shell--prompt-optimizer' : '',
-          isMetaInstruction ? 'meta-figure2-media' : '',
+          isMetaInstruction ? 'ecommerce-poster-media' : '',
         ].filter(Boolean).join(' ')}
         style={mediaShellStyle}
       >
-        {isPromptOptimizer ? (
-          <PromptOptimizerNodePanel node={node} selected={selected} onPatch={onPatch} />
-        ) : (
-          <NodePreviewStage
-            node={node}
-            meta={meta}
-            isResult={isResult}
-            isGenerator={isGenerator}
-            inputPreviewAssetIds={inputPreviewAssetIds}
-            inputPreviewSourceState={inputPreviewSourceState}
-            onOpenImagePreview={onOpenImagePreview}
-            onDownloadImage={onDownloadImage}
-            onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
-            onPatch={onPatch}
-            selected={selected}
-            textEditorRef={textOutputRef}
-          />
-        )}
+        <NodePreviewStage
+          node={node}
+          meta={meta}
+          isResult={isResult}
+          isGenerator={isGenerator}
+          inputPreviewAssetIds={inputPreviewAssetIds}
+          inputPreviewSourceState={inputPreviewSourceState}
+          onOpenImagePreview={onOpenImagePreview}
+          onDownloadImage={onDownloadImage}
+          onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
+          onPatch={onPatch}
+          selected={selected}
+          textEditorRef={textOutputRef}
+        />
         {showReferenceInputRail ? (
           <DraggableReferenceInputRail
             node={node}
@@ -4999,9 +5021,9 @@ function CanvasNodeCard({
         <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
       </div>
 
-      {selected && !isImagePreview && !isPromptOptimizer ? (
+      {selected && !isImagePreview ? (
         <>
-          <NodeControlDock className={isMetaInstruction ? 'meta-figure2-control-dock' : undefined}>
+          <NodeControlDock className={isMetaInstruction ? 'ecommerce-poster-control-dock' : undefined}>
             {isResult ? (
               <>
                 <NodeModeChips nodeType={node.type} onNextPhase={pushNextPhaseToast} />
@@ -5434,22 +5456,60 @@ function CanvasNodeCard({
                         </button>
                       </div>
                       {isCodexAgent ? (
-                        <div className="codex-agent-meta-row">
-                          <span><TerminalSquare size={13} /> 模型</span>
-                          <strong>{agentModel || 'GPT-5.5'}</strong>
-                          <span><Gauge size={13} /> 推理</span>
-                          <select
-                            value={agentReasoningEffort}
-                            aria-label="Codex 推理"
-                            onPointerDown={stopNodeInput}
-                            onChange={(event) => patchAgentConfig({ reasoningEffort: event.target.value as NonNullable<CanvasNodeData['agentConfig']>['reasoningEffort'] })}
-                          >
-                            <option value="low">低</option>
-                            <option value="medium">中</option>
-                            <option value="high">高</option>
-                            <option value="xhigh">超高</option>
-                          </select>
-                        </div>
+                        <>
+                          <div className="codex-agent-meta-row">
+                            <span><TerminalSquare size={13} /> 模型</span>
+                            <strong>{codexModelLabel(agentModel)}</strong>
+                            <span><Gauge size={13} /> 推理</span>
+                            <select
+                              value={agentReasoningEffort}
+                              aria-label="Codex 推理"
+                              onPointerDown={stopNodeInput}
+                              onChange={(event) => patchAgentConfig({ reasoningEffort: event.target.value as NonNullable<CanvasNodeData['agentConfig']>['reasoningEffort'] })}
+                            >
+                              <option value="low">低</option>
+                              <option value="medium">中</option>
+                              <option value="high">高</option>
+                              <option value="xhigh">超高</option>
+                            </select>
+                          </div>
+                          <div className="codex-agent-auth-toggle" aria-label="Codex 额度模式">
+                            <button
+                              type="button"
+                              className={!node.agentConfig?.codexAuthMode ? 'is-selected' : ''}
+                              onPointerDown={stopNodeInput}
+                              onClick={() => patchAgentCodexAuthMode(undefined)}
+                            >
+                              跟随全局
+                            </button>
+                            <button
+                              type="button"
+                              className={node.agentConfig?.codexAuthMode === 'default' ? 'is-selected' : ''}
+                              onPointerDown={stopNodeInput}
+                              onClick={() => patchAgentCodexAuthMode('default')}
+                            >
+                              默认 CLI
+                            </button>
+                            <button
+                              type="button"
+                              className={node.agentConfig?.codexAuthMode === 'independent' ? 'is-selected' : ''}
+                              onPointerDown={stopNodeInput}
+                              onClick={() => patchAgentCodexAuthMode('independent')}
+                            >
+                              独立 API
+                            </button>
+                          </div>
+                          <div className={`codex-agent-auth-summary ${codexAuthReady ? 'is-ready' : 'is-blocked'}`}>
+                            <KeyRound size={13} />
+                            <span>
+                              {agentCodexAuthMode === 'independent'
+                                ? codexAuthReady
+                                  ? `${agentCodexQuotaLabel || '独立 API'} / ${agentCodexBaseUrl}`
+                                  : '独立 API 缺少 Base URL 或 Key'
+                                : '默认走本机 Codex CLI 登录态和额度'}
+                            </span>
+                          </div>
+                        </>
                       ) : null}
                     </div>
                     <div className="agent-template-bar">
@@ -5496,7 +5556,9 @@ function CanvasNodeCard({
                         {isCodexAgent ? 'Codex' : 'Agent'}
                       </span>
                       {isCodexAgent ? (
-                        <span className="codex-agent-runtime-chip">{agentModel || 'GPT-5.5'} / {agentReasoningEffort}</span>
+                        <span className="codex-agent-runtime-chip">
+                          {codexModelLabel(agentModel)} / {agentReasoningEffort} / {agentCodexAuthMode === 'independent' ? '独立' : '默认'}
+                        </span>
                       ) : (
                         <TextModelPicker
                           selectedModel={selectedTextModel}
@@ -5513,7 +5575,7 @@ function CanvasNodeCard({
                         type="button"
                         disabled={isNodeRunning(node.status)}
                         aria-disabled={!canRunAgent}
-                        title={canRunAgent ? '运行 Agent' : selectedTextProviderIssue}
+                        title={agentRunTitle}
                         onPointerDown={stopNodeInput}
                         onClick={handleAgentRunClick}
                       >

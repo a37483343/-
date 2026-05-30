@@ -99,7 +99,7 @@ export async function rerunMetaInstructionNodeBranches(
   const workflow = useWorkflowStore.getState();
   const node = workflow.canvasNodes.find((item) => item.id === targetNodeId);
   if (!isMetaInstructionNode(node)) {
-    return failNode(targetNodeId, '请先选择一个通用元指令节点或电商海报通用节点。');
+    return failNode(targetNodeId, '请先选择一个电商海报通用节点。');
   }
   const nodeLabel = metaInstructionNodeLabel(node.type);
 

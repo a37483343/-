@@ -1,4 +1,6 @@
 import {
+  ChevronDown,
+  ChevronRight,
   Gauge,
   Image as ImageIcon,
   Loader2,
@@ -15,6 +17,7 @@ import type { KeyboardEvent } from 'react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { AssistantImageAttachment } from '../assistant/assistantTypes';
 import { fetchCodexAssetBlob } from '../services/codexSidecar';
+import { codexModelLabel } from '../codex/codexModels';
 import {
   useAgentEngineStore,
   type CodexConnectionStatus,
@@ -40,6 +43,21 @@ const reasoningOptions: Array<{ value: CanvasCodexReasoningEffort; label: string
   { value: 'high', label: '高' },
   { value: 'xhigh', label: '超高' },
 ];
+
+interface CodexActivitySummary {
+  total: number;
+  toolCount: number;
+  thinkingCount: number;
+  latestLabel: string;
+  latestText: string;
+  toolSummary: string;
+  recent: Array<{
+    id: string;
+    kind: CodexPanelMessage['kind'];
+    label: string;
+    text: string;
+  }>;
+}
 
 function statusText(status: CodexConnectionStatus) {
   if (status === 'ready') {
@@ -120,6 +138,82 @@ function renderMessageLabel(message: CodexPanelMessage) {
   return 'Codex';
 }
 
+function shouldHideCodexMessage(message: CodexPanelMessage) {
+  if (message.kind !== 'tool') {
+    return false;
+  }
+  const content = message.content.trim();
+  if (/^(userMessage|agentMessage|message|reasoning)$/i.test(content)) {
+    return true;
+  }
+  return (
+    content.includes('codex stderr') &&
+    (
+      content.includes('failed to warm featured plugin ids cache') ||
+      content.includes('remote plugin sync request to https://chatgpt.com/backend-api/plugins/featured failed') ||
+      content.includes('remote installed plugin bundle sync failed') ||
+      content.includes('chatgpt authentication required for remote plugin catalog') ||
+      content.includes('failed to load skill ') ||
+      content.includes('Failed to create shell snapshot for powershell') ||
+      content.includes('Shell snapshot not supported yet for PowerShell')
+    )
+  );
+}
+
+function isCodexActivityMessage(message: CodexPanelMessage) {
+  return message.kind === 'tool' || message.kind === 'thinking';
+}
+
+function cleanActivityText(content: string) {
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return (lines[0] || 'Codex activity')
+    .replace(/\*\*/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 120);
+}
+
+function activityLabel(message: CodexPanelMessage) {
+  if (message.kind === 'thinking') {
+    return 'Thinking';
+  }
+  return cleanActivityText(message.content).split(/\s+/).slice(0, 4).join(' ') || 'Tool';
+}
+
+function summarizeCodexActivity(messages: CodexPanelMessage[]): CodexActivitySummary {
+  const recent = messages.slice(-8).map((message) => ({
+    id: message.id,
+    kind: message.kind,
+    label: activityLabel(message),
+    text: cleanActivityText(message.content),
+  }));
+  const toolCounts = new Map<string, number>();
+  messages.forEach((message) => {
+    if (message.kind !== 'tool') {
+      return;
+    }
+    const label = activityLabel(message);
+    toolCounts.set(label, (toolCounts.get(label) ?? 0) + 1);
+  });
+  const toolSummary = [...toolCounts.entries()]
+    .slice(-3)
+    .map(([label, count]) => `${label}${count > 1 ? ` x${count}` : ''}`)
+    .join(' · ');
+  const latest = recent[recent.length - 1];
+
+  return {
+    total: messages.length,
+    toolCount: messages.filter((message) => message.kind === 'tool').length,
+    thinkingCount: messages.filter((message) => message.kind === 'thinking').length,
+    latestLabel: latest?.label || 'Codex',
+    latestText: latest?.text || '等待 Codex 输出',
+    toolSummary,
+    recent,
+  };
+}
+
 function blobToDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -142,8 +236,12 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const codexStatus = useAgentEngineStore((state) => state.codexStatus);
   const codexError = useAgentEngineStore((state) => state.codexError);
   const codexInfo = useAgentEngineStore((state) => state.codexInfo);
+  const codexAuthMode = useAgentEngineStore((state) => state.codexAuthMode);
   const model = useAgentEngineStore((state) => state.model);
   const sidecarUrl = useAgentEngineStore((state) => state.sidecarUrl);
+  const independentBaseUrl = useAgentEngineStore((state) => state.independentBaseUrl);
+  const independentApiKey = useAgentEngineStore((state) => state.independentApiKey);
+  const independentQuotaLabel = useAgentEngineStore((state) => state.independentQuotaLabel);
   const reasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
   const setReasoningEffort = useAgentEngineStore((state) => state.setReasoningEffort);
   const connectProjectEvents = useAgentEngineStore((state) => state.connectProjectEvents);
@@ -153,13 +251,27 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const clearCodexMessages = useAgentEngineStore((state) => state.clearCodexMessages);
   const updateCodexMessage = useAgentEngineStore((state) => state.updateCodexMessage);
   const [draft, setDraft] = useState('');
+  const [activityExpanded, setActivityExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const importingImageIdsRef = useRef<Set<string>>(new Set());
 
   const messages = messagesByProject[projectId] ?? EMPTY_MESSAGES;
+  const visibleMessages = useMemo(() => messages.filter((message) => !shouldHideCodexMessage(message)), [messages]);
+  const activityMessages = useMemo(
+    () => visibleMessages.filter(isCodexActivityMessage),
+    [visibleMessages],
+  );
+  const mainMessages = useMemo(
+    () => visibleMessages.filter((message) => !isCodexActivityMessage(message)),
+    [visibleMessages],
+  );
+  const activitySummary = useMemo(() => summarizeCodexActivity(activityMessages), [activityMessages]);
   const busy = Boolean(busyProjectIds[projectId]);
   const selectedSummary = useMemo(() => selectedNodeSummary(selectedNodes), [selectedNodes]);
-  const canSend = Boolean(draft.trim()) && !busy;
+  const independentReady = Boolean(independentBaseUrl.trim() && independentApiKey.trim());
+  const canSend = Boolean(draft.trim()) && !busy && (codexAuthMode === 'default' || independentReady);
+  const detectingCodex = codexStatus === 'detecting';
+  const showActivity = busy || activityExpanded;
 
   useEffect(() => {
     connectProjectEvents(projectId);
@@ -177,7 +289,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages.length, messages[messages.length - 1]?.content]);
+  }, [mainMessages.length, mainMessages[mainMessages.length - 1]?.content]);
 
   useEffect(() => {
     messages.forEach((message) => {
@@ -218,6 +330,11 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     });
     setDraft('');
     await sendCodexMessage(projectId, prompt);
+  }
+
+  function clearHistory() {
+    setDraft('');
+    clearCodexMessages(projectId);
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -261,14 +378,26 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
           <TerminalSquare size={14} />
           <span>{statusText(codexStatus)}</span>
         </div>
-        <button
-          type="button"
-          className="codex-panel-icon-button"
-          title="重新检测 Codex"
-          onClick={() => void detectCodex()}
-        >
-          <RefreshCw size={14} />
-        </button>
+        <div className="codex-sidecar-status__actions">
+          <button
+            type="button"
+            className="codex-panel-icon-button"
+            title="清除历史"
+            disabled={!messages.length && !codexError && !busy}
+            onClick={clearHistory}
+          >
+            <Trash2 size={14} />
+          </button>
+          <button
+            type="button"
+            className="codex-panel-icon-button"
+            title={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
+            aria-label={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
+            onClick={() => void detectCodex()}
+          >
+            {detectingCodex ? <Loader2 className="is-spinning" size={14} /> : <RefreshCw size={14} />}
+          </button>
+        </div>
       </section>
 
       <section className="codex-sidecar-controls">
@@ -279,7 +408,11 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         </div>
         <div className="codex-control-row">
           <span>模型</span>
-          <strong>{model}</strong>
+          <strong>{codexModelLabel(model)}</strong>
+        </div>
+        <div className="codex-control-row">
+          <span>模式</span>
+          <strong>{codexAuthMode === 'independent' ? independentQuotaLabel || '独立 API' : '本机 Codex'}</strong>
         </div>
         <div className="codex-reasoning-row">
           <span><Gauge size={13} /> 推理</span>
@@ -309,8 +442,40 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         </section>
       ) : null}
 
+      {activityMessages.length || busy ? (
+        <section className={`codex-activity ${activityExpanded ? 'is-expanded' : ''}`}>
+          <button
+            type="button"
+            className="codex-activity__summary"
+            onClick={() => setActivityExpanded((value) => !value)}
+          >
+            <span className="codex-activity__pulse" aria-hidden="true">
+              {busy ? <Loader2 className="is-spinning" size={13} /> : null}
+            </span>
+            <span className="codex-activity__copy">
+              <strong>{busy ? `正在执行：${activitySummary.latestLabel}` : `最近活动：${activitySummary.latestLabel}`}</strong>
+              <small>
+                {activitySummary.toolSummary || activitySummary.latestText}
+                {activitySummary.total ? ` · ${activitySummary.total} 步` : ''}
+              </small>
+            </span>
+            {activityExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          </button>
+          {showActivity && activityExpanded ? (
+            <div className="codex-activity__details">
+              {activitySummary.recent.map((item) => (
+                <div key={item.id} className={`codex-activity__item is-${item.kind}`}>
+                  <span>{item.label}</span>
+                  <strong>{item.text}</strong>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       <div ref={scrollRef} className="codex-message-list" role="log" aria-live="polite">
-        {messages.length ? messages.map((message) => (
+        {mainMessages.length ? mainMessages.map((message) => (
           <article
             key={message.id}
             className={[
@@ -352,14 +517,18 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         )) : (
           <div className="codex-empty-state">
             <TerminalSquare size={24} />
-            <span>等待 Codex 输入</span>
+            <span>{busy ? '等待 Codex 最终回复' : '等待 Codex 输入'}</span>
           </div>
         )}
       </div>
 
       {codexError ? <p className="codex-error-line">{codexError}</p> : null}
 
-      <footer className="codex-composer">
+      <footer
+        className="codex-composer"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+      >
         {selectedNodeContextImages.length ? (
           <div className="codex-attachment-strip">
             {selectedNodeContextImages.slice(0, 3).map((image) => (
@@ -373,17 +542,18 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         <textarea
           value={draft}
           rows={4}
-          placeholder="向本机 Codex 发送任务..."
+          placeholder={busy ? 'Codex 正在执行中，可以先输入下一条任务...' : '向本机 Codex 发送任务...'}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleComposerKeyDown}
+          onPointerDown={(event) => event.stopPropagation()}
         />
         <div className="codex-composer-actions">
           <span className="codex-attach-hint"><Paperclip size={14} /> 可读取选中节点上下文</span>
           <GlassButton
             className="compact-button"
-            title="清空 Codex 消息"
-            disabled={busy || !messages.length}
-            onClick={() => clearCodexMessages(projectId)}
+            title="清除历史"
+            disabled={!messages.length && !codexError && !busy}
+            onClick={clearHistory}
           >
             <Trash2 size={15} />
           </GlassButton>

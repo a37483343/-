@@ -1,0 +1,29 @@
+export interface CodexModelOption {
+  label: string;
+  model: string;
+}
+
+export const CODEX_MODEL_OPTIONS: CodexModelOption[] = [
+  { label: 'GPT-5.5', model: 'gpt-5.5' },
+  { label: 'GPT-5.4', model: 'gpt-5.4' },
+  { label: 'GPT-5.4-Mini', model: 'gpt-5.4-mini' },
+  { label: 'GPT-5.3-Codex', model: 'gpt-5.3-codex' },
+  { label: 'GPT-5.2', model: 'gpt-5.2' },
+];
+
+export const DEFAULT_CODEX_MODEL = CODEX_MODEL_OPTIONS[0].model;
+
+export function normalizeCodexModel(model?: string) {
+  const cleanModel = String(model || '').trim();
+  if (!cleanModel) return DEFAULT_CODEX_MODEL;
+  const match = CODEX_MODEL_OPTIONS.find((option) => (
+    option.model.toLowerCase() === cleanModel.toLowerCase() ||
+    option.label.toLowerCase() === cleanModel.toLowerCase()
+  ));
+  return match?.model ?? cleanModel;
+}
+
+export function codexModelLabel(model?: string) {
+  const normalized = normalizeCodexModel(model);
+  return CODEX_MODEL_OPTIONS.find((option) => option.model === normalized)?.label ?? normalized;
+}

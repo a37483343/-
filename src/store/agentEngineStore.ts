@@ -11,8 +11,9 @@ import {
   type CodexSessionInfo,
   type CodexSidecarEvent,
 } from '../services/codexSidecar';
-import type { CanvasAgentEngine, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../types';
+import type { CanvasAgentConfig, CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../types';
 import { readStorage, writeStorage } from '../utils/storage';
+import { DEFAULT_CODEX_MODEL, normalizeCodexModel } from '../codex/codexModels';
 
 export type CodexConnectionStatus = 'idle' | 'detecting' | 'starting' | 'ready' | 'offline' | 'error';
 
@@ -35,19 +36,27 @@ export interface CodexPanelMessage {
 
 interface AgentEnginePersistedConfig {
   engine?: CanvasAgentEngine;
+  codexAuthMode?: CanvasCodexAuthMode;
   reasoningEffort?: CanvasCodexReasoningEffort;
   model?: string;
   sidecarUrl?: string;
   codexCommand?: string;
+  independentBaseUrl?: string;
+  independentApiKey?: string;
+  independentQuotaLabel?: string;
   speed?: CanvasCodexSpeed;
 }
 
 interface AgentEngineState {
   engine: CanvasAgentEngine;
+  codexAuthMode: CanvasCodexAuthMode;
   reasoningEffort: CanvasCodexReasoningEffort;
   model: string;
   sidecarUrl: string;
   codexCommand: string;
+  independentBaseUrl: string;
+  independentApiKey: string;
+  independentQuotaLabel: string;
   speed: CanvasCodexSpeed;
   codexStatus: CodexConnectionStatus;
   codexInfo?: CodexDetectResult;
@@ -57,11 +66,15 @@ interface AgentEngineState {
   busyProjectIds: Record<string, boolean>;
   loadedProjectIds: Record<string, boolean>;
   setEngine: (engine: CanvasAgentEngine) => void;
+  setCodexAuthMode: (codexAuthMode: CanvasCodexAuthMode) => void;
   setReasoningEffort: (reasoningEffort: CanvasCodexReasoningEffort) => void;
   setSpeed: (speed: CanvasCodexSpeed) => void;
   setModel: (model: string) => void;
   setSidecarUrl: (sidecarUrl: string) => void;
   setCodexCommand: (command: string) => void;
+  setIndependentBaseUrl: (baseUrl: string) => void;
+  setIndependentApiKey: (apiKey: string) => void;
+  setIndependentQuotaLabel: (quotaLabel: string) => void;
   configureCodexCommand: (command: string) => Promise<CodexDetectResult | undefined>;
   updateCodexMessage: (projectId: string, messageId: string, patch: Partial<CodexPanelMessage>) => void;
   detectCodex: () => Promise<CodexDetectResult | undefined>;
@@ -74,8 +87,7 @@ interface AgentEngineState {
 
 const CONFIG_KEY = 'ai-canvas-agent-engine-v1';
 const CHAT_KEY_PREFIX = 'ai-canvas-codex-chat-v1';
-const DEFAULT_CODEX_MODEL = 'GPT-5.5';
-
+export const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const eventSources = new Map<string, EventSource>();
 
 function safeReadStorage<T>(key: string, fallback: T): T {
@@ -107,19 +119,40 @@ function serializeCodexMessages(messages: CodexPanelMessage[]) {
   }));
 }
 
-function persistedConfigFromState(state: Pick<AgentEngineState, 'engine' | 'reasoningEffort' | 'model' | 'sidecarUrl' | 'codexCommand' | 'speed'>) {
+function persistedConfigFromState(
+  state: Pick<
+    AgentEngineState,
+    | 'engine'
+    | 'codexAuthMode'
+    | 'reasoningEffort'
+    | 'model'
+    | 'sidecarUrl'
+    | 'codexCommand'
+    | 'independentBaseUrl'
+    | 'independentApiKey'
+    | 'independentQuotaLabel'
+    | 'speed'
+  >,
+) {
   return {
     engine: state.engine,
+    codexAuthMode: state.codexAuthMode,
     reasoningEffort: state.reasoningEffort,
-    model: state.model,
+    model: normalizeCodexModel(state.model),
     sidecarUrl: state.sidecarUrl,
     codexCommand: state.codexCommand,
+    independentBaseUrl: state.independentBaseUrl,
+    independentApiKey: state.independentApiKey,
+    independentQuotaLabel: state.independentQuotaLabel,
     speed: state.speed,
   } satisfies AgentEnginePersistedConfig;
 }
 
 function normalizeError(error: unknown) {
   if (error instanceof Error) {
+    if (error.name === 'AbortError') {
+      return 'Codex Sidecar detection timed out.';
+    }
     return error.message || error.name;
   }
   if (typeof error === 'string') {
@@ -173,7 +206,31 @@ function completeStreamingMessages(messages: CodexPanelMessage[], turnId?: strin
 
 const persisted = safeReadStorage<AgentEnginePersistedConfig>(CONFIG_KEY, {});
 
+export interface ResolvedCodexAuth {
+  authMode: CanvasCodexAuthMode;
+  apiBaseUrl?: string;
+  apiKey?: string;
+  quotaLabel?: string;
+}
+
+export function resolveCodexAuthConfig(agentConfig?: CanvasAgentConfig): ResolvedCodexAuth {
+  const state = useAgentEngineStore.getState();
+  const authMode = agentConfig?.codexAuthMode ?? state.codexAuthMode;
+  if (authMode !== 'independent') {
+    return { authMode: 'default' };
+  }
+
+  return {
+    authMode: 'independent',
+    apiBaseUrl: (agentConfig?.codexBaseUrl || state.independentBaseUrl || DEFAULT_CODEX_API_BASE_URL).trim(),
+    apiKey: (agentConfig?.codexApiKey || state.independentApiKey).trim(),
+    quotaLabel: (agentConfig?.codexQuotaLabel || state.independentQuotaLabel).trim(),
+  };
+}
+
 export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
+  let detectRequestId = 0;
+
   function persistConfig() {
     safeWriteStorage(CONFIG_KEY, persistedConfigFromState(get()));
   }
@@ -334,10 +391,14 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
   return {
     engine: persisted.engine === 'codex-sidecar' ? 'codex-sidecar' : 'native',
+    codexAuthMode: persisted.codexAuthMode === 'independent' ? 'independent' : 'default',
     reasoningEffort: persisted.reasoningEffort ?? 'high',
-    model: persisted.model || DEFAULT_CODEX_MODEL,
+    model: normalizeCodexModel(persisted.model),
     sidecarUrl: persisted.sidecarUrl || DEFAULT_CODEX_SIDECAR_URL,
     codexCommand: persisted.codexCommand || 'codex',
+    independentBaseUrl: persisted.independentBaseUrl || DEFAULT_CODEX_API_BASE_URL,
+    independentApiKey: persisted.independentApiKey || '',
+    independentQuotaLabel: persisted.independentQuotaLabel || '',
     speed: persisted.speed ?? 'balanced',
     codexStatus: 'idle',
     messagesByProject: {},
@@ -352,6 +413,11 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       }
     },
 
+    setCodexAuthMode: (codexAuthMode) => {
+      set({ codexAuthMode });
+      persistConfig();
+    },
+
     setReasoningEffort: (reasoningEffort) => {
       set({ reasoningEffort });
       persistConfig();
@@ -363,7 +429,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     },
 
     setModel: (model) => {
-      set({ model });
+      set({ model: normalizeCodexModel(model) });
       persistConfig();
     },
 
@@ -374,6 +440,21 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
     setCodexCommand: (codexCommand) => {
       set({ codexCommand });
+      persistConfig();
+    },
+
+    setIndependentBaseUrl: (independentBaseUrl) => {
+      set({ independentBaseUrl: independentBaseUrl.trim() || DEFAULT_CODEX_API_BASE_URL });
+      persistConfig();
+    },
+
+    setIndependentApiKey: (independentApiKey) => {
+      set({ independentApiKey: independentApiKey.trim() });
+      persistConfig();
+    },
+
+    setIndependentQuotaLabel: (independentQuotaLabel) => {
+      set({ independentQuotaLabel: independentQuotaLabel.trim() });
       persistConfig();
     },
 
@@ -403,9 +484,13 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     },
 
     detectCodex: async () => {
+      const requestId = ++detectRequestId;
       set({ codexStatus: 'detecting', codexError: undefined });
       try {
         const result = await detectCodexSidecar(get().sidecarUrl);
+        if (requestId !== detectRequestId) {
+          return result;
+        }
         set({
           codexStatus: result.available ? 'ready' : 'error',
           codexInfo: result,
@@ -415,11 +500,16 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         persistConfig();
         return result;
       } catch (error) {
+        if (requestId !== detectRequestId) {
+          return undefined;
+        }
         const message = normalizeError(error);
         set({
           codexStatus: 'offline',
           codexInfo: { available: false, error: message },
-          codexError: `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Run npm run codex:sidecar first.`,
+          codexError: message.includes('timed out')
+            ? `Codex Sidecar did not answer detection within 15s at ${get().sidecarUrl}.`
+            : `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Run npm run codex:sidecar first.`,
         });
         return undefined;
       }
@@ -462,6 +552,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         source.onerror = () => {
           eventSources.delete(projectId);
           source.close();
+          setProjectBusy(projectId, false);
           if (get().engine === 'codex-sidecar') {
             set({
               codexStatus: 'offline',
@@ -477,10 +568,15 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     startCodex: async (projectId) => {
       set({ codexStatus: 'starting', codexError: undefined });
       try {
+        const auth = resolveCodexAuthConfig();
         const session = await postCodexSessionStart({
           projectId,
           model: get().model,
           reasoningEffort: get().reasoningEffort,
+          authMode: auth.authMode,
+          apiBaseUrl: auth.apiBaseUrl,
+          apiKey: auth.apiKey,
+          quotaLabel: auth.quotaLabel,
           baseUrl: get().sidecarUrl,
         });
         set({
@@ -521,6 +617,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           prompt,
           model: get().model,
           reasoningEffort: get().reasoningEffort,
+          ...resolveCodexAuthConfig(),
           baseUrl: get().sidecarUrl,
         });
         if (!result.ok) {
@@ -555,6 +652,11 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     },
 
     clearCodexMessages: (projectId) => {
+      setProjectBusy(projectId, false);
+      set((state) => ({
+        codexError: undefined,
+        codexStatus: state.codexInfo?.available ? 'ready' : state.codexStatus,
+      }));
       setProjectMessages(projectId, []);
     },
 

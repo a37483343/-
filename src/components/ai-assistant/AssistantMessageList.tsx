@@ -66,11 +66,11 @@ export function AssistantMessageList({
       {messages.length ? messages.map((message) => {
         const metaInstructionDraft = message.role === 'assistant' ? extractMetaInstructionInput(message.content) : undefined;
         const draftActionDisabled = !selectedMetaInstructionCount || Boolean(writingAction);
-        const isWriteLoading = writingAction === 'write-meta-instruction';
-        const isRunLoading = writingAction === 'write-run-meta-instruction';
+        const isWriteLoading = writingAction === 'write-ecommerce-poster';
+        const isRunLoading = writingAction === 'write-run-ecommerce-poster';
         const draftActionTitle = selectedMetaInstructionCount
-          ? '把这条 AI 回复里的最终需求草稿写入选中的元指令类节点'
-          : '先在画布中选择通用元指令节点或电商海报通用节点';
+          ? '把这条 AI 回复里的最终需求草稿写入选中的电商海报通用节点'
+          : '先在画布中选择电商海报通用节点';
         const isCopied = copiedMessageId === message.id;
 
         return (
@@ -111,7 +111,7 @@ export function AssistantMessageList({
                 <div className="ai-assistant-draft-card__header">
                   <Sparkles size={14} />
                   <strong>最终需求草稿</strong>
-                  <span>{selectedMetaInstructionCount ? `${selectedMetaInstructionCount} 个目标节点` : '先选择元指令类节点'}</span>
+                  <span>{selectedMetaInstructionCount ? `${selectedMetaInstructionCount} 个目标节点` : '先选择电商海报通用节点'}</span>
                 </div>
                 <pre className="ai-assistant-draft-card__preview">{metaInstructionDraft}</pre>
                 <div className="ai-assistant-draft-card__actions">

@@ -11,9 +11,7 @@ export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
 
 export type CanvasNodeType =
   | 'prompt'
-  | 'meta-instruction'
   | 'ecommerce-poster'
-  | 'prompt-optimizer'
   | 'model-call'
   | 'result'
   | 'text-organize'
@@ -33,6 +31,8 @@ export type ImageProviderType = 'gemini' | 'openai';
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
 export type CanvasAgentEngine = 'native' | 'codex-sidecar';
+
+export type CanvasCodexAuthMode = 'default' | 'independent';
 
 export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
@@ -126,6 +126,10 @@ export interface CanvasGenerationConfig {
 
 export interface CanvasAgentConfig {
   engine?: CanvasAgentEngine;
+  codexAuthMode?: CanvasCodexAuthMode;
+  codexBaseUrl?: string;
+  codexApiKey?: string;
+  codexQuotaLabel?: string;
   codexSessionId?: string;
   reasoningEffort?: CanvasCodexReasoningEffort;
   speed?: CanvasCodexSpeed;
@@ -212,25 +216,6 @@ export interface CanvasImagePreviewSourceState {
 
 export type CanvasImagePreviewMode = 'thumbnail' | 'hidden' | 'collapsed';
 
-export type PromptOptimizationType =
-  | 'user-prompt'
-  | 'system-prompt'
-  | 'image-prompt'
-  | 'agent-instruction'
-  | 'code-task';
-
-export interface PromptOptimizationHistoryItem {
-  id: string;
-  type: PromptOptimizationType;
-  source: string;
-  optimized: string;
-  optimizer?: 'local' | 'llm';
-  providerId?: string;
-  providerLabel?: string;
-  model?: string;
-  createdAt: string;
-}
-
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -240,8 +225,6 @@ export interface CanvasNodeData {
   assetId?: string;
   prompt?: string;
   textOutput?: string;
-  promptOptimizationType?: PromptOptimizationType;
-  promptOptimizationHistory?: PromptOptimizationHistoryItem[];
   metaInstructionState?: CanvasMetaInstructionState;
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   imagePreviewMode?: CanvasImagePreviewMode;

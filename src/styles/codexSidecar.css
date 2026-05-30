@@ -321,8 +321,8 @@
 .codex-sidecar-panel {
   grid-row: 2 / -1;
   min-height: 0;
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   padding-top: 12px;
   color: rgba(246, 255, 249, 0.94);
@@ -331,6 +331,7 @@
 .codex-sidecar-status,
 .codex-sidecar-controls,
 .codex-context-strip,
+.codex-activity,
 .codex-composer {
   border: 1px solid rgba(183, 220, 191, 0.13);
   border-radius: 12px;
@@ -344,6 +345,13 @@
   justify-content: space-between;
   gap: 10px;
   padding: 7px 8px 7px 10px;
+}
+
+.codex-sidecar-status__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
 }
 
 .codex-status-pill {
@@ -444,6 +452,7 @@
   min-height: 0;
   display: grid;
   align-content: start;
+  flex: 1 1 auto;
   gap: 10px;
   overflow: auto;
   padding: 2px 2px 2px 0;
@@ -486,7 +495,9 @@
 
 .codex-message pre {
   max-width: 100%;
+  max-height: 220px;
   margin: 0;
+  overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   color: rgba(249, 255, 251, 0.94);
@@ -496,7 +507,7 @@
 }
 
 .codex-empty-state {
-  min-height: 150px;
+  min-height: 220px;
   display: grid;
   place-items: center;
   align-content: center;
@@ -506,23 +517,126 @@
 }
 
 .codex-composer {
+  flex: 0 0 auto;
   display: grid;
   gap: 8px;
-  padding: 9px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.codex-activity {
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.038);
+}
+
+.workflow-canvas .codex-activity__summary {
+  width: 100%;
+  min-height: 38px;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 255, 248, 0.9);
+  text-align: left;
+  cursor: pointer;
+}
+
+.codex-activity__pulse {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  color: #9df0bd;
+}
+
+.codex-activity__copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.codex-activity__copy strong,
+.codex-activity__copy small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codex-activity__copy strong {
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.codex-activity__copy small {
+  color: rgba(213, 226, 216, 0.58);
+  font-size: 10.5px;
+  line-height: 1.15;
+}
+
+.codex-activity__details {
+  display: grid;
+  gap: 5px;
+  max-height: 148px;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+
+.codex-activity__item {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 5px 7px;
+  border: 1px solid rgba(183, 220, 191, 0.1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.codex-activity__item span,
+.codex-activity__item strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codex-activity__item span {
+  color: rgba(213, 226, 216, 0.58);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.codex-activity__item strong {
+  color: rgba(245, 255, 248, 0.88);
+  font-size: 11px;
 }
 
 .codex-composer textarea {
   width: 100%;
-  min-height: 82px;
+  min-height: 92px;
   max-height: 150px;
   resize: vertical;
-  border: 0;
+  padding: 10px;
+  border: 1px solid rgba(183, 220, 191, 0.12);
+  border-radius: 10px;
   outline: 0;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.16);
   color: rgba(249, 255, 251, 0.96);
   font: inherit;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.codex-composer textarea:focus {
+  border-color: rgba(141, 240, 183, 0.45);
+  box-shadow: 0 0 0 3px rgba(72, 203, 140, 0.12);
 }
 
 .codex-composer textarea::placeholder {
@@ -531,8 +645,13 @@
 
 .codex-composer-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 7px;
+}
+
+.codex-attach-hint {
+  margin-right: auto;
 }
 
 .workflow-canvas .codex-send-button {
@@ -596,6 +715,34 @@
   border: 1px solid var(--miro-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--miro-soft) 62%, transparent);
+}
+
+.workflow-canvas .agent-engine-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--miro-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--miro-soft) 72%, transparent);
+}
+
+.workflow-canvas .agent-engine-mode-tabs button {
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--miro-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.workflow-canvas .agent-engine-mode-tabs button:hover,
+.workflow-canvas .agent-engine-mode-tabs button.is-selected {
+  background: var(--miro-surface-strong);
+  color: var(--miro-blue);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--miro-blue) 24%, transparent);
 }
 
 .workflow-canvas .agent-engine-menu-row {
@@ -715,6 +862,25 @@
   color: var(--miro-red);
   font-size: 12px;
   cursor: pointer;
+}
+
+.workflow-canvas .agent-engine-auth-warning {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--miro-yellow) 36%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--miro-yellow) 10%, transparent);
+  color: var(--miro-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.workflow-canvas .agent-engine-auth-warning svg {
+  margin-top: 1px;
+  color: var(--miro-yellow);
 }
 
 .workflow-canvas .agent-engine-reasoning-list button,
@@ -942,13 +1108,22 @@
   background: rgba(72, 203, 140, 0.08);
 }
 
-.workflow-canvas .codex-agent-engine-toggle {
+.workflow-canvas .codex-agent-engine-toggle,
+.workflow-canvas .codex-agent-auth-toggle {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
-.workflow-canvas .codex-agent-engine-toggle button {
+.workflow-canvas .codex-agent-engine-toggle {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.workflow-canvas .codex-agent-auth-toggle {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.workflow-canvas .codex-agent-engine-toggle button,
+.workflow-canvas .codex-agent-auth-toggle button {
   height: 30px;
   display: inline-flex;
   align-items: center;
@@ -962,7 +1137,8 @@
   cursor: pointer;
 }
 
-.workflow-canvas .codex-agent-engine-toggle button.is-selected {
+.workflow-canvas .codex-agent-engine-toggle button.is-selected,
+.workflow-canvas .codex-agent-auth-toggle button.is-selected {
   border-color: rgba(72, 203, 140, 0.46);
   background: rgba(72, 203, 140, 0.14);
   color: var(--miro-green);
@@ -1004,6 +1180,41 @@
   font-size: 12px;
 }
 
+.workflow-canvas .codex-agent-auth-summary {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 5px 7px;
+  border: 1px solid rgba(72, 203, 140, 0.22);
+  border-radius: 8px;
+  background: rgba(72, 203, 140, 0.08);
+  color: var(--miro-muted);
+  font-size: 11px;
+}
+
+.workflow-canvas .codex-agent-auth-summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .codex-agent-auth-summary.is-ready svg {
+  color: var(--miro-green);
+}
+
+.workflow-canvas .codex-agent-auth-summary.is-blocked {
+  border-color: color-mix(in srgb, var(--miro-red) 28%, transparent);
+  background: color-mix(in srgb, var(--miro-red) 8%, transparent);
+}
+
+.workflow-canvas .codex-agent-auth-summary.is-blocked svg {
+  color: var(--miro-red);
+}
+
 .workflow-canvas .codex-agent-runtime-chip {
   min-width: 0;
   overflow: hidden;
@@ -1014,7 +1225,118 @@
   white-space: nowrap;
 }
 
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+  top: 84px !important;
+  right: 14px !important;
+  bottom: 14px !important;
+  width: clamp(430px, 32vw, 520px) !important;
+  height: auto !important;
+  max-height: none !important;
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: 0 !important;
+  padding: 14px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header {
+  min-height: 54px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid rgba(183, 220, 191, 0.12);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header__copy .eyebrow {
+  margin-bottom: 2px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header__copy strong {
+  font-size: 22px;
+  line-height: 1.05;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-panel {
+  grid-row: auto;
+  height: 100%;
+  min-height: 0;
+  padding-top: 10px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-status {
+  min-height: 36px;
+  padding: 5px 6px 5px 9px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-controls {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px 12px;
+  padding: 9px 10px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-quick-actions,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-reasoning-row {
+  grid-column: 1 / -1;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-control-row {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-reasoning-row {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-context-strip {
+  min-height: 30px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message-list {
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message {
+  padding: 9px 10px;
+  border-radius: 10px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message pre {
+  max-height: min(46vh, 360px);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer {
+  padding: 8px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea {
+  min-height: 76px;
+  max-height: 132px;
+  resize: vertical;
+}
+
+@media (max-width: 1100px) {
+  .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+    width: min(440px, calc(100vw - 24px)) !important;
+  }
+}
+
 @media (max-width: 900px) {
+  .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+    left: 12px !important;
+    right: 12px !important;
+    top: 78px !important;
+    bottom: 72px !important;
+    width: auto !important;
+  }
+
+  .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-control-row,
+  .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-reasoning-row {
+    grid-column: 1;
+  }
+
   .workflow-canvas .agent-engine-cascade {
     left: 0;
     right: auto;

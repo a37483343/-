@@ -5,8 +5,8 @@ export type AssistantAction =
   | 'optimize-prompt'
   | 'write-script'
   | 'unify-lighting'
-  | 'write-meta-instruction'
-  | 'write-run-meta-instruction';
+  | 'write-ecommerce-poster'
+  | 'write-run-ecommerce-poster';
 
 export interface AssistantImageAttachment {
   id: string;

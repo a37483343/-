@@ -17,14 +17,6 @@ import type {
   CanvasRunResult,
   ImageProviderConfig,
 } from '../types';
-import {
-  buildPromptOptimizationMessages,
-  createPromptOptimizationHistoryItem,
-  MAX_PROMPT_OPTIMIZATION_HISTORY,
-  normalizeOptimizedPromptOutput,
-  normalizePromptOptimizationType,
-  optimizePromptSource,
-} from './promptOptimizer';
 import { compareReferenceInputEdges } from './referenceInputSlots';
 import {
   createAssetId,
@@ -161,18 +153,6 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
       { id: PORTS.textOut, name: 'Text', type: 'text', direction: 'output' },
     ],
   },
-  'meta-instruction': {
-    type: 'meta-instruction',
-    title: 'Universal meta-instruction node',
-    executable: true,
-    ports: [
-      { id: PORTS.textIn, name: 'Requirement', type: 'text', direction: 'input', multiple: true },
-      { id: PORTS.imageIn, name: 'Product image', type: 'image', direction: 'input', multiple: true },
-      { id: PORTS.textOut, name: 'Branches', type: 'text', direction: 'output' },
-      { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
-    ],
-    executor: runMetaInstructionNode,
-  },
   [ECOMMERCE_POSTER_NODE_TYPE]: {
     type: ECOMMERCE_POSTER_NODE_TYPE,
     title: 'E-commerce poster universal node',
@@ -184,16 +164,6 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
       { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
     ],
     executor: runMetaInstructionNode,
-  },
-  'prompt-optimizer': {
-    type: 'prompt-optimizer',
-    title: 'Prompt optimizer node',
-    executable: true,
-    ports: [
-      { id: PORTS.optimizerInput, name: 'Raw prompt', type: 'text', direction: 'input', multiple: true },
-      { id: PORTS.textOut, name: 'Optimized prompt', type: 'text', direction: 'output' },
-    ],
-    executor: runPromptOptimizer,
   },
   'model-call': {
     type: 'model-call',
@@ -417,118 +387,6 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
 
 function textOutputForNode(node: CanvasNodeData) {
   return node.textOutput?.trim() || node.prompt?.trim() || '';
-}
-
-function collectTextInputs(node: CanvasNodeData, context: CanvasRunContext) {
-  const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
-  const incomingEdges = context.edges.filter((edge) => edge.toNodeId === node.id);
-
-  for (const edge of incomingEdges) {
-    const source = context.nodes.find((item) => item.id === edge.fromNodeId);
-    if (!source) {
-      continue;
-    }
-    const sourceText = textOutputForNode(source);
-    if (sourceText) {
-      promptParts.push(`${source.title}: ${sourceText}`);
-    }
-  }
-
-  return promptParts.join('\n\n');
-}
-
-async function runPromptOptimizer(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
-  const source = collectTextInputs(node, context).trim();
-  if (!source) {
-    return { ok: false, error: 'Please enter a prompt before optimizing.' };
-  }
-
-  const type = normalizePromptOptimizationType(node.promptOptimizationType);
-  const config = node.generationConfig?.mode === 'text' ? node.generationConfig : undefined;
-  const { provider, model } = resolveTextProviderForConfig(context, config);
-  const hasLLMConfig = Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && model.trim());
-  const shouldUseLLM = Boolean(config) || hasLLMConfig;
-
-  if (shouldUseLLM && !hasLLMConfig) {
-    const error = 'Please configure the selected text model provider before running AI prompt optimization.';
-    context.updateNode(node.id, { status: 'error', error });
-    return { ok: false, error };
-  }
-
-  const optimizerResult = hasLLMConfig && provider
-    ? await (async () => {
-      context.updateNode(node.id, { status: 'running', error: undefined });
-      const result = await callLLM({
-        provider: provider.providerType,
-        baseUrl: provider.baseUrl,
-        apiKey: provider.apiKey,
-        model,
-        messages: buildPromptOptimizationMessages(source, type),
-        temperature: 0.25,
-        maxTokens: 2400,
-        timeoutMs: 90000,
-      });
-
-      if (!result.ok || !result.content?.trim()) {
-        return {
-          ok: false as const,
-          error: result.error ?? 'Prompt optimization failed.',
-        };
-      }
-
-      return {
-        ok: true as const,
-        optimized: normalizeOptimizedPromptOutput(result.content),
-        optimizer: 'llm' as const,
-        providerId: provider.id,
-        providerLabel: provider.profileName,
-        model,
-      };
-    })()
-    : {
-      ok: true as const,
-      optimized: optimizePromptSource(source, type),
-      optimizer: 'local' as const,
-    };
-
-  if (!optimizerResult.ok || !optimizerResult.optimized.trim()) {
-    const error = !optimizerResult.ok
-      ? optimizerResult.error
-      : 'Prompt optimization returned empty content.';
-    context.updateNode(node.id, { status: 'error', error });
-    return { ok: false, error };
-  }
-
-  const optimized = optimizerResult.optimized.trim();
-  const version = createPromptOptimizationHistoryItem({
-    type,
-    source,
-    optimized,
-    optimizer: optimizerResult.optimizer,
-    providerId: 'providerId' in optimizerResult ? optimizerResult.providerId : undefined,
-    providerLabel: 'providerLabel' in optimizerResult ? optimizerResult.providerLabel : undefined,
-    model: 'model' in optimizerResult ? optimizerResult.model : undefined,
-  });
-  const history = [
-    version,
-    ...(node.promptOptimizationHistory ?? []),
-  ].slice(0, MAX_PROMPT_OPTIMIZATION_HISTORY);
-
-  context.updateNode(node.id, {
-    status: 'success',
-    error: undefined,
-    textOutput: optimized,
-    promptOptimizationType: type,
-    promptOptimizationHistory: history,
-  });
-
-  return {
-    ok: true,
-    outputs: {
-      text: [optimized],
-      textOutput: optimized,
-    },
-  };
 }
 
 async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {

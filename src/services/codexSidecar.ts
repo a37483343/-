@@ -1,4 +1,5 @@
-import type { CanvasCodexReasoningEffort } from '../types';
+import type { CanvasCodexAuthMode, CanvasCodexReasoningEffort } from '../types';
+import { normalizeCodexModel } from '../codex/codexModels';
 
 export const DEFAULT_CODEX_SIDECAR_URL = 'http://127.0.0.1:17677';
 
@@ -54,6 +55,10 @@ export interface CodexTurnRequest {
   prompt: string;
   model?: string;
   reasoningEffort?: CanvasCodexReasoningEffort;
+  authMode?: CanvasCodexAuthMode;
+  apiBaseUrl?: string;
+  apiKey?: string;
+  quotaLabel?: string;
   timeoutMs?: number;
   source?: 'sidebar' | 'canvas-node';
 }
@@ -89,15 +94,27 @@ async function sidecarRequest<T>(
   baseUrl: string | undefined,
   path: string,
   init?: RequestInit,
+  timeoutMs = 15000,
 ): Promise<T> {
-  const response = await fetch(`${cleanBaseUrl(baseUrl)}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
-  return readResponseJson<T>(response);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const timeout = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : undefined;
+  try {
+    const response = await fetch(`${cleanBaseUrl(baseUrl)}${path}`, {
+      ...init,
+      signal: init?.signal ?? controller?.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    });
+    return await readResponseJson<T>(response);
+  } finally {
+    if (timeout !== undefined) {
+      clearTimeout(timeout);
+    }
+  }
 }
 
 export async function detectCodexSidecar(baseUrl?: string) {
@@ -131,11 +148,19 @@ export async function startCodexSession({
   projectId,
   model,
   reasoningEffort,
+  authMode,
+  apiBaseUrl,
+  apiKey,
+  quotaLabel,
   baseUrl,
 }: {
   projectId: string;
   model?: string;
   reasoningEffort?: CanvasCodexReasoningEffort;
+  authMode?: CanvasCodexAuthMode;
+  apiBaseUrl?: string;
+  apiKey?: string;
+  quotaLabel?: string;
   baseUrl?: string;
 }) {
   return sidecarRequest<CodexSessionInfo>(
@@ -143,7 +168,7 @@ export async function startCodexSession({
     projectPath(projectId, '/session/start'),
     {
       method: 'POST',
-      body: JSON.stringify({ model, reasoningEffort }),
+      body: JSON.stringify({ model: normalizeCodexModel(model), reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel }),
     },
   );
 }
@@ -153,6 +178,10 @@ export async function sendCodexMessage({
   prompt,
   model,
   reasoningEffort,
+  authMode,
+  apiBaseUrl,
+  apiKey,
+  quotaLabel,
   source = 'sidebar',
   baseUrl,
 }: CodexTurnRequest & { baseUrl?: string }) {
@@ -161,7 +190,7 @@ export async function sendCodexMessage({
     projectPath(projectId, '/message'),
     {
       method: 'POST',
-      body: JSON.stringify({ prompt, model, reasoningEffort, source }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel, source }),
     },
   );
 }
@@ -171,6 +200,10 @@ export async function sendCodexTurnAndWait({
   prompt,
   model,
   reasoningEffort,
+  authMode,
+  apiBaseUrl,
+  apiKey,
+  quotaLabel,
   timeoutMs,
   source = 'canvas-node',
   baseUrl,
@@ -180,7 +213,7 @@ export async function sendCodexTurnAndWait({
     projectPath(projectId, '/turn'),
     {
       method: 'POST',
-      body: JSON.stringify({ prompt, model, reasoningEffort, timeoutMs, source }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source }),
     },
   );
 }

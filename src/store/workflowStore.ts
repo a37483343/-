@@ -31,11 +31,6 @@ import {
   OPENAI_IMAGE_MODELS,
 } from '../services/llm/openaiImageModels';
 import {
-  DEFAULT_PROMPT_OPTIMIZATION_TYPE,
-  normalizePromptOptimizationHistory,
-  normalizePromptOptimizationType,
-} from '../canvas/promptOptimizer';
-import {
   ECOMMERCE_POSTER_NODE_TYPE,
   ECOMMERCE_POSTER_PROMPT,
   isMetaInstructionNodeType,
@@ -208,9 +203,7 @@ const defaultCanvasPrefs: CanvasPrefs = {
 
 const canvasNodeTypes = new Set<string>([
   'prompt',
-  'meta-instruction',
   ECOMMERCE_POSTER_NODE_TYPE,
-  'prompt-optimizer',
   'model-call',
   'result',
   'text-organize',
@@ -612,15 +605,6 @@ function nodeDefaults(type: CanvasNodeType) {
       prompt: '\u5728\u8fd9\u91cc\u8f93\u5165 Prompt...',
       generationConfig: createDefaultTextGenerationConfig(),
     },
-    'meta-instruction': {
-      title: '\u901a\u7528\u5143\u6307\u4ee4\u8282\u70b9',
-      size: { width: 560, height: 360 },
-      prompt: '\u4f8b\uff1a\u6211\u7684\u4ea7\u54c1\u662f\u5316\u5986\u54c1\uff0c\u4ea7\u54c1\u540d\u662f...\uff0c\u529f\u6548\u662f...\uff0c\u8bf7\u751f\u6210 5 \u4e2a\u4e0d\u540c\u573a\u666f\u7684\u56fe\u50cf\u63d0\u793a\u8bcd\u5206\u652f\u3002',
-      generationConfig: {
-        ...createDefaultTextGenerationConfig(),
-        count: 5,
-      },
-    },
     [ECOMMERCE_POSTER_NODE_TYPE]: {
       title: '电商海报通用节点',
       size: { width: 600, height: 420 },
@@ -630,11 +614,6 @@ function nodeDefaults(type: CanvasNodeType) {
         aspectRatio: '9:16',
         count: 5,
       },
-    },
-    'prompt-optimizer': {
-      title: 'Prompt Optimizer \u63d0\u793a\u8bcd\u4f18\u5316',
-      size: { width: 520, height: 220 },
-      prompt: '',
     },
     'model-call': {
       title: '\u6a21\u578b\u8c03\u7528\u8282\u70b9',
@@ -836,6 +815,18 @@ function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefined) {
   const engine = config.engine === 'codex-sidecar' || config.engine === 'native'
     ? config.engine
     : undefined;
+  const codexAuthMode = config.codexAuthMode === 'independent' || config.codexAuthMode === 'default'
+    ? config.codexAuthMode
+    : undefined;
+  const codexBaseUrl = typeof config.codexBaseUrl === 'string' && config.codexBaseUrl.trim()
+    ? config.codexBaseUrl.trim()
+    : undefined;
+  const codexApiKey = typeof config.codexApiKey === 'string' && config.codexApiKey.trim()
+    ? config.codexApiKey.trim()
+    : undefined;
+  const codexQuotaLabel = typeof config.codexQuotaLabel === 'string' && config.codexQuotaLabel.trim()
+    ? config.codexQuotaLabel.trim()
+    : undefined;
   const reasoningEffort = ['low', 'medium', 'high', 'xhigh'].includes(config.reasoningEffort ?? '')
     ? config.reasoningEffort as CanvasAgentConfig['reasoningEffort']
     : undefined;
@@ -849,12 +840,26 @@ function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefined) {
     ? config.codexSessionId.trim()
     : undefined;
 
-  if (!engine && !reasoningEffort && !speed && !model && !codexSessionId) {
+  if (
+    !engine &&
+    !codexAuthMode &&
+    !codexBaseUrl &&
+    !codexApiKey &&
+    !codexQuotaLabel &&
+    !reasoningEffort &&
+    !speed &&
+    !model &&
+    !codexSessionId
+  ) {
     return undefined;
   }
 
   return {
     engine,
+    codexAuthMode,
+    codexBaseUrl,
+    codexApiKey,
+    codexQuotaLabel,
     reasoningEffort,
     speed,
     model,
@@ -867,6 +872,12 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const sourceNodes = Array.isArray(nodes) ? nodes : fallback;
   const normalized = sourceNodes.flatMap((sourceNode) => {
     if (!isRecord(sourceNode)) {
+      return [];
+    }
+
+    const rawTypeValue = (sourceNode as { type?: unknown }).type;
+    const rawType = typeof rawTypeValue === 'string' ? rawTypeValue : undefined;
+    if (rawType === 'prompt-optimizer' || rawType === 'meta-instruction') {
       return [];
     }
 
@@ -896,12 +907,6 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
         : undefined,
       expandedImagePreviewSize,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
-      promptOptimizationType: type === 'prompt-optimizer'
-        ? normalizePromptOptimizationType(node.promptOptimizationType ?? DEFAULT_PROMPT_OPTIMIZATION_TYPE)
-        : node.promptOptimizationType,
-      promptOptimizationHistory: type === 'prompt-optimizer'
-        ? normalizePromptOptimizationHistory(node.promptOptimizationHistory)
-        : node.promptOptimizationHistory,
       metaInstructionState: isMetaInstructionNodeType(type)
         ? normalizeMetaInstructionState(node.metaInstructionState)
         : node.metaInstructionState,

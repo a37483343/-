@@ -82,8 +82,8 @@ function runtimeConfigForNode(node: CanvasNodeData): MetaInstructionRuntimeConfi
   const ecommerce = node.type === ECOMMERCE_POSTER_NODE_TYPE;
   return {
     label: metaInstructionNodeLabel(node.type),
-    shortLabel: ecommerce ? '电商海报' : '通用元指令',
-    outputScopeLabel: ecommerce ? '当前电商海报通用节点' : '当前通用元指令节点',
+    shortLabel: ecommerce ? '电商海报' : '电商海报',
+    outputScopeLabel: '当前电商海报通用节点',
     defaultImageAspectRatio: ecommerce ? '9:16' : '16:9',
     requireProductName: !ecommerce,
     planningTemperature: ecommerce ? 0.38 : 0.42,
@@ -108,7 +108,7 @@ function metaInstructionPlanningTimeoutMs(branchCount: number) {
   return Math.min(360000, 120000 + clampBranchCount(branchCount) * 20000);
 }
 
-function normalizeTextPlanningError(error?: string, label = '通用元指令', stage = '提示词规划') {
+function normalizeTextPlanningError(error?: string, label = '电商海报', stage = '提示词规划') {
   const prefix = `${label}文本规划失败`;
   if (!error) {
     return `${prefix}：${stage}没有返回结果。`;
@@ -126,7 +126,7 @@ function normalizeTextPlanningError(error?: string, label = '通用元指令', s
   return `${prefix}：${stage}失败。原始错误：${detail}`;
 }
 
-function normalizeMetaInstructionPlanningError(error?: string, label = '通用元指令') {
+function normalizeMetaInstructionPlanningError(error?: string, label = '电商海报') {
   return normalizeTextPlanningError(error, label, '提示词规划');
 }
 
@@ -467,7 +467,7 @@ export function buildMetaInstructionPlannerMessages({
     {
       role: 'system',
       content: [
-        '你是“通用智能元指令设计专家”。你的任务是先判断用户需求是否足够明确，再把需求转化为可执行、结构清晰、可复用的生成指令。',
+        '你是“电商海报生成指令设计专家”。你的任务是先判断用户需求是否足够明确，再把需求转化为可执行、结构清晰、可复用的生成指令。',
         '当前运行在一个 AI 节点画布里。若信息足够，请生成多个互不重复的图像生成提示词分支；每个分支会被写入一个文本节点，并自动连接一个图片生成节点。',
         '每个分支提示词必须能直接交给图像生成模型使用，包含主体、场景、视觉风格、构图、光线、材质、情绪、必要限制。避免空泛词，避免互相重复。',
         '每个分支都必须根据产品图、包装主色、材质、品类属性、目标受众和品牌调性自适应规划色彩体系，写明主色、辅助色、文字色、背景/信息区底色和点缀色；不要默认套用蓝色、深蓝信息卡或固定金色徽章。',
@@ -633,7 +633,7 @@ function compoundBranchesToText(
   branches: CanvasMetaInstructionBranch[],
   imageCount: number,
   summary?: string,
-  outputScopeLabel = '当前通用元指令节点',
+  outputScopeLabel = '当前电商海报通用节点',
 ) {
   const branchLines = branches.map((branch, index) => `${index + 1}. ${branch.title}`);
   return [
@@ -827,7 +827,7 @@ async function runMetaInstructionImageBranchBatch({
           aspectRatio: imageSettings.aspectRatio,
           imageSize: imageSettings.imageSize,
           sourceNodeId: nodeId,
-          sourceNodeTitle: sourceNodeTitle ?? '通用元指令节点',
+          sourceNodeTitle: sourceNodeTitle ?? '电商海报通用节点',
         });
       } catch {
         // The independent history panel should not block the node result.

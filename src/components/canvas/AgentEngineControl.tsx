@@ -4,16 +4,20 @@ import {
   ChevronDown,
   ChevronRight,
   Gauge,
+  KeyRound,
+  Loader2,
   PlugZap,
   RefreshCw,
   TerminalSquare,
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { CODEX_MODEL_OPTIONS, codexModelLabel } from '../../codex/codexModels';
 import {
+  DEFAULT_CODEX_API_BASE_URL,
   useAgentEngineStore,
   type CodexConnectionStatus,
 } from '../../store/agentEngineStore';
-import type { CanvasAgentEngine, CanvasCodexReasoningEffort } from '../../types';
+import type { CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort } from '../../types';
 
 type AgentSubmenu = 'model' | 'reasoning' | null;
 
@@ -24,10 +28,8 @@ const reasoningOptions: Array<{ value: CanvasCodexReasoningEffort; label: string
   { value: 'xhigh', label: '超高' },
 ];
 
-const codexModelOptions = ['GPT-5.5', 'GPT-5.4', 'GPT-5.4-Mini', 'GPT-5.3-Codex', 'GPT-5.2'];
-
 function statusLabel(status: CodexConnectionStatus) {
-  if (status === 'ready') return '已就绪';
+  if (status === 'ready') return '已连接';
   if (status === 'detecting') return '检测中';
   if (status === 'starting') return '启动中';
   if (status === 'offline') return '未连接';
@@ -39,20 +41,32 @@ function engineLabel(engine: CanvasAgentEngine) {
   return engine === 'codex-sidecar' ? 'Codex' : 'Native';
 }
 
+function authModeLabel(mode: CanvasCodexAuthMode) {
+  return mode === 'independent' ? '独立模式' : '默认模式';
+}
+
 export const AgentEngineControl = memo(function AgentEngineControl() {
   const engine = useAgentEngineStore((state) => state.engine);
+  const codexAuthMode = useAgentEngineStore((state) => state.codexAuthMode);
   const reasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
   const model = useAgentEngineStore((state) => state.model);
   const sidecarUrl = useAgentEngineStore((state) => state.sidecarUrl);
   const codexCommand = useAgentEngineStore((state) => state.codexCommand);
+  const independentBaseUrl = useAgentEngineStore((state) => state.independentBaseUrl);
+  const independentApiKey = useAgentEngineStore((state) => state.independentApiKey);
+  const independentQuotaLabel = useAgentEngineStore((state) => state.independentQuotaLabel);
   const codexStatus = useAgentEngineStore((state) => state.codexStatus);
   const codexInfo = useAgentEngineStore((state) => state.codexInfo);
   const codexError = useAgentEngineStore((state) => state.codexError);
   const setEngine = useAgentEngineStore((state) => state.setEngine);
+  const setCodexAuthMode = useAgentEngineStore((state) => state.setCodexAuthMode);
   const setReasoningEffort = useAgentEngineStore((state) => state.setReasoningEffort);
   const setModel = useAgentEngineStore((state) => state.setModel);
   const setSidecarUrl = useAgentEngineStore((state) => state.setSidecarUrl);
   const setCodexCommand = useAgentEngineStore((state) => state.setCodexCommand);
+  const setIndependentBaseUrl = useAgentEngineStore((state) => state.setIndependentBaseUrl);
+  const setIndependentApiKey = useAgentEngineStore((state) => state.setIndependentApiKey);
+  const setIndependentQuotaLabel = useAgentEngineStore((state) => state.setIndependentQuotaLabel);
   const configureCodexCommand = useAgentEngineStore((state) => state.configureCodexCommand);
   const detectCodex = useAgentEngineStore((state) => state.detectCodex);
   const [open, setOpen] = useState(false);
@@ -82,6 +96,8 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
   }, [open]);
 
   const selectedReasoning = reasoningOptions.find((option) => option.value === reasoningEffort) ?? reasoningOptions[2];
+  const detectingCodex = codexStatus === 'detecting';
+  const independentReady = Boolean(independentBaseUrl.trim() && independentApiKey.trim());
   const statusTone = engine === 'native'
     ? 'native'
     : codexStatus === 'ready'
@@ -89,6 +105,11 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
       : codexStatus === 'detecting' || codexStatus === 'starting'
         ? 'pending'
         : 'error';
+  const authTone = codexAuthMode === 'independent'
+    ? independentReady
+      ? 'ready'
+      : 'error'
+    : statusTone;
 
   function closePicker() {
     setOpen(false);
@@ -101,6 +122,15 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
       void detectCodex();
     }
     closePicker();
+  }
+
+  function chooseAuthMode(nextMode: CanvasCodexAuthMode) {
+    setCodexAuthMode(nextMode);
+    if (engine !== 'codex-sidecar') {
+      setEngine('codex-sidecar');
+      void detectCodex();
+    }
+    setSubmenu(null);
   }
 
   function chooseModel(nextModel: string) {
@@ -147,8 +177,8 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
         <span className="agent-engine-button__copy">
           <strong>{engineLabel(engine)}</strong>
           <small>
-            <span className={`agent-engine-status-dot is-${statusTone}`} />
-            {engine === 'codex-sidecar' ? statusLabel(codexStatus) : '内置 Agent'}
+            <span className={`agent-engine-status-dot is-${authTone}`} />
+            {engine === 'codex-sidecar' ? authModeLabel(codexAuthMode) : '内置 Agent'}
           </small>
         </span>
         <span className="agent-engine-button__reasoning">
@@ -169,10 +199,11 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
               <button
                 type="button"
                 className="agent-engine-icon-button"
-                title="重新检测 Codex"
+                title={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
+                aria-label={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
                 onClick={() => void detectCodex()}
               >
-                <RefreshCw size={14} />
+                {detectingCodex ? <Loader2 className="is-spinning" size={14} /> : <RefreshCw size={14} />}
               </button>
             </header>
 
@@ -203,36 +234,100 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
               </button>
             </div>
 
+            <div className="agent-engine-mode-tabs" role="tablist" aria-label="Codex 认证模式">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={codexAuthMode === 'default'}
+                className={codexAuthMode === 'default' ? 'is-selected' : ''}
+                onClick={() => chooseAuthMode('default')}
+              >
+                默认模式
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={codexAuthMode === 'independent'}
+                className={codexAuthMode === 'independent' ? 'is-selected' : ''}
+                onClick={() => chooseAuthMode('independent')}
+              >
+                独立模式
+              </button>
+            </div>
+
             <div className="agent-engine-connection-grid">
-              <span>状态</span>
+              <span>连接</span>
               <strong>
                 <span className={`agent-engine-status-dot is-${statusTone}`} />
                 {engine === 'codex-sidecar' ? statusLabel(codexStatus) : '内置可用'}
               </strong>
               <span>版本</span>
               <strong>{codexInfo?.version || '未检测'}</strong>
-              <span>命令</span>
-              <strong>{codexInfo?.command || codexCommand || 'codex'}</strong>
+              <span>额度</span>
+              <strong>{codexAuthMode === 'independent' ? independentQuotaLabel || '独立 API' : '本机 Codex'}</strong>
             </div>
 
-            <label className="agent-engine-field">
-              <span>Codex CLI 路径/命令</span>
-              <input
-                value={codexCommand}
-                spellCheck={false}
-                placeholder="codex 或 C:\\...\\codex.cmd"
-                onChange={(event) => setCodexCommand(event.target.value)}
-                onBlur={() => void configureCodexCommand(codexCommand)}
-              />
-            </label>
-            <label className="agent-engine-field">
-              <span>Sidecar URL</span>
-              <input
-                value={sidecarUrl}
-                spellCheck={false}
-                onChange={(event) => setSidecarUrl(event.target.value)}
-              />
-            </label>
+            {codexAuthMode === 'default' ? (
+              <>
+                <label className="agent-engine-field">
+                  <span>Codex CLI 路径/命令</span>
+                  <input
+                    value={codexCommand}
+                    spellCheck={false}
+                    placeholder="codex 或 C:\\...\\codex.cmd"
+                    onChange={(event) => setCodexCommand(event.target.value)}
+                    onBlur={() => void configureCodexCommand(codexCommand)}
+                  />
+                </label>
+                <label className="agent-engine-field">
+                  <span>Sidecar URL</span>
+                  <input
+                    value={sidecarUrl}
+                    spellCheck={false}
+                    onChange={(event) => setSidecarUrl(event.target.value)}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="agent-engine-field">
+                  <span>API Base URL</span>
+                  <input
+                    value={independentBaseUrl}
+                    spellCheck={false}
+                    placeholder={DEFAULT_CODEX_API_BASE_URL}
+                    onChange={(event) => setIndependentBaseUrl(event.target.value)}
+                  />
+                </label>
+                <label className="agent-engine-field">
+                  <span>API Key</span>
+                  <input
+                    value={independentApiKey}
+                    type="password"
+                    spellCheck={false}
+                    placeholder="sk-..."
+                    onChange={(event) => setIndependentApiKey(event.target.value)}
+                  />
+                </label>
+                <label className="agent-engine-field">
+                  <span>额度标签</span>
+                  <input
+                    value={independentQuotaLabel}
+                    spellCheck={false}
+                    placeholder="例如：公司额度 / 测试额度"
+                    onChange={(event) => setIndependentQuotaLabel(event.target.value)}
+                  />
+                </label>
+                <label className="agent-engine-field">
+                  <span>Sidecar URL</span>
+                  <input
+                    value={sidecarUrl}
+                    spellCheck={false}
+                    onChange={(event) => setSidecarUrl(event.target.value)}
+                  />
+                </label>
+              </>
+            )}
 
             {codexError ? (
               <button
@@ -245,6 +340,13 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
               </button>
             ) : null}
 
+            {codexAuthMode === 'independent' && !independentReady ? (
+              <div className="agent-engine-auth-warning">
+                <KeyRound size={13} />
+                <span>独立模式需要 API Base URL 和 API Key，运行 Codex Agent 时会单独注入到 Sidecar。</span>
+              </div>
+            ) : null}
+
             <div className="agent-engine-menu-group" aria-label="Codex 设置">
               <button
                 type="button"
@@ -253,7 +355,7 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
               >
                 <span>
                   <strong>模型</strong>
-                  <small>{model}</small>
+                  <small>{codexModelLabel(model)}</small>
                 </span>
                 <ChevronRight size={15} />
               </button>
@@ -280,15 +382,15 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
                   <>
                     <header className="agent-engine-submenu__header">模型</header>
                     <div className="agent-engine-select-list">
-                      {codexModelOptions.map((option) => (
+                      {CODEX_MODEL_OPTIONS.map((option) => (
                         <button
-                          key={option}
+                          key={option.model}
                           type="button"
-                          className={option === model ? 'is-selected' : ''}
-                          onClick={() => chooseModel(option)}
+                          className={option.model === model ? 'is-selected' : ''}
+                          onClick={() => chooseModel(option.model)}
                         >
-                          <span>{option}</span>
-                          {option === model ? <Check size={14} /> : null}
+                          <span>{option.label}</span>
+                          {option.model === model ? <Check size={14} /> : null}
                         </button>
                       ))}
                     </div>

@@ -61,7 +61,7 @@ function describeKnowledgeSearch(status: KnowledgeVectorIndexStatus, sources: Ag
 }
 
 function shouldRunMetaInstructionCanvasTask(input: string) {
-  return /通用元指令|元指令|分支|图片生成节点|图像生成节点|场景提示词|产品.*提示词|批量.*图|创建.*节点|生成.*节点/.test(input) &&
+  return /电商海报|海报|分支|图片生成节点|图像生成节点|场景提示词|产品.*提示词|批量.*图|创建.*节点|生成.*节点/.test(input) &&
     /产品|图片|图像|视觉|场景|提示词|节点|分支/.test(input);
 }
 
@@ -188,25 +188,25 @@ export async function runCanvasAgent({
         providerName: provider.profileName,
         model,
         status: 'failed',
-        message: 'Agent meta-instruction planning failed',
+        message: 'Agent e-commerce poster planning failed',
         startedAt,
         endedAt,
         durationMs: Date.parse(endedAt) - Date.parse(startedAt),
         error: plannerResult.error,
       });
-      return { ok: false, error: plannerResult.error ?? 'Agent meta-instruction planning failed' };
+      return { ok: false, error: plannerResult.error ?? 'Agent e-commerce poster planning failed' };
     }
 
     const plan = parseMetaInstructionPlan(plannerResult.content);
     if (!plan) {
-      const error = 'Agent 没有返回可解析的通用元指令 JSON 规划。';
+      const error = 'Agent 没有返回可解析的电商海报 JSON 规划。';
       context.addLog({
         id: createCanvasRuntimeId('log'),
         nodeId: 'output',
         providerName: provider.profileName,
         model,
         status: 'failed',
-        message: 'Agent meta-instruction parse failed',
+        message: 'Agent e-commerce poster parse failed',
         startedAt,
         endedAt,
         durationMs: Date.parse(endedAt) - Date.parse(startedAt),
@@ -258,9 +258,9 @@ export async function runCanvasAgent({
 
     upsertKnowledge({
       type: 'agent-output',
-      title: `${node.title} meta-instruction branches`,
+      title: `${node.title} poster branches`,
       content,
-      tags: ['agent-output', 'meta-instruction', 'auto-save', intent.taskType],
+      tags: ['agent-output', 'ecommerce-poster', 'auto-save', intent.taskType],
       summary: plan.summary || content,
       relatedNodeIds: [node.id, ...(observation.nodeIds ?? []), ...agentContext.connectedNodeIds],
       metadata: {

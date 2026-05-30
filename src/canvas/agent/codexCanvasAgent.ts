@@ -1,6 +1,7 @@
 import { sendCodexTurnAndWait } from '../../services/codexSidecar';
-import { useAgentEngineStore } from '../../store/agentEngineStore';
+import { resolveCodexAuthConfig, useAgentEngineStore } from '../../store/agentEngineStore';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
+import { normalizeCodexModel } from '../../codex/codexModels';
 
 const CODEX_CANVAS_AGENT_TIMEOUT_MS = 240000;
 const CODEX_TEXT_OUT_PORT = 'generatedText';
@@ -79,16 +80,37 @@ export async function runCodexCanvasAgent(
 ): Promise<CanvasRunResult> {
   const prompt = buildCodexAgentPrompt(node, context);
   const settings = useAgentEngineStore.getState();
+  const auth = resolveCodexAuthConfig(node.agentConfig);
   const startedAt = new Date().toISOString();
-  const model = node.agentConfig?.model || settings.model;
+  const model = normalizeCodexModel(node.agentConfig?.model || settings.model);
   const reasoningEffort = node.agentConfig?.reasoningEffort || settings.reasoningEffort;
+  const providerName = auth.authMode === 'independent'
+    ? `Codex Independent${auth.quotaLabel ? ` (${auth.quotaLabel})` : ''}`
+    : 'Codex Sidecar';
 
   if (!prompt) {
     const error = 'Please enter an Agent task before running Codex.';
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
-      providerName: 'Codex Sidecar',
+      providerName,
+      model,
+      status: 'failed',
+      message: 'Codex Agent preflight failed',
+      startedAt,
+      endedAt: startedAt,
+      durationMs: 0,
+      error,
+    });
+    return { ok: false, error };
+  }
+
+  if (auth.authMode === 'independent' && (!auth.apiBaseUrl?.trim() || !auth.apiKey?.trim())) {
+    const error = 'Please configure the independent Codex API Base URL and API Key before running this Agent.';
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName,
       model,
       status: 'failed',
       message: 'Codex Agent preflight failed',
@@ -104,10 +126,10 @@ export async function runCodexCanvasAgent(
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
-    providerName: 'Codex Sidecar',
+    providerName,
     model,
     status: 'started',
-    message: `Codex Agent started with ${reasoningEffort} reasoning.`,
+    message: `Codex Agent started in ${auth.authMode} mode with ${reasoningEffort} reasoning.`,
     startedAt,
   });
 
@@ -117,6 +139,10 @@ export async function runCodexCanvasAgent(
       prompt,
       model,
       reasoningEffort,
+      authMode: auth.authMode,
+      apiBaseUrl: auth.apiBaseUrl,
+      apiKey: auth.apiKey,
+      quotaLabel: auth.quotaLabel,
       baseUrl: settings.sidecarUrl,
       timeoutMs: CODEX_CANVAS_AGENT_TIMEOUT_MS,
       source: 'canvas-node',
@@ -128,7 +154,7 @@ export async function runCodexCanvasAgent(
       context.addLog({
         id: createCanvasRuntimeId('log'),
         nodeId: 'output',
-        providerName: 'Codex Sidecar',
+        providerName,
         model,
         status: 'failed',
         message: 'Codex Agent failed',
@@ -163,7 +189,7 @@ export async function runCodexCanvasAgent(
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
-      providerName: 'Codex Sidecar',
+      providerName,
       model,
       status: 'success',
       message: 'Codex Agent completed and a text node was created.',
@@ -186,7 +212,7 @@ export async function runCodexCanvasAgent(
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
-      providerName: 'Codex Sidecar',
+      providerName,
       model,
       status: 'failed',
       message: 'Codex Agent request failed',

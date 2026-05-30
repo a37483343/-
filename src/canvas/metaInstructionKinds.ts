@@ -43,7 +43,6 @@ export const ECOMMERCE_POSTER_PROMPT = [
 ].join('\n');
 
 export const META_INSTRUCTION_NODE_TYPES = [
-  'meta-instruction',
   ECOMMERCE_POSTER_NODE_TYPE,
 ] as const;
 
@@ -60,9 +59,9 @@ export function isMetaInstructionNode<T extends Pick<CanvasNodeData, 'type'>>(
 }
 
 export function metaInstructionNodeLabel(type: CanvasNodeType) {
-  return type === ECOMMERCE_POSTER_NODE_TYPE ? '电商海报通用节点' : '通用元指令节点';
+  return type === ECOMMERCE_POSTER_NODE_TYPE ? '电商海报通用节点' : '节点';
 }
 
 export function metaInstructionNodeShortLabel(type: CanvasNodeType) {
-  return type === ECOMMERCE_POSTER_NODE_TYPE ? '电商海报' : '通用元指令';
+  return type === ECOMMERCE_POSTER_NODE_TYPE ? '电商海报' : '节点';
 }

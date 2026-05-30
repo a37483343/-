@@ -11,7 +11,6 @@
   ShoppingBag,
   Type,
   Upload,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, SetStateAction, WheelEvent } from 'react';
@@ -178,8 +177,6 @@ const GENERATOR_INPUT_PORTS = {
 } as const;
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
-  'prompt-optimizer': { label: '提示词优化节点', icon: <WandSparkles size={18} /> },
-  'meta-instruction': { label: '通用元指令节点', icon: <WandSparkles size={18} /> },
   [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
@@ -575,9 +572,6 @@ function minSizeForNode(type: CanvasNodeType): CanvasSize {
   if (type === 'result' || type === 'image') {
     return { width: 360, height: 240 };
   }
-  if (type === 'prompt-optimizer') {
-    return { width: 420, height: 260 };
-  }
   if (type === 'prompt' || type === 'text') {
     return { width: 320, height: 180 };
   }
@@ -838,15 +832,13 @@ function sameInspectorNode(a?: CanvasNodeData, b?: CanvasNodeData) {
     a.assetId === b.assetId &&
     a.prompt === b.prompt &&
     a.textOutput === b.textOutput &&
-    a.promptOptimizationType === b.promptOptimizationType &&
     a.displayAspectRatio === b.displayAspectRatio &&
     a.status === b.status &&
     a.error === b.error &&
     a.generationConfig === b.generationConfig &&
     a.referencedAssetIds === b.referencedAssetIds &&
     a.outputAssetIds === b.outputAssetIds &&
-    a.generationHistory === b.generationHistory &&
-    a.promptOptimizationHistory === b.promptOptimizationHistory;
+    a.generationHistory === b.generationHistory;
 }
 
 function sameKnowledgeNode(a: CanvasNodeData, b: CanvasNodeData) {
@@ -3557,19 +3549,19 @@ export function WorkflowCanvas() {
   ) {
     const cleanInstruction = instruction.trim();
     if (!cleanInstruction) {
-      return { ok: false, message: '没有可写入元指令类节点的内容。' };
+      return { ok: false, message: '没有可写入电商海报通用节点的内容。' };
     }
 
     const initialSelectedNodeIds = selectedCanvasNodeIdsRef.current;
     const selectedIdSet = new Set(initialSelectedNodeIds);
     const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isMetaInstructionNodeType(node.type));
     if (!targetNodes.length) {
-      pushToast({ tone: 'error', title: '未选择元指令类节点', detail: '请先在画布中选择一个通用元指令节点或电商海报通用节点。' });
-      return { ok: false, message: '请先在画布中选择一个通用元指令节点或电商海报通用节点。' };
+      pushToast({ tone: 'error', title: '未选择电商海报通用节点', detail: '请先在画布中选择一个电商海报通用节点。' });
+      return { ok: false, message: '请先在画布中选择一个电商海报通用节点。' };
     }
     const targetLabel = targetNodes.length === 1
       ? metaInstructionNodeLabel(targetNodes[0].type)
-      : '元指令类节点';
+      : '电商海报通用节点';
 
     const branchCount = normalizeMetaInstructionBranchCount(options?.branchCount) ?? metaInstructionBranchCountFromText(cleanInstruction);
     const runTargets: CanvasNodeData[] = [];

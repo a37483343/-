@@ -239,7 +239,11 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
 
   return (
     <GlassPanel
-      className={`canvas-float ai-assistant-sidebar ${collapsed ? 'is-collapsed' : ''}`}
+      className={[
+        'canvas-float ai-assistant-sidebar',
+        codexMode ? 'is-codex-mode' : '',
+        collapsed ? 'is-collapsed' : '',
+      ].filter(Boolean).join(' ')}
       onPointerDown={stopCanvasEvent}
     >
       <header className="ai-assistant-header">
@@ -829,7 +833,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     const mentions = currentMentions;
     const latestInput = currentComposerText.trim();
     const content = [
-      '请基于我们到目前为止的完整对话，整理一份可以直接写入通用元指令节点或电商海报通用节点的最终需求。',
+      '请基于我们到目前为止的完整对话，整理一份可以直接写入电商海报通用节点的最终需求。',
       latestInput ? `用户最新补充：\n${latestInput}` : '用户没有在输入区追加新内容，请以聊天记录中的最新共识为准。',
     ].join('\n\n');
 
@@ -873,7 +877,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       return;
     }
     if (!selectedMetaInstructionCount) {
-      appendMessage({ role: 'assistant', content: '请先在画布中选择一个通用元指令节点或电商海报通用节点。', tone: 'error' });
+      appendMessage({ role: 'assistant', content: '请先在画布中选择一个电商海报通用节点。', tone: 'error' });
       return;
     }
     if (run) {
@@ -881,7 +885,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       return;
     }
 
-    await runLocalAssistantAction('write-meta-instruction', async () => {
+    await runLocalAssistantAction('write-ecommerce-poster', async () => {
       const result = await onWriteMetaInstructionNode(content, { run: false });
       appendMessage({
         role: 'assistant',
@@ -903,7 +907,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       ? openAIImageModelForSize(pendingImageRun.imageSize)
       : choice.model;
     setPendingImageRun(null);
-    await runLocalAssistantAction('write-meta-instruction', async () => {
+    await runLocalAssistantAction('write-ecommerce-poster', async () => {
       const result = await onWriteMetaInstructionNode(runContent, {
         run: false,
         imageProviderId: provider?.id,
@@ -940,7 +944,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
     const generationSummary = `${modelDetail} / ${pendingImageRun.aspectRatio} / ${pendingImageRun.imageSize} / x${pendingImageRun.count} / 并发 ${META_INSTRUCTION_IMAGE_CONCURRENCY}`;
     setPendingImageRun(null);
-    await runLocalAssistantAction('write-run-meta-instruction', async () => {
+    await runLocalAssistantAction('write-run-ecommerce-poster', async () => {
       const result = await onWriteMetaInstructionNode(runContent, {
         run: true,
         imageProviderId: provider.id,
@@ -1097,7 +1101,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
           </div>
 
           <div className="ai-assistant-actions" aria-label="AI 助手功能">
-            <GlassButton title="基于聊天记录整理最终需求，并生成可写入元指令类节点的草稿卡片" disabled={!canFinalizeRequirement} onClick={() => void finalizeMetaInstructionRequirement()}>
+            <GlassButton title="基于聊天记录整理最终需求，并生成可写入电商海报通用节点的草稿卡片" disabled={!canFinalizeRequirement} onClick={() => void finalizeMetaInstructionRequirement()}>
               {loadingAction === 'finalize-requirement' ? <Loader2 className="is-spinning" size={15} /> : <Sparkles size={15} />} 整理最终需求
             </GlassButton>
             <GlassButton title="自动优化输入区里的提示词" disabled={!canRunTextAction} onClick={() => void optimizePrompt()}>
@@ -1115,7 +1119,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
           <AssistantMessageList
             messages={messages}
-            loading={Boolean(loadingAction && loadingAction !== 'write-meta-instruction' && loadingAction !== 'write-run-meta-instruction')}
+            loading={Boolean(loadingAction && loadingAction !== 'write-ecommerce-poster' && loadingAction !== 'write-run-ecommerce-poster')}
             messagesEndRef={messagesEndRef}
             renderAttachment={renderAttachment}
             selectedMetaInstructionCount={selectedMetaInstructionCount}
@@ -1216,7 +1220,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
                   disabled={Boolean(loadingAction) || Boolean(pendingImageChoice?.disabled)}
                   onClick={() => void confirmImageModelAndRun()}
                 >
-                  {loadingAction === 'write-run-meta-instruction' ? <Loader2 className="is-spinning" size={14} /> : <Send size={14} />}
+                  {loadingAction === 'write-run-ecommerce-poster' ? <Loader2 className="is-spinning" size={14} /> : <Send size={14} />}
                   确认生成
                 </button>
                 <button
