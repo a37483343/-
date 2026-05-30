@@ -17,13 +17,13 @@ import {
   TerminalSquare,
   Trash2,
   Upload,
-  WandSparkles,
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWorkflowStore } from '../../store/workflowStore';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
+import { AgentEngineControl } from './AgentEngineControl';
 
 type CanvasThemeMode = 'dark' | 'light';
 
@@ -37,8 +37,6 @@ interface CanvasTopbarProps {
   compactTopbar: boolean;
   onAddApi: () => void;
   onAddPrompt: () => void;
-  onAddPromptOptimizer: () => void;
-  onAddMetaInstruction: () => void;
   onAddEcommercePoster: () => void;
   onRun: () => void;
   onStop: () => void;
@@ -126,8 +124,6 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   compactTopbar,
   onAddApi,
   onAddPrompt,
-  onAddPromptOptimizer,
-  onAddMetaInstruction,
   onAddEcommercePoster,
   onRun,
   onStop,
@@ -203,18 +199,13 @@ export const CanvasTopbar = memo(function CanvasTopbar({
           <CanvasToolButton className="canvas-tool-button--prompt" label="Prompt" title="添加 Prompt 节点" onClick={onAddPrompt}>
             <MessageSquare size={15} />
           </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--optimizer" label="优化" title="添加提示词优化节点" onClick={onAddPromptOptimizer}>
-            <WandSparkles size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--meta-instruction" label="元指令" title="添加通用元指令节点" onClick={onAddMetaInstruction}>
-            <WandSparkles size={15} />
-          </CanvasToolButton>
           <CanvasToolButton className="canvas-tool-button--ecommerce-poster" label="电商" title="添加电商海报通用节点" onClick={onAddEcommercePoster}>
             <ShoppingBag size={15} />
           </CanvasToolButton>
         </div>
 
         <div className="canvas-topbar-group canvas-topbar-group--run" aria-label="运行">
+          <AgentEngineControl />
           <CanvasToolButton className="canvas-tool-button--run" label="运行" title="运行选中节点" variant="primary" onClick={onRun}>
             <Play size={15} />
           </CanvasToolButton>

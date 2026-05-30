@@ -293,6 +293,7 @@ export function useCanvasInteractionLayer({
     clearDraggingNodes,
     registerNodeElement,
     registerEdgeElement,
+    syncConnectedEdgeDomPositions,
     registerSelectionBoxElement,
     registerConnectionDraftElement,
     registerSnapGuideElement,

@@ -1,16 +1,12 @@
 import { create } from 'zustand';
 import type { ConnectionStatus, ProviderConfig, ProviderType } from '../services/llm';
+import {
+  isKnownDefaultTextModelForAnotherProvider,
+  providerTextModelPresets,
+} from '../services/llm/textModels';
 import { readStorage, writeStorage } from '../utils/storage';
 
 const STORE_KEY = 'dark-ai-workflow-profiles-v3';
-
-export const MODEL_PRESETS = [
-  'gpt-5.5',
-  'claude-opus-4-7',
-  'gemini-3.1-pro-preview',
-  'deepseek-v4-pro',
-  'qwen3-max',
-];
 
 export const PROVIDER_META: Record<
   ProviderType,
@@ -71,6 +67,14 @@ export const PROVIDER_META: Record<
     officialUrl: 'https://bailian.console.aliyun.com/',
     docsUrl: 'https://help.aliyun.com/zh/model-studio/',
   },
+  modelscope: {
+    apiLabel: 'ModelScope API-Inference',
+    label: 'ModelScope Qwen3.5',
+    defaultBaseUrl: 'https://api-inference.modelscope.cn/v1',
+    defaultModel: 'Qwen/Qwen3.5-397B-A17B',
+    officialUrl: 'https://modelscope.cn/my/myaccesstoken',
+    docsUrl: 'https://modelscope.cn/docs/model-service/API-Inference/intro',
+  },
   kimi: {
     apiLabel: 'Moonshot API',
     label: 'Kimi',
@@ -127,6 +131,63 @@ interface ApiStore extends PersistedState {
   addModelToProvider: (id: string, model: string) => void;
 }
 
+const defaultProfileIds: Partial<Record<ProviderType, string>> = {
+  'openai-compatible': 'openai-main',
+  anthropic: 'anthropic-main',
+  gemini: 'gemini-main',
+  deepseek: 'deepseek-main',
+  qwen: 'qwen-main',
+  modelscope: 'modelscope-qwen35-main',
+};
+
+function uniqueModels(models: string[]) {
+  const seen = new Set<string>();
+  return models
+    .map((model) => model.trim())
+    .filter(Boolean)
+    .filter((model) => {
+      const key = model.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+}
+
+function isBuiltinDefaultProfileId(profile: Pick<LegacyProvider, 'id'>, providerType: ProviderType) {
+  return Boolean(profile.id && profile.id === defaultProfileIds[providerType]);
+}
+
+function normalizeTextProviderModel(
+  profile: LegacyProvider,
+  providerType: ProviderType,
+  model: string,
+) {
+  if (isBuiltinDefaultProfileId(profile, providerType) && isKnownDefaultTextModelForAnotherProvider(providerType, model)) {
+    return PROVIDER_META[providerType].defaultModel;
+  }
+  return model;
+}
+
+function normalizeTextProviderModelList(
+  providerType: ProviderType,
+  model: string,
+  modelList: string[] | undefined,
+  sanitizeCrossProviderDefaults: boolean,
+) {
+  const legacyModels = sanitizeCrossProviderDefaults
+    ? (modelList ?? []).filter((item) => !isKnownDefaultTextModelForAnotherProvider(providerType, item))
+    : modelList ?? [];
+
+  return uniqueModels([
+    ...legacyModels,
+    model,
+    PROVIDER_META[providerType].defaultModel,
+    ...providerTextModelPresets(providerType),
+  ]);
+}
+
 function createProfile(
   providerType: ProviderType = 'openai-compatible',
   name?: string,
@@ -141,7 +202,7 @@ function createProfile(
     apiKey: '',
     model: meta.defaultModel,
     embeddingModel: providerType === 'openai-compatible' ? 'text-embedding-3-small' : '',
-    modelList: Array.from(new Set([meta.defaultModel, ...MODEL_PRESETS])),
+    modelList: normalizeTextProviderModelList(providerType, meta.defaultModel, undefined, true),
     status: 'idle',
     officialUrl: meta.officialUrl,
   };
@@ -153,6 +214,7 @@ const defaultProfiles: ProviderConfig[] = [
   createProfile('gemini', 'Gemini 3.1 Pro', 'gemini-main'),
   createProfile('deepseek', 'DeepSeek', 'deepseek-main'),
   createProfile('qwen', 'Qwen3 Max', 'qwen-main'),
+  createProfile('modelscope', 'Qwen3.5 ModelScope', 'modelscope-qwen35-main'),
 ];
 
 const obsoleteDefaultProfileIds = new Set([
@@ -193,9 +255,11 @@ function normalizeProfile(profile: LegacyProvider, index: number): ProviderConfi
     ? profile.providerType
     : 'openai-compatible';
   const meta = PROVIDER_META[providerType];
-  const model = shouldUpgradeDefaultOpenAIModel(profile)
+  const rawModel = shouldUpgradeDefaultOpenAIModel(profile)
     ? meta.defaultModel
     : profile.model ?? profile.selectedModel ?? meta.defaultModel;
+  const model = normalizeTextProviderModel(profile, providerType, rawModel);
+  const sanitizeCrossProviderDefaults = isBuiltinDefaultProfileId(profile, providerType);
 
   return {
     id: profile.id ?? `profile-${index}`,
@@ -205,7 +269,7 @@ function normalizeProfile(profile: LegacyProvider, index: number): ProviderConfi
     apiKey: profile.apiKey ?? '',
     model,
     embeddingModel: profile.embeddingModel ?? (providerType === 'openai-compatible' ? 'text-embedding-3-small' : ''),
-    modelList: Array.from(new Set([...(profile.modelList ?? []), model, meta.defaultModel, ...MODEL_PRESETS])),
+    modelList: normalizeTextProviderModelList(providerType, model, profile.modelList, sanitizeCrossProviderDefaults),
     status: profile.status ?? 'idle',
     error: profile.error,
     lastCheckedAt: profile.lastCheckedAt,
@@ -219,6 +283,7 @@ const defaultProfileNameAliases: Partial<Record<ProviderType, string[]>> = {
   'openai-compatible': ['openai', 'openai profile', 'gpt5.5', 'gpt 5.5', 'gpt-5.5'],
   deepseek: ['deepseek', 'deepseek 生产'],
   qwen: ['qwen', 'qwen3 max'],
+  modelscope: ['modelscope', 'modelscope qwen3.5', 'qwen3.5 modelscope', 'qwen3.5', 'qwen 3.5'],
 };
 
 function normalizeProfileText(value?: string) {
@@ -420,21 +485,24 @@ export const useApiStore = create<ApiStore>((set, get) => ({
         const providerType = patch.providerType ?? provider.providerType;
         const meta = PROVIDER_META[providerType];
         const typeChanged = patch.providerType && patch.providerType !== provider.providerType;
+        const model = typeChanged ? meta.defaultModel : patch.model ?? provider.model;
+        const modelList = normalizeTextProviderModelList(
+          providerType,
+          model,
+          [
+            ...(typeChanged ? [] : provider.modelList ?? []),
+            ...(patch.modelList ?? []),
+          ],
+          typeChanged || isBuiltinDefaultProfileId(provider, providerType),
+        );
 
         return {
           ...provider,
           ...patch,
           baseUrl: typeChanged ? meta.defaultBaseUrl : patch.baseUrl ?? provider.baseUrl,
-          model: typeChanged ? meta.defaultModel : patch.model ?? provider.model,
+          model,
           officialUrl: typeChanged ? meta.officialUrl : patch.officialUrl ?? provider.officialUrl,
-          modelList: Array.from(
-            new Set([
-              ...(provider.modelList ?? []),
-              ...(patch.modelList ?? []),
-              typeChanged ? meta.defaultModel : patch.model ?? provider.model,
-              ...MODEL_PRESETS,
-            ]),
-          ),
+          modelList,
           status:
             patch.status ??
             (typeChanged || patch.baseUrl !== undefined || patch.apiKey !== undefined || patch.model !== undefined

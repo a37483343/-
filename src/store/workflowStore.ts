@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type {
+  CanvasAgentConfig,
   CanvasGenerationConfig,
   CanvasNodeData,
   CanvasEdgeData,
@@ -827,6 +828,40 @@ function normalizeGenerationConfig(config: Partial<CanvasGenerationConfig> | und
   return normalized;
 }
 
+function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefined) {
+  if (!config || typeof config !== 'object') {
+    return undefined;
+  }
+
+  const engine = config.engine === 'codex-sidecar' || config.engine === 'native'
+    ? config.engine
+    : undefined;
+  const reasoningEffort = ['low', 'medium', 'high', 'xhigh'].includes(config.reasoningEffort ?? '')
+    ? config.reasoningEffort as CanvasAgentConfig['reasoningEffort']
+    : undefined;
+  const speed = ['balanced', 'fast', 'thorough'].includes(config.speed ?? '')
+    ? config.speed as CanvasAgentConfig['speed']
+    : undefined;
+  const model = typeof config.model === 'string' && config.model.trim()
+    ? config.model.trim()
+    : undefined;
+  const codexSessionId = typeof config.codexSessionId === 'string' && config.codexSessionId.trim()
+    ? config.codexSessionId.trim()
+    : undefined;
+
+  if (!engine && !reasoningEffort && !speed && !model && !codexSessionId) {
+    return undefined;
+  }
+
+  return {
+    engine,
+    reasoningEffort,
+    speed,
+    model,
+    codexSessionId,
+  } satisfies CanvasAgentConfig;
+}
+
 function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
   const fallback = defaultState().canvasNodes;
   const sourceNodes = Array.isArray(nodes) ? nodes : fallback;
@@ -851,6 +886,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
       id: typeof node.id === 'string' && node.id.trim() ? node.id : createWorkflowId(type),
       type,
       generationConfig,
+      agentConfig: normalizeAgentConfig(node.agentConfig),
       title: node.title || defaults.title,
       position: normalizeCanvasPoint(node.position, { x: 0, y: 0 }),
       size: imagePreviewMode === 'collapsed' ? COLLAPSED_IMAGE_PREVIEW_SIZE : normalizedSize,

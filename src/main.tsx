@@ -6,6 +6,7 @@ import './styles/glass.css';
 import './styles/theme.css';
 import './styles/appModes.css';
 import './styles/canvasMiro.css';
+import './styles/codexSidecar.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

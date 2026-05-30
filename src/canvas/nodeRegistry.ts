@@ -1,9 +1,11 @@
 import { runCanvasAgent } from './agent/agentOrchestrator';
+import { runCodexCanvasAgent } from './agent/codexCanvasAgent';
 import { runMetaInstructionNode } from './metaInstructionNode';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { MAX_IMAGE_GENERATION_COUNT, generateImagesByCount } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
 import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
+import { resolveTextProviderAndModel } from '../services/llm/textModels';
 import { TEXT_GENERATION_TIMEOUT_MS } from '../services/llm/timeouts';
 import type {
   CanvasEdgeData,
@@ -36,6 +38,7 @@ import {
 } from './generatorInputSources';
 import { ECOMMERCE_POSTER_NODE_TYPE } from './metaInstructionKinds';
 import { saveGeneratedImageHistoryFromAssets } from '../utils/generatedHistoryStorage';
+import { useAgentEngineStore } from '../store/agentEngineStore';
 
 export const PORTS = {
   textOut: 'text',
@@ -137,25 +140,8 @@ function imageProviderSupportsModel(provider: ImageProviderConfig, model?: strin
   return Boolean(cleanModel && imageProviderModels(provider).includes(cleanModel));
 }
 
-function textProviderModels(provider: CanvasRunContext['textProviders'][number]) {
-  return Array.from(new Set([
-    provider.model,
-    ...(provider.modelList ?? []),
-  ].map((model) => model.trim()).filter(Boolean)));
-}
-
-function textProviderSupportsModel(provider: CanvasRunContext['textProviders'][number] | undefined, model?: string) {
-  const cleanModel = model?.trim();
-  return Boolean(provider && cleanModel && textProviderModels(provider).includes(cleanModel));
-}
-
 function resolveTextProviderForConfig(context: CanvasRunContext, config: CanvasNodeData['generationConfig']) {
-  const configuredProvider = context.textProviders.find((item) => item.id === config?.providerId);
-  const modelProvider = context.textProviders.find((item) => textProviderSupportsModel(item, config?.model));
-  return configuredProvider &&
-    (textProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
-    ? configuredProvider
-    : modelProvider ?? configuredProvider ?? context.textProviders[0];
+  return resolveTextProviderAndModel(context.textProviders, config);
 }
 
 function resolveImageProviderForConfig(context: CanvasRunContext, config: CanvasNodeData['generationConfig']) {
@@ -459,8 +445,7 @@ async function runPromptOptimizer(node: CanvasNodeData, context: CanvasRunContex
 
   const type = normalizePromptOptimizationType(node.promptOptimizationType);
   const config = node.generationConfig?.mode === 'text' ? node.generationConfig : undefined;
-  const provider = resolveTextProviderForConfig(context, config);
-  const model = config?.model || provider?.model || '';
+  const { provider, model } = resolveTextProviderForConfig(context, config);
   const hasLLMConfig = Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && model.trim());
   const shouldUseLLM = Boolean(config) || hasLLMConfig;
 
@@ -717,9 +702,7 @@ async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext)
     return { ok: false, error: 'This runner only supports text generation mode.' };
   }
 
-  const provider = context.textProviders.find((item) => item.id === config.providerId) ??
-    context.textProviders.find((item) => item.model === config.model) ??
-    context.textProviders[0];
+  const { provider, model } = resolveTextProviderForConfig(context, config);
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
     return {
       ok: false,
@@ -735,7 +718,6 @@ async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext)
     };
   }
 
-  const model = config.model || provider.model;
   const startedAt = new Date().toISOString();
   context.updateNode(node.id, { status: 'running', error: undefined });
   context.addLog({
@@ -832,11 +814,13 @@ async function runGenerator(node: CanvasNodeData, context: CanvasRunContext): Pr
 }
 
 async function runAgent(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
+  const agentEngine = node.agentConfig?.engine ?? useAgentEngineStore.getState().engine;
+  if (agentEngine === 'codex-sidecar') {
+    return runCodexCanvasAgent(node, context);
+  }
+
   const config = node.generationConfig;
-  const provider = config?.providerId
-    ? context.textProviders.find((item) => item.id === config.providerId) ?? context.textProviders[0]
-    : context.textProviders[0];
-  const model = config?.model || provider?.model || '';
+  const { provider, model } = resolveTextProviderForConfig(context, config);
   const startedAt = new Date().toISOString();
 
   function failAgentPreflight(error: string): CanvasRunResult {

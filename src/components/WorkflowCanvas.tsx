@@ -45,8 +45,15 @@ import {
   previewAssetIdsForGeneratorSource,
   type GeneratorTextInputSource,
 } from '../canvas/generatorInputSources';
-import type { ImageGenerationSize, ProviderConfig, ProviderType } from '../services/llm';
+import type { ImageGenerationSize, ProviderConfig } from '../services/llm';
 import { OPENAI_IMAGE_DEFAULT_MODEL, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
+import {
+  DEFAULT_TEXT_MODEL,
+  DEFAULT_TEXT_PROVIDER_ID,
+  defaultTextModelOption,
+  modelForTextProvider,
+  textProviderSupportsModel,
+} from '../services/llm/textModels';
 import { listKnowledge } from '../knowledge-base/knowledgeStore';
 import {
   readProjectKnowledgeVectorIndexStatus,
@@ -77,6 +84,7 @@ import type {
   CanvasGenerationConfig,
   CanvasImagePreviewSourceState,
   CanvasGenerationHistoryItem,
+  CanvasMetaInstructionBranch,
   CanvasMetaInstructionState,
 } from '../types';
 import {
@@ -187,20 +195,8 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const defaultTextProviderId = 'openai-main';
-const defaultTextModel = 'gpt-5.5';
-
-const textModelOptions: Array<{ label: string; model: string; providerType: ProviderType }> = [
-  { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
-  { label: 'Claude Opus', model: 'claude-opus-4-7', providerType: 'anthropic' },
-  { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
-  { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
-  { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
-];
-
-function defaultTextModelOption() {
-  return textModelOptions.find((option) => option.model === defaultTextModel) ?? textModelOptions[0];
-}
+const defaultTextProviderId = DEFAULT_TEXT_PROVIDER_ID;
+const defaultTextModel = DEFAULT_TEXT_MODEL;
 
 function createTextGenerationConfig(
   providerId = defaultTextProviderId,
@@ -239,21 +235,6 @@ function normalizeMetaInstructionImageConcurrency(concurrency?: number) {
     : META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY;
 }
 
-function normalizeTextModelKey(model?: string) {
-  return (model ?? '').trim().toLowerCase();
-}
-
-function textProviderSupportsModel(provider: ProviderConfig | undefined, model?: string) {
-  const cleanModel = normalizeTextModelKey(model);
-  if (!provider || !cleanModel) {
-    return false;
-  }
-
-  return [provider.model, ...(provider.modelList ?? [])].some((candidate) => (
-    normalizeTextModelKey(candidate) === cleanModel
-  ));
-}
-
 function hasTextProviderConfig(provider: ProviderConfig | undefined, model?: string) {
   const selectedModel = model?.trim() || provider?.model.trim();
   return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && selectedModel);
@@ -275,19 +256,6 @@ function canAttemptTextProvider(provider: ProviderConfig | undefined, model?: st
       hasTextProviderConfig(provider, model) &&
       (!model || textProviderSupportsModel(provider, model)),
   );
-}
-
-function planningModelForProvider(provider: ProviderConfig | undefined, preferredModel?: string) {
-  if (!provider) {
-    return preferredModel?.trim() || defaultTextModel;
-  }
-  if (preferredModel?.trim() && textProviderSupportsModel(provider, preferredModel)) {
-    return preferredModel.trim();
-  }
-  if (textProviderSupportsModel(provider, defaultTextModel)) {
-    return defaultTextModel;
-  }
-  return provider.model.trim() || preferredModel?.trim() || defaultTextModel;
 }
 
 function resolveMetaInstructionPlanningConfig(
@@ -316,8 +284,8 @@ function resolveMetaInstructionPlanningConfig(
     textProviders[0];
 
   const selectedModel = selectedProvider === currentProvider
-    ? planningModelForProvider(selectedProvider, currentModel)
-    : planningModelForProvider(selectedProvider, textProviderSupportsModel(selectedProvider, defaultTextModel) ? defaultTextModel : undefined);
+    ? modelForTextProvider(selectedProvider, currentModel, defaultTextModel)
+    : modelForTextProvider(selectedProvider, textProviderSupportsModel(selectedProvider, defaultTextModel) ? defaultTextModel : undefined, defaultTextModel);
 
   return {
     providerId: selectedProvider?.id ?? defaultTextProviderId,
@@ -331,6 +299,50 @@ function isNodeRunning(status: CanvasNodeData['status']) {
 
 function isNodeError(status: CanvasNodeData['status']) {
   return status === 'error' || status === 'failed';
+}
+
+function canvasRunErrorMessage(error: unknown, fallback = '图片生成失败') {
+  if (error instanceof Error) {
+    return error.message || error.name || fallback;
+  }
+  if (typeof error === 'string' && error.trim()) {
+    return error.trim();
+  }
+  return fallback;
+}
+
+function expectedImageOutputCountForNode(node: CanvasNodeData) {
+  return Math.max(
+    1,
+    node.metaInstructionState?.branchCount ?? 0,
+    node.generationConfig?.count ?? 0,
+  );
+}
+
+function nonEmptyUniqueMessages(messages: Array<string | undefined>) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const message of messages) {
+    const value = message?.trim();
+    if (!value || seen.has(value)) {
+      continue;
+    }
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
+}
+
+function metaInstructionBranchFailureMessages(branches: CanvasMetaInstructionBranch[]) {
+  return nonEmptyUniqueMessages(branches
+    .filter((branch) => branch.status === 'error')
+    .map((branch, index) => {
+      const detail = branch.error?.trim();
+      if (detail && branch.title) {
+        return `${branch.title}: ${detail}`;
+      }
+      return detail || `${branch.title || `分支 ${index + 1}`} 生成失败`;
+    }));
 }
 
 function imagePreviewSourceStateForNode(node: CanvasNodeData): CanvasImagePreviewSourceState {
@@ -352,12 +364,19 @@ function imagePreviewSourceStateForNode(node: CanvasNodeData): CanvasImagePrevie
     branchFailedCount,
     isNodeError(node.status) && completedCount < expectedCount ? expectedCount - completedCount : 0,
   );
+  const resolvedCount = completedCount + failedCount;
   const status = metaState?.status ?? node.status;
-  const isRunning = isNodeRunning(node.status) ||
+  const isRunning = resolvedCount < expectedCount && (
+    isNodeRunning(node.status) ||
     status === 'planning' ||
     status === 'generating' ||
     runningCount > 0 ||
-    queuedCount > 0;
+    queuedCount > 0
+  );
+  const failedMessages = nonEmptyUniqueMessages([
+    ...metaInstructionBranchFailureMessages(branches),
+    node.error,
+  ]);
 
   return {
     sourceNodeId: node.id,
@@ -371,6 +390,8 @@ function imagePreviewSourceStateForNode(node: CanvasNodeData): CanvasImagePrevie
     isRunning,
     hasError: isNodeError(node.status) || status === 'error' || failedCount > 0,
     aspectRatio: metaState?.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? node.displayAspectRatio,
+    error: failedMessages[0],
+    failedMessages: failedMessages.length ? failedMessages : undefined,
   };
 }
 
@@ -383,6 +404,12 @@ function mergeImagePreviewSourceStates(
   }
   const isRunning = current.isRunning || next.isRunning;
   const hasError = current.hasError || next.hasError;
+  const failedMessages = nonEmptyUniqueMessages([
+    ...(current.failedMessages ?? []),
+    ...(next.failedMessages ?? []),
+    current.error,
+    next.error,
+  ]);
   return {
     sourceNodeId: current.sourceNodeId === next.sourceNodeId ? current.sourceNodeId : 'multiple',
     sourceTitle: current.sourceNodeId === next.sourceNodeId ? current.sourceTitle : '多来源生成结果',
@@ -395,6 +422,8 @@ function mergeImagePreviewSourceStates(
     isRunning,
     hasError,
     aspectRatio: current.aspectRatio === next.aspectRatio ? current.aspectRatio : undefined,
+    error: failedMessages[0],
+    failedMessages: failedMessages.length ? failedMessages : undefined,
   };
 }
 
@@ -875,9 +904,13 @@ function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: Canv
     a.expectedCount === b.expectedCount &&
     a.completedCount === b.completedCount &&
     a.failedCount === b.failedCount &&
+    a.runningCount === b.runningCount &&
+    a.queuedCount === b.queuedCount &&
     a.isRunning === b.isRunning &&
     a.hasError === b.hasError &&
-    a.aspectRatio === b.aspectRatio);
+    a.aspectRatio === b.aspectRatio &&
+    a.error === b.error &&
+    sameStringList(a.failedMessages, b.failedMessages));
 }
 
 function useCanvasKeyboardShortcuts({
@@ -1306,6 +1339,43 @@ function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; widt
     width: node.size.width,
     height: node.size.height,
   };
+}
+
+function visibleConnectionHandleForEdgeHandle(handle: CanvasEdgeHandle) {
+  if (handle === 'left' || handle === 'input') {
+    return 'left';
+  }
+  if (handle === 'right' || handle === 'output') {
+    return 'right';
+  }
+  return undefined;
+}
+
+function visibleConnectionHandleCenterPoint(
+  canvasElement: HTMLDivElement | null,
+  viewport: CanvasViewport,
+  nodeId: string,
+  handle: CanvasEdgeHandle,
+) {
+  const visibleHandle = visibleConnectionHandleForEdgeHandle(handle);
+  if (!canvasElement || !visibleHandle) {
+    return undefined;
+  }
+
+  const handles = canvasElement.querySelectorAll<HTMLElement>('.connection-handle[data-connect-source][data-connect-handle]');
+  const element = Array.from(handles).find((item) => (
+    item.dataset.connectSource === nodeId && item.dataset.connectHandle === visibleHandle
+  ));
+  if (!element) {
+    return undefined;
+  }
+
+  const canvasRect = canvasElement.getBoundingClientRect();
+  const handleRect = element.getBoundingClientRect();
+  return screenToWorld({
+    x: handleRect.left + handleRect.width / 2 - canvasRect.left,
+    y: handleRect.top + handleRect.height / 2 - canvasRect.top,
+  }, viewport);
 }
 
 function nodeHandlePoint(node: CanvasNodeData, handle: CanvasEdgeHandle, referenceSlotCount?: number): CanvasPoint {
@@ -1966,6 +2036,7 @@ export function WorkflowCanvas() {
   const canvasEdges = useCanvasDataStore(selectCanvasDataEdges);
   const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
   const selectedCanvasNodeIds = useCanvasInteractionStore((state) => state.selectedNodeIds);
+  const selectedCanvasNodeIdSet = useMemo(() => new Set(selectedCanvasNodeIds), [selectedCanvasNodeIds]);
   const [deferredSelectedNodeIds, setDeferredSelectedNodeIds] = useState(() => selectedCanvasNodeIds);
   const selectedCanvasEdgeId = useCanvasInteractionStore((state) => state.selectedEdgeId);
   const viewport = useWorkflowStore((state) => state.viewport);
@@ -2141,8 +2212,11 @@ export function WorkflowCanvas() {
   }, [inputReferenceSlotsByNodeId]);
 
   const nodeHandlePointForEdge = useCallback((node: CanvasNodeData, handle: CanvasEdgeHandle) => (
+    (selectedCanvasNodeIdSet.has(node.id)
+      ? visibleConnectionHandleCenterPoint(canvasRef.current, liveViewport, node.id, handle)
+      : undefined) ??
     nodeHandlePoint(node, handle, referenceInputSlotCountByNodeId.get(node.id))
-  ), [referenceInputSlotCountByNodeId]);
+  ), [liveViewport, referenceInputSlotCountByNodeId, selectedCanvasNodeIdSet]);
 
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
@@ -2494,6 +2568,7 @@ export function WorkflowCanvas() {
     clearDraggingNodes,
     registerNodeElement,
     registerEdgeElement,
+    syncConnectedEdgeDomPositions,
     registerSelectionBoxElement,
     registerConnectionDraftElement,
     registerSnapGuideElement,
@@ -2505,6 +2580,14 @@ export function WorkflowCanvas() {
     nodeHandlePoint: nodeHandlePointForEdge,
     edgePath,
   });
+
+  useLayoutEffect(() => {
+    if (!selectedCanvasNodeIds.length) {
+      return;
+    }
+    syncConnectedEdgeDomPositions(new Set(selectedCanvasNodeIds));
+  }, [liveViewport, selectedCanvasNodeIds, syncConnectedEdgeDomPositions]);
+
   const resolveNodeDragSnap = useStableEvent((input: NodeDragSnapInput) => snapDragToNodes(
     input.draggedIdSet,
     input.originBounds,
@@ -3489,6 +3572,7 @@ export function WorkflowCanvas() {
       : '元指令类节点';
 
     const branchCount = normalizeMetaInstructionBranchCount(options?.branchCount) ?? metaInstructionBranchCountFromText(cleanInstruction);
+    const runTargets: CanvasNodeData[] = [];
     targetNodes.forEach((node) => {
       const selectedImageState = metaInstructionImageStateForNode(
         node,
@@ -3504,34 +3588,57 @@ export function WorkflowCanvas() {
         planningConfig.providerId,
         planningConfig.model,
       );
-      updateCanvasNode(node.id, {
+      const nextMetaInstructionState = selectedImageState
+        ? {
+            ...selectedImageState,
+            status: options?.run ? 'planning' as const : selectedImageState.status,
+            branches: [],
+            endedAt: undefined,
+          }
+        : undefined;
+      const nextGenerationConfig: CanvasGenerationConfig = {
+        ...baseGenerationConfig,
+        mode: 'text',
+        providerId: planningConfig.providerId,
+        model: planningConfig.model,
+        ...(branchCount !== undefined ? { count: branchCount } : {}),
+        ...(options?.imageAspectRatio ? { aspectRatio: options.imageAspectRatio } : {}),
+        ...(options?.imageSize ? { imageSize: options.imageSize } : {}),
+      };
+      const nodePatch: Partial<CanvasNodeData> = {
         prompt: cleanInstruction,
         textOutput: undefined,
         outputAssetIds: [],
         generationHistory: [],
-        metaInstructionState: selectedImageState,
-        status: 'idle',
+        metaInstructionState: nextMetaInstructionState,
+        status: options?.run ? 'running' : 'idle',
         error: undefined,
-        generationConfig: {
-          ...baseGenerationConfig,
-          mode: 'text',
-          providerId: planningConfig.providerId,
-          model: planningConfig.model,
-          ...(branchCount ? { count: branchCount } : {}),
-          ...(options?.imageAspectRatio ? { aspectRatio: options.imageAspectRatio } : {}),
-          ...(options?.imageSize ? { imageSize: options.imageSize } : {}),
-        },
-      });
+        generationConfig: nextGenerationConfig,
+      };
+      const nextNode: CanvasNodeData = {
+        ...node,
+        ...nodePatch,
+        status: nodePatch.status ?? node.status,
+        metaInstructionState: nextMetaInstructionState,
+        generationConfig: nextGenerationConfig,
+      };
+
+      updateCanvasNode(node.id, nodePatch);
+      if (options?.run) {
+        runTargets.push(nextNode);
+      }
     });
 
     if (options?.run) {
       const createdPreviewNodes: CanvasNodeData[] = [];
-      targetNodes.forEach((node) => {
+      runTargets.forEach((node) => {
         const previewNode = createAutoImagePreviewNode(node, [...nodesRef.current, ...createdPreviewNodes]);
         if (previewNode) {
           createdPreviewNodes.push(previewNode);
         }
-        void runCanvasNodeWithImagePreview(node, previewNode);
+        window.setTimeout(() => {
+          void runCanvasNodeWithImagePreview(node, previewNode);
+        }, 0);
       });
       if (createdPreviewNodes.length) {
         selectCanvasNodes(initialSelectedNodeIds);
@@ -3632,6 +3739,7 @@ export function WorkflowCanvas() {
       prompt: sourceNode.prompt ? `来源：${sourceNode.title}\n\n${sourceNode.prompt}` : `来源：${sourceNode.title}`,
       size: AUTO_IMAGE_PREVIEW_NODE_SIZE,
       displayAspectRatio: sourceNode.metaInstructionState?.settings?.aspectRatio ?? sourceNode.generationConfig?.aspectRatio,
+      generationConfig: sourceNode.generationConfig ? { ...sourceNode.generationConfig } : undefined,
       outputAssetIds: [],
       status: 'running',
       error: undefined,
@@ -3671,10 +3779,28 @@ export function WorkflowCanvas() {
       return;
     }
 
+    const latestSourceNode = useWorkflowStore.getState().canvasNodes.find((item) => item.id === sourceNode.id) ??
+      nodesRef.current.find((item) => item.id === sourceNode.id) ??
+      sourceNode;
+    const sourceState = imagePreviewSourceStateForNode(latestSourceNode);
+    const sourceGenerationConfig = latestSourceNode.generationConfig
+      ? { ...latestSourceNode.generationConfig }
+      : previewNode.generationConfig;
+    const sourceAspectRatio = latestSourceNode.metaInstructionState?.settings?.aspectRatio ??
+      latestSourceNode.generationConfig?.aspectRatio ??
+      latestSourceNode.displayAspectRatio;
+    const sourceFailureMessages = sourceState.failedMessages ?? [];
+    const failureDetail = sourceFailureMessages[0] ??
+      sourceState.error ??
+      result.error ??
+      '图片生成失败';
+
     if (!result.ok) {
       updateCanvasNode(previewNode.id, {
         status: 'error',
-        error: result.error ?? '图片生成失败',
+        error: failureDetail,
+        displayAspectRatio: sourceAspectRatio,
+        generationConfig: sourceGenerationConfig,
       });
       return;
     }
@@ -3683,29 +3809,79 @@ export function WorkflowCanvas() {
     if (!generatedAssetIds.length) {
       updateCanvasNode(previewNode.id, {
         status: 'error',
-        error: '本次生成没有返回图片。',
+        error: sourceFailureMessages[0] ?? '本次生成没有返回图片。',
+        displayAspectRatio: sourceAspectRatio,
+        generationConfig: sourceGenerationConfig,
       });
       return;
     }
 
     const generatedPrompt = result.outputs?.generationHistory?.[0]?.prompt ??
-      sourceNode.prompt ??
-      sourceNode.textOutput ??
+      latestSourceNode.prompt ??
+      latestSourceNode.textOutput ??
       '';
+    const expectedCount = Math.max(sourceState.expectedCount, expectedImageOutputCountForNode(latestSourceNode));
+    const hasPartialFailure = generatedAssetIds.length < expectedCount;
+    const partialFailureDetail = sourceFailureMessages.length
+      ? sourceFailureMessages.slice(0, 5).join('\n')
+      : `已生成 ${generatedAssetIds.length}/${expectedCount} 张图片，部分生成失败。`;
     updateCanvasNode(previewNode.id, {
       assetId: generatedAssetIds[0],
       outputAssetIds: generatedAssetIds,
-      displayAspectRatio: sourceNode.metaInstructionState?.settings?.aspectRatio ?? sourceNode.generationConfig?.aspectRatio,
-      prompt: generatedPrompt ? `来源：${sourceNode.title}\n\n${generatedPrompt}` : `来源：${sourceNode.title}`,
-      status: 'success',
-      error: undefined,
+      displayAspectRatio: sourceAspectRatio,
+      generationConfig: sourceGenerationConfig,
+      prompt: generatedPrompt ? `来源：${latestSourceNode.title}\n\n${generatedPrompt}` : `来源：${latestSourceNode.title}`,
+      status: hasPartialFailure ? 'error' : 'success',
+      error: hasPartialFailure ? partialFailureDetail : undefined,
     });
   }
 
   async function runCanvasNodeWithImagePreview(sourceNode: CanvasNodeData, previewNode?: CanvasNodeData) {
-    const result = await runCanvasNode(sourceNode.id);
-    finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
-    return result;
+    try {
+      const runningSourcePatch: Partial<CanvasNodeData> = {
+        status: 'running',
+        error: undefined,
+      };
+      if (isMetaInstructionNodeType(sourceNode.type)) {
+        runningSourcePatch.metaInstructionState = {
+          ...(sourceNode.metaInstructionState ?? {
+            branchCount: sourceNode.generationConfig?.count ?? 5,
+            concurrency: META_INSTRUCTION_DEFAULT_IMAGE_CONCURRENCY,
+            branches: [],
+          }),
+          status: sourceNode.metaInstructionState?.status === 'generating' ? 'generating' : 'planning',
+          branchCount: expectedImageOutputCountForNode(sourceNode),
+          branches: sourceNode.metaInstructionState?.branches ?? [],
+          endedAt: undefined,
+        };
+      }
+      updateCanvasNode(sourceNode.id, runningSourcePatch, { undo: false, persist: false });
+      if (previewNode) {
+        updateCanvasNode(previewNode.id, {
+          status: 'running',
+          error: undefined,
+          displayAspectRatio: sourceNode.metaInstructionState?.settings?.aspectRatio ?? sourceNode.generationConfig?.aspectRatio,
+          generationConfig: sourceNode.generationConfig ? { ...sourceNode.generationConfig } : previewNode.generationConfig,
+        }, { undo: false, persist: false });
+      }
+      const result = await runCanvasNode(sourceNode.id);
+      finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
+      return result;
+    } catch (error) {
+      const message = canvasRunErrorMessage(error);
+      updateCanvasNode(sourceNode.id, {
+        status: 'error',
+        error: message,
+      });
+      if (previewNode) {
+        updateCanvasNode(previewNode.id, {
+          status: 'error',
+          error: message,
+        });
+      }
+      pushToast({ tone: 'error', title: '图片生成失败', detail: message });
+      return { ok: false, error: message };
+    }
   }
 
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
@@ -4832,8 +5008,6 @@ export function WorkflowCanvas() {
   const stableOpenContextMenu = useStableEvent(openContextMenu);
   const stableAddApiNode = useStableEvent(() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180)));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
-  const stableAddPromptOptimizerNode = useStableEvent(() => addNode('prompt-optimizer', toWorld(window.innerWidth / 2 - 360, 180)));
-  const stableAddMetaInstructionNode = useStableEvent(() => addNode('meta-instruction', toWorld(window.innerWidth / 2 - 360, 180)));
   const stableAddEcommercePosterNode = useStableEvent(() => addNode(ECOMMERCE_POSTER_NODE_TYPE, toWorld(window.innerWidth / 2 - 360, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
     void runSelectedNode();
@@ -4975,8 +5149,6 @@ export function WorkflowCanvas() {
           compactTopbar={canvasPrefs.compactTopbar}
           onAddApi={stableAddApiNode}
           onAddPrompt={stableAddPromptNode}
-          onAddPromptOptimizer={stableAddPromptOptimizerNode}
-          onAddMetaInstruction={stableAddMetaInstructionNode}
           onAddEcommercePoster={stableAddEcommercePosterNode}
           onRun={stableRunSelectedNode}
           onStop={stableStopRunningNodes}
@@ -5134,12 +5306,6 @@ export function WorkflowCanvas() {
             </MenuItem>
             <MenuItem icon={<Type size={16} />} onClick={() => addNode('text')}>
               添加文本节点
-            </MenuItem>
-            <MenuItem icon={<WandSparkles size={16} />} onClick={() => addNode('prompt-optimizer')}>
-              添加提示词优化节点
-            </MenuItem>
-            <MenuItem icon={<WandSparkles size={16} />} onClick={() => addNode('meta-instruction')}>
-              添加通用元指令节点
             </MenuItem>
             <MenuItem icon={<ShoppingBag size={16} />} onClick={() => addNode(ECOMMERCE_POSTER_NODE_TYPE)}>
               添加电商海报通用节点

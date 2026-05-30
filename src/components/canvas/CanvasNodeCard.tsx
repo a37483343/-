@@ -17,6 +17,7 @@ import {
   Grid3X3,
   Image as ImageIcon,
   Images,
+  Gauge,
   KeyRound,
   Link2,
   Loader2,
@@ -36,6 +37,7 @@ import {
   Type,
   Wifi,
   WandSparkles,
+  TerminalSquare,
   X,
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
@@ -67,6 +69,15 @@ import {
   openAIImageModelLabel,
 } from '../../services/llm/openaiImageModels';
 import {
+  DEFAULT_TEXT_MODEL,
+  DEFAULT_TEXT_PROVIDER_ID,
+  TEXT_MODEL_OPTIONS,
+  defaultTextModelOption,
+  modelForTextProvider,
+  textProviderSupportsModel,
+  type TextModelOption,
+} from '../../services/llm/textModels';
+import {
   TEXT_CHAT_TEST_TIMEOUT_MS,
   TEXT_CONNECTION_TEST_TIMEOUT_MS,
   TEXT_GENERATION_TIMEOUT_MS,
@@ -74,6 +85,7 @@ import {
 import { useAssetReorder } from '../../hooks/useAssetReorder';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiStore';
+import { useAgentEngineStore } from '../../store/agentEngineStore';
 import { createWorkflowId, useWorkflowStore } from '../../store/workflowStore';
 import { useToastStore } from '../../store/toastStore';
 import type {
@@ -181,7 +193,7 @@ const generationModeLabels: Record<CanvasGenerationConfig['mode'], string> = {
 };
 const NEXT_PHASE_DETAIL = '将在下一阶段接入。';
 const AGENT_NEXT_PHASE_MESSAGE = 'Agent 节点功能将在下一阶段接入。';
-const providerTypes = ['anthropic', 'gemini', 'openai-compatible', 'deepseek', 'qwen'] as const satisfies readonly ProviderType[];
+const providerTypes = ['anthropic', 'gemini', 'openai-compatible', 'deepseek', 'qwen', 'modelscope'] as const satisfies readonly ProviderType[];
 
 function isSelectableProviderType(providerType: ProviderType): providerType is (typeof providerTypes)[number] {
   return (providerTypes as readonly ProviderType[]).includes(providerType);
@@ -211,12 +223,6 @@ const imageModelLabels: Record<string, string> = {
 };
 const GEMINI_IMAGE_MODELS = ['nanobanana2', 'nano-banana-pro'];
 
-interface TextModelOption {
-  label: string;
-  model: string;
-  providerType: ProviderType;
-}
-
 interface ImageModelOption {
   key: string;
   providerId: string;
@@ -227,16 +233,9 @@ interface ImageModelOption {
   shortLabel: string;
 }
 
-const defaultTextProviderId = 'openai-main';
-const defaultTextModel = 'gpt-5.5';
-
-const textModelOptions: TextModelOption[] = [
-  { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
-  { label: 'Claude Opus', model: 'claude-opus-4-7', providerType: 'anthropic' },
-  { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
-  { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
-  { label: 'Qwen3 Max', model: 'qwen3-max', providerType: 'qwen' },
-];
+const defaultTextProviderId = DEFAULT_TEXT_PROVIDER_ID;
+const defaultTextModel = DEFAULT_TEXT_MODEL;
+const textModelOptions = TEXT_MODEL_OPTIONS;
 
 function fullImageModelLabel(model: string) {
   return imageModelLabels[model] ?? openAIImageModelLabel(model);
@@ -297,7 +296,12 @@ function isImageProviderReady(provider: ImageProviderConfig) {
 }
 
 function textProviderForOption(providers: ProviderConfig[], option: TextModelOption) {
-  return providers.find((provider) => provider.providerType === option.providerType && isTextProviderConnected(provider)) ??
+  return providers.find((provider) => (
+    provider.providerType === option.providerType &&
+      isTextProviderConnected(provider) &&
+      textProviderSupportsModel(provider, option.model)
+  )) ??
+    providers.find((provider) => provider.providerType === option.providerType && textProviderSupportsModel(provider, option.model)) ??
     providers.find((provider) => provider.providerType === option.providerType);
 }
 
@@ -324,6 +328,9 @@ function textProviderUnavailableMessage(option: TextModelOption, provider?: Prov
   if (!provider.model.trim()) {
     return `${providerName} API 未选择模型，请先在 API 设置中填写模型名称。`;
   }
+  if (!textProviderSupportsModel(provider, option.model)) {
+    return `${providerName} API 当前模型与该 Provider 不匹配，请在 API 设置中改为 ${option.model} 或重新测试连接。`;
+  }
   if (provider.status !== 'success') {
     return `${providerName} API 尚未连接成功，请先在 API 设置中点击测试连接。`;
   }
@@ -348,12 +355,17 @@ function textModelLabel(model: string) {
   return textModelOptions.find((option) => option.model === model)?.label ?? '选择大模型';
 }
 
-function providerTypeSelectLabel(providerType: ProviderType) {
-  return `${providerTypeLabel(providerType)} / ${PROVIDER_META[providerType].defaultModel}`;
+function textModelOptionForSelection(selectedModel: string, selectedProviderType?: ProviderType) {
+  const modelOption = textModelOptions.find((option) => option.model === selectedModel);
+  const providerOption = textModelOptions.find((option) => option.providerType === selectedProviderType);
+  if (providerOption && (!modelOption || modelOption.providerType !== selectedProviderType)) {
+    return providerOption;
+  }
+  return modelOption ?? providerOption;
 }
 
-function defaultTextModelOption() {
-  return textModelOptions.find((option) => option.model === defaultTextModel) ?? textModelOptions[0];
+function providerTypeSelectLabel(providerType: ProviderType) {
+  return `${providerTypeLabel(providerType)} / ${PROVIDER_META[providerType].defaultModel}`;
 }
 
 function createTextGenerationConfig(
@@ -396,6 +408,8 @@ const baseUrlSiteNames: Array<{ domain: string; label: string }> = [
   { domain: 'googleapis.com', label: 'Google Gemini' },
   { domain: 'anthropic.com', label: 'Claude' },
   { domain: 'dashscope.aliyuncs.com', label: 'Alibaba Bailian' },
+  { domain: 'api-inference.modelscope.cn', label: 'ModelScope' },
+  { domain: 'modelscope.cn', label: 'ModelScope' },
   { domain: 'moonshot.cn', label: 'Moonshot Kimi' },
   { domain: 'minimax.io', label: 'MiniMax' },
 ];
@@ -407,6 +421,7 @@ const providerTypeSiteNames: Record<ProviderType, string> = {
   gemini: 'Google Gemini',
   anthropic: 'Claude',
   qwen: 'Alibaba Bailian',
+  modelscope: 'ModelScope',
   kimi: 'Moonshot Kimi',
   minimax: 'MiniMax',
   custom: '',
@@ -669,7 +684,9 @@ function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: Canv
     a.queuedCount === b.queuedCount &&
     a.isRunning === b.isRunning &&
     a.hasError === b.hasError &&
-    a.aspectRatio === b.aspectRatio);
+    a.aspectRatio === b.aspectRatio &&
+    a.error === b.error &&
+    sameStringList(a.failedMessages, b.failedMessages));
 }
 
 function sameGeneratorTextInputSources(a?: GeneratorTextInputSource[], b?: GeneratorTextInputSource[]) {
@@ -1315,28 +1332,54 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   const primaryDimensions = primaryAsset?.width && primaryAsset?.height
     ? `${primaryAsset.width} x ${primaryAsset.height}`
     : undefined;
+  const isAutoGenerationPreview = node.type === 'image' &&
+    Boolean(node.generationConfig) &&
+    !assetIds.length &&
+    (node.title.startsWith('图片预览') || Boolean(node.prompt?.startsWith('来源：')));
+  const useLocalPreviewState = isNodeRunning(node.status) || isNodeError(node.status) || isAutoGenerationPreview;
+  const localPreviewSourceState: CanvasImagePreviewSourceState | undefined = inputPreviewSourceState ?? (
+    useLocalPreviewState
+      ? {
+          sourceNodeId: node.id,
+          sourceTitle: node.title,
+          status: isAutoGenerationPreview && node.status === 'idle' ? 'running' : node.status,
+          expectedCount: Math.max(1, node.generationConfig?.count ?? 0, assetIds.length),
+          completedCount: assetIds.length,
+          failedCount: isNodeError(node.status)
+            ? Math.max(0, Math.max(1, node.generationConfig?.count ?? 0, assetIds.length) - assetIds.length)
+            : 0,
+          runningCount: isNodeRunning(node.status) || isAutoGenerationPreview ? 1 : 0,
+          queuedCount: 0,
+          isRunning: isNodeRunning(node.status) || isAutoGenerationPreview,
+          hasError: isNodeError(node.status),
+          aspectRatio: node.displayAspectRatio ?? node.generationConfig?.aspectRatio,
+          error: node.error,
+          failedMessages: node.error ? [node.error] : undefined,
+        }
+      : undefined
+  );
   const expectedCount = Math.max(
-    inputPreviewSourceState?.expectedCount ?? 0,
+    localPreviewSourceState?.expectedCount ?? 0,
     assetIds.length,
   );
-  const failedCount = inputPreviewSourceState?.failedCount ?? 0;
-  const pendingCount = inputPreviewSourceState?.isRunning
+  const failedCount = localPreviewSourceState?.failedCount ?? 0;
+  const pendingCount = localPreviewSourceState?.isRunning
     ? Math.max(0, expectedCount - assetIds.length - failedCount)
     : 0;
   const visibleSlotCount = Math.max(1, assetIds.length + pendingCount + failedCount);
   const columnCount = Math.min(3, Math.max(1, visibleSlotCount));
   const rowCount = Math.max(1, Math.ceil(visibleSlotCount / columnCount));
-  const previewAspectRatio = aspectRatioCssValue(inputPreviewSourceState?.aspectRatio ?? node.displayAspectRatio);
+  const previewAspectRatio = aspectRatioCssValue(localPreviewSourceState?.aspectRatio ?? node.displayAspectRatio);
   const galleryStyle = {
     '--image-preview-columns': String(columnCount),
     '--image-preview-rows': String(rowCount),
     ...(previewAspectRatio ? { '--image-preview-tile-aspect-ratio': previewAspectRatio } : {}),
   } as CSSProperties;
-  const hasGenerationState = Boolean(inputPreviewSourceState);
-  const isGenerating = Boolean(inputPreviewSourceState?.isRunning);
+  const hasGenerationState = Boolean(localPreviewSourceState);
+  const isGenerating = Boolean(localPreviewSourceState?.isRunning);
   const countLabel = assetIds.length ? `${assetIds.length} 张图片` : '等待图片输出';
   const progressLabel = hasGenerationState
-    ? `${isGenerating ? '生成中' : inputPreviewSourceState?.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
+    ? `${isGenerating ? '生成中' : localPreviewSourceState?.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
     : assetIds.length ? `${assetIds.length} 张` : '未连接';
   const footerLabel = assetIds.length
     ? [countLabel, primaryDimensions, isGenerating ? progressLabel : '双击查看真实分辨率'].filter(Boolean).join(' · ')
@@ -1353,6 +1396,16 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   ].filter(Boolean).join(' ');
   const pendingSlots = Array.from({ length: pendingCount }, (_, index) => assetIds.length + index + 1);
   const failedSlots = Array.from({ length: failedCount }, (_, index) => assetIds.length + pendingCount + index + 1);
+  const failedMessages = localPreviewSourceState?.failedMessages?.length
+    ? localPreviewSourceState.failedMessages
+    : localPreviewSourceState?.error
+      ? [localPreviewSourceState.error]
+      : node.error
+        ? [node.error]
+        : [];
+  const footerTitle = failedMessages.length
+    ? [footerLabel, ...failedMessages.slice(0, 5)].filter(Boolean).join('\n')
+    : footerLabel;
 
   if (isImagePreviewCollapsed(node)) {
     return (
@@ -1360,7 +1413,7 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
         <CollapsedImagePreviewCard
           node={node}
           assetIds={assetIds}
-          sourceState={inputPreviewSourceState}
+          sourceState={localPreviewSourceState}
           onOpen={onOpen}
         />
       </div>
@@ -1408,12 +1461,22 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
     );
   }
 
-  function renderFailedTile(slot: number) {
+  function renderFailedTile(slot: number, index: number) {
+    const failureMessage = failedMessages[index] ?? failedMessages[0];
+    const label = failureMessage
+      ? `第 ${slot} 张生成失败：${failureMessage}`
+      : `第 ${slot} 张生成失败`;
     return (
-      <div className="image-preview-node-tile image-preview-node-tile--failed" key={`failed-${slot}`} aria-label={`第 ${slot} 张生成失败`}>
+      <div
+        className="image-preview-node-tile image-preview-node-tile--failed"
+        key={`failed-${slot}`}
+        aria-label={label}
+        title={failureMessage}
+      >
         <X size={18} />
         <strong>生成失败</strong>
         <span>{slot}/{Math.max(1, expectedCount)}</span>
+        {failureMessage ? <small className="image-preview-node-tile__error">{failureMessage}</small> : null}
       </div>
     );
   }
@@ -1449,7 +1512,7 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
         )}
       </div>
       <div className="image-preview-node-stage__footer">
-        <span title={footerLabel}>{footerLabel}</span>
+        <span title={footerTitle}>{footerLabel}</span>
         {primaryAssetId ? (
           <button
             className="image-node-download"
@@ -1491,6 +1554,7 @@ function NodeConnectionHandles({
           className="connection-handle connection-handle--left"
           type="button"
           data-connect-source={node.id}
+          data-connect-handle="left"
           title="从左侧拖拽连接下一步"
           onPointerDown={(event) => onConnectStart(event, node, 'left')}
         >
@@ -1501,6 +1565,7 @@ function NodeConnectionHandles({
         className="connection-handle connection-handle--right"
         type="button"
         data-connect-source={node.id}
+        data-connect-handle="right"
         title="从右侧拖拽连接下一步"
         onPointerDown={(event) => onConnectStart(event, node, 'right')}
       >
@@ -3182,12 +3247,14 @@ function TextModelPicker({
   className?: string;
 }) {
   const pickerRef = useRef<HTMLDivElement | null>(null);
-  const selectedOption = textModelOptions.find((option) => option.model === selectedModel) ??
-    textModelOptions.find((option) => option.providerType === selectedProviderType);
+  const selectedOption = textModelOptionForSelection(selectedModel, selectedProviderType);
   const selectedProvider = selectedOption ? textProviderForOption(providers, selectedOption) : undefined;
+  const selectedProviderModel = selectedOption
+    ? modelForTextProvider(selectedProvider, selectedOption.model, selectedOption.model)
+    : selectedProvider?.model;
   const selectedLabel = selectedOption?.label ?? textModelLabel(selectedModel);
   const selectedTitle = selectedOption
-    ? `${selectedOption.label}${selectedProvider?.profileName ? ` / ${selectedProvider.profileName}` : ''}${selectedProvider?.model ? ` / ${selectedProvider.model}` : ''}`
+    ? `${selectedOption.label}${selectedProvider?.profileName ? ` / ${selectedProvider.profileName}` : ''}${selectedProviderModel ? ` / ${selectedProviderModel}` : ''}`
     : textModelLabel(selectedModel);
 
   useEffect(() => {
@@ -3257,7 +3324,7 @@ function TextModelPicker({
               >
                 <span className="generator-model-option-text">
                   <strong>{option.label}</strong>
-                  <small>{connected ? provider?.model ?? option.model : '未连接 API'}</small>
+                  <small>{connected ? modelForTextProvider(provider, option.model, option.model) : '未连接 API'}</small>
                 </span>
                 {selected ? <CheckCircle2 size={13} aria-hidden="true" /> : null}
               </button>
@@ -4177,6 +4244,9 @@ function CanvasNodeCard({
   });
   usePointerGlow(nodeGlowRef);
   const pushToast = useToastStore((state) => state.pushToast);
+  const globalAgentEngine = useAgentEngineStore((state) => state.engine);
+  const globalAgentReasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
+  const globalCodexModel = useAgentEngineStore((state) => state.model);
   const textOutputRef = useRef<HTMLTextAreaElement | null>(null);
   const [textModelMenuOpen, setTextModelMenuOpen] = useState(false);
   const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
@@ -4207,8 +4277,12 @@ function CanvasNodeCard({
   const isMetaInstruction = isMetaInstructionNodeType(node.type);
   const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
+  const agentEngine = node.agentConfig?.engine ?? globalAgentEngine;
+  const agentReasoningEffort = node.agentConfig?.reasoningEffort ?? globalAgentReasoningEffort;
+  const isCodexAgent = isAgent && agentEngine === 'codex-sidecar';
   const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
+  const agentModel = node.agentConfig?.model || (agentEngine === 'codex-sidecar' ? globalCodexModel : textConfig.model);
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId);
   const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
   const modelMatchedImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, config?.model));
@@ -4217,9 +4291,7 @@ function CanvasNodeCard({
     ? configuredImageProvider
     : modelMatchedImageProvider ?? activeImageProvider ?? configuredImageProvider ?? imageProviders[0];
   const configuredTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId);
-  const modelMatchedTextOption = textModelOptions.find((option) => option.model === textConfig.model);
-  const providerTypeMatchedTextOption = textModelOptions.find((option) => option.providerType === configuredTextProvider?.providerType);
-  const selectedTextOption = modelMatchedTextOption ?? providerTypeMatchedTextOption;
+  const selectedTextOption = textModelOptionForSelection(textConfig.model, configuredTextProvider?.providerType);
   const optionMatchedTextProvider = selectedTextOption ? textProviderForOption(textProviders, selectedTextOption) : undefined;
   const selectedTextProvider =
     configuredTextProvider && (!selectedTextOption || configuredTextProvider.providerType === selectedTextOption.providerType)
@@ -4227,7 +4299,7 @@ function CanvasNodeCard({
       : optionMatchedTextProvider ?? configuredTextProvider ?? textProviders.find((provider) => provider.model === textConfig.model) ?? textProviders[0];
   const selectedModel = config?.model || selectedProvider?.model || '';
   const imageModelOptions = imageModelOptionsForProviders(imageProviders);
-  const selectedTextModel = textConfig.model || selectedTextProvider?.model || '';
+  const selectedTextModel = modelForTextProvider(selectedTextProvider, textConfig.model, defaultTextModel);
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
   const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
   const selectedTargetImageDimensionsLabel = imageGenerationDimensionsLabel(selectedAspectRatio, selectedImageSize);
@@ -4301,7 +4373,11 @@ function CanvasNodeCard({
   );
   const hasReferenceInput = Boolean((inputSummary?.images ?? 0) > 0 || referenceAssetIds?.length);
   const isAgentPending = config?.mode === 'agent' && !isAgent;
-  const selectedTextProviderReady = Boolean(selectedTextOption && isTextProviderConnected(selectedTextProvider));
+  const selectedTextProviderReady = Boolean(
+    selectedTextOption &&
+      isTextProviderConnected(selectedTextProvider) &&
+      textProviderSupportsModel(selectedTextProvider, selectedTextOption.model),
+  );
   const selectedTextProviderIssue = selectedTextOption
     ? textProviderUnavailableMessage(selectedTextOption, selectedTextProvider)
     : '当前文本模型不在可用列表内，请在 API 设置中选择 Gemini、GPT 或 DeepSeek 并测试连接。';
@@ -4343,10 +4419,9 @@ function CanvasNodeCard({
   );
   const canRunAgent = Boolean(
     isAgent &&
-      selectedTextProviderReady &&
       node.prompt?.trim() &&
       !isNodeRunning(node.status),
-  );
+  ) && (isCodexAgent || selectedTextProviderReady);
   const metaInstructionBranches = node.metaInstructionState?.branches ?? [];
   const failedMetaInstructionBranches = metaInstructionBranches.filter((branch) => branch.status === 'error');
   const runningMetaInstructionBranchCount = metaInstructionBranches.filter((branch) => branch.status === 'running').length;
@@ -4371,13 +4446,15 @@ function CanvasNodeCard({
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
   const agentReadinessItems: AgentReadinessItem[] = [
     {
-      label: '文本模型',
-      status: selectedTextProviderReady
+      label: isCodexAgent ? 'Codex Sidecar' : '文本模型',
+      status: isCodexAgent || selectedTextProviderReady
         ? 'ready'
         : 'blocked',
-      detail: selectedTextProviderReady
-        ? `${selectedTextProvider?.profileName ?? selectedTextOption?.label ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'}`
-        : selectedTextProviderIssue,
+      detail: isCodexAgent
+        ? `${agentModel || 'GPT-5.5'} / ${agentReasoningEffort}`
+        : selectedTextProviderReady
+          ? `${selectedTextProvider?.profileName ?? selectedTextOption?.label ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'}`
+          : selectedTextProviderIssue,
     },
     {
       label: 'Agent 任务',
@@ -4414,6 +4491,7 @@ function CanvasNodeCard({
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isGenerator && config ? `generator-node--${config.mode}` : '',
+    isCodexAgent ? 'is-codex-agent' : '',
     imagePreviewHidden ? 'is-image-preview-hidden' : '',
     imagePreviewCollapsed ? 'is-image-preview-collapsed' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
@@ -4530,7 +4608,7 @@ function CanvasNodeCard({
       return;
     }
 
-    const model = provider.model.trim() || option.model;
+    const model = modelForTextProvider(provider, option.model, option.model);
     if (config) {
       patchConfig({ mode: config.mode === 'agent' ? 'agent' : 'text', providerId: provider.id, model });
     } else {
@@ -4542,6 +4620,19 @@ function CanvasNodeCard({
   function selectImageModel(option: ImageModelOption) {
     patchConfig({ providerId: option.providerId, model: option.model });
     setImageModelMenuOpen(false);
+  }
+
+  function patchAgentConfig(patch: NonNullable<CanvasNodeData['agentConfig']>) {
+    onPatch(node.id, {
+      agentConfig: {
+        ...node.agentConfig,
+        ...patch,
+      },
+      generationConfig: {
+        ...textConfig,
+        mode: 'agent',
+      },
+    });
   }
 
   function applyAgentTemplate(templateId: string) {
@@ -4726,7 +4817,11 @@ function CanvasNodeCard({
       pushToast({
         tone: 'error',
         title: 'Agent 暂不能运行',
-        detail: !node.prompt?.trim() ? '请先填写 Agent 任务。' : selectedTextProviderIssue,
+        detail: !node.prompt?.trim()
+          ? '请先填写 Agent 任务。'
+          : isCodexAgent
+            ? 'Codex Sidecar 当前不可用，请先连接本机 Codex。'
+            : selectedTextProviderIssue,
       });
       return;
     }
@@ -4975,7 +5070,11 @@ function CanvasNodeCard({
                             ? defaultOption
                             : textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ?? defaultOption;
                           const provider = textProviderForOption(textProviders, option);
-                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model.trim() || option.model });
+                          patchConfig({
+                            mode,
+                            providerId: provider?.id ?? config.providerId,
+                            model: modelForTextProvider(provider, option.model, option.model),
+                          });
                           return;
                         }
                         if (mode === 'image') {
@@ -5310,10 +5409,48 @@ function CanvasNodeCard({
                   <>
                     <div className="node-next-phase-banner">
                       <span>
-                        <Bot size={14} />
-                        Agent 编排
+                        {isCodexAgent ? <TerminalSquare size={14} /> : <Bot size={14} />}
+                        {isCodexAgent ? 'Codex Agent' : 'Agent 编排'}
                       </span>
-                      <strong>可读取画布上下文并创建提示词分支。</strong>
+                      <strong>{isCodexAgent ? '连接本机 Codex CLI，读取画布上下文并执行任务。' : '可读取画布上下文并创建提示词分支。'}</strong>
+                    </div>
+                    <div className="codex-agent-config-panel">
+                      <div className="codex-agent-engine-toggle">
+                        <button
+                          type="button"
+                          className={agentEngine === 'native' ? 'is-selected' : ''}
+                          onPointerDown={stopNodeInput}
+                          onClick={() => patchAgentConfig({ engine: 'native' })}
+                        >
+                          <Bot size={13} /> Native
+                        </button>
+                        <button
+                          type="button"
+                          className={agentEngine === 'codex-sidecar' ? 'is-selected' : ''}
+                          onPointerDown={stopNodeInput}
+                          onClick={() => patchAgentConfig({ engine: 'codex-sidecar' })}
+                        >
+                          <TerminalSquare size={13} /> Codex
+                        </button>
+                      </div>
+                      {isCodexAgent ? (
+                        <div className="codex-agent-meta-row">
+                          <span><TerminalSquare size={13} /> 模型</span>
+                          <strong>{agentModel || 'GPT-5.5'}</strong>
+                          <span><Gauge size={13} /> 推理</span>
+                          <select
+                            value={agentReasoningEffort}
+                            aria-label="Codex 推理"
+                            onPointerDown={stopNodeInput}
+                            onChange={(event) => patchAgentConfig({ reasoningEffort: event.target.value as NonNullable<CanvasNodeData['agentConfig']>['reasoningEffort'] })}
+                          >
+                            <option value="low">低</option>
+                            <option value="medium">中</option>
+                            <option value="high">高</option>
+                            <option value="xhigh">超高</option>
+                          </select>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="agent-template-bar">
                       <select
@@ -5355,18 +5492,22 @@ function CanvasNodeCard({
                     </div>
                     <div className="inline-text-toolbar">
                       <span className="inline-text-mode">
-                        <Bot size={13} />
-                        Agent
+                        {isCodexAgent ? <TerminalSquare size={13} /> : <Bot size={13} />}
+                        {isCodexAgent ? 'Codex' : 'Agent'}
                       </span>
-                      <TextModelPicker
-                        selectedModel={selectedTextModel}
-                        selectedProviderType={selectedTextProvider?.providerType}
-                        providers={textProviders}
-                        open={textModelMenuOpen}
-                        onOpenChange={setTextModelMenuOpen}
-                        onSelect={selectTextModel}
-                        className="inline-text-model-picker"
-                      />
+                      {isCodexAgent ? (
+                        <span className="codex-agent-runtime-chip">{agentModel || 'GPT-5.5'} / {agentReasoningEffort}</span>
+                      ) : (
+                        <TextModelPicker
+                          selectedModel={selectedTextModel}
+                          selectedProviderType={selectedTextProvider?.providerType}
+                          providers={textProviders}
+                          open={textModelMenuOpen}
+                          onOpenChange={setTextModelMenuOpen}
+                          onSelect={selectTextModel}
+                          className="inline-text-model-picker"
+                        />
+                      )}
                       <button
                         className={`inline-text-submit ${!canRunAgent ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
                         type="button"

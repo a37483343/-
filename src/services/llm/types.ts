@@ -5,6 +5,7 @@ export type ProviderType =
   | 'gemini'
   | 'anthropic'
   | 'qwen'
+  | 'modelscope'
   | 'kimi'
   | 'minimax'
   | 'custom';

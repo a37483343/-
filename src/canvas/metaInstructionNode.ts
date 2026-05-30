@@ -3,6 +3,7 @@ import type { LLMImageAttachment, LLMMessage, ProviderConfig } from '../services
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount } from '../services/imageGeneration';
 import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
+import { resolveTextProviderAndModel } from '../services/llm/textModels';
 import type {
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionBranch,
@@ -129,28 +130,11 @@ function normalizeMetaInstructionPlanningError(error?: string, label = '通用�
   return normalizeTextPlanningError(error, label, '提示词规划');
 }
 
-function providerModels(provider: ProviderConfig) {
-  return Array.from(new Set([
-    provider.model,
-    ...(provider.modelList ?? []),
-  ].map((model) => model.trim()).filter(Boolean)));
-}
-
-function providerSupportsModel(provider: ProviderConfig | undefined, model?: string) {
-  const cleanModel = model?.trim();
-  return Boolean(provider && cleanModel && providerModels(provider).includes(cleanModel));
-}
-
 function resolveTextProvider(context: CanvasRunContext, node: CanvasNodeData) {
   const config = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
     ? node.generationConfig
     : undefined;
-  const configuredProvider = context.textProviders.find((item) => item.id === config?.providerId);
-  const modelProvider = context.textProviders.find((item) => providerSupportsModel(item, config?.model));
-  return configuredProvider &&
-    (providerSupportsModel(configuredProvider, config?.model) || !modelProvider)
-    ? configuredProvider
-    : modelProvider ?? configuredProvider ?? context.textProviders[0];
+  return resolveTextProviderAndModel(context.textProviders, config);
 }
 
 function textOutputForNode(node: CanvasNodeData) {
@@ -687,6 +671,17 @@ function imageGenerationErrorMessage(
   return `图片生成失败：${imageProvider.label} / ${model}。${detail}`;
 }
 
+function metaInstructionFailureSummary(branches: CanvasMetaInstructionBranch[]) {
+  const messages = branches
+    .filter((branch) => branch.status === 'error')
+    .map((branch, index) => {
+      const title = branch.title || `分支 ${index + 1}`;
+      const detail = branch.error?.trim();
+      return detail ? `${title}: ${detail}` : `${title}: 图片生成失败`;
+    });
+  return messages.slice(0, 5).join('\n');
+}
+
 async function runMetaInstructionImageBranchBatch({
   nodeId,
   nodeType,
@@ -998,10 +993,36 @@ export async function runMetaInstructionNode(
   const textSource = node.type === ECOMMERCE_POSTER_NODE_TYPE
     ? stripBuiltInEcommercePrompt(rawTextSource)
     : rawTextSource;
-  const productImages = await collectProductReferenceImages(node, context);
   const startedAt = new Date().toISOString();
-  const provider = resolveTextProvider(context, node);
-  const model = node.generationConfig?.model || provider?.model || '';
+  const { provider, model } = resolveTextProvider(context, node);
+  const branchCount = clampBranchCount(node.generationConfig?.count);
+  const initialMetaState: CanvasMetaInstructionState = {
+    ...(node.metaInstructionState ?? {}),
+    status: 'planning',
+    branchCount,
+    concurrency: clampImageConcurrency(node.metaInstructionState?.concurrency, branchCount),
+    branches: [],
+    startedAt,
+    endedAt: undefined,
+  };
+
+  context.updateNode(node.id, {
+    status: 'running',
+    error: undefined,
+    metaInstructionState: initialMetaState,
+  });
+
+  function markNodeFailed(error: string, endedAt = new Date().toISOString()) {
+    context.updateNode(node.id, {
+      status: 'error',
+      error,
+      metaInstructionState: {
+        ...initialMetaState,
+        status: 'error',
+        endedAt,
+      },
+    });
+  }
 
   function fail(error: string): CanvasRunResult {
     const endedAt = new Date().toISOString();
@@ -1017,7 +1038,7 @@ export async function runMetaInstructionNode(
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
       error,
     });
-    context.updateNode(node.id, { status: 'error', error });
+    markNodeFailed(error, endedAt);
     return { ok: false, error };
   }
 
@@ -1033,12 +1054,11 @@ export async function runMetaInstructionNode(
   if (!model.trim()) {
     return fail('文本规划失败：请先选择文本模型。');
   }
+  const productImages = await collectProductReferenceImages(node, context);
   if (!textSource && !productImages.length) {
     return fail(`请先填写需求，或连接一张产品图后再运行${runtimeConfig.label}。`);
   }
 
-  const branchCount = clampBranchCount(node.generationConfig?.count);
-  context.updateNode(node.id, { status: 'running', error: undefined });
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
@@ -1098,6 +1118,7 @@ export async function runMetaInstructionNode(
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
       error,
     });
+    markNodeFailed(error, endedAt);
     return { ok: false, error };
   }
 
@@ -1116,6 +1137,7 @@ export async function runMetaInstructionNode(
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
       error,
     });
+    markNodeFailed(error, endedAt);
     return { ok: false, error };
   }
 
@@ -1132,6 +1154,15 @@ export async function runMetaInstructionNode(
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
     });
+    context.updateNode(node.id, {
+      metaInstructionState: {
+        ...initialMetaState,
+        status: 'needs_clarification',
+        questions: plan.questions,
+        endedAt,
+      },
+      textOutput,
+    });
     return {
       ok: true,
       outputs: {
@@ -1143,12 +1174,16 @@ export async function runMetaInstructionNode(
 
   const branches = (plan.branches ?? []).slice(0, branchCount);
   if (!branches.length) {
-    return { ok: false, error: normalizeTextPlanningError('模型没有返回可用的分支提示词。', runtimeConfig.label, '提示词规划') };
+    const error = normalizeTextPlanningError('模型没有返回可用的分支提示词。', runtimeConfig.label, '提示词规划');
+    markNodeFailed(error);
+    return { ok: false, error };
   }
 
   const imageProvider = resolveImageProvider(context, node.metaInstructionState);
   if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
-    return { ok: false, error: '图片生成失败：请先配置图片生成 Provider 的 Base URL 和 API Key。' };
+    const error = '图片生成失败：请先配置图片生成 Provider 的 Base URL 和 API Key。';
+    markNodeFailed(error);
+    return { ok: false, error };
   }
   const imageModel = node.metaInstructionState?.settings?.model || imageProvider.model;
   const imageSettings = {
@@ -1226,7 +1261,9 @@ export async function runMetaInstructionNode(
 
   return {
     ok: imageBatchResult.outputAssetIds.length > 0,
-    error: imageBatchResult.outputAssetIds.length ? undefined : '图片生成失败：所有内部图片生成任务都失败了。',
+    error: imageBatchResult.outputAssetIds.length
+      ? undefined
+      : metaInstructionFailureSummary(metaState.branches) || '图片生成失败：所有内部图片生成任务都失败了。',
     outputs: {
       text: branches.map((branch) => branch.prompt),
       textOutput,

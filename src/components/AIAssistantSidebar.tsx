@@ -8,6 +8,7 @@ import {
   Send,
   Sparkles,
   SunMedium,
+  TerminalSquare,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -50,10 +51,12 @@ import type { ImageGenerationSize, LLMImageAttachment, ProviderConfig } from '..
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
   isOpenAIImageModel,
+  openAIImageModelForSize,
 } from '../services/llm/openaiImageModels';
 import { imageGenerationDimensionsLabel } from '../services/imageDimensions';
 import { ECOMMERCE_POSTER_NODE_TYPE, isMetaInstructionNodeType } from '../canvas/metaInstructionKinds';
 import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig } from '../types';
+import { useAgentEngineStore, type CodexConnectionStatus } from '../store/agentEngineStore';
 import {
   createAssetId,
   createImageThumbnailFromBlob,
@@ -66,6 +69,7 @@ import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
 import { AssistantMascot, type AssistantMascotExpression } from './ai-assistant/AssistantMascot';
 import { AssistantMessageList } from './ai-assistant/AssistantMessageList';
+import { CodexSidecarPanel } from './CodexSidecarPanel';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 
@@ -180,6 +184,25 @@ function formatAssistantSeconds(ms: number) {
   return `${Math.max(1, Math.round(ms / 1000))}s`;
 }
 
+function codexConnectionLabel(status: CodexConnectionStatus) {
+  if (status === 'ready') {
+    return 'Codex 已就绪';
+  }
+  if (status === 'detecting') {
+    return '正在检测 Codex';
+  }
+  if (status === 'starting') {
+    return '正在启动会话';
+  }
+  if (status === 'offline') {
+    return 'Sidecar 未连接';
+  }
+  if (status === 'error') {
+    return 'Codex 连接异常';
+  }
+  return '等待连接 Codex';
+}
+
 function clampMetaInstructionCount(count?: number) {
   return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
 }
@@ -196,10 +219,13 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
   onCollapsedChange,
   ...expandedProps
 }: AIAssistantSidebarProps) {
+  const agentEngine = useAgentEngineStore((state) => state.engine);
+  const codexStatus = useAgentEngineStore((state) => state.codexStatus);
   const [collapsed, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, false));
   const [assistantBusy, setAssistantBusy] = useState(false);
   const selectedCount = selectedCountProp ?? selectedNodes.length;
   const mascotExpression: AssistantMascotExpression = assistantBusy ? 'thinking' : 'idle';
+  const codexMode = agentEngine === 'codex-sidecar';
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);
@@ -218,16 +244,28 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
     >
       <header className="ai-assistant-header">
         <div className="ai-assistant-header__brand">
-          <AssistantMascot
-            active={assistantBusy}
-            className="ai-assistant-header__mascot"
-            expression={mascotExpression}
-            size={collapsed ? 30 : 38}
-          />
+          {codexMode ? (
+            <span className={`codex-assistant-header-icon is-${codexStatus}`} aria-hidden="true">
+              <TerminalSquare size={collapsed ? 18 : 22} />
+            </span>
+          ) : (
+            <AssistantMascot
+              active={assistantBusy}
+              className="ai-assistant-header__mascot"
+              expression={mascotExpression}
+              size={collapsed ? 30 : 38}
+            />
+          )}
           <div className="ai-assistant-header__copy">
-            <p className="eyebrow">AI COPILOT</p>
-            <strong>AI 助手</strong>
-            {!collapsed ? <span>{selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}</span> : null}
+            <p className="eyebrow">{codexMode ? 'CODEX SIDECAR' : 'AI COPILOT'}</p>
+            <strong>{codexMode ? 'Codex' : 'AI 助手'}</strong>
+            {!collapsed ? (
+              <span>
+                {codexMode
+                  ? codexConnectionLabel(codexStatus)
+                  : selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}
+              </span>
+            ) : null}
           </div>
         </div>
         <GlassButton
@@ -240,11 +278,22 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
       </header>
 
       {!collapsed ? (
-        <AIAssistantExpandedPanel
-          {...expandedProps}
-          selectedNodes={selectedNodes}
-          onAssistantBusyChange={setAssistantBusy}
-        />
+        codexMode ? (
+          <CodexSidecarPanel
+            projectId={expandedProps.projectId}
+            selectedNodes={selectedNodes}
+            selectedNodeContextText={expandedProps.selectedNodeContextText}
+            selectedNodeContextImages={expandedProps.selectedNodeContextImages}
+            onCreateImageNodeFromAsset={expandedProps.onCreateImageNodeFromAsset}
+            onAssistantBusyChange={setAssistantBusy}
+          />
+        ) : (
+          <AIAssistantExpandedPanel
+            {...expandedProps}
+            selectedNodes={selectedNodes}
+            onAssistantBusyChange={setAssistantBusy}
+          />
+        )
       ) : null}
     </GlassPanel>
   );
@@ -851,7 +900,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     const choice = imageModelChoices.find((item) => item.id === pendingImageRun.modelChoiceId) ?? defaultImageModelChoice;
     const provider = choice.provider;
     const model = choice.id === 'gpt-image-2'
-      ? OPENAI_IMAGE_DEFAULT_MODEL
+      ? openAIImageModelForSize(pendingImageRun.imageSize)
       : choice.model;
     setPendingImageRun(null);
     await runLocalAssistantAction('write-meta-instruction', async () => {
@@ -881,7 +930,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     const choice = imageModelChoices.find((item) => item.id === pendingImageRun.modelChoiceId) ?? defaultImageModelChoice;
     const provider = choice.provider;
     const model = choice.id === 'gpt-image-2'
-      ? OPENAI_IMAGE_DEFAULT_MODEL
+      ? openAIImageModelForSize(pendingImageRun.imageSize)
       : choice.model;
     const modelDetail = choice.detail;
     if (!provider || !model || choice.disabled) {

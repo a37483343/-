@@ -32,6 +32,12 @@ export type ImageProviderType = 'gemini' | 'openai';
 
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
+export type CanvasAgentEngine = 'native' | 'codex-sidecar';
+
+export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
+
+export type CanvasCodexSpeed = 'balanced' | 'fast' | 'thorough';
+
 export type CanvasReferenceInputHandle = `reference-${number}`;
 
 export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output' | CanvasReferenceInputHandle;
@@ -118,6 +124,14 @@ export interface CanvasGenerationConfig {
   referenceAssetOrder?: string[];
 }
 
+export interface CanvasAgentConfig {
+  engine?: CanvasAgentEngine;
+  codexSessionId?: string;
+  reasoningEffort?: CanvasCodexReasoningEffort;
+  speed?: CanvasCodexSpeed;
+  model?: string;
+}
+
 export interface CanvasGenerationHistoryItem {
   id: string;
   assetId: string;
@@ -192,6 +206,8 @@ export interface CanvasImagePreviewSourceState {
   isRunning: boolean;
   hasError: boolean;
   aspectRatio?: CanvasGenerationConfig['aspectRatio'];
+  error?: string;
+  failedMessages?: string[];
 }
 
 export type CanvasImagePreviewMode = 'thumbnail' | 'hidden' | 'collapsed';
@@ -232,6 +248,7 @@ export interface CanvasNodeData {
   expandedImagePreviewMode?: Exclude<CanvasImagePreviewMode, 'collapsed'>;
   expandedImagePreviewSize?: CanvasSize;
   generationConfig?: CanvasGenerationConfig;
+  agentConfig?: CanvasAgentConfig;
   referencedAssetIds?: string[];
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];

@@ -7915,6 +7915,18 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   white-space: nowrap !important;
 }
 
+.workflow-canvas .image-preview-node-tile__error {
+  display: -webkit-box !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  color: rgba(255, 207, 207, 0.78) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+}
+
 .workflow-canvas .image-preview-node-tile--failed {
   border-color: rgba(248, 113, 113, 0.28) !important;
   background: rgba(127, 29, 29, 0.10) !important;
