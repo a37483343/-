@@ -457,8 +457,28 @@
 
 .workflow-canvas .canvas-node.is-selected,
 .workflow-canvas .canvas-node.selected {
-  border-color: var(--miro-blue) !important;
-  box-shadow: 0 0 0 2px var(--miro-blue-soft), var(--miro-shadow-strong) !important;
+  border-color: var(--miro-border) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.workflow-canvas .canvas-node.is-selected .node-preview-stage,
+.workflow-canvas .canvas-node.selected .node-preview-stage {
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.is-selected,
+.workflow-canvas .canvas-node.generator-node.selected {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.is-selected .node-preview-stage,
+.workflow-canvas .canvas-node.generator-node.selected .node-preview-stage {
+  border-color: var(--miro-border) !important;
+  border-radius: var(--canvas-radius-node) !important;
+  overflow: hidden !important;
+  clip-path: inset(0 round var(--canvas-radius-node)) !important;
 }
 
 .workflow-canvas .canvas-node.is-connect-target {
@@ -2586,9 +2606,10 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.generator-node:not(
 
 .workflow-canvas .canvas-node.free-node.free-node--image.is-selected,
 .workflow-canvas .canvas-node.free-node.free-node--image.selected {
-  border-color: var(--miro-blue) !important;
+  border-color: transparent !important;
   background: transparent !important;
-  box-shadow: 0 0 0 2px var(--miro-blue-soft) !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .node-media-shell,
@@ -3360,6 +3381,71 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   border-color: rgba(154, 255, 196, 0.92) !important;
   color: #061d10 !important;
   background: linear-gradient(180deg, #a4ffc0, #76ef9c) !important;
+}
+
+.workflow-canvas .codex-aspect-dialog {
+  width: min(620px, calc(100vw - 36px));
+}
+
+.workflow-canvas .codex-aspect-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.workflow-canvas .codex-aspect-grid button {
+  display: grid;
+  gap: 5px;
+  min-height: 86px;
+  border: 1px solid rgba(235, 244, 239, 0.12);
+  border-radius: 12px;
+  padding: 10px 8px;
+  color: rgba(247, 255, 250, 0.9);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018)),
+    rgba(255, 255, 255, 0.035);
+  text-align: left;
+  cursor: pointer;
+}
+
+.workflow-canvas .codex-aspect-grid button:hover,
+.workflow-canvas .codex-aspect-grid button:focus-visible,
+.workflow-canvas .codex-aspect-grid button.is-default {
+  border-color: rgba(130, 246, 165, 0.72);
+  outline: none;
+  background:
+    linear-gradient(180deg, rgba(130, 246, 165, 0.16), rgba(130, 246, 165, 0.045)),
+    rgba(255, 255, 255, 0.04);
+}
+
+.workflow-canvas .codex-aspect-grid strong {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.workflow-canvas .codex-aspect-grid span,
+.workflow-canvas .codex-aspect-grid small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .codex-aspect-grid span {
+  color: rgba(247, 255, 250, 0.76);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.workflow-canvas .codex-aspect-grid small {
+  color: rgba(231, 245, 236, 0.56);
+  font-size: 11px;
+}
+
+@media (max-width: 720px) {
+  .workflow-canvas .codex-aspect-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Text nodes use the same neutral preview surface as image preview nodes. */
@@ -9177,5 +9263,17 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
   min-width: 0 !important;
   height: 42px !important;
   padding: 0 !important;
+}
+
+.workflow-canvas .canvas-node.generator-node .node-delete-button {
+  right: auto !important;
+  left: var(--node-delete-left, calc(100% - 36px)) !important;
+  top: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--image .node-delete-button {
+  right: 8px !important;
+  left: auto !important;
+  top: 8px !important;
 }
 /* End restored e-commerce poster compact shell. */

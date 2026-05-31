@@ -1,0 +1,633 @@
+.workflow-canvas .canvas-node.free-node--agent {
+  --agent-accent: #24c8db;
+  --agent-green: #56d98b;
+  --agent-amber: #e0ad49;
+  --agent-panel: rgba(17, 24, 27, 0.92);
+  width: min(520px, 100%);
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) {
+  width: 240px !important;
+  min-height: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected)::before,
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected)::after {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .free-node-title {
+  top: 0 !important;
+  left: 0 !important;
+  min-height: 44px !important;
+  max-width: 240px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-title-badge {
+  width: 240px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgba(140, 235, 193, 0.18) !important;
+  border-radius: var(--canvas-radius-node) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018)),
+    rgba(16, 20, 20, 0.86) !important;
+  color: rgba(235, 244, 239, 0.86) !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-title-badge svg {
+  width: 17px !important;
+  height: 17px !important;
+  color: rgba(235, 244, 239, 0.78) !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-title-badge .node-title-input {
+  height: 34px !important;
+  min-height: 34px !important;
+  max-width: 182px !important;
+  color: rgba(235, 244, 239, 0.9) !important;
+  font-size: 16px !important;
+  font-weight: 780 !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-media-shell.agent-node-media,
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-delete-button,
+.workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .canvas-node-footer {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent .node-media-shell.agent-node-media {
+  min-height: 22px !important;
+  height: 22px !important;
+  margin: 2px 0 4px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent .node-media-shell.agent-node-media .node-preview-stage {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent .node-media-shell.agent-node-media .connection-handle {
+  top: 50% !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent .node-control-dock {
+  gap: 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node--agent .node-dock-expand {
+  display: none;
+}
+
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node--agent,
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node--agent.is-selected,
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node--agent.selected {
+  contain: none !important;
+  overflow: visible !important;
+  border-radius: var(--canvas-radius-node) !important;
+  background: var(--miro-node-agent) !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node--agent .free-node-title {
+  display: inline-flex !important;
+}
+
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node--agent .node-control-dock {
+  display: grid !important;
+}
+
+.workflow-canvas .agent-node-panel {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(36, 200, 219, 0.2);
+  border-radius: var(--canvas-radius-node);
+  background:
+    linear-gradient(180deg, rgba(36, 200, 219, 0.08), rgba(86, 217, 139, 0.045)),
+    var(--agent-panel);
+}
+
+.workflow-canvas .agent-node-panel-header,
+.workflow-canvas .agent-node-runtime-bar,
+.workflow-canvas .agent-node-live-console header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workflow-canvas .agent-node-panel-header span,
+.workflow-canvas .agent-node-live-console header span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--agent-accent);
+  font-size: 12px;
+  font-weight: 850;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-node-panel-header strong,
+.workflow-canvas .agent-node-live-console header strong {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid rgba(86, 217, 139, 0.22);
+  border-radius: 999px;
+  background: rgba(86, 217, 139, 0.1);
+  color: var(--agent-green);
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.workflow-canvas .agent-node-task-box {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.workflow-canvas .agent-node-task-box header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workflow-canvas .agent-node-task-box header span,
+.workflow-canvas .agent-node-result-preview span,
+.workflow-canvas .agent-node-settings-section p {
+  margin: 0;
+  color: var(--miro-muted);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.workflow-canvas .agent-node-task-box textarea {
+  width: 100%;
+  min-height: 58px;
+  max-height: 82px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--canvas-radius-inner);
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--miro-ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  outline: none;
+}
+
+.workflow-canvas .agent-node-task-box textarea:focus {
+  border-color: rgba(36, 200, 219, 0.42);
+  box-shadow: 0 0 0 2px rgba(36, 200, 219, 0.08);
+}
+
+.workflow-canvas .agent-node-context-chips,
+.workflow-canvas .agent-node-readiness-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.workflow-canvas .agent-node-context-chips span,
+.workflow-canvas .agent-node-readiness-strip span {
+  min-height: 21px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--miro-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.workflow-canvas .agent-node-readiness-strip span.is-ready {
+  border-color: rgba(86, 217, 139, 0.24);
+  color: var(--agent-green);
+}
+
+.workflow-canvas .agent-node-readiness-strip span.is-warning {
+  border-color: rgba(224, 173, 73, 0.26);
+  color: var(--agent-amber);
+}
+
+.workflow-canvas .agent-node-readiness-strip span.is-blocked {
+  border-color: rgba(255, 105, 105, 0.25);
+  color: var(--miro-red);
+}
+
+.workflow-canvas .agent-node-runtime-bar {
+  min-height: 36px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--canvas-radius-inner);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.workflow-canvas .agent-node-runtime-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.workflow-canvas .agent-node-runtime-main strong,
+.workflow-canvas .agent-node-runtime-main span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-node-runtime-main strong {
+  color: var(--miro-ink);
+  font-size: 12px;
+}
+
+.workflow-canvas .agent-node-runtime-main > span:not(.agent-node-engine-pill) {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--miro-muted);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.workflow-canvas .agent-node-engine-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  color: var(--agent-green);
+  background: rgba(86, 217, 139, 0.1);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.workflow-canvas .agent-node-engine-pill.is-native {
+  color: var(--agent-accent);
+  background: rgba(36, 200, 219, 0.1);
+}
+
+.workflow-canvas .agent-node-runtime-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.workflow-canvas .agent-node-icon-button,
+.workflow-canvas .agent-node-run-button,
+.workflow-canvas .agent-node-action-bar button,
+.workflow-canvas .agent-node-settings-popover button {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--canvas-radius-control);
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--miro-ink);
+  font-size: 11px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.workflow-canvas .agent-node-icon-button {
+  width: 30px;
+  padding: 0;
+}
+
+.workflow-canvas .agent-node-run-button {
+  min-width: 62px;
+  border-color: rgba(36, 200, 219, 0.32);
+  background: rgba(36, 200, 219, 0.12);
+  color: var(--agent-accent);
+}
+
+.workflow-canvas .agent-node-run-button.is-running {
+  border-color: rgba(224, 173, 73, 0.34);
+  background: rgba(224, 173, 73, 0.11);
+  color: var(--agent-amber);
+}
+
+.workflow-canvas .agent-node-icon-button:hover,
+.workflow-canvas .agent-node-run-button:hover:not(:disabled),
+.workflow-canvas .agent-node-action-bar button:hover:not(:disabled),
+.workflow-canvas .agent-node-settings-popover button:hover {
+  border-color: rgba(36, 200, 219, 0.4);
+  background: rgba(36, 200, 219, 0.12);
+}
+
+.workflow-canvas .agent-node-run-button:disabled,
+.workflow-canvas .agent-node-action-bar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.workflow-canvas .agent-node-live-console {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(36, 200, 219, 0.18);
+  border-radius: var(--canvas-radius-inner);
+  background: rgba(36, 200, 219, 0.06);
+}
+
+.workflow-canvas .agent-node-live-console.is-empty {
+  padding: 7px;
+}
+
+.workflow-canvas .agent-node-live-rows {
+  display: grid;
+  gap: 4px;
+}
+
+.workflow-canvas .agent-node-live-row {
+  min-height: 26px;
+  display: grid;
+  grid-template-columns: 18px 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--canvas-radius-control);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.workflow-canvas .agent-node-live-row__icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.workflow-canvas .agent-node-live-row strong,
+.workflow-canvas .agent-node-live-row small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-node-live-row strong {
+  color: var(--miro-ink);
+  font-size: 11px;
+}
+
+.workflow-canvas .agent-node-live-row small {
+  color: var(--miro-muted);
+  font-size: 11px;
+}
+
+.workflow-canvas .agent-node-live-row.is-thinking .agent-node-live-row__icon {
+  color: var(--agent-accent);
+}
+
+.workflow-canvas .agent-node-live-row.is-tool .agent-node-live-row__icon {
+  color: var(--agent-amber);
+}
+
+.workflow-canvas .agent-node-live-row.is-result .agent-node-live-row__icon {
+  color: var(--agent-green);
+}
+
+.workflow-canvas .agent-node-live-row.is-error .agent-node-live-row__icon {
+  color: var(--miro-red);
+}
+
+.workflow-canvas .agent-node-result-preview {
+  display: grid;
+  gap: 4px;
+}
+
+.workflow-canvas .agent-node-result-preview p {
+  max-height: 52px;
+  overflow: hidden;
+  margin: 0;
+  color: var(--miro-ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.workflow-canvas .agent-node-action-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.workflow-canvas .agent-node-action-bar button {
+  min-width: 0;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-node-settings-popover {
+  position: absolute;
+  z-index: 30;
+  top: 42px;
+  right: 9px;
+  width: min(320px, calc(100% - 18px));
+  max-height: 360px;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid rgba(36, 200, 219, 0.24);
+  border-radius: var(--canvas-radius-node);
+  background: rgba(12, 18, 20, 0.98);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+}
+
+.workflow-canvas .agent-node-settings-popover header span {
+  color: var(--miro-ink);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.workflow-canvas .agent-node-settings-section {
+  display: grid;
+  gap: 6px;
+}
+
+.workflow-canvas .agent-node-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.workflow-canvas .agent-node-segmented.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.workflow-canvas .agent-node-segmented button.is-selected {
+  border-color: rgba(86, 217, 139, 0.36);
+  background: rgba(86, 217, 139, 0.13);
+  color: var(--agent-green);
+}
+
+.workflow-canvas .agent-node-segmented button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.workflow-canvas .agent-node-settings-grid label,
+.workflow-canvas .agent-node-settings-section > select,
+.workflow-canvas .agent-node-settings-section .generator-model-trigger {
+  width: 100%;
+}
+
+.workflow-canvas .agent-node-settings-grid label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.workflow-canvas .agent-node-settings-grid span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--miro-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.workflow-canvas .agent-node-settings-popover select {
+  height: 30px;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--canvas-radius-control);
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--miro-ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.workflow-canvas .agent-node-settings-section small {
+  color: var(--miro-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.workflow-canvas .agent-node-auth-line {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 5px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--canvas-radius-control);
+  color: var(--miro-muted);
+  font-size: 11px;
+}
+
+.workflow-canvas .agent-node-auth-line span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-node-auth-line.is-ready {
+  border-color: rgba(86, 217, 139, 0.24);
+  color: var(--agent-green);
+}
+
+.workflow-canvas .agent-node-auth-line.is-blocked {
+  border-color: rgba(255, 105, 105, 0.24);
+  color: var(--miro-red);
+}
+
+.workflow-canvas .agent-node-settings-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.workflow-canvas .agent-node-settings-checks span {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 5px 6px;
+  border-radius: var(--canvas-radius-control);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--miro-muted);
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-node-settings-checks span.is-ready {
+  color: var(--agent-green);
+}
+
+.workflow-canvas .agent-node-settings-checks span.is-warning {
+  color: var(--agent-amber);
+}
+
+.workflow-canvas .agent-node-settings-checks span.is-blocked {
+  color: var(--miro-red);
+}
+
+.workflow-canvas .agent-node-knowledge-test {
+  justify-self: start;
+  padding: 0 8px;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-panel {
+  --agent-panel: rgba(250, 252, 251, 0.98);
+  background:
+    linear-gradient(180deg, rgba(36, 200, 219, 0.08), rgba(86, 217, 139, 0.055)),
+    var(--agent-panel);
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-settings-popover {
+  background: rgba(250, 252, 251, 0.98);
+  box-shadow: 0 18px 42px rgba(24, 38, 46, 0.18);
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .agent-node-action-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .workflow-canvas .agent-node-runtime-main > span:not(.agent-node-engine-pill) {
+    display: none;
+  }
+}

@@ -7,6 +7,7 @@ import { callLLM } from '../services/llm';
 import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import { resolveTextProviderAndModel } from '../services/llm/textModels';
 import { TEXT_GENERATION_TIMEOUT_MS } from '../services/llm/timeouts';
+import { fetchCodexAssetBlob, generateCodexImageAndWait } from '../services/codexSidecar';
 import type {
   CanvasEdgeData,
   CanvasNodeData,
@@ -30,7 +31,7 @@ import {
 } from './generatorInputSources';
 import { ECOMMERCE_POSTER_NODE_TYPE } from './metaInstructionKinds';
 import { saveGeneratedImageHistoryFromAssets } from '../utils/generatedHistoryStorage';
-import { useAgentEngineStore } from '../store/agentEngineStore';
+import { resolveCodexAuthConfig, useAgentEngineStore } from '../store/agentEngineStore';
 
 export const PORTS = {
   textOut: 'text',
@@ -56,6 +57,7 @@ function createCanvasRuntimeId(prefix: string) {
 
 const CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
 const CANVAS_IMAGE_ASSET_SAVE_CONCURRENCY = 3;
+const CODEX_IMAGE_GENERATION_TIMEOUT_MS = 600000;
 
 function canvasErrorMessage(error: unknown) {
   if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
@@ -65,6 +67,15 @@ function canvasErrorMessage(error: unknown) {
     return error.message || error.name;
   }
   return 'Unknown error';
+}
+
+function blobToDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Cannot read Codex image blob.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 function withCanvasTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
@@ -307,13 +318,6 @@ export function canConnectPorts(fromNode: CanvasNodeData, fromPortId: string, to
   return Boolean(fromPort && toPort && fromPort.type === toPort.type);
 }
 
-function uniqueReferenceAssetIds(node: CanvasNodeData) {
-  return Array.from(new Set([
-    node.assetId,
-    ...(node.outputAssetIds ?? []),
-  ].filter(Boolean) as string[]));
-}
-
 function sortReferenceImages(
   images: ImageAssetRecord[],
   referenceAssetOrder?: string[],
@@ -385,6 +389,177 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
   };
 }
 
+function codexImageTargetInstruction(config: NonNullable<CanvasNodeData['generationConfig']>) {
+  const imageSize = config.imageSize ?? '2K';
+  const dimensions = resolveImageGenerationDimensions(config.aspectRatio, imageSize);
+  return dimensions
+    ? `Target canvas output: aspect ratio ${config.aspectRatio}, exact image size ${dimensions.width} x ${dimensions.height}px. Generate the image in this ratio without borders or padding.`
+    : `Target canvas output: aspect ratio ${config.aspectRatio}, image size ${imageSize}. Generate the image in this ratio without borders or padding.`;
+}
+
+function codexImagePrompt(
+  prompt: string,
+  hasReferences: boolean,
+  config: NonNullable<CanvasNodeData['generationConfig']>,
+) {
+  return [
+    'Generate exactly one image artifact for the canvas.',
+    'Use the built-in Codex image generation capability. Do not write code, do not call external APIs, and do not only describe the image.',
+    'Return the generated image as an image artifact. Keep text replies minimal.',
+    'If image generation is unavailable in this Codex runtime, reply exactly: IMAGE_GENERATION_UNAVAILABLE',
+    codexImageTargetInstruction(config),
+    hasReferences
+      ? 'Use the provided reference image files as visual/product references. Preserve product shape, packaging, colors, logo/text placement, and proportions when requested.'
+      : '',
+    '',
+    '[Image prompt]',
+    prompt.trim(),
+  ].filter(Boolean).join('\n');
+}
+
+async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
+  const config = node.generationConfig;
+  if (!config || config.mode !== 'image') {
+    return { ok: false, error: 'This runner only supports image generation mode.' };
+  }
+
+  const { prompt, referenceImages } = await collectGeneratorInputs(node, context);
+  if (!prompt.trim()) {
+    return {
+      ok: false,
+      error: 'Please enter a prompt on the generator node or connected input nodes.',
+    };
+  }
+
+  const settings = useAgentEngineStore.getState();
+  const auth = resolveCodexAuthConfig(node.agentConfig);
+  const model = node.agentConfig?.model || settings.model;
+  const reasoningEffort = node.agentConfig?.reasoningEffort || settings.reasoningEffort;
+  const speed = auth.authMode === 'default' ? node.agentConfig?.speed || settings.speed : undefined;
+  const providerName = auth.authMode === 'independent'
+    ? `Codex Independent${auth.quotaLabel ? ` (${auth.quotaLabel})` : ''}`
+    : 'Codex Sidecar';
+  const startedAt = new Date().toISOString();
+
+  context.updateNode(node.id, { status: 'running', error: undefined });
+  context.addLog({
+    id: createCanvasRuntimeId('log'),
+    nodeId: 'output',
+    providerName,
+    model,
+    status: 'started',
+    message: `Starting Codex image generation: ${node.title}`,
+    startedAt,
+  });
+
+  try {
+    const result = await generateCodexImageAndWait({
+      projectId: context.projectId || 'default',
+      prompt: codexImagePrompt(prompt, referenceImages.length > 0, config),
+      model,
+      reasoningEffort,
+      speed,
+      authMode: auth.authMode,
+      apiBaseUrl: auth.apiBaseUrl,
+      apiKey: auth.apiKey,
+      quotaLabel: auth.quotaLabel,
+      baseUrl: settings.sidecarUrl,
+      timeoutMs: CODEX_IMAGE_GENERATION_TIMEOUT_MS,
+      referenceImages: referenceImages.slice(0, 6)
+        .filter((asset) => Boolean(asset.dataUrl?.startsWith('data:image/')))
+        .map((asset) => ({
+          name: asset.name,
+          mimeType: asset.mimeType,
+          dataUrl: asset.dataUrl,
+        })),
+      source: 'canvas-node',
+    });
+    const imagePaths = result.imagePaths?.filter(Boolean) ?? [];
+    const endedAt = new Date().toISOString();
+    if (!result.ok || !imagePaths.length) {
+      const error = result.error || result.content || 'Codex did not return an image artifact.';
+      context.addLog({
+        id: createCanvasRuntimeId('log'),
+        nodeId: 'output',
+        providerName,
+        model,
+        status: 'failed',
+        message: 'Codex image generation failed',
+        startedAt,
+        endedAt,
+        durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+        error,
+      });
+      return { ok: false, error };
+    }
+
+    const assets = await mapWithCanvasConcurrency(imagePaths, CANVAS_IMAGE_ASSET_SAVE_CONCURRENCY, (imagePath, index) => (
+      withCanvasTimeout((async () => {
+        const blob = await fetchCodexAssetBlob(imagePath, settings.sidecarUrl);
+        const dataUrl = await blobToDataUrl(blob);
+        const createdAt = new Date().toISOString();
+        const asset = await ensureImageAssetPreview({
+          id: createAssetId('codex-image'),
+          name: `codex-generated-${index + 1}.png`,
+          mimeType: blob.type || 'image/png',
+          dataUrl,
+          createdAt,
+        });
+        await saveImageAsset(asset);
+        return asset;
+      })(), CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS, `Codex image ${index + 1} timed out while saving to local storage.`)
+    ));
+
+    const historyItems = assets.map((asset) => ({
+      id: createCanvasRuntimeId('history'),
+      assetId: asset.id,
+      providerLabel: providerName,
+      model,
+      prompt,
+      aspectRatio: config.aspectRatio,
+      imageSize: config.imageSize ?? '2K',
+      createdAt: asset.createdAt,
+      status: 'success' as const,
+    }));
+
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName,
+      model,
+      status: 'success',
+      message: `Codex image generation completed: ${assets.length} image(s).`,
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+    });
+
+    return {
+      ok: true,
+      outputs: {
+        imageAssetIds: assets.map((asset) => asset.id),
+        generationHistory: historyItems,
+      },
+    };
+  } catch (error) {
+    const endedAt = new Date().toISOString();
+    const message = error instanceof Error ? error.message : 'Codex image generation failed.';
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName,
+      model,
+      status: 'failed',
+      message: 'Codex image generation request failed',
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      error: message,
+    });
+    return { ok: false, error: message };
+  }
+}
+
 function textOutputForNode(node: CanvasNodeData) {
   return node.textOutput?.trim() || node.prompt?.trim() || '';
 }
@@ -393,6 +568,10 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   const config = node.generationConfig;
   if (!config || config.mode !== 'image') {
     return { ok: false, error: 'This runner only supports image generation mode.' };
+  }
+
+  if (config.providerId === 'codex-sidecar') {
+    return runCodexImageGenerator(node, context);
   }
 
   const provider = resolveImageProviderForConfig(context, config);

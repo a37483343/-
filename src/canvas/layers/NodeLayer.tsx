@@ -1,6 +1,7 @@
 import { memo, useCallback, type PointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
+import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
 import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
@@ -31,6 +32,7 @@ interface NodeLayerProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
@@ -70,6 +72,7 @@ const NodeFrame = memo(function NodeFrame({
   onDelete,
   onPatch,
   onGenerate,
+  onCreateCodexImageWorkflow,
   onRerunMetaInstructionBranches,
   onOpenImagePreview,
   onDownloadImage,
@@ -94,6 +97,7 @@ const NodeFrame = memo(function NodeFrame({
   }
 
   const modelCall = isModelCallNode(node);
+  const supportsNodeInputs = modelCall || node.type === 'agent';
 
   return (
     <div
@@ -113,9 +117,9 @@ const NodeFrame = memo(function NodeFrame({
         selected={selected}
         isDragging={false}
         isConnectTarget={false}
-        inputSummary={modelCall ? inputSummary : undefined}
-        inputTextSources={modelCall ? inputTextSources : undefined}
-        referenceAssetIds={modelCall ? referenceAssetIds : undefined}
+        inputSummary={supportsNodeInputs ? inputSummary : undefined}
+        inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
+        referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
         inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
         inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
         referenceInputSlots={modelCall ? referenceInputSlots : undefined}
@@ -124,6 +128,7 @@ const NodeFrame = memo(function NodeFrame({
         onDelete={onDelete}
         onPatch={onPatch}
         onGenerate={onGenerate}
+        onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
         onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}

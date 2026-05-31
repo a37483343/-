@@ -9,17 +9,18 @@ import {
   PlugZap,
   RefreshCw,
   TerminalSquare,
+  Zap,
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { CODEX_MODEL_OPTIONS, codexModelLabel } from '../../codex/codexModels';
+import { CODEX_MODEL_OPTIONS, codexModelLabel, codexModelSupportsFastMode } from '../../codex/codexModels';
 import {
   DEFAULT_CODEX_API_BASE_URL,
   useAgentEngineStore,
   type CodexConnectionStatus,
 } from '../../store/agentEngineStore';
-import type { CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort } from '../../types';
+import type { CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../../types';
 
-type AgentSubmenu = 'model' | 'reasoning' | null;
+type AgentSubmenu = 'model' | 'reasoning' | 'speed' | null;
 
 const reasoningOptions: Array<{ value: CanvasCodexReasoningEffort; label: string }> = [
   { value: 'low', label: '低' },
@@ -28,10 +29,16 @@ const reasoningOptions: Array<{ value: CanvasCodexReasoningEffort; label: string
   { value: 'xhigh', label: '超高' },
 ];
 
+const speedOptions: Array<{ value: CanvasCodexSpeed; label: string; description: string }> = [
+  { value: 'balanced', label: '标准', description: '默认速度' },
+  { value: 'fast', label: '快速', description: '1.5x speed, increased usage' },
+];
+
 function statusLabel(status: CodexConnectionStatus) {
   if (status === 'ready') return '已连接';
   if (status === 'detecting') return '检测中';
   if (status === 'starting') return '启动中';
+  if (status === 'reconnecting') return '重连中';
   if (status === 'offline') return '未连接';
   if (status === 'error') return '异常';
   return '待连接';
@@ -49,6 +56,7 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
   const engine = useAgentEngineStore((state) => state.engine);
   const codexAuthMode = useAgentEngineStore((state) => state.codexAuthMode);
   const reasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
+  const speed = useAgentEngineStore((state) => state.speed);
   const model = useAgentEngineStore((state) => state.model);
   const sidecarUrl = useAgentEngineStore((state) => state.sidecarUrl);
   const codexCommand = useAgentEngineStore((state) => state.codexCommand);
@@ -61,6 +69,7 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
   const setEngine = useAgentEngineStore((state) => state.setEngine);
   const setCodexAuthMode = useAgentEngineStore((state) => state.setCodexAuthMode);
   const setReasoningEffort = useAgentEngineStore((state) => state.setReasoningEffort);
+  const setSpeed = useAgentEngineStore((state) => state.setSpeed);
   const setModel = useAgentEngineStore((state) => state.setModel);
   const setSidecarUrl = useAgentEngineStore((state) => state.setSidecarUrl);
   const setCodexCommand = useAgentEngineStore((state) => state.setCodexCommand);
@@ -96,13 +105,16 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
   }, [open]);
 
   const selectedReasoning = reasoningOptions.find((option) => option.value === reasoningEffort) ?? reasoningOptions[2];
+  const effectiveSpeed: CanvasCodexSpeed = speed === 'fast' ? 'fast' : 'balanced';
+  const selectedSpeed = speedOptions.find((option) => option.value === effectiveSpeed) ?? speedOptions[0];
   const detectingCodex = codexStatus === 'detecting';
+  const fastModeSupported = codexModelSupportsFastMode(model);
   const independentReady = Boolean(independentBaseUrl.trim() && independentApiKey.trim());
   const statusTone = engine === 'native'
     ? 'native'
     : codexStatus === 'ready'
       ? 'ready'
-      : codexStatus === 'detecting' || codexStatus === 'starting'
+      : codexStatus === 'detecting' || codexStatus === 'starting' || codexStatus === 'reconnecting'
         ? 'pending'
         : 'error';
   const authTone = codexAuthMode === 'independent'
@@ -140,6 +152,14 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
 
   function chooseReasoning(nextReasoning: CanvasCodexReasoningEffort) {
     setReasoningEffort(nextReasoning);
+    closePicker();
+  }
+
+  function chooseSpeed(nextSpeed: CanvasCodexSpeed) {
+    if (codexAuthMode !== 'default' || (nextSpeed === 'fast' && !fastModeSupported)) {
+      return;
+    }
+    setSpeed(nextSpeed);
     closePicker();
   }
 
@@ -185,6 +205,12 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
           <Gauge size={12} />
           {selectedReasoning.label}
         </span>
+        {engine === 'codex-sidecar' && codexAuthMode === 'default' ? (
+          <span className="agent-engine-button__reasoning">
+            <Zap size={12} />
+            {effectiveSpeed === 'fast' && fastModeSupported ? '快速' : '标准'}
+          </span>
+        ) : null}
         <ChevronDown size={14} />
       </button>
 
@@ -370,6 +396,24 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
                 </span>
                 <ChevronRight size={15} />
               </button>
+              <button
+                type="button"
+                className={`agent-engine-menu-row agent-engine-menu-row--submenu ${submenu === 'speed' ? 'is-active' : ''} ${codexAuthMode === 'independent' ? 'is-disabled' : ''}`}
+                disabled={codexAuthMode === 'independent'}
+                onClick={(event) => toggleSubmenu('speed', event)}
+              >
+                <span>
+                  <strong>速度</strong>
+                  <small>
+                    {codexAuthMode === 'independent'
+                      ? '独立 API 使用标准速度'
+                      : effectiveSpeed === 'fast' && !fastModeSupported
+                        ? '标准（当前模型不支持快速）'
+                        : selectedSpeed.label}
+                  </small>
+                </span>
+                {codexAuthMode === 'default' ? <ChevronRight size={15} /> : null}
+              </button>
             </div>
 
             {submenu ? (
@@ -412,6 +456,33 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
                           {option.value === reasoningEffort ? <Check size={14} /> : null}
                         </button>
                       ))}
+                    </div>
+                  </>
+                ) : null}
+
+                {submenu === 'speed' ? (
+                  <>
+                    <header className="agent-engine-submenu__header">速度</header>
+                    <div className="agent-engine-select-list">
+                      {speedOptions.map((option) => {
+                        const disabled = option.value === 'fast' && !fastModeSupported;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            className={option.value === effectiveSpeed ? 'is-selected' : ''}
+                            disabled={disabled}
+                            title={disabled ? '当前模型不支持 Codex 快速模式' : option.description}
+                            onClick={() => chooseSpeed(option.value)}
+                          >
+                            <span>
+                              <strong>{option.label}</strong>
+                              <small>{disabled ? '当前模型不支持' : option.description}</small>
+                            </span>
+                            {option.value === effectiveSpeed ? <Check size={14} /> : null}
+                          </button>
+                        );
+                      })}
                     </div>
                   </>
                 ) : null}

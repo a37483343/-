@@ -1,21 +1,26 @@
 import { create } from 'zustand';
 import {
   DEFAULT_CODEX_SIDECAR_URL,
+  checkCodexSidecarHealth,
   configureCodexSidecar,
   detectCodexSidecar,
   interruptCodexTurn as postCodexInterrupt,
+  listCodexSkills,
   openCodexProjectEvents,
+  restartCodexSession as postCodexSessionRestart,
   sendCodexMessage as postCodexMessage,
   startCodexSession as postCodexSessionStart,
   type CodexDetectResult,
   type CodexSessionInfo,
   type CodexSidecarEvent,
+  type CodexSkillInfo,
+  type CodexTurnSource,
 } from '../services/codexSidecar';
 import type { CanvasAgentConfig, CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../types';
 import { readStorage, writeStorage } from '../utils/storage';
-import { DEFAULT_CODEX_MODEL, normalizeCodexModel } from '../codex/codexModels';
+import { normalizeCodexModel } from '../codex/codexModels';
 
-export type CodexConnectionStatus = 'idle' | 'detecting' | 'starting' | 'ready' | 'offline' | 'error';
+export type CodexConnectionStatus = 'idle' | 'detecting' | 'starting' | 'reconnecting' | 'ready' | 'offline' | 'error';
 
 export type CodexPanelMessageRole = 'user' | 'assistant' | 'system';
 export type CodexPanelMessageKind = 'message' | 'thinking' | 'tool' | 'error' | 'note' | 'image';
@@ -25,6 +30,7 @@ export interface CodexPanelMessage {
   role: CodexPanelMessageRole;
   kind: CodexPanelMessageKind;
   content: string;
+  rawContent?: string;
   createdAt: string;
   turnId?: string;
   status?: 'streaming' | 'complete' | 'error';
@@ -32,6 +38,7 @@ export interface CodexPanelMessage {
   imageDataUrl?: string;
   imageMimeType?: string;
   imageAssetId?: string;
+  source?: CodexTurnSource;
 }
 
 interface AgentEnginePersistedConfig {
@@ -45,7 +52,10 @@ interface AgentEnginePersistedConfig {
   independentApiKey?: string;
   independentQuotaLabel?: string;
   speed?: CanvasCodexSpeed;
+  selectedSkillId?: string;
 }
+
+export type CodexSkillsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 interface AgentEngineState {
   engine: CanvasAgentEngine;
@@ -58,10 +68,14 @@ interface AgentEngineState {
   independentApiKey: string;
   independentQuotaLabel: string;
   speed: CanvasCodexSpeed;
+  selectedSkillId: string;
   codexStatus: CodexConnectionStatus;
   codexInfo?: CodexDetectResult;
   codexSession?: CodexSessionInfo;
   codexError?: string;
+  codexSkills: CodexSkillInfo[];
+  codexSkillsStatus: CodexSkillsStatus;
+  codexSkillsError?: string;
   messagesByProject: Record<string, CodexPanelMessage[]>;
   busyProjectIds: Record<string, boolean>;
   loadedProjectIds: Record<string, boolean>;
@@ -75,12 +89,15 @@ interface AgentEngineState {
   setIndependentBaseUrl: (baseUrl: string) => void;
   setIndependentApiKey: (apiKey: string) => void;
   setIndependentQuotaLabel: (quotaLabel: string) => void;
+  setSelectedSkillId: (skillId: string) => void;
+  refreshCodexSkills: () => Promise<CodexSkillInfo[]>;
   configureCodexCommand: (command: string) => Promise<CodexDetectResult | undefined>;
   updateCodexMessage: (projectId: string, messageId: string, patch: Partial<CodexPanelMessage>) => void;
   detectCodex: () => Promise<CodexDetectResult | undefined>;
   connectProjectEvents: (projectId: string) => void;
   startCodex: (projectId: string) => Promise<CodexSessionInfo | undefined>;
-  sendCodexMessage: (projectId: string, content: string) => Promise<void>;
+  restartCodex: (projectId: string) => Promise<CodexSessionInfo | undefined>;
+  sendCodexMessage: (projectId: string, content: string, displayContent?: string) => Promise<void>;
   interruptCodexTurn: (projectId: string) => Promise<void>;
   clearCodexMessages: (projectId: string) => void;
 }
@@ -89,6 +106,8 @@ const CONFIG_KEY = 'ai-canvas-agent-engine-v1';
 const CHAT_KEY_PREFIX = 'ai-canvas-codex-chat-v1';
 export const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const eventSources = new Map<string, EventSource>();
+const reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const reconnectAttempts = new Map<string, number>();
 
 function safeReadStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') {
@@ -132,6 +151,7 @@ function persistedConfigFromState(
     | 'independentApiKey'
     | 'independentQuotaLabel'
     | 'speed'
+    | 'selectedSkillId'
   >,
 ) {
   return {
@@ -145,6 +165,7 @@ function persistedConfigFromState(
     independentApiKey: state.independentApiKey,
     independentQuotaLabel: state.independentQuotaLabel,
     speed: state.speed,
+    selectedSkillId: state.selectedSkillId,
   } satisfies AgentEnginePersistedConfig;
 }
 
@@ -159,6 +180,14 @@ function normalizeError(error: unknown) {
     return error;
   }
   return 'Unknown Codex Sidecar error';
+}
+
+function isTransientCodexStreamError(message: string) {
+  return /Reconnecting|willRetry["']?\s*:\s*true|responseStreamDisconnected|stream disconnected|stream closed before response/i.test(message);
+}
+
+function reconnectDelayMs(attempt: number) {
+  return Math.min(15000, 1000 * (2 ** Math.max(0, attempt - 1)));
 }
 
 function updateStreamingAssistantMessage(
@@ -177,7 +206,12 @@ function updateStreamingAssistantMessage(
     const index = messages.length - 1 - lastIndex;
     return messages.map((message, messageIndex) => (
       messageIndex === index
-        ? { ...message, content: `${message.content}${content}`, turnId: turnId ?? message.turnId }
+        ? {
+          ...message,
+          content: `${message.content}${content}`,
+          turnId: turnId ?? message.turnId,
+          source: message.source ?? event.source,
+        }
         : message
     ));
   }
@@ -192,6 +226,7 @@ function updateStreamingAssistantMessage(
       createdAt: event.createdAt ?? new Date().toISOString(),
       turnId,
       status: 'streaming',
+      source: event.source,
     } satisfies CodexPanelMessage,
   ];
 }
@@ -262,6 +297,21 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     ]);
   }
 
+  async function selectedSkillIdForTurn() {
+    const skillId = get().selectedSkillId.trim();
+    if (!skillId || get().codexAuthMode !== 'default') {
+      return undefined;
+    }
+    if (get().codexSkillsStatus !== 'ready') {
+      await get().refreshCodexSkills();
+    }
+    const selectedSkill = get().codexSkills.find((skill) => skill.id === skillId);
+    if (!selectedSkill) {
+      throw new Error('Selected Codex skill is not available locally. Refresh skills or choose Auto.');
+    }
+    return selectedSkill.id;
+  }
+
   function setProjectBusy(projectId: string, busy: boolean) {
     set((state) => ({
       busyProjectIds: {
@@ -275,7 +325,16 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     const eventProjectId = event.projectId || projectId;
     const messages = get().messagesByProject[eventProjectId] ?? [];
 
+    if (event.type === 'transport') {
+      reconnectAttempts.delete(eventProjectId);
+      if (get().engine === 'codex-sidecar' && get().codexStatus === 'reconnecting') {
+        set({ codexStatus: 'ready', codexError: undefined });
+      }
+      return;
+    }
+
     if (event.type === 'session') {
+      reconnectAttempts.delete(eventProjectId);
       set({
         codexStatus: 'ready',
         codexError: undefined,
@@ -291,10 +350,44 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       return;
     }
 
+    if (event.type === 'connectionRetry') {
+      const message = event.message || event.text || 'Codex stream interrupted; retrying.';
+      set({
+        codexStatus: 'reconnecting',
+        codexError: undefined,
+      });
+      const last = messages[messages.length - 1];
+      if (last?.kind !== 'tool' || last.content !== message) {
+        appendProjectMessage(eventProjectId, {
+          role: 'system',
+          kind: 'tool',
+          content: message,
+          turnId: event.turnId,
+          status: 'complete',
+          source: event.source,
+        });
+      }
+      return;
+    }
+
     if (event.type === 'turnStarted') {
+      const requestContextMessage = event.source === 'canvas-node' && event.message?.trim()
+        ? {
+          id: createCodexMessageId('codex-request-context'),
+          role: 'system' as const,
+          kind: 'tool' as const,
+          content: 'Codex request context',
+          rawContent: event.message.trim(),
+          createdAt: event.createdAt ?? new Date().toISOString(),
+          turnId: event.turnId,
+          status: 'complete' as const,
+          source: event.source,
+        } satisfies CodexPanelMessage
+        : undefined;
       setProjectBusy(eventProjectId, true);
       setProjectMessages(eventProjectId, [
         ...completeStreamingMessages(messages),
+        ...(requestContextMessage ? [requestContextMessage] : []),
         {
           id: createCodexMessageId('codex-assistant'),
           role: 'assistant',
@@ -303,12 +396,16 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           createdAt: event.createdAt ?? new Date().toISOString(),
           turnId: event.turnId,
           status: 'streaming',
+          source: event.source,
         } satisfies CodexPanelMessage,
       ]);
       return;
     }
 
     if (event.type === 'textDelta' && (event.delta || event.text)) {
+      if (get().codexStatus === 'reconnecting') {
+        set({ codexStatus: 'ready', codexError: undefined });
+      }
       setProjectMessages(eventProjectId, updateStreamingAssistantMessage(messages, event, event.delta || event.text || ''));
       return;
     }
@@ -319,7 +416,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       if (last?.kind === 'thinking' && last.status === 'streaming' && (!event.turnId || last.turnId === event.turnId)) {
         setProjectMessages(eventProjectId, messages.map((message, index) => (
           index === messages.length - 1
-            ? { ...message, content: `${message.content}${content}` }
+            ? { ...message, content: `${message.content}${content}`, source: message.source ?? event.source }
             : message
         )));
         return;
@@ -334,6 +431,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           createdAt: event.createdAt ?? new Date().toISOString(),
           turnId: event.turnId,
           status: 'streaming',
+          source: event.source,
         } satisfies CodexPanelMessage,
       ]);
       return;
@@ -342,11 +440,14 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     if (event.type === 'imageGenerated') {
       appendProjectMessage(eventProjectId, {
         role: 'system',
-        kind: 'image',
-        content: event.title || 'Codex Image',
-        imagePath: event.path,
+        kind: 'tool',
+        content: [
+          event.title || 'Codex image artifact',
+          event.path ? '图片结果已返回给画布节点，不在聊天区直接展示。' : '图片结果已返回。'
+        ].filter(Boolean).join('\n'),
         turnId: event.turnId,
         status: 'complete',
+        source: event.source,
       });
       return;
     }
@@ -365,18 +466,34 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         content: [title, event.message, event.path].filter(Boolean).join('\n'),
         turnId: event.turnId,
         status: 'complete',
+        source: event.source,
       });
       return;
     }
 
     if (event.type === 'turnComplete') {
       setProjectBusy(eventProjectId, false);
+      if (get().engine === 'codex-sidecar') {
+        set({ codexStatus: 'ready', codexError: undefined });
+      }
       setProjectMessages(eventProjectId, completeStreamingMessages(messages, event.turnId));
       return;
     }
 
     if (event.type === 'error') {
       const error = event.message || event.text || 'Codex Sidecar error';
+      if (isTransientCodexStreamError(error)) {
+        set({ codexStatus: 'reconnecting', codexError: undefined });
+        appendProjectMessage(eventProjectId, {
+          role: 'system',
+          kind: 'tool',
+          content: error,
+          turnId: event.turnId,
+          status: 'complete',
+          source: event.source,
+        });
+        return;
+      }
       set({ codexStatus: 'error', codexError: error });
       setProjectBusy(eventProjectId, false);
       appendProjectMessage(eventProjectId, {
@@ -385,6 +502,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         content: error,
         turnId: event.turnId,
         status: 'error',
+        source: event.source,
       });
     }
   }
@@ -400,7 +518,10 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     independentApiKey: persisted.independentApiKey || '',
     independentQuotaLabel: persisted.independentQuotaLabel || '',
     speed: persisted.speed ?? 'balanced',
+    selectedSkillId: persisted.selectedSkillId || '',
     codexStatus: 'idle',
+    codexSkills: [],
+    codexSkillsStatus: 'idle',
     messagesByProject: {},
     busyProjectIds: {},
     loadedProjectIds: {},
@@ -434,7 +555,12 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     },
 
     setSidecarUrl: (sidecarUrl) => {
-      set({ sidecarUrl: sidecarUrl.trim() || DEFAULT_CODEX_SIDECAR_URL });
+      set({
+        sidecarUrl: sidecarUrl.trim() || DEFAULT_CODEX_SIDECAR_URL,
+        codexSkills: [],
+        codexSkillsStatus: 'idle',
+        codexSkillsError: undefined,
+      });
       persistConfig();
     },
 
@@ -456,6 +582,36 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     setIndependentQuotaLabel: (independentQuotaLabel) => {
       set({ independentQuotaLabel: independentQuotaLabel.trim() });
       persistConfig();
+    },
+
+    setSelectedSkillId: (selectedSkillId) => {
+      set({ selectedSkillId });
+      persistConfig();
+    },
+
+    refreshCodexSkills: async () => {
+      set({ codexSkillsStatus: 'loading', codexSkillsError: undefined });
+      try {
+        const result = await listCodexSkills(get().sidecarUrl);
+        const skills = Array.isArray(result.skills) ? result.skills : [];
+        set((state) => ({
+          codexSkills: skills,
+          codexSkillsStatus: 'ready',
+          codexSkillsError: undefined,
+          selectedSkillId: state.selectedSkillId && !skills.some((skill) => skill.id === state.selectedSkillId)
+            ? ''
+            : state.selectedSkillId,
+        }));
+        persistConfig();
+        return skills;
+      } catch (error) {
+        const message = normalizeError(error);
+        set({
+          codexSkillsStatus: 'error',
+          codexSkillsError: message,
+        });
+        return [];
+      }
     },
 
     configureCodexCommand: async (command) => {
@@ -516,6 +672,14 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     },
 
     connectProjectEvents: (projectId) => {
+      if (typeof window !== 'undefined') {
+        const reconnectTimer = reconnectTimers.get(projectId);
+        if (reconnectTimer) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimers.delete(projectId);
+        }
+      }
+
       if (!get().loadedProjectIds[projectId]) {
         const messages = safeReadStorage<CodexPanelMessage[]>(codexChatStorageKey(projectId), []);
         set((state) => ({
@@ -537,6 +701,17 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       try {
         const source = openCodexProjectEvents(projectId, get().sidecarUrl);
         eventSources.set(projectId, source);
+        source.onopen = () => {
+          reconnectAttempts.delete(projectId);
+          if (get().engine === 'codex-sidecar') {
+            set((state) => ({
+              codexStatus: state.codexStatus === 'detecting' || state.codexStatus === 'starting'
+                ? state.codexStatus
+                : 'ready',
+              codexError: undefined,
+            }));
+          }
+        };
         source.onmessage = (message) => {
           try {
             applyCodexEvent(projectId, JSON.parse(message.data) as CodexSidecarEvent);
@@ -552,12 +727,31 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         source.onerror = () => {
           eventSources.delete(projectId);
           source.close();
-          setProjectBusy(projectId, false);
           if (get().engine === 'codex-sidecar') {
+            const attempt = (reconnectAttempts.get(projectId) ?? 0) + 1;
+            reconnectAttempts.set(projectId, attempt);
+            const delay = reconnectDelayMs(attempt);
             set({
-              codexStatus: 'offline',
-              codexError: `Cannot reach Codex Sidecar at ${get().sidecarUrl}.`,
+              codexStatus: attempt <= 4 ? 'reconnecting' : 'offline',
+              codexError: attempt <= 4
+                ? undefined
+                : `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Retrying in ${Math.round(delay / 1000)}s.`,
             });
+            const timer = window.setTimeout(() => {
+              reconnectTimers.delete(projectId);
+              void checkCodexSidecarHealth(get().sidecarUrl).then((health) => {
+                if (health.ok) {
+                  get().connectProjectEvents(projectId);
+                } else {
+                  throw new Error(health.error || 'Codex Sidecar health check failed.');
+                }
+              }).catch(() => {
+                if (get().engine === 'codex-sidecar') {
+                  get().connectProjectEvents(projectId);
+                }
+              });
+            }, delay);
+            reconnectTimers.set(projectId, timer);
           }
         };
       } catch (error) {
@@ -574,6 +768,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           model: get().model,
           reasoningEffort: get().reasoningEffort,
           authMode: auth.authMode,
+          speed: auth.authMode === 'default' ? get().speed : undefined,
           apiBaseUrl: auth.apiBaseUrl,
           apiKey: auth.apiKey,
           quotaLabel: auth.quotaLabel,
@@ -592,18 +787,62 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       }
     },
 
-    sendCodexMessage: async (projectId, content) => {
+    restartCodex: async (projectId) => {
+      setProjectBusy(projectId, false);
+      set({ codexStatus: 'starting', codexError: undefined });
+      try {
+        const auth = resolveCodexAuthConfig();
+        const session = await postCodexSessionRestart({
+          projectId,
+          model: get().model,
+          reasoningEffort: get().reasoningEffort,
+          authMode: auth.authMode,
+          speed: auth.authMode === 'default' ? get().speed : undefined,
+          apiBaseUrl: auth.apiBaseUrl,
+          apiKey: auth.apiKey,
+          quotaLabel: auth.quotaLabel,
+          baseUrl: get().sidecarUrl,
+        });
+        set({
+          codexStatus: session.status === 'ready' ? 'ready' : 'error',
+          codexSession: session,
+          codexError: session.error,
+        });
+        appendProjectMessage(projectId, {
+          role: 'system',
+          kind: 'note',
+          content: session.status === 'ready' ? 'Codex 会话已重启。' : session.error || 'Codex 会话重启失败。',
+          status: session.status === 'ready' ? 'complete' : 'error',
+        });
+        return session;
+      } catch (error) {
+        const message = normalizeError(error);
+        set({ codexStatus: 'error', codexError: message });
+        appendProjectMessage(projectId, {
+          role: 'system',
+          kind: 'error',
+          content: message,
+          status: 'error',
+        });
+        return undefined;
+      }
+    },
+
+    sendCodexMessage: async (projectId, content, displayContent) => {
       const prompt = content.trim();
       if (!prompt) {
         return;
       }
+      const visiblePrompt = displayContent?.trim() || prompt;
 
       get().connectProjectEvents(projectId);
       appendProjectMessage(projectId, {
         role: 'user',
         kind: 'message',
-        content: prompt,
+        content: visiblePrompt,
+        rawContent: visiblePrompt === prompt ? undefined : prompt,
         status: 'complete',
+        source: 'sidebar',
       });
       setProjectBusy(projectId, true);
 
@@ -612,12 +851,16 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         if (session?.status !== 'ready') {
           throw new Error(session?.error || 'Codex session failed to start.');
         }
+        const auth = resolveCodexAuthConfig();
+        const selectedSkillId = await selectedSkillIdForTurn();
         const result = await postCodexMessage({
           projectId,
           prompt,
           model: get().model,
           reasoningEffort: get().reasoningEffort,
-          ...resolveCodexAuthConfig(),
+          ...auth,
+          speed: auth.authMode === 'default' ? get().speed : undefined,
+          selectedSkillId,
           baseUrl: get().sidecarUrl,
         });
         if (!result.ok) {

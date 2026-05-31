@@ -2,6 +2,7 @@ import { sendCodexTurnAndWait } from '../../services/codexSidecar';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../store/agentEngineStore';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
 import { normalizeCodexModel } from '../../codex/codexModels';
+import { codexCanvasAgentProjectId } from './codexAgentScope';
 
 const CODEX_CANVAS_AGENT_TIMEOUT_MS = 240000;
 const CODEX_TEXT_OUT_PORT = 'generatedText';
@@ -84,6 +85,8 @@ export async function runCodexCanvasAgent(
   const startedAt = new Date().toISOString();
   const model = normalizeCodexModel(node.agentConfig?.model || settings.model);
   const reasoningEffort = node.agentConfig?.reasoningEffort || settings.reasoningEffort;
+  const speed = auth.authMode === 'default' ? node.agentConfig?.speed || settings.speed : undefined;
+  const sidecarProjectId = codexCanvasAgentProjectId(context.projectId, node.id);
   const providerName = auth.authMode === 'independent'
     ? `Codex Independent${auth.quotaLabel ? ` (${auth.quotaLabel})` : ''}`
     : 'Codex Sidecar';
@@ -134,11 +137,13 @@ export async function runCodexCanvasAgent(
   });
 
   try {
+    settings.connectProjectEvents(sidecarProjectId);
     const result = await sendCodexTurnAndWait({
-      projectId: context.projectId || 'default',
+      projectId: sidecarProjectId,
       prompt,
       model,
       reasoningEffort,
+      speed,
       authMode: auth.authMode,
       apiBaseUrl: auth.apiBaseUrl,
       apiKey: auth.apiKey,

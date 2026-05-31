@@ -1,11 +1,9 @@
 import {
-  BookOpen,
   Bot,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clipboard,
   Download,
   Eye,
@@ -17,7 +15,6 @@ import {
   Grid3X3,
   Image as ImageIcon,
   Images,
-  Gauge,
   KeyRound,
   Link2,
   Loader2,
@@ -37,12 +34,12 @@ import {
   Type,
   Wifi,
   WandSparkles,
-  TerminalSquare,
   X,
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
+import type { CodexImageWorkflowResult } from '../../canvas/codexImageWorkflow';
 import {
   ECOMMERCE_POSTER_NODE_TYPE,
   ECOMMERCE_POSTER_PROMPT,
@@ -77,7 +74,7 @@ import {
   textProviderSupportsModel,
   type TextModelOption,
 } from '../../services/llm/textModels';
-import { codexModelLabel } from '../../codex/codexModels';
+import { codexModelLabel, codexModelSupportsFastMode } from '../../codex/codexModels';
 import {
   TEXT_CHAT_TEST_TIMEOUT_MS,
   TEXT_CONNECTION_TEST_TIMEOUT_MS,
@@ -118,10 +115,13 @@ import {
   type GeneratorTextInputSource,
 } from '../../canvas/generatorInputSources';
 import { selectCanvasIsPanning, useCanvasInteractionModeStore } from '../../stores/canvasInteractionModeStore';
+import { AgentNodePanel } from './agent/AgentNodePanel';
 
 const MAX_WHEEL_DELTA = 120;
 const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
 const IMAGE_PREVIEW_MAX_ZOOM = 8;
+const AGENT_COMPACT_NODE_WIDTH = 240;
+const AGENT_COMPACT_NODE_HEIGHT = 44;
 type ResizeHandle = 'right' | 'bottom' | 'corner';
 
 
@@ -1736,139 +1736,6 @@ function MetaInstructionOutputStage({ node }: { node: CanvasNodeData }) {
   );
 }
 
-function MetaInstructionBranchTile({
-  branch,
-  index,
-  onOpenImagePreview,
-  previewAspectRatio,
-}: {
-  branch?: CanvasMetaInstructionBranch;
-  index: number;
-  onOpenImagePreview: (assetId: string, title: string) => void;
-  previewAspectRatio?: string;
-}) {
-  const status = branch?.status ?? 'queued';
-  const title = branch?.title || `结果 ${index + 1}`;
-  const assetId = branch?.assetIds[0];
-  const tileStyle = previewAspectRatio
-    ? ({ '--meta-branch-preview-ratio': previewAspectRatio } as CSSProperties)
-    : undefined;
-  return (
-    <article
-      className={`meta-branch-tile is-${status}`}
-      title={branch ? `${branch.title}\n${branch.prompt}` : title}
-      onDoubleClick={stopNodeDoubleClick}
-      style={tileStyle}
-    >
-      <div className="meta-branch-tile__media">
-        {assetId ? (
-          <CanvasAssetPreview assetId={assetId} alt={title} onOpen={onOpenImagePreview} />
-        ) : status === 'running' ? (
-          <Loader2 className="is-spinning" size={22} />
-        ) : (
-          <span className="meta-branch-tile__placeholder" />
-        )}
-      </div>
-      <div className="meta-branch-tile__footer">
-        <span className={`meta-branch-tile__index is-${status}`}>
-          {status === 'success' && assetId ? <CheckCircle2 size={13} /> : index + 1}
-        </span>
-        <small title={branch?.error || metaBranchStatusLabel(status)}>{metaBranchStatusLabel(status)}</small>
-      </div>
-    </article>
-  );
-}
-
-function MetaInstructionPreviewStage({
-  node,
-  onOpenImagePreview,
-}: {
-  node: CanvasNodeData;
-  onOpenImagePreview: (assetId: string, title: string) => void;
-}) {
-  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
-  const state = node.metaInstructionState;
-  const branches = state?.branches ?? [];
-  const doneCount = branches.filter((branch) => branch.status === 'success').length;
-  const runningCount = branches.filter((branch) => branch.status === 'running').length;
-  const previewAspectRatio = aspectRatioCssValue(state?.settings?.aspectRatio ?? node.generationConfig?.aspectRatio);
-  const expectedCount = Math.max(
-    branches.length,
-    state?.branchCount ?? node.generationConfig?.count ?? 5,
-  );
-  const previewBranches = Array.from({ length: Math.min(12, Math.max(1, expectedCount)) }, (_, index) => branches[index]);
-  const successfulPreviewIndex = previewBranches.findIndex((branch) => branch?.assetIds[0]);
-  const runningPreviewIndex = previewBranches.findIndex((branch) => branch?.status === 'running');
-  const focusedPreviewIndex = successfulPreviewIndex >= 0
-    ? successfulPreviewIndex
-    : runningPreviewIndex >= 0
-      ? runningPreviewIndex
-      : 0;
-  const focusedBranch = previewBranches[focusedPreviewIndex];
-  const focusedStatus = focusedBranch?.status ?? 'queued';
-  const focusedTitle = focusedBranch?.title || `结果 ${focusedPreviewIndex + 1}`;
-  const focusedAssetId = focusedBranch?.assetIds[0];
-  const heroStyle = previewAspectRatio
-    ? ({ '--meta-branch-preview-ratio': previewAspectRatio } as CSSProperties)
-    : undefined;
-
-  if (lightweight) {
-    return (
-      <div className="node-preview-stage meta-instruction-preview-stage meta-instruction-preview-stage--lightweight" onDoubleClick={stopNodeDoubleClick}>
-        <div className="meta-instruction-preview-header">
-          <span>{state?.status === 'generating' ? '生成中' : '内部结果'}</span>
-          <strong>{doneCount}/{expectedCount}</strong>
-          {runningCount ? <Loader2 className="is-spinning" size={14} /> : null}
-        </div>
-        <div className="meta-branch-progress-strip" aria-hidden="true">
-          {previewBranches.map((branch, index) => (
-            <span className={`meta-branch-progress-dot is-${branch?.status ?? 'queued'}`} key={branch?.id ?? `placeholder-${index}`} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="node-preview-stage meta-instruction-preview-stage" onDoubleClick={stopNodeDoubleClick}>
-      <div className="meta-instruction-preview-header">
-        <span>{state?.status === 'generating' ? '生成中' : '内部结果'}</span>
-        <strong>{doneCount}/{expectedCount}</strong>
-        {runningCount ? <Loader2 className="is-spinning" size={14} /> : null}
-      </div>
-      <div className="meta-instruction-preview-layout">
-        <section className={`meta-preview-hero is-${focusedStatus}`} style={heroStyle}>
-          <div className="meta-preview-hero__media">
-            {focusedAssetId ? (
-              <CanvasAssetPreview assetId={focusedAssetId} alt={focusedTitle} onOpen={onOpenImagePreview} />
-            ) : focusedStatus === 'running' ? (
-              <Loader2 className="is-spinning" size={28} />
-            ) : (
-              <span className={`meta-preview-hero__placeholder is-${focusedStatus}`} />
-            )}
-          </div>
-          <div className="meta-preview-hero__caption">
-            <span>{focusedPreviewIndex + 1}</span>
-            <strong title={focusedTitle}>{focusedTitle}</strong>
-            <small>{metaBranchStatusLabel(focusedStatus)}</small>
-          </div>
-        </section>
-        <div className="meta-branch-gallery meta-branch-gallery--rail">
-          {previewBranches.map((branch, index) => (
-            <MetaInstructionBranchTile
-              key={branch?.id ?? `placeholder-${index}`}
-              branch={branch}
-              index={index}
-              onOpenImagePreview={onOpenImagePreview}
-              previewAspectRatio={previewAspectRatio}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function MetaInstructionBranchList({
   branches,
   onOpenImagePreview,
@@ -1963,110 +1830,6 @@ function MetaInstructionBranchList({
               </button>
             ) : null}
           </article>
-        );
-      })}
-    </div>
-  );
-}
-
-function ReferenceInputRail({
-  node,
-  slots,
-  onConnectStart,
-  onMoveSlot,
-}: {
-  node: CanvasNodeData;
-  slots?: ReferenceInputSlot[];
-  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
-  onMoveSlot?: (nodeId: string, edgeId: string, direction: 'up' | 'down') => void;
-}) {
-  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
-  if (!slots?.length) {
-    return null;
-  }
-
-  const occupiedSlots = slots.filter((slot) => slot.edgeId);
-  const slotDataAttributes = (slot: ReferenceInputSlot) => ({
-    'data-reference-slot': 'true',
-    'data-reference-slot-node-id': node.id,
-    'data-reference-slot-handle': slot.handle,
-  });
-
-  return (
-    <div className="reference-input-rail" aria-label="参考图输入槽">
-      {slots.map((slot) => {
-        const occupied = Boolean(slot.edgeId);
-        const occupiedIndex = occupiedSlots.findIndex((item) => item.edgeId === slot.edgeId);
-        const canMoveUp = occupied && occupiedIndex > 0;
-        const canMoveDown = occupied && occupiedIndex >= 0 && occupiedIndex < occupiedSlots.length - 1;
-        const title = occupied
-          ? `${slot.label}：已连接 ${Math.max(1, slot.assetIds.length)} 张参考图`
-          : `${slot.label}：拖入图片连接，或从这里拖出下一步`;
-        return (
-          <div
-            className="reference-input-slot-wrap"
-            key={slot.handle}
-            {...slotDataAttributes(slot)}
-          >
-            <button
-              className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'} ${lightweight ? 'is-lightweight' : ''}`}
-              type="button"
-              title={title}
-              data-reference-slot="true"
-              data-reference-slot-node-id={node.id}
-              data-reference-slot-handle={slot.handle}
-              onPointerDown={(event) => {
-                if (occupied) {
-                  stopNodeInput(event);
-                  return;
-                }
-                onConnectStart(event, node, slot.handle);
-              }}
-            >
-              <span className="reference-input-slot__dot" aria-hidden="true">
-                {slot.assetIds[0] ? (
-                  lightweight ? <ImageIcon size={14} /> : <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
-                ) : (
-                  <Plus size={18} />
-                )}
-              </span>
-              <span className="reference-input-slot__label">{slot.label}</span>
-            </button>
-            {occupied && onMoveSlot && (canMoveUp || canMoveDown) ? (
-              <span className="reference-input-slot__order" onPointerDown={stopNodeInput}>
-                <button
-                  type="button"
-                  title="上移参考图"
-                  disabled={!canMoveUp}
-                  onPointerDown={stopNodeInput}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (slot.edgeId) {
-                      onMoveSlot(node.id, slot.edgeId, 'up');
-                    }
-                  }}
-                >
-                  <ChevronUp size={12} />
-                </button>
-                <button
-                  type="button"
-                  title="下移参考图"
-                  disabled={!canMoveDown}
-                  onPointerDown={stopNodeInput}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (slot.edgeId) {
-                      onMoveSlot(node.id, slot.edgeId, 'down');
-                    }
-                  }}
-                >
-                  <ChevronDown size={12} />
-                </button>
-              </span>
-            ) : null}
-          </div>
         );
       })}
     </div>
@@ -4164,6 +3927,7 @@ interface CanvasNodeProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
@@ -4184,16 +3948,6 @@ interface AgentReadinessItem {
   label: string;
   detail: string;
   status: 'ready' | 'warning' | 'blocked';
-}
-
-function statusLabel(status: AgentReadinessItem['status']) {
-  if (status === 'ready') {
-    return '可用';
-  }
-  if (status === 'warning') {
-    return '提示';
-  }
-  return '需处理';
 }
 
 function sameKnowledgeVectorStatus(left?: KnowledgeVectorIndexStatus, right?: KnowledgeVectorIndexStatus) {
@@ -4218,6 +3972,7 @@ function CanvasNodeCard({
   onDelete,
   onPatch,
   onGenerate,
+  onCreateCodexImageWorkflow,
   onRerunMetaInstructionBranches,
   onOpenImagePreview,
   onDownloadImage,
@@ -4243,9 +3998,11 @@ function CanvasNodeCard({
   });
   usePointerGlow(nodeGlowRef);
   const pushToast = useToastStore((state) => state.pushToast);
+  const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
   const globalAgentEngine = useAgentEngineStore((state) => state.engine);
   const globalCodexAuthMode = useAgentEngineStore((state) => state.codexAuthMode);
   const globalAgentReasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
+  const globalCodexSpeed = useAgentEngineStore((state) => state.speed);
   const globalCodexModel = useAgentEngineStore((state) => state.model);
   const globalCodexBaseUrl = useAgentEngineStore((state) => state.independentBaseUrl);
   const globalCodexApiKey = useAgentEngineStore((state) => state.independentApiKey);
@@ -4281,6 +4038,7 @@ function CanvasNodeCard({
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const agentEngine = node.agentConfig?.engine ?? globalAgentEngine;
   const agentReasoningEffort = node.agentConfig?.reasoningEffort ?? globalAgentReasoningEffort;
+  const agentSpeed = node.agentConfig?.speed ?? globalCodexSpeed;
   const isCodexAgent = isAgent && agentEngine === 'codex-sidecar';
   const agentCodexAuthMode = node.agentConfig?.codexAuthMode ?? globalCodexAuthMode;
   const agentCodexBaseUrl = (node.agentConfig?.codexBaseUrl || globalCodexBaseUrl || DEFAULT_CODEX_API_BASE_URL).trim();
@@ -4291,6 +4049,7 @@ function CanvasNodeCard({
   const showReferenceInputRail = isGenerator && config?.mode === 'image';
   const textConfig = config?.mode === 'text' || config?.mode === 'agent' ? config : createTextGenerationConfig();
   const agentModel = node.agentConfig?.model || (agentEngine === 'codex-sidecar' ? globalCodexModel : textConfig.model);
+  const agentFastModeSupported = codexModelSupportsFastMode(agentModel);
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId);
   const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
   const modelMatchedImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, config?.model));
@@ -4343,8 +4102,17 @@ function CanvasNodeCard({
     ? Math.max(0, imageGeneratorFrame.x - node.position.x)
     : 0;
   const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
+  const compactAgentFrame = isAgent && !selected;
   const nodeStyle = isImagePreview
     ? ({ width: node.size.width, height: node.size.height } as CSSProperties)
+    : compactAgentFrame
+      ? ({
+          width: AGENT_COMPACT_NODE_WIDTH,
+          minHeight: AGENT_COMPACT_NODE_HEIGHT,
+          height: AGENT_COMPACT_NODE_HEIGHT,
+          '--node-title-left': '0px',
+          '--node-title-max-width': `${AGENT_COMPACT_NODE_WIDTH}px`,
+        } as CSSProperties)
     : compactImageGeneratorFrame
       ? ({
           width: compactImageGeneratorFrame.width,
@@ -4353,6 +4121,7 @@ function CanvasNodeCard({
           marginLeft: Math.max(0, compactImageGeneratorFrame.x - node.position.x),
           '--node-title-left': '0px',
           '--node-title-max-width': `${compactImageGeneratorFrame.width}px`,
+          '--node-delete-left': `${Math.max(8, compactImageGeneratorFrame.width - 36)}px`,
         } as CSSProperties)
       : ({
           width: node.size.width,
@@ -4361,6 +4130,7 @@ function CanvasNodeCard({
             ? {
                 '--node-title-left': `${imageGeneratorFrameOffset}px`,
                 '--node-title-max-width': `${imageGeneratorFrame.width}px`,
+                '--node-delete-left': `${Math.max(8, imageGeneratorFrameOffset + imageGeneratorFrame.width - 36)}px`,
               }
             : {}),
         } as CSSProperties);
@@ -4469,7 +4239,7 @@ function CanvasNodeCard({
           ? 'ready'
           : 'blocked',
       detail: isCodexAgent
-        ? `${codexModelLabel(agentModel)} / ${agentReasoningEffort} / ${agentCodexAuthMode === 'independent' ? agentCodexQuotaLabel || '独立 API' : '本机 Codex'}`
+        ? `${codexModelLabel(agentModel)} / ${agentReasoningEffort} / ${agentCodexAuthMode === 'independent' ? agentCodexQuotaLabel || '独立 API' : `本机 Codex / ${agentSpeed === 'fast' && agentFastModeSupported ? '快速' : '标准'}速度`}`
         : selectedTextProviderReady
           ? `${selectedTextProvider?.profileName ?? selectedTextOption?.label ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'}`
           : selectedTextProviderIssue,
@@ -4993,6 +4763,7 @@ function CanvasNodeCard({
         className={[
           'node-media-shell',
           isMetaInstruction ? 'ecommerce-poster-media' : '',
+          isAgent ? 'agent-node-media' : '',
         ].filter(Boolean).join(' ')}
         style={mediaShellStyle}
       >
@@ -5217,14 +4988,14 @@ function CanvasNodeCard({
 
             {!isResult && !isGenerator ? (
               <>
-                {isInlineTextNode || isMetaInstruction ? null : (
+                {isInlineTextNode || isMetaInstruction || isAgent ? null : (
                   <NodeModeChips
                     mode={node.type === 'agent' ? 'agent' : undefined}
                     nodeType={node.type}
                     onNextPhase={pushNextPhaseToast}
                   />
                 )}
-                {isMetaInstruction ? null : (
+                {isMetaInstruction || isAgent ? null : (
                   <textarea
                     ref={textAreaRef}
                     className="node-prompt-field"
@@ -5428,161 +5199,51 @@ function CanvasNodeCard({
                   </>
                 ) : null}
                 {isAgent ? (
-                  <>
-                    <div className="node-next-phase-banner">
-                      <span>
-                        {isCodexAgent ? <TerminalSquare size={14} /> : <Bot size={14} />}
-                        {isCodexAgent ? 'Codex Agent' : 'Agent 编排'}
-                      </span>
-                      <strong>{isCodexAgent ? '连接本机 Codex CLI，读取画布上下文并执行任务。' : '可读取画布上下文并创建提示词分支。'}</strong>
-                    </div>
-                    <div className="codex-agent-config-panel">
-                      <div className="codex-agent-engine-toggle">
-                        <button
-                          type="button"
-                          className={agentEngine === 'native' ? 'is-selected' : ''}
-                          onPointerDown={stopNodeInput}
-                          onClick={() => patchAgentConfig({ engine: 'native' })}
-                        >
-                          <Bot size={13} /> Native
-                        </button>
-                        <button
-                          type="button"
-                          className={agentEngine === 'codex-sidecar' ? 'is-selected' : ''}
-                          onPointerDown={stopNodeInput}
-                          onClick={() => patchAgentConfig({ engine: 'codex-sidecar' })}
-                        >
-                          <TerminalSquare size={13} /> Codex
-                        </button>
-                      </div>
-                      {isCodexAgent ? (
-                        <>
-                          <div className="codex-agent-meta-row">
-                            <span><TerminalSquare size={13} /> 模型</span>
-                            <strong>{codexModelLabel(agentModel)}</strong>
-                            <span><Gauge size={13} /> 推理</span>
-                            <select
-                              value={agentReasoningEffort}
-                              aria-label="Codex 推理"
-                              onPointerDown={stopNodeInput}
-                              onChange={(event) => patchAgentConfig({ reasoningEffort: event.target.value as NonNullable<CanvasNodeData['agentConfig']>['reasoningEffort'] })}
-                            >
-                              <option value="low">低</option>
-                              <option value="medium">中</option>
-                              <option value="high">高</option>
-                              <option value="xhigh">超高</option>
-                            </select>
-                          </div>
-                          <div className="codex-agent-auth-toggle" aria-label="Codex 额度模式">
-                            <button
-                              type="button"
-                              className={!node.agentConfig?.codexAuthMode ? 'is-selected' : ''}
-                              onPointerDown={stopNodeInput}
-                              onClick={() => patchAgentCodexAuthMode(undefined)}
-                            >
-                              跟随全局
-                            </button>
-                            <button
-                              type="button"
-                              className={node.agentConfig?.codexAuthMode === 'default' ? 'is-selected' : ''}
-                              onPointerDown={stopNodeInput}
-                              onClick={() => patchAgentCodexAuthMode('default')}
-                            >
-                              默认 CLI
-                            </button>
-                            <button
-                              type="button"
-                              className={node.agentConfig?.codexAuthMode === 'independent' ? 'is-selected' : ''}
-                              onPointerDown={stopNodeInput}
-                              onClick={() => patchAgentCodexAuthMode('independent')}
-                            >
-                              独立 API
-                            </button>
-                          </div>
-                          <div className={`codex-agent-auth-summary ${codexAuthReady ? 'is-ready' : 'is-blocked'}`}>
-                            <KeyRound size={13} />
-                            <span>
-                              {agentCodexAuthMode === 'independent'
-                                ? codexAuthReady
-                                  ? `${agentCodexQuotaLabel || '独立 API'} / ${agentCodexBaseUrl}`
-                                  : '独立 API 缺少 Base URL 或 Key'
-                                : '默认走本机 Codex CLI 登录态和额度'}
-                            </span>
-                          </div>
-                        </>
-                      ) : null}
-                    </div>
-                    <div className="agent-template-bar">
-                      <select
-                        value={selectedAgentTemplateId}
-                        aria-label="Agent 工作流模板"
-                        onPointerDown={stopNodeInput}
-                        onChange={(event) => applyAgentTemplate(event.target.value)}
-                      >
-                        {DEFAULT_WORKFLOW_TEMPLATES.map((template) => (
-                          <option key={template.id} value={template.id}>{template.title}</option>
-                        ))}
-                      </select>
-                      <span>{DEFAULT_WORKFLOW_TEMPLATES.find((template) => template.id === selectedAgentTemplateId)?.description}</span>
-                    </div>
-                    <div className="agent-readiness-panel">
-                      <div className="agent-readiness-header">
-                        <span>
-                          <Bot size={13} />
-                          Agent 运行检查
-                        </span>
-                        <button
-                          type="button"
-                          onPointerDown={stopNodeInput}
-                          onClick={applyAgentKnowledgeTestPrompt}
-                        >
-                          <BookOpen size={13} /> 填入知识库测试任务
-                        </button>
-                      </div>
-                      <div className="agent-readiness-list">
-                        {agentReadinessItems.map((item) => (
-                          <div className={`agent-readiness-item is-${item.status}`} key={item.label}>
-                            <CheckCircle2 size={13} />
-                            <strong>{item.label}</strong>
-                            <span>{statusLabel(item.status)}</span>
-                            <small>{item.detail}</small>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="inline-text-toolbar">
-                      <span className="inline-text-mode">
-                        {isCodexAgent ? <TerminalSquare size={13} /> : <Bot size={13} />}
-                        {isCodexAgent ? 'Codex' : 'Agent'}
-                      </span>
-                      {isCodexAgent ? (
-                        <span className="codex-agent-runtime-chip">
-                          {codexModelLabel(agentModel)} / {agentReasoningEffort} / {agentCodexAuthMode === 'independent' ? '独立' : '默认'}
-                        </span>
-                      ) : (
-                        <TextModelPicker
-                          selectedModel={selectedTextModel}
-                          selectedProviderType={selectedTextProvider?.providerType}
-                          providers={textProviders}
-                          open={textModelMenuOpen}
-                          onOpenChange={setTextModelMenuOpen}
-                          onSelect={selectTextModel}
-                          className="inline-text-model-picker"
-                        />
-                      )}
-                      <button
-                        className={`inline-text-submit ${!canRunAgent ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
-                        type="button"
-                        disabled={isNodeRunning(node.status)}
-                        aria-disabled={!canRunAgent}
-                        title={agentRunTitle}
-                        onPointerDown={stopNodeInput}
-                        onClick={handleAgentRunClick}
-                      >
-                        {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
-                      </button>
-                    </div>
-                  </>
+                  <AgentNodePanel
+                    projectId={currentProjectId ?? 'default'}
+                    node={node}
+                    engine={agentEngine}
+                    isCodexAgent={isCodexAgent}
+                    modelLabel={isCodexAgent
+                      ? codexModelLabel(agentModel)
+                      : textModelLabel(selectedTextModel || selectedTextProvider?.model || textConfig.model)}
+                    reasoningEffort={agentReasoningEffort}
+                    speed={agentSpeed}
+                    codexAuthMode={agentCodexAuthMode}
+                    nodeCodexAuthMode={node.agentConfig?.codexAuthMode}
+                    fastModeSupported={agentFastModeSupported}
+                    codexAuthReady={codexAuthReady}
+                    codexAuthDetail={agentCodexAuthMode === 'independent'
+                      ? codexAuthReady
+                        ? `${agentCodexQuotaLabel || '独立 API'} / ${agentCodexBaseUrl}`
+                        : '独立 API 缺少 Base URL 或 Key'
+                      : '默认走本机 Codex CLI 登录态和额度'}
+                    canRunAgent={canRunAgent}
+                    agentRunTitle={agentRunTitle}
+                    readinessItems={agentReadinessItems}
+                    knowledgeRecordCount={knowledgeRecordCount}
+                    inputSummary={inputSummary}
+                    selectedTemplateId={selectedAgentTemplateId}
+                    templates={DEFAULT_WORKFLOW_TEMPLATES}
+                    nativeModelPicker={(
+                      <TextModelPicker
+                        selectedModel={selectedTextModel}
+                        selectedProviderType={selectedTextProvider?.providerType}
+                        providers={textProviders}
+                        open={textModelMenuOpen}
+                        onOpenChange={setTextModelMenuOpen}
+                        onSelect={selectTextModel}
+                        className="inline-text-model-picker"
+                      />
+                    )}
+                    onRunAgent={handleAgentRunClick}
+                    onPatchNode={onPatch}
+                    onPatchAgentConfig={patchAgentConfig}
+                    onPatchAgentCodexAuthMode={patchAgentCodexAuthMode}
+                    onApplyAgentTemplate={applyAgentTemplate}
+                    onApplyKnowledgeTestPrompt={applyAgentKnowledgeTestPrompt}
+                    onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
+                  />
                 ) : null}
                 {isInlineTextNode ? (
                   <div className="inline-text-toolbar">
@@ -5643,6 +5304,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onDelete === next.onDelete &&
     previous.onPatch === next.onPatch &&
     previous.onGenerate === next.onGenerate &&
+    previous.onCreateCodexImageWorkflow === next.onCreateCodexImageWorkflow &&
     previous.onRerunMetaInstructionBranches === next.onRerunMetaInstructionBranches &&
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&

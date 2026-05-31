@@ -60,13 +60,13 @@ export function appendPromptToNodes({
     if (!selectedIdSet.has(node.id)) {
       return;
     }
-    const currentPrompt = node.prompt?.trim() ?? '';
-    if (currentPrompt.includes(cleanInstruction)) {
+    const targetField = node.type === 'text' ? 'textOutput' : 'prompt';
+    const currentContent = (targetField === 'textOutput' ? node.textOutput : node.prompt)?.trim() ?? '';
+    if (currentContent.includes(cleanInstruction)) {
       return;
     }
-    updateNode(node.id, {
-      prompt: currentPrompt ? `${currentPrompt}\n\n${cleanInstruction}` : cleanInstruction,
-    });
+    const nextContent = currentContent ? `${currentContent}\n\n${cleanInstruction}` : cleanInstruction;
+    updateNode(node.id, targetField === 'textOutput' ? { textOutput: nextContent } : { prompt: nextContent });
     updated += 1;
   });
   return updated;

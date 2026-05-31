@@ -24,6 +24,12 @@ import {
 } from '../canvas/metaInstructionKinds';
 import { appendPromptToNodes, createImageNodeFromAsset } from '../canvas/canvasCommands';
 import { cleanupCanvasStorage } from '../canvas/canvasCleanup';
+import {
+  extractCodexImagePrompts,
+  stitchImageAssetsVertically,
+  type CodexImageStitchResult,
+  type CodexImageWorkflowResult,
+} from '../canvas/codexImageWorkflow';
 import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import {
   GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS,
@@ -44,6 +50,8 @@ import {
   previewAssetIdsForGeneratorSource,
   type GeneratorTextInputSource,
 } from '../canvas/generatorInputSources';
+import { fetchCodexAssetBlob, generateCodexImageAndWait, type CodexImageReferenceInput } from '../services/codexSidecar';
+import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import type { ImageGenerationSize, ProviderConfig } from '../services/llm';
 import { OPENAI_IMAGE_DEFAULT_MODEL, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import {
@@ -64,6 +72,7 @@ import { useCanvasCommands } from '../canvas/hooks/useCanvasCommands';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 import { useNodeDragController, type NodeDragSession, type NodeDragSnapInput } from '../canvas/hooks/useNodeDragController';
 import { useApiStore } from '../store/apiStore';
+import { resolveCodexAuthConfig, useAgentEngineStore } from '../store/agentEngineStore';
 import { useGeneratedHistoryStore } from '../store/generatedHistoryStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import { selectCanvasEdges as selectCanvasDataEdges, selectCanvasNodes as selectCanvasDataNodes, useCanvasDataStore } from '../stores/canvasDataStore';
@@ -160,6 +169,7 @@ const NODE_DRAG_EDGE_SYNC_INTERVAL = 1;
 const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
 const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
 const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
+const CODEX_IMAGE_GENERATION_TIMEOUT_MS = 600000;
 const IMAGE_PREVIEW_COLLAPSED_SIZE: CanvasSize = { width: 360, height: 96 };
 const ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG = false;
 const DROPPED_IMAGE_NODE_GAP = 32;
@@ -175,6 +185,19 @@ const GENERATOR_INPUT_PORTS = {
   generatorReferencesIn: PORTS.generatorReferencesIn,
   imageIn: PORTS.imageIn,
 } as const;
+const CODEX_ASPECT_RATIO_OPTIONS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const satisfies readonly CanvasGenerationConfig['aspectRatio'][];
+const CODEX_ASPECT_RATIO_LABELS: Record<CanvasGenerationConfig['aspectRatio'], string> = {
+  '1:1': '方图',
+  '2:3': '竖图',
+  '3:2': '横图',
+  '3:4': '竖图',
+  '4:3': '横图',
+  '4:5': '竖图',
+  '5:4': '横图',
+  '9:16': '手机竖屏',
+  '16:9': '横屏',
+  '21:9': '超宽屏',
+};
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
@@ -430,6 +453,10 @@ function isModelCallNode(node: CanvasNodeData) {
 
 function isImageGeneratorNode(node: CanvasNodeData) {
   return isModelCallNode(node) && node.generationConfig?.mode === 'image';
+}
+
+function isCodexImageGeneratorNode(node: CanvasNodeData) {
+  return isImageGeneratorNode(node) && node.generationConfig?.providerId === 'codex-sidecar';
 }
 
 function canvasStatusClass(status: CanvasNodeData['status']) {
@@ -888,21 +915,13 @@ function uniqueAssetIds(assetIds: Array<string | undefined>) {
   return Array.from(new Set(assetIds.filter(Boolean) as string[]));
 }
 
-function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: CanvasImagePreviewSourceState) {
-  return a === b || Boolean(a && b &&
-    a.sourceNodeId === b.sourceNodeId &&
-    a.sourceTitle === b.sourceTitle &&
-    a.status === b.status &&
-    a.expectedCount === b.expectedCount &&
-    a.completedCount === b.completedCount &&
-    a.failedCount === b.failedCount &&
-    a.runningCount === b.runningCount &&
-    a.queuedCount === b.queuedCount &&
-    a.isRunning === b.isRunning &&
-    a.hasError === b.hasError &&
-    a.aspectRatio === b.aspectRatio &&
-    a.error === b.error &&
-    sameStringList(a.failedMessages, b.failedMessages));
+function blobToDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('无法读取 Codex 图片。'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 function useCanvasKeyboardShortcuts({
@@ -1465,41 +1484,6 @@ function nodeRect(node: Pick<CanvasNodeData, 'position' | 'size'>): CanvasRect {
   };
 }
 
-function canvasRectsOverlap(a: CanvasRect, b: CanvasRect, padding = 0) {
-  return a.left < b.right + padding &&
-    a.right > b.left - padding &&
-    a.top < b.bottom + padding &&
-    a.bottom > b.top - padding;
-}
-
-function autoImagePreviewPosition(sourceNode: CanvasNodeData, nodes: CanvasNodeData[]): CanvasPoint {
-  const baseX = sourceNode.position.x + sourceNode.size.width + AUTO_IMAGE_PREVIEW_OFFSET_X;
-  const baseY = sourceNode.position.y;
-  const columnStep = AUTO_IMAGE_PREVIEW_NODE_SIZE.width + AUTO_IMAGE_PREVIEW_OFFSET_X;
-  const rowStep = AUTO_IMAGE_PREVIEW_NODE_SIZE.height + AUTO_IMAGE_PREVIEW_OFFSET_Y;
-  const occupiedRects = nodes
-    .filter((node) => node.id !== sourceNode.id)
-    .map(nodeRect);
-
-  for (let column = 0; column < 4; column += 1) {
-    for (let row = 0; row < 18; row += 1) {
-      const position = {
-        x: baseX + column * columnStep,
-        y: baseY + row * rowStep,
-      };
-      const candidate = nodeRect({ position, size: AUTO_IMAGE_PREVIEW_NODE_SIZE });
-      if (!occupiedRects.some((rect) => canvasRectsOverlap(candidate, rect, 28))) {
-        return position;
-      }
-    }
-  }
-
-  return {
-    x: baseX,
-    y: baseY + occupiedRects.length * AUTO_IMAGE_PREVIEW_OFFSET_Y,
-  };
-}
-
 function boundsForRects(rects: CanvasRect[]): CanvasRect | undefined {
   if (!rects.length) {
     return undefined;
@@ -1966,6 +1950,83 @@ function CanvasCleanupDialog({ running, onCancel, onConfirm }: CanvasCleanupDial
   );
 }
 
+interface CodexAspectRatioDialogState {
+  promptCount: number;
+  missingCount: number;
+  defaultRatio: CanvasGenerationConfig['aspectRatio'];
+  imageSize: ImageGenerationSize;
+}
+
+interface CodexAspectRatioDialogProps {
+  state: CodexAspectRatioDialogState;
+  onCancel: () => void;
+  onSelect: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
+}
+
+function CodexAspectRatioDialog({ state, onCancel, onSelect }: CodexAspectRatioDialogProps) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onCancel();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onCancel]);
+
+  return (
+    <div
+      className="canvas-cleanup-dialog-backdrop codex-aspect-dialog-backdrop"
+      role="presentation"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) {
+          onCancel();
+        }
+      }}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <section
+        className="canvas-cleanup-dialog codex-aspect-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="codex-aspect-dialog-title"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <h2 id="codex-aspect-dialog-title">选择图片比例</h2>
+        <p>
+          Codex 内容里有 {state.missingCount}/{state.promptCount} 条图片提示词没有明确比例。请选择这些图片生成节点要使用的比例。
+        </p>
+        <div className="codex-aspect-grid">
+          {CODEX_ASPECT_RATIO_OPTIONS.map((ratio) => {
+            const dimensions = resolveImageGenerationDimensions(ratio, state.imageSize);
+            return (
+              <button
+                key={ratio}
+                className={ratio === state.defaultRatio ? 'is-default' : ''}
+                type="button"
+                onClick={() => onSelect(ratio)}
+              >
+                <strong>{ratio}</strong>
+                <span>{CODEX_ASPECT_RATIO_LABELS[ratio]}</span>
+                <small>{dimensions ? `${dimensions.width} x ${dimensions.height}` : state.imageSize}</small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="canvas-cleanup-dialog-actions">
+          <GlassButton onClick={onCancel}>
+            取消
+          </GlassButton>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 
 export function WorkflowCanvas() {
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -2024,6 +2085,8 @@ export function WorkflowCanvas() {
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
   const [cleanupRunning, setCleanupRunning] = useState(false);
+  const [codexAspectRatioDialog, setCodexAspectRatioDialog] = useState<CodexAspectRatioDialogState | null>(null);
+  const codexAspectRatioResolveRef = useRef<((aspectRatio?: CanvasGenerationConfig['aspectRatio']) => void) | null>(null);
   const nodes = useCanvasDataStore(selectCanvasDataNodes);
   const canvasEdges = useCanvasDataStore(selectCanvasDataEdges);
   const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
@@ -2038,6 +2101,7 @@ export function WorkflowCanvas() {
   const canvasPrefs = useWorkflowStore((state) => state.canvasPrefs);
   const textProviders = useApiStore((state) => state.providers);
   const activeTextProviderId = useApiStore((state) => state.activeProviderId);
+  const agentEngine = useAgentEngineStore((state) => state.engine);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
   const selectCanvasNode = useCanvasInteractionStore((state) => state.selectNode);
@@ -2063,6 +2127,11 @@ export function WorkflowCanvas() {
   const deleteCanvasEdge = canvasCommands.deleteEdge;
   const selectedCanvasNodeIdsRef = useLatestRef(selectedCanvasNodeIds);
   const selectedCanvasEdgeIdRef = useLatestRef(selectedCanvasEdgeId);
+
+  useEffect(() => () => {
+    codexAspectRatioResolveRef.current?.(undefined);
+    codexAspectRatioResolveRef.current = null;
+  }, []);
   const canvasEdgesRef = useLatestRef(canvasEdges);
   const edgeCutActionRef = useLatestRef(edgeCutAction);
   const systemAnnouncementVersionRef = useLatestRef(systemAnnouncement.version);
@@ -2219,12 +2288,25 @@ export function WorkflowCanvas() {
       if (edge.toPortId === PORTS.generatorReferencesIn) {
         directReferenceEdgeCounts.set(edge.toNodeId, (directReferenceEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
       }
-      if (edge.toPortId === PORTS.generatorPromptIn) {
+      const isTextInputEdge =
+        edge.toPortId === PORTS.generatorPromptIn ||
+        edge.toPortId === 'input' ||
+        edge.toPortId === PORTS.textIn ||
+        edge.type === 'text-result' ||
+        edge.type === 'prompt';
+      if (isTextInputEdge) {
         textEdgeCounts.set(edge.toNodeId, (textEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
       }
     });
 
     nodes.forEach((node) => {
+      if (node.type === 'agent') {
+        const texts = textEdgeCounts.get(node.id) ?? 0;
+        if (texts) {
+          summaries.set(node.id, { images: 0, texts });
+        }
+        return;
+      }
       if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
         return;
       }
@@ -3204,33 +3286,6 @@ export function WorkflowCanvas() {
     return referenceEdges.length;
   }
 
-  function moveReferenceInputSlot(nodeId: string, edgeId: string, direction: 'up' | 'down') {
-    const state = useWorkflowStore.getState();
-    const referenceEdges = state.canvasEdges
-      .filter((edge) => edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn)
-      .slice()
-      .sort(compareReferenceInputEdges);
-    const index = referenceEdges.findIndex((edge) => edge.id === edgeId);
-    const nextIndex = direction === 'up' ? index - 1 : index + 1;
-    if (index < 0 || nextIndex < 0 || nextIndex >= referenceEdges.length) {
-      return;
-    }
-
-    const reordered = [...referenceEdges];
-    [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
-    const handleByEdgeId = new Map(
-      reordered.map((edge, slotIndex) => [edge.id, referenceInputHandleForIndex(slotIndex + 1)]),
-    );
-    const nextEdges = state.canvasEdges.map((edge) => {
-      const toHandle = handleByEdgeId.get(edge.id);
-      return toHandle && edge.toHandle !== toHandle ? { ...edge, toHandle } : edge;
-    });
-
-    setCanvasGraph(state.canvasNodes, nextEdges);
-    selectCanvasNode(nodeId, 'replace');
-    pushToast({ tone: 'info', title: '已调整参考图顺序' });
-  }
-
   function reorderReferenceInputSlots(nodeId: string, edgeIds: string[]) {
     const state = useWorkflowStore.getState();
     const referenceEdges = state.canvasEdges
@@ -3498,9 +3553,11 @@ export function WorkflowCanvas() {
       updateNode: updateCanvasNode,
     });
     if (!updatedCount) {
-      return;
+      pushToast({ tone: 'error', title: '没有写入节点', detail: '请先选中可写入内容的画布节点，或确认内容没有重复。' });
+      return 0;
     }
     pushToast({ tone: 'success', title: '已追加提示词内容', detail: `${updatedCount} 个节点已更新。` });
+    return updatedCount;
   }
 
   function metaInstructionBranchCountFromText(instruction: string) {
@@ -3713,6 +3770,7 @@ export function WorkflowCanvas() {
 
   function shouldCreateAutoImagePreviewNode(sourceNode: CanvasNodeData) {
     return Boolean(getPortDefinition(sourceNode, PORTS.generatorImagesOut, 'output')) &&
+      !isCodexImageGeneratorNode(sourceNode) &&
       (isImageGeneratorNode(sourceNode) || isMetaInstructionNodeType(sourceNode.type));
   }
 
@@ -3874,6 +3932,361 @@ export function WorkflowCanvas() {
       pushToast({ tone: 'error', title: '图片生成失败', detail: message });
       return { ok: false, error: message };
     }
+  }
+
+  function codexReferenceOutputPort(node: CanvasNodeData) {
+    if (getPortDefinition(node, PORTS.imageOut, 'output')) {
+      return PORTS.imageOut;
+    }
+    if (getPortDefinition(node, PORTS.generatorImagesOut, 'output')) {
+      return PORTS.generatorImagesOut;
+    }
+    return undefined;
+  }
+
+  function codexSelectedReferenceNodes() {
+    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
+    return nodesRef.current.filter((node) => (
+      selectedIdSet.has(node.id) &&
+      previewAssetIdsForGeneratorSource(node).length > 0 &&
+      Boolean(codexReferenceOutputPort(node))
+    )).slice(0, 4);
+  }
+
+  function codexImageWorkflowAnchor(referenceNodes: CanvasNodeData[]) {
+    const selectedNodes = nodesRef.current.filter((node) => selectedCanvasNodeIdsRef.current.includes(node.id));
+    const relatedBounds = boundsForRects((selectedNodes.length ? selectedNodes : referenceNodes).map(nodeRect));
+    if (relatedBounds) {
+      return {
+        x: relatedBounds.right + 180,
+        y: relatedBounds.top,
+      };
+    }
+    return toWorld(Math.max(120, window.innerWidth - 1180), 132);
+  }
+
+  async function codexReferenceImagesForNodes(referenceNodes: CanvasNodeData[]): Promise<CodexImageReferenceInput[]> {
+    const assetIds = uniqueAssetIds(referenceNodes.flatMap((node) => previewAssetIdsForGeneratorSource(node))).slice(0, 6);
+    const assets = (await Promise.all(assetIds.map((assetId) => getImageAsset(assetId))))
+      .filter(Boolean) as ImageAssetRecord[];
+    return assets
+      .filter((asset) => Boolean(asset.dataUrl?.startsWith('data:image/')))
+      .map((asset, index) => ({
+        name: asset.name || `reference-${index + 1}.png`,
+        mimeType: asset.mimeType || 'image/png',
+        dataUrl: asset.dataUrl,
+      }));
+  }
+
+  function requestCodexAspectRatioChoice(state: CodexAspectRatioDialogState) {
+    codexAspectRatioResolveRef.current?.(undefined);
+    setCodexAspectRatioDialog(state);
+    return new Promise<CanvasGenerationConfig['aspectRatio'] | undefined>((resolve) => {
+      codexAspectRatioResolveRef.current = resolve;
+    });
+  }
+
+  function resolveCodexAspectRatioChoice(aspectRatio?: CanvasGenerationConfig['aspectRatio']) {
+    const resolve = codexAspectRatioResolveRef.current;
+    codexAspectRatioResolveRef.current = null;
+    setCodexAspectRatioDialog(null);
+    resolve?.(aspectRatio);
+  }
+
+  function codexImageTargetInstruction(
+    aspectRatio: CanvasGenerationConfig['aspectRatio'],
+    imageSize: ImageGenerationSize,
+  ) {
+    const dimensions = resolveImageGenerationDimensions(aspectRatio, imageSize);
+    return dimensions
+      ? `Target canvas output: aspect ratio ${aspectRatio}, exact image size ${dimensions.width} x ${dimensions.height}px. Generate the image in this ratio without borders or padding.`
+      : `Target canvas output: aspect ratio ${aspectRatio}, image size ${imageSize}. Generate the image in this ratio without borders or padding.`;
+  }
+
+  function codexDirectImagePrompt(
+    prompt: string,
+    index: number,
+    total: number,
+    hasReferences: boolean,
+    aspectRatio: CanvasGenerationConfig['aspectRatio'],
+    imageSize: ImageGenerationSize,
+  ) {
+    return [
+      'Generate exactly one image artifact for the canvas.',
+      'Use the built-in Codex image generation capability. Do not write code, do not call external APIs, and do not only describe the image.',
+      'Return the generated image as an image artifact. Keep text replies minimal.',
+      'If image generation is unavailable in this Codex runtime, reply exactly: IMAGE_GENERATION_UNAVAILABLE',
+      codexImageTargetInstruction(aspectRatio, imageSize),
+      hasReferences
+        ? 'Use the provided reference image files as visual/product references. Preserve product shape, packaging, colors, logo/text placement, and proportions when requested.'
+        : '',
+      '',
+      `[Image ${index + 1} of ${total}]`,
+      prompt.trim(),
+    ].filter(Boolean).join('\n');
+  }
+
+  async function importCodexGeneratedImage(path: string, itemTitle: string, imageIndex: number) {
+    const sidecarUrl = useAgentEngineStore.getState().sidecarUrl;
+    const blob = await fetchCodexAssetBlob(path, sidecarUrl);
+    const dataUrl = await blobToDataUrl(blob);
+    const ext = blob.type.includes('jpeg')
+      ? 'jpg'
+      : blob.type.includes('webp')
+        ? 'webp'
+        : 'png';
+    const asset = await ensureImageAssetPreview({
+      id: createAssetId('codex-image'),
+      name: `${itemTitle || 'codex-image'}-${imageIndex + 1}.${ext}`,
+      mimeType: blob.type || 'image/png',
+      dataUrl,
+      createdAt: new Date().toISOString(),
+    });
+    await saveImageAsset(asset);
+    return asset;
+  }
+
+  async function createCodexImageWorkflow(content: string): Promise<CodexImageWorkflowResult> {
+    const promptItems = extractCodexImagePrompts(content, 20);
+    if (!promptItems.length) {
+      const message = '没有识别到可拆分的图片提示词。请让 Codex 用“第1屏/第2屏”格式输出。';
+      pushToast({ tone: 'error', title: '无法生成图片节点', detail: message });
+      return {
+        ok: false,
+        message,
+        promptCount: 0,
+        generatedCount: 0,
+        generatorNodeIds: [],
+        previewNodeIds: [],
+        imageAssetIds: [],
+      };
+    }
+
+    const selectedImageConfig = nodesRef.current
+      .filter((node) => selectedCanvasNodeIdsRef.current.includes(node.id))
+      .map((node) => node.generationConfig)
+      .find((config) => config?.mode === 'image' || config?.aspectRatio);
+    const imageSize = selectedImageConfig?.imageSize ?? '2K';
+    const missingAspectRatioItems = promptItems.filter((item) => !item.aspectRatio);
+    const manualAspectRatio = missingAspectRatioItems.length
+      ? await requestCodexAspectRatioChoice({
+          promptCount: promptItems.length,
+          missingCount: missingAspectRatioItems.length,
+          defaultRatio: selectedImageConfig?.aspectRatio ?? '1:1',
+          imageSize,
+        })
+      : undefined;
+    if (missingAspectRatioItems.length && !manualAspectRatio) {
+      const message = '已取消创建图片生成节点。';
+      pushToast({ tone: 'info', title: '已取消生图', detail: message });
+      return {
+        ok: false,
+        message,
+        promptCount: promptItems.length,
+        generatedCount: 0,
+        generatorNodeIds: [],
+        previewNodeIds: [],
+        imageAssetIds: [],
+      };
+    }
+
+    const resolvedPromptItems = promptItems.map((item) => ({
+      ...item,
+      aspectRatio: item.aspectRatio ?? manualAspectRatio ?? '1:1',
+    }));
+    const referenceNodes = codexSelectedReferenceNodes();
+    const referenceImages = await codexReferenceImagesForNodes(referenceNodes);
+    const anchor = codexImageWorkflowAnchor(referenceNodes);
+    const codexSettings = useAgentEngineStore.getState();
+    const codexAuth = resolveCodexAuthConfig();
+    let nextY = anchor.y;
+    const createdNodes = resolvedPromptItems.map((item, index) => {
+      const generatorSize = sizeForDisplayAspectRatio(item.aspectRatio);
+      const generatorNode = addCanvasNode('model-call', { x: anchor.x, y: nextY }, {
+        title: item.title || `Codex 图片 ${index + 1}`,
+        prompt: item.prompt,
+        generationConfig: {
+          mode: 'image',
+          providerId: 'codex-sidecar',
+          model: codexSettings.model,
+          aspectRatio: item.aspectRatio,
+          imageSize,
+          count: 1,
+          strength: selectedImageConfig?.strength ?? 85,
+        },
+        size: generatorSize,
+        status: 'idle',
+        error: undefined,
+        outputAssetIds: [],
+        generationHistory: [],
+      });
+      referenceNodes.forEach((referenceNode, referenceIndex) => {
+        const fromPortId = codexReferenceOutputPort(referenceNode);
+        if (!fromPortId) {
+          return;
+        }
+        addCanvasEdge({
+          fromNodeId: referenceNode.id,
+          fromHandle: 'right',
+          fromPortId,
+          toNodeId: generatorNode.id,
+          toHandle: referenceInputHandleForIndex(referenceIndex + 1),
+          toPortId: PORTS.generatorReferencesIn,
+          type: 'reference',
+        });
+      });
+
+      nextY += generatorSize.height + 72;
+      return generatorNode;
+    });
+
+    selectCanvasNodes(createdNodes.map((node) => node.id));
+    pushToast({
+      tone: 'success',
+      title: '已创建图片生成节点',
+      detail: `已创建 ${createdNodes.length} 个图片生成节点，开始自动生成。`,
+    });
+
+    const generatedAssetIds: string[] = [];
+    const successfulNodeIds: string[] = [];
+    for (const [index, generatorNode] of createdNodes.entries()) {
+      const item = resolvedPromptItems[index];
+      if (!item) {
+        continue;
+      }
+      const generationConfig = generatorNode.generationConfig;
+      const aspectRatio = generationConfig?.aspectRatio ?? item.aspectRatio;
+      const nodeImageSize = generationConfig?.imageSize ?? imageSize;
+      try {
+        updateCanvasNode(generatorNode.id, { status: 'running', error: undefined }, { undo: false, persist: false });
+        const result = await generateCodexImageAndWait({
+          projectId: currentProjectId || 'default',
+          prompt: codexDirectImagePrompt(
+            item.prompt,
+            index,
+            createdNodes.length,
+            referenceImages.length > 0,
+            aspectRatio,
+            nodeImageSize,
+          ),
+          model: codexSettings.model,
+          reasoningEffort: codexSettings.reasoningEffort,
+          speed: codexAuth.authMode === 'default' ? codexSettings.speed : undefined,
+          authMode: codexAuth.authMode,
+          apiBaseUrl: codexAuth.apiBaseUrl,
+          apiKey: codexAuth.apiKey,
+          quotaLabel: codexAuth.quotaLabel,
+          baseUrl: codexSettings.sidecarUrl,
+          timeoutMs: CODEX_IMAGE_GENERATION_TIMEOUT_MS,
+          referenceImages,
+          source: 'canvas-node',
+        });
+
+        const imagePaths = result.imagePaths?.filter(Boolean) ?? [];
+        if (!result.ok || !imagePaths.length) {
+          const error = result.error || result.content || 'Codex 没有返回图片。';
+          updateCanvasNode(generatorNode.id, { status: 'error', error }, { undo: false });
+          continue;
+        }
+
+        const assets = await Promise.all(imagePaths.map((imagePath, imageIndex) => (
+          importCodexGeneratedImage(imagePath, item.title || `Codex 图片 ${index + 1}`, imageIndex)
+        )));
+        const assetIds = assets.map((asset) => asset.id);
+        generatedAssetIds.push(...assetIds);
+        successfulNodeIds.push(generatorNode.id);
+        const createdAt = new Date().toISOString();
+        const generationHistory = assets.map((asset) => ({
+          id: createWorkflowId('history'),
+          assetId: asset.id,
+          providerLabel: 'Codex Sidecar',
+          model: codexSettings.model,
+          prompt: item.prompt,
+          aspectRatio,
+          imageSize: nodeImageSize,
+          createdAt: asset.createdAt || createdAt,
+          status: 'success' as const,
+        }));
+        updateCanvasNode(generatorNode.id, {
+          status: 'success',
+          error: undefined,
+          assetId: assetIds[0],
+          outputAssetIds: assetIds,
+          generationHistory,
+          generationConfig: generationConfig ? { ...generationConfig, aspectRatio, imageSize: nodeImageSize } : undefined,
+          size: sizeForDisplayAspectRatio(aspectRatio),
+        }, { undo: false });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Codex 图片生成失败。';
+        updateCanvasNode(generatorNode.id, { status: 'error', error: message }, { undo: false });
+      }
+    }
+
+    const imageAssetIds = uniqueAssetIds(generatedAssetIds);
+    const failedCount = createdNodes.length - successfulNodeIds.length;
+    const ok = imageAssetIds.length > 0;
+    const message = ok
+      ? `已生成 ${successfulNodeIds.length}/${createdNodes.length} 个图片生成节点。${failedCount > 0 ? `有 ${failedCount} 个失败，可在节点上查看错误。` : '可以继续拼接详情页长图。'}`
+      : '图片节点已创建，但 Codex 没有返回图片。请确认当前本机 Codex 支持图片生成，或查看节点错误。';
+    pushToast({
+      tone: ok ? 'success' : 'error',
+      title: ok ? 'Codex 图片生成完成' : 'Codex 图片生成失败',
+      detail: message,
+    });
+
+    return {
+      ok,
+      message,
+      promptCount: createdNodes.length,
+      generatedCount: imageAssetIds.length,
+      generatorNodeIds: createdNodes.map((node) => node.id),
+      previewNodeIds: [],
+      imageAssetIds,
+    };
+  }
+
+  async function stitchCodexImageWorkflow(imageAssetIds: string[]): Promise<CodexImageStitchResult> {
+    const uniqueIds = uniqueAssetIds(imageAssetIds);
+    if (uniqueIds.length < 2) {
+      return { ok: false, message: '至少需要 2 张生成图才能拼接详情页长图。' };
+    }
+
+    const loadedAssets = (await Promise.all(uniqueIds.map((assetId) => getImageAsset(assetId))))
+      .filter(Boolean) as ImageAssetRecord[];
+    if (loadedAssets.length < 2) {
+      return { ok: false, message: '没有读取到足够的本地图片资产。' };
+    }
+
+    const stitchedAsset = await stitchImageAssetsVertically(loadedAssets, {
+      name: 'Codex 详情页长图.png',
+      background: '#ffffff',
+    });
+    await saveImageAsset(stitchedAsset);
+
+    const relatedAssetIdSet = new Set(uniqueIds);
+    const relatedNodes = nodesRef.current.filter((node) => (
+      assetIdsForNode(node).some((assetId) => Boolean(assetId && relatedAssetIdSet.has(assetId)))
+    ));
+    const relatedBounds = boundsForRects(relatedNodes.map(nodeRect));
+    const nodePosition = relatedBounds
+      ? { x: relatedBounds.right + 180, y: relatedBounds.top }
+      : toWorld(Math.max(120, window.innerWidth - 920), Math.max(96, window.innerHeight / 2 - 260));
+    const stitchedNode = await createImageNodeFromAsset({
+      asset: stitchedAsset,
+      position: nodePosition,
+      deps: { addNode: addCanvasNode, saveImageAsset },
+      titleFallback: 'Codex 详情页长图',
+      prompt: `由 ${loadedAssets.length} 张 Codex 生成图自动拼接。`,
+    });
+    selectCanvasNodes([stitchedNode.id]);
+    const message = `已拼接 ${loadedAssets.length} 张图片，并创建详情页长图节点。`;
+    pushToast({ tone: 'success', title: '详情页长图已生成', detail: message });
+    return {
+      ok: true,
+      message,
+      imageAssetId: stitchedAsset.id,
+      nodeId: stitchedNode.id,
+    };
   }
 
   function addNode(type: CanvasNodeType, position = menu?.world ?? { x: 140, y: 140 }) {
@@ -5028,6 +5441,8 @@ export function WorkflowCanvas() {
   ));
   const stableCreateNodeFromGeneratedHistory = useStableEvent(createNodeFromGeneratedHistoryItem);
   const stableAppendPromptToSelectedNodes = useStableEvent(appendPromptToSelectedNodes);
+  const stableCreateCodexImageWorkflow = useStableEvent(createCodexImageWorkflow);
+  const stableStitchCodexImageWorkflow = useStableEvent(stitchCodexImageWorkflow);
   const stableWriteMetaInstructionNode = useStableEvent(writeToSelectedMetaInstructionNode);
   const stableZoomOut = useStableEvent(() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR));
   const stableZoomIn = useStableEvent(() => zoomViewportFromCenter(BUTTON_ZOOM_FACTOR));
@@ -5076,6 +5491,7 @@ export function WorkflowCanvas() {
           lowEffects ? 'is-low-effects' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
           aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
+          !aiAssistantCollapsed && agentEngine === 'codex-sidecar' ? 'codex-sidecar-expanded' : '',
           themeMode === 'light' ? 'theme-light' : 'theme-dark',
           canvasPanMode === 'space-left' ? 'pan-mode-space-left' : 'pan-mode-wheel',
           spacePanActive ? 'is-space-pan-ready' : '',
@@ -5171,6 +5587,14 @@ export function WorkflowCanvas() {
           />
         ) : null}
 
+        {codexAspectRatioDialog ? (
+          <CodexAspectRatioDialog
+            state={codexAspectRatioDialog}
+            onCancel={() => resolveCodexAspectRatioChoice(undefined)}
+            onSelect={resolveCodexAspectRatioChoice}
+          />
+        ) : null}
+
         <CanvasViewportLayer gridRef={canvasGridRef} worldRef={worldElementRef} viewport={liveViewport}>
           <EdgeLayer
             edgeIds={visibleEdgeIds}
@@ -5211,6 +5635,7 @@ export function WorkflowCanvas() {
             onDelete={stableNodeDelete}
             onPatch={updateCanvasNode}
             onGenerate={stableNodeGenerate}
+            onCreateCodexImageWorkflow={stableCreateCodexImageWorkflow}
             onRerunMetaInstructionBranches={stableRerunMetaInstructionBranches}
             onOpenImagePreview={stableOpenImagePreview}
             onDownloadImage={stableDownloadImage}
@@ -5245,6 +5670,8 @@ export function WorkflowCanvas() {
           selectedNodeContextImages={assistantNodeContextImages}
           onCreateImageNodeFromAsset={stableCreateAssistantImageNode}
           onAppendPromptToSelectedNodes={stableAppendPromptToSelectedNodes}
+          onCreateCodexImageWorkflow={stableCreateCodexImageWorkflow}
+          onStitchCodexImageWorkflow={stableStitchCodexImageWorkflow}
           onWriteMetaInstructionNode={stableWriteMetaInstructionNode}
           onCollapsedChange={setAiAssistantCollapsed}
         />

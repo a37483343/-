@@ -9,6 +9,8 @@ const { spawn, execFile } = require('node:child_process');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
+const SIDECAR_VERSION = '0.1.1-image-generation-artifacts';
+const SIDECAR_STARTED_AT = new Date().toISOString();
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
 let codexCommandVerified = false;
 const APP_DIR = process.env.CODEX_SIDECAR_HOME ||
@@ -17,6 +19,14 @@ const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 5000);
 const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 14000);
+const SSE_HEARTBEAT_MS = Number(process.env.CODEX_SIDECAR_HEARTBEAT_MS || 15000);
+const IMAGE_ARTIFACT_SETTLE_MS = Number(process.env.CODEX_IMAGE_ARTIFACT_SETTLE_MS || 0);
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+const SKILL_FILE_NAME = 'SKILL.md';
+const SKILL_DISCOVERY_MAX_DEPTH = Number(process.env.CODEX_SKILL_DISCOVERY_MAX_DEPTH || 10);
+const SELECTED_SKILL_CONTEXT_CHARS = Number(process.env.CODEX_SELECTED_SKILL_CONTEXT_CHARS || 24000);
+const SELECTED_SKILL_WORKSPACE_DIR = '.canvas-codex-skills';
+const SKILL_COPY_IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '__pycache__']);
 
 const sessions = new Map();
 
@@ -32,6 +42,30 @@ function normalizeCodexModel(model) {
   const clean = String(model || '').trim();
   if (!clean) return 'gpt-5.5';
   return CODEX_MODEL_ALIASES.get(clean.toLowerCase()) || clean;
+}
+
+function codexModelSupportsFastMode(model) {
+  const normalized = normalizeCodexModel(model).toLowerCase();
+  return normalized === 'gpt-5.5' || normalized === 'gpt-5.4';
+}
+
+function normalizeCodexSpeed(speed) {
+  return speed === 'fast' ? 'fast' : 'balanced';
+}
+
+function normalizeCodexReasoningEffort(reasoningEffort) {
+  return ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(reasoningEffort)
+    ? reasoningEffort
+    : 'high';
+}
+
+function codexServiceTierForRuntime(runtime) {
+  if (runtime.authMode !== 'default') {
+    return undefined;
+  }
+  return runtime.speed === 'fast' && codexModelSupportsFastMode(runtime.model)
+    ? 'fast'
+    : 'standard';
 }
 
 function normalizeCodexAuthMode(authMode) {
@@ -86,12 +120,14 @@ function independentCodexHome(runtime) {
 function normalizeCodexRuntime(settings = {}) {
   const authMode = normalizeCodexAuthMode(settings.authMode);
   const model = normalizeCodexModel(settings.model);
-  const reasoningEffort = settings.reasoningEffort || 'high';
+  const reasoningEffort = normalizeCodexReasoningEffort(settings.reasoningEffort);
+  const speed = authMode === 'default' ? normalizeCodexSpeed(settings.speed) : 'balanced';
   if (authMode !== 'independent') {
     return {
       authMode: 'default',
       model,
       reasoningEffort,
+      speed,
       quotaLabel: '',
       key: 'default',
     };
@@ -111,6 +147,7 @@ function normalizeCodexRuntime(settings = {}) {
     quotaLabel,
     model,
     reasoningEffort,
+    speed: 'balanced',
     key: `independent:${apiBaseUrl}:${shortHash(apiKey)}`,
   };
 }
@@ -297,6 +334,269 @@ function projectWorkspace(projectId) {
   return workspace;
 }
 
+function isPathInside(parent, child) {
+  const relative = path.relative(path.resolve(parent), path.resolve(child));
+  return relative === '' || (relative && !relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+function isImageFilePath(filePath) {
+  return IMAGE_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
+function mimeTypeForImagePath(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === '.jpg' || ext === '.jpeg') {
+    return 'image/jpeg';
+  }
+  if (ext === '.webp') {
+    return 'image/webp';
+  }
+  return 'image/png';
+}
+
+function codexHomeDir() {
+  return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+}
+
+function localSkillRoots() {
+  const codexHome = codexHomeDir();
+  const agentsHome = process.env.AGENTS_HOME || path.join(os.homedir(), '.agents');
+  return [
+    {
+      root: path.join(codexHome, 'skills'),
+      source: 'codex',
+      sourceLabel: 'Codex skills',
+    },
+    {
+      root: path.join(agentsHome, 'skills'),
+      source: 'agent',
+      sourceLabel: 'Agent skills',
+    },
+    {
+      root: path.join(codexHome, 'plugins', 'cache'),
+      source: 'plugin',
+      sourceLabel: 'Codex plugin cache',
+    },
+  ];
+}
+
+function readUtf8File(filePath, maxBytes = 256 * 1024) {
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) {
+    return '';
+  }
+  if (stat.size > maxBytes) {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const buffer = Buffer.alloc(maxBytes);
+      const bytesRead = fs.readSync(fd, buffer, 0, maxBytes, 0);
+      return buffer.subarray(0, bytesRead).toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+  return fs.readFileSync(filePath, 'utf8');
+}
+
+function stripYamlQuotes(value) {
+  const clean = String(value || '').trim();
+  if (
+    (clean.startsWith('"') && clean.endsWith('"')) ||
+    (clean.startsWith("'") && clean.endsWith("'"))
+  ) {
+    return clean.slice(1, -1).trim();
+  }
+  return clean;
+}
+
+function parseSkillFrontmatter(content, fallbackName) {
+  const result = {
+    name: fallbackName,
+    description: '',
+  };
+  const match = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) {
+    return result;
+  }
+  for (const rawLine of match[1].split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const property = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (!property) {
+      continue;
+    }
+    if (property[1] === 'name') {
+      result.name = stripYamlQuotes(property[2]) || result.name;
+    }
+    if (property[1] === 'description') {
+      result.description = stripYamlQuotes(property[2]);
+    }
+  }
+  return result;
+}
+
+function skillSlug(value) {
+  return String(value || 'skill')
+    .trim()
+    .replace(/[^a-zA-Z0-9_.:-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 52) || 'skill';
+}
+
+function skillIdFor(source, name, directory) {
+  return `${source}:${skillSlug(name)}:${shortHash(path.resolve(directory).toLowerCase())}`;
+}
+
+function findSkillFiles(root, maxDepth = SKILL_DISCOVERY_MAX_DEPTH) {
+  const skillFiles = [];
+
+  function visit(directory, depth) {
+    if (depth > maxDepth || skillFiles.length >= 500) {
+      return;
+    }
+    let entries = [];
+    try {
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    if (entries.some((entry) => entry.isFile() && entry.name === SKILL_FILE_NAME)) {
+      skillFiles.push(path.join(directory, SKILL_FILE_NAME));
+      return;
+    }
+
+    for (const entry of entries) {
+      if (!entry.isDirectory() || SKILL_COPY_IGNORED_DIRS.has(entry.name)) {
+        continue;
+      }
+      visit(path.join(directory, entry.name), depth + 1);
+    }
+  }
+
+  try {
+    if (fs.existsSync(root)) {
+      visit(root, 0);
+    }
+  } catch {
+    return [];
+  }
+  return skillFiles;
+}
+
+function listLocalCodexSkills() {
+  const skills = [];
+  const seen = new Set();
+  for (const rootInfo of localSkillRoots()) {
+    for (const skillFile of findSkillFiles(rootInfo.root)) {
+      const directory = path.dirname(skillFile);
+      const resolved = path.resolve(directory);
+      const seenKey = resolved.toLowerCase();
+      if (seen.has(seenKey)) {
+        continue;
+      }
+      seen.add(seenKey);
+      try {
+        const content = readUtf8File(skillFile);
+        const metadata = parseSkillFrontmatter(content, path.basename(directory));
+        const name = metadata.name || path.basename(directory);
+        skills.push({
+          id: skillIdFor(rootInfo.source, name, directory),
+          name,
+          description: metadata.description,
+          source: rootInfo.source,
+          sourceLabel: rootInfo.sourceLabel,
+          path: resolved,
+        });
+      } catch {
+        // Ignore unreadable skill folders; they cannot be guaranteed usable.
+      }
+    }
+  }
+  return skills.sort((left, right) => {
+    const byName = left.name.localeCompare(right.name);
+    return byName || left.sourceLabel.localeCompare(right.sourceLabel);
+  });
+}
+
+function findLocalCodexSkill(skillId) {
+  const clean = String(skillId || '').trim();
+  if (!clean) {
+    return undefined;
+  }
+  return listLocalCodexSkills().find((skill) => skill.id === clean);
+}
+
+function copyDirectory(source, destination) {
+  const entries = fs.readdirSync(source, { withFileTypes: true });
+  fs.mkdirSync(destination, { recursive: true });
+  for (const entry of entries) {
+    if (entry.isDirectory() && SKILL_COPY_IGNORED_DIRS.has(entry.name)) {
+      continue;
+    }
+    const sourcePath = path.join(source, entry.name);
+    const destinationPath = path.join(destination, entry.name);
+    if (entry.isDirectory()) {
+      copyDirectory(sourcePath, destinationPath);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(sourcePath, destinationPath);
+    }
+  }
+}
+
+function materializeSkillForWorkspace(skill, workspace) {
+  const skillsRoot = path.join(workspace, SELECTED_SKILL_WORKSPACE_DIR);
+  const destination = path.join(skillsRoot, skill.id.replace(/[^a-zA-Z0-9_.-]+/g, '_'));
+  if (!isPathInside(workspace, skillsRoot) || !isPathInside(skillsRoot, destination)) {
+    throw new Error('Selected skill destination is outside the Codex workspace.');
+  }
+  fs.mkdirSync(skillsRoot, { recursive: true });
+  if (fs.existsSync(destination)) {
+    fs.rmSync(destination, { recursive: true, force: true });
+  }
+  copyDirectory(skill.path, destination);
+  return destination;
+}
+
+function selectedSkillInstruction(selectedSkillId, workspace) {
+  if (!selectedSkillId) {
+    return '';
+  }
+  const skill = findLocalCodexSkill(selectedSkillId);
+  if (!skill) {
+    throw new Error('Selected Codex skill is not available locally. Refresh skills or choose Auto.');
+  }
+  const skillDir = materializeSkillForWorkspace(skill, workspace);
+  const skillFile = path.join(skillDir, SKILL_FILE_NAME);
+  let skillText = readUtf8File(skillFile, 512 * 1024).trim();
+  if (skillText.length > SELECTED_SKILL_CONTEXT_CHARS) {
+    skillText = `${skillText.slice(0, SELECTED_SKILL_CONTEXT_CHARS)}\n\n[Skill file truncated by canvas sidecar. Read the workspace copy for the rest.]`;
+  }
+
+  return [
+    '[Canvas selected Codex skill]',
+    `Selected skill: ${skill.name}`,
+    `Selected skill source: ${skill.sourceLabel}`,
+    `Workspace skill directory: ${skillDir}`,
+    `Workspace skill file: ${skillFile}`,
+    '',
+    'The canvas user explicitly selected this local skill for the current turn.',
+    'Follow the skill instructions below before answering or taking actions.',
+    'Resolve relative files mentioned by the skill against the workspace skill directory above.',
+    `If this skill cannot be applied, reply exactly: SKILL_UNAVAILABLE: ${skill.name}`,
+    '',
+    '```skill-md',
+    skillText,
+    '```',
+    '',
+    '[User task]',
+  ].join('\n');
+}
+
+function promptWithSelectedSkill(prompt, selectedSkillId, workspace) {
+  const prefix = selectedSkillInstruction(selectedSkillId, workspace);
+  return prefix ? `${prefix}\n${prompt}` : prompt;
+}
+
 function jsonResponse(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -447,6 +747,141 @@ function saveImageResultFromItem(item, workspace) {
   }
 }
 
+function importGeneratedImageFile(rawPath, workspace) {
+  const assetPath = path.resolve(String(rawPath || ''));
+  const referencesDir = path.join(workspace, 'references');
+  const outputsDir = path.join(workspace, 'outputs');
+
+  if (!rawPath) {
+    return { error: 'imageGeneration did not include a file path.' };
+  }
+  if (isPathInside(referencesDir, assetPath)) {
+    return { error: `Ignored reference image path from imageGeneration: ${assetPath}` };
+  }
+  if (!fs.existsSync(assetPath)) {
+    return { error: `Generated image path does not exist: ${assetPath}` };
+  }
+  const stat = fs.statSync(assetPath);
+  if (!stat.isFile()) {
+    return { error: `Generated image path is not a file: ${assetPath}` };
+  }
+  if (!isImageFilePath(assetPath)) {
+    return { error: `Generated image is not a supported image file: ${assetPath}` };
+  }
+
+  if (isPathInside(outputsDir, assetPath)) {
+    return { path: assetPath, source: 'outputs' };
+  }
+
+  const ext = path.extname(assetPath).toLowerCase() || '.png';
+  const outputPath = path.join(outputsDir, `${createId('codex-image')}${ext}`);
+  fs.copyFileSync(assetPath, outputPath);
+  return { path: outputPath, source: 'savedPath' };
+}
+
+function normalizeImageGenerationItem(item, workspace) {
+  const savedPath = firstString(item, ['savedPath', 'saved_path']);
+  if (savedPath) {
+    return importGeneratedImageFile(savedPath, workspace);
+  }
+
+  const pathValue = firstString(item, ['path']);
+  if (pathValue) {
+    return importGeneratedImageFile(pathValue, workspace);
+  }
+
+  const imagePath = saveImageResultFromItem(item, workspace);
+  if (imagePath) {
+    return { path: imagePath, source: 'base64' };
+  }
+
+  return { error: 'imageGeneration did not include savedPath, path, or base64 result.' };
+}
+
+function createImageDiagnostics() {
+  return {
+    imageGenerationStarted: 0,
+    imageGenerationCompleted: 0,
+    generatedArtifacts: 0,
+    ignoredImageItems: [],
+    errors: [],
+  };
+}
+
+function pushDiagnostic(list, value, limit = 8) {
+  if (!value) {
+    return;
+  }
+  list.push(String(value).slice(0, 700));
+  if (list.length > limit) {
+    list.splice(0, list.length - limit);
+  }
+}
+
+function imageGenerationFailureMessage(result) {
+  const diagnostics = result?.imageDiagnostics || {};
+  const errors = Array.isArray(diagnostics.errors) ? diagnostics.errors.filter(Boolean) : [];
+  if (errors.length) {
+    return errors[errors.length - 1];
+  }
+  const ignored = Array.isArray(diagnostics.ignoredImageItems)
+    ? diagnostics.ignoredImageItems.filter(Boolean)
+    : [];
+  if (!diagnostics.imageGenerationCompleted && ignored.length) {
+    return 'Codex returned image-view/reference events, but no imageGeneration output artifact was captured.';
+  }
+  if (!diagnostics.imageGenerationCompleted) {
+    return 'Codex completed without an imageGeneration output artifact.';
+  }
+  return 'Codex imageGeneration completed, but no readable image artifact was saved.';
+}
+
+function imageExtensionForMimeType(mimeType) {
+  if (/jpe?g/i.test(mimeType)) {
+    return '.jpg';
+  }
+  if (/webp/i.test(mimeType)) {
+    return '.webp';
+  }
+  return '.png';
+}
+
+function safeImageName(name, fallback) {
+  const clean = String(name || fallback || 'reference-image')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '-')
+    .replace(/\s+/g, '-')
+    .slice(0, 80);
+  return clean || fallback || 'reference-image';
+}
+
+function saveInputImages(images, workspace) {
+  if (!Array.isArray(images) || !images.length) {
+    return [];
+  }
+
+  return images.slice(0, 6).map((image, index) => {
+    const dataUrl = typeof image?.dataUrl === 'string' ? image.dataUrl : '';
+    const match = dataUrl.match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/);
+    if (!match) {
+      return undefined;
+    }
+    const mimeType = match[1].replace('image/jpg', 'image/jpeg');
+    const ext = imageExtensionForMimeType(mimeType);
+    const baseName = safeImageName(image.name, `reference-${index + 1}`);
+    const outputPath = path.join(workspace, 'references', `${createId(baseName)}${ext}`);
+    try {
+      fs.writeFileSync(outputPath, Buffer.from(match[2], 'base64'));
+      return {
+        path: outputPath,
+        name: image.name || `reference-${index + 1}${ext}`,
+        mimeType,
+      };
+    } catch {
+      return undefined;
+    }
+  }).filter(Boolean);
+}
+
 function isIgnorableCodexStderr(message) {
   const text = String(message || '');
   return (
@@ -472,8 +907,16 @@ function codexItemLabel(item) {
   return String(item?.type || item?.kind || item?.title || item?.name || '').trim();
 }
 
+function isImageGenerationCodexItem(item) {
+  return codexItemLabel(item) === 'imageGeneration';
+}
+
 function isMessageLikeCodexItem(item) {
   return /^(userMessage|agentMessage|message)$/i.test(codexItemLabel(item));
+}
+
+function isUserMessageCodexItem(item) {
+  return /^userMessage$/i.test(codexItemLabel(item));
 }
 
 function isReasoningCodexItem(item) {
@@ -490,12 +933,52 @@ function isInternalCodexNotification(method) {
   );
 }
 
+function codexErrorMessage(params) {
+  if (!params || typeof params !== 'object') {
+    return '';
+  }
+  const direct = firstString(params, ['message', 'error', 'text']);
+  if (direct) {
+    return direct;
+  }
+  const error = params.error;
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (error && typeof error === 'object') {
+    return firstString(error, ['message', 'error', 'text']) || JSON.stringify(error).slice(0, 1000);
+  }
+  return '';
+}
+
+function isRetryingCodexStreamError(params) {
+  if (!params || typeof params !== 'object') {
+    return false;
+  }
+  if (params.willRetry === true) {
+    return true;
+  }
+  const text = [
+    codexErrorMessage(params),
+    params.additionalDetails,
+    params.error && typeof params.error === 'object' ? JSON.stringify(params.error) : '',
+  ].filter(Boolean).join('\n');
+  return /Reconnecting|responseStreamDisconnected|stream disconnected|stream closed before response/i.test(text) &&
+    params.willRetry !== false;
+}
+
 function eventEnvelope(type, session, event) {
+  const activeTurn = session.activeTurn;
+  const eventTurnId = event.turnId || activeTurn?.id;
+  const activeSource = activeTurn && (!eventTurnId || eventTurnId === activeTurn.id)
+    ? activeTurn.source
+    : undefined;
   return {
     type,
     projectId: session.projectId,
     sessionId: session.sessionId,
     createdAt: now(),
+    ...(activeSource ? { source: activeSource } : {}),
     ...event,
   };
 }
@@ -515,28 +998,61 @@ class CodexProjectSession {
     this.activeTurn = null;
     this.lastSettings = {};
     this.runtimeKey = '';
+    this.clientHeartbeats = new Map();
   }
 
   broadcast(type, event = {}) {
     const payload = JSON.stringify(eventEnvelope(type, this, event));
     for (const client of this.clients) {
-      client.write(`data: ${payload}\n\n`);
+      if (client.destroyed || client.writableEnded) {
+        this.removeClient(client);
+        continue;
+      }
+      try {
+        client.write(`data: ${payload}\n\n`);
+      } catch {
+        this.removeClient(client);
+      }
     }
   }
 
   addClient(res) {
     this.clients.add(res);
+    res.socket?.setKeepAlive?.(true, SSE_HEARTBEAT_MS);
+    res.socket?.setTimeout?.(0);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
       'Access-Control-Allow-Origin': '*',
     });
     res.write(': connected\n\n');
+    const heartbeat = setInterval(() => {
+      if (res.destroyed || res.writableEnded) {
+        this.removeClient(res);
+        return;
+      }
+      try {
+        res.write(`: heartbeat ${Date.now()}\n\n`);
+      } catch {
+        this.removeClient(res);
+      }
+    }, SSE_HEARTBEAT_MS);
+    this.clientHeartbeats.set(res, heartbeat);
     this.broadcast('transport', { message: 'SSE connected' });
     res.on('close', () => {
-      this.clients.delete(res);
+      this.removeClient(res);
     });
+  }
+
+  removeClient(res) {
+    this.clients.delete(res);
+    const heartbeat = this.clientHeartbeats.get(res);
+    if (heartbeat) {
+      clearInterval(heartbeat);
+      this.clientHeartbeats.delete(res);
+    }
   }
 
   ensureProcess(runtime) {
@@ -599,8 +1115,13 @@ class CodexProjectSession {
       pending.reject(error);
     }
     this.pending.clear();
-    if (this.activeTurn?.reject) {
-      this.activeTurn.reject(error);
+    if (this.activeTurn) {
+      if (this.activeTurn.imageResolveTimer) {
+        clearTimeout(this.activeTurn.imageResolveTimer);
+      }
+      if (this.activeTurn.reject) {
+        this.activeTurn.reject(error);
+      }
       this.activeTurn = null;
     }
   }
@@ -662,6 +1183,7 @@ class CodexProjectSession {
       quotaLabel: runtime.quotaLabel,
       model: runtime.model,
       reasoningEffort: runtime.reasoningEffort,
+      speed: runtime.speed,
       runtime,
     };
     this.ensureProcess(runtime);
@@ -671,12 +1193,14 @@ class CodexProjectSession {
       const result = await this.rpc('thread/start', {
         cwd: this.workspace,
         model: this.lastSettings.model,
+        serviceTier: codexServiceTierForRuntime(runtime),
         approvalPolicy: 'never',
         sandbox: 'workspace-write',
         developerInstructions: [
           'You are connected to an infinite AI canvas through a local sidecar.',
           'Use concise responses that can be shown in a canvas side panel or written into a canvas text node.',
           'The browser app passes selected canvas context as text. Do not read outside the workspace unless the user explicitly asks.',
+          'When a turn contains [Canvas selected Codex skill], treat it as an explicit request to use that local skill.',
         ].join('\n'),
         ephemeral: false,
       }, 30000, runtime);
@@ -689,6 +1213,7 @@ class CodexProjectSession {
         threadId: this.threadId,
         workspace: this.workspace,
         authMode: runtime.authMode,
+        serviceTier: codexServiceTierForRuntime(runtime),
         apiBaseUrl: runtime.authMode === 'independent' ? runtime.apiBaseUrl : undefined,
         quotaLabel: runtime.quotaLabel,
       },
@@ -703,27 +1228,54 @@ class CodexProjectSession {
     };
   }
 
-  async startTurn({ prompt, model, reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel, wait = false, timeoutMs = 240000 }) {
+  async restart(settings = {}) {
+    if (this.proc && !this.proc.killed) {
+      this.proc.removeAllListeners('error');
+      this.proc.removeAllListeners('exit');
+      this.proc.stdout?.removeAllListeners('data');
+      this.proc.stderr?.removeAllListeners('data');
+      this.proc.kill();
+    }
+    this.rejectAll(new Error('Codex session restarted.'));
+    this.proc = null;
+    this.stdoutBuffer = '';
+    this.pending.clear();
+    this.initialized = false;
+    this.threadId = undefined;
+    this.activeTurn = null;
+    this.runtimeKey = '';
+    this.sessionId = createId('session');
+    return this.start(settings);
+  }
+
+  async startTurn({ prompt, model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, selectedSkillId, wait = false, timeoutMs = 240000, resolveOnImage = false, source = 'sidebar' }) {
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       throw new Error('Prompt is required.');
     }
+    const preparedPrompt = promptWithSelectedSkill(cleanPrompt, selectedSkillId, this.workspace);
 
-    await this.start({ model, reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel });
+    await this.start({ model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel });
     const runtime = this.lastSettings.runtime;
 
     const turnId = createId('turn');
     const turn = {
       id: turnId,
       text: '',
+      images: [],
       done: false,
       resolve: null,
       reject: null,
+      resolveOnImage,
+      imageResolveTimer: null,
+      imageDiagnostics: createImageDiagnostics(),
+      source: source === 'canvas-node' ? 'canvas-node' : 'sidebar',
     };
     this.activeTurn = turn;
     this.broadcast('turnStarted', {
       turnId,
       title: 'Codex turn started',
+      message: preparedPrompt.slice(0, 16000),
     });
 
     try {
@@ -731,12 +1283,13 @@ class CodexProjectSession {
         threadId: this.threadId,
         cwd: this.workspace,
         model: normalizeCodexModel(model || this.lastSettings.model),
-        reasoningEffort: reasoningEffort || this.lastSettings.reasoningEffort,
+        serviceTier: codexServiceTierForRuntime(runtime),
+        effort: normalizeCodexReasoningEffort(reasoningEffort || this.lastSettings.reasoningEffort),
         summary: 'concise',
         input: [
           {
             type: 'text',
-            text: cleanPrompt,
+            text: preparedPrompt,
             text_elements: [],
           },
         ],
@@ -747,6 +1300,7 @@ class CodexProjectSession {
       }
       this.broadcast('error', {
         turnId,
+        source: turn.source,
         message: error && error.message ? error.message : String(error),
       });
       throw error;
@@ -761,6 +1315,19 @@ class CodexProjectSession {
         if (this.activeTurn === turn) {
           this.activeTurn = null;
         }
+        if (turn.imageResolveTimer) {
+          clearTimeout(turn.imageResolveTimer);
+        }
+        if (turn.resolveOnImage && turn.images.length) {
+          resolve({
+            ok: true,
+            turnId,
+            content: turn.text.trim(),
+            imagePaths: [...turn.images],
+            imageDiagnostics: turn.imageDiagnostics,
+          });
+          return;
+        }
         reject(new Error(`Codex turn timed out after ${timeoutMs}ms`));
       }, timeoutMs);
       turn.resolve = () => {
@@ -769,6 +1336,8 @@ class CodexProjectSession {
           ok: true,
           turnId,
           content: turn.text.trim(),
+          imagePaths: [...turn.images],
+          imageDiagnostics: turn.imageDiagnostics,
         });
       };
       turn.reject = (error) => {
@@ -800,13 +1369,45 @@ class CodexProjectSession {
     }
     const turn = this.activeTurn;
     this.activeTurn = null;
+    if (turn.imageResolveTimer) {
+      clearTimeout(turn.imageResolveTimer);
+    }
     this.broadcast('turnComplete', {
       turnId: turn.id,
       text: turn.text,
+      source: turn.source,
     });
     if (turn.resolve) {
       turn.resolve();
     }
+  }
+
+  failTurn(error) {
+    if (!this.activeTurn) {
+      return;
+    }
+    const turn = this.activeTurn;
+    this.activeTurn = null;
+    if (turn.imageResolveTimer) {
+      clearTimeout(turn.imageResolveTimer);
+    }
+    if (turn.reject) {
+      turn.reject(error);
+    }
+  }
+
+  settleImageTurn(turn) {
+    if (!turn.resolveOnImage || !turn.images.length || IMAGE_ARTIFACT_SETTLE_MS <= 0) {
+      return;
+    }
+    if (turn.imageResolveTimer) {
+      clearTimeout(turn.imageResolveTimer);
+    }
+    turn.imageResolveTimer = setTimeout(() => {
+      if (this.activeTurn === turn && turn.images.length) {
+        this.finishTurn();
+      }
+    }, IMAGE_ARTIFACT_SETTLE_MS);
   }
 
   handleStdout(chunk) {
@@ -903,6 +1504,19 @@ class CodexProjectSession {
       if (isMessageLikeCodexItem(item) || isReasoningCodexItem(item)) {
         return;
       }
+      if (isImageGenerationCodexItem(item)) {
+        if (this.activeTurn?.imageDiagnostics) {
+          this.activeTurn.imageDiagnostics.imageGenerationStarted += 1;
+        }
+        this.broadcast('toolStart', {
+          turnId,
+          itemId: item.id,
+          title: 'ImageGeneration',
+          message: firstString(item, ['prompt', 'revisedPrompt', 'path']),
+          data: params,
+        });
+        return;
+      }
       this.broadcast('toolStart', {
         turnId,
         itemId: item.id,
@@ -915,8 +1529,11 @@ class CodexProjectSession {
 
     if (method === 'item/completed') {
       const item = params.item || params;
-      const itemType = String(item.type || item.kind || '');
+      const itemType = codexItemLabel(item);
       if (isMessageLikeCodexItem(item)) {
+        if (isUserMessageCodexItem(item)) {
+          return;
+        }
         const text = extractTextFromItem(item);
         if (text && this.activeTurn && !this.activeTurn.text) {
           this.activeTurn.text += text;
@@ -931,24 +1548,54 @@ class CodexProjectSession {
         }
         return;
       }
-      if (/image/i.test(itemType)) {
-        const imagePath = item.savedPath || item.path || saveImageResultFromItem(item, this.workspace);
-        this.broadcast('imageGenerated', {
-          turnId,
-          itemId: item.id,
-          title: item.title || 'Image generated',
-          path: imagePath,
-          data: params,
-        });
-      } else {
-        this.broadcast('toolStop', {
-          turnId,
-          itemId: item.id,
-          title: item.title || item.name || item.type || 'Codex item',
-          message: firstString(item, ['summary', 'status', 'message']),
-          data: params,
-        });
+      if (isImageGenerationCodexItem(item)) {
+        if (this.activeTurn?.imageDiagnostics) {
+          this.activeTurn.imageDiagnostics.imageGenerationCompleted += 1;
+        }
+        const artifact = normalizeImageGenerationItem(item, this.workspace);
+        if (artifact.path && this.activeTurn && !this.activeTurn.images.includes(artifact.path)) {
+          this.activeTurn.images.push(artifact.path);
+          if (this.activeTurn.imageDiagnostics) {
+            this.activeTurn.imageDiagnostics.generatedArtifacts += 1;
+          }
+          this.settleImageTurn(this.activeTurn);
+        }
+        if (artifact.path) {
+          this.broadcast('imageGenerated', {
+            turnId,
+            itemId: item.id,
+            title: item.title || 'ImageGeneration',
+            message: artifact.source ? `Saved Codex image artifact (${artifact.source}).` : undefined,
+            path: artifact.path,
+            data: params,
+          });
+        } else {
+          if (this.activeTurn?.imageDiagnostics) {
+            pushDiagnostic(this.activeTurn.imageDiagnostics.errors, artifact.error);
+          }
+          this.broadcast('log', {
+            turnId,
+            itemId: item.id,
+            title: 'Codex imageGeneration ignored',
+            message: artifact.error || 'Codex imageGeneration did not contain a readable image artifact.',
+            data: params,
+          });
+        }
+        return;
       }
+      if (/image/i.test(itemType) && this.activeTurn?.resolveOnImage) {
+        pushDiagnostic(
+          this.activeTurn.imageDiagnostics.ignoredImageItems,
+          `${itemType || 'image item'} ${firstString(item, ['savedPath', 'path'])}`.trim(),
+        );
+      }
+      this.broadcast('toolStop', {
+        turnId,
+        itemId: item.id,
+        title: item.title || item.name || item.type || 'Codex item',
+        message: firstString(item, ['summary', 'status', 'message', 'path']),
+        data: params,
+      });
       return;
     }
 
@@ -972,12 +1619,33 @@ class CodexProjectSession {
     }
 
     if (/error|warning/i.test(method)) {
-      this.broadcast(method.includes('error') ? 'error' : 'log', {
+      const message = codexErrorMessage(params) || JSON.stringify(params).slice(0, 1000);
+      if (isRetryingCodexStreamError(params)) {
+        this.broadcast('connectionRetry', {
+          turnId,
+          title: method,
+          message: message || 'Codex stream interrupted; retrying.',
+          data: params,
+        });
+        return;
+      }
+      const canCompleteImageTurn = method.includes('error') &&
+        this.activeTurn?.id === turnId &&
+        this.activeTurn.resolveOnImage &&
+        this.activeTurn.images.length;
+      this.broadcast(canCompleteImageTurn ? 'log' : method.includes('error') ? 'error' : 'log', {
         turnId,
         title: method,
-        message: firstString(params, ['message', 'error', 'text']) || JSON.stringify(params).slice(0, 1000),
+        message,
         data: params,
       });
+      if (method.includes('error') && this.activeTurn?.id === turnId) {
+        if (this.activeTurn.resolveOnImage && this.activeTurn.images.length) {
+          this.finishTurn();
+        } else {
+          this.failTurn(new Error(message || 'Codex turn failed.'));
+        }
+      }
       return;
     }
 
@@ -1026,12 +1694,27 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && url.pathname === '/health') {
-      jsonResponse(res, 200, { ok: true, status: 'ready', port: PORT });
+      jsonResponse(res, 200, {
+        ok: true,
+        status: 'ready',
+        port: PORT,
+        version: SIDECAR_VERSION,
+        startedAt: SIDECAR_STARTED_AT,
+        appDir: APP_DIR,
+      });
       return;
     }
 
     if (req.method === 'GET' && url.pathname === '/codex/detect') {
       jsonResponse(res, 200, await detectCodex());
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/codex/skills') {
+      jsonResponse(res, 200, {
+        ok: true,
+        skills: listLocalCodexSkills(),
+      });
       return;
     }
 
@@ -1058,16 +1741,11 @@ const server = http.createServer(async (req, res) => {
       const rawPath = url.searchParams.get('path') || '';
       const assetPath = path.resolve(rawPath);
       const appRoot = path.resolve(APP_DIR);
-      if (!rawPath || !assetPath.startsWith(appRoot) || !fs.existsSync(assetPath)) {
+      if (!rawPath || !isPathInside(appRoot, assetPath) || !fs.existsSync(assetPath)) {
         jsonResponse(res, 404, { ok: false, error: 'Asset not found.' });
         return;
       }
-      const ext = path.extname(assetPath).toLowerCase();
-      const mimeType = ext === '.jpg' || ext === '.jpeg'
-        ? 'image/jpeg'
-        : ext === '.webp'
-          ? 'image/webp'
-          : 'image/png';
+      const mimeType = mimeTypeForImagePath(assetPath);
       res.writeHead(200, {
         'Content-Type': mimeType,
         'Access-Control-Allow-Origin': '*',
@@ -1103,16 +1781,25 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (projectRoute.suffix === '/session/restart') {
+      const result = await session.restart(body);
+      jsonResponse(res, 200, result);
+      return;
+    }
+
     if (projectRoute.suffix === '/message') {
       const result = await session.startTurn({
         prompt: body.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
+        speed: body.speed,
         authMode: body.authMode,
         apiBaseUrl: body.apiBaseUrl,
         apiKey: body.apiKey,
         quotaLabel: body.quotaLabel,
+        selectedSkillId: body.selectedSkillId,
         wait: false,
+        source: body.source || 'sidebar',
       });
       jsonResponse(res, 200, result);
       return;
@@ -1123,14 +1810,54 @@ const server = http.createServer(async (req, res) => {
         prompt: body.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
+        speed: body.speed,
         authMode: body.authMode,
         apiBaseUrl: body.apiBaseUrl,
         apiKey: body.apiKey,
         quotaLabel: body.quotaLabel,
+        selectedSkillId: body.selectedSkillId,
         wait: true,
         timeoutMs: Number(body.timeoutMs || 240000),
+        source: body.source || 'canvas-node',
       });
       jsonResponse(res, 200, result);
+      return;
+    }
+
+    if (projectRoute.suffix === '/image') {
+      const inputImages = saveInputImages(body.referenceImages, session.workspace);
+      const references = inputImages.length
+        ? [
+          '',
+          '[Reference image files]',
+          ...inputImages.map((image, index) => `${index + 1}. ${image.path} (${image.mimeType})`),
+          '',
+          'Use the reference image files above as visual/product references when the prompt asks for product restoration, packaging, color, LOGO, text, proportions, or image-to-image consistency.',
+        ].join('\n')
+        : '';
+      const result = await session.startTurn({
+        prompt: `${body.prompt || ''}${references}`,
+        model: body.model,
+        reasoningEffort: body.reasoningEffort,
+        speed: body.speed,
+        authMode: body.authMode,
+        apiBaseUrl: body.apiBaseUrl,
+        apiKey: body.apiKey,
+        quotaLabel: body.quotaLabel,
+        selectedSkillId: body.selectedSkillId,
+        wait: true,
+        timeoutMs: Number(body.timeoutMs || 360000),
+        resolveOnImage: true,
+        source: body.source || 'canvas-node',
+      });
+      const imagePaths = Array.isArray(result.imagePaths) ? result.imagePaths.filter(Boolean) : [];
+      jsonResponse(res, 200, {
+        ...result,
+        ok: Boolean(result.ok && imagePaths.length),
+        imagePaths,
+        referencePaths: inputImages.map((image) => image.path),
+        error: imagePaths.length ? undefined : imageGenerationFailureMessage(result),
+      });
       return;
     }
 
@@ -1147,6 +1874,11 @@ const server = http.createServer(async (req, res) => {
     });
   }
 });
+
+server.keepAliveTimeout = Number(process.env.CODEX_SIDECAR_KEEP_ALIVE_TIMEOUT_MS || 75000);
+server.headersTimeout = Number(process.env.CODEX_SIDECAR_HEADERS_TIMEOUT_MS || 76000);
+server.requestTimeout = Number(process.env.CODEX_SIDECAR_REQUEST_TIMEOUT_MS || 0);
+server.timeout = Number(process.env.CODEX_SIDECAR_SOCKET_TIMEOUT_MS || 0);
 
 server.listen(PORT, HOST, () => {
   fs.mkdirSync(APP_DIR, { recursive: true });

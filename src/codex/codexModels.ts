@@ -27,3 +27,8 @@ export function codexModelLabel(model?: string) {
   const normalized = normalizeCodexModel(model);
   return CODEX_MODEL_OPTIONS.find((option) => option.model === normalized)?.label ?? normalized;
 }
+
+export function codexModelSupportsFastMode(model?: string) {
+  const normalized = normalizeCodexModel(model).toLowerCase();
+  return normalized === 'gpt-5.5' || normalized === 'gpt-5.4';
+}

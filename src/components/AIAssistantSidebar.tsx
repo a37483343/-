@@ -53,6 +53,7 @@ import {
   isOpenAIImageModel,
   openAIImageModelForSize,
 } from '../services/llm/openaiImageModels';
+import type { CodexImageStitchResult, CodexImageWorkflowResult } from '../canvas/codexImageWorkflow';
 import { imageGenerationDimensionsLabel } from '../services/imageDimensions';
 import { ECOMMERCE_POSTER_NODE_TYPE, isMetaInstructionNodeType } from '../canvas/metaInstructionKinds';
 import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig } from '../types';
@@ -99,7 +100,9 @@ interface AIAssistantSidebarProps {
   selectedNodeContextText?: string;
   selectedNodeContextImages?: AssistantImageAttachment[];
   onCreateImageNodeFromAsset: (asset: ImageAssetRecord, screenPoint?: { x: number; y: number }) => void | Promise<void>;
-  onAppendPromptToSelectedNodes: (instruction: string) => void;
+  onAppendPromptToSelectedNodes: (instruction: string) => number | void;
+  onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
+  onStitchCodexImageWorkflow?: (imageAssetIds: string[]) => Promise<CodexImageStitchResult>;
   onWriteMetaInstructionNode: (instruction: string, options?: MetaInstructionImageRunOptions) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
@@ -193,6 +196,9 @@ function codexConnectionLabel(status: CodexConnectionStatus) {
   }
   if (status === 'starting') {
     return '正在启动会话';
+  }
+  if (status === 'reconnecting') {
+    return 'Codex 正在重连';
   }
   if (status === 'offline') {
     return 'Sidecar 未连接';
@@ -288,7 +294,9 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
             selectedNodes={selectedNodes}
             selectedNodeContextText={expandedProps.selectedNodeContextText}
             selectedNodeContextImages={expandedProps.selectedNodeContextImages}
-            onCreateImageNodeFromAsset={expandedProps.onCreateImageNodeFromAsset}
+            onAppendPromptToSelectedNodes={expandedProps.onAppendPromptToSelectedNodes}
+            onCreateCodexImageWorkflow={expandedProps.onCreateCodexImageWorkflow}
+            onStitchCodexImageWorkflow={expandedProps.onStitchCodexImageWorkflow}
             onAssistantBusyChange={setAssistantBusy}
           />
         ) : (

@@ -1,4 +1,4 @@
-import type { CanvasCodexAuthMode, CanvasCodexReasoningEffort } from '../types';
+import type { CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../types';
 import { normalizeCodexModel } from '../codex/codexModels';
 
 export const DEFAULT_CODEX_SIDECAR_URL = 'http://127.0.0.1:17677';
@@ -21,9 +21,37 @@ export interface CodexSessionInfo {
   error?: string;
 }
 
+export interface CodexHealthResult {
+  ok: boolean;
+  status?: string;
+  port?: number;
+  version?: string;
+  startedAt?: string;
+  appDir?: string;
+  error?: string;
+}
+
+export type CodexSkillSource = 'codex' | 'agent' | 'plugin';
+
+export interface CodexSkillInfo {
+  id: string;
+  name: string;
+  description?: string;
+  source: CodexSkillSource;
+  sourceLabel: string;
+  path?: string;
+}
+
+export interface CodexSkillListResult {
+  ok: boolean;
+  skills: CodexSkillInfo[];
+  error?: string;
+}
+
 export type CodexSidecarEventType =
   | 'transport'
   | 'session'
+  | 'connectionRetry'
   | 'turnStarted'
   | 'textDelta'
   | 'thinkingDelta'
@@ -34,6 +62,8 @@ export type CodexSidecarEventType =
   | 'rateLimits'
   | 'log'
   | 'error';
+
+export type CodexTurnSource = 'sidebar' | 'canvas-node';
 
 export interface CodexSidecarEvent {
   type: CodexSidecarEventType;
@@ -48,6 +78,7 @@ export interface CodexSidecarEvent {
   path?: string;
   data?: unknown;
   createdAt?: string;
+  source?: CodexTurnSource;
 }
 
 export interface CodexTurnRequest {
@@ -55,19 +86,36 @@ export interface CodexTurnRequest {
   prompt: string;
   model?: string;
   reasoningEffort?: CanvasCodexReasoningEffort;
+  speed?: CanvasCodexSpeed;
   authMode?: CanvasCodexAuthMode;
   apiBaseUrl?: string;
   apiKey?: string;
   quotaLabel?: string;
   timeoutMs?: number;
-  source?: 'sidebar' | 'canvas-node';
+  source?: CodexTurnSource;
+  selectedSkillId?: string;
 }
 
 export interface CodexTurnResult {
   ok: boolean;
   content?: string;
   turnId?: string;
+  imagePaths?: string[];
+  referencePaths?: string[];
+  imageDiagnostics?: {
+    imageGenerationStarted?: number;
+    imageGenerationCompleted?: number;
+    generatedArtifacts?: number;
+    ignoredImageItems?: string[];
+    errors?: string[];
+  };
   error?: string;
+}
+
+export interface CodexImageReferenceInput {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
 }
 
 function cleanBaseUrl(baseUrl?: string) {
@@ -123,6 +171,18 @@ export async function detectCodexSidecar(baseUrl?: string) {
   });
 }
 
+export async function checkCodexSidecarHealth(baseUrl?: string) {
+  return sidecarRequest<CodexHealthResult>(baseUrl, '/health', {
+    method: 'GET',
+  }, 4000);
+}
+
+export async function listCodexSkills(baseUrl?: string) {
+  return sidecarRequest<CodexSkillListResult>(baseUrl, '/codex/skills', {
+    method: 'GET',
+  }, 10000);
+}
+
 export async function configureCodexSidecar({
   baseUrl,
   command,
@@ -139,7 +199,14 @@ export async function configureCodexSidecar({
 export async function fetchCodexAssetBlob(path: string, baseUrl?: string) {
   const response = await fetch(`${cleanBaseUrl(baseUrl)}/assets?path=${encodeURIComponent(path)}`);
   if (!response.ok) {
-    throw new Error(`Cannot read Codex asset: ${response.statusText}`);
+    let detail = response.statusText;
+    try {
+      const payload = await response.json() as { error?: unknown };
+      detail = typeof payload.error === 'string' && payload.error ? payload.error : detail;
+    } catch {
+      // Use status text when the sidecar did not return JSON.
+    }
+    throw new Error(`Cannot read Codex asset: ${detail}`);
   }
   return response.blob();
 }
@@ -148,6 +215,7 @@ export async function startCodexSession({
   projectId,
   model,
   reasoningEffort,
+  speed,
   authMode,
   apiBaseUrl,
   apiKey,
@@ -157,6 +225,7 @@ export async function startCodexSession({
   projectId: string;
   model?: string;
   reasoningEffort?: CanvasCodexReasoningEffort;
+  speed?: CanvasCodexSpeed;
   authMode?: CanvasCodexAuthMode;
   apiBaseUrl?: string;
   apiKey?: string;
@@ -168,8 +237,41 @@ export async function startCodexSession({
     projectPath(projectId, '/session/start'),
     {
       method: 'POST',
-      body: JSON.stringify({ model: normalizeCodexModel(model), reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel }),
+      body: JSON.stringify({ model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel }),
     },
+    60000,
+  );
+}
+
+export async function restartCodexSession({
+  projectId,
+  model,
+  reasoningEffort,
+  speed,
+  authMode,
+  apiBaseUrl,
+  apiKey,
+  quotaLabel,
+  baseUrl,
+}: {
+  projectId: string;
+  model?: string;
+  reasoningEffort?: CanvasCodexReasoningEffort;
+  speed?: CanvasCodexSpeed;
+  authMode?: CanvasCodexAuthMode;
+  apiBaseUrl?: string;
+  apiKey?: string;
+  quotaLabel?: string;
+  baseUrl?: string;
+}) {
+  return sidecarRequest<CodexSessionInfo>(
+    baseUrl,
+    projectPath(projectId, '/session/restart'),
+    {
+      method: 'POST',
+      body: JSON.stringify({ model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel }),
+    },
+    60000,
   );
 }
 
@@ -178,11 +280,13 @@ export async function sendCodexMessage({
   prompt,
   model,
   reasoningEffort,
+  speed,
   authMode,
   apiBaseUrl,
   apiKey,
   quotaLabel,
   source = 'sidebar',
+  selectedSkillId,
   baseUrl,
 }: CodexTurnRequest & { baseUrl?: string }) {
   return sidecarRequest<CodexTurnResult>(
@@ -190,8 +294,9 @@ export async function sendCodexMessage({
     projectPath(projectId, '/message'),
     {
       method: 'POST',
-      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel, source }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, source, selectedSkillId }),
     },
+    60000,
   );
 }
 
@@ -200,12 +305,14 @@ export async function sendCodexTurnAndWait({
   prompt,
   model,
   reasoningEffort,
+  speed,
   authMode,
   apiBaseUrl,
   apiKey,
   quotaLabel,
   timeoutMs,
   source = 'canvas-node',
+  selectedSkillId,
   baseUrl,
 }: CodexTurnRequest & { baseUrl?: string }) {
   return sidecarRequest<CodexTurnResult>(
@@ -213,8 +320,51 @@ export async function sendCodexTurnAndWait({
     projectPath(projectId, '/turn'),
     {
       method: 'POST',
-      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source, selectedSkillId }),
     },
+    timeoutMs ? timeoutMs + 15000 : 255000,
+  );
+}
+
+export async function generateCodexImageAndWait({
+  projectId,
+  prompt,
+  model,
+  reasoningEffort,
+  speed,
+  authMode,
+  apiBaseUrl,
+  apiKey,
+  quotaLabel,
+  timeoutMs,
+  selectedSkillId,
+  referenceImages = [],
+  baseUrl,
+}: CodexTurnRequest & {
+  baseUrl?: string;
+  referenceImages?: CodexImageReferenceInput[];
+}) {
+  return sidecarRequest<CodexTurnResult>(
+    baseUrl,
+    projectPath(projectId, '/image'),
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt,
+        model: normalizeCodexModel(model),
+        reasoningEffort,
+        speed,
+        authMode,
+        apiBaseUrl,
+        apiKey,
+        quotaLabel,
+        timeoutMs,
+        source: 'canvas-node',
+        selectedSkillId,
+        referenceImages,
+      }),
+    },
+    timeoutMs ? timeoutMs + 15000 : 375000,
   );
 }
 
