@@ -209,31 +209,31 @@ export const CanvasHud = memo(function CanvasHud({
         </GlassButton>
       </GlassPanel>
 
-      <GlassPanel
-        className={`canvas-float canvas-hint canvas-hud-panel${hintExpanded ? ' is-expanded' : ''}`}
-        role="button"
-        tabIndex={0}
-        aria-expanded={hintExpanded}
-        aria-label="Canvas shortcut hints"
-        title={hintExpanded ? 'Click to collapse hints' : 'Click to expand hints'}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          setHintExpanded((value) => !value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') {
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          setHintExpanded((value) => !value);
-        }}
-      >
-        {shortcutHint}
-      </GlassPanel>
-
       <div className="canvas-bottom-right-hud">
+        <GlassPanel
+          className={`canvas-hint canvas-hud-panel${hintExpanded ? ' is-expanded' : ''}`}
+          role="button"
+          tabIndex={0}
+          aria-expanded={hintExpanded}
+          aria-label="Canvas shortcut hints"
+          title={hintExpanded ? 'Click to collapse hints' : 'Click to expand hints'}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            setHintExpanded((value) => !value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') {
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            setHintExpanded((value) => !value);
+          }}
+        >
+          {shortcutHint}
+        </GlassPanel>
+
         <GlassPanel
           className={`canvas-pan-settings canvas-hud-panel${settingsOpen ? ' is-open' : ''}`}
           onPointerDown={(event) => event.stopPropagation()}

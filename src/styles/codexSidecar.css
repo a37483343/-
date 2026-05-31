@@ -10,7 +10,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  max-width: 230px;
+  max-width: 260px;
   padding: 0 9px;
   border: 1px solid var(--miro-border);
   border-radius: var(--canvas-radius-control, 8px);
@@ -43,8 +43,10 @@
 
 .workflow-canvas .agent-engine-button__copy {
   display: grid;
+  align-content: center;
   gap: 1px;
-  min-width: 0;
+  flex: 0 0 64px;
+  min-width: 64px;
   text-align: left;
 }
 
@@ -57,7 +59,7 @@
 
 .workflow-canvas .agent-engine-button__copy strong {
   font-size: 12px;
-  line-height: 1;
+  line-height: 1.12;
 }
 
 .workflow-canvas .agent-engine-button__copy small {
@@ -66,7 +68,7 @@
   gap: 4px;
   color: var(--miro-muted);
   font-size: 10.5px;
-  line-height: 1;
+  line-height: 1.12;
 }
 
 .workflow-canvas .agent-engine-status-dot {
@@ -348,6 +350,7 @@
 .codex-sidecar-controls,
 .codex-runtime-shell,
 .codex-context-strip,
+.codex-canvas-workflow-strip,
 .codex-activity,
 .codex-composer {
   border: 0;
@@ -582,6 +585,83 @@
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.codex-canvas-workflow-strip {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px 8px 10px;
+}
+
+.codex-canvas-workflow-strip__copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.codex-canvas-workflow-strip__copy span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(157, 240, 189, 0.86);
+  font-size: 11px;
+}
+
+.codex-canvas-workflow-strip__copy strong,
+.codex-canvas-workflow-strip__copy small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codex-canvas-workflow-strip__copy strong {
+  color: rgba(248, 255, 250, 0.92);
+  font-size: 12px;
+}
+
+.codex-canvas-workflow-strip__copy small {
+  color: rgba(213, 226, 216, 0.58);
+  font-size: 10.5px;
+}
+
+.codex-canvas-workflow-strip.is-done .codex-canvas-workflow-strip__copy small {
+  color: #9df0bd;
+}
+
+.codex-canvas-workflow-strip.is-error .codex-canvas-workflow-strip__copy small {
+  color: #ffaaa3;
+}
+
+.codex-canvas-workflow-strip button {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(72, 203, 140, 0.16);
+  color: #dff9e9;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.codex-canvas-workflow-strip button:hover:not(:disabled) {
+  background: rgba(72, 203, 140, 0.24);
+  color: #ffffff;
+}
+
+.codex-canvas-workflow-strip button:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .codex-trace-mode-strip {

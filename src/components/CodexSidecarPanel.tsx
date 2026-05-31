@@ -38,6 +38,7 @@ interface CodexSidecarPanelProps {
   selectedNodes: CanvasNodeData[];
   selectedNodeContextText?: string;
   selectedNodeContextImages?: AssistantImageAttachment[];
+  codexGeneratedImageAssetIds?: string[];
   onAppendPromptToSelectedNodes: (instruction: string) => number | void;
   onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onStitchCodexImageWorkflow?: (imageAssetIds: string[]) => Promise<CodexImageStitchResult>;
@@ -45,6 +46,7 @@ interface CodexSidecarPanelProps {
 }
 
 const EMPTY_MESSAGES: CodexPanelMessage[] = [];
+const EMPTY_ASSET_IDS: string[] = [];
 type CodexTraceMode = 'brief' | 'process' | 'debug';
 
 const CODEX_TRACE_MODE_STORAGE_KEY = 'ai-canvas-codex-trace-mode-v1';
@@ -89,6 +91,12 @@ interface CodexMessageActionState {
   imageStatus?: 'running' | 'done' | 'error' | 'stitching' | 'stitched';
   imageLabel?: string;
   imageResult?: CodexImageWorkflowResult;
+}
+
+interface CodexCanvasStitchState {
+  status: 'idle' | 'stitching' | 'done' | 'error';
+  label?: string;
+  assetKey?: string;
 }
 
 type CodexTextBlock =
@@ -468,6 +476,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   selectedNodes,
   selectedNodeContextText,
   selectedNodeContextImages = [],
+  codexGeneratedImageAssetIds = EMPTY_ASSET_IDS,
   onAppendPromptToSelectedNodes,
   onCreateCodexImageWorkflow,
   onStitchCodexImageWorkflow,
@@ -504,6 +513,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [messageActionState, setMessageActionState] = useState<Record<string, CodexMessageActionState>>({});
+  const [canvasStitchState, setCanvasStitchState] = useState<CodexCanvasStitchState>({ status: 'idle' });
   const [now, setNow] = useState(() => Date.now());
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const activityDetailsRef = useRef<HTMLDivElement | null>(null);
@@ -548,6 +558,11 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   ].filter((value) => value !== undefined).join(':');
   const busy = Boolean(busyProjectIds[projectId]);
   const selectedSummary = useMemo(() => selectedNodeSummary(selectedNodes), [selectedNodes]);
+  const canvasCodexImageAssetKey = useMemo(
+    () => codexGeneratedImageAssetIds.join('|'),
+    [codexGeneratedImageAssetIds],
+  );
+  const canStitchCanvasImages = Boolean(onStitchCodexImageWorkflow && codexGeneratedImageAssetIds.length > 1);
   const independentReady = Boolean(independentBaseUrl.trim() && independentApiKey.trim());
   const canSend = Boolean(draft.trim()) && !busy && (codexAuthMode === 'default' || independentReady);
   const detectingCodex = codexStatus === 'detecting';
@@ -598,6 +613,15 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   useEffect(() => {
     onAssistantBusyChange?.(busy);
   }, [busy, onAssistantBusyChange]);
+
+  useEffect(() => {
+    setCanvasStitchState((current) => {
+      if (current.status === 'stitching' || !current.assetKey || current.assetKey === canvasCodexImageAssetKey) {
+        return current;
+      }
+      return { status: 'idle' };
+    });
+  }, [canvasCodexImageAssetKey]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -729,6 +753,33 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       patchMessageActionState(message.id, {
         imageStatus: 'done',
         imageLabel: error instanceof Error ? error.message : '拼接详情页长图失败。',
+      });
+    }
+  }
+
+  async function stitchCanvasImageWorkflow() {
+    if (!onStitchCodexImageWorkflow || codexGeneratedImageAssetIds.length < 2) {
+      return;
+    }
+    const imageAssetIds = codexGeneratedImageAssetIds.slice();
+    const assetKey = imageAssetIds.join('|');
+    setCanvasStitchState({
+      status: 'stitching',
+      label: '正在拼接详情页长图...',
+      assetKey,
+    });
+    try {
+      const result = await onStitchCodexImageWorkflow(imageAssetIds);
+      setCanvasStitchState({
+        status: result.ok ? 'done' : 'error',
+        label: result.message,
+        assetKey,
+      });
+    } catch (error) {
+      setCanvasStitchState({
+        status: 'error',
+        label: error instanceof Error ? error.message : '拼接详情页长图失败。',
+        assetKey,
       });
     }
   }
@@ -944,6 +995,24 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         <section className="codex-context-strip">
           <span>{selectedNodes.length} 个选中节点</span>
           <strong>{selectedNodes[0]?.title}</strong>
+        </section>
+      ) : null}
+
+      {canStitchCanvasImages ? (
+        <section className={`codex-canvas-workflow-strip is-${canvasStitchState.status}`}>
+          <div className="codex-canvas-workflow-strip__copy">
+            <span><ImageIcon size={13} /> 可选操作</span>
+            <strong>{codexGeneratedImageAssetIds.length} 张 Codex 图片可拼接</strong>
+            {canvasStitchState.label ? <small>{canvasStitchState.label}</small> : null}
+          </div>
+          <button
+            type="button"
+            disabled={canvasStitchState.status === 'stitching'}
+            onClick={() => void stitchCanvasImageWorkflow()}
+          >
+            {canvasStitchState.status === 'stitching' ? <Loader2 className="is-spinning" size={13} /> : <ImageIcon size={13} />}
+            一键拼接详情页
+          </button>
         </section>
       ) : null}
 

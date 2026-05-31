@@ -1411,7 +1411,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .canvas-hint {
   left: 50% !important;
   right: auto !important;
-  bottom: 18px !important;
+  bottom: 68px !important;
   top: auto !important;
   max-width: min(560px, calc(100vw - 430px)) !important;
   padding: 9px 12px !important;
@@ -1673,6 +1673,20 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   flex: 0 0 auto !important;
   min-height: 36px !important;
   pointer-events: auto !important;
+}
+
+.workflow-canvas .canvas-bottom-right-hud > .canvas-hint.canvas-hud-panel {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 1 1 520px !important;
+  width: auto !important;
+  min-width: 260px !important;
+  max-width: min(620px, calc(100vw - 560px)) !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  transform: none !important;
 }
 
 .workflow-canvas .canvas-bottom-right-hud > .canvas-pan-settings {
@@ -6805,9 +6819,16 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
 }
 
 /* Final image preview and generator toolbar overlap fixes. */
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets {
+  overflow: hidden !important;
+  clip-path: inset(0 round var(--canvas-radius-node)) !important;
+}
+
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets .image-preview-node-stage__body {
   align-items: stretch !important;
   align-content: stretch !important;
+  overflow: hidden !important;
+  clip-path: inset(0 round var(--canvas-radius-node)) !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image,

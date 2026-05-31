@@ -46,6 +46,8 @@ import { timeCanvasPerf } from '../utils/canvasPerf';
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
 const PERSIST_DEBOUNCE_MS = 420;
 const MAX_PERSISTED_CANVAS_COORDINATE = 200_000;
+const MIN_PERSISTED_CANVAS_ZOOM = 0.08;
+const MAX_PERSISTED_CANVAS_ZOOM = 1.8;
 const MAX_PERSISTED_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
 const COLLAPSED_IMAGE_PREVIEW_SIZE: CanvasSize = { width: 360, height: 96 };
 const RECOVERY_VIEWPORT_SIZE: CanvasSize = { width: 1440, height: 900 };
@@ -425,7 +427,7 @@ function normalizeViewportState(viewport: Partial<CanvasViewport> | undefined, f
   return {
     x: finiteClampedNumber(source.x, fallback.x, -MAX_PERSISTED_CANVAS_COORDINATE, MAX_PERSISTED_CANVAS_COORDINATE),
     y: finiteClampedNumber(source.y, fallback.y, -MAX_PERSISTED_CANVAS_COORDINATE, MAX_PERSISTED_CANVAS_COORDINATE),
-    zoom: Math.min(1.8, Math.max(0.25, zoom)),
+    zoom: Math.min(MAX_PERSISTED_CANVAS_ZOOM, Math.max(MIN_PERSISTED_CANVAS_ZOOM, zoom)),
   };
 }
 
@@ -485,7 +487,7 @@ function rectsIntersect(
 }
 
 function viewportRect(viewport: CanvasViewport, padding = 0) {
-  const zoom = Math.max(viewport.zoom, 0.25);
+  const zoom = Math.max(viewport.zoom, MIN_PERSISTED_CANVAS_ZOOM);
   const width = RECOVERY_VIEWPORT_SIZE.width / zoom;
   const height = RECOVERY_VIEWPORT_SIZE.height / zoom;
   const left = -viewport.x / zoom - padding;
@@ -509,7 +511,7 @@ function viewportForCanvasNodes(nodes: CanvasNodeData[], fallback: CanvasViewpor
   const availableHeight = Math.max(240, RECOVERY_VIEWPORT_SIZE.height - RECOVERY_VIEWPORT_PADDING * 2);
   const zoom = clampNumber(
     Math.min(1, availableWidth / Math.max(bounds.width, 1), availableHeight / Math.max(bounds.height, 1)),
-    0.25,
+    MIN_PERSISTED_CANVAS_ZOOM,
     1,
   );
 

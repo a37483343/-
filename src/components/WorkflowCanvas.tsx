@@ -143,11 +143,18 @@ const LazyCanvasLogDrawer = lazy(() => (
   import('./canvas/CanvasLogDrawer').then((module) => ({ default: module.CanvasLogDrawer }))
 ));
 
-const MIN_ZOOM = 0.25;
+const DEFAULT_MIN_ZOOM = 0.25;
+const ABSOLUTE_MIN_ZOOM = 0.08;
 const MAX_ZOOM = 1.8;
 const WHEEL_ZOOM_INTENSITY = 0.0018;
 const MAX_WHEEL_DELTA = 120;
 const BUTTON_ZOOM_FACTOR = 1.12;
+const FIT_VIEW_PADDING_SCREEN = 160;
+const MIN_ZOOM_FIT_PADDING_SCREEN = 96;
+const FIT_VIEW_MIN_SCREEN_SIZE: CanvasSize = { width: 320, height: 240 };
+const FIT_VIEW_ZOOM_HEADROOM = 0.92;
+const CANVAS_SAFE_AREA_EDGE_MARGIN = 24;
+const CANVAS_SAFE_AREA_MARGIN = 18;
 const MINIMAP_MIN_WIDTH = 3200;
 const MINIMAP_MIN_HEIGHT = 2200;
 const MINIMAP_PADDING = 420;
@@ -629,18 +636,18 @@ function proportionalResizeSize(type: CanvasNodeType, origin: CanvasSize, dx: nu
 }
 
 function screenToWorld(point: CanvasPoint, viewport: { x: number; y: number; zoom: number }) {
-  const zoom = Math.max(viewport.zoom, MIN_ZOOM);
+  const zoom = Math.max(viewport.zoom, ABSOLUTE_MIN_ZOOM);
   return {
     x: Math.round((point.x - viewport.x) / zoom),
     y: Math.round((point.y - viewport.y) / zoom),
   };
 }
 
-function normalizeViewport(viewport: CanvasViewport): CanvasViewport {
+function normalizeViewport(viewport: CanvasViewport, minZoom = ABSOLUTE_MIN_ZOOM): CanvasViewport {
   return {
     x: Math.round(viewport.x),
     y: Math.round(viewport.y),
-    zoom: Number(clamp(viewport.zoom, MIN_ZOOM, MAX_ZOOM).toFixed(3)),
+    zoom: Number(clamp(viewport.zoom, minZoom, MAX_ZOOM).toFixed(3)),
   };
 }
 
@@ -661,9 +668,10 @@ function viewportZoomedAroundPoint(
   viewport: CanvasViewport,
   nextZoom: number,
   screenPoint: CanvasPoint,
+  minZoom = ABSOLUTE_MIN_ZOOM,
 ) {
-  const zoom = Number(clamp(nextZoom, MIN_ZOOM, MAX_ZOOM).toFixed(3));
-  const currentZoom = Math.max(viewport.zoom, MIN_ZOOM);
+  const zoom = Number(clamp(nextZoom, minZoom, MAX_ZOOM).toFixed(3));
+  const currentZoom = Math.max(viewport.zoom, ABSOLUTE_MIN_ZOOM);
   const worldX = (screenPoint.x - viewport.x) / currentZoom;
   const worldY = (screenPoint.y - viewport.y) / currentZoom;
 
@@ -671,7 +679,7 @@ function viewportZoomedAroundPoint(
     x: Math.round(screenPoint.x - worldX * zoom),
     y: Math.round(screenPoint.y - worldY * zoom),
     zoom,
-  });
+  }, minZoom);
 }
 
 function isInteractiveTarget(target: EventTarget) {
@@ -1646,20 +1654,72 @@ function viewportWorldRect(viewport: CanvasViewport, canvasSize: { width: number
   }, overscanScreen / viewport.zoom);
 }
 
-function viewportForRect(rect: CanvasRect, canvasSize: { width: number; height: number }, paddingScreen = 160): CanvasViewport {
-  const availableWidth = Math.max(320, canvasSize.width - paddingScreen * 2);
-  const availableHeight = Math.max(240, canvasSize.height - paddingScreen * 2);
+function canvasScreenRect(canvasSize: { width: number; height: number }): CanvasRect {
+  const width = Math.max(1, canvasSize.width);
+  const height = Math.max(1, canvasSize.height);
+  return {
+    left: 0,
+    top: 0,
+    right: width,
+    bottom: height,
+    centerX: width / 2,
+    centerY: height / 2,
+    width,
+    height,
+  };
+}
+
+function rectFromScreenBounds(left: number, top: number, right: number, bottom: number): CanvasRect {
+  const width = Math.max(1, right - left);
+  const height = Math.max(1, bottom - top);
+  return {
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    centerX: left + width / 2,
+    centerY: top + height / 2,
+    width,
+    height,
+  };
+}
+
+function minZoomForRect(rect: CanvasRect, viewportRect: CanvasRect, paddingScreen = MIN_ZOOM_FIT_PADDING_SCREEN) {
+  const availableWidth = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.width, viewportRect.width - paddingScreen * 2);
+  const availableHeight = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.height, viewportRect.height - paddingScreen * 2);
+  const fitZoom = Math.min(
+    1,
+    availableWidth / Math.max(rect.width, 1),
+    availableHeight / Math.max(rect.height, 1),
+  );
+  return Number(clamp(fitZoom * FIT_VIEW_ZOOM_HEADROOM, ABSOLUTE_MIN_ZOOM, DEFAULT_MIN_ZOOM).toFixed(3));
+}
+
+function viewportForRect(
+  rect: CanvasRect,
+  canvasSize: { width: number; height: number },
+  options?: {
+    paddingScreen?: number;
+    minZoom?: number;
+    safeViewport?: CanvasRect;
+  },
+): CanvasViewport {
+  const paddingScreen = options?.paddingScreen ?? FIT_VIEW_PADDING_SCREEN;
+  const safeViewport = options?.safeViewport ?? canvasScreenRect(canvasSize);
+  const minZoom = options?.minZoom ?? ABSOLUTE_MIN_ZOOM;
+  const availableWidth = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.width, safeViewport.width - paddingScreen * 2);
+  const availableHeight = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.height, safeViewport.height - paddingScreen * 2);
   const zoom = Number(clamp(
     Math.min(1, availableWidth / Math.max(rect.width, 1), availableHeight / Math.max(rect.height, 1)),
-    MIN_ZOOM,
+    minZoom,
     1,
   ).toFixed(3));
 
   return normalizeViewport({
-    x: Math.round(canvasSize.width / 2 - rect.centerX * zoom),
-    y: Math.round(canvasSize.height / 2 - rect.centerY * zoom),
+    x: Math.round(safeViewport.centerX - rect.centerX * zoom),
+    y: Math.round(safeViewport.centerY - rect.centerY * zoom),
     zoom,
-  });
+  }, minZoom);
 }
 
 function edgeWorldRect(from: CanvasPoint, to: CanvasPoint, padding: number): CanvasRect {
@@ -2147,6 +2207,24 @@ export function WorkflowCanvas() {
   const nodeById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes],
+  );
+  const codexGeneratedImageAssetIds = useMemo(
+    () => {
+      const codexNodeIds = new Set(nodes.filter(isCodexImageGeneratorNode).map((node) => node.id));
+      const linkedPreviewNodeIds = new Set<string>();
+      canvasEdges.forEach((edge) => {
+        if (
+          codexNodeIds.has(edge.fromNodeId) &&
+          (edge.toPortId === PORTS.imageIn || edge.type === 'result')
+        ) {
+          linkedPreviewNodeIds.add(edge.toNodeId);
+        }
+      });
+      return uniqueAssetIds(nodes.filter((node) => (
+        codexNodeIds.has(node.id) || linkedPreviewNodeIds.has(node.id)
+      )).flatMap(assetIdsForNode));
+    },
+    [canvasEdges, nodes],
   );
   const spatialIndex = useMemo(() => buildCanvasSpatialIndex(nodes), [nodes]);
 
@@ -2924,14 +3002,14 @@ export function WorkflowCanvas() {
 
   useEffect(() => {
     if (!dragRef.current) {
-      const normalizedViewport = normalizeViewport(viewport);
+      const normalizedViewport = normalizeCanvasViewport(viewport);
       viewportRef.current = normalizedViewport;
-      setLiveViewport(normalizedViewport);
+      setLiveViewport((current) => (sameViewport(current, normalizedViewport) ? current : normalizedViewport));
       if (!sameViewport(normalizedViewport, viewport)) {
         setViewport(normalizedViewport);
       }
     }
-  }, [setViewport, viewport]);
+  }, [aiAssistantCollapsed, agentEngine, canvasPrefs.showMinimap, canvasSize, logsOpen, nodes, setViewport, viewport]);
 
   useEffect(() => {
     const recoveryKey = currentProjectId ?? 'default';
@@ -2944,7 +3022,7 @@ export function WorkflowCanvas() {
       return;
     }
 
-    const activeViewport = normalizeViewport(viewportRef.current);
+    const activeViewport = normalizeCanvasViewport(viewportRef.current);
     const visibleWorld = viewportWorldRect(activeViewport, canvasSize, Math.max(canvasSize.width, canvasSize.height));
     recoveredViewportProjectRef.current = recoveryKey;
 
@@ -2952,7 +3030,10 @@ export function WorkflowCanvas() {
       return;
     }
 
-    applyViewport(viewportForRect(contentBounds, canvasSize));
+    applyViewport(viewportForRect(contentBounds, canvasSize, {
+      minZoom: ABSOLUTE_MIN_ZOOM,
+      safeViewport: getCanvasSafeViewport(),
+    }));
   }, [canvasSize, currentProjectId, nodes]);
 
   useEffect(() => {
@@ -3000,6 +3081,75 @@ export function WorkflowCanvas() {
     };
   }
 
+  function getCanvasSafeViewport() {
+    const canvasSize = getCanvasSize();
+    const fallback = canvasScreenRect(canvasSize);
+    const canvasElement = canvasRef.current;
+    const canvasRect = canvasElement?.getBoundingClientRect();
+    if (!canvasElement || !canvasRect) {
+      return fallback;
+    }
+
+    let left = CANVAS_SAFE_AREA_EDGE_MARGIN;
+    let top = CANVAS_SAFE_AREA_EDGE_MARGIN;
+    let right = Math.max(left + 1, canvasSize.width - CANVAS_SAFE_AREA_EDGE_MARGIN);
+    let bottom = Math.max(top + 1, canvasSize.height - CANVAS_SAFE_AREA_EDGE_MARGIN);
+
+    const topbarRect = canvasElement.querySelector<HTMLElement>('.canvas-topbar')?.getBoundingClientRect();
+    if (topbarRect && topbarRect.bottom > canvasRect.top && topbarRect.top < canvasRect.top + canvasSize.height * 0.4) {
+      top = Math.max(top, Math.round(topbarRect.bottom - canvasRect.top + CANVAS_SAFE_AREA_MARGIN));
+    }
+
+    const assistantRect = canvasElement.querySelector<HTMLElement>('.ai-assistant-sidebar:not(.is-collapsed)')?.getBoundingClientRect();
+    if (
+      assistantRect &&
+      assistantRect.left < canvasRect.right &&
+      assistantRect.right > canvasRect.left &&
+      assistantRect.left > canvasRect.left + canvasSize.width * 0.35
+    ) {
+      right = Math.min(right, Math.round(assistantRect.left - canvasRect.left - CANVAS_SAFE_AREA_MARGIN));
+    }
+
+    const bottomSelectors = [
+      '.canvas-zoom',
+      '.canvas-hint',
+      '.canvas-bottom-right-hud',
+      '.canvas-log-drawer.is-open',
+    ];
+    bottomSelectors.forEach((selector) => {
+      canvasElement.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0 || rect.top < canvasRect.top + canvasSize.height * 0.5) {
+          return;
+        }
+        const elementLeft = rect.left - canvasRect.left;
+        const elementRight = rect.right - canvasRect.left;
+        if (elementRight <= left || elementLeft >= right) {
+          return;
+        }
+        bottom = Math.min(bottom, Math.round(rect.top - canvasRect.top - CANVAS_SAFE_AREA_MARGIN));
+      });
+    });
+
+    if (right - left < 1 || bottom - top < 1) {
+      return fallback;
+    }
+
+    return rectFromScreenBounds(left, top, right, bottom);
+  }
+
+  function getCanvasViewportMinZoom(candidateNodes = nodesRef.current) {
+    const contentBounds = boundsForNodes(candidateNodes);
+    if (!contentBounds) {
+      return DEFAULT_MIN_ZOOM;
+    }
+    return minZoomForRect(contentBounds, getCanvasSafeViewport());
+  }
+
+  function normalizeCanvasViewport(nextViewport: CanvasViewport, candidateNodes = nodesRef.current) {
+    return normalizeViewport(nextViewport, getCanvasViewportMinZoom(candidateNodes));
+  }
+
   function syncCullingViewport(nextViewport: CanvasViewport) {
     cullingViewportRef.current = nextViewport;
     setCullingViewport((current) => (
@@ -3031,12 +3181,16 @@ export function WorkflowCanvas() {
     syncCullingViewport(nextViewport);
   }
 
-  function applyViewport(nextViewport: CanvasViewport, options?: { persist?: boolean; syncGrid?: boolean }) {
-    viewportRef.current = nextViewport;
-    applyViewportDom(nextViewport, { syncGrid: options?.syncGrid });
+  function applyViewport(
+    nextViewport: CanvasViewport,
+    options?: { persist?: boolean; syncGrid?: boolean; candidateNodes?: CanvasNodeData[] },
+  ) {
+    const normalizedViewport = normalizeCanvasViewport(nextViewport, options?.candidateNodes);
+    viewportRef.current = normalizedViewport;
+    applyViewportDom(normalizedViewport, { syncGrid: options?.syncGrid });
     if (options?.persist !== false) {
-      setLiveViewport(nextViewport);
-      commitViewport(nextViewport);
+      setLiveViewport(normalizedViewport);
+      commitViewport(normalizedViewport);
     }
   }
 
@@ -3210,7 +3364,7 @@ export function WorkflowCanvas() {
     const activeNodes = nodesRef.current;
 
     if (drag.kind === 'pan') {
-      const nextViewport = normalizeViewport({
+      const nextViewport = normalizeCanvasViewport({
         ...activeViewport,
         x: Math.round(drag.originX + point.clientX - drag.startX),
         y: Math.round(drag.originY + point.clientY - drag.startY),
@@ -3320,16 +3474,16 @@ export function WorkflowCanvas() {
 
   function zoomViewportAtScreenPoint(nextZoom: number, screenPoint: CanvasPoint, options?: { persist?: boolean }) {
     applyViewport(
-      viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint),
+      viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint, getCanvasViewportMinZoom()),
       options,
     );
   }
 
   function zoomViewportFromCenter(factor: number) {
-    const canvasSize = getCanvasSize();
+    const safeViewport = getCanvasSafeViewport();
     zoomViewportAtScreenPoint(viewportRef.current.zoom * factor, {
-      x: Math.round(canvasSize.width / 2),
-      y: Math.round(canvasSize.height / 2),
+      x: Math.round(safeViewport.centerX),
+      y: Math.round(safeViewport.centerY),
     });
   }
 
@@ -3340,7 +3494,10 @@ export function WorkflowCanvas() {
       return;
     }
 
-    applyViewport(viewportForRect(contentBounds, getCanvasSize()));
+    applyViewport(viewportForRect(contentBounds, getCanvasSize(), {
+      minZoom: ABSOLUTE_MIN_ZOOM,
+      safeViewport: getCanvasSafeViewport(),
+    }));
   }
 
   async function deleteNodesWithAssets(ids: string[]) {
@@ -4457,7 +4614,7 @@ export function WorkflowCanvas() {
       }
       setCanvasGraph(payload.nodes, payload.edges);
       if (payload.viewport && typeof payload.viewport.zoom === 'number') {
-        applyViewport(normalizeViewport(payload.viewport));
+        applyViewport(payload.viewport, { candidateNodes: payload.nodes });
       }
       pushToast({ tone: 'success', title: '画布已导入', detail: `${payload.nodes.length} 个节点 / ${payload.edges.length} 条连线` });
     } catch (error) {
@@ -4643,12 +4800,12 @@ export function WorkflowCanvas() {
     const rect = event.currentTarget.getBoundingClientRect();
     const worldX = minimapBounds.left + ((event.clientX - rect.left) / rect.width) * minimapBounds.width;
     const worldY = minimapBounds.top + ((event.clientY - rect.top) / rect.height) * minimapBounds.height;
-    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    const safeViewport = getCanvasSafeViewport();
     applyViewport(normalizeViewport({
       ...liveViewport,
-      x: Math.round((canvasRect?.width ?? window.innerWidth) / 2 - worldX * liveViewport.zoom),
-      y: Math.round((canvasRect?.height ?? window.innerHeight) / 2 - worldY * liveViewport.zoom),
-    }));
+      x: Math.round(safeViewport.centerX - worldX * liveViewport.zoom),
+      y: Math.round(safeViewport.centerY - worldY * liveViewport.zoom),
+    }, getCanvasViewportMinZoom()));
   }
 
   function capturePointer(pointerId: number) {
@@ -5130,7 +5287,7 @@ export function WorkflowCanvas() {
 
     if (options.commitPreview === false) {
       if (drag.kind === 'pan') {
-        const restoredViewport = normalizeViewport(viewport);
+        const restoredViewport = normalizeCanvasViewport(viewport);
         applyViewport(restoredViewport, { persist: false });
         syncCullingViewport(restoredViewport);
       }
@@ -5668,6 +5825,7 @@ export function WorkflowCanvas() {
           imageProviders={imageProviders}
           selectedNodeContextText={assistantNodeContext.text}
           selectedNodeContextImages={assistantNodeContextImages}
+          codexGeneratedImageAssetIds={codexGeneratedImageAssetIds}
           onCreateImageNodeFromAsset={stableCreateAssistantImageNode}
           onAppendPromptToSelectedNodes={stableAppendPromptToSelectedNodes}
           onCreateCodexImageWorkflow={stableCreateCodexImageWorkflow}

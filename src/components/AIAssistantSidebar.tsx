@@ -99,6 +99,7 @@ interface AIAssistantSidebarProps {
   imageProviders: ImageProviderConfig[];
   selectedNodeContextText?: string;
   selectedNodeContextImages?: AssistantImageAttachment[];
+  codexGeneratedImageAssetIds?: string[];
   onCreateImageNodeFromAsset: (asset: ImageAssetRecord, screenPoint?: { x: number; y: number }) => void | Promise<void>;
   onAppendPromptToSelectedNodes: (instruction: string) => number | void;
   onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
@@ -294,6 +295,7 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
             selectedNodes={selectedNodes}
             selectedNodeContextText={expandedProps.selectedNodeContextText}
             selectedNodeContextImages={expandedProps.selectedNodeContextImages}
+            codexGeneratedImageAssetIds={expandedProps.codexGeneratedImageAssetIds}
             onAppendPromptToSelectedNodes={expandedProps.onAppendPromptToSelectedNodes}
             onCreateCodexImageWorkflow={expandedProps.onCreateCodexImageWorkflow}
             onStitchCodexImageWorkflow={expandedProps.onStitchCodexImageWorkflow}
