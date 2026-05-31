@@ -19,8 +19,8 @@ const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_SKILL_IMPORT_BYTES = Number(process.env.CODEX_SKILL_IMPORT_MAX_BYTES || 8 * 1024 * 1024);
 const MAX_SKILL_IMPORT_FILES = Number(process.env.CODEX_SKILL_IMPORT_MAX_FILES || 160);
-const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 5000);
-const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 14000);
+const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 30000);
+const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 90000);
 const SSE_HEARTBEAT_MS = Number(process.env.CODEX_SIDECAR_HEARTBEAT_MS || 15000);
 const IMAGE_ARTIFACT_SETTLE_MS = Number(process.env.CODEX_IMAGE_ARTIFACT_SETTLE_MS || 0);
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -30,6 +30,7 @@ const SELECTED_SKILL_CONTEXT_CHARS = Number(process.env.CODEX_SELECTED_SKILL_CON
 const SELECTED_SKILL_WORKSPACE_DIR = '.canvas-codex-skills';
 const SKILL_COPY_IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '__pycache__']);
 const SKILL_IMPORT_ROOT_DIR = 'canvas-imports';
+const SKILL_CREATE_ROOT_DIR = 'canvas-created';
 const SKILL_IMPORT_TEXT_EXTENSIONS = new Set([
   '',
   '.md',
@@ -336,6 +337,10 @@ function isWindowsBatchFile(file) {
   return process.platform === 'win32' && /\.(cmd|bat)$/i.test(String(file || ''));
 }
 
+function isWindowsPowerShellFile(file) {
+  return process.platform === 'win32' && /\.ps1$/i.test(String(file || ''));
+}
+
 function quoteCmdArg(value) {
   const text = String(value || '');
   if (!text) {
@@ -344,13 +349,24 @@ function quoteCmdArg(value) {
   return `"${text.replace(/"/g, '\\"')}"`;
 }
 
+function quoteCmdCommand(value) {
+  const text = String(value || '');
+  return /[\s&()^|<>]/.test(text) ? quoteCmdArg(text) : text;
+}
+
 function commandInvocation(command, extraArgs = []) {
   const parsed = splitCommandLine(command);
   const args = [...parsed.args, ...extraArgs];
   if (isWindowsBatchFile(parsed.file)) {
     return {
       file: process.env.ComSpec || 'cmd.exe',
-      args: ['/d', '/c', ['call', parsed.file, ...args].join(' ')],
+      args: ['/d', '/c', ['call', quoteCmdCommand(parsed.file), ...args.map(quoteCmdCommand)].join(' ')],
+    };
+  }
+  if (isWindowsPowerShellFile(parsed.file)) {
+    return {
+      file: 'powershell.exe',
+      args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', parsed.file, ...args],
     };
   }
   return {
@@ -388,6 +404,55 @@ function findExistingCandidate(candidate) {
   }
 }
 
+function quoteCommandPart(value) {
+  const text = String(value || '');
+  return /[\s"'`]/.test(text) ? `"${text.replace(/"/g, '\\"')}"` : text;
+}
+
+function windowsCodexDesktopCandidates() {
+  if (process.platform !== 'win32') {
+    return [];
+  }
+  const roots = uniqueStrings([
+    process.env.ProgramW6432,
+    process.env.ProgramFiles,
+    process.env['ProgramFiles(x86)'],
+    'C:\\Program Files',
+  ]);
+  const candidates = [];
+  for (const root of roots) {
+    const windowsApps = path.join(root, 'WindowsApps');
+    let entries = [];
+    try {
+      entries = fs.readdirSync(windowsApps, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries
+      .filter((entry) => entry.isDirectory() && /^OpenAI\.Codex_/i.test(entry.name))
+      .forEach((entry) => {
+        const resources = path.join(windowsApps, entry.name, 'app', 'resources');
+        candidates.push(path.join(resources, 'codex.exe'));
+        candidates.push(path.join(resources, 'codex'));
+      });
+  }
+  return candidates;
+}
+
+function npmCodexCandidates() {
+  const bundleRoot = path.resolve(__dirname, '..');
+  const bundledNpxCli = path.join(bundleRoot, 'runtime', 'node_modules', 'npm', 'bin', 'npx-cli.js');
+  const bundledNpx = fs.existsSync(bundledNpxCli)
+    ? `${quoteCommandPart(process.execPath)} ${quoteCommandPart(bundledNpxCli)} -y @openai/codex`
+    : '';
+  return [
+    bundledNpx,
+    process.platform === 'win32' ? 'npx.cmd -y @openai/codex' : 'npx -y @openai/codex',
+    'npx -y @openai/codex',
+    process.platform === 'win32' ? 'npm.cmd exec --yes @openai/codex --' : 'npm exec --yes @openai/codex --',
+  ];
+}
+
 function commonCodexCandidates() {
   const home = os.homedir();
   const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
@@ -396,15 +461,47 @@ function commonCodexCandidates() {
     codexCommand,
     process.env.CODEX_CLI_PATH,
     process.env.CODEX_CLI_COMMAND,
-    process.platform === 'win32' ? 'npx.cmd -y @openai/codex' : 'npx -y @openai/codex',
-    'npx -y @openai/codex',
-    process.platform === 'win32' ? 'npm.cmd exec --yes @openai/codex --' : 'npm exec --yes @openai/codex --',
     'codex',
     path.join(appData, 'npm', 'codex.cmd'),
     path.join(appData, 'npm', 'codex.ps1'),
     path.join(localAppData, 'Programs', 'codex', 'codex.exe'),
     path.join(localAppData, 'Microsoft', 'WindowsApps', 'codex.exe'),
+    ...windowsCodexDesktopCandidates(),
   ].map(findExistingCandidate));
+}
+
+function windowsCodexAppxCandidates() {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') {
+      resolve([]);
+      return;
+    }
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        "Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue | ForEach-Object { $_.InstallLocation }",
+      ],
+      { windowsHide: true, timeout: 3000 },
+      (error, stdout) => {
+        if (error) {
+          resolve([]);
+          return;
+        }
+        const installLocations = String(stdout || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        resolve(installLocations.flatMap((installLocation) => {
+          const resources = path.join(installLocation, 'app', 'resources');
+          return [
+            path.join(resources, 'codex.exe'),
+            path.join(resources, 'codex'),
+          ];
+        }));
+      },
+    );
+  });
 }
 
 function whereCodexCandidates() {
@@ -543,11 +640,15 @@ function readUtf8File(filePath, maxBytes = 256 * 1024) {
 
 function stripYamlQuotes(value) {
   const clean = String(value || '').trim();
-  if (
-    (clean.startsWith('"') && clean.endsWith('"')) ||
-    (clean.startsWith("'") && clean.endsWith("'"))
-  ) {
-    return clean.slice(1, -1).trim();
+  if (clean.startsWith('"') && clean.endsWith('"')) {
+    try {
+      return JSON.parse(clean).trim();
+    } catch {
+      return clean.slice(1, -1).trim();
+    }
+  }
+  if (clean.startsWith("'") && clean.endsWith("'")) {
+    return clean.slice(1, -1).replace(/''/g, "'").trim();
   }
   return clean;
 }
@@ -985,6 +1086,153 @@ function importedSkillsRoot() {
   return path.join(codexHomeDir(), 'skills', SKILL_IMPORT_ROOT_DIR);
 }
 
+function createdSkillsRoot() {
+  return path.join(codexHomeDir(), 'skills', SKILL_CREATE_ROOT_DIR);
+}
+
+function singleLine(value, maxLength) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
+
+function yamlQuoted(value) {
+  return JSON.stringify(singleLine(value, 1200));
+}
+
+function createdSkillBaseSlug(name) {
+  let base = skillSlug(name)
+    .replace(/[:]+/g, '-')
+    .replace(/^\.+|\.+$/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (base === 'skill' && /[^\x00-\x7F]/.test(String(name || ''))) {
+    base = `skill-${shortHash(name).slice(0, 8)}`;
+  }
+  if (!base || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) {
+    base = `skill-${shortHash(name || 'skill').slice(0, 8)}`;
+  }
+  return base;
+}
+
+function availableCreatedSkillDestination(root, baseSlug) {
+  let slug = baseSlug || 'skill';
+  let destination = path.join(root, slug);
+  let index = 2;
+  while (fs.existsSync(destination)) {
+    slug = `${baseSlug || 'skill'}-${index}`;
+    destination = path.join(root, slug);
+    index += 1;
+  }
+  return { slug, destination };
+}
+
+function normalizeSkillCreatePayload(payload = {}) {
+  const name = singleLine(payload.name, 80);
+  const description = singleLine(payload.description, 420);
+  const instructions = String(payload.instructions || '').replace(/\r\n/g, '\n').trim().slice(0, 24000);
+  if (!name) {
+    throw new Error('Skill name is required.');
+  }
+  if (!description) {
+    throw new Error('Skill description is required.');
+  }
+  if (!instructions) {
+    throw new Error('Skill instructions are required.');
+  }
+  return { name, description, instructions };
+}
+
+function buildCreatedSkillMarkdown({ name, description, instructions }) {
+  return [
+    '---',
+    `name: ${yamlQuoted(name)}`,
+    `description: ${yamlQuoted(description)}`,
+    'metadata:',
+    '  created_by: "ai-canvas"',
+    '---',
+    '',
+    `# ${name}`,
+    '',
+    '## Purpose',
+    '',
+    description,
+    '',
+    '## Instructions',
+    '',
+    instructions,
+    '',
+  ].join('\n');
+}
+
+function shortOpenAiDescription(description, name) {
+  let text = singleLine(description, 64);
+  if (text.length < 25) {
+    text = singleLine(`${text || name} skill workflow guidance`, 64);
+  }
+  return text;
+}
+
+function buildCreatedSkillOpenAiYaml({ name, description }, slug) {
+  const defaultPrompt = `Use $${slug} to ${singleLine(description, 120)}.`;
+  return [
+    'interface:',
+    `  display_name: ${yamlQuoted(name)}`,
+    `  short_description: ${yamlQuoted(shortOpenAiDescription(description, name))}`,
+    `  default_prompt: ${yamlQuoted(defaultPrompt)}`,
+    '',
+    'policy:',
+    '  allow_implicit_invocation: true',
+    '',
+  ].join('\n');
+}
+
+function skillCreatePreviewFromPayload(payload = {}) {
+  const input = normalizeSkillCreatePayload(payload);
+  const root = createdSkillsRoot();
+  const baseSlug = createdSkillBaseSlug(input.name);
+  const baseDestination = path.join(root, baseSlug);
+  const { slug, destination } = availableCreatedSkillDestination(root, baseSlug);
+  return {
+    ok: true,
+    name: input.name,
+    description: input.description,
+    slug,
+    destination,
+    duplicate: fs.existsSync(baseDestination),
+    warnings: [],
+  };
+}
+
+function installSkillCreatePayload(payload = {}) {
+  const input = normalizeSkillCreatePayload(payload);
+  const root = createdSkillsRoot();
+  const baseSlug = createdSkillBaseSlug(input.name);
+  const { slug, destination } = availableCreatedSkillDestination(root, baseSlug);
+  if (!isPathInside(root, destination)) {
+    throw new Error('Created skill destination is outside the Codex skills folder.');
+  }
+  const skillMd = buildCreatedSkillMarkdown(input);
+  const openAiYaml = buildCreatedSkillOpenAiYaml(input, slug);
+  fs.mkdirSync(path.join(destination, 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(destination, SKILL_FILE_NAME), skillMd, 'utf8');
+  fs.writeFileSync(path.join(destination, 'agents', 'openai.yaml'), openAiYaml, 'utf8');
+  const installed = listLocalCodexSkills().find((skill) => path.resolve(skill.path).toLowerCase() === path.resolve(destination).toLowerCase());
+  return {
+    ok: true,
+    name: input.name,
+    description: input.description,
+    slug,
+    fileCount: 2,
+    destination,
+    duplicate: false,
+    warnings: [],
+    installed: true,
+    skill: installed,
+  };
+}
+
 function skillImportPreviewFromEntries(entries) {
   const files = normalizeSkillImportPayload(Array.isArray(entries) ? { files: entries } : entries);
   const skillFile = files.find((file) => file.relativePath === SKILL_FILE_NAME);
@@ -1119,6 +1367,8 @@ async function detectCodex() {
   const candidates = uniqueStrings([
     ...commonCodexCandidates(),
     ...await whereCodexCandidates(),
+    ...await windowsCodexAppxCandidates(),
+    ...npmCodexCandidates(),
   ]);
   const checked = [];
   for (const candidate of candidates.length ? candidates : ['codex']) {
@@ -2198,6 +2448,9 @@ const server = http.createServer(async (req, res) => {
         status: 'ready',
         port: PORT,
         version: SIDECAR_VERSION,
+        managedBy: 'ai-canvas-codex-sidecar',
+        pid: process.pid,
+        nodePath: process.execPath,
         startedAt: SIDECAR_STARTED_AT,
         appDir: APP_DIR,
         codexCommand,
@@ -2231,6 +2484,18 @@ const server = http.createServer(async (req, res) => {
       const body = await readBodyWithLimit(req, MAX_SKILL_IMPORT_BYTES + 1024 * 1024);
       const payload = body.length ? JSON.parse(body.toString('utf8')) : {};
       jsonResponse(res, 200, installSkillImportEntries(payload));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/codex/skills/create-preview') {
+      const payload = await readBody(req);
+      jsonResponse(res, 200, skillCreatePreviewFromPayload(payload));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/codex/skills/create') {
+      const payload = await readBody(req);
+      jsonResponse(res, 200, installSkillCreatePayload(payload));
       return;
     }
 

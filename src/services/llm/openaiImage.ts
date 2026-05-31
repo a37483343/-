@@ -105,7 +105,7 @@ function shouldRetryWithoutImageOptions(errorMessage?: string) {
     return false;
   }
 
-  return /(unknown|unrecognized|unsupported|extra|invalid|image_config|imageConfig|aspect_ratio|image_size|modalities|response_modalities)/i.test(errorMessage);
+  return /(unknown|unrecognized|unsupported|not\s+supported|not\s+support|extra|invalid|image_config|imageConfig|aspect_ratio|image_size|modalities|response_modalities|only\s+imagen\s+models)/i.test(errorMessage);
 }
 
 function createTimeoutSignal(timeoutMs = 180000) {

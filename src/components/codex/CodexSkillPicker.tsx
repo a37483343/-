@@ -34,6 +34,7 @@ interface CodexSkillPickerProps {
   onTogglePinnedSkillId: (skillId: string) => void;
   onSetIncludeAllLocalSkills: (include: boolean) => void;
   onRefresh: () => Promise<CodexSkillInfo[]>;
+  onCreateSkill?: () => void;
 }
 
 type SkillActionMode = 'primary' | 'support';
@@ -90,6 +91,7 @@ export function CodexSkillPicker({
   onTogglePinnedSkillId,
   onSetIncludeAllLocalSkills,
   onRefresh,
+  onCreateSkill,
 }: CodexSkillPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -210,9 +212,24 @@ export function CodexSkillPicker({
           <strong>Skills</strong>
           <small>{skills.length ? `${skills.length} 个本机技能` : '等待扫描本机目录'}</small>
         </div>
-        <button type="button" title="刷新本机 skills" disabled={status === 'loading'} onClick={() => void onRefresh()}>
-          {status === 'loading' ? <Loader2 className="is-spinning" size={13} /> : <RefreshCw size={13} />}
-        </button>
+        <div className="codex-skill-menu__actions">
+          {onCreateSkill ? (
+            <button
+              type="button"
+              title="新建 Skill"
+              disabled={disabled}
+              onClick={() => {
+                setOpen(false);
+                onCreateSkill();
+              }}
+            >
+              <Plus size={13} />
+            </button>
+          ) : null}
+          <button type="button" title="刷新本机 skills" disabled={status === 'loading'} onClick={() => void onRefresh()}>
+            {status === 'loading' ? <Loader2 className="is-spinning" size={13} /> : <RefreshCw size={13} />}
+          </button>
+        </div>
       </header>
 
       <div className="codex-skill-search">

@@ -272,7 +272,7 @@ const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
 };
 
 export function getNodeDefinition(type: CanvasNodeType) {
-  return nodeDefinitions[type];
+  return nodeDefinitions[type] ?? nodeDefinitions['model-call'];
 }
 
 export function getCanvasNodeDefinitions() {

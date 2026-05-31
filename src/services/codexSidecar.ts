@@ -2,6 +2,16 @@ import type { CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed 
 import { normalizeCodexModel } from '../codex/codexModels';
 
 export const DEFAULT_CODEX_SIDECAR_URL = 'http://127.0.0.1:17677';
+const CODEX_SIDECAR_DISCOVERY_PORTS = Array.from({ length: 24 }, (_, index) => 17677 + index);
+
+declare global {
+  interface Window {
+    __AI_CANVAS_DESKTOP__?: {
+      codexSidecarUrl?: string;
+      publicUrl?: string;
+    };
+  }
+}
 
 export interface CodexDetectResult {
   available: boolean;
@@ -41,6 +51,9 @@ export interface CodexHealthResult {
   status?: string;
   port?: number;
   version?: string;
+  managedBy?: string;
+  pid?: number;
+  nodePath?: string;
   startedAt?: string;
   appDir?: string;
   codexCommand?: string;
@@ -107,6 +120,29 @@ export interface CodexSkillImportPreview {
 }
 
 export interface CodexSkillImportResult extends CodexSkillImportPreview {
+  installed?: boolean;
+  skill?: CodexSkillInfo;
+}
+
+export interface CodexSkillCreateInput {
+  name: string;
+  description: string;
+  instructions: string;
+}
+
+export interface CodexSkillCreatePreview {
+  ok: boolean;
+  name: string;
+  description?: string;
+  slug: string;
+  fileCount?: number;
+  destination?: string;
+  duplicate?: boolean;
+  warnings?: string[];
+  error?: string;
+}
+
+export interface CodexSkillCreateResult extends CodexSkillCreatePreview {
   installed?: boolean;
   skill?: CodexSkillInfo;
 }
@@ -188,6 +224,32 @@ function cleanBaseUrl(baseUrl?: string) {
   return (baseUrl || DEFAULT_CODEX_SIDECAR_URL).replace(/\/+$/, '');
 }
 
+function uniqueUrls(urls: Array<string | undefined>) {
+  const seen = new Set<string>();
+  return urls
+    .map((url) => cleanBaseUrl(url))
+    .filter(Boolean)
+    .filter((url) => {
+      const key = url.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+}
+
+export function injectedCodexSidecarUrl() {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+  return window.__AI_CANVAS_DESKTOP__?.codexSidecarUrl?.trim() || undefined;
+}
+
+export function initialCodexSidecarUrl(persistedUrl?: string) {
+  return injectedCodexSidecarUrl() || persistedUrl || DEFAULT_CODEX_SIDECAR_URL;
+}
+
 function projectPath(projectId: string, suffix: string) {
   return `/projects/${encodeURIComponent(projectId)}${suffix}`;
 }
@@ -234,13 +296,48 @@ async function sidecarRequest<T>(
 export async function detectCodexSidecar(baseUrl?: string) {
   return sidecarRequest<CodexDetectResult>(baseUrl, '/codex/detect', {
     method: 'GET',
-  });
+  }, 60000);
 }
 
 export async function checkCodexSidecarHealth(baseUrl?: string) {
   return sidecarRequest<CodexHealthResult>(baseUrl, '/health', {
     method: 'GET',
   }, 4000);
+}
+
+async function probeCodexSidecarHealth(baseUrl: string, timeoutMs = 1200) {
+  try {
+    const health = await sidecarRequest<CodexHealthResult>(baseUrl, '/health', {
+      method: 'GET',
+    }, timeoutMs);
+    return health.ok ? health : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function discoverCodexSidecarUrl(preferredUrl?: string) {
+  const injectedUrl = injectedCodexSidecarUrl();
+  const primaryCandidates = uniqueUrls([
+    injectedUrl,
+    preferredUrl,
+    DEFAULT_CODEX_SIDECAR_URL,
+  ]);
+
+  for (const candidate of primaryCandidates) {
+    const health = await probeCodexSidecarHealth(candidate);
+    if (health) {
+      return candidate;
+    }
+  }
+
+  const remainingCandidates = uniqueUrls(CODEX_SIDECAR_DISCOVERY_PORTS.map((port) => `http://127.0.0.1:${port}`))
+    .filter((candidate) => !primaryCandidates.includes(candidate));
+  const results = await Promise.all(remainingCandidates.map(async (candidate) => ({
+    candidate,
+    health: await probeCodexSidecarHealth(candidate, 900),
+  })));
+  return results.find((result) => result.health)?.candidate;
 }
 
 export async function listCodexSkills(baseUrl?: string) {
@@ -265,6 +362,20 @@ export async function importCodexSkill(baseUrl: string | undefined, input: Codex
     method: 'POST',
     body: JSON.stringify(codexSkillImportBody(input)),
   }, 20000);
+}
+
+export async function previewCodexSkillCreate(baseUrl: string | undefined, input: CodexSkillCreateInput) {
+  return sidecarRequest<CodexSkillCreatePreview>(baseUrl, '/codex/skills/create-preview', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }, 10000);
+}
+
+export async function createCodexSkill(baseUrl: string | undefined, input: CodexSkillCreateInput) {
+  return sidecarRequest<CodexSkillCreateResult>(baseUrl, '/codex/skills/create', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }, 15000);
 }
 
 export async function configureCodexSidecar({

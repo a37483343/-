@@ -257,14 +257,14 @@ function isOpenAICompatibleImageGateway(provider: ImageProviderConfig) {
   }
 }
 
-function shouldUseOpenAICompatibleChatImage(provider: ImageProviderConfig, model?: string) {
-  if (!isOpenAICompatibleImageGateway(provider)) {
-    return false;
-  }
-
-  const cleanModel = (model || provider.model).trim().toLowerCase();
+function isOpenAICompatibleChatImageModel(model?: string) {
+  const cleanModel = (model ?? '').trim().toLowerCase();
   const compactModel = cleanModel.replace(/[\s_-]+/g, '');
   return compactModel.includes('gemini') || compactModel.includes('nanobanana');
+}
+
+function shouldUseOpenAICompatibleChatImage(provider: ImageProviderConfig, model?: string) {
+  return isOpenAICompatibleImageGateway(provider) && isOpenAICompatibleChatImageModel(model || provider.model);
 }
 
 function normalizeImageModelForRequest(model?: string) {
@@ -280,7 +280,7 @@ function compactModelKey(model: string) {
 }
 
 function modelChannelUnavailable(error?: string) {
-  return Boolean(error && /no available channel|under group|model.+(not found|not available|does not exist|unsupported)|unsupported.+model|invalid.+model|channel.+model/i.test(error));
+  return Boolean(error && /no available channel|under group|model.+(not found|not available|does not exist|unsupported|not\s+supported|not\s+support)|(?:unsupported|not\s+supported|not\s+support).+model|only\s+imagen\s+models|invalid.+model|channel.+model/i.test(error));
 }
 
 function openAICompatibleGeminiAliasRetryable(error?: string) {
@@ -451,7 +451,7 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
       }
     }
 
-    if (!request.referenceImages?.length) {
+    if (!request.referenceImages?.length && !isOpenAICompatibleChatImageModel(request.model)) {
       for (const model of candidates) {
         const candidateRequest = { ...request, providerType: 'openai' as const, model };
         const result = await generateOpenAIImage(candidateRequest);

@@ -1,4 +1,4 @@
-import { memo, useCallback, type PointerEvent } from 'react';
+import { Component, memo, useCallback, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
@@ -50,6 +50,76 @@ interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryB
   previewAssetIds?: string[];
   previewSourceState?: CanvasImagePreviewSourceState;
   referenceInputSlots?: ReferenceInputSlot[];
+}
+
+interface NodeRenderBoundaryProps {
+  node: CanvasNodeData;
+  children: ReactNode;
+  onDelete: (id: string) => void;
+}
+
+interface NodeRenderBoundaryState {
+  error?: Error;
+}
+
+class NodeRenderBoundary extends Component<NodeRenderBoundaryProps, NodeRenderBoundaryState> {
+  state: NodeRenderBoundaryState = {};
+
+  static getDerivedStateFromError(error: Error): NodeRenderBoundaryState {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Canvas node render failed', {
+      nodeId: this.props.node.id,
+      nodeType: this.props.node.type,
+      message: error.message,
+      stack: info.componentStack,
+    });
+  }
+
+  componentDidUpdate(previousProps: NodeRenderBoundaryProps) {
+    if (
+      this.state.error &&
+      (
+        previousProps.node.id !== this.props.node.id ||
+        previousProps.node.type !== this.props.node.type ||
+        previousProps.node.updatedAt !== this.props.node.updatedAt
+      )
+    ) {
+      this.setState({ error: undefined });
+    }
+  }
+
+  render() {
+    if (!this.state.error) {
+      return this.props.children;
+    }
+
+    const { node, onDelete } = this.props;
+    return (
+      <div
+        className="free-node canvas-node canvas-node--render-error"
+        style={{ width: node.size.width, minHeight: Math.min(node.size.height, 260) }}
+      >
+        <button
+          className="node-delete-button"
+          type="button"
+          title="删除节点"
+          onClick={() => onDelete(node.id)}
+        >
+          删除
+        </button>
+        <div className="node-card-header">
+          <div>
+            <strong>{node.title || node.type}</strong>
+            <small>节点渲染失败，画布已继续打开</small>
+          </div>
+        </div>
+        <p className="free-node-error">{this.state.error.message}</p>
+      </div>
+    );
+  }
 }
 
 const NodeFrame = memo(function NodeFrame({
@@ -107,36 +177,38 @@ const NodeFrame = memo(function NodeFrame({
       style={{ transform: `translate3d(${node.position.x}px, ${node.position.y}px, 0)` }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
-      <MemoCanvasNode
-        node={node}
-        textProviders={textProviders}
-        imageProviders={imageProviders}
-        activeImageProviderId={activeImageProviderId}
-        knowledgeRecordCount={knowledgeRecordCount}
-        knowledgeVectorStatus={knowledgeVectorStatus}
-        selected={selected}
-        isDragging={false}
-        isConnectTarget={false}
-        inputSummary={supportsNodeInputs ? inputSummary : undefined}
-        inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
-        referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
-        inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
-        inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
-        referenceInputSlots={modelCall ? referenceInputSlots : undefined}
-        onPointerDown={onPointerDown}
-        onSelect={onSelect}
-        onDelete={onDelete}
-        onPatch={onPatch}
-        onGenerate={onGenerate}
-        onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
-        onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
-        onOpenImagePreview={onOpenImagePreview}
-        onDownloadImage={onDownloadImage}
-        onConnectStart={onConnectStart}
-        onResizeStart={onResizeStart}
-        onClearReferenceInputs={onClearReferenceInputs}
-        onReorderReferenceInputSlots={onReorderReferenceInputSlots}
-      />
+      <NodeRenderBoundary node={node} onDelete={onDelete}>
+        <MemoCanvasNode
+          node={node}
+          textProviders={textProviders}
+          imageProviders={imageProviders}
+          activeImageProviderId={activeImageProviderId}
+          knowledgeRecordCount={knowledgeRecordCount}
+          knowledgeVectorStatus={knowledgeVectorStatus}
+          selected={selected}
+          isDragging={false}
+          isConnectTarget={false}
+          inputSummary={supportsNodeInputs ? inputSummary : undefined}
+          inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
+          referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
+          inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
+          inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
+          referenceInputSlots={modelCall ? referenceInputSlots : undefined}
+          onPointerDown={onPointerDown}
+          onSelect={onSelect}
+          onDelete={onDelete}
+          onPatch={onPatch}
+          onGenerate={onGenerate}
+          onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
+          onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
+          onOpenImagePreview={onOpenImagePreview}
+          onDownloadImage={onDownloadImage}
+          onConnectStart={onConnectStart}
+          onResizeStart={onResizeStart}
+          onClearReferenceInputs={onClearReferenceInputs}
+          onReorderReferenceInputSlots={onReorderReferenceInputSlots}
+        />
+      </NodeRenderBoundary>
     </div>
   );
 });

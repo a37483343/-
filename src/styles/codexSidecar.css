@@ -836,7 +836,7 @@
 .codex-skill-menu__header {
   min-height: 30px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
 }
@@ -857,6 +857,12 @@
   display: block;
   margin-top: 3px;
   line-height: 1.1;
+}
+
+.codex-skill-menu__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .codex-skill-menu__header small,
@@ -1365,6 +1371,217 @@
   cursor: pointer;
 }
 
+.codex-skill-create-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 6200;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+.codex-skill-create-dialog {
+  width: min(760px, calc(100vw - 36px));
+  max-height: min(720px, calc(100vh - 36px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 1px solid rgba(183, 220, 191, 0.18);
+  border-radius: 12px;
+  background: rgba(14, 21, 16, 0.98);
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.5);
+}
+
+.codex-skill-create-dialog > header,
+.codex-skill-create-dialog > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid rgba(183, 220, 191, 0.1);
+}
+
+.codex-skill-create-dialog > footer {
+  border-top: 1px solid rgba(183, 220, 191, 0.1);
+  border-bottom: 0;
+}
+
+.codex-skill-create-dialog > header span,
+.codex-skill-create-dialog > footer small,
+.codex-skill-create-dialog > footer div,
+.codex-skill-create-preview > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.codex-skill-create-dialog > header span {
+  color: #dff9e9;
+  font-size: 12.5px;
+}
+
+.codex-skill-create-dialog > header svg {
+  color: #9df0bd;
+}
+
+.codex-skill-create-dialog > header button,
+.codex-skill-create-dialog > footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid rgba(183, 220, 191, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(238, 247, 240, 0.82);
+  cursor: pointer;
+}
+
+.codex-skill-create-dialog > header button {
+  width: 28px;
+  height: 28px;
+}
+
+.codex-skill-create-dialog > footer button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.codex-skill-create-dialog > footer button:last-child {
+  border-color: rgba(141, 240, 183, 0.28);
+  background: rgba(72, 203, 140, 0.16);
+  color: #dff9e9;
+}
+
+.codex-skill-create-dialog button:disabled,
+.codex-skill-create-dialog input:disabled,
+.codex-skill-create-dialog textarea:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.codex-skill-create-body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr);
+  gap: 10px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.codex-skill-create-form {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.codex-skill-create-form label {
+  display: grid;
+  gap: 5px;
+  color: rgba(213, 226, 216, 0.62);
+  font-size: 11px;
+}
+
+.codex-skill-create-form input,
+.codex-skill-create-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(183, 220, 191, 0.12);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  color: rgba(248, 255, 250, 0.92);
+  font: inherit;
+  font-size: 11.5px;
+  outline: 0;
+}
+
+.codex-skill-create-form input {
+  height: 34px;
+  padding: 0 10px;
+}
+
+.codex-skill-create-form textarea {
+  min-height: 180px;
+  resize: vertical;
+  padding: 9px 10px;
+  line-height: 1.45;
+}
+
+.codex-skill-create-form input:focus,
+.codex-skill-create-form textarea:focus {
+  border-color: rgba(141, 240, 183, 0.38);
+}
+
+.codex-skill-create-preview {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid rgba(183, 220, 191, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.032);
+}
+
+.codex-skill-create-preview > div {
+  justify-content: space-between;
+  color: rgba(213, 226, 216, 0.66);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.codex-skill-create-preview pre {
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  color: rgba(230, 241, 234, 0.76);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.codex-skill-create-dialog > footer small {
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(213, 226, 216, 0.58);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codex-skill-create-dialog > footer small.is-error {
+  color: #ffaaa3;
+}
+
+.codex-skill-create-dialog > footer small.is-done {
+  color: #9df0bd;
+}
+
+@media (max-width: 760px) {
+  .codex-skill-create-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .codex-skill-create-preview {
+    min-height: 220px;
+  }
+
+  .codex-skill-create-dialog > footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .codex-skill-create-dialog > footer div {
+    justify-content: flex-end;
+  }
+}
+
 .workflow-canvas .codex-reasoning-row button {
   height: 26px;
   border-color: rgba(183, 220, 191, 0.16);
@@ -1571,10 +1788,75 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   color: rgba(213, 226, 216, 0.64);
   font-size: 10px;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+
+.codex-message-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.codex-copy-button {
+  height: 22px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 1px solid rgba(183, 220, 191, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.026);
+  color: rgba(223, 238, 228, 0.54);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.codex-copy-button svg {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  opacity: 0.82;
+}
+
+.codex-copy-button:hover:not(:disabled) {
+  border-color: rgba(141, 240, 183, 0.32);
+  background: rgba(72, 203, 140, 0.09);
+  color: rgba(214, 255, 228, 0.92);
+}
+
+.codex-copy-button:focus-visible {
+  outline: 0;
+  border-color: rgba(141, 240, 183, 0.48);
+  box-shadow: 0 0 0 2px rgba(72, 203, 140, 0.14);
+}
+
+.codex-copy-button:disabled {
+  cursor: default;
+  opacity: 0.34;
+}
+
+.codex-copy-button.is-copied {
+  border-color: rgba(141, 240, 183, 0.34);
+  background: rgba(141, 240, 183, 0.1);
+  color: #9df0bd;
+}
+
+.codex-copy-status {
+  justify-self: end;
+  color: rgba(157, 240, 189, 0.78);
+  font-size: 10.5px;
 }
 
 .codex-message-body {
@@ -1768,6 +2050,24 @@
   cursor: pointer;
 }
 
+.workflow-canvas .codex-activity:not(.is-running) .codex-activity__summary {
+  grid-template-columns: minmax(0, 1fr) 18px;
+}
+
+.workflow-canvas .codex-activity--trace-card .codex-activity__summary {
+  min-height: 42px;
+}
+
+.workflow-canvas .codex-activity--trace-card .codex-activity__summary:hover,
+.workflow-canvas .codex-activity--trace-card .codex-activity__summary:focus-visible {
+  background: rgba(72, 203, 140, 0.06);
+}
+
+.workflow-canvas .codex-activity__summary:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 1px rgba(141, 240, 183, 0.28);
+}
+
 .codex-activity__pulse {
   width: 18px;
   height: 18px;
@@ -1859,9 +2159,61 @@
   padding: 0 8px 8px;
 }
 
+.codex-activity__copy-all {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.codex-activity__mode-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 3px;
+}
+
+.codex-activity__mode-row > span {
+  color: rgba(213, 226, 216, 0.58);
+  font-size: 11px;
+}
+
+.codex-activity__mode-row > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.codex-activity__mode-row button {
+  height: 26px;
+  border: 1px solid rgba(183, 220, 191, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(230, 241, 234, 0.68);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.codex-activity__mode-row button:hover,
+.codex-activity__mode-row button:focus-visible {
+  border-color: rgba(183, 220, 191, 0.28);
+  color: rgba(248, 255, 250, 0.92);
+}
+
+.codex-activity__mode-row button:focus-visible {
+  outline: 0;
+}
+
+.codex-activity__mode-row button.is-selected {
+  border-color: rgba(141, 240, 183, 0.5);
+  background: rgba(72, 203, 140, 0.14);
+  color: #9df0bd;
+  font-weight: 700;
+}
+
 .codex-activity__item {
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-columns: 68px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   min-height: 28px;
@@ -1871,15 +2223,15 @@
   background: rgba(0, 0, 0, 0.12);
 }
 
-.codex-activity__item span,
-.codex-activity__item strong {
+.codex-activity__item > span,
+.codex-activity__item > strong {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.codex-activity__item span {
+.codex-activity__item > span {
   color: rgba(213, 226, 216, 0.58);
   font-size: 10px;
   text-transform: uppercase;
@@ -2226,6 +2578,86 @@
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.workflow-canvas .agent-engine-auto-card {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--miro-soft) 78%, transparent);
+}
+
+.workflow-canvas .agent-engine-auto-card.is-ready {
+  background: color-mix(in srgb, var(--miro-green) 10%, var(--miro-soft));
+}
+
+.workflow-canvas .agent-engine-auto-card.is-pending {
+  background: color-mix(in srgb, var(--miro-yellow) 10%, var(--miro-soft));
+}
+
+.workflow-canvas .agent-engine-auto-card.is-error {
+  background: color-mix(in srgb, var(--miro-red) 8%, var(--miro-soft));
+}
+
+.workflow-canvas .agent-engine-auto-card div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.workflow-canvas .agent-engine-auto-card strong,
+.workflow-canvas .agent-engine-auto-card small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .agent-engine-auto-card strong {
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.workflow-canvas .agent-engine-auto-card small {
+  color: var(--miro-muted);
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+
+.workflow-canvas .agent-engine-advanced-toggle {
+  width: 100%;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--miro-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.workflow-canvas .agent-engine-advanced-toggle:hover {
+  background: var(--miro-soft);
+  color: var(--miro-ink);
+}
+
+.workflow-canvas .agent-engine-advanced-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.workflow-canvas .agent-engine-advanced-grid {
+  display: grid;
+  gap: 9px;
+  padding: 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--miro-soft) 62%, transparent);
 }
 
 .workflow-canvas .agent-engine-reconnect {

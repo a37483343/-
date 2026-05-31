@@ -1,6 +1,8 @@
 import {
+  Check,
   ChevronDown,
   ChevronRight,
+  Clipboard,
   Gauge,
   Image as ImageIcon,
   Loader2,
@@ -39,11 +41,13 @@ import {
 } from '../store/agentEngineStore';
 import type {
   CodexImageReferenceInput,
+  CodexSkillCreateInput,
   CodexSkillImportFile,
   CodexSkillImportInput,
   CodexSkillImportPreview,
   CodexSkillInfo,
 } from '../services/codexSidecar';
+import { CodexSkillCreateDialog } from './codex/CodexSkillCreateDialog';
 import { CodexSkillImportReview } from './codex/CodexSkillImportReview';
 import { CodexSkillPicker } from './codex/CodexSkillPicker';
 import { CodexSlashMenu } from './codex/CodexSlashMenu';
@@ -68,6 +72,8 @@ const CODEX_REFERENCE_IMAGE_LIMIT = 6;
 type CodexTraceMode = 'brief' | 'process' | 'debug';
 
 const CODEX_TRACE_MODE_STORAGE_KEY = 'ai-canvas-codex-trace-mode-v1';
+const SKILL_DRAFT_JSON_START = 'CANVAS_SKILL_DRAFT_JSON_START';
+const SKILL_DRAFT_JSON_END = 'CANVAS_SKILL_DRAFT_JSON_END';
 const traceModeOptions: Array<{ value: CodexTraceMode; label: string; title: string }> = [
   { value: 'brief', label: '简洁', title: '只显示用户输入和最终回复' },
   { value: 'process', label: '过程', title: '显示运行过程、工具调用和最近事件' },
@@ -106,6 +112,7 @@ interface CodexActivitySummary {
 
 interface CodexMessageActionState {
   writeLabel?: string;
+  copyLabel?: string;
   imageStatus?: 'running' | 'done' | 'error' | 'stitching' | 'stitched';
   imageLabel?: string;
   imageResult?: CodexImageWorkflowResult;
@@ -123,6 +130,11 @@ interface CodexSkillImportState {
   preview?: CodexSkillImportPreview;
   status: 'previewing' | 'ready' | 'installing' | 'error';
   error?: string;
+}
+
+interface CodexSkillDraftRequest {
+  startedAt: number;
+  request: string;
 }
 
 interface CodexSlashState {
@@ -291,6 +303,35 @@ function displayContentForMessage(message: CodexPanelMessage) {
 
 function rawContentForMessage(message: CodexPanelMessage) {
   return (message.rawContent || message.content).trim();
+}
+
+async function writeTextToClipboard(text: string) {
+  const value = text.trim();
+  if (!value) {
+    return;
+  }
+
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.top = '0';
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  try {
+    const copied = document.execCommand('copy');
+    if (!copied) {
+      throw new Error('复制失败');
+    }
+  } finally {
+    document.body.removeChild(textarea);
+  }
 }
 
 function readInitialTraceMode(): CodexTraceMode {
@@ -477,6 +518,112 @@ function skillShortName(skill?: CodexSkillInfo) {
   return skill?.name || 'Skill';
 }
 
+function newSkillRequestFromDraft(value: string) {
+  const clean = value.trim();
+  if (!clean) {
+    return undefined;
+  }
+  const slash = clean.match(/^\/newskill(?:\s+([\s\S]+))?$/i);
+  if (slash) {
+    return slash[1]?.trim() || '把当前画布 Codex 对话总结成一个可复用的本机 skill。';
+  }
+  const asksToCreateSkill = /(?:保存|创建|新建|生成).{0,24}(?:skill|技能)|(?:skill|技能).{0,24}(?:保存|创建|新建|生成)/i.test(clean);
+  const referencesConversation = /(?:刚才|当前|这段|这个|流程|对话|上下文|经验|规则|工作流)/i.test(clean);
+  return asksToCreateSkill && referencesConversation ? clean : undefined;
+}
+
+function transcriptForSkillDraft(messages: CodexPanelMessage[]) {
+  return messages
+    .filter((message) => message.role === 'user' || message.role === 'assistant')
+    .map((message) => {
+      const text = displayContentForMessage(message)
+        .replace(new RegExp(`${SKILL_DRAFT_JSON_START}[\\s\\S]*?${SKILL_DRAFT_JSON_END}`, 'g'), '')
+        .trim();
+      if (!text) {
+        return undefined;
+      }
+      return {
+        role: message.role === 'user' ? 'User' : 'Codex',
+        text: text.slice(0, 1800),
+      };
+    })
+    .filter(Boolean)
+    .slice(-12)
+    .map((item) => `${item?.role}: ${item?.text}`)
+    .join('\n\n')
+    .slice(0, 12000);
+}
+
+function buildNewSkillDraftPrompt({
+  request,
+  messages,
+  selectedNodeContextText,
+}: {
+  request: string;
+  messages: CodexPanelMessage[];
+  selectedNodeContextText?: string;
+}) {
+  const transcript = transcriptForSkillDraft(messages) || 'No prior visible conversation is available.';
+  const selectedContext = selectedNodeContextText?.trim()
+    ? selectedNodeContextText.trim().slice(0, 5000)
+    : '';
+  return [
+    'You are drafting a local Codex skill from the current AI canvas Codex conversation.',
+    'Generate a concise, reusable skill draft. Do not install or write files.',
+    '',
+    'Return exactly one JSON object between these two markers and no other text:',
+    SKILL_DRAFT_JSON_START,
+    '{"name":"lowercase-kebab-case-name","description":"Clear trigger description for when this skill should be used.","instructions":"Markdown instructions for the skill body."}',
+    SKILL_DRAFT_JSON_END,
+    '',
+    'Rules:',
+    '- The name should be short and stable. Prefer lowercase kebab-case ASCII.',
+    '- The description must explain when Codex should use the skill.',
+    '- The instructions must be Markdown, concise, and procedural.',
+    '- Include workflow steps, input requirements, output expectations, and validation rules when available.',
+    '- Do not include secrets, API keys, machine-specific credentials, or irrelevant transcript details.',
+    '- If the transcript is thin, draft the best useful skill from the user request and make assumptions explicit.',
+    '',
+    `[User request]\n${request}`,
+    '',
+    `[Recent canvas Codex conversation]\n${transcript}`,
+    selectedContext ? `\n[Selected canvas context]\n${selectedContext}` : '',
+  ].filter(Boolean).join('\n');
+}
+
+function stripJsonFence(value: string) {
+  return value
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+function parseCodexSkillDraft(content: string): CodexSkillCreateInput | undefined {
+  const raw = content.trim();
+  if (!raw) {
+    return undefined;
+  }
+  const markerPattern = new RegExp(`${SKILL_DRAFT_JSON_START}\\s*([\\s\\S]*?)\\s*${SKILL_DRAFT_JSON_END}`);
+  const marked = raw.match(markerPattern)?.[1];
+  const candidate = stripJsonFence(marked || raw.match(/\{[\s\S]*\}/)?.[0] || '');
+  if (!candidate) {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(candidate) as Partial<CodexSkillCreateInput>;
+    const name = String(parsed.name || '').replace(/\s+/g, ' ').trim();
+    const description = String(parsed.description || '').replace(/\s+/g, ' ').trim();
+    const instructions = String(parsed.instructions || '').replace(/\r\n/g, '\n').trim();
+    if (!name || !description || !instructions) {
+      return undefined;
+    }
+    return { name, description, instructions };
+  } catch {
+    return undefined;
+  }
+}
+
 function slashStateFromDraft(value: string, caret: number): CodexSlashState | undefined {
   const beforeCaret = value.slice(0, caret);
   const match = beforeCaret.match(/(?:^|\s)(\/(?:skill|addskill)\s*([^\n/]*))$/i);
@@ -501,8 +648,17 @@ function formatActivityTime(createdAt: string) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
+function formatCodexElapsed(seconds: number) {
+  if (seconds < 60) {
+    return `${seconds}秒`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}分${rest}秒`;
+}
+
 function summarizeCodexActivity(messages: CodexPanelMessage[]): CodexActivitySummary {
-  const recent = messages.slice(-8).map((message) => ({
+  const recent = messages.slice(-16).map((message) => ({
     id: message.id,
     kind: message.kind,
     label: activityLabel(message),
@@ -577,6 +733,8 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const clearCodexSkillSelection = useAgentEngineStore((state) => state.clearCodexSkillSelection);
   const togglePinnedSkillId = useAgentEngineStore((state) => state.togglePinnedSkillId);
   const setIncludeAllLocalSkills = useAgentEngineStore((state) => state.setIncludeAllLocalSkills);
+  const previewCodexSkillCreate = useAgentEngineStore((state) => state.previewCodexSkillCreate);
+  const createCodexSkill = useAgentEngineStore((state) => state.createCodexSkill);
   const previewCodexSkillImport = useAgentEngineStore((state) => state.previewCodexSkillImport);
   const importCodexSkill = useAgentEngineStore((state) => state.importCodexSkill);
   const refreshCodexSkills = useAgentEngineStore((state) => state.refreshCodexSkills);
@@ -587,32 +745,42 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const sendCodexMessage = useAgentEngineStore((state) => state.sendCodexMessage);
   const interruptCodexTurn = useAgentEngineStore((state) => state.interruptCodexTurn);
   const clearCodexMessages = useAgentEngineStore((state) => state.clearCodexMessages);
+  const updateCodexMessage = useAgentEngineStore((state) => state.updateCodexMessage);
   const [draft, setDraft] = useState('');
   const [traceMode, setTraceMode] = useState<CodexTraceMode>(() => readInitialTraceMode());
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [messageActionState, setMessageActionState] = useState<Record<string, CodexMessageActionState>>({});
+  const [copiedTextKey, setCopiedTextKey] = useState<string | undefined>();
   const [canvasStitchState, setCanvasStitchState] = useState<CodexCanvasStitchState>({ status: 'idle' });
   const [skillImportState, setSkillImportState] = useState<CodexSkillImportState | undefined>();
+  const [skillCreateOpen, setSkillCreateOpen] = useState(false);
+  const [skillCreateInitialInput, setSkillCreateInitialInput] = useState<CodexSkillCreateInput | undefined>();
+  const [skillDraftRequest, setSkillDraftRequest] = useState<CodexSkillDraftRequest | undefined>();
   const [slashState, setSlashState] = useState<CodexSlashState>({ open: false, query: '', mode: 'primary', from: 0, to: 0 });
   const [now, setNow] = useState(() => Date.now());
+  const [runStartedAt, setRunStartedAt] = useState<number | undefined>();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const activityDetailsRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const messages = messagesByProject[projectId] ?? EMPTY_MESSAGES;
   const visibleMessages = useMemo(() => messages.filter((message) => !shouldHideCodexMessage(message)), [messages]);
+  const processActivityMessages = useMemo(
+    () => messages.filter((message) => isCodexActivityMessage(message) && !shouldHideCodexMessage(message)),
+    [messages],
+  );
   const traceMessages = useMemo(
     () => {
       if (traceMode === 'brief') {
         return [];
       }
-      return messages.filter((message) => (
-        isCodexActivityMessage(message) &&
-        (traceMode === 'debug' || !shouldHideCodexMessage(message))
-      ));
+      if (traceMode === 'debug') {
+        return messages.filter(isCodexActivityMessage);
+      }
+      return processActivityMessages;
     },
-    [messages, traceMode],
+    [messages, processActivityMessages, traceMode],
   );
   const debugContextMessages = useMemo(
     () => messages.filter((message) => (
@@ -630,7 +798,19 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     () => visibleMessages.filter((message) => !isCodexActivityMessage(message)),
     [visibleMessages],
   );
-  const activitySummary = useMemo(() => summarizeCodexActivity(activityMessages), [activityMessages]);
+  const visibleImageMessageCount = useMemo(
+    () => visibleMessages.filter((message) => message.kind === 'image').length,
+    [visibleMessages],
+  );
+  const activitySummary = useMemo(() => summarizeCodexActivity(processActivityMessages), [processActivityMessages]);
+  const activityCopyText = useMemo(() => activitySummary.recent
+    .map((item) => [
+      formatActivityTime(item.createdAt) || item.label,
+      item.label,
+      activitySourceLabel(item.source),
+      item.rawText || item.text,
+    ].filter(Boolean).join(' | '))
+    .join('\n\n'), [activitySummary.recent]);
   const latestActivityMessage = activityMessages[activityMessages.length - 1];
   const activityScrollKey = [
     activityMessages.length,
@@ -639,6 +819,13 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     debugContextMessages.length,
   ].filter((value) => value !== undefined).join(':');
   const busy = Boolean(busyProjectIds[projectId]);
+  const generatedImageCount = Math.max(
+    codexGeneratedImageAssetIds.length,
+    visibleImageMessageCount,
+  );
+  const elapsedSeconds = busy && runStartedAt
+    ? Math.max(0, Math.floor((now - runStartedAt) / 1000))
+    : 0;
   const selectedSummary = useMemo(() => selectedNodeSummary(selectedNodes), [selectedNodes]);
   const canvasCodexImageAssetKey = useMemo(
     () => codexGeneratedImageAssetIds.join('|'),
@@ -681,7 +868,8 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const secondsSinceActivity = Math.max(0, Math.floor((now - lastCodexEventAt) / 1000));
   const activityStale = busy && secondsSinceActivity >= 60;
   const showTracePanel = traceMode !== 'brief' && (busy || activityMessages.length > 0 || traceMode === 'debug');
-  const showTraceDetails = traceMode !== 'brief' && (activityExpanded || busy || traceMode === 'debug');
+  const showTraceDetails = traceMode !== 'brief' && (activityExpanded || traceMode === 'debug');
+  const currentTraceModeLabel = traceModeOptions.find((option) => option.value === traceMode)?.label || '过程';
   const runtimeModeLabel = codexAuthMode === 'independent' ? independentQuotaLabel || '独立 API' : '本机 Codex';
   const runtimeSummary = [
     codexModelLabel(model),
@@ -730,9 +918,13 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   useEffect(() => {
     if (!busy) {
       setActivityExpanded(false);
+      setRunStartedAt(undefined);
       return undefined;
     }
-    const timer = window.setInterval(() => setNow(Date.now()), 15000);
+    const startedAt = Date.now();
+    setRunStartedAt((current) => current ?? startedAt);
+    setNow(startedAt);
+    const timer = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(timer);
   }, [busy]);
 
@@ -800,11 +992,54 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     target.scrollTo({ top: target.scrollHeight, behavior: busy ? 'smooth' : 'auto' });
   }, [activityScrollKey, busy, showTraceDetails, traceMode]);
 
+  useEffect(() => {
+    if (!skillDraftRequest || busy) {
+      return;
+    }
+    const assistantMessage = [...mainMessages].reverse().find((message) => {
+      const createdAt = Date.parse(message.createdAt);
+      return (
+        message.role === 'assistant' &&
+        message.kind === 'message' &&
+        message.status === 'complete' &&
+        Number.isFinite(createdAt) &&
+        createdAt >= skillDraftRequest.startedAt - 2000
+      );
+    });
+    if (!assistantMessage) {
+      return;
+    }
+    const raw = rawContentForMessage(assistantMessage);
+    const draftInput = parseCodexSkillDraft(raw);
+    if (draftInput) {
+      setSkillCreateInitialInput(draftInput);
+      setSkillCreateOpen(true);
+      updateCodexMessage(projectId, assistantMessage.id, {
+        content: '已根据当前对话生成 Skill 草稿，请在弹窗中确认后创建。',
+        rawContent: raw,
+      });
+    }
+    setSkillDraftRequest(undefined);
+  }, [busy, mainMessages, projectId, skillDraftRequest, updateCodexMessage]);
+
   async function submitDraft() {
     if (!canSend) {
       return;
     }
     const visibleDraft = draft.trim();
+    const newSkillRequest = newSkillRequestFromDraft(visibleDraft);
+    if (newSkillRequest) {
+      const prompt = buildNewSkillDraftPrompt({
+        request: newSkillRequest,
+        messages: mainMessages,
+        selectedNodeContextText,
+      });
+      setDraft('');
+      setSlashState({ open: false, query: '', mode: 'primary', from: 0, to: 0 });
+      setSkillDraftRequest({ startedAt: Date.now(), request: newSkillRequest });
+      await sendCodexMessage(projectId, prompt, visibleDraft, [], { skipSelectedSkills: true });
+      return;
+    }
     const prompt = buildCodexPrompt({
       draft,
       selectedNodes,
@@ -891,6 +1126,14 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     await restartCodex(projectId, { silent: true });
   }
 
+  function toggleRunUsageDetails() {
+    const shouldOpen = traceMode === 'brief' || !activityExpanded;
+    if (traceMode === 'brief') {
+      setTraceMode('process');
+    }
+    setActivityExpanded(shouldOpen);
+  }
+
   function patchMessageActionState(messageId: string, patch: CodexMessageActionState) {
     setMessageActionState((current) => ({
       ...current,
@@ -899,6 +1142,70 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         ...patch,
       },
     }));
+  }
+
+  function markCopiedText(key: string, messageId?: string) {
+    setCopiedTextKey(key);
+    window.setTimeout(() => {
+      setCopiedTextKey((current) => current === key ? undefined : current);
+      if (messageId) {
+        setMessageActionState((current) => {
+          const state = current[messageId];
+          if (state?.copyLabel !== '已复制') {
+            return current;
+          }
+          return {
+            ...current,
+            [messageId]: {
+              ...state,
+              copyLabel: undefined,
+            },
+          };
+        });
+      }
+    }, 1600);
+  }
+
+  async function copyVisibleText(key: string, text: string, messageId?: string) {
+    const content = text.trim();
+    if (!content) {
+      if (messageId) {
+        patchMessageActionState(messageId, { copyLabel: '没有可复制内容' });
+      }
+      return;
+    }
+
+    try {
+      await writeTextToClipboard(content);
+      markCopiedText(key, messageId);
+      if (messageId) {
+        patchMessageActionState(messageId, { copyLabel: '已复制' });
+      }
+    } catch (error) {
+      if (messageId) {
+        patchMessageActionState(messageId, { copyLabel: error instanceof Error ? error.message : '复制失败' });
+      }
+    }
+  }
+
+  function renderCopyButton(key: string, text: string, label = '复制', messageId?: string) {
+    const copied = copiedTextKey === key;
+    return (
+      <button
+        type="button"
+        className={`codex-copy-button ${copied ? 'is-copied' : ''}`}
+        title={copied ? '已复制' : label}
+        aria-label={copied ? '已复制' : label}
+        disabled={!text.trim()}
+        onClick={(event) => {
+          event.stopPropagation();
+          void copyVisibleText(key, text, messageId);
+        }}
+      >
+        {copied ? <Check size={12} /> : <Clipboard size={12} />}
+        <span>{copied ? '已复制' : '复制'}</span>
+      </button>
+    );
   }
 
   function appendMessageToSelectedNodes(message: CodexPanelMessage) {
@@ -1166,6 +1473,10 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
                 onTogglePinnedSkillId={togglePinnedSkillId}
                 onSetIncludeAllLocalSkills={setIncludeAllLocalSkills}
                 onRefresh={refreshCodexSkills}
+                onCreateSkill={() => {
+                  setSkillCreateInitialInput(undefined);
+                  setSkillCreateOpen(true);
+                }}
               />
               <small>{codexSkillsError || (activeSkillNames.length ? `本轮默认使用：${activeSkillNames.join(' + ')}` : 'Auto lets Codex decide.')}</small>
             </div>
@@ -1273,6 +1584,10 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
           onTogglePinnedSkillId={togglePinnedSkillId}
           onSetIncludeAllLocalSkills={setIncludeAllLocalSkills}
           onRefresh={refreshCodexSkills}
+          onCreateSkill={() => {
+            setSkillCreateInitialInput(undefined);
+            setSkillCreateOpen(true);
+          }}
         />
       </section>
 
@@ -1301,7 +1616,8 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         </section>
       ) : null}
 
-      <section className="codex-trace-mode-strip" aria-label="Codex 显示模式">
+      {!busy ? (
+        <section className="codex-trace-mode-strip" aria-label="Codex 显示模式">
         <span>显示</span>
         <div role="tablist" aria-label="Codex 显示模式">
           {traceModeOptions.map((option) => (
@@ -1318,27 +1634,36 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             </button>
           ))}
         </div>
-      </section>
+        </section>
+      ) : null}
 
-      {showTracePanel ? (
-        <section className={`codex-activity ${busy ? 'is-running' : ''} ${showTraceDetails ? 'is-expanded' : ''} is-${traceMode}`}>
+      {busy || showTracePanel ? (
+        <section className={`codex-activity ${busy ? 'is-running codex-activity--trace-card' : ''} ${showTraceDetails ? 'is-expanded' : ''} is-${traceMode}`}>
           <button
             type="button"
             className="codex-activity__summary"
-            onClick={() => setActivityExpanded((value) => !value)}
+            onClick={busy ? toggleRunUsageDetails : () => setActivityExpanded((value) => !value)}
           >
-            <span className="codex-activity__pulse" aria-hidden="true">
-              <span className="codex-activity__beacon" />
-            </span>
+            {busy ? (
+              <span className="codex-activity__pulse" aria-hidden="true">
+                <span className="codex-activity__beacon" />
+              </span>
+            ) : null}
             <span className="codex-activity__copy">
               <strong className="codex-activity__title">
-                <span>{busy ? `正在执行：${activitySummary.latestLabel}` : `最近活动：${activitySummary.latestLabel}`}</span>
-                {busy ? <em>RUNNING</em> : null}
-                {traceMode === 'debug' ? <em>DEBUG</em> : null}
+                <span>
+                  {busy
+                    ? `已处理 ${formatCodexElapsed(elapsedSeconds)} · 思考 ${activitySummary.thinkingCount} 次 · 调用 ${activitySummary.toolCount} 个工具${generatedImageCount ? ` · 生成 ${generatedImageCount} 张图` : ''}`
+                    : `最近活动：${activitySummary.latestLabel}`}
+                </span>
+                {busy ? <em>{currentTraceModeLabel}</em> : null}
+                {!busy && traceMode === 'debug' ? <em>DEBUG</em> : null}
               </strong>
               <small>
-                {activityStale
-                  ? `超过 ${secondsSinceActivity}s 无新事件，可能卡住`
+                {busy
+                  ? (activityStale
+                    ? `超过 ${secondsSinceActivity}s 无新事件，可能卡住`
+                    : activitySummary.toolSummary || activitySummary.latestText)
                   : activitySummary.toolSummary || activitySummary.latestText}
                 {activitySummary.total ? ` · ${activitySummary.total} 步` : ''}
               </small>
@@ -1347,6 +1672,31 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
           </button>
           {showTraceDetails ? (
             <div ref={activityDetailsRef} className="codex-activity__details">
+              {busy ? (
+                <div className="codex-activity__mode-row" aria-label="Codex 运行模式">
+                  <span>查看</span>
+                  <div role="tablist" aria-label="Codex 运行模式">
+                    {traceModeOptions.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={traceMode === option.value}
+                        className={traceMode === option.value ? 'is-selected' : ''}
+                        title={option.title}
+                        onClick={() => setTraceMode(option.value)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {activityCopyText ? (
+                <div className="codex-activity__copy-all">
+                  {renderCopyButton('activity:all', activityCopyText, '复制处理文本')}
+                </div>
+              ) : null}
               {activitySummary.recent.map((item) => (
                 <div key={item.id} className={`codex-activity__item is-${item.kind}`}>
                   <span>{formatActivityTime(item.createdAt) || item.label}</span>
@@ -1354,6 +1704,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
                     <b>{item.label}</b>
                     {activitySourceLabel(item.source)} · {item.text}
                   </strong>
+                  {renderCopyButton(`activity:${item.id}`, item.rawText || item.text, '复制这条处理记录')}
                 </div>
               ))}
               {traceMode === 'debug' && debugContextMessages.length ? (
@@ -1381,6 +1732,10 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       <div ref={scrollRef} className={`codex-message-list ${busy ? 'is-busy' : ''}`} role="log" aria-live="polite">
         {mainMessages.length ? mainMessages.map((message) => {
           const displayContent = displayContentForMessage(message);
+          const actionState = messageActionState[message.id];
+          const copyableContent = message.kind === 'image'
+            ? '图片结果不会在聊天区展示。请使用上方创建图片节点流程。'
+            : displayContent || (message.status === 'streaming' ? 'Codex 正在生成...' : '内部画布上下文已隐藏。');
           const bodyContent = displayContent || (message.status === 'streaming' ? 'Codex 正在生成...' : '内部画布上下文已隐藏。');
           return (
             <article
@@ -1399,7 +1754,10 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
                     技能：{message.skillNames[0]}{message.skillNames.length > 1 ? ` +${message.skillNames.length - 1}` : ''}
                   </em>
                 ) : null}
-                {message.status === 'streaming' ? <Loader2 className="is-spinning" size={12} /> : null}
+                <div className="codex-message-header-actions">
+                  {renderCopyButton(`message:${message.id}`, copyableContent, '复制这段文字', message.id)}
+                  {message.status === 'streaming' ? <Loader2 className="is-spinning" size={12} /> : null}
+                </div>
               </header>
               {message.kind === 'image' ? (
                 <div className="codex-canvas-artifact-note">
@@ -1412,6 +1770,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
                   {message.role === 'assistant' && message.kind === 'message' && displayContent.trim()
                     ? renderAssistantMessageActions(message)
                     : null}
+                  {actionState?.copyLabel ? <small className="codex-copy-status">{actionState.copyLabel}</small> : null}
                 </>
               )}
             </article>
@@ -1527,6 +1886,13 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
           </GlassButton>
         </div>
       </footer>
+      <CodexSkillCreateDialog
+        open={skillCreateOpen}
+        initialInput={skillCreateInitialInput}
+        onClose={() => setSkillCreateOpen(false)}
+        onPreview={previewCodexSkillCreate}
+        onCreate={(input) => createCodexSkill(input, true)}
+      />
     </div>
   );
 });

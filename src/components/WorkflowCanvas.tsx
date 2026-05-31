@@ -131,7 +131,7 @@ import { CanvasViewport as CanvasViewportLayer } from '../canvas/layers/CanvasVi
 import { EdgeLayer } from '../canvas/layers/EdgeLayer';
 import { InteractionLayer } from '../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../canvas/layers/NodeLayer';
-import { ImagePreviewModal, type ImagePreviewGalleryItem, type ImagePreviewSelection } from './canvas/CanvasNodeCard';
+import { ApiSettingsPanel, ImagePreviewModal, type ImagePreviewGalleryItem, type ImagePreviewSelection } from './canvas/CanvasNodeCard';
 import { SelectionLayer, WorldSelectionLayer } from '../canvas/layers/SelectionLayer';
 import type { GeneratedHistoryItem } from '../utils/generatedHistoryStorage';
 
@@ -2114,6 +2114,7 @@ export function WorkflowCanvas() {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const canvasGridRef = useRef<HTMLDivElement | null>(null);
   const worldElementRef = useRef<HTMLDivElement | null>(null);
+  const apiSettingsRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canvasImportRef = useRef<HTMLInputElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -2165,11 +2166,13 @@ export function WorkflowCanvas() {
   const [previewImage, setPreviewImage] = useState<ImagePreviewSelection | null>(null);
   const [assistantNodeContextImages, setAssistantNodeContextImages] = useState<AssistantImageAttachment[]>([]);
   const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
+  const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
   const [cleanupRunning, setCleanupRunning] = useState(false);
   const [codexAspectRatioDialog, setCodexAspectRatioDialog] = useState<CodexAspectRatioDialogState | null>(null);
   const codexAspectRatioResolveRef = useRef<((aspectRatio?: CanvasGenerationConfig['aspectRatio']) => void) | null>(null);
-  const nodes = useCanvasDataStore(selectCanvasDataNodes);
+  const storedNodes = useCanvasDataStore(selectCanvasDataNodes);
+  const nodes = useMemo(() => storedNodes.filter((node) => node.type !== 'api'), [storedNodes]);
   const canvasEdges = useCanvasDataStore(selectCanvasDataEdges);
   const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
   const selectedCanvasNodeIds = useCanvasInteractionStore((state) => state.selectedNodeIds);
@@ -2225,6 +2228,35 @@ export function WorkflowCanvas() {
     logsOpen,
     knowledgePanelOpen,
   });
+
+  useEffect(() => {
+    if (!apiSettingsOpen) {
+      return undefined;
+    }
+
+    function closeOnOutsidePointer(event: globalThis.PointerEvent) {
+      if (event.target instanceof Node && apiSettingsRef.current?.contains(event.target)) {
+        return;
+      }
+      if (event.target instanceof Element && event.target.closest('.canvas-api-settings-toggle')) {
+        return;
+      }
+      setApiSettingsOpen(false);
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setApiSettingsOpen(false);
+      }
+    }
+
+    window.addEventListener('pointerdown', closeOnOutsidePointer);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('pointerdown', closeOnOutsidePointer);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [apiSettingsOpen]);
 
   const nodeById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
@@ -2681,11 +2713,15 @@ export function WorkflowCanvas() {
       `[canvas-perf] culling nodes=${nodes.length} images=${imageNodeCount} visible=${visibleNodes.length} visibleImages=${visibleImageNodes} forced=${forcedVisibleNodeIds.size}`,
     );
   }, [cullingEnabled, forcedVisibleNodeIds.size, imageNodeCount, nodes.length, visibleNodes]);
+  const renderableCanvasEdges = useMemo(
+    () => canvasEdges.filter((edge) => nodeById.has(edge.fromNodeId) && nodeById.has(edge.toNodeId)),
+    [canvasEdges, nodeById],
+  );
   const visibleCanvasEdges = useMemo(() => {
     if (!cullingEnabled) {
-      return canvasEdges;
+      return renderableCanvasEdges;
     }
-    return canvasEdges.filter((edge) => {
+    return renderableCanvasEdges.filter((edge) => {
       if (edge.id === selectedCanvasEdgeId || edge.id === edgeCutAction?.edgeId) {
         return true;
       }
@@ -2707,13 +2743,13 @@ export function WorkflowCanvas() {
       );
     });
   }, [
-    canvasEdges,
     cullingEnabled,
     cullingRect,
     edgeCutAction?.edgeId,
     cullingViewport.zoom,
     nodeById,
     nodeHandlePointForEdge,
+    renderableCanvasEdges,
     selectedCanvasEdgeId,
     visibleCanvasNodeIds,
   ]);
@@ -3949,8 +3985,7 @@ export function WorkflowCanvas() {
 
   function shouldCreateAutoImagePreviewNode(sourceNode: CanvasNodeData) {
     return Boolean(getPortDefinition(sourceNode, PORTS.generatorImagesOut, 'output')) &&
-      !isCodexImageGeneratorNode(sourceNode) &&
-      (isImageGeneratorNode(sourceNode) || isMetaInstructionNodeType(sourceNode.type));
+      isMetaInstructionNodeType(sourceNode.type);
   }
 
   function createAutoImagePreviewNode(sourceNode: CanvasNodeData, occupiedNodes: CanvasNodeData[]) {
@@ -4529,7 +4564,6 @@ export function WorkflowCanvas() {
     }
 
     const position = { x: state.world.x + 56, y: state.world.y - 120 };
-    const fromPortType = getPortDefinition(fromNode, state.fromPortId, 'output')?.type;
     const imageProvider = defaultImageProviderForNewNode();
     const textOption = defaultTextModelOption();
     const textProvider = textProviders.find((item) => item.providerType === textOption.providerType) ?? textProviders[0];
@@ -4543,8 +4577,9 @@ export function WorkflowCanvas() {
       strength: 85,
     } satisfies NonNullable<CanvasNodeData['generationConfig']>;
 
-    const nextNode = type === 'agent'
-      ? addCanvasNode('agent', position, {
+    let nextNode: CanvasNodeData;
+    if (type === 'agent') {
+      nextNode = addCanvasNode('agent', position, {
         title: '脚本 / Agent',
         prompt: '',
         size: { width: 520, height: 292 },
@@ -4552,14 +4587,9 @@ export function WorkflowCanvas() {
           ...createTextGenerationConfig(textProvider?.id ?? defaultTextProviderId, textOption.model),
           mode: 'agent',
         },
-      })
-      : type === 'image' && fromPortType === 'image'
-        ? addCanvasNode('image', position, {
-          title: '图片预览节点',
-          prompt: '',
-          size: { width: 640, height: 420 },
-        })
-      : addCanvasNode('model-call', position, {
+      });
+    } else {
+      nextNode = addCanvasNode('model-call', position, {
         title: type === 'text'
           ? '大模型语言'
           : type === 'video'
@@ -4573,6 +4603,7 @@ export function WorkflowCanvas() {
           ? createTextGenerationConfig(textProvider?.id ?? defaultTextProviderId, textOption.model)
           : { ...baseGenerationConfig, mode: type },
       });
+    }
 
     const edge = connectCanvasNodes(fromNode, state.fromHandle, state.fromPortId, nextNode);
     selectCanvasNode(nextNode.id, 'replace');
@@ -5590,7 +5621,8 @@ export function WorkflowCanvas() {
   const stableClearReferenceInputs = useStableEvent(clearReferenceInputsForNode);
   const stableReorderReferenceInputSlots = useStableEvent(reorderReferenceInputSlots);
   const stableOpenContextMenu = useStableEvent(openContextMenu);
-  const stableAddApiNode = useStableEvent(() => addNode('api', toWorld(window.innerWidth / 2 - 520, 180)));
+  const stableToggleApiSettings = useStableEvent(() => setApiSettingsOpen((value) => !value));
+  const stableCloseApiSettings = useStableEvent(() => setApiSettingsOpen(false));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
   const stableAddEcommercePosterNode = useStableEvent(() => addNode(ECOMMERCE_POSTER_NODE_TYPE, toWorld(window.innerWidth / 2 - 360, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
@@ -5644,7 +5676,7 @@ export function WorkflowCanvas() {
   const stableSetHistoryOutput = useStableEvent(setHistoryItemAsOutput);
   const stableCreateNodeFromHistory = useStableEvent(createNodeFromHistoryItem);
   const stableCloseLogs = useStableEvent(() => setLogsOpen(false));
-  const getNodeTypeLabel = useCallback((type: CanvasNodeType) => typeMeta[type].label, []);
+  const getNodeTypeLabel = useCallback((type: CanvasNodeType) => typeMeta[type]?.label ?? typeMeta['model-call'].label, []);
   const knowledgePanelInitialPosition = useMemo(() => ({
     x: Math.max(16, canvasSize.width - 876),
     y: 86,
@@ -5743,13 +5775,14 @@ export function WorkflowCanvas() {
         <CanvasTopbar
           projectId={currentProjectId ?? 'default'}
           nodeCount={nodes.length}
-          edgeCount={canvasEdges.length}
+          edgeCount={renderableCanvasEdges.length}
           showMinimap={canvasPrefs.showMinimap}
           knowledgePanelOpen={knowledgePanelOpen}
           hasUnreadAnnouncement={seenAnnouncementVersion !== systemAnnouncement.version}
           themeMode={themeMode}
           compactTopbar={canvasPrefs.compactTopbar}
-          onAddApi={stableAddApiNode}
+          apiSettingsOpen={apiSettingsOpen}
+          onToggleApiSettings={stableToggleApiSettings}
           onAddPrompt={stableAddPromptNode}
           onAddEcommercePoster={stableAddEcommercePosterNode}
           onRun={stableRunSelectedNode}
@@ -5764,6 +5797,19 @@ export function WorkflowCanvas() {
           onToggleLogs={stableToggleLogs}
           onToggleTopbarCompact={stableToggleTopbarCompact}
         />
+
+        {apiSettingsOpen ? (
+          <div
+            className="canvas-api-settings-popover-shell"
+            ref={apiSettingsRef}
+            onPointerDown={(event) => event.stopPropagation()}
+            onWheel={(event) => event.stopPropagation()}
+          >
+            <GlassPanel className="canvas-api-settings-popover api-node">
+              <ApiSettingsPanel onClose={stableCloseApiSettings} />
+            </GlassPanel>
+          </div>
+        ) : null}
 
         <GeneratedHistoryPanel onCreateImageNode={stableCreateNodeFromGeneratedHistory} />
 
@@ -5875,7 +5921,7 @@ export function WorkflowCanvas() {
 
         <CanvasHud
           nodeCount={nodes.length}
-          edgeCount={canvasEdges.length}
+          edgeCount={renderableCanvasEdges.length}
           zoom={liveViewport.zoom}
           canvasPrefs={canvasPrefs}
           canvasPanMode={canvasPanMode}

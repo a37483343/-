@@ -8,6 +8,7 @@ import {
   Loader2,
   PlugZap,
   RefreshCw,
+  Settings2,
   TerminalSquare,
   Zap,
 } from 'lucide-react';
@@ -82,6 +83,7 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<AgentSubmenu>(null);
   const [submenuTop, setSubmenuTop] = useState(0);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -104,6 +106,12 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (codexStatus === 'idle') {
+      void detectCodex();
+    }
+  }, [codexStatus, detectCodex]);
 
   const selectedReasoning = reasoningOptions.find((option) => option.value === reasoningEffort) ?? reasoningOptions[2];
   const effectiveSpeed: CanvasCodexSpeed = speed === 'fast' ? 'fast' : 'balanced';
@@ -303,26 +311,13 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
             </div>
 
             {codexAuthMode === 'default' ? (
-              <>
-                <label className="agent-engine-field">
-                  <span>Codex CLI 路径/命令</span>
-                  <input
-                    value={codexCommand}
-                    spellCheck={false}
-                    placeholder="codex 或 C:\\...\\codex.cmd"
-                    onChange={(event) => setCodexCommand(event.target.value)}
-                    onBlur={() => void configureCodexCommand(codexCommand)}
-                  />
-                </label>
-                <label className="agent-engine-field">
-                  <span>Sidecar URL</span>
-                  <input
-                    value={sidecarUrl}
-                    spellCheck={false}
-                    onChange={(event) => setSidecarUrl(event.target.value)}
-                  />
-                </label>
-              </>
+              <div className={`agent-engine-auto-card is-${statusTone}`}>
+                <span className={`agent-engine-status-dot is-${statusTone}`} />
+                <div>
+                  <strong>自动识别本机 Codex</strong>
+                  <small>{codexStatus === 'ready' ? '已在画布内完成连接，无需填写路径。' : '打开 EXE 后会自动启动连接器并扫描本机 Codex。'}</small>
+                </div>
+              </div>
             ) : (
               <>
                 <label className="agent-engine-field">
@@ -353,6 +348,34 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
                     onChange={(event) => setIndependentQuotaLabel(event.target.value)}
                   />
                 </label>
+              </>
+            )}
+
+            <button
+              type="button"
+              className="agent-engine-advanced-toggle"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((value) => !value)}
+            >
+              <Settings2 size={13} />
+              <span>{showAdvanced ? '收起高级排障' : '高级排障'}</span>
+              <ChevronDown size={13} />
+            </button>
+
+            {showAdvanced ? (
+              <div className="agent-engine-advanced-grid">
+                {codexAuthMode === 'default' ? (
+                  <label className="agent-engine-field">
+                    <span>Codex CLI 路径/命令</span>
+                    <input
+                      value={codexCommand}
+                      spellCheck={false}
+                      placeholder="codex 或 C:\\...\\codex.cmd"
+                      onChange={(event) => setCodexCommand(event.target.value)}
+                      onBlur={() => void configureCodexCommand(codexCommand)}
+                    />
+                  </label>
+                ) : null}
                 <label className="agent-engine-field">
                   <span>Sidecar URL</span>
                   <input
@@ -361,14 +384,14 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
                     onChange={(event) => setSidecarUrl(event.target.value)}
                   />
                 </label>
-              </>
-            )}
+              </div>
+            ) : null}
 
             {codexError ? (
               <button
                 type="button"
                 className="agent-engine-reconnect"
-                onClick={() => void configureCodexCommand(codexCommand)}
+                onClick={recoverOrDetectCodex}
               >
                 <PlugZap size={13} />
                 重新连接

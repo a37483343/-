@@ -4,6 +4,7 @@ import type {
   CanvasGenerationConfig,
   CanvasNodeData,
   CanvasEdgeData,
+  CanvasEdgeHandle,
   CanvasMetaInstructionState,
   CanvasPrefs,
   CanvasGenerationHistoryItem,
@@ -21,8 +22,8 @@ import type {
   WorkflowNodeData,
   WorkflowNodeType,
 } from '../types';
-import { inferEdgePorts, PORTS } from '../canvas/nodeRegistry';
-import { normalizeReferenceInputHandles } from '../canvas/referenceInputSlots';
+import { getPortDefinition, inferEdgePorts, PORTS } from '../canvas/nodeRegistry';
+import { isReferenceInputHandle, normalizeReferenceInputHandles, referenceInputHandleForIndex } from '../canvas/referenceInputSlots';
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
   OPENAI_IMAGE_MODEL_2K,
@@ -247,6 +248,67 @@ interface CanvasNodeCreateInput {
 type CanvasEdgeInput =
   Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> &
   Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>;
+
+function normalizeCanvasEdgeHandle(handle: unknown, fallback: CanvasEdgeHandle): CanvasEdgeHandle {
+  return handle === 'left' ||
+    handle === 'right' ||
+    handle === 'input' ||
+    handle === 'output' ||
+    isReferenceInputHandle(typeof handle === 'string' ? handle : undefined)
+    ? handle as CanvasEdgeHandle
+    : fallback;
+}
+
+function normalizeCanvasEdgeType(type: unknown, toPortId: string): CanvasEdgeData['type'] {
+  if (type === 'reference' || type === 'prompt' || type === 'result' || type === 'text-result') {
+    return type;
+  }
+  if (toPortId === PORTS.generatorReferencesIn) {
+    return 'reference';
+  }
+  if (toPortId === PORTS.imageIn) {
+    return 'result';
+  }
+  if (toPortId === PORTS.textIn) {
+    return 'text-result';
+  }
+  return 'prompt';
+}
+
+function buildCanvasEdge(
+  edge: Partial<CanvasEdgeData>,
+  fromNode: CanvasNodeData,
+  toNode: CanvasNodeData,
+  id = typeof edge.id === 'string' && edge.id.trim() ? edge.id : createWorkflowId('edge'),
+) {
+  const inferenceType = normalizeCanvasEdgeType(edge.type, '');
+  const inferred = inferEdgePorts({ type: inferenceType }, fromNode, toNode);
+  const fromPortId = typeof edge.fromPortId === 'string' && edge.fromPortId.trim()
+    ? edge.fromPortId
+    : inferred.fromPortId;
+  const toPortId = typeof edge.toPortId === 'string' && edge.toPortId.trim()
+    ? edge.toPortId
+    : inferred.toPortId;
+  const fromPort = getPortDefinition(fromNode, fromPortId, 'output');
+  const toPort = getPortDefinition(toNode, toPortId, 'input');
+  if (!fromPort || !toPort || fromPort.type !== toPort.type) {
+    return undefined;
+  }
+
+  return {
+    id,
+    fromNodeId: fromNode.id,
+    fromHandle: normalizeCanvasEdgeHandle(edge.fromHandle, 'right'),
+    fromPortId,
+    toNodeId: toNode.id,
+    toHandle: normalizeCanvasEdgeHandle(
+      edge.toHandle,
+      toPortId === PORTS.generatorReferencesIn ? referenceInputHandleForIndex(1) : 'input',
+    ),
+    toPortId,
+    type: normalizeCanvasEdgeType(edge.type, toPortId),
+  } satisfies CanvasEdgeData;
+}
 
 interface PersistedWorkflowState {
   nodes: WorkflowNodeData[];
@@ -767,16 +829,22 @@ function normalizeNodeReferenceAssetIds(assetIds?: string[]) {
   return normalized.length ? normalized : undefined;
 }
 
-function normalizeGenerationConfig(config: Partial<CanvasGenerationConfig> | undefined, nodeType: CanvasNodeType) {
-  if (!config || typeof config !== 'object') {
-    return undefined;
-  }
-
-  const fallback = nodeType === 'agent'
-    ? createDefaultTextGenerationConfig()
-    : config.mode === 'text' || config.mode === 'agent'
+function normalizeGenerationConfig(
+  config: Partial<CanvasGenerationConfig> | undefined,
+  nodeType: CanvasNodeType,
+  defaultConfig?: CanvasGenerationConfig,
+) {
+  const nodeFallback = nodeType === 'agent'
+    ? { ...createDefaultTextGenerationConfig(), mode: 'agent' as const }
+    : config?.mode === 'text' || config?.mode === 'agent'
       ? createDefaultTextGenerationConfig()
       : createDefaultGenerationConfig();
+  const fallback = defaultConfig ?? nodeFallback;
+
+  if (!config || typeof config !== 'object') {
+    return defaultConfig ? { ...defaultConfig } : undefined;
+  }
+
   const mode = ['image', 'video', 'audio', 'text', 'agent'].includes(config.mode ?? '')
     ? config.mode as CanvasGenerationConfig['mode']
     : fallback.mode;
@@ -800,6 +868,15 @@ function normalizeGenerationConfig(config: Partial<CanvasGenerationConfig> | und
     count: Math.max(1, Math.min(16, Math.round(finiteNumber(config.count, fallback.count)))),
     strength: Math.max(0, Math.min(100, Math.round(finiteNumber(config.strength, fallback.strength)))),
   };
+
+  if (Array.isArray(config.referenceAssetOrder)) {
+    const referenceAssetOrder = Array.from(new Set(config.referenceAssetOrder.filter((assetId) => (
+      typeof assetId === 'string' && assetId.trim()
+    ))));
+    if (referenceAssetOrder.length) {
+      normalized.referenceAssetOrder = referenceAssetOrder;
+    }
+  }
 
   if (normalized.mode === 'image' && !defaultImageProviderIds.has(normalized.providerId)) {
     normalized.providerId = defaultImageProvider.id;
@@ -886,7 +963,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
     const node = sourceNode as Partial<CanvasNodeData>;
     const type = normalizeCanvasNodeType(node.type, node);
     const defaults = nodeDefaults(type);
-    const generationConfig = normalizeGenerationConfig(node.generationConfig, type);
+    const generationConfig = normalizeGenerationConfig(node.generationConfig, type, defaults.generationConfig);
 
     const imagePreviewMode = normalizeCanvasImagePreviewMode(node.imagePreviewMode);
     const normalizedSize = normalizeCanvasSize(node.size, defaults.size);
@@ -936,18 +1013,12 @@ function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]
       nodeIds.has(edge.fromNodeId) &&
       nodeIds.has(edge.toNodeId)
     ))
-    .map((edge) => {
+    .flatMap((edge) => {
       const fromNode = nodes?.find((node) => node.id === edge.fromNodeId);
       const toNode = nodes?.find((node) => node.id === edge.toNodeId);
-      const inferred = inferEdgePorts(edge, fromNode, toNode);
-      return {
-        ...edge,
-        id: typeof edge.id === 'string' && edge.id.trim() ? edge.id : createWorkflowId('edge'),
-        fromPortId: edge.fromPortId || inferred.fromPortId,
-        toPortId: edge.toPortId || inferred.toPortId,
-      };
-    })
-    .filter((edge) => edge.fromPortId && edge.toPortId);
+      const normalizedEdge = fromNode && toNode ? buildCanvasEdge(edge, fromNode, toNode) : undefined;
+      return normalizedEdge ? [normalizedEdge] : [];
+    });
   return normalizeReferenceInputHandles(normalized, PORTS.generatorReferencesIn);
 }
 
@@ -1633,7 +1704,6 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     }));
   },
   addCanvasEdge: (edge, options) => {
-    const id = createWorkflowId('edge');
     let created: CanvasEdgeData | undefined;
     set((state) => {
       const fromNode = state.canvasNodes.find((node) => node.id === edge.fromNodeId);
@@ -1641,14 +1711,8 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       if (!fromNode || !toNode) {
         return state;
       }
-      const inferred = inferEdgePorts(edge, fromNode, toNode);
-      const nextEdge: CanvasEdgeData = {
-        id,
-        ...edge,
-        fromPortId: edge.fromPortId || inferred.fromPortId,
-        toPortId: edge.toPortId || inferred.toPortId,
-      };
-      if (!nextEdge.fromPortId || !nextEdge.toPortId) {
+      const nextEdge = buildCanvasEdge(edge, fromNode, toNode);
+      if (!nextEdge) {
         return state;
       }
       const exists = state.canvasEdges.some(
@@ -1696,14 +1760,8 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
         if (!fromNode || !toNode) {
           return;
         }
-        const inferred = inferEdgePorts(edge, fromNode, toNode);
-        const nextEdge: CanvasEdgeData = {
-          id: createWorkflowId('edge'),
-          ...edge,
-          fromPortId: edge.fromPortId || inferred.fromPortId,
-          toPortId: edge.toPortId || inferred.toPortId,
-        };
-        if (!nextEdge.fromPortId || !nextEdge.toPortId) {
+        const nextEdge = buildCanvasEdge(edge, fromNode, toNode, createWorkflowId('edge'));
+        if (!nextEdge) {
           return;
         }
         const key = canvasEdgeKey(nextEdge);

@@ -562,6 +562,10 @@ function hasInputPorts(node: CanvasNodeData) {
   return getNodeDefinition(node.type).ports.some((port) => port.direction === 'input');
 }
 
+function canvasNodeTypeMeta(type: CanvasNodeType) {
+  return typeMeta[type] ?? typeMeta['model-call'];
+}
+
 function canvasStatusClass(status: CanvasNodeData['status']) {
   if (isNodeRunning(status)) {
     return 'running';
@@ -1939,7 +1943,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   selected: boolean;
   textEditorRef?: { current: HTMLTextAreaElement | null };
 }) {
-  const previewAssetId = previewAssetIdsForNode(node)[0];
+  const previewAssetId = previewAssetIdsForNode(node)[0] ?? inputPreviewAssetIds?.[0];
   const [resolvedAssetRatio, setResolvedAssetRatio] = useState<{
     assetId?: string;
     value: NonNullable<ReturnType<typeof assetAspectRatio>>;
@@ -1977,7 +1981,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
       return;
     }
     setResolvedAssetRatio((current) => (
-      current?.assetId === previewAssetId && current.value.cssValue === ratio.cssValue
+      current?.assetId === previewAssetId && current?.value?.cssValue === ratio.cssValue
         ? current
         : { assetId: previewAssetId, value: ratio }
     ));
@@ -3275,12 +3279,9 @@ export function GenerationHistoryPanel({
   );
 }
 
-interface ApiNodeProps {
-  selected: boolean;
-  node: CanvasNodeData;
-  onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
-  onSelect: (id: string, additive: boolean) => void;
-  onDelete: (id: string) => void;
+interface ApiSettingsPanelProps {
+  className?: string;
+  onClose?: () => void;
 }
 
 function NodeResizeHandles({
@@ -3325,9 +3326,7 @@ function NodeResizeHandles({
   );
 }
 
-function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeProps) {
-  const nodeGlowRef = useRef<HTMLDivElement | null>(null);
-  usePointerGlow(nodeGlowRef);
+export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) {
   const providers = useApiStore((state) => state.providers);
   const activeProviderId = useApiStore((state) => state.activeProviderId);
   const setActiveProvider = useApiStore((state) => state.setActiveProvider);
@@ -3625,16 +3624,14 @@ function ApiNode({ selected, node, onPointerDown, onSelect, onDelete }: ApiNodeP
   }
   return (
     <div
-      ref={nodeGlowRef}
-      className={`free-node canvas-node api-node ${selected ? 'is-selected selected' : ''}`}
-      style={{ width: node.size.width, minHeight: node.size.height }}
-      onPointerDown={(event) => onPointerDown(event, node.id)}
+      className={['api-settings-panel', className].filter(Boolean).join(' ')}
       onWheel={stopNodeWheel}
-      onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
-      <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
-        <Trash2 size={15} />
-      </button>
+      {onClose ? (
+        <button className="node-delete-button api-settings-close-button" type="button" title="关闭 API 设置" onPointerDown={stopNodeInput} onClick={onClose}>
+          <X size={15} />
+        </button>
+      ) : null}
       <div className="node-card-header">
         <span className="node-card-icon"><Settings2 size={18} /></span>
         <div>
@@ -4015,17 +4012,23 @@ function CanvasNodeCard({
 
   if (node.type === 'api') {
     return (
-      <ApiNode
-        selected={selected}
-        node={node}
-        onPointerDown={onPointerDown}
-        onSelect={onSelect}
-        onDelete={onDelete}
-      />
+      <div
+        ref={nodeGlowRef}
+        className={`free-node canvas-node api-node ${selected ? 'is-selected selected' : ''}`}
+        style={{ width: node.size.width, minHeight: node.size.height }}
+        onPointerDown={(event) => onPointerDown(event, node.id)}
+        onWheel={stopNodeWheel}
+        onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
+      >
+        <button className="node-delete-button" type="button" title="鍒犻櫎鑺傜偣" onClick={() => onDelete(node.id)}>
+          <Trash2 size={15} />
+        </button>
+        <ApiSettingsPanel />
+      </div>
     );
   }
 
-  const meta = typeMeta[node.type];
+  const meta = canvasNodeTypeMeta(node.type);
   const config = node.generationConfig;
   const isGenerator = isModelCallNode(node);
   const isResult = isResultNode(node);

@@ -21,49 +21,48 @@ export interface OpenAIImageGenerationDimensions {
 const OPENAI_IMAGE_INTERNAL_MODELS = [OPENAI_IMAGE_MODEL_2K, OPENAI_IMAGE_MODEL_4K] as const;
 const OPENAI_IMAGE_DIMENSIONS: Record<
   ImageGenerationSize,
-  Record<'square' | 'portrait' | 'tallPortrait' | 'landscape' | 'wideLandscape', Pick<OpenAIImageGenerationDimensions, 'width' | 'height'>>
+  Record<OpenAIImageAspectRatio, Pick<OpenAIImageGenerationDimensions, 'width' | 'height'>>
 > = {
   '1K': {
-    square: { width: 1024, height: 1024 },
-    portrait: { width: 1024, height: 1536 },
-    tallPortrait: { width: 1080, height: 1920 },
-    landscape: { width: 1536, height: 1024 },
-    wideLandscape: { width: 1920, height: 1080 },
+    '1:1': { width: 1024, height: 1024 },
+    '2:3': { width: 1024, height: 1536 },
+    '3:2': { width: 1536, height: 1024 },
+    '3:4': { width: 768, height: 1024 },
+    '4:3': { width: 1024, height: 768 },
+    '4:5': { width: 768, height: 1024 },
+    '5:4': { width: 1024, height: 768 },
+    '9:16': { width: 720, height: 1280 },
+    '16:9': { width: 1280, height: 720 },
+    '21:9': { width: 1280, height: 640 },
   },
   '2K': {
-    square: { width: 1440, height: 1440 },
-    portrait: { width: 1024, height: 1536 },
-    tallPortrait: { width: 1080, height: 1920 },
-    landscape: { width: 1536, height: 1024 },
-    wideLandscape: { width: 1920, height: 1080 },
+    '1:1': { width: 2048, height: 2048 },
+    '2:3': { width: 1536, height: 2304 },
+    '3:2': { width: 2304, height: 1536 },
+    '3:4': { width: 1536, height: 2048 },
+    '4:3': { width: 2048, height: 1536 },
+    '4:5': { width: 1536, height: 2048 },
+    '5:4': { width: 2048, height: 1536 },
+    '9:16': { width: 1440, height: 2560 },
+    '16:9': { width: 2560, height: 1440 },
+    '21:9': { width: 2560, height: 1280 },
   },
   '4K': {
-    square: { width: 2880, height: 2880 },
-    portrait: { width: 2048, height: 3072 },
-    tallPortrait: { width: 2160, height: 3840 },
-    landscape: { width: 3072, height: 2048 },
-    wideLandscape: { width: 3840, height: 2160 },
+    '1:1': { width: 2880, height: 2880 },
+    '2:3': { width: 2048, height: 3072 },
+    '3:2': { width: 3072, height: 2048 },
+    '3:4': { width: 2048, height: 3072 },
+    '4:3': { width: 3072, height: 2048 },
+    '4:5': { width: 2048, height: 3072 },
+    '5:4': { width: 3072, height: 2048 },
+    '9:16': { width: 2160, height: 3840 },
+    '16:9': { width: 3840, height: 2160 },
+    '21:9': { width: 3840, height: 2160 },
   },
 };
 
 function imageDimensionSize(width: number, height: number): `${number}x${number}` {
   return `${width}x${height}`;
-}
-
-function openAIImageDimensionKey(aspectRatio: OpenAIImageAspectRatio) {
-  if (aspectRatio === '1:1') {
-    return 'square';
-  }
-  if (aspectRatio === '9:16') {
-    return 'tallPortrait';
-  }
-  if (aspectRatio === '16:9' || aspectRatio === '21:9') {
-    return 'wideLandscape';
-  }
-  if (aspectRatio === '2:3' || aspectRatio === '3:4' || aspectRatio === '4:5') {
-    return 'portrait';
-  }
-  return 'landscape';
 }
 
 export function openAIImageModelForSize(imageSize?: ImageGenerationSize) {
@@ -118,7 +117,7 @@ export function resolveOpenAIImageGenerationDimensions(
   }
 
   const normalizedSize = openAIImageSizeForModel(normalizedModel, imageSize);
-  const dimensions = OPENAI_IMAGE_DIMENSIONS[normalizedSize]?.[openAIImageDimensionKey(aspectRatio)] ??
+  const dimensions = OPENAI_IMAGE_DIMENSIONS[normalizedSize]?.[aspectRatio] ??
     resolveImageGenerationDimensions(aspectRatio, normalizedSize);
   if (!dimensions) {
     return undefined;

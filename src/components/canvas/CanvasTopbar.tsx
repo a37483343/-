@@ -36,7 +36,8 @@ interface CanvasTopbarProps {
   hasUnreadAnnouncement: boolean;
   themeMode: CanvasThemeMode;
   compactTopbar: boolean;
-  onAddApi: () => void;
+  apiSettingsOpen: boolean;
+  onToggleApiSettings: () => void;
   onAddPrompt: () => void;
   onAddEcommercePoster: () => void;
   onRun: () => void;
@@ -124,7 +125,8 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   hasUnreadAnnouncement,
   themeMode,
   compactTopbar,
-  onAddApi,
+  apiSettingsOpen,
+  onToggleApiSettings,
   onAddPrompt,
   onAddEcommercePoster,
   onRun,
@@ -195,7 +197,13 @@ export const CanvasTopbar = memo(function CanvasTopbar({
 
       <div className="canvas-topbar-actions" aria-label="画布工具栏">
         <div className="canvas-topbar-group canvas-topbar-group--create" aria-label="创建节点">
-          <CanvasToolButton className="canvas-tool-button--api" label="API" title="添加 API 设置节点" onClick={onAddApi}>
+          <CanvasToolButton
+            className="canvas-api-settings-toggle canvas-tool-button--api"
+            label="API 设置"
+            title="打开 API 设置"
+            active={apiSettingsOpen}
+            onClick={onToggleApiSettings}
+          >
             <Settings2 size={15} />
           </CanvasToolButton>
           <CanvasToolButton className="canvas-tool-button--prompt" label="Prompt" title="添加 Prompt 节点" onClick={onAddPrompt}>

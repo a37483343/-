@@ -3066,6 +3066,44 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   --tool-icon-shadow: rgba(78, 229, 207, 0.16);
 }
 
+.workflow-canvas .canvas-api-settings-popover-shell {
+  position: fixed !important;
+  top: 84px !important;
+  left: 50% !important;
+  z-index: 5000 !important;
+  box-sizing: border-box !important;
+  width: min(580px, calc(100vw - 28px)) !important;
+  max-height: calc(100vh - 104px) !important;
+  transform: translateX(-50%) !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-api-settings-popover {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-height: inherit !important;
+  padding: 14px !important;
+  overflow: auto !important;
+  overscroll-behavior: contain !important;
+  border-color: rgba(125, 245, 167, 0.38) !important;
+  border-radius: var(--canvas-radius-node) !important;
+}
+
+.workflow-canvas .api-settings-panel {
+  display: grid !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .canvas-api-settings-popover .node-card-header {
+  padding-right: 34px !important;
+}
+
+.workflow-canvas .canvas-api-settings-popover .api-settings-close-button {
+  top: 10px !important;
+  right: 10px !important;
+}
+
 .workflow-canvas .canvas-tool-button--prompt {
   --tool-icon-bg: linear-gradient(180deg, #ccffd9, #6df29b);
   --tool-icon-border: rgba(109, 242, 155, 0.68);
@@ -3788,6 +3826,13 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-more-menu::before,
     width: min(280px, calc(100vw - 24px)) !important;
     max-height: calc(100vh - 138px) !important;
     overflow-y: auto !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .workflow-canvas .canvas-api-settings-popover-shell {
+    top: 128px !important;
+    max-height: calc(100vh - 148px) !important;
   }
 }
 

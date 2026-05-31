@@ -1,10 +1,12 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -14,13 +16,16 @@ namespace AiCanvasDesktop
 {
     internal static class Program
     {
-        internal const string AppName = "AI牛肉丸画布";
+        internal const string AppName = "\u0041\u0049\u725b\u8089\u4e38\u753b\u5e03";
         private const string Host = "127.0.0.1";
-        private const int Port = 5176;
+        private const int PreferredPort = 5176;
+        private const int PreferredSidecarPort = 17677;
         private const string ResourcePublicZip = "ai-canvas-public.zip";
+        private const string ResourceRuntimeZip = "ai-canvas-runtime.zip";
         private const string ResourceWebView2Core = "Microsoft.Web.WebView2.Core.dll";
         private const string ResourceWebView2WinForms = "Microsoft.Web.WebView2.WinForms.dll";
         private const string ResourceWebView2Loader = "WebView2Loader.dll";
+        private static Process _sidecarProcess;
 
         [STAThread]
         private static void Main()
@@ -29,10 +34,12 @@ namespace AiCanvasDesktop
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
             string publicRoot;
+            string runtimeRoot;
             try
             {
                 PrepareWebView2Loader();
                 publicRoot = PreparePublicRoot();
+                runtimeRoot = PrepareRuntimeRoot();
             }
             catch (Exception ex)
             {
@@ -40,14 +47,26 @@ namespace AiCanvasDesktop
                 return;
             }
 
-            LocalServer server = new LocalServer(publicRoot, Host, Port);
+            int sidecarPort = PreferredSidecarPort;
+            try
+            {
+                sidecarPort = ResolveSidecarPort();
+                StartCodexSidecar(runtimeRoot, sidecarPort);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not start the local Codex connector.\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+
+            int publicPort = FindAvailablePort(Host, PreferredPort, 24);
+            LocalServer server = new LocalServer(publicRoot, Host, publicPort);
             try
             {
                 server.Start();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not start local desktop server on " + Host + ":" + Port + ".\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Could not start local desktop server on " + Host + ":" + publicPort + ".\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -56,12 +75,16 @@ namespace AiCanvasDesktop
             try
             {
                 Type formType = typeof(Program).Assembly.GetType("AiCanvasDesktop.MainForm", true);
-                Form form = (Form)Activator.CreateInstance(formType, new object[] { "http://" + Host + ":" + Port + "/" });
+                Form form = (Form)Activator.CreateInstance(formType, new object[] {
+                    "http://" + Host + ":" + publicPort + "/",
+                    "http://" + Host + ":" + sidecarPort
+                });
                 Application.Run(form);
             }
             finally
             {
                 server.Stop();
+                StopCodexSidecar();
             }
         }
 
@@ -162,6 +185,212 @@ namespace AiCanvasDesktop
             return publicRoot;
         }
 
+        private static string PrepareRuntimeRoot()
+        {
+            string runtimeRoot = Path.Combine(CacheRoot(), "desktop-runtime");
+            string markerPath = Path.Combine(runtimeRoot, ".package");
+            string packageId;
+            using (Stream zipStream = typeof(Program).Assembly.GetManifestResourceStream(ResourceRuntimeZip))
+            {
+                if (zipStream == null)
+                {
+                    string sidecarRuntime = AppDomain.CurrentDomain.BaseDirectory;
+                    if (File.Exists(Path.Combine(sidecarRuntime, "runtime", "node.exe"))
+                        && File.Exists(Path.Combine(sidecarRuntime, "scripts", "codex-sidecar.cjs")))
+                    {
+                        return sidecarRuntime;
+                    }
+                    throw new InvalidOperationException("Embedded runtime package was not found.");
+                }
+                packageId = "0.1.0-" + zipStream.Length.ToString();
+            }
+
+            if (File.Exists(Path.Combine(runtimeRoot, "runtime", "node.exe"))
+                && File.Exists(Path.Combine(runtimeRoot, "scripts", "codex-sidecar.cjs"))
+                && File.Exists(markerPath)
+                && File.ReadAllText(markerPath) == packageId)
+            {
+                return runtimeRoot;
+            }
+
+            if (Directory.Exists(runtimeRoot))
+            {
+                Directory.Delete(runtimeRoot, true);
+            }
+            Directory.CreateDirectory(runtimeRoot);
+
+            using (Stream zipStream = typeof(Program).Assembly.GetManifestResourceStream(ResourceRuntimeZip))
+            using (ZipArchive archive = new ZipArchive(zipStream, ZipArchiveMode.Read))
+            {
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    string targetPath = Path.GetFullPath(Path.Combine(runtimeRoot, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!targetPath.StartsWith(runtimeRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (entry.Name.Length == 0)
+                    {
+                        Directory.CreateDirectory(targetPath);
+                    }
+                    else
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(targetPath));
+                        entry.ExtractToFile(targetPath, true);
+                    }
+                }
+            }
+
+            File.WriteAllText(markerPath, packageId);
+            return runtimeRoot;
+        }
+
+        private static void StartCodexSidecar(string runtimeRoot, int sidecarPort)
+        {
+            if (IsCodexSidecarHealthy(sidecarPort) || IsPortOpen(Host, sidecarPort, 500))
+            {
+                return;
+            }
+
+            string nodePath = Path.Combine(runtimeRoot, "runtime", "node.exe");
+            string sidecarScript = Path.Combine(runtimeRoot, "scripts", "codex-sidecar.cjs");
+            if (!File.Exists(nodePath))
+            {
+                throw new FileNotFoundException("Bundled Node runtime was not found.", nodePath);
+            }
+            if (!File.Exists(sidecarScript))
+            {
+                throw new FileNotFoundException("Bundled Codex Sidecar was not found.", sidecarScript);
+            }
+
+            string logPath = Path.Combine(CacheRoot(), "codex-sidecar.log");
+            string errPath = Path.Combine(CacheRoot(), "codex-sidecar.err.log");
+            ProcessStartInfo info = new ProcessStartInfo();
+            info.FileName = nodePath;
+            info.Arguments = "\"" + sidecarScript + "\"";
+            info.WorkingDirectory = runtimeRoot;
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            info.RedirectStandardOutput = true;
+            info.RedirectStandardError = true;
+            info.EnvironmentVariables["CODEX_SIDECAR_HOST"] = Host;
+            info.EnvironmentVariables["CODEX_SIDECAR_PORT"] = sidecarPort.ToString();
+
+            _sidecarProcess = new Process();
+            _sidecarProcess.StartInfo = info;
+            _sidecarProcess.OutputDataReceived += delegate(object sender, DataReceivedEventArgs args)
+            {
+                if (args.Data != null) AppendLog(logPath, args.Data);
+            };
+            _sidecarProcess.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs args)
+            {
+                if (args.Data != null) AppendLog(errPath, args.Data);
+            };
+            _sidecarProcess.Start();
+            _sidecarProcess.BeginOutputReadLine();
+            _sidecarProcess.BeginErrorReadLine();
+        }
+
+        private static int ResolveSidecarPort()
+        {
+            if (IsCodexSidecarHealthy(PreferredSidecarPort))
+            {
+                return PreferredSidecarPort;
+            }
+
+            if (!IsPortOpen(Host, PreferredSidecarPort, 250))
+            {
+                return PreferredSidecarPort;
+            }
+
+            return FindAvailablePort(Host, PreferredSidecarPort + 1, 24);
+        }
+
+        private static void StopCodexSidecar()
+        {
+            try
+            {
+                if (_sidecarProcess != null && !_sidecarProcess.HasExited)
+                {
+                    _sidecarProcess.Kill();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static int FindAvailablePort(string host, int preferredPort, int attempts)
+        {
+            for (int offset = 0; offset < attempts; offset++)
+            {
+                int port = preferredPort + offset;
+                if (!IsPortOpen(host, port, 200))
+                {
+                    return port;
+                }
+            }
+            return preferredPort;
+        }
+
+        private static bool IsPortOpen(string host, int port, int timeoutMs)
+        {
+            try
+            {
+                using (TcpClient client = new TcpClient())
+                {
+                    IAsyncResult result = client.BeginConnect(host, port, null, null);
+                    bool connected = result.AsyncWaitHandle.WaitOne(timeoutMs);
+                    if (!connected)
+                    {
+                        return false;
+                    }
+                    client.EndConnect(result);
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool IsCodexSidecarHealthy(int port)
+        {
+            try
+            {
+                HttpWebRequest request = (HttpWebRequest)WebRequest.Create("http://" + Host + ":" + port + "/health");
+                request.Method = "GET";
+                request.Timeout = 800;
+                request.ReadWriteTimeout = 800;
+                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+                using (Stream stream = response.GetResponseStream())
+                using (StreamReader reader = new StreamReader(stream))
+                {
+                    string text = reader.ReadToEnd();
+                    return response.StatusCode == HttpStatusCode.OK
+                        && text.IndexOf("\"ok\":true", StringComparison.OrdinalIgnoreCase) >= 0
+                        && text.IndexOf("ai-canvas-codex-sidecar", StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void AppendLog(string path, string line)
+        {
+            try
+            {
+                File.AppendAllText(path, "[" + DateTime.UtcNow.ToString("o") + "] " + line + Environment.NewLine);
+            }
+            catch
+            {
+            }
+        }
+
         private static void ExtractResourceToFile(string resourceName, string targetPath)
         {
             using (Stream stream = typeof(Program).Assembly.GetManifestResourceStream(resourceName))
@@ -190,11 +419,13 @@ namespace AiCanvasDesktop
     internal sealed class MainForm : Form
     {
         private readonly string _url;
+        private readonly string _sidecarUrl;
         private readonly WebView2 _webView;
 
-        public MainForm(string url)
+        public MainForm(string url, string sidecarUrl)
         {
             _url = url;
+            _sidecarUrl = sidecarUrl;
             Text = Program.AppName;
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(980, 640);
@@ -218,6 +449,9 @@ namespace AiCanvasDesktop
                 settings.AreDefaultContextMenusEnabled = true;
                 settings.AreDevToolsEnabled = false;
                 settings.IsStatusBarEnabled = false;
+                await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "window.__AI_CANVAS_DESKTOP__={codexSidecarUrl:" + JavaScriptString(_sidecarUrl) + ",publicUrl:" + JavaScriptString(_url) + "};"
+                );
                 _webView.Source = new Uri(_url);
             }
             catch (Exception ex)
@@ -225,6 +459,21 @@ namespace AiCanvasDesktop
                 MessageBox.Show("WebView2 Runtime is required to run the desktop EXE.\r\n\r\n" + ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
+        }
+
+        private static string JavaScriptString(string value)
+        {
+            if (value == null)
+            {
+                return "null";
+            }
+
+            return "\"" + value
+                .Replace("\\", "\\\\")
+                .Replace("\"", "\\\"")
+                .Replace("\r", "\\r")
+                .Replace("\n", "\\n")
+                .Replace("\t", "\\t") + "\"";
         }
     }
 

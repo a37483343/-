@@ -3,11 +3,15 @@ import {
   DEFAULT_CODEX_SIDECAR_URL,
   checkCodexSidecarHealth,
   configureCodexSidecar,
+  createCodexSkill,
+  discoverCodexSidecarUrl,
   detectCodexSidecar,
   importCodexSkill,
+  initialCodexSidecarUrl,
   interruptCodexTurn as postCodexInterrupt,
   listCodexSkills,
   openCodexProjectEvents,
+  previewCodexSkillCreate,
   previewCodexSkillImport,
   recoverCodexSidecar,
   restartCodexSession as postCodexSessionRestart,
@@ -18,6 +22,9 @@ import {
   type CodexRecoverResult,
   type CodexSessionInfo,
   type CodexSidecarEvent,
+  type CodexSkillCreateInput,
+  type CodexSkillCreatePreview,
+  type CodexSkillCreateResult,
   type CodexSkillImportFile,
   type CodexSkillImportInput,
   type CodexSkillImportPreview,
@@ -124,6 +131,8 @@ interface AgentEngineState {
   clearCodexSkillSelection: () => void;
   togglePinnedSkillId: (skillId: string) => void;
   setIncludeAllLocalSkills: (includeAllLocalSkills: boolean) => void;
+  previewCodexSkillCreate: (input: CodexSkillCreateInput) => Promise<CodexSkillCreatePreview>;
+  createCodexSkill: (input: CodexSkillCreateInput, selectAfterCreate?: boolean) => Promise<CodexSkillCreateResult>;
   previewCodexSkillImport: (input: CodexSkillImportInput) => Promise<CodexSkillImportPreview>;
   importCodexSkill: (input: CodexSkillImportInput, selectAfterImport?: boolean) => Promise<CodexSkillImportResult>;
   refreshCodexSkills: () => Promise<CodexSkillInfo[]>;
@@ -134,7 +143,13 @@ interface AgentEngineState {
   connectProjectEvents: (projectId: string) => void;
   startCodex: (projectId: string) => Promise<CodexSessionInfo | undefined>;
   restartCodex: (projectId: string, options?: { silent?: boolean }) => Promise<CodexSessionInfo | undefined>;
-  sendCodexMessage: (projectId: string, content: string, displayContent?: string, referenceImages?: CodexImageReferenceInput[]) => Promise<void>;
+  sendCodexMessage: (
+    projectId: string,
+    content: string,
+    displayContent?: string,
+    referenceImages?: CodexImageReferenceInput[],
+    options?: { skipSelectedSkills?: boolean },
+  ) => Promise<void>;
   interruptCodexTurn: (projectId: string) => Promise<void>;
   clearCodexMessages: (projectId: string) => void;
 }
@@ -325,6 +340,7 @@ function completeStreamingMessages(messages: CodexPanelMessage[], turnId?: strin
 }
 
 const persisted = safeReadStorage<AgentEnginePersistedConfig>(CONFIG_KEY, {});
+const initialSidecarUrlValue = initialCodexSidecarUrl(persisted.sidecarUrl);
 
 export interface ResolvedCodexAuth {
   authMode: CanvasCodexAuthMode;
@@ -353,6 +369,29 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
   function persistConfig() {
     safeWriteStorage(CONFIG_KEY, persistedConfigFromState(get()));
+  }
+
+  function adoptSidecarUrl(sidecarUrl?: string) {
+    const cleanUrl = sidecarUrl?.trim();
+    if (!cleanUrl || cleanUrl === get().sidecarUrl) {
+      return;
+    }
+    set({
+      sidecarUrl: cleanUrl,
+      codexSkills: [],
+      codexSkillsStatus: 'idle',
+      codexSkillsError: undefined,
+      codexSkillsLastRefreshedAt: undefined,
+    });
+    persistConfig();
+  }
+
+  async function resolveSidecarUrl() {
+    const discoveredUrl = await discoverCodexSidecarUrl(get().sidecarUrl);
+    if (discoveredUrl) {
+      adoptSidecarUrl(discoveredUrl);
+    }
+    return discoveredUrl || get().sidecarUrl;
   }
 
   function setProjectMessages(projectId: string, messages: CodexPanelMessage[]) {
@@ -612,7 +651,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     codexAuthMode: persisted.codexAuthMode === 'independent' ? 'independent' : 'default',
     reasoningEffort: persisted.reasoningEffort ?? 'high',
     model: normalizeCodexModel(persisted.model),
-    sidecarUrl: persisted.sidecarUrl || DEFAULT_CODEX_SIDECAR_URL,
+    sidecarUrl: initialSidecarUrlValue,
     codexCommand: persisted.codexCommand || 'codex',
     independentBaseUrl: persisted.independentBaseUrl || DEFAULT_CODEX_API_BASE_URL,
     independentApiKey: persisted.independentApiKey || '',
@@ -767,6 +806,23 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       persistConfig();
     },
 
+    previewCodexSkillCreate: async (input) => previewCodexSkillCreate(get().sidecarUrl, input),
+
+    createCodexSkill: async (input, selectAfterCreate = true) => {
+      const result = await createCodexSkill(get().sidecarUrl, input);
+      await get().refreshCodexSkills();
+      const skillId = result.skill?.id;
+      if (skillId) {
+        set((state) => ({
+          importedSkillIds: uniqueSkillIds([skillId, ...state.importedSkillIds]).slice(0, 40),
+          recentSkillIds: uniqueSkillIds([skillId, ...state.recentSkillIds]).slice(0, 16),
+          ...(selectAfterCreate ? { primarySkillId: skillId, selectedSkillId: skillId } : {}),
+        }));
+        persistConfig();
+      }
+      return result;
+    },
+
     previewCodexSkillImport: async (files) => previewCodexSkillImport(get().sidecarUrl, files),
 
     importCodexSkill: async (files, selectAfterImport = true) => {
@@ -787,7 +843,8 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     refreshCodexSkills: async () => {
       set({ codexSkillsStatus: 'loading', codexSkillsError: undefined });
       try {
-        const result = await listCodexSkills(get().sidecarUrl);
+        const sidecarUrl = await resolveSidecarUrl();
+        const result = await listCodexSkills(sidecarUrl);
         const skills = Array.isArray(result.skills) ? result.skills : [];
         const skillIds = new Set(skills.map((skill) => skill.id));
         set((state) => ({
@@ -822,8 +879,9 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       set({ codexCommand, codexStatus: 'detecting', codexError: undefined });
       persistConfig();
       try {
+        const sidecarUrl = await resolveSidecarUrl();
         const result = await configureCodexSidecar({
-          baseUrl: get().sidecarUrl,
+          baseUrl: sidecarUrl,
           command: codexCommand,
         });
         set({
@@ -846,7 +904,8 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       const requestId = ++detectRequestId;
       set({ codexStatus: 'detecting', codexError: undefined });
       try {
-        const result = await detectCodexSidecar(get().sidecarUrl);
+        const sidecarUrl = await resolveSidecarUrl();
+        const result = await detectCodexSidecar(sidecarUrl);
         if (requestId !== detectRequestId) {
           return result;
         }
@@ -867,8 +926,8 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           codexStatus: 'offline',
           codexInfo: { available: false, error: message },
           codexError: message.includes('timed out')
-            ? `Codex Sidecar did not answer detection within 15s at ${get().sidecarUrl}.`
-            : `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Run npm run codex:sidecar first.`,
+            ? `Codex 连接器在 ${get().sidecarUrl} 检测超时。`
+            : `画布没有检测到本机 Codex 连接器。EXE 版会自动启动；网页版开发时需要本机连接器正在运行。`,
         });
         return undefined;
       }
@@ -882,7 +941,8 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       }
       set({ codexStatus: 'reconnecting', codexError: undefined });
       try {
-        const result = await recoverCodexSidecar(get().sidecarUrl);
+        const sidecarUrl = await resolveSidecarUrl();
+        const result = await recoverCodexSidecar(sidecarUrl);
         if (requestId !== detectRequestId) {
           return result;
         }
@@ -916,8 +976,8 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           codexInfo: { available: false, error: message },
           codexSession: undefined,
           codexError: message.includes('timed out')
-            ? `Codex Sidecar did not answer recovery within 30s at ${get().sidecarUrl}.`
-            : `Cannot recover Codex Sidecar at ${get().sidecarUrl}. Start npm run codex:sidecar or the dev supervisor first.`,
+            ? `Codex 连接器在 ${get().sidecarUrl} 恢复超时。`
+            : `画布没有检测到本机 Codex 连接器。EXE 版会自动启动；网页版开发时需要本机连接器正在运行。`,
         });
         if (projectId) {
           appendProjectMessage(projectId, {
@@ -1023,6 +1083,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       set({ codexStatus: 'starting', codexError: undefined });
       try {
         const auth = resolveCodexAuthConfig();
+        const sidecarUrl = await resolveSidecarUrl();
         const session = await postCodexSessionStart({
           projectId,
           model: get().model,
@@ -1032,7 +1093,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           apiBaseUrl: auth.apiBaseUrl,
           apiKey: auth.apiKey,
           quotaLabel: auth.quotaLabel,
-          baseUrl: get().sidecarUrl,
+          baseUrl: sidecarUrl,
         });
         set({
           codexStatus: session.status === 'ready' ? 'ready' : 'error',
@@ -1052,6 +1113,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       set({ codexStatus: 'starting', codexError: undefined });
       try {
         const auth = resolveCodexAuthConfig();
+        const sidecarUrl = await resolveSidecarUrl();
         const session = await postCodexSessionRestart({
           projectId,
           model: get().model,
@@ -1061,7 +1123,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           apiBaseUrl: auth.apiBaseUrl,
           apiKey: auth.apiKey,
           quotaLabel: auth.quotaLabel,
-          baseUrl: get().sidecarUrl,
+          baseUrl: sidecarUrl,
         });
         set({
           codexStatus: session.status === 'ready' ? 'ready' : 'error',
@@ -1090,7 +1152,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       }
     },
 
-    sendCodexMessage: async (projectId, content, displayContent, referenceImages = []) => {
+    sendCodexMessage: async (projectId, content, displayContent, referenceImages = [], options = {}) => {
       const prompt = content.trim();
       if (!prompt) {
         return;
@@ -1114,7 +1176,9 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           throw new Error(session?.error || 'Codex session failed to start.');
         }
         const auth = resolveCodexAuthConfig();
-        const skillSelection = await selectedSkillsForTurn();
+        const skillSelection = options.skipSelectedSkills
+          ? { primarySkillId: '', supportingSkillIds: [] }
+          : await selectedSkillsForTurn();
         const skillNames = namesForSkillSelection(get().codexSkills, skillSelection);
         if (skillNames.length) {
           setProjectMessages(projectId, (get().messagesByProject[projectId] ?? []).map((message) => (
@@ -1136,6 +1200,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           }));
           persistConfig();
         }
+        const sidecarUrl = await resolveSidecarUrl();
         const result = await postCodexMessage({
           projectId,
           prompt,
@@ -1146,7 +1211,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           primarySkillId: skillSelection.primarySkillId,
           supportingSkillIds: skillSelection.supportingSkillIds,
           referenceImages,
-          baseUrl: get().sidecarUrl,
+          baseUrl: sidecarUrl,
         });
         if (!result.ok) {
           throw new Error(result.error || 'Codex turn failed to start.');
@@ -1166,7 +1231,8 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
     interruptCodexTurn: async (projectId) => {
       try {
-        await postCodexInterrupt(projectId, get().sidecarUrl);
+        const sidecarUrl = await resolveSidecarUrl();
+        await postCodexInterrupt(projectId, sidecarUrl);
       } catch (error) {
         appendProjectMessage(projectId, {
           role: 'system',
