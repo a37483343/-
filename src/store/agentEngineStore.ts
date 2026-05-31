@@ -4,16 +4,26 @@ import {
   checkCodexSidecarHealth,
   configureCodexSidecar,
   detectCodexSidecar,
+  importCodexSkill,
   interruptCodexTurn as postCodexInterrupt,
   listCodexSkills,
   openCodexProjectEvents,
+  previewCodexSkillImport,
+  recoverCodexSidecar,
   restartCodexSession as postCodexSessionRestart,
   sendCodexMessage as postCodexMessage,
   startCodexSession as postCodexSessionStart,
   type CodexDetectResult,
+  type CodexImageReferenceInput,
+  type CodexRecoverResult,
   type CodexSessionInfo,
   type CodexSidecarEvent,
+  type CodexSkillImportFile,
+  type CodexSkillImportInput,
+  type CodexSkillImportPreview,
+  type CodexSkillImportResult,
   type CodexSkillInfo,
+  type CodexSkillSelection,
   type CodexTurnSource,
 } from '../services/codexSidecar';
 import type { CanvasAgentConfig, CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../types';
@@ -39,6 +49,9 @@ export interface CodexPanelMessage {
   imageMimeType?: string;
   imageAssetId?: string;
   source?: CodexTurnSource;
+  primarySkillId?: string;
+  supportingSkillIds?: string[];
+  skillNames?: string[];
 }
 
 interface AgentEnginePersistedConfig {
@@ -53,6 +66,12 @@ interface AgentEnginePersistedConfig {
   independentQuotaLabel?: string;
   speed?: CanvasCodexSpeed;
   selectedSkillId?: string;
+  primarySkillId?: string;
+  supportingSkillIds?: string[];
+  pinnedSkillIds?: string[];
+  recentSkillIds?: string[];
+  importedSkillIds?: string[];
+  includeAllLocalSkills?: boolean;
 }
 
 export type CodexSkillsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -69,6 +88,13 @@ interface AgentEngineState {
   independentQuotaLabel: string;
   speed: CanvasCodexSpeed;
   selectedSkillId: string;
+  primarySkillId: string;
+  supportingSkillIds: string[];
+  pinnedSkillIds: string[];
+  recentSkillIds: string[];
+  importedSkillIds: string[];
+  includeAllLocalSkills: boolean;
+  codexSkillsLastRefreshedAt?: number;
   codexStatus: CodexConnectionStatus;
   codexInfo?: CodexDetectResult;
   codexSession?: CodexSessionInfo;
@@ -90,14 +116,25 @@ interface AgentEngineState {
   setIndependentApiKey: (apiKey: string) => void;
   setIndependentQuotaLabel: (quotaLabel: string) => void;
   setSelectedSkillId: (skillId: string) => void;
+  setPrimarySkillId: (skillId: string) => void;
+  addSupportingSkillId: (skillId: string) => void;
+  removeSupportingSkillId: (skillId: string) => void;
+  setSupportingSkillIds: (skillIds: string[]) => void;
+  setCodexSkillSelection: (selection: CodexSkillSelection) => void;
+  clearCodexSkillSelection: () => void;
+  togglePinnedSkillId: (skillId: string) => void;
+  setIncludeAllLocalSkills: (includeAllLocalSkills: boolean) => void;
+  previewCodexSkillImport: (input: CodexSkillImportInput) => Promise<CodexSkillImportPreview>;
+  importCodexSkill: (input: CodexSkillImportInput, selectAfterImport?: boolean) => Promise<CodexSkillImportResult>;
   refreshCodexSkills: () => Promise<CodexSkillInfo[]>;
   configureCodexCommand: (command: string) => Promise<CodexDetectResult | undefined>;
   updateCodexMessage: (projectId: string, messageId: string, patch: Partial<CodexPanelMessage>) => void;
   detectCodex: () => Promise<CodexDetectResult | undefined>;
+  recoverCodex: (projectId?: string) => Promise<CodexRecoverResult | undefined>;
   connectProjectEvents: (projectId: string) => void;
   startCodex: (projectId: string) => Promise<CodexSessionInfo | undefined>;
-  restartCodex: (projectId: string) => Promise<CodexSessionInfo | undefined>;
-  sendCodexMessage: (projectId: string, content: string, displayContent?: string) => Promise<void>;
+  restartCodex: (projectId: string, options?: { silent?: boolean }) => Promise<CodexSessionInfo | undefined>;
+  sendCodexMessage: (projectId: string, content: string, displayContent?: string, referenceImages?: CodexImageReferenceInput[]) => Promise<void>;
   interruptCodexTurn: (projectId: string) => Promise<void>;
   clearCodexMessages: (projectId: string) => void;
 }
@@ -108,6 +145,20 @@ export const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const eventSources = new Map<string, EventSource>();
 const reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const reconnectAttempts = new Map<string, number>();
+
+function closeProjectEventSource(projectId: string) {
+  const source = eventSources.get(projectId);
+  if (source) {
+    source.close();
+    eventSources.delete(projectId);
+  }
+  const reconnectTimer = reconnectTimers.get(projectId);
+  if (reconnectTimer && typeof window !== 'undefined') {
+    window.clearTimeout(reconnectTimer);
+  }
+  reconnectTimers.delete(projectId);
+  reconnectAttempts.delete(projectId);
+}
 
 function safeReadStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') {
@@ -152,6 +203,12 @@ function persistedConfigFromState(
     | 'independentQuotaLabel'
     | 'speed'
     | 'selectedSkillId'
+    | 'primarySkillId'
+    | 'supportingSkillIds'
+    | 'pinnedSkillIds'
+    | 'recentSkillIds'
+    | 'importedSkillIds'
+    | 'includeAllLocalSkills'
   >,
 ) {
   return {
@@ -166,6 +223,12 @@ function persistedConfigFromState(
     independentQuotaLabel: state.independentQuotaLabel,
     speed: state.speed,
     selectedSkillId: state.selectedSkillId,
+    primarySkillId: state.primarySkillId,
+    supportingSkillIds: state.supportingSkillIds,
+    pinnedSkillIds: state.pinnedSkillIds,
+    recentSkillIds: state.recentSkillIds,
+    importedSkillIds: state.importedSkillIds,
+    includeAllLocalSkills: state.includeAllLocalSkills,
   } satisfies AgentEnginePersistedConfig;
 }
 
@@ -184,6 +247,28 @@ function normalizeError(error: unknown) {
 
 function isTransientCodexStreamError(message: string) {
   return /Reconnecting|willRetry["']?\s*:\s*true|responseStreamDisconnected|stream disconnected|stream closed before response/i.test(message);
+}
+
+function uniqueSkillIds(skillIds: string[]) {
+  const seen = new Set<string>();
+  return skillIds
+    .map((skillId) => skillId.trim())
+    .filter(Boolean)
+    .filter((skillId) => {
+      if (seen.has(skillId)) {
+        return false;
+      }
+      seen.add(skillId);
+      return true;
+    });
+}
+
+function namesForSkillSelection(skills: CodexSkillInfo[], selection: CodexSkillSelection) {
+  const byId = new Map(skills.map((skill) => [skill.id, skill]));
+  return [
+    selection.primarySkillId,
+    ...(selection.supportingSkillIds ?? []),
+  ].filter(Boolean).map((skillId) => byId.get(skillId!)?.name || skillId!).filter(Boolean);
 }
 
 function reconnectDelayMs(attempt: number) {
@@ -287,29 +372,41 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
   function appendProjectMessage(projectId: string, message: Omit<CodexPanelMessage, 'id' | 'createdAt'>) {
     const messages = get().messagesByProject[projectId] ?? [];
+    const messageId = createCodexMessageId(`codex-${message.role}`);
     setProjectMessages(projectId, [
       ...messages,
       {
         ...message,
-        id: createCodexMessageId(`codex-${message.role}`),
+        id: messageId,
         createdAt: new Date().toISOString(),
       },
     ]);
+    return messageId;
   }
 
-  async function selectedSkillIdForTurn() {
-    const skillId = get().selectedSkillId.trim();
-    if (!skillId || get().codexAuthMode !== 'default') {
-      return undefined;
+  async function selectedSkillsForTurn() {
+    if (get().codexAuthMode !== 'default') {
+      return { primarySkillId: undefined, supportingSkillIds: [] };
     }
-    if (get().codexSkillsStatus !== 'ready') {
-      await get().refreshCodexSkills();
+    const primarySkillId = (get().primarySkillId || get().selectedSkillId).trim();
+    const supportingSkillIds = uniqueSkillIds(get().supportingSkillIds).filter((skillId) => skillId !== primarySkillId);
+    if (!primarySkillId && !supportingSkillIds.length) {
+      return { primarySkillId: undefined, supportingSkillIds: [] };
     }
-    const selectedSkill = get().codexSkills.find((skill) => skill.id === skillId);
-    if (!selectedSkill) {
-      throw new Error('Selected Codex skill is not available locally. Refresh skills or choose Auto.');
+    await get().refreshCodexSkills();
+    const available = new Set(get().codexSkills.map((skill) => skill.id));
+    const missing = [primarySkillId, ...supportingSkillIds].filter((skillId) => skillId && !available.has(skillId));
+    if (missing.length) {
+      set((state) => ({
+        primarySkillId: missing.includes(state.primarySkillId) ? '' : state.primarySkillId,
+        selectedSkillId: missing.includes(state.selectedSkillId) ? '' : state.selectedSkillId,
+        supportingSkillIds: state.supportingSkillIds.filter((skillId) => !missing.includes(skillId)),
+        recentSkillIds: state.recentSkillIds.filter((skillId) => !missing.includes(skillId)),
+      }));
+      persistConfig();
+      throw new Error('Selected Codex skill was removed locally. The list has been refreshed; choose another skill.');
     }
-    return selectedSkill.id;
+    return { primarySkillId: primarySkillId || undefined, supportingSkillIds };
   }
 
   function setProjectBusy(projectId: string, busy: boolean) {
@@ -343,6 +440,9 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           sessionId: event.sessionId,
           threadId: typeof event.data === 'object' && event.data && 'threadId' in event.data
             ? String((event.data as { threadId?: unknown }).threadId ?? '')
+            : undefined,
+          runtime: typeof event.data === 'object' && event.data && 'runtime' in event.data
+            ? event.data.runtime as CodexSessionInfo['runtime']
             : undefined,
           status: 'ready',
         },
@@ -519,6 +619,12 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     independentQuotaLabel: persisted.independentQuotaLabel || '',
     speed: persisted.speed ?? 'balanced',
     selectedSkillId: persisted.selectedSkillId || '',
+    primarySkillId: persisted.primarySkillId || persisted.selectedSkillId || '',
+    supportingSkillIds: uniqueSkillIds(persisted.supportingSkillIds ?? []),
+    pinnedSkillIds: uniqueSkillIds(persisted.pinnedSkillIds ?? []),
+    recentSkillIds: uniqueSkillIds(persisted.recentSkillIds ?? []),
+    importedSkillIds: uniqueSkillIds(persisted.importedSkillIds ?? []),
+    includeAllLocalSkills: Boolean(persisted.includeAllLocalSkills),
     codexStatus: 'idle',
     codexSkills: [],
     codexSkillsStatus: 'idle',
@@ -560,6 +666,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         codexSkills: [],
         codexSkillsStatus: 'idle',
         codexSkillsError: undefined,
+        codexSkillsLastRefreshedAt: undefined,
       });
       persistConfig();
     },
@@ -585,8 +692,96 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     },
 
     setSelectedSkillId: (selectedSkillId) => {
-      set({ selectedSkillId });
+      set({ selectedSkillId, primarySkillId: selectedSkillId });
       persistConfig();
+    },
+
+    setPrimarySkillId: (primarySkillId) => {
+      set((state) => ({
+        primarySkillId,
+        selectedSkillId: primarySkillId,
+        supportingSkillIds: state.supportingSkillIds.filter((skillId) => skillId !== primarySkillId),
+      }));
+      persistConfig();
+    },
+
+    addSupportingSkillId: (skillId) => {
+      const clean = skillId.trim();
+      if (!clean) {
+        return;
+      }
+      set((state) => ({
+        supportingSkillIds: uniqueSkillIds([...state.supportingSkillIds, clean]).filter((id) => id !== state.primarySkillId),
+      }));
+      persistConfig();
+    },
+
+    removeSupportingSkillId: (skillId) => {
+      set((state) => ({
+        supportingSkillIds: state.supportingSkillIds.filter((id) => id !== skillId),
+      }));
+      persistConfig();
+    },
+
+    setSupportingSkillIds: (supportingSkillIds) => {
+      set((state) => ({
+        supportingSkillIds: uniqueSkillIds(supportingSkillIds).filter((skillId) => skillId !== state.primarySkillId),
+      }));
+      persistConfig();
+    },
+
+    setCodexSkillSelection: (selection) => {
+      const primarySkillId = selection.primarySkillId?.trim() || '';
+      set({
+        primarySkillId,
+        selectedSkillId: primarySkillId,
+        supportingSkillIds: uniqueSkillIds(selection.supportingSkillIds ?? []).filter((skillId) => skillId !== primarySkillId),
+      });
+      persistConfig();
+    },
+
+    clearCodexSkillSelection: () => {
+      set({
+        primarySkillId: '',
+        selectedSkillId: '',
+        supportingSkillIds: [],
+      });
+      persistConfig();
+    },
+
+    togglePinnedSkillId: (skillId) => {
+      const clean = skillId.trim();
+      if (!clean) {
+        return;
+      }
+      set((state) => ({
+        pinnedSkillIds: state.pinnedSkillIds.includes(clean)
+          ? state.pinnedSkillIds.filter((id) => id !== clean)
+          : uniqueSkillIds([clean, ...state.pinnedSkillIds]).slice(0, 24),
+      }));
+      persistConfig();
+    },
+
+    setIncludeAllLocalSkills: (includeAllLocalSkills) => {
+      set({ includeAllLocalSkills });
+      persistConfig();
+    },
+
+    previewCodexSkillImport: async (files) => previewCodexSkillImport(get().sidecarUrl, files),
+
+    importCodexSkill: async (files, selectAfterImport = true) => {
+      const result = await importCodexSkill(get().sidecarUrl, files);
+      await get().refreshCodexSkills();
+      const skillId = result.skill?.id;
+      if (skillId) {
+        set((state) => ({
+          importedSkillIds: uniqueSkillIds([skillId, ...state.importedSkillIds]).slice(0, 40),
+          recentSkillIds: uniqueSkillIds([skillId, ...state.recentSkillIds]).slice(0, 16),
+          ...(selectAfterImport ? { primarySkillId: skillId, selectedSkillId: skillId } : {}),
+        }));
+        persistConfig();
+      }
+      return result;
     },
 
     refreshCodexSkills: async () => {
@@ -594,13 +789,21 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       try {
         const result = await listCodexSkills(get().sidecarUrl);
         const skills = Array.isArray(result.skills) ? result.skills : [];
+        const skillIds = new Set(skills.map((skill) => skill.id));
         set((state) => ({
           codexSkills: skills,
           codexSkillsStatus: 'ready',
           codexSkillsError: undefined,
-          selectedSkillId: state.selectedSkillId && !skills.some((skill) => skill.id === state.selectedSkillId)
+          codexSkillsLastRefreshedAt: Date.now(),
+          selectedSkillId: state.selectedSkillId && !skillIds.has(state.selectedSkillId)
             ? ''
             : state.selectedSkillId,
+          primarySkillId: state.primarySkillId && !skillIds.has(state.primarySkillId)
+            ? ''
+            : state.primarySkillId,
+          supportingSkillIds: state.supportingSkillIds.filter((skillId) => skillIds.has(skillId)),
+          recentSkillIds: state.recentSkillIds.filter((skillId) => skillIds.has(skillId)),
+          importedSkillIds: state.importedSkillIds.filter((skillId) => skillIds.has(skillId)),
         }));
         persistConfig();
         return skills;
@@ -667,6 +870,63 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
             ? `Codex Sidecar did not answer detection within 15s at ${get().sidecarUrl}.`
             : `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Run npm run codex:sidecar first.`,
         });
+        return undefined;
+      }
+    },
+
+    recoverCodex: async (projectId) => {
+      const requestId = ++detectRequestId;
+      if (projectId) {
+        closeProjectEventSource(projectId);
+        setProjectBusy(projectId, false);
+      }
+      set({ codexStatus: 'reconnecting', codexError: undefined });
+      try {
+        const result = await recoverCodexSidecar(get().sidecarUrl);
+        if (requestId !== detectRequestId) {
+          return result;
+        }
+        set({
+          codexStatus: result.available ? 'ready' : 'error',
+          codexInfo: result,
+          codexSession: undefined,
+          codexCommand: result.command || get().codexCommand,
+          codexError: result.available ? undefined : result.error || 'Codex CLI is not available.',
+        });
+        persistConfig();
+        if (projectId) {
+          get().connectProjectEvents(projectId);
+          appendProjectMessage(projectId, {
+            role: 'system',
+            kind: result.available ? 'note' : 'error',
+            content: result.available
+              ? 'Codex runtime recovered. The next run will use the current local Codex account or API settings.'
+              : result.error || 'Codex recovery failed.',
+            status: result.available ? 'complete' : 'error',
+          });
+        }
+        return result;
+      } catch (error) {
+        if (requestId !== detectRequestId) {
+          return undefined;
+        }
+        const message = normalizeError(error);
+        set({
+          codexStatus: 'offline',
+          codexInfo: { available: false, error: message },
+          codexSession: undefined,
+          codexError: message.includes('timed out')
+            ? `Codex Sidecar did not answer recovery within 30s at ${get().sidecarUrl}.`
+            : `Cannot recover Codex Sidecar at ${get().sidecarUrl}. Start npm run codex:sidecar or the dev supervisor first.`,
+        });
+        if (projectId) {
+          appendProjectMessage(projectId, {
+            role: 'system',
+            kind: 'error',
+            content: get().codexError || message,
+            status: 'error',
+          });
+        }
         return undefined;
       }
     },
@@ -787,7 +1047,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       }
     },
 
-    restartCodex: async (projectId) => {
+    restartCodex: async (projectId, options) => {
       setProjectBusy(projectId, false);
       set({ codexStatus: 'starting', codexError: undefined });
       try {
@@ -808,12 +1068,14 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           codexSession: session,
           codexError: session.error,
         });
-        appendProjectMessage(projectId, {
-          role: 'system',
-          kind: 'note',
-          content: session.status === 'ready' ? 'Codex 会话已重启。' : session.error || 'Codex 会话重启失败。',
-          status: session.status === 'ready' ? 'complete' : 'error',
-        });
+        if (!options?.silent || session.status !== 'ready') {
+          appendProjectMessage(projectId, {
+            role: 'system',
+            kind: 'note',
+            content: session.status === 'ready' ? 'Codex 会话已重启。' : session.error || 'Codex 会话重启失败。',
+            status: session.status === 'ready' ? 'complete' : 'error',
+          });
+        }
         return session;
       } catch (error) {
         const message = normalizeError(error);
@@ -828,7 +1090,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       }
     },
 
-    sendCodexMessage: async (projectId, content, displayContent) => {
+    sendCodexMessage: async (projectId, content, displayContent, referenceImages = []) => {
       const prompt = content.trim();
       if (!prompt) {
         return;
@@ -836,7 +1098,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       const visiblePrompt = displayContent?.trim() || prompt;
 
       get().connectProjectEvents(projectId);
-      appendProjectMessage(projectId, {
+      const userMessageId = appendProjectMessage(projectId, {
         role: 'user',
         kind: 'message',
         content: visiblePrompt,
@@ -852,7 +1114,28 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           throw new Error(session?.error || 'Codex session failed to start.');
         }
         const auth = resolveCodexAuthConfig();
-        const selectedSkillId = await selectedSkillIdForTurn();
+        const skillSelection = await selectedSkillsForTurn();
+        const skillNames = namesForSkillSelection(get().codexSkills, skillSelection);
+        if (skillNames.length) {
+          setProjectMessages(projectId, (get().messagesByProject[projectId] ?? []).map((message) => (
+            message.id === userMessageId
+              ? {
+                ...message,
+                primarySkillId: skillSelection.primarySkillId,
+                supportingSkillIds: skillSelection.supportingSkillIds,
+                skillNames,
+              }
+              : message
+          )));
+          set((state) => ({
+            recentSkillIds: uniqueSkillIds([
+              skillSelection.primarySkillId || '',
+              ...(skillSelection.supportingSkillIds ?? []),
+              ...state.recentSkillIds,
+            ]).slice(0, 16),
+          }));
+          persistConfig();
+        }
         const result = await postCodexMessage({
           projectId,
           prompt,
@@ -860,7 +1143,9 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           reasoningEffort: get().reasoningEffort,
           ...auth,
           speed: auth.authMode === 'default' ? get().speed : undefined,
-          selectedSkillId,
+          primarySkillId: skillSelection.primarySkillId,
+          supportingSkillIds: skillSelection.supportingSkillIds,
+          referenceImages,
           baseUrl: get().sidecarUrl,
         });
         if (!result.ok) {

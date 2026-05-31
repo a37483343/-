@@ -28,6 +28,7 @@ import { AgentEngineControl } from './AgentEngineControl';
 type CanvasThemeMode = 'dark' | 'light';
 
 interface CanvasTopbarProps {
+  projectId?: string;
   nodeCount: number;
   edgeCount: number;
   showMinimap: boolean;
@@ -115,6 +116,7 @@ function CanvasMoreMenuItem({
 }
 
 export const CanvasTopbar = memo(function CanvasTopbar({
+  projectId,
   nodeCount,
   edgeCount,
   showMinimap,
@@ -205,7 +207,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
         </div>
 
         <div className="canvas-topbar-group canvas-topbar-group--run" aria-label="运行">
-          <AgentEngineControl />
+          <AgentEngineControl projectId={projectId} />
           <CanvasToolButton className="canvas-tool-button--run" label="运行" title="运行选中节点" variant="primary" onClick={onRun}>
             <Play size={15} />
           </CanvasToolButton>

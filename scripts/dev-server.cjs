@@ -7,10 +7,14 @@ const logFile = path.join(root, 'bg5175.log');
 const errFile = path.join(root, 'bg5175.err.log');
 const pidFile = path.join(root, '.dev-server.pid');
 const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+const sidecarScript = path.join(root, 'scripts', 'codex-sidecar.cjs');
+const SIDECAR_RESTART_DEBOUNCE_MS = 500;
 
 const out = fs.openSync(logFile, 'a');
 const err = fs.openSync(errFile, 'a');
-let currentChild = null;
+let currentViteChild = null;
+let currentSidecarChild = null;
+let sidecarRestartTimer = null;
 let stopping = false;
 
 function stamp(message) {
@@ -25,10 +29,10 @@ function writePid() {
   }
 }
 
-function isPortReachable() {
+function isPortReachable(port) {
   return new Promise((resolve) => {
     const net = require('node:net');
-    const socket = net.createConnection({ host: '127.0.0.1', port: 5175 });
+    const socket = net.createConnection({ host: '127.0.0.1', port });
     const done = (reachable) => {
       socket.removeAllListeners();
       socket.destroy();
@@ -41,39 +45,114 @@ function isPortReachable() {
   });
 }
 
-async function start() {
-  if (await isPortReachable()) {
-    stamp('Port 5175 is already reachable; supervisor exits.');
-    process.exit(0);
+async function startVite() {
+  if (await isPortReachable(5175)) {
+    stamp('Port 5175 is already reachable; Vite supervisor stays idle.');
     return;
   }
 
   stamp('Starting Vite on http://127.0.0.1:5175/');
-  currentChild = spawn(process.execPath, [viteBin, '--host', '127.0.0.1', '--port', '5175', '--strictPort'], {
+  currentViteChild = spawn(process.execPath, [viteBin, '--host', '127.0.0.1', '--port', '5175', '--strictPort'], {
     cwd: root,
     stdio: ['ignore', out, err],
     windowsHide: true,
   });
 
-  currentChild.on('error', (error) => {
+  currentViteChild.on('error', (error) => {
     stamp(`Failed to start Vite: ${error.message}`);
   });
 
-  currentChild.on('exit', (code, signal) => {
+  currentViteChild.on('exit', (code, signal) => {
     if (stopping) {
       return;
     }
     stamp(`Vite exited with code=${code} signal=${signal}. Restarting in 1500ms.`);
-    currentChild = null;
-    setTimeout(start, 1500);
+    currentViteChild = null;
+    setTimeout(startVite, 1500);
   });
+}
+
+async function startSidecar() {
+  if (await isPortReachable(17677)) {
+    stamp('Port 17677 is already reachable; Codex Sidecar supervisor stays idle.');
+    return;
+  }
+
+  stamp('Starting Codex Sidecar on http://127.0.0.1:17677/');
+  currentSidecarChild = spawn(process.execPath, [sidecarScript], {
+    cwd: root,
+    stdio: ['ignore', out, err],
+    windowsHide: true,
+  });
+
+  currentSidecarChild.on('error', (error) => {
+    stamp(`Failed to start Codex Sidecar: ${error.message}`);
+  });
+
+  currentSidecarChild.on('exit', (code, signal) => {
+    if (stopping) {
+      return;
+    }
+    stamp(`Codex Sidecar exited with code=${code} signal=${signal}. Restarting in 1500ms.`);
+    currentSidecarChild = null;
+    setTimeout(startSidecar, 1500);
+  });
+}
+
+function scheduleSidecarRestart(reason) {
+  if (stopping) {
+    return;
+  }
+  if (sidecarRestartTimer) {
+    clearTimeout(sidecarRestartTimer);
+  }
+  sidecarRestartTimer = setTimeout(() => {
+    sidecarRestartTimer = null;
+    restartSidecar(reason);
+  }, SIDECAR_RESTART_DEBOUNCE_MS);
+}
+
+function restartSidecar(reason) {
+  if (stopping) {
+    return;
+  }
+  stamp(`${reason}. Restarting Codex Sidecar.`);
+  if (currentSidecarChild && !currentSidecarChild.killed) {
+    currentSidecarChild.kill();
+    return;
+  }
+  currentSidecarChild = null;
+  void startSidecar();
+}
+
+function watchSidecarSources() {
+  fs.watchFile(sidecarScript, { interval: 1000 }, (current, previous) => {
+    if (current.mtimeMs === previous.mtimeMs && current.size === previous.size) {
+      return;
+    }
+    scheduleSidecarRestart('Codex Sidecar source changed');
+  });
+  stamp('Watching Codex Sidecar source for automatic restarts.');
+}
+
+function start() {
+  void startVite();
+  void startSidecar();
+  watchSidecarSources();
 }
 
 function shutdown() {
   stopping = true;
-  if (currentChild) {
-    currentChild.kill();
+  if (currentViteChild) {
+    currentViteChild.kill();
   }
+  if (currentSidecarChild) {
+    currentSidecarChild.kill();
+  }
+  if (sidecarRestartTimer) {
+    clearTimeout(sidecarRestartTimer);
+  }
+  fs.unwatchFile(sidecarScript);
   try {
     fs.unlinkSync(pidFile);
   } catch {

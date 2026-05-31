@@ -52,7 +52,7 @@ function authModeLabel(mode: CanvasCodexAuthMode) {
   return mode === 'independent' ? '独立模式' : '默认模式';
 }
 
-export const AgentEngineControl = memo(function AgentEngineControl() {
+export const AgentEngineControl = memo(function AgentEngineControl({ projectId }: { projectId?: string }) {
   const engine = useAgentEngineStore((state) => state.engine);
   const codexAuthMode = useAgentEngineStore((state) => state.codexAuthMode);
   const reasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
@@ -78,6 +78,7 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
   const setIndependentQuotaLabel = useAgentEngineStore((state) => state.setIndependentQuotaLabel);
   const configureCodexCommand = useAgentEngineStore((state) => state.configureCodexCommand);
   const detectCodex = useAgentEngineStore((state) => state.detectCodex);
+  const recoverCodex = useAgentEngineStore((state) => state.recoverCodex);
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<AgentSubmenu>(null);
   const [submenuTop, setSubmenuTop] = useState(0);
@@ -107,7 +108,7 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
   const selectedReasoning = reasoningOptions.find((option) => option.value === reasoningEffort) ?? reasoningOptions[2];
   const effectiveSpeed: CanvasCodexSpeed = speed === 'fast' ? 'fast' : 'balanced';
   const selectedSpeed = speedOptions.find((option) => option.value === effectiveSpeed) ?? speedOptions[0];
-  const detectingCodex = codexStatus === 'detecting';
+  const detectingCodex = codexStatus === 'detecting' || codexStatus === 'reconnecting';
   const fastModeSupported = codexModelSupportsFastMode(model);
   const independentReady = Boolean(independentBaseUrl.trim() && independentApiKey.trim());
   const statusTone = engine === 'native'
@@ -177,6 +178,14 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
     setSubmenu((value) => (value === nextSubmenu ? null : nextSubmenu));
   }
 
+  function recoverOrDetectCodex() {
+    if (projectId) {
+      void recoverCodex(projectId);
+      return;
+    }
+    void detectCodex();
+  }
+
   return (
     <div
       ref={rootRef}
@@ -227,7 +236,7 @@ export const AgentEngineControl = memo(function AgentEngineControl() {
                 className="agent-engine-icon-button"
                 title={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
                 aria-label={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
-                onClick={() => void detectCodex()}
+                onClick={recoverOrDetectCodex}
               >
                 {detectingCodex ? <Loader2 className="is-spinning" size={14} /> : <RefreshCw size={14} />}
               </button>

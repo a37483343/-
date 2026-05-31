@@ -14,9 +14,10 @@ import {
   TerminalSquare,
   Trash2,
   Wand2,
+  X,
   Zap,
 } from 'lucide-react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { AssistantImageAttachment } from '../assistant/assistantTypes';
 import {
@@ -26,10 +27,26 @@ import {
 } from '../canvas/codexImageWorkflow';
 import { codexModelLabel, codexModelSupportsFastMode } from '../codex/codexModels';
 import {
+  CODEX_SKILL_DROP_EVENT,
+  collectCodexSkillImportFiles,
+  dispatchCodexSkillDrop,
+  type CodexSkillDropDetail,
+} from '../codex/codexSkillDrop';
+import {
   useAgentEngineStore,
   type CodexConnectionStatus,
   type CodexPanelMessage,
 } from '../store/agentEngineStore';
+import type {
+  CodexImageReferenceInput,
+  CodexSkillImportFile,
+  CodexSkillImportInput,
+  CodexSkillImportPreview,
+  CodexSkillInfo,
+} from '../services/codexSidecar';
+import { CodexSkillImportReview } from './codex/CodexSkillImportReview';
+import { CodexSkillPicker } from './codex/CodexSkillPicker';
+import { CodexSlashMenu } from './codex/CodexSlashMenu';
 import type { CanvasCodexReasoningEffort, CanvasCodexSpeed, CanvasNodeData } from '../types';
 import { GlassButton } from './ui/GlassButton';
 
@@ -47,6 +64,7 @@ interface CodexSidecarPanelProps {
 
 const EMPTY_MESSAGES: CodexPanelMessage[] = [];
 const EMPTY_ASSET_IDS: string[] = [];
+const CODEX_REFERENCE_IMAGE_LIMIT = 6;
 type CodexTraceMode = 'brief' | 'process' | 'debug';
 
 const CODEX_TRACE_MODE_STORAGE_KEY = 'ai-canvas-codex-trace-mode-v1';
@@ -97,6 +115,22 @@ interface CodexCanvasStitchState {
   status: 'idle' | 'stitching' | 'done' | 'error';
   label?: string;
   assetKey?: string;
+}
+
+interface CodexSkillImportState {
+  input: CodexSkillImportInput;
+  files: CodexSkillImportFile[];
+  preview?: CodexSkillImportPreview;
+  status: 'previewing' | 'ready' | 'installing' | 'error';
+  error?: string;
+}
+
+interface CodexSlashState {
+  open: boolean;
+  query: string;
+  mode: 'primary' | 'support';
+  from: number;
+  to: number;
 }
 
 type CodexTextBlock =
@@ -159,10 +193,21 @@ function buildCodexPrompt({
       ? `\n\n[Canvas upstream context]\n${selectedNodeContextText.trim().slice(0, 12000)}`
       : '',
     selectedNodeContextImages.length
-      ? `\n\n[Selected image context]\n${selectedNodeContextImages.map((image, index) => `${index + 1}. ${image.name} (${image.mimeType})`).join('\n')}`
+      ? `\n\n[Selected image context]\n这些图片已作为参考图传入 Codex。回答前请先识别图片中的产品、主体、包装文字、颜色、材质、形状和可见细节。\n${selectedNodeContextImages.map((image, index) => `${index + 1}. ${image.name} (${image.mimeType}) - attached`).join('\n')}`
       : '',
   ];
   return parts.filter(Boolean).join('');
+}
+
+function codexReferenceImagesFromContext(images: AssistantImageAttachment[]): CodexImageReferenceInput[] {
+  return images
+    .filter((image) => image.dataUrl?.startsWith('data:image/'))
+    .slice(0, CODEX_REFERENCE_IMAGE_LIMIT)
+    .map((image) => ({
+      name: image.name,
+      mimeType: image.mimeType,
+      dataUrl: image.dataUrl,
+    }));
 }
 
 function renderMessageLabel(message: CodexPanelMessage) {
@@ -428,6 +473,26 @@ function activitySourceLabel(source?: CodexPanelMessage['source']) {
   return 'Codex';
 }
 
+function skillShortName(skill?: CodexSkillInfo) {
+  return skill?.name || 'Skill';
+}
+
+function slashStateFromDraft(value: string, caret: number): CodexSlashState | undefined {
+  const beforeCaret = value.slice(0, caret);
+  const match = beforeCaret.match(/(?:^|\s)(\/(?:skill|addskill)\s*([^\n/]*))$/i);
+  if (!match || match.index === undefined) {
+    return undefined;
+  }
+  const command = match[1].toLowerCase();
+  return {
+    open: true,
+    query: match[2] || '',
+    mode: command.startsWith('/addskill') ? 'support' : 'primary',
+    from: match.index + (match[0].startsWith(' ') ? 1 : 0),
+    to: caret,
+  };
+}
+
 function formatActivityTime(createdAt: string) {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) {
@@ -494,16 +559,30 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const independentQuotaLabel = useAgentEngineStore((state) => state.independentQuotaLabel);
   const reasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
   const speed = useAgentEngineStore((state) => state.speed);
-  const selectedSkillId = useAgentEngineStore((state) => state.selectedSkillId);
+  const primarySkillId = useAgentEngineStore((state) => state.primarySkillId);
+  const supportingSkillIds = useAgentEngineStore((state) => state.supportingSkillIds);
+  const pinnedSkillIds = useAgentEngineStore((state) => state.pinnedSkillIds);
+  const recentSkillIds = useAgentEngineStore((state) => state.recentSkillIds);
+  const importedSkillIds = useAgentEngineStore((state) => state.importedSkillIds);
+  const includeAllLocalSkills = useAgentEngineStore((state) => state.includeAllLocalSkills);
+  const codexSkillsLastRefreshedAt = useAgentEngineStore((state) => state.codexSkillsLastRefreshedAt);
   const codexSkills = useAgentEngineStore((state) => state.codexSkills);
   const codexSkillsStatus = useAgentEngineStore((state) => state.codexSkillsStatus);
   const codexSkillsError = useAgentEngineStore((state) => state.codexSkillsError);
   const setReasoningEffort = useAgentEngineStore((state) => state.setReasoningEffort);
   const setSpeed = useAgentEngineStore((state) => state.setSpeed);
-  const setSelectedSkillId = useAgentEngineStore((state) => state.setSelectedSkillId);
+  const setPrimarySkillId = useAgentEngineStore((state) => state.setPrimarySkillId);
+  const addSupportingSkillId = useAgentEngineStore((state) => state.addSupportingSkillId);
+  const removeSupportingSkillId = useAgentEngineStore((state) => state.removeSupportingSkillId);
+  const clearCodexSkillSelection = useAgentEngineStore((state) => state.clearCodexSkillSelection);
+  const togglePinnedSkillId = useAgentEngineStore((state) => state.togglePinnedSkillId);
+  const setIncludeAllLocalSkills = useAgentEngineStore((state) => state.setIncludeAllLocalSkills);
+  const previewCodexSkillImport = useAgentEngineStore((state) => state.previewCodexSkillImport);
+  const importCodexSkill = useAgentEngineStore((state) => state.importCodexSkill);
   const refreshCodexSkills = useAgentEngineStore((state) => state.refreshCodexSkills);
   const connectProjectEvents = useAgentEngineStore((state) => state.connectProjectEvents);
   const detectCodex = useAgentEngineStore((state) => state.detectCodex);
+  const recoverCodex = useAgentEngineStore((state) => state.recoverCodex);
   const restartCodex = useAgentEngineStore((state) => state.restartCodex);
   const sendCodexMessage = useAgentEngineStore((state) => state.sendCodexMessage);
   const interruptCodexTurn = useAgentEngineStore((state) => state.interruptCodexTurn);
@@ -514,9 +593,12 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [messageActionState, setMessageActionState] = useState<Record<string, CodexMessageActionState>>({});
   const [canvasStitchState, setCanvasStitchState] = useState<CodexCanvasStitchState>({ status: 'idle' });
+  const [skillImportState, setSkillImportState] = useState<CodexSkillImportState | undefined>();
+  const [slashState, setSlashState] = useState<CodexSlashState>({ open: false, query: '', mode: 'primary', from: 0, to: 0 });
   const [now, setNow] = useState(() => Date.now());
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const activityDetailsRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const messages = messagesByProject[projectId] ?? EMPTY_MESSAGES;
   const visibleMessages = useMemo(() => messages.filter((message) => !shouldHideCodexMessage(message)), [messages]);
@@ -565,15 +647,31 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const canStitchCanvasImages = Boolean(onStitchCodexImageWorkflow && codexGeneratedImageAssetIds.length > 1);
   const independentReady = Boolean(independentBaseUrl.trim() && independentApiKey.trim());
   const canSend = Boolean(draft.trim()) && !busy && (codexAuthMode === 'default' || independentReady);
-  const detectingCodex = codexStatus === 'detecting';
+  const detectingCodex = codexStatus === 'detecting' || codexStatus === 'reconnecting';
   const selectedReasoning = reasoningOptions.find((option) => option.value === reasoningEffort) ?? reasoningOptions[2];
   const effectiveSpeed: CanvasCodexSpeed = speed === 'fast' ? 'fast' : 'balanced';
   const fastModeSupported = codexModelSupportsFastMode(model);
-  const selectedSkill = useMemo(
-    () => codexSkills.find((skill) => skill.id === selectedSkillId),
-    [codexSkills, selectedSkillId],
+  const skillsById = useMemo(() => new Map(codexSkills.map((skill) => [skill.id, skill])), [codexSkills]);
+  const primarySkill = primarySkillId ? skillsById.get(primarySkillId) : undefined;
+  const supportingSkills = useMemo(
+    () => supportingSkillIds.map((skillId) => skillsById.get(skillId)).filter(Boolean) as CodexSkillInfo[],
+    [skillsById, supportingSkillIds],
   );
-  const selectedSkillLabel = selectedSkill?.name || (selectedSkillId ? 'Skill unavailable' : 'Auto skill');
+  const activeSkillNames = useMemo(
+    () => [
+      primarySkill ? skillShortName(primarySkill) : '',
+      ...supportingSkills.map(skillShortName),
+    ].filter(Boolean),
+    [primarySkill, supportingSkills],
+  );
+  const selectedSkillLabel = activeSkillNames.length
+    ? activeSkillNames.length > 1
+      ? `${activeSkillNames[0]} +${activeSkillNames.length - 1}`
+      : activeSkillNames[0]
+    : 'Auto skill';
+  const selectedSkillId = primarySkillId;
+  const selectedSkill = primarySkill;
+  const setSelectedSkillId = setPrimarySkillId;
   const lastCodexEventAt = useMemo(() => {
     const timestamps = messages
       .map((message) => Date.parse(message.createdAt))
@@ -588,7 +686,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const runtimeSummary = [
     codexModelLabel(model),
     runtimeModeLabel,
-    codexAuthMode === 'default' && selectedSkillId ? selectedSkillLabel : undefined,
+    codexAuthMode === 'default' && activeSkillNames.length ? selectedSkillLabel : undefined,
     `${selectedReasoning.label}推理`,
     codexAuthMode === 'default' ? `${effectiveSpeed === 'fast' && fastModeSupported ? '快速' : '标准'}速度` : undefined,
     codexStatus === 'ready' && codexInfo?.version ? 'CLI ready' : statusText(codexStatus),
@@ -639,6 +737,55 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   }, [busy]);
 
   useEffect(() => {
+    const handleSkillDrop = (event: Event) => {
+      const detail = (event as CustomEvent<CodexSkillDropDetail>).detail;
+      if (!detail?.files?.length && !detail?.error) {
+        if (!detail?.archive) {
+          return;
+        }
+      }
+      if (detail.archive) {
+        const input = { archive: detail.archive };
+        setSkillImportState({ input, files: [], status: 'previewing' });
+        void previewCodexSkillImport(input)
+          .then((preview) => {
+            setSkillImportState({ input, files: [], preview, status: preview.ok ? 'ready' : 'error', error: preview.error });
+          })
+          .catch((error) => {
+            setSkillImportState({
+              input,
+              files: [],
+              status: 'error',
+              error: error instanceof Error ? error.message : 'Skill 导入预览失败',
+            });
+          });
+        return;
+      }
+      if (detail.error) {
+        setSkillImportState({ input: { files: [] }, files: [], status: 'error', error: detail.error });
+        return;
+      }
+      const files = detail.files;
+      const input = { files };
+      setSkillImportState({ input, files, status: 'previewing' });
+      void previewCodexSkillImport(files)
+        .then((preview) => {
+          setSkillImportState({ input, files, preview, status: preview.ok ? 'ready' : 'error', error: preview.error });
+        })
+        .catch((error) => {
+          setSkillImportState({
+            input,
+            files,
+            status: 'error',
+            error: error instanceof Error ? error.message : 'Skill 导入预览失败',
+          });
+        });
+    };
+    window.addEventListener(CODEX_SKILL_DROP_EVENT, handleSkillDrop);
+    return () => window.removeEventListener(CODEX_SKILL_DROP_EVENT, handleSkillDrop);
+  }, [previewCodexSkillImport]);
+
+  useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [activityScrollKey, mainMessages.length, mainMessages[mainMessages.length - 1]?.content]);
 
@@ -664,14 +811,84 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       selectedNodeContextText,
       selectedNodeContextImages,
     });
+    const referenceImages = codexReferenceImagesFromContext(selectedNodeContextImages);
     setDraft('');
-    await sendCodexMessage(projectId, prompt, visibleDraft);
+    await sendCodexMessage(projectId, prompt, visibleDraft, referenceImages);
+  }
+
+  function updateDraftWithSlash(value: string, caret: number) {
+    setDraft(value);
+    const nextSlashState = slashStateFromDraft(value, caret);
+    setSlashState(nextSlashState ?? { open: false, query: '', mode: 'primary', from: caret, to: caret });
+  }
+
+  function pickSlashSkill(skill: CodexSkillInfo, mode: 'primary' | 'support') {
+    if (mode === 'support') {
+      addSupportingSkillId(skill.id);
+    } else {
+      setPrimarySkillId(skill.id);
+    }
+    setDraft((current) => {
+      const before = current.slice(0, slashState.from);
+      const after = current.slice(slashState.to);
+      const spacer = before && !/\s$/.test(before) ? ' ' : '';
+      return `${before}${spacer}${after.replace(/^\s+/, '')}`;
+    });
+    setSlashState({ open: false, query: '', mode: 'primary', from: 0, to: 0 });
+    window.setTimeout(() => composerRef.current?.focus(), 0);
+  }
+
+  async function installDroppedSkill() {
+    if (!skillImportState) {
+      return;
+    }
+    const files = skillImportState.files;
+    const input = skillImportState.input;
+    setSkillImportState((current) => current ? { ...current, status: 'installing' } : current);
+    try {
+      const result = await importCodexSkill(input, true);
+      setSkillImportState({
+        input,
+        files,
+        preview: result,
+        status: result.ok ? 'ready' : 'error',
+        error: result.error,
+      });
+      window.setTimeout(() => setSkillImportState(undefined), 1200);
+    } catch (error) {
+      setSkillImportState({
+        input,
+        files,
+        preview: skillImportState.preview,
+        status: 'error',
+        error: error instanceof Error ? error.message : 'Skill 安装失败',
+      });
+    }
+  }
+
+  async function handleComposerDrop(event: DragEvent<HTMLElement>) {
+    const result = await collectCodexSkillImportFiles(event.dataTransfer);
+    if (result.error || result.archive || result.files.length) {
+      event.preventDefault();
+      event.stopPropagation();
+      dispatchCodexSkillDrop({ files: result.files, archive: result.archive, error: result.error, source: 'panel' });
+    }
   }
 
   function clearHistory() {
     setDraft('');
     setMessageActionState({});
     clearCodexMessages(projectId);
+  }
+
+  async function startNewCodexConversation() {
+    if (busy) {
+      return;
+    }
+    setDraft('');
+    setMessageActionState({});
+    clearCodexMessages(projectId);
+    await restartCodex(projectId, { silent: true });
   }
 
   function patchMessageActionState(messageId: string, patch: CodexMessageActionState) {
@@ -705,6 +922,21 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (slashState.open && event.key === 'Escape') {
+      event.preventDefault();
+      setSlashState({ open: false, query: '', mode: 'primary', from: 0, to: 0 });
+      return;
+    }
+    if (slashState.open && event.key === 'Enter' && !event.shiftKey) {
+      const skill = codexSkills.find((item) => (
+        `${item.name} ${item.description ?? ''} ${item.sourceLabel}`.toLowerCase().includes(slashState.query.trim().toLowerCase())
+      ));
+      if (skill) {
+        event.preventDefault();
+        pickSlashSkill(skill, slashState.mode);
+        return;
+      }
+    }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
       void submitDraft();
@@ -861,7 +1093,8 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             <button
               type="button"
               className="codex-panel-icon-button"
-              title="清除历史"
+              title="清空面板记录"
+              aria-label="清空面板记录"
               disabled={!messages.length && !codexError && !busy}
               onClick={clearHistory}
             >
@@ -872,7 +1105,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
               className="codex-panel-icon-button"
               title={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
               aria-label={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
-              onClick={() => void detectCodex()}
+              onClick={() => void recoverCodex(projectId)}
             >
               {detectingCodex ? <Loader2 className="is-spinning" size={14} /> : <RefreshCw size={14} />}
             </button>
@@ -887,11 +1120,12 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             <button
               type="button"
               className="codex-panel-text-button"
-              title="重启当前 Codex 会话"
+              title="新建 Codex 对话，清空旧上下文"
+              aria-label="新建 Codex 对话"
               disabled={busy}
-              onClick={() => void restartCodex(projectId)}
+              onClick={() => void startNewCodexConversation()}
             >
-              重启
+              新对话
             </button>
           </div>
         </div>
@@ -911,7 +1145,31 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
               <span>模式</span>
               <strong>{runtimeModeLabel}</strong>
             </div>
-            <div className="codex-skill-row">
+            <div className="codex-skill-row codex-skill-row--picker">
+              <span><Puzzle size={13} /> Skills</span>
+              <CodexSkillPicker
+                skills={codexSkills}
+                status={codexSkillsStatus}
+                error={codexSkillsError}
+                disabled={codexAuthMode !== 'default'}
+                primarySkillId={primarySkillId}
+                supportingSkillIds={supportingSkillIds}
+                pinnedSkillIds={pinnedSkillIds}
+                recentSkillIds={recentSkillIds}
+                importedSkillIds={importedSkillIds}
+                includeAllLocalSkills={includeAllLocalSkills}
+                lastRefreshedAt={codexSkillsLastRefreshedAt}
+                onSetPrimarySkillId={setPrimarySkillId}
+                onAddSupportingSkillId={addSupportingSkillId}
+                onRemoveSupportingSkillId={removeSupportingSkillId}
+                onClearSelection={clearCodexSkillSelection}
+                onTogglePinnedSkillId={togglePinnedSkillId}
+                onSetIncludeAllLocalSkills={setIncludeAllLocalSkills}
+                onRefresh={refreshCodexSkills}
+              />
+              <small>{codexSkillsError || (activeSkillNames.length ? `本轮默认使用：${activeSkillNames.join(' + ')}` : 'Auto lets Codex decide.')}</small>
+            </div>
+            <div className="codex-skill-row codex-skill-row--legacy">
               <span><Puzzle size={13} /> Skill</span>
               <div className="codex-skill-control">
                 <select
@@ -989,6 +1247,33 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             </div>
           </div>
         ) : null}
+      </section>
+
+      <section className={`codex-skill-status-strip ${activeSkillNames.length ? 'has-skills' : 'is-auto'}`}>
+        <div className="codex-skill-status-strip__label">
+          <Puzzle size={13} />
+          <span>本轮技能</span>
+        </div>
+        <CodexSkillPicker
+          skills={codexSkills}
+          status={codexSkillsStatus}
+          error={codexSkillsError}
+          disabled={codexAuthMode !== 'default'}
+          primarySkillId={primarySkillId}
+          supportingSkillIds={supportingSkillIds}
+          pinnedSkillIds={pinnedSkillIds}
+          recentSkillIds={recentSkillIds}
+          importedSkillIds={importedSkillIds}
+          includeAllLocalSkills={includeAllLocalSkills}
+          lastRefreshedAt={codexSkillsLastRefreshedAt}
+          onSetPrimarySkillId={setPrimarySkillId}
+          onAddSupportingSkillId={addSupportingSkillId}
+          onRemoveSupportingSkillId={removeSupportingSkillId}
+          onClearSelection={clearCodexSkillSelection}
+          onTogglePinnedSkillId={togglePinnedSkillId}
+          onSetIncludeAllLocalSkills={setIncludeAllLocalSkills}
+          onRefresh={refreshCodexSkills}
+        />
       </section>
 
       {selectedSummary ? (
@@ -1109,6 +1394,11 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             >
               <header>
                 <span>{renderMessageLabel(message)}</span>
+                {message.role === 'user' && message.skillNames?.length ? (
+                  <em className="codex-message-skill-badge">
+                    技能：{message.skillNames[0]}{message.skillNames.length > 1 ? ` +${message.skillNames.length - 1}` : ''}
+                  </em>
+                ) : null}
                 {message.status === 'streaming' ? <Loader2 className="is-spinning" size={12} /> : null}
               </header>
               {message.kind === 'image' ? (
@@ -1140,7 +1430,40 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         className="codex-composer"
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
+        onDragOver={(event) => {
+          if (codexAuthMode === 'default') {
+            event.preventDefault();
+          }
+        }}
+        onDrop={(event) => void handleComposerDrop(event)}
       >
+        {skillImportState ? (
+          <CodexSkillImportReview
+            files={skillImportState.files}
+            preview={skillImportState.preview}
+            status={skillImportState.status}
+            error={skillImportState.error}
+            onInstall={() => void installDroppedSkill()}
+            onClose={() => setSkillImportState(undefined)}
+          />
+        ) : null}
+        {activeSkillNames.length ? (
+          <div className="codex-skill-pill-bar">
+            <span>本轮使用</span>
+            {primarySkill ? (
+              <button type="button" title={primarySkill.description || primarySkill.sourceLabel} onClick={() => setPrimarySkillId('')}>
+                主：{primarySkill.name}
+                <X size={11} />
+              </button>
+            ) : null}
+            {supportingSkills.map((skill) => (
+              <button key={skill.id} type="button" title={skill.description || skill.sourceLabel} onClick={() => removeSupportingSkillId(skill.id)}>
+                辅：{skill.name}
+                <X size={11} />
+              </button>
+            ))}
+          </div>
+        ) : null}
         {selectedNodeContextImages.length ? (
           <div className="codex-attachment-strip">
             {selectedNodeContextImages.slice(0, 3).map((image) => (
@@ -1152,18 +1475,34 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
           </div>
         ) : null}
         <textarea
+          ref={composerRef}
           value={draft}
           rows={4}
           placeholder={busy ? 'Codex 正在执行中，可以先输入下一条任务...' : '向本机 Codex 发送任务...'}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => updateDraftWithSlash(event.target.value, event.target.selectionStart ?? event.target.value.length)}
+          onClick={(event) => updateDraftWithSlash(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length)}
+          onKeyUp={(event) => {
+            if (event.key === 'Enter' || event.key === 'Escape') {
+              return;
+            }
+            updateDraftWithSlash(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length);
+          }}
           onKeyDown={handleComposerKeyDown}
           onPointerDown={(event) => event.stopPropagation()}
+        />
+        <CodexSlashMenu
+          open={slashState.open}
+          query={slashState.query}
+          mode={slashState.mode}
+          skills={codexSkills}
+          onPick={pickSlashSkill}
+          onClose={() => setSlashState({ open: false, query: '', mode: 'primary', from: 0, to: 0 })}
         />
         <div className="codex-composer-actions">
           <span className="codex-attach-hint"><Paperclip size={14} /> 可读取选中节点上下文</span>
           <GlassButton
             className="compact-button"
-            title="清除历史"
+            title="清空面板记录"
             disabled={!messages.length && !codexError && !busy}
             onClick={clearHistory}
           >

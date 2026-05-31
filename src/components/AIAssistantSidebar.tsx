@@ -210,6 +210,65 @@ function codexConnectionLabel(status: CodexConnectionStatus) {
   return '等待连接 Codex';
 }
 
+type CodexHeaderStatusTone = 'ready' | 'pending' | 'error' | 'idle';
+
+function codexHeaderStatusTone(status: CodexConnectionStatus): CodexHeaderStatusTone {
+  if (status === 'ready') {
+    return 'ready';
+  }
+  if (status === 'detecting' || status === 'starting' || status === 'reconnecting') {
+    return 'pending';
+  }
+  if (status === 'offline' || status === 'error') {
+    return 'error';
+  }
+  return 'idle';
+}
+
+function codexHeaderStatusLabel(status: CodexConnectionStatus) {
+  if (status === 'ready') {
+    return '已连接';
+  }
+  if (status === 'detecting') {
+    return '检测中';
+  }
+  if (status === 'starting') {
+    return '启动中';
+  }
+  if (status === 'reconnecting') {
+    return '重连中';
+  }
+  if (status === 'offline') {
+    return '未连接';
+  }
+  if (status === 'error') {
+    return '连接失败';
+  }
+  return '待连接';
+}
+
+function codexHeaderStatusDetail(status: CodexConnectionStatus) {
+  if (status === 'ready') {
+    return '本机 Codex 正常';
+  }
+  if (status === 'detecting') {
+    return '正在检测本机服务';
+  }
+  if (status === 'starting') {
+    return '正在启动会话';
+  }
+  if (status === 'reconnecting') {
+    return '正在恢复连接';
+  }
+  if (status === 'offline') {
+    return 'Sidecar 未响应';
+  }
+  if (status === 'error') {
+    return '查看下方错误';
+  }
+  return '等待本机连接';
+}
+
 function clampMetaInstructionCount(count?: number) {
   return Number.isFinite(count) ? Math.min(12, Math.max(1, Math.round(count!))) : undefined;
 }
@@ -233,6 +292,7 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
   const selectedCount = selectedCountProp ?? selectedNodes.length;
   const mascotExpression: AssistantMascotExpression = assistantBusy ? 'thinking' : 'idle';
   const codexMode = agentEngine === 'codex-sidecar';
+  const codexHeaderTone = codexHeaderStatusTone(codexStatus);
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);
@@ -269,12 +329,27 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
           )}
           <div className="ai-assistant-header__copy">
             <p className="eyebrow">{codexMode ? 'CODEX SIDECAR' : 'AI COPILOT'}</p>
-            <strong>{codexMode ? 'Codex' : 'AI 助手'}</strong>
-            {!collapsed ? (
+            {codexMode ? (
+              <div className="codex-header-title-row">
+                <strong>Codex</strong>
+                {!collapsed ? (
+                  <div
+                    className={`codex-header-status-chip is-${codexHeaderTone}`}
+                    title={codexConnectionLabel(codexStatus)}
+                    aria-label={codexConnectionLabel(codexStatus)}
+                  >
+                    <i aria-hidden="true" />
+                    <b>{codexHeaderStatusLabel(codexStatus)}</b>
+                    <em>{codexHeaderStatusDetail(codexStatus)}</em>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <strong>AI 助手</strong>
+            )}
+            {!collapsed && !codexMode ? (
               <span>
-                {codexMode
-                  ? codexConnectionLabel(codexStatus)
-                  : selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}
+                {selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}
               </span>
             ) : null}
           </div>

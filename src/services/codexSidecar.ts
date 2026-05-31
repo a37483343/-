@@ -12,6 +12,20 @@ export interface CodexDetectResult {
   candidates?: CodexDetectResult[];
 }
 
+export interface CodexRuntimeInfo {
+  authMode?: CanvasCodexAuthMode;
+  model?: string;
+  reasoningEffort?: CanvasCodexReasoningEffort;
+  speed?: CanvasCodexSpeed;
+  serviceTier?: string;
+  command?: string;
+  codexHome?: string;
+  fingerprint?: string;
+  apiBaseUrl?: string;
+  quotaLabel?: string;
+  defaultFingerprint?: string;
+}
+
 export interface CodexSessionInfo {
   projectId: string;
   sessionId?: string;
@@ -19,6 +33,7 @@ export interface CodexSessionInfo {
   workspace?: string;
   status: 'starting' | 'ready' | 'error';
   error?: string;
+  runtime?: CodexRuntimeInfo;
 }
 
 export interface CodexHealthResult {
@@ -28,7 +43,16 @@ export interface CodexHealthResult {
   version?: string;
   startedAt?: string;
   appDir?: string;
+  codexCommand?: string;
+  codexHome?: string;
+  activeSessions?: number;
   error?: string;
+}
+
+export interface CodexRecoverResult extends CodexDetectResult {
+  ok?: boolean;
+  recovered?: boolean;
+  runtime?: CodexRuntimeInfo;
 }
 
 export type CodexSkillSource = 'codex' | 'agent' | 'plugin';
@@ -46,6 +70,45 @@ export interface CodexSkillListResult {
   ok: boolean;
   skills: CodexSkillInfo[];
   error?: string;
+}
+
+export interface CodexSkillSelection {
+  primarySkillId?: string;
+  supportingSkillIds?: string[];
+}
+
+export interface CodexSkillImportFile {
+  relativePath: string;
+  content: string;
+}
+
+export interface CodexSkillImportArchive {
+  name: string;
+  dataBase64: string;
+}
+
+export interface CodexSkillImportPackage {
+  files?: CodexSkillImportFile[];
+  archive?: CodexSkillImportArchive;
+}
+
+export type CodexSkillImportInput = CodexSkillImportFile[] | CodexSkillImportPackage;
+
+export interface CodexSkillImportPreview {
+  ok: boolean;
+  name: string;
+  description?: string;
+  slug: string;
+  fileCount: number;
+  destination?: string;
+  duplicate?: boolean;
+  warnings?: string[];
+  error?: string;
+}
+
+export interface CodexSkillImportResult extends CodexSkillImportPreview {
+  installed?: boolean;
+  skill?: CodexSkillInfo;
 }
 
 export type CodexSidecarEventType =
@@ -94,6 +157,9 @@ export interface CodexTurnRequest {
   timeoutMs?: number;
   source?: CodexTurnSource;
   selectedSkillId?: string;
+  primarySkillId?: string;
+  supportingSkillIds?: string[];
+  referenceImages?: CodexImageReferenceInput[];
 }
 
 export interface CodexTurnResult {
@@ -183,6 +249,24 @@ export async function listCodexSkills(baseUrl?: string) {
   }, 10000);
 }
 
+function codexSkillImportBody(input: CodexSkillImportInput) {
+  return Array.isArray(input) ? { files: input } : input;
+}
+
+export async function previewCodexSkillImport(baseUrl: string | undefined, input: CodexSkillImportInput) {
+  return sidecarRequest<CodexSkillImportPreview>(baseUrl, '/codex/skills/import-preview', {
+    method: 'POST',
+    body: JSON.stringify(codexSkillImportBody(input)),
+  }, 15000);
+}
+
+export async function importCodexSkill(baseUrl: string | undefined, input: CodexSkillImportInput) {
+  return sidecarRequest<CodexSkillImportResult>(baseUrl, '/codex/skills/import', {
+    method: 'POST',
+    body: JSON.stringify(codexSkillImportBody(input)),
+  }, 20000);
+}
+
 export async function configureCodexSidecar({
   baseUrl,
   command,
@@ -194,6 +278,13 @@ export async function configureCodexSidecar({
     method: 'POST',
     body: JSON.stringify({ command }),
   });
+}
+
+export async function recoverCodexSidecar(baseUrl?: string) {
+  return sidecarRequest<CodexRecoverResult>(baseUrl, '/codex/recover', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  }, 30000);
 }
 
 export async function fetchCodexAssetBlob(path: string, baseUrl?: string) {
@@ -287,6 +378,9 @@ export async function sendCodexMessage({
   quotaLabel,
   source = 'sidebar',
   selectedSkillId,
+  primarySkillId,
+  supportingSkillIds,
+  referenceImages = [],
   baseUrl,
 }: CodexTurnRequest & { baseUrl?: string }) {
   return sidecarRequest<CodexTurnResult>(
@@ -294,7 +388,7 @@ export async function sendCodexMessage({
     projectPath(projectId, '/message'),
     {
       method: 'POST',
-      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, source, selectedSkillId }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, source, selectedSkillId, primarySkillId, supportingSkillIds, referenceImages }),
     },
     60000,
   );
@@ -313,6 +407,8 @@ export async function sendCodexTurnAndWait({
   timeoutMs,
   source = 'canvas-node',
   selectedSkillId,
+  primarySkillId,
+  supportingSkillIds,
   baseUrl,
 }: CodexTurnRequest & { baseUrl?: string }) {
   return sidecarRequest<CodexTurnResult>(
@@ -320,7 +416,7 @@ export async function sendCodexTurnAndWait({
     projectPath(projectId, '/turn'),
     {
       method: 'POST',
-      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source, selectedSkillId }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source, selectedSkillId, primarySkillId, supportingSkillIds }),
     },
     timeoutMs ? timeoutMs + 15000 : 255000,
   );
@@ -338,6 +434,8 @@ export async function generateCodexImageAndWait({
   quotaLabel,
   timeoutMs,
   selectedSkillId,
+  primarySkillId,
+  supportingSkillIds,
   referenceImages = [],
   baseUrl,
 }: CodexTurnRequest & {
@@ -361,6 +459,8 @@ export async function generateCodexImageAndWait({
         timeoutMs,
         source: 'canvas-node',
         selectedSkillId,
+        primarySkillId,
+        supportingSkillIds,
         referenceImages,
       }),
     },

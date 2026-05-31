@@ -51,6 +51,7 @@ import {
   type GeneratorTextInputSource,
 } from '../canvas/generatorInputSources';
 import { fetchCodexAssetBlob, generateCodexImageAndWait, type CodexImageReferenceInput } from '../services/codexSidecar';
+import { collectCodexSkillImportFiles, dispatchCodexSkillDrop } from '../codex/codexSkillDrop';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import type { ImageGenerationSize, ProviderConfig } from '../services/llm';
 import { OPENAI_IMAGE_DEFAULT_MODEL, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
@@ -121,6 +122,7 @@ import {
   type AssistantImageDragPayload,
 } from './AIAssistantSidebar';
 import type { AssistantImageAttachment } from '../assistant/assistantTypes';
+import { imageFilesFromDataTransfer } from '../utils/imageTransfer';
 import { CanvasTopbar } from './canvas/CanvasTopbar';
 import { CanvasHud, type CanvasMinimapNodeItem, type CanvasSelectedNodeSummary } from './canvas/CanvasHud';
 import { CanvasInspector } from './canvas/CanvasInspector';
@@ -1012,6 +1014,20 @@ function isSupportedImageFile(file: File) {
   return file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
 }
 
+function isLikelyCodexSkillTransfer(dataTransfer: DataTransfer | null | undefined) {
+  if (!dataTransfer) {
+    return false;
+  }
+  const files = Array.from(dataTransfer.files ?? []);
+  if (files.some((file) => file.name === 'SKILL.md' || /\.zip$/i.test(file.name))) {
+    return true;
+  }
+  return Array.from(dataTransfer.items ?? []).some((item) => {
+    const entry = item.webkitGetAsEntry();
+    return Boolean(entry?.isDirectory || entry?.name === 'SKILL.md' || (entry?.name && /\.zip$/i.test(entry.name)));
+  });
+}
+
 async function fileToAsset(file: File): Promise<ImageAssetRecord> {
   const [dataUrl, thumbnail] = await Promise.all([
     fileToDataUrl(file),
@@ -1259,7 +1275,13 @@ function collectAssistantUpstreamContext(
     });
   }
 
-  selectedNodes.forEach((node) => visitUpstream(node.id));
+  selectedNodes.forEach((node) => {
+    addAssetIds([
+      ...assetIdsForNode(node),
+      ...previewAssetIdsForNode(node),
+    ]);
+    visitUpstream(node.id);
+  });
 
   return { assetIds, textSources };
 }
@@ -1309,7 +1331,7 @@ function assistantContextTextForNodes(
     ...nodeBlocks,
     upstreamTextBlocks.length ? '\n上游文本输入：' : '',
     ...upstreamTextBlocks,
-    upstream.assetIds.length ? `\n上游图片输入：已作为多模态图片附件传入 ${upstream.assetIds.length} 张。请先识别图片中的产品/主体/包装文字/外观信息，再结合节点内置 Prompt 输出。` : '',
+    upstream.assetIds.length ? `\n选中或上游图片输入：检测到 ${upstream.assetIds.length} 张图片；发送到支持图片输入的助手时会作为参考图使用。请先识别图片中的产品/主体/包装文字/外观信息，再结合节点内置 Prompt 输出。` : '',
   ].filter(Boolean).join('\n\n'), ASSISTANT_CONTEXT_TOTAL_LIMIT);
 }
 
@@ -5673,13 +5695,17 @@ export function WorkflowCanvas() {
         onContextMenu={openContextMenu}
         onDragOver={(event) => {
           event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
           setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={async (event) => {
           event.preventDefault();
           setDragOver(false);
+          const dropPosition = toWorld(event.clientX, event.clientY);
           const assistantImagePayload = event.dataTransfer.getData(AI_ASSISTANT_IMAGE_DRAG_TYPE);
+          const imageFiles = imageFilesFromDataTransfer(event.dataTransfer);
+          const shouldTrySkillDrop = agentEngine === 'codex-sidecar' && isLikelyCodexSkillTransfer(event.dataTransfer);
           if (assistantImagePayload) {
             try {
               const payload = JSON.parse(assistantImagePayload) as AssistantImageDragPayload;
@@ -5690,7 +5716,7 @@ export function WorkflowCanvas() {
                   mimeType: payload.mimeType,
                   dataUrl: payload.dataUrl,
                   createdAt: new Date().toISOString(),
-                }, toWorld(event.clientX, event.clientY));
+                }, dropPosition);
                 return;
               }
             } catch {
@@ -5698,13 +5724,24 @@ export function WorkflowCanvas() {
               return;
             }
           }
-          const files = Array.from(event.dataTransfer.files);
-          if (files.length) {
-            await addImageFiles(files, toWorld(event.clientX, event.clientY));
+          if (imageFiles.length && !shouldTrySkillDrop) {
+            await addImageFiles(imageFiles, dropPosition);
+            return;
+          }
+          const skillDrop = shouldTrySkillDrop
+            ? await collectCodexSkillImportFiles(event.dataTransfer)
+            : { files: [] };
+          if (skillDrop.error || skillDrop.archive || skillDrop.files.length) {
+            dispatchCodexSkillDrop({ files: skillDrop.files, archive: skillDrop.archive, error: skillDrop.error, source: 'canvas' });
+            return;
+          }
+          if (imageFiles.length) {
+            await addImageFiles(imageFiles, dropPosition);
           }
         }}
       >
         <CanvasTopbar
+          projectId={currentProjectId ?? 'default'}
           nodeCount={nodes.length}
           edgeCount={canvasEdges.length}
           showMinimap={canvasPrefs.showMinimap}

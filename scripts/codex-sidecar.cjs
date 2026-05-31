@@ -5,11 +5,11 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-const { spawn, execFile } = require('node:child_process');
+const { spawn, execFile, execFileSync } = require('node:child_process');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
-const SIDECAR_VERSION = '0.1.1-image-generation-artifacts';
+const SIDECAR_VERSION = '0.1.2-runtime-recovery';
 const SIDECAR_STARTED_AT = new Date().toISOString();
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
 let codexCommandVerified = false;
@@ -17,6 +17,8 @@ const APP_DIR = process.env.CODEX_SIDECAR_HOME ||
   path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'AI Canvas Codex');
 const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_SKILL_IMPORT_BYTES = Number(process.env.CODEX_SKILL_IMPORT_MAX_BYTES || 8 * 1024 * 1024);
+const MAX_SKILL_IMPORT_FILES = Number(process.env.CODEX_SKILL_IMPORT_MAX_FILES || 160);
 const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 5000);
 const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 14000);
 const SSE_HEARTBEAT_MS = Number(process.env.CODEX_SIDECAR_HEARTBEAT_MS || 15000);
@@ -27,6 +29,29 @@ const SKILL_DISCOVERY_MAX_DEPTH = Number(process.env.CODEX_SKILL_DISCOVERY_MAX_D
 const SELECTED_SKILL_CONTEXT_CHARS = Number(process.env.CODEX_SELECTED_SKILL_CONTEXT_CHARS || 24000);
 const SELECTED_SKILL_WORKSPACE_DIR = '.canvas-codex-skills';
 const SKILL_COPY_IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '__pycache__']);
+const SKILL_IMPORT_ROOT_DIR = 'canvas-imports';
+const SKILL_IMPORT_TEXT_EXTENSIONS = new Set([
+  '',
+  '.md',
+  '.txt',
+  '.json',
+  '.toml',
+  '.yaml',
+  '.yml',
+  '.js',
+  '.jsx',
+  '.ts',
+  '.tsx',
+  '.mjs',
+  '.cjs',
+  '.py',
+  '.ps1',
+  '.sh',
+  '.bat',
+  '.cmd',
+  '.html',
+  '.css',
+]);
 
 const sessions = new Map();
 
@@ -80,6 +105,34 @@ function shortHash(value) {
   return crypto.createHash('sha256').update(String(value || '')).digest('hex').slice(0, 16);
 }
 
+function hashFileIfExists(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) {
+      return '';
+    }
+    const content = fs.readFileSync(filePath);
+    return `${stat.mtimeMs}:${stat.size}:${shortHash(content)}`;
+  } catch {
+    return '';
+  }
+}
+
+function fileFingerprint(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) {
+      return `${filePath}:dir:${stat.mtimeMs}`;
+    }
+    if (stat.isFile()) {
+      return `${filePath}:file:${stat.mtimeMs}:${stat.size}:${hashFileIfExists(filePath)}`;
+    }
+  } catch {
+    return `${filePath}:missing`;
+  }
+  return `${filePath}:unknown`;
+}
+
 function tomlString(value) {
   return JSON.stringify(String(value || ''));
 }
@@ -117,19 +170,84 @@ function independentCodexHome(runtime) {
   return home;
 }
 
+function codexHomeDir() {
+  return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+}
+
+function defaultCodexAuthFingerprint() {
+  const codexHome = codexHomeDir();
+  const files = [
+    'auth.json',
+    'config.toml',
+    '.codex-global-state.json',
+    '.cockpit_codex_auth.json',
+  ].map((name) => path.join(codexHome, name));
+  return shortHash([
+    `home:${codexHome}`,
+    `command:${codexCommand}`,
+    ...files.map(fileFingerprint),
+  ].join('\n'));
+}
+
+function runtimeKeyForSettings({
+  authMode,
+  model,
+  reasoningEffort,
+  speed,
+  apiBaseUrl,
+  apiKey,
+}) {
+  if (authMode === 'independent') {
+    return [
+      'independent',
+      apiBaseUrl,
+      shortHash(apiKey),
+      model,
+      reasoningEffort,
+      speed,
+    ].join(':');
+  }
+  return [
+    'default',
+    codexCommand,
+    codexHomeDir(),
+    defaultCodexAuthFingerprint(),
+    model,
+    reasoningEffort,
+    speed,
+  ].join(':');
+}
+
+function runtimeSummary(runtime) {
+  return {
+    authMode: runtime.authMode,
+    model: runtime.model,
+    reasoningEffort: runtime.reasoningEffort,
+    speed: runtime.speed,
+    serviceTier: codexServiceTierForRuntime(runtime),
+    command: codexCommand,
+    codexHome: runtime.authMode === 'default' ? codexHomeDir() : independentCodexHome(runtime),
+    fingerprint: runtime.fingerprint,
+    apiBaseUrl: runtime.authMode === 'independent' ? runtime.apiBaseUrl : undefined,
+    quotaLabel: runtime.quotaLabel,
+  };
+}
+
 function normalizeCodexRuntime(settings = {}) {
   const authMode = normalizeCodexAuthMode(settings.authMode);
   const model = normalizeCodexModel(settings.model);
   const reasoningEffort = normalizeCodexReasoningEffort(settings.reasoningEffort);
   const speed = authMode === 'default' ? normalizeCodexSpeed(settings.speed) : 'balanced';
   if (authMode !== 'independent') {
+    const fingerprint = defaultCodexAuthFingerprint();
     return {
       authMode: 'default',
       model,
       reasoningEffort,
       speed,
       quotaLabel: '',
-      key: 'default',
+      fingerprint,
+      key: runtimeKeyForSettings({ authMode: 'default', model, reasoningEffort, speed }),
     };
   }
 
@@ -148,7 +266,15 @@ function normalizeCodexRuntime(settings = {}) {
     model,
     reasoningEffort,
     speed: 'balanced',
-    key: `independent:${apiBaseUrl}:${shortHash(apiKey)}`,
+    fingerprint: shortHash(`${apiBaseUrl}\n${apiKey}\n${model}\n${reasoningEffort}`),
+    key: runtimeKeyForSettings({
+      authMode: 'independent',
+      apiBaseUrl,
+      apiKey,
+      model,
+      reasoningEffort,
+      speed: 'balanced',
+    }),
   };
 }
 
@@ -206,9 +332,31 @@ function splitCommandLine(command) {
   };
 }
 
-function shouldUseShell(command) {
+function isWindowsBatchFile(file) {
+  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(String(file || ''));
+}
+
+function quoteCmdArg(value) {
+  const text = String(value || '');
+  if (!text) {
+    return '""';
+  }
+  return `"${text.replace(/"/g, '\\"')}"`;
+}
+
+function commandInvocation(command, extraArgs = []) {
   const parsed = splitCommandLine(command);
-  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(parsed.file);
+  const args = [...parsed.args, ...extraArgs];
+  if (isWindowsBatchFile(parsed.file)) {
+    return {
+      file: process.env.ComSpec || 'cmd.exe',
+      args: ['/d', '/c', ['call', parsed.file, ...args].join(' ')],
+    };
+  }
+  return {
+    file: parsed.file,
+    args,
+  };
 }
 
 function uniqueStrings(items) {
@@ -277,14 +425,13 @@ function whereCodexCandidates() {
 
 function testCodexCommand(command) {
   return new Promise((resolve) => {
-    const parsed = splitCommandLine(command);
+    const invocation = commandInvocation(command, ['--version']);
     try {
       execFile(
-        parsed.file,
-        [...parsed.args, '--version'],
+        invocation.file,
+        invocation.args,
         {
           windowsHide: true,
-          shell: shouldUseShell(command),
           timeout: CODEX_DETECT_COMMAND_TIMEOUT_MS,
         },
         (error, stdout, stderr) => {
@@ -354,10 +501,6 @@ function mimeTypeForImagePath(filePath) {
   return 'image/png';
 }
 
-function codexHomeDir() {
-  return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
-}
-
 function localSkillRoots() {
   const codexHome = codexHomeDir();
   const agentsHome = process.env.AGENTS_HOME || path.join(os.homedir(), '.agents');
@@ -410,11 +553,12 @@ function stripYamlQuotes(value) {
 }
 
 function parseSkillFrontmatter(content, fallbackName) {
+  const source = String(content || '').replace(/^\uFEFF/, '');
   const result = {
     name: fallbackName,
     description: '',
   };
-  const match = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
+  const match = source.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
   if (!match) {
     return result;
   }
@@ -557,14 +701,45 @@ function materializeSkillForWorkspace(skill, workspace) {
   return destination;
 }
 
-function selectedSkillInstruction(selectedSkillId, workspace) {
-  if (!selectedSkillId) {
-    return '';
+function selectedSkillIdsFromRequest({ selectedSkillId, primarySkillId, supportingSkillIds } = {}) {
+  const primary = String(primarySkillId || selectedSkillId || '').trim();
+  const supporting = Array.isArray(supportingSkillIds)
+    ? supportingSkillIds.map((skillId) => String(skillId || '').trim()).filter(Boolean)
+    : [];
+  const seen = new Set(primary ? [primary] : []);
+  return {
+    primarySkillId: primary,
+    supportingSkillIds: supporting.filter((skillId) => {
+      if (seen.has(skillId)) {
+        return false;
+      }
+      seen.add(skillId);
+      return true;
+    }).slice(0, 8),
+  };
+}
+
+function resolveSelectedSkills(selection = {}) {
+  const normalized = selectedSkillIdsFromRequest(selection);
+  const allSkills = listLocalCodexSkills();
+  const byId = new Map(allSkills.map((skill) => [skill.id, skill]));
+  const missing = [
+    normalized.primarySkillId,
+    ...normalized.supportingSkillIds,
+  ].filter((skillId) => skillId && !byId.has(skillId));
+  if (missing.length) {
+    const error = new Error('Selected Codex skill is not available locally. Refresh skills or remove the missing selection.');
+    error.code = 'CODEX_SKILL_MISSING';
+    error.missingSkillIds = missing;
+    throw error;
   }
-  const skill = findLocalCodexSkill(selectedSkillId);
-  if (!skill) {
-    throw new Error('Selected Codex skill is not available locally. Refresh skills or choose Auto.');
-  }
+  return {
+    primary: normalized.primarySkillId ? byId.get(normalized.primarySkillId) : undefined,
+    supporting: normalized.supportingSkillIds.map((skillId) => byId.get(skillId)).filter(Boolean),
+  };
+}
+
+function selectedSkillBlock(skill, workspace, roleLabel) {
   const skillDir = materializeSkillForWorkspace(skill, workspace);
   const skillFile = path.join(skillDir, SKILL_FILE_NAME);
   let skillText = readUtf8File(skillFile, 512 * 1024).trim();
@@ -573,8 +748,9 @@ function selectedSkillInstruction(selectedSkillId, workspace) {
   }
 
   return [
-    '[Canvas selected Codex skill]',
+    `[Canvas selected Codex skill: ${roleLabel}]`,
     `Selected skill: ${skill.name}`,
+    `Selected skill role: ${roleLabel}`,
     `Selected skill source: ${skill.sourceLabel}`,
     `Workspace skill directory: ${skillDir}`,
     `Workspace skill file: ${skillFile}`,
@@ -587,14 +763,293 @@ function selectedSkillInstruction(selectedSkillId, workspace) {
     '```skill-md',
     skillText,
     '```',
+  ].join('\n');
+}
+
+function selectedSkillsInstruction(selection, workspace) {
+  const resolved = resolveSelectedSkills(selection);
+  if (!resolved.primary && !resolved.supporting.length) {
+    return '';
+  }
+  const blocks = [];
+  if (resolved.primary) {
+    blocks.push(selectedSkillBlock(resolved.primary, workspace, 'Primary Skill'));
+  }
+  for (const skill of resolved.supporting) {
+    blocks.push(selectedSkillBlock(skill, workspace, 'Supporting Skill'));
+  }
+  return [
+    '[Canvas Codex skills policy]',
+    'The canvas user selected one or more local skills for this turn.',
+    'Primary Skill is the main workflow and wins if skill instructions conflict.',
+    'Supporting Skills are auxiliary and should be used only when directly relevant.',
+    'If a Supporting Skill is irrelevant, ignore it silently.',
+    '',
+    ...blocks,
     '',
     '[User task]',
   ].join('\n');
 }
 
-function promptWithSelectedSkill(prompt, selectedSkillId, workspace) {
-  const prefix = selectedSkillInstruction(selectedSkillId, workspace);
+function promptWithSelectedSkills(prompt, selection, workspace) {
+  const prefix = selectedSkillsInstruction(selection, workspace);
   return prefix ? `${prefix}\n${prompt}` : prompt;
+}
+
+function promptWithSelectedSkill(prompt, selectedSkillId, workspace) {
+  return promptWithSelectedSkills(prompt, { selectedSkillId }, workspace);
+}
+
+function normalizeImportFilePath(rawPath) {
+  const clean = String(rawPath || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .split('/')
+    .filter(Boolean)
+    .join('/');
+  if (!clean || clean.includes('\0')) {
+    throw new Error('Imported skill contains an invalid file path.');
+  }
+  const parts = clean.split('/');
+  if (parts.some((part) => part === '..' || part === '.')) {
+    throw new Error('Imported skill contains a path traversal entry.');
+  }
+  return parts.join('/');
+}
+
+function commonPathPrefix(paths) {
+  if (!paths.length) {
+    return '';
+  }
+  const splitPaths = paths.map((entryPath) => entryPath.split('/'));
+  const first = splitPaths[0];
+  const prefix = [];
+  for (let index = 0; index < first.length; index += 1) {
+    const value = first[index];
+    if (splitPaths.every((parts) => parts[index] === value)) {
+      prefix.push(value);
+    } else {
+      break;
+    }
+  }
+  return prefix.join('/');
+}
+
+function normalizeSkillImportEntries(entries) {
+  if (!Array.isArray(entries) || !entries.length) {
+    throw new Error('Drop a skill folder, a SKILL.md file, or files from a skill folder.');
+  }
+  if (entries.length > MAX_SKILL_IMPORT_FILES) {
+    throw new Error(`Imported skill has too many files. Limit is ${MAX_SKILL_IMPORT_FILES}.`);
+  }
+
+  let totalBytes = 0;
+  const files = entries.map((entry) => {
+    const relativePath = normalizeImportFilePath(entry.relativePath || entry.path || entry.name);
+    const content = String(entry.content || '');
+    totalBytes += Buffer.byteLength(content, 'utf8');
+    if (totalBytes > MAX_SKILL_IMPORT_BYTES) {
+      throw new Error(`Imported skill is too large. Limit is ${Math.round(MAX_SKILL_IMPORT_BYTES / 1024 / 1024)}MB.`);
+    }
+    return {
+      relativePath,
+      content,
+    };
+  });
+
+  const skillFiles = files.filter((file) => path.posix.basename(file.relativePath) === SKILL_FILE_NAME);
+  if (!skillFiles.length) {
+    throw new Error('Imported skill must include SKILL.md.');
+  }
+  const selectedSkillFile = skillFiles.sort((left, right) => left.relativePath.length - right.relativePath.length)[0];
+  const skillBase = selectedSkillFile.relativePath.endsWith(SKILL_FILE_NAME)
+    ? selectedSkillFile.relativePath.slice(0, -SKILL_FILE_NAME.length).replace(/\/$/, '')
+    : '';
+
+  let normalizedFiles = files
+    .filter((file) => (
+      !skillBase ||
+      file.relativePath === selectedSkillFile.relativePath ||
+      file.relativePath.startsWith(`${skillBase}/`)
+    ))
+    .map((file) => ({
+      relativePath: skillBase
+        ? file.relativePath.slice(skillBase.length).replace(/^\//, '')
+        : file.relativePath,
+      content: file.content,
+    }))
+    .filter((file) => file.relativePath);
+
+  if (!normalizedFiles.some((file) => file.relativePath === SKILL_FILE_NAME)) {
+    const prefix = commonPathPrefix(normalizedFiles.map((file) => file.relativePath));
+    if (prefix) {
+      normalizedFiles = normalizedFiles.map((file) => ({
+        ...file,
+        relativePath: file.relativePath.slice(prefix.length).replace(/^\//, ''),
+      }));
+    }
+  }
+
+  if (!normalizedFiles.some((file) => file.relativePath === SKILL_FILE_NAME)) {
+    throw new Error('Imported skill must include SKILL.md at the skill root.');
+  }
+  return normalizedFiles;
+}
+
+function collectImportEntriesFromDirectory(root) {
+  const files = [];
+  function visit(directory) {
+    if (files.length > MAX_SKILL_IMPORT_FILES) {
+      throw new Error(`Imported skill has too many files. Limit is ${MAX_SKILL_IMPORT_FILES}.`);
+    }
+    const entries = fs.readdirSync(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isDirectory() && SKILL_COPY_IGNORED_DIRS.has(entry.name)) {
+        continue;
+      }
+      const entryPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        visit(entryPath);
+        continue;
+      }
+      if (!entry.isFile()) {
+        continue;
+      }
+      const relativePath = path.relative(root, entryPath).replace(/\\/g, '/');
+      const ext = path.extname(relativePath).toLowerCase();
+      if (!SKILL_IMPORT_TEXT_EXTENSIONS.has(ext)) {
+        continue;
+      }
+      files.push({
+        relativePath,
+        content: readUtf8File(entryPath, 1024 * 1024),
+      });
+    }
+  }
+  visit(root);
+  return files;
+}
+
+function extractSkillArchiveToEntries(archive) {
+  const name = String(archive?.name || 'skill.zip');
+  const dataBase64 = String(archive?.dataBase64 || '');
+  if (!/\.zip$/i.test(name)) {
+    throw new Error('Skill archive must be a .zip file.');
+  }
+  const buffer = Buffer.from(dataBase64, 'base64');
+  if (!buffer.length) {
+    throw new Error('Skill archive is empty.');
+  }
+  if (buffer.length > MAX_SKILL_IMPORT_BYTES) {
+    throw new Error(`Imported skill is too large. Limit is ${Math.round(MAX_SKILL_IMPORT_BYTES / 1024 / 1024)}MB.`);
+  }
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-codex-skill-'));
+  const zipPath = path.join(tempRoot, 'skill.zip');
+  const extractDir = path.join(tempRoot, 'extract');
+  fs.mkdirSync(extractDir, { recursive: true });
+  fs.writeFileSync(zipPath, buffer);
+  try {
+    if (process.platform === 'win32') {
+      const expandScript = path.join(tempRoot, 'expand-archive.ps1');
+      fs.writeFileSync(
+        expandScript,
+        'param([string]$ZipPath, [string]$ExtractDir)\nExpand-Archive -LiteralPath $ZipPath -DestinationPath $ExtractDir -Force\n',
+        'utf8',
+      );
+      execFileSync('powershell.exe', [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        expandScript,
+        zipPath,
+        extractDir,
+      ], { windowsHide: true, timeout: 30000 });
+    } else {
+      execFileSync('unzip', ['-qq', zipPath, '-d', extractDir], { timeout: 30000 });
+    }
+    return collectImportEntriesFromDirectory(extractDir);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+function normalizeSkillImportPayload(payload = {}) {
+  if (payload.archive) {
+    return normalizeSkillImportEntries(extractSkillArchiveToEntries(payload.archive));
+  }
+  return normalizeSkillImportEntries(payload.files);
+}
+
+function importedSkillsRoot() {
+  return path.join(codexHomeDir(), 'skills', SKILL_IMPORT_ROOT_DIR);
+}
+
+function skillImportPreviewFromEntries(entries) {
+  const files = normalizeSkillImportPayload(Array.isArray(entries) ? { files: entries } : entries);
+  const skillFile = files.find((file) => file.relativePath === SKILL_FILE_NAME);
+  const metadata = parseSkillFrontmatter(skillFile.content, 'canvas-skill');
+  const name = metadata.name || 'canvas-skill';
+  const slug = skillSlug(name);
+  const warnings = [];
+  if (files.some((file) => /\.(ps1|bat|cmd|sh|exe|dll)$/i.test(file.relativePath))) {
+    warnings.push('Skill contains executable/script files. Review before installing.');
+  }
+  const destination = path.join(importedSkillsRoot(), slug);
+  return {
+    ok: true,
+    name,
+    description: metadata.description,
+    slug,
+    fileCount: files.length,
+    destination,
+    duplicate: fs.existsSync(destination),
+    warnings,
+  };
+}
+
+function installSkillImportEntries(entries) {
+  const files = normalizeSkillImportPayload(Array.isArray(entries) ? { files: entries } : entries);
+  const skillFile = files.find((file) => file.relativePath === SKILL_FILE_NAME);
+  const metadata = parseSkillFrontmatter(skillFile.content, 'canvas-skill');
+  const name = metadata.name || 'canvas-skill';
+  const preview = {
+    ok: true,
+    name,
+    description: metadata.description,
+    slug: skillSlug(name),
+    fileCount: files.length,
+    destination: path.join(importedSkillsRoot(), skillSlug(name)),
+    duplicate: fs.existsSync(path.join(importedSkillsRoot(), skillSlug(name))),
+    warnings: files.some((file) => /\.(ps1|bat|cmd|sh|exe|dll)$/i.test(file.relativePath))
+      ? ['Skill contains executable/script files. Review before installing.']
+      : [],
+  };
+  const root = importedSkillsRoot();
+  const destination = path.join(root, preview.slug);
+  if (!isPathInside(root, destination)) {
+    throw new Error('Imported skill destination is outside the Codex skills folder.');
+  }
+  fs.mkdirSync(root, { recursive: true });
+  if (fs.existsSync(destination)) {
+    fs.rmSync(destination, { recursive: true, force: true });
+  }
+  fs.mkdirSync(destination, { recursive: true });
+  for (const file of files) {
+    const relativePath = normalizeImportFilePath(file.relativePath);
+    const outputPath = path.join(destination, relativePath);
+    if (!isPathInside(destination, outputPath)) {
+      throw new Error('Imported skill contains a file outside the destination.');
+    }
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.writeFileSync(outputPath, file.content, 'utf8');
+  }
+  const installed = listLocalCodexSkills().find((skill) => path.resolve(skill.path).toLowerCase() === path.resolve(destination).toLowerCase());
+  return {
+    ...preview,
+    installed: true,
+    skill: installed,
+  };
 }
 
 function jsonResponse(res, statusCode, payload) {
@@ -636,6 +1091,24 @@ function readBody(req) {
         reject(new Error('Invalid JSON body.'));
       }
     });
+    req.on('error', reject);
+  });
+}
+
+function readBodyWithLimit(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('Request body is too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
 }
@@ -882,6 +1355,29 @@ function saveInputImages(images, workspace) {
   }).filter(Boolean);
 }
 
+const CODEX_REFERENCE_IMAGE_CHAT_INSTRUCTION = 'Before answering, inspect the reference image files and identify the product/category/subject, packaging text, color, material, shape, and visible details. Use those visual facts as the basis for the conversation.';
+const CODEX_REFERENCE_IMAGE_GENERATION_INSTRUCTION = 'Use the reference image files above as visual/product references when the prompt asks for product restoration, packaging, color, LOGO, text, proportions, or image-to-image consistency.';
+
+function promptWithReferenceImages(prompt, referenceImages, workspace, instruction) {
+  const inputImages = saveInputImages(referenceImages, workspace);
+  const cleanPrompt = String(prompt || '');
+  if (!inputImages.length) {
+    return { prompt: cleanPrompt, inputImages };
+  }
+
+  return {
+    inputImages,
+    prompt: [
+      cleanPrompt,
+      '',
+      '[Reference image files]',
+      ...inputImages.map((image, index) => `${index + 1}. ${image.path} (${image.mimeType})`),
+      '',
+      instruction,
+    ].join('\n'),
+  };
+}
+
 function isIgnorableCodexStderr(message) {
   const text = String(message || '');
   return (
@@ -1055,30 +1551,40 @@ class CodexProjectSession {
     }
   }
 
-  ensureProcess(runtime) {
-    if (this.proc && !this.proc.killed && this.runtimeKey && this.runtimeKey !== runtime.key) {
+  resetProcess(reason = 'Codex runtime changed.') {
+    if (this.proc && !this.proc.killed) {
       this.proc.removeAllListeners('error');
       this.proc.removeAllListeners('exit');
       this.proc.stdout?.removeAllListeners('data');
       this.proc.stderr?.removeAllListeners('data');
       this.proc.kill();
-      this.proc = null;
-      this.initialized = false;
-      this.threadId = undefined;
-      this.runtimeKey = '';
+    }
+    this.rejectAll(new Error(reason));
+    this.proc = null;
+    this.stdoutBuffer = '';
+    this.pending.clear();
+    this.initialized = false;
+    this.threadId = undefined;
+    this.activeTurn = null;
+    this.runtimeKey = '';
+    this.sessionId = createId('session');
+  }
+
+  ensureProcess(runtime) {
+    if (this.proc && !this.proc.killed && this.runtimeKey && this.runtimeKey !== runtime.key) {
+      this.resetProcess('Codex runtime settings changed.');
     }
 
     if (this.proc && !this.proc.killed) {
       return;
     }
 
-    const parsed = splitCommandLine(codexCommand);
-    this.proc = spawn(parsed.file, [...parsed.args, 'app-server'], {
+    const invocation = commandInvocation(codexCommand, ['app-server']);
+    this.proc = spawn(invocation.file, invocation.args, {
       cwd: this.workspace,
       env: envForCodexRuntime(runtime),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
-      shell: shouldUseShell(codexCommand),
     });
     this.initialized = false;
     this.threadId = undefined;
@@ -1212,10 +1718,7 @@ class CodexProjectSession {
       data: {
         threadId: this.threadId,
         workspace: this.workspace,
-        authMode: runtime.authMode,
-        serviceTier: codexServiceTierForRuntime(runtime),
-        apiBaseUrl: runtime.authMode === 'independent' ? runtime.apiBaseUrl : undefined,
-        quotaLabel: runtime.quotaLabel,
+        runtime: runtimeSummary(runtime),
       },
     });
 
@@ -1225,35 +1728,25 @@ class CodexProjectSession {
       threadId: this.threadId,
       workspace: this.workspace,
       status: 'ready',
+      runtime: runtimeSummary(runtime),
     };
   }
 
   async restart(settings = {}) {
-    if (this.proc && !this.proc.killed) {
-      this.proc.removeAllListeners('error');
-      this.proc.removeAllListeners('exit');
-      this.proc.stdout?.removeAllListeners('data');
-      this.proc.stderr?.removeAllListeners('data');
-      this.proc.kill();
-    }
-    this.rejectAll(new Error('Codex session restarted.'));
-    this.proc = null;
-    this.stdoutBuffer = '';
-    this.pending.clear();
-    this.initialized = false;
-    this.threadId = undefined;
-    this.activeTurn = null;
-    this.runtimeKey = '';
-    this.sessionId = createId('session');
+    this.resetProcess('Codex session restarted.');
     return this.start(settings);
   }
 
-  async startTurn({ prompt, model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, selectedSkillId, wait = false, timeoutMs = 240000, resolveOnImage = false, source = 'sidebar' }) {
+  async startTurn({ prompt, model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, selectedSkillId, primarySkillId, supportingSkillIds, wait = false, timeoutMs = 240000, resolveOnImage = false, source = 'sidebar' }) {
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       throw new Error('Prompt is required.');
     }
-    const preparedPrompt = promptWithSelectedSkill(cleanPrompt, selectedSkillId, this.workspace);
+    const preparedPrompt = promptWithSelectedSkills(cleanPrompt, {
+      selectedSkillId,
+      primarySkillId,
+      supportingSkillIds,
+    }, this.workspace);
 
     await this.start({ model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel });
     const runtime = this.lastSettings.runtime;
@@ -1668,6 +2161,12 @@ function sessionFor(projectId) {
   return session;
 }
 
+function resetAllSessions(reason = 'Codex runtime recovery requested.') {
+  for (const session of sessions.values()) {
+    session.resetProcess(reason);
+  }
+}
+
 function routeProject(url) {
   const match = url.pathname.match(/^\/projects\/([^/]+)(\/.*)$/);
   if (!match) {
@@ -1701,6 +2200,9 @@ const server = http.createServer(async (req, res) => {
         version: SIDECAR_VERSION,
         startedAt: SIDECAR_STARTED_AT,
         appDir: APP_DIR,
+        codexCommand,
+        codexHome: codexHomeDir(),
+        activeSessions: sessions.size,
       });
       return;
     }
@@ -1718,6 +2220,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/codex/skills/import-preview') {
+      const body = await readBodyWithLimit(req, MAX_SKILL_IMPORT_BYTES + 1024 * 1024);
+      const payload = body.length ? JSON.parse(body.toString('utf8')) : {};
+      jsonResponse(res, 200, skillImportPreviewFromEntries(payload));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/codex/skills/import') {
+      const body = await readBodyWithLimit(req, MAX_SKILL_IMPORT_BYTES + 1024 * 1024);
+      const payload = body.length ? JSON.parse(body.toString('utf8')) : {};
+      jsonResponse(res, 200, installSkillImportEntries(payload));
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/codex/config') {
       const body = await readBody(req);
       const command = String(body.command || '').trim();
@@ -1727,13 +2243,26 @@ const server = http.createServer(async (req, res) => {
       }
       codexCommand = command;
       codexCommandVerified = false;
-      for (const session of sessions.values()) {
-        if (session.proc && !session.proc.killed) {
-          session.proc.kill();
-        }
-      }
+      resetAllSessions('Codex command changed.');
       const result = await detectCodex();
       jsonResponse(res, 200, { ok: true, ...result });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/codex/recover') {
+      codexCommandVerified = false;
+      resetAllSessions('Codex runtime recovery requested.');
+      const result = await detectCodex();
+      jsonResponse(res, 200, {
+        ok: result.available,
+        recovered: result.available,
+        ...result,
+        runtime: {
+          command: codexCommand,
+          codexHome: codexHomeDir(),
+          defaultFingerprint: defaultCodexAuthFingerprint(),
+        },
+      });
       return;
     }
 
@@ -1788,8 +2317,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (projectRoute.suffix === '/message') {
+      const referencePrompt = promptWithReferenceImages(
+        body.prompt,
+        body.referenceImages,
+        session.workspace,
+        CODEX_REFERENCE_IMAGE_CHAT_INSTRUCTION,
+      );
       const result = await session.startTurn({
-        prompt: body.prompt,
+        prompt: referencePrompt.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
         speed: body.speed,
@@ -1798,10 +2333,15 @@ const server = http.createServer(async (req, res) => {
         apiKey: body.apiKey,
         quotaLabel: body.quotaLabel,
         selectedSkillId: body.selectedSkillId,
+        primarySkillId: body.primarySkillId,
+        supportingSkillIds: body.supportingSkillIds,
         wait: false,
         source: body.source || 'sidebar',
       });
-      jsonResponse(res, 200, result);
+      jsonResponse(res, 200, {
+        ...result,
+        referencePaths: referencePrompt.inputImages.map((image) => image.path),
+      });
       return;
     }
 
@@ -1816,6 +2356,8 @@ const server = http.createServer(async (req, res) => {
         apiKey: body.apiKey,
         quotaLabel: body.quotaLabel,
         selectedSkillId: body.selectedSkillId,
+        primarySkillId: body.primarySkillId,
+        supportingSkillIds: body.supportingSkillIds,
         wait: true,
         timeoutMs: Number(body.timeoutMs || 240000),
         source: body.source || 'canvas-node',
@@ -1825,18 +2367,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (projectRoute.suffix === '/image') {
-      const inputImages = saveInputImages(body.referenceImages, session.workspace);
-      const references = inputImages.length
-        ? [
-          '',
-          '[Reference image files]',
-          ...inputImages.map((image, index) => `${index + 1}. ${image.path} (${image.mimeType})`),
-          '',
-          'Use the reference image files above as visual/product references when the prompt asks for product restoration, packaging, color, LOGO, text, proportions, or image-to-image consistency.',
-        ].join('\n')
-        : '';
+      const referencePrompt = promptWithReferenceImages(
+        body.prompt,
+        body.referenceImages,
+        session.workspace,
+        CODEX_REFERENCE_IMAGE_GENERATION_INSTRUCTION,
+      );
       const result = await session.startTurn({
-        prompt: `${body.prompt || ''}${references}`,
+        prompt: referencePrompt.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
         speed: body.speed,
@@ -1845,6 +2383,8 @@ const server = http.createServer(async (req, res) => {
         apiKey: body.apiKey,
         quotaLabel: body.quotaLabel,
         selectedSkillId: body.selectedSkillId,
+        primarySkillId: body.primarySkillId,
+        supportingSkillIds: body.supportingSkillIds,
         wait: true,
         timeoutMs: Number(body.timeoutMs || 360000),
         resolveOnImage: true,
@@ -1855,7 +2395,7 @@ const server = http.createServer(async (req, res) => {
         ...result,
         ok: Boolean(result.ok && imagePaths.length),
         imagePaths,
-        referencePaths: inputImages.map((image) => image.path),
+        referencePaths: referencePrompt.inputImages.map((image) => image.path),
         error: imagePaths.length ? undefined : imageGenerationFailureMessage(result),
       });
       return;
@@ -1871,6 +2411,8 @@ const server = http.createServer(async (req, res) => {
     jsonResponse(res, 500, {
       ok: false,
       error: error && error.message ? error.message : String(error),
+      code: error && error.code ? error.code : undefined,
+      missingSkillIds: error && Array.isArray(error.missingSkillIds) ? error.missingSkillIds : undefined,
     });
   }
 });
