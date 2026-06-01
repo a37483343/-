@@ -2,15 +2,17 @@ import { sendCodexTurnAndWait } from '../../services/codexSidecar';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../store/agentEngineStore';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
 import { normalizeCodexModel } from '../../codex/codexModels';
+import {
+  buildCanvasAgentContextPipeline,
+  createCanvasRuntimeId,
+  describeAgentKnowledgeSetting,
+  toRunLogKnowledgeSources,
+} from './agentContextPipeline';
 import { codexCanvasAgentProjectId } from './codexAgentScope';
 
 const CODEX_CANVAS_AGENT_TIMEOUT_MS = 240000;
 const CODEX_TEXT_OUT_PORT = 'generatedText';
 const CODEX_TEXT_IN_PORT = 'sourceText';
-
-function createCanvasRuntimeId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
 
 function textOutputForNode(node: CanvasNodeData) {
   return node.textOutput?.trim() || node.prompt?.trim() || '';
@@ -34,44 +36,30 @@ function collectUpstreamTextInputs(node: CanvasNodeData, context: CanvasRunConte
   return parts.join('\n\n');
 }
 
-function canvasSnapshot(node: CanvasNodeData, context: CanvasRunContext) {
-  const nodeLines = context.nodes.slice(0, 40).map((item) => {
-    const marker = item.id === node.id ? 'current' : item.status;
-    const content = textOutputForNode(item).slice(0, 240);
-    return `- ${item.title} [${item.type}, ${marker}]${content ? `: ${content}` : ''}`;
-  });
-  const edgeLines = context.edges.slice(0, 80).map((edge) => {
-    const from = context.nodes.find((item) => item.id === edge.fromNodeId)?.title ?? edge.fromNodeId;
-    const to = context.nodes.find((item) => item.id === edge.toNodeId)?.title ?? edge.toNodeId;
-    return `- ${from} -> ${to} (${edge.type})`;
-  });
-
-  return [
-    'Canvas snapshot:',
-    nodeLines.join('\n') || '- Empty canvas',
-    '',
-    'Canvas edges:',
-    edgeLines.join('\n') || '- No edges',
-  ].join('\n');
-}
-
-function buildCodexAgentPrompt(node: CanvasNodeData, context: CanvasRunContext) {
-  const userInput = collectUpstreamTextInputs(node, context).trim();
-  if (!userInput) {
-    return '';
-  }
-
+function buildCodexAgentPrompt(input: {
+  node: CanvasNodeData;
+  userInput: string;
+  agentContextText: string;
+  knowledgeEnabled: boolean;
+  showSources: boolean;
+}) {
   return [
     'You are running inside an infinite AI canvas. Complete the current Agent node task.',
     'Return a concise result that can be written back into a canvas text node.',
-    'If you need to refer to the canvas, use the snapshot below. Do not assume files exist unless they are explicitly mentioned.',
+    'If you need to refer to the canvas, use only the context below. Do not assume files exist unless they are explicitly mentioned.',
+    input.knowledgeEnabled
+      ? input.showSources
+        ? 'When you use knowledge-base material, cite the source titles from the context.'
+        : 'Use knowledge-base material silently; do not add source citations unless the user explicitly asks.'
+      : 'Knowledge-base reading is disabled for this node; rely only on the canvas context.',
     '',
     '[Agent task]',
-    userInput,
+    input.userInput,
     '',
-    `[Current node]\n${node.title} (${node.type})`,
+    `[Current node]\n${input.node.title} (${input.node.type})`,
     '',
-    canvasSnapshot(node, context),
+    '[Agent context]',
+    input.agentContextText,
   ].join('\n');
 }
 
@@ -79,7 +67,7 @@ export async function runCodexCanvasAgent(
   node: CanvasNodeData,
   context: CanvasRunContext,
 ): Promise<CanvasRunResult> {
-  const prompt = buildCodexAgentPrompt(node, context);
+  const userInput = collectUpstreamTextInputs(node, context).trim();
   const settings = useAgentEngineStore.getState();
   const auth = resolveCodexAuthConfig(node.agentConfig);
   const startedAt = new Date().toISOString();
@@ -91,7 +79,7 @@ export async function runCodexCanvasAgent(
     ? `Codex Independent${auth.quotaLabel ? ` (${auth.quotaLabel})` : ''}`
     : 'Codex Sidecar';
 
-  if (!prompt) {
+  if (!userInput) {
     const error = 'Please enter an Agent task before running Codex.';
     context.addLog({
       id: createCanvasRuntimeId('log'),
@@ -126,14 +114,35 @@ export async function runCodexCanvasAgent(
   }
 
   context.updateNode(node.id, { status: 'running', error: undefined });
+  const { knowledgeConfig, agentContext } = await buildCanvasAgentContextPipeline({
+    node,
+    context,
+    userInput,
+    model,
+    maxTokens: 4096,
+    toolContract: 'Codex can reason about canvas nodes and should return canvas-ready text output. It must not mutate files or the canvas directly from this prompt.',
+  });
+  const prompt = buildCodexAgentPrompt({
+    node,
+    userInput,
+    agentContextText: agentContext.contextText,
+    knowledgeEnabled: knowledgeConfig.enabled,
+    showSources: knowledgeConfig.showSources,
+  });
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName,
     model,
     status: 'started',
-    message: `Codex Agent started in ${auth.authMode} mode with ${reasoningEffort} reasoning.`,
+    message: `Codex Agent started in ${auth.authMode} mode with ${reasoningEffort} reasoning. ${describeAgentKnowledgeSetting(knowledgeConfig, agentContext.sources.length)}`,
     startedAt,
+    knowledgeSources: toRunLogKnowledgeSources(agentContext.sources),
+    contextUsage: {
+      totalTokens: agentContext.budget.totalTokens,
+      inputBudgetTokens: agentContext.budget.inputBudgetTokens,
+      truncated: agentContext.budget.truncated,
+    },
   });
 
   try {
@@ -201,6 +210,12 @@ export async function runCodexCanvasAgent(
       startedAt,
       endedAt,
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
+      knowledgeSources: toRunLogKnowledgeSources(agentContext.sources),
+      contextUsage: {
+        totalTokens: agentContext.budget.totalTokens,
+        inputBudgetTokens: agentContext.budget.inputBudgetTokens,
+        truncated: agentContext.budget.truncated,
+      },
     });
 
     return {

@@ -7,7 +7,7 @@ import { callLLM } from '../services/llm';
 import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import { resolveTextProviderAndModel } from '../services/llm/textModels';
 import { TEXT_GENERATION_TIMEOUT_MS } from '../services/llm/timeouts';
-import { fetchCodexAssetBlob, generateCodexImageAndWait } from '../services/codexSidecar';
+import { codexImageFailureDetail, fetchCodexAssetBlob, generateCodexImageAndWait } from '../services/codexSidecar';
 import type {
   CanvasEdgeData,
   CanvasNodeData,
@@ -477,7 +477,7 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
     const imagePaths = result.imagePaths?.filter(Boolean) ?? [];
     const endedAt = new Date().toISOString();
     if (!result.ok || !imagePaths.length) {
-      const error = result.error || result.content || 'Codex did not return an image artifact.';
+      const error = codexImageFailureDetail(result, 'Codex did not return an image artifact.');
       context.addLog({
         id: createCanvasRuntimeId('log'),
         nodeId: 'output',

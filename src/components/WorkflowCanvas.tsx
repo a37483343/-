@@ -50,7 +50,7 @@ import {
   previewAssetIdsForGeneratorSource,
   type GeneratorTextInputSource,
 } from '../canvas/generatorInputSources';
-import { fetchCodexAssetBlob, generateCodexImageAndWait, type CodexImageReferenceInput } from '../services/codexSidecar';
+import { codexImageFailureDetail, fetchCodexAssetBlob, generateCodexImageAndWait, type CodexImageReferenceInput } from '../services/codexSidecar';
 import { collectCodexSkillImportFiles, dispatchCodexSkillDrop } from '../codex/codexSkillDrop';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import type { ImageGenerationSize, ProviderConfig } from '../services/llm';
@@ -180,6 +180,7 @@ const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
 const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
 const CODEX_IMAGE_GENERATION_TIMEOUT_MS = 600000;
 const IMAGE_PREVIEW_COLLAPSED_SIZE: CanvasSize = { width: 360, height: 96 };
+const AGENT_COMPACT_NODE_SIZE: CanvasSize = { width: 240, height: 44 };
 const ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG = false;
 const DROPPED_IMAGE_NODE_GAP = 32;
 const DROPPED_IMAGE_NODE_COLUMNS = 3;
@@ -1299,6 +1300,14 @@ function truncateAssistantContextText(value: string, limit: number) {
   return `${clean.slice(0, limit)}\n\n[内容较长，已截取前 ${limit} 字。]`;
 }
 
+function compactCodexWorkflowFailure(value: string, limit = 220) {
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (clean.length <= limit) {
+    return clean;
+  }
+  return `${clean.slice(0, limit - 1)}…`;
+}
+
 function assistantContextTextForNodes(
   selectedNodes: CanvasNodeData[],
   allNodes: CanvasNodeData[],
@@ -1362,6 +1371,15 @@ function numericAspectRatio(ratio?: string) {
 }
 
 function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; width: number; height: number } {
+  if (node.type === 'agent') {
+    return {
+      x: node.position.x,
+      y: node.position.y,
+      width: AGENT_COMPACT_NODE_SIZE.width,
+      height: AGENT_COMPACT_NODE_SIZE.height,
+    };
+  }
+
   if (isModelCallNode(node) && node.generationConfig?.mode === 'image') {
     const displaySize = sizeForDisplayAspectRatio(node.generationConfig.aspectRatio);
     const width = Math.min(node.size.width, displaySize.width);
@@ -4363,6 +4381,7 @@ export function WorkflowCanvas() {
 
     const generatedAssetIds: string[] = [];
     const successfulNodeIds: string[] = [];
+    const failureMessages: string[] = [];
     for (const [index, generatorNode] of createdNodes.entries()) {
       const item = resolvedPromptItems[index];
       if (!item) {
@@ -4398,7 +4417,8 @@ export function WorkflowCanvas() {
 
         const imagePaths = result.imagePaths?.filter(Boolean) ?? [];
         if (!result.ok || !imagePaths.length) {
-          const error = result.error || result.content || 'Codex 没有返回图片。';
+          const error = codexImageFailureDetail(result);
+          failureMessages.push(`${item.title || `第 ${index + 1} 屏`}：${compactCodexWorkflowFailure(error)}`);
           updateCanvasNode(generatorNode.id, { status: 'error', error }, { undo: false });
           continue;
         }
@@ -4432,6 +4452,7 @@ export function WorkflowCanvas() {
         }, { undo: false });
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Codex 图片生成失败。';
+        failureMessages.push(`${item.title || `第 ${index + 1} 屏`}：${compactCodexWorkflowFailure(message)}`);
         updateCanvasNode(generatorNode.id, { status: 'error', error: message }, { undo: false });
       }
     }
@@ -4439,9 +4460,12 @@ export function WorkflowCanvas() {
     const imageAssetIds = uniqueAssetIds(generatedAssetIds);
     const failedCount = createdNodes.length - successfulNodeIds.length;
     const ok = imageAssetIds.length > 0;
+    const failureSummary = failureMessages.length
+      ? `失败原因：${failureMessages.slice(0, 2).join('；')}${failureMessages.length > 2 ? `；另有 ${failureMessages.length - 2} 个失败节点` : ''}`
+      : '请查看节点错误。';
     const message = ok
-      ? `已生成 ${successfulNodeIds.length}/${createdNodes.length} 个图片生成节点。${failedCount > 0 ? `有 ${failedCount} 个失败，可在节点上查看错误。` : '可以继续拼接详情页长图。'}`
-      : '图片节点已创建，但 Codex 没有返回图片。请确认当前本机 Codex 支持图片生成，或查看节点错误。';
+      ? `已生成 ${successfulNodeIds.length}/${createdNodes.length} 个图片生成节点。${failedCount > 0 ? `有 ${failedCount} 个失败。${failureSummary}` : '可以继续拼接详情页长图。'}`
+      : `图片节点已创建，但 Codex 没有返回图片。${failureSummary}`;
     pushToast({
       tone: ok ? 'success' : 'error',
       title: ok ? 'Codex 图片生成完成' : 'Codex 图片生成失败',

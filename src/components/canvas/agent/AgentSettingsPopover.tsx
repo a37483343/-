@@ -1,13 +1,15 @@
-import { Bot, BookOpen, Check, Gauge, KeyRound, TerminalSquare, Zap } from 'lucide-react';
+import { Bot, BookOpen, Check, Database, Eye, EyeOff, Gauge, KeyRound, Link2, TerminalSquare, Zap } from 'lucide-react';
 import { memo, type ReactNode } from 'react';
 import type {
   CanvasAgentConfig,
   CanvasAgentEngine,
+  CanvasAgentKnowledgeScope,
   CanvasCodexAuthMode,
   CanvasCodexReasoningEffort,
   CanvasCodexSpeed,
   CanvasNodeData,
 } from '../../../types';
+import { AGENT_KNOWLEDGE_LIMIT_OPTIONS } from '../../../canvas/agent/agentKnowledgeConfig';
 import type { AgentReadinessItem } from './AgentReadinessStrip';
 
 interface AgentTemplateOption {
@@ -34,6 +36,11 @@ export const AgentSettingsPopover = memo(function AgentSettingsPopover({
   selectedTemplateId,
   templates,
   readinessItems,
+  knowledgeEnabled,
+  knowledgeScope,
+  knowledgeLimit,
+  knowledgeShowSources,
+  knowledgeRecordCount,
   nativeModelPicker,
   onPatchAgentConfig,
   onPatchAgentCodexAuthMode,
@@ -52,6 +59,11 @@ export const AgentSettingsPopover = memo(function AgentSettingsPopover({
   selectedTemplateId: string;
   templates: AgentTemplateOption[];
   readinessItems: AgentReadinessItem[];
+  knowledgeEnabled: boolean;
+  knowledgeScope: CanvasAgentKnowledgeScope;
+  knowledgeLimit: number;
+  knowledgeShowSources: boolean;
+  knowledgeRecordCount: number;
   nativeModelPicker?: ReactNode;
   onPatchAgentConfig: (patch: NonNullable<CanvasNodeData['agentConfig']>) => void;
   onPatchAgentCodexAuthMode: (codexAuthMode?: CanvasCodexAuthMode) => void;
@@ -65,8 +77,11 @@ export const AgentSettingsPopover = memo(function AgentSettingsPopover({
 
   return (
     <section className="agent-node-settings-popover" onPointerDown={(event) => event.stopPropagation()}>
-      <header>
-        <span>Agent 设置</span>
+      <header className="agent-node-settings-header">
+        <div>
+          <span>Agent 控制台</span>
+          <small>运行引擎、知识库和任务模板</small>
+        </div>
       </header>
 
       <div className="agent-node-settings-section">
@@ -173,6 +188,66 @@ export const AgentSettingsPopover = memo(function AgentSettingsPopover({
           {nativeModelPicker}
         </div>
       )}
+
+      <div className="agent-node-settings-section">
+        <p>知识库</p>
+        <label className="agent-node-toggle-row">
+          <input
+            type="checkbox"
+            checked={knowledgeEnabled}
+            onChange={(event) => onPatchAgentConfig({ knowledgeEnabled: event.target.checked })}
+          />
+          <span className="agent-node-toggle-control" aria-hidden="true" />
+          <span>
+            <strong>读取知识库</strong>
+            <small>{knowledgeEnabled ? `当前项目 ${knowledgeRecordCount} 条资料可检索` : '关闭后只使用画布上下文'}</small>
+          </span>
+        </label>
+        <div className="agent-node-segmented">
+          <button
+            type="button"
+            className={knowledgeScope === 'project' ? 'is-selected' : ''}
+            disabled={!knowledgeEnabled}
+            onClick={() => onPatchAgentConfig({ knowledgeScope: 'project' })}
+          >
+            <Database size={13} /> 自动项目
+          </button>
+          <button
+            type="button"
+            className={knowledgeScope === 'connected' ? 'is-selected' : ''}
+            disabled={!knowledgeEnabled}
+            title="只读取与连接节点关联的知识记录；后续知识库节点会复用这个入口。"
+            onClick={() => onPatchAgentConfig({ knowledgeScope: 'connected' })}
+          >
+            <Link2 size={13} /> 连接范围
+          </button>
+        </div>
+        <div className="agent-node-knowledge-options">
+          <span>检索数量</span>
+          <div className="agent-node-mini-segmented">
+            {AGENT_KNOWLEDGE_LIMIT_OPTIONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={knowledgeLimit === option ? 'is-selected' : ''}
+                disabled={!knowledgeEnabled}
+                onClick={() => onPatchAgentConfig({ knowledgeLimit: option })}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`agent-node-source-toggle ${knowledgeShowSources ? 'is-selected' : ''}`}
+          disabled={!knowledgeEnabled}
+          onClick={() => onPatchAgentConfig({ knowledgeShowSources: !knowledgeShowSources })}
+        >
+          {knowledgeShowSources ? <Eye size={13} /> : <EyeOff size={13} />}
+          {knowledgeShowSources ? '结果允许引用来源' : '结果不显示来源'}
+        </button>
+      </div>
 
       <div className="agent-node-settings-section">
         <p>任务模板</p>

@@ -13,6 +13,8 @@ const SIDECAR_VERSION = '0.1.2-runtime-recovery';
 const SIDECAR_STARTED_AT = new Date().toISOString();
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
 let codexCommandVerified = false;
+let codexDetectCache = null;
+let codexDetectRefreshPromise = null;
 const APP_DIR = process.env.CODEX_SIDECAR_HOME ||
   path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'AI Canvas Codex');
 const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
@@ -21,6 +23,7 @@ const MAX_SKILL_IMPORT_BYTES = Number(process.env.CODEX_SKILL_IMPORT_MAX_BYTES |
 const MAX_SKILL_IMPORT_FILES = Number(process.env.CODEX_SKILL_IMPORT_MAX_FILES || 160);
 const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 30000);
 const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 90000);
+const CODEX_FAST_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_FAST_DETECT_COMMAND_TIMEOUT_MS || 4000);
 const SSE_HEARTBEAT_MS = Number(process.env.CODEX_SIDECAR_HEARTBEAT_MS || 15000);
 const IMAGE_ARTIFACT_SETTLE_MS = Number(process.env.CODEX_IMAGE_ARTIFACT_SETTLE_MS || 0);
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -520,7 +523,7 @@ function whereCodexCandidates() {
   });
 }
 
-function testCodexCommand(command) {
+function testCodexCommand(command, timeoutMs = CODEX_DETECT_COMMAND_TIMEOUT_MS) {
   return new Promise((resolve) => {
     const invocation = commandInvocation(command, ['--version']);
     try {
@@ -529,7 +532,7 @@ function testCodexCommand(command) {
         invocation.args,
         {
           windowsHide: true,
-          timeout: CODEX_DETECT_COMMAND_TIMEOUT_MS,
+          timeout: timeoutMs,
         },
         (error, stdout, stderr) => {
           if (error) {
@@ -1361,7 +1364,114 @@ function readBodyWithLimit(req, maxBytes) {
   });
 }
 
-async function detectCodex() {
+function rememberCodexDetection(result, detectionMode) {
+  const payload = {
+    ...result,
+    detectionMode,
+    checkedAt: now(),
+  };
+  codexDetectCache = payload;
+  if (payload.available) {
+    codexCommand = payload.command || codexCommand;
+    codexCommandVerified = true;
+  }
+  return payload;
+}
+
+function configuredCodexCommandIsTrusted() {
+  if (
+    codexDetectCache &&
+    codexDetectCache.available === false &&
+    codexDetectCache.command === codexCommand
+  ) {
+    return false;
+  }
+  return Boolean(
+    codexCommand &&
+    (
+      codexCommandVerified ||
+      codexDetectCache?.available ||
+      process.env.CODEX_CLI_PATH ||
+      process.env.CODEX_CLI_COMMAND ||
+      codexCommand !== 'codex'
+    )
+  );
+}
+
+function cachedCodexDetection() {
+  if (!codexDetectCache) {
+    return undefined;
+  }
+  return {
+    ...codexDetectCache,
+    cached: true,
+    verified: Boolean(codexCommandVerified && codexDetectCache.available),
+  };
+}
+
+function startCodexDetectRefresh() {
+  if (codexDetectRefreshPromise) {
+    return codexDetectRefreshPromise;
+  }
+  codexDetectRefreshPromise = detectCodex({ force: true, fast: false })
+    .catch((error) => {
+      codexDetectCache = {
+        available: false,
+        command: codexCommand,
+        error: error && error.message ? error.message : String(error),
+        detectionMode: 'full',
+        checkedAt: now(),
+      };
+      return codexDetectCache;
+    })
+    .finally(() => {
+      codexDetectRefreshPromise = null;
+    });
+  return codexDetectRefreshPromise;
+}
+
+async function detectCodex({ fast = false, force = false } = {}) {
+  if (!force && codexCommandVerified && codexDetectCache?.available) {
+    return cachedCodexDetection();
+  }
+
+  if (!force && fast && configuredCodexCommandIsTrusted()) {
+    const result = {
+      available: true,
+      command: codexCommand,
+      path: codexCommand,
+      version: codexDetectCache?.version,
+      verified: Boolean(codexCommandVerified),
+      cached: Boolean(codexDetectCache),
+      detectionMode: 'fast',
+      checkedAt: now(),
+      warning: codexCommandVerified ? undefined : 'Codex command was trusted from configuration; full verification is running in the background.',
+    };
+    codexDetectCache = {
+      ...result,
+      cached: false,
+    };
+    if (!codexCommandVerified) {
+      startCodexDetectRefresh();
+    }
+    return result;
+  }
+
+  if (!force && fast) {
+    const quickResult = await testCodexCommand(codexCommand || 'codex', CODEX_FAST_DETECT_COMMAND_TIMEOUT_MS);
+    if (quickResult.available) {
+      return rememberCodexDetection({ ...quickResult, verified: true }, 'fast');
+    }
+    return {
+      ...quickResult,
+      available: false,
+      verified: false,
+      detectionMode: 'fast',
+      checkedAt: now(),
+      warning: 'Fast Codex detection failed. Use recovery for a full command scan.',
+    };
+  }
+
   const started = Date.now();
   let timedOut = false;
   const candidates = uniqueStrings([
@@ -1379,22 +1489,24 @@ async function detectCodex() {
     const result = await testCodexCommand(candidate);
     checked.push(result);
     if (result.available) {
-      codexCommand = result.command;
-      codexCommandVerified = true;
-      return {
+      return rememberCodexDetection({
         ...result,
+        verified: true,
         candidates: checked,
-      };
+      }, 'full');
     }
   }
   const first = checked[0] || { available: false, command: codexCommand, error: 'Codex CLI not found.' };
-  return {
+  const result = {
     ...first,
     available: false,
+    verified: false,
     command: codexCommand,
     error: timedOut ? 'Codex CLI detection timed out before all candidates were checked.' : first.error,
     candidates: checked,
   };
+  codexCommandVerified = false;
+  return rememberCodexDetection(result, 'full');
 }
 
 async function ensureCodexCommandAvailable() {
@@ -1541,22 +1653,35 @@ function pushDiagnostic(list, value, limit = 8) {
   }
 }
 
+function compactDiagnosticText(value, limit = 240) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) {
+    return '';
+  }
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+function imageDiagnosticsSummary(diagnostics = {}) {
+  return `imageGeneration started=${Number(diagnostics.imageGenerationStarted || 0)}, completed=${Number(diagnostics.imageGenerationCompleted || 0)}, saved=${Number(diagnostics.generatedArtifacts || 0)}`;
+}
+
 function imageGenerationFailureMessage(result) {
   const diagnostics = result?.imageDiagnostics || {};
   const errors = Array.isArray(diagnostics.errors) ? diagnostics.errors.filter(Boolean) : [];
+  const summary = imageDiagnosticsSummary(diagnostics);
   if (errors.length) {
-    return errors[errors.length - 1];
+    return `${compactDiagnosticText(errors[errors.length - 1], 420)} (${summary})`;
   }
   const ignored = Array.isArray(diagnostics.ignoredImageItems)
     ? diagnostics.ignoredImageItems.filter(Boolean)
     : [];
   if (!diagnostics.imageGenerationCompleted && ignored.length) {
-    return 'Codex returned image-view/reference events, but no imageGeneration output artifact was captured.';
+    return `Codex returned image-like/reference events, but no imageGeneration output artifact was captured. ${summary}. Ignored events: ${ignored.slice(-3).map((item) => compactDiagnosticText(item, 180)).join('; ')}`;
   }
   if (!diagnostics.imageGenerationCompleted) {
-    return 'Codex completed without an imageGeneration output artifact.';
+    return `Codex completed without an imageGeneration output artifact. ${summary}.`;
   }
-  return 'Codex imageGeneration completed, but no readable image artifact was saved.';
+  return `Codex imageGeneration completed, but no readable image artifact was saved. ${summary}.`;
 }
 
 function imageExtensionForMimeType(mimeType) {
@@ -2014,6 +2139,28 @@ class CodexProjectSession {
       imageDiagnostics: createImageDiagnostics(),
       source: source === 'canvas-node' ? 'canvas-node' : 'sidebar',
     };
+
+    if (this.activeTurn && !this.activeTurn.done) {
+      const previousTurn = this.activeTurn;
+      const message = 'A new Codex turn started before the previous turn completed; the previous turn was cancelled because this sidecar tracks one active turn per project session.';
+      if (previousTurn.imageResolveTimer) {
+        clearTimeout(previousTurn.imageResolveTimer);
+      }
+      previousTurn.done = true;
+      if (previousTurn.imageDiagnostics) {
+        pushDiagnostic(previousTurn.imageDiagnostics.errors, message);
+      }
+      if (previousTurn.reject) {
+        previousTurn.reject(new Error(message));
+      }
+      this.broadcast('log', {
+        turnId: previousTurn.id,
+        source: previousTurn.source,
+        title: 'Codex turn replaced',
+        message,
+      });
+    }
+
     this.activeTurn = turn;
     this.broadcast('turnStarted', {
       turnId,
@@ -2112,6 +2259,7 @@ class CodexProjectSession {
     }
     const turn = this.activeTurn;
     this.activeTurn = null;
+    turn.done = true;
     if (turn.imageResolveTimer) {
       clearTimeout(turn.imageResolveTimer);
     }
@@ -2131,6 +2279,7 @@ class CodexProjectSession {
     }
     const turn = this.activeTurn;
     this.activeTurn = null;
+    turn.done = true;
     if (turn.imageResolveTimer) {
       clearTimeout(turn.imageResolveTimer);
     }
@@ -2329,7 +2478,7 @@ class CodexProjectSession {
       if (/image/i.test(itemType) && this.activeTurn?.resolveOnImage) {
         pushDiagnostic(
           this.activeTurn.imageDiagnostics.ignoredImageItems,
-          `${itemType || 'image item'} ${firstString(item, ['savedPath', 'path'])}`.trim(),
+          `${itemType || 'image item'} ${firstString(item, ['savedPath', 'path', 'summary', 'status', 'message', 'title', 'name'])}`.trim(),
         );
       }
       this.broadcast('toolStop', {
@@ -2454,6 +2603,7 @@ const server = http.createServer(async (req, res) => {
         startedAt: SIDECAR_STARTED_AT,
         appDir: APP_DIR,
         codexCommand,
+        codexCommandVerified,
         codexHome: codexHomeDir(),
         activeSessions: sessions.size,
       });
@@ -2461,7 +2611,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/codex/detect') {
-      jsonResponse(res, 200, await detectCodex());
+      const mode = url.searchParams.get('mode');
+      jsonResponse(res, 200, await detectCodex({ fast: mode !== 'full' }));
       return;
     }
 
@@ -2508,16 +2659,18 @@ const server = http.createServer(async (req, res) => {
       }
       codexCommand = command;
       codexCommandVerified = false;
+      codexDetectCache = null;
       resetAllSessions('Codex command changed.');
-      const result = await detectCodex();
+      const result = await detectCodex({ force: true, fast: false });
       jsonResponse(res, 200, { ok: true, ...result });
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/codex/recover') {
       codexCommandVerified = false;
+      codexDetectCache = null;
       resetAllSessions('Codex runtime recovery requested.');
-      const result = await detectCodex();
+      const result = await detectCodex({ force: true, fast: false });
       jsonResponse(res, 200, {
         ok: result.available,
         recovered: result.available,

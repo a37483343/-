@@ -38,6 +38,8 @@ export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
 export type CanvasCodexSpeed = 'balanced' | 'fast' | 'thorough';
 
+export type CanvasAgentKnowledgeScope = 'project' | 'connected';
+
 export type CanvasReferenceInputHandle = `reference-${number}`;
 
 export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output' | CanvasReferenceInputHandle;
@@ -134,6 +136,10 @@ export interface CanvasAgentConfig {
   reasoningEffort?: CanvasCodexReasoningEffort;
   speed?: CanvasCodexSpeed;
   model?: string;
+  knowledgeEnabled?: boolean;
+  knowledgeScope?: CanvasAgentKnowledgeScope;
+  knowledgeLimit?: number;
+  knowledgeShowSources?: boolean;
 }
 
 export interface CanvasGenerationHistoryItem {

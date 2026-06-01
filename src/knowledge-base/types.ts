@@ -1,4 +1,4 @@
-import type { CanvasEdgeData, CanvasNodeData } from '../types';
+import type { CanvasAgentKnowledgeScope, CanvasEdgeData, CanvasNodeData } from '../types';
 
 export type KnowledgeType =
   | 'project-context'
@@ -138,6 +138,10 @@ export interface AgentContextBuildInput {
   userInput: string;
   taskType?: AgentTaskType;
   limit?: number;
+  knowledgeEnabled?: boolean;
+  knowledgeScope?: CanvasAgentKnowledgeScope;
+  knowledgeLimit?: number;
+  knowledgeShowSources?: boolean;
   budget?: Partial<AgentContextBudgetConfig>;
   toolContract?: string;
 }

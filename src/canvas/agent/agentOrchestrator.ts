@@ -1,64 +1,25 @@
-import { buildAgentContext } from '../../knowledge-base/agentContextBuilder';
-import type { AgentContextSource } from '../../knowledge-base/types';
 import { listKnowledge, upsertKnowledge } from '../../knowledge-base/knowledgeStore';
 import { prepareProjectKnowledgeVectorSearch, type KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
 import { callLLM, type ProviderConfig } from '../../services/llm';
-import type { CanvasNodeData, CanvasRunContext, CanvasRunResult, RunLogKnowledgeSource } from '../../types';
+import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
+import { resolveAgentKnowledgeConfig } from './agentKnowledgeConfig';
 import {
   buildMetaInstructionPlannerMessages,
   extractRequestedBranchCount,
   parseMetaInstructionPlan,
 } from '../metaInstructionNode';
 import { createCanvasAgentToolRegistry } from './agentTools';
+import {
+  buildCanvasAgentContextPipeline,
+  createCanvasRuntimeId,
+  describeAgentKnowledgeSearch,
+  describeAgentKnowledgeSetting,
+  summarizeAgentRetrievalModes,
+  toRunLogKnowledgeSources,
+} from './agentContextPipeline';
 import { routeAgentIntent } from './intentRouter';
-import { createAgentBudgetForModel } from './modelContext';
 
 const DEFAULT_AGENT_OUTPUT_TOKENS = 4096;
-
-function createCanvasRuntimeId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function toRunLogKnowledgeSources(sources: AgentContextSource[]): RunLogKnowledgeSource[] {
-  return sources.map((source) => ({
-    id: source.id,
-    title: source.title,
-    type: source.type,
-    retrievalMode: source.retrievalMode,
-    score: source.score,
-    tokens: source.tokens,
-    matchedFields: source.matchedFields,
-  }));
-}
-
-function summarizeRetrievalModes(sources: AgentContextSource[]) {
-  const counts = sources.reduce<Record<string, number>>((summary, source) => {
-    summary[source.retrievalMode] = (summary[source.retrievalMode] ?? 0) + 1;
-    return summary;
-  }, {});
-
-  return [
-    counts.hybrid ? `${counts.hybrid} hybrid` : '',
-    counts.vector ? `${counts.vector} vector` : '',
-    counts.keyword ? `${counts.keyword} keyword` : '',
-    counts.memory ? `${counts.memory} memory` : '',
-    counts.template ? `${counts.template} template` : '',
-    counts.recent ? `${counts.recent} recent` : '',
-    counts.feedback ? `${counts.feedback} feedback` : '',
-    counts.unknown ? `${counts.unknown} unknown` : '',
-  ].filter(Boolean).join(', ') || 'no matches';
-}
-
-function describeKnowledgeSearch(status: KnowledgeVectorIndexStatus, sources: AgentContextSource[]) {
-  const hitSummary = summarizeRetrievalModes(sources);
-  if (status.enabled) {
-    return `Knowledge search: vector index ready (${status.indexedChunks} chunk(s)); hits: ${hitSummary}.`;
-  }
-  if (status.error) {
-    return `Knowledge search: keyword fallback; vector unavailable: ${status.error}; hits: ${hitSummary}.`;
-  }
-  return `Knowledge search: keyword fallback; hits: ${hitSummary}.`;
-}
 
 function shouldRunMetaInstructionCanvasTask(input: string) {
   return /电商海报|海报|分支|图片生成节点|图像生成节点|场景提示词|产品.*提示词|批量.*图|创建.*节点|生成.*节点/.test(input) &&
@@ -120,18 +81,28 @@ export async function runCanvasAgent({
 
   const tools = createCanvasAgentToolRegistry(node, context);
   const intent = routeAgentIntent(node.title, userInput, tools.descriptors);
+  const knowledgeConfig = resolveAgentKnowledgeConfig(node.agentConfig);
   const projectKnowledgeCount = listKnowledge(context.projectId).length;
-  const vectorIndex = await prepareProjectKnowledgeVectorSearch(context.projectId, provider);
-  const agentContext = await buildAgentContext({
-    projectId: context.projectId,
-    currentNode: node,
-    nodes: context.nodes,
-    edges: context.edges,
+  const vectorIndex = knowledgeConfig.enabled
+    ? await prepareProjectKnowledgeVectorSearch(context.projectId, provider)
+    : {
+      enabled: false,
+      indexedRecords: 0,
+      indexedChunks: 0,
+      reindexedRecords: 0,
+      error: 'Knowledge reading disabled.',
+    } satisfies KnowledgeVectorIndexStatus;
+  const { agentContext } = await buildCanvasAgentContextPipeline({
+    node,
+    context,
     userInput,
+    model,
+    maxTokens,
     taskType: intent.taskType,
-    budget: createAgentBudgetForModel(model, maxTokens),
+    knowledgeConfig,
     toolContract: tools.contractText,
   });
+  const knowledgeSettingSummary = describeAgentKnowledgeSetting(knowledgeConfig, agentContext.sources.length);
 
   context.addLog({
     id: createCanvasRuntimeId('log'),
@@ -139,7 +110,7 @@ export async function runCanvasAgent({
     providerName: provider.profileName,
     model,
     status: 'started',
-    message: `Plan: Agent task "${node.title}" (${intent.taskType}) will use ${agentContext.sources.length} knowledge source(s), ${agentContext.budget.totalTokens}/${agentContext.budget.inputBudgetTokens} input tokens. Project knowledge: ${projectKnowledgeCount} record(s). ${projectKnowledgeCount ? '' : 'No uploaded knowledge yet; using canvas context only. '}${describeKnowledgeSearch(vectorIndex, agentContext.sources)}`,
+    message: `Plan: Agent task "${node.title}" (${intent.taskType}) will use ${agentContext.sources.length} knowledge source(s), ${agentContext.budget.totalTokens}/${agentContext.budget.inputBudgetTokens} input tokens. Project knowledge: ${projectKnowledgeCount} record(s). ${knowledgeSettingSummary} ${projectKnowledgeCount ? '' : 'No uploaded knowledge yet; using canvas context only. '}${knowledgeConfig.enabled ? describeAgentKnowledgeSearch(vectorIndex, agentContext.sources) : 'Knowledge search skipped.'}`,
     startedAt,
     knowledgeSources: toRunLogKnowledgeSources(agentContext.sources),
     contextUsage: {
@@ -288,7 +259,16 @@ export async function runCanvasAgent({
     apiKey: provider.apiKey,
     model,
     messages: [
-      { role: 'system', content: 'You are a canvas Agent. Use the provided knowledge-base context and return a practical result for the current canvas task. Structure the answer with Plan, Action, Observation, and Result sections. When you use knowledge-base material, cite the source titles from the context. If you recommend canvas edits, describe them explicitly; the app will only apply edits through controlled local tools.' },
+      { role: 'system', content: [
+        'You are a canvas Agent. Use the provided context and return a practical result for the current canvas task.',
+        'Structure the answer with Plan, Action, Observation, and Result sections.',
+        knowledgeConfig.enabled
+          ? knowledgeConfig.showSources
+            ? 'When you use knowledge-base material, cite the source titles from the context.'
+            : 'Use knowledge-base material silently; do not add source citations unless the user explicitly asks.'
+          : 'Knowledge-base reading is disabled for this node; rely only on the canvas context.',
+        'If you recommend canvas edits, describe them explicitly; the app will only apply edits through controlled local tools.',
+      ].join(' ') },
       { role: 'user', content: agentContext.contextText },
     ],
     temperature: 0.35,
@@ -349,7 +329,7 @@ export async function runCanvasAgent({
     providerName: provider.profileName,
     model,
     status: 'success',
-    message: `Result: Agent task completed with ${agentContext.sources.length} knowledge source(s). Hits: ${summarizeRetrievalModes(agentContext.sources)}. Context truncated: ${agentContext.budget.truncated ? 'yes' : 'no'}.`,
+    message: `Result: Agent task completed with ${agentContext.sources.length} knowledge source(s). Hits: ${summarizeAgentRetrievalModes(agentContext.sources)}. Context truncated: ${agentContext.budget.truncated ? 'yes' : 'no'}.`,
     startedAt,
     endedAt,
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),

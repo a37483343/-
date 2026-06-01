@@ -75,6 +75,7 @@ import {
   type TextModelOption,
 } from '../../services/llm/textModels';
 import { codexModelLabel, codexModelSupportsFastMode } from '../../codex/codexModels';
+import { agentKnowledgeScopeLabel, resolveAgentKnowledgeConfig } from '../../canvas/agent/agentKnowledgeConfig';
 import {
   TEXT_CHAT_TEST_TIMEOUT_MS,
   TEXT_CONNECTION_TEST_TIMEOUT_MS,
@@ -120,6 +121,8 @@ import { AgentNodePanel } from './agent/AgentNodePanel';
 const MAX_WHEEL_DELTA = 120;
 const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
 const IMAGE_PREVIEW_MAX_ZOOM = 8;
+const AGENT_SELECTED_NODE_WIDTH = 430;
+const AGENT_SELECTED_NODE_MIN_HEIGHT = 236;
 const AGENT_COMPACT_NODE_WIDTH = 240;
 const AGENT_COMPACT_NODE_HEIGHT = 44;
 type ResizeHandle = 'right' | 'bottom' | 'corner';
@@ -4040,6 +4043,7 @@ function CanvasNodeCard({
   const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const agentEngine = node.agentConfig?.engine ?? globalAgentEngine;
+  const agentKnowledgeConfig = resolveAgentKnowledgeConfig(node.agentConfig);
   const agentReasoningEffort = node.agentConfig?.reasoningEffort ?? globalAgentReasoningEffort;
   const agentSpeed = node.agentConfig?.speed ?? globalCodexSpeed;
   const isCodexAgent = isAgent && agentEngine === 'codex-sidecar';
@@ -4106,6 +4110,7 @@ function CanvasNodeCard({
     : 0;
   const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
   const compactAgentFrame = isAgent && !selected;
+  const selectedAgentFrame = isAgent && selected;
   const nodeStyle = isImagePreview
     ? ({ width: node.size.width, height: node.size.height } as CSSProperties)
     : compactAgentFrame
@@ -4115,6 +4120,13 @@ function CanvasNodeCard({
           height: AGENT_COMPACT_NODE_HEIGHT,
           '--node-title-left': '0px',
           '--node-title-max-width': `${AGENT_COMPACT_NODE_WIDTH}px`,
+        } as CSSProperties)
+    : selectedAgentFrame
+      ? ({
+          width: AGENT_SELECTED_NODE_WIDTH,
+          minHeight: AGENT_SELECTED_NODE_MIN_HEIGHT,
+          '--node-title-left': '0px',
+          '--node-title-max-width': `${AGENT_SELECTED_NODE_WIDTH}px`,
         } as CSSProperties)
     : compactImageGeneratorFrame
       ? ({
@@ -4254,21 +4266,35 @@ function CanvasNodeCard({
     },
     {
       label: '知识库',
-      status: knowledgeRecordCount > 0 ? 'ready' : 'warning',
-      detail: knowledgeRecordCount > 0
-        ? `${knowledgeRecordCount} 条项目知识可参与检索。`
-        : '还没有上传资料，Agent 会主要依赖当前画布上下文。',
+      status: !agentKnowledgeConfig.enabled
+        ? 'warning'
+        : knowledgeRecordCount > 0
+          ? 'ready'
+          : 'warning',
+      detail: !agentKnowledgeConfig.enabled
+        ? '已关闭知识库读取，只使用画布上下文。'
+        : agentKnowledgeConfig.scope === 'connected'
+          ? `${agentKnowledgeScopeLabel(agentKnowledgeConfig.scope)}：最多命中 ${agentKnowledgeConfig.limit} 条资料。`
+          : knowledgeRecordCount > 0
+            ? `${agentKnowledgeScopeLabel(agentKnowledgeConfig.scope)}：最多命中 ${agentKnowledgeConfig.limit} / 共 ${knowledgeRecordCount} 条。`
+            : '还没有上传资料，Agent 会主要依赖当前画布上下文。',
     },
     {
       label: '检索模式',
-      status: knowledgeVectorStatus?.enabled ? 'ready' : 'warning',
-      detail: knowledgeVectorStatus?.enabled
-        ? `向量索引 ${knowledgeVectorStatus.indexedChunks} 个分块${knowledgeVectorStatus.model ? ` / ${knowledgeVectorModelLabel(knowledgeVectorStatus.model)}` : ''}`
-        : agentEmbeddingIssue
-          ? `向量不可用，将回退关键词检索：${agentEmbeddingIssue}`
-          : knowledgeVectorStatus?.error
-            ? `向量索引不可用，将回退关键词检索：${knowledgeVectorStatus.error}`
-            : '尚未建立向量索引，将回退关键词检索。',
+      status: !agentKnowledgeConfig.enabled
+        ? 'warning'
+        : knowledgeVectorStatus?.enabled
+          ? 'ready'
+          : 'warning',
+      detail: !agentKnowledgeConfig.enabled
+        ? '知识库读取关闭，跳过检索。'
+        : knowledgeVectorStatus?.enabled
+          ? `向量索引 ${knowledgeVectorStatus.indexedChunks} 个分块${knowledgeVectorStatus.model ? ` / ${knowledgeVectorModelLabel(knowledgeVectorStatus.model)}` : ''}`
+          : agentEmbeddingIssue
+            ? `向量不可用，将回退关键词检索：${agentEmbeddingIssue}`
+            : knowledgeVectorStatus?.error
+              ? `向量索引不可用，将回退关键词检索：${knowledgeVectorStatus.error}`
+              : '尚未建立向量索引，将回退关键词检索。',
     },
   ];
   const className = [

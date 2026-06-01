@@ -22,6 +22,10 @@ import type {
   WorkflowNodeData,
   WorkflowNodeType,
 } from '../types';
+import {
+  normalizeAgentKnowledgeLimit,
+  normalizeAgentKnowledgeScope,
+} from '../canvas/agent/agentKnowledgeConfig';
 import { getPortDefinition, inferEdgePorts, PORTS } from '../canvas/nodeRegistry';
 import { isReferenceInputHandle, normalizeReferenceInputHandles, referenceInputHandleForIndex } from '../canvas/referenceInputSlots';
 import {
@@ -727,7 +731,7 @@ function nodeDefaults(type: CanvasNodeType) {
     },
     agent: {
       title: 'Agent',
-      size: { width: 520, height: 292 },
+      size: { width: 430, height: 236 },
       generationConfig: {
         ...createDefaultTextGenerationConfig(),
         mode: 'agent',
@@ -918,6 +922,18 @@ function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefined) {
   const codexSessionId = typeof config.codexSessionId === 'string' && config.codexSessionId.trim()
     ? config.codexSessionId.trim()
     : undefined;
+  const knowledgeEnabled = typeof config.knowledgeEnabled === 'boolean'
+    ? config.knowledgeEnabled
+    : undefined;
+  const knowledgeScope = config.knowledgeScope
+    ? normalizeAgentKnowledgeScope(config.knowledgeScope)
+    : undefined;
+  const knowledgeLimit = typeof config.knowledgeLimit === 'number'
+    ? normalizeAgentKnowledgeLimit(config.knowledgeLimit)
+    : undefined;
+  const knowledgeShowSources = typeof config.knowledgeShowSources === 'boolean'
+    ? config.knowledgeShowSources
+    : undefined;
 
   if (
     !engine &&
@@ -928,7 +944,11 @@ function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefined) {
     !reasoningEffort &&
     !speed &&
     !model &&
-    !codexSessionId
+    !codexSessionId &&
+    knowledgeEnabled === undefined &&
+    !knowledgeScope &&
+    knowledgeLimit === undefined &&
+    knowledgeShowSources === undefined
   ) {
     return undefined;
   }
@@ -943,6 +963,10 @@ function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefined) {
     speed,
     model,
     codexSessionId,
+    knowledgeEnabled,
+    knowledgeScope,
+    knowledgeLimit,
+    knowledgeShowSources,
   } satisfies CanvasAgentConfig;
 }
 

@@ -19,6 +19,11 @@ export interface CodexDetectResult {
   command?: string;
   path?: string;
   error?: string;
+  verified?: boolean;
+  cached?: boolean;
+  detectionMode?: 'fast' | 'full';
+  warning?: string;
+  checkedAt?: string;
   candidates?: CodexDetectResult[];
 }
 
@@ -57,6 +62,7 @@ export interface CodexHealthResult {
   startedAt?: string;
   appDir?: string;
   codexCommand?: string;
+  codexCommandVerified?: boolean;
   codexHome?: string;
   activeSessions?: number;
   error?: string;
@@ -214,6 +220,64 @@ export interface CodexTurnResult {
   error?: string;
 }
 
+function compactCodexDiagnosticText(value: unknown, maxLength = 260) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) {
+    return '';
+  }
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function codexImageDiagnosticCounters(diagnostics: CodexTurnResult['imageDiagnostics']) {
+  if (!diagnostics) {
+    return '';
+  }
+  const started = diagnostics.imageGenerationStarted ?? 0;
+  const completed = diagnostics.imageGenerationCompleted ?? 0;
+  const saved = diagnostics.generatedArtifacts ?? 0;
+  return `imageGeneration started=${started}, completed=${completed}, saved=${saved}`;
+}
+
+function uniqueDiagnosticLines(lines: string[]) {
+  const seen = new Set<string>();
+  return lines.filter((line) => {
+    const clean = line.trim();
+    if (!clean || seen.has(clean)) {
+      return false;
+    }
+    seen.add(clean);
+    return true;
+  });
+}
+
+export function codexImageFailureDetail(
+  result: Pick<CodexTurnResult, 'content' | 'error' | 'imageDiagnostics'> | undefined,
+  fallback = 'Codex 没有返回图片。',
+) {
+  const diagnostics = result?.imageDiagnostics;
+  const lines: string[] = [];
+  const base = compactCodexDiagnosticText(result?.error || result?.content || fallback, 360);
+  lines.push(base || fallback);
+
+  const counters = codexImageDiagnosticCounters(diagnostics);
+  if (counters) {
+    lines.push(`Sidecar 诊断：${counters}。`);
+  }
+
+  const errors = diagnostics?.errors?.map((item) => compactCodexDiagnosticText(item, 320)).filter(Boolean) ?? [];
+  const latestError = errors[errors.length - 1];
+  if (latestError) {
+    lines.push(`最近错误：${latestError}`);
+  }
+
+  const ignored = diagnostics?.ignoredImageItems?.map((item) => compactCodexDiagnosticText(item, 220)).filter(Boolean) ?? [];
+  if (ignored.length) {
+    lines.push(`非输出图片事件：${ignored.slice(-3).join('；')}`);
+  }
+
+  return uniqueDiagnosticLines(lines).join('\n');
+}
+
 export interface CodexImageReferenceInput {
   name: string;
   mimeType: string;
@@ -294,9 +358,9 @@ async function sidecarRequest<T>(
 }
 
 export async function detectCodexSidecar(baseUrl?: string) {
-  return sidecarRequest<CodexDetectResult>(baseUrl, '/codex/detect', {
+  return sidecarRequest<CodexDetectResult>(baseUrl, '/codex/detect?mode=fast', {
     method: 'GET',
-  }, 60000);
+  }, 8000);
 }
 
 export async function checkCodexSidecarHealth(baseUrl?: string) {
@@ -388,14 +452,14 @@ export async function configureCodexSidecar({
   return sidecarRequest<CodexDetectResult & { ok: boolean }>(baseUrl, '/codex/config', {
     method: 'POST',
     body: JSON.stringify({ command }),
-  });
+  }, 45000);
 }
 
 export async function recoverCodexSidecar(baseUrl?: string) {
   return sidecarRequest<CodexRecoverResult>(baseUrl, '/codex/recover', {
     method: 'POST',
     body: JSON.stringify({}),
-  }, 30000);
+  }, 100000);
 }
 
 export async function fetchCodexAssetBlob(path: string, baseUrl?: string) {

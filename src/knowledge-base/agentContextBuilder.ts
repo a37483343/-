@@ -100,11 +100,27 @@ function taskTags(taskType?: AgentTaskType) {
   return [taskType, 'workflow'];
 }
 
+function normalizeKnowledgeLimit(value: number | undefined, fallback: number) {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(1, Math.min(12, Math.round(value ?? fallback)));
+}
+
+function isRelatedToNode(result: KnowledgeSearchResult, relatedNodeIds: string[]) {
+  if (!relatedNodeIds.length) {
+    return false;
+  }
+  const relatedNodeSet = new Set(relatedNodeIds);
+  return result.record.relatedNodeIds.some((id) => relatedNodeSet.has(id));
+}
+
 async function buildMergedResults(
   input: AgentContextBuildInput,
   relatedNodeIds: string[],
   keyword: string,
   maxSources: number,
+  options: { connectedOnly?: boolean } = {},
 ) {
   const [directMatches, taggedMatches] = await Promise.all([
     searchKnowledgeWithFutureVectorFallback({
@@ -122,6 +138,18 @@ async function buildMergedResults(
       })
       : Promise.resolve([]),
   ]);
+
+  if (options.connectedOnly) {
+    return directMatches
+      .filter((result) => isRelatedToNode(result, relatedNodeIds))
+      .map((result) => ({
+        ...result,
+        score: result.score + contextPriorityBonus(result, relatedNodeIds),
+      }))
+      .sort((a, b) => b.score - a.score || Date.parse(b.record.updatedAt) - Date.parse(a.record.updatedAt))
+      .slice(0, maxSources);
+  }
+
   const memories = [
     ...listMemories(input.projectId, 'project'),
     ...listMemories(input.projectId, 'session'),
@@ -218,20 +246,27 @@ function formatKnowledgeResult(
   index: number,
   remainingBudget: number,
   maxTokensPerSource: number,
+  showSources: boolean,
 ) {
   const summary = result.record.summary
     ? clampTextToTokenBudget(result.record.summary, 120).text
     : '';
-  const metadata = [
-    `type: ${result.record.type}`,
-    result.record.tags.length ? `tags: ${result.record.tags.join(', ')}` : '',
-    result.record.metadata?.scope ? `scope: ${result.record.metadata.scope}` : '',
-    result.record.metadata?.taskType ? `taskType: ${result.record.metadata.taskType}` : '',
-    `score: ${result.score.toFixed(1)}`,
-    result.matchedFields.length ? `matched: ${result.matchedFields.join(', ')}` : '',
-    summary ? `summary: ${summary}` : '',
-  ].filter(Boolean).join('\n');
-  const header = `### ${index}. ${result.record.title}\n${metadata}`;
+  const metadata = showSources
+    ? [
+      `type: ${result.record.type}`,
+      result.record.tags.length ? `tags: ${result.record.tags.join(', ')}` : '',
+      result.record.metadata?.scope ? `scope: ${result.record.metadata.scope}` : '',
+      result.record.metadata?.taskType ? `taskType: ${result.record.metadata.taskType}` : '',
+      `score: ${result.score.toFixed(1)}`,
+      result.matchedFields.length ? `matched: ${result.matchedFields.join(', ')}` : '',
+      summary ? `summary: ${summary}` : '',
+    ].filter(Boolean).join('\n')
+    : [
+      `type: ${result.record.type}`,
+      result.record.tags.length ? `tags: ${result.record.tags.join(', ')}` : '',
+      summary ? `summary: ${summary}` : '',
+    ].filter(Boolean).join('\n');
+  const header = `### ${index}. ${showSources ? result.record.title : `知识片段 ${index}`}\n${metadata}`;
   const headerTokens = estimateTokens(header);
   const contentBudget = Math.min(
     maxTokensPerSource,
@@ -251,6 +286,7 @@ function formatKnowledgeResult(
 function formatKnowledgeSection(
   results: KnowledgeSearchResult[],
   config: AgentContextBudgetConfig,
+  options: { enabled: boolean; connectedOnly: boolean; showSources: boolean },
 ) {
   const title = '## Knowledge and memory';
   const titleTokens = estimateTokens(title);
@@ -259,10 +295,23 @@ function formatKnowledgeSection(
   const sources: AgentContextSource[] = [];
   let truncated = false;
 
-  if (!results.length) {
+  if (!options.enabled) {
+    const text = `${title}\n\nKnowledge reading is disabled for this Agent node. Use only the canvas context.`;
     return {
-      text: `${title}\n\nNo matching knowledge.`,
-      tokens: estimateTokens(`${title}\n\nNo matching knowledge.`),
+      text,
+      tokens: estimateTokens(text),
+      sources,
+      truncated: false,
+    };
+  }
+
+  if (!results.length) {
+    const emptyReason = options.connectedOnly
+      ? 'No matching knowledge from connected nodes.'
+      : 'No matching knowledge.';
+    return {
+      text: `${title}\n\n${emptyReason}`,
+      tokens: estimateTokens(`${title}\n\n${emptyReason}`),
       sources,
       truncated: false,
     };
@@ -274,7 +323,13 @@ function formatKnowledgeSection(
       break;
     }
 
-    const formatted = formatKnowledgeResult(result, blocks.length + 1, remaining, config.maxTokensPerSource);
+    const formatted = formatKnowledgeResult(
+      result,
+      blocks.length + 1,
+      remaining,
+      config.maxTokensPerSource,
+      options.showSources,
+    );
     if (formatted.tokens > remaining) {
       truncated = true;
       break;
@@ -331,11 +386,20 @@ function buildSectionUsage(name: string, budget: number, result: BudgetedText): 
 }
 
 export async function buildAgentContext(input: AgentContextBuildInput): Promise<AgentContextBuildResult> {
-  const config = createAgentContextBudgetConfig(input.budget);
+  const requestedKnowledgeLimit = normalizeKnowledgeLimit(input.knowledgeLimit, input.limit ?? 5);
+  const config = createAgentContextBudgetConfig({
+    ...input.budget,
+    maxSources: requestedKnowledgeLimit,
+  });
+  const knowledgeEnabled = input.knowledgeEnabled !== false;
+  const knowledgeScope = input.knowledgeScope ?? 'project';
+  const connectedOnly = knowledgeScope === 'connected';
+  const showKnowledgeSources = input.knowledgeShowSources !== false;
   const adjacentNodes = connectedNodes(input.currentNode, input.nodes, input.edges);
+  const adjacentNodeIds = adjacentNodes.map((node) => node.id);
   const relatedNodeIds = [
     input.currentNode?.id,
-    ...adjacentNodes.map((node) => node.id),
+    ...adjacentNodeIds,
   ].filter(Boolean) as string[];
   const nodeText = [
     input.currentNode?.title,
@@ -343,7 +407,12 @@ export async function buildAgentContext(input: AgentContextBuildInput): Promise<
     ...adjacentNodes.flatMap((node) => [node.title, textForNode(node)]),
   ].filter(Boolean).join('\n');
   const keyword = [input.userInput, nodeText].filter(Boolean).join('\n');
-  const results = await buildMergedResults(input, relatedNodeIds, keyword, config.maxSources);
+  const knowledgeSearchNodeIds = connectedOnly ? adjacentNodeIds : relatedNodeIds;
+  const results = knowledgeEnabled
+    ? await buildMergedResults(input, knowledgeSearchNodeIds, keyword, config.maxSources, {
+      connectedOnly,
+    })
+    : [];
 
   const userTask = formatSection(
     '## User task',
@@ -356,7 +425,11 @@ export async function buildAgentContext(input: AgentContextBuildInput): Promise<
     config.workflowTemplateTokens,
   );
   const canvasContext = formatNodeSection(input.currentNode, adjacentNodes, config.canvasTokens);
-  const knowledge = formatKnowledgeSection(results, config);
+  const knowledge = formatKnowledgeSection(results, config, {
+    enabled: knowledgeEnabled,
+    connectedOnly,
+    showSources: showKnowledgeSources,
+  });
   const contract = formatSection(
     '## Execution contract',
     executionContract(input.toolContract),
