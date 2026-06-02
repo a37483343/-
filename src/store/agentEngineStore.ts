@@ -33,7 +33,15 @@ import {
   type CodexSkillSelection,
   type CodexTurnSource,
 } from '../services/codexSidecar';
-import type { CanvasAgentConfig, CanvasAgentEngine, CanvasCodexAuthMode, CanvasCodexReasoningEffort, CanvasCodexSpeed } from '../types';
+import type {
+  CanvasAgentConfig,
+  CanvasAgentEngine,
+  CanvasCodexAuthMode,
+  CanvasCodexImageWorkflowSettings,
+  CanvasCodexReasoningEffort,
+  CanvasCodexSpeed,
+  CanvasGenerationConfig,
+} from '../types';
 import { readStorage, writeStorage } from '../utils/storage';
 import { normalizeCodexModel } from '../codex/codexModels';
 
@@ -79,6 +87,7 @@ interface AgentEnginePersistedConfig {
   recentSkillIds?: string[];
   importedSkillIds?: string[];
   includeAllLocalSkills?: boolean;
+  codexImageSettings?: Partial<CanvasCodexImageWorkflowSettings>;
 }
 
 export type CodexSkillsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -101,6 +110,7 @@ interface AgentEngineState {
   recentSkillIds: string[];
   importedSkillIds: string[];
   includeAllLocalSkills: boolean;
+  codexImageSettings: CanvasCodexImageWorkflowSettings;
   codexSkillsLastRefreshedAt?: number;
   codexStatus: CodexConnectionStatus;
   codexInfo?: CodexDetectResult;
@@ -131,6 +141,7 @@ interface AgentEngineState {
   clearCodexSkillSelection: () => void;
   togglePinnedSkillId: (skillId: string) => void;
   setIncludeAllLocalSkills: (includeAllLocalSkills: boolean) => void;
+  setCodexImageSettings: (patch: Partial<CanvasCodexImageWorkflowSettings>) => void;
   previewCodexSkillCreate: (input: CodexSkillCreateInput) => Promise<CodexSkillCreatePreview>;
   createCodexSkill: (input: CodexSkillCreateInput, selectAfterCreate?: boolean) => Promise<CodexSkillCreateResult>;
   previewCodexSkillImport: (input: CodexSkillImportInput) => Promise<CodexSkillImportPreview>;
@@ -157,9 +168,34 @@ interface AgentEngineState {
 const CONFIG_KEY = 'ai-canvas-agent-engine-v1';
 const CHAT_KEY_PREFIX = 'ai-canvas-codex-chat-v1';
 export const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
+const CODEX_IMAGE_ASPECT_RATIOS: CanvasGenerationConfig['aspectRatio'][] = [
+  '1:1',
+  '2:3',
+  '3:2',
+  '3:4',
+  '4:3',
+  '4:5',
+  '5:4',
+  '9:16',
+  '16:9',
+  '21:9',
+  '2:1',
+  '1:2',
+  '3:1',
+  '1:3',
+];
+const DEFAULT_CODEX_IMAGE_SETTINGS: CanvasCodexImageWorkflowSettings = {
+  backend: 'codex-native',
+  aspectRatio: '1:1',
+  imageSize: '1K',
+};
 const eventSources = new Map<string, EventSource>();
 const reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const reconnectAttempts = new Map<string, number>();
+const sidecarLastSeenAt = new Map<string, number>();
+const SIDECAR_OFFLINE_RECONNECT_ATTEMPTS = 10;
+const SIDECAR_RECENT_CONNECTION_GRACE_MS = 90000;
+const RECOVERY_NOTICE_CONTENT = 'Codex runtime recovered. The next run will use the current local Codex account or API settings.';
 
 function closeProjectEventSource(projectId: string) {
   const source = eventSources.get(projectId);
@@ -173,6 +209,15 @@ function closeProjectEventSource(projectId: string) {
   }
   reconnectTimers.delete(projectId);
   reconnectAttempts.delete(projectId);
+}
+
+function markSidecarSeen(projectId: string) {
+  sidecarLastSeenAt.set(projectId, Date.now());
+}
+
+function hasRecentSidecarConnection(projectId: string) {
+  const seenAt = sidecarLastSeenAt.get(projectId);
+  return Boolean(seenAt && Date.now() - seenAt < SIDECAR_RECENT_CONNECTION_GRACE_MS);
 }
 
 function safeReadStorage<T>(key: string, fallback: T): T {
@@ -224,6 +269,7 @@ function persistedConfigFromState(
     | 'recentSkillIds'
     | 'importedSkillIds'
     | 'includeAllLocalSkills'
+    | 'codexImageSettings'
   >,
 ) {
   return {
@@ -244,6 +290,7 @@ function persistedConfigFromState(
     recentSkillIds: state.recentSkillIds,
     importedSkillIds: state.importedSkillIds,
     includeAllLocalSkills: state.includeAllLocalSkills,
+    codexImageSettings: state.codexImageSettings,
   } satisfies AgentEnginePersistedConfig;
 }
 
@@ -276,6 +323,37 @@ function uniqueSkillIds(skillIds: string[]) {
       seen.add(skillId);
       return true;
     });
+}
+
+function normalizeCodexImageSettings(
+  settings?: Partial<CanvasCodexImageWorkflowSettings>,
+): CanvasCodexImageWorkflowSettings {
+  const backend = settings?.backend === 'openai-image-api' ? 'openai-image-api' : 'codex-native';
+  const requestedSize = settings?.imageSize;
+  const imageSize = backend === 'openai-image-api'
+    ? requestedSize === '4K' ? '4K' : '2K'
+    : '1K';
+  const aspectRatio = settings?.aspectRatio && CODEX_IMAGE_ASPECT_RATIOS.includes(settings.aspectRatio)
+    ? settings.aspectRatio
+    : DEFAULT_CODEX_IMAGE_SETTINGS.aspectRatio;
+  const targetDimensions = settings?.targetDimensions &&
+    Number.isFinite(settings.targetDimensions.width) &&
+    Number.isFinite(settings.targetDimensions.height) &&
+    settings.targetDimensions.width > 0 &&
+    settings.targetDimensions.height > 0
+    ? {
+        width: Math.round(settings.targetDimensions.width),
+        height: Math.round(settings.targetDimensions.height),
+      }
+    : undefined;
+
+  return {
+    backend,
+    aspectRatio,
+    imageSize,
+    openAIImageProviderId: settings?.openAIImageProviderId?.trim() || undefined,
+    targetDimensions: backend === 'openai-image-api' ? targetDimensions : undefined,
+  };
 }
 
 function namesForSkillSelection(skills: CodexSkillInfo[], selection: CodexSkillSelection) {
@@ -423,6 +501,25 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     return messageId;
   }
 
+  function appendProjectMessageOnce(
+    projectId: string,
+    message: Omit<CodexPanelMessage, 'id' | 'createdAt'>,
+    windowMs = 120000,
+  ) {
+    const messages = get().messagesByProject[projectId] ?? [];
+    const nowMs = Date.now();
+    const duplicate = [...messages].reverse().find((existing) => (
+      existing.role === message.role &&
+      existing.kind === message.kind &&
+      existing.content === message.content &&
+      nowMs - Date.parse(existing.createdAt) < windowMs
+    ));
+    if (duplicate) {
+      return duplicate.id;
+    }
+    return appendProjectMessage(projectId, message);
+  }
+
   async function selectedSkillsForTurn() {
     if (get().codexAuthMode !== 'default') {
       return { primarySkillId: undefined, supportingSkillIds: [] };
@@ -459,6 +556,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
   function applyCodexEvent(projectId: string, event: CodexSidecarEvent) {
     const eventProjectId = event.projectId || projectId;
+    markSidecarSeen(eventProjectId);
     const messages = get().messagesByProject[eventProjectId] ?? [];
 
     if (event.type === 'transport') {
@@ -664,6 +762,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     recentSkillIds: uniqueSkillIds(persisted.recentSkillIds ?? []),
     importedSkillIds: uniqueSkillIds(persisted.importedSkillIds ?? []),
     includeAllLocalSkills: Boolean(persisted.includeAllLocalSkills),
+    codexImageSettings: normalizeCodexImageSettings(persisted.codexImageSettings),
     codexStatus: 'idle',
     codexSkills: [],
     codexSkillsStatus: 'idle',
@@ -803,6 +902,16 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
 
     setIncludeAllLocalSkills: (includeAllLocalSkills) => {
       set({ includeAllLocalSkills });
+      persistConfig();
+    },
+
+    setCodexImageSettings: (patch) => {
+      set((state) => ({
+        codexImageSettings: normalizeCodexImageSettings({
+          ...state.codexImageSettings,
+          ...patch,
+        }),
+      }));
       persistConfig();
     },
 
@@ -956,11 +1065,11 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         persistConfig();
         if (projectId) {
           get().connectProjectEvents(projectId);
-          appendProjectMessage(projectId, {
+          appendProjectMessageOnce(projectId, {
             role: 'system',
             kind: result.available ? 'note' : 'error',
             content: result.available
-              ? 'Codex runtime recovered. The next run will use the current local Codex account or API settings.'
+              ? RECOVERY_NOTICE_CONTENT
               : result.error || 'Codex recovery failed.',
             status: result.available ? 'complete' : 'error',
           });
@@ -980,7 +1089,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
             : `画布没有检测到本机 Codex 连接器。EXE 版会自动启动；网页版开发时需要本机连接器正在运行。`,
         });
         if (projectId) {
-          appendProjectMessage(projectId, {
+          appendProjectMessageOnce(projectId, {
             role: 'system',
             kind: 'error',
             content: get().codexError || message,
@@ -1022,6 +1131,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         const source = openCodexProjectEvents(projectId, get().sidecarUrl);
         eventSources.set(projectId, source);
         source.onopen = () => {
+          markSidecarSeen(projectId);
           reconnectAttempts.delete(projectId);
           if (get().engine === 'codex-sidecar') {
             set((state) => ({
@@ -1051,16 +1161,18 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
             const attempt = (reconnectAttempts.get(projectId) ?? 0) + 1;
             reconnectAttempts.set(projectId, attempt);
             const delay = reconnectDelayMs(attempt);
+            const shouldMarkOffline = attempt >= SIDECAR_OFFLINE_RECONNECT_ATTEMPTS && !hasRecentSidecarConnection(projectId);
             set({
-              codexStatus: attempt <= 4 ? 'reconnecting' : 'offline',
-              codexError: attempt <= 4
-                ? undefined
-                : `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Retrying in ${Math.round(delay / 1000)}s.`,
+              codexStatus: shouldMarkOffline ? 'offline' : 'reconnecting',
+              codexError: shouldMarkOffline
+                ? `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Retrying in ${Math.round(delay / 1000)}s.`
+                : undefined,
             });
             const timer = window.setTimeout(() => {
               reconnectTimers.delete(projectId);
               void checkCodexSidecarHealth(get().sidecarUrl).then((health) => {
                 if (health.ok) {
+                  markSidecarSeen(projectId);
                   get().connectProjectEvents(projectId);
                 } else {
                   throw new Error(health.error || 'Codex Sidecar health check failed.');

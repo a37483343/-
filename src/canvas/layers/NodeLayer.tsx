@@ -36,6 +36,7 @@ interface NodeLayerProps {
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
+  onOpenImageEdit: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
@@ -146,6 +147,7 @@ const NodeFrame = memo(function NodeFrame({
   onRerunMetaInstructionBranches,
   onOpenImagePreview,
   onDownloadImage,
+  onOpenImageEdit,
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
@@ -203,6 +205,7 @@ const NodeFrame = memo(function NodeFrame({
           onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
           onOpenImagePreview={onOpenImagePreview}
           onDownloadImage={onDownloadImage}
+          onOpenImageEdit={onOpenImageEdit}
           onConnectStart={onConnectStart}
           onResizeStart={onResizeStart}
           onClearReferenceInputs={onClearReferenceInputs}

@@ -34,6 +34,10 @@ const OPENAI_IMAGE_DIMENSIONS: Record<
     '9:16': { width: 720, height: 1280 },
     '16:9': { width: 1280, height: 720 },
     '21:9': { width: 1280, height: 640 },
+    '2:1': { width: 1280, height: 640 },
+    '1:2': { width: 640, height: 1280 },
+    '3:1': { width: 1536, height: 512 },
+    '1:3': { width: 512, height: 1536 },
   },
   '2K': {
     '1:1': { width: 2048, height: 2048 },
@@ -46,6 +50,10 @@ const OPENAI_IMAGE_DIMENSIONS: Record<
     '9:16': { width: 1440, height: 2560 },
     '16:9': { width: 2560, height: 1440 },
     '21:9': { width: 2560, height: 1280 },
+    '2:1': { width: 2560, height: 1280 },
+    '1:2': { width: 1280, height: 2560 },
+    '3:1': { width: 3456, height: 1152 },
+    '1:3': { width: 1152, height: 3456 },
   },
   '4K': {
     '1:1': { width: 2880, height: 2880 },
@@ -58,6 +66,10 @@ const OPENAI_IMAGE_DIMENSIONS: Record<
     '9:16': { width: 2160, height: 3840 },
     '16:9': { width: 3840, height: 2160 },
     '21:9': { width: 3840, height: 2160 },
+    '2:1': { width: 3840, height: 1920 },
+    '1:2': { width: 1920, height: 3840 },
+    '3:1': { width: 3840, height: 1280 },
+    '1:3': { width: 1280, height: 3840 },
   },
 };
 
@@ -135,7 +147,24 @@ export function resolveOpenAIImageGenerationInputDimensions(
   model: string | undefined,
   input: Pick<GenerateImageInput, 'aspectRatio' | 'imageSize' | 'targetDimensions'>,
 ): OpenAIImageGenerationDimensions | undefined {
-  return resolveOpenAIImageGenerationDimensions(model, input.aspectRatio, input.imageSize);
+  const normalizedModel = normalizeOpenAIImageModel(model, input.imageSize);
+  if (!isOpenAIImageModel(normalizedModel)) {
+    return undefined;
+  }
+
+  if (input.targetDimensions?.width && input.targetDimensions.height) {
+    const width = Math.max(1, Math.round(input.targetDimensions.width));
+    const height = Math.max(1, Math.round(input.targetDimensions.height));
+    return {
+      width,
+      height,
+      size: imageDimensionSize(width, height),
+      aspectRatio: input.aspectRatio,
+      imageSize: openAIImageSizeForModel(normalizedModel, input.imageSize),
+    };
+  }
+
+  return resolveOpenAIImageGenerationDimensions(normalizedModel, input.aspectRatio, input.imageSize);
 }
 
 export function openAIImageGenerationSizeParam(

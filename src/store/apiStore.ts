@@ -4,6 +4,13 @@ import {
   isKnownDefaultTextModelForAnotherProvider,
   providerTextModelPresets,
 } from '../services/llm/textModels';
+import {
+  applyProviderSecrets,
+  migrateProviderSecrets,
+  removeProviderSecret,
+  setProviderSecret,
+  stripProviderSecrets,
+} from '../utils/localProviderSecrets';
 import { readStorage, writeStorage } from '../utils/storage';
 
 const STORE_KEY = 'dark-ai-workflow-profiles-v3';
@@ -391,16 +398,19 @@ function createDefaultState(): PersistedState {
 function loadState(): PersistedState {
   const persisted = readStorage<Partial<PersistedState>>(STORE_KEY, createDefaultState());
   const persistedProviders = persisted.providers?.filter((provider) => !isObsoleteDefaultProfile(provider)) ?? [];
+  migrateProviderSecrets('text', persistedProviders);
   const sourceProviders = persistedProviders.length
     ? [
       ...persistedProviders,
       ...defaultProfiles.filter((profile) => !persistedProviders.some((provider) => provider.id === profile.id)),
     ]
     : defaultProfiles;
-  const providers = dedupeBuiltinDefaultProfiles(sourceProviders.map((provider, index) => normalizeProfile(provider, index)));
+  const providers = dedupeBuiltinDefaultProfiles(
+    applyProviderSecrets('text', sourceProviders).map((provider, index) => normalizeProfile(provider, index)),
+  );
   const normalizedProviders = providers.length
     ? providers
-    : defaultProfiles.map((provider, index) => normalizeProfile(provider, index));
+    : applyProviderSecrets('text', defaultProfiles).map((provider, index) => normalizeProfile(provider, index));
 
   return {
     providers: normalizedProviders,
@@ -412,7 +422,7 @@ function loadState(): PersistedState {
 
 function persist(state: PersistedState) {
   writeStorage(STORE_KEY, {
-    providers: state.providers,
+    providers: stripProviderSecrets(state.providers),
     activeProviderId: state.activeProviderId,
   });
 }
@@ -462,6 +472,7 @@ export const useApiStore = create<ApiStore>((set, get) => ({
     if (get().providers.length <= 1) {
       return false;
     }
+    removeProviderSecret('text', id);
 
     set((state) => {
       const providers = state.providers.filter((provider) => provider.id !== id);
@@ -476,6 +487,9 @@ export const useApiStore = create<ApiStore>((set, get) => ({
     return true;
   },
   updateProvider: (id, patch) => {
+    if ('apiKey' in patch) {
+      setProviderSecret('text', id, patch.apiKey);
+    }
     set((state) => {
       const providers = dedupeBuiltinDefaultProfiles(state.providers.map((provider) => {
         if (provider.id !== id) {

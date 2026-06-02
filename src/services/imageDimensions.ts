@@ -64,6 +64,26 @@ const IMAGE_GENERATION_DIMENSIONS: Record<
     '2K': { width: 3072, height: 1280 },
     '4K': { width: 6144, height: 2560 },
   },
+  '2:1': {
+    '1K': { width: 1280, height: 640 },
+    '2K': { width: 2560, height: 1280 },
+    '4K': { width: 3840, height: 1920 },
+  },
+  '1:2': {
+    '1K': { width: 640, height: 1280 },
+    '2K': { width: 1280, height: 2560 },
+    '4K': { width: 1920, height: 3840 },
+  },
+  '3:1': {
+    '1K': { width: 1536, height: 512 },
+    '2K': { width: 3456, height: 1152 },
+    '4K': { width: 3840, height: 1280 },
+  },
+  '1:3': {
+    '1K': { width: 512, height: 1536 },
+    '2K': { width: 1152, height: 3456 },
+    '4K': { width: 1280, height: 3840 },
+  },
 };
 
 function imageDimensionSize(width: number, height: number): `${number}x${number}` {

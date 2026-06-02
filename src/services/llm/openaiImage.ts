@@ -131,7 +131,7 @@ function timeoutForImageRequest(input: GenerateImageInput) {
   if (input.imageSize === '4K') {
     return 300000;
   }
-  return input.referenceImages?.length ? 240000 : 180000;
+  return input.referenceImages?.length || input.maskImage ? 240000 : 180000;
 }
 
 function openAIImageRequestSizeParam(
@@ -231,7 +231,7 @@ async function inlineGeneratedImageUrls(images: NormalizedImage[]): Promise<Norm
   }));
 }
 
-async function imageToBlob(image: NonNullable<GenerateImageInput['referenceImages']>[number]) {
+async function imageToBlob(image: NonNullable<GenerateImageInput['referenceImages']>[number] | NonNullable<GenerateImageInput['maskImage']>) {
   const fallbackMimeType = image.mimeType || dataUrlMimeType(image.dataUrl);
   if (/^https?:\/\//i.test(image.dataUrl)) {
     const response = await fetch(image.dataUrl);
@@ -246,6 +246,14 @@ async function imageToBlob(image: NonNullable<GenerateImageInput['referenceImage
 
 function createImageGenerationInstruction(input: GenerateImageInput) {
   const target = resolveImageGenerationInputDimensions(input);
+  const prompt = input.maskImage
+    ? [
+        input.prompt.trim(),
+        '',
+        '[Local edit mask]',
+        'A PNG edit mask is attached. The transparent area marks the region to change. Keep opaque/unmasked areas visually unchanged unless the prompt explicitly requires a natural transition.',
+      ].join('\n')
+    : input.prompt.trim();
   const settings = [
     'The app-selected output settings below override any conflicting resolution wording in the prompt.',
     `Output resolution: ${input.imageSize ?? '2K'}${target ? ` (${target.size})` : ''}.`,
@@ -254,7 +262,18 @@ function createImageGenerationInstruction(input: GenerateImageInput) {
     'Return the generated image in the response.',
   ].filter(Boolean).join('\n');
 
-  return `${input.prompt.trim()}\n\n[Image generation settings]\n${settings}`;
+  return `${prompt}\n\n[Image generation settings]\n${settings}`;
+}
+
+function imageInputsForChatImage(input: GenerateImageInput) {
+  return [
+    ...(input.referenceImages ?? []),
+    ...(input.maskImage ? [{
+      name: input.maskImage.name ?? 'edit-mask.png',
+      mimeType: input.maskImage.mimeType,
+      dataUrl: input.maskImage.dataUrl,
+    }] : []),
+  ];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -452,6 +471,10 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
   imageParts.forEach(({ blob, filename }) => {
     formData.append('image', blob, filename);
   });
+  if (input.maskImage) {
+    const maskBlob = await imageToBlob(input.maskImage);
+    formData.append('mask', maskBlob, input.maskImage.name || 'mask.png');
+  }
 
   const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(input));
   try {
@@ -520,7 +543,7 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
   const model = normalizeOpenAIImageModel(input.model, input.imageSize);
   const requestInput = normalizedOpenAIImageRequestInput(input, model);
   const requestModel = openAIImageApiModel(model);
-  if (requestInput.referenceImages?.length) {
+  if (requestInput.referenceImages?.length || requestInput.maskImage) {
     return generateOpenAIImageEdit(requestInput, model);
   }
 
@@ -598,10 +621,11 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
 
   const model = input.model?.trim() || 'gemini-3-pro-image-preview';
   const prompt = createImageGenerationInstruction(input);
-  const content = input.referenceImages?.length
+  const imageInputs = imageInputsForChatImage(input);
+  const content = imageInputs.length
     ? [
         { type: 'text', text: prompt },
-        ...input.referenceImages.map((image) => ({
+        ...imageInputs.map((image) => ({
           type: 'image_url',
           image_url: { url: image.dataUrl },
         })),

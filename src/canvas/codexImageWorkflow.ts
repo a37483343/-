@@ -1,4 +1,4 @@
-import type { CanvasGenerationConfig } from '../types';
+import type { CanvasCodexImageWorkflowSettings, CanvasGenerationConfig } from '../types';
 import { createAssetId, ensureImageAssetPreview, type ImageAssetRecord } from '../utils/assetRepository';
 
 export interface CodexImagePromptItem {
@@ -17,6 +17,8 @@ export interface CodexImageWorkflowResult {
   previewNodeIds: string[];
   imageAssetIds: string[];
 }
+
+export type CodexImageWorkflowOptions = Partial<CanvasCodexImageWorkflowSettings>;
 
 export interface CodexImageStitchResult {
   ok: boolean;
@@ -38,6 +40,10 @@ const ASPECT_RATIO_VALUES: CanvasGenerationConfig['aspectRatio'][] = [
   '9:16',
   '16:9',
   '21:9',
+  '2:1',
+  '1:2',
+  '3:1',
+  '1:3',
 ];
 const MAX_STITCH_WIDTH = 1600;
 const MAX_STITCH_HEIGHT = 30000;

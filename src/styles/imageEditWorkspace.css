@@ -1,0 +1,1408 @@
+.image-edit-workspace {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: #f2f5f3;
+  color-scheme: dark;
+  background:
+    radial-gradient(circle, rgba(221, 232, 228, 0.1) 1px, transparent 1.5px),
+    rgba(5, 7, 9, 0.76);
+  background-size: 30px 30px, auto;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.workflow-canvas .image-edit-workspace {
+  color: #f2f5f3 !important;
+}
+
+.workflow-canvas .image-edit-workspace button {
+  color: rgba(242, 245, 243, 0.88) !important;
+}
+
+.workflow-canvas .image-edit-workspace button span,
+.workflow-canvas .image-edit-workspace button svg {
+  color: inherit !important;
+  stroke: currentColor !important;
+}
+
+.workflow-canvas .image-edit-workspace .image-edit-title strong,
+.workflow-canvas .image-edit-workspace .image-edit-panel-header div,
+.workflow-canvas .image-edit-workspace .image-edit-layer__name-row > span,
+.workflow-canvas .image-edit-workspace .image-edit-layer__opacity strong,
+.workflow-canvas .image-edit-workspace .image-edit-stage-toolbar span,
+.workflow-canvas .image-edit-workspace .image-edit-property-panel header strong,
+.workflow-canvas .image-edit-workspace .image-edit-property-panel dd,
+.workflow-canvas .image-edit-workspace .image-edit-tool-strip__mode,
+.workflow-canvas .image-edit-workspace .image-edit-brush-size strong {
+  color: rgba(242, 245, 243, 0.88) !important;
+}
+
+.workflow-canvas .image-edit-workspace .image-edit-title small,
+.workflow-canvas .image-edit-workspace .image-edit-layer__meta small,
+.workflow-canvas .image-edit-workspace .image-edit-layer__opacity span,
+.workflow-canvas .image-edit-workspace .image-edit-layer-hint,
+.workflow-canvas .image-edit-workspace .image-edit-property-panel dt,
+.workflow-canvas .image-edit-workspace .image-edit-tool-strip small,
+.workflow-canvas .image-edit-workspace .image-edit-brush-size {
+  color: rgba(226, 232, 240, 0.58) !important;
+}
+
+.image-edit-workspace__chrome {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1280px, calc(100vw - 48px));
+  height: min(820px, calc(100vh - 48px));
+  overflow: hidden;
+  border: 1px solid rgba(235, 242, 239, 0.14);
+  border-radius: 10px;
+  background: rgba(13, 15, 18, 0.96);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.52);
+}
+
+.image-edit-workspace__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(235, 242, 239, 0.11);
+  background: rgba(18, 20, 24, 0.96);
+}
+
+.image-edit-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.image-edit-title > span {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgba(110, 160, 255, 0.3);
+  border-radius: 8px;
+  color: #8db5ff;
+  background: rgba(110, 160, 255, 0.12);
+}
+
+.image-edit-title strong,
+.image-edit-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-edit-title strong {
+  max-width: min(52vw, 620px);
+  font-size: 14px;
+}
+
+.image-edit-title small {
+  margin-top: 2px;
+  color: rgba(226, 232, 240, 0.58);
+  font-size: 12px;
+}
+
+.image-edit-header-actions,
+.image-edit-panel-header,
+.image-edit-tool-strip,
+.image-edit-control-row,
+.image-edit-prompt-input-row,
+.image-edit-stage-toolbar,
+.image-edit-stage-actions,
+.image-edit-history-strip {
+  display: flex;
+  align-items: center;
+}
+
+.image-edit-header-actions {
+  gap: 8px;
+}
+
+.image-edit-header-actions button,
+.image-edit-panel-header button,
+.image-edit-upload-layer,
+.image-edit-layer button,
+.image-edit-tool-strip button,
+.image-edit-stage-actions button,
+.image-edit-transform-actions button,
+.image-edit-inline-actions button,
+.image-edit-mask-item button,
+.image-edit-revision-item button,
+.image-edit-submit,
+.image-edit-history-strip button {
+  border: 1px solid rgba(235, 242, 239, 0.13);
+  border-radius: 8px;
+  color: rgba(242, 245, 243, 0.86) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
+  cursor: pointer;
+}
+
+.image-edit-header-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.image-edit-icon-button {
+  width: 34px;
+  padding: 0 !important;
+  justify-content: center;
+}
+
+.image-edit-header-actions button:hover,
+.image-edit-panel-header button:hover,
+.image-edit-upload-layer:hover,
+.image-edit-layer button:hover:not(:disabled),
+.image-edit-tool-strip button:hover:not(:disabled),
+.image-edit-stage-actions button:hover:not(:disabled),
+.image-edit-transform-actions button:hover:not(:disabled),
+.image-edit-inline-actions button:hover:not(:disabled),
+.image-edit-mask-item button:hover:not(:disabled),
+.image-edit-revision-item button:hover:not(:disabled),
+.image-edit-submit:hover:not(:disabled),
+.image-edit-history-strip button:hover:not(:disabled) {
+  border-color: rgba(110, 160, 255, 0.38);
+  background: rgba(110, 160, 255, 0.13);
+}
+
+.image-edit-header-actions button:disabled,
+.image-edit-layer button:disabled,
+.image-edit-tool-strip button:disabled,
+.image-edit-stage-actions button:disabled,
+.image-edit-transform-actions button:disabled,
+.image-edit-inline-actions button:disabled,
+.image-edit-mask-item button:disabled,
+.image-edit-revision-item button:disabled,
+.image-edit-submit:disabled,
+.image-edit-history-strip button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.image-edit-workspace input[type="range"]:not(.image-edit-compare-slider) {
+  --range-progress: 0%;
+  width: 100%;
+  height: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.image-edit-workspace input[type="range"]:not(.image-edit-compare-slider):disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.image-edit-workspace input[type="range"]:not(.image-edit-compare-slider)::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 1px solid rgba(226, 232, 240, 0.28);
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      90deg,
+      #86adff 0%,
+      #86adff var(--range-progress),
+      rgba(255, 255, 255, 0.1) var(--range-progress),
+      rgba(255, 255, 255, 0.1) 100%
+    );
+}
+
+.image-edit-workspace input[type="range"]:not(.image-edit-compare-slider)::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid #cfe0ff;
+  border-radius: 999px;
+  background: #78a8ff;
+  box-shadow: 0 0 0 2px rgba(12, 14, 17, 0.85), 0 4px 10px rgba(0, 0, 0, 0.34);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.image-edit-workspace input[type="range"]:not(.image-edit-compare-slider)::-moz-range-track {
+  height: 6px;
+  border: 1px solid rgba(226, 232, 240, 0.28);
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      90deg,
+      #86adff 0%,
+      #86adff var(--range-progress),
+      rgba(255, 255, 255, 0.1) var(--range-progress),
+      rgba(255, 255, 255, 0.1) 100%
+    );
+}
+
+.image-edit-workspace input[type="range"]:not(.image-edit-compare-slider)::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #cfe0ff;
+  border-radius: 999px;
+  background: #78a8ff;
+  box-shadow: 0 0 0 2px rgba(12, 14, 17, 0.85), 0 4px 10px rgba(0, 0, 0, 0.34);
+}
+
+.image-edit-workspace__body {
+  display: grid;
+  grid-template-columns: 292px minmax(0, 1fr) 248px;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.image-edit-layer-panel,
+.image-edit-property-panel,
+.image-edit-prompt-bar {
+  border: 1px solid rgba(235, 242, 239, 0.12);
+  border-radius: 8px;
+  background: rgba(12, 14, 17, 0.94);
+}
+
+.image-edit-layer-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  padding: 10px;
+}
+
+.image-edit-panel-header {
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.image-edit-panel-header div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.image-edit-panel-header strong {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  color: #9fc0ff;
+  background: rgba(110, 160, 255, 0.14);
+  font-size: 11px;
+}
+
+.image-edit-panel-header button {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+}
+
+.image-edit-upload-layer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.image-edit-layer-list {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.image-edit-layer {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  min-height: 126px;
+  padding: 8px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+
+.image-edit-layer.is-active {
+  border-color: rgba(76, 143, 255, 0.58);
+  background: rgba(76, 143, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(76, 143, 255, 0.18);
+}
+
+.image-edit-layer.is-hidden {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.28);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(148, 163, 184, 0.08) 0,
+      rgba(148, 163, 184, 0.08) 1px,
+      transparent 1px,
+      transparent 8px
+    ),
+    rgba(255, 255, 255, 0.025);
+}
+
+.image-edit-layer.is-active.is-hidden {
+  border-color: rgba(110, 160, 255, 0.46);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(148, 163, 184, 0.09) 0,
+      rgba(148, 163, 184, 0.09) 1px,
+      transparent 1px,
+      transparent 8px
+    ),
+    rgba(76, 143, 255, 0.08);
+}
+
+.image-edit-layer__tools {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+}
+
+.image-edit-layer__tools button,
+.image-edit-layer__actions button {
+  display: inline-grid;
+  width: 26px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+}
+
+.image-edit-layer__visibility.is-visible {
+  border-color: rgba(110, 160, 255, 0.26);
+  background: rgba(110, 160, 255, 0.1) !important;
+}
+
+.image-edit-layer__visibility.is-hidden {
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #fca5a5 !important;
+  background: rgba(127, 29, 29, 0.18) !important;
+}
+
+.image-edit-layer__lock.is-locked {
+  border-color: rgba(251, 191, 36, 0.36);
+  color: #fde68a !important;
+  background: rgba(120, 53, 15, 0.2) !important;
+}
+
+.image-edit-layer__thumb {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(235, 242, 239, 0.12);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 232, 240, 0.5);
+}
+
+.image-edit-layer__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-edit-layer.is-hidden .image-edit-layer__thumb img {
+  opacity: 0.38;
+  filter: grayscale(0.9) contrast(0.78);
+}
+
+.image-edit-layer__body {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.image-edit-layer__name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.image-edit-layer__name-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.image-edit-layer.is-hidden .image-edit-layer__name-row > span {
+  color: rgba(226, 232, 240, 0.46) !important;
+  text-decoration: line-through;
+}
+
+.image-edit-layer__name-input {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid rgba(110, 160, 255, 0.45);
+  border-radius: 7px;
+  color: rgba(242, 245, 243, 0.92);
+  background: rgba(8, 10, 13, 0.92);
+  font: inherit;
+  font-size: 12px;
+}
+
+.image-edit-layer__actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.image-edit-layer__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.image-edit-layer__meta small,
+.image-edit-layer__opacity span,
+.image-edit-layer-hint,
+.image-edit-property-panel dt,
+.image-edit-tool-strip small {
+  color: rgba(226, 232, 240, 0.54);
+}
+
+.image-edit-layer__meta small,
+.image-edit-layer__meta em {
+  font-size: 11px;
+}
+
+.image-edit-layer__meta em {
+  display: inline-flex;
+  align-items: center;
+  min-height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: rgba(242, 245, 243, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+  font-style: normal;
+}
+
+.image-edit-layer__meta em.is-hidden {
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.22);
+}
+
+.image-edit-layer__opacity {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: 52px minmax(0, 1fr) 42px;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.image-edit-layer__opacity input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: #78a8ff;
+}
+
+.image-edit-layer__opacity strong {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+}
+
+.image-edit-layer__blend {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.image-edit-layer__blend span {
+  color: rgba(226, 232, 240, 0.54);
+}
+
+.image-edit-layer__blend select {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid rgba(235, 242, 239, 0.12);
+  border-radius: 7px;
+  color: rgba(242, 245, 243, 0.86);
+  background: rgba(255, 255, 255, 0.055);
+  color-scheme: dark;
+}
+
+.image-edit-layer__blend select option {
+  color: #f2f5f3;
+  background: #11151a;
+}
+
+.image-edit-layer-hint {
+  flex: 0 0 auto;
+  margin: 10px 2px 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.image-edit-stage-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.image-edit-stage-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 34px;
+}
+
+.image-edit-stage-toolbar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(226, 232, 240, 0.66);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-edit-stage-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.image-edit-stage-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.image-edit-stage-actions button.is-active {
+  border-color: rgba(110, 160, 255, 0.48);
+  color: #cfe0ff !important;
+  background: rgba(110, 160, 255, 0.17) !important;
+}
+
+.image-edit-stage {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 760px);
+  max-height: 100%;
+  overflow: hidden;
+  border: 8px solid rgba(255, 255, 255, 0.92);
+  border-radius: 10px;
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.08) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.08) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.08) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.08) 75%),
+    #15181b;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  background-size: 20px 20px;
+  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.34);
+}
+
+.image-edit-stage-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.image-edit-stage.is-transformable {
+  cursor: grab;
+}
+
+.image-edit-stage.is-transformable:active {
+  cursor: grabbing;
+}
+
+.image-edit-stage.is-mask-mode,
+.image-edit-stage.is-compare-mode {
+  cursor: default;
+}
+
+.image-edit-stage-layer.is-active-layer {
+  filter: drop-shadow(0 0 10px rgba(76, 143, 255, 0.16));
+}
+
+.image-edit-compare-after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.image-edit-compare-before {
+  z-index: 1;
+}
+
+.image-edit-compare-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(76, 143, 255, 0.45), 0 0 22px rgba(76, 143, 255, 0.42);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.image-edit-compare-divider span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-radius: 999px;
+  background: rgba(13, 15, 18, 0.9);
+  transform: translate(-50%, -50%);
+}
+
+.image-edit-compare-slider {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.image-mask-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  pointer-events: none;
+}
+
+.image-mask-overlay.is-enabled {
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+.image-mask-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.image-mask-overlay.is-eraser {
+  cursor: cell;
+}
+
+.image-edit-selection-box {
+  position: absolute;
+  inset: 20% 15% 24% 15%;
+  z-index: 5;
+  border: 1px dashed rgba(76, 143, 255, 0.86);
+  background: rgba(76, 143, 255, 0.16);
+  pointer-events: none;
+}
+
+.image-edit-transform-box {
+  inset: 0;
+  z-index: 5;
+  background: rgba(76, 143, 255, 0.07);
+  transform-origin: center center;
+}
+
+.image-edit-stage.is-mask-mode .image-edit-selection-box {
+  display: none;
+}
+
+.image-edit-selection-box span {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  background: #4c8fff;
+}
+
+.image-edit-selection-box span:nth-child(1) {
+  top: -5px;
+  left: -5px;
+}
+
+.image-edit-selection-box span:nth-child(2) {
+  top: -5px;
+  right: -5px;
+}
+
+.image-edit-selection-box span:nth-child(3) {
+  right: -5px;
+  bottom: -5px;
+}
+
+.image-edit-selection-box span:nth-child(4) {
+  bottom: -5px;
+  left: -5px;
+}
+
+.image-edit-stage-badge {
+  position: absolute;
+  z-index: 6;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  color: rgba(242, 245, 243, 0.88);
+  background: rgba(12, 14, 17, 0.76);
+  font-size: 12px;
+}
+
+.image-edit-stage-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: rgba(226, 232, 240, 0.62);
+  text-align: center;
+}
+
+.image-edit-stage-empty strong {
+  max-width: 280px;
+  font-size: 13px;
+}
+
+.image-edit-history-strip {
+  gap: 8px;
+  min-height: 54px;
+  overflow: auto;
+  padding: 7px 8px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 8px;
+  background: rgba(12, 14, 17, 0.7);
+}
+
+.image-edit-history-strip > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  color: rgba(226, 232, 240, 0.66);
+  font-size: 12px;
+}
+
+.image-edit-history-item {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.image-edit-history-thumb {
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.image-edit-history-thumb.is-active {
+  border-color: rgba(76, 143, 255, 0.72);
+}
+
+.image-edit-history-output {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border-radius: 999px;
+  color: #dceaff;
+  background: rgba(35, 43, 54, 0.92);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
+}
+
+.image-edit-history-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-edit-property-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.image-edit-property-panel header {
+  display: grid;
+  gap: 4px;
+}
+
+.image-edit-property-panel header span {
+  color: rgba(226, 232, 240, 0.55);
+  font-size: 11px;
+}
+
+.image-edit-property-panel header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.image-edit-property-panel dl {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.image-edit-property-panel dl > div {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(235, 242, 239, 0.08);
+}
+
+.image-edit-property-panel dt,
+.image-edit-property-panel dd {
+  margin: 0;
+  font-size: 12px;
+}
+
+.image-edit-property-panel dd {
+  overflow-wrap: anywhere;
+  color: rgba(242, 245, 243, 0.8);
+}
+
+.image-edit-transform-panel dd {
+  display: grid;
+  gap: 9px;
+}
+
+.image-edit-transform-panel label {
+  display: grid;
+  grid-template-columns: 42px minmax(72px, 1fr) 44px;
+  align-items: center;
+  gap: 7px;
+  color: rgba(226, 232, 240, 0.68);
+  font-size: 11px;
+}
+
+.image-edit-transform-panel input {
+  width: 100%;
+  accent-color: #78a8ff;
+}
+
+.image-edit-transform-panel strong {
+  color: rgba(242, 245, 243, 0.82);
+  font-size: 11px;
+  text-align: right;
+}
+
+.image-edit-transform-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 6px !important;
+  min-width: 0;
+  padding: 0 !important;
+  border-bottom: 0 !important;
+}
+
+.image-edit-transform-actions button {
+  display: inline-flex;
+  flex: 1 1 68px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.image-edit-compact-transform-panel {
+  display: none;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 8px;
+  background: rgba(12, 14, 17, 0.72);
+}
+
+.image-edit-compact-transform-panel > div {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+
+.image-edit-compact-transform-panel dt {
+  margin: 0;
+  color: rgba(226, 232, 240, 0.58);
+  font-size: 11px;
+}
+
+.image-edit-compact-transform-panel dd {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(190px, 1fr)) minmax(210px, 0.8fr);
+  gap: 8px 10px;
+  margin: 0;
+}
+
+.image-edit-compact-transform-panel .image-edit-transform-actions {
+  align-self: end;
+}
+
+.image-edit-capability {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  margin: 0 0 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.image-edit-capability.is-native {
+  color: #d9e7ff;
+  background: rgba(76, 143, 255, 0.18);
+}
+
+.image-edit-capability.is-fallback {
+  color: #ffe9bc;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.image-edit-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.image-edit-inline-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.image-edit-inline-actions button.is-active {
+  border-color: rgba(110, 160, 255, 0.44);
+  color: #c9dcff !important;
+  background: rgba(110, 160, 255, 0.16) !important;
+}
+
+.image-edit-mask-manager dd,
+.image-edit-revision-manager dd {
+  display: grid;
+  gap: 8px;
+}
+
+.image-edit-mask-list,
+.image-edit-revision-list {
+  display: grid;
+  gap: 6px;
+}
+
+.image-edit-mask-list > small,
+.image-edit-mask-manager dd > small,
+.image-edit-revision-manager dd > small {
+  color: rgba(226, 232, 240, 0.54);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.image-edit-mask-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px;
+  gap: 6px;
+  align-items: center;
+}
+
+.image-edit-mask-item > button:first-child {
+  display: grid;
+  min-width: 0;
+  min-height: 32px;
+  align-content: center;
+  gap: 1px;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.image-edit-mask-item > button:last-child {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+}
+
+.image-edit-mask-item span,
+.image-edit-mask-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-edit-mask-item span {
+  color: rgba(242, 245, 243, 0.84);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.image-edit-mask-item small {
+  color: rgba(226, 232, 240, 0.5);
+  font-size: 10px;
+}
+
+.image-edit-mask-item.is-active > button:first-child {
+  border-color: rgba(110, 160, 255, 0.44);
+  background: rgba(110, 160, 255, 0.13) !important;
+}
+
+.image-edit-revision-item {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.image-edit-revision-item.is-active {
+  border-color: rgba(110, 160, 255, 0.42);
+  background: rgba(110, 160, 255, 0.1);
+}
+
+.image-edit-revision-item header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.image-edit-revision-item header span {
+  color: rgba(242, 245, 243, 0.86);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.image-edit-revision-item header small {
+  flex: 0 0 auto;
+  color: rgba(226, 232, 240, 0.5);
+  font-size: 10px;
+}
+
+.image-edit-revision-item p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(226, 232, 240, 0.6);
+  font-size: 11px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.image-edit-prompt-bar {
+  display: grid;
+  position: relative;
+  z-index: 1;
+  gap: 8px;
+  margin: 0 12px 12px;
+  min-width: 0;
+  padding: 8px;
+}
+
+.image-edit-tool-strip {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.image-edit-tool-strip__mode,
+.image-edit-tool-strip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.image-edit-tool-strip__mode {
+  color: rgba(242, 245, 243, 0.86);
+}
+
+.image-edit-tool-strip button.is-active {
+  border-color: rgba(110, 160, 255, 0.44);
+  color: #c9dcff;
+  background: rgba(110, 160, 255, 0.16);
+}
+
+.image-edit-tool-strip small {
+  flex: 1 1 220px;
+  min-width: 180px;
+  overflow: hidden;
+  padding-left: 6px;
+  border-left: 1px solid rgba(235, 242, 239, 0.12);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-edit-brush-size {
+  display: inline-grid;
+  grid-template-columns: auto 96px 28px;
+  gap: 7px;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 12px;
+}
+
+.image-edit-brush-size input {
+  width: 96px;
+  accent-color: #78a8ff;
+}
+
+.image-edit-brush-size strong {
+  min-width: 24px;
+  text-align: right;
+  color: rgba(242, 245, 243, 0.86);
+  font-size: 11px;
+}
+
+.image-edit-control-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.image-edit-control-row select,
+.image-edit-prompt-input-row textarea {
+  border: 1px solid rgba(235, 242, 239, 0.12);
+  border-radius: 8px;
+  color: rgba(242, 245, 243, 0.9) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
+  color-scheme: dark;
+}
+
+.workflow-canvas .image-edit-workspace .image-edit-control-row select,
+.workflow-canvas .image-edit-workspace .image-edit-prompt-input-row textarea,
+.workflow-canvas .image-edit-workspace .image-edit-layer__name-input {
+  color: rgba(242, 245, 243, 0.92) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+.image-edit-control-row select {
+  min-width: 112px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  appearance: none;
+}
+
+.image-edit-control-row select option {
+  color: #f2f5f3;
+  background: #11151a;
+}
+
+.image-edit-control-row select:first-child,
+.image-edit-control-row select:nth-child(2) {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+
+.image-edit-control-row select:nth-child(3),
+.image-edit-control-row select:nth-child(4) {
+  flex: 0 1 112px;
+}
+
+.image-edit-prompt-input-row {
+  gap: 8px;
+  min-width: 0;
+}
+
+.image-edit-prompt-input-row textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  resize: none;
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.45;
+}
+
+.image-edit-submit {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: end;
+  color: #d8e6ff;
+  background: rgba(76, 143, 255, 0.18);
+}
+
+.image-edit-submit .is-spinning,
+.image-edit-stage-toolbar .is-spinning,
+.image-edit-stage-empty .is-spinning {
+  animation: image-edit-spin 0.9s linear infinite;
+}
+
+@keyframes image-edit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1120px) {
+  .image-edit-workspace__body {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .image-edit-stage-shell {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .image-edit-property-panel {
+    display: none;
+  }
+
+  .image-edit-compact-transform-panel {
+    display: grid;
+  }
+
+  .image-edit-compact-transform-panel dd {
+    grid-template-columns: repeat(2, minmax(170px, 1fr));
+  }
+
+  .image-edit-compact-transform-panel .image-edit-transform-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .image-edit-workspace {
+    padding: 10px;
+  }
+
+  .image-edit-workspace__chrome {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+  }
+
+  .image-edit-workspace__body {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+
+  .image-edit-layer-panel {
+    max-height: 220px;
+  }
+
+  .image-edit-control-row {
+    flex-wrap: wrap;
+  }
+
+  .image-edit-compact-transform-panel dd {
+    grid-template-columns: 1fr;
+  }
+
+  .image-edit-compact-transform-panel .image-edit-transform-panel label {
+    grid-template-columns: 42px minmax(0, 1fr) 44px;
+  }
+}

@@ -24,12 +24,10 @@ import {
   Plus,
   RefreshCcw,
   RulerDimensionLine,
-  ScanEye,
   Send,
   Settings2,
   ShoppingBag,
   Sparkles,
-  StretchHorizontal,
   Trash2,
   Type,
   Wifi,
@@ -57,12 +55,19 @@ import {
   type KnowledgeVectorIndexStatus,
 } from '../../knowledge-base/knowledgeVectorSearch';
 import { imageGenerationDimensionsLabel } from '../../services/imageDimensions';
+import {
+  gptImageApiResolutionPresets,
+  imageResolutionDimensionsLabel,
+  normalizeGptImageApiAspectRatio,
+  normalizeGptImageApiTargetDimensions,
+} from '../../services/imageResolutionPresets';
 import { MAX_IMAGE_GENERATION_COUNT, testImageProvider } from '../../services/imageGeneration';
 import { callLLM } from '../../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderConfig, ProviderType } from '../../services/llm';
 import {
   OPENAI_IMAGE_MODELS,
   canonicalOpenAIImageModel,
+  openAIImageModelForSize,
   openAIImageModelLabel,
 } from '../../services/llm/openaiImageModels';
 import {
@@ -181,8 +186,9 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
+const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'] as const;
 const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
+const codexApiImageSizes = ['2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const imageGenerationCountOptions = [1, 2, 3, 4, 8, 12, 16, MAX_IMAGE_GENERATION_COUNT] as const;
 const metaInstructionCountOptions = [1, 2, 3, 5, 8, 10, 12] as const;
 const META_INSTRUCTION_IMAGE_CONCURRENCY = 2;
@@ -207,12 +213,9 @@ const imagePreviewFutureTools: Array<{
   hasMenu?: boolean;
   iconOnly?: boolean;
 }> = [
-  { key: 'upscale', label: '超分', icon: <Sparkles size={14} /> },
   { key: 'retouch', label: '精修', icon: <WandSparkles size={14} />, hasMenu: true },
   { key: 'grid', label: '多宫格', icon: <Grid3X3 size={14} />, hasMenu: true },
   { key: 'split', label: '宫格切分', icon: <Grid2X2 size={14} />, hasMenu: true },
-  { key: 'panorama', label: '全景', icon: <StretchHorizontal size={14} /> },
-  { key: 'inspect', label: '查看', icon: <ScanEye size={14} />, iconOnly: true },
   { key: 'download', label: '下载', icon: <Download size={14} />, iconOnly: true },
 ];
 
@@ -530,13 +533,25 @@ function generationDisabledReason(
   if (!config || config.mode !== 'image') {
     return '当前只支持图片生成模式';
   }
+  const isCodexNativeImage = config.providerId === 'codex-sidecar' && config.codexImageBackend !== 'openai-image-api';
+  const isCodexOpenAIImageApi = config.providerId === 'codex-sidecar' && config.codexImageBackend === 'openai-image-api';
+  if (isCodexNativeImage) {
+    if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
+      return '请先填写生成描述，或连接文本/图片节点提供提示词';
+    }
+    return 'Codex 原生生成图片';
+  }
   if (!provider?.baseUrl.trim()) {
-    return '请先在 API 节点填写图片 API Base URL';
+    return config.providerId === 'codex-sidecar'
+      ? '请先配置 OpenAI Image API Base URL'
+      : '请先在 API 节点填写图片 API Base URL';
   }
   if (!provider?.apiKey.trim()) {
-    return '请先在 API 节点填写图片 API Key';
+    return config.providerId === 'codex-sidecar'
+      ? '请先配置 OpenAI Image API Key'
+      : '请先在 API 节点填写图片 API Key';
   }
-  if (!provider?.model.trim() && !config.model.trim()) {
+  if (!isCodexOpenAIImageApi && !provider?.model.trim() && !config.model.trim()) {
     return '请先选择图片生成模型';
   }
   if (!node.prompt?.trim() && !inputSummary?.texts && !inputSummary?.images) {
@@ -940,7 +955,7 @@ function metaInstructionBranchesCopyText(branches: CanvasMetaInstructionBranch[]
     .join('\n\n');
 }
 
-function ImagePreviewFutureToolbar({ onAction }: { onAction: (label: string) => void }) {
+function ImagePreviewFutureToolbar({ onAction }: { onAction: (key: string, label: string) => void }) {
   return (
     <div
       className="image-preview-future-toolbar"
@@ -959,7 +974,7 @@ function ImagePreviewFutureToolbar({ onAction }: { onAction: (label: string) => 
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            onAction(tool.label);
+            onAction(tool.key, tool.label);
           }}
         >
           {tool.icon}
@@ -2156,8 +2171,6 @@ function NodeModeChips({
           : [
               { key: 'text-image', label: '文生图', active: !hasReferenceInput, onClick: onTextToImage },
               { key: 'reference-image', label: '参考图', active: hasReferenceInput, onClick: onReferenceMode },
-              { key: 'panorama', label: '全景图', nextPhase: true },
-              { key: 'advanced', label: '高级控制', nextPhase: true },
             ];
 
   return (
@@ -3931,6 +3944,7 @@ interface CanvasNodeProps {
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
+  onOpenImageEdit: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
@@ -3976,6 +3990,7 @@ function CanvasNodeCard({
   onRerunMetaInstructionBranches,
   onOpenImagePreview,
   onDownloadImage,
+  onOpenImageEdit,
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
@@ -4064,6 +4079,12 @@ function CanvasNodeCard({
     (imageProviderSupportsModel(configuredImageProvider, config?.model) || !modelMatchedImageProvider)
     ? configuredImageProvider
     : modelMatchedImageProvider ?? activeImageProvider ?? configuredImageProvider ?? imageProviders[0];
+  const isCodexImageNode = isGenerator && config?.mode === 'image' && config.providerId === 'codex-sidecar';
+  const codexImageBackend = config?.codexImageBackend ?? 'codex-native';
+  const openAIImageProviders = imageProviders.filter((provider) => provider.type === 'openai');
+  const selectedCodexOpenAIProvider = openAIImageProviders.find((provider) => provider.id === config?.openAIImageProviderId) ??
+    openAIImageProviders.find((provider) => provider.id === 'openai-image') ??
+    openAIImageProviders[0];
   const configuredTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId);
   const selectedTextOption = textModelOptionForSelection(textConfig.model, configuredTextProvider?.providerType);
   const optionMatchedTextProvider = selectedTextOption ? textProviderForOption(textProviders, selectedTextOption) : undefined;
@@ -4076,8 +4097,22 @@ function CanvasNodeCard({
   const selectedTextModel = modelForTextProvider(selectedTextProvider, textConfig.model, defaultTextModel);
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
   const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
-  const selectedTargetImageDimensionsLabel = imageGenerationDimensionsLabel(selectedAspectRatio, selectedImageSize);
-  const selectedAspectRatioIcon = aspectRatioIconMeta(selectedAspectRatio);
+  const selectedApiImageSize: ImageGenerationSize = isCodexImageNode && codexImageBackend === 'openai-image-api' && selectedImageSize === '1K'
+    ? '2K'
+    : selectedImageSize;
+  const selectedDisplayAspectRatio = isCodexImageNode && codexImageBackend === 'openai-image-api'
+    ? normalizeGptImageApiAspectRatio(selectedAspectRatio, selectedApiImageSize)
+    : selectedAspectRatio;
+  const visibleAspectRatios = isCodexImageNode && codexImageBackend === 'openai-image-api'
+    ? aspectRatios.filter((ratio) => gptImageApiResolutionPresets(ratio, selectedApiImageSize).length)
+    : aspectRatios;
+  const selectedCodexApiTargetDimensions = isCodexImageNode && codexImageBackend === 'openai-image-api'
+    ? normalizeGptImageApiTargetDimensions(selectedDisplayAspectRatio, selectedApiImageSize, config?.targetDimensions)
+    : undefined;
+  const selectedTargetImageDimensionsLabel = selectedCodexApiTargetDimensions
+    ? imageResolutionDimensionsLabel(selectedCodexApiTargetDimensions)
+    : imageGenerationDimensionsLabel(selectedDisplayAspectRatio, selectedImageSize);
+  const selectedAspectRatioIcon = aspectRatioIconMeta(selectedDisplayAspectRatio);
   const metaImageSettings = node.metaInstructionState?.settings;
   const configuredMetaImageProvider = imageProviders.find((provider) => provider.id === metaImageSettings?.imageProviderId);
   const modelMatchedMetaImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, metaImageSettings?.model));
@@ -4100,7 +4135,7 @@ function CanvasNodeCard({
   const scopedMetaImageModelOptions = imageModelOptions.filter((option) => option.providerId === selectedMetaImageProvider?.id);
   const metaImageModelPickerOptions = scopedMetaImageModelOptions.length ? scopedMetaImageModelOptions : imageModelOptions;
   const mediaShellStyle = isGenerator && config?.mode === 'image'
-    ? ({ width: `min(100%, ${sizeForDisplayAspectRatio(selectedAspectRatio).width}px)`, marginInline: 'auto' } as CSSProperties)
+    ? ({ width: `min(100%, ${sizeForDisplayAspectRatio(selectedDisplayAspectRatio).width}px)`, marginInline: 'auto' } as CSSProperties)
     : undefined;
   const imageGeneratorFrame = isGenerator && config?.mode === 'image'
     ? nodeConnectionFrame(node)
@@ -4174,22 +4209,30 @@ function CanvasNodeCard({
   const selectedTextProviderIssue = selectedTextOption
     ? textProviderUnavailableMessage(selectedTextOption, selectedTextProvider)
     : '当前文本模型不在可用列表内，请在 API 设置中选择 Gemini、GPT 或 DeepSeek 并测试连接。';
+  const imageGenerationReadinessProvider = isCodexImageNode && codexImageBackend === 'openai-image-api'
+    ? selectedCodexOpenAIProvider
+    : selectedProvider;
   const generateTitle = config?.mode === 'text' || config?.mode === 'agent'
     ? !selectedTextProviderReady
       ? selectedTextProviderIssue
       : !hasPromptSource
         ? '请先填写生成描述，或连接文本节点提供提示词'
         : config.mode === 'agent' ? AGENT_NEXT_PHASE_MESSAGE : '生成文本'
-    : generationDisabledReason(node, selectedProvider, config, inputSummary);
+    : generationDisabledReason(node, imageGenerationReadinessProvider, config, inputSummary);
   const canGenerate = Boolean(
     isGenerator &&
       config &&
       config.mode !== 'agent' &&
       (
         config.mode === 'image'
-          ? selectedProvider?.baseUrl.trim() &&
-            selectedProvider?.apiKey.trim() &&
-            (config.model.trim() || selectedProvider.model.trim())
+          ? isCodexImageNode
+            ? codexImageBackend === 'openai-image-api'
+              ? selectedCodexOpenAIProvider?.baseUrl.trim() &&
+                selectedCodexOpenAIProvider.apiKey.trim()
+              : true
+            : selectedProvider?.baseUrl.trim() &&
+              selectedProvider?.apiKey.trim() &&
+              (config.model.trim() || selectedProvider.model.trim())
           : config.mode === 'text'
             ? selectedTextProviderReady
             : false
@@ -4316,14 +4359,42 @@ function CanvasNodeCard({
     isNodeError(node.status) ? 'is-error' : '',
   ].filter(Boolean).join(' ');
 
+  function withCodexImageApiDefaults(nextConfig: NonNullable<CanvasNodeData['generationConfig']>) {
+    if (nextConfig.mode !== 'image' || nextConfig.providerId !== 'codex-sidecar') {
+      return nextConfig;
+    }
+
+    if (nextConfig.codexImageBackend === 'openai-image-api') {
+      const nextImageSize = nextConfig.imageSize === '1K' ? '2K' : nextConfig.imageSize;
+      const nextAspectRatio = normalizeGptImageApiAspectRatio(nextConfig.aspectRatio, nextImageSize);
+      const targetDimensions = normalizeGptImageApiTargetDimensions(nextAspectRatio, nextImageSize, nextConfig.targetDimensions);
+      return {
+        ...nextConfig,
+        aspectRatio: nextAspectRatio,
+        imageSize: nextImageSize,
+        model: openAIImageModelForSize(nextImageSize),
+        openAIImageProviderId: nextConfig.openAIImageProviderId ?? selectedCodexOpenAIProvider?.id,
+        targetDimensions: targetDimensions
+          ? { width: targetDimensions.width, height: targetDimensions.height }
+          : undefined,
+      };
+    }
+
+    return {
+      ...nextConfig,
+      model: nextConfig.model || globalCodexModel,
+    };
+  }
+
   function patchConfig(patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) {
     if (!config) {
       return;
     }
-    const nextConfig = { ...config, ...patch };
+    let nextConfig = { ...config, ...patch };
     if (nextConfig.mode === 'image') {
       nextConfig.count = normalizeImageGenerationCount(nextConfig.count);
     }
+    nextConfig = withCodexImageApiDefaults(nextConfig);
     onPatch(node.id, { generationConfig: nextConfig });
   }
 
@@ -4333,7 +4404,7 @@ function CanvasNodeCard({
     }
 
     const nextPatch: Partial<CanvasNodeData> = {
-      generationConfig: { ...config, aspectRatio },
+      generationConfig: withCodexImageApiDefaults({ ...config, aspectRatio }),
     };
     if (isGenerator && config.mode === 'image') {
       const nextSize = sizeForDisplayAspectRatio(aspectRatio);
@@ -4703,7 +4774,11 @@ function CanvasNodeCard({
     }
   }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
 
-  function handleImagePreviewFutureAction(label: string) {
+  function handleImagePreviewFutureAction(key: string, label: string) {
+    if (key === 'retouch') {
+      onOpenImageEdit(node);
+      return;
+    }
     pushNextPhaseToast(label);
   }
 
@@ -4923,6 +4998,42 @@ function CanvasNodeCard({
                       onOpenChange={setTextModelMenuOpen}
                       onSelect={selectTextModel}
                     />
+                  ) : isCodexImageNode ? (
+                    <label
+                      className="generator-select-shell generator-select-shell--custom generator-select-shell--backend"
+                      title={codexImageBackend === 'openai-image-api'
+                        ? `GPT Image 2 API · ${selectedCodexOpenAIProvider?.label ?? '未配置 OpenAI Image Provider'} · 消耗 OpenAI API 额度`
+                        : 'Codex 原生出图，真实像素由 Codex 返回决定'}
+                    >
+                      <Sparkles size={14} />
+                      <span className="generator-select-value">
+                        {codexImageBackend === 'openai-image-api' ? 'GPT Image 2 API' : 'Codex 原生'}
+                      </span>
+                      <span className="generator-select-chevron" aria-hidden="true">
+                        <ChevronDown size={14} />
+                      </span>
+                      <select
+                        value={codexImageBackend}
+                        aria-label="Codex 生图后端"
+                        onPointerDown={stopNodeInput}
+                        onChange={(event) => {
+                          const backend = event.target.value as NonNullable<CanvasGenerationConfig['codexImageBackend']>;
+                          const nextImageSize: ImageGenerationSize = backend === 'openai-image-api'
+                            ? selectedImageSize === '1K' ? '4K' : selectedImageSize
+                            : selectedImageSize;
+                          patchConfig({
+                            codexImageBackend: backend,
+                            openAIImageProviderId: backend === 'openai-image-api' ? selectedCodexOpenAIProvider?.id : config.openAIImageProviderId,
+                            imageSize: nextImageSize,
+                            model: backend === 'openai-image-api' ? openAIImageModelForSize(nextImageSize) : globalCodexModel,
+                            targetDimensions: backend === 'openai-image-api' ? undefined : config.targetDimensions,
+                          });
+                        }}
+                      >
+                        <option value="codex-native">Codex 原生</option>
+                        <option value="openai-image-api">GPT Image 2 API</option>
+                      </select>
+                    </label>
                   ) : (
                     <ImageModelPicker
                       selectedModel={selectedModel}
@@ -4935,32 +5046,32 @@ function CanvasNodeCard({
                   )}
                   {config.mode === 'image' ? (
                     <>
-                      <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedAspectRatio}`}>
+                      <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedDisplayAspectRatio}`}>
                         <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
-                        <span className="generator-select-value">{selectedAspectRatio}</span>
+                        <span className="generator-select-value">{selectedDisplayAspectRatio}</span>
                         <span className="generator-select-chevron" aria-hidden="true">
                           <ChevronDown size={14} />
                         </span>
-                        <select value={config.aspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchImageAspectRatio(event.target.value as CanvasGenerationConfig['aspectRatio'])}>
-                          {aspectRatios.map((ratio) => (
+                        <select value={selectedDisplayAspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchImageAspectRatio(event.target.value as CanvasGenerationConfig['aspectRatio'])}>
+                          {visibleAspectRatios.map((ratio) => (
                             <option key={ratio} value={ratio}>{ratio}</option>
                           ))}
                         </select>
                       </label>
                       {showImageSizeSelect ? (
-                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedImageSize} · ${selectedTargetImageDimensionsLabel}`}>
+                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedApiImageSize} · ${selectedTargetImageDimensionsLabel}`}>
                           <RulerDimensionLine size={14} />
-                          <span className="generator-select-value">{selectedImageSize}</span>
+                          <span className="generator-select-value">{selectedApiImageSize}</span>
                           <span className="generator-select-chevron" aria-hidden="true">
                             <ChevronDown size={14} />
                           </span>
                           <select
-                            value={selectedImageSize}
+                            value={selectedApiImageSize}
                             aria-label="图片分辨率"
                             onPointerDown={stopNodeInput}
-                            onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize })}
+                            onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize, targetDimensions: undefined })}
                           >
-                            {imageSizes.map((size) => (
+                            {(isCodexImageNode && codexImageBackend === 'openai-image-api' ? codexApiImageSizes : imageSizes).map((size) => (
                               <option key={size} value={size}>{size}</option>
                             ))}
                           </select>
@@ -4984,8 +5095,8 @@ function CanvasNodeCard({
                           <strong>{selectedTargetImageDimensionsLabel}</strong>
                         </span>
                         <span className="generator-output-metric" title="当前设置的实时积分消耗">
-                          <small>消耗</small>
-                          <strong>{creditEstimate} 积分</strong>
+                          <small>{isCodexImageNode && codexImageBackend === 'openai-image-api' ? '额度' : '消耗'}</small>
+                          <strong>{isCodexImageNode && codexImageBackend === 'openai-image-api' ? 'OpenAI API' : `${creditEstimate} 积分`}</strong>
                         </span>
                       </div>
                     </>
@@ -5337,6 +5448,7 @@ function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasNodeProp
     previous.onRerunMetaInstructionBranches === next.onRerunMetaInstructionBranches &&
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&
+    previous.onOpenImageEdit === next.onOpenImageEdit &&
     previous.onConnectStart === next.onConnectStart &&
     previous.onResizeStart === next.onResizeStart &&
     previous.onClearReferenceInputs === next.onClearReferenceInputs &&

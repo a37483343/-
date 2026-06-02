@@ -83,7 +83,7 @@ export interface GenerateImageInput {
   apiKey: string;
   prompt: string;
   model?: string;
-  aspectRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
+  aspectRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9' | '2:1' | '1:2' | '3:1' | '1:3';
   imageSize?: ImageGenerationSize;
   targetDimensions?: {
     width: number;
@@ -96,6 +96,12 @@ export interface GenerateImageInput {
     mimeType: string;
     dataUrl: string;
   }>;
+  maskImage?: {
+    name?: string;
+    mimeType: 'image/png';
+    dataUrl: string;
+  };
+  editMode?: 'whole' | 'region' | 'brush';
 }
 
 export interface GenerateImageResult {

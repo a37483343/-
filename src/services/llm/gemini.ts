@@ -225,7 +225,16 @@ function createGeminiImageBody(
       {
         role: 'user',
         parts: [
-          { text: input.prompt },
+          {
+            text: input.maskImage
+              ? [
+                  input.prompt,
+                  '',
+                  '[Local edit mask]',
+                  'A PNG edit mask is attached after the source image. The transparent area marks the region to change. Keep opaque/unmasked areas visually unchanged unless the prompt explicitly requires a natural transition.',
+                ].join('\n')
+              : input.prompt,
+          },
           ...referenceParts,
         ],
       },
@@ -245,7 +254,7 @@ async function postGeminiImage(
   referenceParts: Array<{ inlineData: { mimeType: string; data: string } }>,
   mode: GeminiImagePayloadMode,
 ) {
-  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : input.referenceImages?.length ? 180000 : 120000);
+  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : input.referenceImages?.length || input.maskImage ? 180000 : 120000);
   try {
     const response = await fetch(resolveGeminiUrl(input.baseUrl, model), {
       method: 'POST',
@@ -352,7 +361,11 @@ export async function generateGeminiImage(input: GenerateImageInput): Promise<Ge
   }
 
   const model = normalizeGeminiImageModel(input.model);
-  const referenceParts = (input.referenceImages ?? [])
+  const referenceImages = [
+    ...(input.referenceImages ?? []),
+    ...(input.maskImage ? [input.maskImage] : []),
+  ];
+  const referenceParts = referenceImages
     .map((image) => dataUrlToInlineData(image.dataUrl, image.mimeType))
     .filter(isInlineDataPart);
 

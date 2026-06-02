@@ -19,12 +19,14 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, DragEvent, KeyboardEvent, ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AssistantImageAttachment } from '../assistant/assistantTypes';
 import {
   extractCodexImagePrompts,
   type CodexImageStitchResult,
+  type CodexImageWorkflowOptions,
   type CodexImageWorkflowResult,
 } from '../canvas/codexImageWorkflow';
 import { codexModelLabel, codexModelSupportsFastMode } from '../codex/codexModels';
@@ -39,6 +41,7 @@ import {
   type CodexConnectionStatus,
   type CodexPanelMessage,
 } from '../store/agentEngineStore';
+import { useWorkflowStore } from '../store/workflowStore';
 import type {
   CodexImageReferenceInput,
   CodexSkillCreateInput,
@@ -51,7 +54,15 @@ import { CodexSkillCreateDialog } from './codex/CodexSkillCreateDialog';
 import { CodexSkillImportReview } from './codex/CodexSkillImportReview';
 import { CodexSkillPicker } from './codex/CodexSkillPicker';
 import { CodexSlashMenu } from './codex/CodexSlashMenu';
-import type { CanvasCodexReasoningEffort, CanvasCodexSpeed, CanvasNodeData } from '../types';
+import type { CanvasCodexImageBackend, CanvasCodexReasoningEffort, CanvasCodexSpeed, CanvasGenerationConfig, CanvasNodeData } from '../types';
+import { imageGenerationDimensionsLabel } from '../services/imageDimensions';
+import {
+  gptImageApiResolutionPresets,
+  imageResolutionDimensionsLabel,
+  normalizeGptImageApiAspectRatio,
+  normalizeGptImageApiTargetDimensions,
+} from '../services/imageResolutionPresets';
+import { openAIImageModelForSize, openAIImageModelLabel } from '../services/llm/openaiImageModels';
 import { GlassButton } from './ui/GlassButton';
 
 interface CodexSidecarPanelProps {
@@ -61,7 +72,7 @@ interface CodexSidecarPanelProps {
   selectedNodeContextImages?: AssistantImageAttachment[];
   codexGeneratedImageAssetIds?: string[];
   onAppendPromptToSelectedNodes: (instruction: string) => number | void;
-  onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
+  onCreateCodexImageWorkflow?: (content: string, options?: CodexImageWorkflowOptions) => Promise<CodexImageWorkflowResult>;
   onStitchCodexImageWorkflow?: (imageAssetIds: string[]) => Promise<CodexImageStitchResult>;
   onAssistantBusyChange?: (busy: boolean) => void;
 }
@@ -91,6 +102,148 @@ const speedOptions: Array<{ value: CanvasCodexSpeed; label: string; description:
   { value: 'balanced', label: '标准', description: '默认速度' },
   { value: 'fast', label: '快速', description: '1.5x speed, increased usage' },
 ];
+
+const codexImageAspectRatios: CanvasGenerationConfig['aspectRatio'][] = [
+  '1:1',
+  '2:3',
+  '3:2',
+  '3:4',
+  '4:3',
+  '4:5',
+  '5:4',
+  '9:16',
+  '16:9',
+  '21:9',
+  '2:1',
+  '1:2',
+  '3:1',
+  '1:3',
+];
+const codexNativeImageSizes = ['1K'] as const;
+const codexApiImageSizes = ['2K', '4K'] as const;
+
+type CodexImageAspectRatio = CanvasGenerationConfig['aspectRatio'];
+
+function aspectRatioPreviewStyle(ratio: CodexImageAspectRatio): CSSProperties {
+  const [rawWidth, rawHeight] = ratio.split(':').map((part) => Number(part) || 1);
+  const maxWidth = 18;
+  const maxHeight = 12;
+  const scale = Math.min(maxWidth / rawWidth, maxHeight / rawHeight);
+  return {
+    '--codex-aspect-preview-width': `${Math.max(3, Math.round(rawWidth * scale))}px`,
+    '--codex-aspect-preview-height': `${Math.max(3, Math.round(rawHeight * scale))}px`,
+  } as CSSProperties;
+}
+
+interface CodexAspectRatioSelectProps {
+  value: CodexImageAspectRatio;
+  options: CodexImageAspectRatio[];
+  onChange: (value: CodexImageAspectRatio) => void;
+}
+
+function CodexAspectRatioSelect({ value, options, onChange }: CodexAspectRatioSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | undefined>();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  function updateMenuPosition() {
+    const trigger = rootRef.current?.querySelector<HTMLElement>('.codex-aspect-select-trigger');
+    if (!trigger || typeof window === 'undefined') {
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const width = Math.max(126, rect.width + 20);
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, viewportWidth - width - 8));
+    const spaceBelow = viewportHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    const openAbove = spaceBelow < 250 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(180, Math.min(340, openAbove ? spaceAbove - 6 : spaceBelow - 6));
+    setMenuStyle({
+      left,
+      width,
+      maxHeight,
+      top: openAbove ? undefined : rect.bottom + 6,
+      bottom: openAbove ? viewportHeight - rect.top + 6 : undefined,
+    });
+  }
+
+  useLayoutEffect(() => {
+    if (open) {
+      updateMenuPosition();
+    }
+  }, [open, options.length, value]);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    const handleReposition = () => updateMenuPosition();
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open]);
+
+  const menu = open ? (
+    <div ref={menuRef} className="codex-aspect-select-menu" style={menuStyle} onPointerDown={(event) => event.stopPropagation()}>
+      {options.map((ratio) => (
+        <button
+          key={ratio}
+          type="button"
+          className={ratio === value ? 'is-selected' : ''}
+          onClick={() => {
+            onChange(ratio);
+            setOpen(false);
+          }}
+        >
+          <span>{ratio}</span>
+          <i className="codex-aspect-preview" style={aspectRatioPreviewStyle(ratio)} aria-hidden="true" />
+          {ratio === value ? <Check size={11} /> : <span aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  return (
+    <div ref={rootRef} className={`codex-aspect-select ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="codex-composer-select-shell codex-aspect-select-trigger"
+        title="Image aspect ratio"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>Ratio</span>
+        <strong>{value}</strong>
+        <i className="codex-aspect-preview" style={aspectRatioPreviewStyle(value)} aria-hidden="true" />
+        <ChevronDown size={13} />
+      </button>
+      {menu && typeof document !== 'undefined' ? createPortal(menu, document.body) : null}
+    </div>
+  );
+}
 
 interface CodexActivitySummary {
   total: number;
@@ -198,21 +351,45 @@ function buildCodexPrompt({
   selectedNodeContextText?: string;
   selectedNodeContextImages?: AssistantImageAttachment[];
 }) {
+  const uniqueContextImages = uniqueAssistantImageAttachments(selectedNodeContextImages);
   const parts = [
     draft.trim(),
     selectedNodes.length ? `\n\n[Selected canvas nodes]\n${selectedNodeSummary(selectedNodes)}` : '',
     selectedNodeContextText?.trim()
       ? `\n\n[Canvas upstream context]\n${selectedNodeContextText.trim().slice(0, 12000)}`
       : '',
-    selectedNodeContextImages.length
-      ? `\n\n[Selected image context]\n这些图片已作为参考图传入 Codex。回答前请先识别图片中的产品、主体、包装文字、颜色、材质、形状和可见细节。\n${selectedNodeContextImages.map((image, index) => `${index + 1}. ${image.name} (${image.mimeType}) - attached`).join('\n')}`
+    uniqueContextImages.length
+      ? `\n\n[Selected image context]\n这些图片已作为参考图传入 Codex。回答前请先识别图片中的产品、主体、包装文字、颜色、材质、形状和可见细节。\n${uniqueContextImages.map((image, index) => `${index + 1}. ${image.name} (${image.mimeType}) - attached`).join('\n')}`
       : '',
   ];
   return parts.filter(Boolean).join('');
 }
 
+function imageAttachmentIdentity(image: AssistantImageAttachment) {
+  const dataUrl = image.dataUrl || image.previewDataUrl || '';
+  if (dataUrl) {
+    return `data:${dataUrl.length}:${dataUrl.slice(0, 96)}:${dataUrl.slice(-96)}`;
+  }
+  if (image.assetId) {
+    return `asset:${image.assetId}`;
+  }
+  return `fallback:${image.id}:${image.name}:${image.mimeType}`;
+}
+
+function uniqueAssistantImageAttachments(images: AssistantImageAttachment[]) {
+  const seen = new Set<string>();
+  return images.filter((image) => {
+    const key = imageAttachmentIdentity(image);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
 function codexReferenceImagesFromContext(images: AssistantImageAttachment[]): CodexImageReferenceInput[] {
-  return images
+  return uniqueAssistantImageAttachments(images)
     .filter((image) => image.dataUrl?.startsWith('data:image/'))
     .slice(0, CODEX_REFERENCE_IMAGE_LIMIT)
     .map((image) => ({
@@ -715,6 +892,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const independentQuotaLabel = useAgentEngineStore((state) => state.independentQuotaLabel);
   const reasoningEffort = useAgentEngineStore((state) => state.reasoningEffort);
   const speed = useAgentEngineStore((state) => state.speed);
+  const codexImageSettings = useAgentEngineStore((state) => state.codexImageSettings);
   const primarySkillId = useAgentEngineStore((state) => state.primarySkillId);
   const supportingSkillIds = useAgentEngineStore((state) => state.supportingSkillIds);
   const pinnedSkillIds = useAgentEngineStore((state) => state.pinnedSkillIds);
@@ -727,6 +905,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const codexSkillsError = useAgentEngineStore((state) => state.codexSkillsError);
   const setReasoningEffort = useAgentEngineStore((state) => state.setReasoningEffort);
   const setSpeed = useAgentEngineStore((state) => state.setSpeed);
+  const setCodexImageSettings = useAgentEngineStore((state) => state.setCodexImageSettings);
   const setPrimarySkillId = useAgentEngineStore((state) => state.setPrimarySkillId);
   const addSupportingSkillId = useAgentEngineStore((state) => state.addSupportingSkillId);
   const removeSupportingSkillId = useAgentEngineStore((state) => state.removeSupportingSkillId);
@@ -746,6 +925,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const interruptCodexTurn = useAgentEngineStore((state) => state.interruptCodexTurn);
   const clearCodexMessages = useAgentEngineStore((state) => state.clearCodexMessages);
   const updateCodexMessage = useAgentEngineStore((state) => state.updateCodexMessage);
+  const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const [draft, setDraft] = useState('');
   const [traceMode, setTraceMode] = useState<CodexTraceMode>(() => readInitialTraceMode());
   const [activityExpanded, setActivityExpanded] = useState(false);
@@ -827,6 +1007,10 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     ? Math.max(0, Math.floor((now - runStartedAt) / 1000))
     : 0;
   const selectedSummary = useMemo(() => selectedNodeSummary(selectedNodes), [selectedNodes]);
+  const uniqueSelectedNodeContextImages = useMemo(
+    () => uniqueAssistantImageAttachments(selectedNodeContextImages),
+    [selectedNodeContextImages],
+  );
   const canvasCodexImageAssetKey = useMemo(
     () => codexGeneratedImageAssetIds.join('|'),
     [codexGeneratedImageAssetIds],
@@ -859,6 +1043,51 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const selectedSkillId = primarySkillId;
   const selectedSkill = primarySkill;
   const setSelectedSkillId = setPrimarySkillId;
+  const openAIImageProviders = useMemo(
+    () => imageProviders.filter((provider) => provider.type === 'openai'),
+    [imageProviders],
+  );
+  const selectedOpenAIImageProvider = useMemo(
+    () => openAIImageProviders.find((provider) => provider.id === codexImageSettings.openAIImageProviderId) ??
+      openAIImageProviders.find((provider) => provider.id === 'openai-image') ??
+      openAIImageProviders[0],
+    [codexImageSettings.openAIImageProviderId, openAIImageProviders],
+  );
+  const codexImageBackend = codexImageSettings.backend;
+  const codexImageSize = codexImageBackend === 'openai-image-api'
+    ? codexImageSettings.imageSize === '4K' ? '4K' : '2K'
+    : '1K';
+  const codexImageVisibleAspectRatios = codexImageBackend === 'openai-image-api'
+    ? codexImageAspectRatios.filter((ratio) => gptImageApiResolutionPresets(ratio, codexImageSize).length)
+    : codexImageAspectRatios;
+  const codexImageAspectRatio = codexImageBackend === 'openai-image-api'
+    ? normalizeGptImageApiAspectRatio(codexImageSettings.aspectRatio, codexImageSize)
+    : codexImageSettings.aspectRatio;
+  const codexImageTargetDimensions = codexImageBackend === 'openai-image-api'
+    ? normalizeGptImageApiTargetDimensions(codexImageAspectRatio, codexImageSize, codexImageSettings.targetDimensions)
+    : undefined;
+  const codexImageDimensionsLabel = codexImageTargetDimensions
+    ? imageResolutionDimensionsLabel(codexImageTargetDimensions)
+    : imageGenerationDimensionsLabel(codexImageAspectRatio, codexImageSize);
+  const codexImageApiReady = codexImageBackend !== 'openai-image-api' ||
+    Boolean(selectedOpenAIImageProvider?.baseUrl.trim() && selectedOpenAIImageProvider.apiKey.trim());
+  const codexImageBackendLabel = codexImageBackend === 'openai-image-api' ? 'GPT Image 2 API' : 'Codex 原生';
+  const codexImageModelLabel = codexImageBackend === 'openai-image-api'
+    ? openAIImageModelLabel(openAIImageModelForSize(codexImageSize))
+    : codexModelLabel(model);
+  const codexImageWorkflowOptions = useMemo<CodexImageWorkflowOptions>(() => ({
+    backend: codexImageBackend,
+    aspectRatio: codexImageAspectRatio,
+    imageSize: codexImageSize,
+    openAIImageProviderId: selectedOpenAIImageProvider?.id,
+    targetDimensions: codexImageTargetDimensions,
+  }), [
+    codexImageAspectRatio,
+    codexImageBackend,
+    codexImageSize,
+    codexImageTargetDimensions,
+    selectedOpenAIImageProvider?.id,
+  ]);
   const lastCodexEventAt = useMemo(() => {
     const timestamps = messages
       .map((message) => Date.parse(message.createdAt))
@@ -1044,9 +1273,9 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       draft,
       selectedNodes,
       selectedNodeContextText,
-      selectedNodeContextImages,
+      selectedNodeContextImages: uniqueSelectedNodeContextImages,
     });
-    const referenceImages = codexReferenceImagesFromContext(selectedNodeContextImages);
+    const referenceImages = codexReferenceImagesFromContext(uniqueSelectedNodeContextImages);
     setDraft('');
     await sendCodexMessage(projectId, prompt, visibleDraft, referenceImages);
   }
@@ -1228,6 +1457,68 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     setDraft(content);
   }
 
+  function updateCodexImageBackend(backend: CanvasCodexImageBackend) {
+    const nextSize = backend === 'openai-image-api'
+      ? codexImageSize === '4K' ? '4K' : '2K'
+      : '1K';
+    const nextAspectRatio = backend === 'openai-image-api'
+      ? normalizeGptImageApiAspectRatio(codexImageAspectRatio, nextSize)
+      : codexImageAspectRatio;
+    setCodexImageSettings({
+      backend,
+      imageSize: nextSize,
+      aspectRatio: nextAspectRatio,
+      openAIImageProviderId: backend === 'openai-image-api'
+        ? selectedOpenAIImageProvider?.id
+        : codexImageSettings.openAIImageProviderId,
+      targetDimensions: backend === 'openai-image-api'
+        ? normalizeGptImageApiTargetDimensions(nextAspectRatio, nextSize, codexImageSettings.targetDimensions)
+        : undefined,
+    });
+  }
+
+  function updateCodexImageAspectRatio(aspectRatio: CanvasGenerationConfig['aspectRatio']) {
+    const nextAspectRatio = codexImageBackend === 'openai-image-api'
+      ? normalizeGptImageApiAspectRatio(aspectRatio, codexImageSize)
+      : aspectRatio;
+    setCodexImageSettings({
+      aspectRatio: nextAspectRatio,
+      targetDimensions: codexImageBackend === 'openai-image-api'
+        ? normalizeGptImageApiTargetDimensions(nextAspectRatio, codexImageSize)
+        : undefined,
+    });
+  }
+
+  function updateCodexImageSize(imageSize: (typeof codexApiImageSizes)[number] | (typeof codexNativeImageSizes)[number]) {
+    const nextSize = codexImageBackend === 'openai-image-api'
+      ? imageSize === '4K' ? '4K' : '2K'
+      : '1K';
+    const nextAspectRatio = codexImageBackend === 'openai-image-api'
+      ? normalizeGptImageApiAspectRatio(codexImageAspectRatio, nextSize)
+      : codexImageAspectRatio;
+    setCodexImageSettings({
+      imageSize: nextSize,
+      aspectRatio: nextAspectRatio,
+      targetDimensions: codexImageBackend === 'openai-image-api'
+        ? normalizeGptImageApiTargetDimensions(nextAspectRatio, nextSize)
+        : undefined,
+    });
+  }
+
+  function updateCodexImageTargetDimensions(value: string) {
+    const preset = gptImageApiResolutionPresets(codexImageAspectRatio, codexImageSize)
+      .find((item) => item.size === value);
+    if (!preset) {
+      return;
+    }
+    setCodexImageSettings({
+      targetDimensions: {
+        width: preset.width,
+        height: preset.height,
+      },
+    });
+  }
+
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (slashState.open && event.key === 'Escape') {
       event.preventDefault();
@@ -1259,7 +1550,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       imageLabel: '正在画布中创建图片节点并自动生成...',
     });
     try {
-      const result = await onCreateCodexImageWorkflow(displayContentForMessage(message));
+      const result = await onCreateCodexImageWorkflow(displayContentForMessage(message), codexImageWorkflowOptions);
       patchMessageActionState(message.id, {
         imageStatus: result.ok ? 'done' : 'error',
         imageLabel: result.message,
@@ -1330,6 +1621,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       ? extractCodexImagePrompts(displayContent).length
       : 0;
     const imageBusy = actionState?.imageStatus === 'running' || actionState?.imageStatus === 'stitching';
+    const imageActionDisabled = imageBusy || !codexImageApiReady;
     const canStitch = Boolean(
       onStitchCodexImageWorkflow &&
       actionState?.imageResult?.imageAssetIds.length &&
@@ -1352,7 +1644,8 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         {imagePromptCount ? (
           <button
             type="button"
-            disabled={imageBusy}
+            disabled={imageActionDisabled}
+            title={codexImageApiReady ? `${codexImageBackendLabel} / ${codexImageSize} / ${codexImageDimensionsLabel}` : '请先配置 OpenAI Image Provider 的 Base URL 和 API Key'}
             onClick={() => void createImageWorkflowFromMessage(message)}
           >
             {actionState?.imageStatus === 'running' ? <Loader2 className="is-spinning" size={12} /> : <ImageIcon size={12} />}
@@ -1412,6 +1705,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
               className="codex-panel-icon-button"
               title={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
               aria-label={detectingCodex ? '正在检测 Codex' : '重新检测 Codex'}
+              disabled={detectingCodex}
               onClick={() => void recoverCodex(projectId)}
             >
               {detectingCodex ? <Loader2 className="is-spinning" size={14} /> : <RefreshCw size={14} />}
@@ -1823,9 +2117,9 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             ))}
           </div>
         ) : null}
-        {selectedNodeContextImages.length ? (
+        {uniqueSelectedNodeContextImages.length ? (
           <div className="codex-attachment-strip">
-            {selectedNodeContextImages.slice(0, 3).map((image) => (
+            {uniqueSelectedNodeContextImages.slice(0, 3).map((image) => (
               <span key={image.id}>
                 <img src={image.previewDataUrl || image.dataUrl} alt="" />
                 {image.name}
@@ -1833,6 +2127,91 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
             ))}
           </div>
         ) : null}
+        <div className={`codex-composer-image-rail is-${codexImageBackend === 'openai-image-api' ? 'api' : 'native'}`} aria-label="Codex image generation settings">
+          <div className="codex-composer-image-rail__mode" role="tablist" aria-label="Image backend">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={codexImageBackend === 'codex-native'}
+              className={codexImageBackend === 'codex-native' ? 'is-selected' : ''}
+              title="Codex native image artifact, 1K output"
+              onClick={() => updateCodexImageBackend('codex-native')}
+            >
+              <Sparkles size={13} />
+              <span>Codex</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={codexImageBackend === 'openai-image-api'}
+              className={codexImageBackend === 'openai-image-api' ? 'is-selected' : ''}
+              title="Use OpenAI Image API for 2K / 4K output"
+              onClick={() => updateCodexImageBackend('openai-image-api')}
+            >
+              <ImageIcon size={13} />
+              <span>GPT Image 2</span>
+            </button>
+          </div>
+
+          <CodexAspectRatioSelect
+            value={codexImageAspectRatio}
+            options={codexImageVisibleAspectRatios}
+            onChange={updateCodexImageAspectRatio}
+          />
+
+          <div className="codex-composer-size-segment" role="tablist" aria-label="Codex image size">
+            {(codexImageBackend === 'openai-image-api' ? codexApiImageSizes : codexNativeImageSizes).map((size) => (
+              <button
+                key={size}
+                type="button"
+                role="tab"
+                aria-selected={codexImageSize === size}
+                className={codexImageSize === size ? 'is-selected' : ''}
+                onClick={() => updateCodexImageSize(size)}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+
+          {codexImageBackend === 'openai-image-api' ? (
+            <>
+              <label className="codex-composer-select-shell codex-composer-select-shell--resolution" title={codexImageDimensionsLabel}>
+                <span>Pixels</span>
+                <strong>{codexImageDimensionsLabel.replace(/\s+x\s+/i, 'x')}</strong>
+                <ChevronDown size={13} />
+                <select
+                  value={codexImageTargetDimensions ? `${codexImageTargetDimensions.width}x${codexImageTargetDimensions.height}` : ''}
+                  aria-label="GPT Image 2 target resolution"
+                  onChange={(event) => updateCodexImageTargetDimensions(event.target.value)}
+                >
+                  {gptImageApiResolutionPresets(codexImageAspectRatio, codexImageSize).map((preset) => (
+                    <option key={preset.size} value={preset.size}>{preset.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={`codex-composer-select-shell codex-composer-select-shell--provider ${codexImageApiReady ? '' : 'is-missing'}`.trim()} title={codexImageApiReady ? selectedOpenAIImageProvider?.label : 'OpenAI Image Provider is not configured'}>
+                <span>API</span>
+                <strong>{selectedOpenAIImageProvider?.label ?? 'Not set'}</strong>
+                <ChevronDown size={13} />
+                <select
+                  value={selectedOpenAIImageProvider?.id ?? ''}
+                  aria-label="OpenAI Image Provider"
+                  onChange={(event) => setCodexImageSettings({ openAIImageProviderId: event.target.value })}
+                >
+                  {openAIImageProviders.map((provider) => (
+                    <option key={provider.id} value={provider.id}>{provider.label}</option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : (
+            <span className="codex-composer-image-rail__summary" title={codexImageModelLabel}>
+              <Sparkles size={13} />
+              {codexImageDimensionsLabel.replace(/\s+x\s+/i, 'x')}
+            </span>
+          )}
+        </div>
         <textarea
           ref={composerRef}
           value={draft}

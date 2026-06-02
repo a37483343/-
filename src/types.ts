@@ -38,6 +38,8 @@ export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
 export type CanvasCodexSpeed = 'balanced' | 'fast' | 'thorough';
 
+export type CanvasCodexImageBackend = 'codex-native' | 'openai-image-api';
+
 export type CanvasAgentKnowledgeScope = 'project' | 'connected';
 
 export type CanvasReferenceInputHandle = `reference-${number}`;
@@ -119,11 +121,25 @@ export interface CanvasGenerationConfig {
   mode: CanvasGenerationMode;
   providerId: string;
   model: string;
-  aspectRatio: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
+  aspectRatio: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9' | '2:1' | '1:2' | '3:1' | '1:3';
   imageSize: ImageGenerationSize;
   count: number;
   strength: number;
+  codexImageBackend?: CanvasCodexImageBackend;
+  openAIImageProviderId?: string;
+  targetDimensions?: {
+    width: number;
+    height: number;
+  };
   referenceAssetOrder?: string[];
+}
+
+export interface CanvasCodexImageWorkflowSettings {
+  backend: CanvasCodexImageBackend;
+  aspectRatio: CanvasGenerationConfig['aspectRatio'];
+  imageSize: ImageGenerationSize;
+  openAIImageProviderId?: string;
+  targetDimensions?: CanvasGenerationConfig['targetDimensions'];
 }
 
 export interface CanvasAgentConfig {
@@ -153,6 +169,68 @@ export interface CanvasGenerationHistoryItem {
   createdAt: string;
   status: 'success' | 'error';
   error?: string;
+}
+
+export interface CanvasImageEditLayerTransform {
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  flipX?: boolean;
+  flipY?: boolean;
+}
+
+export type CanvasImageEditLayerBlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'soft-light'
+  | 'darken'
+  | 'lighten';
+
+export interface CanvasImageEditLayer {
+  id: string;
+  assetId: string;
+  name: string;
+  visible: boolean;
+  opacity: number;
+  blendMode?: CanvasImageEditLayerBlendMode;
+  transform?: CanvasImageEditLayerTransform;
+  locked?: boolean;
+  createdAt: string;
+}
+
+export interface CanvasImageEditMaskSnapshot {
+  id: string;
+  name: string;
+  dataUrl: string;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
+export interface CanvasImageEditRevision {
+  id: string;
+  beforeAssetId: string;
+  afterAssetId: string;
+  prompt: string;
+  editMode: 'whole' | 'region' | 'brush';
+  providerLabel?: string;
+  model?: string;
+  maskSnapshotId?: string;
+  createdAt: string;
+}
+
+export interface CanvasImageEditState {
+  layers: CanvasImageEditLayer[];
+  activeLayerId?: string;
+  resultAssetIds?: string[];
+  draftMask?: CanvasImageEditMaskSnapshot;
+  maskSnapshots?: CanvasImageEditMaskSnapshot[];
+  activeMaskSnapshotId?: string;
+  revisions?: CanvasImageEditRevision[];
+  activeRevisionId?: string;
 }
 
 export type CanvasMetaInstructionStatus =
@@ -241,6 +319,7 @@ export interface CanvasNodeData {
   referencedAssetIds?: string[];
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
+  imageEditState?: CanvasImageEditState;
   status: CanvasNodeStatus;
   error?: string;
   createdAt: string;

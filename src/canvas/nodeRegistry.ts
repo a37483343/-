@@ -2,9 +2,13 @@ import { runCanvasAgent } from './agent/agentOrchestrator';
 import { runCodexCanvasAgent } from './agent/codexCanvasAgent';
 import { runMetaInstructionNode } from './metaInstructionNode';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
+import {
+  normalizeGptImageApiAspectRatio,
+  normalizeGptImageApiTargetDimensions,
+} from '../services/imageResolutionPresets';
 import { MAX_IMAGE_GENERATION_COUNT, generateImagesByCount } from '../services/imageGeneration';
 import { callLLM } from '../services/llm';
-import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
+import { canonicalOpenAIImageModel, openAIImageModelForSize } from '../services/llm/openaiImageModels';
 import { resolveTextProviderAndModel } from '../services/llm/textModels';
 import { TEXT_GENERATION_TIMEOUT_MS } from '../services/llm/timeouts';
 import { codexImageFailureDetail, fetchCodexAssetBlob, generateCodexImageAndWait } from '../services/codexSidecar';
@@ -154,6 +158,15 @@ function resolveImageProviderForConfig(context: CanvasRunContext, config: Canvas
     (imageProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
     ? configuredProvider
     : modelProvider ?? configuredProvider;
+}
+
+function resolveCodexOpenAIImageProvider(context: CanvasRunContext, config: NonNullable<CanvasNodeData['generationConfig']>) {
+  const configuredProvider = config.openAIImageProviderId
+    ? context.imageProviders.find((item) => item.id === config.openAIImageProviderId && item.type === 'openai')
+    : undefined;
+  return configuredProvider ??
+    context.imageProviders.find((item) => item.id === 'openai-image' && item.type === 'openai') ??
+    context.imageProviders.find((item) => item.type === 'openai');
 }
 
 const nodeDefinitions: Record<CanvasNodeType, CanvasNodeDefinition> = {
@@ -570,15 +583,20 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     return { ok: false, error: 'This runner only supports image generation mode.' };
   }
 
-  if (config.providerId === 'codex-sidecar') {
+  const useCodexOpenAIImageApi = config.providerId === 'codex-sidecar' && config.codexImageBackend === 'openai-image-api';
+  if (config.providerId === 'codex-sidecar' && !useCodexOpenAIImageApi) {
     return runCodexImageGenerator(node, context);
   }
 
-  const provider = resolveImageProviderForConfig(context, config);
+  const provider = useCodexOpenAIImageApi
+    ? resolveCodexOpenAIImageProvider(context, config)
+    : resolveImageProviderForConfig(context, config);
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
     return {
       ok: false,
-      error: 'Please configure image API Base URL and API Key first.',
+      error: useCodexOpenAIImageApi
+        ? 'Please configure an OpenAI Image API provider before using GPT Image 2 API from a Codex image node.'
+        : 'Please configure image API Base URL and API Key first.',
     };
   }
 
@@ -590,26 +608,49 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     };
   }
 
-  const model = config.model || provider.model;
+  const imageSize = useCodexOpenAIImageApi && config.imageSize === '1K' ? '2K' : config.imageSize ?? '2K';
+  const aspectRatio = useCodexOpenAIImageApi
+    ? normalizeGptImageApiAspectRatio(config.aspectRatio, imageSize)
+    : config.aspectRatio;
+  const model = useCodexOpenAIImageApi ? openAIImageModelForSize(imageSize) : config.model || provider.model;
   const requestCount = Math.max(1, Math.min(MAX_IMAGE_GENERATION_COUNT, Math.round(config.count || 1)));
-  const imageSize = config.imageSize ?? '2K';
-  const targetDimensions = resolveImageGenerationDimensions(config.aspectRatio, imageSize);
+  const targetDimensions = useCodexOpenAIImageApi
+    ? normalizeGptImageApiTargetDimensions(aspectRatio, imageSize, config.targetDimensions) ??
+      resolveImageGenerationDimensions(aspectRatio, imageSize)
+    : config.targetDimensions ?? resolveImageGenerationDimensions(config.aspectRatio, imageSize);
   const startedAt = new Date().toISOString();
-  context.updateNode(node.id, { status: 'running', error: undefined });
+  context.updateNode(node.id, {
+    status: 'running',
+    error: undefined,
+    ...(useCodexOpenAIImageApi
+      ? {
+          generationConfig: {
+            ...config,
+            aspectRatio,
+            imageSize,
+            model,
+            openAIImageProviderId: provider.id,
+            targetDimensions,
+          },
+        }
+      : {}),
+  });
   context.addLog({
     id: createCanvasRuntimeId('log'),
     nodeId: 'output',
     providerName: provider.label,
     model,
     status: 'started',
-    message: `Starting image generation: ${node.title}`,
+    message: useCodexOpenAIImageApi
+      ? `Starting GPT Image 2 API generation from Codex node: ${node.title}`
+      : `Starting image generation: ${node.title}`,
     startedAt,
   });
 
   const result = await generateImagesByCount(provider, {
     prompt,
     model,
-    aspectRatio: config.aspectRatio,
+    aspectRatio,
     count: requestCount,
     imageSize,
     targetDimensions,
@@ -688,8 +729,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     providerLabel: provider.label,
     model: completedModel,
     prompt,
-    aspectRatio: config.aspectRatio,
-    imageSize: config.imageSize ?? '2K',
+    aspectRatio,
+    imageSize,
     createdAt: asset.createdAt,
     status: 'success' as const,
   }));
@@ -700,8 +741,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       prompt,
       providerLabel: provider.label,
       model: completedModel,
-      aspectRatio: config.aspectRatio,
-      imageSize: config.imageSize ?? '2K',
+      aspectRatio,
+      imageSize,
       sourceNodeId: node.id,
       sourceNodeTitle: node.title,
     });

@@ -14,6 +14,10 @@ interface WorkflowAssetNode {
   assetId?: string;
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
+  imageEditState?: {
+    layers?: Array<{ assetId?: string }>;
+    resultAssetIds?: string[];
+  };
 }
 
 interface WorkflowAssetState {
@@ -138,6 +142,8 @@ function assetIdsFromWorkflow(raw: string | null) {
       node.assetId,
       ...(node.outputAssetIds ?? []),
       ...(node.generationHistory ?? []).map((item) => item.assetId),
+      ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
+      ...(node.imageEditState?.resultAssetIds ?? []),
     ]);
   } catch {
     return [];

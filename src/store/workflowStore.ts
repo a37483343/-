@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import type {
   CanvasAgentConfig,
   CanvasGenerationConfig,
+  CanvasImageEditLayerBlendMode,
+  CanvasImageEditMaskSnapshot,
+  CanvasImageEditState,
   CanvasNodeData,
   CanvasEdgeData,
   CanvasEdgeHandle,
@@ -40,7 +43,14 @@ import {
   ECOMMERCE_POSTER_PROMPT,
   isMetaInstructionNodeType,
 } from '../canvas/metaInstructionKinds';
+import { serializeImageLayerTransform } from '../canvas/imageEditing/layerTransform';
 import { readStorage, writeStorage } from '../utils/storage';
+import {
+  applyProviderSecrets,
+  migrateProviderSecrets,
+  setProviderSecret,
+  stripProviderSecrets,
+} from '../utils/localProviderSecrets';
 import {
   LEGACY_WORKFLOW_KEY,
   projectWorkflowStorageKey,
@@ -121,7 +131,13 @@ function normalizeImageModel(model?: string, imageSize?: string) {
 function normalizeGeminiImageModel(model?: string) {
   const cleanModel = (model ?? '').trim();
   const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
-  if (compactModel === 'nanobanana2' || compactModel === 'gemini3.1flashimagepreview' || compactModel === 'gemini31flashimagepreview') {
+  if (
+    compactModel === 'nanobanana2' ||
+    compactModel === 'gemini3.1flashimagepreview' ||
+    compactModel === 'gemini31flashimagepreview' ||
+    compactModel === 'gemini2.5flashimage' ||
+    compactModel === 'gemini25flashimage'
+  ) {
     return 'nanobanana2';
   }
   if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
@@ -137,6 +153,17 @@ function normalizeProviderImageModel(
 ) {
   if (provider.type === 'gemini') {
     return normalizeGeminiImageModel(model) || normalizeGeminiImageModel(fallbackModel) || geminiImageModels[0];
+  }
+  if (provider.type === 'openai') {
+    const normalized = normalizeImageModel(model);
+    if (openAIImageModels.includes(normalized as (typeof openAIImageModels)[number])) {
+      return normalized;
+    }
+    const fallback = normalizeImageModel(fallbackModel);
+    if (openAIImageModels.includes(fallback as (typeof openAIImageModels)[number])) {
+      return fallback;
+    }
+    return openAIImageModels[0];
   }
   return normalizeImageModel(model) || normalizeImageModel(fallbackModel);
 }
@@ -462,7 +489,7 @@ function fallbackCanvasNodeType(node: Partial<CanvasNodeData>): CanvasNodeType {
 }
 
 function normalizeCanvasNodeType(type: unknown, node?: Partial<CanvasNodeData>): CanvasNodeType {
-  if (type === 'generator') {
+  if (type === 'generator' || type === 'codex-image') {
     return 'model-call';
   }
   if (!isCanvasNodeType(type)) {
@@ -638,6 +665,126 @@ function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
       status: item.status === 'error' ? 'error' as const : 'success' as const,
     }))
     .slice(0, 30);
+}
+
+const IMAGE_EDIT_BLEND_MODES = new Set<CanvasImageEditLayerBlendMode>([
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'soft-light',
+  'darken',
+  'lighten',
+]);
+
+function normalizeImageEditBlendMode(value: unknown) {
+  return typeof value === 'string' && IMAGE_EDIT_BLEND_MODES.has(value as CanvasImageEditLayerBlendMode)
+    ? value as CanvasImageEditLayerBlendMode
+    : undefined;
+}
+
+function normalizeImageEditMaskSnapshot(
+  snapshot: unknown,
+  fallbackName: string,
+): CanvasImageEditMaskSnapshot | undefined {
+  if (!isRecord(snapshot) || typeof snapshot.id !== 'string' || typeof snapshot.dataUrl !== 'string') {
+    return undefined;
+  }
+
+  return {
+    id: snapshot.id.trim() || createWorkflowId('image-edit-mask'),
+    name: typeof snapshot.name === 'string' && snapshot.name.trim()
+      ? snapshot.name.trim()
+      : fallbackName,
+    dataUrl: snapshot.dataUrl,
+    width: finiteClampedNumber(snapshot.width, 1024, 1, 20000),
+    height: finiteClampedNumber(snapshot.height, 1024, 1, 20000),
+    createdAt: typeof snapshot.createdAt === 'string' ? snapshot.createdAt : new Date().toISOString(),
+  };
+}
+
+function isImageEditMaskSnapshot(
+  snapshot: CanvasImageEditMaskSnapshot | undefined,
+): snapshot is CanvasImageEditMaskSnapshot {
+  return Boolean(snapshot);
+}
+
+function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
+  if (!state || typeof state !== 'object') {
+    return undefined;
+  }
+
+  const layers = Array.isArray(state.layers)
+    ? state.layers
+        .filter((layer) => layer && typeof layer.id === 'string' && typeof layer.assetId === 'string')
+        .map((layer, index) => ({
+          id: layer.id.trim() || createWorkflowId('image-edit-layer'),
+          assetId: layer.assetId.trim(),
+          name: typeof layer.name === 'string' && layer.name.trim()
+            ? layer.name.trim()
+            : `Layer ${index + 1}`,
+          visible: typeof layer.visible === 'boolean' ? layer.visible : true,
+          opacity: finiteClampedNumber(layer.opacity, 1, 0, 1),
+          blendMode: normalizeImageEditBlendMode(layer.blendMode),
+          transform: serializeImageLayerTransform(layer.transform),
+          locked: layer.locked === true ? true : undefined,
+          createdAt: typeof layer.createdAt === 'string' ? layer.createdAt : new Date().toISOString(),
+        }))
+        .filter((layer) => layer.assetId)
+    : [];
+
+  const activeLayerId = typeof state.activeLayerId === 'string' &&
+    layers.some((layer) => layer.id === state.activeLayerId)
+    ? state.activeLayerId
+    : layers.at(-1)?.id;
+  const resultAssetIds = normalizeNodeReferenceAssetIds(state.resultAssetIds);
+  const draftMask = normalizeImageEditMaskSnapshot(state.draftMask, '蒙版草稿');
+  const maskSnapshots = Array.isArray(state.maskSnapshots)
+    ? state.maskSnapshots
+        .map((snapshot, index) => normalizeImageEditMaskSnapshot(snapshot, `Mask ${index + 1}`))
+        .filter(isImageEditMaskSnapshot)
+    : undefined;
+  const activeMaskSnapshotId = typeof state.activeMaskSnapshotId === 'string' &&
+    maskSnapshots?.some((snapshot) => snapshot.id === state.activeMaskSnapshotId)
+    ? state.activeMaskSnapshotId
+    : undefined;
+  const revisions = Array.isArray(state.revisions)
+    ? state.revisions
+        .filter((revision) => revision &&
+          typeof revision.id === 'string' &&
+          typeof revision.beforeAssetId === 'string' &&
+          typeof revision.afterAssetId === 'string')
+        .map((revision) => ({
+          id: revision.id.trim() || createWorkflowId('image-edit-revision'),
+          beforeAssetId: revision.beforeAssetId.trim(),
+          afterAssetId: revision.afterAssetId.trim(),
+          prompt: typeof revision.prompt === 'string' ? revision.prompt : '',
+          editMode: revision.editMode === 'region' || revision.editMode === 'brush' ? revision.editMode : 'whole' as const,
+          providerLabel: typeof revision.providerLabel === 'string' ? revision.providerLabel : undefined,
+          model: typeof revision.model === 'string' ? revision.model : undefined,
+          maskSnapshotId: typeof revision.maskSnapshotId === 'string' ? revision.maskSnapshotId : undefined,
+          createdAt: typeof revision.createdAt === 'string' ? revision.createdAt : new Date().toISOString(),
+        }))
+    : undefined;
+  const activeRevisionId = typeof state.activeRevisionId === 'string' &&
+    revisions?.some((revision) => revision.id === state.activeRevisionId)
+    ? state.activeRevisionId
+    : undefined;
+
+  if (!layers.length && !resultAssetIds?.length && !draftMask && !maskSnapshots?.length && !revisions?.length) {
+    return undefined;
+  }
+
+  return {
+    layers,
+    activeLayerId,
+    resultAssetIds,
+    draftMask,
+    maskSnapshots,
+    activeMaskSnapshotId,
+    revisions,
+    activeRevisionId,
+  } satisfies CanvasImageEditState;
 }
 
 function normalizeMetaInstructionState(state?: CanvasMetaInstructionState) {
@@ -856,22 +1003,48 @@ function normalizeGenerationConfig(
     ? config.providerId
     : fallback.providerId;
   const rawModel = typeof config.model === 'string' ? config.model : fallback.model;
-  const aspectRatio = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'].includes(config.aspectRatio ?? '')
+  const aspectRatio = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'].includes(config.aspectRatio ?? '')
     ? config.aspectRatio as CanvasGenerationConfig['aspectRatio']
     : fallback.aspectRatio;
   const imageSize = config.imageSize === '1K' || config.imageSize === '2K' || config.imageSize === '4K'
     ? config.imageSize
     : fallback.imageSize;
+  const codexImageBackend = config.codexImageBackend === 'codex-native' || config.codexImageBackend === 'openai-image-api'
+    ? config.codexImageBackend
+    : undefined;
+  const openAIImageProviderId = typeof config.openAIImageProviderId === 'string' && config.openAIImageProviderId.trim()
+    ? config.openAIImageProviderId.trim()
+    : undefined;
+  const rawTargetDimensions = isRecord(config.targetDimensions) ? config.targetDimensions : undefined;
+  const targetWidth = rawTargetDimensions ? finiteNumber(rawTargetDimensions.width, 0) : 0;
+  const targetHeight = rawTargetDimensions ? finiteNumber(rawTargetDimensions.height, 0) : 0;
 
   const normalized: CanvasGenerationConfig = {
     mode,
     providerId,
-    model: mode === 'image' ? normalizeImageModel(rawModel, imageSize) : rawModel,
+    model: mode === 'image'
+      ? normalizeGeminiImageModel(rawModel) || normalizeImageModel(rawModel, imageSize)
+      : rawModel,
     aspectRatio,
     imageSize,
     count: Math.max(1, Math.min(16, Math.round(finiteNumber(config.count, fallback.count)))),
     strength: Math.max(0, Math.min(100, Math.round(finiteNumber(config.strength, fallback.strength)))),
   };
+
+  if (codexImageBackend) {
+    normalized.codexImageBackend = codexImageBackend;
+  }
+
+  if (openAIImageProviderId) {
+    normalized.openAIImageProviderId = openAIImageProviderId;
+  }
+
+  if (targetWidth > 0 && targetHeight > 0) {
+    normalized.targetDimensions = {
+      width: Math.round(targetWidth),
+      height: Math.round(targetHeight),
+    };
+  }
 
   if (Array.isArray(config.referenceAssetOrder)) {
     const referenceAssetOrder = Array.from(new Set(config.referenceAssetOrder.filter((assetId) => (
@@ -882,7 +1055,7 @@ function normalizeGenerationConfig(
     }
   }
 
-  if (normalized.mode === 'image' && !defaultImageProviderIds.has(normalized.providerId)) {
+  if (normalized.mode === 'image' && normalized.providerId !== 'codex-sidecar' && !defaultImageProviderIds.has(normalized.providerId)) {
     normalized.providerId = defaultImageProvider.id;
     normalized.model = defaultImageProvider.model;
   }
@@ -1010,6 +1183,7 @@ function normalizeCanvasNodes(nodes?: CanvasNodeData[]) {
         : undefined,
       expandedImagePreviewSize,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
+      imageEditState: normalizeCanvasImageEditState(node.imageEditState),
       metaInstructionState: isMetaInstructionNodeType(type)
         ? normalizeMetaInstructionState(node.metaInstructionState)
         : node.metaInstructionState,
@@ -1054,8 +1228,11 @@ function normalizeImageProviders(providers?: ImageProviderConfig[]) {
       typeof provider.type === 'string' &&
       supportedImageProviderTypes.has(provider.type as ImageProviderConfig['type'])
     ));
-  const byId = new Map(supportedProviders.map((provider) => [provider.id, provider]));
-  const normalizedDefaults = defaultImageProviders.map((provider) => {
+  migrateProviderSecrets('image', supportedProviders);
+  const providersWithSecrets = applyProviderSecrets('image', supportedProviders);
+  const byId = new Map(providersWithSecrets.map((provider) => [provider.id, provider]));
+  const defaultProvidersWithSecrets = applyProviderSecrets('image', defaultImageProviders);
+  const normalizedDefaults = defaultProvidersWithSecrets.map((provider) => {
     const persisted = byId.get(provider.id);
     const recommendedModels = recommendedImageModelList(provider);
     const rawPersistedModel = typeof persisted?.model === 'string' ? persisted.model : undefined;
@@ -1191,7 +1368,7 @@ function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState
     canvasEdges: state.canvasEdges,
     selectedCanvasEdgeId: state.selectedCanvasEdgeId,
     canvasPrefs: state.canvasPrefs,
-    imageProviders: state.imageProviders,
+    imageProviders: stripProviderSecrets(state.imageProviders),
     activeImageProviderId: state.activeImageProviderId,
   };
 }
@@ -1929,6 +2106,9 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     });
   },
   updateImageProvider: (id, patch) => {
+    if ('apiKey' in patch) {
+      setProviderSecret('image', id, patch.apiKey);
+    }
     set((state) => {
       const imageProviders = state.imageProviders.map((provider) => (
         provider.id === id

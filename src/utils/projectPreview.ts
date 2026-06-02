@@ -104,6 +104,7 @@ function projectPreviewSignature(nodes: CanvasNodeData[], edges: CanvasEdgeData[
       size: node.size,
       assetId: node.assetId,
       outputAssetIds: node.outputAssetIds,
+      imageEditState: node.imageEditState,
       generationConfig: node.generationConfig,
       displayAspectRatio: node.displayAspectRatio,
     })),
@@ -127,6 +128,7 @@ function projectPreviewAssetSignature(nodes: CanvasNodeData[], edges: CanvasEdge
       type: node.type,
       assetId: node.assetId,
       outputAssetIds: node.outputAssetIds,
+      imageEditState: node.imageEditState,
       generationConfig: node.generationConfig,
       displayAspectRatio: node.displayAspectRatio,
     })),
@@ -194,9 +196,14 @@ function connectedComponentNodeIds(
 function collectPreviewSlots(nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
   const placedAssetIds = new Set(nodes.map((node) => node.assetId).filter(Boolean) as string[]);
   const slots = nodes.map((node): PreviewNodeSlot => {
+    const editAssetIds = [
+      ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
+      ...(node.imageEditState?.resultAssetIds ?? []),
+    ];
     const assetIds = uniqueStrings([
       node.assetId,
       ...(node.outputAssetIds ?? []).filter((assetId) => !placedAssetIds.has(assetId)),
+      ...editAssetIds.filter((assetId) => !placedAssetIds.has(assetId)),
     ]);
 
     return {

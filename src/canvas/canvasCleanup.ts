@@ -1,4 +1,4 @@
-import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../types';
+import type { CanvasGenerationHistoryItem, CanvasImageEditState, CanvasNodeData } from '../types';
 import { deleteImageAssets, listImageAssets } from '../utils/assetRepository';
 import { projectWorkflowStorageKey, readProjects } from '../utils/projectRepository';
 import { readRawStorage } from '../utils/storage';
@@ -8,6 +8,11 @@ interface StoredWorkflowAssetNode {
   referencedAssetIds?: string[];
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
+  imageEditState?: {
+    layers?: Array<{ assetId?: string }>;
+    resultAssetIds?: string[];
+    revisions?: Array<{ beforeAssetId?: string; afterAssetId?: string }>;
+  };
 }
 
 interface StoredWorkflowAssetState {
@@ -45,6 +50,12 @@ function assetIdsFromNodes(nodes: StoredWorkflowAssetNode[]) {
     ...(node.referencedAssetIds ?? []),
     ...(node.outputAssetIds ?? []),
     ...(node.generationHistory ?? []).map((item) => item.assetId),
+    ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
+    ...(node.imageEditState?.resultAssetIds ?? []),
+    ...(node.imageEditState?.revisions ?? []).flatMap((revision) => [
+      revision.beforeAssetId,
+      revision.afterAssetId,
+    ]),
   ]));
 }
 
@@ -94,6 +105,57 @@ function readStudioAssetIds() {
   )));
 }
 
+function imageEditAssetIds(state?: CanvasImageEditState) {
+  return uniqueIds([
+    ...(state?.layers ?? []).map((layer) => layer.assetId),
+    ...(state?.resultAssetIds ?? []),
+    ...(state?.revisions ?? []).flatMap((revision) => [
+      revision.beforeAssetId,
+      revision.afterAssetId,
+    ]),
+  ]);
+}
+
+function pruneImageEditState(state: CanvasImageEditState | undefined, existingAssetIds: Set<string>) {
+  if (!state) {
+    return undefined;
+  }
+
+  const layers = (state.layers ?? []).filter((layer) => existingAssetIds.has(layer.assetId));
+  const resultAssetIds = uniqueIds(state.resultAssetIds ?? [])
+    .filter((assetId) => existingAssetIds.has(assetId));
+  const revisions = (state.revisions ?? [])
+    .filter((revision) => (
+      existingAssetIds.has(revision.beforeAssetId) &&
+      existingAssetIds.has(revision.afterAssetId)
+    ));
+  const activeLayerId = state.activeLayerId && layers.some((layer) => layer.id === state.activeLayerId)
+    ? state.activeLayerId
+    : layers.at(-1)?.id;
+  const activeRevisionId = state.activeRevisionId && revisions.some((revision) => revision.id === state.activeRevisionId)
+    ? state.activeRevisionId
+    : revisions.at(-1)?.id;
+  const activeMaskSnapshotId = state.activeMaskSnapshotId &&
+    state.maskSnapshots?.some((snapshot) => snapshot.id === state.activeMaskSnapshotId)
+    ? state.activeMaskSnapshotId
+    : undefined;
+  if (!layers.length && !resultAssetIds.length && !revisions.length && !state.draftMask && !state.maskSnapshots?.length) {
+    return undefined;
+  }
+
+  return {
+    ...state,
+    layers,
+    activeLayerId,
+    resultAssetIds,
+    draftMask: state.draftMask,
+    maskSnapshots: state.maskSnapshots,
+    activeMaskSnapshotId,
+    revisions,
+    activeRevisionId,
+  } satisfies CanvasImageEditState;
+}
+
 function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>) {
   const referencedAssetIds = uniqueIds(node.referencedAssetIds ?? [])
     .filter((assetId) => existingAssetIds.has(assetId));
@@ -103,11 +165,13 @@ function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>)
     .filter((item) => item.assetId && existingAssetIds.has(item.assetId))
     .filter((item, index, items) => items.findIndex((candidate) => candidate.assetId === item.assetId) === index);
   const assetId = node.assetId && existingAssetIds.has(node.assetId) ? node.assetId : undefined;
+  const imageEditState = pruneImageEditState(node.imageEditState, existingAssetIds);
 
   const removedReferenceRefs = (node.referencedAssetIds ?? []).length - referencedAssetIds.length;
   const removedOutputRefs = (node.outputAssetIds ?? []).length - outputAssetIds.length;
   const removedHistoryItems = (node.generationHistory ?? []).length - generationHistory.length;
   const removedDirectRefs = node.assetId && !assetId ? 1 : 0;
+  const removedImageEditRefs = imageEditAssetIds(node.imageEditState).length - imageEditAssetIds(imageEditState).length;
 
   return {
     node: {
@@ -116,9 +180,10 @@ function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>)
       referencedAssetIds: referencedAssetIds.length ? referencedAssetIds : undefined,
       outputAssetIds,
       generationHistory: generationHistory.length ? generationHistory : undefined,
+      imageEditState,
     },
     removedHistoryItems,
-    removedInvalidAssetRefs: removedReferenceRefs + removedOutputRefs + removedDirectRefs,
+    removedInvalidAssetRefs: removedReferenceRefs + removedOutputRefs + removedDirectRefs + removedImageEditRefs,
   };
 }
 
@@ -126,7 +191,8 @@ function sameNodeAssetRefs(left: CanvasNodeData, right: CanvasNodeData) {
   return left.assetId === right.assetId &&
     JSON.stringify(left.referencedAssetIds ?? []) === JSON.stringify(right.referencedAssetIds ?? []) &&
     JSON.stringify(left.outputAssetIds ?? []) === JSON.stringify(right.outputAssetIds ?? []) &&
-    JSON.stringify(left.generationHistory ?? []) === JSON.stringify(right.generationHistory ?? []);
+    JSON.stringify(left.generationHistory ?? []) === JSON.stringify(right.generationHistory ?? []) &&
+    JSON.stringify(left.imageEditState ?? {}) === JSON.stringify(right.imageEditState ?? {});
 }
 
 export async function cleanupCanvasStorage({

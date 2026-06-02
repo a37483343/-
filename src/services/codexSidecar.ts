@@ -366,7 +366,7 @@ export async function detectCodexSidecar(baseUrl?: string) {
 export async function checkCodexSidecarHealth(baseUrl?: string) {
   return sidecarRequest<CodexHealthResult>(baseUrl, '/health', {
     method: 'GET',
-  }, 4000);
+  }, 9000);
 }
 
 async function probeCodexSidecarHealth(baseUrl: string, timeoutMs = 1200) {

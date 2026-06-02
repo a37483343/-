@@ -391,7 +391,7 @@ function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[
 function removeReferenceImagesForTextOnlyFallback(
   request: GenerateImageInput,
 ): GenerateImageInput {
-  const { referenceImages: _referenceImages, ...textOnlyRequest } = request;
+  const { referenceImages: _referenceImages, maskImage: _maskImage, editMode: _editMode, ...textOnlyRequest } = request;
   return textOnlyRequest;
 }
 
