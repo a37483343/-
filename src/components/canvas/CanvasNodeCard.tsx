@@ -46,7 +46,7 @@ import {
 } from '../../canvas/metaInstructionKinds';
 import {
   LIVE_IMAGE_NODE_SIZE_CONSTRAINTS,
-  imageNodeSizeForAspectRatio,
+  imagePreviewNodeSizeForAspectRatio,
 } from '../../canvas/imageNodeSizing';
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../../knowledge-base/workflowTemplates';
 import {
@@ -1390,7 +1390,8 @@ const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   const visibleSlotCount = Math.max(1, assetIds.length + pendingCount + failedCount);
   const columnCount = Math.min(3, Math.max(1, visibleSlotCount));
   const rowCount = Math.max(1, Math.ceil(visibleSlotCount / columnCount));
-  const previewAspectRatio = aspectRatioCssValue(localPreviewSourceState?.aspectRatio ?? node.displayAspectRatio);
+  const primaryAssetRatio = assetAspectRatio(primaryAsset)?.cssValue;
+  const previewAspectRatio = aspectRatioCssValue(localPreviewSourceState?.aspectRatio ?? node.displayAspectRatio) ?? primaryAssetRatio;
   const galleryStyle = {
     '--image-preview-columns': String(columnCount),
     '--image-preview-rows': String(rowCount),
@@ -4761,7 +4762,7 @@ function CanvasNodeCard({
     if (!isImagePreview) {
       return;
     }
-    const nextSize = imageNodeSizeForAspectRatio(ratio, node.size, LIVE_IMAGE_NODE_SIZE_CONSTRAINTS);
+    const nextSize = imagePreviewNodeSizeForAspectRatio(ratio, node.size, LIVE_IMAGE_NODE_SIZE_CONSTRAINTS);
     const patch: Partial<CanvasNodeData> = {};
     if (!sameCanvasSize(nextSize, node.size)) {
       patch.size = nextSize;

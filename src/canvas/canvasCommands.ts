@@ -2,7 +2,7 @@ import type { CanvasNodeData, CanvasNodeType, CanvasPoint } from '../types';
 import { ensureImageAssetPreview, type ImageAssetRecord } from '../utils/assetRepository';
 import {
   IMPORTED_IMAGE_NODE_SIZE_CONSTRAINTS,
-  imageNodeSizeForAsset,
+  imagePreviewNodeSizeForAsset,
 } from './imageNodeSizing';
 
 interface CanvasCommandDeps {
@@ -12,7 +12,7 @@ interface CanvasCommandDeps {
 }
 
 function imagePreviewNodeSize(asset: ImageAssetRecord) {
-  return imageNodeSizeForAsset(asset, IMPORTED_IMAGE_NODE_SIZE_CONSTRAINTS);
+  return imagePreviewNodeSizeForAsset(asset, IMPORTED_IMAGE_NODE_SIZE_CONSTRAINTS);
 }
 
 export async function createImageNodeFromAsset({

@@ -770,7 +770,6 @@ function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
     revisions?.some((revision) => revision.id === state.activeRevisionId)
     ? state.activeRevisionId
     : undefined;
-
   if (!layers.length && !resultAssetIds?.length && !draftMask && !maskSnapshots?.length && !revisions?.length) {
     return undefined;
   }

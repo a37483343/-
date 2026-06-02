@@ -88,6 +88,14 @@ interface RevisionCompareState {
   afterAssetId: string;
 }
 
+interface StageViewportSize {
+  width: number;
+  height: number;
+}
+
+const IMAGE_EDIT_STAGE_MAX_WIDTH = 760;
+const IMAGE_EDIT_STAGE_BORDER_SIZE = 16;
+
 function uniqueStrings(values: Array<string | undefined>) {
   return Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean) as string[]));
 }
@@ -248,6 +256,37 @@ function stageImageSource(asset: ImageAssetRecord) {
   return asset.previewDataUrl ?? asset.thumbnailDataUrl ?? asset.dataUrl;
 }
 
+function imageAssetDisplaySize(asset?: ImageAssetRecord): StageViewportSize | undefined {
+  const width = asset?.width ?? asset?.previewWidth ?? asset?.thumbnailWidth;
+  const height = asset?.height ?? asset?.previewHeight ?? asset?.thumbnailHeight;
+  if (!width || !height) {
+    return undefined;
+  }
+  return {
+    width,
+    height,
+  };
+}
+
+function fitStageToViewport(
+  imageSize: StageViewportSize | undefined,
+  viewportSize: StageViewportSize,
+) {
+  if (!imageSize || !viewportSize.width || !viewportSize.height) {
+    return undefined;
+  }
+  const availableWidth = Math.max(1, Math.min(viewportSize.width, IMAGE_EDIT_STAGE_MAX_WIDTH) - IMAGE_EDIT_STAGE_BORDER_SIZE);
+  const availableHeight = Math.max(1, viewportSize.height - IMAGE_EDIT_STAGE_BORDER_SIZE);
+  const scale = Math.min(availableWidth / imageSize.width, availableHeight / imageSize.height);
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return undefined;
+  }
+  return {
+    width: Math.max(1, Math.floor(imageSize.width * scale)),
+    height: Math.max(1, Math.floor(imageSize.height * scale)),
+  };
+}
+
 function clampNumber(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -308,6 +347,7 @@ export function ImageEditWorkspace({
   const pushToast = useToastStore((state) => state.pushToast);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
+  const stageViewportRef = useRef<HTMLDivElement | null>(null);
   const editStateRef = useRef<CanvasImageEditState | null>(null);
   const layerDragRef = useRef<LayerDragState | null>(null);
   const continuousLayerEditRef = useRef(false);
@@ -337,6 +377,7 @@ export function ImageEditWorkspace({
   const [maskResetKey, setMaskResetKey] = useState(0);
   const [maskVisible, setMaskVisible] = useState(true);
   const [maskSeedDataUrl, setMaskSeedDataUrl] = useState<string>();
+  const [stageViewportSize, setStageViewportSize] = useState<StageViewportSize>({ width: 0, height: 0 });
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [compareValue, setCompareValue] = useState(50);
   const [revisionCompare, setRevisionCompare] = useState<RevisionCompareState>();
@@ -344,6 +385,35 @@ export function ImageEditWorkspace({
   useEffect(() => {
     editStateRef.current = editState;
   }, [editState]);
+
+  useEffect(() => {
+    const element = stageViewportRef.current;
+    if (!element) {
+      return undefined;
+    }
+    const observedElement = element;
+
+    function updateViewportSize() {
+      const rect = observedElement.getBoundingClientRect();
+      setStageViewportSize((current) => {
+        const width = Math.max(0, Math.floor(rect.width));
+        const height = Math.max(0, Math.floor(rect.height));
+        return current.width === width && current.height === height
+          ? current
+          : { width, height };
+      });
+    }
+
+    updateViewportSize();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateViewportSize);
+      return () => window.removeEventListener('resize', updateViewportSize);
+    }
+
+    const observer = new ResizeObserver(updateViewportSize);
+    observer.observe(observedElement);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const nextInitialState = initialEditStateForNode(node);
@@ -416,7 +486,11 @@ export function ImageEditWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [editState.layers, editState.resultAssetIds, editState.revisions]);
+  }, [
+    editState.layers,
+    editState.resultAssetIds,
+    editState.revisions,
+  ]);
 
   const selectedProvider = imageProviders.find((provider) => provider.id === selectedProviderId) ?? imageProviders[0];
   const activeLayer = editState.layers.find((layer) => layer.id === editState.activeLayerId) ?? editState.layers.at(-1);
@@ -906,6 +980,7 @@ export function ImageEditWorkspace({
       return;
     }
     const cleanPrompt = prompt.trim();
+    const modelPrompt = cleanPrompt;
     if (!cleanPrompt) {
       pushToast({ tone: 'error', title: '请填写改图提示词' });
       return;
@@ -937,7 +1012,7 @@ export function ImageEditWorkspace({
         });
       }
       const result = await generateImage(provider, {
-        prompt: promptForEditMode(cleanPrompt, editMode),
+        prompt: promptForEditMode(modelPrompt, editMode),
         model: canonicalImageEditModel(provider, selectedModel || provider.model, imageSize),
         aspectRatio,
         imageSize,
@@ -1007,7 +1082,7 @@ export function ImageEditWorkspace({
         id: createWorkflowId('image-edit-revision'),
         beforeAssetId: beforeAsset.id,
         afterAssetId: asset.id,
-        prompt: cleanPrompt,
+        prompt: modelPrompt,
         editMode,
         providerLabel: provider.label,
         model,
@@ -1028,7 +1103,7 @@ export function ImageEditWorkspace({
         assetId: asset.id,
         providerLabel: provider.label,
         model,
-        prompt: cleanPrompt,
+        prompt: modelPrompt,
         aspectRatio,
         imageSize,
         createdAt: asset.createdAt || createdAt,
@@ -1062,7 +1137,7 @@ export function ImageEditWorkspace({
           imageSize,
         },
         generationHistory: [...historyItems, ...(node.generationHistory ?? [])].slice(0, 30),
-        prompt: cleanPrompt,
+        prompt: modelPrompt,
         status: 'success',
         error: undefined,
       }, { undo: true });
@@ -1466,9 +1541,6 @@ export function ImageEditWorkspace({
     }
   }
 
-  const stageAspectRatio = baseAsset?.width && baseAsset.height
-    ? `${baseAsset.width} / ${baseAsset.height}`
-    : aspectRatio.replace(':', ' / ');
   const activeProviderReady = providerReady(selectedProvider);
   const fallbackMaskDimensions = resolveImageGenerationDimensions(aspectRatio, '1K');
   const maskCanvasWidth = baseAsset?.width ?? baseAsset?.previewWidth ?? baseAsset?.thumbnailWidth ?? fallbackMaskDimensions?.width ?? 1024;
@@ -1488,6 +1560,20 @@ export function ImageEditWorkspace({
     compareBeforeAsset.id !== compareAfterAsset.id,
   );
   const showCompare = compareEnabled && compareReady && !maskMode && compareBeforeAsset && compareAfterAsset;
+  const stageReferenceAsset = maskMode ? baseAsset : showCompare ? compareAfterAsset : activeAsset ?? baseAsset;
+  const fallbackStageSize = fallbackMaskDimensions ?? { width: 4, height: 3 };
+  const stageImageSize = imageAssetDisplaySize(stageReferenceAsset) ?? fallbackStageSize;
+  const stageFrameSize = fitStageToViewport(stageImageSize, stageViewportSize);
+  const stageAspectRatio = `${stageImageSize.width} / ${stageImageSize.height}`;
+  const stageStyle: CSSProperties = {
+    aspectRatio: stageAspectRatio,
+    ...(stageFrameSize
+      ? {
+          width: `${stageFrameSize.width}px`,
+          height: `${stageFrameSize.height}px`,
+        }
+      : undefined),
+  };
   const activeLayerLocked = activeLayer?.locked === true;
   const activeTransformSummary = imageLayerTransformSummary(activeLayer?.transform);
 
@@ -1724,119 +1810,127 @@ export function ImageEditWorkspace({
               </div>
             </dl>
 
-            <section
-              ref={stageRef}
-              className={`image-edit-stage ${maskMode ? 'is-mask-mode' : ''} ${showCompare ? 'is-compare-mode' : ''} ${activeLayerLocked ? 'is-transform-locked' : 'is-transformable'}`.trim()}
-              style={{ aspectRatio: stageAspectRatio }}
-              onPointerDown={handleStagePointerDown}
-              onPointerMove={handleStagePointerMove}
-              onPointerUp={finishStageTransformGesture}
-              onPointerCancel={finishStageTransformGesture}
-            >
-              {assetError ? (
-                <div className="image-edit-stage-empty">
-                  <ImageIcon size={28} />
-                  <strong>{assetError}</strong>
-                </div>
-              ) : showCompare ? (
-                <>
-                  <img
-                    className="image-edit-stage-layer image-edit-compare-before"
-                    src={stageImageSource(compareBeforeAsset)}
-                    alt=""
-                  />
-                  <div className="image-edit-compare-after" style={{ clipPath: `inset(0 ${100 - compareValue}% 0 0)` }}>
+            <div ref={stageViewportRef} className="image-edit-stage-viewport">
+              <section
+                ref={stageRef}
+                className={`image-edit-stage ${maskMode ? 'is-mask-mode' : ''} ${showCompare ? 'is-compare-mode' : ''} ${activeLayerLocked ? 'is-transform-locked' : 'is-transformable'}`.trim()}
+                style={stageStyle}
+                onPointerDown={handleStagePointerDown}
+                onPointerMove={handleStagePointerMove}
+                onPointerUp={finishStageTransformGesture}
+                onPointerCancel={finishStageTransformGesture}
+              >
+                {assetError ? (
+                  <div className="image-edit-stage-empty">
+                    <ImageIcon size={28} />
+                    <strong>{assetError}</strong>
+                  </div>
+                ) : showCompare ? (
+                  <>
                     <img
-                      className="image-edit-stage-layer"
-                      src={stageImageSource(compareAfterAsset)}
+                      className="image-edit-stage-layer image-edit-compare-before"
+                      src={stageImageSource(compareBeforeAsset)}
                       alt=""
-                      style={{
-                        opacity: compareAfterLayer?.opacity ?? 1,
-                        transform: imageLayerTransformCss(compareAfterLayer?.transform),
-                        mixBlendMode: compareAfterLayer?.blendMode ?? 'normal',
-                      }}
                     />
-                  </div>
-                  <div className="image-edit-compare-divider" style={{ left: `${compareValue}%` }}>
-                    <span />
-                  </div>
-                  <input
-                    className="image-edit-compare-slider"
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={compareValue}
-                    aria-label="前后对比位置"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onChange={(event) => setCompareValue(Number(event.target.value))}
-                  />
-                  <div
-                    className="image-edit-selection-box image-edit-transform-box"
-                    aria-hidden="true"
-                    style={{ transform: imageLayerTransformCss(compareAfterLayer?.transform) }}
-                  >
-                    <span />
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                  <div className="image-edit-stage-badge">
-                    <PanelRight size={13} />
-                    {revisionCompare ? '版本对比' : '前后对比'} {compareValue}%
-                  </div>
-                </>
-              ) : layerAssets.length ? (
-                <>
-                  {layerAssets.map(({ layer, asset }) => (
-                    layer.visible ? (
+                    <div className="image-edit-compare-after" style={{ clipPath: `inset(0 ${100 - compareValue}% 0 0)` }}>
                       <img
-                        key={layer.id}
-                        className={`image-edit-stage-layer ${layer.id === activeLayer?.id ? 'is-active-layer' : ''}`.trim()}
-                        src={stageImageSource(asset)}
+                        className="image-edit-stage-layer"
+                        src={stageImageSource(compareAfterAsset)}
                         alt=""
                         style={{
-                          opacity: layer.opacity,
-                          transform: imageLayerTransformCss(layer.transform),
-                          mixBlendMode: layer.blendMode ?? 'normal',
+                          opacity: compareAfterLayer?.opacity ?? 1,
+                          transform: imageLayerTransformCss(compareAfterLayer?.transform),
+                          mixBlendMode: compareAfterLayer?.blendMode ?? 'normal',
                         }}
                       />
-                    ) : null
-                  ))}
-                  <ImageMaskOverlay
-                    enabled={maskMode}
-                    visible={maskVisible}
-                    width={maskCanvasWidth}
-                    height={maskCanvasHeight}
-                    tool={maskTool}
-                    brushSize={brushSize}
-                    resetKey={maskResetKey}
-                    initialDataUrl={maskSeedDataUrl}
-                    onMaskChange={handleMaskChange}
-                  />
-                  {activeLayer && !maskMode ? (
+                    </div>
+                    <div className="image-edit-compare-divider" style={{ left: `${compareValue}%` }}>
+                      <span />
+                    </div>
+                    <input
+                      className="image-edit-compare-slider"
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={compareValue}
+                      aria-label="前后对比位置"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onChange={(event) => setCompareValue(Number(event.target.value))}
+                    />
                     <div
                       className="image-edit-selection-box image-edit-transform-box"
                       aria-hidden="true"
-                      style={{ transform: imageLayerTransformCss(activeLayer.transform) }}
+                      style={{ transform: imageLayerTransformCss(compareAfterLayer?.transform) }}
                     >
                       <span />
                       <span />
                       <span />
                       <span />
                     </div>
-                  ) : null}
-                  <div className="image-edit-stage-badge">
-                    {maskMode ? <RotateCcw size={13} /> : <Move size={13} />}
-                    {maskMode ? maskStatusLabel : activeLayerLocked ? '锁定图层' : `变换 ${activeTransformSummary}`}
+                    <div className="image-edit-stage-badge">
+                      <PanelRight size={13} />
+                      {revisionCompare ? '版本对比' : '前后对比'} {compareValue}%
+                    </div>
+                  </>
+                ) : layerAssets.length ? (
+                  <>
+                    {layerAssets.map(({ layer, asset }) => (
+                      layer.visible ? (
+                        <img
+                          key={layer.id}
+                          className={`image-edit-stage-layer ${layer.id === activeLayer?.id ? 'is-active-layer' : ''}`.trim()}
+                          src={stageImageSource(asset)}
+                          alt=""
+                          style={{
+                            opacity: layer.opacity,
+                            transform: imageLayerTransformCss(layer.transform),
+                            mixBlendMode: layer.blendMode ?? 'normal',
+                          }}
+                        />
+                      ) : null
+                    ))}
+                    <ImageMaskOverlay
+                      enabled={maskMode}
+                      visible={maskVisible}
+                      width={maskCanvasWidth}
+                      height={maskCanvasHeight}
+                      tool={maskTool}
+                      brushSize={brushSize}
+                      resetKey={maskResetKey}
+                      initialDataUrl={maskSeedDataUrl}
+                      onMaskChange={handleMaskChange}
+                    />
+                    {activeLayer && !maskMode ? (
+                      <div
+                        className="image-edit-selection-box image-edit-transform-box"
+                        aria-hidden="true"
+                        style={{ transform: imageLayerTransformCss(activeLayer.transform) }}
+                      >
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                    ) : null}
+                    <div className="image-edit-stage-badge">
+                      {maskMode
+                        ? <RotateCcw size={13} />
+                        : <Move size={13} />}
+                      {maskMode
+                        ? maskStatusLabel
+                        : activeLayerLocked
+                          ? '锁定图层'
+                          : `变换 ${activeTransformSummary}`}
+                    </div>
+                  </>
+                ) : (
+                  <div className="image-edit-stage-empty">
+                    <Loader2 className="is-spinning" size={28} />
+                    <strong>正在加载图片图层</strong>
                   </div>
-                </>
-              ) : (
-                <div className="image-edit-stage-empty">
-                  <Loader2 className="is-spinning" size={28} />
-                  <strong>正在加载图片图层</strong>
-                </div>
-              )}
-            </section>
+                )}
+              </section>
+            </div>
 
             {resultAssets.length ? (
               <div className="image-edit-history-strip" aria-label="精修结果历史">

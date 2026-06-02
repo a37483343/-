@@ -34,8 +34,8 @@ import {
 import { buildCanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import {
   GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS,
-  imageNodeSizeForAspectRatioString,
-  imageNodeSizeForAsset,
+  imagePreviewNodeSizeForAspectRatioString,
+  imagePreviewNodeSizeForAsset,
 } from '../canvas/imageNodeSizing';
 import {
   compareReferenceInputEdges,
@@ -3733,8 +3733,8 @@ export function WorkflowCanvas() {
       });
     }
     const nodeSize = sizedAsset
-      ? imageNodeSizeForAsset(sizedAsset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS)
-      : imageNodeSizeForAspectRatioString(item.aspectRatio, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS);
+      ? imagePreviewNodeSizeForAsset(sizedAsset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS)
+      : imagePreviewNodeSizeForAspectRatioString(item.aspectRatio, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS);
     const resultNode = addCanvasNode('image', {
       x: node.position.x + node.size.width + 96,
       y: node.position.y + nodeSize.height + 56,
