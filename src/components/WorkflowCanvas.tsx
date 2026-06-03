@@ -13,7 +13,7 @@
   Upload,
   X,
 } from 'lucide-react';
-import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, RefObject, SetStateAction, WheelEvent } from 'react';
+import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, SetStateAction, WheelEvent } from 'react';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { rerunMetaInstructionNodeBranches, runCanvasNode } from '../canvas/execution/canvasRunner';
@@ -54,6 +54,13 @@ import {
 import { codexImageFailureDetail, fetchCodexAssetBlob, generateCodexImageAndWait, type CodexImageReferenceInput } from '../services/codexSidecar';
 import { collectCodexSkillImportFiles, dispatchCodexSkillDrop } from '../codex/codexSkillDrop';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
+import {
+  IMAGE_ASPECT_RATIO_OPTIONS,
+  firstImageTargetDimensions,
+  imageTargetDimensionsLabel,
+  isAutoImageAspectRatio,
+  isFixedImageAspectRatio,
+} from '../services/imageAspectRatios';
 import type { ImageGenerationSize, ProviderConfig } from '../services/llm';
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
@@ -71,16 +78,82 @@ import {
   modelForTextProvider,
   textProviderSupportsModel,
 } from '../services/llm/textModels';
-import { listKnowledge } from '../knowledge-base/knowledgeStore';
+import { listKnowledge } from '../knowledge/storage/knowledgeRepository';
 import {
   readProjectKnowledgeVectorIndexStatus,
   type KnowledgeVectorIndexStatus,
-} from '../knowledge-base/knowledgeVectorSearch';
+} from '../knowledge/retrieval/knowledgeRetrieval';
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
 import type { CanvasSnapGuide } from '../hooks/useCanvasInteractionLayer';
 import { useCanvasCommands } from '../canvas/hooks/useCanvasCommands';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 import { useNodeDragController, type NodeDragSession, type NodeDragSnapInput } from '../canvas/hooks/useNodeDragController';
+import {
+  ABSOLUTE_MIN_ZOOM,
+  DEFAULT_MIN_ZOOM,
+  boundsForNodes,
+  boundsForRects,
+  canvasScreenRect,
+  clamp,
+  edgeWorldRect,
+  minZoomForRect,
+  nodeRect,
+  normalizeViewport,
+  normalizeWheelDelta,
+  rectFromScreenBounds,
+  rectsIntersect,
+  sameViewport,
+  screenToWorld,
+  translateRect,
+  viewportForRect,
+  viewportWorldRect,
+  viewportZoomedAroundPoint,
+  type CanvasRect,
+} from '../canvas/features/viewport/viewportGeometry';
+import {
+  createCanvasClipboardSnapshot,
+  pasteCanvasClipboardSnapshot,
+  type CanvasClipboard,
+} from '../canvas/features/clipboard/canvasClipboard';
+import {
+  isSpaceKeyEvent,
+  shouldIgnoreSpacePanShortcut,
+  useCanvasKeyboardShortcuts,
+} from '../canvas/features/keyboard/useCanvasKeyboardShortcuts';
+import {
+  isNodeInsideSelectionBox as isNodeInsideBox,
+  type SelectionBox,
+} from '../canvas/features/selection/selectionBox';
+import {
+  edgeTypeForInputPort,
+  nextReferenceInputHandleForNode,
+  referenceSlotTargetFromElement,
+} from '../canvas/features/connection/connectionTargets';
+import {
+  canToggleImagePreviewMode,
+  collapseImagePreviewPatch,
+  expandedImagePreviewMode,
+  isImagePreviewCollapsed,
+  isImagePreviewHidden,
+  previewAssetIdsForNode,
+  restoreImagePreviewPatch,
+} from '../canvas/features/image-preview/imagePreviewState';
+import {
+  canvasRunErrorMessage,
+  expectedImageOutputCountForNode,
+  imagePreviewSourceStateForNode,
+  isCodexImageGeneratorNode,
+  isImageGeneratorNode,
+  isModelCallNode,
+  isNodeError,
+  isNodeRunning,
+  mergeImagePreviewSourceStates,
+} from '../canvas/features/execution/nodeRunState';
+import {
+  assetIdsForNode,
+  assistantContextAssetIdsForNode,
+  uniqueAssetIds,
+} from '../canvas/features/assets/nodeAssetIds';
 import { useApiStore } from '../store/apiStore';
 import {
   resolveCodexAuthConfig,
@@ -105,7 +178,6 @@ import type {
   CanvasGenerationConfig,
   CanvasImagePreviewSourceState,
   CanvasGenerationHistoryItem,
-  CanvasMetaInstructionBranch,
   CanvasMetaInstructionState,
 } from '../types';
 import {
@@ -158,16 +230,8 @@ const LazyCanvasLogDrawer = lazy(() => (
   import('./canvas/CanvasLogDrawer').then((module) => ({ default: module.CanvasLogDrawer }))
 ));
 
-const DEFAULT_MIN_ZOOM = 0.25;
-const ABSOLUTE_MIN_ZOOM = 0.08;
-const MAX_ZOOM = 1.8;
 const WHEEL_ZOOM_INTENSITY = 0.0018;
-const MAX_WHEEL_DELTA = 120;
 const BUTTON_ZOOM_FACTOR = 1.12;
-const FIT_VIEW_PADDING_SCREEN = 160;
-const MIN_ZOOM_FIT_PADDING_SCREEN = 96;
-const FIT_VIEW_MIN_SCREEN_SIZE: CanvasSize = { width: 320, height: 240 };
-const FIT_VIEW_ZOOM_HEADROOM = 0.92;
 const CANVAS_SAFE_AREA_EDGE_MARGIN = 24;
 const CANVAS_SAFE_AREA_MARGIN = 18;
 const MINIMAP_MIN_WIDTH = 3200;
@@ -199,7 +263,6 @@ const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
 const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
 const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
 const CODEX_IMAGE_GENERATION_TIMEOUT_MS = 600000;
-const IMAGE_PREVIEW_COLLAPSED_SIZE: CanvasSize = { width: 360, height: 96 };
 const AGENT_COMPACT_NODE_SIZE: CanvasSize = { width: 240, height: 44 };
 const ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG = false;
 const DROPPED_IMAGE_NODE_GAP = 32;
@@ -215,8 +278,9 @@ const GENERATOR_INPUT_PORTS = {
   generatorReferencesIn: PORTS.generatorReferencesIn,
   imageIn: PORTS.imageIn,
 } as const;
-const CODEX_ASPECT_RATIO_OPTIONS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'] as const satisfies readonly CanvasGenerationConfig['aspectRatio'][];
+const CODEX_ASPECT_RATIO_OPTIONS = IMAGE_ASPECT_RATIO_OPTIONS;
 const CODEX_ASPECT_RATIO_LABELS: Record<CanvasGenerationConfig['aspectRatio'], string> = {
+  auto: '自动尺寸',
   '1:1': '方图',
   '2:3': '竖图',
   '3:2': '横图',
@@ -347,152 +411,6 @@ function resolveMetaInstructionPlanningConfig(
   };
 }
 
-function isNodeRunning(status: CanvasNodeData['status']) {
-  return status === 'running' || status === 'generating';
-}
-
-function isNodeError(status: CanvasNodeData['status']) {
-  return status === 'error' || status === 'failed';
-}
-
-function canvasRunErrorMessage(error: unknown, fallback = '图片生成失败') {
-  if (error instanceof Error) {
-    return error.message || error.name || fallback;
-  }
-  if (typeof error === 'string' && error.trim()) {
-    return error.trim();
-  }
-  return fallback;
-}
-
-function expectedImageOutputCountForNode(node: CanvasNodeData) {
-  return Math.max(
-    1,
-    node.metaInstructionState?.branchCount ?? 0,
-    node.generationConfig?.count ?? 0,
-  );
-}
-
-function nonEmptyUniqueMessages(messages: Array<string | undefined>) {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const message of messages) {
-    const value = message?.trim();
-    if (!value || seen.has(value)) {
-      continue;
-    }
-    seen.add(value);
-    result.push(value);
-  }
-  return result;
-}
-
-function metaInstructionBranchFailureMessages(branches: CanvasMetaInstructionBranch[]) {
-  return nonEmptyUniqueMessages(branches
-    .filter((branch) => branch.status === 'error')
-    .map((branch, index) => {
-      const detail = branch.error?.trim();
-      if (detail && branch.title) {
-        return `${branch.title}: ${detail}`;
-      }
-      return detail || `${branch.title || `分支 ${index + 1}`} 生成失败`;
-    }));
-}
-
-function imagePreviewSourceStateForNode(node: CanvasNodeData): CanvasImagePreviewSourceState {
-  const assetIds = previewAssetIdsForNode(node);
-  const metaState = isMetaInstructionNodeType(node.type) ? node.metaInstructionState : undefined;
-  const branches = metaState?.branches ?? [];
-  const completedCount = assetIds.length;
-  const branchFailedCount = branches.filter((branch) => branch.status === 'error').length;
-  const runningCount = branches.filter((branch) => branch.status === 'running').length;
-  const queuedCount = branches.filter((branch) => branch.status === 'queued').length;
-  const expectedCount = Math.max(
-    1,
-    completedCount,
-    branches.length,
-    metaState?.branchCount ?? 0,
-    node.generationConfig?.count ?? 0,
-  );
-  const failedCount = Math.max(
-    branchFailedCount,
-    isNodeError(node.status) && completedCount < expectedCount ? expectedCount - completedCount : 0,
-  );
-  const resolvedCount = completedCount + failedCount;
-  const status = metaState?.status ?? node.status;
-  const isRunning = resolvedCount < expectedCount && (
-    isNodeRunning(node.status) ||
-    status === 'planning' ||
-    status === 'generating' ||
-    runningCount > 0 ||
-    queuedCount > 0
-  );
-  const failedMessages = nonEmptyUniqueMessages([
-    ...metaInstructionBranchFailureMessages(branches),
-    node.error,
-  ]);
-
-  return {
-    sourceNodeId: node.id,
-    sourceTitle: node.title,
-    status,
-    expectedCount,
-    completedCount,
-    failedCount,
-    runningCount,
-    queuedCount,
-    isRunning,
-    hasError: isNodeError(node.status) || status === 'error' || failedCount > 0,
-    aspectRatio: metaState?.settings?.aspectRatio ?? node.generationConfig?.aspectRatio ?? node.displayAspectRatio,
-    error: failedMessages[0],
-    failedMessages: failedMessages.length ? failedMessages : undefined,
-  };
-}
-
-function mergeImagePreviewSourceStates(
-  current: CanvasImagePreviewSourceState | undefined,
-  next: CanvasImagePreviewSourceState,
-): CanvasImagePreviewSourceState {
-  if (!current) {
-    return next;
-  }
-  const isRunning = current.isRunning || next.isRunning;
-  const hasError = current.hasError || next.hasError;
-  const failedMessages = nonEmptyUniqueMessages([
-    ...(current.failedMessages ?? []),
-    ...(next.failedMessages ?? []),
-    current.error,
-    next.error,
-  ]);
-  return {
-    sourceNodeId: current.sourceNodeId === next.sourceNodeId ? current.sourceNodeId : 'multiple',
-    sourceTitle: current.sourceNodeId === next.sourceNodeId ? current.sourceTitle : '多来源生成结果',
-    status: isRunning ? 'generating' : hasError ? 'error' : next.status,
-    expectedCount: current.expectedCount + next.expectedCount,
-    completedCount: current.completedCount + next.completedCount,
-    failedCount: current.failedCount + next.failedCount,
-    runningCount: current.runningCount + next.runningCount,
-    queuedCount: current.queuedCount + next.queuedCount,
-    isRunning,
-    hasError,
-    aspectRatio: current.aspectRatio === next.aspectRatio ? current.aspectRatio : undefined,
-    error: failedMessages[0],
-    failedMessages: failedMessages.length ? failedMessages : undefined,
-  };
-}
-
-function isModelCallNode(node: CanvasNodeData) {
-  return node.type === 'model-call' || node.type === 'generator';
-}
-
-function isImageGeneratorNode(node: CanvasNodeData) {
-  return isModelCallNode(node) && node.generationConfig?.mode === 'image';
-}
-
-function isCodexImageGeneratorNode(node: CanvasNodeData) {
-  return isImageGeneratorNode(node) && node.generationConfig?.providerId === 'codex-sidecar';
-}
-
 function canvasStatusClass(status: CanvasNodeData['status']) {
   if (isNodeRunning(status)) {
     return 'running';
@@ -513,25 +431,6 @@ function canvasStatusLabel(status: CanvasNodeData['status']) {
   return status;
 }
 
-interface SelectionBox {
-  start: CanvasPoint;
-  current: CanvasPoint;
-  startWorld: CanvasPoint;
-  currentWorld: CanvasPoint;
-  additive: boolean;
-}
-
-interface CanvasRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-  centerX: number;
-  centerY: number;
-  width: number;
-  height: number;
-}
-
 interface MinimapBounds extends CanvasRect {
   viewportLeft: number;
   viewportTop: number;
@@ -543,7 +442,7 @@ type SnapGuide = CanvasSnapGuide;
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
 type ResizeHandle = 'right' | 'bottom' | 'corner';
-type NodeActionType = 'text' | 'image' | 'video' | 'audio' | 'agent';
+type NodeActionType = 'text' | 'image' | 'video' | 'agent';
 
 const EMPTY_CANVAS_NODES: CanvasNodeData[] = [];
 const EMPTY_CANVAS_EDGES: CanvasEdgeData[] = [];
@@ -564,12 +463,6 @@ const EMPTY_MINIMAP_BOUNDS: MinimapBounds = {
   viewportHeight: 1,
 };
 const knowledgeRecordCountCache = new Map<string, number>();
-
-interface CanvasClipboard {
-  nodes: CanvasNodeData[];
-  edges: CanvasEdgeData[];
-  pasteCount: number;
-}
 
 interface ConnectionActionMenuState {
   x: number;
@@ -617,10 +510,6 @@ type DragState =
       currentWorld: CanvasPoint;
     };
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
 const MAX_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
 
 function minSizeForNode(type: CanvasNodeType): CanvasSize {
@@ -662,51 +551,14 @@ function proportionalResizeSize(type: CanvasNodeType, origin: CanvasSize, dx: nu
   };
 }
 
-function screenToWorld(point: CanvasPoint, viewport: { x: number; y: number; zoom: number }) {
-  const zoom = Math.max(viewport.zoom, ABSOLUTE_MIN_ZOOM);
+function latestPointerClientPoint(event: PointerEvent<Element>) {
+  const nativeEvent = event.nativeEvent as { getCoalescedEvents?: () => Array<{ clientX: number; clientY: number }> };
+  const coalesced = nativeEvent.getCoalescedEvents?.();
+  const latest = coalesced?.[coalesced.length - 1];
   return {
-    x: Math.round((point.x - viewport.x) / zoom),
-    y: Math.round((point.y - viewport.y) / zoom),
+    clientX: latest?.clientX ?? event.clientX,
+    clientY: latest?.clientY ?? event.clientY,
   };
-}
-
-function normalizeViewport(viewport: CanvasViewport, minZoom = ABSOLUTE_MIN_ZOOM): CanvasViewport {
-  return {
-    x: Math.round(viewport.x),
-    y: Math.round(viewport.y),
-    zoom: Number(clamp(viewport.zoom, minZoom, MAX_ZOOM).toFixed(3)),
-  };
-}
-
-function sameViewport(a: CanvasViewport, b: CanvasViewport) {
-  return a.x === b.x && a.y === b.y && a.zoom === b.zoom;
-}
-
-function normalizeWheelDelta(event: WheelEvent<HTMLDivElement>) {
-  const modeScale = event.deltaMode === 1
-    ? 16
-    : event.deltaMode === 2
-      ? window.innerHeight
-      : 1;
-  return clamp(event.deltaY * modeScale, -MAX_WHEEL_DELTA, MAX_WHEEL_DELTA);
-}
-
-function viewportZoomedAroundPoint(
-  viewport: CanvasViewport,
-  nextZoom: number,
-  screenPoint: CanvasPoint,
-  minZoom = ABSOLUTE_MIN_ZOOM,
-) {
-  const zoom = Number(clamp(nextZoom, minZoom, MAX_ZOOM).toFixed(3));
-  const currentZoom = Math.max(viewport.zoom, ABSOLUTE_MIN_ZOOM);
-  const worldX = (screenPoint.x - viewport.x) / currentZoom;
-  const worldY = (screenPoint.y - viewport.y) / currentZoom;
-
-  return normalizeViewport({
-    x: Math.round(screenPoint.x - worldX * zoom),
-    y: Math.round(screenPoint.y - worldY * zoom),
-    zoom,
-  }, minZoom);
 }
 
 function isInteractiveTarget(target: EventTarget) {
@@ -757,65 +609,6 @@ function isPointInsideCanvasNode(root: HTMLElement | null, x: number, y: number)
     }
   }
   return false;
-}
-
-function referenceSlotTargetFromElement(element: Element | null) {
-  const slot = element?.closest<HTMLElement>('[data-reference-slot]');
-  const nodeId = slot?.dataset.referenceSlotNodeId;
-  const handle = slot?.dataset.referenceSlotHandle;
-  if (!slot || !nodeId || !isReferenceInputHandle(handle)) {
-    return undefined;
-  }
-  return { element: slot, nodeId, handle: handle as CanvasEdgeHandle };
-}
-
-function isEditableShortcutTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  return Boolean(target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) ||
-    target.isContentEditable;
-}
-
-function isAiAssistantTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement && Boolean(target.closest('.ai-assistant-sidebar'));
-}
-
-function isNodeInsideAiAssistant(node: Node | null) {
-  if (!node) {
-    return false;
-  }
-  const element = node instanceof HTMLElement ? node : node.parentElement;
-  return Boolean(element?.closest('.ai-assistant-sidebar'));
-}
-
-function hasAiAssistantTextSelection() {
-  const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || !selection.rangeCount) {
-    return false;
-  }
-  return isNodeInsideAiAssistant(selection.anchorNode) || isNodeInsideAiAssistant(selection.focusNode);
-}
-
-function shouldIgnoreCanvasKeyboardShortcut(target: EventTarget | null) {
-  if (typeof document !== 'undefined' && document.querySelector('.image-edit-workspace')) {
-    return true;
-  }
-  return isEditableShortcutTarget(target) || isAiAssistantTarget(target) || hasAiAssistantTextSelection();
-}
-
-function shouldIgnoreSpacePanShortcut(target: EventTarget | null) {
-  if (isEditableShortcutTarget(target) || isAiAssistantTarget(target)) {
-    return true;
-  }
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  return Boolean(target.closest('button, [role="button"], input, textarea, select, a, .canvas-float, .canvas-menu, .image-preview-modal, .image-edit-workspace'));
-}
-
-function isSpaceKeyEvent(event: KeyboardEvent) {
-  return event.code === 'Space' || event.key === ' ';
 }
 
 function useStableEvent<T extends (...args: any[]) => unknown>(handler: T): T {
@@ -949,10 +742,6 @@ function sameCanvasEdgeList(a: CanvasEdgeData[], b: CanvasEdgeData[]) {
   });
 }
 
-function uniqueAssetIds(assetIds: Array<string | undefined>) {
-  return Array.from(new Set(assetIds.filter(Boolean) as string[]));
-}
-
 function blobToDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -960,82 +749,6 @@ function blobToDataUrl(blob: Blob) {
     reader.onerror = () => reject(reader.error || new Error('无法读取 Codex 图片。'));
     reader.readAsDataURL(blob);
   });
-}
-
-function useCanvasKeyboardShortcuts({
-  canvasRef,
-  copyCanvasSelection,
-  deleteSelectedCanvasItems,
-  pasteCanvasClipboard,
-  pasteImageFromClipboard,
-  undoCanvas,
-}: {
-  canvasRef: RefObject<HTMLDivElement | null>;
-  copyCanvasSelection: () => boolean;
-  deleteSelectedCanvasItems: () => void | Promise<void>;
-  pasteCanvasClipboard: () => boolean;
-  pasteImageFromClipboard: (event: ClipboardEvent) => void;
-  undoCanvas: () => boolean;
-}) {
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (shouldIgnoreCanvasKeyboardShortcut(event.target)) {
-        return;
-      }
-      const isUndoShortcut = event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        (event.code === 'KeyZ' || event.key.toLowerCase() === 'z');
-      if (isUndoShortcut) {
-        event.preventDefault();
-        undoCanvas();
-        return;
-      }
-      const isCopyShortcut = event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        (event.code === 'KeyC' || event.key.toLowerCase() === 'c');
-      if (isCopyShortcut) {
-        if (copyCanvasSelection()) {
-          event.preventDefault();
-        }
-        return;
-      }
-      const isPasteShortcut = event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        (event.code === 'KeyV' || event.key.toLowerCase() === 'v');
-      if (isPasteShortcut && pasteCanvasClipboard()) {
-        event.preventDefault();
-        return;
-      }
-      if (event.key !== 'Delete' && event.key !== 'Backspace') {
-        return;
-      }
-      event.preventDefault();
-      void deleteSelectedCanvasItems();
-    }
-
-    function handlePaste(event: ClipboardEvent) {
-      if (!canvasRef.current) {
-        return;
-      }
-      if (isEditableShortcutTarget(event.target) || isAiAssistantTarget(event.target)) {
-        return;
-      }
-      pasteImageFromClipboard(event);
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('paste', handlePaste);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('paste', handlePaste);
-    };
-  }, [canvasRef, copyCanvasSelection, deleteSelectedCanvasItems, pasteCanvasClipboard, pasteImageFromClipboard, undoCanvas]);
 }
 
 function isSupportedImageFile(file: File) {
@@ -1105,46 +818,6 @@ function imageDownloadName(asset: ImageAssetRecord, title: string) {
     return rawName;
   }
   return `${rawName}.${imageAssetExtension(asset)}`;
-}
-
-function assetIdsForNode(node?: CanvasNodeData) {
-  if (!node) {
-    return [];
-  }
-  return [
-    node.assetId,
-    ...(node.outputAssetIds ?? []),
-    ...(node.generationHistory ?? []).map((item) => item.assetId),
-    ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
-    ...(node.imageEditState?.resultAssetIds ?? []),
-  ];
-}
-
-function assistantContextAssetIdsForNode(node?: CanvasNodeData) {
-  if (!node) {
-    return [];
-  }
-
-  const currentAssetIds = previewAssetIdsForNode(node);
-  if (currentAssetIds.length) {
-    return currentAssetIds;
-  }
-
-  const imageEditResultAssetIds = node.imageEditState?.resultAssetIds ?? [];
-  if (imageEditResultAssetIds.length) {
-    return uniqueAssetIds(imageEditResultAssetIds);
-  }
-
-  const visibleLayerAssetIds = (node.imageEditState?.layers ?? [])
-    .filter((layer) => layer.visible !== false)
-    .map((layer) => layer.assetId);
-  if (visibleLayerAssetIds.length) {
-    return uniqueAssetIds(visibleLayerAssetIds);
-  }
-
-  const latestHistoryAssetId = (node.generationHistory ?? [])
-    .find((item) => item.status !== 'error')?.assetId;
-  return latestHistoryAssetId ? [latestHistoryAssetId] : [];
 }
 
 function uniqueImagePreviewItems(items: ImagePreviewGalleryItem[]) {
@@ -1218,55 +891,6 @@ function previewSelectionForAsset(assetId: string, title: string, nodes: CanvasN
     items,
     index,
   };
-}
-
-function previewAssetIdsForNode(node?: CanvasNodeData) {
-  return previewAssetIdsForGeneratorSource(node);
-}
-
-function isImagePreviewHidden(node?: CanvasNodeData) {
-  return node?.imagePreviewMode === 'hidden';
-}
-
-function isImagePreviewCollapsed(node?: CanvasNodeData) {
-  return node?.imagePreviewMode === 'collapsed';
-}
-
-function expandedImagePreviewMode(node: CanvasNodeData): Exclude<NonNullable<CanvasNodeData['imagePreviewMode']>, 'collapsed'> {
-  if (node.imagePreviewMode === 'collapsed') {
-    return node.expandedImagePreviewMode ?? 'thumbnail';
-  }
-  return node.imagePreviewMode === 'hidden' ? 'hidden' : 'thumbnail';
-}
-
-function collapseImagePreviewPatch(node: CanvasNodeData): Partial<CanvasNodeData> {
-  return {
-    imagePreviewMode: 'collapsed',
-    expandedImagePreviewMode: expandedImagePreviewMode(node),
-    expandedImagePreviewSize: isImagePreviewCollapsed(node)
-      ? node.expandedImagePreviewSize ?? IMAGE_PREVIEW_COLLAPSED_SIZE
-      : node.size,
-    size: IMAGE_PREVIEW_COLLAPSED_SIZE,
-  };
-}
-
-function restoreImagePreviewPatch(
-  node: CanvasNodeData,
-  mode: Exclude<NonNullable<CanvasNodeData['imagePreviewMode']>, 'collapsed'>,
-): Partial<CanvasNodeData> {
-  const patch: Partial<CanvasNodeData> = {
-    imagePreviewMode: mode,
-    expandedImagePreviewMode: undefined,
-    expandedImagePreviewSize: undefined,
-  };
-  if (isImagePreviewCollapsed(node) && node.expandedImagePreviewSize) {
-    patch.size = node.expandedImagePreviewSize;
-  }
-  return patch;
-}
-
-function canToggleImagePreviewMode(node: CanvasNodeData) {
-  return previewAssetIdsForNode(node).length > 0;
 }
 
 function textForAssistantNode(node?: CanvasNodeData) {
@@ -1398,6 +1022,10 @@ function assistantContextTextForNodes(
 }
 
 function sizeForDisplayAspectRatio(ratio?: string) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return { width: 520, height: 520 };
+  }
+
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
   const value = width / height;
   const maxWidth = 560;
@@ -1419,6 +1047,10 @@ function sizeForDisplayAspectRatio(ratio?: string) {
 }
 
 function numericAspectRatio(ratio?: string) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return 1;
+  }
+
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
   return width / height;
 }
@@ -1566,63 +1198,6 @@ function compatibleInputPortForTarget(fromNode: CanvasNodeData, fromPortId: stri
   ))?.id;
 }
 
-function nodeRect(node: Pick<CanvasNodeData, 'position' | 'size'>): CanvasRect {
-  const left = node.position.x;
-  const top = node.position.y;
-  const width = node.size.width;
-  const height = node.size.height;
-  const right = left + width;
-  const bottom = top + height;
-  return {
-    left,
-    top,
-    right,
-    bottom,
-    centerX: left + width / 2,
-    centerY: top + height / 2,
-    width,
-    height,
-  };
-}
-
-function boundsForRects(rects: CanvasRect[]): CanvasRect | undefined {
-  if (!rects.length) {
-    return undefined;
-  }
-  const left = Math.min(...rects.map((rect) => rect.left));
-  const top = Math.min(...rects.map((rect) => rect.top));
-  const right = Math.max(...rects.map((rect) => rect.right));
-  const bottom = Math.max(...rects.map((rect) => rect.bottom));
-  const width = right - left;
-  const height = bottom - top;
-  return {
-    left,
-    top,
-    right,
-    bottom,
-    centerX: left + width / 2,
-    centerY: top + height / 2,
-    width,
-    height,
-  };
-}
-
-function translateRect(rect: CanvasRect, dx: number, dy: number): CanvasRect {
-  return {
-    ...rect,
-    left: rect.left + dx,
-    top: rect.top + dy,
-    right: rect.right + dx,
-    bottom: rect.bottom + dy,
-    centerX: rect.centerX + dx,
-    centerY: rect.centerY + dy,
-  };
-}
-
-function boundsForNodes(nodes: CanvasNodeData[]) {
-  return boundsForRects(nodes.map(nodeRect));
-}
-
 function minimapBoundsForCanvas(
   nodes: CanvasNodeData[],
   canvasSize: { width: number; height: number },
@@ -1704,132 +1279,6 @@ function scheduleCanvasIdle(callback: () => void, timeout = 800) {
 
   const handle = window.setTimeout(callback, 0);
   return () => window.clearTimeout(handle);
-}
-
-function expandedRect(rect: CanvasRect, padding: number): CanvasRect {
-  const left = rect.left - padding;
-  const top = rect.top - padding;
-  const right = rect.right + padding;
-  const bottom = rect.bottom + padding;
-  return {
-    left,
-    top,
-    right,
-    bottom,
-    centerX: left + (right - left) / 2,
-    centerY: top + (bottom - top) / 2,
-    width: right - left,
-    height: bottom - top,
-  };
-}
-
-function rectsIntersect(left: CanvasRect, right: CanvasRect) {
-  return left.left <= right.right &&
-    left.right >= right.left &&
-    left.top <= right.bottom &&
-    left.bottom >= right.top;
-}
-
-function viewportWorldRect(viewport: CanvasViewport, canvasSize: { width: number; height: number }, overscanScreen = CANVAS_CULLING_OVERSCAN_SCREEN) {
-  const width = canvasSize.width / viewport.zoom;
-  const height = canvasSize.height / viewport.zoom;
-  const left = -viewport.x / viewport.zoom;
-  const top = -viewport.y / viewport.zoom;
-  return expandedRect({
-    left,
-    top,
-    right: left + width,
-    bottom: top + height,
-    centerX: left + width / 2,
-    centerY: top + height / 2,
-    width,
-    height,
-  }, overscanScreen / viewport.zoom);
-}
-
-function canvasScreenRect(canvasSize: { width: number; height: number }): CanvasRect {
-  const width = Math.max(1, canvasSize.width);
-  const height = Math.max(1, canvasSize.height);
-  return {
-    left: 0,
-    top: 0,
-    right: width,
-    bottom: height,
-    centerX: width / 2,
-    centerY: height / 2,
-    width,
-    height,
-  };
-}
-
-function rectFromScreenBounds(left: number, top: number, right: number, bottom: number): CanvasRect {
-  const width = Math.max(1, right - left);
-  const height = Math.max(1, bottom - top);
-  return {
-    left,
-    top,
-    right: left + width,
-    bottom: top + height,
-    centerX: left + width / 2,
-    centerY: top + height / 2,
-    width,
-    height,
-  };
-}
-
-function minZoomForRect(rect: CanvasRect, viewportRect: CanvasRect, paddingScreen = MIN_ZOOM_FIT_PADDING_SCREEN) {
-  const availableWidth = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.width, viewportRect.width - paddingScreen * 2);
-  const availableHeight = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.height, viewportRect.height - paddingScreen * 2);
-  const fitZoom = Math.min(
-    1,
-    availableWidth / Math.max(rect.width, 1),
-    availableHeight / Math.max(rect.height, 1),
-  );
-  return Number(clamp(fitZoom * FIT_VIEW_ZOOM_HEADROOM, ABSOLUTE_MIN_ZOOM, DEFAULT_MIN_ZOOM).toFixed(3));
-}
-
-function viewportForRect(
-  rect: CanvasRect,
-  canvasSize: { width: number; height: number },
-  options?: {
-    paddingScreen?: number;
-    minZoom?: number;
-    safeViewport?: CanvasRect;
-  },
-): CanvasViewport {
-  const paddingScreen = options?.paddingScreen ?? FIT_VIEW_PADDING_SCREEN;
-  const safeViewport = options?.safeViewport ?? canvasScreenRect(canvasSize);
-  const minZoom = options?.minZoom ?? ABSOLUTE_MIN_ZOOM;
-  const availableWidth = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.width, safeViewport.width - paddingScreen * 2);
-  const availableHeight = Math.max(FIT_VIEW_MIN_SCREEN_SIZE.height, safeViewport.height - paddingScreen * 2);
-  const zoom = Number(clamp(
-    Math.min(1, availableWidth / Math.max(rect.width, 1), availableHeight / Math.max(rect.height, 1)),
-    minZoom,
-    1,
-  ).toFixed(3));
-
-  return normalizeViewport({
-    x: Math.round(safeViewport.centerX - rect.centerX * zoom),
-    y: Math.round(safeViewport.centerY - rect.centerY * zoom),
-    zoom,
-  }, minZoom);
-}
-
-function edgeWorldRect(from: CanvasPoint, to: CanvasPoint, padding: number): CanvasRect {
-  const left = Math.min(from.x, to.x) - padding;
-  const top = Math.min(from.y, to.y) - padding;
-  const right = Math.max(from.x, to.x) + padding;
-  const bottom = Math.max(from.y, to.y) + padding;
-  return {
-    left,
-    top,
-    right,
-    bottom,
-    centerX: left + (right - left) / 2,
-    centerY: top + (bottom - top) / 2,
-    width: right - left,
-    height: bottom - top,
-  };
 }
 
 function boundsForDraggedNodes(
@@ -1965,27 +1414,6 @@ function snapDragToNodes(
   return { dx: snappedDx, dy: snappedDy, guides };
 }
 
-function isNodeInsideBox(node: CanvasNodeData, box: SelectionBox) {
-  const left = Math.min(box.startWorld.x, box.currentWorld.x);
-  const right = Math.max(box.startWorld.x, box.currentWorld.x);
-  const top = Math.min(box.startWorld.y, box.currentWorld.y);
-  const bottom = Math.max(box.startWorld.y, box.currentWorld.y);
-  const nodeRight = node.position.x + node.size.width;
-  const nodeBottom = node.position.y + node.size.height;
-  return node.position.x <= right && nodeRight >= left && node.position.y <= bottom && nodeBottom >= top;
-}
-
-function cloneCanvasNode(node: CanvasNodeData): CanvasNodeData {
-  return {
-    ...node,
-    position: { ...node.position },
-    size: { ...node.size },
-    generationConfig: node.generationConfig ? { ...node.generationConfig } : undefined,
-    outputAssetIds: node.outputAssetIds ? [...node.outputAssetIds] : undefined,
-    generationHistory: node.generationHistory?.map((item) => ({ ...item })),
-  };
-}
-
 function MenuItem({ children, icon, onClick }: { children: ReactNode; icon: ReactNode; onClick: () => void }) {
   return (
     <button className="canvas-menu-item" type="button" onClick={onClick}>
@@ -2004,7 +1432,6 @@ const connectionActionItems: Array<{
   { type: 'text', title: '大模型语言', subtitle: 'Gemini、GPT5.5、DeepSeek 文本推理', icon: <Type size={19} /> },
   { type: 'image', title: '图片', subtitle: '生成图像或参考图延展', icon: <ImageIcon size={19} /> },
   { type: 'video', title: '视频', subtitle: '视频提示词与占位节点', icon: <FileVideo size={19} /> },
-  { type: 'audio', title: '音频', subtitle: '音频生成占位节点', icon: <FileAudio size={19} /> },
   { type: 'agent', title: '脚本 / Agent', subtitle: '检索知识库并执行任务', icon: <Bot size={19} /> },
 ];
 
@@ -2155,7 +1582,12 @@ function CodexAspectRatioDialog({ state, onCancel, onSelect }: CodexAspectRatioD
         </p>
         <div className="codex-aspect-grid">
           {CODEX_ASPECT_RATIO_OPTIONS.map((ratio) => {
-            const dimensions = resolveImageGenerationDimensions(ratio, state.imageSize);
+            const dimensions = isAutoImageAspectRatio(ratio)
+              ? undefined
+              : resolveImageGenerationDimensions(ratio, state.imageSize);
+            const dimensionsLabel = isAutoImageAspectRatio(ratio)
+              ? imageTargetDimensionsLabel()
+              : dimensions ? `${dimensions.width} x ${dimensions.height}` : state.imageSize;
             return (
               <button
                 key={ratio}
@@ -2165,7 +1597,7 @@ function CodexAspectRatioDialog({ state, onCancel, onSelect }: CodexAspectRatioD
               >
                 <strong>{ratio}</strong>
                 <span>{CODEX_ASPECT_RATIO_LABELS[ratio]}</span>
-                <small>{dimensions ? `${dimensions.width} x ${dimensions.height}` : state.imageSize}</small>
+                <small>{dimensionsLabel}</small>
               </button>
             );
           })}
@@ -2197,6 +1629,7 @@ export function WorkflowCanvas() {
   const edgeCutHideTimerRef = useRef<number | null>(null);
   const selectionBoxRef = useRef<SelectionBox | null>(null);
   const connectionTargetElementRef = useRef<HTMLElement | null>(null);
+  const pendingReferenceRerunNodeIdsRef = useRef<Set<string>>(new Set());
   const deferredSelectionFrameRef = useRef<number | null>(null);
   const cullingPerfKeyRef = useRef('');
   const recoveredViewportProjectRef = useRef<string | undefined>(undefined);
@@ -2267,12 +1700,6 @@ export function WorkflowCanvas() {
   const selectCanvasEdge = useCanvasInteractionStore((state) => state.selectEdge);
   const setHoveredEdgeId = useCanvasInteractionStore((state) => state.setHoveredEdgeId);
   const undoCanvas = useWorkflowStore((state) => state.undoCanvas);
-  const setCanvasGraph = useWorkflowStore((state) => state.setCanvasGraph);
-  const clearCanvasGraph = useWorkflowStore((state) => state.clearCanvasGraph);
-  const updateCanvasPrefs = useWorkflowStore((state) => state.updateCanvasPrefs);
-  const setViewport = useWorkflowStore((state) => state.setViewport);
-  const commitViewport = useWorkflowStore((state) => state.commitViewport);
-  const resetViewport = useWorkflowStore((state) => state.resetViewport);
   const pushToast = useToastStore((state) => state.pushToast);
   const generatedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.panelOpen);
   const setGeneratedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.setPanelOpen);
@@ -2283,6 +1710,12 @@ export function WorkflowCanvas() {
   const deleteCanvasNodes = canvasCommands.deleteNodes;
   const addCanvasEdge = canvasCommands.addEdge;
   const deleteCanvasEdge = canvasCommands.deleteEdge;
+  const setCanvasGraph = canvasCommands.setGraph;
+  const clearCanvasGraph = canvasCommands.clearGraph;
+  const updateCanvasPrefs = canvasCommands.updatePrefs;
+  const setViewport = canvasCommands.setViewport;
+  const commitViewport = canvasCommands.commitViewport;
+  const resetViewport = canvasCommands.resetViewport;
   const selectedCanvasNodeIdsRef = useLatestRef(selectedCanvasNodeIds);
   const selectedCanvasEdgeIdRef = useLatestRef(selectedCanvasEdgeId);
 
@@ -2331,6 +1764,10 @@ export function WorkflowCanvas() {
     };
   }, [apiSettingsOpen]);
 
+  useEffect(() => {
+    pendingReferenceRerunNodeIdsRef.current.clear();
+  }, [currentProjectId]);
+
   const nodeById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes],
@@ -2341,6 +1778,55 @@ export function WorkflowCanvas() {
       setEditingImageNodeId(null);
     }
   }, [editingImageNode, editingImageNodeId]);
+
+  useEffect(() => {
+    const pendingIds = pendingReferenceRerunNodeIdsRef.current;
+    if (!pendingIds.size) {
+      return;
+    }
+
+    Array.from(pendingIds).forEach((nodeId) => {
+      const node = nodeById.get(nodeId);
+      if (!node || !isImageGeneratorNode(node)) {
+        pendingIds.delete(nodeId);
+        return;
+      }
+      if (isNodeRunning(node.status)) {
+        return;
+      }
+
+      const referenceEdges = canvasEdges.filter((edge) => (
+        edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn
+      ));
+      if (!referenceEdges.length) {
+        pendingIds.delete(nodeId);
+        return;
+      }
+
+      const referenceAssetIds = collectGeneratorReferenceAssetIds(
+        nodeId,
+        nodes,
+        canvasEdges,
+        GENERATOR_INPUT_PORTS,
+      );
+      const hasRunningUnresolvedReference = referenceEdges.some((edge) => {
+        const source = nodeById.get(edge.fromNodeId);
+        return Boolean(source && isNodeRunning(source.status) && !previewAssetIdsForNode(source).length);
+      });
+      if (!referenceAssetIds.length && hasRunningUnresolvedReference) {
+        return;
+      }
+
+      pendingIds.delete(nodeId);
+      window.setTimeout(() => {
+        const latestNode = useWorkflowStore.getState().canvasNodes.find((item) => item.id === nodeId);
+        if (!latestNode || !isImageGeneratorNode(latestNode) || isNodeRunning(latestNode.status)) {
+          return;
+        }
+        void generateForNode(latestNode);
+      }, 0);
+    });
+  }, [canvasEdges, nodeById, nodes]);
 
   useEffect(() => {
     if (!currentProjectId || uiSessionHydratedProjectIdRef.current === currentProjectId) {
@@ -2534,11 +2020,8 @@ export function WorkflowCanvas() {
   }, [inputReferenceSlotsByNodeId]);
 
   const nodeHandlePointForEdge = useCallback((node: CanvasNodeData, handle: CanvasEdgeHandle) => (
-    (selectedCanvasNodeIdSet.has(node.id)
-      ? visibleConnectionHandleCenterPoint(canvasRef.current, liveViewport, node.id, handle)
-      : undefined) ??
     nodeHandlePoint(node, handle, referenceInputSlotCountByNodeId.get(node.id))
-  ), [liveViewport, referenceInputSlotCountByNodeId, selectedCanvasNodeIdSet]);
+  ), [referenceInputSlotCountByNodeId]);
 
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
@@ -2926,6 +2409,13 @@ export function WorkflowCanvas() {
     }
     syncConnectedEdgeDomPositions(new Set(selectedCanvasNodeIds));
   }, [liveViewport, selectedCanvasNodeIds, syncConnectedEdgeDomPositions]);
+
+  useLayoutEffect(() => {
+    if (!nodes.length || !canvasEdges.length) {
+      return;
+    }
+    syncConnectedEdgeDomPositions(new Set(nodes.map((node) => node.id)));
+  }, [canvasEdges, nodeHandlePointForEdge, nodes, syncConnectedEdgeDomPositions]);
 
   const resolveNodeDragSnap = useStableEvent((input: NodeDragSnapInput) => snapDragToNodes(
     input.draggedIdSet,
@@ -3516,6 +3006,20 @@ export function WorkflowCanvas() {
     card.classList.toggle('is-connect-invalid-target', !valid);
   }
 
+  function applyConnectionDraftAtClientPoint(clientX: number, clientY: number) {
+    const drag = dragRef.current;
+    if (!drag || drag.kind !== 'connect') {
+      return undefined;
+    }
+    const nextDraft = {
+      ...drag,
+      currentWorld: clientToWorld(clientX, clientY, viewportRef.current),
+    };
+    dragRef.current = nextDraft;
+    applyConnectionDraftPreview(nextDraft.startWorld, nextDraft.currentWorld);
+    return nextDraft;
+  }
+
   function beginInteraction() {
     deferWorkflowPersistence();
     if (interactionCommitTimerRef.current !== null) {
@@ -3592,13 +3096,10 @@ export function WorkflowCanvas() {
     if (drag.kind !== 'connect') {
       return;
     }
-    const nextDraft = {
-      ...drag,
-      currentWorld: clientToWorld(point.clientX, point.clientY, activeViewport),
-    };
-    dragRef.current = nextDraft;
-    applyConnectionDraftPreview(nextDraft.startWorld, nextDraft.currentWorld);
-    updateConnectTargetPreview(point.clientX, point.clientY, nextDraft);
+    const nextDraft = applyConnectionDraftAtClientPoint(point.clientX, point.clientY);
+    if (nextDraft) {
+      updateConnectTargetPreview(point.clientX, point.clientY, nextDraft);
+    }
   }
 
   function scheduleDragFrame(clientX: number, clientY: number) {
@@ -4318,6 +3819,8 @@ export function WorkflowCanvas() {
         name: asset.name || `reference-${index + 1}.png`,
         mimeType: asset.mimeType || 'image/png',
         dataUrl: asset.dataUrl,
+        width: asset.width,
+        height: asset.height,
       }));
   }
 
@@ -4339,7 +3842,14 @@ export function WorkflowCanvas() {
   function codexImageTargetInstruction(
     aspectRatio: CanvasGenerationConfig['aspectRatio'],
     imageSize: ImageGenerationSize,
+    targetDimensions?: { width: number; height: number },
   ) {
+    if (isAutoImageAspectRatio(aspectRatio)) {
+      return targetDimensions
+        ? `Target canvas output: match the first reference image size exactly, ${targetDimensions.width} x ${targetDimensions.height}px. Generate the image without borders or padding.`
+        : 'Target canvas output: automatic size. If reference images are provided, match the first reference image pixel dimensions without borders or padding.';
+    }
+
     const dimensions = resolveImageGenerationDimensions(aspectRatio, imageSize);
     return dimensions
       ? `Target canvas output: aspect ratio ${aspectRatio}, exact image size ${dimensions.width} x ${dimensions.height}px. Generate the image in this ratio without borders or padding.`
@@ -4353,13 +3863,14 @@ export function WorkflowCanvas() {
     hasReferences: boolean,
     aspectRatio: CanvasGenerationConfig['aspectRatio'],
     imageSize: ImageGenerationSize,
+    targetDimensions?: { width: number; height: number },
   ) {
     return [
       'Generate exactly one image artifact for the canvas.',
       'Use the built-in Codex image generation capability. Do not write code, do not call external APIs, and do not only describe the image.',
       'Return the generated image as an image artifact. Keep text replies minimal.',
       'If image generation is unavailable in this Codex runtime, reply exactly: IMAGE_GENERATION_UNAVAILABLE',
-      codexImageTargetInstruction(aspectRatio, imageSize),
+      codexImageTargetInstruction(aspectRatio, imageSize, targetDimensions),
       hasReferences
         ? 'Use the provided reference image files as visual/product references. Preserve product shape, packaging, colors, logo/text placement, and proportions when requested.'
         : '',
@@ -4447,21 +3958,24 @@ export function WorkflowCanvas() {
       const rawAspectRatio = item.aspectRatio ?? manualAspectRatio ?? defaultAspectRatio;
       return {
         ...item,
-        aspectRatio: requestedBackend === 'openai-image-api'
+        aspectRatio: requestedBackend === 'openai-image-api' && isFixedImageAspectRatio(rawAspectRatio)
           ? normalizeGptImageApiAspectRatio(rawAspectRatio, imageSize)
           : rawAspectRatio,
       };
     });
     const referenceNodes = codexSelectedReferenceNodes();
     const referenceImages = await codexReferenceImagesForNodes(referenceNodes);
+    const autoTargetDimensions = firstImageTargetDimensions(referenceImages);
     const anchor = codexImageWorkflowAnchor(referenceNodes);
     const codexAuth = resolveCodexAuthConfig();
     let nextY = anchor.y;
     const createdNodes = resolvedPromptItems.map((item, index) => {
       const generatorSize = sizeForDisplayAspectRatio(item.aspectRatio);
       const targetDimensions = requestedBackend === 'openai-image-api'
-        ? normalizeGptImageApiTargetDimensions(item.aspectRatio, imageSize, options?.targetDimensions) ??
-          resolveImageGenerationDimensions(item.aspectRatio, imageSize)
+        ? isAutoImageAspectRatio(item.aspectRatio)
+          ? autoTargetDimensions ?? options?.targetDimensions
+          : normalizeGptImageApiTargetDimensions(item.aspectRatio, imageSize, options?.targetDimensions) ??
+            resolveImageGenerationDimensions(item.aspectRatio, imageSize)
         : undefined;
       const imageModel = requestedBackend === 'openai-image-api'
         ? openAIImageModelForSize(imageSize)
@@ -4529,6 +4043,9 @@ export function WorkflowCanvas() {
       const generationConfig = generatorNode.generationConfig;
       const aspectRatio = generationConfig?.aspectRatio ?? item.aspectRatio;
       const nodeImageSize = generationConfig?.imageSize ?? imageSize;
+      const nodeAutoTargetDimensions = isAutoImageAspectRatio(aspectRatio)
+        ? firstImageTargetDimensions(referenceImages) ?? generationConfig?.targetDimensions
+        : generationConfig?.targetDimensions;
       try {
         updateCanvasNode(generatorNode.id, { status: 'running', error: undefined }, { undo: false, persist: false });
         if (requestedBackend === 'openai-image-api') {
@@ -4553,6 +4070,7 @@ export function WorkflowCanvas() {
             referenceImages.length > 0,
             aspectRatio,
             nodeImageSize,
+            nodeAutoTargetDimensions,
           ),
           model: codexSettings.model,
           reasoningEffort: codexSettings.reasoningEffort,
@@ -4684,26 +4202,6 @@ export function WorkflowCanvas() {
     setMenu(null);
   }
 
-  function edgeTypeForInputPort(toPortId: string): CanvasEdgeData['type'] {
-    if (toPortId === PORTS.generatorReferencesIn) {
-      return 'reference';
-    }
-    if (toPortId === PORTS.imageIn) {
-      return 'result';
-    }
-    if (toPortId === PORTS.textIn) {
-      return 'text-result';
-    }
-    return 'prompt';
-  }
-
-  function nextReferenceInputHandleForNode(nodeId: string) {
-    const count = canvasEdges.filter((edge) => (
-      edge.toNodeId === nodeId && edge.toPortId === PORTS.generatorReferencesIn
-    )).length;
-    return referenceInputHandleForIndex(count + 1);
-  }
-
   function connectCanvasNodes(
     fromNode: CanvasNodeData,
     fromHandle: CanvasEdgeHandle,
@@ -4718,7 +4216,7 @@ export function WorkflowCanvas() {
     const toHandle = toPortId === PORTS.generatorReferencesIn
       ? requestedToHandle && isReferenceInputHandle(requestedToHandle)
         ? requestedToHandle
-        : nextReferenceInputHandleForNode(toNode.id)
+        : nextReferenceInputHandleForNode(canvasEdges, toNode.id)
       : 'input';
     return addCanvasEdge({
       fromNodeId: fromNode.id,
@@ -4770,9 +4268,7 @@ export function WorkflowCanvas() {
           ? '大模型语言'
           : type === 'video'
             ? '视频生成'
-            : type === 'audio'
-              ? '音频生成'
-              : '图片生成',
+            : '图片生成',
         prompt: '',
         size: { width: 560, height: 315 },
         generationConfig: type === 'text'
@@ -4820,7 +4316,7 @@ export function WorkflowCanvas() {
     try {
       const asset = await getImageAsset(assetId);
       if (!asset) {
-        throw new Error('图片资产不存在或已被清理。');
+        throw new Error('资产不存在或已被清理。');
       }
       const link = document.createElement('a');
       link.href = asset.dataUrl;
@@ -4829,8 +4325,8 @@ export function WorkflowCanvas() {
     } catch (error) {
       pushToast({
         tone: 'error',
-        title: '图片下载失败',
-        detail: error instanceof Error ? error.message : '无法读取图片资产。',
+        title: '下载失败',
+        detail: error instanceof Error ? error.message : '无法读取本地资产。',
       });
     }
   }
@@ -5363,11 +4859,15 @@ export function WorkflowCanvas() {
     }
     event.preventDefault();
     event.stopPropagation();
+    const point = latestPointerClientPoint(event);
     if (drag.kind === 'node') {
-      nodeDragController.schedule(event.clientX, event.clientY);
+      nodeDragController.schedule(point.clientX, point.clientY);
       return;
     }
-    scheduleDragFrame(event.clientX, event.clientY);
+    if (drag.kind === 'connect') {
+      applyConnectionDraftAtClientPoint(point.clientX, point.clientY);
+    }
+    scheduleDragFrame(point.clientX, point.clientY);
   }
 
   function completeConnection(event: PointerEvent<HTMLDivElement>, drag: Extract<DragState, { kind: 'connect' }>) {
@@ -5375,8 +4875,9 @@ export function WorkflowCanvas() {
     const slotTarget = referenceSlotTargetFromElement(element);
     const target = element?.closest<HTMLElement>('[data-connect-target]');
     const hoveredNode = slotTarget?.element.closest<HTMLElement>('.node-position') ?? element?.closest<HTMLElement>('.node-position');
-    const targetNodeId = slotTarget?.nodeId ?? target?.dataset.connectTarget;
     const hoveredNodeId = hoveredNode?.dataset.nodeId;
+    const fallbackTargetNodeId = hoveredNodeId && hoveredNodeId !== drag.fromNodeId ? hoveredNodeId : undefined;
+    const targetNodeId = slotTarget?.nodeId ?? target?.dataset.connectTarget ?? fallbackTargetNodeId;
     const fromNode = nodes.find((node) => node.id === drag.fromNodeId);
     if (!fromNode) {
       pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
@@ -5429,7 +4930,16 @@ export function WorkflowCanvas() {
 
     const edge = connectCanvasNodes(fromNode, drag.fromHandle, drag.fromPortId, toNode, slotTarget?.handle);
     if (edge) {
-      pushToast({ tone: 'success', title: '已创建节点连接' });
+      if (isImageGeneratorNode(toNode) && edge.toPortId === PORTS.generatorReferencesIn && isNodeRunning(toNode.status)) {
+        pendingReferenceRerunNodeIdsRef.current.add(toNode.id);
+        pushToast({
+          tone: 'success',
+          title: '已连接参考图',
+          detail: '当前图片生成结束后，会自动使用新参考图再生成一次。',
+        });
+      } else {
+        pushToast({ tone: 'success', title: '已创建节点连接' });
+      }
     } else {
       pushToast({ tone: 'error', title: '连接未创建', detail: '两个端口类型不匹配，或这两个节点之间已经有相同连接。' });
     }
@@ -5439,7 +4949,15 @@ export function WorkflowCanvas() {
     if (drag?.kind === 'node') {
       const positions = nodeDragController.commit();
       if (positions.length) {
+        useCanvasDataStore.getState().applyNodePositions(positions);
+        const previewPositions = new Map(positions.map((item) => [item.id, item.position]));
+        const changedNodeIds = new Set(previewPositions.keys());
         canvasCommands.commitMoveNodes(positions);
+        const syncCommittedEdges = () => {
+          syncConnectedEdgeDomPositions(changedNodeIds, previewPositions, previewSizesRef.current);
+        };
+        syncCommittedEdges();
+        window.requestAnimationFrame(syncCommittedEdges);
       } else {
         canvasCommands.commitTransaction();
       }
@@ -5663,28 +5181,19 @@ export function WorkflowCanvas() {
 
   const copyCanvasSelection = useStableEvent(() => {
     const selectedIds = selectedCanvasNodeIdsRef.current;
-    if (!selectedIds.length) {
+    const clipboard = createCanvasClipboardSnapshot({
+      selectedIds,
+      nodes: nodesRef.current,
+      edges: canvasEdgesRef.current,
+    });
+    if (!clipboard) {
       return false;
     }
 
-    const selectedIdSet = new Set(selectedIds);
-    const selectedNodes = selectedIds
-      .map((id) => nodesRef.current.find((node) => node.id === id))
-      .filter(Boolean) as CanvasNodeData[];
-    if (!selectedNodes.length) {
-      return false;
-    }
-
-    canvasClipboardRef.current = {
-      nodes: selectedNodes.map(cloneCanvasNode),
-      edges: canvasEdgesRef.current
-        .filter((edge) => selectedIdSet.has(edge.fromNodeId) && selectedIdSet.has(edge.toNodeId))
-        .map((edge) => ({ ...edge })),
-      pasteCount: 0,
-    };
+    canvasClipboardRef.current = clipboard;
     pushToast({
       tone: 'success',
-      title: `已复制 ${selectedNodes.length} 个节点`,
+      title: `已复制 ${clipboard.nodes.length} 个节点`,
       detail: '按 Ctrl+V 粘贴到画布。',
     });
     return true;
@@ -5696,42 +5205,17 @@ export function WorkflowCanvas() {
       return false;
     }
 
-    const now = new Date().toISOString();
-    const offset = 48 * (clipboard.pasteCount + 1);
-    const idMap = new Map(clipboard.nodes.map((node) => [node.id, createWorkflowId(node.type)]));
-    const pastedNodes = clipboard.nodes.map((node) => ({
-      ...cloneCanvasNode(node),
-      id: idMap.get(node.id)!,
-      position: {
-        x: node.position.x + offset,
-        y: node.position.y + offset,
-      },
-      createdAt: now,
-      updatedAt: now,
-    }));
-    const pastedEdges = clipboard.edges.flatMap((edge) => {
-      const fromNodeId = idMap.get(edge.fromNodeId);
-      const toNodeId = idMap.get(edge.toNodeId);
-      if (!fromNodeId || !toNodeId) {
-        return [];
-      }
-      return [{
-        ...edge,
-        id: createWorkflowId('edge'),
-        fromNodeId,
-        toNodeId,
-      }];
+    const pasted = pasteCanvasClipboardSnapshot({
+      clipboard,
+      nodes: nodesRef.current,
+      edges: canvasEdgesRef.current,
+      createId: createWorkflowId,
     });
 
-    setCanvasGraph(
-      [...nodesRef.current, ...pastedNodes],
-      [...canvasEdgesRef.current, ...pastedEdges],
-    );
+    setCanvasGraph(pasted.nodes, pasted.edges);
+    const pastedNodes = pasted.pastedNodes;
     selectCanvasNodes(pastedNodes.map((node) => node.id));
-    canvasClipboardRef.current = {
-      ...clipboard,
-      pasteCount: clipboard.pasteCount + 1,
-    };
+    canvasClipboardRef.current = pasted.nextClipboard;
     setMenu(null);
     setConnectionActionMenu(null);
     pushToast({
@@ -6169,9 +5653,6 @@ export function WorkflowCanvas() {
             </MenuItem>
             <MenuItem icon={<FileVideo size={16} />} onClick={() => addNode('video')}>
               添加视频节点
-            </MenuItem>
-            <MenuItem icon={<FileAudio size={16} />} onClick={() => addNode('audio')}>
-              添加音频节点
             </MenuItem>
             <MenuItem icon={<Bot size={16} />} onClick={() => addNode('agent')}>
               添加Agent节点

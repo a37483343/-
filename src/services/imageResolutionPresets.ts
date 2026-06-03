@@ -1,7 +1,7 @@
 import type { CanvasGenerationConfig } from '../types';
 import type { ImageGenerationSize } from './llm';
 
-export type ImageResolutionAspectRatio = CanvasGenerationConfig['aspectRatio'];
+export type ImageResolutionAspectRatio = Exclude<CanvasGenerationConfig['aspectRatio'], 'auto'>;
 
 export interface ImageResolutionDimensions {
   width: number;

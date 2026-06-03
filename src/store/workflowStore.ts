@@ -33,10 +33,8 @@ import { getPortDefinition, inferEdgePorts, PORTS } from '../canvas/nodeRegistry
 import { isReferenceInputHandle, normalizeReferenceInputHandles, referenceInputHandleForIndex } from '../canvas/referenceInputSlots';
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
-  OPENAI_IMAGE_MODEL_2K,
-  OPENAI_IMAGE_MODEL_4K,
-  OPENAI_IMAGE_MODEL_LEGACY,
   OPENAI_IMAGE_MODELS,
+  canonicalOpenAIImageModel,
 } from '../services/llm/openaiImageModels';
 import {
   ECOMMERCE_POSTER_NODE_TYPE,
@@ -120,12 +118,9 @@ const defaultEdges: WorkflowEdge[] = [
 
 const openAIImageModels = [...OPENAI_IMAGE_MODELS];
 const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
-function normalizeImageModel(model?: string, imageSize?: string) {
+function normalizeImageModel(model?: string, _imageSize?: string) {
   const cleanModel = (model ?? '').trim();
-  if (cleanModel === OPENAI_IMAGE_MODEL_LEGACY) {
-    return imageSize === '4K' ? OPENAI_IMAGE_MODEL_4K : OPENAI_IMAGE_MODEL_2K;
-  }
-  return cleanModel;
+  return canonicalOpenAIImageModel(cleanModel);
 }
 
 function normalizeGeminiImageModel(model?: string) {
@@ -1002,7 +997,7 @@ function normalizeGenerationConfig(
     ? config.providerId
     : fallback.providerId;
   const rawModel = typeof config.model === 'string' ? config.model : fallback.model;
-  const aspectRatio = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'].includes(config.aspectRatio ?? '')
+  const aspectRatio = ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'].includes(config.aspectRatio ?? '')
     ? config.aspectRatio as CanvasGenerationConfig['aspectRatio']
     : fallback.aspectRatio;
   const imageSize = config.imageSize === '1K' || config.imageSize === '2K' || config.imageSize === '4K'

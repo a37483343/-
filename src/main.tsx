@@ -9,6 +9,7 @@ import './styles/canvasMiro.css';
 import './styles/imageEditWorkspace.css';
 import './styles/codexSidecar.css';
 import './styles/agentNode.css';
+import './styles/daylightBlue.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

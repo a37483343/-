@@ -15,6 +15,7 @@ export interface CanvasDataState {
   edgeOrder: CanvasEdgeId[];
   graphVersion: number;
   setGraph: (input: { projectId?: string; nodes: CanvasNodeData[]; edges: CanvasEdgeData[] }) => void;
+  applyNodePositions: (positions: Array<{ id: string; position: CanvasPoint }>) => void;
   commitNodePositions: (positions: Array<{ id: string; position: CanvasPoint }>, options?: { persist?: boolean; undo?: boolean }) => void;
 }
 
@@ -78,10 +79,38 @@ export const useCanvasDataStore = create<CanvasDataState>((set) => ({
       };
     });
   },
+  applyNodePositions: (positions) => {
+    if (!positions.length) {
+      return;
+    }
+    const positionById = new Map(positions.map((item) => [item.id, item.position]));
+    set((state) => {
+      let changed = false;
+      const nodes = state.nodes.map((node) => {
+        const position = positionById.get(node.id);
+        if (!position || (position.x === node.position.x && position.y === node.position.y)) {
+          return node;
+        }
+        changed = true;
+        return { ...node, position };
+      });
+      if (!changed) {
+        return state;
+      }
+      return {
+        ...state,
+        nodes,
+        nodesById: indexById(nodes),
+        nodeOrder: idOrder(nodes),
+        graphVersion: state.graphVersion + 1,
+      };
+    });
+  },
   commitNodePositions: (positions, options) => {
     if (!positions.length) {
       return;
     }
+    useCanvasDataStore.getState().applyNodePositions(positions);
     useWorkflowStore.getState().moveCanvasNodesBatch(positions, options);
   },
 }));

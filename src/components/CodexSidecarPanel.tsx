@@ -57,6 +57,11 @@ import { CodexSlashMenu } from './codex/CodexSlashMenu';
 import type { CanvasCodexImageBackend, CanvasCodexReasoningEffort, CanvasCodexSpeed, CanvasGenerationConfig, CanvasNodeData } from '../types';
 import { imageGenerationDimensionsLabel } from '../services/imageDimensions';
 import {
+  IMAGE_ASPECT_RATIO_OPTIONS,
+  isAutoImageAspectRatio,
+  isFixedImageAspectRatio,
+} from '../services/imageAspectRatios';
+import {
   gptImageApiResolutionPresets,
   imageResolutionDimensionsLabel,
   normalizeGptImageApiAspectRatio,
@@ -103,28 +108,20 @@ const speedOptions: Array<{ value: CanvasCodexSpeed; label: string; description:
   { value: 'fast', label: '快速', description: '1.5x speed, increased usage' },
 ];
 
-const codexImageAspectRatios: CanvasGenerationConfig['aspectRatio'][] = [
-  '1:1',
-  '2:3',
-  '3:2',
-  '3:4',
-  '4:3',
-  '4:5',
-  '5:4',
-  '9:16',
-  '16:9',
-  '21:9',
-  '2:1',
-  '1:2',
-  '3:1',
-  '1:3',
-];
+const codexImageAspectRatios = IMAGE_ASPECT_RATIO_OPTIONS;
 const codexNativeImageSizes = ['1K'] as const;
 const codexApiImageSizes = ['2K', '4K'] as const;
 
 type CodexImageAspectRatio = CanvasGenerationConfig['aspectRatio'];
 
 function aspectRatioPreviewStyle(ratio: CodexImageAspectRatio): CSSProperties {
+  if (isAutoImageAspectRatio(ratio)) {
+    return {
+      '--codex-aspect-preview-width': '14px',
+      '--codex-aspect-preview-height': '14px',
+    } as CSSProperties;
+  }
+
   const [rawWidth, rawHeight] = ratio.split(':').map((part) => Number(part) || 1);
   const maxWidth = 18;
   const maxHeight = 12;
@@ -137,7 +134,7 @@ function aspectRatioPreviewStyle(ratio: CodexImageAspectRatio): CSSProperties {
 
 interface CodexAspectRatioSelectProps {
   value: CodexImageAspectRatio;
-  options: CodexImageAspectRatio[];
+  options: readonly CodexImageAspectRatio[];
   onChange: (value: CodexImageAspectRatio) => void;
 }
 
@@ -1058,12 +1055,15 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     ? codexImageSettings.imageSize === '4K' ? '4K' : '2K'
     : '1K';
   const codexImageVisibleAspectRatios = codexImageBackend === 'openai-image-api'
-    ? codexImageAspectRatios.filter((ratio) => gptImageApiResolutionPresets(ratio, codexImageSize).length)
+    ? codexImageAspectRatios.filter((ratio) => (
+        isAutoImageAspectRatio(ratio) ||
+        (isFixedImageAspectRatio(ratio) && gptImageApiResolutionPresets(ratio, codexImageSize).length)
+      ))
     : codexImageAspectRatios;
-  const codexImageAspectRatio = codexImageBackend === 'openai-image-api'
+  const codexImageAspectRatio = codexImageBackend === 'openai-image-api' && isFixedImageAspectRatio(codexImageSettings.aspectRatio)
     ? normalizeGptImageApiAspectRatio(codexImageSettings.aspectRatio, codexImageSize)
     : codexImageSettings.aspectRatio;
-  const codexImageTargetDimensions = codexImageBackend === 'openai-image-api'
+  const codexImageTargetDimensions = codexImageBackend === 'openai-image-api' && isFixedImageAspectRatio(codexImageAspectRatio)
     ? normalizeGptImageApiTargetDimensions(codexImageAspectRatio, codexImageSize, codexImageSettings.targetDimensions)
     : undefined;
   const codexImageDimensionsLabel = codexImageTargetDimensions
@@ -1461,7 +1461,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     const nextSize = backend === 'openai-image-api'
       ? codexImageSize === '4K' ? '4K' : '2K'
       : '1K';
-    const nextAspectRatio = backend === 'openai-image-api'
+    const nextAspectRatio = backend === 'openai-image-api' && isFixedImageAspectRatio(codexImageAspectRatio)
       ? normalizeGptImageApiAspectRatio(codexImageAspectRatio, nextSize)
       : codexImageAspectRatio;
     setCodexImageSettings({
@@ -1471,19 +1471,19 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       openAIImageProviderId: backend === 'openai-image-api'
         ? selectedOpenAIImageProvider?.id
         : codexImageSettings.openAIImageProviderId,
-      targetDimensions: backend === 'openai-image-api'
+      targetDimensions: backend === 'openai-image-api' && isFixedImageAspectRatio(nextAspectRatio)
         ? normalizeGptImageApiTargetDimensions(nextAspectRatio, nextSize, codexImageSettings.targetDimensions)
         : undefined,
     });
   }
 
   function updateCodexImageAspectRatio(aspectRatio: CanvasGenerationConfig['aspectRatio']) {
-    const nextAspectRatio = codexImageBackend === 'openai-image-api'
+    const nextAspectRatio = codexImageBackend === 'openai-image-api' && isFixedImageAspectRatio(aspectRatio)
       ? normalizeGptImageApiAspectRatio(aspectRatio, codexImageSize)
       : aspectRatio;
     setCodexImageSettings({
       aspectRatio: nextAspectRatio,
-      targetDimensions: codexImageBackend === 'openai-image-api'
+      targetDimensions: codexImageBackend === 'openai-image-api' && isFixedImageAspectRatio(nextAspectRatio)
         ? normalizeGptImageApiTargetDimensions(nextAspectRatio, codexImageSize)
         : undefined,
     });
@@ -1493,19 +1493,23 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
     const nextSize = codexImageBackend === 'openai-image-api'
       ? imageSize === '4K' ? '4K' : '2K'
       : '1K';
-    const nextAspectRatio = codexImageBackend === 'openai-image-api'
+    const nextAspectRatio = codexImageBackend === 'openai-image-api' && isFixedImageAspectRatio(codexImageAspectRatio)
       ? normalizeGptImageApiAspectRatio(codexImageAspectRatio, nextSize)
       : codexImageAspectRatio;
     setCodexImageSettings({
       imageSize: nextSize,
       aspectRatio: nextAspectRatio,
-      targetDimensions: codexImageBackend === 'openai-image-api'
+      targetDimensions: codexImageBackend === 'openai-image-api' && isFixedImageAspectRatio(nextAspectRatio)
         ? normalizeGptImageApiTargetDimensions(nextAspectRatio, nextSize)
         : undefined,
     });
   }
 
   function updateCodexImageTargetDimensions(value: string) {
+    if (!isFixedImageAspectRatio(codexImageAspectRatio)) {
+      return;
+    }
+
     const preset = gptImageApiResolutionPresets(codexImageAspectRatio, codexImageSize)
       .find((item) => item.size === value);
     if (!preset) {
@@ -2185,9 +2189,13 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
                   aria-label="GPT Image 2 target resolution"
                   onChange={(event) => updateCodexImageTargetDimensions(event.target.value)}
                 >
-                  {gptImageApiResolutionPresets(codexImageAspectRatio, codexImageSize).map((preset) => (
-                    <option key={preset.size} value={preset.size}>{preset.label}</option>
-                  ))}
+                  {isFixedImageAspectRatio(codexImageAspectRatio) ? (
+                    gptImageApiResolutionPresets(codexImageAspectRatio, codexImageSize).map((preset) => (
+                      <option key={preset.size} value={preset.size}>{preset.label}</option>
+                    ))
+                  ) : (
+                    <option value="">auto</option>
+                  )}
                 </select>
               </label>
               <label className={`codex-composer-select-shell codex-composer-select-shell--provider ${codexImageApiReady ? '' : 'is-missing'}`.trim()} title={codexImageApiReady ? selectedOpenAIImageProvider?.label : 'OpenAI Image Provider is not configured'}>

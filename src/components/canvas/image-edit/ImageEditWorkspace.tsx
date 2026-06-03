@@ -1,46 +1,74 @@
 import {
   Check,
-  Download,
-  Eye,
-  EyeOff,
-  FileJson,
   History,
   Image as ImageIcon,
-  Layers,
   Loader2,
   Maximize2,
   Move,
   PanelRight,
-  Redo2,
   RotateCcw,
-  RotateCw,
-  Save,
-  Trash2,
-  Undo2,
-  WandSparkles,
-  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent } from 'react';
 import {
+  activateImageRefineRevision,
+  buildImageRefineRunResult,
+  canonicalImageEditModel,
+  changeImageRefineLayerBlendMode,
+  changeImageRefineLayerOpacity,
+  clampNumber,
+  clearImageRefineMaskDraft,
   cloneImageEditState,
+  composeImageEditLayers,
   createImageEditHistory,
-  pushImageEditHistory,
-  redoImageEditHistory,
-  undoImageEditHistory,
-} from '../../../canvas/imageEditing/editHistory';
-import { composeImageEditLayers } from '../../../canvas/imageEditing/layerComposer';
-import {
+  createImageRefineLayer,
+  createImageRefineWorkflowExportPayload,
+  dataUrlMimeType,
+  deleteImageRefineMaskSnapshot,
+  downloadDataUrl,
+  downloadJson,
+  duplicateImageRefineLayer,
+  fitStageToViewport,
+  getImageEditProviderCapabilities,
+  imageAssetDisplaySize,
   imageLayerTransformCss,
   imageLayerTransformSummary,
+  imageRefineLayerAssetIds,
+  imageRefineWorkflowAssetIds,
+  initialImageRefineStateForNode,
+  invertMaskPaintDataUrl,
+  missingImageRefineWorkflowAssetIds,
+  moveImageRefineLayer,
+  nextTransform,
   normalizeImageLayerTransform,
-  serializeImageLayerTransform,
-} from '../../../canvas/imageEditing/layerTransform';
-import { createOpenAIEditMaskFromPaint, invertMaskPaintDataUrl } from '../../../canvas/imageEditing/maskCanvas';
-import { getImageEditProviderCapabilities } from '../../../canvas/imageEditing/providerCapabilities';
+  prepareImageRefineRunGeneration,
+  providerReady,
+  pushImageEditHistory,
+  rangeProgressStyle,
+  redoImageEditHistory,
+  removeImageRefineLayer,
+  renameImageRefineLayer,
+  resolvedImageRefineWorkflowAssets,
+  restoreImageRefineMaskSnapshot,
+  rollbackImageRefineRevision,
+  safeDownloadName,
+  saveImageRefineRunAssets,
+  selectImageRefineLayer,
+  selectedProviderForNode,
+  setImageRefineLayerTransform,
+  setImageRefineMaskDraft,
+  snapshotImageRefineMask,
+  stageImageSource,
+  toggleImageRefineLayerLock,
+  toggleImageRefineLayerVisibility,
+  undoImageEditHistory,
+  uniqueImageRefineStrings as uniqueStrings,
+  updateImageRefineMaskDraftFromPaint,
+  useImageRefineRevisionResult,
+  type StageViewportSize,
+} from '../../../canvas/features/image-refine';
 import { generateImage } from '../../../services/imageGeneration';
 import { resolveImageGenerationDimensions } from '../../../services/imageDimensions';
 import type { GenerateImageInput, ImageGenerationSize } from '../../../services/llm';
-import { OPENAI_IMAGE_MODELS, normalizeOpenAIImageModel } from '../../../services/llm/openaiImageModels';
 import { cacheCanvasImageAsset, getCachedCanvasImageAsset } from '../../../stores/canvasAssetStore';
 import { createWorkflowId } from '../../../store/workflowStore';
 import { useToastStore } from '../../../store/toastStore';
@@ -48,7 +76,6 @@ import type {
   CanvasGenerationConfig,
   CanvasImageEditLayer,
   CanvasImageEditLayerBlendMode,
-  CanvasImageEditMaskSnapshot,
   CanvasImageEditRevision,
   CanvasImageEditLayerTransform,
   CanvasImageEditState,
@@ -65,6 +92,10 @@ import {
 } from '../../../utils/assetRepository';
 import { ImageEditPromptBar } from './ImageEditPromptBar';
 import { ImageLayerPanel, type ImageLayerMoveDirection } from './ImageLayerPanel';
+import { ImageEditMaskManager } from './ImageEditMaskManager';
+import { ImageEditRevisionManager } from './ImageEditRevisionManager';
+import { ImageEditStageToolbar } from './ImageEditStageToolbar';
+import { ImageEditWorkspaceHeader } from './ImageEditWorkspaceHeader';
 import { ImageMaskOverlay, type ImageMaskTool } from './ImageMaskOverlay';
 
 interface ImageEditWorkspaceProps {
@@ -88,25 +119,6 @@ interface RevisionCompareState {
   afterAssetId: string;
 }
 
-interface StageViewportSize {
-  width: number;
-  height: number;
-}
-
-const IMAGE_EDIT_STAGE_MAX_WIDTH = 760;
-const IMAGE_EDIT_STAGE_BORDER_SIZE = 16;
-
-function uniqueStrings(values: Array<string | undefined>) {
-  return Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean) as string[]));
-}
-
-function sourceAssetIdsForNode(node: CanvasNodeData) {
-  return uniqueStrings([
-    node.assetId,
-    ...(node.outputAssetIds ?? []),
-  ]);
-}
-
 function createLayerName(index: number, assetId: string, node: CanvasNodeData) {
   if (index === 0) {
     return node.title?.trim() ? '当前图片图层' : '原始图层';
@@ -115,112 +127,11 @@ function createLayerName(index: number, assetId: string, node: CanvasNodeData) {
 }
 
 function createLayer(assetId: string, name: string, locked = false): CanvasImageEditLayer {
-  return {
-    id: createWorkflowId('image-edit-layer'),
-    assetId,
-    name,
-    visible: true,
-    opacity: 1,
-    locked,
-    createdAt: new Date().toISOString(),
-  };
+  return createImageRefineLayer(assetId, name, locked, createWorkflowId);
 }
 
 function initialEditStateForNode(node: CanvasNodeData): CanvasImageEditState {
-  if (node.imageEditState?.layers?.length) {
-    return {
-      layers: node.imageEditState.layers,
-      activeLayerId: node.imageEditState.activeLayerId ?? node.imageEditState.layers.at(-1)?.id,
-      resultAssetIds: node.imageEditState.resultAssetIds ?? [],
-      draftMask: node.imageEditState.draftMask,
-      maskSnapshots: node.imageEditState.maskSnapshots ?? [],
-      activeMaskSnapshotId: node.imageEditState.activeMaskSnapshotId,
-      revisions: node.imageEditState.revisions ?? [],
-      activeRevisionId: node.imageEditState.activeRevisionId,
-    };
-  }
-
-  const sourceAssetIds = sourceAssetIdsForNode(node);
-  const layers = sourceAssetIds.map((assetId, index) => (
-    createLayer(assetId, createLayerName(index, assetId, node), index === 0)
-  ));
-  return {
-    layers,
-    activeLayerId: layers.at(-1)?.id,
-    resultAssetIds: [],
-    draftMask: undefined,
-    maskSnapshots: [],
-    revisions: [],
-  };
-}
-
-function dataUrlMimeType(dataUrl: string, fallback = 'image/png') {
-  return dataUrl.match(/^data:([^;,]+);base64,/)?.[1] ?? fallback;
-}
-
-function generatedImagesFromResult(result: Awaited<ReturnType<typeof generateImage>>) {
-  if (result.images?.length) {
-    return result.images;
-  }
-  if (!result.imageDataUrl) {
-    return [];
-  }
-  return [{
-    dataUrl: result.imageDataUrl,
-    mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl),
-    width: result.width,
-    height: result.height,
-  }];
-}
-
-function selectedProviderForNode(
-  node: CanvasNodeData,
-  imageProviders: ImageProviderConfig[],
-  activeImageProviderId?: string,
-) {
-  const configured = imageProviders.find((provider) => provider.id === node.generationConfig?.providerId);
-  return configured ??
-    imageProviders.find((provider) => provider.id === activeImageProviderId) ??
-    imageProviders[0];
-}
-
-function providerReady(provider?: ImageProviderConfig) {
-  return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && provider.model.trim());
-}
-
-function canonicalGeminiImageModel(model?: string) {
-  const cleanModel = model?.trim() ?? '';
-  const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
-  if (
-    compactModel === 'nanobanana2' ||
-    compactModel === 'gemini3.1flashimagepreview' ||
-    compactModel === 'gemini31flashimagepreview' ||
-    compactModel === 'gemini2.5flashimage' ||
-    compactModel === 'gemini25flashimage'
-  ) {
-    return 'nanobanana2';
-  }
-  if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
-    return 'nano-banana-pro';
-  }
-  return cleanModel;
-}
-
-function canonicalImageEditModel(
-  provider: ImageProviderConfig | undefined,
-  model?: string,
-  imageSize?: ImageGenerationSize,
-) {
-  if (provider?.type === 'gemini') {
-    return canonicalGeminiImageModel(model);
-  }
-  if (provider?.type === 'openai') {
-    const normalized = normalizeOpenAIImageModel(model, imageSize);
-    return OPENAI_IMAGE_MODELS.includes(normalized as (typeof OPENAI_IMAGE_MODELS)[number])
-      ? normalized
-      : OPENAI_IMAGE_MODELS[0];
-  }
-  return model?.trim() ?? '';
+  return initialImageRefineStateForNode(node, createWorkflowId);
 }
 
 function promptForEditMode(prompt: string, editMode: NonNullable<GenerateImageInput['editMode']>) {
@@ -252,74 +163,6 @@ function assetDimensionLabel(asset?: ImageAssetRecord) {
   return `${asset.width} × ${asset.height}`;
 }
 
-function stageImageSource(asset: ImageAssetRecord) {
-  return asset.previewDataUrl ?? asset.thumbnailDataUrl ?? asset.dataUrl;
-}
-
-function imageAssetDisplaySize(asset?: ImageAssetRecord): StageViewportSize | undefined {
-  const width = asset?.width ?? asset?.previewWidth ?? asset?.thumbnailWidth;
-  const height = asset?.height ?? asset?.previewHeight ?? asset?.thumbnailHeight;
-  if (!width || !height) {
-    return undefined;
-  }
-  return {
-    width,
-    height,
-  };
-}
-
-function fitStageToViewport(
-  imageSize: StageViewportSize | undefined,
-  viewportSize: StageViewportSize,
-) {
-  if (!imageSize || !viewportSize.width || !viewportSize.height) {
-    return undefined;
-  }
-  const availableWidth = Math.max(1, Math.min(viewportSize.width, IMAGE_EDIT_STAGE_MAX_WIDTH) - IMAGE_EDIT_STAGE_BORDER_SIZE);
-  const availableHeight = Math.max(1, viewportSize.height - IMAGE_EDIT_STAGE_BORDER_SIZE);
-  const scale = Math.min(availableWidth / imageSize.width, availableHeight / imageSize.height);
-  if (!Number.isFinite(scale) || scale <= 0) {
-    return undefined;
-  }
-  return {
-    width: Math.max(1, Math.floor(imageSize.width * scale)),
-    height: Math.max(1, Math.floor(imageSize.height * scale)),
-  };
-}
-
-function clampNumber(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function nextTransform(
-  transform: CanvasImageEditLayerTransform | undefined,
-  patch: Partial<CanvasImageEditLayerTransform>,
-) {
-  return serializeImageLayerTransform({
-    ...normalizeImageLayerTransform(transform),
-    ...patch,
-  });
-}
-
-function downloadDataUrl(dataUrl: string, filename: string) {
-  const anchor = document.createElement('a');
-  anchor.href = dataUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-}
-
-function downloadJson(value: unknown, filename: string) {
-  const dataUrl = `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(value, null, 2))}`;
-  downloadDataUrl(dataUrl, filename);
-}
-
-function rangeProgressStyle(value: number, min: number, max: number): CSSProperties {
-  const progress = ((value - min) / (max - min)) * 100;
-  return { '--range-progress': `${Math.min(100, Math.max(0, progress))}%` } as CSSProperties;
-}
-
 function compactDateLabel(value?: string) {
   const date = value ? new Date(value) : new Date();
   if (Number.isNaN(date.getTime())) {
@@ -331,10 +174,6 @@ function compactDateLabel(value?: string) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
-}
-
-function safeDownloadName(value: string) {
-  return value.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'image-edit-workflow';
 }
 
 export function ImageEditWorkspace({
@@ -443,16 +282,8 @@ export function ImageEditWorkspace({
 
   useEffect(() => {
     let cancelled = false;
-    const layerAssetIds = uniqueStrings(editState.layers.map((layer) => layer.assetId));
-    const revisionAssetIds = uniqueStrings((editState.revisions ?? []).flatMap((revision) => [
-      revision.beforeAssetId,
-      revision.afterAssetId,
-    ]));
-    const assetIds = uniqueStrings([
-      ...layerAssetIds,
-      ...(editState.resultAssetIds ?? []),
-      ...revisionAssetIds,
-    ]);
+    const layerAssetIds = imageRefineLayerAssetIds(editState);
+    const assetIds = imageRefineWorkflowAssetIds(editState);
     if (!layerAssetIds.length) {
       setAssetError('当前节点没有可编辑图片。');
       return undefined;
@@ -626,21 +457,18 @@ export function ImageEditWorkspace({
     if (!currentState) {
       return;
     }
-    const draftMask = dataUrl && hasPaint
-      ? {
-          id: currentState.draftMask?.id ?? createWorkflowId('image-edit-mask-draft'),
-          name: '蒙版草稿',
-          dataUrl,
-          width: size.width,
-          height: size.height,
-          createdAt: new Date().toISOString(),
-        }
-      : undefined;
-    const nextState = cloneImageEditState({
-      ...currentState,
-      draftMask,
-      activeMaskSnapshotId: dataUrl && hasPaint ? currentState.activeMaskSnapshotId : undefined,
-    });
+    const draftId = dataUrl && hasPaint
+      ? currentState.draftMask?.id ?? createWorkflowId('image-edit-mask-draft')
+      : '';
+    const nextState = cloneImageEditState(updateImageRefineMaskDraftFromPaint(currentState, {
+      dataUrl,
+      hasPaint,
+      width: size.width,
+      height: size.height,
+      draftId,
+      draftName: '蒙版草稿',
+      createdAt: new Date().toISOString(),
+    }));
     editStateRef.current = nextState;
     setEditState(nextState);
     onPatchNode(node.id, { imageEditState: nextState }, { undo: false });
@@ -652,11 +480,7 @@ export function ImageEditWorkspace({
     setMaskSeedDataUrl(undefined);
     setMaskResetKey((value) => value + 1);
     const currentState = editStateRef.current ?? editState;
-    commitEditState({
-      ...currentState,
-      draftMask: undefined,
-      activeMaskSnapshotId: undefined,
-    }, { recordHistory: false });
+    commitEditState(clearImageRefineMaskDraft(currentState), { recordHistory: false });
   }
 
   const applyEditState = useCallback((nextState: CanvasImageEditState) => {
@@ -728,108 +552,54 @@ export function ImageEditWorkspace({
 
   function selectLayer(layerId: string) {
     setRevisionCompare(undefined);
-    commitEditState({
-      ...editState,
-      activeLayerId: layerId,
-    }, { recordHistory: false });
+    commitEditState(selectImageRefineLayer(editState, layerId), { recordHistory: false });
   }
 
   function toggleLayer(layerId: string) {
-    const nextLayers = editState.layers.map((layer) => (
-      layer.id === layerId ? { ...layer, visible: !layer.visible } : layer
-    ));
-    commitEditState({ ...editState, layers: nextLayers });
+    commitEditState(toggleImageRefineLayerVisibility(editState, layerId));
   }
 
   function toggleLayerLock(layerId: string) {
-    const nextLayers = editState.layers.map((layer) => (
-      layer.id === layerId ? { ...layer, locked: layer.locked ? undefined : true } : layer
-    ));
-    commitEditState({ ...editState, layers: nextLayers });
+    commitEditState(toggleImageRefineLayerLock(editState, layerId));
   }
 
   function changeLayerOpacity(layerId: string, opacity: number, options?: { recordHistory?: boolean }) {
-    const nextOpacity = Math.min(Math.max(opacity, 0), 1);
-    const nextLayers = editState.layers.map((layer) => (
-      layer.id === layerId ? { ...layer, opacity: nextOpacity } : layer
-    ));
-    commitEditState({ ...editState, layers: nextLayers }, options);
+    commitEditState(changeImageRefineLayerOpacity(editState, layerId, opacity), options);
   }
 
   function changeLayerBlendMode(layerId: string, blendMode: CanvasImageEditLayerBlendMode) {
-    const nextLayers = editState.layers.map((layer) => (
-      layer.id === layerId ? { ...layer, blendMode: blendMode === 'normal' ? undefined : blendMode } : layer
-    ));
-    commitEditState({ ...editState, layers: nextLayers });
+    commitEditState(changeImageRefineLayerBlendMode(editState, layerId, blendMode));
   }
 
   function removeLayer(layerId: string) {
-    if (editState.layers.length <= 1) {
-      return;
+    const nextState = removeImageRefineLayer(editState, layerId);
+    if (nextState) {
+      commitEditState(nextState);
     }
-    const nextLayers = editState.layers.filter((layer) => layer.id !== layerId || layer.locked);
-    const nextActiveLayerId = nextLayers.some((layer) => layer.id === editState.activeLayerId)
-      ? editState.activeLayerId
-      : nextLayers.at(-1)?.id;
-    commitEditState({
-      ...editState,
-      layers: nextLayers,
-      activeLayerId: nextActiveLayerId,
-    });
   }
 
   function renameLayer(layerId: string, name: string) {
-    const cleanName = name.trim();
-    const currentLayer = editState.layers.find((layer) => layer.id === layerId);
-    if (!cleanName || currentLayer?.name === cleanName) {
-      return;
+    const nextState = renameImageRefineLayer(editState, layerId, name);
+    if (nextState) {
+      commitEditState(nextState);
     }
-    const nextLayers = editState.layers.map((layer) => (
-      layer.id === layerId ? { ...layer, name: cleanName } : layer
-    ));
-    commitEditState({ ...editState, layers: nextLayers });
   }
 
   function duplicateLayer(layerId: string) {
-    const layerIndex = editState.layers.findIndex((layer) => layer.id === layerId);
-    const sourceLayer = editState.layers[layerIndex];
-    if (!sourceLayer) {
-      return;
-    }
-
-    const duplicateLayer: CanvasImageEditLayer = {
-      ...sourceLayer,
+    const nextState = duplicateImageRefineLayer(editState, layerId, {
       id: createWorkflowId('image-edit-layer'),
-      name: `${sourceLayer.name.replace(/\s+副本(?:\s+\d+)?$/, '')} 副本`,
-      locked: false,
       createdAt: new Date().toISOString(),
-    };
-    const nextLayers = [...editState.layers];
-    nextLayers.splice(layerIndex + 1, 0, duplicateLayer);
-    commitEditState({
-      ...editState,
-      layers: nextLayers,
-      activeLayerId: duplicateLayer.id,
     });
+    if (nextState) {
+      commitEditState(nextState);
+    }
   }
 
   function moveLayer(layerId: string, direction: ImageLayerMoveDirection) {
-    const layerIndex = editState.layers.findIndex((layer) => layer.id === layerId);
-    const sourceLayer = editState.layers[layerIndex];
-    const targetIndex = direction === 'up' ? layerIndex + 1 : layerIndex - 1;
-    const targetLayer = editState.layers[targetIndex];
-    if (!sourceLayer || sourceLayer.locked || !targetLayer || targetLayer.locked) {
-      return;
+    const nextState = moveImageRefineLayer(editState, layerId, direction);
+    if (nextState) {
+      commitEditState(nextState);
     }
-
-    const nextLayers = [...editState.layers];
-    nextLayers[layerIndex] = targetLayer;
-    nextLayers[targetIndex] = sourceLayer;
-    commitEditState({
-      ...editState,
-      layers: nextLayers,
-      activeLayerId: sourceLayer.id,
-    });
   }
 
   function setLayerTransform(
@@ -838,16 +608,7 @@ export function ImageEditWorkspace({
     options?: { recordHistory?: boolean },
   ) {
     const currentState = editStateRef.current ?? editState;
-    const nextLayers = currentState.layers.map((layer) => (
-      layer.id === layerId
-        ? { ...layer, transform: serializeImageLayerTransform(transform) }
-        : layer
-    ));
-    commitEditState({
-      ...currentState,
-      layers: nextLayers,
-      activeLayerId: layerId,
-    }, options);
+    commitEditState(setImageRefineLayerTransform(currentState, layerId, transform), options);
   }
 
   function patchActiveLayerTransform(patch: Partial<CanvasImageEditLayerTransform>, options?: { recordHistory?: boolean }) {
@@ -972,11 +733,19 @@ export function ImageEditWorkspace({
   async function runWholeImageEdit() {
     const provider = selectedProvider;
     if (!providerReady(provider)) {
-      pushToast({ tone: 'error', title: '图片模型未配置完整', detail: '请先配置图片 Provider 的 Base URL、API Key 和模型。' });
+      pushToast({
+        tone: 'error',
+        title: '图片模型未配置完整',
+        detail: '请先配置图片 Provider 的 Base URL、API Key 和模型。',
+      });
       return;
     }
     if (!layerAssets.length) {
-      pushToast({ tone: 'error', title: '没有可编辑图层', detail: '请先上传或选择包含图片的节点。' });
+      pushToast({
+        tone: 'error',
+        title: '没有可编辑图层',
+        detail: '请先上传或选择包含图片的节点。',
+      });
       return;
     }
     const cleanPrompt = prompt.trim();
@@ -989,159 +758,71 @@ export function ImageEditWorkspace({
     setRunning(true);
     onPatchNode(node.id, { status: 'generating', error: undefined }, { undo: false, persist: false });
     try {
-      const composed = await composeImageEditLayers(layerAssets);
-      const maskImage = editMode !== 'whole' && maskPaintDataUrl
-        ? {
-            name: 'edit-mask.png',
-            mimeType: 'image/png' as const,
-            dataUrl: await createOpenAIEditMaskFromPaint({
-              paintDataUrl: maskPaintDataUrl,
-              width: composed.width,
-              height: composed.height,
-            }),
-          }
-        : undefined;
-      if (editMode !== 'whole' && !maskImage) {
+      const prepared = await prepareImageRefineRunGeneration({
+        layerAssets,
+        provider,
+        requestPrompt: promptForEditMode(modelPrompt, editMode),
+        selectedModel,
+        aspectRatio,
+        imageSize,
+        editMode,
+        maskPaintDataUrl,
+        nodeTitle: node.title,
+      });
+      if (editMode !== 'whole' && !prepared.maskImage) {
         throw new Error('请先在画面上涂出需要修改的局部区域。');
       }
-      if (maskImage && !providerCapabilities.nativeMask) {
+      if (prepared.maskImage && !providerCapabilities.nativeMask) {
         pushToast({
           tone: 'info',
           title: '当前通道将降级处理蒙版',
           detail: providerCapabilities.detail,
         });
       }
-      const result = await generateImage(provider, {
-        prompt: promptForEditMode(modelPrompt, editMode),
-        model: canonicalImageEditModel(provider, selectedModel || provider.model, imageSize),
-        aspectRatio,
-        imageSize,
-        count: 1,
-        outputFit: 'cover',
-        editMode,
-        maskImage,
-        referenceImages: [{
-          name: `${node.title || 'image'}-composition.png`,
-          mimeType: composed.mimeType,
-          dataUrl: composed.dataUrl,
-        }],
+      const result = await generateImage(provider, prepared.generateInput);
+      const savedAssets = await saveImageRefineRunAssets({
+        result,
+        composed: prepared.composed,
+        nodeTitle: node.title,
       });
-      if (!result.ok) {
-        throw new Error(result.error || '图片模型没有返回结果。');
-      }
-
-      const images = generatedImagesFromResult(result);
-      if (!images.length) {
-        throw new Error('图片模型没有返回图片数据。');
-      }
-
-      const createdAt = new Date().toISOString();
-      const beforeAsset = await ensureImageAssetPreview({
-        id: createAssetId('image-edit-before'),
-        name: `${node.title || '图片'}-修改前.png`,
-        mimeType: composed.mimeType,
-        dataUrl: composed.dataUrl,
-        width: composed.width,
-        height: composed.height,
-        createdAt,
-      });
-      await saveImageAsset(beforeAsset);
-      cacheCanvasImageAsset(beforeAsset);
-
-      const assets = await Promise.all(images.map(async (image, index) => {
-        const asset = await ensureImageAssetPreview({
-          id: createAssetId('image-edit-result'),
-          name: `${node.title || '图片'}-精修-${index + 1}.png`,
-          mimeType: image.mimeType ?? dataUrlMimeType(image.dataUrl),
-          dataUrl: image.dataUrl,
-          width: image.width,
-          height: image.height,
-          createdAt,
-        });
-        await saveImageAsset(asset);
-        cacheCanvasImageAsset(asset);
-        return asset;
-      }));
 
       setAssetById((current) => {
         const next = new Map(current);
-        next.set(beforeAsset.id, beforeAsset);
-        assets.forEach((asset) => next.set(asset.id, asset));
+        next.set(savedAssets.beforeAsset.id, savedAssets.beforeAsset);
+        savedAssets.resultAssets.forEach((asset) => next.set(asset.id, asset));
         return next;
       });
 
       const maskRevisionBase = editMode !== 'whole'
-        ? snapshotForCurrentMask(createdAt)
+        ? snapshotForCurrentMask(savedAssets.createdAt)
         : { state: editState, snapshotId: undefined };
-      const resultLayers = assets.map((asset, index) => (
-        createLayer(asset.id, assets.length > 1 ? `改图结果 ${index + 1}` : '改图结果')
-      ));
-      const resultAssetIds = assets.map((asset) => asset.id);
-      const model = canonicalImageEditModel(provider, result.model || selectedModel || provider.model, imageSize);
-      const newRevisions: CanvasImageEditRevision[] = assets.map((asset) => ({
-        id: createWorkflowId('image-edit-revision'),
-        beforeAssetId: beforeAsset.id,
-        afterAssetId: asset.id,
+      const model = canonicalImageEditModel(provider, result.model || prepared.model, imageSize);
+      const runResult = buildImageRefineRunResult({
+        node,
+        baseEditState: maskRevisionBase.state,
+        beforeAsset: savedAssets.beforeAsset,
+        resultAssets: savedAssets.resultAssets,
         prompt: modelPrompt,
         editMode,
-        providerLabel: provider.label,
+        provider,
         model,
-        maskSnapshotId: maskRevisionBase.snapshotId,
-        createdAt: asset.createdAt || createdAt,
-      }));
-      const baseEditState = maskRevisionBase.state;
-      const nextEditState: CanvasImageEditState = {
-        ...baseEditState,
-        layers: [...baseEditState.layers, ...resultLayers],
-        activeLayerId: resultLayers.at(-1)?.id ?? baseEditState.activeLayerId,
-        resultAssetIds: uniqueStrings([...(baseEditState.resultAssetIds ?? []), ...resultAssetIds]),
-        revisions: [...(baseEditState.revisions ?? []), ...newRevisions].slice(-30),
-        activeRevisionId: newRevisions.at(-1)?.id ?? baseEditState.activeRevisionId,
-      };
-      const historyItems = assets.map((asset) => ({
-        id: createWorkflowId('history'),
-        assetId: asset.id,
-        providerLabel: provider.label,
-        model,
-        prompt: modelPrompt,
         aspectRatio,
         imageSize,
-        createdAt: asset.createdAt || createdAt,
-        status: 'success' as const,
-      }));
-      const outputAssetIds = uniqueStrings([
-        ...(node.outputAssetIds ?? []),
-        ...resultAssetIds,
-      ]);
+        createdAt: savedAssets.createdAt,
+        maskSnapshotId: maskRevisionBase.snapshotId,
+        createLayer,
+        createRevisionId: () => createWorkflowId('image-edit-revision'),
+        createHistoryId: () => createWorkflowId('history'),
+      });
 
       setEditHistory((history) => pushImageEditHistory(history, editState));
-      setEditState(nextEditState);
-      onPatchNode(node.id, {
-        assetId: resultAssetIds[0],
-        outputAssetIds,
-        imageEditState: nextEditState,
-        generationConfig: {
-          ...(node.generationConfig ?? {
-            mode: 'image' as const,
-            providerId: provider.id,
-            model,
-            aspectRatio,
-            imageSize,
-            count: 1,
-            strength: 85,
-          }),
-          mode: 'image',
-          providerId: provider.id,
-          model,
-          aspectRatio,
-          imageSize,
-        },
-        generationHistory: [...historyItems, ...(node.generationHistory ?? [])].slice(0, 30),
-        prompt: modelPrompt,
-        status: 'success',
-        error: undefined,
-      }, { undo: true });
-      pushToast({ tone: 'success', title: '精修完成', detail: '结果已保存为当前节点的新图层。' });
+      setEditState(runResult.nextEditState);
+      onPatchNode(node.id, runResult.nextNodePatch, { undo: true });
+      pushToast({
+        tone: 'success',
+        title: '精修完成',
+        detail: '结果已保存为当前节点的新图层。',
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : '图片精修失败。';
       onPatchNode(node.id, { status: 'error', error: message }, { undo: false });
@@ -1155,11 +836,12 @@ export function ImageEditWorkspace({
     if (!assetId) {
       return;
     }
-    onPatchNode(node.id, {
-      assetId,
+    const nextPatch: Partial<CanvasNodeData> = {
       outputAssetIds: uniqueStrings([...(node.outputAssetIds ?? []), assetId]),
       imageEditState: editState,
-    }, { undo: true });
+    };
+    nextPatch.assetId = assetId;
+    onPatchNode(node.id, nextPatch, { undo: true });
     pushToast({ tone: 'success', title: '已设为节点输出', detail: label });
   }
 
@@ -1227,42 +909,15 @@ export function ImageEditWorkspace({
     state: CanvasImageEditState;
     snapshotId?: string;
   } {
-    if (!maskPaintDataUrl || !maskHasPaint) {
-      return { state: editState };
-    }
-
-    const existing = maskSnapshots.find((snapshot) => (
-      snapshot.dataUrl === maskPaintDataUrl &&
-      snapshot.width === maskCanvasWidth &&
-      snapshot.height === maskCanvasHeight
-    ));
-    if (existing) {
-      return {
-        state: {
-          ...editState,
-          activeMaskSnapshotId: existing.id,
-        },
-        snapshotId: existing.id,
-      };
-    }
-
-    const snapshot: CanvasImageEditMaskSnapshot = {
-      id: createWorkflowId('image-edit-mask'),
-      name: `蒙版 ${maskSnapshots.length + 1}`,
+    return snapshotImageRefineMask(editState, {
       dataUrl: maskPaintDataUrl,
+      hasPaint: maskHasPaint,
       width: maskCanvasWidth,
       height: maskCanvasHeight,
+      snapshotName: `蒙版 ${maskSnapshots.length + 1}`,
       createdAt,
-    };
-
-    return {
-      state: {
-        ...editState,
-        maskSnapshots: [...maskSnapshots, snapshot].slice(-24),
-        activeMaskSnapshotId: snapshot.id,
-      },
-      snapshotId: snapshot.id,
-    };
+      createSnapshotId: () => createWorkflowId('image-edit-mask'),
+    });
   }
 
   function saveCurrentMaskSnapshot() {
@@ -1281,34 +936,24 @@ export function ImageEditWorkspace({
   }
 
   function restoreMaskSnapshot(snapshotId: string) {
-    const snapshot = maskSnapshots.find((candidate) => candidate.id === snapshotId);
-    if (!snapshot) {
+    const result = restoreImageRefineMaskSnapshot(editState, snapshotId, {
+      createDraftId: () => createWorkflowId('image-edit-mask-draft'),
+      draftName: '蒙版草稿',
+      createdAt: new Date().toISOString(),
+    });
+    if (!result.snapshot || !result.state) {
       return;
     }
-    setMaskPaintDataUrl(snapshot.dataUrl);
+    setMaskPaintDataUrl(result.snapshot.dataUrl);
     setMaskHasPaint(true);
-    setMaskSeedDataUrl(snapshot.dataUrl);
+    setMaskSeedDataUrl(result.snapshot.dataUrl);
     setMaskVisible(true);
     setMaskResetKey((value) => value + 1);
-    commitEditState({
-      ...editState,
-      draftMask: {
-        ...snapshot,
-        id: createWorkflowId('image-edit-mask-draft'),
-        name: '蒙版草稿',
-        createdAt: new Date().toISOString(),
-      },
-      activeMaskSnapshotId: snapshot.id,
-    }, { recordHistory: false });
+    commitEditState(result.state, { recordHistory: false });
   }
 
   function deleteMaskSnapshot(snapshotId: string) {
-    const nextSnapshots = maskSnapshots.filter((snapshot) => snapshot.id !== snapshotId);
-    commitEditState({
-      ...editState,
-      maskSnapshots: nextSnapshots,
-      activeMaskSnapshotId: editState.activeMaskSnapshotId === snapshotId ? undefined : editState.activeMaskSnapshotId,
-    });
+    commitEditState(deleteImageRefineMaskSnapshot(editState, snapshotId));
     pushToast({ tone: 'success', title: '已删除蒙版快照' });
   }
 
@@ -1327,18 +972,15 @@ export function ImageEditWorkspace({
       setMaskSeedDataUrl(inverted);
       setMaskVisible(true);
       setMaskResetKey((value) => value + 1);
-      commitEditState({
-        ...editState,
-        draftMask: {
-          id: createWorkflowId('image-edit-mask-draft'),
-          name: '蒙版草稿',
-          dataUrl: inverted,
-          width: maskCanvasWidth,
-          height: maskCanvasHeight,
-          createdAt: new Date().toISOString(),
-        },
+      commitEditState(setImageRefineMaskDraft(editState, {
+        id: createWorkflowId('image-edit-mask-draft'),
+        name: '蒙版草稿',
+        dataUrl: inverted,
+        width: maskCanvasWidth,
+        height: maskCanvasHeight,
+        createdAt: new Date().toISOString(),
         activeMaskSnapshotId: undefined,
-      }, { recordHistory: false });
+      }), { recordHistory: false });
       pushToast({ tone: 'success', title: '已反选蒙版' });
     } catch (error) {
       pushToast({
@@ -1393,10 +1035,7 @@ export function ImageEditWorkspace({
     });
     setCompareEnabled(true);
     setCompareValue(50);
-    commitEditState({
-      ...editState,
-      activeRevisionId: revision.id,
-    }, { recordHistory: false });
+    commitEditState(activateImageRefineRevision(editState, revision.id), { recordHistory: false });
   }
 
   async function rollbackRevision(revisionId: string) {
@@ -1413,15 +1052,11 @@ export function ImageEditWorkspace({
       assets.beforeAsset.id,
       `回滚 ${compactDateLabel(revision.createdAt)}`,
     );
-    const nextLayers = editState.layers.map((layer) => (
-      layer.assetId === assets.afterAsset.id ? { ...layer, visible: false } : layer
-    ));
-    commitEditState({
-      ...editState,
-      layers: [...nextLayers, rollbackLayer],
-      activeLayerId: rollbackLayer.id,
-      activeRevisionId: revision.id,
-    });
+    commitEditState(rollbackImageRefineRevision(editState, {
+      revisionId: revision.id,
+      afterAssetId: assets.afterAsset.id,
+      rollbackLayer,
+    }));
     setCompareEnabled(false);
     setRevisionCompare(undefined);
     pushToast({ tone: 'success', title: '已回滚到修改前状态', detail: '结果图层已隐藏，可在图层面板重新显示。' });
@@ -1437,23 +1072,14 @@ export function ImageEditWorkspace({
       return;
     }
 
-    const existingLayer = editState.layers.find((layer) => layer.assetId === assets.afterAsset.id);
-    const resultLayer = existingLayer ?? createLayer(
-      assets.afterAsset.id,
-      `版本结果 ${compactDateLabel(revision.createdAt)}`,
-    );
-    const nextLayers = existingLayer
-      ? editState.layers.map((layer) => (
-          layer.id === existingLayer.id ? { ...layer, visible: true } : layer
-        ))
-      : [...editState.layers, resultLayer];
-    const nextState: CanvasImageEditState = {
-      ...editState,
-      layers: nextLayers,
-      activeLayerId: resultLayer.id,
-      activeRevisionId: revision.id,
-      resultAssetIds: uniqueStrings([...(editState.resultAssetIds ?? []), assets.afterAsset.id]),
-    };
+    const nextState = useImageRefineRevisionResult(editState, {
+      revisionId: revision.id,
+      afterAssetId: assets.afterAsset.id,
+      createResultLayer: () => createLayer(
+        assets.afterAsset.id,
+        `版本结果 ${compactDateLabel(revision.createdAt)}`,
+      ),
+    });
     setEditHistory((history) => pushImageEditHistory(history, editState));
     setEditState(nextState);
     setRevisionCompare(undefined);
@@ -1466,18 +1092,12 @@ export function ImageEditWorkspace({
   }
 
   async function downloadImageEditWorkflowJson() {
-    const referencedAssetIds = uniqueStrings([
-      ...editState.layers.map((layer) => layer.assetId),
-      ...(editState.resultAssetIds ?? []),
-      ...revisions.flatMap((revision) => [revision.beforeAssetId, revision.afterAssetId]),
-    ]);
+    const referencedAssetIds = imageRefineWorkflowAssetIds(editState);
     const assetsWithIds = await Promise.all(referencedAssetIds.map(async (assetId) => ({
       assetId,
       asset: await resolveImageEditAsset(assetId),
     })));
-    const missingAssetIds = assetsWithIds
-      .filter((item) => !item.asset)
-      .map((item) => item.assetId);
+    const missingAssetIds = missingImageRefineWorkflowAssetIds(assetsWithIds);
     if (missingAssetIds.length) {
       pushToast({
         tone: 'error',
@@ -1486,50 +1106,22 @@ export function ImageEditWorkspace({
       });
       return;
     }
-    const assets = assetsWithIds
-      .map((item) => item.asset)
-      .filter((asset): asset is ImageAssetRecord => Boolean(asset))
-      .map((asset) => ({
-        id: asset.id,
-        name: asset.name,
-        mimeType: asset.mimeType,
-        width: asset.width,
-        height: asset.height,
-        createdAt: asset.createdAt,
-        dataUrl: asset.dataUrl,
-        previewDataUrl: asset.previewDataUrl,
-        thumbnailDataUrl: asset.thumbnailDataUrl,
-      }));
-
-    downloadJson({
-      format: 'canvas-image-edit-workflow',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      node: {
-        id: node.id,
-        type: node.type,
-        title: node.title,
-        prompt,
-        assetId: node.assetId,
-        outputAssetIds: node.outputAssetIds,
-        generationConfig: node.generationConfig,
-      },
-      imageEditState: editState,
+    const assets = resolvedImageRefineWorkflowAssets(assetsWithIds);
+    const exportPayload = createImageRefineWorkflowExportPayload({
+      node,
+      prompt,
+      editState,
       assets,
-      provider: selectedProvider ? {
-        id: selectedProvider.id,
-        label: selectedProvider.label,
-        type: selectedProvider.type,
-        baseUrl: selectedProvider.baseUrl,
-        model: selectedModel || selectedProvider.model,
-        modelList: selectedProvider.modelList,
-      } : undefined,
+      provider: selectedProvider,
+      selectedModel,
       controls: {
         aspectRatio,
         imageSize,
         editMode,
       },
-    }, `${safeDownloadName(node.title || 'image-edit-workflow')}.json`);
+    });
+
+    downloadJson(exportPayload, `${safeDownloadName(node.title || 'image-edit-workflow')}.json`);
     pushToast({ tone: 'success', title: '已导出工作流 JSON', detail: '导出文件不包含 Provider API Key。' });
   }
 
@@ -1675,52 +1267,23 @@ export function ImageEditWorkspace({
         }}
       />
       <div className="image-edit-workspace__chrome">
-        <header className="image-edit-workspace__header">
-          <div className="image-edit-title">
-            <span><WandSparkles size={17} /></span>
-            <div>
-              <strong>{node.title || '图片精修'}</strong>
-              <small>图层精修 · 局部蒙版 · 前后对比</small>
-            </div>
-          </div>
-          <div className="image-edit-header-actions">
-            <button
-              className="image-edit-icon-button"
-              type="button"
-              title="撤销图层编辑"
-              disabled={!editHistory.past.length || running}
-              onClick={undoEditState}
-            >
-              <Undo2 size={16} />
-            </button>
-            <button
-              className="image-edit-icon-button"
-              type="button"
-              title="重做图层编辑"
-              disabled={!editHistory.future.length || running}
-              onClick={redoEditState}
-            >
-              <Redo2 size={16} />
-            </button>
-            <button type="button" onClick={setActiveLayerAsOutput} disabled={!activeLayer}>
-              <Check size={15} />
-              <span>{activeLayerIsOutput ? '当前节点输出' : '设为节点输出'}</span>
-            </button>
-            <button type="button" onClick={() => void flattenVisibleCompositionToLayer()} disabled={!layerAssets.length || running}>
-              <Layers size={15} />
-              <span>合成为图层</span>
-            </button>
-            <button className="image-edit-icon-button" type="button" title="导出工作流 JSON" onClick={() => void downloadImageEditWorkflowJson()} disabled={!editState.layers.length}>
-              <FileJson size={16} />
-            </button>
-            <button className="image-edit-icon-button" type="button" title="下载当前合成图" onClick={() => void downloadVisibleComposition()} disabled={!layerAssets.length}>
-              <Download size={16} />
-            </button>
-            <button className="image-edit-icon-button" type="button" title={running ? '生成中暂不可关闭' : '关闭'} disabled={running} onClick={onClose}>
-              <X size={18} />
-            </button>
-          </div>
-        </header>
+        <ImageEditWorkspaceHeader
+          title={node.title}
+          running={running}
+          canUndo={Boolean(editHistory.past.length)}
+          canRedo={Boolean(editHistory.future.length)}
+          activeLayerIsOutput={activeLayerIsOutput}
+          hasActiveLayer={Boolean(activeLayer)}
+          hasLayerAssets={Boolean(layerAssets.length)}
+          hasEditLayers={Boolean(editState.layers.length)}
+          onUndo={undoEditState}
+          onRedo={redoEditState}
+          onSetActiveLayerAsOutput={setActiveLayerAsOutput}
+          onFlattenVisibleComposition={() => void flattenVisibleCompositionToLayer()}
+          onDownloadWorkflowJson={() => void downloadImageEditWorkflowJson()}
+          onDownloadVisibleComposition={() => void downloadVisibleComposition()}
+          onClose={onClose}
+        />
 
         <div className="image-edit-workspace__body">
           <ImageLayerPanel
@@ -1742,66 +1305,30 @@ export function ImageEditWorkspace({
           />
 
           <main className="image-edit-stage-shell">
-            <div className="image-edit-stage-toolbar">
-              <span>
-                {maskMode ? maskStatusLabel : currentModeLabel}
-                {maskMode ? ` / ${nativeMaskHint ? '原生 mask' : '参考图降级'}` : ''}
-              </span>
-              <span>
-                <Layers size={14} />
-                {editState.layers.filter((layer) => layer.visible).length} 个可见图层
-              </span>
-              <span>
-                <PanelRight size={14} />
-                {activeProviderReady ? selectedProvider?.label : 'Provider 未就绪'}
-              </span>
-              <div className="image-edit-stage-actions">
-                {maskMode ? (
-                  <>
-                    <button
-                      type="button"
-                      className={maskVisible ? 'is-active' : ''}
-                      title={maskVisible ? '隐藏蒙版显示' : '显示蒙版'}
-                      onClick={() => setMaskVisible((visible) => !visible)}
-                    >
-                      {maskVisible ? <Eye size={14} /> : <EyeOff size={14} />}
-                      <span>{maskVisible ? '蒙版显示' : '蒙版隐藏'}</span>
-                    </button>
-                    <button type="button" disabled={!maskHasPaint} title="保存当前蒙版" onClick={saveCurrentMaskSnapshot}>
-                      <Save size={14} />
-                      <span>保存蒙版</span>
-                    </button>
-                    <button type="button" disabled={!maskHasPaint} title="反选当前蒙版" onClick={() => void invertCurrentMask()}>
-                      <RotateCcw size={14} />
-                      <span>反选</span>
-                    </button>
-                  </>
-                ) : null}
-                <button
-                  type="button"
-                  className={compareEnabled && !maskMode ? 'is-active' : ''}
-                  disabled={!compareReady || maskMode}
-                  title={maskMode ? '局部/画笔模式下暂不显示前后对比' : compareReady ? '切换前后对比' : '选择结果图层后可对比原图'}
-                  onClick={() => {
-                    setRevisionCompare(undefined);
-                    setCompareEnabled((enabled) => !enabled);
-                  }}
-                >
-                  <PanelRight size={14} />
-                  <span>对比</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!activeLayer || activeLayerLocked}
-                  title="重置图层变换"
-                  onClick={resetActiveLayerTransform}
-                >
-                  <RotateCw size={14} />
-                  <span>重置</span>
-                </button>
-              </div>
-              {uploading ? <span><Loader2 className="is-spinning" size={14} /> 正在上传</span> : null}
-            </div>
+            <ImageEditStageToolbar
+              maskMode={maskMode}
+              maskStatusLabel={maskStatusLabel}
+              currentModeLabel={currentModeLabel}
+              nativeMaskHint={nativeMaskHint}
+              visibleLayerCount={editState.layers.filter((layer) => layer.visible).length}
+              activeProviderReady={activeProviderReady}
+              providerLabel={selectedProvider?.label}
+              maskVisible={maskVisible}
+              maskHasPaint={maskHasPaint}
+              compareEnabled={compareEnabled}
+              compareReady={compareReady}
+              hasActiveLayer={Boolean(activeLayer)}
+              activeLayerLocked={activeLayerLocked}
+              uploading={uploading}
+              onToggleMaskVisible={() => setMaskVisible((visible) => !visible)}
+              onSaveMaskSnapshot={saveCurrentMaskSnapshot}
+              onInvertMask={() => void invertCurrentMask()}
+              onToggleCompare={() => {
+                setRevisionCompare(undefined);
+                setCompareEnabled((enabled) => !enabled);
+              }}
+              onResetActiveLayerTransform={resetActiveLayerTransform}
+            />
 
             <dl className="image-edit-compact-transform-panel" aria-label="图层变换">
               <div className="image-edit-transform-panel">
@@ -1979,58 +1506,21 @@ export function ImageEditWorkspace({
                 <dt>局部蒙版</dt>
                 <dd>{maskStatusLabel}</dd>
               </div>
-              <div className="image-edit-mask-manager">
-                <dt>蒙版管理</dt>
-                <dd>
-                  <div className="image-edit-inline-actions">
-                    <button
-                      type="button"
-                      className={maskVisible ? 'is-active' : ''}
-                      disabled={!maskMode}
-                      title={maskVisible ? '隐藏蒙版显示' : '显示蒙版'}
-                      onClick={() => setMaskVisible((visible) => !visible)}
-                    >
-                      {maskVisible ? <Eye size={13} /> : <EyeOff size={13} />}
-                      <span>{maskVisible ? '显示中' : '已隐藏'}</span>
-                    </button>
-                    <button type="button" disabled={!maskHasPaint} onClick={saveCurrentMaskSnapshot}>
-                      <Save size={13} />
-                      <span>保存</span>
-                    </button>
-                    <button type="button" disabled={!maskHasPaint} onClick={() => void invertCurrentMask()}>
-                      <RotateCcw size={13} />
-                      <span>反选</span>
-                    </button>
-                    <button type="button" disabled={!maskHasPaint} onClick={clearMask}>
-                      <Trash2 size={13} />
-                      <span>清空</span>
-                    </button>
-                  </div>
-                  {editState.draftMask ? (
-                    <small>当前蒙版草稿已自动保存，刷新后会优先恢复。</small>
-                  ) : null}
-                  <div className="image-edit-mask-list">
-                    {maskSnapshots.length ? (
-                      maskSnapshots.slice(-5).reverse().map((snapshot) => (
-                        <div
-                          className={`image-edit-mask-item ${snapshot.id === activeMaskSnapshot?.id ? 'is-active' : ''}`.trim()}
-                          key={snapshot.id}
-                        >
-                          <button type="button" title="恢复该蒙版" onClick={() => restoreMaskSnapshot(snapshot.id)}>
-                            <span>{snapshot.name}</span>
-                            <small>{compactDateLabel(snapshot.createdAt)}</small>
-                          </button>
-                          <button type="button" title="删除蒙版" onClick={() => deleteMaskSnapshot(snapshot.id)}>
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      ))
-                    ) : (
-                      <small>保存后可在这里快速恢复蒙版。</small>
-                    )}
-                  </div>
-                </dd>
-              </div>
+              <ImageEditMaskManager
+                maskMode={maskMode}
+                maskVisible={maskVisible}
+                maskHasPaint={maskHasPaint}
+                hasDraftMask={Boolean(editState.draftMask)}
+                snapshots={maskSnapshots}
+                activeSnapshotId={activeMaskSnapshot?.id}
+                formatDate={compactDateLabel}
+                onToggleVisible={() => setMaskVisible((visible) => !visible)}
+                onSaveSnapshot={saveCurrentMaskSnapshot}
+                onInvertMask={() => void invertCurrentMask()}
+                onClearMask={clearMask}
+                onRestoreSnapshot={restoreMaskSnapshot}
+                onDeleteSnapshot={deleteMaskSnapshot}
+              />
               <div className="image-edit-transform-panel">
                 <dt>图层变换</dt>
                 <dd>{renderTransformControls()}</dd>
@@ -2048,43 +1538,15 @@ export function ImageEditWorkspace({
                 <dt>历史栈</dt>
                 <dd>{editHistory.past.length} 撤销 / {editHistory.future.length} 重做</dd>
               </div>
-              <div className="image-edit-revision-manager">
-                <dt>局部修改记录</dt>
-                <dd>
-                  {revisions.length ? (
-                    <div className="image-edit-revision-list">
-                      {revisions.slice(-5).reverse().map((revision) => (
-                        <article
-                          className={`image-edit-revision-item ${revision.id === editState.activeRevisionId ? 'is-active' : ''}`.trim()}
-                          key={revision.id}
-                        >
-                          <header>
-                            <span>{editModeLabel(revision.editMode)}</span>
-                            <small>{compactDateLabel(revision.createdAt)}</small>
-                          </header>
-                          <p title={revision.prompt}>{revision.prompt || '未记录提示词'}</p>
-                          <div className="image-edit-inline-actions">
-                            <button type="button" onClick={() => void compareRevision(revision.id)}>
-                              <PanelRight size={13} />
-                              <span>对比</span>
-                            </button>
-                            <button type="button" onClick={() => void rollbackRevision(revision.id)}>
-                              <RotateCcw size={13} />
-                              <span>回滚</span>
-                            </button>
-                            <button type="button" onClick={() => void useRevisionResult(revision.id)}>
-                              <Check size={13} />
-                              <span>使用</span>
-                            </button>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <small>生成后会记录修改前后，用于对比和回滚。</small>
-                  )}
-                </dd>
-              </div>
+              <ImageEditRevisionManager
+                revisions={revisions}
+                activeRevisionId={editState.activeRevisionId}
+                formatEditMode={editModeLabel}
+                formatDate={compactDateLabel}
+                onCompareRevision={(revisionId) => void compareRevision(revisionId)}
+                onRollbackRevision={(revisionId) => void rollbackRevision(revisionId)}
+                onUseRevisionResult={(revisionId) => void useRevisionResult(revisionId)}
+              />
               <div>
                 <dt>图层尺寸</dt>
                 <dd>{assetDimensionLabel(activeAsset)}</dd>

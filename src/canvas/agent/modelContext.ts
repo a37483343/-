@@ -1,4 +1,4 @@
-import type { AgentContextBudgetConfig } from '../../knowledge-base/types';
+import type { AgentContextBudgetConfig } from '../../knowledge/domain/knowledgeTypes';
 
 const DEFAULT_MODEL_CONTEXT_TOKENS = 32000;
 

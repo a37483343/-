@@ -1,5 +1,5 @@
-import { listKnowledge, upsertKnowledge } from '../../knowledge-base/knowledgeStore';
-import { prepareProjectKnowledgeVectorSearch, type KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
+import { listKnowledge, upsertKnowledge } from '../../knowledge/storage/knowledgeRepository';
+import { prepareProjectKnowledgeVectorSearch, type KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
 import { callLLM, type ProviderConfig } from '../../services/llm';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
 import { resolveAgentKnowledgeConfig } from './agentKnowledgeConfig';

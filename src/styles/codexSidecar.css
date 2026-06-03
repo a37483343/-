@@ -37,7 +37,7 @@
 }
 
 .workflow-canvas .agent-engine-button--codex-sidecar .agent-engine-button__icon {
-  background: rgba(33, 166, 122, 0.14);
+  background: rgba(216, 255, 95, 0.14);
   color: var(--miro-green);
 }
 
@@ -316,10 +316,10 @@
   display: inline-grid;
   place-items: center;
   flex: 0 0 38px;
-  border: 1px solid rgba(130, 241, 167, 0.25);
+  border: 1px solid rgba(216, 255, 95, 0.25);
   border-radius: 12px;
-  background: rgba(33, 166, 122, 0.16);
-  color: #9df0bd;
+  background: rgba(216, 255, 95, 0.16);
+  color: #d8ff5f;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
@@ -344,8 +344,8 @@
 }
 
 .codex-assistant-header-icon.is-ready::after {
-  background: #8df0b7;
-  box-shadow: 0 0 0 2px rgba(141, 240, 183, 0.13), 0 0 10px rgba(141, 240, 183, 0.55);
+  background: #d8ff5f;
+  box-shadow: 0 0 0 2px rgba(216, 255, 95, 0.13), 0 0 10px rgba(216, 255, 95, 0.55);
 }
 
 .codex-assistant-header-icon.is-idle {
@@ -405,7 +405,7 @@
   align-items: center;
   column-gap: 7px;
   padding: 4px 9px;
-  border: 1px solid rgba(183, 220, 191, 0.12);
+  border: 1px solid rgba(216, 255, 95, 0.12);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.045);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
@@ -443,17 +443,17 @@
 }
 
 .codex-header-status-chip.is-ready {
-  border-color: rgba(141, 240, 183, 0.22);
-  background: rgba(72, 203, 140, 0.075);
+  border-color: rgba(216, 255, 95, 0.22);
+  background: rgba(216, 255, 95, 0.075);
 }
 
 .codex-header-status-chip.is-ready i {
-  background: #8df0b7;
-  box-shadow: 0 0 0 2px rgba(141, 240, 183, 0.12), 0 0 9px rgba(141, 240, 183, 0.48);
+  background: #d8ff5f;
+  box-shadow: 0 0 0 2px rgba(216, 255, 95, 0.12), 0 0 9px rgba(216, 255, 95, 0.48);
 }
 
 .codex-header-status-chip.is-ready b {
-  color: #e9fff0;
+  color: #f5ffe4;
 }
 
 .codex-header-status-chip.is-pending {
@@ -490,6 +490,18 @@
 }
 
 .codex-sidecar-panel {
+  --codex-accent-ready: #bff85a;
+  --codex-accent-model: #80b7ff;
+  --codex-accent-skill: #f0c66b;
+  --codex-accent-image: #62d9ff;
+  --codex-accent-ratio: #c7a6ff;
+  --codex-accent-pixels: #67e2bf;
+  --codex-accent-provider: #ffbd86;
+  --codex-accent-user: #7ea8ff;
+  --codex-accent-thinking: #f0c66b;
+  --codex-accent-error: #ff9a93;
+  --codex-panel-line: rgba(218, 230, 222, 0.13);
+  --codex-panel-soft: rgba(255, 255, 255, 0.045);
   grid-row: 2 / -1;
   min-height: 0;
   display: flex;
@@ -517,8 +529,8 @@
 }
 
 .codex-runtime-shell.is-busy {
-  background: rgba(72, 203, 140, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(72, 203, 140, 0.12);
+  background: rgba(216, 255, 95, 0.055);
+  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.12);
 }
 
 .codex-runtime-bar {
@@ -572,7 +584,7 @@
 }
 
 .codex-status-pill svg {
-  color: #8df0b7;
+  color: #d8ff5f;
 }
 
 .codex-status-pill.is-reconnecting svg {
@@ -667,7 +679,7 @@
   width: 100%;
   min-width: 0;
   height: 28px;
-  border: 1px solid rgba(183, 220, 191, 0.16);
+  border: 1px solid rgba(216, 255, 95, 0.16);
   border-radius: 7px;
   background: rgba(9, 18, 14, 0.76);
   color: rgba(238, 247, 240, 0.9);
@@ -685,7 +697,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px solid rgba(183, 220, 191, 0.16);
+  border: 1px solid rgba(216, 255, 95, 0.16);
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.055);
   color: rgba(230, 241, 234, 0.74);
@@ -724,14 +736,14 @@
   padding: 7px 9px 7px 10px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.046);
-  box-shadow: inset 0 0 0 1px rgba(183, 220, 191, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.08);
 }
 
 .codex-skill-status-strip.has-skills {
-  background: rgba(72, 203, 140, 0.07);
+  background: rgba(216, 255, 95, 0.07);
   box-shadow:
-    inset 2px 0 0 rgba(141, 240, 183, 0.58),
-    inset 0 0 0 1px rgba(141, 240, 183, 0.12);
+    inset 2px 0 0 rgba(216, 255, 95, 0.58),
+    inset 0 0 0 1px rgba(216, 255, 95, 0.12);
 }
 
 .codex-skill-status-strip__label {
@@ -745,7 +757,7 @@
 }
 
 .codex-skill-status-strip__label svg {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-skill-picker {
@@ -761,7 +773,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border: 1px solid rgba(183, 220, 191, 0.16);
+  border: 1px solid rgba(216, 255, 95, 0.16);
   border-radius: 8px;
   background: rgba(9, 18, 14, 0.76);
   color: rgba(238, 247, 240, 0.92);
@@ -791,8 +803,8 @@
   display: inline-grid;
   place-items: center;
   border-radius: 7px;
-  background: rgba(72, 203, 140, 0.14);
-  color: #9df0bd;
+  background: rgba(216, 255, 95, 0.14);
+  color: #d8ff5f;
 }
 
 .codex-skill-trigger__copy {
@@ -826,7 +838,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   padding: 10px;
-  border: 1px solid rgba(183, 220, 191, 0.18);
+  border: 1px solid rgba(216, 255, 95, 0.18);
   border-radius: 10px;
   background: rgba(16, 23, 18, 0.98);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
@@ -880,7 +892,7 @@
   height: 26px;
   display: inline-grid;
   place-items: center;
-  border: 1px solid rgba(183, 220, 191, 0.14);
+  border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.045);
   color: rgba(230, 241, 234, 0.72);
@@ -916,7 +928,7 @@
 }
 
 .codex-skill-search:focus-within {
-  color: rgba(141, 240, 183, 0.78);
+  color: rgba(216, 255, 95, 0.78);
 }
 
 .codex-skill-toolbar {
@@ -947,8 +959,8 @@
 }
 
 .codex-skill-mode-tabs button.is-selected {
-  background: rgba(72, 203, 140, 0.16);
-  color: #9df0bd;
+  background: rgba(216, 255, 95, 0.16);
+  color: #d8ff5f;
   font-weight: 700;
 }
 
@@ -962,7 +974,7 @@
   align-items: center;
   gap: 7px;
   padding: 5px 7px 5px 9px;
-  border: 1px solid rgba(183, 220, 191, 0.1);
+  border: 1px solid rgba(216, 255, 95, 0.1);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
@@ -990,7 +1002,7 @@
   max-height: 18px;
   margin: 0;
   padding: 0;
-  border: 1px solid rgba(183, 220, 191, 0.22);
+  border: 1px solid rgba(216, 255, 95, 0.22);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.24);
   cursor: pointer;
@@ -1009,18 +1021,18 @@
 }
 
 .codex-skill-toggle input[type="checkbox"]:checked {
-  border-color: rgba(141, 240, 183, 0.46);
-  background: rgba(72, 203, 140, 0.24);
+  border-color: rgba(216, 255, 95, 0.46);
+  background: rgba(216, 255, 95, 0.24);
 }
 
 .codex-skill-toggle input[type="checkbox"]:checked::before {
-  background: #9df0bd;
+  background: #d8ff5f;
   transform: translateX(14px);
 }
 
 .codex-skill-toggle:has(input:focus-visible),
 .codex-skill-mode-tabs button:focus-visible {
-  outline: 1px solid rgba(141, 240, 183, 0.38);
+  outline: 1px solid rgba(216, 255, 95, 0.38);
   outline-offset: 2px;
 }
 
@@ -1038,7 +1050,7 @@
 .codex-skill-auto-row,
 .codex-skill-missing-list button,
 .codex-skill-option {
-  border: 1px solid rgba(183, 220, 191, 0.1);
+  border: 1px solid rgba(216, 255, 95, 0.1);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.035);
 }
@@ -1107,8 +1119,8 @@
 }
 
 .codex-skill-option.is-selected {
-  border-color: rgba(141, 240, 183, 0.35);
-  background: rgba(72, 203, 140, 0.1);
+  border-color: rgba(216, 255, 95, 0.35);
+  background: rgba(216, 255, 95, 0.1);
 }
 
 .codex-skill-option > button:first-child,
@@ -1157,7 +1169,7 @@
 }
 
 .codex-skill-option > button:last-child.is-pinned {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-skill-option em {
@@ -1180,7 +1192,7 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #9df0bd;
+  background: #d8ff5f;
 }
 
 .codex-skill-source-dot.is-agent {
@@ -1220,10 +1232,10 @@
   align-items: center;
   gap: 5px;
   padding: 0 7px;
-  border: 1px solid rgba(141, 240, 183, 0.26);
+  border: 1px solid rgba(216, 255, 95, 0.26);
   border-radius: 999px;
-  background: rgba(72, 203, 140, 0.12);
-  color: #dff9e9;
+  background: rgba(216, 255, 95, 0.12);
+  color: #f4ffe0;
   font-size: 10.5px;
   cursor: pointer;
 }
@@ -1235,10 +1247,10 @@
   gap: 6px;
   min-width: 0;
   padding: 6px;
-  border: 1px solid rgba(183, 220, 191, 0.14);
+  border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 8px;
   background:
-    linear-gradient(135deg, rgba(72, 203, 140, 0.09), rgba(54, 124, 214, 0.055)),
+    linear-gradient(135deg, rgba(216, 255, 95, 0.09), rgba(54, 124, 214, 0.055)),
     rgba(0, 0, 0, 0.12);
 }
 
@@ -1249,7 +1261,7 @@
   gap: 3px;
   min-width: 0;
   padding: 2px;
-  border: 1px solid rgba(183, 220, 191, 0.12);
+  border: 1px solid rgba(216, 255, 95, 0.12);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.18);
 }
@@ -1291,20 +1303,20 @@
 .codex-composer-size-segment button:focus-visible,
 .codex-composer-select-shell:focus-within {
   outline: 0;
-  box-shadow: 0 0 0 2px rgba(141, 240, 183, 0.18);
+  box-shadow: 0 0 0 2px rgba(216, 255, 95, 0.18);
 }
 
 .codex-composer-image-rail__mode button.is-selected,
 .codex-composer-size-segment button.is-selected {
-  background: rgba(141, 240, 183, 0.16);
-  color: #dff9e9;
-  box-shadow: inset 0 0 0 1px rgba(141, 240, 183, 0.26);
+  background: rgba(216, 255, 95, 0.16);
+  color: #f4ffe0;
+  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.26);
 }
 
 .codex-composer-image-rail__mode svg,
 .codex-composer-image-rail__summary svg {
   flex: 0 0 auto;
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-composer-select-shell {
@@ -1317,7 +1329,7 @@
   min-width: 82px;
   max-width: 100%;
   padding: 0 7px;
-  border: 1px solid rgba(183, 220, 191, 0.13);
+  border: 1px solid rgba(216, 255, 95, 0.13);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.16);
   color: rgba(249, 255, 251, 0.9);
@@ -1377,14 +1389,14 @@
 .codex-aspect-select-trigger {
   grid-template-columns: auto minmax(26px, 1fr) 24px auto;
   min-width: 98px;
-  border: 1px solid rgba(183, 220, 191, 0.13);
+  border: 1px solid rgba(216, 255, 95, 0.13);
   font: inherit;
   text-align: left;
 }
 
 .codex-aspect-select-trigger:focus-visible {
   outline: 0;
-  box-shadow: 0 0 0 2px rgba(141, 240, 183, 0.18);
+  box-shadow: 0 0 0 2px rgba(216, 255, 95, 0.18);
 }
 
 .codex-aspect-select-trigger .codex-aspect-preview {
@@ -1398,17 +1410,17 @@
   place-items: center;
   flex: 0 0 auto;
   border-radius: 4px;
-  background: rgba(141, 240, 183, 0.035);
+  background: rgba(216, 255, 95, 0.035);
 }
 
 .codex-aspect-preview::before {
   content: "";
   width: var(--codex-aspect-preview-width, 18px);
   height: var(--codex-aspect-preview-height, 12px);
-  border: 1px solid rgba(157, 240, 189, 0.88);
+  border: 1px solid rgba(216, 255, 95, 0.88);
   border-radius: 2px;
-  background: rgba(141, 240, 183, 0.045);
-  box-shadow: 0 0 0 1px rgba(141, 240, 183, 0.08);
+  background: rgba(216, 255, 95, 0.045);
+  box-shadow: 0 0 0 1px rgba(216, 255, 95, 0.08);
 }
 
 .codex-aspect-select-menu {
@@ -1418,7 +1430,7 @@
   gap: 2px;
   overflow: auto;
   padding: 5px;
-  border: 1px solid rgba(183, 220, 191, 0.18);
+  border: 1px solid rgba(216, 255, 95, 0.18);
   border-radius: 9px;
   background: rgba(14, 21, 16, 0.98);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44);
@@ -1451,16 +1463,16 @@
 }
 
 .codex-aspect-select-menu button.is-selected {
-  background: rgba(141, 240, 183, 0.16);
-  color: #dff9e9;
+  background: rgba(216, 255, 95, 0.16);
+  color: #f4ffe0;
 }
 
 .codex-aspect-select-menu button.is-selected .codex-aspect-preview {
-  background: rgba(72, 203, 140, 0.09);
+  background: rgba(216, 255, 95, 0.09);
 }
 
 .codex-aspect-select-menu button > svg {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-composer-image-rail__summary {
@@ -1470,7 +1482,7 @@
   gap: 5px;
   min-width: 0;
   padding: 0 8px;
-  border: 1px solid rgba(183, 220, 191, 0.12);
+  border: 1px solid rgba(216, 255, 95, 0.12);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.12);
   color: rgba(223, 249, 233, 0.78);
@@ -1479,7 +1491,7 @@
 .codex-message-skill-badge {
   margin-left: auto;
   overflow: hidden;
-  color: #9df0bd;
+  color: #d8ff5f;
   font-size: 10px;
   font-style: normal;
   text-overflow: ellipsis;
@@ -1499,7 +1511,7 @@
   display: grid;
   gap: 6px;
   padding: 8px;
-  border: 1px solid rgba(183, 220, 191, 0.18);
+  border: 1px solid rgba(216, 255, 95, 0.18);
   border-radius: 10px;
   background: #101712;
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.34);
@@ -1538,7 +1550,7 @@
   display: grid;
   gap: 8px;
   padding: 8px;
-  border: 1px solid rgba(141, 240, 183, 0.22);
+  border: 1px solid rgba(216, 255, 95, 0.22);
   border-radius: 8px;
   background: rgba(13, 25, 18, 0.92);
 }
@@ -1553,7 +1565,7 @@
 
 .codex-skill-import-review header {
   justify-content: space-between;
-  color: #dff9e9;
+  color: #f4ffe0;
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -1612,8 +1624,8 @@
   padding: 0 9px;
   border: 0;
   border-radius: 8px;
-  background: rgba(72, 203, 140, 0.18);
-  color: #dff9e9;
+  background: rgba(216, 255, 95, 0.18);
+  color: #f4ffe0;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -1636,7 +1648,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
-  border: 1px solid rgba(183, 220, 191, 0.18);
+  border: 1px solid rgba(216, 255, 95, 0.18);
   border-radius: 12px;
   background: rgba(14, 21, 16, 0.98);
   box-shadow: 0 22px 70px rgba(0, 0, 0, 0.5);
@@ -1649,11 +1661,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px;
-  border-bottom: 1px solid rgba(183, 220, 191, 0.1);
+  border-bottom: 1px solid rgba(216, 255, 95, 0.1);
 }
 
 .codex-skill-create-dialog > footer {
-  border-top: 1px solid rgba(183, 220, 191, 0.1);
+  border-top: 1px solid rgba(216, 255, 95, 0.1);
   border-bottom: 0;
 }
 
@@ -1667,12 +1679,12 @@
 }
 
 .codex-skill-create-dialog > header span {
-  color: #dff9e9;
+  color: #f4ffe0;
   font-size: 12.5px;
 }
 
 .codex-skill-create-dialog > header svg {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-skill-create-dialog > header button,
@@ -1681,7 +1693,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid rgba(183, 220, 191, 0.14);
+  border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.045);
   color: rgba(238, 247, 240, 0.82);
@@ -1701,9 +1713,9 @@
 }
 
 .codex-skill-create-dialog > footer button:last-child {
-  border-color: rgba(141, 240, 183, 0.28);
-  background: rgba(72, 203, 140, 0.16);
-  color: #dff9e9;
+  border-color: rgba(216, 255, 95, 0.28);
+  background: rgba(216, 255, 95, 0.16);
+  color: #f4ffe0;
 }
 
 .codex-skill-create-dialog button:disabled,
@@ -1739,7 +1751,7 @@
 .codex-skill-create-form textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid rgba(183, 220, 191, 0.12);
+  border: 1px solid rgba(216, 255, 95, 0.12);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.18);
   color: rgba(248, 255, 250, 0.92);
@@ -1762,7 +1774,7 @@
 
 .codex-skill-create-form input:focus,
 .codex-skill-create-form textarea:focus {
-  border-color: rgba(141, 240, 183, 0.38);
+  border-color: rgba(216, 255, 95, 0.38);
 }
 
 .codex-skill-create-preview {
@@ -1772,7 +1784,7 @@
   grid-template-rows: auto minmax(0, 1fr);
   gap: 7px;
   padding: 9px;
-  border: 1px solid rgba(183, 220, 191, 0.1);
+  border: 1px solid rgba(216, 255, 95, 0.1);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.032);
 }
@@ -1808,7 +1820,7 @@
 }
 
 .codex-skill-create-dialog > footer small.is-done {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 @media (max-width: 760px) {
@@ -1832,15 +1844,15 @@
 
 .workflow-canvas .codex-reasoning-row button {
   height: 26px;
-  border-color: rgba(183, 220, 191, 0.16);
+  border-color: rgba(216, 255, 95, 0.16);
   background: rgba(255, 255, 255, 0.055);
   color: rgba(230, 241, 234, 0.74);
 }
 
 .workflow-canvas .codex-reasoning-row button.is-selected {
-  border-color: rgba(141, 240, 183, 0.55);
-  background: rgba(72, 203, 140, 0.16);
-  color: #9df0bd;
+  border-color: rgba(216, 255, 95, 0.55);
+  background: rgba(216, 255, 95, 0.16);
+  color: #d8ff5f;
 }
 
 .workflow-canvas .codex-reasoning-row button:disabled {
@@ -1888,7 +1900,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: rgba(157, 240, 189, 0.86);
+  color: rgba(216, 255, 95, 0.86);
   font-size: 11px;
 }
 
@@ -1911,7 +1923,7 @@
 }
 
 .codex-canvas-workflow-strip.is-done .codex-canvas-workflow-strip__copy small {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-canvas-workflow-strip.is-error .codex-canvas-workflow-strip__copy small {
@@ -1927,8 +1939,8 @@
   padding: 0 10px;
   border: 0;
   border-radius: 8px;
-  background: rgba(72, 203, 140, 0.16);
-  color: #dff9e9;
+  background: rgba(216, 255, 95, 0.16);
+  color: #f4ffe0;
   font: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -1937,7 +1949,7 @@
 }
 
 .codex-canvas-workflow-strip button:hover:not(:disabled) {
-  background: rgba(72, 203, 140, 0.24);
+  background: rgba(216, 255, 95, 0.24);
   color: #ffffff;
 }
 
@@ -1970,7 +1982,7 @@
 
 .codex-trace-mode-strip button {
   height: 26px;
-  border: 1px solid rgba(183, 220, 191, 0.14);
+  border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: rgba(230, 241, 234, 0.68);
@@ -1980,14 +1992,14 @@
 }
 
 .codex-trace-mode-strip button:hover {
-  border-color: rgba(183, 220, 191, 0.28);
+  border-color: rgba(216, 255, 95, 0.28);
   color: rgba(248, 255, 250, 0.92);
 }
 
 .codex-trace-mode-strip button.is-selected {
-  border-color: rgba(141, 240, 183, 0.5);
-  background: rgba(72, 203, 140, 0.14);
-  color: #9df0bd;
+  border-color: rgba(216, 255, 95, 0.5);
+  background: rgba(216, 255, 95, 0.14);
+  color: #d8ff5f;
   font-weight: 700;
 }
 
@@ -2012,8 +2024,8 @@
 }
 
 .codex-message.is-streaming {
-  background: rgba(72, 203, 140, 0.07);
-  box-shadow: inset 2px 0 0 rgba(141, 240, 183, 0.72);
+  background: rgba(216, 255, 95, 0.07);
+  box-shadow: inset 2px 0 0 rgba(216, 255, 95, 0.72);
 }
 
 .codex-message--user {
@@ -2058,7 +2070,7 @@
   justify-content: center;
   gap: 3px;
   padding: 0 6px;
-  border: 1px solid rgba(183, 220, 191, 0.1);
+  border: 1px solid rgba(216, 255, 95, 0.1);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.026);
   color: rgba(223, 238, 228, 0.54);
@@ -2079,15 +2091,15 @@
 }
 
 .codex-copy-button:hover:not(:disabled) {
-  border-color: rgba(141, 240, 183, 0.32);
-  background: rgba(72, 203, 140, 0.09);
-  color: rgba(214, 255, 228, 0.92);
+  border-color: rgba(216, 255, 95, 0.32);
+  background: rgba(216, 255, 95, 0.09);
+  color: rgba(238, 255, 190, 0.92);
 }
 
 .codex-copy-button:focus-visible {
   outline: 0;
-  border-color: rgba(141, 240, 183, 0.48);
-  box-shadow: 0 0 0 2px rgba(72, 203, 140, 0.14);
+  border-color: rgba(216, 255, 95, 0.48);
+  box-shadow: 0 0 0 2px rgba(216, 255, 95, 0.14);
 }
 
 .codex-copy-button:disabled {
@@ -2096,14 +2108,14 @@
 }
 
 .codex-copy-button.is-copied {
-  border-color: rgba(141, 240, 183, 0.34);
-  background: rgba(141, 240, 183, 0.1);
-  color: #9df0bd;
+  border-color: rgba(216, 255, 95, 0.34);
+  background: rgba(216, 255, 95, 0.1);
+  color: #d8ff5f;
 }
 
 .codex-copy-status {
   justify-self: end;
-  color: rgba(157, 240, 189, 0.78);
+  color: rgba(216, 255, 95, 0.78);
   font-size: 10.5px;
 }
 
@@ -2127,7 +2139,7 @@
 
 .codex-message-body h4 {
   padding-left: 8px;
-  border-left: 2px solid rgba(141, 240, 183, 0.72);
+  border-left: 2px solid rgba(216, 255, 95, 0.72);
   color: #f8fff9;
   font-size: 13.5px;
   line-height: 1.35;
@@ -2175,7 +2187,7 @@
   gap: 8px;
   padding: 8px 9px;
   border-radius: 10px;
-  background: rgba(72, 203, 140, 0.1);
+  background: rgba(216, 255, 95, 0.1);
   color: rgba(223, 241, 229, 0.78);
   font-size: 11.5px;
   line-height: 1.45;
@@ -2183,7 +2195,7 @@
 
 .codex-canvas-artifact-note svg {
   margin-top: 1px;
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-canvas-artifact-note span {
@@ -2215,8 +2227,8 @@
 }
 
 .codex-message-actions button:hover:not(:disabled) {
-  background: rgba(72, 203, 140, 0.14);
-  color: #9df0bd;
+  background: rgba(216, 255, 95, 0.14);
+  color: #d8ff5f;
 }
 
 .codex-message-actions button:disabled {
@@ -2245,7 +2257,7 @@
 
 .codex-message-actions small.is-done,
 .codex-message-actions small.is-stitched {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-empty-state {
@@ -2276,11 +2288,11 @@
 .codex-activity.is-running {
   contain: paint;
   background:
-    linear-gradient(180deg, rgba(72, 203, 140, 0.095), rgba(30, 168, 191, 0.048)),
+    linear-gradient(180deg, rgba(216, 255, 95, 0.095), rgba(30, 168, 191, 0.048)),
     rgba(255, 255, 255, 0.042);
   box-shadow:
-    inset 0 0 0 1px rgba(141, 240, 183, 0.22),
-    inset 3px 0 0 rgba(141, 240, 183, 0.52);
+    inset 0 0 0 1px rgba(216, 255, 95, 0.22),
+    inset 3px 0 0 rgba(216, 255, 95, 0.52);
 }
 
 .workflow-canvas .codex-activity__summary {
@@ -2308,12 +2320,12 @@
 
 .workflow-canvas .codex-activity--trace-card .codex-activity__summary:hover,
 .workflow-canvas .codex-activity--trace-card .codex-activity__summary:focus-visible {
-  background: rgba(72, 203, 140, 0.06);
+  background: rgba(216, 255, 95, 0.06);
 }
 
 .workflow-canvas .codex-activity__summary:focus-visible {
   outline: 0;
-  box-shadow: inset 0 0 0 1px rgba(141, 240, 183, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.28);
 }
 
 .codex-activity__pulse {
@@ -2321,7 +2333,7 @@
   height: 18px;
   display: inline-grid;
   place-items: center;
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-activity__beacon {
@@ -2329,15 +2341,15 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #9df0bd;
-  box-shadow: 0 0 0 1px rgba(141, 240, 183, 0.26);
+  background: #d8ff5f;
+  box-shadow: 0 0 0 1px rgba(216, 255, 95, 0.26);
 }
 
 .codex-activity__beacon::after {
   content: "";
   position: absolute;
   inset: -5px;
-  border: 1px solid rgba(141, 240, 183, 0.38);
+  border: 1px solid rgba(216, 255, 95, 0.38);
   border-radius: inherit;
   opacity: 0;
   animation: codex-beacon-pulse 1.45s ease-out infinite;
@@ -2382,10 +2394,10 @@
   display: inline-flex;
   align-items: center;
   padding: 0 6px;
-  border: 1px solid rgba(141, 240, 183, 0.28);
+  border: 1px solid rgba(216, 255, 95, 0.28);
   border-radius: 999px;
-  background: rgba(141, 240, 183, 0.1);
-  color: #9df0bd;
+  background: rgba(216, 255, 95, 0.1);
+  color: #d8ff5f;
   font-size: 9px;
   font-style: normal;
   font-weight: 800;
@@ -2433,7 +2445,7 @@
 
 .codex-activity__mode-row button {
   height: 26px;
-  border: 1px solid rgba(183, 220, 191, 0.14);
+  border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: rgba(230, 241, 234, 0.68);
@@ -2444,7 +2456,7 @@
 
 .codex-activity__mode-row button:hover,
 .codex-activity__mode-row button:focus-visible {
-  border-color: rgba(183, 220, 191, 0.28);
+  border-color: rgba(216, 255, 95, 0.28);
   color: rgba(248, 255, 250, 0.92);
 }
 
@@ -2453,9 +2465,9 @@
 }
 
 .codex-activity__mode-row button.is-selected {
-  border-color: rgba(141, 240, 183, 0.5);
-  background: rgba(72, 203, 140, 0.14);
-  color: #9df0bd;
+  border-color: rgba(216, 255, 95, 0.5);
+  background: rgba(216, 255, 95, 0.14);
+  color: #d8ff5f;
   font-weight: 700;
 }
 
@@ -2466,7 +2478,7 @@
   gap: 8px;
   min-height: 28px;
   padding: 5px 7px;
-  border: 1px solid rgba(183, 220, 191, 0.1);
+  border: 1px solid rgba(216, 255, 95, 0.1);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.12);
 }
@@ -2492,7 +2504,7 @@
 
 .codex-activity__item strong b {
   margin-right: 6px;
-  color: #9df0bd;
+  color: #d8ff5f;
   font-weight: 800;
 }
 
@@ -2512,11 +2524,11 @@
 }
 
 .codex-debug-context > header svg {
-  color: #9df0bd;
+  color: #d8ff5f;
 }
 
 .codex-debug-context details {
-  border: 1px solid rgba(183, 220, 191, 0.12);
+  border: 1px solid rgba(216, 255, 95, 0.12);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.12);
 }
@@ -2551,7 +2563,7 @@
   margin: 0;
   overflow: auto;
   padding: 8px;
-  border-top: 1px solid rgba(183, 220, 191, 0.1);
+  border-top: 1px solid rgba(216, 255, 95, 0.1);
   color: rgba(249, 255, 251, 0.86);
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 10.5px;
@@ -2577,7 +2589,7 @@
 }
 
 .codex-composer textarea:focus {
-  box-shadow: 0 0 0 3px rgba(72, 203, 140, 0.12);
+  box-shadow: 0 0 0 3px rgba(216, 255, 95, 0.12);
 }
 
 .codex-composer textarea::placeholder {
@@ -3048,7 +3060,7 @@
   justify-content: center;
   gap: 5px;
   padding: 0 7px;
-  border: 1px solid rgba(183, 220, 191, 0.14);
+  border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.045);
   color: rgba(238, 248, 241, 0.78);
@@ -3058,8 +3070,8 @@
 }
 
 .codex-quick-actions button:hover {
-  border-color: rgba(141, 240, 183, 0.34);
-  color: #9df0bd;
+  border-color: rgba(216, 255, 95, 0.34);
+  color: #d8ff5f;
 }
 
 .codex-image-card {
@@ -3072,7 +3084,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: 8px;
-  border: 1px solid rgba(183, 220, 191, 0.15);
+  border: 1px solid rgba(216, 255, 95, 0.15);
   background: rgba(0, 0, 0, 0.22);
   object-fit: cover;
 }
@@ -3098,10 +3110,10 @@
 .codex-image-card footer button {
   height: 28px;
   padding: 0 10px;
-  border: 1px solid rgba(141, 240, 183, 0.34);
+  border: 1px solid rgba(216, 255, 95, 0.34);
   border-radius: 8px;
-  background: rgba(72, 203, 140, 0.16);
-  color: #9df0bd;
+  background: rgba(216, 255, 95, 0.16);
+  color: #d8ff5f;
   cursor: pointer;
 }
 
@@ -3123,7 +3135,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 7px 4px 4px;
-  border: 1px solid rgba(183, 220, 191, 0.13);
+  border: 1px solid rgba(216, 255, 95, 0.13);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.052);
   color: rgba(230, 241, 234, 0.72);
@@ -3148,32 +3160,32 @@
 }
 
 .workflow-canvas .canvas-node.is-codex-agent {
-  border-color: rgba(72, 203, 140, 0.52) !important;
+  border-color: rgba(216, 255, 95, 0.52) !important;
   box-shadow:
     0 16px 36px rgba(24, 42, 32, 0.18),
-    0 0 0 1px rgba(72, 203, 140, 0.18),
+    0 0 0 1px rgba(216, 255, 95, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.62) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-node.is-codex-agent {
   box-shadow:
     0 18px 44px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(72, 203, 140, 0.28),
+    0 0 0 1px rgba(216, 255, 95, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
 .workflow-canvas .canvas-node.is-codex-agent .node-title-badge {
-  border-color: rgba(72, 203, 140, 0.36);
-  background: rgba(72, 203, 140, 0.12);
+  border-color: rgba(216, 255, 95, 0.36);
+  background: rgba(216, 255, 95, 0.12);
 }
 
 .workflow-canvas .codex-agent-config-panel {
   display: grid;
   gap: 8px;
   padding: 8px;
-  border: 1px solid rgba(72, 203, 140, 0.22);
+  border: 1px solid rgba(216, 255, 95, 0.22);
   border-radius: 10px;
-  background: rgba(72, 203, 140, 0.08);
+  background: rgba(216, 255, 95, 0.08);
 }
 
 .workflow-canvas .codex-agent-engine-toggle,
@@ -3207,8 +3219,8 @@
 
 .workflow-canvas .codex-agent-engine-toggle button.is-selected,
 .workflow-canvas .codex-agent-auth-toggle button.is-selected {
-  border-color: rgba(72, 203, 140, 0.46);
-  background: rgba(72, 203, 140, 0.14);
+  border-color: rgba(216, 255, 95, 0.46);
+  background: rgba(216, 255, 95, 0.14);
   color: var(--miro-green);
   font-weight: 700;
 }
@@ -3256,9 +3268,9 @@
   gap: 6px;
   min-height: 28px;
   padding: 5px 7px;
-  border: 1px solid rgba(72, 203, 140, 0.22);
+  border: 1px solid rgba(216, 255, 95, 0.22);
   border-radius: 8px;
-  background: rgba(72, 203, 140, 0.08);
+  background: rgba(216, 255, 95, 0.08);
   color: var(--miro-muted);
   font-size: 11px;
 }
@@ -3300,7 +3312,7 @@
   border: 1px solid rgba(30, 168, 191, 0.28);
   border-radius: 8px;
   background:
-    linear-gradient(180deg, rgba(30, 168, 191, 0.12), rgba(72, 203, 140, 0.07)),
+    linear-gradient(180deg, rgba(30, 168, 191, 0.12), rgba(216, 255, 95, 0.07)),
     var(--miro-surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -3612,19 +3624,367 @@
 }
 
 html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea {
-  border-color: rgba(183, 220, 191, 0.1) !important;
+  border-color: rgba(216, 255, 95, 0.1) !important;
   background: rgba(0, 0, 0, 0.18) !important;
   color: rgba(249, 255, 251, 0.96) !important;
-  caret-color: #9df0bd !important;
+  caret-color: #d8ff5f !important;
   box-shadow: none !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea:focus {
-  box-shadow: 0 0 0 3px rgba(72, 203, 140, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(216, 255, 95, 0.12) !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea::placeholder {
   color: rgba(213, 226, 216, 0.42) !important;
+}
+
+/* Semantic color pass for the Codex sidecar. */
+.codex-runtime-shell {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-ready) 10%, transparent), transparent 34%),
+    rgba(255, 255, 255, 0.035);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-ready) 62%, transparent),
+    inset 0 0 0 1px rgba(218, 230, 222, 0.08);
+}
+
+.codex-runtime-shell.is-busy {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-thinking) 12%, transparent), transparent 36%),
+    rgba(255, 255, 255, 0.042);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-thinking) 68%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-thinking) 18%, transparent);
+}
+
+.codex-status-pill svg {
+  color: var(--codex-accent-ready);
+}
+
+.codex-status-pill.is-reconnecting svg {
+  color: var(--codex-accent-thinking);
+}
+
+.codex-status-pill.is-error svg,
+.codex-status-pill.is-offline svg {
+  color: var(--codex-accent-error);
+}
+
+.codex-runtime-bar > strong {
+  color: color-mix(in srgb, var(--codex-accent-model) 46%, rgba(248, 255, 250, 0.96));
+}
+
+.codex-skill-status-strip,
+.codex-skill-trigger,
+.codex-skill-menu,
+.codex-skill-import-review {
+  border-color: color-mix(in srgb, var(--codex-accent-skill) 22%, transparent);
+}
+
+.codex-skill-status-strip {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-skill) 11%, transparent), transparent 42%),
+    var(--codex-panel-soft);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-skill) 50%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-skill) 11%, transparent);
+}
+
+.codex-skill-status-strip.has-skills {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-skill) 16%, transparent), transparent 48%),
+    rgba(255, 255, 255, 0.05);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-skill) 72%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-skill) 18%, transparent);
+}
+
+.codex-skill-status-strip__label svg,
+.codex-skill-trigger__icon,
+.codex-skill-option > button:last-child.is-pinned,
+.codex-skill-create-dialog > header svg {
+  color: var(--codex-accent-skill);
+}
+
+.codex-skill-trigger__icon,
+.codex-skill-mode-tabs button.is-selected,
+.codex-skill-option.is-selected,
+.codex-skill-pill-bar button {
+  background: color-mix(in srgb, var(--codex-accent-skill) 14%, transparent);
+}
+
+.codex-skill-trigger,
+.codex-skill-control select,
+.codex-skill-control button {
+  border-color: color-mix(in srgb, var(--codex-accent-skill) 18%, transparent);
+}
+
+.codex-context-strip {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-user) 12%, transparent), transparent 42%),
+    rgba(255, 255, 255, 0.04);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-user) 56%, transparent);
+}
+
+.codex-context-strip span {
+  color: color-mix(in srgb, var(--codex-accent-user) 62%, rgba(213, 226, 216, 0.58));
+}
+
+.codex-canvas-workflow-strip {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-pixels) 12%, transparent), transparent 42%),
+    rgba(255, 255, 255, 0.04);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-pixels) 58%, transparent);
+}
+
+.codex-canvas-workflow-strip__copy span,
+.codex-canvas-workflow-strip.is-done .codex-canvas-workflow-strip__copy small {
+  color: var(--codex-accent-pixels);
+}
+
+.codex-canvas-workflow-strip button {
+  background: color-mix(in srgb, var(--codex-accent-pixels) 16%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-pixels) 76%, #ffffff);
+}
+
+.codex-canvas-workflow-strip button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--codex-accent-pixels) 24%, transparent);
+}
+
+.codex-trace-mode-strip button.is-selected,
+.codex-activity__mode-row button.is-selected {
+  border-color: color-mix(in srgb, var(--codex-accent-ratio) 48%, transparent);
+  background: color-mix(in srgb, var(--codex-accent-ratio) 15%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-ratio) 86%, #ffffff);
+}
+
+.codex-activity.is-running {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-thinking) 13%, transparent), transparent 38%),
+    rgba(255, 255, 255, 0.044);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-thinking) 66%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-thinking) 18%, transparent);
+}
+
+.codex-activity__pulse,
+.codex-activity__item strong b,
+.codex-activity__title em {
+  color: var(--codex-accent-thinking);
+}
+
+.codex-activity__beacon {
+  background: var(--codex-accent-thinking);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--codex-accent-thinking) 26%, transparent);
+}
+
+.codex-activity__beacon::after {
+  border-color: color-mix(in srgb, var(--codex-accent-thinking) 38%, transparent);
+}
+
+.codex-composer-image-rail {
+  border-color: color-mix(in srgb, var(--codex-accent-image) 28%, transparent);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--codex-accent-image) 13%, transparent), color-mix(in srgb, var(--codex-accent-ratio) 8%, transparent)),
+    rgba(0, 0, 0, 0.14);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-image) 52%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-image) 10%, transparent);
+}
+
+.codex-composer-image-rail.is-native {
+  border-color: color-mix(in srgb, var(--codex-accent-ready) 26%, transparent);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--codex-accent-ready) 12%, transparent), color-mix(in srgb, var(--codex-accent-image) 7%, transparent)),
+    rgba(0, 0, 0, 0.14);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--codex-accent-ready) 54%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-ready) 10%, transparent);
+}
+
+.codex-composer-image-rail__mode,
+.codex-composer-size-segment,
+.codex-composer-select-shell {
+  border-color: var(--codex-panel-line);
+}
+
+.codex-composer-image-rail__mode button:first-child.is-selected {
+  background: color-mix(in srgb, var(--codex-accent-ready) 17%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-ready) 82%, #ffffff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-ready) 34%, transparent);
+}
+
+.codex-composer-image-rail__mode button:nth-child(2).is-selected {
+  background: color-mix(in srgb, var(--codex-accent-image) 18%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-image) 82%, #ffffff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-image) 34%, transparent);
+}
+
+.codex-composer-size-segment button.is-selected {
+  background: color-mix(in srgb, var(--codex-accent-pixels) 16%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-pixels) 80%, #ffffff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-pixels) 30%, transparent);
+}
+
+.codex-aspect-select-trigger,
+.codex-aspect-select-menu,
+.codex-aspect-select-menu button.is-selected {
+  border-color: color-mix(in srgb, var(--codex-accent-ratio) 25%, transparent);
+}
+
+.codex-aspect-select-trigger:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--codex-accent-ratio) 20%, transparent);
+}
+
+.codex-aspect-preview {
+  background: color-mix(in srgb, var(--codex-accent-ratio) 8%, transparent);
+}
+
+.codex-aspect-preview::before {
+  border-color: color-mix(in srgb, var(--codex-accent-ratio) 88%, transparent);
+  background: color-mix(in srgb, var(--codex-accent-ratio) 8%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--codex-accent-ratio) 11%, transparent);
+}
+
+.codex-aspect-select-menu button.is-selected {
+  background: color-mix(in srgb, var(--codex-accent-ratio) 16%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-ratio) 86%, #ffffff);
+}
+
+.codex-aspect-select-menu button > svg {
+  color: var(--codex-accent-ratio);
+}
+
+.codex-composer-select-shell--resolution {
+  border-color: color-mix(in srgb, var(--codex-accent-pixels) 22%, transparent);
+  background: color-mix(in srgb, var(--codex-accent-pixels) 8%, rgba(0, 0, 0, 0.18));
+}
+
+.codex-composer-select-shell--resolution span,
+.codex-composer-select-shell--resolution svg {
+  color: color-mix(in srgb, var(--codex-accent-pixels) 70%, rgba(213, 226, 216, 0.5));
+}
+
+.codex-composer-select-shell--provider {
+  border-color: color-mix(in srgb, var(--codex-accent-provider) 22%, transparent);
+  background: color-mix(in srgb, var(--codex-accent-provider) 8%, rgba(0, 0, 0, 0.18));
+}
+
+.codex-composer-select-shell--provider span,
+.codex-composer-select-shell--provider svg {
+  color: color-mix(in srgb, var(--codex-accent-provider) 72%, rgba(213, 226, 216, 0.5));
+}
+
+.codex-composer-image-rail__summary svg,
+.codex-composer-image-rail__mode button:nth-child(2) svg {
+  color: var(--codex-accent-image);
+}
+
+.codex-composer-image-rail__mode button:first-child svg {
+  color: var(--codex-accent-ready);
+}
+
+.codex-message {
+  border: 1px solid rgba(218, 230, 222, 0.07);
+  background:
+    linear-gradient(90deg, rgba(218, 230, 222, 0.04), transparent 38%),
+    rgba(255, 255, 255, 0.046);
+  box-shadow: inset 3px 0 0 rgba(218, 230, 222, 0.16);
+}
+
+.codex-message--user {
+  border-color: color-mix(in srgb, var(--codex-accent-user) 15%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-user) 13%, transparent), transparent 42%),
+    rgba(255, 255, 255, 0.045);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-user) 58%, transparent);
+}
+
+.codex-message--assistant {
+  border-color: rgba(218, 230, 222, 0.08);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-image) 5%, transparent), transparent 40%),
+    rgba(255, 255, 255, 0.044);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-image) 28%, transparent);
+}
+
+.codex-message--thinking {
+  border-color: color-mix(in srgb, var(--codex-accent-thinking) 15%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-thinking) 12%, transparent), transparent 42%),
+    rgba(255, 255, 255, 0.042);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-thinking) 56%, transparent);
+}
+
+.codex-message--error {
+  border-color: color-mix(in srgb, var(--codex-accent-error) 18%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-error) 12%, transparent), transparent 42%),
+    rgba(255, 255, 255, 0.04);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-error) 62%, transparent);
+}
+
+.codex-message.is-streaming {
+  border-color: color-mix(in srgb, var(--codex-accent-thinking) 20%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--codex-accent-thinking) 14%, transparent), transparent 42%),
+    rgba(255, 255, 255, 0.044);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--codex-accent-thinking) 68%, transparent);
+}
+
+.codex-message--user header {
+  color: color-mix(in srgb, var(--codex-accent-user) 72%, rgba(213, 226, 216, 0.64));
+}
+
+.codex-message--assistant header {
+  color: color-mix(in srgb, var(--codex-accent-image) 58%, rgba(213, 226, 216, 0.64));
+}
+
+.codex-message--thinking header {
+  color: color-mix(in srgb, var(--codex-accent-thinking) 76%, rgba(213, 226, 216, 0.64));
+}
+
+.codex-message--error header {
+  color: color-mix(in srgb, var(--codex-accent-error) 84%, rgba(213, 226, 216, 0.64));
+}
+
+.codex-message-body h4 {
+  border-left-color: color-mix(in srgb, var(--codex-accent-image) 72%, transparent);
+}
+
+.codex-message-skill-badge,
+.codex-message-actions small.is-done,
+.codex-message-actions small.is-stitched {
+  color: var(--codex-accent-skill);
+}
+
+.codex-copy-button {
+  border-color: rgba(218, 230, 222, 0.1);
+}
+
+.codex-copy-button:hover:not(:disabled),
+.codex-copy-button.is-copied {
+  border-color: color-mix(in srgb, var(--codex-accent-pixels) 30%, transparent);
+  background: color-mix(in srgb, var(--codex-accent-pixels) 9%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-pixels) 78%, #ffffff);
+}
+
+.codex-composer {
+  border: 1px solid rgba(218, 230, 222, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.035)),
+    rgba(0, 0, 0, 0.16);
+}
+
+.codex-composer textarea {
+  border: 1px solid rgba(218, 230, 222, 0.08);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.codex-composer textarea:focus {
+  border-color: color-mix(in srgb, var(--codex-accent-image) 28%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--codex-accent-image) 12%, transparent);
 }
 
 @media (max-width: 1100px) {
@@ -3679,4 +4039,372 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
     width: auto !important;
     max-width: none;
   }
+}
+
+/* Codex sidecar UI cleanup: calmer hierarchy, fewer competing accent colors. */
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+  background:
+    linear-gradient(180deg, rgba(10, 15, 13, 0.98), rgba(5, 9, 8, 0.98)),
+    var(--canvas-bg) !important;
+  box-shadow: -18px 0 38px rgba(0, 0, 0, 0.2) !important;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header {
+  min-height: 48px;
+  padding-bottom: 10px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-assistant-header-icon {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+  border-color: rgba(218, 230, 222, 0.14);
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(233, 244, 236, 0.82);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-assistant-header-icon.is-ready::after {
+  background: #c9ff5f;
+  box-shadow: 0 0 0 2px rgba(201, 255, 95, 0.12);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row {
+  align-items: baseline;
+  gap: 8px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row > strong {
+  font-size: 21px;
+  letter-spacing: 0;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip {
+  width: auto;
+  max-width: 126px;
+  height: auto;
+  min-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  background: rgba(148, 163, 184, 0.78);
+  box-shadow: none;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip b {
+  overflow: hidden;
+  color: rgba(221, 234, 225, 0.68);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip em {
+  display: none;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready i {
+  background: #c9ff5f;
+  box-shadow: 0 0 0 2px rgba(201, 255, 95, 0.1);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready b {
+  color: rgba(218, 255, 167, 0.82);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-pending i {
+  background: #e4cf80;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-pending b {
+  color: rgba(236, 219, 153, 0.84);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-error i {
+  background: #ff8f86;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-error b {
+  color: rgba(255, 174, 168, 0.9);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-panel {
+  --codex-accent-ready: #c9ff5f;
+  --codex-accent-model: #dce7dd;
+  --codex-accent-skill: #d6eca0;
+  --codex-accent-image: #8bd8e8;
+  --codex-accent-ratio: #cfdad0;
+  --codex-accent-pixels: #b6e5c8;
+  --codex-accent-provider: #d8e1d9;
+  --codex-accent-user: #aac5ff;
+  --codex-accent-thinking: #e5d28a;
+  --codex-panel-line: rgba(218, 230, 222, 0.1);
+  --codex-panel-soft: rgba(255, 255, 255, 0.032);
+  gap: 9px;
+  padding-top: 8px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-runtime-shell,
+  .codex-skill-status-strip,
+  .codex-context-strip,
+  .codex-canvas-workflow-strip,
+  .codex-trace-mode-strip,
+  .codex-activity,
+  .codex-composer
+) {
+  border: 1px solid rgba(218, 230, 222, 0.09);
+  background: rgba(255, 255, 255, 0.032);
+  box-shadow: none;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-runtime-shell {
+  border-radius: 10px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-runtime-shell.is-busy,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-activity.is-running {
+  border-color: rgba(229, 210, 138, 0.22);
+  background: rgba(229, 210, 138, 0.055);
+  box-shadow: inset 2px 0 0 rgba(229, 210, 138, 0.42);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-runtime-bar {
+  min-height: 36px;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 5px 6px 5px 9px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill {
+  gap: 5px;
+  color: rgba(213, 226, 216, 0.62);
+  font-size: 11px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill svg {
+  color: rgba(201, 255, 95, 0.78);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-runtime-bar > strong {
+  color: rgba(239, 247, 241, 0.88);
+  font-size: 12px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-panel-icon-button, .codex-panel-text-button) {
+  border-color: rgba(218, 230, 222, 0.11);
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(221, 234, 225, 0.66);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-panel-icon-button, .codex-panel-text-button):hover:not(:disabled) {
+  border-color: rgba(218, 230, 222, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(245, 255, 248, 0.92);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-status-strip {
+  grid-template-columns: 64px minmax(0, 1fr);
+  min-height: 42px;
+  padding: 6px 8px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-status-strip.has-skills {
+  border-color: rgba(214, 236, 160, 0.2);
+  background: rgba(214, 236, 160, 0.055);
+  box-shadow: inset 2px 0 0 rgba(214, 236, 160, 0.36);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-status-strip__label,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-status-strip__label svg {
+  color: rgba(213, 226, 216, 0.62);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-trigger {
+  min-height: 31px;
+  border-color: rgba(218, 230, 222, 0.1);
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-trigger__icon {
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(214, 236, 160, 0.78);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-trace-mode-strip {
+  min-height: 32px;
+  padding: 3px 7px 3px 9px;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-trace-mode-strip button, .codex-activity__mode-row button, .codex-reasoning-row button) {
+  border-color: rgba(218, 230, 222, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(213, 226, 216, 0.62);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-trace-mode-strip button.is-selected, .codex-activity__mode-row button.is-selected, .codex-reasoning-row button.is-selected) {
+  border-color: rgba(201, 255, 95, 0.24);
+  background: rgba(201, 255, 95, 0.11);
+  color: rgba(231, 255, 185, 0.92);
+  box-shadow: none;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer {
+  padding: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.025)),
+    rgba(0, 0, 0, 0.12);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer-image-rail {
+  gap: 5px;
+  padding: 5px;
+  border-color: rgba(218, 230, 222, 0.12);
+  background: rgba(0, 0, 0, 0.14);
+  box-shadow: none;
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-composer-image-rail__mode,
+  .codex-composer-size-segment,
+  .codex-composer-select-shell,
+  .codex-aspect-select-trigger,
+  .codex-composer-image-rail__summary
+) {
+  border-color: rgba(218, 230, 222, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(221, 234, 225, 0.72);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-composer-image-rail__mode button.is-selected,
+  .codex-composer-size-segment button.is-selected
+) {
+  background: rgba(201, 255, 95, 0.12);
+  color: rgba(236, 255, 198, 0.94);
+  box-shadow: inset 0 0 0 1px rgba(201, 255, 95, 0.2);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer-image-rail :where(svg, .codex-composer-select-shell svg) {
+  color: rgba(213, 226, 216, 0.5);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer-image-rail :where(button.is-selected svg) {
+  color: rgba(236, 255, 198, 0.92);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer-select-shell--provider.is-missing {
+  border-color: rgba(255, 143, 134, 0.24);
+  background: rgba(255, 143, 134, 0.08);
+  color: rgba(255, 187, 181, 0.9);
+}
+
+/* Readability pass: lift text contrast on the dark Codex sidecar. */
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-panel {
+  color: rgba(250, 255, 252, 0.96);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-runtime-bar > strong,
+  .codex-control-row strong,
+  .codex-context-strip strong,
+  .codex-canvas-workflow-strip__copy strong,
+  .codex-skill-trigger__copy strong,
+  .codex-skill-option strong,
+  .codex-slash-results strong,
+  .codex-activity__copy strong,
+  .codex-message-body,
+  .codex-composer-select-shell strong,
+  .codex-composer textarea
+) {
+  color: rgba(250, 255, 252, 0.94);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-status-pill,
+  .codex-control-row span,
+  .codex-reasoning-row > span,
+  .codex-skill-row > span,
+  .codex-skill-row small,
+  .codex-skill-status-strip__label,
+  .codex-skill-trigger__copy small,
+  .codex-skill-option small,
+  .codex-slash-results small,
+  .codex-context-strip span,
+  .codex-canvas-workflow-strip__copy small,
+  .codex-trace-mode-strip > span,
+  .codex-activity__copy small,
+  .codex-activity__mode-row > span,
+  .codex-activity__item > span,
+  .codex-message header,
+  .codex-message-actions span,
+  .codex-message-actions small,
+  .codex-empty-state,
+  .codex-attach-hint,
+  .codex-composer-select-shell span,
+  .codex-composer-image-rail__summary
+) {
+  color: rgba(232, 242, 235, 0.76);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip b {
+  color: rgba(234, 244, 237, 0.8);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready b {
+  color: rgba(232, 255, 196, 0.92);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-panel-icon-button, .codex-panel-text-button) {
+  color: rgba(238, 247, 241, 0.82);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-trace-mode-strip button,
+  .codex-activity__mode-row button,
+  .codex-reasoning-row button,
+  .codex-composer-image-rail__mode button,
+  .codex-composer-size-segment button,
+  .codex-composer-select-shell,
+  .codex-aspect-select-trigger
+) {
+  color: rgba(236, 246, 239, 0.82);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-empty-state svg,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer-image-rail :where(svg, .codex-composer-select-shell svg) {
+  color: rgba(232, 242, 235, 0.68);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea::placeholder {
+  color: rgba(232, 242, 235, 0.56);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-runtime-bar > strong,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-control-row strong,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-speed-row > strong {
+  color: rgba(250, 255, 252, 0.94);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-status-strip__label,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-trace-mode-strip > span,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-attach-hint {
+  color: rgba(232, 242, 235, 0.78);
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-status-strip__label svg,
+.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill svg {
+  color: rgba(232, 255, 196, 0.82);
 }

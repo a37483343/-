@@ -1,6 +1,7 @@
 import type { GenerateImageInput, ImageGenerationSize } from './llm/types';
 
 export type ImageAspectRatio = NonNullable<GenerateImageInput['aspectRatio']>;
+type FixedImageAspectRatio = Exclude<ImageAspectRatio, 'auto'>;
 
 export interface ImageGenerationDimensions {
   width: number;
@@ -11,7 +12,7 @@ export interface ImageGenerationDimensions {
 }
 
 const IMAGE_GENERATION_DIMENSIONS: Record<
-  ImageAspectRatio,
+  FixedImageAspectRatio,
   Record<ImageGenerationSize, Pick<ImageGenerationDimensions, 'width' | 'height'>>
 > = {
   '1:1': {
@@ -98,7 +99,7 @@ export function resolveImageGenerationDimensions(
   aspectRatio?: ImageAspectRatio,
   imageSize?: ImageGenerationSize,
 ): ImageGenerationDimensions | undefined {
-  if (!aspectRatio) {
+  if (!aspectRatio || aspectRatio === 'auto') {
     return undefined;
   }
 

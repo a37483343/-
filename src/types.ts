@@ -44,6 +44,24 @@ export type CanvasAgentKnowledgeScope = 'project' | 'connected';
 
 export type CanvasReferenceInputHandle = `reference-${number}`;
 
+export type CanvasFixedAspectRatio =
+  | '1:1'
+  | '2:3'
+  | '3:2'
+  | '3:4'
+  | '4:3'
+  | '4:5'
+  | '5:4'
+  | '9:16'
+  | '16:9'
+  | '21:9'
+  | '2:1'
+  | '1:2'
+  | '3:1'
+  | '1:3';
+
+export type CanvasGenerationAspectRatio = 'auto' | CanvasFixedAspectRatio;
+
 export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output' | CanvasReferenceInputHandle;
 
 export type CanvasEdgeType = 'reference' | 'prompt' | 'result' | 'text-result';
@@ -121,7 +139,7 @@ export interface CanvasGenerationConfig {
   mode: CanvasGenerationMode;
   providerId: string;
   model: string;
-  aspectRatio: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9' | '2:1' | '1:2' | '3:1' | '1:3';
+  aspectRatio: CanvasGenerationAspectRatio;
   imageSize: ImageGenerationSize;
   count: number;
   strength: number;

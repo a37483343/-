@@ -1,0 +1,17 @@
+export {
+  applyKnowledgeClassificationSuggestion,
+  classifyKnowledgeRecord,
+  classifyKnowledgeRecordBatch,
+  classifyKnowledgeRecordBatch as classifyKnowledgeRecords,
+  classifyKnowledgeRecordsBatch,
+  findDefaultClassifiedKnowledge,
+  isDefaultClassifiedKnowledge,
+  planKnowledgeClassificationBatches,
+  type KnowledgeClassificationBatchResult,
+  type KnowledgeClassificationBatchSlice,
+  type KnowledgeClassificationCategory,
+  type KnowledgeClassificationDomain,
+  type KnowledgeClassificationFailure,
+  type KnowledgeClassificationRequestOptions,
+  type KnowledgeClassificationSuggestion,
+} from '../../knowledge-base/knowledgeAutoClassifier';

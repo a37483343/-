@@ -10,8 +10,8 @@
   --glass-inner-dark: rgba(0, 0, 0, 0.32);
   --glass-shadow: rgba(0, 0, 0, 0.48);
 
-  --liquid-green: #35f28f;
-  --liquid-green-soft: rgba(53, 242, 143, 0.18);
+  --liquid-green: #d8ff5f;
+  --liquid-green-soft: rgba(216, 255, 95, 0.18);
   --liquid-cyan-soft: rgba(118, 205, 255, 0.16);
 
   --radius-liquid-lg: 26px;
@@ -69,7 +69,7 @@
     radial-gradient(
       520px circle at var(--mx, 50%) var(--my, 0%),
       rgba(235, 255, 244, 0.24),
-      rgba(53, 242, 143, 0.08) 28%,
+      rgba(216, 255, 95, 0.08) 28%,
       transparent 58%
     );
   opacity: 0;
@@ -101,7 +101,7 @@
   border-color: var(--glass-border-strong);
   box-shadow:
     0 26px 90px rgba(0, 0, 0, 0.58),
-    0 0 36px rgba(53, 242, 143, 0.12),
+    0 0 36px rgba(216, 255, 95, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 0 -1px 0 rgba(0, 0, 0, 0.38);
 }
@@ -149,7 +149,7 @@
     linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.055)),
     rgba(25, 34, 32, 0.72);
   box-shadow:
-    0 0 28px rgba(53, 242, 143, 0.12),
+    0 0 28px rgba(216, 255, 95, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
@@ -158,13 +158,13 @@
 }
 
 .glass-button.is-active {
-  border-color: rgba(53, 242, 143, 0.58);
+  border-color: rgba(216, 255, 95, 0.58);
   color: #ffffff;
   box-shadow:
-    0 0 0 1px rgba(53, 242, 143, 0.22),
-    0 0 30px rgba(53, 242, 143, 0.18),
+    0 0 0 1px rgba(216, 255, 95, 0.22),
+    0 0 30px rgba(216, 255, 95, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 18px rgba(53, 242, 143, 0.12);
+    inset 0 0 18px rgba(216, 255, 95, 0.12);
 }
 
 .glass-button--primary {
@@ -175,7 +175,7 @@
     var(--liquid-green);
   font-weight: 900;
   box-shadow:
-    0 0 28px rgba(53, 242, 143, 0.16),
+    0 0 28px rgba(216, 255, 95, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 

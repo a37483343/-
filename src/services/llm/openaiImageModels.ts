@@ -1,24 +1,33 @@
 import type { GenerateImageInput, ImageGenerationSize } from './types';
 import { resolveImageGenerationDimensions } from '../imageDimensions';
+import {
+  defaultGptImageApiTargetDimensions,
+  normalizeGptImageApiAspectRatio,
+  normalizeGptImageApiTargetDimensions,
+} from '../imageResolutionPresets';
 
 export const OPENAI_IMAGE_MODEL_LEGACY = 'gpt-image-2';
 export const OPENAI_IMAGE_MODEL_2K = 'gpt-image-2-2k';
 export const OPENAI_IMAGE_MODEL_4K = 'gpt-image-2-4k';
-export const OPENAI_IMAGE_DEFAULT_MODEL = OPENAI_IMAGE_MODEL_2K;
-export const OPENAI_IMAGE_MODELS = [OPENAI_IMAGE_MODEL_2K, OPENAI_IMAGE_MODEL_4K] as const;
+export const OPENAI_IMAGE_DEFAULT_MODEL = OPENAI_IMAGE_MODEL_LEGACY;
+export const OPENAI_IMAGE_MODELS = [OPENAI_IMAGE_MODEL_LEGACY] as const;
 
-type OpenAIImageAspectRatio = NonNullable<GenerateImageInput['aspectRatio']>;
-type OpenAIImageInternalModel = typeof OPENAI_IMAGE_MODEL_2K | typeof OPENAI_IMAGE_MODEL_4K;
+type OpenAIImageInputAspectRatio = NonNullable<GenerateImageInput['aspectRatio']>;
+type OpenAIImageAspectRatio = Exclude<OpenAIImageInputAspectRatio, 'auto'>;
+type OpenAIImageInternalModel =
+  | typeof OPENAI_IMAGE_MODEL_LEGACY
+  | typeof OPENAI_IMAGE_MODEL_2K
+  | typeof OPENAI_IMAGE_MODEL_4K;
 
 export interface OpenAIImageGenerationDimensions {
   width: number;
   height: number;
   size: `${number}x${number}`;
-  aspectRatio?: OpenAIImageAspectRatio;
+  aspectRatio?: OpenAIImageInputAspectRatio;
   imageSize: ImageGenerationSize;
 }
 
-const OPENAI_IMAGE_INTERNAL_MODELS = [OPENAI_IMAGE_MODEL_2K, OPENAI_IMAGE_MODEL_4K] as const;
+const OPENAI_IMAGE_INTERNAL_MODELS = [OPENAI_IMAGE_MODEL_LEGACY, OPENAI_IMAGE_MODEL_2K, OPENAI_IMAGE_MODEL_4K] as const;
 const OPENAI_IMAGE_DIMENSIONS: Record<
   ImageGenerationSize,
   Record<OpenAIImageAspectRatio, Pick<OpenAIImageGenerationDimensions, 'width' | 'height'>>
@@ -111,15 +120,15 @@ export function isOpenAIImageModel(model?: string) {
 
 export function canonicalOpenAIImageModel(model?: string) {
   const cleanModel = model?.trim() ?? '';
-  return cleanModel && isOpenAIImageModel(cleanModel) ? normalizeOpenAIImageModel(cleanModel) : cleanModel;
+  return cleanModel && isOpenAIImageModel(cleanModel) ? OPENAI_IMAGE_MODEL_LEGACY : cleanModel;
 }
 
 export function resolveOpenAIImageGenerationDimensions(
   model?: string,
-  aspectRatio?: OpenAIImageAspectRatio,
+  aspectRatio?: OpenAIImageInputAspectRatio,
   imageSize?: ImageGenerationSize,
 ): OpenAIImageGenerationDimensions | undefined {
-  if (!aspectRatio) {
+  if (!aspectRatio || aspectRatio === 'auto') {
     return undefined;
   }
 
@@ -129,7 +138,10 @@ export function resolveOpenAIImageGenerationDimensions(
   }
 
   const normalizedSize = openAIImageSizeForModel(normalizedModel, imageSize);
-  const dimensions = OPENAI_IMAGE_DIMENSIONS[normalizedSize]?.[aspectRatio] ??
+  const normalizedAspectRatio = normalizeGptImageApiAspectRatio(aspectRatio, normalizedSize);
+  const apiDimensions = defaultGptImageApiTargetDimensions(normalizedAspectRatio, normalizedSize);
+  const dimensions = apiDimensions ??
+    OPENAI_IMAGE_DIMENSIONS[normalizedSize]?.[normalizedAspectRatio] ??
     resolveImageGenerationDimensions(aspectRatio, normalizedSize);
   if (!dimensions) {
     return undefined;
@@ -138,7 +150,7 @@ export function resolveOpenAIImageGenerationDimensions(
   return {
     ...dimensions,
     size: imageDimensionSize(dimensions.width, dimensions.height),
-    aspectRatio,
+    aspectRatio: normalizedAspectRatio,
     imageSize: normalizedSize,
   };
 }
@@ -152,7 +164,8 @@ export function resolveOpenAIImageGenerationInputDimensions(
     return undefined;
   }
 
-  if (input.targetDimensions?.width && input.targetDimensions.height) {
+  const normalizedSize = openAIImageSizeForModel(normalizedModel, input.imageSize);
+  if (input.aspectRatio === 'auto' && input.targetDimensions?.width && input.targetDimensions.height) {
     const width = Math.max(1, Math.round(input.targetDimensions.width));
     const height = Math.max(1, Math.round(input.targetDimensions.height));
     return {
@@ -160,7 +173,26 @@ export function resolveOpenAIImageGenerationInputDimensions(
       height,
       size: imageDimensionSize(width, height),
       aspectRatio: input.aspectRatio,
-      imageSize: openAIImageSizeForModel(normalizedModel, input.imageSize),
+      imageSize: normalizedSize,
+    };
+  }
+
+  const normalizedAspectRatio = input.aspectRatio && input.aspectRatio !== 'auto'
+    ? normalizeGptImageApiAspectRatio(input.aspectRatio, normalizedSize)
+    : undefined;
+  const apiDimensions = normalizedAspectRatio
+    ? normalizeGptImageApiTargetDimensions(normalizedAspectRatio, normalizedSize, input.targetDimensions)
+    : undefined;
+
+  if (apiDimensions) {
+    const width = Math.max(1, Math.round(apiDimensions.width));
+    const height = Math.max(1, Math.round(apiDimensions.height));
+    return {
+      width,
+      height,
+      size: imageDimensionSize(width, height),
+      aspectRatio: normalizedAspectRatio,
+      imageSize: normalizedSize,
     };
   }
 
@@ -175,12 +207,6 @@ export function openAIImageGenerationSizeParam(
 }
 
 export function openAIImageModelLabel(model: string) {
-  if (model === OPENAI_IMAGE_MODEL_2K || model === OPENAI_IMAGE_MODEL_LEGACY) {
-    return 'GPT Image 2 (2K)';
-  }
-  if (model === OPENAI_IMAGE_MODEL_4K) {
-    return 'GPT Image 2 (4K)';
-  }
   if (isOpenAIImageModel(model)) {
     return 'GPT Image 2';
   }

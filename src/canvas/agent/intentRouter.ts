@@ -1,5 +1,5 @@
-import { inferAgentTaskType } from '../../knowledge-base/workflowTemplates';
-import type { AgentTaskType } from '../../knowledge-base/types';
+import { inferAgentTaskType } from '../../knowledge/templates/workflowTemplateService';
+import type { AgentTaskType } from '../../knowledge/domain/knowledgeTypes';
 import type { AgentToolDescriptor } from './agentTools';
 
 export interface AgentIntent {

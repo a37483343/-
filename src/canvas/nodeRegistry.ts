@@ -3,6 +3,12 @@ import { runCodexCanvasAgent } from './agent/codexCanvasAgent';
 import { runMetaInstructionNode } from './metaInstructionNode';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import {
+  firstImageTargetDimensions,
+  fixedAspectRatioFromDimensions,
+  isAutoImageAspectRatio,
+  isFixedImageAspectRatio,
+} from '../services/imageAspectRatios';
+import {
   normalizeGptImageApiAspectRatio,
   normalizeGptImageApiTargetDimensions,
 } from '../services/imageResolutionPresets';
@@ -28,6 +34,7 @@ import {
   ensureImageAssetPreview,
   getImageAsset,
   saveImageAsset,
+  withImageDimensions,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
 import {
@@ -392,7 +399,7 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
   for (const assetId of effectiveReferenceAssetIds) {
     const asset = await getImageAsset(assetId);
     if (asset) {
-      referenceImages.push(asset);
+      referenceImages.push(asset.width && asset.height ? asset : await withImageDimensions(asset));
     }
   }
 
@@ -404,6 +411,12 @@ async function collectGeneratorInputs(node: CanvasNodeData, context: CanvasRunCo
 
 function codexImageTargetInstruction(config: NonNullable<CanvasNodeData['generationConfig']>) {
   const imageSize = config.imageSize ?? '2K';
+  if (isAutoImageAspectRatio(config.aspectRatio)) {
+    return config.targetDimensions
+      ? `Target canvas output: match the first reference image size exactly, ${config.targetDimensions.width} x ${config.targetDimensions.height}px. Generate the image without borders or padding.`
+      : 'Target canvas output: automatic size. If reference images are provided, match the first reference image pixel dimensions without borders or padding.';
+  }
+
   const dimensions = resolveImageGenerationDimensions(config.aspectRatio, imageSize);
   return dimensions
     ? `Target canvas output: aspect ratio ${config.aspectRatio}, exact image size ${dimensions.width} x ${dimensions.height}px. Generate the image in this ratio without borders or padding.`
@@ -444,6 +457,12 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
     };
   }
 
+  const autoTargetDimensions = isAutoImageAspectRatio(config.aspectRatio)
+    ? firstImageTargetDimensions(referenceImages) ?? config.targetDimensions
+    : undefined;
+  const promptConfig = autoTargetDimensions
+    ? { ...config, targetDimensions: autoTargetDimensions }
+    : config;
   const settings = useAgentEngineStore.getState();
   const auth = resolveCodexAuthConfig(node.agentConfig);
   const model = node.agentConfig?.model || settings.model;
@@ -468,7 +487,7 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
   try {
     const result = await generateCodexImageAndWait({
       projectId: context.projectId || 'default',
-      prompt: codexImagePrompt(prompt, referenceImages.length > 0, config),
+      prompt: codexImagePrompt(prompt, referenceImages.length > 0, promptConfig),
       model,
       reasoningEffort,
       speed,
@@ -609,15 +628,26 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }
 
   const imageSize = useCodexOpenAIImageApi && config.imageSize === '1K' ? '2K' : config.imageSize ?? '2K';
-  const aspectRatio = useCodexOpenAIImageApi
-    ? normalizeGptImageApiAspectRatio(config.aspectRatio, imageSize)
+  const autoTargetDimensions = isAutoImageAspectRatio(config.aspectRatio)
+    ? firstImageTargetDimensions(referenceImages) ?? config.targetDimensions
+    : undefined;
+  const fixedAspectRatio = isAutoImageAspectRatio(config.aspectRatio)
+    ? fixedAspectRatioFromDimensions(autoTargetDimensions)
     : config.aspectRatio;
+  const aspectRatio = isAutoImageAspectRatio(config.aspectRatio)
+    ? config.aspectRatio
+    : useCodexOpenAIImageApi
+      ? normalizeGptImageApiAspectRatio(fixedAspectRatio, imageSize)
+      : fixedAspectRatio;
   const model = useCodexOpenAIImageApi ? openAIImageModelForSize(imageSize) : config.model || provider.model;
   const requestCount = Math.max(1, Math.min(MAX_IMAGE_GENERATION_COUNT, Math.round(config.count || 1)));
-  const targetDimensions = useCodexOpenAIImageApi
-    ? normalizeGptImageApiTargetDimensions(aspectRatio, imageSize, config.targetDimensions) ??
-      resolveImageGenerationDimensions(aspectRatio, imageSize)
-    : config.targetDimensions ?? resolveImageGenerationDimensions(config.aspectRatio, imageSize);
+  const targetDimensions = isAutoImageAspectRatio(config.aspectRatio)
+    ? autoTargetDimensions
+    : useCodexOpenAIImageApi && isFixedImageAspectRatio(aspectRatio)
+      ? normalizeGptImageApiTargetDimensions(aspectRatio, imageSize, config.targetDimensions) ??
+        resolveImageGenerationDimensions(aspectRatio, imageSize)
+      : config.targetDimensions ?? resolveImageGenerationDimensions(fixedAspectRatio, imageSize);
+  const storedAspectRatio = isAutoImageAspectRatio(config.aspectRatio) ? config.aspectRatio : aspectRatio;
   const startedAt = new Date().toISOString();
   context.updateNode(node.id, {
     status: 'running',
@@ -626,7 +656,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       ? {
           generationConfig: {
             ...config,
-            aspectRatio,
+            aspectRatio: storedAspectRatio,
             imageSize,
             model,
             openAIImageProviderId: provider.id,
@@ -729,7 +759,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     providerLabel: provider.label,
     model: completedModel,
     prompt,
-    aspectRatio,
+    aspectRatio: storedAspectRatio,
     imageSize,
     createdAt: asset.createdAt,
     status: 'success' as const,
@@ -741,7 +771,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       prompt,
       providerLabel: provider.label,
       model: completedModel,
-      aspectRatio,
+      aspectRatio: storedAspectRatio,
       imageSize,
       sourceNodeId: node.id,
       sourceNodeTitle: node.title,

@@ -45,6 +45,17 @@ function normalizeBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, '');
 }
 
+function normalizeBearerToken(apiKey: string) {
+  return apiKey
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .trim()
+    .replace(/^authorization\s*:\s*/i, '')
+    .replace(/^bearer\s+/i, '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
+}
+
 function resolveImagesUrl(baseUrl: string) {
   const normalized = normalizeBaseUrl(baseUrl || 'https://api.openai.com/v1');
   if (normalized.endsWith('/images/edits')) {
@@ -138,7 +149,11 @@ function openAIImageRequestSizeParam(
   input: Pick<GenerateImageInput, 'aspectRatio' | 'imageSize' | 'targetDimensions'>,
   model: string,
 ) {
-  return openAIImageGenerationSizeParam(model, input);
+  const openAIImageSize = openAIImageGenerationSizeParam(model, input);
+  if (openAIImageSize !== 'auto') {
+    return openAIImageSize;
+  }
+  return resolveImageGenerationInputDimensions(input)?.size ?? 'auto';
 }
 
 function normalizedOpenAIImageRequestInput(input: GenerateImageInput, model: string): GenerateImageInput {
@@ -478,11 +493,12 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
 
   const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(input));
   try {
+    const apiKey = normalizeBearerToken(input.apiKey);
     const response = await fetch(resolveImageEditsUrl(input.baseUrl), {
       method: 'POST',
       signal,
       headers: {
-        Authorization: `Bearer ${input.apiKey.trim()}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: formData,
     });
@@ -549,12 +565,13 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
 
   const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(requestInput));
   try {
+    const apiKey = normalizeBearerToken(input.apiKey);
     const response = await fetch(resolveImagesUrl(input.baseUrl), {
       method: 'POST',
       signal,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${input.apiKey.trim()}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model: requestModel,
@@ -638,9 +655,10 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
   try {
     const { signal, timeoutId } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : 180000);
     const url = resolveChatCompletionsUrl(input.baseUrl);
+    const apiKey = normalizeBearerToken(input.apiKey);
     const headers = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${input.apiKey.trim()}`,
+      Authorization: `Bearer ${apiKey}`,
     };
     const baseBody = {
       model,

@@ -32,9 +32,11 @@ export function useCanvasInteractionLayer({
   const previewPositionsRef = useRef<Map<string, CanvasPoint> | null>(null);
   const previewSizesRef = useRef<Map<string, CanvasSize> | null>(null);
   const nodeByIdRef = useRef(new Map(nodes.map((node) => [node.id, node])));
+  const edgesRef = useRef(edges);
   const {
     registerEdgeElement,
-    syncConnectedEdgeDomPositions,
+    syncConnectedEdgeDomPositions: syncConnectedEdgeDomPositionsBase,
+    syncEdgeDomPositions,
   } = useEdgeDomUpdater({
     nodes,
     edges,
@@ -46,6 +48,72 @@ export function useCanvasInteractionLayer({
   useEffect(() => {
     nodeByIdRef.current = new Map(nodes.map((node) => [node.id, node]));
   }, [nodes]);
+
+  useEffect(() => {
+    edgesRef.current = edges;
+  }, [edges]);
+
+  const syncEdgeDomPathsDirect = useCallback((
+    edgeIds: string[],
+    previewPositions?: Map<string, CanvasPoint> | null,
+    previewSizes?: Map<string, CanvasSize> | null,
+  ) => {
+    const worldElement = worldRef.current;
+    if (!worldElement || !edgeIds.length) {
+      return 0;
+    }
+
+    const requestedEdgeIds = new Set(edgeIds);
+    let updated = 0;
+    edgesRef.current.forEach((edge) => {
+      if (!requestedEdgeIds.has(edge.id)) {
+        return;
+      }
+      const from = nodeByIdRef.current.get(edge.fromNodeId);
+      const to = nodeByIdRef.current.get(edge.toNodeId);
+      if (!from || !to) {
+        return;
+      }
+      const fromPosition = previewPositions?.get(from.id);
+      const toPosition = previewPositions?.get(to.id);
+      const fromSize = previewSizes?.get(from.id);
+      const toSize = previewSizes?.get(to.id);
+      const fromNode = fromPosition || fromSize
+        ? { ...from, position: fromPosition ?? from.position, size: fromSize ?? from.size }
+        : from;
+      const toNode = toPosition || toSize
+        ? { ...to, position: toPosition ?? to.position, size: toSize ?? to.size }
+        : to;
+      const pathD = edgePath(
+        nodeHandlePoint(fromNode, edge.fromHandle),
+        nodeHandlePoint(toNode, edge.toHandle),
+      );
+      worldElement.querySelectorAll<SVGPathElement>(`path[data-edge-id="${edge.id}"]`).forEach((element) => {
+        element.setAttribute('d', pathD);
+        updated += 1;
+      });
+    });
+    return updated;
+  }, [edgePath, nodeHandlePoint, worldRef]);
+
+  const syncConnectedEdgeDomPositions = useCallback((
+    changedIds: Set<string>,
+    previewPositions?: Map<string, CanvasPoint> | null,
+    previewSizes?: Map<string, CanvasSize> | null,
+  ) => {
+    const connectedEdgeIds = edgesRef.current
+      .filter((edge) => changedIds.has(edge.fromNodeId) || changedIds.has(edge.toNodeId))
+      .map((edge) => edge.id);
+    const updated = syncConnectedEdgeDomPositionsBase(changedIds, previewPositions, previewSizes);
+    const directUpdated = syncEdgeDomPathsDirect(connectedEdgeIds, previewPositions, previewSizes);
+    if (updated > 0 || directUpdated > 0 || !changedIds.size) {
+      return updated + directUpdated;
+    }
+
+    return connectedEdgeIds.length
+      ? syncEdgeDomPositions(connectedEdgeIds, previewPositions, previewSizes)
+      : 0;
+  }, [syncConnectedEdgeDomPositionsBase, syncEdgeDomPathsDirect, syncEdgeDomPositions]);
 
   const registerNodeElement = useCallback((nodeId: string, element: HTMLDivElement | null) => {
     if (element) {

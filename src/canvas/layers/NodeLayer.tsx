@@ -1,6 +1,6 @@
 import { Component, memo, useCallback, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
 import type { ProviderConfig } from '../../services/llm';
-import type { KnowledgeVectorIndexStatus } from '../../knowledge-base/knowledgeVectorSearch';
+import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
 import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';

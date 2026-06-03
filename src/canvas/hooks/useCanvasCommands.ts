@@ -1,17 +1,28 @@
 import { useCallback } from 'react';
-import type { CanvasNodeData, CanvasNodeType, CanvasPoint } from '../../types';
+import type { CanvasEdgeData, CanvasNodeData, CanvasNodeType, CanvasPoint, CanvasPrefs, CanvasViewport } from '../../types';
+import {
+  canvasCommandBus,
+  type CanvasMutationOptions,
+} from '../core/CanvasCommandBus';
 import {
   addEdgeCommand,
   addNodeCommand,
-  canvasCommandBus,
+  clearGraphCommand,
   deleteEdgeCommand,
   deleteNodesCommand,
   moveNodesCommand,
   patchNodeCommand,
   patchNodesCommand,
+  setGraphCommand,
   type CanvasEdgeInput,
-  type CanvasMutationOptions,
-} from '../core/CanvasCommandBus';
+} from '../commands/graphCommands';
+import {
+  commitViewportCommand,
+  resetViewportCommand,
+  setViewportCommand,
+  type SetViewportOptions,
+} from '../commands/viewportCommands';
+import { updateCanvasPrefsCommand } from '../commands/preferenceCommands';
 
 export type { CanvasEdgeInput, CanvasMutationOptions };
 
@@ -46,6 +57,32 @@ export function useCanvasCommands() {
     canvasCommandBus.dispatch(deleteEdgeCommand(id, options))
   ), []);
 
+  const setGraph = useCallback((
+    nodes: CanvasNodeData[],
+    edges: CanvasEdgeData[],
+    options?: CanvasMutationOptions,
+  ) => canvasCommandBus.dispatch(setGraphCommand(nodes, edges, options)), []);
+
+  const clearGraph = useCallback((options?: CanvasMutationOptions) => (
+    canvasCommandBus.dispatch(clearGraphCommand(options))
+  ), []);
+
+  const setViewport = useCallback((viewport: CanvasViewport, options?: SetViewportOptions) => (
+    canvasCommandBus.dispatch(setViewportCommand(viewport, options))
+  ), []);
+
+  const commitViewport = useCallback((viewport: CanvasViewport) => (
+    canvasCommandBus.dispatch(commitViewportCommand(viewport))
+  ), []);
+
+  const resetViewport = useCallback(() => (
+    canvasCommandBus.dispatch(resetViewportCommand())
+  ), []);
+
+  const updatePrefs = useCallback((patch: Partial<CanvasPrefs>) => (
+    canvasCommandBus.dispatch(updateCanvasPrefsCommand(patch))
+  ), []);
+
   const beginTransaction = useCallback((kind: string, meta?: Record<string, unknown>) => (
     canvasCommandBus.beginTransaction(kind, meta)
   ), []);
@@ -76,6 +113,12 @@ export function useCanvasCommands() {
     deleteNodes,
     addEdge,
     deleteEdge,
+    setGraph,
+    clearGraph,
+    setViewport,
+    commitViewport,
+    resetViewport,
+    updatePrefs,
     beginTransaction,
     commitMoveNodes,
     commitPatchNode,

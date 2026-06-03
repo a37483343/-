@@ -5,14 +5,14 @@
   min-height: 100vh;
   color: var(--text);
   background:
-    radial-gradient(circle at 14% 18%, rgba(53, 242, 143, 0.1), transparent 24%),
+    radial-gradient(circle at 14% 18%, rgba(216, 255, 95, 0.1), transparent 24%),
     radial-gradient(circle at 82% 16%, rgba(101, 160, 255, 0.12), transparent 28%),
     linear-gradient(180deg, #030605 0%, #000201 100%);
 }
 
 body.studio-mode-active {
   background:
-    radial-gradient(circle at 14% 18%, rgba(53, 242, 143, 0.1), transparent 24%),
+    radial-gradient(circle at 14% 18%, rgba(216, 255, 95, 0.1), transparent 24%),
     radial-gradient(circle at 82% 16%, rgba(101, 160, 255, 0.12), transparent 28%),
     linear-gradient(180deg, #030605 0%, #000201 100%);
 }

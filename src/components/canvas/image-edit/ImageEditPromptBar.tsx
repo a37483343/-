@@ -2,7 +2,8 @@ import { Brush, Eraser, Image as ImageIcon, Loader2, Scissors, Send, Sparkles } 
 import type { CSSProperties } from 'react';
 import type { CanvasGenerationConfig, ImageProviderConfig } from '../../../types';
 import type { GenerateImageInput, ImageGenerationSize } from '../../../services/llm';
-import { OPENAI_IMAGE_MODELS, normalizeOpenAIImageModel } from '../../../services/llm/openaiImageModels';
+import { OPENAI_IMAGE_MODELS, openAIImageModelLabel } from '../../../services/llm/openaiImageModels';
+import { canonicalImageEditModel } from '../../../canvas/features/image-refine';
 import type { ImageMaskTool } from './ImageMaskOverlay';
 
 const aspectRatioOptions: CanvasGenerationConfig['aspectRatio'][] = [
@@ -21,38 +22,6 @@ const aspectRatioOptions: CanvasGenerationConfig['aspectRatio'][] = [
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
 const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
 const openAIImageModels = [...OPENAI_IMAGE_MODELS];
-
-function canonicalGeminiImageModel(model?: string) {
-  const cleanModel = model?.trim() ?? '';
-  const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
-  if (
-    compactModel === 'nanobanana2' ||
-    compactModel === 'gemini3.1flashimagepreview' ||
-    compactModel === 'gemini31flashimagepreview' ||
-    compactModel === 'gemini2.5flashimage' ||
-    compactModel === 'gemini25flashimage'
-  ) {
-    return 'nanobanana2';
-  }
-  if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
-    return 'nano-banana-pro';
-  }
-  return cleanModel;
-}
-
-function canonicalImageEditModel(
-  provider: ImageProviderConfig | undefined,
-  model?: string,
-  imageSize?: ImageGenerationSize,
-) {
-  if (provider?.type === 'gemini') {
-    return canonicalGeminiImageModel(model);
-  }
-  if (provider?.type === 'openai') {
-    return normalizeOpenAIImageModel(model, imageSize);
-  }
-  return model?.trim() ?? '';
-}
 
 function modelAllowedForProvider(provider: ImageProviderConfig, model: string) {
   if (provider.type === 'gemini') {
@@ -233,7 +202,7 @@ export function ImageEditPromptBar({
           aria-label="图片模型"
         >
           {modelOptions.map((model) => (
-            <option key={model} value={model}>{model}</option>
+            <option key={model} value={model}>{openAIImageModelLabel(model)}</option>
           ))}
         </select>
         <select

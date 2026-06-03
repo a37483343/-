@@ -1,14 +1,16 @@
 import { BookOpen, BrainCircuit, Database, Download, FileText, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
-import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge-base/canvasKnowledgeSync';
+import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge/canvas/canvasKnowledgeSync';
 import {
   analyzeKnowledgeDuplicateGroups,
   applyKnowledgeIngestionCandidate,
+  createKnowledgeItemFromFile,
   keepOnlyKnowledgeDuplicateRecord,
   mergeKnowledgeDuplicateGroup,
   ingestKnowledgeBatch,
+  isSupportedKnowledgeFile,
   splitIngestionText,
-} from '../knowledge-base/knowledgeIngestion';
+} from '../knowledge/ingestion/knowledgeIngestionService';
 import {
   autoSaveKnowledgeLibrary,
   bindKnowledgeLibraryFolder,
@@ -18,26 +20,25 @@ import {
   saveKnowledgeSourceFiles,
   type KnowledgeLibraryBindingStatus,
   type KnowledgeLibrarySaveResult,
-} from '../knowledge-base/knowledgeLibrarySync';
+} from '../knowledge/library/knowledgeLibraryService';
 import {
   applyKnowledgeClassificationSuggestion,
   classifyKnowledgeRecordBatch,
   findDefaultClassifiedKnowledge,
   planKnowledgeClassificationBatches,
   type KnowledgeClassificationSuggestion,
-} from '../knowledge-base/knowledgeAutoClassifier';
-import { createKnowledgeItemFromFile, isSupportedKnowledgeFile } from '../knowledge-base/knowledgeFileImport';
-import { deleteKnowledge, listKnowledge, upsertKnowledge } from '../knowledge-base/knowledgeStore';
-import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
+} from '../knowledge/classification/knowledgeClassificationService';
+import { deleteKnowledge, listKnowledge, upsertKnowledge } from '../knowledge/storage/knowledgeRepository';
 import {
   knowledgeVectorModelLabel,
   prepareProjectKnowledgeVectorSearch,
   readProjectKnowledgeVectorIndexStatus,
+  searchKnowledge,
   type KnowledgeVectorIndexStatus,
-} from '../knowledge-base/knowledgeVectorSearch';
-import { saveMemory } from '../knowledge-base/memoryStore';
-import { saveQualityFeedback } from '../knowledge-base/qualityFeedbackStore';
-import { ensureDefaultWorkflowTemplates } from '../knowledge-base/workflowTemplates';
+} from '../knowledge/retrieval/knowledgeRetrieval';
+import { saveMemory } from '../knowledge/memory/knowledgeMemory';
+import { saveQualityFeedback } from '../knowledge/feedback/qualityFeedback';
+import { ensureDefaultWorkflowTemplates } from '../knowledge/templates/workflowTemplateService';
 import type {
   KnowledgeIngestionCandidate,
   KnowledgeIngestionDecision,
@@ -46,7 +47,7 @@ import type {
   KnowledgeRecord,
   KnowledgeScope,
   KnowledgeType,
-} from '../knowledge-base/types';
+} from '../knowledge/domain/knowledgeTypes';
 import { useApiStore } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
@@ -54,6 +55,17 @@ import { readStorage, writeStorage } from '../utils/storage';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
+import {
+  KNOWLEDGE_DOMAIN_TAG_PREFIX,
+  isKnowledgeMetaTag,
+  normalizedKnowledgeTagSet as normalizedTagSet,
+  uniqueKnowledgeTags as uniqueTags,
+  visibleKnowledgeUserTags as visibleUserTags,
+  type KnowledgeCategoryId,
+  type KnowledgeDomainFilterId,
+  type KnowledgeDomainId,
+  type KnowledgeFilterId,
+} from '../knowledge/domain/knowledgeTags';
 
 const knowledgeTypes: Array<{ value: KnowledgeType | 'all'; label: string }> = [
   { value: 'all', label: '全部类型' },
@@ -71,20 +83,6 @@ const knowledgeTypes: Array<{ value: KnowledgeType | 'all'; label: string }> = [
   { value: 'custom', label: '自定义' },
 ];
 
-type KnowledgeDomainFilterId = 'all' | 'ecommerce-image' | 'aigc-video' | 'unclassified';
-type KnowledgeDomainId = Exclude<KnowledgeDomainFilterId, 'all'>;
-type KnowledgeCategoryId =
-  | 'project'
-  | 'brand-product'
-  | 'role-scene'
-  | 'director-storyboard'
-  | 'visual-asset'
-  | 'prompt-workflow'
-  | 'output-feedback';
-type KnowledgeFilterId = 'all' | KnowledgeCategoryId;
-
-const KNOWLEDGE_DOMAIN_TAG_PREFIX = 'domain:';
-const KNOWLEDGE_CATEGORY_TAG_PREFIX = 'category:';
 const KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS = 60000;
 
 interface KnowledgeClassificationProgress {
@@ -263,19 +261,6 @@ function typeLabel(type: KnowledgeType) {
   return knowledgeTypes.find((item) => item.value === type)?.label ?? type;
 }
 
-function normalizedTagSet(tags: string[]) {
-  return new Set(tags.map((tag) => tag.toLowerCase().trim()).filter(Boolean));
-}
-
-function isKnowledgeMetaTag(tag: string) {
-  const normalized = tag.toLowerCase().trim();
-  return normalized.startsWith(KNOWLEDGE_DOMAIN_TAG_PREFIX) || normalized.startsWith(KNOWLEDGE_CATEGORY_TAG_PREFIX);
-}
-
-function uniqueTags(tags: string[]) {
-  return Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)));
-}
-
 function categoryOption(categoryId: KnowledgeCategoryId) {
   return knowledgeCategoryOptions.find((item) => item.value === categoryId) ?? knowledgeCategoryOptions[0];
 }
@@ -305,10 +290,6 @@ function categoryFromRecord(record: KnowledgeRecord): KnowledgeCategoryId {
     return byTag.value;
   }
   return knowledgeCategoryOptions.find((item) => item.types.includes(record.type))?.value ?? 'project';
-}
-
-function visibleUserTags(tags: string[]) {
-  return tags.filter((tag) => !isKnowledgeMetaTag(tag));
 }
 
 function domainLabelFromRecord(record: KnowledgeRecord) {

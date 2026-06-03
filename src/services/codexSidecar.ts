@@ -282,6 +282,8 @@ export interface CodexImageReferenceInput {
   name: string;
   mimeType: string;
   dataUrl: string;
+  width?: number;
+  height?: number;
 }
 
 function cleanBaseUrl(baseUrl?: string) {

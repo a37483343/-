@@ -1,5 +1,5 @@
 import type { CanvasGenerationHistoryItem, Project } from '../types';
-import { knowledgeStorageKey } from '../knowledge-base/knowledgeStore';
+import { knowledgeStorageKey } from '../knowledge/storage/knowledgeRepository';
 import { deleteImageAssets } from './imageAssets';
 import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
 

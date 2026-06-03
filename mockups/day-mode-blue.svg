@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-label="Blue daylight canvas UI option">
+  <defs>
+    <pattern id="blue-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#d8e2f0" stroke-width="1" opacity=".72"/>
+    </pattern>
+    <filter id="blue-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#1f2937" flood-opacity=".13"/>
+    </filter>
+    <filter id="blue-panel-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#1e40af" flood-opacity=".13"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="760" fill="#f7f9fc"/>
+  <rect width="1280" height="760" fill="url(#blue-grid)"/>
+  <rect width="1280" height="760" fill="url(#blue-grid)" opacity=".24" transform="scale(4)"/>
+
+  <rect x="40" y="28" width="1200" height="58" rx="16" fill="#ffffff" stroke="#cfd8e6" filter="url(#blue-panel-shadow)"/>
+  <rect x="58" y="44" width="30" height="30" rx="8" fill="#2563eb"/>
+  <path d="M67 59h14M74 52v14" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="101" y="54" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#172033">AI Canvas</text>
+  <text x="101" y="72" font-family="Inter, Arial, sans-serif" font-size="11" fill="#637084">daylight blue theme</text>
+
+  <g font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700">
+    <rect x="270" y="43" width="82" height="30" rx="8" fill="#111827"/>
+    <text x="291" y="63" fill="#fff">Run</text>
+    <rect x="360" y="43" width="86" height="30" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <text x="381" y="63" fill="#172033">Prompt</text>
+    <rect x="454" y="43" width="88" height="30" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <text x="479" y="63" fill="#172033">Image</text>
+    <rect x="550" y="43" width="94" height="30" rx="8" fill="#eff6ff" stroke="#2563eb"/>
+    <text x="575" y="63" fill="#2563eb">Agent</text>
+    <rect x="1018" y="43" width="52" height="30" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <text x="1033" y="63" fill="#172033">Map</text>
+    <rect x="1078" y="43" width="86" height="30" rx="8" fill="#eff6ff" stroke="#2563eb"/>
+    <text x="1097" y="63" fill="#2563eb">Light</text>
+    <rect x="1172" y="43" width="48" height="30" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <circle cx="1196" cy="58" r="6" fill="#1d4ed8"/>
+  </g>
+
+  <path d="M326 260 C410 260 426 394 520 394" fill="none" stroke="#94a3b8" stroke-width="3"/>
+  <path d="M682 394 C754 394 768 262 850 262" fill="none" stroke="#2563eb" stroke-width="3.5"/>
+  <path d="M682 394 C770 456 828 528 932 528" fill="none" stroke="#94a3b8" stroke-width="3"/>
+
+  <g filter="url(#blue-shadow)">
+    <rect x="152" y="178" width="238" height="160" rx="12" fill="#fef3c7" stroke="#d9c987"/>
+    <rect x="168" y="154" width="132" height="32" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <circle cx="184" cy="170" r="7" fill="#2563eb"/>
+    <text x="198" y="175" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#172033">Prompt node</text>
+    <rect x="172" y="202" width="198" height="86" rx="10" fill="#fff8d8" stroke="#eadfa4"/>
+    <rect x="188" y="222" width="150" height="9" rx="4" fill="#b5882f" opacity=".32"/>
+    <rect x="188" y="242" width="128" height="9" rx="4" fill="#b5882f" opacity=".24"/>
+    <rect x="188" y="262" width="166" height="9" rx="4" fill="#b5882f" opacity=".18"/>
+    <circle cx="390" cy="258" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+  </g>
+
+  <g filter="url(#blue-shadow)">
+    <rect x="492" y="316" width="250" height="176" rx="12" fill="#f8fbff" stroke="#cfd8e6"/>
+    <rect x="510" y="292" width="154" height="32" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <circle cx="527" cy="308" r="7" fill="#1d4ed8"/>
+    <text x="542" y="313" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#172033">Model call</text>
+    <rect x="516" y="344" width="196" height="38" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <rect x="516" y="398" width="196" height="70" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="532" y="418" width="144" height="8" rx="4" fill="#2563eb" opacity=".32"/>
+    <rect x="532" y="438" width="116" height="8" rx="4" fill="#2563eb" opacity=".22"/>
+    <circle cx="492" cy="394" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <circle cx="742" cy="394" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+  </g>
+
+  <g filter="url(#blue-shadow)">
+    <rect x="830" y="168" width="238" height="170" rx="12" fill="#eef2ff" stroke="#c7d2fe"/>
+    <rect x="848" y="144" width="132" height="32" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <circle cx="864" cy="160" r="7" fill="#1d4ed8"/>
+    <text x="879" y="165" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#172033">Agent node</text>
+    <rect x="852" y="196" width="186" height="44" rx="10" fill="#ffffff" stroke="#cfd8e6"/>
+    <rect x="852" y="254" width="186" height="48" rx="10" fill="#e0e7ff" stroke="#c7d2fe"/>
+    <circle cx="830" cy="262" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <circle cx="1068" cy="262" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+  </g>
+
+  <g filter="url(#blue-shadow)">
+    <rect x="910" y="452" width="256" height="166" rx="12" fill="#f5f3ff" stroke="#ddd6fe"/>
+    <rect x="928" y="428" width="146" height="32" rx="8" fill="#ffffff" stroke="#cfd8e6"/>
+    <circle cx="944" cy="444" r="7" fill="#7c3aed"/>
+    <text x="959" y="449" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#172033">Image result</text>
+    <rect x="932" y="480" width="202" height="80" rx="10" fill="#ede9fe" stroke="#ddd6fe"/>
+    <circle cx="966" cy="520" r="18" fill="#c4b5fd"/>
+    <rect x="992" y="506" width="88" height="10" rx="5" fill="#7c3aed" opacity=".28"/>
+    <rect x="992" y="526" width="68" height="10" rx="5" fill="#7c3aed" opacity=".18"/>
+    <circle cx="910" cy="528" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+  </g>
+
+  <rect x="946" y="116" width="238" height="320" rx="16" fill="#ffffff" stroke="#cfd8e6" filter="url(#blue-panel-shadow)" opacity=".96"/>
+  <text x="970" y="150" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="850" fill="#172033">Inspector</text>
+  <text x="970" y="174" font-family="Inter, Arial, sans-serif" font-size="11" fill="#637084">selection details</text>
+  <rect x="970" y="202" width="160" height="34" rx="8" fill="#f8fafc" stroke="#cfd8e6"/>
+  <rect x="970" y="254" width="184" height="72" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <rect x="986" y="276" width="126" height="9" rx="4" fill="#2563eb" opacity=".3"/>
+  <rect x="986" y="298" width="94" height="9" rx="4" fill="#2563eb" opacity=".18"/>
+  <rect x="970" y="352" width="90" height="34" rx="8" fill="#111827"/>
+  <text x="998" y="374" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#fff">Apply</text>
+
+  <rect x="48" y="632" width="236" height="78" rx="16" fill="#ffffff" stroke="#cfd8e6" filter="url(#blue-panel-shadow)"/>
+  <text x="68" y="660" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800" fill="#172033">Status</text>
+  <circle cx="72" cy="684" r="6" fill="#d97706"/>
+  <text x="88" y="688" font-family="Inter, Arial, sans-serif" font-size="11" fill="#637084">running uses amber</text>
+  <circle cx="196" cy="684" r="6" fill="#1d4ed8"/>
+  <text x="212" y="688" font-family="Inter, Arial, sans-serif" font-size="11" fill="#637084">done uses blue</text>
+
+  <rect x="1060" y="632" width="154" height="92" rx="16" fill="#ffffff" stroke="#cfd8e6" filter="url(#blue-panel-shadow)"/>
+  <rect x="1080" y="654" width="26" height="18" rx="3" fill="#fef3c7" stroke="#d9c987"/>
+  <rect x="1118" y="676" width="30" height="20" rx="3" fill="#f8fbff" stroke="#cfd8e6"/>
+  <rect x="1162" y="656" width="28" height="18" rx="3" fill="#eef2ff" stroke="#c7d2fe"/>
+  <rect x="1134" y="704" width="38" height="16" rx="3" fill="#f5f3ff" stroke="#ddd6fe"/>
+  <rect x="1080" y="646" width="100" height="62" rx="6" fill="none" stroke="#2563eb" stroke-width="2" opacity=".74"/>
+</svg>

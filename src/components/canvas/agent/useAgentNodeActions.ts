@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CodexImageWorkflowResult } from '../../../canvas/codexImageWorkflow';
 import { PORTS } from '../../../canvas/nodeRegistry';
-import { upsertKnowledge } from '../../../knowledge-base/knowledgeStore';
+import { upsertKnowledge } from '../../../knowledge/storage/knowledgeRepository';
 import { useToastStore } from '../../../store/toastStore';
 import { useWorkflowStore } from '../../../store/workflowStore';
 import type { CanvasNodeData } from '../../../types';

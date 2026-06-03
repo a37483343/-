@@ -39,11 +39,20 @@ export function useEdgeDomUpdater({
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
   ) => {
-    controllerRef.current?.syncConnectedEdges(changedIds, previewPositions, previewSizes);
+    return controllerRef.current?.syncConnectedEdges(changedIds, previewPositions, previewSizes) ?? 0;
+  }, []);
+
+  const syncEdgeDomPositions = useCallback((
+    edgeIds: Iterable<string>,
+    previewPositions?: Map<string, CanvasPoint> | null,
+    previewSizes?: Map<string, CanvasSize> | null,
+  ) => {
+    return controllerRef.current?.syncEdges(edgeIds, previewPositions, previewSizes) ?? 0;
   }, []);
 
   return {
     registerEdgeElement,
     syncConnectedEdgeDomPositions,
+    syncEdgeDomPositions,
   };
 }

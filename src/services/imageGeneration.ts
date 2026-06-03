@@ -373,6 +373,10 @@ function shouldTryNextOpenAICompatibleGeminiAlias(error?: string) {
   return modelChannelUnavailable(error) || openAICompatibleGeminiAliasRetryable(error);
 }
 
+function canFallbackToOpenAICompatibleImageEndpoint(request: GenerateImageInput) {
+  return !request.referenceImages?.length && !request.maskImage;
+}
+
 function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[]) {
   if (!modelChannelUnavailable(result.error) && !openAICompatibleGeminiAliasRetryable(result.error)) {
     return result;
@@ -388,11 +392,66 @@ function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[
   };
 }
 
+function appendRouteFallbackDiagnostic(
+  result: GenerateImageResult,
+  routes: Array<{ route: string; error?: string }>,
+) {
+  if (result.ok) {
+    return result;
+  }
+
+  const routeErrors = routes
+    .filter((route) => route.error?.trim())
+    .reduce<Array<{ route: string; error: string }>>((unique, route) => {
+      const error = route.error!.trim();
+      const errorKey = error.replace(/\s*\(request id:[^)]+\)/gi, '').toLowerCase();
+      if (!unique.some((item) => item.error.replace(/\s*\(request id:[^)]+\)/gi, '').toLowerCase() === errorKey)) {
+        unique.push({ route: route.route, error });
+      }
+      return unique;
+    }, [])
+    .map((route) => `${route.route}: ${route.error}`);
+
+  if (routeErrors.length <= 1) {
+    return result;
+  }
+
+  return {
+    ...result,
+    error: [
+      result.error,
+      `Route diagnostics: ${routeErrors.join(' | ')}`,
+    ].filter(Boolean).join(' '),
+  };
+}
+
 function removeReferenceImagesForTextOnlyFallback(
   request: GenerateImageInput,
 ): GenerateImageInput {
   const { referenceImages: _referenceImages, maskImage: _maskImage, editMode: _editMode, ...textOnlyRequest } = request;
   return textOnlyRequest;
+}
+
+async function generateOpenAICompatibleImageEndpointWithAliases(
+  request: GenerateImageInput,
+  models: string[],
+) {
+  let lastResult: GenerateImageResult | undefined;
+
+  for (const model of models) {
+    const candidateRequest = { ...request, providerType: 'openai' as const, model };
+    const result = await generateOpenAIImage(candidateRequest);
+    if (result.ok) {
+      return enforceImageOutputSpec({ ...result, model }, candidateRequest);
+    }
+
+    lastResult = { ...result, model };
+    if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {
+      break;
+    }
+  }
+
+  return lastResult;
 }
 
 function imageProviderTestSize(provider: ImageProviderConfig): NonNullable<GenerateImageInput['imageSize']> {
@@ -411,33 +470,39 @@ function normalizeOpenAIImageGatewayRequest(provider: ImageProviderConfig, reque
 
   const model = normalizeOpenAIImageModel(request.model, request.imageSize);
   const imageSize = openAIImageSizeForModel(model, request.imageSize);
-  const targetDimensions = resolveOpenAIImageGenerationInputDimensions(model, {
+  const resolvedDimensions = resolveOpenAIImageGenerationInputDimensions(model, {
     aspectRatio: request.aspectRatio,
     imageSize,
     targetDimensions: request.targetDimensions,
-  }) ?? request.targetDimensions;
+  });
+  const targetDimensions = resolvedDimensions ?? request.targetDimensions;
 
   return {
     ...request,
     model,
+    aspectRatio: resolvedDimensions?.aspectRatio ?? request.aspectRatio,
     imageSize,
     targetDimensions,
   };
 }
 
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
+  const model = normalizeImageModelForRequest(input.model || provider.model);
+  const useOpenAIImageDimensions = isOpenAICompatibleImageGateway(provider) && isOpenAIImageModel(model);
   const request = {
     ...input,
-    targetDimensions: input.targetDimensions ?? resolveImageGenerationInputDimensions(input),
+    targetDimensions: input.targetDimensions ?? (useOpenAIImageDimensions ? undefined : resolveImageGenerationInputDimensions(input)),
     providerType: provider.type,
-    baseUrl: provider.baseUrl,
-    apiKey: provider.apiKey,
-    model: normalizeImageModelForRequest(input.model || provider.model),
+    baseUrl: provider.baseUrl.trim(),
+    apiKey: provider.apiKey.trim(),
+    model,
   };
   const openAIImageRequest = normalizeOpenAIImageGatewayRequest(provider, request);
 
   if (shouldUseOpenAICompatibleChatImage(provider, request.model)) {
     let lastResult: GenerateImageResult | undefined;
+    let chatRouteError: string | undefined;
+    let imageRouteError: string | undefined;
     const candidates = modelRetryCandidates(provider, request.model);
     for (const model of candidates) {
       const candidateRequest = { ...request, model };
@@ -451,35 +516,33 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
       }
     }
 
-    if (!request.referenceImages?.length && !isOpenAICompatibleChatImageModel(request.model)) {
-      for (const model of candidates) {
-        const candidateRequest = { ...request, providerType: 'openai' as const, model };
-        const result = await generateOpenAIImage(candidateRequest);
-        if (result.ok) {
-          return enforceImageOutputSpec({ ...result, model }, candidateRequest);
-        }
-        lastResult = { ...result, model };
-        if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {
-          break;
-        }
+    chatRouteError = lastResult?.error;
+
+    if (canFallbackToOpenAICompatibleImageEndpoint(request)) {
+      const imageEndpointResult = await generateOpenAICompatibleImageEndpointWithAliases(request, candidates);
+      if (imageEndpointResult?.ok) {
+        return imageEndpointResult;
       }
+      imageRouteError = imageEndpointResult?.error;
+      lastResult = imageEndpointResult ?? lastResult;
     } else if (lastResult && shouldTryNextOpenAICompatibleGeminiAlias(lastResult.error)) {
       const textOnlyRequest = removeReferenceImagesForTextOnlyFallback(request);
-      for (const model of candidates) {
-        const candidateRequest = { ...textOnlyRequest, providerType: 'openai' as const, model };
-        const result = await generateOpenAIImage(candidateRequest);
-        if (result.ok) {
-          return enforceImageOutputSpec({ ...result, model }, candidateRequest);
-        }
-        lastResult = { ...result, model };
-        if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {
-          break;
-        }
+      const imageEndpointResult = await generateOpenAICompatibleImageEndpointWithAliases(textOnlyRequest, candidates);
+      if (imageEndpointResult?.ok) {
+        return imageEndpointResult;
       }
+      imageRouteError = imageEndpointResult?.error;
+      lastResult = imageEndpointResult ?? lastResult;
     }
 
     return lastResult
-      ? appendModelRouteDiagnostic(lastResult, candidates)
+      ? appendRouteFallbackDiagnostic(
+        appendModelRouteDiagnostic(lastResult, candidates),
+        [
+          { route: '/chat/completions', error: chatRouteError },
+          { route: '/images/generations', error: imageRouteError },
+        ],
+      )
       : { ok: false, model: request.model, error: 'Image generation failed.' };
   }
 

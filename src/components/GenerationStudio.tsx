@@ -42,9 +42,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { composeImagePromptWithKnowledge, type ComposeImagePromptResult, type ImagePromptComposerStage } from '../knowledge-base/imagePromptComposer';
-import { productContextSummary, type ProductContext } from '../knowledge-base/productContext';
-import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
+import { composeImagePromptWithKnowledge, type ComposeImagePromptResult, type ImagePromptComposerStage } from '../knowledge/composition/imagePromptComposerService';
+import { productContextSummary, type ProductContext } from '../knowledge/context/productContextService';
+import { searchKnowledge } from '../knowledge/retrieval/knowledgeRetrieval';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
 import { callLLM, type CallLLMInput, type CallLLMResult, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';

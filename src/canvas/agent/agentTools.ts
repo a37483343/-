@@ -1,4 +1,4 @@
-import { createAgentCanvasTools, type AgentCanvasTools } from '../../knowledge-base/agentCanvasTools';
+import { createAgentCanvasTools, type AgentCanvasTools } from '../../knowledge/canvas/agentCanvasTools';
 import type { CanvasNodeData, CanvasRunContext } from '../../types';
 
 export type AgentToolPhase = 'context' | 'action' | 'maintenance';

@@ -48,13 +48,20 @@ import {
   LIVE_IMAGE_NODE_SIZE_CONSTRAINTS,
   imagePreviewNodeSizeForAspectRatio,
 } from '../../canvas/imageNodeSizing';
-import { DEFAULT_WORKFLOW_TEMPLATES } from '../../knowledge-base/workflowTemplates';
+import { DEFAULT_WORKFLOW_TEMPLATES } from '../../knowledge/templates/workflowTemplateService';
 import {
   getEmbeddingProviderIssue,
   knowledgeVectorModelLabel,
   type KnowledgeVectorIndexStatus,
-} from '../../knowledge-base/knowledgeVectorSearch';
+} from '../../knowledge/retrieval/knowledgeRetrieval';
 import { imageGenerationDimensionsLabel } from '../../services/imageDimensions';
+import {
+  FIXED_IMAGE_ASPECT_RATIOS,
+  IMAGE_ASPECT_RATIO_OPTIONS,
+  imageTargetDimensionsLabel,
+  isAutoImageAspectRatio,
+  isFixedImageAspectRatio,
+} from '../../services/imageAspectRatios';
 import {
   gptImageApiResolutionPresets,
   imageResolutionDimensionsLabel,
@@ -67,6 +74,7 @@ import type { ImageGenerationSize, LLMMessage, ProviderConfig, ProviderType } fr
 import {
   OPENAI_IMAGE_MODELS,
   canonicalOpenAIImageModel,
+  isOpenAIImageModel,
   openAIImageModelForSize,
   openAIImageModelLabel,
 } from '../../services/llm/openaiImageModels';
@@ -186,7 +194,8 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };
 
-const aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'] as const;
+const aspectRatios = IMAGE_ASPECT_RATIO_OPTIONS;
+const fixedAspectRatios = FIXED_IMAGE_ASPECT_RATIOS;
 const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const codexApiImageSizes = ['2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const imageGenerationCountOptions = [1, 2, 3, 4, 8, 12, 16, MAX_IMAGE_GENERATION_COUNT] as const;
@@ -298,6 +307,10 @@ function isImageProviderReady(provider: ImageProviderConfig) {
       provider.apiKey.trim() &&
       provider.model.trim(),
   );
+}
+
+function imageProviderTestError(error: unknown) {
+  return error instanceof Error ? error.message : 'Image API test failed before a response was returned.';
 }
 
 function textProviderForOption(providers: ProviderConfig[], option: TextModelOption) {
@@ -511,6 +524,10 @@ function normalizeImageGenerationCount(count: number) {
 }
 
 function aspectRatioIconMeta(ratio: string) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return { className: 'ratio-icon ratio-icon--square', label: '自动尺寸' };
+  }
+
   const [width = 1, height = 1] = ratio.split(':').map((part) => Number(part) || 1);
   if (width === height) {
     return { className: 'ratio-icon ratio-icon--square', label: '方形比例' };
@@ -837,7 +854,7 @@ function isImagePreviewCollapsed(node?: CanvasNodeData) {
 }
 
 function aspectRatioCssValue(ratio?: string) {
-  if (!ratio) {
+  if (!ratio || isAutoImageAspectRatio(ratio)) {
     return undefined;
   }
 
@@ -846,6 +863,10 @@ function aspectRatioCssValue(ratio?: string) {
 }
 
 function sizeForDisplayAspectRatio(ratio?: string) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return { width: 520, height: 520 };
+  }
+
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
   const value = width / height;
   const maxWidth = 560;
@@ -867,6 +888,10 @@ function sizeForDisplayAspectRatio(ratio?: string) {
 }
 
 function numericAspectRatio(ratio?: string) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return 1;
+  }
+
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
   return width / height;
 }
@@ -2265,7 +2290,6 @@ export function ImagePreviewModal({
   const previewItems = image.items?.length ? image.items : [{ assetId: image.assetId, title: image.title }];
   const previewIndex = clamp(image.index ?? previewItems.findIndex((item) => item.assetId === image.assetId), 0, previewItems.length - 1);
   const hasPreviewNavigation = previewItems.length > 1;
-
   function navigatePreviewImage(direction: -1 | 1) {
     if (!hasPreviewNavigation || !onNavigate) {
       return;
@@ -3362,6 +3386,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
   const [chatInput, setChatInput] = useState(DEFAULT_TEST_PROMPT);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [imageTestInFlightIds, setImageTestInFlightIds] = useState<Set<string>>(() => new Set());
   const textRequestInFlightRef = useRef<string | null>(null);
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
@@ -3369,6 +3394,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
   const activeImageProviderModelOptions = providerImageModels(activeImageProvider);
   const activeImageProviderSelectedModel = canonicalImageModel(activeImageProvider.model);
   const imageProviderStatus = activeImageProvider.status ?? 'idle';
+  const activeImageProviderTesting = imageTestInFlightIds.has(activeImageProvider.id) || imageProviderStatus === 'loading';
   const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
   const warning = textModelWarning(activeProvider.model);
   const textProviderStatusMessage = warning || activeProvider.error;
@@ -3390,10 +3416,22 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
   );
   const canTestImageProvider = Boolean(
     isImageProviderReady(activeImageProvider) &&
-      imageProviderStatus !== 'loading',
+      !activeImageProviderTesting,
   );
   const canTestAllImageProviders = imageProviders.some(isImageProviderReady) &&
+    imageTestInFlightIds.size === 0 &&
     !imageProviders.some((provider) => provider.status === 'loading');
+  function setImageTestInFlight(providerId: string, inFlight: boolean) {
+    setImageTestInFlightIds((current) => {
+      const next = new Set(current);
+      if (inFlight) {
+        next.add(providerId);
+      } else {
+        next.delete(providerId);
+      }
+      return next;
+    });
+  }
   function appendChat(message: Omit<ChatMessage, 'id'>) {
     setChatMessages((items) => [...items, { ...message, id: createWorkflowId('chat') }].slice(-10));
   }
@@ -3542,6 +3580,15 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
 
   async function testImageConnection() {
     const startedAt = new Date().toISOString();
+    if (imageTestInFlightIds.has(activeImageProvider.id) || activeImageProvider.status === 'loading') {
+      pushToast({
+        tone: 'info',
+        title: '图片 API 测试仍在进行',
+        detail: '请等待当前图片 API 测试完成后再重试。',
+      });
+      return;
+    }
+
     if (!activeImageProvider.baseUrl.trim() || !activeImageProvider.apiKey.trim() || !activeImageProvider.model.trim()) {
       const error = '请先填写图片 API 的 Base URL、API Key 和 Model。';
       updateImageProvider(activeImageProvider.id, { status: 'error', error, lastCheckedAt: startedAt });
@@ -3549,6 +3596,8 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
       return;
     }
 
+    setImageTestInFlight(activeImageProvider.id, true);
+    try {
     updateImageProvider(activeImageProvider.id, { status: 'loading', error: undefined });
     addLog({
       id: createWorkflowId('log'),
@@ -3560,7 +3609,12 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
       startedAt,
     });
 
-    const result = await testImageProvider(activeImageProvider);
+    let result: Awaited<ReturnType<typeof testImageProvider>>;
+    try {
+      result = await testImageProvider(activeImageProvider);
+    } catch (error) {
+      result = { ok: false, model: activeImageProvider.model, error: imageProviderTestError(error) };
+    }
     const endedAt = new Date().toISOString();
     updateImageProvider(activeImageProvider.id, {
       status: result.ok ? 'success' : 'error',
@@ -3585,18 +3639,34 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
       title: result.ok ? '图片 API 连接成功' : '图片 API 连接失败',
       detail: result.ok ? '已真实生成一张测试图并丢弃，接口、密钥和额度可用。' : result.error,
     });
+    } finally {
+      setImageTestInFlight(activeImageProvider.id, false);
+    }
   }
 
   async function testAllImageConnections() {
     const testableProviders = imageProviders.filter(isImageProviderReady);
+    if (imageTestInFlightIds.size > 0 || imageProviders.some((provider) => provider.status === 'loading')) {
+      pushToast({
+        tone: 'info',
+        title: '图片 API 测试仍在进行',
+        detail: '请等待当前图片 API 测试完成后再重试。',
+      });
+      return;
+    }
+
     if (!testableProviders.length) {
       pushToast({ tone: 'error', title: '没有可测试的图片 API', detail: '请先填写 Base URL、API Key 和 Model。' });
       return;
     }
 
-    testableProviders.forEach((provider) => updateImageProvider(provider.id, { status: 'loading', error: undefined, model: provider.model }));
+    testableProviders.forEach((provider) => {
+      setImageTestInFlight(provider.id, true);
+      updateImageProvider(provider.id, { status: 'loading', error: undefined, model: provider.model });
+    });
     const results = await Promise.all(testableProviders.map(async (provider) => {
       const startedAt = new Date().toISOString();
+      try {
       addLog({
         id: createWorkflowId('log'),
         nodeId: 'api',
@@ -3606,7 +3676,12 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
         message: 'Starting image API batch test.',
         startedAt,
       });
-      const result = await testImageProvider(provider);
+      let result: Awaited<ReturnType<typeof testImageProvider>>;
+      try {
+        result = await testImageProvider(provider);
+      } catch (error) {
+        result = { ok: false, model: provider.model, error: imageProviderTestError(error) };
+      }
       const endedAt = new Date().toISOString();
       updateImageProvider(provider.id, {
         status: result.ok ? 'success' : 'error',
@@ -3627,6 +3702,9 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
         error: result.error,
       });
       return { provider, result };
+      } finally {
+        setImageTestInFlight(provider.id, false);
+      }
     }));
 
     const successCount = results.filter((item) => item.result.ok).length;
@@ -4098,21 +4176,31 @@ function CanvasNodeCard({
   const selectedTextModel = modelForTextProvider(selectedTextProvider, textConfig.model, defaultTextModel);
   const selectedAspectRatio = config?.aspectRatio ?? '16:9';
   const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
-  const selectedApiImageSize: ImageGenerationSize = isCodexImageNode && codexImageBackend === 'openai-image-api' && selectedImageSize === '1K'
+  const usesGptImageApiPresets = (isCodexImageNode && codexImageBackend === 'openai-image-api') ||
+    Boolean(config?.mode === 'image' && selectedProvider?.type === 'openai' && isOpenAIImageModel(selectedModel));
+  const selectedApiImageSize: ImageGenerationSize = usesGptImageApiPresets && selectedImageSize === '1K'
     ? '2K'
     : selectedImageSize;
-  const selectedDisplayAspectRatio = isCodexImageNode && codexImageBackend === 'openai-image-api'
+  const selectedAutoTargetDimensions = isAutoImageAspectRatio(selectedAspectRatio)
+    ? config?.targetDimensions
+    : undefined;
+  const selectedDisplayAspectRatio = usesGptImageApiPresets && isFixedImageAspectRatio(selectedAspectRatio)
     ? normalizeGptImageApiAspectRatio(selectedAspectRatio, selectedApiImageSize)
     : selectedAspectRatio;
-  const visibleAspectRatios = isCodexImageNode && codexImageBackend === 'openai-image-api'
-    ? aspectRatios.filter((ratio) => gptImageApiResolutionPresets(ratio, selectedApiImageSize).length)
+  const visibleAspectRatios = usesGptImageApiPresets
+    ? aspectRatios.filter((ratio) => (
+        isAutoImageAspectRatio(ratio) ||
+        (isFixedImageAspectRatio(ratio) && gptImageApiResolutionPresets(ratio, selectedApiImageSize).length)
+      ))
     : aspectRatios;
-  const selectedCodexApiTargetDimensions = isCodexImageNode && codexImageBackend === 'openai-image-api'
+  const selectedGptImageApiTargetDimensions = usesGptImageApiPresets && isFixedImageAspectRatio(selectedDisplayAspectRatio)
     ? normalizeGptImageApiTargetDimensions(selectedDisplayAspectRatio, selectedApiImageSize, config?.targetDimensions)
     : undefined;
-  const selectedTargetImageDimensionsLabel = selectedCodexApiTargetDimensions
-    ? imageResolutionDimensionsLabel(selectedCodexApiTargetDimensions)
-    : imageGenerationDimensionsLabel(selectedDisplayAspectRatio, selectedImageSize);
+  const selectedTargetImageDimensionsLabel = isAutoImageAspectRatio(selectedDisplayAspectRatio)
+    ? imageTargetDimensionsLabel(selectedAutoTargetDimensions)
+    : selectedGptImageApiTargetDimensions
+      ? imageResolutionDimensionsLabel(selectedGptImageApiTargetDimensions)
+      : imageGenerationDimensionsLabel(selectedDisplayAspectRatio, selectedImageSize);
   const selectedAspectRatioIcon = aspectRatioIconMeta(selectedDisplayAspectRatio);
   const metaImageSettings = node.metaInstructionState?.settings;
   const configuredMetaImageProvider = imageProviders.find((provider) => provider.id === metaImageSettings?.imageProviderId);
@@ -4122,7 +4210,10 @@ function CanvasNodeCard({
     ? configuredMetaImageProvider
     : modelMatchedMetaImageProvider ?? configuredMetaImageProvider ?? activeImageProvider ?? imageProviders[0];
   const selectedMetaImageModel = metaImageSettings?.model || selectedMetaImageProvider?.model || '';
-  const selectedMetaAspectRatio = metaImageSettings?.aspectRatio ?? textConfig.aspectRatio ?? (node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9');
+  const rawMetaAspectRatio = metaImageSettings?.aspectRatio ?? textConfig.aspectRatio ?? (node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9');
+  const selectedMetaAspectRatio = isAutoImageAspectRatio(rawMetaAspectRatio)
+    ? node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9'
+    : rawMetaAspectRatio;
   const selectedMetaImageSize: ImageGenerationSize = metaImageSettings?.imageSize ?? textConfig.imageSize ?? '2K';
   const selectedMetaTargetDimensionsLabel = imageGenerationDimensionsLabel(selectedMetaAspectRatio, selectedMetaImageSize);
   const selectedMetaCompactDimensionsLabel = selectedMetaTargetDimensionsLabel.replace(/\s+x\s+/i, 'x');
@@ -4147,6 +4238,7 @@ function CanvasNodeCard({
   const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
   const compactAgentFrame = isAgent && !selected;
   const selectedAgentFrame = isAgent && selected;
+  const showImageConnectionHandles = isResult || isImagePreview;
   const nodeStyle = isImagePreview
     ? ({ width: node.size.width, height: node.size.height } as CSSProperties)
     : compactAgentFrame
@@ -4367,6 +4459,14 @@ function CanvasNodeCard({
 
     if (nextConfig.codexImageBackend === 'openai-image-api') {
       const nextImageSize = nextConfig.imageSize === '1K' ? '2K' : nextConfig.imageSize;
+      if (isAutoImageAspectRatio(nextConfig.aspectRatio)) {
+        return {
+          ...nextConfig,
+          imageSize: nextImageSize,
+          model: openAIImageModelForSize(nextImageSize),
+          openAIImageProviderId: nextConfig.openAIImageProviderId ?? selectedCodexOpenAIProvider?.id,
+        };
+      }
       const nextAspectRatio = normalizeGptImageApiAspectRatio(nextConfig.aspectRatio, nextImageSize);
       const targetDimensions = normalizeGptImageApiTargetDimensions(nextAspectRatio, nextImageSize, nextConfig.targetDimensions);
       return {
@@ -4405,7 +4505,7 @@ function CanvasNodeCard({
     }
 
     const nextPatch: Partial<CanvasNodeData> = {
-      generationConfig: withCodexImageApiDefaults({ ...config, aspectRatio }),
+      generationConfig: withCodexImageApiDefaults({ ...config, aspectRatio, targetDimensions: undefined }),
     };
     if (isGenerator && config.mode === 'image') {
       const nextSize = sizeForDisplayAspectRatio(aspectRatio);
@@ -4894,7 +4994,12 @@ function CanvasNodeCard({
             onReorderSlots={onReorderReferenceInputSlots}
           />
         ) : null}
-        <NodeConnectionHandles node={node} selected={selected} onConnectStart={onConnectStart} hideLeftHandle={showReferenceInputRail} />
+        <NodeConnectionHandles
+          node={node}
+          selected={selected || showImageConnectionHandles}
+          onConnectStart={onConnectStart}
+          hideLeftHandle={showReferenceInputRail}
+        />
       </div>
 
       {selected && !isImagePreview ? (
@@ -5072,7 +5177,7 @@ function CanvasNodeCard({
                             onPointerDown={stopNodeInput}
                             onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize, targetDimensions: undefined })}
                           >
-                            {(isCodexImageNode && codexImageBackend === 'openai-image-api' ? codexApiImageSizes : imageSizes).map((size) => (
+                            {(usesGptImageApiPresets ? codexApiImageSizes : imageSizes).map((size) => (
                               <option key={size} value={size}>{size}</option>
                             ))}
                           </select>
@@ -5199,7 +5304,7 @@ function CanvasNodeCard({
                               onPointerDown={stopNodeInput}
                               onChange={(event) => patchMetaInstructionImageSettings({ aspectRatio: event.target.value as CanvasGenerationConfig['aspectRatio'] })}
                             >
-                              {aspectRatios.map((ratio) => (
+                              {fixedAspectRatios.map((ratio) => (
                                 <option key={ratio} value={ratio}>{ratio}</option>
                               ))}
                             </select>

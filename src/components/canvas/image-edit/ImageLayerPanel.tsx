@@ -304,6 +304,7 @@ export function ImageLayerPanel({
 
               </div>
 
+              <div className="image-edit-layer__controls">
                 <label className="image-edit-layer__opacity">
                   <span>透明度</span>
                   <input
@@ -338,6 +339,7 @@ export function ImageLayerPanel({
                     ))}
                   </select>
                 </label>
+              </div>
             </article>
           );
         })}

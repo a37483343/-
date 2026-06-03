@@ -216,7 +216,7 @@ function createGeminiImageBody(
   mode: GeminiImagePayloadMode,
 ) {
   const imageOptions = {
-    aspectRatio: input.aspectRatio ?? '16:9',
+    ...(input.aspectRatio && input.aspectRatio !== 'auto' ? { aspectRatio: input.aspectRatio } : {}),
     ...(supportsImageSize(input.model ?? '') ? { imageSize: input.imageSize ?? '2K' } : {}),
   };
 

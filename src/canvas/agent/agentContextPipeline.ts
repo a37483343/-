@@ -1,9 +1,9 @@
-import { buildAgentContext } from '../../knowledge-base/agentContextBuilder';
+import { buildAgentContext } from '../../knowledge/context/agentContextService';
 import type {
   AgentContextBuildResult,
   AgentContextSource,
   AgentTaskType,
-} from '../../knowledge-base/types';
+} from '../../knowledge/domain/knowledgeTypes';
 import type {
   CanvasNodeData,
   CanvasRunContext,
