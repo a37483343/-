@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { useEdgeDomUpdater } from '../canvas/hooks/useEdgeDomUpdater';
 import { useCanvasViewport } from '../canvas/hooks/useCanvasViewport';
+import { requestCanvasRasterImageLayerDraw } from '../canvas/image-layer/rasterImageEvents';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint, CanvasSize } from '../types';
 
 export type CanvasSnapGuide =
@@ -226,6 +227,7 @@ export function useCanvasInteractionLayer({
         element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
       }
     });
+    requestCanvasRasterImageLayerDraw();
     if (options?.syncEdges === false) {
       return;
     }
@@ -265,6 +267,7 @@ export function useCanvasInteractionLayer({
         }
       }
     });
+    requestCanvasRasterImageLayerDraw();
     syncConnectedEdgeDomPositions(new Set(previewSizes.keys()), previewPositionsRef.current, previewSizes);
   }, [syncConnectedEdgeDomPositions]);
 
@@ -282,6 +285,7 @@ export function useCanvasInteractionLayer({
         element.style.transform = `translate3d(${node.position.x}px, ${node.position.y}px, 0)`;
       }
     });
+    requestCanvasRasterImageLayerDraw();
     syncConnectedEdgeDomPositions(movedIds, undefined, previewSizesRef.current);
   }, [syncConnectedEdgeDomPositions]);
 
@@ -305,6 +309,7 @@ export function useCanvasInteractionLayer({
         }
       }
     });
+    requestCanvasRasterImageLayerDraw();
     syncConnectedEdgeDomPositions(resizedIds, previewPositionsRef.current);
   }, [syncConnectedEdgeDomPositions]);
 
@@ -339,6 +344,7 @@ export function useCanvasInteractionLayer({
     });
 
     if (changedIds.size) {
+      requestCanvasRasterImageLayerDraw();
       syncConnectedEdgeDomPositions(changedIds, previewPositions, previewSizes);
     }
   });

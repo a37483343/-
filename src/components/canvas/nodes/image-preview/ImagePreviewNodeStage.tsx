@@ -232,6 +232,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   } as CSSProperties;
   const hasGenerationState = Boolean(localPreviewSourceState);
   const isGenerating = Boolean(localPreviewSourceState?.isRunning);
+  const isFullBleedSingleAsset = Boolean(primaryAssetId) && visibleSlotCount === 1 && !pendingCount && !failedCount;
   const countLabel = assetIds.length ? `${assetIds.length} 张图片` : '等待图片输出';
   const progressLabel = hasGenerationState
     ? `${isGenerating ? '生成中' : localPreviewSourceState?.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
@@ -246,6 +247,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
     'image-preview-node-stage',
     assetIds.length ? 'has-assets' : 'is-empty',
     visibleSlotCount > 1 ? 'is-gallery' : 'is-single',
+    isFullBleedSingleAsset ? 'is-full-bleed' : '',
     isGenerating ? 'is-generating' : '',
     failedCount ? 'has-failures' : '',
   ].filter(Boolean).join(' ');

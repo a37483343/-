@@ -88,6 +88,7 @@ import {
 import { useCanvasInteractionLayer } from '../hooks/useCanvasInteractionLayer';
 import type { CanvasSnapGuide } from '../hooks/useCanvasInteractionLayer';
 import { useCanvasCommands } from '../canvas/hooks/useCanvasCommands';
+import { useCanvasImageThumbnailBackfill } from '../canvas/hooks/useCanvasImageThumbnailBackfill';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 import { useNodeDragController, type NodeDragSession, type NodeDragSnapInput } from '../canvas/hooks/useNodeDragController';
 import {
@@ -240,8 +241,11 @@ import { CanvasInspector } from './canvas/CanvasInspector';
 import { GeneratedHistoryPanel } from './canvas/GeneratedHistoryPanel';
 import { CanvasViewport as CanvasViewportLayer } from '../canvas/layers/CanvasViewport';
 import { EdgeLayer } from '../canvas/layers/EdgeLayer';
+import { CanvasImageRasterLayer } from '../canvas/layers/CanvasImageRasterLayer';
 import { InteractionLayer } from '../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../canvas/layers/NodeLayer';
+import { CanvasRasterImageLayerProvider } from '../canvas/image-layer/rasterImageLayerContext';
+import type { CanvasImageRendererKind } from '../canvas/image-layer/types';
 import { ApiSettingsPanel, ImagePreviewModal, type ImagePreviewSelection } from './canvas/CanvasNodeCard';
 import { ImageEditWorkspace } from './canvas/image-edit/ImageEditWorkspace';
 import { SelectionLayer, WorldSelectionLayer } from '../canvas/layers/SelectionLayer';
@@ -268,7 +272,7 @@ const MINIMAP_NODE_DIMENSION = 'var(--canvas-minimap-node-size, 12px)';
 const SNAP_THRESHOLD_SCREEN = 8;
 const SNAP_GRID_SIZE = 32;
 const CANVAS_CULLING_NODE_THRESHOLD = 80;
-const CANVAS_IMAGE_CULLING_NODE_THRESHOLD = 10;
+const CANVAS_IMAGE_CULLING_NODE_THRESHOLD = 4;
 const CANVAS_UI_SESSION_KEY = 'dark-ai-canvas-ui-session-v1';
 
 interface CanvasUiSessionState {
@@ -276,16 +280,20 @@ interface CanvasUiSessionState {
   surface: 'image-edit';
   nodeId: string;
 }
-const CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD = 10;
+const CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD = 4;
 const CANVAS_CULLING_OVERSCAN_SCREEN = 1400;
-const CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN = 520;
+const CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN = 420;
 const CANVAS_EDGE_CULLING_PADDING = 360;
 const PAN_CULLING_REFRESH_INTERVAL_MS = 125;
 const PAN_CULLING_REFRESH_MIN_SCREEN = 260;
 const PAN_CULLING_REFRESH_THRESHOLD_RATIO = 0.45;
+const FREEZE_CULLING_DURING_PAN = true;
 const NODE_SNAP_MAX_NODES = 40;
 const NODE_SNAP_MAX_IMAGES = 0;
-const NODE_DRAG_EDGE_SYNC_INTERVAL = 1;
+const NODE_DRAG_EDGE_SYNC_INTERVAL = 3;
+const CANVAS_RASTER_IMAGE_LAYER_MIN_IMAGES = 4;
+const CANVAS_RASTER_IMAGE_LAYER_ENABLED = false;
+const CANVAS_RASTER_IMAGE_RENDERER: CanvasImageRendererKind = 'webgl';
 const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
 const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
 const AUTO_IMAGE_PREVIEW_OFFSET_Y = 48;
@@ -1752,6 +1760,9 @@ export function WorkflowCanvas() {
     ), 0),
     [nodes],
   );
+  const rasterImageLayerEnabled =
+    CANVAS_RASTER_IMAGE_LAYER_ENABLED && imageNodeCount >= CANVAS_RASTER_IMAGE_LAYER_MIN_IMAGES;
+  useCanvasImageThumbnailBackfill(nodes, imageNodeCount > 0);
   const activeTextProvider = useMemo(
     () => textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0],
     [activeTextProviderId, textProviders],
@@ -1827,7 +1838,7 @@ export function WorkflowCanvas() {
 
   const selectedBounds = useMemo(() => boundsForNodes(selectedNodes), [selectedNodes]);
   const hasRunningCanvasNode = useMemo(() => nodes.some((node) => isNodeRunning(node.status)), [nodes]);
-  const lowEffects = nodes.length > 40 || imageNodeCount > CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD || hasRunningCanvasNode;
+  const lowEffects = nodes.length > 40 || imageNodeCount >= CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD || hasRunningCanvasNode;
   const minimapBounds = useMemo(
     () => (
       canvasPrefs.showMinimap
@@ -1855,8 +1866,8 @@ export function WorkflowCanvas() {
     },
     [canvasPrefs.showMinimap, minimapBounds, nodes],
   );
-  const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD || imageNodeCount > CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
-  const cullingOverscanScreen = imageNodeCount > CANVAS_IMAGE_CULLING_NODE_THRESHOLD
+  const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD || imageNodeCount >= CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
+  const cullingOverscanScreen = imageNodeCount >= CANVAS_IMAGE_CULLING_NODE_THRESHOLD
     ? CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN
     : CANVAS_CULLING_OVERSCAN_SCREEN;
   const cullingRect = useMemo(
@@ -2438,6 +2449,9 @@ export function WorkflowCanvas() {
 
   function maybeSyncPanCullingViewport(nextViewport: CanvasViewport) {
     if (!cullingEnabled || !panningActiveRef.current) {
+      return;
+    }
+    if (FREEZE_CULLING_DURING_PAN) {
       return;
     }
     const baseline = panCullingViewportRef.current ?? cullingViewportRef.current;
@@ -4849,6 +4863,7 @@ export function WorkflowCanvas() {
           selectedCanvasNodeIds.length ? 'has-selection' : '',
           canvasPrefs.showMinimap ? 'has-minimap' : '',
           lowEffects ? 'is-low-effects' : '',
+          rasterImageLayerEnabled ? 'has-raster-image-layer' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
           aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
           !aiAssistantCollapsed && agentEngine === 'codex-sidecar' ? 'codex-sidecar-expanded' : '',
@@ -4988,59 +5003,70 @@ export function WorkflowCanvas() {
           />
         ) : null}
 
-        <CanvasViewportLayer gridRef={canvasGridRef} worldRef={worldElementRef} viewport={liveViewport}>
-          <EdgeLayer
-            edgeIds={visibleEdgeIds}
-            registerEdgeElement={registerEdgeElement}
-            nodeHandlePoint={nodeHandlePointForEdge}
-            edgePath={edgePath}
-            onSelectEdge={selectCanvasEdge}
-            onShowEdgeCutAction={stableShowEdgeCutAction}
-            onScheduleHideEdgeCutAction={stableScheduleHideEdgeCutAction}
-            onContextMenu={stableOpenContextMenu}
-          />
+        <CanvasRasterImageLayerProvider enabled={rasterImageLayerEnabled}>
+          <CanvasViewportLayer gridRef={canvasGridRef} worldRef={worldElementRef} viewport={liveViewport}>
+            <EdgeLayer
+              edgeIds={visibleEdgeIds}
+              registerEdgeElement={registerEdgeElement}
+              nodeHandlePoint={nodeHandlePointForEdge}
+              edgePath={edgePath}
+              onSelectEdge={selectCanvasEdge}
+              onShowEdgeCutAction={stableShowEdgeCutAction}
+              onScheduleHideEdgeCutAction={stableScheduleHideEdgeCutAction}
+              onContextMenu={stableOpenContextMenu}
+            />
 
-          <InteractionLayer
-            edgeCutAction={edgeCutAction}
-            registerConnectionDraftElement={registerConnectionDraftElement}
-            onClearEdgeCutHideTimer={stableClearEdgeCutHideTimer}
-            onScheduleHideEdgeCutAction={stableScheduleHideEdgeCutAction}
-            onCutEdge={stableCutCanvasEdge}
-          />
+            <InteractionLayer
+              edgeCutAction={edgeCutAction}
+              registerConnectionDraftElement={registerConnectionDraftElement}
+              onClearEdgeCutHideTimer={stableClearEdgeCutHideTimer}
+              onScheduleHideEdgeCutAction={stableScheduleHideEdgeCutAction}
+              onCutEdge={stableCutCanvasEdge}
+            />
 
-          <NodeLayer
-            nodeIds={visibleNodeIds}
-            textProviders={textProviders}
-            imageProviders={imageProviders}
-            activeImageProviderId={activeImageProviderId}
-            knowledgeRecordCount={knowledgeRecordCount}
-            knowledgeVectorStatus={knowledgeVectorStatus}
-            inputSummaryByNodeId={inputSummaryByNodeId}
-            inputTextSourcesByNodeId={inputTextSourcesByNodeId}
-            inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
-            inputPreviewAssetIdsByNodeId={inputPreviewAssetIdsByNodeId}
-            inputPreviewSourceStateByNodeId={inputPreviewSourceStateByNodeId}
-            inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
-            isModelCallNode={isModelCallNode}
-            registerNodeElement={registerNodeElement}
-            onPointerDown={stableStartNodeDrag}
-            onSelect={stableHandleNodeSelect}
-            onDelete={stableNodeDelete}
-            onPatch={updateCanvasNode}
-            onGenerate={stableNodeGenerate}
-            onCreateCodexImageWorkflow={stableCreateCodexImageWorkflow}
-            onRerunMetaInstructionBranches={stableRerunMetaInstructionBranches}
-            onOpenImagePreview={stableOpenImagePreview}
-            onDownloadImage={stableDownloadImage}
-            onOpenImageEdit={stableOpenImageEdit}
-            onConnectStart={stableStartConnect}
-            onResizeStart={stableStartNodeResize}
-            onClearReferenceInputs={stableClearReferenceInputs}
-            onReorderReferenceInputSlots={stableReorderReferenceInputSlots}
-          />
+            <CanvasImageRasterLayer
+              containerRef={canvasRef}
+              enabled={rasterImageLayerEnabled}
+              rendererKind={CANVAS_RASTER_IMAGE_RENDERER}
+              viewport={liveViewport}
+              canvasSize={canvasSize}
+              worldRect={cullingRect}
+            />
 
-          <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
-        </CanvasViewportLayer>
+            <NodeLayer
+              nodeIds={visibleNodeIds}
+              textProviders={textProviders}
+              imageProviders={imageProviders}
+              activeImageProviderId={activeImageProviderId}
+              knowledgeRecordCount={knowledgeRecordCount}
+              knowledgeVectorStatus={knowledgeVectorStatus}
+              inputSummaryByNodeId={inputSummaryByNodeId}
+              inputTextSourcesByNodeId={inputTextSourcesByNodeId}
+              inputReferenceAssetIdsByNodeId={inputReferenceAssetIdsByNodeId}
+              inputPreviewAssetIdsByNodeId={inputPreviewAssetIdsByNodeId}
+              inputPreviewSourceStateByNodeId={inputPreviewSourceStateByNodeId}
+              inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
+              isModelCallNode={isModelCallNode}
+              registerNodeElement={registerNodeElement}
+              onPointerDown={stableStartNodeDrag}
+              onSelect={stableHandleNodeSelect}
+              onDelete={stableNodeDelete}
+              onPatch={updateCanvasNode}
+              onGenerate={stableNodeGenerate}
+              onCreateCodexImageWorkflow={stableCreateCodexImageWorkflow}
+              onRerunMetaInstructionBranches={stableRerunMetaInstructionBranches}
+              onOpenImagePreview={stableOpenImagePreview}
+              onDownloadImage={stableDownloadImage}
+              onOpenImageEdit={stableOpenImageEdit}
+              onConnectStart={stableStartConnect}
+              onResizeStart={stableStartNodeResize}
+              onClearReferenceInputs={stableClearReferenceInputs}
+              onReorderReferenceInputSlots={stableReorderReferenceInputSlots}
+            />
+
+            <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
+          </CanvasViewportLayer>
+        </CanvasRasterImageLayerProvider>
 
         {knowledgePanelOpen ? (
           <Suspense fallback={null}>

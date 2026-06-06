@@ -31,7 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CANVAS_NODE_PLUGIN_MANIFEST_VERSION } from '../../canvas/nodes/pluginManifest';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
 import type { CodexImageWorkflowResult } from '../../canvas/codexImageWorkflow';
@@ -119,6 +119,8 @@ import {
   getCachedCanvasImageThumbnail,
   getCachedCanvasPreviewAsset,
 } from '../../stores/canvasAssetStore';
+import { useCanvasRasterImageLayerEnabled } from '../../canvas/image-layer/rasterImageLayerContext';
+import { useRegisterCanvasRasterImageSlot } from '../../canvas/image-layer/rasterImageStore';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
 import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
@@ -988,6 +990,18 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
   const [source, setSource] = useState<string | undefined>();
   const lastOpenPointerDownRef = useRef(0);
+  const rasterSlotId = useId();
+  const rasterSlotRef = useRef<HTMLDivElement | null>(null);
+  const rasterLayerEnabled = useCanvasRasterImageLayerEnabled();
+  const useRasterSlot = rasterLayerEnabled && renderMode === 'preview' && Boolean(assetId);
+
+  useRegisterCanvasRasterImageSlot({
+    enabled: useRasterSlot,
+    slotId: rasterSlotId,
+    assetId,
+    alt,
+    elementRef: rasterSlotRef,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -997,6 +1011,34 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
     const loadAsset = renderMode === 'preview'
       ? getCachedImageThumbnail(assetId)
       : getCachedImageAsset(assetId);
+
+    if (useRasterSlot) {
+      loadAsset
+        .then((record) => record ?? getCachedImageAsset(assetId))
+        .then((record) => {
+          measureCanvasPerf('CanvasAssetPreview.assetLoad', `assetPreview.load.${assetId ?? 'empty'}`);
+          if (!mounted) {
+            return;
+          }
+          setAsset(record);
+          if (record) {
+            const width = record.thumbnailWidth ?? record.previewWidth ?? record.width;
+            const height = record.thumbnailHeight ?? record.previewHeight ?? record.height;
+            if (onAssetReady) {
+              onAssetReady(width && height ? { ...record, width, height } : record);
+            }
+          }
+        })
+        .catch(() => {
+          if (mounted) {
+            setAsset(undefined);
+          }
+        });
+      return () => {
+        mounted = false;
+      };
+    }
+
     loadAsset
       .then(async (record) => {
         measureCanvasPerf('CanvasAssetPreview.assetLoad', `assetPreview.load.${assetId ?? 'empty'}`);
@@ -1032,15 +1074,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
     return () => {
       mounted = false;
     };
-  }, [assetId, renderMode]);
-
-  if (!asset || !source) {
-    return (
-      <div className="free-image-placeholder">
-        <ImageIcon size={34} />
-      </div>
-    );
-  }
+  }, [assetId, renderMode, useRasterSlot]);
 
   function openPreview() {
     if (onOpen && asset) {
@@ -1053,6 +1087,59 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
       return;
     }
     onAssetReady(width && height ? { ...asset, width, height } : asset);
+  }
+
+  if (useRasterSlot) {
+    return (
+      <div
+        ref={rasterSlotRef}
+        className={`free-image free-image--raster-slot ${onOpen ? 'is-zoomable' : ''}`.trim()}
+        role={onOpen ? 'button' : 'img'}
+        aria-label={alt}
+        title={onOpen ? '鍙屽嚮鏀惧ぇ棰勮' : undefined}
+        tabIndex={onOpen ? 0 : undefined}
+        style={imageStyle}
+        onPointerDown={(event) => {
+          if (!onOpen || event.button !== 0) {
+            return;
+          }
+
+          const elapsed = event.timeStamp - lastOpenPointerDownRef.current;
+          lastOpenPointerDownRef.current = event.timeStamp;
+          if (elapsed > 0 && elapsed <= 360) {
+            event.preventDefault();
+            event.stopPropagation();
+            lastOpenPointerDownRef.current = 0;
+            openPreview();
+          }
+        }}
+        onClick={(event) => {
+          if (event.detail < 2) {
+            return;
+          }
+          event.stopPropagation();
+          if (onOpen) {
+            openPreview();
+          }
+        }}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!onOpen) {
+            return;
+          }
+          openPreview();
+        }}
+      />
+    );
+  }
+
+  if (!asset || !source) {
+    return (
+      <div className="free-image-placeholder">
+        <ImageIcon size={34} />
+      </div>
+    );
   }
 
   return (
@@ -1471,6 +1558,12 @@ const NodePreviewStage = memo(function NodePreviewStage({
     }
 
     const assetIds = previewAssetIdsForNode(node);
+    const generatedPreviewClassName = [
+      'node-preview-stage',
+      'node-preview-stage--image',
+      'node-preview-stage--generated',
+      showGenerationProgress ? 'node-preview-stage--progressing' : 'is-full-bleed',
+    ].join(' ');
     if (isImagePreviewCollapsed(node)) {
       return (
         <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated is-collapsed-preview ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
@@ -1489,7 +1582,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     }
 
     return (
-      <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+      <div className={generatedPreviewClassName} style={previewStyle}>
         <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
         {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
       </div>
@@ -3462,6 +3555,15 @@ function CanvasNodeCard({
       metaInstructionBranches.some(hasMetaInstructionBranchCopy),
   );
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
+  const generatedPreviewRootAssetId = isGenerator ? previewAssetIdsForNode(node)[0] : undefined;
+  const hasGeneratedPreviewFullBleed = Boolean(
+    isGenerator &&
+      config?.mode === 'image' &&
+      generatedPreviewRootAssetId &&
+      !imagePreviewHidden &&
+      !imagePreviewCollapsed &&
+      !isNodeRunning(node.status),
+  );
   const agentReadinessItems: AgentReadinessItem[] = [
     {
       label: isCodexAgent ? 'Codex Sidecar' : '文本模型',
@@ -3525,6 +3627,7 @@ function CanvasNodeCard({
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isGenerator && config ? `generator-node--${config.mode}` : '',
+    hasGeneratedPreviewFullBleed ? 'is-generated-preview-full-bleed' : '',
     isCodexAgent ? 'is-codex-agent' : '',
     imagePreviewHidden ? 'is-image-preview-hidden' : '',
     imagePreviewCollapsed ? 'is-image-preview-collapsed' : '',
@@ -4304,7 +4407,7 @@ function CanvasNodeCard({
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
       <NodeDeleteButton onClick={() => onDelete(node.id)} />
-      {(node.type === 'text' || node.type === 'image') && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
+      {node.type === 'text' && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
       {nodeViewFloatingToolbar ?? (
         isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewNodeToolbar onAction={handleImagePreviewToolbarAction} /> : null
       )}

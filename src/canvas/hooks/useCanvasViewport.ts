@@ -1,5 +1,6 @@
 import { useCallback, type RefObject } from 'react';
 import type { CanvasViewport } from '../../types';
+import { requestCanvasRasterImageLayerDraw } from '../image-layer/rasterImageEvents';
 
 interface UseCanvasViewportOptions {
   worldRef: RefObject<HTMLDivElement | null>;
@@ -15,6 +16,7 @@ export function useCanvasViewport({ worldRef, gridRef }: UseCanvasViewportOption
     if (worldRef.current) {
       worldRef.current.style.transform = `translate3d(${nextViewport.x}px, ${nextViewport.y}px, 0) scale(${nextViewport.zoom})`;
     }
+    requestCanvasRasterImageLayerDraw({ viewport: nextViewport });
     if (options?.syncGrid === false) {
       return;
     }

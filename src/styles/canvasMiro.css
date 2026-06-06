@@ -143,15 +143,35 @@
   pointer-events: none !important;
 }
 
-.workflow-canvas .free-image {
-  transform: translateZ(0);
-  backface-visibility: hidden;
-}
-
 .workflow-canvas.is-interacting .free-image,
 .workflow-canvas.is-panning .free-image,
 .workflow-canvas .node-position.is-dragging .free-image {
   transition: none !important;
+}
+
+.workflow-canvas .canvas-raster-image-layer {
+  position: absolute;
+  z-index: 45;
+  display: block;
+  pointer-events: none;
+  transform: translateZ(0);
+}
+
+.workflow-canvas .free-image--raster-slot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  overflow: hidden;
+  cursor: inherit;
+}
+
+.workflow-canvas .free-image--raster-slot.is-zoomable {
+  cursor: zoom-in;
 }
 
 .workflow-canvas .canvas-node,
@@ -2259,6 +2279,13 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.generator-node:not(
   border-color: transparent !important;
   background: transparent !important;
   box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image::before,
+.workflow-canvas .canvas-node.free-node.free-node--image::after {
+  display: none !important;
+  content: none !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image:hover {
@@ -5931,6 +5958,11 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   margin: 0 !important;
 }
 
+.workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview > .image-node-download,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage__footer .image-node-download {
+  display: none !important;
+}
+
 @media (max-width: 760px) {
 
   .workflow-canvas .meta-instruction-output-stage__queue,
@@ -6918,8 +6950,20 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
 
 /* Final image preview and generator toolbar overlap fixes. */
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets {
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
   overflow: hidden !important;
   clip-path: inset(0 round var(--canvas-radius-node)) !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets .image-preview-node-stage__header,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets .image-preview-node-stage__footer {
+  display: none !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets .image-preview-node-stage__body {
@@ -6929,8 +6973,11 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
   width: 100% !important;
   height: 100% !important;
   aspect-ratio: var(--image-preview-tile-aspect-ratio, auto) !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  background: transparent !important;
   overflow: hidden !important;
-  clip-path: inset(0 round var(--canvas-radius-inner)) !important;
+  clip-path: inset(0 round var(--canvas-radius-node)) !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage.is-single.has-assets > .image-preview-node-stage__body > .free-image,
@@ -6940,8 +6987,9 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
   width: 100% !important;
   height: 100% !important;
   max-height: none !important;
+  border-radius: inherit !important;
   aspect-ratio: var(--image-preview-tile-aspect-ratio, auto) !important;
-  object-fit: contain !important;
+  object-fit: cover !important;
   object-position: center center !important;
   background: transparent !important;
 }
@@ -9457,5 +9505,227 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
   .workflow-canvas [data-canvas-ui="menu"] {
     max-width: calc(100vw - 20px);
   }
+}
+
+/* Final image-node corner cleanup: single-image preview is the image, not a framed panel. */
+.workflow-canvas .canvas-node.free-node.free-node--image,
+.workflow-canvas .canvas-node.free-node.free-node--image:hover,
+.workflow-canvas .canvas-node.free-node.free-node--image.is-selected,
+.workflow-canvas .canvas-node.free-node.free-node--image.selected,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image:hover,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image.is-selected,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image.selected {
+  border-color: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .node-media-shell,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-media-shell {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets),
+.workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview),
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets),
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) {
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--canvas-radius-node, 12px) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  isolation: isolate !important;
+  transform: translateZ(0) !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets)::before,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets)::after,
+.workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview)::before,
+.workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview)::after,
+.workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview::before,
+.workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview::after,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets)::before,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets)::after,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview)::before,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview)::after,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview::before,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview::after {
+  display: none !important;
+  content: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__header,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__footer,
+.workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview > .image-node-download,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__header,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__footer,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview > .image-node-download {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__body,
+.workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__body,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image-placeholder,
+.workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image,
+.workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image-placeholder,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image-placeholder,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image-placeholder {
+  display: block !important;
+  width: calc(100% + 1px) !important;
+  height: calc(100% + 1px) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: -0.5px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  transform: translateZ(0) !important;
+}
+
+/* Final generated-image preview cleanup: generated result nodes are pure image frames. */
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed,
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed:hover,
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed.is-selected,
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed.selected,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed:hover,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed.is-selected,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed.selected {
+  padding: 0 !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-media-shell,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-media-shell {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed,
+.workflow-canvas .node-position.is-dragging .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed,
+.workflow-canvas.is-interacting .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed,
+html[data-canvas-theme] .workflow-canvas .node-position.is-dragging .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed,
+html[data-canvas-theme] .workflow-canvas.is-interacting .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed {
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--canvas-radius-node, 12px) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  isolation: isolate !important;
+  transform: translateZ(0) !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed::before,
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed::after,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed::before,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed::after {
+  display: none !important;
+  content: none !important;
+}
+
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed > .free-image,
+.workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed > .free-image-placeholder,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed > .free-image,
+html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed .node-preview-stage.node-preview-stage--generated.is-full-bleed > .free-image-placeholder {
+  display: block !important;
+  width: calc(100% + 1px) !important;
+  height: calc(100% + 1px) !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: -0.5px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  transform: translateZ(0) !important;
 }
 /* End restored e-commerce poster compact shell. */
