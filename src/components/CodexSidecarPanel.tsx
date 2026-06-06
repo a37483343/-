@@ -2031,8 +2031,13 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         {mainMessages.length ? mainMessages.map((message) => {
           const displayContent = displayContentForMessage(message);
           const actionState = messageActionState[message.id];
+          const imageArtifactContent = message.imageAssetId
+            ? '图片已自动加入画布。'
+            : message.status === 'error'
+              ? displayContent || '图片已生成，但自动加入画布失败。'
+              : '图片结果已生成，正在加入画布。';
           const copyableContent = message.kind === 'image'
-            ? '图片结果不会在聊天区展示。请使用上方创建图片节点流程。'
+            ? imageArtifactContent
             : displayContent || (message.status === 'streaming' ? 'Codex 正在生成...' : '内部画布上下文已隐藏。');
           const bodyContent = displayContent || (message.status === 'streaming' ? 'Codex 正在生成...' : '内部画布上下文已隐藏。');
           return (
@@ -2060,7 +2065,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
               {message.kind === 'image' ? (
                 <div className="codex-canvas-artifact-note">
                   <ImageIcon size={14} />
-                  <span>图片结果不会在聊天区展示。请使用上方“创建图片节点”流程，让画布自动生成并承接图片结果。</span>
+                  <span>{imageArtifactContent}</span>
                 </div>
               ) : (
                 <>

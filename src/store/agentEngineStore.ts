@@ -675,15 +675,21 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     }
 
     if (event.type === 'imageGenerated') {
+      const imagePath = event.path?.trim();
       appendProjectMessage(eventProjectId, {
         role: 'system',
-        kind: 'tool',
+        kind: imagePath ? 'image' : 'tool',
         content: [
           event.title || 'Codex image artifact',
-          event.path ? '图片结果已返回给画布节点，不在聊天区直接展示。' : '图片结果已返回。'
+          imagePath
+            ? (event.source === 'canvas-node'
+              ? '图片结果已返回给画布节点。'
+              : '图片结果已生成，正在加入画布。')
+            : '图片结果已返回。',
         ].filter(Boolean).join('\n'),
         turnId: event.turnId,
         status: 'complete',
+        imagePath,
         source: event.source,
       });
       return;

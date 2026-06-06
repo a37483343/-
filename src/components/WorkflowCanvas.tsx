@@ -176,6 +176,7 @@ import { useApiStore } from '../store/apiStore';
 import {
   resolveCodexAuthConfig,
   useAgentEngineStore,
+  type CodexPanelMessage,
 } from '../store/agentEngineStore';
 import { useGeneratedHistoryStore } from '../store/generatedHistoryStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
@@ -461,6 +462,7 @@ type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | '
 
 const EMPTY_CANVAS_NODES: CanvasNodeData[] = [];
 const EMPTY_CANVAS_EDGES: CanvasEdgeData[] = [];
+const EMPTY_CODEX_MESSAGES: CodexPanelMessage[] = [];
 const EMPTY_MINIMAP_NODES: CanvasMinimapNodeItem[] = [];
 const EMPTY_MINIMAP_STYLE: CSSProperties = {};
 const EMPTY_MINIMAP_BOUNDS: MinimapBounds = {
@@ -1227,6 +1229,8 @@ export function WorkflowCanvas() {
   const selectionBoxRef = useRef<SelectionBox | null>(null);
   const connectionTargetElementRef = useRef<HTMLElement | null>(null);
   const pendingReferenceRerunNodeIdsRef = useRef<Set<string>>(new Set());
+  const processedCodexImageMessageKeysRef = useRef<Set<string>>(new Set());
+  const codexSidebarImageNextWorldYRef = useRef<number | null>(null);
   const deferredSelectionFrameRef = useRef<number | null>(null);
   const cullingPerfKeyRef = useRef('');
   const recoveredViewportProjectRef = useRef<string | undefined>(undefined);
@@ -1290,6 +1294,10 @@ export function WorkflowCanvas() {
   const textProviders = useApiStore((state) => state.providers);
   const activeTextProviderId = useApiStore((state) => state.activeProviderId);
   const agentEngine = useAgentEngineStore((state) => state.engine);
+  const codexMessages = useAgentEngineStore((state) => (
+    currentProjectId ? state.messagesByProject[currentProjectId] ?? EMPTY_CODEX_MESSAGES : EMPTY_CODEX_MESSAGES
+  ));
+  const updateCodexMessage = useAgentEngineStore((state) => state.updateCodexMessage);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
   const selectCanvasNode = useCanvasInteractionStore((state) => state.selectNode);
@@ -1377,6 +1385,8 @@ export function WorkflowCanvas() {
 
   useEffect(() => {
     pendingReferenceRerunNodeIdsRef.current.clear();
+    processedCodexImageMessageKeysRef.current.clear();
+    codexSidebarImageNextWorldYRef.current = null;
   }, [currentProjectId]);
 
   const nodeById = useMemo(
@@ -3471,6 +3481,54 @@ export function WorkflowCanvas() {
     return asset;
   }
 
+  function codexSidebarImageNodeAnchor() {
+    const screenX = aiAssistantCollapsed
+      ? Math.max(120, window.innerWidth - 620)
+      : Math.max(120, window.innerWidth - 1040);
+    return toWorld(screenX, 132);
+  }
+
+  function codexSidebarImageTitle(message: CodexPanelMessage) {
+    return message.content
+      .split('\n')
+      .map((line) => line.trim())
+      .find(Boolean)
+      ?.replace(/\.[^.]+$/, '')
+      .slice(0, 80) || 'Codex 图片';
+  }
+
+  async function createCodexSidebarImageNodeFromMessage(projectId: string, message: CodexPanelMessage) {
+    const imagePath = message.imagePath?.trim();
+    if (!imagePath) {
+      return undefined;
+    }
+
+    const title = codexSidebarImageTitle(message);
+    const asset = await importCodexGeneratedImage(imagePath, title, 0);
+    if (useWorkflowStore.getState().currentProjectId !== projectId) {
+      return undefined;
+    }
+    const anchor = codexSidebarImageNodeAnchor();
+    const position = {
+      x: anchor.x,
+      y: Math.max(anchor.y, codexSidebarImageNextWorldYRef.current ?? anchor.y),
+    };
+    const node = await createImageNodeFromAsset({
+      asset,
+      position,
+      deps: { addNode: addCanvasNode, saveImageAsset },
+      titleFallback: title,
+      prompt: `来自右侧 Codex\n\n${title}`,
+    });
+    codexSidebarImageNextWorldYRef.current = position.y + node.size.height + DROPPED_IMAGE_NODE_GAP;
+    updateCodexMessage(projectId, message.id, {
+      imageAssetId: asset.id,
+      content: `${title}\n图片已自动加入画布。`,
+      status: 'complete',
+    });
+    return node;
+  }
+
   async function createCodexImageWorkflow(
     content: string,
     options?: CodexImageWorkflowOptions,
@@ -4816,6 +4874,7 @@ export function WorkflowCanvas() {
   const stableCreateNodeFromGeneratedHistory = useStableEvent(createNodeFromGeneratedHistoryItem);
   const stableAppendPromptToSelectedNodes = useStableEvent(appendPromptToSelectedNodes);
   const stableCreateCodexImageWorkflow = useStableEvent(createCodexImageWorkflow);
+  const stableCreateCodexSidebarImageNode = useStableEvent(createCodexSidebarImageNodeFromMessage);
   const stableStitchCodexImageWorkflow = useStableEvent(stitchCodexImageWorkflow);
   const stableWriteMetaInstructionNode = useStableEvent(writeToSelectedMetaInstructionNode);
   const stableZoomOut = useStableEvent(() => zoomViewportFromCenter(1 / BUTTON_ZOOM_FACTOR));
@@ -4839,6 +4898,78 @@ export function WorkflowCanvas() {
   const stableSetHistoryOutput = useStableEvent(setHistoryItemAsOutput);
   const stableCreateNodeFromHistory = useStableEvent(createNodeFromHistoryItem);
   const stableCloseLogs = useStableEvent(() => setLogsOpen(false));
+
+  useEffect(() => {
+    if (!currentProjectId) {
+      return undefined;
+    }
+
+    const pendingMessages = codexMessages.filter((message) => {
+      if (
+        message.kind !== 'image' ||
+        message.source === 'canvas-node' ||
+        !message.imagePath ||
+        message.imageAssetId ||
+        message.status === 'error'
+      ) {
+        return false;
+      }
+      const key = `${message.id}:${message.imagePath}`;
+      if (processedCodexImageMessageKeysRef.current.has(key)) {
+        return false;
+      }
+      processedCodexImageMessageKeysRef.current.add(key);
+      return true;
+    });
+
+    if (!pendingMessages.length) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    const projectId = currentProjectId;
+    void (async () => {
+      const createdNodeIds: string[] = [];
+      for (const message of pendingMessages) {
+        if (cancelled) {
+          return;
+        }
+        try {
+          const node = await stableCreateCodexSidebarImageNode(projectId, message);
+          if (node) {
+            createdNodeIds.push(node.id);
+          }
+        } catch (error) {
+          const title = codexSidebarImageTitle(message);
+          const detail = error instanceof Error ? error.message : '无法读取 Codex 生成图片。';
+          updateCodexMessage(projectId, message.id, {
+            content: `${title}\n自动加入画布失败：${detail}`,
+            status: 'error',
+          });
+          pushToast({ tone: 'error', title: 'Codex 图片加入画布失败', detail });
+        }
+      }
+      if (!cancelled && createdNodeIds.length) {
+        selectCanvasNodes(createdNodeIds);
+        pushToast({
+          tone: 'success',
+          title: createdNodeIds.length === 1 ? 'Codex 图片已加入画布' : `已加入 ${createdNodeIds.length} 张 Codex 图片`,
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    codexMessages,
+    currentProjectId,
+    pushToast,
+    selectCanvasNodes,
+    stableCreateCodexSidebarImageNode,
+    updateCodexMessage,
+  ]);
+
   const getNodeTypeLabel = useCallback((type: CanvasNodeType) => typeMeta[type]?.label ?? typeMeta['model-call'].label, []);
   const knowledgePanelInitialPosition = useMemo(() => ({
     x: Math.max(16, canvasSize.width - 876),
