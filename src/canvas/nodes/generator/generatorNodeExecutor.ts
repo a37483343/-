@@ -150,6 +150,58 @@ function codexImagePrompt(
   ].filter(Boolean).join('\n');
 }
 
+function shouldFallbackFromCodexNativeImage(result: Awaited<ReturnType<typeof generateCodexImageAndWait>>) {
+  const diagnostics = result.imageDiagnostics;
+  if ((diagnostics?.imageGenerationStarted ?? 0) > 0 || (diagnostics?.imageGenerationCompleted ?? 0) > 0) {
+    return false;
+  }
+  const detail = [result.error, result.content].filter(Boolean).join('\n');
+  return /IMAGE_GENERATION_UNAVAILABLE|without an imageGeneration output artifact|imageGeneration started=0/i.test(detail);
+}
+
+async function runOpenAIImageApiFallbackFromCodexNative(
+  node: CanvasNodeData,
+  context: CanvasRunContext,
+  previousError: string,
+): Promise<CanvasRunResult | undefined> {
+  const config = node.generationConfig;
+  if (!config || config.mode !== 'image') {
+    return undefined;
+  }
+
+  const imageSize: NonNullable<CanvasNodeData['generationConfig']>['imageSize'] = config.imageSize === '4K' ? '4K' : '2K';
+  const fallbackConfig = {
+    ...config,
+    codexImageBackend: 'openai-image-api' as const,
+    imageSize,
+    model: openAIImageModelForSize(imageSize),
+  };
+  const provider = resolveCanvasCodexOpenAIImageProvider(context, fallbackConfig);
+  if (!provider?.baseUrl.trim() || !provider.apiKey.trim()) {
+    return undefined;
+  }
+
+  const fallbackStartedAt = new Date().toISOString();
+  context.addLog({
+    id: createCanvasRuntimeId('log'),
+    nodeId: 'output',
+    providerName: provider.label,
+    model: fallbackConfig.model,
+    status: 'started',
+    message: 'Codex native did not return an image artifact; falling back to GPT Image 2 API.',
+    startedAt: fallbackStartedAt,
+    error: previousError,
+  });
+
+  return runImageGenerator({
+    ...node,
+    generationConfig: {
+      ...fallbackConfig,
+      openAIImageProviderId: provider.id,
+    },
+  }, context);
+}
+
 async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
   const config = node.generationConfig;
   if (!config || config.mode !== 'image') {
@@ -224,6 +276,12 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
     const endedAt = new Date().toISOString();
     if (!result.ok || !imagePaths.length) {
       const error = codexImageFailureDetail(result, 'Codex did not return an image artifact.');
+      if (shouldFallbackFromCodexNativeImage(result)) {
+        const fallbackResult = await runOpenAIImageApiFallbackFromCodexNative(node, context, error);
+        if (fallbackResult) {
+          return fallbackResult;
+        }
+      }
       context.addLog({
         id: createCanvasRuntimeId('log'),
         nodeId: 'output',
@@ -236,7 +294,10 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
         durationMs: Date.parse(endedAt) - Date.parse(startedAt),
         error,
       });
-      return { ok: false, error };
+      return {
+        ok: false,
+        error: `${error}\n\nCodex 原生没有触发图片生成。请切换到“GPT Image 2 API”，或先在图片 provider 中配置 OpenAI Image API。`,
+      };
     }
 
     const assets = await mapWithCanvasConcurrency(imagePaths, CANVAS_IMAGE_ASSET_SAVE_CONCURRENCY, (imagePath, index) => (
@@ -268,6 +329,9 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
       aspectRatio: config.aspectRatio,
       imageSize: config.imageSize ?? '2K',
       createdAt: asset.createdAt,
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
       status: 'success' as const,
     }));
 
@@ -495,6 +559,9 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       finalHeight: image?.finalHeight ?? asset.height,
       postProcessed: image?.postProcessed,
       createdAt: asset.createdAt,
+      startedAt,
+      endedAt,
+      durationMs: Date.parse(endedAt) - Date.parse(startedAt),
       status: 'success' as const,
     };
   });

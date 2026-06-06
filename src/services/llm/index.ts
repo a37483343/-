@@ -45,11 +45,20 @@ export {
   resolveOpenAIImageGenerationDimensions,
   resolveOpenAIImageGenerationInputDimensions,
 } from './openaiImageModels';
+export {
+  discoveredModelIdsForCapability,
+  fetchProviderModels,
+  isPrimaryImageGenerationModel,
+  mergeModelLists,
+  modelMatchesCapability,
+  primaryImageModelIds,
+} from './modelDiscovery';
 
 export type {
   CallLLMInput,
   CallLLMResult,
   ConnectionStatus,
+  DiscoveredModel,
   EmbedTextsInput,
   EmbedTextsResult,
   GenerateImageInput,
@@ -57,6 +66,7 @@ export type {
   ImageGenerationSize,
   LLMImageAttachment,
   LLMMessage,
+  ModelCapability,
   ProviderConfig,
   ProviderType,
 } from './types';

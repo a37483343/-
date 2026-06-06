@@ -10,6 +10,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/__gemini/, ''),
       },
+      '/__geeknow': {
+        target: 'https://www.geeknow.top',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__geeknow/, ''),
+      },
     },
   },
 });

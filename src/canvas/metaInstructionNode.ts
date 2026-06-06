@@ -813,6 +813,9 @@ async function runMetaInstructionImageBranchBatch({
           finalHeight: image?.finalHeight ?? asset.height,
           postProcessed: image?.postProcessed,
           createdAt: asset.createdAt,
+          startedAt: branch.startedAt ?? branchStartedAt,
+          endedAt: branchEndedAt,
+          durationMs: Date.parse(branchEndedAt) - Date.parse(branch.startedAt ?? branchStartedAt),
           status: 'success' as const,
         };
       }));

@@ -66,7 +66,7 @@ import {
   normalizeGptImageApiTargetDimensions,
 } from '../../services/imageResolutionPresets';
 import { MAX_IMAGE_GENERATION_COUNT, testImageProvider } from '../../services/imageGeneration';
-import { callLLM } from '../../services/llm';
+import { callLLM, isPrimaryImageGenerationModel } from '../../services/llm';
 import type { ImageGenerationSize, LLMMessage, ProviderConfig, ProviderType } from '../../services/llm';
 import {
   OPENAI_IMAGE_MODELS,
@@ -97,6 +97,7 @@ import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../store/apiSt
 import { DEFAULT_CODEX_API_BASE_URL, useAgentEngineStore } from '../../store/agentEngineStore';
 import { createWorkflowId, useWorkflowStore } from '../../store/workflowStore';
 import { useToastStore } from '../../store/toastStore';
+import { ProviderModelDiscovery, type ProviderModelDiscoveryTarget } from './ProviderModelDiscovery';
 import type {
   CanvasEdgeHandle,
   CanvasGenerationConfig,
@@ -315,6 +316,15 @@ function providerImageModels(provider: ImageProviderConfig) {
     });
 }
 
+function providerPrimaryImageModels(provider: ImageProviderConfig) {
+  const allModels = providerImageModels(provider);
+  const primaryModels = allModels.filter((model) => {
+    const cleanModel = canonicalImageModel(model);
+    return isPrimaryImageGenerationModel(cleanModel);
+  });
+  return primaryModels;
+}
+
 function imageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
   const cleanModel = model ? canonicalImageModel(model) : '';
   if (!provider || !cleanModel) {
@@ -379,7 +389,7 @@ function textProviderUnavailableMessage(option: TextModelOption, provider?: Prov
 
 function imageModelOptionsForProviders(providers: ImageProviderConfig[]): ImageModelOption[] {
   return providers.flatMap((provider) => (
-    providerImageModels(provider).map((model) => ({
+    providerPrimaryImageModels(provider).map((model) => ({
       key: `${provider.id}:${model}`,
       providerId: provider.id,
       providerLabel: provider.label,
@@ -2176,6 +2186,45 @@ function formatHistoryTime(value: string) {
   return date.toLocaleString();
 }
 
+function formatHistoryDurationMs(durationMs: number) {
+  if (!Number.isFinite(durationMs) || durationMs < 0) {
+    return '';
+  }
+  if (durationMs < 1000) {
+    return `${Math.max(1, Math.round(durationMs))}ms`;
+  }
+  const seconds = durationMs / 1000;
+  if (seconds < 60) {
+    return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)}s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.round(seconds % 60);
+  if (minutes < 60) {
+    return `${minutes}m ${remainingSeconds}s`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return `${hours}h ${remainingMinutes}m`;
+}
+
+function historyDurationLabel(item: CanvasGenerationHistoryItem) {
+  const directDuration = typeof item.durationMs === 'number'
+    ? formatHistoryDurationMs(item.durationMs)
+    : '';
+  if (directDuration) {
+    return directDuration;
+  }
+  if (!item.startedAt || !item.endedAt) {
+    return '';
+  }
+  const startedAt = Date.parse(item.startedAt);
+  const endedAt = Date.parse(item.endedAt);
+  if (!Number.isFinite(startedAt) || !Number.isFinite(endedAt)) {
+    return '';
+  }
+  return formatHistoryDurationMs(endedAt - startedAt);
+}
+
 function historyDimensionPair(width?: number, height?: number) {
   return width && height ? `${width} x ${height}` : '';
 }
@@ -2262,6 +2311,7 @@ export function GenerationHistoryPanel({
   const latest = history[0];
   const latestBadge = historyPostProcessBadge(latest);
   const latestRoute = historyModelRouteLabel(latest);
+  const latestDuration = historyDurationLabel(latest);
   return (
     <section className={`generation-history-panel ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="generation-history-summary" type="button" onClick={onToggle}>
@@ -2276,6 +2326,7 @@ export function GenerationHistoryPanel({
             {latestBadge ? <span className={`history-quality-badge history-quality-badge--${latestBadge.tone}`}>{latestBadge.label}</span> : null}
             {latestRoute ? <span>{latestRoute}</span> : null}
             <span>{formatHistoryTime(latest.createdAt)}</span>
+            {latestDuration ? <span className="history-duration">用时 {latestDuration}</span> : null}
           </small>
         </div>
         <span className="history-toggle-text">{expanded ? '收起' : '展开'}</span>
@@ -2286,6 +2337,7 @@ export function GenerationHistoryPanel({
           {history.map((item) => {
             const badge = historyPostProcessBadge(item);
             const route = historyModelRouteLabel(item);
+            const duration = historyDurationLabel(item);
             return (
               <article className="generation-history-item" key={item.id}>
                 <div className="generation-history-thumb">
@@ -2298,7 +2350,10 @@ export function GenerationHistoryPanel({
                     {badge ? <span className={`history-quality-badge history-quality-badge--${badge.tone}`}>{badge.label}</span> : null}
                     {route ? <span className="history-route-badge">{route}</span> : null}
                   </div>
-                  <small>{formatHistoryTime(item.createdAt)}</small>
+                  <small>
+                    <span>{formatHistoryTime(item.createdAt)}</span>
+                    {duration ? <span className="history-duration">用时 {duration}</span> : null}
+                  </small>
                 </div>
                 <div className="generation-history-actions">
                   <button type="button" onClick={() => onSetOutput(item)}>设为输出</button>
@@ -2385,7 +2440,18 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
-  const activeImageProviderModelOptions = providerImageModels(activeImageProvider);
+  const activeImageProviderModelDiscoveryTarget: ProviderModelDiscoveryTarget = {
+    id: activeImageProvider.id,
+    label: activeImageProvider.label,
+    providerType: activeImageProvider.type === 'gemini' ? 'gemini' : 'openai-compatible',
+    baseUrl: activeImageProvider.baseUrl,
+    apiKey: activeImageProvider.apiKey,
+    model: activeImageProvider.model,
+    modelList: activeImageProvider.modelList,
+    discoveredModels: activeImageProvider.discoveredModels,
+    modelListUpdatedAt: activeImageProvider.modelListUpdatedAt,
+  };
+  const activeImageProviderModelOptions = providerPrimaryImageModels(activeImageProvider);
   const activeImageProviderSelectedModel = canonicalImageModel(activeImageProvider.model);
   const imageProviderStatus = activeImageProvider.status ?? 'idle';
   const activeImageProviderTesting = imageTestInFlightIds.has(activeImageProvider.id) || imageProviderStatus === 'loading';
@@ -2818,7 +2884,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             <span>Base URL</span>
             <BaseUrlInputWithSite
               value={activeProvider.baseUrl}
-              placeholder="https://api.example.com/v1"
+              placeholder="https://api.example.com/v1 或中转站地址"
               fallbackSiteName={providerTypeSiteNames[activeProvider.providerType] || activeProvider.profileName}
               onPointerDown={stopNodeInput}
               onChange={(event) => updateProvider(activeProvider.id, { baseUrl: event.target.value })}
@@ -2946,6 +3012,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             <span>Base URL</span>
             <BaseUrlInputWithSite
               value={activeImageProvider.baseUrl}
+              placeholder="https://api.example.com/v1 或中转站地址"
               fallbackSiteName={activeImageProvider.type === 'gemini' ? 'Google Gemini' : activeImageProvider.label}
               onPointerDown={stopNodeInput}
               onChange={(event) => updateImageProvider(activeImageProvider.id, { baseUrl: event.target.value })}
@@ -2961,6 +3028,14 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             </div>
           </label>
         </div>
+        <ProviderModelDiscovery
+          provider={activeImageProviderModelDiscoveryTarget}
+          preferredCapability="image"
+          title="生图模型"
+          description="输入 API 中转站地址后只拉取可用于图片生成的模型。"
+          emptyText="还没有生图模型，请先拉取或在上方手动填写模型。"
+          onPatch={(patch) => updateImageProvider(activeImageProvider.id, patch)}
+        />
         <span className={`api-status-dot api-status-dot--${imageProviderStatus}`} title={imageProviderStatus} />
         {imageProviderStatus === 'success' ? (
           <p className="free-node-success">图片 API 连接成功，已真实生成一张测试图并丢弃。</p>
@@ -3579,7 +3654,7 @@ function CanvasNodeCard({
   }
 
   function selectMetaInstructionImageProvider(provider: ImageProviderConfig) {
-    const providerModels = providerImageModels(provider);
+    const providerModels = providerPrimaryImageModels(provider);
     const preferredModel = providerModels.find((model) => canonicalImageModel(model) === canonicalImageModel(provider.model)) ??
       providerModels[0] ??
       provider.model;

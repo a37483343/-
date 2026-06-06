@@ -1,4 +1,4 @@
-import type { ConnectionStatus, ImageGenerationSize, ProviderConfig } from './services/llm';
+import type { ConnectionStatus, DiscoveredModel, ImageGenerationSize, ProviderConfig } from './services/llm';
 
 export interface Project {
   id: string;
@@ -192,6 +192,9 @@ export interface CanvasGenerationHistoryItem {
   finalHeight?: number;
   postProcessed?: boolean;
   createdAt: string;
+  startedAt?: string;
+  endedAt?: string;
+  durationMs?: number;
   status: 'success' | 'error';
   error?: string;
 }
@@ -359,6 +362,8 @@ export interface ImageProviderConfig {
   apiKey: string;
   model: string;
   modelList: string[];
+  discoveredModels?: DiscoveredModel[];
+  modelListUpdatedAt?: string;
   status?: ConnectionStatus;
   error?: string;
   lastCheckedAt?: string;

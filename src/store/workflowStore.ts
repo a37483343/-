@@ -1500,16 +1500,14 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
             const requestedModel = normalizeProviderImageModel(provider, rawRequestedModel, provider.model);
             const model = requestedModel || provider.model;
             const modelWasNormalized = typeof rawRequestedModel === 'string' && model !== rawRequestedModel.trim();
-            const modelList = provider.type === 'gemini'
-              ? geminiImageModels
-              : Array.from(new Set([
-                ...recommendedModels,
-                ...(provider.modelList ?? []),
-                ...(patch.modelList ?? []),
-                model,
-              ]
-                .map((item) => normalizeProviderImageModel(provider, item, model))
-                .filter(Boolean)));
+            const modelList = Array.from(new Set([
+              ...(provider.type === 'gemini' ? geminiImageModels : recommendedModels),
+              ...(provider.modelList ?? []),
+              ...(patch.modelList ?? []),
+              model,
+            ]
+              .map((item) => normalizeProviderImageModel(provider, item, model))
+              .filter(Boolean)));
             const shouldClearStatus = patch.status === 'error' && isTransientImageGenerationError(patch.error);
             return {
               ...provider,

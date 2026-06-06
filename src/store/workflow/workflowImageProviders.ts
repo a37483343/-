@@ -36,7 +36,7 @@ export function normalizeGeminiImageModel(model?: string) {
   if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
     return 'nano-banana-pro';
   }
-  return '';
+  return cleanModel;
 }
 
 export function normalizeProviderImageModel(
@@ -143,7 +143,14 @@ export function normalizeImageProviders(providers?: ImageProviderConfig[]) {
     const model = persistedModel || provider.model;
     const modelWasMigrated = Boolean(rawPersistedModel && model !== rawPersistedModel.trim());
     const modelList = provider.type === 'gemini'
-      ? geminiImageModels
+      ? Array.from(new Set([
+        ...(provider.modelList ?? []),
+        ...recommendedModels,
+        ...(persisted?.modelList ?? []),
+        model,
+      ]
+        .map((item) => normalizeProviderImageModel(provider, item, model))
+        .filter(Boolean)))
       : Array.from(new Set([
         ...(provider.modelList ?? []),
         ...recommendedModels,
@@ -170,7 +177,13 @@ export function normalizeImageProviders(providers?: ImageProviderConfig[]) {
     .map((provider) => {
       const model = normalizeProviderImageModel(provider, provider.model);
       const modelList = provider.type === 'gemini'
-        ? geminiImageModels
+        ? Array.from(new Set([
+          ...geminiImageModels,
+          ...(provider.modelList ?? []),
+          model,
+        ]
+          .map((item) => normalizeProviderImageModel(provider, item, model))
+          .filter(Boolean)))
         : Array.from(new Set([...(provider.modelList ?? []), model]
           .concat(recommendedImageModelList(provider))
           .map((item) => normalizeProviderImageModel(provider, item, model))

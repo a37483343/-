@@ -118,6 +118,8 @@ interface LegacyProvider {
   model?: string;
   embeddingModel?: string;
   modelList?: string[];
+  discoveredModels?: ProviderConfig['discoveredModels'];
+  modelListUpdatedAt?: string;
   status?: ConnectionStatus;
   error?: string;
   lastCheckedAt?: string;
@@ -277,6 +279,8 @@ function normalizeProfile(profile: LegacyProvider, index: number): ProviderConfi
     model,
     embeddingModel: profile.embeddingModel ?? (providerType === 'openai-compatible' ? 'text-embedding-3-small' : ''),
     modelList: normalizeTextProviderModelList(providerType, model, profile.modelList, sanitizeCrossProviderDefaults),
+    discoveredModels: profile.discoveredModels,
+    modelListUpdatedAt: profile.modelListUpdatedAt,
     status: profile.status ?? 'idle',
     error: profile.error,
     lastCheckedAt: profile.lastCheckedAt,

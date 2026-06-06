@@ -12,6 +12,16 @@ export type ProviderType =
 
 export type ConnectionStatus = 'idle' | 'loading' | 'success' | 'error';
 
+export type ModelCapability = 'chat' | 'image' | 'video' | 'audio' | 'embedding' | 'unknown';
+
+export interface DiscoveredModel {
+  id: string;
+  label?: string;
+  capabilities: ModelCapability[];
+  confidence: 'api' | 'rule' | 'manual';
+  raw?: unknown;
+}
+
 export type ImageGenerationSize = '1K' | '2K' | '4K';
 
 export type ImageAspectRatio =
@@ -40,6 +50,8 @@ export interface ProviderConfig {
   model: string;
   embeddingModel?: string;
   modelList: string[];
+  discoveredModels?: DiscoveredModel[];
+  modelListUpdatedAt?: string;
   status: ConnectionStatus;
   error?: string;
   lastCheckedAt?: string;

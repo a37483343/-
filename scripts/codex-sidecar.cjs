@@ -9,12 +9,13 @@ const { spawn, execFile, execFileSync } = require('node:child_process');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
-const SIDECAR_VERSION = '0.1.2-runtime-recovery';
+const SIDECAR_VERSION = '0.1.4-initialize-lock';
 const SIDECAR_STARTED_AT = new Date().toISOString();
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
 let codexCommandVerified = false;
 let codexDetectCache = null;
 let codexDetectRefreshPromise = null;
+let rejectedCodexCommandKeys = new Set();
 const APP_DIR = process.env.CODEX_SIDECAR_HOME ||
   path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'AI Canvas Codex');
 const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
@@ -25,6 +26,7 @@ const MAX_SKILL_IMPORT_FILES = Number(process.env.CODEX_SKILL_IMPORT_MAX_FILES |
 const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 30000);
 const CODEX_DETECT_TOTAL_TIMEOUT_MS = Number(process.env.CODEX_DETECT_TOTAL_TIMEOUT_MS || 90000);
 const CODEX_FAST_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_FAST_DETECT_COMMAND_TIMEOUT_MS || 4000);
+const CODEX_INITIALIZE_TIMEOUT_MS = Number(process.env.CODEX_INITIALIZE_TIMEOUT_MS || 45000);
 const SSE_HEARTBEAT_MS = Number(process.env.CODEX_SIDECAR_HEARTBEAT_MS || 15000);
 const IMAGE_ARTIFACT_SETTLE_MS = Number(process.env.CODEX_IMAGE_ARTIFACT_SETTLE_MS || 0);
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -394,6 +396,76 @@ function uniqueStrings(items) {
     });
 }
 
+function codexCommandKey(command) {
+  const key = String(command || '').trim();
+  return process.platform === 'win32' ? key.toLowerCase() : key;
+}
+
+function isBareCodexCommand(command) {
+  return /^codex(?:\.(?:exe|cmd|bat|ps1))?$/i.test(String(command || '').trim());
+}
+
+function isRejectedCodexCommand(command) {
+  const key = codexCommandKey(command);
+  return Boolean(key && rejectedCodexCommandKeys.has(key));
+}
+
+function clearRejectedCodexCommand(command) {
+  const key = codexCommandKey(command);
+  if (key) {
+    rejectedCodexCommandKeys.delete(key);
+  }
+}
+
+function filterRejectedCodexCandidates(candidates) {
+  return candidates.filter((candidate) => !isRejectedCodexCommand(candidate));
+}
+
+function markCodexCommandStartFailure(command, error, detectionMode = 'spawn') {
+  const failedCommand = String(command || codexCommand || 'codex').trim();
+  const message = codexErrorMessage(error) || (error && error.message) || String(error || 'Codex CLI failed to start.');
+  const key = codexCommandKey(failedCommand);
+  if (key) {
+    rejectedCodexCommandKeys.add(key);
+  }
+  if (key && key === codexCommandKey(codexCommand)) {
+    codexCommandVerified = false;
+  }
+  codexDetectCache = {
+    available: false,
+    command: failedCommand,
+    error: message,
+    verified: false,
+    detectionMode,
+    checkedAt: now(),
+  };
+}
+
+function shouldSkipCodexCommandAfterStartError(command, error) {
+  const message = codexErrorMessage(error) || (error && error.message) || '';
+  if (error?.code === 'ENOENT' || /spawn\b.*\bENOENT\b/i.test(message)) {
+    return true;
+  }
+  if (
+    /initialize timed out after/i.test(message) ||
+    /codex app-server exited/i.test(message)
+  ) {
+    return isBareCodexCommand(command) || /(?:WindowsApps|OpenAI\.Codex)/i.test(String(command || ''));
+  }
+  return false;
+}
+
+function isRecoverableCodexStartError(error) {
+  const message = codexErrorMessage(error) || (error && error.message) || '';
+  return Boolean(
+    error?.code === 'ENOENT' ||
+    error?.code === 'CODEX_RPC_TIMEOUT' ||
+    /spawn\b.*\bENOENT\b/i.test(message) ||
+    /initialize timed out after/i.test(message) ||
+    /codex app-server exited/i.test(message)
+  );
+}
+
 function findExistingCandidate(candidate) {
   if (!candidate || candidate === 'codex') {
     return candidate;
@@ -461,11 +533,11 @@ function commonCodexCandidates() {
   const home = os.homedir();
   const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
   const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const configuredCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND;
+  const activeCommand = !configuredCommand && !isBareCodexCommand(codexCommand) ? codexCommand : '';
   return uniqueStrings([
-    codexCommand,
-    process.env.CODEX_CLI_PATH,
-    process.env.CODEX_CLI_COMMAND,
-    'codex',
+    configuredCommand,
+    activeCommand,
     path.join(appData, 'npm', 'codex.cmd'),
     path.join(appData, 'npm', 'codex.ps1'),
     path.join(localAppData, 'Programs', 'codex', 'codex.exe'),
@@ -1402,11 +1474,15 @@ function rememberCodexDetection(result, detectionMode) {
   if (payload.available) {
     codexCommand = payload.command || codexCommand;
     codexCommandVerified = true;
+    clearRejectedCodexCommand(codexCommand);
   }
   return payload;
 }
 
 function configuredCodexCommandIsTrusted() {
+  if (isRejectedCodexCommand(codexCommand)) {
+    return false;
+  }
   if (
     codexDetectCache &&
     codexDetectCache.available === false &&
@@ -1502,14 +1578,21 @@ async function detectCodex({ fast = false, force = false } = {}) {
 
   const started = Date.now();
   let timedOut = false;
-  const candidates = uniqueStrings([
+  const explicitCandidates = [
     ...commonCodexCandidates(),
     ...await whereCodexCandidates(),
     ...await windowsCodexAppxCandidates(),
-    ...npmCodexCandidates(),
-  ]);
+  ];
+  const fallbackCandidates = process.platform === 'win32'
+    ? [...npmCodexCandidates(), 'codex']
+    : ['codex', ...npmCodexCandidates()];
+  const candidates = filterRejectedCodexCandidates(uniqueStrings([
+    ...explicitCandidates,
+    ...fallbackCandidates,
+  ]));
   const checked = [];
-  for (const candidate of candidates.length ? candidates : ['codex']) {
+  const candidatesToCheck = candidates.length ? candidates : filterRejectedCodexCandidates(['codex']);
+  for (const candidate of candidatesToCheck) {
     if (Date.now() - started > CODEX_DETECT_TOTAL_TIMEOUT_MS) {
       timedOut = true;
       break;
@@ -1537,11 +1620,11 @@ async function detectCodex({ fast = false, force = false } = {}) {
   return rememberCodexDetection(result, 'full');
 }
 
-async function ensureCodexCommandAvailable() {
-  if (codexCommandVerified) {
+async function ensureCodexCommandAvailable({ force = false } = {}) {
+  if (!force && codexCommandVerified && !isRejectedCodexCommand(codexCommand)) {
     return;
   }
-  const result = await detectCodex();
+  const result = await detectCodex({ force, fast: false });
   if (!result.available) {
     throw new Error(result.error || 'Codex CLI is not available.');
   }
@@ -1697,6 +1780,10 @@ function imageGenerationFailureMessage(result) {
   const diagnostics = result?.imageDiagnostics || {};
   const errors = Array.isArray(diagnostics.errors) ? diagnostics.errors.filter(Boolean) : [];
   const summary = imageDiagnosticsSummary(diagnostics);
+  const content = String(result?.content || '').trim();
+  if (/^IMAGE_GENERATION_UNAVAILABLE\b/i.test(content)) {
+    return `当前 Codex 运行时没有可用的原生图片生成能力。请切换到“GPT Image 2 API”，或更新/重启 Codex 后再试。${summary}.`;
+  }
   if (errors.length) {
     return `${compactDiagnosticText(errors[errors.length - 1], 420)} (${summary})`;
   }
@@ -1807,7 +1894,7 @@ function codexItemLabel(item) {
 }
 
 function isImageGenerationCodexItem(item) {
-  return codexItemLabel(item) === 'imageGeneration';
+  return /^(imageGeneration|image_generation_call|image_generation|imageGenerationCall)$/i.test(codexItemLabel(item));
 }
 
 function isMessageLikeCodexItem(item) {
@@ -1848,6 +1935,11 @@ function codexErrorMessage(params) {
     return firstString(error, ['message', 'error', 'text']) || JSON.stringify(error).slice(0, 1000);
   }
   return '';
+}
+
+function isAlreadyInitializedCodexError(error) {
+  const message = codexErrorMessage(error) || (error && error.message) || String(error || '');
+  return /^Already initialized\.?$/i.test(message.trim());
 }
 
 function isRetryingCodexStreamError(params) {
@@ -1893,10 +1985,13 @@ class CodexProjectSession {
     this.clients = new Set();
     this.nextRpcId = 1;
     this.initialized = false;
+    this.initializePromise = null;
     this.threadId = undefined;
+    this.threadStartPromise = null;
     this.activeTurn = null;
     this.lastSettings = {};
     this.runtimeKey = '';
+    this.spawnCommand = '';
     this.clientHeartbeats = new Map();
   }
 
@@ -1967,9 +2062,12 @@ class CodexProjectSession {
     this.stdoutBuffer = '';
     this.pending.clear();
     this.initialized = false;
+    this.initializePromise = null;
     this.threadId = undefined;
+    this.threadStartPromise = null;
     this.activeTurn = null;
     this.runtimeKey = '';
+    this.spawnCommand = '';
     this.sessionId = createId('session');
   }
 
@@ -1982,7 +2080,9 @@ class CodexProjectSession {
       return;
     }
 
-    const invocation = commandInvocation(codexCommand, ['app-server']);
+    const spawnCommand = codexCommand;
+    const invocation = commandInvocation(spawnCommand, ['app-server']);
+    this.spawnCommand = spawnCommand;
     this.proc = spawn(invocation.file, invocation.args, {
       cwd: this.workspace,
       env: envForCodexRuntime(runtime),
@@ -1990,7 +2090,9 @@ class CodexProjectSession {
       windowsHide: true,
     });
     this.initialized = false;
+    this.initializePromise = null;
     this.threadId = undefined;
+    this.threadStartPromise = null;
     this.runtimeKey = runtime.key;
 
     this.proc.stdout.on('data', (chunk) => this.handleStdout(chunk));
@@ -2001,20 +2103,41 @@ class CodexProjectSession {
       }
     });
     this.proc.on('error', (error) => {
-      this.rejectAll(error);
-      this.broadcast('error', { message: error.message });
-      this.proc = null;
-      this.initialized = false;
-      this.runtimeKey = '';
-    });
-    this.proc.on('exit', (code, signal) => {
-      const message = `codex app-server exited (${code ?? 'no-code'}${signal ? `, ${signal}` : ''})`;
-      this.rejectAll(new Error(message));
+      const failedCommand = this.spawnCommand || spawnCommand;
+      if (shouldSkipCodexCommandAfterStartError(failedCommand, error)) {
+        markCodexCommandStartFailure(failedCommand, error, 'spawn');
+      }
+      const message = `Unable to start Codex CLI (${failedCommand}): ${error.message}`;
+      const wrapped = new Error(message);
+      wrapped.code = error.code;
+      wrapped.command = failedCommand;
+      wrapped.cause = error;
+      this.rejectAll(wrapped);
       this.broadcast('error', { message });
       this.proc = null;
       this.initialized = false;
-      this.threadId = undefined;
+      this.initializePromise = null;
+      this.threadStartPromise = null;
       this.runtimeKey = '';
+      this.spawnCommand = '';
+    });
+    this.proc.on('exit', (code, signal) => {
+      const message = `codex app-server exited (${code ?? 'no-code'}${signal ? `, ${signal}` : ''})`;
+      const failedCommand = this.spawnCommand || spawnCommand;
+      const error = new Error(message);
+      error.command = failedCommand;
+      if (!this.initialized && shouldSkipCodexCommandAfterStartError(failedCommand, error)) {
+        markCodexCommandStartFailure(failedCommand, error, 'spawn');
+      }
+      this.rejectAll(error);
+      this.broadcast('error', { message });
+      this.proc = null;
+      this.initialized = false;
+      this.initializePromise = null;
+      this.threadId = undefined;
+      this.threadStartPromise = null;
+      this.runtimeKey = '';
+      this.spawnCommand = '';
     });
   }
 
@@ -2043,10 +2166,23 @@ class CodexProjectSession {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`${method} timed out after ${timeoutMs}ms`));
+        const error = new Error(`${method} timed out after ${timeoutMs}ms`);
+        error.code = 'CODEX_RPC_TIMEOUT';
+        error.method = method;
+        error.command = this.spawnCommand || codexCommand;
+        reject(error);
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timeout, method });
-      this.proc.stdin.write(`${JSON.stringify(message)}\n`, 'utf8', (error) => {
+      const proc = this.proc;
+      if (!proc?.stdin) {
+        clearTimeout(timeout);
+        this.pending.delete(id);
+        const error = new Error('Codex process is not available.');
+        error.code = 'CODEX_PROCESS_UNAVAILABLE';
+        reject(error);
+        return;
+      }
+      proc.stdin.write(`${JSON.stringify(message)}\n`, 'utf8', (error) => {
         if (error) {
           clearTimeout(timeout);
           this.pending.delete(id);
@@ -2065,22 +2201,78 @@ class CodexProjectSession {
     if (this.initialized) {
       return;
     }
-    await this.rpc('initialize', {
-      clientInfo: {
-        name: 'AI Canvas Codex Sidecar',
-        version: '0.1.0',
-      },
-      capabilities: {
-        streaming: true,
-        images: true,
-      },
-    }, 20000);
-    this.notify('initialized', {});
-    this.initialized = true;
+    if (this.initializePromise) {
+      await this.initializePromise;
+      return;
+    }
+
+    this.initializePromise = (async () => {
+      try {
+        await this.rpc('initialize', {
+          clientInfo: {
+            name: 'AI Canvas Codex Sidecar',
+            version: '0.1.0',
+          },
+          capabilities: {
+            streaming: true,
+            images: true,
+          },
+        }, CODEX_INITIALIZE_TIMEOUT_MS);
+        this.notify('initialized', {});
+      } catch (error) {
+        if (!isAlreadyInitializedCodexError(error)) {
+          throw error;
+        }
+      }
+      this.initialized = true;
+    })();
+
+    try {
+      await this.initializePromise;
+    } finally {
+      this.initializePromise = null;
+    }
+  }
+
+  async ensureThread(runtime) {
+    if (this.threadId) {
+      return;
+    }
+    if (this.threadStartPromise) {
+      await this.threadStartPromise;
+      return;
+    }
+
+    this.threadStartPromise = (async () => {
+      if (this.threadId) {
+        return;
+      }
+      const result = await this.rpc('thread/start', {
+        cwd: this.workspace,
+        model: this.lastSettings.model,
+        serviceTier: codexServiceTierForRuntime(runtime),
+        approvalPolicy: 'never',
+        sandbox: 'workspace-write',
+        developerInstructions: [
+          'You are connected to an infinite AI canvas through a local sidecar.',
+          'Use concise responses that can be shown in a canvas side panel or written into a canvas text node.',
+          'The browser app passes selected canvas context as text. Do not read outside the workspace unless the user explicitly asks.',
+          'When a turn contains [Canvas selected Codex skill], treat it as an explicit request to use that local skill.',
+          'When a turn asks you to generate an image artifact for the canvas, call the available image generation tool and return the image artifact. Do not answer with only text for image artifact requests.',
+        ].join('\n'),
+        ephemeral: false,
+      }, 30000, runtime);
+      this.threadId = pickThreadId(result) || createId('thread');
+    })();
+
+    try {
+      await this.threadStartPromise;
+    } finally {
+      this.threadStartPromise = null;
+    }
   }
 
   async start(settings = {}) {
-    await ensureCodexCommandAvailable();
     const runtime = normalizeCodexRuntime({
       ...this.lastSettings,
       ...settings,
@@ -2095,26 +2287,36 @@ class CodexProjectSession {
       speed: runtime.speed,
       runtime,
     };
-    this.ensureProcess(runtime);
-    await this.initialize();
-
-    if (!this.threadId) {
-      const result = await this.rpc('thread/start', {
-        cwd: this.workspace,
-        model: this.lastSettings.model,
-        serviceTier: codexServiceTierForRuntime(runtime),
-        approvalPolicy: 'never',
-        sandbox: 'workspace-write',
-        developerInstructions: [
-          'You are connected to an infinite AI canvas through a local sidecar.',
-          'Use concise responses that can be shown in a canvas side panel or written into a canvas text node.',
-          'The browser app passes selected canvas context as text. Do not read outside the workspace unless the user explicitly asks.',
-          'When a turn contains [Canvas selected Codex skill], treat it as an explicit request to use that local skill.',
-        ].join('\n'),
-        ephemeral: false,
-      }, 30000, runtime);
-      this.threadId = pickThreadId(result) || createId('thread');
+    const maxStartAttempts = 2;
+    let lastStartError = null;
+    for (let attempt = 0; attempt < maxStartAttempts; attempt += 1) {
+      const forceDetect = attempt > 0;
+      await ensureCodexCommandAvailable({ force: forceDetect });
+      const commandForAttempt = codexCommand;
+      try {
+        this.ensureProcess(runtime);
+        await this.initialize();
+        lastStartError = null;
+        break;
+      } catch (error) {
+        lastStartError = error;
+        const recoverable = isRecoverableCodexStartError(error);
+        const errorText = codexErrorMessage(error) || (error && error.message) || String(error);
+        this.resetProcess(`Codex initialization failed: ${errorText}`);
+        if (shouldSkipCodexCommandAfterStartError(commandForAttempt, error)) {
+          markCodexCommandStartFailure(commandForAttempt, error, 'startup');
+        }
+        if (!recoverable || attempt === maxStartAttempts - 1) {
+          throw error;
+        }
+      }
     }
+
+    if (lastStartError) {
+      throw lastStartError;
+    }
+
+    await this.ensureThread(runtime);
 
     this.broadcast('session', {
       message: 'Codex session ready',
@@ -2365,7 +2567,11 @@ class CodexProjectSession {
       clearTimeout(pending.timeout);
       this.pending.delete(message.id);
       if (message.error) {
-        pending.reject(new Error(message.error.message || JSON.stringify(message.error)));
+        const error = new Error(message.error.message || JSON.stringify(message.error));
+        error.code = message.error.code;
+        error.data = message.error.data;
+        error.method = pending.method;
+        pending.reject(error);
       } else {
         pending.resolve(message.result);
       }
@@ -2688,6 +2894,7 @@ const server = http.createServer(async (req, res) => {
       codexCommand = command;
       codexCommandVerified = false;
       codexDetectCache = null;
+      rejectedCodexCommandKeys.clear();
       resetAllSessions('Codex command changed.');
       const result = await detectCodex({ force: true, fast: false });
       jsonResponse(res, 200, { ok: true, ...result });
@@ -2697,6 +2904,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/codex/recover') {
       codexCommandVerified = false;
       codexDetectCache = null;
+      rejectedCodexCommandKeys.clear();
       resetAllSessions('Codex runtime recovery requested.');
       const result = await detectCodex({ force: true, fast: false });
       jsonResponse(res, 200, {
