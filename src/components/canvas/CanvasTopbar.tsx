@@ -20,10 +20,9 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWorkflowStore } from '../../store/workflowStore';
-import { GlassButton } from '../ui/GlassButton';
-import { GlassPanel } from '../ui/GlassPanel';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { AgentEngineControl } from './AgentEngineControl';
+import { CanvasButton, CanvasMenuItemButton, CanvasPanel, canvasUiAttributes, type CanvasButtonProps } from './ui';
 
 type CanvasThemeMode = 'dark' | 'light';
 
@@ -53,23 +52,27 @@ interface CanvasTopbarProps {
   onToggleTopbarCompact: () => void;
 }
 
+function testIdForLabel(label: string) {
+  return `canvas-more-menu-item-${label}`;
+}
+
 function CanvasToolButton({
   label,
   title,
   children,
   className,
   ...props
-}: Omit<Parameters<typeof GlassButton>[0], 'children'> & {
+}: Omit<CanvasButtonProps, 'children'> & {
   label: string;
   children: ReactNode;
 }) {
   return (
-    <GlassButton className={`compact-button canvas-tool-button ${className ?? ''}`.trim()} title={title ?? label} {...props}>
+    <CanvasButton className={`compact-button canvas-tool-button ${className ?? ''}`.trim()} title={title ?? label} {...props}>
       <span className="canvas-tool-icon" aria-hidden="true">
         {children}
       </span>
       <span className="canvas-action-label">{label}</span>
-    </GlassButton>
+    </CanvasButton>
   );
 }
 
@@ -77,6 +80,7 @@ function CanvasMoreMenuItem({
   label,
   detail,
   title,
+  testId,
   children,
   active,
   variant = 'default',
@@ -86,6 +90,7 @@ function CanvasMoreMenuItem({
   label: string;
   detail: string;
   title?: string;
+  testId?: string;
   children: ReactNode;
   active?: boolean;
   variant?: 'default' | 'primary' | 'danger' | 'warning';
@@ -93,15 +98,13 @@ function CanvasMoreMenuItem({
   onClick: () => void;
 }) {
   return (
-    <button
-      className={[
-        'canvas-more-menu-item',
-        variant !== 'default' ? `canvas-more-menu-item--${variant}` : '',
-        active ? 'is-active' : '',
-        className,
-      ].filter(Boolean).join(' ')}
-      type="button"
+    <CanvasMenuItemButton
+      baseClassName="canvas-more-menu-item"
+      className={className}
+      active={active}
+      variant={variant}
       role="menuitem"
+      data-testid={testId ?? testIdForLabel(label)}
       title={title ?? detail}
       onClick={onClick}
     >
@@ -112,7 +115,7 @@ function CanvasMoreMenuItem({
         <strong>{label}</strong>
         <small>{detail}</small>
       </span>
-    </button>
+    </CanvasMenuItemButton>
   );
 }
 
@@ -186,7 +189,11 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   });
 
   return (
-    <GlassPanel className={`canvas-topbar canvas-float floating-glass-toolbar canvas-topbar--miro ${compactTopbar ? 'is-compact' : 'is-comfortable'}`}>
+    <CanvasPanel
+      className={`canvas-topbar canvas-float floating-glass-toolbar canvas-topbar--miro ${compactTopbar ? 'is-compact' : 'is-comfortable'}`}
+      data-testid="canvas-topbar"
+      data-canvas-surface="topbar"
+    >
       <div className="canvas-brand" title="AI 节点画布">
         <Layers3 size={18} />
         <strong>AI 节点画布</strong>
@@ -199,6 +206,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
         <div className="canvas-topbar-group canvas-topbar-group--create" aria-label="创建节点">
           <CanvasToolButton
             className="canvas-api-settings-toggle canvas-tool-button--api"
+            data-testid="canvas-topbar-api-settings"
             label="API 设置"
             title="打开 API 设置"
             active={apiSettingsOpen}
@@ -206,20 +214,20 @@ export const CanvasTopbar = memo(function CanvasTopbar({
           >
             <Settings2 size={15} />
           </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--prompt" label="Prompt" title="添加 Prompt 节点" onClick={onAddPrompt}>
+          <CanvasToolButton className="canvas-tool-button--prompt" data-testid="canvas-topbar-add-prompt" label="Prompt" title="添加 Prompt 节点" onClick={onAddPrompt}>
             <MessageSquare size={15} />
           </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--ecommerce-poster" label="电商" title="添加电商海报通用节点" onClick={onAddEcommercePoster}>
+          <CanvasToolButton className="canvas-tool-button--ecommerce-poster" data-testid="canvas-topbar-add-ecommerce" label="电商" title="添加电商海报通用节点" onClick={onAddEcommercePoster}>
             <ShoppingBag size={15} />
           </CanvasToolButton>
         </div>
 
         <div className="canvas-topbar-group canvas-topbar-group--run" aria-label="运行">
           <AgentEngineControl projectId={projectId} />
-          <CanvasToolButton className="canvas-tool-button--run" label="运行" title="运行选中节点" variant="primary" onClick={onRun}>
+          <CanvasToolButton className="canvas-tool-button--run" data-testid="canvas-topbar-run" label="运行" title="运行选中节点" variant="primary" onClick={onRun}>
             <Play size={15} />
           </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--stop" label="停止" title="停止正在运行的节点" variant="warning" onClick={onStop}>
+          <CanvasToolButton className="canvas-tool-button--stop" data-testid="canvas-topbar-stop" label="停止" title="停止正在运行的节点" variant="warning" onClick={onStop}>
             <Square size={15} />
           </CanvasToolButton>
         </div>
@@ -227,6 +235,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
         <div className="canvas-topbar-group canvas-topbar-group--more" aria-label="更多工具" ref={moreMenuRef}>
           <CanvasToolButton
             className="canvas-tool-button--more"
+            data-testid="canvas-topbar-more"
             label="更多"
             title="打开更多画布工具"
             active={moreOpen}
@@ -238,38 +247,45 @@ export const CanvasTopbar = memo(function CanvasTopbar({
           </CanvasToolButton>
 
           {moreOpen ? (
-            <div className="canvas-more-menu" role="menu" aria-label="更多画布工具">
-              <CanvasMoreMenuItem label="导入" detail="导入画布 JSON" className="canvas-tool-button--import" onClick={() => runMenuAction(onImport)}>
+            <div
+              {...canvasUiAttributes('menu')}
+              className="canvas-more-menu"
+              data-testid="canvas-more-menu"
+              data-canvas-surface="topbar-more-menu"
+              role="menu"
+              aria-label="更多画布工具"
+            >
+              <CanvasMoreMenuItem label="导入" detail="导入画布 JSON" testId="canvas-more-menu-item-import" className="canvas-tool-button--import" onClick={() => runMenuAction(onImport)}>
                 <Upload size={15} />
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label="清理" detail="缓存、历史和孤儿图片" className="canvas-tool-button--cleanup" onClick={() => runMenuAction(onCleanup)}>
+              <CanvasMoreMenuItem label="清理" detail="缓存、历史和孤儿图片" testId="canvas-more-menu-item-cleanup" className="canvas-tool-button--cleanup" onClick={() => runMenuAction(onCleanup)}>
                 <Eraser size={15} />
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label="小地图" detail={showMinimap ? '当前已显示' : '当前已隐藏'} className="canvas-tool-button--minimap" active={showMinimap} onClick={() => runMenuAction(onToggleMinimap)}>
+              <CanvasMoreMenuItem label="小地图" detail={showMinimap ? '当前已显示' : '当前已隐藏'} testId="canvas-more-menu-item-minimap" className="canvas-tool-button--minimap" active={showMinimap} onClick={() => runMenuAction(onToggleMinimap)}>
                 <MapIcon size={15} />
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label="知识库" detail={knowledgePanelOpen ? '关闭知识库面板' : '打开知识库面板'} className="canvas-tool-button--knowledge" active={knowledgePanelOpen} onClick={() => runMenuAction(onToggleKnowledge)}>
+              <CanvasMoreMenuItem label="知识库" detail={knowledgePanelOpen ? '关闭知识库面板' : '打开知识库面板'} testId="canvas-more-menu-item-knowledge" className="canvas-tool-button--knowledge" active={knowledgePanelOpen} onClick={() => runMenuAction(onToggleKnowledge)}>
                 <BookOpen size={15} />
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label="公告" detail={hasUnreadAnnouncement ? '有未读更新' : '查看系统公告'} className={`canvas-tool-button--announcement system-announcement-trigger ${hasUnreadAnnouncement ? 'is-unread' : ''}`} onClick={() => runMenuAction(onOpenAnnouncements)}>
+              <CanvasMoreMenuItem label="公告" detail={hasUnreadAnnouncement ? '有未读更新' : '查看系统公告'} testId="canvas-more-menu-item-announcement" className={`canvas-tool-button--announcement system-announcement-trigger ${hasUnreadAnnouncement ? 'is-unread' : ''}`} onClick={() => runMenuAction(onOpenAnnouncements)}>
                 <BellRing size={15} />
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label={themeMode === 'light' ? '夜间' : '日间'} detail={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'} className="canvas-tool-button--theme theme-toggle-button" active={themeMode === 'light'} onClick={() => runMenuAction(onToggleTheme)}>
+              <CanvasMoreMenuItem label={themeMode === 'light' ? '夜间' : '日间'} detail={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'} testId="canvas-more-menu-item-theme" className="canvas-tool-button--theme theme-toggle-button" active={themeMode === 'light'} onClick={() => runMenuAction(onToggleTheme)}>
                 {themeMode === 'light' ? <Moon size={15} /> : <SunMedium size={15} />}
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label={compactTopbar ? '展开标签' : '紧凑模式'} detail={compactTopbar ? '显示顶栏文字' : '只保留图标按钮'} className="canvas-tool-button--compact-toggle" active={compactTopbar} onClick={() => runMenuAction(onToggleTopbarCompact)}>
+              <CanvasMoreMenuItem label={compactTopbar ? '展开标签' : '紧凑模式'} detail={compactTopbar ? '显示顶栏文字' : '只保留图标按钮'} testId="canvas-more-menu-item-compact" className="canvas-tool-button--compact-toggle" active={compactTopbar} onClick={() => runMenuAction(onToggleTopbarCompact)}>
                 {compactTopbar ? <ChevronsLeftRight size={15} /> : <PanelTopClose size={15} />}
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label={`日志 ${logCount}`} detail="打开或关闭运行日志" className="canvas-tool-button--logs" onClick={() => runMenuAction(onToggleLogs)}>
+              <CanvasMoreMenuItem label={`日志 ${logCount}`} detail="打开或关闭运行日志" testId="canvas-more-menu-item-logs" className="canvas-tool-button--logs" onClick={() => runMenuAction(onToggleLogs)}>
                 <TerminalSquare size={15} />
               </CanvasMoreMenuItem>
-              <CanvasMoreMenuItem label="清空" detail="清空当前画布" className="canvas-tool-button--clear" variant="danger" onClick={() => runMenuAction(onClear)}>
+              <CanvasMoreMenuItem label="清空" detail="清空当前画布" testId="canvas-more-menu-item-clear" className="canvas-tool-button--clear" variant="danger" onClick={() => runMenuAction(onClear)}>
                 <Trash2 size={15} />
               </CanvasMoreMenuItem>
             </div>
           ) : null}
         </div>
       </div>
-    </GlassPanel>
+    </CanvasPanel>
   );
 });

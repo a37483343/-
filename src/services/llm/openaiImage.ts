@@ -1,6 +1,9 @@
 import { resolveImageGenerationInputDimensions } from '../imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './types';
 import {
+  OPENAI_IMAGE_MODEL_2K,
+  OPENAI_IMAGE_MODEL_4K,
+  OPENAI_IMAGE_MODEL_LEGACY,
   isOpenAIImageModel,
   openAIImageApiModel,
   normalizeOpenAIImageModel,
@@ -36,6 +39,11 @@ type NormalizedImage = {
   mimeType: string;
   width?: number;
   height?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  finalWidth?: number;
+  finalHeight?: number;
+  postProcessed?: boolean;
 };
 
 const GENERATED_IMAGE_DIMENSION_TIMEOUT_MS = 30000;
@@ -119,15 +127,86 @@ function shouldRetryWithoutImageOptions(errorMessage?: string) {
   return /(unknown|unrecognized|unsupported|not\s+supported|not\s+support|extra|invalid|image_config|imageConfig|aspect_ratio|image_size|modalities|response_modalities|only\s+imagen\s+models)/i.test(errorMessage);
 }
 
-function createTimeoutSignal(timeoutMs = 180000) {
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-  return { signal: controller.signal, timeoutId };
+function shouldTryNextOpenAIImageModel(errorMessage?: string) {
+  if (!errorMessage) {
+    return false;
+  }
+
+  return /(\u65e0\u53ef\u7528\u6e20\u9053|\u6ca1\u6709\u53ef\u7528\u6e20\u9053|\u6682\u65e0\u53ef\u7528\u6e20\u9053|\u672a\u627e\u5230\u53ef\u7528\u6e20\u9053|\u4e0d\u53ef\u7528\u6e20\u9053|\u6e20\u9053.+\u4e0d\u53ef\u7528|\u6a21\u578b.+\u4e0d\u53ef\u7528|no available channel|under group|model.+(not found|not available|does not exist|unsupported|not\s+supported|not\s+support)|(?:unsupported|not\s+supported|not\s+support).+model|invalid.+model|channel.+model|responseStreamDisconnected|stream\s+(?:error:\s*)?(?:disconnected|closed)|disconnected before completion|stream closed before response)/i.test(errorMessage);
 }
 
-function normalizeOpenAIImageError(error: unknown, timeoutMessage: string, fallbackMessage: string) {
+function openAIImageRequestModelCandidates(model: string) {
+  const candidates = [model];
+  if (model === OPENAI_IMAGE_MODEL_4K) {
+    candidates.push(OPENAI_IMAGE_MODEL_2K);
+  }
+  if (isOpenAIImageModel(model) && model !== OPENAI_IMAGE_MODEL_LEGACY) {
+    candidates.push(OPENAI_IMAGE_MODEL_LEGACY);
+  }
+  return Array.from(new Set(candidates));
+}
+
+function appendOpenAIImageModelRouteDiagnostic(
+  result: GenerateImageResult,
+  routes: Array<{ model: string; error?: string }>,
+) {
+  if (result.ok || routes.length <= 1) {
+    return result;
+  }
+
+  const routeErrors = routes
+    .filter((route) => route.error?.trim())
+    .map((route) => `${route.model}: ${route.error}`);
+  if (routeErrors.length <= 1) {
+    return result;
+  }
+
+  return {
+    ...result,
+    error: [
+      result.error,
+      `Model route diagnostics: ${routeErrors.join(' | ')}`,
+    ].filter(Boolean).join(' '),
+  };
+}
+
+function createTimeoutSignal(timeoutMs = 180000, externalSignal?: AbortSignal) {
+  const controller = new AbortController();
+  const abort = () => {
+    const reason = externalSignal && 'reason' in externalSignal
+      ? (externalSignal as AbortSignal & { reason?: unknown }).reason
+      : undefined;
+    controller.abort(reason);
+  };
+  if (externalSignal?.aborted) {
+    abort();
+  } else {
+    externalSignal?.addEventListener('abort', abort, { once: true });
+  }
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', abort);
+    },
+  };
+}
+
+function openAIImageAbortMessage(signal?: AbortSignal) {
+  const reason = signal && 'reason' in signal ? (signal as AbortSignal & { reason?: unknown }).reason : undefined;
+  if (reason instanceof Error && reason.message.trim()) {
+    return reason.message.trim();
+  }
+  if (typeof reason === 'string' && reason.trim()) {
+    return reason.trim();
+  }
+  return '请求已取消。';
+}
+
+function normalizeOpenAIImageError(error: unknown, timeoutMessage: string, fallbackMessage: string, signal?: AbortSignal) {
   if (error instanceof Error && error.name === 'AbortError') {
-    return timeoutMessage;
+    return signal?.aborted ? openAIImageAbortMessage(signal) : timeoutMessage;
   }
   if (error instanceof Error) {
     if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
@@ -211,8 +290,8 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-async function downloadGeneratedImageUrl(url: string, fallbackMimeType: string): Promise<NormalizedImage> {
-  const { signal, timeoutId } = createTimeoutSignal(GENERATED_IMAGE_DOWNLOAD_TIMEOUT_MS);
+async function downloadGeneratedImageUrl(url: string, fallbackMimeType: string, externalSignal?: AbortSignal): Promise<NormalizedImage> {
+  const { signal, cleanup } = createTimeoutSignal(GENERATED_IMAGE_DOWNLOAD_TIMEOUT_MS, externalSignal);
   try {
     const response = await fetch(url, { signal });
     if (!response.ok) {
@@ -226,30 +305,33 @@ async function downloadGeneratedImageUrl(url: string, fallbackMimeType: string):
     };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('Returned image URL download timed out.');
+      throw new Error(externalSignal?.aborted ? openAIImageAbortMessage(externalSignal) : 'Returned image URL download timed out.');
     }
     return {
       dataUrl: url,
       mimeType: fallbackMimeType || 'image/png',
     };
   } finally {
-    window.clearTimeout(timeoutId);
+    cleanup();
   }
 }
 
-async function inlineGeneratedImageUrls(images: NormalizedImage[]): Promise<NormalizedImage[]> {
+async function inlineGeneratedImageUrls(images: NormalizedImage[], signal?: AbortSignal): Promise<NormalizedImage[]> {
   return Promise.all(images.map((image) => {
     if (/^https?:\/\//i.test(image.dataUrl)) {
-      return downloadGeneratedImageUrl(image.dataUrl, image.mimeType);
+      return downloadGeneratedImageUrl(image.dataUrl, image.mimeType, signal);
     }
     return Promise.resolve(image);
   }));
 }
 
-async function imageToBlob(image: NonNullable<GenerateImageInput['referenceImages']>[number] | NonNullable<GenerateImageInput['maskImage']>) {
+async function imageToBlob(
+  image: NonNullable<GenerateImageInput['referenceImages']>[number] | NonNullable<GenerateImageInput['maskImage']>,
+  signal?: AbortSignal,
+) {
   const fallbackMimeType = image.mimeType || dataUrlMimeType(image.dataUrl);
   if (/^https?:\/\//i.test(image.dataUrl)) {
-    const response = await fetch(image.dataUrl);
+    const response = await fetch(image.dataUrl, { signal });
     if (!response.ok) {
       throw new Error(`Could not load reference image for OpenAI edit: ${response.status}`);
     }
@@ -337,7 +419,17 @@ async function normalizeGeneratedImageDimensions(images: NormalizedImage[]) {
       return image;
     }
     const dimensions = await readGeneratedImageDimensions(image.dataUrl);
-    return dimensions ? { ...image, ...dimensions } : image;
+    return dimensions
+      ? {
+          ...image,
+          ...dimensions,
+          sourceWidth: image.sourceWidth ?? dimensions.width,
+          sourceHeight: image.sourceHeight ?? dimensions.height,
+          finalWidth: image.finalWidth ?? dimensions.width,
+          finalHeight: image.finalHeight ?? dimensions.height,
+          postProcessed: image.postProcessed ?? false,
+        }
+      : image;
   }));
 }
 
@@ -364,6 +456,11 @@ async function normalizeOpenAIImageResultDimensions(result: GenerateImageResult)
     mimeType: normalizedImages[0].mimeType,
     width: normalizedImages[0].width,
     height: normalizedImages[0].height,
+    sourceWidth: normalizedImages[0].sourceWidth,
+    sourceHeight: normalizedImages[0].sourceHeight,
+    finalWidth: normalizedImages[0].finalWidth,
+    finalHeight: normalizedImages[0].finalHeight,
+    postProcessed: normalizedImages[0].postProcessed,
   };
 }
 
@@ -478,7 +575,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
   formData.append('n', String(normalizeCount(input.count)));
 
   const imageParts = await Promise.all((input.referenceImages ?? []).slice(0, 16).map(async (image, index) => {
-    const blob = await imageToBlob(image);
+    const blob = await imageToBlob(image, input.signal);
     const mimeType = blob.type || image.mimeType || dataUrlMimeType(image.dataUrl);
     const filename = image.name || `reference-${index + 1}.${extensionForMimeType(mimeType)}`;
     return { blob, filename };
@@ -487,11 +584,11 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
     formData.append('image', blob, filename);
   });
   if (input.maskImage) {
-    const maskBlob = await imageToBlob(input.maskImage);
+    const maskBlob = await imageToBlob(input.maskImage, input.signal);
     formData.append('mask', maskBlob, input.maskImage.name || 'mask.png');
   }
 
-  const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(input));
+  const { signal, cleanup } = createTimeoutSignal(timeoutForImageRequest(input), input.signal);
   try {
     const apiKey = normalizeBearerToken(input.apiKey);
     const response = await fetch(resolveImageEditsUrl(input.baseUrl), {
@@ -512,7 +609,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
       };
     }
 
-    const images = await inlineGeneratedImageUrls(imagesFromOpenAIPayload(payload));
+    const images = await inlineGeneratedImageUrls(imagesFromOpenAIPayload(payload), input.signal);
     if (!images.length) {
       return {
         ok: false,
@@ -536,34 +633,17 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
         error,
         'Request timed out. The OpenAI image edit API did not return an image in time.',
         'Unknown image edit error.',
+        input.signal,
       ),
     };
   } finally {
-    window.clearTimeout(timeoutId);
+    cleanup();
   }
 }
 
-export async function generateOpenAIImage(input: GenerateImageInput): Promise<GenerateImageResult> {
-  if (!input.baseUrl.trim()) {
-    return { ok: false, error: 'OpenAI image Base URL is required.' };
-  }
-
-  if (!input.apiKey.trim()) {
-    return { ok: false, error: 'OpenAI API Key is required.' };
-  }
-
-  if (!input.prompt.trim()) {
-    return { ok: false, error: 'Image prompt is required.' };
-  }
-
-  const model = normalizeOpenAIImageModel(input.model, input.imageSize);
-  const requestInput = normalizedOpenAIImageRequestInput(input, model);
+async function generateOpenAIImageGeneration(input: GenerateImageInput, model: string): Promise<GenerateImageResult> {
   const requestModel = openAIImageApiModel(model);
-  if (requestInput.referenceImages?.length || requestInput.maskImage) {
-    return generateOpenAIImageEdit(requestInput, model);
-  }
-
-  const { signal, timeoutId } = createTimeoutSignal(timeoutForImageRequest(requestInput));
+  const { signal, cleanup } = createTimeoutSignal(timeoutForImageRequest(input), input.signal);
   try {
     const apiKey = normalizeBearerToken(input.apiKey);
     const response = await fetch(resolveImagesUrl(input.baseUrl), {
@@ -575,9 +655,9 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
       },
       body: JSON.stringify({
         model: requestModel,
-        prompt: createImageGenerationInstruction(requestInput),
-        size: openAIImageRequestSizeParam(requestInput, model),
-        n: normalizeCount(requestInput.count),
+        prompt: createImageGenerationInstruction(input),
+        size: openAIImageRequestSizeParam(input, model),
+        n: normalizeCount(input.count),
       }),
     });
     const text = await response.text();
@@ -591,7 +671,7 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
       };
     }
 
-    const images = await inlineGeneratedImageUrls(imagesFromOpenAIPayload(payload));
+    const images = await inlineGeneratedImageUrls(imagesFromOpenAIPayload(payload), input.signal);
 
     if (!images.length) {
       return {
@@ -616,11 +696,61 @@ export async function generateOpenAIImage(input: GenerateImageInput): Promise<Ge
         error,
         'Request timed out. The OpenAI image API did not return an image in time.',
         'Unknown image generation error.',
+        input.signal,
       ),
     };
   } finally {
-    window.clearTimeout(timeoutId);
+    cleanup();
   }
+}
+
+export async function generateOpenAIImage(input: GenerateImageInput): Promise<GenerateImageResult> {
+  if (!input.baseUrl.trim()) {
+    return { ok: false, error: 'OpenAI image Base URL is required.' };
+  }
+
+  if (!input.apiKey.trim()) {
+    return { ok: false, error: 'OpenAI API Key is required.' };
+  }
+
+  if (!input.prompt.trim()) {
+    return { ok: false, error: 'Image prompt is required.' };
+  }
+
+  if (input.signal?.aborted) {
+    return { ok: false, model: input.model, error: openAIImageAbortMessage(input.signal) };
+  }
+
+  const primaryModel = normalizeOpenAIImageModel(input.model, input.imageSize);
+  const modelCandidates = openAIImageRequestModelCandidates(primaryModel);
+  const routes: Array<{ model: string; error?: string }> = [];
+  let lastResult: GenerateImageResult | undefined;
+
+  for (const model of modelCandidates) {
+    const requestInput = normalizedOpenAIImageRequestInput(input, model);
+    const result = requestInput.referenceImages?.length || requestInput.maskImage
+      ? await generateOpenAIImageEdit(requestInput, model)
+      : await generateOpenAIImageGeneration(requestInput, model);
+    const completedResult = {
+      ...result,
+      model,
+      requestedModel: primaryModel,
+      routedModel: model,
+    };
+    if (completedResult.ok) {
+      return completedResult;
+    }
+
+    lastResult = completedResult;
+    routes.push({ model, error: completedResult.error });
+    if (!shouldTryNextOpenAIImageModel(completedResult.error)) {
+      break;
+    }
+  }
+
+  return lastResult
+    ? appendOpenAIImageModelRouteDiagnostic(lastResult, routes)
+    : { ok: false, model: primaryModel, error: 'OpenAI image generation failed.' };
 }
 
 export async function generateOpenAIChatImage(input: GenerateImageInput): Promise<GenerateImageResult> {
@@ -634,6 +764,10 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
 
   if (!input.prompt.trim()) {
     return { ok: false, error: 'Image prompt is required.' };
+  }
+
+  if (input.signal?.aborted) {
+    return { ok: false, model: input.model, error: openAIImageAbortMessage(input.signal) };
   }
 
   const model = input.model?.trim() || 'gemini-3-pro-image-preview';
@@ -651,9 +785,9 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
   const aspectRatio = input.aspectRatio ?? '16:9';
   const imageSize = input.imageSize ?? '2K';
   const target = resolveImageGenerationInputDimensions(input);
+  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : 180000, input.signal);
 
   try {
-    const { signal, timeoutId } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : 180000);
     const url = resolveChatCompletionsUrl(input.baseUrl);
     const apiKey = normalizeBearerToken(input.apiKey);
     const headers = {
@@ -720,8 +854,6 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
         payload = {};
       }
     }
-    window.clearTimeout(timeoutId);
-
     if (!response.ok) {
       return {
         ok: false,
@@ -755,7 +887,10 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
         error,
         'Request timed out. The OpenAI-compatible chat image API did not return an image in time.',
         'Unknown image generation error.',
+        input.signal,
       ),
     };
+  } finally {
+    cleanup();
   }
 }

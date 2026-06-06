@@ -1,0 +1,28 @@
+import type { CanvasNodeType } from '../../../../types';
+import { agentNodeView } from './agent';
+import {
+  imageGeneratorNodeView,
+  imagePreviewNodeView,
+  imageResultNodeView,
+  modelCallNodeView,
+} from './image';
+import { promptNodeView, textNodeView } from './text';
+import type { CanvasNodeViewModule } from './types';
+
+const canvasNodeViews: Partial<Record<CanvasNodeType, CanvasNodeViewModule>> = {
+  [agentNodeView.type]: agentNodeView,
+  [imagePreviewNodeView.type]: imagePreviewNodeView,
+  [imageResultNodeView.type]: imageResultNodeView,
+  [imageGeneratorNodeView.type]: imageGeneratorNodeView,
+  [modelCallNodeView.type]: modelCallNodeView,
+  [promptNodeView.type]: promptNodeView,
+  [textNodeView.type]: textNodeView,
+};
+
+export function getCanvasNodeView(type: CanvasNodeType) {
+  return canvasNodeViews[type];
+}
+
+export function getCanvasNodeViews() {
+  return canvasNodeViews;
+}

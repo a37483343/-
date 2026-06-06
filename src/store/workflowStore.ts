@@ -5,25 +5,19 @@ import type {
   CanvasImageEditLayerBlendMode,
   CanvasImageEditMaskSnapshot,
   CanvasImageEditState,
-  CanvasNodeData,
   CanvasEdgeData,
   CanvasEdgeHandle,
-  CanvasMetaInstructionState,
-  CanvasPrefs,
   CanvasGenerationHistoryItem,
+  CanvasMetaInstructionState,
+  CanvasNodeData,
   CanvasNodeType,
   CanvasPoint,
+  CanvasPrefs,
   CanvasSize,
   CanvasViewport,
   DirectorConfig,
   ImageProviderConfig,
-  ModelCallConfig,
-  NodeRunStatus,
-  RunLog,
-  ShotRecord,
-  WorkflowEdge,
   WorkflowNodeData,
-  WorkflowNodeType,
 } from '../types';
 import {
   normalizeAgentKnowledgeLimit,
@@ -32,248 +26,74 @@ import {
 import { getPortDefinition, inferEdgePorts, PORTS } from '../canvas/nodeRegistry';
 import { isReferenceInputHandle, normalizeReferenceInputHandles, referenceInputHandleForIndex } from '../canvas/referenceInputSlots';
 import {
-  OPENAI_IMAGE_DEFAULT_MODEL,
-  OPENAI_IMAGE_MODELS,
-  canonicalOpenAIImageModel,
-} from '../services/llm/openaiImageModels';
-import {
-  ECOMMERCE_POSTER_NODE_TYPE,
-  ECOMMERCE_POSTER_PROMPT,
   isMetaInstructionNodeType,
 } from '../canvas/metaInstructionKinds';
 import { serializeImageLayerTransform } from '../canvas/imageEditing/layerTransform';
-import { readStorage, writeStorage } from '../utils/storage';
-import {
-  applyProviderSecrets,
-  migrateProviderSecrets,
-  setProviderSecret,
-  stripProviderSecrets,
-} from '../utils/localProviderSecrets';
+import { readStorage } from '../utils/storage';
+import { setProviderSecret } from '../utils/localProviderSecrets';
 import {
   LEGACY_WORKFLOW_KEY,
   projectWorkflowStorageKey,
   readCurrentProjectId,
-  touchProjectUpdatedAt,
 } from '../utils/projectRepository';
 import { timeCanvasPerf } from '../utils/canvasPerf';
+import {
+  canvasEdgeKey,
+  pushCanvasUndoSnapshot,
+  sameStringList,
+} from './workflow/workflowCanvasHistory';
+import {
+  COLLAPSED_IMAGE_PREVIEW_SIZE,
+  MAX_PERSISTED_CANVAS_COORDINATE,
+  MAX_PERSISTED_CANVAS_ZOOM,
+  MAX_PERSISTED_NODE_SIZE,
+  MIN_PERSISTED_CANVAS_ZOOM,
+  RECOVERY_VIEWPORT_PADDING,
+  RECOVERY_VIEWPORT_SIZE,
+  canvasNodeTypes,
+  createDefaultDirector,
+  createDefaultGenerationConfig,
+  createDefaultTextGenerationConfig,
+  defaultCanvasPrefs,
+  defaultEdges,
+  defaultNodes,
+  nodeDefaults,
+} from './workflow/workflowDefaults';
+import {
+  defaultImageProvider,
+  defaultImageProviderIds,
+  defaultImageProviders,
+  geminiImageModels,
+  isTransientImageGenerationError,
+  normalizeGeminiImageModel,
+  normalizeImageModel,
+  normalizeImageProviders,
+  normalizeProviderImageModel,
+  normalizeRunLogs,
+  recommendedImageModelList,
+} from './workflow/workflowImageProviders';
+import { createWorkflowId } from './workflow/workflowIds';
+import {
+  deferWorkflowPersistence,
+  flushWorkflowPersistence,
+  persistWorkflowState as persist,
+  resumeWorkflowPersistence,
+  suspendWorkflowPersistence,
+} from './workflow/workflowPersistence';
+import type {
+  PersistedWorkflowState,
+  WorkflowStore,
+} from './workflow/workflowStoreTypes';
+
+export { createWorkflowId } from './workflow/workflowIds';
+export {
+  deferWorkflowPersistence,
+  flushWorkflowPersistence,
+  resumeWorkflowPersistence,
+  suspendWorkflowPersistence,
+} from './workflow/workflowPersistence';
+
 const STORE_KEY = LEGACY_WORKFLOW_KEY;
-const PERSIST_DEBOUNCE_MS = 420;
-const MAX_PERSISTED_CANVAS_COORDINATE = 200_000;
-const MIN_PERSISTED_CANVAS_ZOOM = 0.08;
-const MAX_PERSISTED_CANVAS_ZOOM = 1.8;
-const MAX_PERSISTED_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
-const COLLAPSED_IMAGE_PREVIEW_SIZE: CanvasSize = { width: 360, height: 96 };
-const RECOVERY_VIEWPORT_SIZE: CanvasSize = { width: 1440, height: 900 };
-const RECOVERY_VIEWPORT_PADDING = 180;
-
-const defaultNodes: WorkflowNodeData[] = [
-  {
-    id: 'api',
-    type: 'api',
-    title: 'API 设置',
-    description: '配置 Provider、Base URL、Model 和 API Key。',
-    position: { x: 80, y: 160 },
-    status: 'idle',
-  },
-  {
-    id: 'script',
-    type: 'script',
-    title: '脚本输入',
-    description: '输入项目说明、角色设定、风格和分镜目标。',
-    position: { x: 395, y: 80 },
-    status: 'idle',
-  },
-  {
-    id: 'split',
-    type: 'split',
-    title: '镜头拆分',
-    description: '调用 LLM 将脚本拆成可执行镜头列表。',
-    position: { x: 730, y: 80 },
-    status: 'idle',
-  },
-  {
-    id: 'polish',
-    type: 'polish',
-    title: '提示词润色',
-    description: '把每个镜头改写为视频生成提示词。',
-    position: { x: 730, y: 355 },
-    status: 'idle',
-  },
-  {
-    id: 'output',
-    type: 'output',
-    title: '结果输出',
-    description: '展示、复制和导出镜头提示词结果。',
-    position: { x: 1080, y: 220 },
-    status: 'idle',
-  },
-];
-
-const defaultEdges: WorkflowEdge[] = [
-  { id: 'api-script', from: 'api', to: 'script' },
-  { id: 'script-split', from: 'script', to: 'split' },
-  { id: 'split-polish', from: 'split', to: 'polish' },
-  { id: 'polish-output', from: 'polish', to: 'output' },
-];
-
-const openAIImageModels = [...OPENAI_IMAGE_MODELS];
-const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
-function normalizeImageModel(model?: string, _imageSize?: string) {
-  const cleanModel = (model ?? '').trim();
-  return canonicalOpenAIImageModel(cleanModel);
-}
-
-function normalizeGeminiImageModel(model?: string) {
-  const cleanModel = (model ?? '').trim();
-  const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
-  if (
-    compactModel === 'nanobanana2' ||
-    compactModel === 'gemini3.1flashimagepreview' ||
-    compactModel === 'gemini31flashimagepreview' ||
-    compactModel === 'gemini2.5flashimage' ||
-    compactModel === 'gemini25flashimage'
-  ) {
-    return 'nanobanana2';
-  }
-  if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
-    return 'nano-banana-pro';
-  }
-  return '';
-}
-
-function normalizeProviderImageModel(
-  provider: Pick<ImageProviderConfig, 'type'>,
-  model?: string,
-  fallbackModel?: string,
-) {
-  if (provider.type === 'gemini') {
-    return normalizeGeminiImageModel(model) || normalizeGeminiImageModel(fallbackModel) || geminiImageModels[0];
-  }
-  if (provider.type === 'openai') {
-    const normalized = normalizeImageModel(model);
-    if (openAIImageModels.includes(normalized as (typeof openAIImageModels)[number])) {
-      return normalized;
-    }
-    const fallback = normalizeImageModel(fallbackModel);
-    if (openAIImageModels.includes(fallback as (typeof openAIImageModels)[number])) {
-      return fallback;
-    }
-    return openAIImageModels[0];
-  }
-  return normalizeImageModel(model) || normalizeImageModel(fallbackModel);
-}
-
-function isTransientImageGenerationError(error?: string) {
-  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request timed out|timed out|timeout|request failed with (429|500|502|503|504)|gpt-image-2 base model is disabled|please use gpt-image-2-(2k|4k)|auth_unavailable.+providers=codex|size 4096x4096 is not allowed for gpt-image-2-4k)/i.test(error));
-}
-
-function isStaleOpenAIImageRoutingLog(log: RunLog) {
-  const error = log.error ?? '';
-  return log.nodeId === 'api' &&
-    /(?:gpt-image-2 base model is disabled|auth_unavailable.+providers=codex.+model=gpt-image-2\b)/i.test(error) &&
-    !/model=gpt-image-2-(?:2k|4k)\b/i.test(error);
-}
-
-function normalizeRunLogs(logs?: RunLog[]) {
-  return (Array.isArray(logs) ? logs : []).filter((log) => !isStaleOpenAIImageRoutingLog(log));
-}
-
-const defaultImageProviders: ImageProviderConfig[] = [
-  {
-    id: 'openai-image',
-    label: 'OpenAI Image',
-    type: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    apiKey: '',
-    model: OPENAI_IMAGE_DEFAULT_MODEL,
-    modelList: openAIImageModels,
-    status: 'idle',
-  },
-  {
-    id: 'gemini-image',
-    label: 'Gemini Image',
-    type: 'gemini',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    apiKey: '',
-    model: 'nanobanana2',
-    modelList: geminiImageModels,
-    status: 'idle',
-  },
-];
-
-const defaultImageProvider = defaultImageProviders[0];
-const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
-const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
-
-function defaultImageModelList(providerId: string) {
-  if (providerId === 'openai-image') {
-    return openAIImageModels;
-  }
-  if (providerId === 'gemini-image') {
-    return geminiImageModels;
-  }
-  return undefined;
-}
-
-function recommendedImageModelList(provider: Pick<ImageProviderConfig, 'id' | 'type'>) {
-  return defaultImageModelList(provider.id) ??
-    (provider.type === 'gemini'
-      ? geminiImageModels
-      : provider.type === 'openai'
-        ? openAIImageModels
-        : []);
-}
-
-const defaultCanvasPrefs: CanvasPrefs = {
-  compactTopbar: false,
-  reduceTransparency: false,
-  showMinimap: true,
-};
-
-const canvasNodeTypes = new Set<string>([
-  'prompt',
-  ECOMMERCE_POSTER_NODE_TYPE,
-  'model-call',
-  'result',
-  'text-organize',
-  'media-prompt',
-  'api',
-  'text',
-  'image',
-  'video',
-  'audio',
-  'agent',
-  'generator',
-]);
-
-const MAX_CANVAS_UNDO_HISTORY = 80;
-
-interface CanvasUndoSnapshot {
-  canvasNodes: CanvasNodeData[];
-  canvasEdges: CanvasEdgeData[];
-  selectedCanvasNodeId?: string;
-  selectedCanvasNodeIds: string[];
-  selectedCanvasEdgeId?: string;
-}
-
-interface CanvasMutationOptions {
-  persist?: boolean;
-  undo?: boolean;
-}
-
-interface CanvasLogMutationOptions {
-  persist?: boolean;
-}
-
-interface CanvasNodeCreateInput {
-  type: CanvasNodeType;
-  position: CanvasPoint;
-  patch?: Partial<CanvasNodeData>;
-}
-
-type CanvasEdgeInput =
-  Omit<CanvasEdgeData, 'id' | 'fromPortId' | 'toPortId'> &
-  Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>;
 
 function normalizeCanvasEdgeHandle(handle: unknown, fallback: CanvasEdgeHandle): CanvasEdgeHandle {
   return handle === 'left' ||
@@ -334,123 +154,6 @@ function buildCanvasEdge(
     toPortId,
     type: normalizeCanvasEdgeType(edge.type, toPortId),
   } satisfies CanvasEdgeData;
-}
-
-interface PersistedWorkflowState {
-  nodes: WorkflowNodeData[];
-  edges: WorkflowEdge[];
-  selectedNodeId: WorkflowNodeType;
-  viewport: CanvasViewport;
-  director: DirectorConfig;
-  modelCall: ModelCallConfig;
-  shots: ShotRecord[];
-  selectedShotIds: string[];
-  logs: RunLog[];
-  canvasNodes: CanvasNodeData[];
-  selectedCanvasNodeId?: string;
-  selectedCanvasNodeIds: string[];
-  canvasEdges: CanvasEdgeData[];
-  selectedCanvasEdgeId?: string;
-  canvasPrefs: CanvasPrefs;
-  imageProviders: ImageProviderConfig[];
-  activeImageProviderId: string;
-}
-
-interface WorkflowStore extends PersistedWorkflowState {
-  currentProjectId?: string;
-  canvasUndoStack: CanvasUndoSnapshot[];
-  loadProject: (projectId: string) => void;
-  resetForProject: (projectId: string) => void;
-  clearProject: () => void;
-  selectNode: (id: WorkflowNodeType) => void;
-  moveNode: (id: WorkflowNodeType, position: CanvasPoint) => void;
-  setViewport: (viewport: CanvasViewport, options?: { persist?: boolean }) => void;
-  commitViewport: (viewport: CanvasViewport) => void;
-  updateDirector: (patch: Partial<DirectorConfig>) => void;
-  updateModelCall: (patch: Partial<ModelCallConfig>) => void;
-  setNodeStatus: (id: WorkflowNodeType, status: NodeRunStatus) => void;
-  setShots: (shots: ShotRecord[]) => void;
-  updateShot: (id: string, patch: Partial<ShotRecord>) => void;
-  toggleShotSelection: (id: string) => void;
-  selectAllShots: () => void;
-  clearShotSelection: () => void;
-  clearResults: () => void;
-  addLog: (log: RunLog, options?: CanvasLogMutationOptions) => void;
-  clearLogs: () => void;
-  resetViewport: () => void;
-  resetNodeLayout: () => void;
-  addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => CanvasNodeData;
-  addCanvasNodesBatch: (nodes: CanvasNodeCreateInput[], options?: CanvasMutationOptions) => CanvasNodeData[];
-  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => void;
-  moveCanvasNodes: (positions: Array<{ id: string; position: CanvasPoint }>, options?: CanvasMutationOptions) => void;
-  moveCanvasNodesBatch: (positions: Array<{ id: string; position: CanvasPoint }>, options?: CanvasMutationOptions) => void;
-  updateCanvasNodesBatch: (patches: Array<{ id: string; patch: Partial<CanvasNodeData> }>, options?: CanvasMutationOptions) => void;
-  persistCanvasState: () => void;
-  deleteCanvasNode: (id: string, options?: CanvasMutationOptions) => void;
-  deleteCanvasNodes: (ids: string[], options?: CanvasMutationOptions) => void;
-  selectCanvasNode: (id?: string, mode?: 'replace' | 'toggle' | 'add') => void;
-  selectCanvasNodes: (ids: string[]) => void;
-  addCanvasEdge: (edge: CanvasEdgeInput, options?: CanvasMutationOptions) => CanvasEdgeData | undefined;
-  addCanvasEdgesBatch: (edges: CanvasEdgeInput[], options?: CanvasMutationOptions) => CanvasEdgeData[];
-  deleteCanvasEdge: (id: string, options?: CanvasMutationOptions) => void;
-  selectCanvasEdge: (id?: string) => void;
-  setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[], options?: CanvasMutationOptions) => void;
-  clearCanvasGraph: (options?: CanvasMutationOptions) => void;
-  undoCanvas: () => boolean;
-  updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
-  updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
-  setActiveImageProvider: (id: string) => void;
-}
-
-function createProjectId() {
-  const now = new Date();
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-    '-',
-    String(now.getHours()).padStart(2, '0'),
-    String(now.getMinutes()).padStart(2, '0'),
-    String(now.getSeconds()).padStart(2, '0'),
-  ].join('');
-}
-
-function createDefaultDirector(projectId = createProjectId()): DirectorConfig {
-  return {
-    projectId,
-    taskId: `${projectId}-director`,
-    projectBrief: '一个暗色科技风的 AI 工作流项目，展示从脚本到画面生成的节点式流程。',
-    characterProfile: '主角是一名冷静专业的 AI 产品导演，使用节点画布规划视觉内容。',
-    visualGoal: '生成连贯镜头，强调暗色界面、节点连接、数据流和产品级工作台质感。',
-    styleGuide: '暗色、真实 UI、绿色微光、紧凑专业、节点化操作。',
-    shotCount: 6,
-    language: '中文',
-  };
-}
-
-function createDefaultGenerationConfig(providerId = defaultImageProviders[0].id): CanvasGenerationConfig {
-  const provider = defaultImageProviders.find((item) => item.id === providerId) ?? defaultImageProvider;
-  return {
-    mode: 'image',
-    providerId,
-    model: provider.model,
-    aspectRatio: '16:9',
-    imageSize: '2K',
-    count: 1,
-    strength: 85,
-  };
-}
-
-function createDefaultTextGenerationConfig(providerId = 'openai-main'): CanvasGenerationConfig {
-  return {
-    mode: 'text',
-    providerId,
-    model: 'gpt-5.5',
-    aspectRatio: '16:9',
-    imageSize: '2K',
-    count: 1,
-    strength: 85,
-  };
 }
 
 function finiteNumber(value: unknown, fallback: number) {
@@ -806,89 +509,6 @@ function normalizeMetaInstructionState(state?: CanvasMetaInstructionState) {
   } satisfies CanvasMetaInstructionState;
 }
 
-function nodeDefaults(type: CanvasNodeType) {
-  const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
-    prompt: {
-      title: 'Prompt \u8282\u70b9',
-      size: { width: 560, height: 315 },
-      prompt: '\u5728\u8fd9\u91cc\u8f93\u5165 Prompt...',
-      generationConfig: createDefaultTextGenerationConfig(),
-    },
-    [ECOMMERCE_POSTER_NODE_TYPE]: {
-      title: '电商海报通用节点',
-      size: { width: 600, height: 420 },
-      prompt: ECOMMERCE_POSTER_PROMPT,
-      generationConfig: {
-        ...createDefaultTextGenerationConfig(),
-        aspectRatio: '9:16',
-        count: 5,
-      },
-    },
-    'model-call': {
-      title: '\u6a21\u578b\u8c03\u7528\u8282\u70b9',
-      size: { width: 560, height: 315 },
-      prompt: '',
-      generationConfig: createDefaultGenerationConfig(),
-    },
-    result: {
-      title: '\u7ed3\u679c\u8282\u70b9',
-      size: { width: 560, height: 315 },
-      prompt: '',
-    },
-    'text-organize': {
-      title: '\u6587\u672c\u6574\u7406\u8282\u70b9',
-      size: { width: 520, height: 292 },
-      prompt: '\u6574\u7406\u3001\u6539\u5199\u6216\u7ed3\u6784\u5316\u4e0a\u6e38\u6587\u672c...',
-    },
-    'media-prompt': {
-      title: '\u56fe\u7247/\u89c6\u9891\u63d0\u793a\u8bcd\u8282\u70b9',
-      size: { width: 520, height: 292 },
-      prompt: '\u5360\u4f4d\u8282\u70b9\uff1a\u7528\u4e8e\u6c89\u6dc0\u56fe\u7247\u6216\u89c6\u9891\u751f\u6210\u63d0\u793a\u8bcd...',
-    },
-    api: {
-      title: 'API \u8bbe\u7f6e',
-      size: { width: 580, height: 660 },
-      prompt: '',
-    },
-    text: {
-      generationConfig: createDefaultTextGenerationConfig(),
-      title: '\u6587\u672c',
-      size: { width: 560, height: 315 },
-      prompt: '\u5728\u8fd9\u91cc\u8f93\u5165\u6587\u672c\u5185\u5bb9...',
-    },
-    image: {
-      title: '\u56fe\u7247\u9884\u89c8\u8282\u70b9',
-      size: { width: 640, height: 420 },
-    },
-    video: {
-      title: '\u89c6\u9891',
-      size: { width: 520, height: 292 },
-      prompt: '\u89c6\u9891\u751f\u6210\u80fd\u529b\u5c06\u5728\u4e0b\u4e00\u9636\u6bb5\u63a5\u5165\u3002',
-    },
-    audio: {
-      title: '\u97f3\u9891',
-      size: { width: 460, height: 260 },
-      prompt: '\u97f3\u9891\u751f\u6210\u80fd\u529b\u5c06\u5728\u4e0b\u4e00\u9636\u6bb5\u63a5\u5165\u3002',
-    },
-    agent: {
-      title: 'Agent',
-      size: { width: 430, height: 236 },
-      generationConfig: {
-        ...createDefaultTextGenerationConfig(),
-        mode: 'agent',
-      },
-      prompt: 'Agent \u8282\u70b9\u7528\u4e8e\u540e\u7eed\u81ea\u52a8\u5316\u7f16\u6392\u3002',
-    },
-    generator: {
-      title: '\u56fe\u7247\u751f\u6210',
-      size: { width: 560, height: 315 },
-      prompt: '',
-      generationConfig: createDefaultGenerationConfig(),
-    },
-  };
-
-  return defaults[type];
-}
 export function createCanvasNode(type: CanvasNodeType, position: CanvasPoint, patch: Partial<CanvasNodeData> = {}) {
   const now = new Date().toISOString();
   const normalizedType = normalizeCanvasNodeType(type);
@@ -1214,72 +834,6 @@ function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNodeData[]
   return normalizeReferenceInputHandles(normalized, PORTS.generatorReferencesIn);
 }
 
-function normalizeImageProviders(providers?: ImageProviderConfig[]) {
-  const supportedProviders = (Array.isArray(providers) ? providers : [])
-    .filter((provider): provider is ImageProviderConfig => (
-      isRecord(provider) &&
-      typeof provider.id === 'string' &&
-      typeof provider.type === 'string' &&
-      supportedImageProviderTypes.has(provider.type as ImageProviderConfig['type'])
-    ));
-  migrateProviderSecrets('image', supportedProviders);
-  const providersWithSecrets = applyProviderSecrets('image', supportedProviders);
-  const byId = new Map(providersWithSecrets.map((provider) => [provider.id, provider]));
-  const defaultProvidersWithSecrets = applyProviderSecrets('image', defaultImageProviders);
-  const normalizedDefaults = defaultProvidersWithSecrets.map((provider) => {
-    const persisted = byId.get(provider.id);
-    const recommendedModels = recommendedImageModelList(provider);
-    const rawPersistedModel = typeof persisted?.model === 'string' ? persisted.model : undefined;
-    const persistedModel = normalizeProviderImageModel(provider, rawPersistedModel ?? provider.model, provider.model);
-    const model = persistedModel || provider.model;
-    const modelWasMigrated = Boolean(rawPersistedModel && model !== rawPersistedModel.trim());
-    const modelList = provider.type === 'gemini'
-      ? geminiImageModels
-      : Array.from(new Set([
-        ...(provider.modelList ?? []),
-        ...recommendedModels,
-        ...(persisted?.modelList ?? []),
-        model,
-      ]
-        .map((item) => normalizeProviderImageModel(provider, item, model))
-        .filter(Boolean)));
-
-    const shouldClearStatus = modelWasMigrated || isTransientImageGenerationError(persisted?.error);
-
-    return {
-      ...provider,
-      ...persisted,
-      model,
-      modelList,
-      status: shouldClearStatus ? 'idle' : persisted?.status ?? provider.status ?? 'idle',
-      error: shouldClearStatus ? undefined : persisted?.error,
-      lastCheckedAt: shouldClearStatus ? undefined : persisted?.lastCheckedAt,
-    };
-  });
-  const customProviders = supportedProviders
-    .filter((provider) => !defaultImageProviderIds.has(provider.id))
-    .map((provider) => {
-      const model = normalizeProviderImageModel(provider, provider.model);
-      const modelList = provider.type === 'gemini'
-        ? geminiImageModels
-        : Array.from(new Set([...(provider.modelList ?? []), model]
-          .concat(recommendedImageModelList(provider))
-          .map((item) => normalizeProviderImageModel(provider, item, model))
-          .filter(Boolean)));
-      const shouldClearStatus = isTransientImageGenerationError(provider.error);
-      return {
-        ...provider,
-        model,
-        modelList,
-        status: shouldClearStatus ? 'idle' : provider.status,
-        error: shouldClearStatus ? undefined : provider.error,
-        lastCheckedAt: shouldClearStatus ? undefined : provider.lastCheckedAt,
-      };
-    });
-
-  return [...normalizedDefaults, ...customProviders];
-}
-
 function normalizeCanvasPrefs(prefs?: Partial<CanvasPrefs>): CanvasPrefs {
   return {
     compactTopbar: prefs?.compactTopbar ?? defaultCanvasPrefs.compactTopbar,
@@ -1330,176 +884,6 @@ function loadState(projectId?: string): PersistedWorkflowState {
   };
 }
 
-type PersistableWorkflowState = PersistedWorkflowState & { currentProjectId?: string };
-
-interface PersistOptions {
-  immediate?: boolean;
-}
-
-let pendingPersist:
-  | {
-      projectId: string;
-      payload: PersistedWorkflowState;
-    }
-  | undefined;
-let pendingPersistTimer: ReturnType<typeof setTimeout> | undefined;
-let persistenceSuspendDepth = 0;
-
-function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState {
-  return {
-    nodes: state.nodes,
-    edges: state.edges,
-    selectedNodeId: state.selectedNodeId,
-    viewport: state.viewport,
-    director: state.director,
-    modelCall: state.modelCall,
-    shots: state.shots,
-    selectedShotIds: state.selectedShotIds,
-    logs: state.logs.slice(0, 200),
-    canvasNodes: state.canvasNodes,
-    selectedCanvasNodeId: state.selectedCanvasNodeId,
-    selectedCanvasNodeIds: state.selectedCanvasNodeIds,
-    canvasEdges: state.canvasEdges,
-    selectedCanvasEdgeId: state.selectedCanvasEdgeId,
-    canvasPrefs: state.canvasPrefs,
-    imageProviders: stripProviderSecrets(state.imageProviders),
-    activeImageProviderId: state.activeImageProviderId,
-  };
-}
-
-function captureCanvasUndoSnapshot(state: Pick<
-  PersistedWorkflowState,
-  'canvasNodes' | 'canvasEdges' | 'selectedCanvasNodeId' | 'selectedCanvasNodeIds' | 'selectedCanvasEdgeId'
->): CanvasUndoSnapshot {
-  return {
-    canvasNodes: [...state.canvasNodes],
-    canvasEdges: [...state.canvasEdges],
-    selectedCanvasNodeId: state.selectedCanvasNodeId,
-    selectedCanvasNodeIds: [...state.selectedCanvasNodeIds],
-    selectedCanvasEdgeId: state.selectedCanvasEdgeId,
-  };
-}
-
-function pushCanvasUndoSnapshot(state: Pick<
-  WorkflowStore,
-  | 'canvasNodes'
-  | 'canvasEdges'
-  | 'selectedCanvasNodeId'
-  | 'selectedCanvasNodeIds'
-  | 'selectedCanvasEdgeId'
-  | 'canvasUndoStack'
->) {
-  return [
-    ...state.canvasUndoStack,
-    captureCanvasUndoSnapshot(state),
-  ].slice(-MAX_CANVAS_UNDO_HISTORY);
-}
-
-function canvasEdgeKey(edge: Pick<CanvasEdgeData, 'fromNodeId' | 'toNodeId' | 'fromPortId' | 'toPortId' | 'type'>) {
-  return [
-    edge.fromNodeId,
-    edge.toNodeId,
-    edge.fromPortId,
-    edge.toPortId,
-    edge.type,
-  ].join('::');
-}
-
-function sameStringList(left: string[], right: string[]) {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-function writePersistedProjectState(projectId: string, payload: PersistedWorkflowState) {
-  writeStorage(projectWorkflowStorageKey(projectId), payload);
-  touchProjectUpdatedAt(projectId);
-}
-
-function flushPendingPersistence() {
-  if (pendingPersistTimer) {
-    clearTimeout(pendingPersistTimer);
-    pendingPersistTimer = undefined;
-  }
-  const pending = pendingPersist;
-  pendingPersist = undefined;
-  if (pending) {
-    writePersistedProjectState(pending.projectId, pending.payload);
-  }
-}
-
-function schedulePersistenceFlush() {
-  if (persistenceSuspendDepth > 0) {
-    return;
-  }
-  if (pendingPersistTimer) {
-    clearTimeout(pendingPersistTimer);
-  }
-  pendingPersistTimer = setTimeout(flushPendingPersistence, PERSIST_DEBOUNCE_MS);
-}
-
-function persist(state: PersistableWorkflowState, options?: PersistOptions) {
-  if (!state.currentProjectId) {
-    return;
-  }
-
-  pendingPersist = {
-    projectId: state.currentProjectId,
-    payload: persistPayload(state),
-  };
-  if (options?.immediate) {
-    flushPendingPersistence();
-    return;
-  }
-  schedulePersistenceFlush();
-}
-
-export function flushWorkflowPersistence() {
-  flushPendingPersistence();
-}
-
-export function deferWorkflowPersistence(delayMs = PERSIST_DEBOUNCE_MS) {
-  if (!pendingPersist) {
-    return;
-  }
-  if (persistenceSuspendDepth > 0) {
-    return;
-  }
-  if (pendingPersistTimer) {
-    clearTimeout(pendingPersistTimer);
-  }
-  pendingPersistTimer = setTimeout(flushPendingPersistence, delayMs);
-}
-
-export function suspendWorkflowPersistence() {
-  persistenceSuspendDepth += 1;
-  if (pendingPersistTimer) {
-    clearTimeout(pendingPersistTimer);
-    pendingPersistTimer = undefined;
-  }
-}
-
-export function resumeWorkflowPersistence(delayMs = PERSIST_DEBOUNCE_MS) {
-  persistenceSuspendDepth = Math.max(0, persistenceSuspendDepth - 1);
-  if (persistenceSuspendDepth > 0 || !pendingPersist) {
-    return;
-  }
-  if (pendingPersistTimer) {
-    clearTimeout(pendingPersistTimer);
-  }
-  pendingPersistTimer = setTimeout(flushPendingPersistence, delayMs);
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('beforeunload', flushPendingPersistence);
-}
-
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      flushPendingPersistence();
-    }
-  });
-}
-
 const initialProjectId = readCurrentProjectId();
 const initialState = loadState(initialProjectId);
 
@@ -1508,7 +892,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
   currentProjectId: initialProjectId,
   canvasUndoStack: [],
   loadProject: (projectId) => {
-    flushPendingPersistence();
+    flushWorkflowPersistence();
     set({
       ...loadState(projectId),
       currentProjectId: projectId,
@@ -1516,7 +900,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     });
   },
   resetForProject: (projectId) => {
-    flushPendingPersistence();
+    flushWorkflowPersistence();
     const next = {
       ...defaultState(projectId),
       currentProjectId: projectId,
@@ -1526,7 +910,7 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     set(next);
   },
   clearProject: () => {
-    flushPendingPersistence();
+    flushWorkflowPersistence();
     set({
       ...defaultState(),
       currentProjectId: undefined,
@@ -2165,7 +1549,3 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
     });
   },
 }));
-
-export function createWorkflowId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}

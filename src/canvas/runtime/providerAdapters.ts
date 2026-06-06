@@ -1,0 +1,70 @@
+import type { CanvasNodeData, CanvasRunContext, ImageProviderConfig } from '../../types';
+import { canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
+import { resolveTextProviderAndModel } from '../../services/llm/textModels';
+
+export interface CanvasImageProviderSettings {
+  imageProviderId?: string;
+  model?: string;
+}
+
+export function resolveCanvasTextProvider(
+  context: CanvasRunContext,
+  config: CanvasNodeData['generationConfig'],
+) {
+  return resolveTextProviderAndModel(context.textProviders, config);
+}
+
+export function resolveCanvasTextProviderForNode(context: CanvasRunContext, node: CanvasNodeData) {
+  const config = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
+    ? node.generationConfig
+    : undefined;
+  return resolveCanvasTextProvider(context, config);
+}
+
+export function canvasImageProviderModels(provider: ImageProviderConfig) {
+  return Array.from(new Set([
+    provider.model,
+    ...(provider.modelList ?? []),
+  ].map((model) => canonicalOpenAIImageModel(model)).filter(Boolean)));
+}
+
+export function canvasImageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
+  const cleanModel = canonicalOpenAIImageModel(model);
+  return Boolean(provider && cleanModel && canvasImageProviderModels(provider).includes(cleanModel));
+}
+
+export function resolveCanvasImageProvider(
+  context: CanvasRunContext,
+  config: CanvasNodeData['generationConfig'],
+) {
+  const configuredProvider = context.imageProviders.find((item) => item.id === config?.providerId);
+  const modelProvider = context.imageProviders.find((item) => canvasImageProviderSupportsModel(item, config?.model));
+  return configuredProvider &&
+    (canvasImageProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
+    ? configuredProvider
+    : modelProvider ?? configuredProvider;
+}
+
+export function resolveCanvasCodexOpenAIImageProvider(
+  context: CanvasRunContext,
+  config: NonNullable<CanvasNodeData['generationConfig']>,
+) {
+  const configuredProvider = config.openAIImageProviderId
+    ? context.imageProviders.find((item) => item.id === config.openAIImageProviderId && item.type === 'openai')
+    : undefined;
+  return configuredProvider ??
+    context.imageProviders.find((item) => item.id === 'openai-image' && item.type === 'openai') ??
+    context.imageProviders.find((item) => item.type === 'openai');
+}
+
+export function resolveCanvasImageProviderFromSettings(
+  context: CanvasRunContext,
+  settings?: CanvasImageProviderSettings,
+) {
+  const configuredProvider = context.imageProviders.find((item) => item.id === settings?.imageProviderId);
+  const modelProvider = context.imageProviders.find((item) => canvasImageProviderSupportsModel(item, settings?.model));
+  return configuredProvider &&
+    (canvasImageProviderSupportsModel(configuredProvider, settings?.model) || !modelProvider)
+    ? configuredProvider
+    : modelProvider ?? configuredProvider ?? context.imageProviders[0];
+}

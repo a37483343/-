@@ -18,7 +18,8 @@ let codexDetectRefreshPromise = null;
 const APP_DIR = process.env.CODEX_SIDECAR_HOME ||
   path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'AI Canvas Codex');
 const DEFAULT_CODEX_API_BASE_URL = 'https://api.openai.com/v1';
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = Number(process.env.CODEX_SIDECAR_MAX_BODY_BYTES || 2 * 1024 * 1024);
+const MAX_REFERENCE_IMAGE_BODY_BYTES = Number(process.env.CODEX_REFERENCE_IMAGE_BODY_MAX_BYTES || 32 * 1024 * 1024);
 const MAX_SKILL_IMPORT_BYTES = Number(process.env.CODEX_SKILL_IMPORT_MAX_BYTES || 8 * 1024 * 1024);
 const MAX_SKILL_IMPORT_FILES = Number(process.env.CODEX_SKILL_IMPORT_MAX_FILES || 160);
 const CODEX_DETECT_COMMAND_TIMEOUT_MS = Number(process.env.CODEX_DETECT_COMMAND_TIMEOUT_MS || 30000);
@@ -1317,20 +1318,37 @@ function notFound(res) {
   jsonResponse(res, 404, { ok: false, error: 'Not found' });
 }
 
-function readBody(req) {
+class RequestBodyTooLargeError extends Error {
+  constructor(maxBytes) {
+    super(`Request body is too large. Limit is ${Math.round(maxBytes / 1024 / 1024)}MB.`);
+    this.statusCode = 413;
+    this.code = 'REQUEST_BODY_TOO_LARGE';
+  }
+}
+
+function readBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
+    let tooLarge = false;
     req.on('data', (chunk) => {
+      if (tooLarge) {
+        return;
+      }
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
-        reject(new Error('Request body is too large.'));
-        req.destroy();
+      if (size > maxBytes) {
+        tooLarge = true;
+        chunks.length = 0;
+        reject(new RequestBodyTooLargeError(maxBytes));
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (tooLarge) {
+        return;
+      }
       const raw = Buffer.concat(chunks).toString('utf8').trim();
       if (!raw) {
         resolve({});
@@ -1350,16 +1368,26 @@ function readBodyWithLimit(req, maxBytes) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
+    let tooLarge = false;
     req.on('data', (chunk) => {
+      if (tooLarge) {
+        return;
+      }
       size += chunk.length;
       if (size > maxBytes) {
-        reject(new Error('Request body is too large.'));
-        req.destroy();
+        tooLarge = true;
+        chunks.length = 0;
+        reject(new RequestBodyTooLargeError(maxBytes));
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('end', () => {
+      if (!tooLarge) {
+        resolve(Buffer.concat(chunks));
+      }
+    });
     req.on('error', reject);
   });
 }
@@ -2720,7 +2748,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const body = await readBody(req);
+    const bodyLimit = projectRoute.suffix === '/message' || projectRoute.suffix === '/image'
+      ? MAX_REFERENCE_IMAGE_BODY_BYTES
+      : MAX_BODY_BYTES;
+    const body = await readBody(req, bodyLimit);
 
     if (projectRoute.suffix === '/session/start') {
       const result = await session.start(body);
@@ -2826,7 +2857,7 @@ const server = http.createServer(async (req, res) => {
 
     notFound(res);
   } catch (error) {
-    jsonResponse(res, 500, {
+    jsonResponse(res, error && error.statusCode ? error.statusCode : 500, {
       ok: false,
       error: error && error.message ? error.message : String(error),
       code: error && error.code ? error.code : undefined,

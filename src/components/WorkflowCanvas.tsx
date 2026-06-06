@@ -1,22 +1,26 @@
 ﻿import {
   Bot,
-  Clipboard,
   FileAudio,
   FileVideo,
   Image as ImageIcon,
-  Maximize2,
   MessageSquare,
   Send,
   Settings2,
   ShoppingBag,
   Type,
-  Upload,
-  X,
 } from 'lucide-react';
 import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, SetStateAction, WheelEvent } from 'react';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../canvas/nodeRegistry';
 import { rerunMetaInstructionNodeBranches, runCanvasNode } from '../canvas/execution/canvasRunner';
+import {
+  abortCanvasNodeRuns,
+  countCanvasBatchRunFailures,
+  createCanvasManualStopPatch,
+  isCanvasRunAbortError,
+  selectImageGeneratorNodes,
+  selectRunnableImageGeneratorNodes,
+} from '../canvas/runtime';
 import {
   ECOMMERCE_POSTER_NODE_TYPE,
   isMetaInstructionNodeType,
@@ -55,9 +59,7 @@ import { codexImageFailureDetail, fetchCodexAssetBlob, generateCodexImageAndWait
 import { collectCodexSkillImportFiles, dispatchCodexSkillDrop } from '../codex/codexSkillDrop';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import {
-  IMAGE_ASPECT_RATIO_OPTIONS,
   firstImageTargetDimensions,
-  imageTargetDimensionsLabel,
   isAutoImageAspectRatio,
   isFixedImageAspectRatio,
 } from '../services/imageAspectRatios';
@@ -121,23 +123,38 @@ import {
   useCanvasKeyboardShortcuts,
 } from '../canvas/features/keyboard/useCanvasKeyboardShortcuts';
 import {
-  isNodeInsideSelectionBox as isNodeInsideBox,
-  type SelectionBox,
-} from '../canvas/features/selection/selectionBox';
-import {
+  connectionCompletionTargetFromClientPoint,
+  connectionPreviewTargetFromClientPoint,
   edgeTypeForInputPort,
   nextReferenceInputHandleForNode,
-  referenceSlotTargetFromElement,
 } from '../canvas/features/connection/connectionTargets';
+import { useCanvasEdgeCutAction } from '../canvas/features/connection/useCanvasEdgeCutAction';
 import {
-  canToggleImagePreviewMode,
-  collapseImagePreviewPatch,
-  expandedImagePreviewMode,
-  isImagePreviewCollapsed,
-  isImagePreviewHidden,
+  isCanvasDoubleClickBlockedTarget,
+  isInteractiveCanvasTarget,
+  isPointInsideCanvasNode,
+  latestPointerClientPoint,
+} from '../canvas/features/interaction/canvasInteractionTargets';
+import {
+  createPanDragState,
+  createResizeDragState,
+  createSelectionBox,
+  createSelectionDragState,
+  resizedNodeSizeForDrag,
+  selectedNodeIdsForSelectionBox,
+  selectionWorldRect,
+  updateSelectionBox,
+  viewportForPanDrag,
+  type CanvasInteractionDragState,
+  type ResizeHandle,
+} from '../canvas/features/interaction/canvasInteractionSession';
+import type { SelectionBox } from '../canvas/features/selection/selectionBox';
+import {
   previewAssetIdsForNode,
-  restoreImagePreviewPatch,
 } from '../canvas/features/image-preview/imagePreviewState';
+import { useSelectedImagePreviewActions } from '../canvas/features/image-preview/useSelectedImagePreviewActions';
+import { previewSelectionForAsset } from '../canvas/features/image-preview/imagePreviewGallery';
+import { parseCanvasProjectImportFile } from '../canvas/features/import-export/canvasProjectImport';
 import {
   canvasRunErrorMessage,
   expectedImageOutputCountForNode,
@@ -197,7 +214,6 @@ import {
   SYSTEM_ANNOUNCEMENT_SEEN_KEY,
   subscribeSystemAnnouncementUpdates,
 } from '../system-announcements/announcements';
-import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 import {
   AIAssistantSidebar,
@@ -209,13 +225,24 @@ import type { AssistantImageAttachment } from '../assistant/assistantTypes';
 import { imageFilesFromDataTransfer } from '../utils/imageTransfer';
 import { CanvasTopbar } from './canvas/CanvasTopbar';
 import { CanvasHud, type CanvasMinimapNodeItem, type CanvasSelectedNodeSummary } from './canvas/CanvasHud';
+import {
+  CanvasCreateMenu,
+  ConnectionActionMenu,
+  type CanvasConnectionActionType,
+  type ConnectionActionMenuState,
+} from './canvas/CanvasContextMenus';
+import {
+  CanvasCleanupDialog,
+  CodexAspectRatioDialog,
+  type CodexAspectRatioDialogState,
+} from './canvas/CanvasDialogs';
 import { CanvasInspector } from './canvas/CanvasInspector';
 import { GeneratedHistoryPanel } from './canvas/GeneratedHistoryPanel';
 import { CanvasViewport as CanvasViewportLayer } from '../canvas/layers/CanvasViewport';
 import { EdgeLayer } from '../canvas/layers/EdgeLayer';
 import { InteractionLayer } from '../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../canvas/layers/NodeLayer';
-import { ApiSettingsPanel, ImagePreviewModal, type ImagePreviewGalleryItem, type ImagePreviewSelection } from './canvas/CanvasNodeCard';
+import { ApiSettingsPanel, ImagePreviewModal, type ImagePreviewSelection } from './canvas/CanvasNodeCard';
 import { ImageEditWorkspace } from './canvas/image-edit/ImageEditWorkspace';
 import { SelectionLayer, WorldSelectionLayer } from '../canvas/layers/SelectionLayer';
 import type { GeneratedHistoryItem } from '../utils/generatedHistoryStorage';
@@ -278,24 +305,6 @@ const GENERATOR_INPUT_PORTS = {
   generatorReferencesIn: PORTS.generatorReferencesIn,
   imageIn: PORTS.imageIn,
 } as const;
-const CODEX_ASPECT_RATIO_OPTIONS = IMAGE_ASPECT_RATIO_OPTIONS;
-const CODEX_ASPECT_RATIO_LABELS: Record<CanvasGenerationConfig['aspectRatio'], string> = {
-  auto: '自动尺寸',
-  '1:1': '方图',
-  '2:3': '竖图',
-  '3:2': '横图',
-  '3:4': '竖图',
-  '4:3': '横图',
-  '4:5': '竖图',
-  '5:4': '横图',
-  '9:16': '手机竖屏',
-  '16:9': '横屏',
-  '21:9': '超宽屏',
-  '2:1': '宽横图',
-  '1:2': '长竖图',
-  '3:1': '超宽图',
-  '1:3': '超长图',
-};
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
@@ -441,8 +450,6 @@ interface MinimapBounds extends CanvasRect {
 type SnapGuide = CanvasSnapGuide;
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
-type ResizeHandle = 'right' | 'bottom' | 'corner';
-type NodeActionType = 'text' | 'image' | 'video' | 'agent';
 
 const EMPTY_CANVAS_NODES: CanvasNodeData[] = [];
 const EMPTY_CANVAS_EDGES: CanvasEdgeData[] = [];
@@ -464,152 +471,7 @@ const EMPTY_MINIMAP_BOUNDS: MinimapBounds = {
 };
 const knowledgeRecordCountCache = new Map<string, number>();
 
-interface ConnectionActionMenuState {
-  x: number;
-  y: number;
-  world: CanvasPoint;
-  fromNodeId: string;
-  fromHandle: CanvasEdgeHandle;
-  fromPortId: string;
-}
-
-type DragState =
-  | {
-      kind: 'node';
-      pointerId: number;
-    }
-  | {
-      kind: 'pan';
-      pointerId: number;
-      startX: number;
-      startY: number;
-      originX: number;
-      originY: number;
-    }
-  | {
-      kind: 'select';
-      pointerId: number;
-      additive: boolean;
-    }
-  | {
-      kind: 'resize';
-      pointerId: number;
-      nodeId: string;
-      handle: ResizeHandle;
-      startX: number;
-      startY: number;
-      originSize: CanvasSize;
-    }
-  | {
-      kind: 'connect';
-      pointerId: number;
-      fromNodeId: string;
-      fromHandle: CanvasEdgeHandle;
-      fromPortId: string;
-      startWorld: CanvasPoint;
-      currentWorld: CanvasPoint;
-    };
-
-const MAX_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
-
-function minSizeForNode(type: CanvasNodeType): CanvasSize {
-  if (type === 'api') {
-    return { width: 520, height: 420 };
-  }
-  if (type === 'model-call' || type === 'agent' || type === 'generator') {
-    return { width: 420, height: 220 };
-  }
-  if (type === 'result' || type === 'image') {
-    return { width: 360, height: 240 };
-  }
-  if (type === 'prompt' || type === 'text') {
-    return { width: 320, height: 180 };
-  }
-  return { width: 320, height: 160 };
-}
-
-function clampNodeSize(type: CanvasNodeType, size: CanvasSize): CanvasSize {
-  const min = minSizeForNode(type);
-  return {
-    width: Math.round(clamp(size.width, min.width, MAX_NODE_SIZE.width)),
-    height: Math.round(clamp(size.height, min.height, MAX_NODE_SIZE.height)),
-  };
-}
-
-function proportionalResizeSize(type: CanvasNodeType, origin: CanvasSize, dx: number, dy: number) {
-  const min = minSizeForNode(type);
-  const widthScale = (origin.width + dx) / Math.max(origin.width, 1);
-  const heightScale = (origin.height + dy) / Math.max(origin.height, 1);
-  const dominantScale = Math.abs(widthScale - 1) >= Math.abs(heightScale - 1) ? widthScale : heightScale;
-  const minScale = Math.max(min.width / origin.width, min.height / origin.height);
-  const maxScale = Math.min(MAX_NODE_SIZE.width / origin.width, MAX_NODE_SIZE.height / origin.height);
-  const scale = clamp(dominantScale, minScale, maxScale);
-
-  return {
-    width: Math.round(origin.width * scale),
-    height: Math.round(origin.height * scale),
-  };
-}
-
-function latestPointerClientPoint(event: PointerEvent<Element>) {
-  const nativeEvent = event.nativeEvent as { getCoalescedEvents?: () => Array<{ clientX: number; clientY: number }> };
-  const coalesced = nativeEvent.getCoalescedEvents?.();
-  const latest = coalesced?.[coalesced.length - 1];
-  return {
-    clientX: latest?.clientX ?? event.clientX,
-    clientY: latest?.clientY ?? event.clientY,
-  };
-}
-
-function isInteractiveTarget(target: EventTarget) {
-  return Boolean(
-    (target as HTMLElement).closest('button, input, select, textarea, a, .canvas-float, .canvas-menu, .connection-handle'),
-  );
-}
-
-function isCanvasDoubleClickBlockedTarget(target: EventTarget) {
-  return Boolean(
-    (target as HTMLElement).closest([
-      '.node-position',
-      '[data-edge-id]',
-      '.free-image',
-      '.node-preview-stage',
-      '.meta-branch-tile',
-      '.meta-instruction-branch-row',
-      '.image-preview-modal',
-      '.canvas-float',
-      '.canvas-menu',
-      '.connection-handle',
-      'button',
-      'input',
-      'select',
-      'textarea',
-      'a',
-    ].join(', ')),
-  );
-}
-
-function isPointInsideCanvasNode(root: HTMLElement | null, x: number, y: number) {
-  if (!root) {
-    return false;
-  }
-
-  const nodeElements = root.querySelectorAll<HTMLElement>('.node-position');
-  for (const element of nodeElements) {
-    const rect = element.getBoundingClientRect();
-    if (
-      rect.width > 0 &&
-      rect.height > 0 &&
-      x >= rect.left &&
-      x <= rect.right &&
-      y >= rect.top &&
-      y <= rect.bottom
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
+type DragState = CanvasInteractionDragState;
 
 function useStableEvent<T extends (...args: any[]) => unknown>(handler: T): T {
   const handlerRef = useRef(handler);
@@ -818,79 +680,6 @@ function imageDownloadName(asset: ImageAssetRecord, title: string) {
     return rawName;
   }
   return `${rawName}.${imageAssetExtension(asset)}`;
-}
-
-function uniqueImagePreviewItems(items: ImagePreviewGalleryItem[]) {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    if (!item.assetId || seen.has(item.assetId)) {
-      return false;
-    }
-    seen.add(item.assetId);
-    return true;
-  });
-}
-
-function titleForPreviewItem(title: string | undefined, fallback: string) {
-  return title?.trim() || fallback;
-}
-
-function metaInstructionPreviewItems(node: CanvasNodeData) {
-  return uniqueImagePreviewItems(
-    (node.metaInstructionState?.branches ?? []).flatMap((branch, branchIndex) => (
-      branch.assetIds.map((assetId, assetIndex) => ({
-        assetId,
-        title: titleForPreviewItem(
-          branch.title,
-          assetIndex > 0 ? `${node.title} ${branchIndex + 1}-${assetIndex + 1}` : `${node.title} ${branchIndex + 1}`,
-        ),
-      }))
-    )),
-  );
-}
-
-function outputPreviewItems(node: CanvasNodeData) {
-  return uniqueImagePreviewItems(
-    (node.outputAssetIds ?? []).map((assetId, index) => ({
-      assetId,
-      title: titleForPreviewItem(node.title, `输出图片 ${index + 1}`),
-    })),
-  );
-}
-
-function historyPreviewItems(node: CanvasNodeData) {
-  return uniqueImagePreviewItems(
-    (node.generationHistory ?? [])
-      .filter((item) => item.status === 'success')
-      .map((item, index) => ({
-        assetId: item.assetId,
-        title: titleForPreviewItem(item.prompt.split('\n')[0], `${node.title} 历史 ${index + 1}`),
-      })),
-  );
-}
-
-function assetPreviewItems(node: CanvasNodeData) {
-  return node.assetId
-    ? [{ assetId: node.assetId, title: titleForPreviewItem(node.title, '图片预览') }]
-    : [];
-}
-
-function previewSelectionForAsset(assetId: string, title: string, nodes: CanvasNodeData[]): ImagePreviewSelection {
-  const candidateGroups = nodes.flatMap((node) => [
-    metaInstructionPreviewItems(node),
-    outputPreviewItems(node),
-    historyPreviewItems(node),
-    assetPreviewItems(node),
-  ]);
-  const group = candidateGroups.find((items) => items.some((item) => item.assetId === assetId));
-  const items = group?.length ? group : [{ assetId, title }];
-  const index = Math.max(0, items.findIndex((item) => item.assetId === assetId));
-  const current = items[index] ?? { assetId, title };
-  return {
-    ...current,
-    items,
-    index,
-  };
 }
 
 function textForAssistantNode(node?: CanvasNodeData) {
@@ -1414,205 +1203,6 @@ function snapDragToNodes(
   return { dx: snappedDx, dy: snappedDy, guides };
 }
 
-function MenuItem({ children, icon, onClick }: { children: ReactNode; icon: ReactNode; onClick: () => void }) {
-  return (
-    <button className="canvas-menu-item" type="button" onClick={onClick}>
-      {icon}
-      <span>{children}</span>
-    </button>
-  );
-}
-
-const connectionActionItems: Array<{
-  type: NodeActionType;
-  title: string;
-  subtitle: string;
-  icon: ReactNode;
-}> = [
-  { type: 'text', title: '大模型语言', subtitle: 'Gemini、GPT5.5、DeepSeek 文本推理', icon: <Type size={19} /> },
-  { type: 'image', title: '图片', subtitle: '生成图像或参考图延展', icon: <ImageIcon size={19} /> },
-  { type: 'video', title: '视频', subtitle: '视频提示词与占位节点', icon: <FileVideo size={19} /> },
-  { type: 'agent', title: '脚本 / Agent', subtitle: '检索知识库并执行任务', icon: <Bot size={19} /> },
-];
-
-function ConnectionActionMenu({
-  state,
-  onSelect,
-  onClose,
-}: {
-  state: ConnectionActionMenuState;
-  onSelect: (type: NodeActionType) => void;
-  onClose: () => void;
-}) {
-  return (
-    <GlassPanel className="canvas-menu connection-action-menu" style={{ left: state.x, top: state.y }}>
-      <div className="connection-action-menu__header">
-        <strong>引用该节点生成</strong>
-        <button className="icon-button" type="button" title="关闭" onClick={onClose}>
-          <X size={14} />
-        </button>
-      </div>
-      <div className="connection-action-menu__list">
-        {connectionActionItems.map((item) => (
-          <button
-            className="connection-action-item"
-            type="button"
-            key={item.type}
-            onClick={() => onSelect(item.type)}
-          >
-            <span className="connection-action-item__icon">{item.icon}</span>
-            <span>
-              <strong>{item.title}</strong>
-              <small>{item.subtitle}</small>
-            </span>
-          </button>
-        ))}
-      </div>
-    </GlassPanel>
-  );
-}
-
-interface CanvasCleanupDialogProps {
-  running: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}
-
-function CanvasCleanupDialog({ running, onCancel, onConfirm }: CanvasCleanupDialogProps) {
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !running) {
-        onCancel();
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onCancel, running]);
-
-  return (
-    <div
-      className="canvas-cleanup-dialog-backdrop"
-      role="presentation"
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        if (event.target === event.currentTarget && !running) {
-          onCancel();
-        }
-      }}
-      onWheel={(event) => event.stopPropagation()}
-    >
-      <section
-        className="canvas-cleanup-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="canvas-cleanup-dialog-title"
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <h2 id="canvas-cleanup-dialog-title">一键清理</h2>
-        <p>确定要执行一键清理吗？</p>
-        <small>
-          会释放运行日志、临时预览状态、失效图片引用、无效生成历史和未被任何项目引用的图片资产。
-          不会删除当前画布节点、提示词、有效生成图片、项目文件和知识库内容。
-        </small>
-        <div className="canvas-cleanup-dialog-actions">
-          <GlassButton disabled={running} onClick={onCancel}>
-            取消
-          </GlassButton>
-          <GlassButton variant="primary" disabled={running} onClick={onConfirm}>
-            {running ? '清理中...' : '清理'}
-          </GlassButton>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-interface CodexAspectRatioDialogState {
-  promptCount: number;
-  missingCount: number;
-  defaultRatio: CanvasGenerationConfig['aspectRatio'];
-  imageSize: ImageGenerationSize;
-}
-
-interface CodexAspectRatioDialogProps {
-  state: CodexAspectRatioDialogState;
-  onCancel: () => void;
-  onSelect: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
-}
-
-function CodexAspectRatioDialog({ state, onCancel, onSelect }: CodexAspectRatioDialogProps) {
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onCancel();
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onCancel]);
-
-  return (
-    <div
-      className="canvas-cleanup-dialog-backdrop codex-aspect-dialog-backdrop"
-      role="presentation"
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        if (event.target === event.currentTarget) {
-          onCancel();
-        }
-      }}
-      onWheel={(event) => event.stopPropagation()}
-    >
-      <section
-        className="canvas-cleanup-dialog codex-aspect-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="codex-aspect-dialog-title"
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <h2 id="codex-aspect-dialog-title">选择图片比例</h2>
-        <p>
-          Codex 内容里有 {state.missingCount}/{state.promptCount} 条图片提示词没有明确比例。请选择这些图片生成节点要使用的比例。
-        </p>
-        <div className="codex-aspect-grid">
-          {CODEX_ASPECT_RATIO_OPTIONS.map((ratio) => {
-            const dimensions = isAutoImageAspectRatio(ratio)
-              ? undefined
-              : resolveImageGenerationDimensions(ratio, state.imageSize);
-            const dimensionsLabel = isAutoImageAspectRatio(ratio)
-              ? imageTargetDimensionsLabel()
-              : dimensions ? `${dimensions.width} x ${dimensions.height}` : state.imageSize;
-            return (
-              <button
-                key={ratio}
-                className={ratio === state.defaultRatio ? 'is-default' : ''}
-                type="button"
-                onClick={() => onSelect(ratio)}
-              >
-                <strong>{ratio}</strong>
-                <span>{CODEX_ASPECT_RATIO_LABELS[ratio]}</span>
-                <small>{dimensionsLabel}</small>
-              </button>
-            );
-          })}
-        </div>
-        <div className="canvas-cleanup-dialog-actions">
-          <GlassButton onClick={onCancel}>
-            取消
-          </GlassButton>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-
 export function WorkflowCanvas() {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const canvasGridRef = useRef<HTMLDivElement | null>(null);
@@ -1626,7 +1216,6 @@ export function WorkflowCanvas() {
   const suppressNodeClickSelectionRef = useRef<string | null>(null);
   const canvasClipboardRef = useRef<CanvasClipboard | null>(null);
   const interactionCommitTimerRef = useRef<number | null>(null);
-  const edgeCutHideTimerRef = useRef<number | null>(null);
   const selectionBoxRef = useRef<SelectionBox | null>(null);
   const connectionTargetElementRef = useRef<HTMLElement | null>(null);
   const pendingReferenceRerunNodeIdsRef = useRef<Set<string>>(new Set());
@@ -1671,7 +1260,6 @@ export function WorkflowCanvas() {
   const [editingImageNodeId, setEditingImageNodeId] = useState<string | null>(null);
   const uiSessionHydratedProjectIdRef = useRef<string | undefined>(undefined);
   const [assistantNodeContextImages, setAssistantNodeContextImages] = useState<AssistantImageAttachment[]>([]);
-  const [edgeCutAction, setEdgeCutAction] = useState<{ edgeId: string; world: CanvasPoint } | null>(null);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
   const [cleanupRunning, setCleanupRunning] = useState(false);
@@ -1688,6 +1276,7 @@ export function WorkflowCanvas() {
   const viewport = useWorkflowStore((state) => state.viewport);
   const [liveViewport, setLiveViewport] = useState(viewport);
   const [cullingViewport, setCullingViewport] = useState(viewport);
+  const viewportRef = useRef(viewport);
   const cullingViewportRef = useRef(viewport);
   const canvasPrefs = useWorkflowStore((state) => state.canvasPrefs);
   const textProviders = useApiStore((state) => state.providers);
@@ -1718,13 +1307,27 @@ export function WorkflowCanvas() {
   const resetViewport = canvasCommands.resetViewport;
   const selectedCanvasNodeIdsRef = useLatestRef(selectedCanvasNodeIds);
   const selectedCanvasEdgeIdRef = useLatestRef(selectedCanvasEdgeId);
+  const {
+    edgeCutAction,
+    clearEdgeCutHideTimer,
+    showEdgeCutAction,
+    scheduleHideEdgeCutAction,
+    cutCanvasEdge,
+    hideEdgeCutAction,
+  } = useCanvasEdgeCutAction({
+    canvasRef,
+    viewportRef,
+    selectedEdgeIdRef: selectedCanvasEdgeIdRef,
+    deleteCanvasEdge,
+    selectCanvasEdge,
+    setHoveredEdgeId,
+  });
 
   useEffect(() => () => {
     codexAspectRatioResolveRef.current?.(undefined);
     codexAspectRatioResolveRef.current = null;
   }, []);
   const canvasEdgesRef = useLatestRef(canvasEdges);
-  const edgeCutActionRef = useLatestRef(edgeCutAction);
   const systemAnnouncementVersionRef = useLatestRef(systemAnnouncement.version);
   useCanvasRenderDiagnostics('WorkflowCanvas', {
     nodes: nodes.length,
@@ -2094,21 +1697,24 @@ export function WorkflowCanvas() {
     )),
     [nodeById, selectedCanvasNodeIds],
   );
-  const selectedImagePreviewNodes = useMemo(
-    () => selectedNodes.filter((node) => (
-      canToggleImagePreviewMode(node) ||
-      Boolean(inputPreviewAssetIdsByNodeId.get(node.id)?.length)
-    )),
-    [inputPreviewAssetIdsByNodeId, selectedNodes],
-  );
-  const selectedHiddenImagePreviewCount = useMemo(
-    () => selectedImagePreviewNodes.filter(isImagePreviewHidden).length,
-    [selectedImagePreviewNodes],
-  );
-  const selectedCollapsedImagePreviewCount = useMemo(
-    () => selectedImagePreviewNodes.filter(isImagePreviewCollapsed).length,
-    [selectedImagePreviewNodes],
-  );
+  const {
+    selectedImagePreviewNodes,
+    selectedImagePreviewEditNode,
+    selectedImagePreviewDownloadTarget,
+    selectedHiddenImagePreviewCount,
+    selectedCollapsedImagePreviewCount,
+    setSelectedImagePreviewMode,
+    restoreSelectedImagePreviews,
+    openSelectedImagePreviewEdit,
+    downloadSelectedImagePreview,
+  } = useSelectedImagePreviewActions({
+    selectedNodes,
+    inputPreviewAssetIdsByNodeId,
+    patchNodes: updateCanvasNodesBatch,
+    pushToast,
+    onOpenImageEdit: openImageEdit,
+    onDownloadImage: downloadImageAsset,
+  });
   const selectedNode = selectedNodes[0];
   const deferredSelectedNodes = useMemo(
     () => timeCanvasPerf('WorkflowCanvas.deferredSelectedNodes', () => (
@@ -2372,7 +1978,6 @@ export function WorkflowCanvas() {
   const nodesRef = useRef(nodes);
   const spatialIndexRef = useLatestRef(spatialIndex);
   const imageNodeCountRef = useLatestRef(imageNodeCount);
-  const viewportRef = useRef(viewport);
   const {
     previewSizesRef,
     applyViewportDom,
@@ -2726,9 +2331,6 @@ export function WorkflowCanvas() {
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
     }
-    if (edgeCutHideTimerRef.current !== null) {
-      window.clearTimeout(edgeCutHideTimerRef.current);
-    }
   }, []);
 
   const toWorld = useCallback((clientX: number, clientY: number) => {
@@ -2894,14 +2496,12 @@ export function WorkflowCanvas() {
   function beginPanInteraction(clientX: number, clientY: number, pointerId: number) {
     beginInteraction();
     applyInteractionDomState(true, true);
-    dragRef.current = {
-      kind: 'pan',
+    dragRef.current = createPanDragState({
       pointerId,
-      startX: clientX,
-      startY: clientY,
-      originX: viewportRef.current.x,
-      originY: viewportRef.current.y,
-    };
+      clientX,
+      clientY,
+      viewport: viewportRef.current,
+    });
     capturePointer(pointerId);
   }
 
@@ -2928,55 +2528,13 @@ export function WorkflowCanvas() {
     );
   }
 
-  function clearEdgeCutHideTimer() {
-    if (edgeCutHideTimerRef.current !== null) {
-      window.clearTimeout(edgeCutHideTimerRef.current);
-      edgeCutHideTimerRef.current = null;
-    }
-  }
-
-  function showEdgeCutAction(edgeId: string, event: MouseEvent<SVGPathElement>) {
-    clearEdgeCutHideTimer();
-    setHoveredEdgeId(edgeId);
-    if (edgeCutActionRef.current?.edgeId === edgeId) {
-      return;
-    }
-    setEdgeCutAction({
-      edgeId,
-      world: clientToWorld(event.clientX, event.clientY, viewportRef.current),
-    });
-  }
-
-  function scheduleHideEdgeCutAction() {
-    clearEdgeCutHideTimer();
-    edgeCutHideTimerRef.current = window.setTimeout(() => {
-      edgeCutHideTimerRef.current = null;
-      setHoveredEdgeId(undefined);
-      setEdgeCutAction(null);
-    }, 360);
-  }
-
-  function cutCanvasEdge(edgeId: string) {
-    clearEdgeCutHideTimer();
-    deleteCanvasEdge(edgeId);
-    if (selectedCanvasEdgeIdRef.current === edgeId) {
-      selectCanvasEdge(undefined);
-    }
-    setHoveredEdgeId(undefined);
-    setEdgeCutAction(null);
-  }
-
   function clearConnectTargetPreview() {
     connectionTargetElementRef.current?.classList.remove('is-connect-target', 'is-connect-invalid-target');
     connectionTargetElementRef.current = null;
   }
 
   function updateConnectTargetPreview(clientX: number, clientY: number, drag: Extract<DragState, { kind: 'connect' }>) {
-    const element = document.elementFromPoint(clientX, clientY);
-    const slotTarget = referenceSlotTargetFromElement(element);
-    const nodeElement = slotTarget?.element.closest<HTMLElement>('.node-position') ?? element?.closest<HTMLElement>('.node-position');
-    const nodeId = slotTarget?.nodeId ?? nodeElement?.dataset.nodeId;
-    const card = nodeElement?.querySelector<HTMLElement>('.canvas-node');
+    const { slotTarget, nodeId, card } = connectionPreviewTargetFromClientPoint(clientX, clientY);
     if (!nodeId || !card) {
       clearConnectTargetPreview();
       return;
@@ -3055,11 +2613,7 @@ export function WorkflowCanvas() {
     const activeNodes = nodesRef.current;
 
     if (drag.kind === 'pan') {
-      const nextViewport = normalizeCanvasViewport({
-        ...activeViewport,
-        x: Math.round(drag.originX + point.clientX - drag.startX),
-        y: Math.round(drag.originY + point.clientY - drag.startY),
-      });
+      const nextViewport = viewportForPanDrag(drag, point, activeViewport, normalizeCanvasViewport);
       applyViewport(nextViewport, { persist: false, syncGrid: false });
       maybeSyncPanCullingViewport(nextViewport);
       return;
@@ -3069,7 +2623,7 @@ export function WorkflowCanvas() {
       const screen = toCanvasScreen(point.clientX, point.clientY);
       const world = clientToWorld(point.clientX, point.clientY, activeViewport);
       if (selectionBoxRef.current) {
-        selectionBoxRef.current = { ...selectionBoxRef.current, current: screen, currentWorld: world };
+        selectionBoxRef.current = updateSelectionBox(selectionBoxRef.current, screen, world);
         applySelectionPreview(selectionBoxRef.current.start, screen);
       }
       return;
@@ -3080,14 +2634,12 @@ export function WorkflowCanvas() {
       if (!node) {
         return;
       }
-      const dx = Math.round((point.clientX - drag.startX) / activeViewport.zoom);
-      const dy = Math.round((point.clientY - drag.startY) / activeViewport.zoom);
-      const nextSize = node.type === 'image'
-        ? proportionalResizeSize(node.type, drag.originSize, dx, dy)
-        : clampNodeSize(node.type, {
-            width: drag.handle === 'bottom' ? drag.originSize.width : drag.originSize.width + dx,
-            height: drag.handle === 'right' ? drag.originSize.height : drag.originSize.height + dy,
-          });
+      const nextSize = resizedNodeSizeForDrag({
+        drag,
+        nodeType: node.type,
+        point,
+        zoom: activeViewport.zoom,
+      });
       applyNodePreviewSizes(new Map([[drag.nodeId, nextSize]]));
       clearSnapGuidePreview();
       return;
@@ -3759,9 +3311,14 @@ export function WorkflowCanvas() {
         }, { undo: false, persist: false });
       }
       const result = await runCanvasNode(sourceNode.id);
-      finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
+      if (!isCanvasRunAbortError(result.error)) {
+        finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
+      }
       return result;
     } catch (error) {
+      if (isCanvasRunAbortError(error)) {
+        return { ok: false, error: error instanceof Error ? error.message : '已手动停止。' };
+      }
       const message = canvasRunErrorMessage(error);
       updateCanvasNode(sourceNode.id, {
         status: 'error',
@@ -4229,7 +3786,7 @@ export function WorkflowCanvas() {
     });
   }
 
-  function createNodeFromConnectionAction(type: NodeActionType, state: ConnectionActionMenuState) {
+  function createNodeFromConnectionAction(type: CanvasConnectionActionType, state: ConnectionActionMenuState) {
     const fromNode = nodesRef.current.find((node) => node.id === state.fromNodeId);
     if (!fromNode) {
       pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
@@ -4338,16 +3895,9 @@ export function WorkflowCanvas() {
       return;
     }
     try {
-      const payload = JSON.parse(await file.text()) as {
-        nodes?: CanvasNodeData[];
-        edges?: CanvasEdgeData[];
-        viewport?: typeof viewport;
-      };
-      if (!Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) {
-        throw new Error('导入文件缺少 nodes 或 edges。');
-      }
+      const payload = await parseCanvasProjectImportFile(file);
       setCanvasGraph(payload.nodes, payload.edges);
-      if (payload.viewport && typeof payload.viewport.zoom === 'number') {
+      if (payload.viewport) {
         applyViewport(payload.viewport, { candidateNodes: payload.nodes });
       }
       pushToast({ tone: 'success', title: '画布已导入', detail: `${payload.nodes.length} 个节点 / ${payload.edges.length} 条连线` });
@@ -4406,7 +3956,7 @@ export function WorkflowCanvas() {
       setMenu(null);
       setConnectionActionMenu(null);
       setPreviewImage(null);
-      setEdgeCutAction(null);
+      hideEdgeCutAction();
       setDragOver(false);
       setLogsOpen(false);
       setExpandedHistoryNodeIds(new Set());
@@ -4441,7 +3991,7 @@ export function WorkflowCanvas() {
   }
 
   async function runImageGeneratorNodesBatch(targetNodes: CanvasNodeData[]) {
-    const runnableNodes = targetNodes.filter((node) => isImageGeneratorNode(node) && !isNodeRunning(node.status));
+    const runnableNodes = selectRunnableImageGeneratorNodes(targetNodes);
     if (!runnableNodes.length) {
       pushToast({ tone: 'info', title: '没有可批量生成的图片节点' });
       return;
@@ -4464,11 +4014,7 @@ export function WorkflowCanvas() {
     if (createdPreviewNodes.length) {
       restoreCanvasSelection(previousNodeIds, previousEdgeId);
     }
-    const failedCount = results.reduce((count, result) => (
-      result.status === 'rejected' || (result.status === 'fulfilled' && !result.value.ok)
-        ? count + 1
-        : count
-    ), 0);
+    const failedCount = countCanvasBatchRunFailures(results);
 
     pushToast({
       tone: failedCount ? 'error' : 'success',
@@ -4479,14 +4025,12 @@ export function WorkflowCanvas() {
   }
 
   async function runSelectedGeneratorNodes(nodeIds = selectedCanvasNodeIdsRef.current) {
-    const selectedIdSet = new Set(nodeIds);
-    const targetNodes = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isImageGeneratorNode(node));
+    const targetNodes = selectImageGeneratorNodes(nodesRef.current, nodeIds);
     await runImageGeneratorNodesBatch(targetNodes);
   }
 
   async function runSelectedNode() {
-    const selectedIdSet = new Set(selectedCanvasNodeIdsRef.current);
-    const selectedImageGenerators = nodesRef.current.filter((node) => selectedIdSet.has(node.id) && isImageGeneratorNode(node));
+    const selectedImageGenerators = selectImageGeneratorNodes(nodesRef.current, selectedCanvasNodeIdsRef.current);
     if (selectedImageGenerators.length > 1) {
       await runImageGeneratorNodesBatch(selectedImageGenerators);
       return;
@@ -4502,29 +4046,9 @@ export function WorkflowCanvas() {
 
   function stopRunningNodes() {
     const running = nodes.filter((node) => isNodeRunning(node.status));
+    abortCanvasNodeRuns(running.map((node) => node.id));
     running.forEach((node) => {
-      const metaInstructionState = node.metaInstructionState
-        ? {
-          ...node.metaInstructionState,
-          status: 'error' as const,
-          endedAt: new Date().toISOString(),
-          branches: node.metaInstructionState.branches.map((branch) => (
-            branch.status === 'running' || branch.status === 'queued'
-              ? {
-                ...branch,
-                status: 'error' as const,
-                error: '已手动停止。',
-                endedAt: new Date().toISOString(),
-              }
-              : branch
-          )),
-        }
-        : undefined;
-      updateCanvasNode(node.id, {
-        status: 'error',
-        error: '已手动停止。',
-        ...(metaInstructionState ? { metaInstructionState } : {}),
-      }, { undo: false });
+      updateCanvasNode(node.id, createCanvasManualStopPatch(node), { undo: false });
     });
     pushToast({
       tone: running.length ? 'error' : 'info',
@@ -4566,45 +4090,6 @@ export function WorkflowCanvas() {
       return;
     }
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
-  }
-
-  function setSelectedImagePreviewMode(mode: NonNullable<CanvasNodeData['imagePreviewMode']>) {
-    if (!selectedImagePreviewNodes.length) {
-      pushToast({ tone: 'info', title: '没有可切换的图片缩略图' });
-      return;
-    }
-
-    updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
-      id: node.id,
-      patch: mode === 'collapsed'
-        ? collapseImagePreviewPatch(node)
-        : restoreImagePreviewPatch(node, mode),
-    })));
-    pushToast({
-      tone: 'success',
-      title: mode === 'hidden' ? '已隐藏缩略图' : mode === 'collapsed' ? '已折叠为卡片' : '已显示缩略图',
-      detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
-    });
-  }
-
-  function restoreSelectedImagePreviews() {
-    if (!selectedImagePreviewNodes.length) {
-      pushToast({ tone: 'info', title: '没有可打开的图片预览' });
-      return;
-    }
-
-    updateCanvasNodesBatch(selectedImagePreviewNodes.map((node) => ({
-      id: node.id,
-      patch: restoreImagePreviewPatch(
-        node,
-        isImagePreviewCollapsed(node) ? expandedImagePreviewMode(node) : 'thumbnail',
-      ),
-    })));
-    pushToast({
-      tone: 'success',
-      title: selectedCollapsedImagePreviewCount ? '已打开图片卡片' : '已显示缩略图',
-      detail: `${selectedImagePreviewNodes.length} 个图片节点已更新。`,
-    });
   }
 
   function alignSelectedNodes(mode: AlignMode) {
@@ -4774,15 +4259,14 @@ export function WorkflowCanvas() {
     markDraggingNodes([node.id]);
     selectCanvasNode(node.id, 'replace');
     canvasCommands.beginTransaction('resize-node', { nodeId: node.id, handle });
-    dragRef.current = {
-      kind: 'resize',
+    dragRef.current = createResizeDragState({
       pointerId: event.pointerId,
       nodeId: node.id,
       handle,
-      startX: event.clientX,
-      startY: event.clientY,
+      clientX: event.clientX,
+      clientY: event.clientY,
       originSize: node.size,
-    };
+    });
     capturePointer(event.pointerId);
   }
 
@@ -4814,7 +4298,7 @@ export function WorkflowCanvas() {
   }
 
   function startCanvasPointer(event: PointerEvent<HTMLDivElement>) {
-    if (isInteractiveTarget(event.target)) {
+    if (isInteractiveCanvasTarget(event.target)) {
       return;
     }
     if (event.button === 2) {
@@ -4846,9 +4330,9 @@ export function WorkflowCanvas() {
     const screen = toCanvasScreen(event.clientX, event.clientY);
     const world = toWorld(event.clientX, event.clientY);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
-    selectionBoxRef.current = { start: screen, current: screen, startWorld: world, currentWorld: world, additive };
+    selectionBoxRef.current = createSelectionBox(screen, world, additive);
     applySelectionPreview(screen, screen);
-    dragRef.current = { kind: 'select', pointerId: event.pointerId, additive };
+    dragRef.current = createSelectionDragState(event.pointerId, additive);
     capturePointer(event.pointerId);
   }
 
@@ -4871,13 +4355,11 @@ export function WorkflowCanvas() {
   }
 
   function completeConnection(event: PointerEvent<HTMLDivElement>, drag: Extract<DragState, { kind: 'connect' }>) {
-    const element = document.elementFromPoint(event.clientX, event.clientY);
-    const slotTarget = referenceSlotTargetFromElement(element);
-    const target = element?.closest<HTMLElement>('[data-connect-target]');
-    const hoveredNode = slotTarget?.element.closest<HTMLElement>('.node-position') ?? element?.closest<HTMLElement>('.node-position');
-    const hoveredNodeId = hoveredNode?.dataset.nodeId;
-    const fallbackTargetNodeId = hoveredNodeId && hoveredNodeId !== drag.fromNodeId ? hoveredNodeId : undefined;
-    const targetNodeId = slotTarget?.nodeId ?? target?.dataset.connectTarget ?? fallbackTargetNodeId;
+    const { slotTarget, hoveredNodeId, targetNodeId } = connectionCompletionTargetFromClientPoint(
+      event.clientX,
+      event.clientY,
+      drag.fromNodeId,
+    );
     const fromNode = nodes.find((node) => node.id === drag.fromNodeId);
     if (!fromNode) {
       pushToast({ tone: 'error', title: '连接失败', detail: '起点节点不存在。' });
@@ -5015,27 +4497,18 @@ export function WorkflowCanvas() {
 
     const currentSelectionBox = selectionBoxRef.current;
     const finalSelectionBox = drag.kind === 'select' && currentSelectionBox && dragPointRef.current
-      ? {
-          ...currentSelectionBox,
-          current: toCanvasScreen(dragPointRef.current.clientX, dragPointRef.current.clientY),
-          currentWorld: clientToWorld(dragPointRef.current.clientX, dragPointRef.current.clientY),
-        }
+      ? updateSelectionBox(
+          currentSelectionBox,
+          toCanvasScreen(dragPointRef.current.clientX, dragPointRef.current.clientY),
+          clientToWorld(dragPointRef.current.clientX, dragPointRef.current.clientY),
+        )
       : currentSelectionBox;
 
     if (drag.kind === 'select' && finalSelectionBox && options.completeSelection) {
-      const width = Math.abs(finalSelectionBox.current.x - finalSelectionBox.start.x);
-      const height = Math.abs(finalSelectionBox.current.y - finalSelectionBox.start.y);
-      const selected = width < 4 && height < 4
-        ? []
-        : spatialIndexRef.current
-          .queryRect({
-            left: Math.min(finalSelectionBox.startWorld.x, finalSelectionBox.currentWorld.x),
-            right: Math.max(finalSelectionBox.startWorld.x, finalSelectionBox.currentWorld.x),
-            top: Math.min(finalSelectionBox.startWorld.y, finalSelectionBox.currentWorld.y),
-            bottom: Math.max(finalSelectionBox.startWorld.y, finalSelectionBox.currentWorld.y),
-          })
-          .filter((node) => isNodeInsideBox(node, finalSelectionBox))
-          .map((node) => node.id);
+      const selected = selectedNodeIdsForSelectionBox(
+        finalSelectionBox,
+        spatialIndexRef.current.queryRect(selectionWorldRect(finalSelectionBox)),
+      );
       selectCanvasNodes(finalSelectionBox.additive ? Array.from(new Set([...selectedCanvasNodeIds, ...selected])) : selected);
     }
 
@@ -5092,7 +4565,7 @@ export function WorkflowCanvas() {
   }
 
   function zoomCanvas(event: WheelEvent<HTMLDivElement>) {
-    if (isInteractiveTarget(event.target)) {
+    if (isInteractiveCanvasTarget(event.target)) {
       return;
     }
     event.preventDefault();
@@ -5118,7 +4591,7 @@ export function WorkflowCanvas() {
   }
 
   function openMenuOnCanvasDoubleClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.button !== 0 || isInteractiveTarget(event.target) || isCanvasDoubleClickBlockedTarget(event.target)) {
+    if (event.button !== 0 || isInteractiveCanvasTarget(event.target) || isCanvasDoubleClickBlockedTarget(event.target)) {
       return;
     }
 
@@ -5288,6 +4761,8 @@ export function WorkflowCanvas() {
   const stableDownloadImage = useStableEvent((assetId: string, title: string) => {
     void downloadImageAsset(assetId, title);
   });
+  const stableOpenSelectedImagePreviewEdit = useStableEvent(openSelectedImagePreviewEdit);
+  const stableDownloadSelectedImagePreview = useStableEvent(downloadSelectedImagePreview);
   const stableShowEdgeCutAction = useStableEvent(showEdgeCutAction);
   const stableScheduleHideEdgeCutAction = useStableEvent(scheduleHideEdgeCutAction);
   const stableClearEdgeCutHideTimer = useStableEvent(clearEdgeCutHideTimer);
@@ -5399,6 +4874,8 @@ export function WorkflowCanvas() {
           }
         }}
         onContextMenu={openContextMenu}
+        data-testid="workflow-canvas"
+        data-canvas-surface="canvas-root"
         onDragOver={(event) => {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
@@ -5475,6 +4952,8 @@ export function WorkflowCanvas() {
         {apiSettingsOpen ? (
           <div
             className="canvas-api-settings-popover-shell"
+            data-testid="canvas-api-settings-popover"
+            data-canvas-surface="api-settings-popover"
             ref={apiSettingsRef}
             onPointerDown={(event) => event.stopPropagation()}
             onWheel={(event) => event.stopPropagation()}
@@ -5606,6 +5085,8 @@ export function WorkflowCanvas() {
           selectedImageGeneratorCount={deferredSelectedImageGeneratorCount}
           selectedImageGeneratorRunningCount={deferredSelectedImageGeneratorRunningCount}
           selectedImagePreviewCount={selectedImagePreviewNodes.length}
+          selectedImagePreviewCanRetouch={Boolean(selectedImagePreviewEditNode)}
+          selectedImagePreviewCanDownload={Boolean(selectedImagePreviewDownloadTarget)}
           selectedHiddenImagePreviewCount={selectedHiddenImagePreviewCount}
           selectedCollapsedImagePreviewCount={selectedCollapsedImagePreviewCount}
           selectedEdgeId={selectedCanvasEdgeId}
@@ -5621,6 +5102,8 @@ export function WorkflowCanvas() {
           onDeleteSelected={stableDeleteSelected}
           onRunSelectedGenerators={stableRunSelectedGenerators}
           onAlignSelectedNodes={stableAlignSelectedNodes}
+          onOpenSelectedImagePreviewEdit={stableOpenSelectedImagePreviewEdit}
+          onDownloadSelectedImagePreview={stableDownloadSelectedImagePreview}
           onHideSelectedImagePreviews={stableHideSelectedImagePreviews}
           onCollapseSelectedImagePreviews={stableCollapseSelectedImagePreviews}
           onRestoreSelectedImagePreviews={stableRestoreSelectedImagePreviews}
@@ -5635,36 +5118,21 @@ export function WorkflowCanvas() {
         ) : null}
 
         {menu ? (
-          <GlassPanel className="canvas-menu" style={{ left: menu.x, top: menu.y }}>
-            <MenuItem icon={<Upload size={16} />} onClick={() => fileInputRef.current?.click()}>
-              上传
-            </MenuItem>
-            <MenuItem icon={<Type size={16} />} onClick={() => addNode('text')}>
-              添加文本节点
-            </MenuItem>
-            <MenuItem icon={<ShoppingBag size={16} />} onClick={() => addNode(ECOMMERCE_POSTER_NODE_TYPE)}>
-              添加电商海报通用节点
-            </MenuItem>
-            <MenuItem icon={<ImageIcon size={16} />} onClick={() => addImagePreviewNode()}>
-              添加图片预览节点
-            </MenuItem>
-            <MenuItem icon={<Send size={16} />} onClick={() => addImageGenerationNode()}>
-              添加图片生成节点
-            </MenuItem>
-            <MenuItem icon={<FileVideo size={16} />} onClick={() => addNode('video')}>
-              添加视频节点
-            </MenuItem>
-            <MenuItem icon={<Bot size={16} />} onClick={() => addNode('agent')}>
-              添加Agent节点
-            </MenuItem>
-            <MenuItem icon={<Maximize2 size={16} />} onClick={() => { stableFitCanvasContent(); setMenu(null); }}>
-              适应屏幕
-            </MenuItem>
-            <div className="canvas-menu-separator" role="separator" />
-            <MenuItem icon={<Clipboard size={16} />} onClick={() => void pasteImageAt()}>
-              粘贴
-            </MenuItem>
-          </GlassPanel>
+          <CanvasCreateMenu
+            state={menu}
+            onUpload={() => fileInputRef.current?.click()}
+            onAddText={() => addNode('text')}
+            onAddEcommercePoster={() => addNode(ECOMMERCE_POSTER_NODE_TYPE)}
+            onAddImagePreview={() => addImagePreviewNode()}
+            onAddImageGeneration={() => addImageGenerationNode()}
+            onAddVideo={() => addNode('video')}
+            onAddAgent={() => addNode('agent')}
+            onFitScreen={() => {
+              stableFitCanvasContent();
+              setMenu(null);
+            }}
+            onPaste={() => void pasteImageAt()}
+          />
         ) : null}
 
         {previewImage ? (

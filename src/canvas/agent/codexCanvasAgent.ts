@@ -114,6 +114,7 @@ export async function runCodexCanvasAgent(
   }
 
   context.updateNode(node.id, { status: 'running', error: undefined });
+  context.throwIfCancelled?.();
   const { knowledgeConfig, agentContext } = await buildCanvasAgentContextPipeline({
     node,
     context,
@@ -122,6 +123,7 @@ export async function runCodexCanvasAgent(
     maxTokens: 4096,
     toolContract: 'Codex can reason about canvas nodes and should return canvas-ready text output. It must not mutate files or the canvas directly from this prompt.',
   });
+  context.throwIfCancelled?.();
   const prompt = buildCodexAgentPrompt({
     node,
     userInput,
@@ -160,7 +162,9 @@ export async function runCodexCanvasAgent(
       baseUrl: settings.sidecarUrl,
       timeoutMs: CODEX_CANVAS_AGENT_TIMEOUT_MS,
       source: 'canvas-node',
+      signal: context.signal,
     });
+    context.throwIfCancelled?.();
     const endedAt = new Date().toISOString();
 
     if (!result.ok || !result.content?.trim()) {

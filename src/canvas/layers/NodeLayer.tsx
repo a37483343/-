@@ -1,6 +1,6 @@
 import { Component, memo, useCallback, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
 import type { ProviderConfig } from '../../services/llm';
-import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
+import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
 import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';
@@ -175,7 +175,10 @@ const NodeFrame = memo(function NodeFrame({
     <div
       ref={setNodeElement}
       className={`node-position ${selected ? 'is-selected' : ''}`}
+      data-testid="canvas-node"
+      data-canvas-surface="node-frame"
       data-node-id={node.id}
+      data-node-type={node.type}
       style={{ transform: `translate3d(${node.position.x}px, ${node.position.y}px, 0)` }}
       onDoubleClick={(event) => event.stopPropagation()}
     >

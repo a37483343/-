@@ -46,13 +46,14 @@ export function ImageEditMaskManager({
   onDeleteSnapshot,
 }: ImageEditMaskManagerProps) {
   return (
-    <div className="image-edit-mask-manager">
+    <div className="image-edit-mask-manager" data-testid="image-edit-mask-manager">
       <dt>{TITLE}</dt>
       <dd>
         <div className="image-edit-inline-actions">
           <button
             type="button"
             className={maskVisible ? 'is-active' : ''}
+            data-testid="image-edit-mask-toggle"
             disabled={!maskMode}
             title={maskVisible ? HIDE_MASK_TITLE : SHOW_MASK_TITLE}
             onClick={onToggleVisible}
@@ -60,15 +61,15 @@ export function ImageEditMaskManager({
             {maskVisible ? <Eye size={13} /> : <EyeOff size={13} />}
             <span>{maskVisible ? VISIBLE_LABEL : HIDDEN_LABEL}</span>
           </button>
-          <button type="button" disabled={!maskHasPaint} onClick={onSaveSnapshot}>
+          <button type="button" data-testid="image-edit-mask-save" disabled={!maskHasPaint} onClick={onSaveSnapshot}>
             <Save size={13} />
             <span>{SAVE_LABEL}</span>
           </button>
-          <button type="button" disabled={!maskHasPaint} onClick={onInvertMask}>
+          <button type="button" data-testid="image-edit-mask-invert" disabled={!maskHasPaint} onClick={onInvertMask}>
             <RotateCcw size={13} />
             <span>{INVERT_LABEL}</span>
           </button>
-          <button type="button" disabled={!maskHasPaint} onClick={onClearMask}>
+          <button type="button" data-testid="image-edit-mask-clear" disabled={!maskHasPaint} onClick={onClearMask}>
             <Trash2 size={13} />
             <span>{CLEAR_LABEL}</span>
           </button>

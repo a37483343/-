@@ -11,8 +11,6 @@ import {
   ExternalLink,
   FileAudio,
   FileVideo,
-  Grid2X2,
-  Grid3X3,
   Image as ImageIcon,
   Images,
   KeyRound,
@@ -20,7 +18,6 @@ import {
   Loader2,
   Maximize2,
   MessageSquare,
-  Pencil,
   Plus,
   RefreshCcw,
   RulerDimensionLine,
@@ -31,11 +28,11 @@ import {
   Trash2,
   Type,
   Wifi,
-  WandSparkles,
   X,
 } from 'lucide-react';
-import type { CSSProperties, ChangeEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
+import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CANVAS_NODE_PLUGIN_MANIFEST_VERSION } from '../../canvas/nodes/pluginManifest';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../../canvas/nodeRegistry';
 import type { CodexImageWorkflowResult } from '../../canvas/codexImageWorkflow';
 import {
@@ -124,12 +121,50 @@ import {
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
 import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
-import {
-  compactGeneratorTextInput,
-  type GeneratorTextInputSource,
-} from '../../canvas/generatorInputSources';
+import type { GeneratorTextInputSource } from '../../canvas/generatorInputSources';
 import { selectCanvasIsPanning, useCanvasInteractionModeStore } from '../../stores/canvasInteractionModeStore';
 import { AgentNodePanel } from './agent/AgentNodePanel';
+import {
+  isImagePreviewCollapsed,
+  isImagePreviewHidden,
+  previewAssetIdsForNode,
+} from '../../canvas/features/image-preview/imagePreviewState';
+import {
+  ImagePreviewNodeToolbar,
+  type ImagePreviewToolbarActionKey,
+} from './nodes/image-preview/ImagePreviewNodeToolbar';
+import {
+  CollapsedImagePreviewCard,
+  HiddenImagePreviewPlaceholder,
+  ImagePreviewNodeStage,
+} from './nodes/image-preview/ImagePreviewNodeStage';
+import {
+  MetaInstructionBranchList,
+  MetaInstructionOutputStage,
+  metaInstructionStatusLabel,
+} from './nodes/meta-instruction/MetaInstructionOutput';
+import { GeneratedOutputSummary } from './nodes/views/image/GeneratedOutputSummary';
+import {
+  CanvasNodeHeader,
+  CanvasNodeStatusDot,
+  NodeDeleteButton,
+  NodeModeChips,
+} from './nodes/shared';
+import { getCanvasNodePluginView } from './nodes/views';
+import {
+  GeneratorReferencePreview,
+} from './nodes/views/image/GeneratorInputPreviews';
+import { GeneratorPromptMentionEditor } from './nodes/views/image/GeneratorPromptMentionEditor';
+import {
+  GeneratorAspectRatioSelect,
+  GeneratorCodexBackendSelect,
+  GeneratorCountSelect,
+  GeneratorImageSizeSelect,
+  GeneratorModeSelect,
+  GeneratorOutputMetrics,
+  GeneratorSubmitButton,
+} from './nodes/views/image/GeneratorToolbarControls';
+import { CanvasSelectShell } from './ui';
 
 const MAX_WHEEL_DELTA = 120;
 const IMAGE_PREVIEW_MIN_ZOOM = 0.01;
@@ -215,19 +250,6 @@ const providerTypes = ['anthropic', 'gemini', 'openai-compatible', 'deepseek', '
 function isSelectableProviderType(providerType: ProviderType): providerType is (typeof providerTypes)[number] {
   return (providerTypes as readonly ProviderType[]).includes(providerType);
 }
-const imagePreviewFutureTools: Array<{
-  key: string;
-  label: string;
-  icon: ReactNode;
-  hasMenu?: boolean;
-  iconOnly?: boolean;
-}> = [
-  { key: 'retouch', label: '精修', icon: <WandSparkles size={14} />, hasMenu: true },
-  { key: 'grid', label: '多宫格', icon: <Grid3X3 size={14} />, hasMenu: true },
-  { key: 'split', label: '宫格切分', icon: <Grid2X2 size={14} />, hasMenu: true },
-  { key: 'download', label: '下载', icon: <Download size={14} />, iconOnly: true },
-];
-
 const imageModelLabels: Record<string, string> = {
   nanobanana2: 'Nano Banana 2 大模型 / Gemini',
   'nano-banana-pro': 'Nano Banana Pro / Gemini',
@@ -743,114 +765,14 @@ function sameGeneratorTextInputSources(a?: GeneratorTextInputSource[], b?: Gener
   });
 }
 
-interface ReferenceMentionOption {
-  assetId: string;
-  name: string;
-  label: string;
-  searchText: string;
-}
-
-interface PromptMentionRange {
-  start: number;
-  end: number;
-  query: string;
-}
-
-function fileStem(name: string) {
-  const dotIndex = name.lastIndexOf('.');
-  return dotIndex > 0 ? name.slice(0, dotIndex) : name;
-}
-
-function compactMentionLabel(value: string) {
-  return value.length > 18 ? `${value.slice(0, 18)}...` : value;
-}
-
-function normalizeMentionLabel(name: string, fallback: string) {
-  const stem = fileStem(name).trim() || fallback;
-  const compact = compactMentionLabel(stem)
-    .replace(/\s+/g, '_')
-    .replace(/@/g, '')
-    .trim();
-  return compact || fallback;
-}
-
-function createReferenceMentionOptions(assetIds: string[], assetsById: Map<string, ImageAssetRecord>) {
-  const labelCounts = new Map<string, number>();
-  const baseOptions = assetIds.map((assetId, index) => {
-    const asset = assetsById.get(assetId);
-    const name = asset?.name?.trim() || `参考图${index + 1}`;
-    const label = normalizeMentionLabel(name, `参考图${index + 1}`);
-    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-    return { assetId, name, label };
-  });
-  const duplicateIndexes = new Map<string, number>();
-
-  return baseOptions.map((option) => {
-    const duplicateCount = labelCounts.get(option.label) ?? 0;
-    const duplicateIndex = duplicateCount > 1
-      ? (duplicateIndexes.set(option.label, (duplicateIndexes.get(option.label) ?? 0) + 1), duplicateIndexes.get(option.label))
-      : undefined;
-    const label = duplicateIndex ? `${option.label}_${duplicateIndex}` : option.label;
-    return {
-      ...option,
-      label,
-      searchText: `${label} ${option.name}`.toLowerCase(),
-    };
-  });
-}
-
-function findPromptMention(value: string, cursor: number): PromptMentionRange | undefined {
-  const beforeCursor = value.slice(0, cursor);
-  const start = beforeCursor.lastIndexOf('@');
-  if (start < 0) {
-    return undefined;
-  }
-  const query = beforeCursor.slice(start + 1);
-  if (query.includes('@') || /\s/.test(query)) {
-    return undefined;
-  }
-  return {
-    start,
-    end: cursor,
-    query,
-  };
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function removeMentionToken(prompt: string, label: string) {
-  const tokenPattern = new RegExp(`@${escapeRegExp(label)}(?=\\s|$)`, 'g');
-  return prompt.replace(tokenPattern, '').replace(/[ \t]{2,}/g, ' ');
-}
-
 function textModelWarning(model: string) {
   return IMAGE_MODEL_PATTERN.test(model)
     ? '当前选择的是图片生成模型，不适合用于临时对话。文本测试请换成 gemini-2.5-flash、gemini-2.5-pro、deepseek-chat 或其他聊天模型。'
     : undefined;
 }
 
-function previewAssetIdsForNode(node?: CanvasNodeData) {
-  if (!node) {
-    return [];
-  }
-  return Array.from(new Set([
-    node.assetId,
-    ...(node.outputAssetIds ?? []),
-  ].filter(Boolean) as string[]));
-}
-
 function uniqueAssetIds(assetIds: Array<string | undefined>) {
   return Array.from(new Set(assetIds.filter(Boolean) as string[]));
-}
-
-function isImagePreviewHidden(node?: CanvasNodeData) {
-  return node?.imagePreviewMode === 'hidden';
-}
-
-function isImagePreviewCollapsed(node?: CanvasNodeData) {
-  return node?.imagePreviewMode === 'collapsed';
 }
 
 function aspectRatioCssValue(ratio?: string) {
@@ -978,37 +900,6 @@ function metaInstructionBranchesCopyText(branches: CanvasMetaInstructionBranch[]
     })
     .filter((item) => item.trim())
     .join('\n\n');
-}
-
-function ImagePreviewFutureToolbar({ onAction }: { onAction: (key: string, label: string) => void }) {
-  return (
-    <div
-      className="image-preview-future-toolbar"
-      role="toolbar"
-      aria-label="图片预览快捷操作"
-      onPointerDown={stopNodeInput}
-      onClick={(event) => event.stopPropagation()}
-    >
-      {imagePreviewFutureTools.map((tool) => (
-        <button
-          key={tool.key}
-          className={`image-preview-future-button ${tool.iconOnly ? 'image-preview-future-button--icon' : ''}`.trim()}
-          type="button"
-          title={`${tool.label}（规划中）`}
-          aria-label={`${tool.label} 功能规划中`}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onAction(tool.key, tool.label);
-          }}
-        >
-          {tool.icon}
-          {tool.iconOnly ? null : <span className="image-preview-future-label">{tool.label}</span>}
-          {tool.hasMenu ? <ChevronDown className="image-preview-future-chevron" size={12} /> : null}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; width: number; height: number } {
@@ -1244,341 +1135,6 @@ const ResultImagePreview = memo(function ResultImagePreview({
   );
 });
 
-function HiddenImagePreviewPlaceholder({
-  node,
-  assetIds,
-  onOpen,
-}: {
-  node: CanvasNodeData;
-  assetIds: string[];
-  onOpen: (assetId: string, title: string) => void;
-}) {
-  const primaryAssetId = assetIds[0];
-  const countLabel = assetIds.length > 1 ? `${assetIds.length} 张图片` : assetIds.length ? '1 张图片' : '无图片';
-
-  return (
-    <div
-      className={`hidden-image-preview ${primaryAssetId ? 'is-zoomable' : ''}`.trim()}
-      title={primaryAssetId ? '双击查看原图' : '缩略图已隐藏'}
-      onDoubleClick={(event) => {
-        if (!primaryAssetId) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        onOpen(primaryAssetId, node.title);
-      }}
-    >
-      <span className="hidden-image-preview__icon">
-        <EyeOff size={18} />
-      </span>
-      <strong>缩略图已隐藏</strong>
-      <span>{countLabel}</span>
-      <small>{primaryAssetId ? '双击查看原图' : '保留节点和连线'}</small>
-    </div>
-  );
-}
-
-function CollapsedImagePreviewCard({
-  node,
-  assetIds,
-  sourceState,
-  onOpen,
-}: {
-  node: CanvasNodeData;
-  assetIds: string[];
-  sourceState?: CanvasImagePreviewSourceState;
-  onOpen: (assetId: string, title: string) => void;
-}) {
-  const primaryAssetId = assetIds[0];
-  const countLabel = assetIds.length
-    ? `${assetIds.length} 张图片`
-    : sourceState?.isRunning
-      ? `生成中 ${sourceState.completedCount}/${Math.max(1, sourceState.expectedCount)}`
-      : '无图片';
-  const stateLabel = sourceState?.hasError
-    ? `${sourceState.failedCount || 1} 张失败`
-    : primaryAssetId
-      ? '双击查看原图'
-      : '保留节点和连线';
-
-  return (
-    <div
-      className={`collapsed-image-preview ${primaryAssetId ? 'is-zoomable' : ''}`.trim()}
-      title={primaryAssetId ? '双击查看原图' : '图片预览已折叠'}
-      onDoubleClick={(event) => {
-        if (!primaryAssetId) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        onOpen(primaryAssetId, node.title);
-      }}
-    >
-      <span className="collapsed-image-preview__icon">
-        <Grid2X2 size={18} />
-      </span>
-      <span className="collapsed-image-preview__copy">
-        <strong>{node.title || '图片预览'}</strong>
-        <span>{countLabel}</span>
-        <small>{stateLabel}</small>
-      </span>
-    </div>
-  );
-}
-
-const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
-  node,
-  inputPreviewAssetIds,
-  inputPreviewSourceState,
-  onOpen,
-  onDownload,
-  onAssetReady,
-}: {
-  node: CanvasNodeData;
-  inputPreviewAssetIds?: string[];
-  inputPreviewSourceState?: CanvasImagePreviewSourceState;
-  onOpen: (assetId: string, title: string) => void;
-  onDownload: (assetId: string, title: string) => void;
-  onAssetReady?: (asset: ImageAssetRecord) => void;
-}) {
-  const assetIds = useMemo(
-    () => uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...previewAssetIdsForNode(node)]),
-    [inputPreviewAssetIds, node],
-  );
-  const primaryAssetId = assetIds[0];
-  const [primaryAsset, setPrimaryAsset] = useState<ImageAssetRecord | undefined>();
-
-  useEffect(() => {
-    let mounted = true;
-    setPrimaryAsset(undefined);
-    if (!primaryAssetId) {
-      return () => {
-        mounted = false;
-      };
-    }
-
-    getCachedImageAsset(primaryAssetId)
-      .then((asset) => {
-        if (mounted) {
-          setPrimaryAsset(asset);
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setPrimaryAsset(undefined);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [primaryAssetId]);
-
-  const primaryDimensions = primaryAsset?.width && primaryAsset?.height
-    ? `${primaryAsset.width} x ${primaryAsset.height}`
-    : undefined;
-  const isAutoGenerationPreview = node.type === 'image' &&
-    Boolean(node.generationConfig) &&
-    !assetIds.length &&
-    (node.title.startsWith('图片预览') || Boolean(node.prompt?.startsWith('来源：')));
-  const useLocalPreviewState = isNodeRunning(node.status) || isNodeError(node.status) || isAutoGenerationPreview;
-  const localPreviewSourceState: CanvasImagePreviewSourceState | undefined = inputPreviewSourceState ?? (
-    useLocalPreviewState
-      ? {
-          sourceNodeId: node.id,
-          sourceTitle: node.title,
-          status: isAutoGenerationPreview && node.status === 'idle' ? 'running' : node.status,
-          expectedCount: Math.max(1, node.generationConfig?.count ?? 0, assetIds.length),
-          completedCount: assetIds.length,
-          failedCount: isNodeError(node.status)
-            ? Math.max(0, Math.max(1, node.generationConfig?.count ?? 0, assetIds.length) - assetIds.length)
-            : 0,
-          runningCount: isNodeRunning(node.status) || isAutoGenerationPreview ? 1 : 0,
-          queuedCount: 0,
-          isRunning: isNodeRunning(node.status) || isAutoGenerationPreview,
-          hasError: isNodeError(node.status),
-          aspectRatio: node.displayAspectRatio ?? node.generationConfig?.aspectRatio,
-          error: node.error,
-          failedMessages: node.error ? [node.error] : undefined,
-        }
-      : undefined
-  );
-  const expectedCount = Math.max(
-    localPreviewSourceState?.expectedCount ?? 0,
-    assetIds.length,
-  );
-  const failedCount = localPreviewSourceState?.failedCount ?? 0;
-  const pendingCount = localPreviewSourceState?.isRunning
-    ? Math.max(0, expectedCount - assetIds.length - failedCount)
-    : 0;
-  const visibleSlotCount = Math.max(1, assetIds.length + pendingCount + failedCount);
-  const columnCount = Math.min(3, Math.max(1, visibleSlotCount));
-  const rowCount = Math.max(1, Math.ceil(visibleSlotCount / columnCount));
-  const primaryAssetRatio = assetAspectRatio(primaryAsset)?.cssValue;
-  const previewAspectRatio = aspectRatioCssValue(localPreviewSourceState?.aspectRatio ?? node.displayAspectRatio) ?? primaryAssetRatio;
-  const galleryStyle = {
-    '--image-preview-columns': String(columnCount),
-    '--image-preview-rows': String(rowCount),
-    ...(previewAspectRatio ? { '--image-preview-tile-aspect-ratio': previewAspectRatio } : {}),
-  } as CSSProperties;
-  const hasGenerationState = Boolean(localPreviewSourceState);
-  const isGenerating = Boolean(localPreviewSourceState?.isRunning);
-  const countLabel = assetIds.length ? `${assetIds.length} 张图片` : '等待图片输出';
-  const progressLabel = hasGenerationState
-    ? `${isGenerating ? '生成中' : localPreviewSourceState?.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
-    : assetIds.length ? `${assetIds.length} 张` : '未连接';
-  const footerLabel = assetIds.length
-    ? [countLabel, primaryDimensions, isGenerating ? progressLabel : '双击查看真实分辨率'].filter(Boolean).join(' · ')
-    : hasGenerationState
-      ? `${progressLabel}${failedCount ? ` · ${failedCount} 张失败` : ''}`
-      : '从生成节点右侧拖线到这里，预览会自动读取上游图片。';
-  const stageClassName = [
-    'node-preview-stage',
-    'image-preview-node-stage',
-    assetIds.length ? 'has-assets' : 'is-empty',
-    visibleSlotCount > 1 ? 'is-gallery' : 'is-single',
-    isGenerating ? 'is-generating' : '',
-    failedCount ? 'has-failures' : '',
-  ].filter(Boolean).join(' ');
-  const pendingSlots = Array.from({ length: pendingCount }, (_, index) => assetIds.length + index + 1);
-  const failedSlots = Array.from({ length: failedCount }, (_, index) => assetIds.length + pendingCount + index + 1);
-  const failedMessages = localPreviewSourceState?.failedMessages?.length
-    ? localPreviewSourceState.failedMessages
-    : localPreviewSourceState?.error
-      ? [localPreviewSourceState.error]
-      : node.error
-        ? [node.error]
-        : [];
-  const footerTitle = failedMessages.length
-    ? [footerLabel, ...failedMessages.slice(0, 5)].filter(Boolean).join('\n')
-    : footerLabel;
-
-  if (isImagePreviewCollapsed(node)) {
-    return (
-      <div className="node-preview-stage image-preview-node-stage is-collapsed-preview">
-        <CollapsedImagePreviewCard
-          node={node}
-          assetIds={assetIds}
-          sourceState={localPreviewSourceState}
-          onOpen={onOpen}
-        />
-      </div>
-    );
-  }
-
-  if (isImagePreviewHidden(node) && assetIds.length) {
-    return (
-      <div className="node-preview-stage image-preview-node-stage is-hidden-preview">
-        <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpen} />
-      </div>
-    );
-  }
-
-  function renderAssetTile(assetId: string, index: number) {
-    return (
-      <button
-        className="image-preview-node-tile"
-        type="button"
-        key={assetId}
-        title={`双击查看第 ${index + 1} 张真实分辨率图片`}
-        onPointerDown={stopNodeInput}
-        onDoubleClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onOpen(assetId, `${node.title} ${index + 1}`);
-        }}
-      >
-        <CanvasAssetPreview assetId={assetId} alt={`${node.title} ${index + 1}`} onOpen={onOpen} />
-        <span className="image-preview-node-tile__index">{index + 1}</span>
-      </button>
-    );
-  }
-
-  function renderPendingTile(slot: number) {
-    return (
-      <div className="image-preview-node-tile image-preview-node-tile--pending" key={`pending-${slot}`} aria-label={`第 ${slot} 张生成中`}>
-        <i className="image-preview-node-skeleton__shine" aria-hidden="true" />
-        <div className="image-preview-node-skeleton__content">
-          <Loader2 className="is-spinning" size={16} />
-          <strong>上游生成中</strong>
-          <span>{slot}/{Math.max(1, expectedCount)}</span>
-        </div>
-      </div>
-    );
-  }
-
-  function renderFailedTile(slot: number, index: number) {
-    const failureMessage = failedMessages[index] ?? failedMessages[0];
-    const label = failureMessage
-      ? `第 ${slot} 张生成失败：${failureMessage}`
-      : `第 ${slot} 张生成失败`;
-    return (
-      <div
-        className="image-preview-node-tile image-preview-node-tile--failed"
-        key={`failed-${slot}`}
-        aria-label={label}
-        title={failureMessage}
-      >
-        <X size={18} />
-        <strong>生成失败</strong>
-        <span>{slot}/{Math.max(1, expectedCount)}</span>
-        {failureMessage ? <small className="image-preview-node-tile__error">{failureMessage}</small> : null}
-      </div>
-    );
-  }
-
-  return (
-    <div className={stageClassName} onDoubleClick={assetIds.length ? undefined : stopNodeDoubleClick}>
-      <div className="image-preview-node-stage__header">
-        <span>
-          <ImageIcon size={14} />
-          预览输出
-        </span>
-        <strong>{progressLabel}</strong>
-      </div>
-      <div className="image-preview-node-stage__body">
-        {visibleSlotCount > 1 || pendingCount || failedCount ? (
-          <div className="image-preview-node-gallery" aria-label="上游生成图片预览" style={galleryStyle}>
-            {assetIds.map(renderAssetTile)}
-            {pendingSlots.map(renderPendingTile)}
-            {failedSlots.map(renderFailedTile)}
-          </div>
-        ) : primaryAssetId ? (
-          <CanvasAssetPreview
-            assetId={primaryAssetId}
-            alt={node.title}
-            onOpen={onOpen}
-            onAssetReady={onAssetReady}
-          />
-        ) : (
-          <div className="image-preview-node-empty">
-            {isGenerating ? <Loader2 className="is-spinning" size={28} /> : <ImageIcon size={28} />}
-            <span>{isGenerating ? progressLabel : '等待生成节点图片输出'}</span>
-          </div>
-        )}
-      </div>
-      <div className="image-preview-node-stage__footer">
-        <span title={footerTitle}>{footerLabel}</span>
-        {primaryAssetId ? (
-          <button
-            className="image-node-download"
-            type="button"
-            title="下载当前第一张图片"
-            onPointerDown={stopNodeInput}
-            onClick={(event) => {
-              event.stopPropagation();
-              onDownload(primaryAssetId, node.title);
-            }}
-          >
-            <Download size={14} />
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
-});
-
 function NodeConnectionHandles({
   node,
   selected,
@@ -1697,189 +1253,6 @@ function GenerationProgressOverlay({ count = 1 }: { count?: number }) {
         <span>{normalizedCount} 张</span>
         <span>{isBatch ? `约 ${batchCount} 轮并发请求` : '完成后自动写入节点'}</span>
       </div>
-    </div>
-  );
-}
-
-function metaBranchStatusLabel(status: CanvasMetaInstructionBranch['status']) {
-  if (status === 'queued') {
-    return '排队';
-  }
-  if (status === 'running') {
-    return '生成中';
-  }
-  if (status === 'success') {
-    return '完成';
-  }
-  if (status === 'error') {
-    return '失败';
-  }
-  return '待生成';
-}
-
-function metaInstructionStatusLabel(status?: CanvasMetaInstructionState['status'], nodeStatus?: CanvasNodeData['status']) {
-  if (isNodeRunning(nodeStatus ?? 'idle') && (!status || status === 'idle')) {
-    return '生成中';
-  }
-  if (status === 'planning') {
-    return '规划中';
-  }
-  if (status === 'generating') {
-    return '生成中';
-  }
-  if (status === 'success') {
-    return '完成';
-  }
-  if (status === 'error') {
-    return '异常';
-  }
-  if (status === 'needs_clarification') {
-    return '需要补充';
-  }
-  return '待运行';
-}
-
-function MetaInstructionOutputStage({ node }: { node: CanvasNodeData }) {
-  const state = node.metaInstructionState;
-  const branches = state?.branches ?? [];
-  const totalCount = Math.max(1, branches.length, state?.branchCount ?? node.generationConfig?.count ?? 5);
-  const generatedCount = uniqueAssetIds([
-    ...(node.outputAssetIds ?? []),
-    ...branches.flatMap((branch) => branch.assetIds),
-  ]).length;
-  const runningCount = branches.filter((branch) => branch.status === 'running').length;
-  const queuedCount = branches.filter((branch) => branch.status === 'queued').length;
-  const isNodeGenerating = isNodeRunning(node.status);
-  const status = state?.status === 'idle' && isNodeGenerating
-    ? 'generating'
-    : state?.status ?? (isNodeGenerating ? 'generating' : 'idle');
-  const visibleDots = Array.from({ length: Math.min(12, totalCount) }, (_, index) => {
-    const branchStatus = branches[index]?.status;
-    return branchStatus ?? (isNodeGenerating ? 'running' : 'queued');
-  });
-  const activeConcurrency = runningCount || (isNodeGenerating ? Math.min(META_INSTRUCTION_IMAGE_CONCURRENCY, totalCount) : 0);
-
-  return (
-    <div className={`node-preview-stage meta-instruction-output-stage is-${status}`} onDoubleClick={stopNodeDoubleClick}>
-      <div className="meta-instruction-output-stage__summary">
-        <span className={`meta-instruction-output-stage__dot is-${status}`} />
-        <strong>{metaInstructionStatusLabel(status, node.status)}</strong>
-        <small>{generatedCount}/{totalCount} 张</small>
-      </div>
-      <div className="meta-instruction-output-stage__hint">
-        <ImageIcon size={15} />
-        <span>右侧接口输出到图片预览节点</span>
-      </div>
-      <div className="meta-instruction-output-stage__queue" aria-label="生成队列状态">
-        {visibleDots.map((dotStatus, index) => (
-          <span className={`is-${dotStatus}`} key={`${dotStatus}-${index}`} />
-        ))}
-      </div>
-      {activeConcurrency || queuedCount ? (
-        <span className="meta-instruction-output-stage__activity">
-          {Math.min(META_INSTRUCTION_IMAGE_CONCURRENCY, Math.max(1, activeConcurrency || queuedCount))} 并发
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function MetaInstructionBranchList({
-  branches,
-  onOpenImagePreview,
-  onRerunBranch,
-  onCopyBranch,
-  rerunDisabled = false,
-  previewAspectRatio,
-  targetDimensionsLabel,
-}: {
-  branches: CanvasMetaInstructionBranch[];
-  onOpenImagePreview: (assetId: string, title: string) => void;
-  onRerunBranch?: (branchId: string) => void;
-  onCopyBranch?: (branch: CanvasMetaInstructionBranch) => void;
-  rerunDisabled?: boolean;
-  previewAspectRatio?: string;
-  targetDimensionsLabel: string;
-}) {
-  const lightweight = useCanvasInteractionModeStore(selectCanvasIsPanning);
-  if (lightweight || !branches.length) {
-    return null;
-  }
-
-  return (
-    <div className="meta-instruction-branch-list">
-      {branches.map((branch, index) => {
-        const assetId = branch.assetIds[0];
-        const resultStyle = previewAspectRatio
-          ? ({ '--meta-branch-preview-ratio': previewAspectRatio } as CSSProperties)
-          : undefined;
-        return (
-          <article
-            className={`meta-instruction-branch-row is-${branch.status}`}
-            key={branch.id}
-            onDoubleClick={stopNodeDoubleClick}
-          >
-            <div className="meta-instruction-branch-index">{index + 1}</div>
-            <div className="meta-instruction-branch-copy">
-              <div className="meta-instruction-branch-heading">
-                <span className={`meta-instruction-branch-status-dot is-${branch.status}`} />
-                <strong>{metaBranchStatusLabel(branch.status)}</strong>
-                <span title={branch.title}>{branch.title}</span>
-              </div>
-              <small>{targetDimensionsLabel}</small>
-              {branch.error ? <small title={branch.error}>{branch.error}</small> : null}
-              {branch.status === 'running' ? (
-                <div className="meta-instruction-branch-progress" aria-label="生成中">
-                  <span />
-                </div>
-              ) : null}
-            </div>
-            {onCopyBranch ? (
-              <button
-                className="meta-instruction-branch-copy-button"
-                type="button"
-                disabled={!hasMetaInstructionBranchCopy(branch)}
-                title="复制这条提示词"
-                aria-label={`复制第 ${index + 1} 条提示词`}
-                onPointerDown={stopNodeInput}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onCopyBranch(branch);
-                }}
-              >
-                <Clipboard size={13} />
-              </button>
-            ) : null}
-            <div className="meta-instruction-branch-result" style={resultStyle}>
-              {assetId ? (
-                <CanvasAssetPreview assetId={assetId} alt={branch.title} onOpen={onOpenImagePreview} />
-              ) : branch.status === 'running' ? (
-                <Loader2 className="is-spinning" size={18} />
-              ) : (
-                <span className={`meta-instruction-branch-result-dot is-${branch.status}`} />
-              )}
-            </div>
-            {onRerunBranch ? (
-              <button
-                className="meta-instruction-branch-retry"
-                type="button"
-                disabled={rerunDisabled || branch.status === 'running' || branch.status === 'queued'}
-                title={branch.status === 'error' ? '重新生成这个失败分支' : '重新生成这个分支图片'}
-                onPointerDown={stopNodeInput}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRerunBranch(branch.id);
-                }}
-              >
-                {branch.status === 'running' || branch.status === 'queued'
-                  ? <Loader2 className="is-spinning" size={13} />
-                  : <RefreshCcw size={13} />}
-                <span>{branch.status === 'error' ? '重试' : '重生'}</span>
-              </button>
-            ) : null}
-          </article>
-        );
-      })}
     </div>
   );
 }
@@ -2032,11 +1405,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     onImageAspectRatio?.(ratio.ratio);
   }, [onImageAspectRatio, previewAssetId]);
 
-  if (isMetaInstructionNodeType(node.type)) {
-    return <MetaInstructionOutputStage node={node} />;
-  }
-
-  if (node.type === 'image') {
+  function renderImagePreviewNode() {
     return (
       <ImagePreviewNodeStage
         node={node}
@@ -2045,11 +1414,19 @@ const NodePreviewStage = memo(function NodePreviewStage({
         onOpen={onOpenImagePreview}
         onDownload={onDownloadImage}
         onAssetReady={handleAssetReady}
+        renderAssetPreview={(assetId, alt, options) => (
+          <CanvasAssetPreview
+            assetId={assetId}
+            alt={alt}
+            onOpen={onOpenImagePreview}
+            onAssetReady={options?.onAssetReady}
+          />
+        )}
       />
     );
   }
 
-  if (isResult) {
+  function renderResultPreview() {
     const assetIds = previewAssetIdsForNode(node);
     if (isImagePreviewCollapsed(node)) {
       return (
@@ -2078,35 +1455,11 @@ const NodePreviewStage = memo(function NodePreviewStage({
     );
   }
 
-  if (node.type === 'text') {
-    const textValue = node.textOutput ?? '';
-    const hasTextValue = Boolean(textValue.trim());
+  function renderGeneratorPreview() {
+    if (!isGenerator || !previewAssetId) {
+      return undefined;
+    }
 
-    return (
-      <div className={`node-preview-stage node-preview-stage--text ${hasTextValue ? 'has-text' : 'is-empty'}`} style={previewStyle}>
-        {selected ? (
-          <textarea
-            ref={textEditorRef}
-            className="text-node-canvas-editor"
-            value={textValue}
-            placeholder="生成后可在这里编辑文字"
-            aria-label="画布文本内容"
-            onPointerDown={stopNodeInput}
-            onChange={(event) => onPatch(node.id, { textOutput: event.target.value })}
-          />
-        ) : hasTextValue ? (
-          <div className="text-node-canvas-readonly">{textValue}</div>
-        ) : null}
-        {!hasTextValue ? (
-          <span className="text-node-canvas-placeholder" aria-hidden="true">
-            <Type size={34} />
-          </span>
-        ) : null}
-      </div>
-    );
-  }
-
-  if (isGenerator && previewAssetId) {
     const assetIds = previewAssetIdsForNode(node);
     if (isImagePreviewCollapsed(node)) {
       return (
@@ -2133,100 +1486,46 @@ const NodePreviewStage = memo(function NodePreviewStage({
     );
   }
 
-  return (
-    <div className={previewClassName} style={previewStyle}>
-      <span className="node-preview-stage__icon">{fallbackIcon}</span>
-      <span>{isGenerator ? '生成预览区域' : meta.label}</span>
-      {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
-    </div>
-  );
+  function renderEmptyPreview() {
+    return (
+      <div className={previewClassName} style={previewStyle}>
+        <span className="node-preview-stage__icon">{fallbackIcon}</span>
+        <span>{isGenerator ? '生成预览区域' : meta.label}</span>
+        {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+      </div>
+    );
+  }
+
+  const nodePluginView = getCanvasNodePluginView(node.type);
+  const customNodePreview = nodePluginView.view?.renderPreview?.({
+    node,
+    selected,
+    previewStyle,
+    isResult,
+    isGenerator,
+    previewAssetId,
+    showGenerationProgress,
+    textEditorRef,
+    onPatch,
+    onStopPointerDown: stopNodeInput,
+    slots: {
+      renderImagePreview: renderImagePreviewNode,
+      renderResultPreview,
+      renderGeneratorPreview,
+      renderEmptyPreview,
+    },
+  });
+
+  if (isMetaInstructionNodeType(node.type)) {
+    return <MetaInstructionOutputStage imageConcurrency={META_INSTRUCTION_IMAGE_CONCURRENCY} node={node} />;
+  }
+
+  if (customNodePreview) {
+    return customNodePreview;
+  }
+
+  return renderEmptyPreview();
 });
-
-interface NodeModeChip {
-  key: string;
-  label: string;
-  active?: boolean;
-  disabled?: boolean;
-  nextPhase?: boolean;
-  onClick?: () => void;
-}
-
-function NodeModeChips({
-  mode,
-  nodeType,
-  hasReferenceInput = false,
-  onTextToImage,
-  onReferenceMode,
-  onNextPhase,
-}: {
-  mode?: string;
-  nodeType: CanvasNodeType;
-  hasReferenceInput?: boolean;
-  onTextToImage?: () => void;
-  onReferenceMode?: () => void;
-  onNextPhase?: (label: string) => void;
-}) {
-  const chips: NodeModeChip[] = mode === 'video'
-    ? [
-        { key: 'video-text', label: '文生视频', active: true, nextPhase: true },
-        { key: 'video-reference', label: '参考图', nextPhase: true },
-        { key: 'video-panorama', label: '全景图', nextPhase: true },
-        { key: 'video-control', label: '高级控制', nextPhase: true },
-      ]
-      : mode === 'audio'
-        ? [
-            { key: 'audio-generate', label: '音频生成', active: true, nextPhase: true },
-            { key: 'voiceover', label: '配音', nextPhase: true },
-            { key: 'music', label: '音乐', nextPhase: true },
-            { key: 'denoise', label: '降噪', nextPhase: true },
-          ]
-      : mode === 'text'
-        ? [
-            { key: 'text-generate', label: '文本生成', active: true },
-            { key: 'optimize', label: '优化', nextPhase: true },
-            { key: 'expand', label: '扩写', nextPhase: true },
-            { key: 'extract', label: '提炼', nextPhase: true },
-          ]
-        : mode === 'agent' || nodeType === 'agent'
-          ? [
-              { key: 'agent', label: 'Agent模式', active: true, nextPhase: true },
-              { key: 'knowledge', label: '知识', nextPhase: true },
-              { key: 'web', label: '联网搜索', nextPhase: true },
-              { key: 'tools', label: '工具调用', nextPhase: true },
-            ]
-          : [
-              { key: 'text-image', label: '文生图', active: !hasReferenceInput, onClick: onTextToImage },
-              { key: 'reference-image', label: '参考图', active: hasReferenceInput, onClick: onReferenceMode },
-            ];
-
-  return (
-    <div className="node-mode-chips" aria-label="节点快捷模式">
-      {chips.map((chip) => (
-        <button
-          key={chip.key}
-          type="button"
-          className={[
-            chip.active ? 'is-active' : '',
-            chip.nextPhase ? 'is-next-phase' : '',
-          ].filter(Boolean).join(' ')}
-          disabled={chip.disabled}
-          onPointerDown={stopNodeInput}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (chip.nextPhase) {
-              onNextPhase?.(chip.label);
-              return;
-            }
-            chip.onClick?.();
-          }}
-        >
-          {chip.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function NodeControlDock({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -2666,376 +1965,6 @@ export function ImagePreviewModal({
   );
 }
 
-function GeneratedOutputSummary({
-  assetIds,
-  onOpen,
-}: {
-  assetIds?: string[];
-  onOpen: (assetId: string, title: string) => void;
-}) {
-  if (!assetIds?.length) {
-    return null;
-  }
-
-  const latestAssetId = assetIds[0];
-  if (!latestAssetId) {
-    return null;
-  }
-
-  return (
-    <div className="generated-strip generated-strip--summary">
-      <span className="generated-strip__status" aria-hidden="true">
-        <CheckCircle2 size={16} />
-        已完成
-      </span>
-      <span className="generated-strip__copy">
-        <strong>已生成 {assetIds.length} 张图片</strong>
-        <span>结果图已作为图片节点放在画布上</span>
-      </span>
-      <button
-        type="button"
-        onPointerDown={stopNodeInput}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpen(latestAssetId, '生成图片');
-        }}
-      >
-        预览最新
-      </button>
-    </div>
-  );
-}
-
-function GeneratorReferencePreview({
-  assetIds,
-  onOpen,
-}: {
-  assetIds?: string[];
-  onOpen: (assetId: string, title: string) => void;
-}) {
-  const uniqueAssetIds = Array.from(new Set(assetIds ?? []));
-  const visibleAssetIds = uniqueAssetIds.slice(0, 4);
-  const hiddenCount = Math.max(0, uniqueAssetIds.length - visibleAssetIds.length);
-
-  if (!visibleAssetIds.length) {
-    return (
-      <div className="generator-thumb generator-thumb--empty" title="连接图片节点后会在这里显示参考图预览">
-        <ImageIcon size={18} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="generator-thumb generator-thumb--references" title={`${uniqueAssetIds.length} 张已连接参考图`}>
-      <div className={`generator-reference-grid generator-reference-grid--${visibleAssetIds.length}`}>
-        {visibleAssetIds.map((assetId) => (
-          <span className="generator-reference-thumb" key={assetId}>
-            <CanvasAssetPreview assetId={assetId} alt="连接参考图" onOpen={onOpen} />
-          </span>
-        ))}
-      </div>
-      {hiddenCount ? <span className="generator-reference-more">+{hiddenCount}</span> : null}
-    </div>
-  );
-}
-
-function GeneratorTextInputPreview({ sources }: { sources?: GeneratorTextInputSource[] }) {
-  if (!sources?.length) {
-    return null;
-  }
-
-  const visibleSources = sources.slice(0, 3);
-  const hiddenCount = Math.max(0, sources.length - visibleSources.length);
-
-  return (
-    <div className="generator-text-inputs" aria-label="已连接文字输入">
-      <div className="generator-text-inputs__header">
-        <span>
-          <Type size={13} />
-          已连接文字
-        </span>
-        <small>{sources.length} 段</small>
-      </div>
-      <div className="generator-text-inputs__list">
-        {visibleSources.map((source) => (
-          <div
-            className={`generator-text-source ${source.content ? '' : 'is-empty'}`.trim()}
-            key={source.edgeId}
-            title={`${source.title}\n${source.content || '暂无文字内容'}`}
-          >
-            <span className="generator-text-source__name">{source.title}</span>
-            <span className="generator-text-source__excerpt">{compactGeneratorTextInput(source.content)}</span>
-          </div>
-        ))}
-        {hiddenCount ? (
-          <div className="generator-text-source generator-text-source--more">
-            +{hiddenCount} 段文字
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function GeneratorPromptMentionEditor({
-  node,
-  referenceAssetIds,
-  textInputSources,
-  onPatch,
-}: {
-  node: CanvasNodeData;
-  referenceAssetIds?: string[];
-  textInputSources?: GeneratorTextInputSource[];
-  onPatch: CanvasNodeProps['onPatch'];
-}) {
-  const promptTextAreaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [assetRecordsById, setAssetRecordsById] = useState<Map<string, ImageAssetRecord>>(new Map());
-  const [mentionOpen, setMentionOpen] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState('');
-  const [mentionRange, setMentionRange] = useState<PromptMentionRange | undefined>();
-  const [activeMentionIndex, setActiveMentionIndex] = useState(0);
-  const uniqueReferenceAssetIds = useMemo(
-    () => Array.from(new Set(referenceAssetIds ?? [])),
-    [referenceAssetIds],
-  );
-  const referenceAssetKey = uniqueReferenceAssetIds.join('\u0001');
-  const referenceOptions = useMemo(
-    () => createReferenceMentionOptions(uniqueReferenceAssetIds, assetRecordsById),
-    [assetRecordsById, referenceAssetKey],
-  );
-  const optionByAssetId = useMemo(
-    () => new Map(referenceOptions.map((option) => [option.assetId, option])),
-    [referenceOptions],
-  );
-  const selectedAssetIds = useMemo(() => {
-    const availableAssetIds = new Set(uniqueReferenceAssetIds);
-    return Array.from(new Set(node.referencedAssetIds ?? []))
-      .filter((assetId) => availableAssetIds.has(assetId));
-  }, [node.referencedAssetIds, referenceAssetKey]);
-  const selectedOptions = selectedAssetIds
-    .map((assetId) => optionByAssetId.get(assetId))
-    .filter(Boolean) as ReferenceMentionOption[];
-  const filteredMentionOptions = useMemo(() => {
-    if (!mentionOpen || !referenceOptions.length) {
-      return [];
-    }
-    const query = mentionQuery.trim().toLowerCase();
-    return (query
-      ? referenceOptions.filter((option) => option.searchText.includes(query))
-      : referenceOptions).slice(0, 8);
-  }, [mentionOpen, mentionQuery, referenceOptions]);
-  const hasConnectedTextInputs = Boolean(textInputSources?.length);
-  const promptPlaceholder = uniqueReferenceAssetIds.length
-    ? hasConnectedTextInputs
-      ? '补充画面细节，输入 @ 选择已连接参考图...'
-      : '描述你想生成的画面，输入 @ 选择已连接参考图...'
-    : hasConnectedTextInputs
-      ? '补充画面细节...'
-      : '描述你想生成的画面...';
-
-  useEffect(() => {
-    let mounted = true;
-    if (!uniqueReferenceAssetIds.length) {
-      setAssetRecordsById(new Map());
-      return undefined;
-    }
-
-    Promise.all(uniqueReferenceAssetIds.map(async (assetId) => {
-      const thumbnail = await getCachedImageThumbnail(assetId).catch(() => undefined);
-      const asset = thumbnail ?? await getCachedImageAsset(assetId).catch(() => undefined);
-      return asset ? [assetId, asset] as const : undefined;
-    })).then((records) => {
-      if (!mounted) {
-        return;
-      }
-      setAssetRecordsById(new Map(records.filter(Boolean) as Array<readonly [string, ImageAssetRecord]>));
-    }).catch(() => {
-      if (mounted) {
-        setAssetRecordsById(new Map());
-      }
-    });
-
-    return () => {
-      mounted = false;
-    };
-  }, [referenceAssetKey]);
-
-  useEffect(() => {
-    setActiveMentionIndex((index) => Math.min(index, Math.max(0, filteredMentionOptions.length - 1)));
-  }, [filteredMentionOptions.length]);
-
-  function updateMentionState(target: HTMLTextAreaElement) {
-    const range = findPromptMention(target.value, target.selectionStart ?? target.value.length);
-    setMentionRange(range);
-    setMentionQuery(range?.query ?? '');
-    setMentionOpen(Boolean(range));
-    setActiveMentionIndex(0);
-  }
-
-  function selectedAssetIdsForPrompt(value: string) {
-    return selectedAssetIds.filter((assetId) => {
-      const option = optionByAssetId.get(assetId);
-      return option ? value.includes(`@${option.label}`) : false;
-    });
-  }
-
-  function patchPromptValue(value: string) {
-    const patch: Partial<CanvasNodeData> = { prompt: value };
-    if (node.referencedAssetIds?.length) {
-      const nextSelectedAssetIds = selectedAssetIdsForPrompt(value);
-      if (!sameStringList(node.referencedAssetIds, nextSelectedAssetIds)) {
-        patch.referencedAssetIds = nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined;
-      }
-    }
-    onPatch(node.id, patch);
-  }
-
-  function insertMention(option: ReferenceMentionOption) {
-    const target = promptTextAreaRef.current;
-    const prompt = target?.value ?? node.prompt ?? '';
-    const selectionStart = target?.selectionStart ?? prompt.length;
-    const selectionEnd = target?.selectionEnd ?? selectionStart;
-    const liveRange = target ? findPromptMention(prompt, selectionStart) : undefined;
-    const range = liveRange ?? mentionRange;
-    const insertStart = range?.start ?? selectionStart;
-    const insertEnd = Math.max(range?.end ?? selectionStart, selectionEnd);
-    const mention = `@${option.label} `;
-    const nextPrompt = `${prompt.slice(0, insertStart)}${mention}${prompt.slice(insertEnd)}`;
-    const nextCursor = insertStart + mention.length;
-    const nextSelectedAssetIds = Array.from(new Set([...selectedAssetIds, option.assetId]));
-
-    onPatch(node.id, {
-      prompt: nextPrompt,
-      referencedAssetIds: nextSelectedAssetIds,
-    });
-    setMentionOpen(false);
-    setMentionRange(undefined);
-    setMentionQuery('');
-
-    window.setTimeout(() => {
-      target?.focus();
-      target?.setSelectionRange(nextCursor, nextCursor);
-    }, 0);
-  }
-
-  function removeSelectedReference(assetId: string) {
-    const option = optionByAssetId.get(assetId);
-    const nextSelectedAssetIds = selectedAssetIds.filter((item) => item !== assetId);
-    onPatch(node.id, {
-      prompt: option ? removeMentionToken(node.prompt ?? '', option.label) : node.prompt,
-      referencedAssetIds: nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined,
-    });
-  }
-
-  function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
-    patchPromptValue(event.currentTarget.value);
-    updateMentionState(event.currentTarget);
-  }
-
-  function handlePromptKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
-    if (!mentionOpen) {
-      return;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      setMentionOpen(false);
-      return;
-    }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActiveMentionIndex((index) => Math.min(index + 1, Math.max(0, filteredMentionOptions.length - 1)));
-      return;
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActiveMentionIndex((index) => Math.max(0, index - 1));
-      return;
-    }
-    if ((event.key === 'Enter' || event.key === 'Tab') && filteredMentionOptions.length) {
-      event.preventDefault();
-      insertMention(filteredMentionOptions[activeMentionIndex] ?? filteredMentionOptions[0]);
-    }
-  }
-
-  return (
-    <div className="node-mention-editor" onPointerDown={stopNodeInput}>
-      {selectedOptions.length ? (
-        <div className="node-mentioned-images" aria-label="已选择参考图">
-          {selectedOptions.map((option) => (
-            <span className="node-mentioned-image" key={option.assetId} title={option.name}>
-              <span className="node-mentioned-image__thumb" aria-hidden="true">
-                <CanvasAssetPreview assetId={option.assetId} alt={option.name} />
-              </span>
-              <span>@{option.label}</span>
-              <button
-                type="button"
-                aria-label={`移除 ${option.label}`}
-                onPointerDown={stopNodeInput}
-                onClick={() => removeSelectedReference(option.assetId)}
-              >
-                <X size={12} />
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <GeneratorTextInputPreview sources={textInputSources} />
-      <div className="node-mention-input-shell">
-        <textarea
-          ref={promptTextAreaRef}
-          className="node-prompt-field node-prompt-field--generator"
-          value={node.prompt ?? ''}
-          placeholder={promptPlaceholder}
-          onPointerDown={stopNodeInput}
-          onChange={handlePromptChange}
-          onKeyDown={handlePromptKeyDown}
-          onKeyUp={(event) => {
-            if (['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
-              return;
-            }
-            updateMentionState(event.currentTarget);
-          }}
-          onClick={(event) => updateMentionState(event.currentTarget)}
-          onFocus={(event) => updateMentionState(event.currentTarget)}
-          onBlur={() => window.setTimeout(() => setMentionOpen(false), 140)}
-        />
-        {mentionOpen ? (
-          <div className="node-mention-menu" role="listbox" aria-label="选择参考图">
-            {!uniqueReferenceAssetIds.length ? (
-              <p className="node-mention-empty">先连接图片节点后再使用 @ 选择参考图</p>
-            ) : filteredMentionOptions.length ? (
-              filteredMentionOptions.map((option, index) => (
-                <button
-                  className={index === activeMentionIndex ? 'is-active' : ''}
-                  key={option.assetId}
-                  type="button"
-                  role="option"
-                  aria-selected={index === activeMentionIndex}
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                  }}
-                  onClick={() => insertMention(option)}
-                >
-                  <span className="node-mention-menu__thumb" aria-hidden="true">
-                    <CanvasAssetPreview assetId={option.assetId} alt={option.name} />
-                  </span>
-                  <span className="node-mention-menu__copy">
-                    <strong>@{option.label}</strong>
-                    <small>{option.name}</small>
-                  </span>
-                </button>
-              ))
-            ) : (
-              <p className="node-mention-empty">没有匹配的参考图</p>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function TextModelPicker({
   selectedModel,
   selectedProviderType,
@@ -3247,6 +2176,57 @@ function formatHistoryTime(value: string) {
   return date.toLocaleString();
 }
 
+function historyDimensionPair(width?: number, height?: number) {
+  return width && height ? `${width} x ${height}` : '';
+}
+
+function historyTargetDimensionLabel(item: CanvasGenerationHistoryItem) {
+  return historyDimensionPair(item.finalWidth, item.finalHeight) ||
+    imageGenerationDimensionsLabel(item.aspectRatio, item.imageSize ?? '2K');
+}
+
+function historyDimensionTraceLabel(item: CanvasGenerationHistoryItem) {
+  const source = historyDimensionPair(item.sourceWidth, item.sourceHeight);
+  const final = historyTargetDimensionLabel(item);
+  if (!source) {
+    return final;
+  }
+  if (source === final && !item.postProcessed) {
+    return `原生 ${final}`;
+  }
+  return `${source} -> ${final}`;
+}
+
+function historyPostProcessBadge(item: CanvasGenerationHistoryItem) {
+  const source = historyDimensionPair(item.sourceWidth, item.sourceHeight);
+  const final = historyDimensionPair(item.finalWidth, item.finalHeight);
+  if (!source || !final) {
+    return undefined;
+  }
+  if (source === final && !item.postProcessed) {
+    return { label: '原生', tone: 'native' as const };
+  }
+
+  const sourcePixels = (item.sourceWidth ?? 0) * (item.sourceHeight ?? 0);
+  const finalPixels = (item.finalWidth ?? 0) * (item.finalHeight ?? 0);
+  if (finalPixels > sourcePixels) {
+    return { label: '已放大', tone: 'upscaled' as const };
+  }
+  if (finalPixels < sourcePixels) {
+    return { label: '已缩小', tone: 'resized' as const };
+  }
+  return { label: '已重采样', tone: 'resized' as const };
+}
+
+function historyModelRouteLabel(item: CanvasGenerationHistoryItem) {
+  const requestedModel = item.requestedModel?.trim();
+  const routedModel = item.routedModel?.trim() || item.model?.trim();
+  if (!requestedModel || !routedModel || requestedModel === routedModel) {
+    return '';
+  }
+  return `模型路由 ${requestedModel} -> ${routedModel}`;
+}
+
 export function GenerationHistoryPanel({
   node,
   expanded,
@@ -3280,6 +2260,8 @@ export function GenerationHistoryPanel({
   }
 
   const latest = history[0];
+  const latestBadge = historyPostProcessBadge(latest);
+  const latestRoute = historyModelRouteLabel(latest);
   return (
     <section className={`generation-history-panel ${expanded ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="generation-history-summary" type="button" onClick={onToggle}>
@@ -3289,31 +2271,43 @@ export function GenerationHistoryPanel({
         </div>
         <div className="history-summary-copy">
           <strong>生成历史</strong>
-          <span>{history.length} 张 / {fullImageModelLabel(latest.model)} / {latest.imageSize ?? '2K'} / {imageGenerationDimensionsLabel(latest.aspectRatio, latest.imageSize ?? '2K')}</span>
-          <small>{formatHistoryTime(latest.createdAt)}</small>
+          <span>{history.length} 张 / {fullImageModelLabel(latest.model)} / {latest.imageSize ?? '2K'} / {historyDimensionTraceLabel(latest)}</span>
+          <small>
+            {latestBadge ? <span className={`history-quality-badge history-quality-badge--${latestBadge.tone}`}>{latestBadge.label}</span> : null}
+            {latestRoute ? <span>{latestRoute}</span> : null}
+            <span>{formatHistoryTime(latest.createdAt)}</span>
+          </small>
         </div>
         <span className="history-toggle-text">{expanded ? '收起' : '展开'}</span>
       </button>
 
       {expanded ? (
         <div className="generation-history-grid">
-          {history.map((item) => (
-            <article className="generation-history-item" key={item.id}>
-              <div className="generation-history-thumb">
-                <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
-              </div>
-              <div className="generation-history-meta">
-                <strong>{fullImageModelLabel(item.model)}</strong>
-                <span>{item.providerLabel} / {item.aspectRatio} / {item.imageSize ?? '2K'} / {imageGenerationDimensionsLabel(item.aspectRatio, item.imageSize ?? '2K')}</span>
-                <small>{formatHistoryTime(item.createdAt)}</small>
-              </div>
-              <div className="generation-history-actions">
-                <button type="button" onClick={() => onSetOutput(item)}>设为输出</button>
-                <button type="button" onClick={() => onCreateNode(item)}>创建节点</button>
-                <button type="button" className="is-danger" onClick={() => onDeleteItem(item)}>删除</button>
-              </div>
-            </article>
-          ))}
+          {history.map((item) => {
+            const badge = historyPostProcessBadge(item);
+            const route = historyModelRouteLabel(item);
+            return (
+              <article className="generation-history-item" key={item.id}>
+                <div className="generation-history-thumb">
+                  <CanvasAssetPreview assetId={item.assetId} alt="历史图片" onOpen={onOpenImagePreview} />
+                </div>
+                <div className="generation-history-meta">
+                  <strong>{fullImageModelLabel(item.model)}</strong>
+                  <span>{item.providerLabel} / {item.aspectRatio} / {item.imageSize ?? '2K'} / {historyDimensionTraceLabel(item)}</span>
+                  <div className="generation-history-badges">
+                    {badge ? <span className={`history-quality-badge history-quality-badge--${badge.tone}`}>{badge.label}</span> : null}
+                    {route ? <span className="history-route-badge">{route}</span> : null}
+                  </div>
+                  <small>{formatHistoryTime(item.createdAt)}</small>
+                </div>
+                <div className="generation-history-actions">
+                  <button type="button" onClick={() => onSetOutput(item)}>设为输出</button>
+                  <button type="button" onClick={() => onCreateNode(item)}>创建节点</button>
+                  <button type="button" className="is-danger" onClick={() => onDeleteItem(item)}>删除</button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : null}
     </section>
@@ -4106,20 +3100,32 @@ function CanvasNodeCard({
   const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
   const [inlineTextLoading, setInlineTextLoading] = useState(false);
   const [selectedAgentTemplateId, setSelectedAgentTemplateId] = useState(DEFAULT_WORKFLOW_TEMPLATES[0]?.id ?? '');
+  const lightweightCanvasRendering = useCanvasInteractionModeStore(selectCanvasIsPanning);
+  const nodePluginView = getCanvasNodePluginView(node.type);
+  const nodePluginManifest = nodePluginView.manifest;
 
   if (node.type === 'api') {
     return (
       <div
         ref={nodeGlowRef}
         className={`free-node canvas-node api-node ${selected ? 'is-selected selected' : ''}`}
+        data-testid="canvas-node-card"
+        data-canvas-surface="node-card"
+        data-canvas-node-status={node.status}
+        data-canvas-node-plugin-version={CANVAS_NODE_PLUGIN_MANIFEST_VERSION}
+        data-canvas-node-family={nodePluginManifest?.family}
+        data-canvas-node-view-status={nodePluginManifest?.viewStatus}
+        data-canvas-node-execution={nodePluginManifest?.execution}
+        data-canvas-node-graph-executor={nodePluginManifest?.capabilities.graphExecutor ? 'true' : undefined}
+        data-canvas-node-inline-action={nodePluginManifest?.capabilities.inlineAction ? 'true' : undefined}
+        data-node-id={node.id}
+        data-node-type={node.type}
         style={{ width: node.size.width, minHeight: node.size.height }}
         onPointerDown={(event) => onPointerDown(event, node.id)}
         onWheel={stopNodeWheel}
         onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
       >
-        <button className="node-delete-button" type="button" title="鍒犻櫎鑺傜偣" onClick={() => onDelete(node.id)}>
-          <Trash2 size={15} />
-        </button>
+        <NodeDeleteButton onClick={() => onDelete(node.id)} />
         <ApiSettingsPanel />
       </div>
     );
@@ -4874,10 +3880,25 @@ function CanvasNodeCard({
       onPatch(node.id, patch, { undo: false });
     }
   }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
+  const imagePreviewDownloadAssetId = isImagePreview
+    ? uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...previewAssetIdsForNode(node)])[0]
+    : undefined;
 
-  function handleImagePreviewFutureAction(key: string, label: string) {
+  function handleImagePreviewToolbarAction(key: ImagePreviewToolbarActionKey, label: string) {
     if (key === 'retouch') {
       onOpenImageEdit(node);
+      return;
+    }
+    if (key === 'download') {
+      if (!imagePreviewDownloadAssetId) {
+        pushToast({
+          tone: 'error',
+          title: '没有可下载图片',
+          detail: '请先上传图片或生成图片结果。',
+        });
+        return;
+      }
+      onDownloadImage(imagePreviewDownloadAssetId, node.title || label);
       return;
     }
     pushNextPhaseToast(label);
@@ -4916,53 +3937,316 @@ function CanvasNodeCard({
     pushToast({ tone: 'info', title: '参考图模式', detail: '从图片节点拖线到左侧参考图槽后会自动切换。' });
   }
 
+  const nodeView = nodePluginView.view;
+  const inlineTextModelPicker = (
+    <TextModelPicker
+      selectedModel={selectedTextModel}
+      selectedProviderType={selectedTextProvider?.providerType}
+      providers={textProviders}
+      open={textModelMenuOpen}
+      onOpenChange={setTextModelMenuOpen}
+      onSelect={selectTextModel}
+      className="inline-text-model-picker"
+    />
+  );
+  const nodeViewTitleActions = nodeView?.renderTitleActions?.({
+    node,
+    onStopPointerDown: stopNodeInput,
+    onCopyText: copyNodeText,
+    onFocusText: focusNodeText,
+    onDownloadText: downloadNodeText,
+  });
+  const nodeViewFloatingToolbar = nodeView?.renderFloatingToolbar?.({
+    node,
+    selected,
+    isDragging,
+    slots: {
+      renderImagePreviewToolbar: () => (
+        !imagePreviewCollapsed ? <ImagePreviewNodeToolbar onAction={handleImagePreviewToolbarAction} /> : null
+      ),
+    },
+  });
+  const renderAgentControls = () => (
+    <AgentNodePanel
+      projectId={currentProjectId ?? 'default'}
+      node={node}
+      engine={agentEngine}
+      isCodexAgent={isCodexAgent}
+      modelLabel={isCodexAgent
+        ? codexModelLabel(agentModel)
+        : textModelLabel(selectedTextModel || selectedTextProvider?.model || textConfig.model)}
+      reasoningEffort={agentReasoningEffort}
+      speed={agentSpeed}
+      codexAuthMode={agentCodexAuthMode}
+      nodeCodexAuthMode={node.agentConfig?.codexAuthMode}
+      fastModeSupported={agentFastModeSupported}
+      codexAuthReady={codexAuthReady}
+      codexAuthDetail={agentCodexAuthMode === 'independent'
+        ? codexAuthReady
+          ? `${agentCodexQuotaLabel || '独立 API'} / ${agentCodexBaseUrl}`
+          : '独立 API 缺少 Base URL 或 Key'
+        : '默认走本机 Codex CLI 登录态和额度'}
+      canRunAgent={canRunAgent}
+      agentRunTitle={agentRunTitle}
+      readinessItems={agentReadinessItems}
+      knowledgeRecordCount={knowledgeRecordCount}
+      inputSummary={inputSummary}
+      selectedTemplateId={selectedAgentTemplateId}
+      templates={DEFAULT_WORKFLOW_TEMPLATES}
+      nativeModelPicker={(
+        <TextModelPicker
+          selectedModel={selectedTextModel}
+          selectedProviderType={selectedTextProvider?.providerType}
+          providers={textProviders}
+          open={textModelMenuOpen}
+          onOpenChange={setTextModelMenuOpen}
+          onSelect={selectTextModel}
+          className="inline-text-model-picker"
+        />
+      )}
+      onRunAgent={handleAgentRunClick}
+      onPatchNode={onPatch}
+      onPatchAgentConfig={patchAgentConfig}
+      onPatchAgentCodexAuthMode={patchAgentCodexAuthMode}
+      onApplyAgentTemplate={applyAgentTemplate}
+      onApplyKnowledgeTestPrompt={applyAgentKnowledgeTestPrompt}
+      onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
+    />
+  );
+  const loadGeneratorMentionAsset = useCallback(async (assetId: string) => {
+    const thumbnail = await getCachedImageThumbnail(assetId).catch(() => undefined);
+    return thumbnail ?? await getCachedImageAsset(assetId).catch(() => undefined);
+  }, []);
+  const renderGeneratorReferenceAssetPreview = (assetId: string, alt: string) => (
+    <CanvasAssetPreview assetId={assetId} alt={alt} onOpen={onOpenImagePreview} />
+  );
+  const renderGeneratorControls = () => {
+    if (!isGenerator || !config) {
+      return null;
+    }
+
+    return (
+              <>
+                <NodeModeChips
+                  mode={config.mode}
+                  nodeType={node.type}
+                  hasReferenceInput={hasReferenceInput}
+                  onTextToImage={switchToTextToImageMode}
+                  onReferenceMode={switchToReferenceMode}
+                  onNextPhase={pushNextPhaseToast}
+                  onStopPointerDown={stopNodeInput}
+                />
+                {config.mode === 'agent' ? (
+                  <div className="node-next-phase-banner">
+                    <span>
+                      <Bot size={14} />
+                      Agent 编排
+                    </span>
+                    <strong>可读取画布上下文并创建提示词分支。</strong>
+                  </div>
+                ) : null}
+                <div className="node-source-row">
+                  <GeneratorReferencePreview
+                    assetIds={referenceAssetIds}
+                    renderAssetPreview={renderGeneratorReferenceAssetPreview}
+                  />
+                  <div className="generator-input-summary">
+                    <Link2 size={14} />
+                    <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
+                  </div>
+                </div>
+                <GeneratorPromptMentionEditor
+                  node={node}
+                  referenceAssetIds={referenceAssetIds}
+                  textInputSources={inputTextSources}
+                  onPatch={onPatch}
+                  loadReferenceAsset={loadGeneratorMentionAsset}
+                  renderAssetPreview={renderGeneratorReferenceAssetPreview}
+                  onStopPointerDown={stopNodeInput}
+                />
+                <div className="generator-toolbar">
+                  <GeneratorModeSelect
+                    mode={config.mode}
+                    modeLabels={generationModeLabels}
+                    onModeChange={(mode) => {
+                      if (mode === 'video' || mode === 'audio' || mode === 'agent') {
+                        pushNextPhaseToast(generationModeLabels[mode]);
+                        return;
+                      }
+                      if (mode === 'text') {
+                        const defaultOption = defaultTextModelOption();
+                        const option = isTextProviderConnected(textProviderForOption(textProviders, defaultOption))
+                          ? defaultOption
+                          : textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ?? defaultOption;
+                        const provider = textProviderForOption(textProviders, option);
+                        patchConfig({
+                          mode,
+                          providerId: provider?.id ?? config.providerId,
+                          model: modelForTextProvider(provider, option.model, option.model),
+                        });
+                        return;
+                      }
+                      if (mode === 'image') {
+                        const provider = selectedProvider ?? imageProviders[0];
+                        patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model ?? config.model });
+                        return;
+                      }
+                      patchConfig({ mode });
+                    }}
+                    onStopPointerDown={stopNodeInput}
+                  />
+                  {config.mode === 'text' || config.mode === 'agent' ? (
+                    <TextModelPicker
+                      selectedModel={selectedTextModel}
+                      selectedProviderType={selectedTextProvider?.providerType}
+                      providers={textProviders}
+                      open={textModelMenuOpen}
+                      onOpenChange={setTextModelMenuOpen}
+                      onSelect={selectTextModel}
+                    />
+                  ) : isCodexImageNode ? (
+                    <GeneratorCodexBackendSelect
+                      backend={codexImageBackend}
+                      title={codexImageBackend === 'openai-image-api'
+                        ? `GPT Image 2 API · ${selectedCodexOpenAIProvider?.label ?? '未配置 OpenAI Image Provider'} · 消耗 OpenAI API 额度`
+                        : 'Codex 原生出图，真实像素由 Codex 返回决定'}
+                      onBackendChange={(backend) => {
+                        const nextImageSize: ImageGenerationSize = backend === 'openai-image-api'
+                          ? selectedImageSize === '1K' ? '4K' : selectedImageSize
+                          : selectedImageSize;
+                        patchConfig({
+                          codexImageBackend: backend,
+                          openAIImageProviderId: backend === 'openai-image-api' ? selectedCodexOpenAIProvider?.id : config.openAIImageProviderId,
+                          imageSize: nextImageSize,
+                          model: backend === 'openai-image-api' ? openAIImageModelForSize(nextImageSize) : globalCodexModel,
+                          targetDimensions: backend === 'openai-image-api' ? undefined : config.targetDimensions,
+                        });
+                      }}
+                      onStopPointerDown={stopNodeInput}
+                    />
+                  ) : (
+                    <ImageModelPicker
+                      selectedModel={selectedModel}
+                      selectedProviderId={selectedProvider?.id}
+                      options={imageModelOptions}
+                      open={imageModelMenuOpen}
+                      onOpenChange={setImageModelMenuOpen}
+                      onSelect={selectImageModel}
+                    />
+                  )}
+                  {config.mode === 'image' ? (
+                    <>
+                      <GeneratorAspectRatioSelect
+                        displayAspectRatio={selectedDisplayAspectRatio}
+                        iconClassName={selectedAspectRatioIcon.className}
+                        iconLabel={selectedAspectRatioIcon.label}
+                        visibleAspectRatios={visibleAspectRatios}
+                        onAspectRatioChange={patchImageAspectRatio}
+                        onStopPointerDown={stopNodeInput}
+                      />
+                      {showImageSizeSelect ? (
+                        <GeneratorImageSizeSelect
+                          apiImageSize={selectedApiImageSize}
+                          targetDimensionsLabel={selectedTargetImageDimensionsLabel}
+                          sizeOptions={usesGptImageApiPresets ? codexApiImageSizes : imageSizes}
+                          onImageSizeChange={(imageSize) => patchConfig({ imageSize, targetDimensions: undefined })}
+                          onStopPointerDown={stopNodeInput}
+                        />
+                      ) : null}
+                      <GeneratorCountSelect
+                        count={config.count}
+                        countOptions={imageGenerationCountOptions}
+                        onCountChange={(count) => patchConfig({ count })}
+                        onStopPointerDown={stopNodeInput}
+                      />
+                      <GeneratorOutputMetrics
+                        creditEstimate={creditEstimate}
+                        isOpenAIQuota={isCodexImageNode && codexImageBackend === 'openai-image-api'}
+                        targetDimensionsLabel={selectedTargetImageDimensionsLabel}
+                      />
+                    </>
+                  ) : null}
+                  <GeneratorSubmitButton
+                    canGenerate={canGenerate}
+                    generateTitle={generateTitle}
+                    mode={config.mode}
+                    onClick={handleGenerateClick}
+                    onStopPointerDown={stopNodeInput}
+                    running={isNodeRunning(node.status)}
+                  />
+                </div>
+                {node.error ? <p className="free-node-error">{node.error}</p> : null}
+                {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
+                  <div className="generator-text-output">{node.textOutput}</div>
+                ) : null}
+                {imagePreviewHidden || imagePreviewCollapsed ? null : (
+                  <GeneratedOutputSummary
+                    assetIds={node.outputAssetIds}
+                    onOpen={onOpenImagePreview}
+                    onStopPointerDown={stopNodeInput}
+                  />
+                )}
+              </>
+    );
+  };
+  const nodeViewSelectedControls = nodeView?.renderSelectedControls?.({
+    node,
+    metaLabel: meta.label,
+    promptEditorRef: textAreaRef,
+    textModelPicker: inlineTextModelPicker,
+    inlineTextLoading,
+    nodeRunning: isNodeRunning(node.status),
+    canInlineGenerate,
+    onPatch,
+    onStopPointerDown: stopNodeInput,
+    onRunInlineText: runInlineTextNode,
+    onNextPhase: pushNextPhaseToast,
+    slots: {
+      renderAgentControls,
+      renderGeneratorControls,
+    },
+  });
+
   return (
     <div
       ref={nodeGlowRef}
       className={className}
+      data-testid="canvas-node-card"
+      data-canvas-surface="node-card"
+      data-canvas-node-status={node.status}
+      data-canvas-node-plugin-version={CANVAS_NODE_PLUGIN_MANIFEST_VERSION}
+      data-canvas-node-family={nodePluginManifest?.family}
+      data-canvas-node-view-status={nodePluginManifest?.viewStatus}
+      data-canvas-node-execution={nodePluginManifest?.execution}
+      data-canvas-node-graph-executor={nodePluginManifest?.capabilities.graphExecutor ? 'true' : undefined}
+      data-canvas-node-inline-action={nodePluginManifest?.capabilities.inlineAction ? 'true' : undefined}
+      data-node-id={node.id}
+      data-node-type={node.type}
       {...(hasInputPorts(node) ? { 'data-connect-target': node.id } : {})}
       style={nodeStyle}
       onPointerDown={(event) => onPointerDown(event, node.id)}
       onWheel={stopNodeWheel}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
-      <button className="node-delete-button" type="button" title="删除节点" onClick={() => onDelete(node.id)}>
-        <Trash2 size={15} />
-      </button>
+      <NodeDeleteButton onClick={() => onDelete(node.id)} />
       {(node.type === 'text' || node.type === 'image') && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
-      {isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewFutureToolbar onAction={handleImagePreviewFutureAction} /> : null}
+      {nodeViewFloatingToolbar ?? (
+        isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewNodeToolbar onAction={handleImagePreviewToolbarAction} /> : null
+      )}
 
-      <div className={`free-node-title ${isMetaInstruction ? 'ecommerce-poster-header' : ''}`.trim()}>
-        <label className="node-title-badge" title={`${meta.label}：${node.title}`}>
-          {meta.icon}
-          <input
-            className="node-title-input"
-            value={node.title}
-            aria-label="节点名称"
-            onPointerDown={stopNodeInput}
-            onChange={(event) => onPatch(node.id, { title: event.target.value })}
-          />
-          <span className="node-title-text" aria-hidden="true">{node.title}</span>
-          <span
-            className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`}
-            title={`节点状态：${canvasStatusLabel(node.status)}`}
-          />
-        </label>
-        {isAgentPending ? <span className="node-stage-tag">下一阶段</span> : null}
-        {isInlineTextNode ? (
-          <div className="text-node-actions text-node-actions--title">
-            <button type="button" title="复制文本" onPointerDown={stopNodeInput} onClick={() => void copyNodeText()}>
-              <Clipboard size={13} /> 复制
-            </button>
-            <button type="button" title="编辑文本" onPointerDown={stopNodeInput} onClick={focusNodeText}>
-              <Pencil size={13} /> 编辑
-            </button>
-            <button type="button" title="下载文本" onPointerDown={stopNodeInput} onClick={downloadNodeText}>
-              <Download size={13} /> 下载
-            </button>
-          </div>
-        ) : null}
-      </div>
+      <CanvasNodeHeader
+        className={isMetaInstruction ? 'ecommerce-poster-header' : undefined}
+        icon={meta.icon}
+        typeLabel={meta.label}
+        title={node.title}
+        titleAriaLabel="节点名称"
+        statusClass={canvasStatusClass(node.status)}
+        statusLabel={canvasStatusLabel(node.status)}
+        stageTag={isAgentPending ? '下一阶段' : undefined}
+        onTitlePointerDown={stopNodeInput}
+        onTitleChange={(title) => onPatch(node.id, { title })}
+        actions={nodeViewTitleActions}
+      />
 
       <div
         className={[
@@ -5005,252 +4289,34 @@ function CanvasNodeCard({
       {selected && !isImagePreview ? (
         <>
           <NodeControlDock className={isMetaInstruction ? 'ecommerce-poster-control-dock' : undefined}>
-            {isResult ? (
-              <>
-                <NodeModeChips nodeType={node.type} onNextPhase={pushNextPhaseToast} />
-                <textarea
-                  className="node-prompt-field"
-                  value={node.prompt ?? ''}
-                  placeholder="填写这张图片的角色、场景、风格，或作为参考图的说明..."
-                  onPointerDown={stopNodeInput}
-                  onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
-                />
-              </>
-            ) : null}
+            {nodeViewSelectedControls}
 
-            {isGenerator && config ? (
-              <>
-                <NodeModeChips
-                  mode={config.mode}
-                  nodeType={node.type}
-                  hasReferenceInput={hasReferenceInput}
-                  onTextToImage={switchToTextToImageMode}
-                  onReferenceMode={switchToReferenceMode}
-                  onNextPhase={pushNextPhaseToast}
-                />
-                {config.mode === 'agent' ? (
-                  <div className="node-next-phase-banner">
-                    <span>
-                      <Bot size={14} />
-                      Agent 编排
-                    </span>
-                    <strong>可读取画布上下文并创建提示词分支。</strong>
-                  </div>
-                ) : null}
-                <div className="node-source-row">
-                  <GeneratorReferencePreview assetIds={referenceAssetIds} onOpen={onOpenImagePreview} />
-                  <div className="generator-input-summary">
-                    <Link2 size={14} />
-                    <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
-                  </div>
-                </div>
-                <GeneratorPromptMentionEditor
-                  node={node}
-                  referenceAssetIds={referenceAssetIds}
-                  textInputSources={inputTextSources}
-                  onPatch={onPatch}
-                />
-                <div className="generator-toolbar">
-                  <label className="generator-select-shell generator-select-shell--mode" title={generationModeLabels[config.mode]}>
-                    <ImageIcon size={14} />
-                    <span className="generator-select-value">{generationModeLabels[config.mode]}</span>
-                    <span className="generator-select-chevron" aria-hidden="true">
-                      <ChevronDown size={14} />
-                    </span>
-                    <select
-                      value={config.mode}
-                      aria-label="生成模式"
-                      onPointerDown={stopNodeInput}
-                      onChange={(event) => {
-                        const mode = event.target.value as typeof config.mode;
-                        if (mode === 'video' || mode === 'audio' || mode === 'agent') {
-                          pushNextPhaseToast(generationModeLabels[mode]);
-                          return;
-                        }
-                        if (mode === 'text') {
-                          const defaultOption = defaultTextModelOption();
-                          const option = isTextProviderConnected(textProviderForOption(textProviders, defaultOption))
-                            ? defaultOption
-                            : textModelOptions.find((item) => isTextProviderConnected(textProviderForOption(textProviders, item))) ?? defaultOption;
-                          const provider = textProviderForOption(textProviders, option);
-                          patchConfig({
-                            mode,
-                            providerId: provider?.id ?? config.providerId,
-                            model: modelForTextProvider(provider, option.model, option.model),
-                          });
-                          return;
-                        }
-                        if (mode === 'image') {
-                          const provider = selectedProvider ?? imageProviders[0];
-                          patchConfig({ mode, providerId: provider?.id ?? config.providerId, model: provider?.model ?? config.model });
-                          return;
-                        }
-                        patchConfig({ mode });
-                      }}
-                    >
-                      <option value="image">图片生成</option>
-                      <option value="video">视频生成</option>
-                      <option value="audio">音频生成</option>
-                      <option value="text">文本生成</option>
-                      <option value="agent">Agent 模式</option>
-                    </select>
-                  </label>
-                  {config.mode === 'text' || config.mode === 'agent' ? (
-                    <TextModelPicker
-                      selectedModel={selectedTextModel}
-                      selectedProviderType={selectedTextProvider?.providerType}
-                      providers={textProviders}
-                      open={textModelMenuOpen}
-                      onOpenChange={setTextModelMenuOpen}
-                      onSelect={selectTextModel}
-                    />
-                  ) : isCodexImageNode ? (
-                    <label
-                      className="generator-select-shell generator-select-shell--custom generator-select-shell--backend"
-                      title={codexImageBackend === 'openai-image-api'
-                        ? `GPT Image 2 API · ${selectedCodexOpenAIProvider?.label ?? '未配置 OpenAI Image Provider'} · 消耗 OpenAI API 额度`
-                        : 'Codex 原生出图，真实像素由 Codex 返回决定'}
-                    >
-                      <Sparkles size={14} />
-                      <span className="generator-select-value">
-                        {codexImageBackend === 'openai-image-api' ? 'GPT Image 2 API' : 'Codex 原生'}
-                      </span>
-                      <span className="generator-select-chevron" aria-hidden="true">
-                        <ChevronDown size={14} />
-                      </span>
-                      <select
-                        value={codexImageBackend}
-                        aria-label="Codex 生图后端"
-                        onPointerDown={stopNodeInput}
-                        onChange={(event) => {
-                          const backend = event.target.value as NonNullable<CanvasGenerationConfig['codexImageBackend']>;
-                          const nextImageSize: ImageGenerationSize = backend === 'openai-image-api'
-                            ? selectedImageSize === '1K' ? '4K' : selectedImageSize
-                            : selectedImageSize;
-                          patchConfig({
-                            codexImageBackend: backend,
-                            openAIImageProviderId: backend === 'openai-image-api' ? selectedCodexOpenAIProvider?.id : config.openAIImageProviderId,
-                            imageSize: nextImageSize,
-                            model: backend === 'openai-image-api' ? openAIImageModelForSize(nextImageSize) : globalCodexModel,
-                            targetDimensions: backend === 'openai-image-api' ? undefined : config.targetDimensions,
-                          });
-                        }}
-                      >
-                        <option value="codex-native">Codex 原生</option>
-                        <option value="openai-image-api">GPT Image 2 API</option>
-                      </select>
-                    </label>
-                  ) : (
-                    <ImageModelPicker
-                      selectedModel={selectedModel}
-                      selectedProviderId={selectedProvider?.id}
-                      options={imageModelOptions}
-                      open={imageModelMenuOpen}
-                      onOpenChange={setImageModelMenuOpen}
-                      onSelect={selectImageModel}
-                    />
-                  )}
-                  {config.mode === 'image' ? (
-                    <>
-                      <label className="generator-select-shell generator-select-shell--ratio" title={`${selectedAspectRatioIcon.label} ${selectedDisplayAspectRatio}`}>
-                        <span className={selectedAspectRatioIcon.className} aria-hidden="true" />
-                        <span className="generator-select-value">{selectedDisplayAspectRatio}</span>
-                        <span className="generator-select-chevron" aria-hidden="true">
-                          <ChevronDown size={14} />
-                        </span>
-                        <select value={selectedDisplayAspectRatio} aria-label="图片比例" onPointerDown={stopNodeInput} onChange={(event) => patchImageAspectRatio(event.target.value as CanvasGenerationConfig['aspectRatio'])}>
-                          {visibleAspectRatios.map((ratio) => (
-                            <option key={ratio} value={ratio}>{ratio}</option>
-                          ))}
-                        </select>
-                      </label>
-                      {showImageSizeSelect ? (
-                        <label className="generator-select-shell generator-select-shell--size" title={`输出分辨率 ${selectedApiImageSize} · ${selectedTargetImageDimensionsLabel}`}>
-                          <RulerDimensionLine size={14} />
-                          <span className="generator-select-value">{selectedApiImageSize}</span>
-                          <span className="generator-select-chevron" aria-hidden="true">
-                            <ChevronDown size={14} />
-                          </span>
-                          <select
-                            value={selectedApiImageSize}
-                            aria-label="图片分辨率"
-                            onPointerDown={stopNodeInput}
-                            onChange={(event) => patchConfig({ imageSize: event.target.value as ImageGenerationSize, targetDimensions: undefined })}
-                          >
-                            {(usesGptImageApiPresets ? codexApiImageSizes : imageSizes).map((size) => (
-                              <option key={size} value={size}>{size}</option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : null}
-                      <label className="generator-select-shell generator-select-shell--count" title={`生成 ${config.count} 张，超过 4 张会自动分批并发处理`}>
-                        <Images size={14} />
-                        <span className="generator-select-value">{config.count} 张</span>
-                        <span className="generator-select-chevron" aria-hidden="true">
-                          <ChevronDown size={14} />
-                        </span>
-                        <select value={config.count} aria-label="生成数量" onPointerDown={stopNodeInput} onChange={(event) => patchConfig({ count: Number(event.target.value) })}>
-                          {imageGenerationCountOptions.map((count) => (
-                            <option key={count} value={count}>{count} 张</option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="generator-output-metrics">
-                        <span className="generator-output-metric generator-output-metric--dimensions" title={`当前比例和分辨率对应 ${selectedTargetImageDimensionsLabel}`}>
-                          <small>目标</small>
-                          <strong>{selectedTargetImageDimensionsLabel}</strong>
-                        </span>
-                        <span className="generator-output-metric" title="当前设置的实时积分消耗">
-                          <small>{isCodexImageNode && codexImageBackend === 'openai-image-api' ? '额度' : '消耗'}</small>
-                          <strong>{isCodexImageNode && codexImageBackend === 'openai-image-api' ? 'OpenAI API' : `${creditEstimate} 积分`}</strong>
-                        </span>
-                      </div>
-                    </>
-                  ) : null}
-                  <button
-                    className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
-                    type="button"
-                    disabled={isNodeRunning(node.status)}
-                    aria-disabled={!canGenerate}
-                    title={canGenerate ? (config.mode === 'agent' ? '运行 Agent' : config.mode === 'text' ? '生成文本' : '生成图片') : generateTitle}
-                    onPointerDown={stopNodeInput}
-                    onClick={handleGenerateClick}
-                  >
-                    {isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
-                  </button>
-                </div>
-                {node.error ? <p className="free-node-error">{node.error}</p> : null}
-                {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
-                  <div className="generator-text-output">{node.textOutput}</div>
-                ) : null}
-                {imagePreviewHidden || imagePreviewCollapsed ? null : (
-                  <GeneratedOutputSummary
-                    assetIds={node.outputAssetIds}
-                    onOpen={onOpenImagePreview}
-                  />
-                )}
-              </>
-            ) : null}
+            {!nodeViewSelectedControls && isGenerator && config ? renderGeneratorControls() : null}
 
             {!isResult && !isGenerator ? (
               <>
-                {isInlineTextNode || isMetaInstruction || isAgent ? null : (
-                  <NodeModeChips
-                    mode={node.type === 'agent' ? 'agent' : undefined}
-                    nodeType={node.type}
-                    onNextPhase={pushNextPhaseToast}
-                  />
-                )}
-                {isMetaInstruction || isAgent ? null : (
-                  <textarea
-                    ref={textAreaRef}
-                    className="node-prompt-field"
-                    value={node.prompt ?? ''}
-                    placeholder={`${meta.label} 节点内容...`}
-                    onPointerDown={stopNodeInput}
-                    onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
-                  />
-                )}
+                {!nodeViewSelectedControls ? (
+                  <>
+                    {isInlineTextNode || isMetaInstruction || isAgent ? null : (
+                      <NodeModeChips
+                        mode={node.type === 'agent' ? 'agent' : undefined}
+                        nodeType={node.type}
+                        onNextPhase={pushNextPhaseToast}
+                        onStopPointerDown={stopNodeInput}
+                      />
+                    )}
+                    {isMetaInstruction || isAgent ? null : (
+                      <textarea
+                        ref={textAreaRef}
+                        className="node-prompt-field"
+                        value={node.prompt ?? ''}
+                        placeholder={`${meta.label} 节点内容...`}
+                        onPointerDown={stopNodeInput}
+                        onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+                      />
+                    )}
+                  </>
+                ) : null}
                 {isMetaInstruction ? (
                   <>
                     <section className="meta-instruction-settings-panel">
@@ -5292,60 +4358,45 @@ function CanvasNodeCard({
                         </div>
                         <div className="meta-instruction-parameter-column">
                           <div className="meta-instruction-control-row">
-                          <label className="generator-select-shell meta-instruction-image-ratio" title={`图片比例 ${selectedMetaAspectRatio}`}>
-                            <span className={selectedMetaAspectRatioIcon.className} aria-hidden="true" />
-                            <span className="generator-select-value">{selectedMetaAspectRatio}</span>
-                            <span className="generator-select-chevron" aria-hidden="true">
-                              <ChevronDown size={14} />
-                            </span>
-                            <select
-                              value={selectedMetaAspectRatio}
-                              aria-label="图片比例"
-                              onPointerDown={stopNodeInput}
-                              onChange={(event) => patchMetaInstructionImageSettings({ aspectRatio: event.target.value as CanvasGenerationConfig['aspectRatio'] })}
-                            >
-                              {fixedAspectRatios.map((ratio) => (
-                                <option key={ratio} value={ratio}>{ratio}</option>
-                              ))}
-                            </select>
-                          </label>
-                          <label className="generator-select-shell meta-instruction-image-size" title={`输出分辨率 ${selectedMetaImageSize} · ${selectedMetaTargetDimensionsLabel}`}>
-                            <RulerDimensionLine size={14} />
-                            <span className="meta-instruction-size-copy">
-                              <span className="generator-select-value">{selectedMetaImageSize}</span>
-                              <small>{selectedMetaCompactDimensionsLabel}</small>
-                            </span>
-                            <span className="generator-select-chevron" aria-hidden="true">
-                              <ChevronDown size={14} />
-                            </span>
-                            <select
-                              value={selectedMetaImageSize}
-                              aria-label="图片分辨率"
-                              onPointerDown={stopNodeInput}
-                              onChange={(event) => patchMetaInstructionImageSettings({ imageSize: event.target.value as ImageGenerationSize })}
-                            >
-                              {imageSizes.map((size) => (
-                                <option key={size} value={size}>{size}</option>
-                              ))}
-                            </select>
-                          </label>
-                          <label className="generator-select-shell meta-instruction-count" title="生成数量">
-                            <Images size={14} />
-                            <span className="generator-select-value">{selectedMetaBranchCount} 张</span>
-                            <span className="generator-select-chevron" aria-hidden="true">
-                              <ChevronDown size={14} />
-                            </span>
-                            <select
-                              value={selectedMetaBranchCount}
-                              aria-label="生成数量"
-                              onPointerDown={stopNodeInput}
-                              onChange={(event) => patchMetaInstructionImageSettings({ count: Number(event.target.value) })}
-                            >
-                              {metaInstructionCountOptions.map((count) => (
-                                <option key={count} value={count}>{count} 张</option>
-                              ))}
-                            </select>
-                          </label>
+                          <CanvasSelectShell
+                            className="generator-select-shell meta-instruction-image-ratio"
+                            title={`图片比例 ${selectedMetaAspectRatio}`}
+                            icon={<span className={selectedMetaAspectRatioIcon.className} aria-hidden="true" />}
+                            displayValue={selectedMetaAspectRatio}
+                            selectValue={selectedMetaAspectRatio}
+                            ariaLabel="图片比例"
+                            onSelectPointerDown={stopNodeInput}
+                            onValueChange={(value) => patchMetaInstructionImageSettings({ aspectRatio: value as CanvasGenerationConfig['aspectRatio'] })}
+                            options={fixedAspectRatios.map((ratio) => ({ value: ratio, label: ratio }))}
+                          />
+                          <CanvasSelectShell
+                            className="generator-select-shell meta-instruction-image-size"
+                            title={`输出分辨率 ${selectedMetaImageSize} · ${selectedMetaTargetDimensionsLabel}`}
+                            icon={<RulerDimensionLine size={14} />}
+                            valueClassName="meta-instruction-size-copy"
+                            displayValue={(
+                              <>
+                                <span className="generator-select-value">{selectedMetaImageSize}</span>
+                                <small>{selectedMetaCompactDimensionsLabel}</small>
+                              </>
+                            )}
+                            selectValue={selectedMetaImageSize}
+                            ariaLabel="图片分辨率"
+                            onSelectPointerDown={stopNodeInput}
+                            onValueChange={(value) => patchMetaInstructionImageSettings({ imageSize: value as ImageGenerationSize })}
+                            options={imageSizes.map((size) => ({ value: size, label: size }))}
+                          />
+                          <CanvasSelectShell
+                            className="generator-select-shell meta-instruction-count"
+                            title="生成数量"
+                            icon={<Images size={14} />}
+                            displayValue={`${selectedMetaBranchCount} 张`}
+                            selectValue={String(selectedMetaBranchCount)}
+                            ariaLabel="生成数量"
+                            onSelectPointerDown={stopNodeInput}
+                            onValueChange={(value) => patchMetaInstructionImageSettings({ count: Number(value) })}
+                            options={metaInstructionCountOptions.map((count) => ({ value: String(count), label: `${count} 张` }))}
+                          />
                           <button
                             className={`meta-instruction-run-button ${!canRunMetaInstruction ? 'is-unavailable' : ''} ${isNodeRunning(node.status) ? 'is-running' : ''}`}
                             type="button"
@@ -5434,7 +4485,10 @@ function CanvasNodeCard({
                       )}
                       <MetaInstructionBranchList
                         branches={metaInstructionBranches}
-                        onOpenImagePreview={onOpenImagePreview}
+                        lightweight={lightweightCanvasRendering}
+                        renderAssetPreview={(assetId, alt) => (
+                          <CanvasAssetPreview assetId={assetId} alt={alt} onOpen={onOpenImagePreview} />
+                        )}
                         rerunDisabled={!canRerunMetaInstructionBranches}
                         onCopyBranch={(branch) => void copyMetaInstructionBranch(branch)}
                         onRerunBranch={(branchId) => handleMetaInstructionRerun([branchId])}
@@ -5444,79 +4498,8 @@ function CanvasNodeCard({
                     </section>
                   </>
                 ) : null}
-                {isAgent ? (
-                  <AgentNodePanel
-                    projectId={currentProjectId ?? 'default'}
-                    node={node}
-                    engine={agentEngine}
-                    isCodexAgent={isCodexAgent}
-                    modelLabel={isCodexAgent
-                      ? codexModelLabel(agentModel)
-                      : textModelLabel(selectedTextModel || selectedTextProvider?.model || textConfig.model)}
-                    reasoningEffort={agentReasoningEffort}
-                    speed={agentSpeed}
-                    codexAuthMode={agentCodexAuthMode}
-                    nodeCodexAuthMode={node.agentConfig?.codexAuthMode}
-                    fastModeSupported={agentFastModeSupported}
-                    codexAuthReady={codexAuthReady}
-                    codexAuthDetail={agentCodexAuthMode === 'independent'
-                      ? codexAuthReady
-                        ? `${agentCodexQuotaLabel || '独立 API'} / ${agentCodexBaseUrl}`
-                        : '独立 API 缺少 Base URL 或 Key'
-                      : '默认走本机 Codex CLI 登录态和额度'}
-                    canRunAgent={canRunAgent}
-                    agentRunTitle={agentRunTitle}
-                    readinessItems={agentReadinessItems}
-                    knowledgeRecordCount={knowledgeRecordCount}
-                    inputSummary={inputSummary}
-                    selectedTemplateId={selectedAgentTemplateId}
-                    templates={DEFAULT_WORKFLOW_TEMPLATES}
-                    nativeModelPicker={(
-                      <TextModelPicker
-                        selectedModel={selectedTextModel}
-                        selectedProviderType={selectedTextProvider?.providerType}
-                        providers={textProviders}
-                        open={textModelMenuOpen}
-                        onOpenChange={setTextModelMenuOpen}
-                        onSelect={selectTextModel}
-                        className="inline-text-model-picker"
-                      />
-                    )}
-                    onRunAgent={handleAgentRunClick}
-                    onPatchNode={onPatch}
-                    onPatchAgentConfig={patchAgentConfig}
-                    onPatchAgentCodexAuthMode={patchAgentCodexAuthMode}
-                    onApplyAgentTemplate={applyAgentTemplate}
-                    onApplyKnowledgeTestPrompt={applyAgentKnowledgeTestPrompt}
-                    onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
-                  />
-                ) : null}
-                {isInlineTextNode ? (
-                  <div className="inline-text-toolbar">
-                    <span className="inline-text-mode">
-                      <Type size={13} />
-                      文本生成
-                    </span>
-                    <TextModelPicker
-                      selectedModel={selectedTextModel}
-                      selectedProviderType={selectedTextProvider?.providerType}
-                      providers={textProviders}
-                      open={textModelMenuOpen}
-                      onOpenChange={setTextModelMenuOpen}
-                      onSelect={selectTextModel}
-                      className="inline-text-model-picker"
-                    />
-                    <button
-                      className={`inline-text-submit ${inlineTextLoading || isNodeRunning(node.status) ? 'is-running' : ''}`}
-                      type="button"
-                      disabled={!canInlineGenerate}
-                      title={canInlineGenerate ? '调用所选大语言模型生成文本' : '请先填写文本、API Key、Base URL 和模型'}
-                      onPointerDown={stopNodeInput}
-                      onClick={() => void runInlineTextNode()}
-                    >
-                      {inlineTextLoading || isNodeRunning(node.status) ? <Loader2 className="is-spinning" size={18} /> : <Send size={18} />}
-                    </button>
-                  </div>
+                {isAgent && !nodeViewSelectedControls ? (
+                  renderAgentControls()
                 ) : null}
                 {node.type !== 'prompt' && node.type !== 'text' && !isMetaInstruction && !isAgent ? (
                   <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
@@ -5526,7 +4509,7 @@ function CanvasNodeCard({
           </NodeControlDock>
 
           <div className={`canvas-node-footer canvas-node-footer--${canvasStatusClass(node.status)}`}>
-            <span className={`canvas-node-status-dot canvas-node-status-dot--${canvasStatusClass(node.status)}`} />
+            <CanvasNodeStatusDot statusClass={canvasStatusClass(node.status)} />
             <span>{canvasStatusLabel(node.status)}</span>
             <span>{meta.label}</span>
           </div>

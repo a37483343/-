@@ -13,7 +13,14 @@
     "codex:sidecar": "node scripts/codex-sidecar.cjs",
     "dev:autostart": "node scripts/install-dev-autostart.cjs",
     "dev:autostart:remove": "node scripts/uninstall-dev-autostart.cjs",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "build": "tsc -b && vite build",
+    "smoke:canvas": "node scripts/canvas-smoke-check.mjs",
+    "verify:node-plugins": "node scripts/verify-canvas-node-plugins.mjs",
+    "verify:run-engine": "node scripts/verify-canvas-run-engine.mjs",
+    "verify:release-hardening": "node scripts/verify-canvas-release-hardening.mjs",
+    "verify:release-candidate": "node scripts/verify-canvas-release-candidate.mjs",
+    "verify:canvas": "npm run typecheck && npm run verify:node-plugins && npm run verify:run-engine && npm run verify:release-hardening && npm run verify:release-candidate && npm run smoke:canvas",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -116,18 +116,19 @@ export function ImageEditPromptBar({
     : modelOptions[0] ?? '';
 
   return (
-    <section className="image-edit-prompt-bar" aria-label="图片精修改图控制台">
+    <section className="image-edit-prompt-bar" data-testid="image-edit-prompt-bar" aria-label="图片精修改图控制台">
       <div className="image-edit-tool-strip" role="toolbar" aria-label="改图模式">
         <span className="image-edit-tool-strip__mode">
           <Sparkles size={14} />
           智能改图
         </span>
-        <button className={editMode === 'whole' ? 'is-active' : ''} type="button" onClick={() => onEditModeChange('whole')}>
+        <button className={editMode === 'whole' ? 'is-active' : ''} data-testid="image-edit-mode-whole" type="button" onClick={() => onEditModeChange('whole')}>
           <ImageIcon size={14} />
           <span>整图</span>
         </button>
         <button
           className={editMode === 'region' ? 'is-active' : ''}
+          data-testid="image-edit-mode-region"
           type="button"
           title="用画笔标出局部改图区域"
           onClick={() => {
@@ -140,6 +141,7 @@ export function ImageEditPromptBar({
         </button>
         <button
           className={editMode === 'brush' && maskTool === 'brush' ? 'is-active' : ''}
+          data-testid="image-edit-mode-brush"
           type="button"
           title="绘制蒙版区域"
           onClick={() => {
@@ -152,6 +154,7 @@ export function ImageEditPromptBar({
         </button>
         <button
           className={editMode !== 'whole' && maskTool === 'eraser' ? 'is-active' : ''}
+          data-testid="image-edit-mode-eraser"
           type="button"
           title="擦除蒙版区域"
           onClick={() => {
@@ -186,6 +189,7 @@ export function ImageEditPromptBar({
 
       <div className="image-edit-control-row">
         <select
+          data-testid="image-edit-provider-select"
           value={selectedProvider?.id ?? ''}
           disabled={running || !providers.length}
           onChange={(event) => onProviderChange(event.target.value)}
@@ -196,6 +200,7 @@ export function ImageEditPromptBar({
           ))}
         </select>
         <select
+          data-testid="image-edit-model-select"
           value={selectedModelValue}
           disabled={running || !modelOptions.length}
           onChange={(event) => onModelChange(event.target.value)}
@@ -206,6 +211,7 @@ export function ImageEditPromptBar({
           ))}
         </select>
         <select
+          data-testid="image-edit-aspect-ratio-select"
           value={aspectRatio}
           disabled={running}
           onChange={(event) => onAspectRatioChange(event.target.value as CanvasGenerationConfig['aspectRatio'])}
@@ -216,6 +222,7 @@ export function ImageEditPromptBar({
           ))}
         </select>
         <select
+          data-testid="image-edit-size-select"
           value={imageSize}
           disabled={running}
           onChange={(event) => onImageSizeChange(event.target.value as ImageGenerationSize)}
@@ -229,6 +236,7 @@ export function ImageEditPromptBar({
 
       <div className="image-edit-prompt-input-row">
         <textarea
+          data-testid="image-edit-prompt-input"
           value={prompt}
           disabled={running}
           rows={2}
@@ -243,6 +251,7 @@ export function ImageEditPromptBar({
         />
         <button
           className="image-edit-submit"
+          data-testid="image-edit-generate"
           type="button"
           disabled={disabled || running}
           title={running ? '正在生成，请稍候' : disabledReason ?? (editMode === 'whole' ? '开始整图参考改图' : '开始局部蒙版改图')}

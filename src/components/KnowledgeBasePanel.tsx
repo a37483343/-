@@ -1,53 +1,90 @@
 import { BookOpen, BrainCircuit, Database, Download, FileText, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
-import { syncCanvasGraphToKnowledge, syncCanvasNodeToKnowledge } from '../knowledge/canvas/canvasKnowledgeSync';
 import {
-  analyzeKnowledgeDuplicateGroups,
   applyKnowledgeIngestionCandidate,
+  applyKnowledgeClassificationSuggestion,
   createKnowledgeItemFromFile,
-  keepOnlyKnowledgeDuplicateRecord,
-  mergeKnowledgeDuplicateGroup,
+  bindKnowledgeLibraryFolder,
+  deleteKnowledge,
+  ensureDefaultWorkflowTemplates,
+  findDefaultClassifiedKnowledge,
   ingestKnowledgeBatch,
   isSupportedKnowledgeFile,
-  splitIngestionText,
-} from '../knowledge/ingestion/knowledgeIngestionService';
-import {
-  autoSaveKnowledgeLibrary,
-  bindKnowledgeLibraryFolder,
-  exportKnowledgeBaseJson,
-  importKnowledgeBaseJson,
-  readKnowledgeLibraryBindingStatus,
+  knowledgeVectorModelLabel,
+  listKnowledge,
+  readProjectKnowledgeVectorIndexStatus,
   saveKnowledgeSourceFiles,
+  saveMemory,
+  saveQualityFeedback,
+  upsertKnowledge,
+  visibleKnowledgeUserTags as visibleUserTags,
+  type KnowledgeCategoryId,
+  type KnowledgeClassificationSuggestion,
+  type KnowledgeDomainFilterId,
+  type KnowledgeDomainId,
+  type KnowledgeDuplicateGroup,
+  type KnowledgeFilterId,
+  type KnowledgeIngestionCandidate,
+  type KnowledgeIngestionDecision,
+  type KnowledgeIngestionItem,
   type KnowledgeLibraryBindingStatus,
   type KnowledgeLibrarySaveResult,
-} from '../knowledge/library/knowledgeLibraryService';
-import {
-  applyKnowledgeClassificationSuggestion,
-  classifyKnowledgeRecordBatch,
-  findDefaultClassifiedKnowledge,
-  planKnowledgeClassificationBatches,
-  type KnowledgeClassificationSuggestion,
-} from '../knowledge/classification/knowledgeClassificationService';
-import { deleteKnowledge, listKnowledge, upsertKnowledge } from '../knowledge/storage/knowledgeRepository';
-import {
-  knowledgeVectorModelLabel,
-  prepareProjectKnowledgeVectorSearch,
-  readProjectKnowledgeVectorIndexStatus,
-  searchKnowledge,
+  type KnowledgeRecord,
+  type KnowledgeScope,
+  type KnowledgeType,
   type KnowledgeVectorIndexStatus,
-} from '../knowledge/retrieval/knowledgeRetrieval';
-import { saveMemory } from '../knowledge/memory/knowledgeMemory';
-import { saveQualityFeedback } from '../knowledge/feedback/qualityFeedback';
-import { ensureDefaultWorkflowTemplates } from '../knowledge/templates/workflowTemplateService';
-import type {
-  KnowledgeIngestionCandidate,
-  KnowledgeIngestionDecision,
-  KnowledgeDuplicateGroup,
-  KnowledgeIngestionItem,
-  KnowledgeRecord,
-  KnowledgeScope,
-  KnowledgeType,
-} from '../knowledge/domain/knowledgeTypes';
+} from '../knowledge/panel/knowledgePanelServices';
+import {
+  categoryFromRecord,
+  categoryLabelFromRecord,
+  categoryOption,
+  createEmptyDraft,
+  domainFromRecord,
+  domainLabelFromRecord,
+  domainOption,
+  knowledgeCategoryOptions,
+  knowledgeDomainAssignOptions,
+  knowledgeDomainFilterOptions,
+  knowledgeFilterOptions,
+  knowledgePreview,
+  knowledgeTypes,
+  newestKnowledgeRecord,
+  oldestKnowledgeRecord,
+  parseTags,
+  selectVisibleKnowledgeRecords,
+  tagsWithBusinessMeta,
+  typeLabel,
+  type KnowledgeSectionId,
+} from '../knowledge/panel/knowledgePanelModel';
+import {
+  buildDuplicateUploadNotice,
+  createKnowledgeFeedItems,
+  decisionLabels,
+  shouldAutoApplyCandidate,
+  summarizeIngestionResult,
+} from '../knowledge/panel/knowledgePanelIngestion';
+import {
+  knowledgeClassifierProviderIssue,
+  runKnowledgePanelClassification,
+  type KnowledgeClassificationProgress,
+} from '../knowledge/panel/knowledgePanelClassificationWorkflow';
+import {
+  buildKnowledgeLibraryStatusText,
+  duplicateGroupsSummary,
+  exportKnowledgePanelJson,
+  importKnowledgePanelJson,
+  keepKnowledgeDuplicateWorkflow,
+  mergeKnowledgeDuplicateWorkflow,
+  readKnowledgePanelLibraryStatus,
+  refreshKnowledgePanelVectorIndex,
+  runKnowledgeDuplicateAuditWorkflow,
+  saveKnowledgePanelLibrarySnapshot,
+  syncCanvasGraphKnowledge,
+  syncSelectedCanvasNodeToKnowledge,
+  vectorIndexToastDetail,
+  vectorIndexToastTitle,
+  vectorIndexToastTone,
+} from '../knowledge/panel/knowledgePanelWorkflows';
 import { useApiStore } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
@@ -55,193 +92,7 @@ import { readStorage, writeStorage } from '../utils/storage';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
-import {
-  KNOWLEDGE_DOMAIN_TAG_PREFIX,
-  isKnowledgeMetaTag,
-  normalizedKnowledgeTagSet as normalizedTagSet,
-  uniqueKnowledgeTags as uniqueTags,
-  visibleKnowledgeUserTags as visibleUserTags,
-  type KnowledgeCategoryId,
-  type KnowledgeDomainFilterId,
-  type KnowledgeDomainId,
-  type KnowledgeFilterId,
-} from '../knowledge/domain/knowledgeTags';
 
-const knowledgeTypes: Array<{ value: KnowledgeType | 'all'; label: string }> = [
-  { value: 'all', label: '全部类型' },
-  { value: 'project-context', label: '项目上下文' },
-  { value: 'project-memory', label: '项目记忆' },
-  { value: 'session-memory', label: '会话记忆' },
-  { value: 'role', label: '角色设定' },
-  { value: 'storyboard-rule', label: '分镜规则' },
-  { value: 'prompt-template', label: 'Prompt 模板' },
-  { value: 'workflow-template', label: '工作流模板' },
-  { value: 'asset-info', label: '素材信息' },
-  { value: 'canvas-node', label: '画布节点' },
-  { value: 'agent-output', label: 'Agent 输出' },
-  { value: 'quality-feedback', label: '质量反馈' },
-  { value: 'custom', label: '自定义' },
-];
-
-const KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS = 60000;
-
-interface KnowledgeClassificationProgress {
-  current: number;
-  total: number;
-  currentTitle?: string;
-  autoApplied: number;
-  pending: number;
-  failures: number;
-  skipped: number;
-  currentBatch?: number;
-  totalBatches?: number;
-  stopped?: boolean;
-}
-
-const knowledgeDomainFilterOptions: Array<{ value: KnowledgeDomainFilterId; label: string; tag?: string }> = [
-  { value: 'all', label: '全部方向' },
-  { value: 'ecommerce-image', label: '电商图', tag: 'domain:ecommerce-image' },
-  { value: 'aigc-video', label: 'AIGC 视频', tag: 'domain:aigc-video' },
-  { value: 'unclassified', label: '未分类' },
-];
-
-const knowledgeDomainAssignOptions: Array<{ value: KnowledgeDomainId; label: string; tag?: string }> = [
-  { value: 'unclassified', label: '通用/未分类' },
-  { value: 'ecommerce-image', label: '电商图', tag: 'domain:ecommerce-image' },
-  { value: 'aigc-video', label: 'AIGC 视频', tag: 'domain:aigc-video' },
-];
-
-const knowledgeCategoryOptions: Array<{
-  value: KnowledgeCategoryId;
-  label: string;
-  tag: string;
-  types: KnowledgeType[];
-  defaultType: KnowledgeType;
-}> = [
-  {
-    value: 'project',
-    label: '项目资料',
-    tag: 'category:project',
-    types: ['project-context', 'project-memory', 'session-memory', 'canvas-node', 'custom'],
-    defaultType: 'project-context',
-  },
-  {
-    value: 'brand-product',
-    label: '品牌/产品',
-    tag: 'category:brand-product',
-    types: [],
-    defaultType: 'project-context',
-  },
-  {
-    value: 'role-scene',
-    label: '角色/场景',
-    tag: 'category:role-scene',
-    types: ['role'],
-    defaultType: 'role',
-  },
-  {
-    value: 'director-storyboard',
-    label: '导演/分镜',
-    tag: 'category:director-storyboard',
-    types: ['storyboard-rule'],
-    defaultType: 'storyboard-rule',
-  },
-  {
-    value: 'visual-asset',
-    label: '视觉素材',
-    tag: 'category:visual-asset',
-    types: ['asset-info'],
-    defaultType: 'asset-info',
-  },
-  {
-    value: 'prompt-workflow',
-    label: 'Prompt/流程',
-    tag: 'category:prompt-workflow',
-    types: ['prompt-template', 'workflow-template'],
-    defaultType: 'prompt-template',
-  },
-  {
-    value: 'output-feedback',
-    label: '输出/反馈',
-    tag: 'category:output-feedback',
-    types: ['agent-output', 'quality-feedback'],
-    defaultType: 'agent-output',
-  },
-];
-
-const knowledgeFilterOptions: Array<{
-  value: KnowledgeFilterId;
-  label: string;
-  tag?: string;
-  types: KnowledgeType[] | 'all';
-}> = [
-  { value: 'all', label: '全部资料', types: 'all' },
-  ...knowledgeCategoryOptions.map(({ value, label, tag, types }) => ({ value, label, tag, types })),
-];
-
-const decisionLabels: Record<KnowledgeIngestionDecision, string> = {
-  create: '新知识',
-  merge: '建议合并',
-  update: '已存在',
-  skip: '跳过',
-  'needs-review': '待确认',
-};
-
-function shouldAutoApplyCandidate(candidate: KnowledgeIngestionCandidate) {
-  return candidate.decision !== 'needs-review' && candidate.confidence >= 0.85;
-}
-
-function summarizeIngestionResult(candidates: KnowledgeIngestionCandidate[], pendingCount: number, failedCount = 0) {
-  const autoApplied = candidates.filter(shouldAutoApplyCandidate);
-  const createCount = autoApplied.filter((candidate) => candidate.decision === 'create').length;
-  const mergeCount = autoApplied.filter((candidate) => candidate.decision === 'merge').length;
-  const updateCount = autoApplied.filter((candidate) => candidate.decision === 'update').length;
-  const skipCount = autoApplied.filter((candidate) => candidate.decision === 'skip').length;
-  const parts = [
-    `新增 ${createCount} 条`,
-    `合并 ${mergeCount} 条`,
-    `已存在/更新 ${updateCount} 条`,
-    `跳过重复 ${skipCount} 条`,
-    `待确认 ${pendingCount} 条`,
-  ];
-  if (failedCount) {
-    parts.push(`失败 ${failedCount} 个文件`);
-  }
-  return `识别完成：${parts.join('，')}。`;
-}
-
-function buildDuplicateUploadNotice(items: Array<{ fileName: string; candidate: KnowledgeIngestionCandidate }>) {
-  const duplicates = items.filter(({ candidate }) => (
-    (candidate.decision === 'update' || candidate.decision === 'skip') && candidate.confidence >= 0.85
-  ));
-  if (!duplicates.length) {
-    return '';
-  }
-
-  const shown = duplicates.slice(0, 3).map(({ fileName, candidate }) => {
-    const target = candidate.matches[0]?.record;
-    if (candidate.decision === 'skip') {
-      return target
-        ? `${fileName} 与本批次《${target.title}》重复`
-        : `${fileName} 与本批次其他资料重复`;
-    }
-    return target
-      ? `${fileName} 已存在于知识库《${target.title}》`
-      : `${fileName} 已存在于知识库`;
-  });
-  const extra = duplicates.length > shown.length ? `，另有 ${duplicates.length - shown.length} 条` : '';
-  return `重复资料：已检测到 ${duplicates.length} 条重复内容，本次未重复入库，也未保存重复源文件。${shown.join('；')}${extra}。`;
-}
-
-function newestKnowledgeRecord(records: KnowledgeRecord[]) {
-  return [...records].sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
-}
-
-function oldestKnowledgeRecord(records: KnowledgeRecord[]) {
-  return [...records].sort((left, right) => Date.parse(left.updatedAt) - Date.parse(right.updatedAt))[0];
-}
-
-type KnowledgeSectionId = 'feed' | 'editor' | 'feedback' | 'list';
 const KNOWLEDGE_PANEL_POSITION_KEY = 'dark-ai-knowledge-panel-screen-position-v1';
 
 interface KnowledgeBasePanelProps {
@@ -251,99 +102,6 @@ interface KnowledgeBasePanelProps {
   selectedNode?: CanvasNodeData;
   initialPosition: CanvasPoint;
   onClose: () => void;
-}
-
-function parseTags(value: string) {
-  return value.split(/[，,]/).map((tag) => tag.trim()).filter(Boolean);
-}
-
-function typeLabel(type: KnowledgeType) {
-  return knowledgeTypes.find((item) => item.value === type)?.label ?? type;
-}
-
-function categoryOption(categoryId: KnowledgeCategoryId) {
-  return knowledgeCategoryOptions.find((item) => item.value === categoryId) ?? knowledgeCategoryOptions[0];
-}
-
-function domainOption(domainId: KnowledgeDomainId) {
-  return knowledgeDomainAssignOptions.find((item) => item.value === domainId) ?? knowledgeDomainAssignOptions[0];
-}
-
-function tagsWithBusinessMeta(tags: string[], domainId: KnowledgeDomainId, categoryId: KnowledgeCategoryId) {
-  return uniqueTags([
-    ...tags.filter((tag) => !isKnowledgeMetaTag(tag)),
-    domainOption(domainId).tag,
-    categoryOption(categoryId).tag,
-  ].filter((tag): tag is string => Boolean(tag)));
-}
-
-function domainFromRecord(record: KnowledgeRecord): KnowledgeDomainId {
-  const tags = normalizedTagSet(record.tags);
-  const matched = knowledgeDomainAssignOptions.find((item) => item.tag && tags.has(item.tag));
-  return matched?.value ?? 'unclassified';
-}
-
-function categoryFromRecord(record: KnowledgeRecord): KnowledgeCategoryId {
-  const tags = normalizedTagSet(record.tags);
-  const byTag = knowledgeCategoryOptions.find((item) => tags.has(item.tag));
-  if (byTag) {
-    return byTag.value;
-  }
-  return knowledgeCategoryOptions.find((item) => item.types.includes(record.type))?.value ?? 'project';
-}
-
-function domainLabelFromRecord(record: KnowledgeRecord) {
-  const domain = domainFromRecord(record);
-  return domain === 'unclassified' ? undefined : domainOption(domain).label;
-}
-
-function categoryLabelFromRecord(record: KnowledgeRecord) {
-  return categoryOption(categoryFromRecord(record)).label;
-}
-
-function matchesKnowledgeFilter(record: KnowledgeRecord, filterId: KnowledgeFilterId) {
-  const option = knowledgeFilterOptions.find((item) => item.value === filterId);
-  if (!option || option.types === 'all') {
-    return true;
-  }
-  const tags = normalizedTagSet(record.tags);
-  return Boolean((option.tag && tags.has(option.tag)) || option.types.includes(record.type));
-}
-
-function matchesKnowledgeDomain(record: KnowledgeRecord, domainId: KnowledgeDomainFilterId) {
-  if (domainId === 'all') {
-    return true;
-  }
-  const tags = normalizedTagSet(record.tags);
-  if (domainId === 'unclassified') {
-    return !knowledgeDomainAssignOptions.some((item) => item.tag && tags.has(item.tag));
-  }
-  return tags.has(`${KNOWLEDGE_DOMAIN_TAG_PREFIX}${domainId}`);
-}
-
-function knowledgePreview(record: KnowledgeRecord) {
-  const summary = record.summary.trim();
-  const content = record.content.trim();
-  if (!summary) {
-    return content.slice(0, 520);
-  }
-  const contentPreview = content && !content.startsWith(summary) ? content.slice(0, 420) : '';
-  return [summary, contentPreview].filter(Boolean).join('\n\n');
-}
-
-function createEmptyDraft(): Pick<KnowledgeRecord, 'title' | 'content' | 'tags' | 'summary' | 'relatedNodeIds'> & {
-  type: KnowledgeType;
-  scope: KnowledgeScope;
-} {
-  return {
-    type: 'project-context',
-    scope: 'project',
-    title: '',
-    content: '',
-    tags: [],
-    summary: '',
-    relatedNodeIds: [],
-  };
 }
 
 function knowledgePanelPositionKey(projectId?: string) {
@@ -436,7 +194,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
 
   async function refreshLibraryStatus() {
-    const status = await readKnowledgeLibraryBindingStatus(projectId);
+    const status = await readKnowledgePanelLibraryStatus(projectId);
     setLibraryStatus(status);
     return status;
   }
@@ -457,7 +215,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     let active = true;
     autoSaveReadyRef.current = false;
     setLibrarySaveResult(undefined);
-    void readKnowledgeLibraryBindingStatus(projectId)
+    void readKnowledgePanelLibraryStatus(projectId)
       .then((status) => {
         if (active) {
           setLibraryStatus(status);
@@ -492,7 +250,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       window.clearTimeout(autoSaveTimerRef.current);
     }
     autoSaveTimerRef.current = window.setTimeout(() => {
-      void autoSaveKnowledgeLibrary(projectId).then((result) => {
+      void saveKnowledgePanelLibrarySnapshot(projectId).then(({ result }) => {
         setLibrarySaveResult(result);
         if (result.status === 'error') {
           pushToast({ tone: 'error', title: '项目资料库保存失败', detail: result.message });
@@ -549,21 +307,14 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   }, [projectId, version]);
 
   const records = useMemo(() => listKnowledge(projectId), [projectId, version]);
-  const visibleRecords = useMemo(() => {
-    const hasSearchInput = Boolean(keyword.trim() || tagInput.trim());
-    const searchedRecords = searchKnowledge({
-      projectId,
-      keyword,
-      tags: parseTags(tagInput),
-      type: 'all',
-      limit: 500,
-    }).map((result) => result.record);
-    const source = hasSearchInput ? searchedRecords : records;
-    const filteredRecords = source.filter((record) => (
-      matchesKnowledgeDomain(record, domainId) && matchesKnowledgeFilter(record, filterId)
-    ));
-    return hasSearchInput || domainId !== 'all' || filterId !== 'all' ? filteredRecords.slice(0, 80) : filteredRecords;
-  }, [projectId, keyword, tagInput, domainId, filterId, version, records]);
+  const visibleRecords = useMemo(() => selectVisibleKnowledgeRecords({
+    projectId,
+    records,
+    keyword,
+    tagInput,
+    domainId,
+    filterId,
+  }), [projectId, records, keyword, tagInput, domainId, filterId, version]);
   const selectedFeedbackRecord = records.find((record) => record.id === feedbackTargetId);
   const feedbackDisabled = !selectedFeedbackRecord && !selectedNode;
   const latestAgentOutput = records.find((record) => record.type === 'agent-output');
@@ -674,15 +425,13 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   }
 
   function syncSelectedNode() {
-    if (!selectedNode) {
-      return;
+    if (syncSelectedCanvasNodeToKnowledge(projectId, selectedNode)) {
+      bumpVersion();
     }
-    syncCanvasNodeToKnowledge(projectId, selectedNode);
-    bumpVersion();
   }
 
   function syncAllNodes() {
-    syncCanvasGraphToKnowledge(projectId, nodes, edges);
+    syncCanvasGraphKnowledge(projectId, nodes, edges);
     bumpVersion();
   }
 
@@ -696,14 +445,12 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   }
 
   function createFeedItems(): KnowledgeIngestionItem[] {
-    const defaultTags = feedDefaultTags();
-    return splitIngestionText(feedText).map((content) => ({
-      content,
+    return createKnowledgeFeedItems({
+      text: feedText,
       type: feedType,
-      tags: defaultTags,
       scope: feedScope,
-      source: 'ingestion',
-    }));
+      tags: feedDefaultTags(),
+    });
   }
 
   function analyzeFeed(autoApply = false) {
@@ -748,9 +495,8 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
 
     setVectorLoading(true);
     try {
-      const status = await prepareProjectKnowledgeVectorSearch(projectId, activeProvider);
+      const status = await refreshKnowledgePanelVectorIndex(projectId, activeProvider);
       setVectorStatus(status);
-      window.dispatchEvent(new CustomEvent('knowledge-vector-index:changed', { detail: { projectId, status } }));
       return status;
     } finally {
       setVectorLoading(false);
@@ -763,34 +509,12 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     }
   }
 
-  function libraryStatusText() {
-    if (!libraryStatus) {
-      return '正在读取项目资料库状态...';
-    }
-    if (!libraryStatus.supported) {
-      return libraryStatus.error ?? '当前浏览器不支持绑定项目文件夹。';
-    }
-    if (!libraryStatus.bound) {
-      return libraryStatus.error ?? '尚未绑定文件夹，可导出 JSON，也可绑定后自动保存。';
-    }
-    if (libraryStatus.permission !== 'granted') {
-      return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，需要重新授权写入。`;
-    }
-    if (librarySaveResult?.status === 'saved') {
-      return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，最近保存 ${librarySaveResult.recordCount ?? 0} 条资料。`;
-    }
-    if (librarySaveResult?.status === 'error') {
-      return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，保存失败：${librarySaveResult.message}`;
-    }
-    return `已绑定 ${libraryStatus.directoryName ?? '项目文件夹'}，新资料会自动保存。`;
-  }
-
   async function saveLibrarySnapshot(mode: 'auto' | 'manual' = 'manual') {
     setLibraryBusy(true);
     try {
-      const result = await autoSaveKnowledgeLibrary(projectId);
+      const { result, status } = await saveKnowledgePanelLibrarySnapshot(projectId);
       setLibrarySaveResult(result);
-      const status = await refreshLibraryStatus();
+      setLibraryStatus(status);
       if (mode === 'manual' || result.status === 'error') {
         pushToast({
           tone: result.status === 'saved' ? 'success' : result.status === 'error' ? 'error' : 'info',
@@ -811,7 +535,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
 
   function exportKnowledgeJson() {
     try {
-      const count = exportKnowledgeBaseJson(projectId);
+      const count = exportKnowledgePanelJson(projectId);
       pushToast({ tone: 'success', title: 'JSON 已导出', detail: `已导出 ${count} 条知识资料。` });
     } catch (error) {
       pushToast({
@@ -856,7 +580,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
 
     setLibraryBusy(true);
     try {
-      const count = await importKnowledgeBaseJson(file, projectId);
+      const count = await importKnowledgePanelJson(file, projectId);
       bumpVersion();
       refreshVectorIndexIfAvailable();
       pushToast({ tone: 'success', title: 'JSON 已导入', detail: `已合并 ${count} 条知识资料。` });
@@ -869,22 +593,6 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     } finally {
       setLibraryBusy(false);
     }
-  }
-
-  function knowledgeClassifierProviderIssue() {
-    if (!activeProvider) {
-      return '请先配置文本模型后再进行 AI 分类。';
-    }
-    if (!activeProvider.baseUrl.trim()) {
-      return '文本模型缺少 Base URL，无法进行 AI 分类。';
-    }
-    if (!activeProvider.apiKey.trim()) {
-      return '文本模型缺少 API Key，无法进行 AI 分类。';
-    }
-    if (!activeProvider.model.trim()) {
-      return '文本模型缺少模型名称，无法进行 AI 分类。';
-    }
-    return undefined;
   }
 
   function recordForClassificationSuggestion(suggestion: KnowledgeClassificationSuggestion) {
@@ -917,7 +625,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       pushToast({ tone: 'info', title: '没有需要分类的资料' });
       return '没有需要 AI 分类的新增资料。';
     }
-    const issue = knowledgeClassifierProviderIssue();
+    const issue = knowledgeClassifierProviderIssue(activeProvider);
     const provider = activeProvider;
     if (issue || !provider) {
       const message = `${label}已入库，但 AI 分类未执行：${issue}`;
@@ -926,120 +634,51 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       return `AI 分类未执行：${issue}`;
     }
 
-    const batches = planKnowledgeClassificationBatches(uniqueRecords);
     const controller = new AbortController();
-    const autoApplied: KnowledgeClassificationSuggestion[] = [];
-    const pending: KnowledgeClassificationSuggestion[] = [];
-    const failures: Array<{ recordId: string; title: string; error: string }> = [];
-    let processedRecords = 0;
-    let completedBatches = 0;
     classificationAbortRef.current = controller;
 
     setClassificationLoading(true);
-    setClassificationProgress({
-      current: 0,
-      total: uniqueRecords.length,
-      autoApplied: 0,
-      pending: 0,
-      failures: 0,
-      skipped: 0,
-      currentBatch: 0,
-      totalBatches: batches.length,
-    });
-    setClassificationSummary(`准备分析 ${uniqueRecords.length} 条资料，共 ${batches.length} 批...`);
 
     try {
-      for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
-        const batch = batches[batchIndex];
-        if (controller.signal.aborted) {
-          break;
-        }
+      const result = await runKnowledgePanelClassification({
+        projectId,
+        records: uniqueRecords,
+        provider,
+        signal: controller.signal,
+        recordForSuggestion: recordForClassificationSuggestion,
+        onProgress: setClassificationProgress,
+        onSummary: setClassificationSummary,
+      });
 
-        const batchLabel = `第 ${batchIndex + 1} / ${batches.length} 批，${batch.records.length} 条资料`;
-        setClassificationProgress({
-          current: processedRecords,
-          total: uniqueRecords.length,
-          currentTitle: batchLabel,
-          autoApplied: autoApplied.length,
-          pending: pending.length,
-          failures: failures.length,
-          skipped: 0,
-          currentBatch: batchIndex + 1,
-          totalBatches: batches.length,
-        });
-        setClassificationSummary(`正在分析 ${batchLabel}`);
-
-        const result = await classifyKnowledgeRecordBatch(batch.records, provider, {
-          signal: controller.signal,
-          timeoutMs: KNOWLEDGE_CLASSIFICATION_BATCH_TIMEOUT_MS,
-        });
-        if (controller.signal.aborted) {
-          break;
-        }
-
-        result.suggestions.forEach((suggestion) => {
-          const record = batch.records.find((item) => item.id === suggestion.recordId) ?? recordForClassificationSuggestion(suggestion);
-          if (suggestion.confidence >= 0.82 && record) {
-            applyKnowledgeClassificationSuggestion(projectId, record, suggestion);
-            autoApplied.push(suggestion);
-            return;
-          }
-          pending.push(suggestion);
-        });
-        failures.push(...result.failures);
-        processedRecords += batch.records.length;
-        completedBatches = batchIndex + 1;
-
-        setClassificationProgress({
-          current: processedRecords,
-          total: uniqueRecords.length,
-          currentTitle: batchLabel,
-          autoApplied: autoApplied.length,
-          pending: pending.length,
-          failures: failures.length,
-          skipped: 0,
-          currentBatch: batchIndex + 1,
-          totalBatches: batches.length,
-        });
-      }
-
-      if (autoApplied.length) {
+      if (result.autoApplied.length) {
         bumpVersion();
         refreshVectorIndexIfAvailable();
       }
-      if (pending.length) {
+      if (result.pending.length) {
         setClassificationSuggestions((current) => [
-          ...pending,
-          ...current.filter((item) => !pending.some((next) => next.recordId === item.recordId)),
+          ...result.pending,
+          ...current.filter((item) => !result.pending.some((next) => next.recordId === item.recordId)),
         ]);
       }
 
-      const stopped = controller.signal.aborted;
-      const summary = [
-        stopped ? `AI 分类已停止，已处理 ${processedRecords} / ${uniqueRecords.length} 条资料` : `AI 已处理 ${processedRecords} 条资料`,
-        `自动应用 ${autoApplied.length} 条`,
-        pending.length ? `${pending.length} 条待确认` : '',
-        failures.length ? `${failures.length} 条失败` : '',
-        batches.length > 1 ? `共 ${batches.length} 批` : '',
-      ].filter(Boolean).join('，');
       setClassificationProgress({
-        current: processedRecords,
-        total: uniqueRecords.length,
-        autoApplied: autoApplied.length,
-        pending: pending.length,
-        failures: failures.length,
+        current: result.processedRecords,
+        total: result.totalRecords,
+        autoApplied: result.autoApplied.length,
+        pending: result.pending.length,
+        failures: result.failures.length,
         skipped: 0,
-        currentBatch: completedBatches,
-        totalBatches: batches.length,
-        stopped,
+        currentBatch: result.completedBatches,
+        totalBatches: result.totalBatches,
+        stopped: result.stopped,
       });
-      setClassificationSummary(summary);
+      setClassificationSummary(result.summary);
       pushToast({
-        tone: failures.length && !autoApplied.length && !pending.length ? 'error' : 'success',
-        title: stopped ? 'AI 分类已停止' : 'AI 分类完成',
-        detail: summary,
+        tone: result.failures.length && !result.autoApplied.length && !result.pending.length ? 'error' : 'success',
+        title: result.stopped ? 'AI 分类已停止' : 'AI 分类完成',
+        detail: result.summary,
       });
-      return summary;
+      return result.summary;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'AI 分类失败。';
       setClassificationSummary(message);
@@ -1070,28 +709,24 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
 
   function runDuplicateAudit() {
     setActiveSection('feed');
-    const groups = analyzeKnowledgeDuplicateGroups(projectId);
-    setDuplicateGroups(groups);
-    setDuplicateAuditSummary(groups.length
-      ? `发现 ${groups.length} 组疑似重复资料，建议逐组确认后合并或只保留一条。`
-      : '未发现需要处理的重复资料。');
+    const result = runKnowledgeDuplicateAuditWorkflow(projectId);
+    setDuplicateGroups(result.groups);
+    setDuplicateAuditSummary(result.summary);
     pushToast({
-      tone: groups.length ? 'info' : 'success',
-      title: groups.length ? '发现疑似重复资料' : '重复资料体检完成',
-      detail: groups.length ? `共 ${groups.length} 组，已放入投喂页待确认。` : '当前知识库没有明显重复项。',
+      tone: result.toastTone,
+      title: result.toastTitle,
+      detail: result.toastDetail,
     });
   }
 
   function clearDuplicateGroup(groupId: string) {
     const nextGroups = duplicateGroups.filter((group) => group.id !== groupId);
     setDuplicateGroups(nextGroups);
-    setDuplicateAuditSummary(nextGroups.length
-      ? `还有 ${nextGroups.length} 组疑似重复资料待处理。`
-      : '重复资料已处理完成。');
+    setDuplicateAuditSummary(duplicateGroupsSummary(nextGroups));
   }
 
   function mergeDuplicateGroup(group: KnowledgeDuplicateGroup, targetId?: string) {
-    const saved = mergeKnowledgeDuplicateGroup(projectId, group.records, targetId);
+    const saved = mergeKnowledgeDuplicateWorkflow(projectId, group, targetId);
     clearDuplicateGroup(group.id);
     if (saved) {
       bumpVersion();
@@ -1104,11 +739,11 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     if (!record) {
       return;
     }
-    keepOnlyKnowledgeDuplicateRecord(projectId, group.records, record.id);
+    const removedCount = keepKnowledgeDuplicateWorkflow(projectId, group, record);
     clearDuplicateGroup(group.id);
     bumpVersion();
     refreshVectorIndexIfAvailable();
-    pushToast({ tone: 'success', title: `已${label}`, detail: `保留《${record.title}》，移除 ${Math.max(0, group.records.length - 1)} 条重复资料。` });
+    pushToast({ tone: 'success', title: `已${label}`, detail: `保留《${record.title}》，移除 ${removedCount} 条重复资料。` });
   }
 
   async function importKnowledgeFileList(files: File[]) {
@@ -1366,11 +1001,9 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       return;
     }
     pushToast({
-      tone: status.enabled ? 'success' : status.error ? 'error' : 'info',
-      title: status.enabled ? '向量索引已更新' : '当前使用关键词检索',
-      detail: status.enabled
-        ? `已索引 ${status.indexedRecords} 条知识 / ${status.indexedChunks} 个分块。`
-        : status.error ?? '当前文本 Provider 未配置可用的 Embedding Model。',
+      tone: vectorIndexToastTone(status),
+      title: vectorIndexToastTitle(status),
+      detail: vectorIndexToastDetail(status),
     });
   }
 
@@ -1452,6 +1085,8 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   return (
     <GlassPanel
       className={`knowledge-panel canvas-float ${isDraggingPanel ? 'is-dragging' : ''}`}
+      data-testid="knowledge-panel"
+      data-canvas-surface="knowledge-panel"
       style={{ left: panelPosition.x, top: panelPosition.y, right: 'auto' }}
       onPointerDown={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
@@ -1476,7 +1111,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
           <strong>Agent 知识库</strong>
           <span>{records.length} 条知识 / {nodes.length} 个画布节点</span>
         </div>
-        <button className="icon-button" type="button" title="关闭知识库" onClick={onClose}>
+        <button className="icon-button" data-testid="knowledge-panel-close" type="button" title="关闭知识库" onClick={onClose}>
           <X size={16} />
         </button>
       </div>
@@ -1503,16 +1138,16 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       </div>
 
       <div className="knowledge-primary-actions">
-        <GlassButton className="compact-button" variant="primary" onClick={() => setActiveSection('feed')}>
+        <GlassButton className="compact-button" data-testid="knowledge-panel-open-feed" variant="primary" onClick={() => setActiveSection('feed')}>
           <Upload size={14} /> 上传 / 粘贴资料
         </GlassButton>
-        <GlassButton className="compact-button" onClick={() => setActiveSection('list')}>
+        <GlassButton className="compact-button" data-testid="knowledge-panel-open-list" onClick={() => setActiveSection('list')}>
           <Search size={14} /> 查看资料
         </GlassButton>
-        <GlassButton className="compact-button" onClick={seedFromSelectedNode} disabled={!selectedNode}>
+        <GlassButton className="compact-button" data-testid="knowledge-panel-seed-selected" onClick={seedFromSelectedNode} disabled={!selectedNode}>
           <Plus size={14} /> 从选中节点新建
         </GlassButton>
-        <GlassButton className="compact-button" onClick={() => setAdvancedOpen((value) => !value)}>
+        <GlassButton className="compact-button" data-testid="knowledge-panel-advanced-toggle" onClick={() => setAdvancedOpen((value) => !value)}>
           <Database size={14} /> {advancedOpen ? '收起高级' : '高级工具'}
         </GlassButton>
       </div>
@@ -1520,20 +1155,21 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       <div className={`knowledge-library-status ${libraryStatus?.bound ? 'is-ready' : ''} ${libraryStatus?.error || librarySaveResult?.status === 'error' ? 'is-error' : ''}`}>
         <div>
           <strong>项目资料库</strong>
-          <span>{libraryStatusText()}</span>
+          <span>{buildKnowledgeLibraryStatusText(libraryStatus, librarySaveResult)}</span>
         </div>
         <div className="knowledge-library-actions">
           <GlassButton
             className="compact-button"
+            data-testid="knowledge-panel-bind-folder"
             onClick={() => void bindLibraryFolder()}
             disabled={libraryBusy || libraryStatus?.supported === false}
           >
             <FolderOpen size={14} /> {libraryStatus?.bound ? '重新绑定' : '绑定文件夹'}
           </GlassButton>
-          <GlassButton className="compact-button" onClick={exportKnowledgeJson} disabled={libraryBusy}>
+          <GlassButton className="compact-button" data-testid="knowledge-panel-export-json" onClick={exportKnowledgeJson} disabled={libraryBusy}>
             <Download size={14} /> 导出 JSON
           </GlassButton>
-          <GlassButton className="compact-button" onClick={() => knowledgeImportInputRef.current?.click()} disabled={libraryBusy}>
+          <GlassButton className="compact-button" data-testid="knowledge-panel-import-json" onClick={() => knowledgeImportInputRef.current?.click()} disabled={libraryBusy}>
             <Upload size={14} /> 导入 JSON
           </GlassButton>
           {libraryStatus?.bound ? (
@@ -1555,16 +1191,16 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
             <span>这些能力会批量写入知识库，默认收起，避免干扰主流程。</span>
           </div>
           <div>
-            <GlassButton className="compact-button" onClick={syncSelectedNode} disabled={!selectedNode}>
+            <GlassButton className="compact-button" data-testid="knowledge-panel-sync-selected" onClick={syncSelectedNode} disabled={!selectedNode}>
               <RefreshCw size={14} /> 导入选中节点
             </GlassButton>
-            <GlassButton className="compact-button" onClick={syncAllNodes}>
+            <GlassButton className="compact-button" data-testid="knowledge-panel-sync-all" onClick={syncAllNodes}>
               <Database size={14} /> 导入全画布
             </GlassButton>
-            <GlassButton className="compact-button" onClick={feedCanvasNodes} disabled={!nodes.length}>
+            <GlassButton className="compact-button" data-testid="knowledge-panel-feed-canvas" onClick={feedCanvasNodes} disabled={!nodes.length}>
               全画布投喂
             </GlassButton>
-            <GlassButton className="compact-button" onClick={runDuplicateAudit} disabled={records.length < 2}>
+            <GlassButton className="compact-button" data-testid="knowledge-panel-duplicate-audit" onClick={runDuplicateAudit} disabled={records.length < 2}>
               <Search size={14} /> 重复资料体检
             </GlassButton>
             <GlassButton className="compact-button" onClick={importTemplates}>
@@ -1596,6 +1232,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         </div>
         <GlassButton
           className="compact-button"
+          data-testid="knowledge-panel-vector-rebuild"
           onClick={() => void rebuildVectorIndex()}
           disabled={vectorLoading || !activeProvider}
           title="使用当前文本 Provider 的 Embedding Model 重建项目知识索引"
@@ -1697,10 +1334,10 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
               </div>
 
               <div className="knowledge-feed-actions">
-                <GlassButton className="compact-button" onClick={classifyVisibleKnowledgeRecords} disabled={classificationLoading || !records.length}>
+                <GlassButton className="compact-button" data-testid="knowledge-panel-classify-visible" onClick={classifyVisibleKnowledgeRecords} disabled={classificationLoading || !records.length}>
                   <BrainCircuit size={14} /> {classificationLoading ? 'AI 分类中' : 'AI 自动分类'}
                 </GlassButton>
-                <GlassButton className="compact-button" onClick={classifyDefaultKnowledgeRecords} disabled={classificationLoading || !records.length}>
+                <GlassButton className="compact-button" data-testid="knowledge-panel-classify-default" onClick={classifyDefaultKnowledgeRecords} disabled={classificationLoading || !records.length}>
                   整理默认分类资料
                 </GlassButton>
                 {classificationLoading ? (

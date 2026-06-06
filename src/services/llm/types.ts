@@ -100,6 +100,7 @@ export interface GenerateImageInput {
   apiKey: string;
   prompt: string;
   model?: string;
+  signal?: AbortSignal;
   aspectRatio?: ImageAspectRatio;
   imageSize?: ImageGenerationSize;
   targetDimensions?: {
@@ -124,16 +125,28 @@ export interface GenerateImageInput {
 export interface GenerateImageResult {
   ok: boolean;
   model?: string;
+  requestedModel?: string;
+  routedModel?: string;
   imageDataUrl?: string;
   images?: Array<{
     dataUrl: string;
     mimeType: string;
     width?: number;
     height?: number;
+    sourceWidth?: number;
+    sourceHeight?: number;
+    finalWidth?: number;
+    finalHeight?: number;
+    postProcessed?: boolean;
   }>;
   mimeType?: string;
   width?: number;
   height?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  finalWidth?: number;
+  finalHeight?: number;
+  postProcessed?: boolean;
   text?: string;
   error?: string;
   raw?: unknown;

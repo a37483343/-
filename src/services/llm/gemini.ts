@@ -194,7 +194,12 @@ function describeFetchError(error: unknown, context: 'text' | 'image') {
 
 function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
   const controller = new AbortController();
-  const abort = () => controller.abort();
+  const abort = () => {
+    const reason = externalSignal && 'reason' in externalSignal
+      ? (externalSignal as AbortSignal & { reason?: unknown }).reason
+      : undefined;
+    controller.abort(reason);
+  };
   if (externalSignal?.aborted) {
     controller.abort();
   } else {
@@ -254,7 +259,10 @@ async function postGeminiImage(
   referenceParts: Array<{ inlineData: { mimeType: string; data: string } }>,
   mode: GeminiImagePayloadMode,
 ) {
-  const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : input.referenceImages?.length || input.maskImage ? 180000 : 120000);
+  const { signal, cleanup } = createTimeoutSignal(
+    input.imageSize === '4K' ? 300000 : input.referenceImages?.length || input.maskImage ? 180000 : 120000,
+    input.signal,
+  );
   try {
     const response = await fetch(resolveGeminiUrl(input.baseUrl, model), {
       method: 'POST',
@@ -360,6 +368,10 @@ export async function generateGeminiImage(input: GenerateImageInput): Promise<Ge
     return { ok: false, error: 'Image prompt is required.' };
   }
 
+  if (input.signal?.aborted) {
+    return { ok: false, model: input.model, error: '请求已取消。' };
+  }
+
   const model = normalizeGeminiImageModel(input.model);
   const referenceImages = [
     ...(input.referenceImages ?? []),
@@ -412,7 +424,7 @@ export async function generateGeminiImage(input: GenerateImageInput): Promise<Ge
   } catch (error) {
     return {
       ok: false,
-      error: describeFetchError(error, 'image'),
+      error: input.signal?.aborted ? '请求已取消。' : describeFetchError(error, 'image'),
     };
   }
 }

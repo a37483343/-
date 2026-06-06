@@ -11,7 +11,17 @@ import { resolveImageGenerationInputDimensions } from './imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
 
-type NormalizedImage = { dataUrl: string; mimeType: string; width?: number; height?: number };
+type NormalizedImage = {
+  dataUrl: string;
+  mimeType: string;
+  width?: number;
+  height?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  finalWidth?: number;
+  finalHeight?: number;
+  postProcessed?: boolean;
+};
 type ImageOutputFit = NonNullable<GenerateImageInput['outputFit']>;
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
@@ -31,6 +41,23 @@ function normalizeGenerationCount(count?: number) {
   return Math.min(Math.max(Math.round(count ?? 1), 1), MAX_IMAGE_GENERATION_COUNT);
 }
 
+function imageRequestAbortMessage(signal?: AbortSignal) {
+  const reason = signal && 'reason' in signal ? (signal as AbortSignal & { reason?: unknown }).reason : undefined;
+  if (reason instanceof Error && reason.message.trim()) {
+    return reason.message.trim();
+  }
+  if (typeof reason === 'string' && reason.trim()) {
+    return reason.trim();
+  }
+  return '请求已取消。';
+}
+
+function imageRequestAbortResult(input: Pick<GenerateImageInput, 'model' | 'signal'>): GenerateImageResult | undefined {
+  return input.signal?.aborted
+    ? { ok: false, model: input.model, error: imageRequestAbortMessage(input.signal) }
+    : undefined;
+}
+
 function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImage[] {
   if (result.images?.length) {
     return result.images.map((image) => ({
@@ -38,6 +65,11 @@ function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImag
       mimeType: image.mimeType ?? dataUrlMimeType(image.dataUrl),
       width: image.width,
       height: image.height,
+      sourceWidth: image.sourceWidth,
+      sourceHeight: image.sourceHeight,
+      finalWidth: image.finalWidth,
+      finalHeight: image.finalHeight,
+      postProcessed: image.postProcessed,
     }));
   }
 
@@ -50,6 +82,11 @@ function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImag
     mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl),
     width: result.width,
     height: result.height,
+    sourceWidth: result.sourceWidth,
+    sourceHeight: result.sourceHeight,
+    finalWidth: result.finalWidth,
+    finalHeight: result.finalHeight,
+    postProcessed: result.postProcessed,
   }];
 }
 
@@ -84,6 +121,44 @@ function loadImage(dataUrl: string): Promise<HTMLImageElement> {
     };
     image.src = dataUrl;
   });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read generated image data.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function imageSourceForDimensionEnforcement(
+  image: NormalizedImage,
+  fallbackMimeType: string,
+  signal?: AbortSignal,
+) {
+  if (image.dataUrl.startsWith('data:image/')) {
+    return {
+      dataUrl: image.dataUrl,
+      mimeType: fallbackMimeType,
+    };
+  }
+
+  if (!/^https?:\/\//i.test(image.dataUrl)) {
+    return undefined;
+  }
+
+  const response = await fetch(image.dataUrl, { signal });
+  if (!response.ok) {
+    throw new Error(`Generated image URL could not be downloaded for output-size validation: ${response.status}`);
+  }
+
+  const blob = await response.blob();
+  const mimeType = blob.type || fallbackMimeType;
+  return {
+    dataUrl: await blobToDataUrl(blob),
+    mimeType,
+  };
 }
 
 function canvasToDataUrl(canvas: HTMLCanvasElement, mimeType: string): Promise<string> {
@@ -128,16 +203,24 @@ function averageCornerColor(source: HTMLImageElement) {
 }
 
 async function enforceImageDimensions(
-  image: { dataUrl: string; mimeType?: string },
+  image: NormalizedImage,
   target: { width: number; height: number },
   outputFit: ImageOutputFit,
+  signal?: AbortSignal,
 ): Promise<NormalizedImage> {
   const fallbackMimeType = image.mimeType ?? dataUrlMimeType(image.dataUrl);
-  if (!image.dataUrl.startsWith('data:image/')) {
-    return { ...image, mimeType: fallbackMimeType };
+  const sourceImage = await imageSourceForDimensionEnforcement(image, fallbackMimeType, signal);
+  if (!sourceImage) {
+    return {
+      ...image,
+      mimeType: fallbackMimeType,
+      finalWidth: image.finalWidth ?? image.width,
+      finalHeight: image.finalHeight ?? image.height,
+      postProcessed: image.postProcessed ?? false,
+    };
   }
 
-  const source = await loadImage(image.dataUrl);
+  const source = await loadImage(sourceImage.dataUrl);
   const sourceWidth = source.naturalWidth || source.width;
   const sourceHeight = source.naturalHeight || source.height;
   if (!sourceWidth || !sourceHeight) {
@@ -147,9 +230,15 @@ async function enforceImageDimensions(
   if (sourceWidth === target.width && sourceHeight === target.height) {
     return {
       ...image,
-      mimeType: fallbackMimeType,
+      dataUrl: sourceImage.dataUrl,
+      mimeType: sourceImage.mimeType,
       width: sourceWidth,
       height: sourceHeight,
+      sourceWidth,
+      sourceHeight,
+      finalWidth: sourceWidth,
+      finalHeight: sourceHeight,
+      postProcessed: false,
     };
   }
 
@@ -165,6 +254,11 @@ async function enforceImageDimensions(
       mimeType: fallbackMimeType,
       width: sourceWidth,
       height: sourceHeight,
+      sourceWidth,
+      sourceHeight,
+      finalWidth: sourceWidth,
+      finalHeight: sourceHeight,
+      postProcessed: false,
     };
   }
 
@@ -195,10 +289,15 @@ async function enforceImageDimensions(
   }
 
   return {
-    dataUrl: await canvasToDataUrl(canvas, fallbackMimeType),
-    mimeType: fallbackMimeType === 'image/jpeg' || fallbackMimeType === 'image/webp' ? fallbackMimeType : 'image/png',
+    dataUrl: await canvasToDataUrl(canvas, sourceImage.mimeType),
+    mimeType: sourceImage.mimeType === 'image/jpeg' || sourceImage.mimeType === 'image/webp' ? sourceImage.mimeType : 'image/png',
     width: target.width,
     height: target.height,
+    sourceWidth,
+    sourceHeight,
+    finalWidth: target.width,
+    finalHeight: target.height,
+    postProcessed: true,
   };
 }
 
@@ -215,13 +314,28 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
   const images = result.images?.length
     ? result.images
     : result.imageDataUrl
-      ? [{ dataUrl: result.imageDataUrl, mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl) }]
+      ? [{
+        dataUrl: result.imageDataUrl,
+        mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl),
+        width: result.width,
+        height: result.height,
+        sourceWidth: result.sourceWidth,
+        sourceHeight: result.sourceHeight,
+        finalWidth: result.finalWidth,
+        finalHeight: result.finalHeight,
+        postProcessed: result.postProcessed,
+      }]
       : [];
   if (!images.length) {
     return result;
   }
 
-  const normalizedImages = await Promise.all(images.map((image) => enforceImageDimensions(image, target, input.outputFit ?? 'cover')));
+  const normalizedImages = await Promise.all(images.map((image) => enforceImageDimensions(
+    image,
+    target,
+    input.outputFit ?? 'cover',
+    input.signal,
+  )));
 
   return {
     ...result,
@@ -230,6 +344,11 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
     mimeType: normalizedImages[0].mimeType,
     width: normalizedImages[0].width,
     height: normalizedImages[0].height,
+    sourceWidth: normalizedImages[0].sourceWidth,
+    sourceHeight: normalizedImages[0].sourceHeight,
+    finalWidth: normalizedImages[0].finalWidth,
+    finalHeight: normalizedImages[0].finalHeight,
+    postProcessed: normalizedImages[0].postProcessed,
   };
 }
 
@@ -280,7 +399,7 @@ function compactModelKey(model: string) {
 }
 
 function modelChannelUnavailable(error?: string) {
-  return Boolean(error && /no available channel|under group|model.+(not found|not available|does not exist|unsupported|not\s+supported|not\s+support)|(?:unsupported|not\s+supported|not\s+support).+model|only\s+imagen\s+models|invalid.+model|channel.+model/i.test(error));
+  return Boolean(error && /(\u65e0\u53ef\u7528\u6e20\u9053|\u6ca1\u6709\u53ef\u7528\u6e20\u9053|\u6682\u65e0\u53ef\u7528\u6e20\u9053|\u672a\u627e\u5230\u53ef\u7528\u6e20\u9053|\u4e0d\u53ef\u7528\u6e20\u9053|\u6e20\u9053.+\u4e0d\u53ef\u7528|\u6a21\u578b.+\u4e0d\u53ef\u7528|no available channel|under group|model.+(not found|not available|does not exist|unsupported|not\s+supported|not\s+support)|(?:unsupported|not\s+supported|not\s+support).+model|only\s+imagen\s+models|invalid.+model|channel.+model)/i.test(error));
 }
 
 function openAICompatibleGeminiAliasRetryable(error?: string) {
@@ -288,13 +407,28 @@ function openAICompatibleGeminiAliasRetryable(error?: string) {
 }
 
 function transientImageGenerationUnavailable(error?: string) {
-  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request failed with (429|500|502|503|504))/i.test(error));
+  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request failed with (429|500|502|503|504)|responseStreamDisconnected|stream\s+(?:error:\s*)?(?:disconnected|closed)|disconnected before completion|stream closed before response)/i.test(error));
 }
 
-function waitForTransientImageRetry(attempt: number) {
+function waitForTransientImageRetry(attempt: number, signal?: AbortSignal) {
   const delayMs = 1200 + attempt * 1800;
   return new Promise<void>((resolve) => {
-    window.setTimeout(resolve, delayMs);
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    let timeoutId: number | undefined;
+    const abort = () => {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+      resolve();
+    };
+    timeoutId = window.setTimeout(() => {
+      signal?.removeEventListener('abort', abort);
+      resolve();
+    }, delayMs);
+    signal?.addEventListener('abort', abort, { once: true });
   });
 }
 
@@ -306,6 +440,10 @@ async function generateImageWithTransientRetry(
   let lastResult: GenerateImageResult | undefined;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const aborted = imageRequestAbortResult(input);
+    if (aborted) {
+      return aborted;
+    }
     const result = await generateImage(provider, input);
     lastResult = result;
 
@@ -313,7 +451,7 @@ async function generateImageWithTransientRetry(
       return result;
     }
 
-    await waitForTransientImageRetry(attempt);
+    await waitForTransientImageRetry(attempt, input.signal);
   }
 
   return lastResult ?? { ok: false, model: input.model, error: 'Image generation failed.' };
@@ -487,6 +625,11 @@ function normalizeOpenAIImageGatewayRequest(provider: ImageProviderConfig, reque
 }
 
 export async function generateImage(provider: ImageProviderConfig, input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>) {
+  const aborted = imageRequestAbortResult(input);
+  if (aborted) {
+    return aborted;
+  }
+
   const model = normalizeImageModelForRequest(input.model || provider.model);
   const useOpenAIImageDimensions = isOpenAICompatibleImageGateway(provider) && isOpenAIImageModel(model);
   const request = {
@@ -548,7 +691,7 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
 
   if (isOpenAICompatibleImageGateway(provider)) {
     const result = await generateOpenAIImage({ ...openAIImageRequest, providerType: 'openai' });
-    return enforceImageOutputSpec({ ...result, model: openAIImageRequest.model }, openAIImageRequest);
+    return enforceImageOutputSpec({ ...result, model: result.model ?? openAIImageRequest.model }, openAIImageRequest);
   }
 
   const result = await generateGeminiImage(request);
@@ -562,6 +705,11 @@ export async function generateImagesByCount(
   const count = normalizeGenerationCount(input.count);
   const singleImageInput = { ...input, count: 1 };
 
+  const aborted = imageRequestAbortResult(input);
+  if (aborted) {
+    return aborted;
+  }
+
   if (count === 1) {
     return generateImageWithTransientRetry(provider, singleImageInput);
   }
@@ -572,6 +720,12 @@ export async function generateImagesByCount(
 
   async function runNext() {
     while (nextIndex < count) {
+      const aborted = imageRequestAbortResult(singleImageInput);
+      if (aborted) {
+        results.push({ index: nextIndex, result: aborted });
+        nextIndex += 1;
+        return;
+      }
       const index = nextIndex;
       nextIndex += 1;
       let result: GenerateImageResult;
@@ -596,9 +750,13 @@ export async function generateImagesByCount(
   const textParts: string[] = [];
   const errors: string[] = [];
   let completedModel = input.model || provider.model;
+  let completedRequestedModel = input.model || provider.model;
+  let completedRoutedModel: string | undefined;
 
   results.forEach(({ index, result }) => {
     completedModel = result.model ?? completedModel;
+    completedRequestedModel = result.requestedModel ?? completedRequestedModel;
+    completedRoutedModel = result.routedModel ?? result.model ?? completedRoutedModel;
     if (result.raw !== undefined) {
       rawResults.push(result.raw);
     }
@@ -632,11 +790,18 @@ export async function generateImagesByCount(
   return {
     ok: true,
     model: completedModel,
+    requestedModel: completedRequestedModel,
+    routedModel: completedRoutedModel,
     imageDataUrl: images[0]?.dataUrl,
     images,
     mimeType: images[0]?.mimeType,
     width: images[0]?.width,
     height: images[0]?.height,
+    sourceWidth: images[0]?.sourceWidth,
+    sourceHeight: images[0]?.sourceHeight,
+    finalWidth: images[0]?.finalWidth,
+    finalHeight: images[0]?.finalHeight,
+    postProcessed: images[0]?.postProcessed,
     text: textParts.length ? textParts.join('\n\n') : undefined,
     error: errors.length ? errors.join('\n') : undefined,
     raw: rawResults.length ? rawResults : undefined,

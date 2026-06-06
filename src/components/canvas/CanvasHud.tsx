@@ -5,6 +5,7 @@ import {
   AlignEndVertical,
   AlignStartHorizontal,
   AlignStartVertical,
+  Download,
   Eye,
   EyeOff,
   Layers3,
@@ -15,14 +16,14 @@ import {
   Plus,
   Settings2,
   Trash2,
+  WandSparkles,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { CanvasNodeType, CanvasPanMode, CanvasPrefs } from '../../types';
-import { GlassButton } from '../ui/GlassButton';
-import { GlassPanel } from '../ui/GlassPanel';
 import { timeCanvasPerf } from '../../utils/canvasPerf';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
+import { CanvasButton, CanvasIconButton, CanvasPanel } from './ui';
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
 
@@ -52,6 +53,8 @@ interface CanvasHudProps {
   selectedImageGeneratorCount: number;
   selectedImageGeneratorRunningCount: number;
   selectedImagePreviewCount: number;
+  selectedImagePreviewCanRetouch: boolean;
+  selectedImagePreviewCanDownload: boolean;
   selectedHiddenImagePreviewCount: number;
   selectedCollapsedImagePreviewCount: number;
   selectedEdgeId?: string;
@@ -67,6 +70,8 @@ interface CanvasHudProps {
   onDeleteSelected: () => void;
   onRunSelectedGenerators: (nodeIds: string[]) => void;
   onAlignSelectedNodes: (mode: AlignMode) => void;
+  onOpenSelectedImagePreviewEdit: () => void;
+  onDownloadSelectedImagePreview: () => void;
   onHideSelectedImagePreviews: () => void;
   onCollapseSelectedImagePreviews: () => void;
   onRestoreSelectedImagePreviews: () => void;
@@ -84,8 +89,7 @@ function AlignmentButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      className="icon-button"
+    <CanvasIconButton
       type="button"
       title={title}
       disabled={disabled}
@@ -93,7 +97,7 @@ function AlignmentButton({
       onClick={onClick}
     >
       {children}
-    </button>
+    </CanvasIconButton>
   );
 }
 
@@ -109,6 +113,8 @@ export const CanvasHud = memo(function CanvasHud({
   selectedImageGeneratorCount,
   selectedImageGeneratorRunningCount,
   selectedImagePreviewCount,
+  selectedImagePreviewCanRetouch,
+  selectedImagePreviewCanDownload,
   selectedHiddenImagePreviewCount,
   selectedCollapsedImagePreviewCount,
   selectedEdgeId,
@@ -124,6 +130,8 @@ export const CanvasHud = memo(function CanvasHud({
   onDeleteSelected,
   onRunSelectedGenerators,
   onAlignSelectedNodes,
+  onOpenSelectedImagePreviewEdit,
+  onDownloadSelectedImagePreview,
   onHideSelectedImagePreviews,
   onCollapseSelectedImagePreviews,
   onRestoreSelectedImagePreviews,
@@ -196,22 +204,24 @@ export const CanvasHud = memo(function CanvasHud({
 
   return (
     <>
-      <GlassPanel className="canvas-float canvas-zoom canvas-hud-panel">
-        <GlassButton className="icon-button" title="缩小" onClick={onZoomOut}>
+      <CanvasPanel className="canvas-float canvas-zoom canvas-hud-panel" data-testid="canvas-zoom-hud" data-canvas-surface="zoom-hud">
+        <CanvasButton className="icon-button" title="缩小" onClick={onZoomOut}>
           <Minus size={16} />
-        </GlassButton>
+        </CanvasButton>
         <span>{Math.round(zoom * 100)}%</span>
-        <GlassButton className="icon-button" title="放大" onClick={onZoomIn}>
+        <CanvasButton className="icon-button" title="放大" onClick={onZoomIn}>
           <Plus size={16} />
-        </GlassButton>
-        <GlassButton className="canvas-fit-button" title="适应视图" onClick={onResetViewport}>
+        </CanvasButton>
+        <CanvasButton className="canvas-fit-button" title="适应视图" onClick={onResetViewport}>
           适应视图
-        </GlassButton>
-      </GlassPanel>
+        </CanvasButton>
+      </CanvasPanel>
 
-      <div className="canvas-bottom-right-hud">
-        <GlassPanel
+      <div className="canvas-bottom-right-hud" data-testid="canvas-bottom-right-hud" data-canvas-surface="bottom-hud">
+        <CanvasPanel
           className={`canvas-hint canvas-hud-panel${hintExpanded ? ' is-expanded' : ''}`}
+          data-testid="canvas-shortcut-hint"
+          data-canvas-surface="shortcut-hint"
           role="button"
           tabIndex={0}
           aria-expanded={hintExpanded}
@@ -232,14 +242,17 @@ export const CanvasHud = memo(function CanvasHud({
           }}
         >
           {shortcutHint}
-        </GlassPanel>
+        </CanvasPanel>
 
-        <GlassPanel
+        <CanvasPanel
           className={`canvas-pan-settings canvas-hud-panel${settingsOpen ? ' is-open' : ''}`}
+          data-testid="canvas-pan-settings"
+          data-canvas-surface="pan-settings"
           onPointerDown={(event) => event.stopPropagation()}
         >
           <button
             className="canvas-pan-settings-trigger"
+            data-testid="canvas-pan-settings-trigger"
             type="button"
             aria-expanded={settingsOpen}
             aria-haspopup="dialog"
@@ -254,7 +267,13 @@ export const CanvasHud = memo(function CanvasHud({
             <strong>{spacePanModeEnabled ? 'Space' : '滚轮'}</strong>
           </button>
           {settingsOpen ? (
-            <div className="canvas-pan-settings-popover" role="dialog" aria-label="画布设置">
+            <div
+              className="canvas-pan-settings-popover"
+              data-testid="canvas-pan-settings-popover"
+              data-canvas-surface="pan-settings-popover"
+              role="dialog"
+              aria-label="画布设置"
+            >
               <header>
                 <strong>画布设置</strong>
                 <span>只保存为本机操作习惯，不写入画布内容。</span>
@@ -288,9 +307,9 @@ export const CanvasHud = memo(function CanvasHud({
               </ul>
             </div>
           ) : null}
-        </GlassPanel>
+        </CanvasPanel>
 
-        <GlassPanel className="canvas-status-bar canvas-hud-panel">
+        <CanvasPanel className="canvas-status-bar canvas-hud-panel" data-testid="canvas-status-bar" data-canvas-surface="status-bar">
           <span>{nodeCount} nodes</span>
           <span>{edgeCount} edges</span>
           <label>
@@ -301,18 +320,18 @@ export const CanvasHud = memo(function CanvasHud({
             />
             减少透明
           </label>
-        </GlassPanel>
+        </CanvasPanel>
       </div>
 
       {spacePanModeEnabled && spacePanActive ? (
-        <GlassPanel className="canvas-space-pan-cue canvas-float canvas-hud-panel" aria-live="polite">
+        <CanvasPanel className="canvas-space-pan-cue canvas-float canvas-hud-panel" data-canvas-surface="space-pan-cue" aria-live="polite">
           <strong>Space 已按下</strong>
           <span>左键拖动将移动画布</span>
-        </GlassPanel>
+        </CanvasPanel>
       ) : null}
 
       {canvasPrefs.showMinimap ? (
-        <GlassPanel className="canvas-minimap canvas-float canvas-hud-panel" onClick={onFocusMinimapPoint}>
+        <CanvasPanel className="canvas-minimap canvas-float canvas-hud-panel" data-canvas-surface="minimap" onClick={onFocusMinimapPoint}>
           <div className="canvas-minimap-title">
             <MapIcon size={14} />
             <span>Minimap</span>
@@ -332,11 +351,11 @@ export const CanvasHud = memo(function CanvasHud({
             ))}
             <span className="canvas-minimap-viewport" style={minimapViewportStyle} />
           </div>
-        </GlassPanel>
+        </CanvasPanel>
       ) : null}
 
       {showSelectedNodeMini ? (
-        <GlassPanel
+        <CanvasPanel
           className={[
             'canvas-float',
             'selected-node-mini',
@@ -344,6 +363,8 @@ export const CanvasHud = memo(function CanvasHud({
             selectedImageGeneratorCount ? 'has-selected-generators' : '',
             selectedImagePreviewCount ? 'has-image-preview-tools' : '',
           ].filter(Boolean).join(' ')}
+          data-testid="selected-node-mini"
+          data-canvas-surface="selected-node-mini"
         >
           <div className="selected-node-mini-main">
             <div>
@@ -373,6 +394,37 @@ export const CanvasHud = memo(function CanvasHud({
               <div className="selected-node-image-tools" aria-label="图片预览显示方式">
                 <button
                   className="icon-button"
+                  data-testid="selected-image-preview-retouch"
+                  type="button"
+                  title="精修所选图片"
+                  aria-label="精修所选图片"
+                  disabled={!selectedImagePreviewCanRetouch}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpenSelectedImagePreviewEdit();
+                  }}
+                >
+                  <WandSparkles size={15} />
+                </button>
+                <button
+                  className="icon-button"
+                  data-testid="selected-image-preview-download"
+                  type="button"
+                  title="下载所选图片"
+                  aria-label="下载所选图片"
+                  disabled={!selectedImagePreviewCanDownload}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onDownloadSelectedImagePreview();
+                  }}
+                >
+                  <Download size={15} />
+                </button>
+                <button
+                  className="icon-button"
+                  data-testid="selected-image-preview-hide"
                   type="button"
                   title={`隐藏所选 ${selectedImagePreviewCount} 个图片缩略图`}
                   disabled={selectedHiddenImagePreviewCount === selectedImagePreviewCount}
@@ -386,6 +438,7 @@ export const CanvasHud = memo(function CanvasHud({
                 </button>
                 <button
                   className="icon-button"
+                  data-testid="selected-image-preview-collapse"
                   type="button"
                   title={`折叠所选 ${selectedImagePreviewCount} 个图片为卡片`}
                   disabled={selectedCollapsedImagePreviewCount === selectedImagePreviewCount}
@@ -399,6 +452,7 @@ export const CanvasHud = memo(function CanvasHud({
                 </button>
                 <button
                   className="icon-button"
+                  data-testid="selected-image-preview-restore"
                   type="button"
                   title="打开所选图片预览"
                   disabled={selectedImagePreviewsCompactCount === 0}
@@ -456,12 +510,12 @@ export const CanvasHud = memo(function CanvasHud({
               </AlignmentButton>
             </div>
           ) : null}
-        </GlassPanel>
+        </CanvasPanel>
       ) : selectedEdgeId ? (
-        <GlassPanel className="canvas-float selected-node-mini canvas-hud-panel">
+        <CanvasPanel className="canvas-float selected-node-mini canvas-hud-panel" data-canvas-surface="selected-edge-mini">
           <strong>已选择连线</strong>
           <span>按 Delete 删除</span>
-        </GlassPanel>
+        </CanvasPanel>
       ) : null}
     </>
   );

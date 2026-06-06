@@ -1677,9 +1677,11 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const [imageResults, setImageResults] = useState<ImageResult[]>([]);
   const [selectedImageResult, setSelectedImageResult] = useState<ImageResult | undefined>();
   const [selectedReferencePreviewKey, setSelectedReferencePreviewKey] = useState<string | undefined>();
-  const [imageLoading, setImageLoading] = useState(false);
+  const imageSubmittingRef = useRef(false);
+  const [imageSubmitting, setImageSubmitting] = useState(false);
   const [imageLoadingTick, setImageLoadingTick] = useState(0);
   const [pendingImageResults, setPendingImageResults] = useState<PendingImageResult[]>([]);
+  const imageLoading = pendingImageResults.length > 0;
   const [showImageKey, setShowImageKey] = useState(false);
   const [isImageDragActive, setIsImageDragActive] = useState(false);
   const [promptMentionOpen, setPromptMentionOpen] = useState(false);
@@ -2606,7 +2608,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }
 
   async function runImageGeneration(options: ImageGenerationRunOptions = {}) {
-    if (imageLoading) {
+    if (imageSubmittingRef.current) {
       return;
     }
 
@@ -2629,10 +2631,8 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     const targetDimensions = resolveImageGenerationDimensions(aspectRatio, size);
     const providerLabel = imageProviderLabel(provider);
     const requestStartedAt = new Date().toISOString();
-    setImageLoading(true);
-    setImageLoadingTick(0);
-    updateImageProvider(provider.id, { status: 'loading', error: undefined, model: provider.model });
-    setPendingImageResults(Array.from({ length: count }, (_, index) => ({
+    const referenceImagesSnapshot = [...referenceImages];
+    const pendingResults = Array.from({ length: count }, (_, index) => ({
       id: createId(`image-pending-${index}`),
       prompt,
       ratio,
@@ -2640,10 +2640,23 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       providerLabel,
       model: provider.model,
       startedAt: requestStartedAt,
-      pending: true,
+      pending: true as const,
       pendingIndex: index + 1,
       pendingTotal: count,
-    })));
+    }));
+    const pendingIds = new Set(pendingResults.map((result) => result.id));
+
+    imageSubmittingRef.current = true;
+    setImageSubmitting(true);
+    setImageLoadingTick(0);
+    updateImageProvider(provider.id, { status: 'loading', error: undefined, model: provider.model });
+    setPendingImageResults((current) => [...pendingResults, ...current]);
+    window.setTimeout(() => {
+      imageSubmittingRef.current = false;
+      setImageSubmitting(false);
+    }, 0);
+
+    void (async () => {
     try {
       const result = await generateImagesByCount(provider, {
         prompt,
@@ -2652,7 +2665,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         imageSize: size,
         targetDimensions,
         count,
-        referenceImages: await readReferenceImages(referenceImages),
+        referenceImages: await readReferenceImages(referenceImagesSnapshot),
       });
 
       const createdAt = new Date().toISOString();
@@ -2756,9 +2769,9 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
         error: message,
       }, ...current.filter((item) => item.id !== options.replaceResultId)]);
     } finally {
-      setImageLoading(false);
-      setPendingImageResults([]);
+      setPendingImageResults((current) => current.filter((item) => !pendingIds.has(item.id)));
     }
+    })();
   }
 
   async function runAgentPrompt(content: string, showUserMessage: boolean, options?: {
@@ -3008,7 +3021,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }
 
   async function retryImageResult(result: ImageResult) {
-    if (imageLoading) {
+    if (imageSubmitting) {
       return;
     }
 
@@ -4135,14 +4148,14 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                   <button
                     className="studio-result-retry"
                     type="button"
-                    disabled={imageLoading}
+                    disabled={imageSubmitting}
                     onKeyDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
                       void retryImageResult(result);
                     }}
                   >
-                    {imageLoading ? <Loader2 className="is-spinning" size={14} /> : <Sparkles size={14} />}
+                    {imageSubmitting ? <Loader2 className="is-spinning" size={14} /> : <Sparkles size={14} />}
                     重试
                   </button>
                   <button
@@ -4183,7 +4196,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   }
 
   const ActiveIcon = activeMode.icon;
-  const primaryBusy = imageLoading || agentLoading || knowledgePromptLoading;
+  const primaryBusy = agentLoading || knowledgePromptLoading || (mode === 'image' && imageSubmitting);
   const assistantActions = getAssistantActions();
 
   return (
@@ -4238,7 +4251,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
           {renderControls()}
           <button className="studio-launch-button" type="button" disabled={primaryBusy} onClick={() => void handlePrimaryAction()}>
             {primaryBusy ? <Loader2 className="is-spinning" size={18} /> : <Sparkles size={18} />}
-            {mode === 'agent' ? (agentLoading ? '执行中...' : '开始执行') : mode === 'video' ? '保存配置' : imageLoading ? '生成中...' : '开始生成'}
+            {mode === 'agent' ? (agentLoading ? '执行中...' : '开始执行') : mode === 'video' ? '保存配置' : imageSubmitting ? '提交中...' : '开始生成'}
           </button>
         </aside>
 

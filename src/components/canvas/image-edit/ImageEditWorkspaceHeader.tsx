@@ -59,6 +59,7 @@ export function ImageEditWorkspaceHeader({
       <div className="image-edit-header-actions">
         <button
           className="image-edit-icon-button"
+          data-testid="image-edit-undo"
           type="button"
           title={UNDO_TITLE}
           disabled={!canUndo || running}
@@ -68,6 +69,7 @@ export function ImageEditWorkspaceHeader({
         </button>
         <button
           className="image-edit-icon-button"
+          data-testid="image-edit-redo"
           type="button"
           title={REDO_TITLE}
           disabled={!canRedo || running}
@@ -75,21 +77,21 @@ export function ImageEditWorkspaceHeader({
         >
           <Redo2 size={16} />
         </button>
-        <button type="button" onClick={onSetActiveLayerAsOutput} disabled={!hasActiveLayer}>
+        <button data-testid="image-edit-set-output" type="button" onClick={onSetActiveLayerAsOutput} disabled={!hasActiveLayer}>
           <Check size={15} />
           <span>{activeLayerIsOutput ? CURRENT_OUTPUT_LABEL : SET_OUTPUT_LABEL}</span>
         </button>
-        <button type="button" onClick={onFlattenVisibleComposition} disabled={!hasLayerAssets || running}>
+        <button data-testid="image-edit-flatten" type="button" onClick={onFlattenVisibleComposition} disabled={!hasLayerAssets || running}>
           <Layers size={15} />
           <span>{FLATTEN_LABEL}</span>
         </button>
-        <button className="image-edit-icon-button" type="button" title={EXPORT_WORKFLOW_TITLE} onClick={onDownloadWorkflowJson} disabled={!hasEditLayers}>
+        <button className="image-edit-icon-button" data-testid="image-edit-export-workflow" type="button" title={EXPORT_WORKFLOW_TITLE} onClick={onDownloadWorkflowJson} disabled={!hasEditLayers}>
           <FileJson size={16} />
         </button>
-        <button className="image-edit-icon-button" type="button" title={DOWNLOAD_COMPOSITION_TITLE} onClick={onDownloadVisibleComposition} disabled={!hasLayerAssets}>
+        <button className="image-edit-icon-button" data-testid="image-edit-download-composition" type="button" title={DOWNLOAD_COMPOSITION_TITLE} onClick={onDownloadVisibleComposition} disabled={!hasLayerAssets}>
           <Download size={16} />
         </button>
-        <button className="image-edit-icon-button" type="button" title={running ? GENERATING_CLOSE_TITLE : CLOSE_TITLE} disabled={running} onClick={onClose}>
+        <button className="image-edit-icon-button" data-testid="image-edit-workspace-close" type="button" title={running ? GENERATING_CLOSE_TITLE : CLOSE_TITLE} disabled={running} onClick={onClose}>
           <X size={18} />
         </button>
       </div>

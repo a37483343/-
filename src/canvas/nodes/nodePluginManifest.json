@@ -1,0 +1,264 @@
+{
+  "version": "phase-9-node-plugins-v1",
+  "nodes": [
+    {
+      "type": "prompt",
+      "family": "text",
+      "runtimeModule": "src/canvas/nodes/prompt/promptNodeModule.ts",
+      "runtimeExport": "promptNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/text/TextNodeView.tsx",
+      "viewExport": "promptNodeView",
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "ecommerce-poster",
+      "family": "meta",
+      "runtimeModule": "src/canvas/nodes/meta/metaInstructionNodeModule.ts",
+      "runtimeExport": "metaInstructionNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "Meta-instruction/ecommerce poster still owns branch planning, provider settings, and branch result UI in the parent card shell."
+      },
+      "execution": "provider-backed",
+      "capabilities": {
+        "graphExecutor": true,
+        "providerBacked": true,
+        "inlineAction": false,
+        "planned": false,
+        "passive": false,
+        "registeredView": false,
+        "cardFallbackView": true
+      }
+    },
+    {
+      "type": "model-call",
+      "family": "generator",
+      "runtimeModule": "src/canvas/nodes/model/modelCallNodeModule.ts",
+      "runtimeExport": "modelCallNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
+      "viewExport": "modelCallNodeView",
+      "execution": "provider-backed",
+      "capabilities": {
+        "graphExecutor": true,
+        "providerBacked": true,
+        "inlineAction": false,
+        "planned": false,
+        "passive": false,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "result",
+      "family": "result",
+      "runtimeModule": "src/canvas/nodes/image/imageResultNodeModule.ts",
+      "runtimeExport": "imageResultNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
+      "viewExport": "imageResultNodeView",
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "text-organize",
+      "family": "text",
+      "runtimeModule": "src/canvas/nodes/text/textOrganizeNodeModule.ts",
+      "runtimeExport": "textOrganizeNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "Text organizer still uses the generic card editor until its transformation workflow is separated from the parent card."
+      },
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": false,
+        "cardFallbackView": true
+      }
+    },
+    {
+      "type": "media-prompt",
+      "family": "text",
+      "runtimeModule": "src/canvas/nodes/text/mediaPromptNodeModule.ts",
+      "runtimeExport": "mediaPromptNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "Media prompt still shares the generic prompt editor and has no dedicated view module yet."
+      },
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": false,
+        "cardFallbackView": true
+      }
+    },
+    {
+      "type": "api",
+      "family": "system",
+      "runtimeModule": "src/canvas/nodes/system/apiNodeModule.ts",
+      "runtimeExport": "apiNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "API settings node still uses the existing card shell while the topbar popover owns the primary settings workflow."
+      },
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": false,
+        "cardFallbackView": true
+      }
+    },
+    {
+      "type": "text",
+      "family": "text",
+      "runtimeModule": "src/canvas/nodes/text/textNodeModule.ts",
+      "runtimeExport": "textNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/text/TextNodeView.tsx",
+      "viewExport": "textNodeView",
+      "execution": "ui-inline",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": true,
+        "planned": false,
+        "passive": false,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "image",
+      "family": "image",
+      "runtimeModule": "src/canvas/nodes/image/imagePreviewNodeModule.ts",
+      "runtimeExport": "imagePreviewNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
+      "viewExport": "imagePreviewNodeView",
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "video",
+      "family": "media",
+      "runtimeModule": "src/canvas/nodes/media/videoNodeModule.ts",
+      "runtimeExport": "videoNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "Video node is a visible placeholder until real video generation is connected."
+      },
+      "execution": "planned-placeholder",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": true,
+        "passive": false,
+        "registeredView": false,
+        "cardFallbackView": true
+      }
+    },
+    {
+      "type": "audio",
+      "family": "media",
+      "runtimeModule": "src/canvas/nodes/media/audioNodeModule.ts",
+      "runtimeExport": "audioNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "Audio node is a visible placeholder until real audio generation is connected."
+      },
+      "execution": "planned-placeholder",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": true,
+        "passive": false,
+        "registeredView": false,
+        "cardFallbackView": true
+      }
+    },
+    {
+      "type": "agent",
+      "family": "agent",
+      "runtimeModule": "src/canvas/nodes/agent/agentNodeModule.ts",
+      "runtimeExport": "agentNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/agent/AgentNodeView.tsx",
+      "viewExport": "agentNodeView",
+      "execution": "provider-backed",
+      "capabilities": {
+        "graphExecutor": true,
+        "providerBacked": true,
+        "inlineAction": false,
+        "planned": false,
+        "passive": false,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "generator",
+      "family": "generator",
+      "runtimeModule": "src/canvas/nodes/image/imageGeneratorNodeModule.ts",
+      "runtimeExport": "imageGeneratorNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
+      "viewExport": "imageGeneratorNodeView",
+      "execution": "provider-backed",
+      "capabilities": {
+        "graphExecutor": true,
+        "providerBacked": true,
+        "inlineAction": false,
+        "planned": false,
+        "passive": false,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    }
+  ]
+}

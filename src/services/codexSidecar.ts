@@ -190,6 +190,7 @@ export interface CodexTurnRequest {
   projectId: string;
   prompt: string;
   model?: string;
+  signal?: AbortSignal;
   reasoningEffort?: CanvasCodexReasoningEffort;
   speed?: CanvasCodexSpeed;
   authMode?: CanvasCodexAuthMode;
@@ -339,13 +340,25 @@ async function sidecarRequest<T>(
   timeoutMs = 15000,
 ): Promise<T> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const externalSignal = init?.signal;
+  const abortFromExternal = () => {
+    const reason = externalSignal && 'reason' in externalSignal
+      ? (externalSignal as AbortSignal & { reason?: unknown }).reason
+      : undefined;
+    controller?.abort(reason);
+  };
+  if (externalSignal?.aborted) {
+    abortFromExternal();
+  } else {
+    externalSignal?.addEventListener('abort', abortFromExternal, { once: true });
+  }
   const timeout = controller
     ? setTimeout(() => controller.abort(), timeoutMs)
     : undefined;
   try {
     const response = await fetch(`${cleanBaseUrl(baseUrl)}${path}`, {
       ...init,
-      signal: init?.signal ?? controller?.signal,
+      signal: controller?.signal ?? init?.signal,
       headers: {
         'Content-Type': 'application/json',
         ...(init?.headers ?? {}),
@@ -356,6 +369,7 @@ async function sidecarRequest<T>(
     if (timeout !== undefined) {
       clearTimeout(timeout);
     }
+    externalSignal?.removeEventListener('abort', abortFromExternal);
   }
 }
 
@@ -464,8 +478,8 @@ export async function recoverCodexSidecar(baseUrl?: string) {
   }, 100000);
 }
 
-export async function fetchCodexAssetBlob(path: string, baseUrl?: string) {
-  const response = await fetch(`${cleanBaseUrl(baseUrl)}/assets?path=${encodeURIComponent(path)}`);
+export async function fetchCodexAssetBlob(path: string, baseUrl?: string, signal?: AbortSignal) {
+  const response = await fetch(`${cleanBaseUrl(baseUrl)}/assets?path=${encodeURIComponent(path)}`, { signal });
   if (!response.ok) {
     let detail = response.statusText;
     try {
@@ -587,12 +601,14 @@ export async function sendCodexTurnAndWait({
   primarySkillId,
   supportingSkillIds,
   baseUrl,
+  signal,
 }: CodexTurnRequest & { baseUrl?: string }) {
   return sidecarRequest<CodexTurnResult>(
     baseUrl,
     projectPath(projectId, '/turn'),
     {
       method: 'POST',
+      signal,
       body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source, selectedSkillId, primarySkillId, supportingSkillIds }),
     },
     timeoutMs ? timeoutMs + 15000 : 255000,
@@ -615,6 +631,7 @@ export async function generateCodexImageAndWait({
   supportingSkillIds,
   referenceImages = [],
   baseUrl,
+  signal,
 }: CodexTurnRequest & {
   baseUrl?: string;
   referenceImages?: CodexImageReferenceInput[];
@@ -624,6 +641,7 @@ export async function generateCodexImageAndWait({
     projectPath(projectId, '/image'),
     {
       method: 'POST',
+      signal,
       body: JSON.stringify({
         prompt,
         model: normalizeCodexModel(model),

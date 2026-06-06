@@ -28,7 +28,7 @@ export function ImageEditRevisionManager({
   onUseRevisionResult,
 }: ImageEditRevisionManagerProps) {
   return (
-    <div className="image-edit-revision-manager">
+    <div className="image-edit-revision-manager" data-testid="image-edit-revision-manager">
       <dt>{TITLE}</dt>
       <dd>
         {revisions.length ? (

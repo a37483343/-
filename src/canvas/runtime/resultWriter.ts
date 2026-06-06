@@ -1,0 +1,45 @@
+import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../../types';
+import type { CanvasNodeRunResult } from './nodeRuntimeResult';
+
+export const MAX_CANVAS_GENERATION_HISTORY = 30;
+
+export function mergeCanvasGenerationHistory(
+  result: CanvasNodeRunResult,
+  latestNode: CanvasNodeData,
+  limit = MAX_CANVAS_GENERATION_HISTORY,
+): CanvasGenerationHistoryItem[] | undefined {
+  return result.outputs?.generationHistory?.length
+    ? [
+      ...result.outputs.generationHistory,
+      ...(latestNode.generationHistory ?? []),
+    ].slice(0, limit)
+    : latestNode.generationHistory;
+}
+
+export function createCanvasNodeSuccessPatch(
+  result: CanvasNodeRunResult,
+  latestNode: CanvasNodeData,
+): Partial<CanvasNodeData> {
+  return createCanvasNodeCompletionPatch(result, latestNode, { ok: true });
+}
+
+export function createCanvasNodeCompletionPatch(
+  result: CanvasNodeRunResult,
+  latestNode: CanvasNodeData,
+  options: { ok: boolean; error?: string },
+): Partial<CanvasNodeData> {
+  return {
+    status: options.ok ? 'success' : 'error',
+    error: options.ok ? undefined : options.error ?? result.error,
+    textOutput: result.outputs?.textOutput ?? latestNode.textOutput,
+    outputAssetIds: result.outputs?.imageAssetIds ?? latestNode.outputAssetIds,
+    generationHistory: mergeCanvasGenerationHistory(result, latestNode),
+  };
+}
+
+export function createCanvasNodeFailurePatch(error: string): Partial<CanvasNodeData> {
+  return {
+    status: 'error',
+    error,
+  };
+}

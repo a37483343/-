@@ -181,9 +181,16 @@ export interface CanvasGenerationHistoryItem {
   assetId: string;
   providerLabel: string;
   model: string;
+  requestedModel?: string;
+  routedModel?: string;
   prompt: string;
   aspectRatio: CanvasGenerationConfig['aspectRatio'];
   imageSize?: ImageGenerationSize;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  finalWidth?: number;
+  finalHeight?: number;
+  postProcessed?: boolean;
   createdAt: string;
   status: 'success' | 'error';
   error?: string;
@@ -455,10 +462,14 @@ export interface CanvasRunResult {
 
 export interface CanvasRunContext {
   projectId?: string;
+  runId?: string;
+  signal?: AbortSignal;
   nodes: CanvasNodeData[];
   edges: CanvasEdgeData[];
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
+  isCancelled?: () => boolean;
+  throwIfCancelled?: () => void;
   updateNode: (id: string, patch: Partial<CanvasNodeData>) => void;
   addNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>) => CanvasNodeData;
   addNodes: (nodes: Array<{ type: CanvasNodeType; position: CanvasPoint; patch?: Partial<CanvasNodeData> }>) => CanvasNodeData[];

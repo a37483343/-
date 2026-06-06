@@ -1,8 +1,12 @@
-import { listKnowledge, upsertKnowledge } from '../../knowledge/storage/knowledgeRepository';
-import { prepareProjectKnowledgeVectorSearch, type KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
 import { callLLM, type ProviderConfig } from '../../services/llm';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
 import { resolveAgentKnowledgeConfig } from './agentKnowledgeConfig';
+import {
+  countCanvasRuntimeKnowledgeRecords,
+  createCanvasRuntimeKnowledgeDisabledStatus,
+  prepareCanvasRuntimeKnowledgeSearch,
+  saveCanvasRuntimeKnowledgeRecord,
+} from '../runtime';
 import {
   buildMetaInstructionPlannerMessages,
   extractRequestedBranchCount,
@@ -78,20 +82,16 @@ export async function runCanvasAgent({
   const model = requestedModel || provider.model;
   const startedAt = new Date().toISOString();
   context.updateNode(node.id, { status: 'running', error: undefined });
+  context.throwIfCancelled?.();
 
   const tools = createCanvasAgentToolRegistry(node, context);
   const intent = routeAgentIntent(node.title, userInput, tools.descriptors);
   const knowledgeConfig = resolveAgentKnowledgeConfig(node.agentConfig);
-  const projectKnowledgeCount = listKnowledge(context.projectId).length;
+  const projectKnowledgeCount = countCanvasRuntimeKnowledgeRecords(context.projectId);
   const vectorIndex = knowledgeConfig.enabled
-    ? await prepareProjectKnowledgeVectorSearch(context.projectId, provider)
-    : {
-      enabled: false,
-      indexedRecords: 0,
-      indexedChunks: 0,
-      reindexedRecords: 0,
-      error: 'Knowledge reading disabled.',
-    } satisfies KnowledgeVectorIndexStatus;
+    ? await prepareCanvasRuntimeKnowledgeSearch(context.projectId, provider)
+    : createCanvasRuntimeKnowledgeDisabledStatus();
+  context.throwIfCancelled?.();
   const { agentContext } = await buildCanvasAgentContextPipeline({
     node,
     context,
@@ -102,6 +102,7 @@ export async function runCanvasAgent({
     knowledgeConfig,
     toolContract: tools.contractText,
   });
+  context.throwIfCancelled?.();
   const knowledgeSettingSummary = describeAgentKnowledgeSetting(knowledgeConfig, agentContext.sources.length);
 
   context.addLog({
@@ -149,7 +150,9 @@ export async function runCanvasAgent({
       temperature: 0.42,
       maxTokens,
       timeoutMs: 60000,
+      signal: context.signal,
     });
+    context.throwIfCancelled?.();
     const endedAt = new Date().toISOString();
 
     if (!plannerResult.ok || !plannerResult.content?.trim()) {
@@ -227,7 +230,7 @@ export async function runCanvasAgent({
       durationMs: Date.parse(endedAt) - Date.parse(startedAt),
     });
 
-    upsertKnowledge({
+    saveCanvasRuntimeKnowledgeRecord({
       type: 'agent-output',
       title: `${node.title} poster branches`,
       content,
@@ -274,7 +277,9 @@ export async function runCanvasAgent({
     temperature: 0.35,
     maxTokens,
     timeoutMs: 60000,
+    signal: context.signal,
   });
+  context.throwIfCancelled?.();
   const endedAt = new Date().toISOString();
 
   if (!result.ok || !result.content?.trim()) {
@@ -308,7 +313,7 @@ export async function runCanvasAgent({
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),
   });
 
-  upsertKnowledge({
+  saveCanvasRuntimeKnowledgeRecord({
     type: 'agent-output',
     title: `${node.title} output`,
     content,

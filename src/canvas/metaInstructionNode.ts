@@ -2,8 +2,6 @@ import { callLLM } from '../services/llm';
 import type { LLMImageAttachment, LLMMessage, ProviderConfig } from '../services/llm';
 import { resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount } from '../services/imageGeneration';
-import { canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
-import { resolveTextProviderAndModel } from '../services/llm/textModels';
 import type {
   CanvasGenerationHistoryItem,
   CanvasMetaInstructionBranch,
@@ -32,6 +30,11 @@ import {
   ECOMMERCE_POSTER_PROMPT,
   metaInstructionNodeLabel,
 } from './metaInstructionKinds';
+import {
+  isCanvasRunAbortError,
+  resolveCanvasImageProviderFromSettings,
+  resolveCanvasTextProviderForNode,
+} from './runtime';
 
 const DEFAULT_BRANCH_COUNT = 5;
 const MAX_BRANCH_COUNT = 12;
@@ -128,13 +131,6 @@ function normalizeTextPlanningError(error?: string, label = '电商海报', stag
 
 function normalizeMetaInstructionPlanningError(error?: string, label = '电商海报') {
   return normalizeTextPlanningError(error, label, '提示词规划');
-}
-
-function resolveTextProvider(context: CanvasRunContext, node: CanvasNodeData) {
-  const config = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
-    ? node.generationConfig
-    : undefined;
-  return resolveTextProviderAndModel(context.textProviders, config);
 }
 
 function textOutputForNode(node: CanvasNodeData) {
@@ -323,11 +319,13 @@ async function identifyProductImage({
   provider,
   model,
   requireProductName = true,
+  signal,
 }: {
   references: ProductReferenceImage[];
   provider: ProviderConfig;
   model: string;
   requireProductName?: boolean;
+  signal?: AbortSignal;
 }) {
   const result = await callLLM({
     provider: provider.providerType,
@@ -355,8 +353,8 @@ async function identifyProductImage({
     temperature: 0.1,
     maxTokens: 1024,
     timeoutMs: PRODUCT_IMAGE_ANALYSIS_TIMEOUT_MS,
+    signal,
   });
-
   if (!result.ok || !result.content?.trim()) {
     return { ok: false as const, error: result.error ?? '产品图识别失败。' };
   }
@@ -552,27 +550,6 @@ function questionsToText(plan: MetaInstructionPlan) {
   ].join('\n');
 }
 
-function imageProviderModels(provider: ImageProviderConfig) {
-  return Array.from(new Set([
-    provider.model,
-    ...(provider.modelList ?? []),
-  ].map((model) => canonicalOpenAIImageModel(model)).filter(Boolean)));
-}
-
-function imageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
-  const cleanModel = canonicalOpenAIImageModel(model);
-  return Boolean(provider && cleanModel && imageProviderModels(provider).includes(cleanModel));
-}
-
-function resolveImageProvider(context: CanvasRunContext, state?: CanvasMetaInstructionState) {
-  const configuredProvider = context.imageProviders.find((item) => item.id === state?.settings?.imageProviderId);
-  const modelProvider = context.imageProviders.find((item) => imageProviderSupportsModel(item, state?.settings?.model));
-  return configuredProvider &&
-    (imageProviderSupportsModel(configuredProvider, state?.settings?.model) || !modelProvider)
-    ? configuredProvider
-    : modelProvider ?? configuredProvider ?? context.imageProviders[0];
-}
-
 function createBranchStates(branches: MetaInstructionBranch[]): CanvasMetaInstructionBranch[] {
   return branches.map((branch, index) => ({
     id: createCanvasRuntimeId('meta-branch'),
@@ -625,6 +602,11 @@ function imagesFromResult(result: Awaited<ReturnType<typeof generateImagesByCoun
         mimeType: result.mimeType ?? 'image/png',
         width: result.width,
         height: result.height,
+        sourceWidth: result.sourceWidth,
+        sourceHeight: result.sourceHeight,
+        finalWidth: result.finalWidth,
+        finalHeight: result.finalHeight,
+        postProcessed: result.postProcessed,
       }]
       : [];
 }
@@ -757,8 +739,10 @@ async function runMetaInstructionImageBranchBatch({
         count: 1,
         referenceImages: productImages.map((reference) => reference.asset),
         outputFit: useGptImage2PosterAdapter ? 'contain' as const : undefined,
+        signal: context.signal,
       };
       let imageResult = await generateImagesByCount(imageProvider, imageRequest);
+      context.throwIfCancelled?.();
 
       if (useGptImage2PosterAdapter && imageResult.ok) {
         const firstPassImages = imagesFromResult(imageResult);
@@ -774,6 +758,7 @@ async function runMetaInstructionImageBranchBatch({
               ...imageRequest,
               prompt: retryPrompt,
             });
+            context.throwIfCancelled?.();
             if (retryResult.ok && imagesFromResult(retryResult).length) {
               imageResult = retryResult;
               generationPrompt = retryPrompt;
@@ -804,20 +789,33 @@ async function runMetaInstructionImageBranchBatch({
         return;
       }
 
+      context.throwIfCancelled?.();
       const assets = await saveGeneratedImages(images);
+      context.throwIfCancelled?.();
       const assetIds = assets.map((asset) => asset.id);
       newImageCount += assetIds.length;
-      generationHistory.push(...assets.map((asset) => ({
-        id: createCanvasRuntimeId('history'),
-        assetId: asset.id,
-        providerLabel: imageProvider.label,
-        model: imageResult.model ?? imageSettings.model ?? imageProvider.model,
-        prompt: generationPrompt,
-        aspectRatio: imageSettings.aspectRatio,
-        imageSize: imageSettings.imageSize,
-        createdAt: asset.createdAt,
-        status: 'success' as const,
-      })));
+      generationHistory.push(...assets.map((asset, index) => {
+        const image = images[index];
+        const completedModel = imageResult.model ?? imageSettings.model ?? imageProvider.model;
+        return {
+          id: createCanvasRuntimeId('history'),
+          assetId: asset.id,
+          providerLabel: imageProvider.label,
+          model: completedModel,
+          requestedModel: imageResult.requestedModel ?? imageSettings.model ?? imageProvider.model,
+          routedModel: imageResult.routedModel ?? completedModel,
+          prompt: generationPrompt,
+          aspectRatio: imageSettings.aspectRatio,
+          imageSize: imageSettings.imageSize,
+          sourceWidth: image?.sourceWidth,
+          sourceHeight: image?.sourceHeight,
+          finalWidth: image?.finalWidth ?? asset.width,
+          finalHeight: image?.finalHeight ?? asset.height,
+          postProcessed: image?.postProcessed,
+          createdAt: asset.createdAt,
+          status: 'success' as const,
+        };
+      }));
       try {
         await saveGeneratedImageHistoryFromAssets(assets, {
           title: branch.title,
@@ -839,6 +837,9 @@ async function runMetaInstructionImageBranchBatch({
       });
       publishState();
     } catch (error) {
+      if (context.isCancelled?.() || isCanvasRunAbortError(error)) {
+        throw error;
+      }
       metaState = updateBranch(metaState, branch.id, {
         status: 'error',
         error: imageGenerationErrorMessage(metaInstructionErrorMessage(error), imageProvider, imageSettings),
@@ -850,6 +851,7 @@ async function runMetaInstructionImageBranchBatch({
 
   const workers = Array.from({ length: concurrency }, async () => {
     while (nextIndex < branches.length) {
+      context.throwIfCancelled?.();
       const branch = branches[nextIndex];
       nextIndex += 1;
       await runOne(branch);
@@ -889,7 +891,7 @@ export async function rerunMetaInstructionImageBranches(
     };
   }
 
-  const imageProvider = resolveImageProvider(context, currentState);
+  const imageProvider = resolveCanvasImageProviderFromSettings(context, currentState.settings);
   if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
     return { ok: false, error: '图片生成失败：请先配置图片生成 Provider 的 Base URL 和 API Key。' };
   }
@@ -952,6 +954,7 @@ export async function rerunMetaInstructionImageBranches(
     outputScopeLabel: runtimeConfig.outputScopeLabel,
     sourceNodeTitle: runtimeConfig.label,
   });
+  context.throwIfCancelled?.();
   metaState = rerunResult.metaState;
 
   const finishedAt = new Date().toISOString();
@@ -994,7 +997,7 @@ export async function runMetaInstructionNode(
     ? stripBuiltInEcommercePrompt(rawTextSource)
     : rawTextSource;
   const startedAt = new Date().toISOString();
-  const { provider, model } = resolveTextProvider(context, node);
+  const { provider, model } = resolveCanvasTextProviderForNode(context, node);
   const branchCount = clampBranchCount(node.generationConfig?.count);
   const initialMetaState: CanvasMetaInstructionState = {
     ...(node.metaInstructionState ?? {}),
@@ -1011,6 +1014,7 @@ export async function runMetaInstructionNode(
     error: undefined,
     metaInstructionState: initialMetaState,
   });
+  context.throwIfCancelled?.();
 
   function markNodeFailed(error: string, endedAt = new Date().toISOString()) {
     context.updateNode(node.id, {
@@ -1077,7 +1081,9 @@ export async function runMetaInstructionNode(
       provider,
       model,
       requireProductName: runtimeConfig.requireProductName,
+      signal: context.signal,
     });
+    context.throwIfCancelled?.();
     if (!productResult.ok) {
       return fail(normalizeTextPlanningError(productResult.error, runtimeConfig.label, '产品图识别'));
     }
@@ -1101,7 +1107,9 @@ export async function runMetaInstructionNode(
     temperature: runtimeConfig.planningTemperature,
     maxTokens: META_INSTRUCTION_OUTPUT_TOKENS,
     timeoutMs: metaInstructionPlanningTimeoutMs(branchCount),
+    signal: context.signal,
   });
+  context.throwIfCancelled?.();
   const endedAt = new Date().toISOString();
 
   if (!result.ok || !result.content?.trim()) {
@@ -1179,7 +1187,7 @@ export async function runMetaInstructionNode(
     return { ok: false, error };
   }
 
-  const imageProvider = resolveImageProvider(context, node.metaInstructionState);
+  const imageProvider = resolveCanvasImageProviderFromSettings(context, node.metaInstructionState?.settings);
   if (!imageProvider || !imageProvider.baseUrl.trim() || !imageProvider.apiKey.trim()) {
     const error = '图片生成失败：请先配置图片生成 Provider 的 Base URL 和 API Key。';
     markNodeFailed(error);
@@ -1212,6 +1220,7 @@ export async function runMetaInstructionNode(
     textOutput: compoundBranchesToText(metaState.branches, 0, plan.summary, runtimeConfig.outputScopeLabel),
     outputAssetIds: [],
   });
+  context.throwIfCancelled?.();
 
   const imageBatchResult = await runMetaInstructionImageBranchBatch({
     nodeId: node.id,
@@ -1226,6 +1235,7 @@ export async function runMetaInstructionNode(
     outputScopeLabel: runtimeConfig.outputScopeLabel,
     sourceNodeTitle: runtimeConfig.label,
   });
+  context.throwIfCancelled?.();
   metaState = imageBatchResult.metaState;
 
   const failedCount = metaState.branches.filter((branch) => branch.status === 'error').length;

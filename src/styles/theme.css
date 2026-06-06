@@ -6549,6 +6549,58 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
   white-space: nowrap;
 }
 
+.history-summary-copy small,
+.generation-history-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.history-summary-copy small > span,
+.generation-history-badges > span {
+  min-width: 0;
+}
+
+.generation-history-badges {
+  flex-wrap: wrap;
+}
+
+.history-quality-badge,
+.history-route-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid rgba(210, 255, 230, 0.12);
+  border-radius: 999px;
+  padding: 2px 6px;
+  overflow: hidden;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-quality-badge--native {
+  border-color: rgba(118, 255, 183, 0.26);
+  color: rgba(191, 255, 219, 0.92);
+  background: rgba(96, 247, 165, 0.11);
+}
+
+.history-quality-badge--upscaled {
+  border-color: rgba(255, 206, 108, 0.32);
+  color: rgba(255, 224, 154, 0.94);
+  background: rgba(255, 190, 72, 0.1);
+}
+
+.history-quality-badge--resized,
+.history-route-badge {
+  border-color: rgba(190, 205, 255, 0.18);
+  color: rgba(215, 223, 255, 0.84);
+  background: rgba(142, 163, 255, 0.08);
+}
+
 .generation-history-summary {
   width: 100%;
   border: 0;

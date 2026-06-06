@@ -1,70 +1,29 @@
+import { Maximize2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  Check,
-  History,
-  Image as ImageIcon,
-  Loader2,
-  Maximize2,
-  Move,
-  PanelRight,
-  RotateCcw,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent } from 'react';
-import {
-  activateImageRefineRevision,
   buildImageRefineRunResult,
   canonicalImageEditModel,
-  changeImageRefineLayerBlendMode,
-  changeImageRefineLayerOpacity,
-  clampNumber,
-  clearImageRefineMaskDraft,
   cloneImageEditState,
-  composeImageEditLayers,
   createImageEditHistory,
   createImageRefineLayer,
-  createImageRefineWorkflowExportPayload,
   dataUrlMimeType,
-  deleteImageRefineMaskSnapshot,
-  downloadDataUrl,
-  downloadJson,
-  duplicateImageRefineLayer,
   fitStageToViewport,
   getImageEditProviderCapabilities,
   imageAssetDisplaySize,
-  imageLayerTransformCss,
   imageLayerTransformSummary,
   imageRefineLayerAssetIds,
   imageRefineWorkflowAssetIds,
   initialImageRefineStateForNode,
-  invertMaskPaintDataUrl,
-  missingImageRefineWorkflowAssetIds,
-  moveImageRefineLayer,
-  nextTransform,
   normalizeImageLayerTransform,
   prepareImageRefineRunGeneration,
   providerReady,
   pushImageEditHistory,
   rangeProgressStyle,
   redoImageEditHistory,
-  removeImageRefineLayer,
-  renameImageRefineLayer,
-  resolvedImageRefineWorkflowAssets,
-  restoreImageRefineMaskSnapshot,
-  rollbackImageRefineRevision,
-  safeDownloadName,
   saveImageRefineRunAssets,
-  selectImageRefineLayer,
   selectedProviderForNode,
-  setImageRefineLayerTransform,
-  setImageRefineMaskDraft,
-  snapshotImageRefineMask,
-  stageImageSource,
-  toggleImageRefineLayerLock,
-  toggleImageRefineLayerVisibility,
   undoImageEditHistory,
   uniqueImageRefineStrings as uniqueStrings,
-  updateImageRefineMaskDraftFromPaint,
-  useImageRefineRevisionResult,
-  type StageViewportSize,
 } from '../../../canvas/features/image-refine';
 import { generateImage } from '../../../services/imageGeneration';
 import { resolveImageGenerationDimensions } from '../../../services/imageDimensions';
@@ -75,9 +34,6 @@ import { useToastStore } from '../../../store/toastStore';
 import type {
   CanvasGenerationConfig,
   CanvasImageEditLayer,
-  CanvasImageEditLayerBlendMode,
-  CanvasImageEditRevision,
-  CanvasImageEditLayerTransform,
   CanvasImageEditState,
   CanvasNodeData,
   ImageProviderConfig,
@@ -91,12 +47,17 @@ import {
   type ImageAssetRecord,
 } from '../../../utils/assetRepository';
 import { ImageEditPromptBar } from './ImageEditPromptBar';
-import { ImageLayerPanel, type ImageLayerMoveDirection } from './ImageLayerPanel';
-import { ImageEditMaskManager } from './ImageEditMaskManager';
-import { ImageEditRevisionManager } from './ImageEditRevisionManager';
-import { ImageEditStageToolbar } from './ImageEditStageToolbar';
+import { ImageLayerPanel } from './ImageLayerPanel';
+import { ImageEditPropertyPanel } from './ImageEditPropertyPanel';
+import { ImageEditStageView } from './ImageEditStageView';
 import { ImageEditWorkspaceHeader } from './ImageEditWorkspaceHeader';
-import { ImageMaskOverlay, type ImageMaskTool } from './ImageMaskOverlay';
+import { useImageEditAssetResolver } from './useImageEditAssetResolver';
+import { useImageEditExportController } from './useImageEditExportController';
+import { useImageEditKeyboardShortcuts } from './useImageEditKeyboardShortcuts';
+import { useImageEditLayerController } from './useImageEditLayerController';
+import { useImageEditMaskController } from './useImageEditMaskController';
+import { useImageEditRevisionController, type ImageEditRevisionCompareState } from './useImageEditRevisionController';
+import { useImageEditStageViewportSize } from './useImageEditStageViewportSize';
 
 interface ImageEditWorkspaceProps {
   node: CanvasNodeData;
@@ -104,19 +65,6 @@ interface ImageEditWorkspaceProps {
   activeImageProviderId?: string;
   onClose: () => void;
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
-}
-
-interface LayerDragState {
-  pointerId: number;
-  layerId: string;
-  startX: number;
-  startY: number;
-  startTransform: CanvasImageEditLayerTransform;
-}
-
-interface RevisionCompareState {
-  beforeAssetId: string;
-  afterAssetId: string;
 }
 
 function createLayerName(index: number, assetId: string, node: CanvasNodeData) {
@@ -188,8 +136,7 @@ export function ImageEditWorkspace({
   const stageRef = useRef<HTMLElement | null>(null);
   const stageViewportRef = useRef<HTMLDivElement | null>(null);
   const editStateRef = useRef<CanvasImageEditState | null>(null);
-  const layerDragRef = useRef<LayerDragState | null>(null);
-  const continuousLayerEditRef = useRef(false);
+  const stageViewportSize = useImageEditStageViewportSize(stageViewportRef);
   const [editState, setEditState] = useState<CanvasImageEditState>(() => initialEditStateForNode(node));
   const [editHistory, setEditHistory] = useState(() => createImageEditHistory());
   const [assetById, setAssetById] = useState<Map<string, ImageAssetRecord>>(() => new Map());
@@ -209,76 +156,33 @@ export function ImageEditWorkspace({
   );
   const [imageSize, setImageSize] = useState<ImageGenerationSize>(node.generationConfig?.imageSize ?? '2K');
   const [editMode, setEditMode] = useState<NonNullable<GenerateImageInput['editMode']>>('whole');
-  const [maskTool, setMaskTool] = useState<ImageMaskTool>('brush');
-  const [brushSize, setBrushSize] = useState(36);
-  const [maskPaintDataUrl, setMaskPaintDataUrl] = useState<string>();
-  const [maskHasPaint, setMaskHasPaint] = useState(false);
-  const [maskResetKey, setMaskResetKey] = useState(0);
-  const [maskVisible, setMaskVisible] = useState(true);
-  const [maskSeedDataUrl, setMaskSeedDataUrl] = useState<string>();
-  const [stageViewportSize, setStageViewportSize] = useState<StageViewportSize>({ width: 0, height: 0 });
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [compareValue, setCompareValue] = useState(50);
-  const [revisionCompare, setRevisionCompare] = useState<RevisionCompareState>();
+  const [revisionCompare, setRevisionCompare] = useState<ImageEditRevisionCompareState>();
 
   useEffect(() => {
     editStateRef.current = editState;
   }, [editState]);
 
-  useEffect(() => {
-    const element = stageViewportRef.current;
-    if (!element) {
-      return undefined;
+  const applyEditState = useCallback((nextState: CanvasImageEditState) => {
+    const snapshot = cloneImageEditState(nextState);
+    setEditState(snapshot);
+    onPatchNode(node.id, { imageEditState: snapshot }, { undo: false });
+  }, [node.id, onPatchNode]);
+
+  const setDraftEditState = useCallback((nextState: CanvasImageEditState) => {
+    editStateRef.current = nextState;
+    applyEditState(nextState);
+  }, [applyEditState]);
+
+  const commitEditState = useCallback((nextState: CanvasImageEditState, options?: { recordHistory?: boolean }) => {
+    const snapshot = cloneImageEditState(nextState);
+    if (options?.recordHistory !== false) {
+      setEditHistory((history) => pushImageEditHistory(history, editState));
     }
-    const observedElement = element;
-
-    function updateViewportSize() {
-      const rect = observedElement.getBoundingClientRect();
-      setStageViewportSize((current) => {
-        const width = Math.max(0, Math.floor(rect.width));
-        const height = Math.max(0, Math.floor(rect.height));
-        return current.width === width && current.height === height
-          ? current
-          : { width, height };
-      });
-    }
-
-    updateViewportSize();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateViewportSize);
-      return () => window.removeEventListener('resize', updateViewportSize);
-    }
-
-    const observer = new ResizeObserver(updateViewportSize);
-    observer.observe(observedElement);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const nextInitialState = initialEditStateForNode(node);
-    const activeMaskSnapshot = nextInitialState.activeMaskSnapshotId
-      ? nextInitialState.maskSnapshots?.find((snapshot) => snapshot.id === nextInitialState.activeMaskSnapshotId)
-      : undefined;
-    const initialMask = nextInitialState.draftMask ?? activeMaskSnapshot;
-    setEditState(nextInitialState);
-    setEditHistory(createImageEditHistory());
-    setPrompt(node.prompt?.trim() || '给当前图片做精修，保留原来的构图、主体和整体风格。');
-    const provider = selectedProviderForNode(node, imageProviders, activeImageProviderId);
-    setSelectedProviderId(provider?.id);
-    setSelectedModel(canonicalImageEditModel(provider, node.generationConfig?.model || provider?.model, node.generationConfig?.imageSize));
-    setAspectRatio(node.generationConfig?.aspectRatio ?? '4:3');
-    setImageSize(node.generationConfig?.imageSize ?? '2K');
-    setEditMode('whole');
-    setMaskTool('brush');
-    setMaskPaintDataUrl(initialMask?.dataUrl);
-    setMaskHasPaint(Boolean(initialMask));
-    setMaskSeedDataUrl(initialMask?.dataUrl);
-    setMaskVisible(true);
-    setMaskResetKey((value) => value + 1);
-    setCompareEnabled(false);
-    setCompareValue(50);
-    setRevisionCompare(undefined);
-  }, [activeImageProviderId, imageProviders, node.id]);
+    setEditState(snapshot);
+    onPatchNode(node.id, { imageEditState: snapshot }, { undo: false });
+  }, [editState, node.id, onPatchNode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -346,6 +250,60 @@ export function ImageEditWorkspace({
   const activeMaskSnapshot = editState.activeMaskSnapshotId
     ? maskSnapshots.find((snapshot) => snapshot.id === editState.activeMaskSnapshotId)
     : undefined;
+  const fallbackMaskDimensions = resolveImageGenerationDimensions(aspectRatio, '1K');
+  const maskCanvasWidth = baseAsset?.width ?? baseAsset?.previewWidth ?? baseAsset?.thumbnailWidth ?? fallbackMaskDimensions?.width ?? 1024;
+  const maskCanvasHeight = baseAsset?.height ?? baseAsset?.previewHeight ?? baseAsset?.thumbnailHeight ?? fallbackMaskDimensions?.height ?? 1024;
+  const {
+    maskTool,
+    setMaskTool,
+    brushSize,
+    setBrushSize,
+    maskPaintDataUrl,
+    maskHasPaint,
+    maskResetKey,
+    maskVisible,
+    setMaskVisible,
+    maskSeedDataUrl,
+    resetMaskState,
+    handleMaskChange,
+    clearMask,
+    snapshotForCurrentMask,
+    saveCurrentMaskSnapshot,
+    restoreMaskSnapshot,
+    deleteMaskSnapshot,
+    invertCurrentMask,
+  } = useImageEditMaskController({
+    editState,
+    editStateRef,
+    setDraftEditState,
+    commitEditState,
+    maskCanvasWidth,
+    maskCanvasHeight,
+    maskSnapshotCount: maskSnapshots.length,
+    pushToast,
+  });
+
+  useEffect(() => {
+    const nextInitialState = initialEditStateForNode(node);
+    const nextActiveMaskSnapshot = nextInitialState.activeMaskSnapshotId
+      ? nextInitialState.maskSnapshots?.find((snapshot) => snapshot.id === nextInitialState.activeMaskSnapshotId)
+      : undefined;
+    const initialMask = nextInitialState.draftMask ?? nextActiveMaskSnapshot;
+    setEditState(nextInitialState);
+    setEditHistory(createImageEditHistory());
+    setPrompt(node.prompt?.trim() || '给当前图片做精修，保留原来的构图、主体和整体风格。');
+    const provider = selectedProviderForNode(node, imageProviders, activeImageProviderId);
+    setSelectedProviderId(provider?.id);
+    setSelectedModel(canonicalImageEditModel(provider, node.generationConfig?.model || provider?.model, node.generationConfig?.imageSize));
+    setAspectRatio(node.generationConfig?.aspectRatio ?? '4:3');
+    setImageSize(node.generationConfig?.imageSize ?? '2K');
+    setEditMode('whole');
+    resetMaskState(initialMask);
+    setCompareEnabled(false);
+    setCompareValue(50);
+    setRevisionCompare(undefined);
+  }, [activeImageProviderId, imageProviders, node.id, resetMaskState]);
+
   const providerCapabilities = useMemo(() => (
     getImageEditProviderCapabilities(selectedProvider, selectedModel || selectedProvider?.model)
   ), [selectedModel, selectedProvider]);
@@ -360,6 +318,37 @@ export function ImageEditWorkspace({
           ? '请先在画面上涂出需要修改的局部区域。'
           : undefined;
   const canGenerate = !generateDisabledReason;
+  const {
+    beginContinuousLayerEdit,
+    endContinuousLayerEdit,
+    continuousSliderHandlers,
+    selectLayer,
+    toggleLayer,
+    toggleLayerLock,
+    changeLayerOpacity,
+    changeLayerBlendMode,
+    removeLayer,
+    renameLayer,
+    duplicateLayer,
+    moveLayer,
+    patchActiveLayerTransform,
+    resetActiveLayerTransform,
+    centerActiveLayer,
+    flipActiveLayer,
+    nudgeActiveLayer,
+    handleStagePointerDown,
+    handleStagePointerMove,
+    finishStageTransformGesture,
+  } = useImageEditLayerController({
+    activeLayer,
+    editState,
+    editStateRef,
+    maskMode,
+    stageRef,
+    setEditHistory,
+    commitEditState,
+    clearRevisionCompare: () => setRevisionCompare(undefined),
+  });
 
   useEffect(() => {
     if (maskMode && compareEnabled) {
@@ -368,169 +357,12 @@ export function ImageEditWorkspace({
     }
   }, [compareEnabled, maskMode]);
 
-  useEffect(() => {
-    function isTypingTarget(target: EventTarget | null) {
-      const element = target instanceof HTMLElement ? target : undefined;
-      if (!element) {
-        return false;
-      }
-      return element.closest('input, textarea, select, [contenteditable="true"]');
-    }
-
-    function handleWorkspaceKeyDown(event: KeyboardEvent) {
-      const typing = isTypingTarget(event.target);
-      const key = event.key.toLowerCase();
-      if ((event.ctrlKey || event.metaKey) && key === 'z' && !typing) {
-        event.preventDefault();
-        if (event.shiftKey) {
-          redoEditState();
-        } else {
-          undoEditState();
-        }
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && key === 'y' && !typing) {
-        event.preventDefault();
-        redoEditState();
-        return;
-      }
-      if (event.key === 'Escape' && !running && !typing) {
-        onClose();
-        return;
-      }
-      if (typing || event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      if (key === 'b') {
-        setEditMode('brush');
-        setMaskTool('brush');
-        setCompareEnabled(false);
-        return;
-      }
-      if (key === 'e') {
-        setEditMode((mode) => mode === 'whole' ? 'brush' : mode);
-        setMaskTool('eraser');
-        setCompareEnabled(false);
-        return;
-      }
-      if (event.key === '[') {
-        event.preventDefault();
-        setBrushSize((size) => Math.max(8, size - 4));
-        return;
-      }
-      if (event.key === ']') {
-        event.preventDefault();
-        setBrushSize((size) => Math.min(120, size + 4));
-        return;
-      }
-      const nudge = event.shiftKey ? 0.03 : 0.008;
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        nudgeActiveLayer(-nudge, 0);
-      }
-      if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        nudgeActiveLayer(nudge, 0);
-      }
-      if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        nudgeActiveLayer(0, -nudge);
-      }
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        nudgeActiveLayer(0, nudge);
-      }
-    }
-
-    window.addEventListener('keydown', handleWorkspaceKeyDown);
-    return () => window.removeEventListener('keydown', handleWorkspaceKeyDown);
-  }, [activeLayer, editHistory, editState, maskMode, onClose, running]);
-
-  const handleMaskChange = useCallback((
-    dataUrl: string | undefined,
-    hasPaint: boolean,
-    size: { width: number; height: number },
-  ) => {
-    setMaskPaintDataUrl(dataUrl);
-    setMaskHasPaint(hasPaint);
-    const currentState = editStateRef.current;
-    if (!currentState) {
-      return;
-    }
-    const draftId = dataUrl && hasPaint
-      ? currentState.draftMask?.id ?? createWorkflowId('image-edit-mask-draft')
-      : '';
-    const nextState = cloneImageEditState(updateImageRefineMaskDraftFromPaint(currentState, {
-      dataUrl,
-      hasPaint,
-      width: size.width,
-      height: size.height,
-      draftId,
-      draftName: '蒙版草稿',
-      createdAt: new Date().toISOString(),
-    }));
-    editStateRef.current = nextState;
-    setEditState(nextState);
-    onPatchNode(node.id, { imageEditState: nextState }, { undo: false });
-  }, [node.id, onPatchNode]);
-
-  function clearMask() {
-    setMaskPaintDataUrl(undefined);
-    setMaskHasPaint(false);
-    setMaskSeedDataUrl(undefined);
-    setMaskResetKey((value) => value + 1);
-    const currentState = editStateRef.current ?? editState;
-    commitEditState(clearImageRefineMaskDraft(currentState), { recordHistory: false });
-  }
-
-  const applyEditState = useCallback((nextState: CanvasImageEditState) => {
-    const snapshot = cloneImageEditState(nextState);
-    setEditState(snapshot);
-    onPatchNode(node.id, { imageEditState: snapshot }, { undo: false });
-  }, [node.id, onPatchNode]);
-
-  const commitEditState = useCallback((nextState: CanvasImageEditState, options?: { recordHistory?: boolean }) => {
-    const snapshot = cloneImageEditState(nextState);
-    if (options?.recordHistory !== false) {
-      setEditHistory((history) => pushImageEditHistory(history, editState));
-    }
-    setEditState(snapshot);
-    onPatchNode(node.id, { imageEditState: snapshot }, { undo: false });
-  }, [editState, node.id, onPatchNode]);
-
-  function beginContinuousLayerEdit() {
-    if (continuousLayerEditRef.current) {
-      return;
-    }
-    continuousLayerEditRef.current = true;
-    setEditHistory((history) => pushImageEditHistory(history, editStateRef.current ?? editState));
-  }
-
-  function endContinuousLayerEdit() {
-    continuousLayerEditRef.current = false;
-  }
-
   function changeEditMode(nextMode: NonNullable<GenerateImageInput['editMode']>) {
     setEditMode(nextMode);
     if (nextMode !== 'whole') {
       setCompareEnabled(false);
     }
   }
-
-  function handleContinuousSliderKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
-      beginContinuousLayerEdit();
-    }
-  }
-
-  const continuousSliderHandlers = {
-    onPointerDown: beginContinuousLayerEdit,
-    onPointerUp: endContinuousLayerEdit,
-    onPointerCancel: endContinuousLayerEdit,
-    onBlur: endContinuousLayerEdit,
-    onKeyDown: handleContinuousSliderKeyDown,
-    onKeyUp: endContinuousLayerEdit,
-  };
 
   function undoEditState() {
     const result = undoImageEditHistory(editHistory, editState);
@@ -550,150 +382,17 @@ export function ImageEditWorkspace({
     applyEditState(result.state);
   }
 
-  function selectLayer(layerId: string) {
-    setRevisionCompare(undefined);
-    commitEditState(selectImageRefineLayer(editState, layerId), { recordHistory: false });
-  }
-
-  function toggleLayer(layerId: string) {
-    commitEditState(toggleImageRefineLayerVisibility(editState, layerId));
-  }
-
-  function toggleLayerLock(layerId: string) {
-    commitEditState(toggleImageRefineLayerLock(editState, layerId));
-  }
-
-  function changeLayerOpacity(layerId: string, opacity: number, options?: { recordHistory?: boolean }) {
-    commitEditState(changeImageRefineLayerOpacity(editState, layerId, opacity), options);
-  }
-
-  function changeLayerBlendMode(layerId: string, blendMode: CanvasImageEditLayerBlendMode) {
-    commitEditState(changeImageRefineLayerBlendMode(editState, layerId, blendMode));
-  }
-
-  function removeLayer(layerId: string) {
-    const nextState = removeImageRefineLayer(editState, layerId);
-    if (nextState) {
-      commitEditState(nextState);
-    }
-  }
-
-  function renameLayer(layerId: string, name: string) {
-    const nextState = renameImageRefineLayer(editState, layerId, name);
-    if (nextState) {
-      commitEditState(nextState);
-    }
-  }
-
-  function duplicateLayer(layerId: string) {
-    const nextState = duplicateImageRefineLayer(editState, layerId, {
-      id: createWorkflowId('image-edit-layer'),
-      createdAt: new Date().toISOString(),
-    });
-    if (nextState) {
-      commitEditState(nextState);
-    }
-  }
-
-  function moveLayer(layerId: string, direction: ImageLayerMoveDirection) {
-    const nextState = moveImageRefineLayer(editState, layerId, direction);
-    if (nextState) {
-      commitEditState(nextState);
-    }
-  }
-
-  function setLayerTransform(
-    layerId: string,
-    transform: CanvasImageEditLayerTransform | undefined,
-    options?: { recordHistory?: boolean },
-  ) {
-    const currentState = editStateRef.current ?? editState;
-    commitEditState(setImageRefineLayerTransform(currentState, layerId, transform), options);
-  }
-
-  function patchActiveLayerTransform(patch: Partial<CanvasImageEditLayerTransform>, options?: { recordHistory?: boolean }) {
-    if (!activeLayer || activeLayer.locked) {
-      return;
-    }
-    setLayerTransform(activeLayer.id, nextTransform(activeLayer.transform, patch), options);
-  }
-
-  function resetActiveLayerTransform() {
-    if (!activeLayer || activeLayer.locked) {
-      return;
-    }
-    setLayerTransform(activeLayer.id, undefined);
-  }
-
-  function centerActiveLayer() {
-    patchActiveLayerTransform({ x: 0, y: 0 });
-  }
-
-  function flipActiveLayer(axis: 'x' | 'y') {
-    if (!activeLayer || activeLayer.locked) {
-      return;
-    }
-    const transform = normalizeImageLayerTransform(activeLayer.transform);
-    patchActiveLayerTransform(axis === 'x' ? { flipX: !transform.flipX } : { flipY: !transform.flipY });
-  }
-
-  function nudgeActiveLayer(deltaX: number, deltaY: number) {
-    if (!activeLayer || activeLayer.locked || maskMode) {
-      return;
-    }
-    const transform = normalizeImageLayerTransform(activeLayer.transform);
-    patchActiveLayerTransform({
-      x: clampNumber(transform.x + deltaX, -2, 2),
-      y: clampNumber(transform.y + deltaY, -2, 2),
-    });
-  }
-
-  function handleStagePointerDown(event: PointerEvent<HTMLElement>) {
-    if (maskMode || !activeLayer || activeLayer.locked || event.button !== 0) {
-      return;
-    }
-    const stage = stageRef.current;
-    if (!stage) {
-      return;
-    }
-    event.preventDefault();
-    stage.setPointerCapture(event.pointerId);
-    layerDragRef.current = {
-      pointerId: event.pointerId,
-      layerId: activeLayer.id,
-      startX: event.clientX,
-      startY: event.clientY,
-      startTransform: normalizeImageLayerTransform(activeLayer.transform),
-    };
-    setEditHistory((history) => pushImageEditHistory(history, editState));
-  }
-
-  function handleStagePointerMove(event: PointerEvent<HTMLElement>) {
-    const drag = layerDragRef.current;
-    const stage = stageRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || !stage) {
-      return;
-    }
-    const rect = stage.getBoundingClientRect();
-    const deltaX = rect.width ? (event.clientX - drag.startX) / rect.width : 0;
-    const deltaY = rect.height ? (event.clientY - drag.startY) / rect.height : 0;
-    setLayerTransform(drag.layerId, {
-      ...drag.startTransform,
-      x: clampNumber(drag.startTransform.x + deltaX, -2, 2),
-      y: clampNumber(drag.startTransform.y + deltaY, -2, 2),
-    }, { recordHistory: false });
-  }
-
-  function finishStageTransformGesture(event: PointerEvent<HTMLElement>) {
-    const drag = layerDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
-      return;
-    }
-    layerDragRef.current = null;
-    if (stageRef.current?.hasPointerCapture(event.pointerId)) {
-      stageRef.current.releasePointerCapture(event.pointerId);
-    }
-  }
+  useImageEditKeyboardShortcuts({
+    running,
+    onClose,
+    undoEditState,
+    redoEditState,
+    setEditMode,
+    setMaskTool,
+    setBrushSize,
+    setCompareEnabled,
+    nudgeActiveLayer,
+  });
 
   async function importLayerFile(file: File) {
     setUploading(true);
@@ -852,278 +551,48 @@ export function ImageEditWorkspace({
     setAssetAsOutput(activeLayer.assetId, activeLayer.name);
   }
 
-  async function downloadVisibleComposition() {
-    if (!layerAssets.length) {
-      return;
-    }
-    try {
-      const composed = await composeImageEditLayers(layerAssets);
-      downloadDataUrl(composed.dataUrl, `${node.title || 'image'}-composition.png`);
-      pushToast({ tone: 'success', title: '已导出当前合成图' });
-    } catch (error) {
-      pushToast({
-        tone: 'error',
-        title: '导出合成图失败',
-        detail: error instanceof Error ? error.message : '无法合成当前图层。',
-      });
-    }
-  }
-
-  async function flattenVisibleCompositionToLayer() {
-    if (!layerAssets.length) {
-      return;
-    }
-    try {
-      const composed = await composeImageEditLayers(layerAssets);
-      const createdAt = new Date().toISOString();
-      const asset = await ensureImageAssetPreview({
-        id: createAssetId('image-edit-flattened'),
-        name: `${node.title || '图片'}-合成图层.png`,
-        mimeType: composed.mimeType,
-        dataUrl: composed.dataUrl,
-        width: composed.width,
-        height: composed.height,
-        createdAt,
-      });
-      await saveImageAsset(asset);
-      cacheCanvasImageAsset(asset);
-      setAssetById((current) => new Map(current).set(asset.id, asset));
-      const layer = createLayer(asset.id, '合成图层');
-      commitEditState({
-        ...editState,
-        layers: [...editState.layers, layer],
-        activeLayerId: layer.id,
-        resultAssetIds: uniqueStrings([...(editState.resultAssetIds ?? []), asset.id]),
-      });
-      pushToast({ tone: 'success', title: '已生成合成图层', detail: '当前可见图层已保存为新的结果图层。' });
-    } catch (error) {
-      pushToast({
-        tone: 'error',
-        title: '生成合成图层失败',
-        detail: error instanceof Error ? error.message : '无法保存当前合成结果。',
-      });
-    }
-  }
-
-  function snapshotForCurrentMask(createdAt = new Date().toISOString()): {
-    state: CanvasImageEditState;
-    snapshotId?: string;
-  } {
-    return snapshotImageRefineMask(editState, {
-      dataUrl: maskPaintDataUrl,
-      hasPaint: maskHasPaint,
-      width: maskCanvasWidth,
-      height: maskCanvasHeight,
-      snapshotName: `蒙版 ${maskSnapshots.length + 1}`,
-      createdAt,
-      createSnapshotId: () => createWorkflowId('image-edit-mask'),
-    });
-  }
-
-  function saveCurrentMaskSnapshot() {
-    if (!maskPaintDataUrl || !maskHasPaint) {
-      pushToast({ tone: 'info', title: '当前没有可保存的蒙版' });
-      return;
-    }
-    const { state, snapshotId } = snapshotForCurrentMask();
-    commitEditState(state);
-    const snapshot = state.maskSnapshots?.find((candidate) => candidate.id === snapshotId);
-    pushToast({
-      tone: 'success',
-      title: snapshot ? '已保存蒙版' : '已选中已有蒙版',
-      detail: snapshot?.name,
-    });
-  }
-
-  function restoreMaskSnapshot(snapshotId: string) {
-    const result = restoreImageRefineMaskSnapshot(editState, snapshotId, {
-      createDraftId: () => createWorkflowId('image-edit-mask-draft'),
-      draftName: '蒙版草稿',
-      createdAt: new Date().toISOString(),
-    });
-    if (!result.snapshot || !result.state) {
-      return;
-    }
-    setMaskPaintDataUrl(result.snapshot.dataUrl);
-    setMaskHasPaint(true);
-    setMaskSeedDataUrl(result.snapshot.dataUrl);
-    setMaskVisible(true);
-    setMaskResetKey((value) => value + 1);
-    commitEditState(result.state, { recordHistory: false });
-  }
-
-  function deleteMaskSnapshot(snapshotId: string) {
-    commitEditState(deleteImageRefineMaskSnapshot(editState, snapshotId));
-    pushToast({ tone: 'success', title: '已删除蒙版快照' });
-  }
-
-  async function invertCurrentMask() {
-    if (!maskPaintDataUrl || !maskHasPaint) {
-      return;
-    }
-    try {
-      const inverted = await invertMaskPaintDataUrl({
-        paintDataUrl: maskPaintDataUrl,
-        width: maskCanvasWidth,
-        height: maskCanvasHeight,
-      });
-      setMaskPaintDataUrl(inverted);
-      setMaskHasPaint(true);
-      setMaskSeedDataUrl(inverted);
-      setMaskVisible(true);
-      setMaskResetKey((value) => value + 1);
-      commitEditState(setImageRefineMaskDraft(editState, {
-        id: createWorkflowId('image-edit-mask-draft'),
-        name: '蒙版草稿',
-        dataUrl: inverted,
-        width: maskCanvasWidth,
-        height: maskCanvasHeight,
-        createdAt: new Date().toISOString(),
-        activeMaskSnapshotId: undefined,
-      }), { recordHistory: false });
-      pushToast({ tone: 'success', title: '已反选蒙版' });
-    } catch (error) {
-      pushToast({
-        tone: 'error',
-        title: '反选蒙版失败',
-        detail: error instanceof Error ? error.message : '无法处理当前蒙版。',
-      });
-    }
-  }
-
-  async function resolveImageEditAsset(assetId: string) {
-    const cached = assetById.get(assetId);
-    if (cached) {
-      return cached;
-    }
-    const asset = await getCachedCanvasImageAsset(assetId);
-    if (asset) {
-      setAssetById((current) => new Map(current).set(asset.id, asset));
-    }
-    return asset;
-  }
-
-  async function loadRevisionAssets(revision: CanvasImageEditRevision) {
-    const [beforeAsset, afterAsset] = await Promise.all([
-      resolveImageEditAsset(revision.beforeAssetId),
-      resolveImageEditAsset(revision.afterAssetId),
-    ]);
-    if (!beforeAsset || !afterAsset) {
-      pushToast({
-        tone: 'error',
-        title: '版本图片资产缺失',
-        detail: '无法继续对比、回滚或使用该版本。建议检查本地缓存是否被清理。',
-      });
-      return undefined;
-    }
-    return { beforeAsset, afterAsset };
-  }
-
-  async function compareRevision(revisionId: string) {
-    const revision = revisions.find((candidate) => candidate.id === revisionId);
-    if (!revision) {
-      return;
-    }
-    const assets = await loadRevisionAssets(revision);
-    if (!assets) {
-      return;
-    }
-    setEditMode('whole');
-    setRevisionCompare({
-      beforeAssetId: assets.beforeAsset.id,
-      afterAssetId: assets.afterAsset.id,
-    });
-    setCompareEnabled(true);
-    setCompareValue(50);
-    commitEditState(activateImageRefineRevision(editState, revision.id), { recordHistory: false });
-  }
-
-  async function rollbackRevision(revisionId: string) {
-    const revision = revisions.find((candidate) => candidate.id === revisionId);
-    if (!revision) {
-      return;
-    }
-    const assets = await loadRevisionAssets(revision);
-    if (!assets) {
-      return;
-    }
-
-    const rollbackLayer = createLayer(
-      assets.beforeAsset.id,
-      `回滚 ${compactDateLabel(revision.createdAt)}`,
-    );
-    commitEditState(rollbackImageRefineRevision(editState, {
-      revisionId: revision.id,
-      afterAssetId: assets.afterAsset.id,
-      rollbackLayer,
-    }));
-    setCompareEnabled(false);
-    setRevisionCompare(undefined);
-    pushToast({ tone: 'success', title: '已回滚到修改前状态', detail: '结果图层已隐藏，可在图层面板重新显示。' });
-  }
-
-  async function useRevisionResult(revisionId: string) {
-    const revision = revisions.find((candidate) => candidate.id === revisionId);
-    if (!revision) {
-      return;
-    }
-    const assets = await loadRevisionAssets(revision);
-    if (!assets) {
-      return;
-    }
-
-    const nextState = useImageRefineRevisionResult(editState, {
-      revisionId: revision.id,
-      afterAssetId: assets.afterAsset.id,
-      createResultLayer: () => createLayer(
-        assets.afterAsset.id,
-        `版本结果 ${compactDateLabel(revision.createdAt)}`,
-      ),
-    });
-    setEditHistory((history) => pushImageEditHistory(history, editState));
-    setEditState(nextState);
-    setRevisionCompare(undefined);
-    onPatchNode(node.id, {
-      assetId: assets.afterAsset.id,
-      outputAssetIds: uniqueStrings([...(node.outputAssetIds ?? []), assets.afterAsset.id]),
-      imageEditState: nextState,
-    }, { undo: true });
-    pushToast({ tone: 'success', title: '已使用该版本结果' });
-  }
-
-  async function downloadImageEditWorkflowJson() {
-    const referencedAssetIds = imageRefineWorkflowAssetIds(editState);
-    const assetsWithIds = await Promise.all(referencedAssetIds.map(async (assetId) => ({
-      assetId,
-      asset: await resolveImageEditAsset(assetId),
-    })));
-    const missingAssetIds = missingImageRefineWorkflowAssetIds(assetsWithIds);
-    if (missingAssetIds.length) {
-      pushToast({
-        tone: 'error',
-        title: '导出失败：图片资产缺失',
-        detail: `缺少 ${missingAssetIds.length} 个图片资产，无法生成完整工作流。`,
-      });
-      return;
-    }
-    const assets = resolvedImageRefineWorkflowAssets(assetsWithIds);
-    const exportPayload = createImageRefineWorkflowExportPayload({
-      node,
-      prompt,
-      editState,
-      assets,
-      provider: selectedProvider,
-      selectedModel,
-      controls: {
-        aspectRatio,
-        imageSize,
-        editMode,
-      },
-    });
-
-    downloadJson(exportPayload, `${safeDownloadName(node.title || 'image-edit-workflow')}.json`);
-    pushToast({ tone: 'success', title: '已导出工作流 JSON', detail: '导出文件不包含 Provider API Key。' });
-  }
+  const resolveImageEditAsset = useImageEditAssetResolver(assetById, setAssetById);
+  const {
+    downloadVisibleComposition,
+    flattenVisibleCompositionToLayer,
+    downloadImageEditWorkflowJson,
+  } = useImageEditExportController({
+    layerAssets,
+    node,
+    editState,
+    prompt,
+    selectedProvider,
+    selectedModel,
+    aspectRatio,
+    imageSize,
+    editMode,
+    setAssetById,
+    commitEditState,
+    resolveImageEditAsset,
+    pushToast,
+    createLayer,
+  });
+  const {
+    compareRevision,
+    rollbackRevision,
+    useRevisionResult,
+  } = useImageEditRevisionController({
+    revisions,
+    editState,
+    node,
+    resolveImageEditAsset,
+    commitEditState,
+    setEditHistory,
+    setEditState,
+    setRevisionCompare,
+    setCompareEnabled,
+    setCompareValue,
+    setEditMode,
+    onPatchNode,
+    pushToast,
+    createLayer,
+    formatDate: compactDateLabel,
+  });
 
   function handleProviderChange(providerId: string) {
     const provider = imageProviders.find((candidate) => candidate.id === providerId);
@@ -1134,9 +603,6 @@ export function ImageEditWorkspace({
   }
 
   const activeProviderReady = providerReady(selectedProvider);
-  const fallbackMaskDimensions = resolveImageGenerationDimensions(aspectRatio, '1K');
-  const maskCanvasWidth = baseAsset?.width ?? baseAsset?.previewWidth ?? baseAsset?.thumbnailWidth ?? fallbackMaskDimensions?.width ?? 1024;
-  const maskCanvasHeight = baseAsset?.height ?? baseAsset?.previewHeight ?? baseAsset?.thumbnailHeight ?? fallbackMaskDimensions?.height ?? 1024;
   const currentModeLabel = editModeLabel(editMode);
   const maskStatusLabel = maskMode ? (maskHasPaint ? '已绘制蒙版' : '等待绘制') : '未启用';
   const activeLayerIsOutput = Boolean(activeLayer?.assetId && node.assetId === activeLayer.assetId);
@@ -1247,6 +713,8 @@ export function ImageEditWorkspace({
   return (
     <div
       className="image-edit-workspace"
+      data-testid="image-edit-workspace"
+      data-canvas-surface="image-edit-workspace"
       role="dialog"
       aria-modal="true"
       aria-label="图片精修工作区"
@@ -1304,271 +772,97 @@ export function ImageEditWorkspace({
             onUploadLayer={() => fileInputRef.current?.click()}
           />
 
-          <main className="image-edit-stage-shell">
-            <ImageEditStageToolbar
-              maskMode={maskMode}
-              maskStatusLabel={maskStatusLabel}
-              currentModeLabel={currentModeLabel}
-              nativeMaskHint={nativeMaskHint}
-              visibleLayerCount={editState.layers.filter((layer) => layer.visible).length}
-              activeProviderReady={activeProviderReady}
-              providerLabel={selectedProvider?.label}
-              maskVisible={maskVisible}
-              maskHasPaint={maskHasPaint}
-              compareEnabled={compareEnabled}
-              compareReady={compareReady}
-              hasActiveLayer={Boolean(activeLayer)}
-              activeLayerLocked={activeLayerLocked}
-              uploading={uploading}
-              onToggleMaskVisible={() => setMaskVisible((visible) => !visible)}
-              onSaveMaskSnapshot={saveCurrentMaskSnapshot}
-              onInvertMask={() => void invertCurrentMask()}
-              onToggleCompare={() => {
-                setRevisionCompare(undefined);
-                setCompareEnabled((enabled) => !enabled);
-              }}
-              onResetActiveLayerTransform={resetActiveLayerTransform}
-            />
-
-            <dl className="image-edit-compact-transform-panel" aria-label="图层变换">
-              <div className="image-edit-transform-panel">
-                <dt>图层变换</dt>
-                <dd>{renderTransformControls()}</dd>
-              </div>
-            </dl>
-
-            <div ref={stageViewportRef} className="image-edit-stage-viewport">
-              <section
-                ref={stageRef}
-                className={`image-edit-stage ${maskMode ? 'is-mask-mode' : ''} ${showCompare ? 'is-compare-mode' : ''} ${activeLayerLocked ? 'is-transform-locked' : 'is-transformable'}`.trim()}
-                style={stageStyle}
-                onPointerDown={handleStagePointerDown}
-                onPointerMove={handleStagePointerMove}
-                onPointerUp={finishStageTransformGesture}
-                onPointerCancel={finishStageTransformGesture}
-              >
-                {assetError ? (
-                  <div className="image-edit-stage-empty">
-                    <ImageIcon size={28} />
-                    <strong>{assetError}</strong>
-                  </div>
-                ) : showCompare ? (
-                  <>
-                    <img
-                      className="image-edit-stage-layer image-edit-compare-before"
-                      src={stageImageSource(compareBeforeAsset)}
-                      alt=""
-                    />
-                    <div className="image-edit-compare-after" style={{ clipPath: `inset(0 ${100 - compareValue}% 0 0)` }}>
-                      <img
-                        className="image-edit-stage-layer"
-                        src={stageImageSource(compareAfterAsset)}
-                        alt=""
-                        style={{
-                          opacity: compareAfterLayer?.opacity ?? 1,
-                          transform: imageLayerTransformCss(compareAfterLayer?.transform),
-                          mixBlendMode: compareAfterLayer?.blendMode ?? 'normal',
-                        }}
-                      />
-                    </div>
-                    <div className="image-edit-compare-divider" style={{ left: `${compareValue}%` }}>
-                      <span />
-                    </div>
-                    <input
-                      className="image-edit-compare-slider"
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={compareValue}
-                      aria-label="前后对比位置"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onChange={(event) => setCompareValue(Number(event.target.value))}
-                    />
-                    <div
-                      className="image-edit-selection-box image-edit-transform-box"
-                      aria-hidden="true"
-                      style={{ transform: imageLayerTransformCss(compareAfterLayer?.transform) }}
-                    >
-                      <span />
-                      <span />
-                      <span />
-                      <span />
-                    </div>
-                    <div className="image-edit-stage-badge">
-                      <PanelRight size={13} />
-                      {revisionCompare ? '版本对比' : '前后对比'} {compareValue}%
-                    </div>
-                  </>
-                ) : layerAssets.length ? (
-                  <>
-                    {layerAssets.map(({ layer, asset }) => (
-                      layer.visible ? (
-                        <img
-                          key={layer.id}
-                          className={`image-edit-stage-layer ${layer.id === activeLayer?.id ? 'is-active-layer' : ''}`.trim()}
-                          src={stageImageSource(asset)}
-                          alt=""
-                          style={{
-                            opacity: layer.opacity,
-                            transform: imageLayerTransformCss(layer.transform),
-                            mixBlendMode: layer.blendMode ?? 'normal',
-                          }}
-                        />
-                      ) : null
-                    ))}
-                    <ImageMaskOverlay
-                      enabled={maskMode}
-                      visible={maskVisible}
-                      width={maskCanvasWidth}
-                      height={maskCanvasHeight}
-                      tool={maskTool}
-                      brushSize={brushSize}
-                      resetKey={maskResetKey}
-                      initialDataUrl={maskSeedDataUrl}
-                      onMaskChange={handleMaskChange}
-                    />
-                    {activeLayer && !maskMode ? (
-                      <div
-                        className="image-edit-selection-box image-edit-transform-box"
-                        aria-hidden="true"
-                        style={{ transform: imageLayerTransformCss(activeLayer.transform) }}
-                      >
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                      </div>
-                    ) : null}
-                    <div className="image-edit-stage-badge">
-                      {maskMode
-                        ? <RotateCcw size={13} />
-                        : <Move size={13} />}
-                      {maskMode
-                        ? maskStatusLabel
-                        : activeLayerLocked
-                          ? '锁定图层'
-                          : `变换 ${activeTransformSummary}`}
-                    </div>
-                  </>
-                ) : (
-                  <div className="image-edit-stage-empty">
-                    <Loader2 className="is-spinning" size={28} />
-                    <strong>正在加载图片图层</strong>
-                  </div>
-                )}
-              </section>
-            </div>
-
-            {resultAssets.length ? (
-              <div className="image-edit-history-strip" aria-label="精修结果历史">
-                <span><History size={14} /> 最近结果</span>
-                {resultAssets.slice(-6).reverse().map((asset) => (
-                  <div className="image-edit-history-item" key={asset.id}>
-                    <button
-                      type="button"
-                      className={`image-edit-history-thumb ${asset.id === activeLayer?.assetId ? 'is-active' : ''}`.trim()}
-                      title={asset.name}
-                      onClick={() => {
-                        const layer = editState.layers.find((candidate) => candidate.assetId === asset.id);
-                        if (layer) {
-                          selectLayer(layer.id);
-                        }
-                      }}
-                    >
-                      <img src={asset.thumbnailDataUrl ?? asset.previewDataUrl ?? asset.dataUrl} alt="" />
-                    </button>
-                    <button
-                      className="image-edit-history-output"
-                      type="button"
-                      title="设为节点输出"
-                      disabled={node.assetId === asset.id}
-                      onClick={() => setAssetAsOutput(asset.id, asset.name)}
-                    >
-                      <Check size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </main>
-
-          <aside className="image-edit-property-panel">
-            <header>
-              <span>属性</span>
-              <strong>{activeLayer?.name ?? '未选中'}</strong>
-            </header>
-            <dl>
-              <div>
-                <dt>当前模式</dt>
-                <dd>{currentModeLabel}</dd>
-              </div>
-              <div>
-                <dt>局部蒙版</dt>
-                <dd>{maskStatusLabel}</dd>
-              </div>
-              <ImageEditMaskManager
-                maskMode={maskMode}
-                maskVisible={maskVisible}
-                maskHasPaint={maskHasPaint}
-                hasDraftMask={Boolean(editState.draftMask)}
-                snapshots={maskSnapshots}
-                activeSnapshotId={activeMaskSnapshot?.id}
-                formatDate={compactDateLabel}
-                onToggleVisible={() => setMaskVisible((visible) => !visible)}
-                onSaveSnapshot={saveCurrentMaskSnapshot}
-                onInvertMask={() => void invertCurrentMask()}
-                onClearMask={clearMask}
-                onRestoreSnapshot={restoreMaskSnapshot}
-                onDeleteSnapshot={deleteMaskSnapshot}
-              />
-              <div className="image-edit-transform-panel">
-                <dt>图层变换</dt>
-                <dd>{renderTransformControls()}</dd>
-              </div>
-              <div>
-                <dt>Provider 能力</dt>
-                <dd>
-                  <span className={`image-edit-capability ${providerCapabilities.nativeMask ? 'is-native' : 'is-fallback'}`}>
-                    {providerCapabilities.label}
-                  </span>
-                  {providerCapabilities.detail}
-                </dd>
-              </div>
-              <div>
-                <dt>历史栈</dt>
-                <dd>{editHistory.past.length} 撤销 / {editHistory.future.length} 重做</dd>
-              </div>
-              <ImageEditRevisionManager
-                revisions={revisions}
-                activeRevisionId={editState.activeRevisionId}
-                formatEditMode={editModeLabel}
-                formatDate={compactDateLabel}
-                onCompareRevision={(revisionId) => void compareRevision(revisionId)}
-                onRollbackRevision={(revisionId) => void rollbackRevision(revisionId)}
-                onUseRevisionResult={(revisionId) => void useRevisionResult(revisionId)}
-              />
-              <div>
-                <dt>图层尺寸</dt>
-                <dd>{assetDimensionLabel(activeAsset)}</dd>
-              </div>
-              <div>
-                <dt>透明度</dt>
-                <dd>{activeLayer ? `${Math.round(activeLayer.opacity * 100)}%` : '-'}</dd>
-              </div>
-              <div>
-                <dt>快捷键</dt>
-                <dd>Ctrl+Z / Ctrl+Y，B/E 切换画笔，方向键移动图层。</dd>
-              </div>
-              <div>
-                <dt>节点输出</dt>
-                <dd>{activeLayerIsOutput ? '当前图层' : (node.assetId?.slice(0, 18) ?? '-')}</dd>
-              </div>
-              <div>
-                <dt>图层资产</dt>
-                <dd>{activeLayer?.assetId.slice(0, 18) ?? '-'}</dd>
-              </div>
-            </dl>
-          </aside>
+          <ImageEditStageView
+            stageViewportRef={stageViewportRef}
+            stageRef={stageRef}
+            stageStyle={stageStyle}
+            assetError={assetError}
+            maskMode={maskMode}
+            maskStatusLabel={maskStatusLabel}
+            currentModeLabel={currentModeLabel}
+            nativeMaskHint={nativeMaskHint}
+            visibleLayerCount={editState.layers.filter((layer) => layer.visible).length}
+            activeProviderReady={activeProviderReady}
+            providerLabel={selectedProvider?.label}
+            maskVisible={maskVisible}
+            maskHasPaint={maskHasPaint}
+            compareEnabled={compareEnabled}
+            compareReady={compareReady}
+            showCompare={Boolean(showCompare)}
+            activeLayer={activeLayer}
+            activeLayerLocked={activeLayerLocked}
+            activeTransformSummary={activeTransformSummary}
+            uploading={uploading}
+            transformControls={renderTransformControls()}
+            compareBeforeAsset={compareBeforeAsset}
+            compareAfterAsset={compareAfterAsset}
+            compareAfterLayer={compareAfterLayer}
+            revisionCompareActive={Boolean(revisionCompare)}
+            compareValue={compareValue}
+            layerAssets={layerAssets}
+            resultAssets={resultAssets}
+            outputAssetId={node.assetId}
+            maskCanvasWidth={maskCanvasWidth}
+            maskCanvasHeight={maskCanvasHeight}
+            maskTool={maskTool}
+            brushSize={brushSize}
+            maskResetKey={maskResetKey}
+            maskSeedDataUrl={maskSeedDataUrl}
+            onToggleMaskVisible={() => setMaskVisible((visible) => !visible)}
+            onSaveMaskSnapshot={saveCurrentMaskSnapshot}
+            onInvertMask={() => void invertCurrentMask()}
+            onToggleCompare={() => {
+              setRevisionCompare(undefined);
+              setCompareEnabled((enabled) => !enabled);
+            }}
+            onResetActiveLayerTransform={resetActiveLayerTransform}
+            onStagePointerDown={handleStagePointerDown}
+            onStagePointerMove={handleStagePointerMove}
+            onStagePointerEnd={finishStageTransformGesture}
+            onCompareValueChange={setCompareValue}
+            onMaskChange={handleMaskChange}
+            onSelectResultAssetLayer={(assetId) => {
+              const layer = editState.layers.find((candidate) => candidate.assetId === assetId);
+              if (layer) {
+                selectLayer(layer.id);
+              }
+            }}
+            onSetResultAssetAsOutput={setAssetAsOutput}
+          />
+          <ImageEditPropertyPanel
+            activeLayer={activeLayer}
+            currentModeLabel={currentModeLabel}
+            maskStatusLabel={maskStatusLabel}
+            maskMode={maskMode}
+            maskVisible={maskVisible}
+            maskHasPaint={maskHasPaint}
+            hasDraftMask={Boolean(editState.draftMask)}
+            maskSnapshots={maskSnapshots}
+            activeMaskSnapshotId={activeMaskSnapshot?.id}
+            formatDate={compactDateLabel}
+            transformControls={renderTransformControls()}
+            providerNativeMask={providerCapabilities.nativeMask}
+            providerLabel={providerCapabilities.label}
+            providerDetail={providerCapabilities.detail}
+            undoCount={editHistory.past.length}
+            redoCount={editHistory.future.length}
+            revisions={revisions}
+            activeRevisionId={editState.activeRevisionId}
+            formatEditMode={editModeLabel}
+            layerDimensionLabel={assetDimensionLabel(activeAsset)}
+            opacityLabel={activeLayer ? `${Math.round(activeLayer.opacity * 100)}%` : '-'}
+            nodeOutputLabel={activeLayerIsOutput ? '当前图层' : (node.assetId?.slice(0, 18) ?? '-')}
+            layerAssetLabel={activeLayer?.assetId.slice(0, 18) ?? '-'}
+            onToggleMaskVisible={() => setMaskVisible((visible) => !visible)}
+            onSaveMaskSnapshot={saveCurrentMaskSnapshot}
+            onInvertMask={() => void invertCurrentMask()}
+            onClearMask={clearMask}
+            onRestoreMaskSnapshot={restoreMaskSnapshot}
+            onDeleteMaskSnapshot={deleteMaskSnapshot}
+            onCompareRevision={(revisionId) => void compareRevision(revisionId)}
+            onRollbackRevision={(revisionId) => void rollbackRevision(revisionId)}
+            onUseRevisionResult={(revisionId) => void useRevisionResult(revisionId)}
+          />
         </div>
 
         <ImageEditPromptBar
