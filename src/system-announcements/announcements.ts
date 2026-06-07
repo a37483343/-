@@ -8,6 +8,8 @@ export interface SystemAnnouncementCard {
   emphasis?: 'key';
   badge: string;
   icon: SystemAnnouncementIcon;
+  publishedAt: string;
+  publishedTime?: string;
   title: string;
   description: string;
   tags: string[];
@@ -38,18 +40,31 @@ export interface SystemAnnouncementUpdateEvent {
   summary: string;
   tags: string[];
   publishedAt: string;
+  publishedTime?: string;
   important?: boolean;
 }
 
-export type DraftSystemAnnouncementUpdateEvent = Omit<SystemAnnouncementUpdateEvent, 'id' | 'publishedAt'> & {
+export type DraftSystemAnnouncementUpdateEvent = Omit<SystemAnnouncementUpdateEvent, 'id' | 'publishedAt' | 'publishedTime'> & {
   id?: string;
   publishedAt?: string;
+  publishedTime?: string;
 };
 
 // Every canvas feature addition, optimization, or fix should add one dated event here.
 // The latest date group is always shown; recent events backfill short popups to keep the digest useful.
 // Any content change creates a new unread version.
 const bundledSystemAnnouncementEvents: SystemAnnouncementUpdateEvent[] = [
+  {
+    id: 'canvas-announcement-datetime-2026-06-07',
+    kind: 'optimization',
+    area: '画布公告',
+    title: '公告新增内容显示日期时间',
+    summary: '公告卡片会显示新增日期和时间，便于确认每条画布更新内容的登记时刻。',
+    tags: ['公告时间', '更新记录', '可追溯'],
+    publishedAt: '2026-06-07',
+    publishedTime: '00:44',
+    important: true,
+  },
   {
     id: 'canvas-text-model-dropdown-visible-2026-05-24',
     kind: 'fix',
@@ -262,6 +277,10 @@ function normalizeDate(value?: string) {
   return Number.isNaN(parsed.getTime()) ? value.slice(0, 10) : parsed.toISOString().slice(0, 10);
 }
 
+function normalizeTime(value?: string) {
+  return value ? value.slice(0, 5) : undefined;
+}
+
 function dateVersion(value: string) {
   return normalizeDate(value).replaceAll('-', '.');
 }
@@ -273,6 +292,7 @@ function uniqueEvents(events: SystemAnnouncementUpdateEvent[]) {
     byId.set(event.id, {
       ...event,
       publishedAt: normalizeDate(event.publishedAt),
+      publishedTime: normalizeTime(event.publishedTime),
       tags: Array.from(new Set(event.tags.filter(Boolean))),
     });
     orderById.set(event.id, index);
@@ -294,6 +314,7 @@ function latestReleaseEvents(events: SystemAnnouncementUpdateEvent[]) {
     .filter((event) => event.publishedAt === latestDate)
     .sort((left, right) => (
       Number(Boolean(right.important)) - Number(Boolean(left.important)) ||
+      (right.publishedTime ?? '').localeCompare(left.publishedTime ?? '') ||
       left.area.localeCompare(right.area) ||
       left.title.localeCompare(right.title)
     ));
@@ -355,6 +376,8 @@ export function createSystemAnnouncement(events: SystemAnnouncementUpdateEvent[]
       id: event.id,
       ...meta,
       emphasis: event.important ? 'key' : undefined,
+      publishedAt: event.publishedAt,
+      publishedTime: event.publishedTime,
       title: `${event.area}: ${event.title}`,
       description: event.summary,
       tags: event.tags,
@@ -389,6 +412,7 @@ export function recordSystemAnnouncementUpdate(event: DraftSystemAnnouncementUpd
     ...event,
     id: event.id ?? `runtime-${Date.now().toString(36)}`,
     publishedAt: normalizeDate(event.publishedAt),
+    publishedTime: normalizeTime(event.publishedTime) ?? new Date().toTimeString().slice(0, 5),
     tags: Array.from(new Set(event.tags.filter(Boolean))),
   };
   const runtimeEvents = uniqueEvents([...readRuntimeSystemAnnouncementEvents(), normalized]);

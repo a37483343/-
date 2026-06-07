@@ -2168,7 +2168,7 @@ export function WorkflowCanvas() {
         syncSystemAnnouncement();
       }
     };
-    const syncTimer = window.setInterval(syncSystemAnnouncement, 2000);
+    import.meta.hot?.on('vite:afterUpdate', syncSystemAnnouncement);
 
     syncSystemAnnouncement();
     window.addEventListener('focus', syncSystemAnnouncement);
@@ -2176,7 +2176,7 @@ export function WorkflowCanvas() {
 
     return () => {
       unsubscribe();
-      window.clearInterval(syncTimer);
+      import.meta.hot?.off('vite:afterUpdate', syncSystemAnnouncement);
       window.removeEventListener('focus', syncSystemAnnouncement);
       document.removeEventListener('visibilitychange', syncWhenVisible);
     };

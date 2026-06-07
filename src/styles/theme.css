@@ -5504,6 +5504,12 @@ body.reduce-transparency .canvas-node {
   font-weight: 850;
 }
 
+.system-announcement-card-time {
+  color: rgba(222, 236, 228, 0.66);
+  font-size: 12px;
+  font-weight: 760;
+}
+
 .system-announcement-card h3 {
   display: flex;
   align-items: center;
@@ -5585,6 +5591,7 @@ html[data-canvas-theme="light"] .system-announcement-footer {
 
 html[data-canvas-theme="light"] .system-announcement-kicker,
 html[data-canvas-theme="light"] .system-announcement-summary,
+html[data-canvas-theme="light"] .system-announcement-card-time,
 html[data-canvas-theme="light"] .system-announcement-footer {
   color: rgba(69, 90, 76, 0.72);
 }

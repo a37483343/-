@@ -55,7 +55,7 @@ import { CodexSkillImportReview } from './codex/CodexSkillImportReview';
 import { CodexSkillPicker } from './codex/CodexSkillPicker';
 import { CodexSlashMenu } from './codex/CodexSlashMenu';
 import type { CanvasCodexImageBackend, CanvasCodexReasoningEffort, CanvasCodexSpeed, CanvasGenerationConfig, CanvasNodeData } from '../types';
-import { imageGenerationDimensionsLabel } from '../services/imageDimensions';
+import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import {
   IMAGE_ASPECT_RATIO_OPTIONS,
   isAutoImageAspectRatio,
@@ -342,15 +342,18 @@ function buildCodexPrompt({
   selectedNodes,
   selectedNodeContextText,
   selectedNodeContextImages = [],
+  imageOutputSettingsInstruction,
 }: {
   draft: string;
   selectedNodes: CanvasNodeData[];
   selectedNodeContextText?: string;
   selectedNodeContextImages?: AssistantImageAttachment[];
+  imageOutputSettingsInstruction?: string;
 }) {
   const uniqueContextImages = uniqueAssistantImageAttachments(selectedNodeContextImages);
   const parts = [
     draft.trim(),
+    imageOutputSettingsInstruction ? `\n\n${imageOutputSettingsInstruction}` : '',
     selectedNodes.length ? `\n\n[Selected canvas nodes]\n${selectedNodeSummary(selectedNodes)}` : '',
     selectedNodeContextText?.trim()
       ? `\n\n[Canvas upstream context]\n${selectedNodeContextText.trim().slice(0, 12000)}`
@@ -360,6 +363,54 @@ function buildCodexPrompt({
       : '',
   ];
   return parts.filter(Boolean).join('');
+}
+
+function aspectRatioOrientationLabel(aspectRatio: CanvasGenerationConfig['aspectRatio']) {
+  if (!isFixedImageAspectRatio(aspectRatio)) {
+    return 'automatic';
+  }
+  const [width, height] = aspectRatio.split(':').map((part) => Number(part) || 1);
+  if (height > width) {
+    return 'portrait';
+  }
+  if (width > height) {
+    return 'landscape';
+  }
+  return 'square';
+}
+
+function buildCodexImageOutputSettingsInstruction({
+  settings,
+  backendLabel,
+  modelLabel,
+  dimensionsLabel,
+}: {
+  settings: CodexImageWorkflowOptions;
+  backendLabel: string;
+  modelLabel: string;
+  dimensionsLabel: string;
+}) {
+  const aspectRatio = settings.aspectRatio ?? '1:1';
+  const imageSize = settings.imageSize ?? '1K';
+  const resolvedDimensions = settings.targetDimensions ??
+    (isFixedImageAspectRatio(aspectRatio)
+      ? resolveImageGenerationDimensions(aspectRatio, imageSize)
+      : undefined);
+  const orientation = aspectRatioOrientationLabel(aspectRatio);
+  const dimensionText = resolvedDimensions
+    ? `${resolvedDimensions.width} x ${resolvedDimensions.height}px`
+    : dimensionsLabel;
+
+  return [
+    '[Canvas image output settings]',
+    'If this request generates or edits an image artifact for the canvas, the app-selected output settings below are mandatory and override any default square output.',
+    `- Aspect ratio: ${aspectRatio}${orientation !== 'automatic' ? ` (${orientation})` : ''}.`,
+    `- Target output: ${dimensionText}.`,
+    `- UI selection: ${backendLabel} / ${modelLabel} / ${imageSize}.`,
+    aspectRatio === '1:1'
+      ? '- Square output is allowed because the selected aspect ratio is 1:1.'
+      : '- Do not output a 1:1 square image. Do not add borders, padding, or letterboxing to fake the ratio; the final image artifact canvas itself must match the selected ratio.',
+  ].join('\n');
 }
 
 function imageAttachmentIdentity(image: AssistantImageAttachment) {
@@ -1274,6 +1325,12 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       selectedNodes,
       selectedNodeContextText,
       selectedNodeContextImages: uniqueSelectedNodeContextImages,
+      imageOutputSettingsInstruction: buildCodexImageOutputSettingsInstruction({
+        settings: codexImageWorkflowOptions,
+        backendLabel: codexImageBackendLabel,
+        modelLabel: codexImageModelLabel,
+        dimensionsLabel: codexImageDimensionsLabel,
+      }),
     });
     const referenceImages = codexReferenceImagesFromContext(uniqueSelectedNodeContextImages);
     setDraft('');

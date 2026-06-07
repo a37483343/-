@@ -26,6 +26,10 @@ function AnnouncementCardIcon({ icon }: { icon: SystemAnnouncement['cards'][numb
   );
 }
 
+function announcementCardDateTime(card: SystemAnnouncement['cards'][number]) {
+  return card.publishedTime ? `${card.publishedAt} ${card.publishedTime}` : card.publishedAt;
+}
+
 export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnouncementModalProps) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -84,6 +88,9 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
               key={card.id}
             >
               <span className="system-announcement-badge">{card.badge}</span>
+              <time className="system-announcement-card-time" dateTime={card.publishedTime ? `${card.publishedAt}T${card.publishedTime}` : card.publishedAt}>
+                新增于 {announcementCardDateTime(card)}
+              </time>
               <h3>
                 <AnnouncementCardIcon icon={card.icon} />
                 {card.title}
