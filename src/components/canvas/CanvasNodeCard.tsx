@@ -985,6 +985,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   onAssetReady,
   renderMode = 'preview',
   imageStyle,
+  preferRaster = true,
 }: {
   assetId?: string;
   alt: string;
@@ -992,6 +993,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   onAssetReady?: (asset: ImageAssetRecord) => void;
   renderMode?: 'preview' | 'full';
   imageStyle?: CSSProperties;
+  preferRaster?: boolean;
 }) {
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
   const [source, setSource] = useState<string | undefined>();
@@ -1003,7 +1005,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   const rasterSlotId = useId();
   const rasterSlotRef = useRef<HTMLDivElement | null>(null);
   const rasterLayerEnabled = useCanvasRasterImageLayerEnabled();
-  const useRasterSlot = rasterLayerEnabled && renderMode === 'preview' && Boolean(assetId);
+  const useRasterSlot = preferRaster && rasterLayerEnabled && renderMode === 'preview' && Boolean(assetId);
 
   useRegisterCanvasRasterImageSlot({
     enabled: useRasterSlot,
@@ -1264,11 +1266,13 @@ const ResultImagePreview = memo(function ResultImagePreview({
   onOpen,
   onDownload,
   onAssetReady,
+  preferRaster = true,
 }: {
   node: CanvasNodeData;
   onOpen: (assetId: string, title: string) => void;
   onDownload: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
+  preferRaster?: boolean;
 }) {
   return (
     <div
@@ -1282,7 +1286,13 @@ const ResultImagePreview = memo(function ResultImagePreview({
         }
       }}
     >
-      <CanvasAssetPreview assetId={node.assetId} alt={node.title} onOpen={onOpen} onAssetReady={onAssetReady} />
+      <CanvasAssetPreview
+        assetId={node.assetId}
+        alt={node.title}
+        onOpen={onOpen}
+        onAssetReady={onAssetReady}
+        preferRaster={preferRaster}
+      />
       {node.assetId ? (
         <button
           className="image-node-download"
@@ -1714,6 +1724,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
             alt={alt}
             onOpen={onOpenImagePreview}
             onAssetReady={options?.onAssetReady}
+            preferRaster={!selected}
           />
         )}
       />
@@ -1744,6 +1755,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
           onOpen={onOpenImagePreview}
           onDownload={onDownloadImage}
           onAssetReady={handleAssetReady}
+          preferRaster={!selected}
         />
       </div>
     );
@@ -1781,7 +1793,13 @@ const NodePreviewStage = memo(function NodePreviewStage({
 
     return (
       <div className={generatedPreviewClassName} style={previewStyle}>
-        <CanvasAssetPreview assetId={previewAssetId} alt={node.title} onOpen={onOpenImagePreview} onAssetReady={handleAssetReady} />
+        <CanvasAssetPreview
+          assetId={previewAssetId}
+          alt={node.title}
+          onOpen={onOpenImagePreview}
+          onAssetReady={handleAssetReady}
+          preferRaster={!selected}
+        />
         {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
       </div>
     );

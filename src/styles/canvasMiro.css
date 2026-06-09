@@ -9946,3 +9946,46 @@ html[data-canvas-theme] .workflow-canvas .canvas-node.generator-node.generator-n
   transform: translateZ(0) !important;
 }
 /* End restored e-commerce poster compact shell. */
+
+/* Final selected media feedback for dark/default canvas themes. Daylight overrides these colors later. */
+.workflow-canvas.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::after,
+.workflow-canvas.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::after,
+html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::after,
+html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::after,
+.workflow-canvas.theme-dark.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::after,
+.workflow-canvas.theme-dark.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -7px !important;
+  z-index: 140 !important;
+  box-sizing: border-box !important;
+  border: 2px solid rgba(111, 255, 160, 0.96) !important;
+  border-radius: calc(var(--canvas-radius-node, 12px) + 7px) !important;
+  pointer-events: none !important;
+  box-shadow:
+    0 0 0 4px rgba(92, 223, 133, 0.2),
+    0 0 22px rgba(92, 223, 133, 0.28),
+    0 14px 34px rgba(0, 0, 0, 0.32) !important;
+}
+
+.workflow-canvas.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::before,
+.workflow-canvas.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::before,
+html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::before,
+html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::before,
+.workflow-canvas.theme-dark.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::before,
+.workflow-canvas.theme-dark.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::before {
+  content: "" !important;
+  position: absolute !important;
+  top: -13px !important;
+  left: -13px !important;
+  z-index: 141 !important;
+  width: 18px !important;
+  height: 18px !important;
+  border: 3px solid rgba(15, 23, 42, 0.96) !important;
+  border-radius: 999px !important;
+  pointer-events: none !important;
+  background: #6fffa0 !important;
+  box-shadow:
+    0 0 0 1px rgba(198, 255, 220, 0.46),
+    0 0 16px rgba(92, 223, 133, 0.48) !important;
+}

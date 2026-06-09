@@ -6508,3 +6508,41 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   object-position: center center !important;
   transform: translateZ(0) !important;
 }
+
+/* Final selected image feedback: make box-selected media nodes unmistakable without covering the image. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::after,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::after,
+.workflow-canvas.theme-light.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::after,
+.workflow-canvas.theme-light.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -7px !important;
+  z-index: 140 !important;
+  box-sizing: border-box !important;
+  border: 2px solid rgba(37, 99, 235, 0.94) !important;
+  border-radius: calc(var(--canvas-radius-node, 12px) + 7px) !important;
+  pointer-events: none !important;
+  box-shadow:
+    0 0 0 4px rgba(37, 99, 235, 0.16),
+    0 10px 26px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::before,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::before,
+.workflow-canvas.theme-light.workflow-canvas .node-position.is-selected:is([data-node-type="image"], [data-node-type="result"])::before,
+.workflow-canvas.theme-light.workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node--image)::before {
+  content: "" !important;
+  position: absolute !important;
+  top: -13px !important;
+  left: -13px !important;
+  z-index: 141 !important;
+  width: 18px !important;
+  height: 18px !important;
+  border: 3px solid #ffffff !important;
+  border-radius: 999px !important;
+  pointer-events: none !important;
+  background: #2563eb !important;
+  box-shadow:
+    0 0 0 1px rgba(37, 99, 235, 0.2),
+    0 6px 16px rgba(37, 99, 235, 0.28) !important;
+}
