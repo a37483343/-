@@ -18,10 +18,9 @@ import {
   Trash2,
   WandSparkles,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { CanvasNodeType, CanvasPanMode, CanvasPrefs } from '../../types';
-import { timeCanvasPerf } from '../../utils/canvasPerf';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { CanvasButton, CanvasIconButton, CanvasPanel } from './ui';
 
@@ -58,13 +57,10 @@ interface CanvasHudProps {
   selectedHiddenImagePreviewCount: number;
   selectedCollapsedImagePreviewCount: number;
   selectedEdgeId?: string;
-  minimapNodes: CanvasMinimapNodeItem[];
-  minimapViewportStyle: CSSProperties;
   getNodeTypeLabel: (type: CanvasNodeType) => string;
   onZoomOut: () => void;
   onZoomIn: () => void;
   onResetViewport: () => void;
-  onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
   onUpdateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   onCanvasPanModeChange: (mode: CanvasPanMode) => void;
   onDeleteSelected: () => void;
@@ -118,13 +114,10 @@ export const CanvasHud = memo(function CanvasHud({
   selectedHiddenImagePreviewCount,
   selectedCollapsedImagePreviewCount,
   selectedEdgeId,
-  minimapNodes,
-  minimapViewportStyle,
   getNodeTypeLabel,
   onZoomOut,
   onZoomIn,
   onResetViewport,
-  onFocusMinimapPoint,
   onUpdateCanvasPrefs,
   onCanvasPanModeChange,
   onDeleteSelected,
@@ -140,15 +133,10 @@ export const CanvasHud = memo(function CanvasHud({
     nodeCount,
     edgeCount,
     selectedNodes: selectedNodes.length,
-    minimapNodes: minimapNodes.length,
   });
   const showSelectedNodeMini = selectedNodes.length > 1 || selectedImagePreviewCount > 0;
   const [hintExpanded, setHintExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const selectedNodeIdSet = useMemo(
-    () => timeCanvasPerf('CanvasHud.selectedNodeSet', () => new Set(selectedNodeIds)),
-    [selectedNodeIds],
-  );
   const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;
   const selectedImagePreviewsCompactCount = selectedHiddenImagePreviewCount + selectedCollapsedImagePreviewCount;
   const spacePanModeEnabled = canvasPanMode === 'space-left';
@@ -330,30 +318,6 @@ export const CanvasHud = memo(function CanvasHud({
         </CanvasPanel>
       ) : null}
 
-      {canvasPrefs.showMinimap ? (
-        <CanvasPanel className="canvas-minimap canvas-float canvas-hud-panel" data-canvas-surface="minimap" onClick={onFocusMinimapPoint}>
-          <div className="canvas-minimap-title">
-            <MapIcon size={14} />
-            <span>Minimap</span>
-          </div>
-          <div className="canvas-minimap-stage">
-            {minimapNodes.map((node) => (
-              <span
-                key={node.id}
-                className={`canvas-minimap-node ${selectedNodeIdSet.has(node.id) ? 'is-selected' : ''}`}
-                style={{
-                  left: node.left,
-                  top: node.top,
-                  width: node.width,
-                  height: node.height,
-                }}
-              />
-            ))}
-            <span className="canvas-minimap-viewport" style={minimapViewportStyle} />
-          </div>
-        </CanvasPanel>
-      ) : null}
-
       {showSelectedNodeMini ? (
         <CanvasPanel
           className={[
@@ -518,5 +482,60 @@ export const CanvasHud = memo(function CanvasHud({
         </CanvasPanel>
       ) : null}
     </>
+  );
+});
+
+interface CanvasMinimapProps {
+  minimapNodes: CanvasMinimapNodeItem[];
+  selectedNodeIdSet: ReadonlySet<string>;
+  minimapViewportStyle: CSSProperties;
+  onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
+}
+
+const CanvasMinimapNode = memo(function CanvasMinimapNode({
+  node,
+  selected,
+}: {
+  node: CanvasMinimapNodeItem;
+  selected: boolean;
+}) {
+  return (
+    <span
+      className={`canvas-minimap-node ${selected ? 'is-selected' : ''}`}
+      data-node-id={node.id}
+      style={{
+        left: node.left,
+        top: node.top,
+        width: node.width,
+        height: node.height,
+      }}
+    />
+  );
+});
+
+export const CanvasMinimap = memo(function CanvasMinimap({
+  minimapNodes,
+  selectedNodeIdSet,
+  minimapViewportStyle,
+  onFocusMinimapPoint,
+}: CanvasMinimapProps) {
+  useCanvasRenderDiagnostics('CanvasMinimap', {
+    minimapNodes: minimapNodes.length,
+    selectedNodes: selectedNodeIdSet.size,
+  });
+
+  return (
+    <CanvasPanel className="canvas-minimap canvas-float canvas-hud-panel" data-canvas-surface="minimap" onClick={onFocusMinimapPoint}>
+      <div className="canvas-minimap-title">
+        <MapIcon size={14} />
+        <span>Minimap</span>
+      </div>
+      <div className="canvas-minimap-stage">
+        {minimapNodes.map((node) => (
+          <CanvasMinimapNode key={node.id} node={node} selected={selectedNodeIdSet.has(node.id)} />
+        ))}
+        <span className="canvas-minimap-viewport" style={minimapViewportStyle} />
+      </div>
+    </CanvasPanel>
   );
 });

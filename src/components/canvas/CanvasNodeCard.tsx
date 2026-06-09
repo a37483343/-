@@ -118,6 +118,7 @@ import {
   getCachedCanvasImageSource,
   getCachedCanvasImageThumbnail,
   getCachedCanvasPreviewAsset,
+  releaseCachedCanvasImageSource,
 } from '../../stores/canvasAssetStore';
 import { useCanvasRasterImageLayerEnabled } from '../../canvas/image-layer/rasterImageLayerContext';
 import { useRegisterCanvasRasterImageSlot } from '../../canvas/image-layer/rasterImageStore';
@@ -125,6 +126,7 @@ import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDi
 import { markCanvasPerf, measureCanvasPerf } from '../../utils/canvasPerf';
 import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
 import type { GeneratorTextInputSource } from '../../canvas/generatorInputSources';
+import type { CanvasNodeRenderSnapshot } from '../../canvas/render/canvasNodeRenderSnapshot';
 import { selectCanvasIsPanning, useCanvasInteractionModeStore } from '../../stores/canvasInteractionModeStore';
 import { AgentNodePanel } from './agent/AgentNodePanel';
 import {
@@ -960,12 +962,16 @@ function getCachedImageAsset(assetId?: string) {
   return getCachedCanvasImageAsset(assetId);
 }
 
-function getCachedImageThumbnail(assetId?: string) {
-  return getCachedCanvasImageThumbnail(assetId);
+function getCachedImageThumbnail(assetId?: string, options?: { generateIfMissing?: boolean }) {
+  return getCachedCanvasImageThumbnail(assetId, options);
 }
 
 function getCachedImageSource(asset: ImageAssetRecord, renderMode: 'preview' | 'full') {
   return getCachedCanvasImageSource(asset, renderMode);
+}
+
+function releaseCachedImageSource(source?: string) {
+  releaseCachedCanvasImageSource(source);
 }
 
 function getCachedPreviewAsset(asset: ImageAssetRecord) {
@@ -1005,14 +1011,20 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
 
   useEffect(() => {
     let mounted = true;
+    const acquiredSources: string[] = [];
+    const assignSource = (nextSource: string) => {
+      acquiredSources.push(nextSource);
+      if (mounted) {
+        setSource(nextSource);
+      } else {
+        releaseCachedImageSource(nextSource);
+      }
+    };
     setAsset(undefined);
     setSource(undefined);
     markCanvasPerf(`assetPreview.load.${assetId ?? 'empty'}`);
-    const loadAsset = renderMode === 'preview'
-      ? getCachedImageThumbnail(assetId)
-      : getCachedImageAsset(assetId);
-
     if (useRasterSlot) {
+      const loadAsset = getCachedImageThumbnail(assetId);
       loadAsset
         .then((record) => record ?? getCachedImageAsset(assetId))
         .then((record) => {
@@ -1039,6 +1051,10 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
       };
     }
 
+    const loadAsset = renderMode === 'preview'
+      ? getCachedImageThumbnail(assetId, { generateIfMissing: false }).then((record) => record ?? getCachedImageAsset(assetId))
+      : getCachedImageAsset(assetId);
+
     loadAsset
       .then(async (record) => {
         measureCanvasPerf('CanvasAssetPreview.assetLoad', `assetPreview.load.${assetId ?? 'empty'}`);
@@ -1050,19 +1066,22 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
         }
         markCanvasPerf(`assetPreview.source.${record.id}`);
         if (renderMode === 'preview' && !record.thumbnailDataUrl && !record.previewDataUrl) {
-          const upgraded = await getCachedPreviewAsset(record);
-          measureCanvasPerf('CanvasAssetPreview.previewSource', `assetPreview.source.${record.id}`);
-          const previewSource = await getCachedImageSource(upgraded, 'preview');
-          if (mounted) {
-            setAsset(upgraded);
-            setSource(previewSource);
-          }
+          const fallbackSource = await getCachedImageSource(record, 'preview');
+          assignSource(fallbackSource);
+          void getCachedPreviewAsset(record)
+            .then(async (upgraded) => {
+              const previewSource = await getCachedImageSource(upgraded, 'preview');
+              measureCanvasPerf('CanvasAssetPreview.previewSource', `assetPreview.source.${record.id}`);
+              if (mounted) {
+                setAsset(upgraded);
+              }
+              assignSource(previewSource);
+            })
+            .catch(() => undefined);
         } else {
           const nextSource = await getCachedImageSource(record, renderMode);
           measureCanvasPerf('CanvasAssetPreview.previewSource', `assetPreview.source.${record.id}`);
-          if (mounted) {
-            setSource(nextSource);
-          }
+          assignSource(nextSource);
         }
       })
       .catch(() => {
@@ -1073,6 +1092,8 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
       });
     return () => {
       mounted = false;
+      acquiredSources.forEach((sourceValue) => releaseCachedImageSource(sourceValue));
+      acquiredSources.length = 0;
     };
   }, [assetId, renderMode, useRasterSlot]);
 
@@ -1228,6 +1249,121 @@ const ResultImagePreview = memo(function ResultImagePreview({
           <Download size={15} />
         </button>
       ) : null}
+    </div>
+  );
+});
+
+function compactImageSurfaceStyle(snapshot: CanvasNodeRenderSnapshot) {
+  if (snapshot.compactFrame) {
+    return {
+      width: snapshot.compactFrame.width,
+      height: snapshot.compactFrame.height,
+      minHeight: snapshot.compactFrame.height,
+      marginLeft: Math.max(0, snapshot.compactFrame.x - snapshot.position.x),
+      '--node-title-left': '0px',
+      '--node-title-max-width': `${snapshot.compactFrame.width}px`,
+      '--node-delete-left': `${Math.max(8, snapshot.compactFrame.width - 36)}px`,
+    } as CSSProperties;
+  }
+
+  return {
+    width: snapshot.size.width,
+    height: snapshot.size.height,
+    minHeight: snapshot.size.height,
+  } as CSSProperties;
+}
+
+function compactImagePreviewStyle(snapshot: CanvasNodeRenderSnapshot) {
+  if (!snapshot.previewAspectRatio) {
+    return undefined;
+  }
+
+  return {
+    '--node-preview-aspect-ratio': snapshot.previewAspectRatio,
+    ...(snapshot.compactFrame ? { '--node-preview-width': `${snapshot.compactFrame.width}px` } : {}),
+  } as CSSProperties;
+}
+
+export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
+  snapshot,
+  inputPreviewAssetIds,
+  isDragging = false,
+  onPointerDown,
+  onSelect,
+  onOpenImagePreview,
+}: {
+  snapshot: CanvasNodeRenderSnapshot;
+  inputPreviewAssetIds?: string[];
+  isDragging?: boolean;
+  onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
+  onSelect: (id: string, additive: boolean) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+}) {
+  const nodePluginView = getCanvasNodePluginView(snapshot.type);
+  const nodePluginManifest = nodePluginView.manifest;
+  const assetIds = uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...snapshot.previewAssetIds]);
+  const primaryAssetId = assetIds[0] ?? snapshot.primaryAssetId;
+  const hasInputPortsForType = getNodeDefinition(snapshot.type).ports.some((port) => port.direction === 'input');
+  const className = [
+    'free-node',
+    'canvas-node',
+    `free-node--${snapshot.type}`,
+    snapshot.isGenerator ? 'generator-node' : '',
+    snapshot.generationMode ? `generator-node--${snapshot.generationMode}` : '',
+    snapshot.hasGeneratedPreviewFullBleed ? 'is-generated-preview-full-bleed' : '',
+    snapshot.isImageSurfaceNode ? 'is-image-surface-node' : '',
+    'is-compact-image-surface',
+    isDragging ? 'is-dragging-node is-lightweight-drag-node' : '',
+    snapshot.imagePreviewMode === 'hidden' ? 'is-image-preview-hidden' : '',
+    snapshot.imagePreviewMode === 'collapsed' ? 'is-image-preview-collapsed' : '',
+    snapshot.status === 'success' ? 'is-success' : '',
+    isNodeError(snapshot.status) ? 'is-error' : '',
+  ].filter(Boolean).join(' ');
+  const previewClassName = [
+    'node-preview-stage',
+    'node-preview-stage--image',
+    snapshot.isImageGenerator ? 'node-preview-stage--generated is-full-bleed' : '',
+    snapshot.isImagePreview || snapshot.type === 'result' ? 'node-preview-stage--asset' : '',
+  ].filter(Boolean).join(' ');
+
+  return (
+    <div
+      className={className}
+      data-testid="canvas-node-card"
+      data-canvas-surface="node-card"
+      data-canvas-node-status={snapshot.status}
+      data-canvas-node-plugin-version={CANVAS_NODE_PLUGIN_MANIFEST_VERSION}
+      data-canvas-node-family={nodePluginManifest?.family}
+      data-canvas-node-view-status={nodePluginManifest?.viewStatus}
+      data-canvas-node-execution={nodePluginManifest?.execution}
+      data-canvas-node-graph-executor={nodePluginManifest?.capabilities.graphExecutor ? 'true' : undefined}
+      data-canvas-node-inline-action={nodePluginManifest?.capabilities.inlineAction ? 'true' : undefined}
+      data-node-id={snapshot.id}
+      data-node-type={snapshot.type}
+      {...(hasInputPortsForType ? { 'data-connect-target': snapshot.id } : {})}
+      style={compactImageSurfaceStyle(snapshot)}
+      onPointerDown={(event) => onPointerDown(event, snapshot.id)}
+      onWheel={stopNodeWheel}
+      onClick={(event) => onSelect(snapshot.id, event.shiftKey || event.ctrlKey || event.metaKey)}
+    >
+      <div className="node-media-shell">
+        <div
+          className={previewClassName}
+          data-canvas-surface="image-preview-stage"
+          data-asset-count={String(assetIds.length)}
+          style={compactImagePreviewStyle(snapshot)}
+        >
+          {primaryAssetId ? (
+            <CanvasAssetPreview assetId={primaryAssetId} alt={snapshot.title} onOpen={onOpenImagePreview} />
+          ) : (
+            <div className="result-image-preview">
+              <div className="free-image-placeholder">
+                <ImageIcon size={30} />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 });
@@ -1390,7 +1526,7 @@ function DraggableReferenceInputRail({
           : `${slot.label}: connect or start from this reference slot`;
         return (
           <div
-            className="reference-input-slot-wrap"
+            className={`reference-input-slot-wrap ${lightweight ? 'is-lightweight' : ''}`}
             key={slot.edgeId ?? slot.handle}
             data-reference-slot="true"
             data-reference-slot-node-id={node.id}
@@ -1442,6 +1578,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   onImageAspectRatio,
   onPatch,
   selected,
+  isDragging,
   textEditorRef,
 }: {
   node: CanvasNodeData;
@@ -1455,6 +1592,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
   onImageAspectRatio?: (ratio: number) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>) => void;
   selected: boolean;
+  isDragging?: boolean;
   textEditorRef?: { current: HTMLTextAreaElement | null };
 }) {
   const previewAssetId = previewAssetIdsForNode(node)[0] ?? inputPreviewAssetIds?.[0];
@@ -1466,7 +1604,17 @@ const NodePreviewStage = memo(function NodePreviewStage({
     ? resolvedAssetRatio.value
     : undefined;
   const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
-  const showGenerationProgress = isGenerator && node.generationConfig?.mode === 'image' && isNodeRunning(node.status);
+  const lightweightPreviewDrag = Boolean(
+    isDragging && (
+      node.type === 'image' ||
+      node.type === 'result' ||
+      (isGenerator && node.generationConfig?.mode === 'image')
+    ),
+  );
+  const showGenerationProgress = isGenerator &&
+    node.generationConfig?.mode === 'image' &&
+    isNodeRunning(node.status) &&
+    !lightweightPreviewDrag;
   const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
   const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
   const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
@@ -1483,6 +1631,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
     'node-preview-stage--empty',
     isGenerator ? 'node-preview-stage--generator' : '',
     showGenerationProgress ? 'node-preview-stage--progressing' : '',
+    lightweightPreviewDrag ? 'is-lightweight-drag-preview' : '',
     node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
     node.type === 'video' ? 'node-preview-stage--video' : '',
     node.type === 'audio' ? 'node-preview-stage--audio' : '',
@@ -1563,6 +1712,7 @@ const NodePreviewStage = memo(function NodePreviewStage({
       'node-preview-stage--image',
       'node-preview-stage--generated',
       showGenerationProgress ? 'node-preview-stage--progressing' : 'is-full-bleed',
+      lightweightPreviewDrag ? 'is-lightweight-drag-preview' : '',
     ].join(' ');
     if (isImagePreviewCollapsed(node)) {
       return (
@@ -3269,6 +3419,7 @@ function CanvasNodeCard({
   const [inlineTextLoading, setInlineTextLoading] = useState(false);
   const [selectedAgentTemplateId, setSelectedAgentTemplateId] = useState(DEFAULT_WORKFLOW_TEMPLATES[0]?.id ?? '');
   const lightweightCanvasRendering = useCanvasInteractionModeStore(selectCanvasIsPanning);
+  const rasterImageLayerEnabled = useCanvasRasterImageLayerEnabled();
   const nodePluginView = getCanvasNodePluginView(node.type);
   const nodePluginManifest = nodePluginView.manifest;
 
@@ -3306,6 +3457,32 @@ function CanvasNodeCard({
   const isImagePreview = node.type === 'image';
   const imagePreviewCollapsed = isImagePreviewCollapsed(node);
   const imagePreviewHidden = isImagePreviewHidden(node);
+  const nodePreviewAssetIds = previewAssetIdsForNode(node);
+  const isImageGenerator = isGenerator && config?.mode === 'image';
+  const lightweightImageDragRendering = Boolean(
+    isDragging &&
+      (
+        isImagePreview ||
+        isResult ||
+        isImageGenerator
+      ),
+  );
+  const lightweightImageNode = Boolean(
+    isImagePreview &&
+      rasterImageLayerEnabled &&
+      !selected &&
+      !imagePreviewCollapsed &&
+      !imagePreviewHidden,
+  );
+  const imageSurfaceHasVisual = isImagePreview || isResult || (isImageGenerator && nodePreviewAssetIds.length > 0);
+  const isImageSurfaceNode = isImagePreview || isResult || isImageGenerator;
+  const compactImageSurface = Boolean(
+    imageSurfaceHasVisual &&
+      !selected &&
+      !imagePreviewCollapsed &&
+      !imagePreviewHidden &&
+      !isNodeRunning(node.status),
+  );
   const isAgent = node.type === 'agent';
   const isMetaInstruction = isMetaInstructionNodeType(node.type);
   const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
@@ -3555,7 +3732,7 @@ function CanvasNodeCard({
       metaInstructionBranches.some(hasMetaInstructionBranchCopy),
   );
   const agentEmbeddingIssue = selectedTextProvider ? getEmbeddingProviderIssue(selectedTextProvider) : '请先配置文本 Provider。';
-  const generatedPreviewRootAssetId = isGenerator ? previewAssetIdsForNode(node)[0] : undefined;
+  const generatedPreviewRootAssetId = isGenerator ? nodePreviewAssetIds[0] : undefined;
   const hasGeneratedPreviewFullBleed = Boolean(
     isGenerator &&
       config?.mode === 'image' &&
@@ -3629,6 +3806,11 @@ function CanvasNodeCard({
     isGenerator && config ? `generator-node--${config.mode}` : '',
     hasGeneratedPreviewFullBleed ? 'is-generated-preview-full-bleed' : '',
     isCodexAgent ? 'is-codex-agent' : '',
+    rasterImageLayerEnabled ? 'uses-raster-image-layer' : '',
+    isImageSurfaceNode ? 'is-image-surface-node' : '',
+    compactImageSurface ? 'is-compact-image-surface' : '',
+    lightweightImageNode ? 'is-lightweight-image-node' : '',
+    lightweightImageDragRendering ? 'is-lightweight-drag-node' : '',
     imagePreviewHidden ? 'is-image-preview-hidden' : '',
     imagePreviewCollapsed ? 'is-image-preview-collapsed' : '',
     isNodeRunning(node.status) ? 'is-running is-generating' : '',
@@ -4059,7 +4241,7 @@ function CanvasNodeCard({
     }
   }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
   const imagePreviewDownloadAssetId = isImagePreview
-    ? uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...previewAssetIdsForNode(node)])[0]
+    ? uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...nodePreviewAssetIds])[0]
     : undefined;
 
   function handleImagePreviewToolbarAction(key: ImagePreviewToolbarActionKey, label: string) {
@@ -4134,7 +4316,7 @@ function CanvasNodeCard({
     onFocusText: focusNodeText,
     onDownloadText: downloadNodeText,
   });
-  const nodeViewFloatingToolbar = nodeView?.renderFloatingToolbar?.({
+  const nodeViewFloatingToolbar = lightweightImageDragRendering ? undefined : nodeView?.renderFloatingToolbar?.({
     node,
     selected,
     isDragging,
@@ -4367,7 +4549,7 @@ function CanvasNodeCard({
               </>
     );
   };
-  const nodeViewSelectedControls = nodeView?.renderSelectedControls?.({
+  const nodeViewSelectedControls = lightweightImageDragRendering ? undefined : nodeView?.renderSelectedControls?.({
     node,
     metaLabel: meta.label,
     promptEditorRef: textAreaRef,
@@ -4406,13 +4588,14 @@ function CanvasNodeCard({
       onWheel={stopNodeWheel}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
-      <NodeDeleteButton onClick={() => onDelete(node.id)} />
+      {compactImageSurface ? null : <NodeDeleteButton onClick={() => onDelete(node.id)} />}
       {node.type === 'text' && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
       {nodeViewFloatingToolbar ?? (
         isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewNodeToolbar onAction={handleImagePreviewToolbarAction} /> : null
       )}
 
-      <CanvasNodeHeader
+      {compactImageSurface ? null : (
+        <CanvasNodeHeader
         className={isMetaInstruction ? 'ecommerce-poster-header' : undefined}
         icon={meta.icon}
         typeLabel={meta.label}
@@ -4423,8 +4606,9 @@ function CanvasNodeCard({
         stageTag={isAgentPending ? '下一阶段' : undefined}
         onTitlePointerDown={stopNodeInput}
         onTitleChange={(title) => onPatch(node.id, { title })}
-        actions={nodeViewTitleActions}
-      />
+          actions={nodeViewTitleActions}
+        />
+      )}
 
       <div
         className={[
@@ -4446,9 +4630,10 @@ function CanvasNodeCard({
           onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
           onPatch={onPatch}
           selected={selected}
+          isDragging={lightweightImageDragRendering}
           textEditorRef={textOutputRef}
         />
-        {showReferenceInputRail ? (
+        {showReferenceInputRail && !compactImageSurface ? (
           <DraggableReferenceInputRail
             node={node}
             slots={referenceInputSlots}
@@ -4458,13 +4643,13 @@ function CanvasNodeCard({
         ) : null}
         <NodeConnectionHandles
           node={node}
-          selected={selected || showImageConnectionHandles}
+          selected={selected || (showImageConnectionHandles && !compactImageSurface)}
           onConnectStart={onConnectStart}
           hideLeftHandle={showReferenceInputRail}
         />
       </div>
 
-      {selected && !isImagePreview ? (
+      {selected && !isImagePreview && !lightweightImageDragRendering ? (
         <>
           <NodeControlDock className={isMetaInstruction ? 'ecommerce-poster-control-dock' : undefined}>
             {nodeViewSelectedControls}

@@ -114,6 +114,11 @@ export class Canvas2DImageRenderer implements CanvasImageRenderer {
 
   dispose() {
     this.disposed = true;
+    this.assetCache.forEach((entry) => {
+      if (entry.status === 'loaded') {
+        entry.asset.release();
+      }
+    });
     this.items = [];
     this.assetCache.clear();
     if (this.context && this.canvas) {
@@ -130,7 +135,8 @@ export class Canvas2DImageRenderer implements CanvasImageRenderer {
     const request = loadCanvasImageAssetPreview(item.assetId, item.alt)
       .then((asset) => {
         if (this.disposed) {
-          return asset;
+          asset?.release();
+          return undefined;
         }
         if (asset) {
           this.assetCache.set(item.assetId, { status: 'loaded', asset });

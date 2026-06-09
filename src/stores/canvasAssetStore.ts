@@ -10,13 +10,23 @@ import {
 interface ObjectUrlEntry {
   url: string;
   lastUsedAt: number;
+  refCount: number;
+}
+
+interface BlobCacheEntry {
+  blob: Blob;
+  bytes: number;
+  lastUsedAt: number;
 }
 
 interface CanvasAssetState {
   imageAssetsById: Map<string, ImageAssetRecord>;
   thumbnailAssetsById: Map<string, ImageAssetRecord>;
   previewAssetsByKey: Map<string, Promise<ImageAssetRecord>>;
+  blobsByKey: Map<string, BlobCacheEntry>;
   objectUrlsByKey: Map<string, ObjectUrlEntry>;
+  objectUrlKeyByUrl: Map<string, string>;
+  pendingBlobsByKey: Map<string, Promise<Blob>>;
   pendingObjectUrlsByKey: Map<string, Promise<string>>;
   pendingAssetById: Map<string, Promise<ImageAssetRecord | undefined>>;
   pendingThumbnailById: Map<string, Promise<ImageAssetRecord | undefined>>;
@@ -24,12 +34,15 @@ interface CanvasAssetState {
   objectUrlEpoch: number;
   cacheAsset: (record: ImageAssetRecord) => ImageAssetRecord;
   getAsset: (assetId?: string) => Promise<ImageAssetRecord | undefined>;
-  getThumbnail: (assetId?: string) => Promise<ImageAssetRecord | undefined>;
+  getThumbnail: (assetId?: string, options?: { generateIfMissing?: boolean }) => Promise<ImageAssetRecord | undefined>;
   getPreviewAsset: (asset: ImageAssetRecord) => Promise<ImageAssetRecord>;
   getObjectUrl: (asset: ImageAssetRecord, renderMode: 'preview' | 'full') => Promise<string>;
+  releaseObjectUrl: (url?: string) => void;
   releaseAll: () => void;
 }
 
+const MAX_BLOB_CACHE = 220;
+const MAX_BLOB_CACHE_BYTES = 160 * 1024 * 1024;
 const MAX_OBJECT_URL_CACHE = 180;
 
 function imageSourceForRenderMode(asset: ImageAssetRecord, renderMode: 'preview' | 'full') {
@@ -47,12 +60,38 @@ function imageSourceCacheKey(asset: ImageAssetRecord, renderMode: 'preview' | 'f
     renderMode === 'full' ? asset.width ?? '' : asset.thumbnailWidth ?? asset.previewWidth ?? asset.width ?? '',
     renderMode === 'full' ? asset.height ?? '' : asset.thumbnailHeight ?? asset.previewHeight ?? asset.height ?? '',
     source.length,
+    source.slice(0, 48),
+    source.slice(-48),
   ].join(':');
 }
 
 function isThumbnailOnlyAsset(asset: ImageAssetRecord) {
   const thumbnailSource = asset.thumbnailDataUrl ?? asset.previewDataUrl;
   return Boolean(thumbnailSource && asset.dataUrl === thumbnailSource);
+}
+
+function hasUsablePreview(asset: ImageAssetRecord) {
+  return Boolean(
+    (asset.thumbnailDataUrl && asset.thumbnailWidth && asset.thumbnailHeight) ||
+    (asset.previewDataUrl && asset.previewWidth && asset.previewHeight),
+  );
+}
+
+function previewNormalizedAsset(asset: ImageAssetRecord) {
+  if (asset.thumbnailDataUrl && asset.thumbnailWidth && asset.thumbnailHeight) {
+    return asset;
+  }
+  if (asset.previewDataUrl && asset.previewWidth && asset.previewHeight) {
+    return {
+      ...asset,
+      thumbnailDataUrl: asset.previewDataUrl,
+      thumbnailWidth: asset.previewWidth,
+      thumbnailHeight: asset.previewHeight,
+      thumbnailGeneratedAt: asset.thumbnailGeneratedAt ?? asset.previewGeneratedAt,
+      thumbnailMimeType: asset.thumbnailMimeType ?? 'image/webp',
+    };
+  }
+  return asset;
 }
 
 function cacheThumbnailAsset(state: CanvasAssetState, record: ImageAssetRecord) {
@@ -66,10 +105,71 @@ function cacheThumbnailAsset(state: CanvasAssetState, record: ImageAssetRecord) 
   });
 }
 
-async function createObjectUrlFromDataUrl(dataUrl: string) {
-  const response = await fetch(dataUrl);
-  const blob = await response.blob();
-  return URL.createObjectURL(blob);
+function dataUrlToBlob(dataUrl: string) {
+  const match = dataUrl.match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+  if (!match) {
+    return fetch(dataUrl).then((response) => response.blob());
+  }
+
+  const mimeType = match[1] || 'application/octet-stream';
+  const isBase64 = Boolean(match[2]);
+  const payload = match[3] ?? '';
+  if (!isBase64) {
+    return Promise.resolve(new Blob([decodeURIComponent(payload)], { type: mimeType }));
+  }
+
+  const binary = atob(payload);
+  const chunkSize = 64 * 1024;
+  const chunks: Uint8Array[] = [];
+  for (let offset = 0; offset < binary.length; offset += chunkSize) {
+    const chunk = binary.slice(offset, offset + chunkSize);
+    const bytes = new Uint8Array(chunk.length);
+    for (let index = 0; index < chunk.length; index += 1) {
+      bytes[index] = chunk.charCodeAt(index);
+    }
+    chunks.push(bytes);
+  }
+  return Promise.resolve(new Blob(chunks as BlobPart[], { type: mimeType }));
+}
+
+function currentBlobCacheBytes(state: CanvasAssetState) {
+  let total = 0;
+  state.blobsByKey.forEach((entry) => {
+    total += entry.bytes;
+  });
+  return total;
+}
+
+function pruneBlobCache(state: CanvasAssetState) {
+  let bytes = currentBlobCacheBytes(state);
+  if (state.blobsByKey.size <= MAX_BLOB_CACHE && bytes <= MAX_BLOB_CACHE_BYTES) {
+    return;
+  }
+
+  const removable = [...state.blobsByKey.entries()]
+    .sort((left, right) => left[1].lastUsedAt - right[1].lastUsedAt);
+
+  for (const [key, entry] of removable) {
+    if (state.blobsByKey.size <= MAX_BLOB_CACHE && bytes <= MAX_BLOB_CACHE_BYTES) {
+      return;
+    }
+    state.blobsByKey.delete(key);
+    bytes -= entry.bytes;
+  }
+}
+
+function retainObjectUrl(state: CanvasAssetState, key: string, url: string) {
+  if (!url.startsWith('blob:')) {
+    return url;
+  }
+  const entry = state.objectUrlsByKey.get(key);
+  if (!entry || entry.url !== url) {
+    return url;
+  }
+  entry.refCount += 1;
+  entry.lastUsedAt = Date.now();
+  state.objectUrlKeyByUrl.set(url, key);
+  return url;
 }
 
 function whenBrowserIdle<T>(task: () => Promise<T>) {
@@ -94,12 +194,14 @@ function pruneObjectUrlCache(state: CanvasAssetState) {
   }
 
   const removable = [...state.objectUrlsByKey.entries()]
+    .filter(([, entry]) => entry.refCount <= 0)
     .sort((left, right) => left[1].lastUsedAt - right[1].lastUsedAt)
     .slice(0, state.objectUrlsByKey.size - MAX_OBJECT_URL_CACHE);
 
   removable.forEach(([key, entry]) => {
     URL.revokeObjectURL(entry.url);
     state.objectUrlsByKey.delete(key);
+    state.objectUrlKeyByUrl.delete(entry.url);
   });
 }
 
@@ -113,7 +215,10 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
   imageAssetsById: new Map(),
   thumbnailAssetsById: new Map(),
   previewAssetsByKey: new Map(),
+  blobsByKey: new Map(),
   objectUrlsByKey: new Map(),
+  objectUrlKeyByUrl: new Map(),
+  pendingBlobsByKey: new Map(),
   pendingObjectUrlsByKey: new Map(),
   pendingAssetById: new Map(),
   pendingThumbnailById: new Map(),
@@ -143,10 +248,9 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     }
     const request = getImageAsset(assetId)
       .then((record) => {
+        get().pendingAssetById.delete(assetId);
         if (record) {
           get().cacheAsset(record);
-        } else {
-          get().pendingAssetById.delete(assetId);
         }
         return record;
       })
@@ -157,7 +261,7 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     get().pendingAssetById.set(assetId, request);
     return request;
   },
-  getThumbnail: (assetId) => {
+  getThumbnail: (assetId, options) => {
     if (!assetId) {
       return Promise.resolve(undefined);
     }
@@ -165,21 +269,50 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     if (cached) {
       return Promise.resolve(cached);
     }
+    if (options?.generateIfMissing === false) {
+      return getImageAssetThumbnail(assetId, { generateIfMissing: false })
+        .then((record) => {
+          if (record) {
+            set((state) => {
+              cacheThumbnailAsset(state, record);
+              return state;
+            });
+          }
+          return record;
+        });
+    }
     const pending = get().pendingThumbnailById.get(assetId);
     if (pending) {
       return pending;
     }
-    const request = getImageAssetThumbnail(assetId)
-      .then((record) => {
+    const request = getImageAssetThumbnail(assetId, { generateIfMissing: false })
+      .then(async (record) => {
         if (record) {
+          get().pendingThumbnailById.delete(assetId);
           set((state) => {
             cacheThumbnailAsset(state, record);
             return state;
           });
-        } else {
-          get().pendingThumbnailById.delete(assetId);
+          return record;
         }
-        return record;
+
+        const asset = await get().getAsset(assetId);
+        if (!asset) {
+          get().pendingThumbnailById.delete(assetId);
+          return undefined;
+        }
+
+        const upgraded = await get().getPreviewAsset(asset).catch(() => undefined);
+        get().pendingThumbnailById.delete(assetId);
+        if (!upgraded) {
+          return undefined;
+        }
+        const normalized = previewNormalizedAsset(upgraded);
+        set((state) => {
+          cacheThumbnailAsset(state, normalized);
+          return state;
+        });
+        return normalized;
       })
       .catch((error) => {
         get().pendingThumbnailById.delete(assetId);
@@ -189,8 +322,8 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     return request;
   },
   getPreviewAsset: (asset) => {
-    if (asset.thumbnailDataUrl && asset.thumbnailWidth && asset.thumbnailHeight) {
-      return Promise.resolve(asset);
+    if (hasUsablePreview(asset)) {
+      return Promise.resolve(previewNormalizedAsset(asset));
     }
 
     const key = `${asset.id}:${asset.width ?? ''}:${asset.height ?? ''}:${asset.thumbnailGeneratedAt ?? asset.previewGeneratedAt ?? ''}`;
@@ -232,24 +365,56 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     const key = imageSourceCacheKey(asset, renderMode);
     const cached = get().objectUrlsByKey.get(key);
     if (cached) {
-      cached.lastUsedAt = Date.now();
-      return Promise.resolve(cached.url);
+      return Promise.resolve(retainObjectUrl(get(), key, cached.url));
     }
 
     const pending = get().pendingObjectUrlsByKey.get(key);
     if (pending) {
-      return pending;
+      return pending.then((url) => retainObjectUrl(get(), key, url));
     }
 
     const requestEpoch = get().objectUrlEpoch;
-    const request = createObjectUrlFromDataUrl(source)
+    const blobRequest = (() => {
+      const cachedBlob = get().blobsByKey.get(key);
+      if (cachedBlob) {
+        cachedBlob.lastUsedAt = Date.now();
+        return Promise.resolve(cachedBlob.blob);
+      }
+
+      const pendingBlob = get().pendingBlobsByKey.get(key);
+      if (pendingBlob) {
+        return pendingBlob;
+      }
+
+      const request = dataUrlToBlob(source)
+        .then((blob) => {
+          get().pendingBlobsByKey.delete(key);
+          get().blobsByKey.set(key, {
+            blob,
+            bytes: blob.size,
+            lastUsedAt: Date.now(),
+          });
+          pruneBlobCache(get());
+          return blob;
+        })
+        .catch((error) => {
+          get().pendingBlobsByKey.delete(key);
+          throw error;
+        });
+      get().pendingBlobsByKey.set(key, request);
+      return request;
+    })();
+
+    const request = blobRequest
+      .then((blob) => URL.createObjectURL(blob))
       .then((url) => {
         get().pendingObjectUrlsByKey.delete(key);
         if (requestEpoch !== get().objectUrlEpoch) {
           URL.revokeObjectURL(url);
           return source;
         }
-        get().objectUrlsByKey.set(key, { url, lastUsedAt: Date.now() });
+        get().objectUrlsByKey.set(key, { url, lastUsedAt: Date.now(), refCount: 0 });
+        get().objectUrlKeyByUrl.set(url, key);
         pruneObjectUrlCache(get());
         return url;
       })
@@ -258,7 +423,23 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
         return source;
       });
     get().pendingObjectUrlsByKey.set(key, request);
-    return request;
+    return request.then((url) => retainObjectUrl(get(), key, url));
+  },
+  releaseObjectUrl: (url) => {
+    if (!url?.startsWith('blob:')) {
+      return;
+    }
+    const key = get().objectUrlKeyByUrl.get(url);
+    if (!key) {
+      return;
+    }
+    const entry = get().objectUrlsByKey.get(key);
+    if (!entry || entry.url !== url) {
+      return;
+    }
+    entry.refCount = Math.max(0, entry.refCount - 1);
+    entry.lastUsedAt = Date.now();
+    pruneObjectUrlCache(get());
   },
   releaseAll: () => {
     set((state) => {
@@ -269,7 +450,10 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
       state.imageAssetsById.clear();
       state.thumbnailAssetsById.clear();
       state.previewAssetsByKey.clear();
+      state.blobsByKey.clear();
       state.objectUrlsByKey.clear();
+      state.objectUrlKeyByUrl.clear();
+      state.pendingBlobsByKey.clear();
       state.pendingObjectUrlsByKey.clear();
       state.pendingAssetById.clear();
       state.pendingThumbnailById.clear();
@@ -283,8 +467,8 @@ export function getCachedCanvasImageAsset(assetId?: string) {
   return useCanvasAssetStore.getState().getAsset(assetId);
 }
 
-export function getCachedCanvasImageThumbnail(assetId?: string) {
-  return useCanvasAssetStore.getState().getThumbnail(assetId);
+export function getCachedCanvasImageThumbnail(assetId?: string, options?: { generateIfMissing?: boolean }) {
+  return useCanvasAssetStore.getState().getThumbnail(assetId, options);
 }
 
 export function getCachedCanvasPreviewAsset(asset: ImageAssetRecord) {
@@ -293,6 +477,10 @@ export function getCachedCanvasPreviewAsset(asset: ImageAssetRecord) {
 
 export function getCachedCanvasImageSource(asset: ImageAssetRecord, renderMode: 'preview' | 'full') {
   return useCanvasAssetStore.getState().getObjectUrl(asset, renderMode);
+}
+
+export function releaseCachedCanvasImageSource(source?: string) {
+  useCanvasAssetStore.getState().releaseObjectUrl(source);
 }
 
 export function cacheCanvasImageAsset(record: ImageAssetRecord) {

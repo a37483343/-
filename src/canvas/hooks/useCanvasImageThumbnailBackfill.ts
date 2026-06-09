@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { assetIdsForNode, uniqueAssetIds } from '../features/assets/nodeAssetIds';
 import { previewAssetIdsForNode } from '../features/image-preview/imagePreviewState';
 import {
@@ -9,6 +9,7 @@ import type { CanvasNodeData } from '../../types';
 
 const BACKFILL_IDLE_TIMEOUT_MS = 1200;
 const BACKFILL_BATCH_SIZE = 2;
+const BACKFILL_ASSET_ID_SEPARATOR = '\n';
 
 function scheduleIdle(callback: () => void) {
   const idleWindow = typeof window !== 'undefined'
@@ -34,6 +35,12 @@ function cancelIdle(id: number) {
 }
 
 export function useCanvasImageThumbnailBackfill(nodes: CanvasNodeData[], enabled: boolean) {
+  const assetIds = useMemo(() => uniqueAssetIds(nodes.flatMap((node) => [
+    ...assetIdsForNode(node),
+    ...previewAssetIdsForNode(node),
+  ])), [nodes]);
+  const assetIdKey = assetIds.join(BACKFILL_ASSET_ID_SEPARATOR);
+
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') {
       return undefined;
@@ -41,17 +48,14 @@ export function useCanvasImageThumbnailBackfill(nodes: CanvasNodeData[], enabled
 
     let cancelled = false;
     let idleId: number | undefined;
-    const assetIds = uniqueAssetIds(nodes.flatMap((node) => [
-      ...assetIdsForNode(node),
-      ...previewAssetIdsForNode(node),
-    ]));
+    const backfillAssetIds = assetIdKey ? assetIdKey.split(BACKFILL_ASSET_ID_SEPARATOR) : [];
     let cursor = 0;
 
     async function processBatch() {
       if (cancelled) {
         return;
       }
-      const batch = assetIds.slice(cursor, cursor + BACKFILL_BATCH_SIZE);
+      const batch = backfillAssetIds.slice(cursor, cursor + BACKFILL_BATCH_SIZE);
       cursor += BACKFILL_BATCH_SIZE;
       await Promise.all(batch.map(async (assetId) => {
         const asset = await getCachedCanvasImageAsset(assetId).catch(() => undefined);
@@ -61,7 +65,7 @@ export function useCanvasImageThumbnailBackfill(nodes: CanvasNodeData[], enabled
         await getCachedCanvasPreviewAsset(asset).catch(() => undefined);
       }));
 
-      if (!cancelled && cursor < assetIds.length) {
+      if (!cancelled && cursor < backfillAssetIds.length) {
         idleId = scheduleIdle(() => {
           void processBatch();
         });
@@ -78,5 +82,5 @@ export function useCanvasImageThumbnailBackfill(nodes: CanvasNodeData[], enabled
         cancelIdle(idleId);
       }
     };
-  }, [enabled, nodes]);
+  }, [assetIdKey, enabled]);
 }

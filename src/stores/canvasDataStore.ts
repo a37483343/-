@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 import { useWorkflowStore } from '../store/workflowStore';
+import {
+  indexCanvasNodeRenderSnapshots,
+  type CanvasNodeRenderSnapshot,
+} from '../canvas/render/canvasNodeRenderSnapshot';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
 
 export type CanvasNodeId = string;
@@ -9,6 +13,7 @@ export interface CanvasDataState {
   projectId?: string;
   nodes: CanvasNodeData[];
   nodesById: Record<CanvasNodeId, CanvasNodeData>;
+  nodeRenderSnapshotsById: Record<CanvasNodeId, CanvasNodeRenderSnapshot>;
   nodeOrder: CanvasNodeId[];
   edges: CanvasEdgeData[];
   edgesById: Record<CanvasEdgeId, CanvasEdgeData>;
@@ -47,6 +52,7 @@ export const useCanvasDataStore = create<CanvasDataState>((set) => ({
   projectId: undefined,
   nodes: [],
   nodesById: {},
+  nodeRenderSnapshotsById: {},
   nodeOrder: [],
   edges: [],
   edgesById: {},
@@ -59,6 +65,7 @@ export const useCanvasDataStore = create<CanvasDataState>((set) => ({
     const edgeOrder = idOrder(edges);
 
     set((state) => {
+      const nodeRenderSnapshotsById = indexCanvasNodeRenderSnapshots(nodes, state.nodeRenderSnapshotsById);
       const unchanged = state.projectId === projectId &&
         sameOrder(state.nodeOrder, nodeOrder) &&
         sameOrder(state.edgeOrder, edgeOrder) &&
@@ -71,6 +78,7 @@ export const useCanvasDataStore = create<CanvasDataState>((set) => ({
         projectId,
         nodes,
         nodesById,
+        nodeRenderSnapshotsById,
         nodeOrder,
         edges,
         edgesById,
@@ -101,6 +109,7 @@ export const useCanvasDataStore = create<CanvasDataState>((set) => ({
         ...state,
         nodes,
         nodesById: indexById(nodes),
+        nodeRenderSnapshotsById: indexCanvasNodeRenderSnapshots(nodes, state.nodeRenderSnapshotsById),
         nodeOrder: idOrder(nodes),
         graphVersion: state.graphVersion + 1,
       };

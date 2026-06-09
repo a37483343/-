@@ -4,8 +4,9 @@ import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
 import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
 import { useCanvasDataStore } from '../../stores/canvasDataStore';
+import { useCanvasDragStore } from '../../stores/canvasDragStore';
 import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
-import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
+import { CompactImageSurfaceCard, MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
@@ -123,7 +124,12 @@ class NodeRenderBoundary extends Component<NodeRenderBoundaryProps, NodeRenderBo
   }
 }
 
-const NodeFrame = memo(function NodeFrame({
+interface FullNodeFrameContentProps extends Omit<NodeFrameProps, 'registerNodeElement'> {
+  selected: boolean;
+  isDragging: boolean;
+}
+
+const FullNodeFrameContent = memo(function FullNodeFrameContent({
   nodeId,
   textProviders,
   imageProviders,
@@ -137,7 +143,8 @@ const NodeFrame = memo(function NodeFrame({
   previewSourceState,
   referenceInputSlots,
   isModelCallNode,
-  registerNodeElement,
+  selected,
+  isDragging,
   onPointerDown,
   onSelect,
   onDelete,
@@ -152,17 +159,14 @@ const NodeFrame = memo(function NodeFrame({
   onResizeStart,
   onClearReferenceInputs,
   onReorderReferenceInputSlots,
-}: NodeFrameProps) {
+}: FullNodeFrameContentProps) {
   const node = useCanvasDataStore((state) => state.nodesById[nodeId]);
-  const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
-  useCanvasRenderDiagnostics('NodeFrame', {
+  useCanvasRenderDiagnostics('FullNodeFrameContent', {
     nodeId,
     nodeType: node?.type,
     selected,
+    isDragging,
   });
-  const setNodeElement = useCallback((element: HTMLDivElement | null) => {
-    registerNodeElement(nodeId, element);
-  }, [nodeId, registerNodeElement]);
 
   if (!node) {
     return null;
@@ -172,49 +176,112 @@ const NodeFrame = memo(function NodeFrame({
   const supportsNodeInputs = modelCall || node.type === 'agent';
 
   return (
+    <NodeRenderBoundary node={node} onDelete={onDelete}>
+      <MemoCanvasNode
+        node={node}
+        textProviders={textProviders}
+        imageProviders={imageProviders}
+        activeImageProviderId={activeImageProviderId}
+        knowledgeRecordCount={knowledgeRecordCount}
+        knowledgeVectorStatus={knowledgeVectorStatus}
+        selected={selected}
+        isDragging={isDragging}
+        isConnectTarget={false}
+        inputSummary={supportsNodeInputs ? inputSummary : undefined}
+        inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
+        referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
+        inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
+        inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
+        referenceInputSlots={modelCall ? referenceInputSlots : undefined}
+        onPointerDown={onPointerDown}
+        onSelect={onSelect}
+        onDelete={onDelete}
+        onPatch={onPatch}
+        onGenerate={onGenerate}
+        onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
+        onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
+        onOpenImagePreview={onOpenImagePreview}
+        onDownloadImage={onDownloadImage}
+        onOpenImageEdit={onOpenImageEdit}
+        onConnectStart={onConnectStart}
+        onResizeStart={onResizeStart}
+        onClearReferenceInputs={onClearReferenceInputs}
+        onReorderReferenceInputSlots={onReorderReferenceInputSlots}
+      />
+    </NodeRenderBoundary>
+  );
+});
+
+const NodeFrame = memo(function NodeFrame({
+  nodeId,
+  registerNodeElement,
+  previewAssetIds,
+  onPointerDown,
+  onSelect,
+  onOpenImagePreview,
+  ...fullNodeFrameProps
+}: NodeFrameProps) {
+  const snapshot = useCanvasDataStore((state) => state.nodeRenderSnapshotsById[nodeId]);
+  const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
+  const isDragging = useCanvasDragStore((state) => state.draggingNodeIds.includes(nodeId));
+  useCanvasRenderDiagnostics('NodeFrame', {
+    nodeId,
+    nodeType: snapshot?.type,
+    selected,
+    isDragging,
+  });
+  const setNodeElement = useCallback((element: HTMLDivElement | null) => {
+    registerNodeElement(nodeId, element);
+  }, [nodeId, registerNodeElement]);
+
+  if (!snapshot) {
+    return null;
+  }
+
+  const hasLivePreviewSourceState = snapshot.isImagePreview && Boolean(
+    fullNodeFrameProps.previewSourceState?.isRunning ||
+      fullNodeFrameProps.previewSourceState?.hasError,
+  );
+  const useCompactImageSurface = snapshot.compactEligible && !selected && !hasLivePreviewSourceState;
+  const hasNodeAffordances = selected || (!useCompactImageSurface && Boolean(fullNodeFrameProps.referenceInputSlots?.length));
+
+  return (
     <div
       ref={setNodeElement}
-      className={`node-position ${selected ? 'is-selected' : ''}`}
+      className={[
+        'node-position',
+        selected ? 'is-selected' : '',
+        isDragging ? 'is-dragging' : '',
+        hasNodeAffordances ? 'has-node-affordances' : '',
+      ].filter(Boolean).join(' ')}
       data-testid="canvas-node"
       data-canvas-surface="node-frame"
-      data-node-id={node.id}
-      data-node-type={node.type}
-      style={{ transform: `translate3d(${node.position.x}px, ${node.position.y}px, 0)` }}
+      data-node-id={snapshot.id}
+      data-node-type={snapshot.type}
+      style={{ transform: `translate3d(${snapshot.position.x}px, ${snapshot.position.y}px, 0)` }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
-      <NodeRenderBoundary node={node} onDelete={onDelete}>
-        <MemoCanvasNode
-          node={node}
-          textProviders={textProviders}
-          imageProviders={imageProviders}
-          activeImageProviderId={activeImageProviderId}
-          knowledgeRecordCount={knowledgeRecordCount}
-          knowledgeVectorStatus={knowledgeVectorStatus}
-          selected={selected}
-          isDragging={false}
-          isConnectTarget={false}
-          inputSummary={supportsNodeInputs ? inputSummary : undefined}
-          inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
-          referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
-          inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
-          inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
-          referenceInputSlots={modelCall ? referenceInputSlots : undefined}
+      {useCompactImageSurface ? (
+        <CompactImageSurfaceCard
+          snapshot={snapshot}
+          inputPreviewAssetIds={snapshot.isImagePreview ? previewAssetIds : undefined}
+          isDragging={isDragging}
           onPointerDown={onPointerDown}
           onSelect={onSelect}
-          onDelete={onDelete}
-          onPatch={onPatch}
-          onGenerate={onGenerate}
-          onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
-          onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
           onOpenImagePreview={onOpenImagePreview}
-          onDownloadImage={onDownloadImage}
-          onOpenImageEdit={onOpenImageEdit}
-          onConnectStart={onConnectStart}
-          onResizeStart={onResizeStart}
-          onClearReferenceInputs={onClearReferenceInputs}
-          onReorderReferenceInputSlots={onReorderReferenceInputSlots}
         />
-      </NodeRenderBoundary>
+      ) : (
+        <FullNodeFrameContent
+          nodeId={nodeId}
+          previewAssetIds={previewAssetIds}
+          selected={selected}
+          isDragging={isDragging}
+          onPointerDown={onPointerDown}
+          onSelect={onSelect}
+          onOpenImagePreview={onOpenImagePreview}
+          {...fullNodeFrameProps}
+        />
+      )}
     </div>
   );
 });

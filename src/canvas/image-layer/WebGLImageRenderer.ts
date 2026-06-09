@@ -186,6 +186,7 @@ export class WebGLImageRenderer implements CanvasImageRenderer {
       this.textureCache.forEach((entry) => {
         if (entry.status === 'loaded') {
           this.gl?.deleteTexture(entry.texture);
+          entry.asset.release();
         }
       });
       if (this.buffer) {
@@ -230,13 +231,17 @@ export class WebGLImageRenderer implements CanvasImageRenderer {
     const request = loadCanvasImageAssetPreview(item.assetId, item.alt)
       .then((asset) => {
         if (this.disposed || !asset) {
-          return asset;
+          asset?.release();
+          return undefined;
         }
         const texture = this.createTexture(asset);
         if (texture) {
           this.textureCache.set(item.assetId, { status: 'loaded', asset, texture });
         } else {
+          asset.release();
           this.textureCache.set(item.assetId, { status: 'failed' });
+          this.onInvalidate();
+          return undefined;
         }
         this.onInvalidate();
         return asset;

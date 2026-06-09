@@ -181,6 +181,7 @@ import {
 import { useGeneratedHistoryStore } from '../store/generatedHistoryStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import { selectCanvasEdges as selectCanvasDataEdges, selectCanvasNodes as selectCanvasDataNodes, useCanvasDataStore } from '../stores/canvasDataStore';
+import { useCanvasDragStore } from '../stores/canvasDragStore';
 import { useCanvasInteractionStore } from '../stores/canvasInteractionStore';
 import { setCanvasInteractionMode } from '../stores/canvasInteractionModeStore';
 import { releaseCanvasAssetPreviewUrls } from '../stores/canvasAssetStore';
@@ -226,7 +227,7 @@ import {
 import type { AssistantImageAttachment } from '../assistant/assistantTypes';
 import { imageFilesFromDataTransfer } from '../utils/imageTransfer';
 import { CanvasTopbar } from './canvas/CanvasTopbar';
-import { CanvasHud, type CanvasMinimapNodeItem, type CanvasSelectedNodeSummary } from './canvas/CanvasHud';
+import { CanvasHud, CanvasMinimap, type CanvasMinimapNodeItem, type CanvasSelectedNodeSummary } from './canvas/CanvasHud';
 import {
   CanvasCreateMenu,
   ConnectionActionMenu,
@@ -284,16 +285,21 @@ interface CanvasUiSessionState {
 const CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD = 4;
 const CANVAS_CULLING_OVERSCAN_SCREEN = 1400;
 const CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN = 420;
+const CANVAS_IMAGE_CULLING_OVERSCAN_MIN_SCREEN = 320;
+const CANVAS_IMAGE_CULLING_OVERSCAN_MAX_SCREEN = 720;
+const CANVAS_DENSE_IMAGE_CULLING_OVERSCAN_MAX_SCREEN = 520;
+const CANVAS_DENSE_IMAGE_CULLING_NODE_THRESHOLD = 40;
 const CANVAS_EDGE_CULLING_PADDING = 360;
 const PAN_CULLING_REFRESH_INTERVAL_MS = 125;
 const PAN_CULLING_REFRESH_MIN_SCREEN = 260;
 const PAN_CULLING_REFRESH_THRESHOLD_RATIO = 0.45;
-const FREEZE_CULLING_DURING_PAN = true;
+const FREEZE_CULLING_DURING_PAN = false;
 const NODE_SNAP_MAX_NODES = 40;
 const NODE_SNAP_MAX_IMAGES = 0;
 const NODE_DRAG_EDGE_SYNC_INTERVAL = 3;
 const CANVAS_RASTER_IMAGE_LAYER_MIN_IMAGES = 4;
-const CANVAS_RASTER_IMAGE_LAYER_ENABLED = false;
+const CANVAS_RASTER_IMAGE_LAYER_ENABLED = true;
+const CANVAS_RASTER_IMAGE_CULLING_NODE_THRESHOLD = 16;
 const CANVAS_RASTER_IMAGE_RENDERER: CanvasImageRendererKind = 'webgl';
 const AUTO_IMAGE_PREVIEW_NODE_SIZE: CanvasSize = { width: 760, height: 500 };
 const AUTO_IMAGE_PREVIEW_OFFSET_X = 120;
@@ -625,6 +631,28 @@ function blobToDataUrl(blob: Blob) {
 
 function isSupportedImageFile(file: File) {
   return file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+}
+
+function isCanvasImageLikeNode(node: CanvasNodeData) {
+  return node.type === 'image' || node.type === 'result' || Boolean(node.assetId);
+}
+
+function imageCullingOverscanScreenForCanvas(
+  canvasSize: { width: number; height: number },
+  imageNodeCount: number,
+) {
+  const longestViewportEdge = Math.max(canvasSize.width, canvasSize.height);
+  const denseImageCanvas = imageNodeCount >= CANVAS_DENSE_IMAGE_CULLING_NODE_THRESHOLD;
+  const viewportRatio = denseImageCanvas ? 0.34 : 0.5;
+  const maxOverscan = denseImageCanvas
+    ? CANVAS_DENSE_IMAGE_CULLING_OVERSCAN_MAX_SCREEN
+    : CANVAS_IMAGE_CULLING_OVERSCAN_MAX_SCREEN;
+
+  return Math.round(clamp(
+    longestViewportEdge * viewportRatio,
+    CANVAS_IMAGE_CULLING_OVERSCAN_MIN_SCREEN,
+    maxOverscan,
+  ));
 }
 
 function isLikelyCodexSkillTransfer(dataTransfer: DataTransfer | null | undefined) {
@@ -1304,6 +1332,9 @@ export function WorkflowCanvas() {
   const selectCanvasNodes = useCanvasInteractionStore((state) => state.selectNodes);
   const selectCanvasEdge = useCanvasInteractionStore((state) => state.selectEdge);
   const setHoveredEdgeId = useCanvasInteractionStore((state) => state.setHoveredEdgeId);
+  const draggingCanvasNodeIds = useCanvasDragStore((state) => state.draggingNodeIds);
+  const setDraggingNodeIds = useCanvasDragStore((state) => state.setDraggingNodeIds);
+  const clearDraggingNodeIds = useCanvasDragStore((state) => state.clearDraggingNodeIds);
   const undoCanvas = useWorkflowStore((state) => state.undoCanvas);
   const pushToast = useToastStore((state) => state.pushToast);
   const generatedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.panelOpen);
@@ -1353,6 +1384,27 @@ export function WorkflowCanvas() {
     logsOpen,
     knowledgePanelOpen,
   });
+
+  function flushDeferredSelectionToLatest() {
+    setDeferredSelectedNodeIds((current) => (
+      sameStringList(current, selectedCanvasNodeIdsRef.current) ? current : selectedCanvasNodeIdsRef.current
+    ));
+  }
+
+  function scheduleDeferredSelectionSync() {
+    if (typeof window === 'undefined') {
+      flushDeferredSelectionToLatest();
+      return;
+    }
+    if (deferredSelectionFrameRef.current !== null) {
+      window.cancelAnimationFrame(deferredSelectionFrameRef.current);
+      deferredSelectionFrameRef.current = null;
+    }
+    deferredSelectionFrameRef.current = window.requestAnimationFrame(() => {
+      deferredSelectionFrameRef.current = null;
+      flushDeferredSelectionToLatest();
+    });
+  }
 
   useEffect(() => {
     if (!apiSettingsOpen) {
@@ -1715,24 +1767,6 @@ export function WorkflowCanvas() {
     )),
     [nodeById, selectedCanvasNodeIds],
   );
-  const {
-    selectedImagePreviewNodes,
-    selectedImagePreviewEditNode,
-    selectedImagePreviewDownloadTarget,
-    selectedHiddenImagePreviewCount,
-    selectedCollapsedImagePreviewCount,
-    setSelectedImagePreviewMode,
-    restoreSelectedImagePreviews,
-    openSelectedImagePreviewEdit,
-    downloadSelectedImagePreview,
-  } = useSelectedImagePreviewActions({
-    selectedNodes,
-    inputPreviewAssetIdsByNodeId,
-    patchNodes: updateCanvasNodesBatch,
-    pushToast,
-    onOpenImageEdit: openImageEdit,
-    onDownloadImage: downloadImageAsset,
-  });
   const selectedNode = selectedNodes[0];
   const deferredSelectedNodes = useMemo(
     () => timeCanvasPerf('WorkflowCanvas.deferredSelectedNodes', () => (
@@ -1760,18 +1794,37 @@ export function WorkflowCanvas() {
     () => deferredSelectedNodes.filter((node) => isImageGeneratorNode(node) && isNodeRunning(node.status)).length,
     [deferredSelectedNodes],
   );
+  const {
+    selectedImagePreviewNodes,
+    selectedImagePreviewEditNode,
+    selectedImagePreviewDownloadTarget,
+    selectedHiddenImagePreviewCount,
+    selectedCollapsedImagePreviewCount,
+    setSelectedImagePreviewMode,
+    restoreSelectedImagePreviews,
+    openSelectedImagePreviewEdit,
+    downloadSelectedImagePreview,
+  } = useSelectedImagePreviewActions({
+    selectedNodes: deferredSelectedNodes,
+    inputPreviewAssetIdsByNodeId,
+    patchNodes: updateCanvasNodesBatch,
+    pushToast,
+    onOpenImageEdit: openImageEdit,
+    onDownloadImage: downloadImageAsset,
+  });
   const knowledgeGraph = useStableKnowledgeGraph(
     knowledgePanelOpen ? nodes : EMPTY_CANVAS_NODES,
     knowledgePanelOpen ? canvasEdges : EMPTY_CANVAS_EDGES,
   );
   const imageNodeCount = useMemo(
-    () => nodes.reduce((count, node) => (
-      node.type === 'image' || node.type === 'result' || node.assetId ? count + 1 : count
-    ), 0),
+    () => nodes.reduce((count, node) => (isCanvasImageLikeNode(node) ? count + 1 : count), 0),
     [nodes],
   );
   const rasterImageLayerEnabled =
     CANVAS_RASTER_IMAGE_LAYER_ENABLED && imageNodeCount >= CANVAS_RASTER_IMAGE_LAYER_MIN_IMAGES;
+  const imageCullingNodeThreshold = rasterImageLayerEnabled
+    ? CANVAS_RASTER_IMAGE_CULLING_NODE_THRESHOLD
+    : CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
   useCanvasImageThumbnailBackfill(nodes, imageNodeCount > 0);
   const activeTextProvider = useMemo(
     () => textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0],
@@ -1876,9 +1929,10 @@ export function WorkflowCanvas() {
     },
     [canvasPrefs.showMinimap, minimapBounds, nodes],
   );
-  const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD || imageNodeCount >= CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
-  const cullingOverscanScreen = imageNodeCount >= CANVAS_IMAGE_CULLING_NODE_THRESHOLD
-    ? CANVAS_IMAGE_CULLING_OVERSCAN_SCREEN
+  const imageHeavyCullingEnabled = imageNodeCount >= imageCullingNodeThreshold;
+  const cullingEnabled = nodes.length > CANVAS_CULLING_NODE_THRESHOLD || imageHeavyCullingEnabled;
+  const cullingOverscanScreen = imageHeavyCullingEnabled
+    ? imageCullingOverscanScreenForCanvas(canvasSize, imageNodeCount)
     : CANVAS_CULLING_OVERSCAN_SCREEN;
   const cullingRect = useMemo(
     () => viewportWorldRect(cullingViewport, canvasSize, cullingOverscanScreen),
@@ -1892,6 +1946,7 @@ export function WorkflowCanvas() {
     if (connectionActionMenu?.fromNodeId) {
       ids.add(connectionActionMenu.fromNodeId);
     }
+    draggingCanvasNodeIds.forEach((id) => ids.add(id));
 
     const forceEdgeEndpoints = (edgeId?: string) => {
       if (!edgeId) {
@@ -1909,6 +1964,7 @@ export function WorkflowCanvas() {
   }, [
     canvasEdges,
     connectionActionMenu?.fromNodeId,
+    draggingCanvasNodeIds,
     edgeCutAction?.edgeId,
     menu?.nodeId,
     selectedCanvasEdgeId,
@@ -1941,17 +1997,33 @@ export function WorkflowCanvas() {
       return;
     }
     const visibleImageNodes = visibleNodes.reduce((count, node) => (
-      node.type === 'image' || node.type === 'result' || node.assetId ? count + 1 : count
+      isCanvasImageLikeNode(node) ? count + 1 : count
     ), 0);
-    const key = `${nodes.length}:${imageNodeCount}:${visibleNodes.length}:${visibleImageNodes}:${forcedVisibleNodeIds.size}`;
+    const key = [
+      nodes.length,
+      imageNodeCount,
+      visibleNodes.length,
+      visibleImageNodes,
+      forcedVisibleNodeIds.size,
+      cullingOverscanScreen,
+      imageHeavyCullingEnabled ? 'image-heavy' : 'node-heavy',
+    ].join(':');
     if (cullingPerfKeyRef.current === key) {
       return;
     }
     cullingPerfKeyRef.current = key;
     console.info(
-      `[canvas-perf] culling nodes=${nodes.length} images=${imageNodeCount} visible=${visibleNodes.length} visibleImages=${visibleImageNodes} forced=${forcedVisibleNodeIds.size}`,
+      `[canvas-perf] culling mode=${imageHeavyCullingEnabled ? 'image-heavy' : 'node-heavy'} nodes=${nodes.length} images=${imageNodeCount} visible=${visibleNodes.length} visibleImages=${visibleImageNodes} forced=${forcedVisibleNodeIds.size} overscanScreen=${cullingOverscanScreen}`,
     );
-  }, [cullingEnabled, forcedVisibleNodeIds.size, imageNodeCount, nodes.length, visibleNodes]);
+  }, [
+    cullingEnabled,
+    cullingOverscanScreen,
+    forcedVisibleNodeIds.size,
+    imageHeavyCullingEnabled,
+    imageNodeCount,
+    nodes.length,
+    visibleNodes,
+  ]);
   const renderableCanvasEdges = useMemo(
     () => canvasEdges.filter((edge) => nodeById.has(edge.fromNodeId) && nodeById.has(edge.toNodeId)),
     [canvasEdges, nodeById],
@@ -2057,6 +2129,7 @@ export function WorkflowCanvas() {
     beginInteraction();
     setNodeDraggingDomState(true);
     markDraggingNodes(session.draggedIdSet);
+    setDraggingNodeIds(session.draggedIdSet);
   });
   const nodeDragController = useNodeDragController({
     nodesRef,
@@ -2078,7 +2151,7 @@ export function WorkflowCanvas() {
     if (!drag) {
       return;
     }
-    applyViewportDom(viewportRef.current, { syncGrid: drag.kind !== 'pan' });
+    applyViewportDom(viewportRef.current, { syncGrid: drag.kind !== 'pan', syncRaster: drag.kind !== 'pan' });
   });
 
   useLayoutEffect(() => {
@@ -2100,12 +2173,7 @@ export function WorkflowCanvas() {
       return undefined;
     }
 
-    deferredSelectionFrameRef.current = window.requestAnimationFrame(() => {
-      deferredSelectionFrameRef.current = null;
-      setDeferredSelectedNodeIds((current) => (
-        sameStringList(current, selectedCanvasNodeIds) ? current : selectedCanvasNodeIds
-      ));
-    });
+    scheduleDeferredSelectionSync();
 
     return () => {
       if (deferredSelectionFrameRef.current !== null) {
@@ -2486,11 +2554,11 @@ export function WorkflowCanvas() {
 
   function applyViewport(
     nextViewport: CanvasViewport,
-    options?: { persist?: boolean; syncGrid?: boolean; candidateNodes?: CanvasNodeData[] },
+    options?: { persist?: boolean; syncGrid?: boolean; syncRaster?: boolean; candidateNodes?: CanvasNodeData[] },
   ) {
     const normalizedViewport = normalizeCanvasViewport(nextViewport, options?.candidateNodes);
     viewportRef.current = normalizedViewport;
-    applyViewportDom(normalizedViewport, { syncGrid: options?.syncGrid });
+    applyViewportDom(normalizedViewport, { syncGrid: options?.syncGrid, syncRaster: options?.syncRaster });
     if (options?.persist !== false) {
       setLiveViewport(normalizedViewport);
       commitViewport(normalizedViewport);
@@ -2619,6 +2687,7 @@ export function WorkflowCanvas() {
       interactionCommitTimerRef.current = null;
       const nextViewport = viewportRef.current;
       applyInteractionDomState(false);
+      applyViewportDom(nextViewport, { syncGrid: true, syncRaster: true });
       setLiveViewport(nextViewport);
       syncCullingViewport(nextViewport);
       commitViewport(nextViewport);
@@ -2638,7 +2707,7 @@ export function WorkflowCanvas() {
 
     if (drag.kind === 'pan') {
       const nextViewport = viewportForPanDrag(drag, point, activeViewport, normalizeCanvasViewport);
-      applyViewport(nextViewport, { persist: false, syncGrid: false });
+      applyViewport(nextViewport, { persist: false, syncGrid: false, syncRaster: false });
       maybeSyncPanCullingViewport(nextViewport);
       return;
     }
@@ -2736,7 +2805,11 @@ export function WorkflowCanvas() {
     pushToast({ tone: 'info', title: '已调整参考图顺序' });
   }
 
-  function zoomViewportAtScreenPoint(nextZoom: number, screenPoint: CanvasPoint, options?: { persist?: boolean }) {
+  function zoomViewportAtScreenPoint(
+    nextZoom: number,
+    screenPoint: CanvasPoint,
+    options?: { persist?: boolean; syncGrid?: boolean; syncRaster?: boolean; candidateNodes?: CanvasNodeData[] },
+  ) {
     applyViewport(
       viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint, getCanvasViewportMinZoom()),
       options,
@@ -4329,6 +4402,7 @@ export function WorkflowCanvas() {
     focusCanvas();
     beginInteraction();
     markDraggingNodes([node.id]);
+    setDraggingNodeIds([node.id]);
     selectCanvasNode(node.id, 'replace');
     canvasCommands.beginTransaction('resize-node', { nodeId: node.id, handle });
     dragRef.current = createResizeDragState({
@@ -4526,7 +4600,7 @@ export function WorkflowCanvas() {
     }
     if (drag?.kind === 'pan') {
       const nextViewport = viewportRef.current;
-      applyViewportDom(nextViewport, { syncGrid: true });
+      applyViewportDom(nextViewport, { syncGrid: true, syncRaster: true });
       setLiveViewport(nextViewport);
       syncCullingViewport(nextViewport);
       commitViewport(nextViewport);
@@ -4541,15 +4615,14 @@ export function WorkflowCanvas() {
     clearConnectionDraftPreview();
     clearConnectTargetPreview();
     clearDraggingNodes();
+    clearDraggingNodeIds();
     setNodeDraggingDomState(false);
     applyInteractionDomState(false);
     selectionBoxRef.current = null;
     dragRef.current = null;
     dragPointRef.current = null;
     nodeDragController.reset();
-    setDeferredSelectedNodeIds((current) => (
-      sameStringList(current, selectedCanvasNodeIdsRef.current) ? current : selectedCanvasNodeIdsRef.current
-    ));
+    scheduleDeferredSelectionSync();
   }
 
   function finalizeInteraction(
@@ -4643,7 +4716,7 @@ export function WorkflowCanvas() {
     event.preventDefault();
     const screenPoint = toCanvasScreen(event.clientX, event.clientY);
     const nextZoom = viewportRef.current.zoom * Math.exp(-normalizeWheelDelta(event) * WHEEL_ZOOM_INTENSITY);
-    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false });
+    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false, syncRaster: false });
     beginInteraction();
     scheduleInteractionCommit();
   }
@@ -4993,6 +5066,7 @@ export function WorkflowCanvas() {
           logsOpen ? 'is-logs-open' : '',
           selectedCanvasNodeIds.length ? 'has-selection' : '',
           canvasPrefs.showMinimap ? 'has-minimap' : '',
+          imageHeavyCullingEnabled ? 'is-image-heavy' : '',
           lowEffects ? 'is-low-effects' : '',
           rasterImageLayerEnabled ? 'has-raster-image-layer' : '',
           canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
@@ -5230,6 +5304,15 @@ export function WorkflowCanvas() {
 
         <SelectionLayer registerSelectionBoxElement={registerSelectionBoxElement} />
 
+        {canvasPrefs.showMinimap ? (
+          <CanvasMinimap
+            minimapNodes={minimapNodes}
+            selectedNodeIdSet={selectedCanvasNodeIdSet}
+            minimapViewportStyle={minimapViewportOverlayStyle}
+            onFocusMinimapPoint={stableFocusMinimapPoint}
+          />
+        ) : null}
+
         <CanvasHud
           nodeCount={nodes.length}
           edgeCount={renderableCanvasEdges.length}
@@ -5247,13 +5330,10 @@ export function WorkflowCanvas() {
           selectedHiddenImagePreviewCount={selectedHiddenImagePreviewCount}
           selectedCollapsedImagePreviewCount={selectedCollapsedImagePreviewCount}
           selectedEdgeId={selectedCanvasEdgeId}
-          minimapNodes={minimapNodes}
-          minimapViewportStyle={minimapViewportOverlayStyle}
           getNodeTypeLabel={getNodeTypeLabel}
           onZoomOut={stableZoomOut}
           onZoomIn={stableZoomIn}
           onResetViewport={stableFitCanvasContent}
-          onFocusMinimapPoint={stableFocusMinimapPoint}
           onUpdateCanvasPrefs={updateCanvasPrefs}
           onCanvasPanModeChange={updateCanvasPanMode}
           onDeleteSelected={stableDeleteSelected}

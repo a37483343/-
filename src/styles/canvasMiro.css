@@ -132,8 +132,7 @@
   pointer-events: none !important;
 }
 
-.workflow-canvas .node-position:has(.connection-handle),
-.workflow-canvas .node-position:has(.reference-input-rail) {
+.workflow-canvas .node-position.has-node-affordances {
   z-index: 12;
 }
 
@@ -155,6 +154,7 @@
   display: block;
   pointer-events: none;
   transform: translateZ(0);
+  will-change: transform;
 }
 
 .workflow-canvas .free-image--raster-slot {
@@ -172,6 +172,59 @@
 
 .workflow-canvas .free-image--raster-slot.is-zoomable {
   cursor: zoom-in;
+}
+
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  contain: layout paint style;
+  isolation: auto;
+  transition: none !important;
+}
+
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node::before,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node::after {
+  display: none !important;
+}
+
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node > .free-node-title,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node > .node-delete-button,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .node-control-dock,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .node-resize-handle,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .connection-handle,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .image-preview-future-toolbar {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:hover > .free-node-title,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:hover > .node-delete-button,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:hover .node-control-dock,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:hover .node-resize-handle,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:hover .connection-handle,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:hover .image-preview-future-toolbar,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:focus-within > .free-node-title,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:focus-within > .node-delete-button,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:focus-within .node-control-dock,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:focus-within .node-resize-handle,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:focus-within .connection-handle,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node:focus-within .image-preview-future-toolbar {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .node-media-shell,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .node-preview-stage,
+.workflow-canvas.has-raster-image-layer .canvas-node.free-node.free-node--image.is-lightweight-image-node .result-image-preview {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transition: none !important;
 }
 
 .workflow-canvas .canvas-node,
@@ -205,7 +258,27 @@
 .workflow-canvas.is-panning .canvas-node,
 .workflow-canvas.is-panning .canvas-node:hover {
   box-shadow: 0 4px 14px rgba(31, 39, 50, 0.09) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
   transform: none !important;
+}
+
+.workflow-canvas.is-panning .free-node-title,
+.workflow-canvas.is-panning .canvas-node .free-node-title {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+}
+
+.workflow-canvas.is-panning .canvas-node::before,
+.workflow-canvas.is-panning .canvas-node::after,
+.workflow-canvas.is-panning .free-node-title::before,
+.workflow-canvas.is-panning .free-node-title::after {
+  opacity: 0 !important;
+  animation: none !important;
+  transition: none !important;
 }
 
 .workflow-canvas.theme-dark.is-panning .canvas-node,
@@ -252,6 +325,8 @@
 }
 
 .workflow-canvas.is-panning .connection-path.is-running,
+.workflow-canvas.is-panning .connection-path,
+.workflow-canvas.is-panning .canvas-edge,
 .workflow-canvas.is-panning .canvas-edge--draft,
 .workflow-canvas.is-panning .canvas-node.is-running,
 .workflow-canvas.is-panning .canvas-node.is-generating,
@@ -278,7 +353,7 @@
   padding: 0 !important;
 }
 
-.workflow-canvas .reference-input-slot-wrap:has(.reference-input-slot.is-lightweight) {
+.workflow-canvas .reference-input-slot-wrap.is-lightweight {
   width: 34px !important;
   height: 34px !important;
 }
@@ -2656,6 +2731,140 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   filter: none !important;
   box-shadow: none !important;
   transition: none !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node,
+.workflow-canvas.is-interacting .canvas-node.is-lightweight-drag-node,
+.workflow-canvas .node-position.is-dragging .canvas-node.is-lightweight-drag-node {
+  contain: layout paint style !important;
+  isolation: auto !important;
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node.generator-node,
+.workflow-canvas .node-position.is-dragging .canvas-node.is-lightweight-drag-node.generator-node {
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node.is-selected,
+.workflow-canvas .canvas-node.is-lightweight-drag-node.selected {
+  contain: layout style !important;
+  overflow: visible !important;
+  box-shadow: 0 0 0 2px var(--miro-blue-soft) !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node::before,
+.workflow-canvas .canvas-node.is-lightweight-drag-node::after,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-preview-stage::before,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-preview-stage::after {
+  display: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node > .free-node-title,
+.workflow-canvas .canvas-node.is-lightweight-drag-node > .node-delete-button,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-control-dock,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .canvas-node-footer,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .image-preview-future-toolbar,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .generation-history-panel,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-generation-progress {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-media-shell,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-preview-stage,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .result-image-preview,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .free-image,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .free-image-placeholder {
+  filter: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .canvas-node.is-lightweight-drag-node .connection-handle,
+.workflow-canvas .canvas-node.is-lightweight-drag-node .node-resize-handle {
+  pointer-events: auto !important;
+}
+
+/* Compact image surfaces keep the canvas cheap when many image nodes are visible. */
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface:hover,
+.workflow-canvas.is-interacting .canvas-node.free-node.is-compact-image-surface,
+.workflow-canvas.is-panning .canvas-node.free-node.is-compact-image-surface,
+.workflow-canvas .node-position.is-dragging .canvas-node.free-node.is-compact-image-surface {
+  contain: layout paint style !important;
+  isolation: auto !important;
+  box-sizing: border-box !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface::before,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface::after,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-preview-stage::before,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-preview-stage::after {
+  display: none !important;
+  content: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface > .free-node-title,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface > .node-delete-button,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-control-dock,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .canvas-node-footer,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .connection-handle,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-resize-handle,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .image-preview-future-toolbar,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .image-node-download,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .reference-input-rail,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .generation-history-panel,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-generation-progress {
+  display: none !important;
+  pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-media-shell,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-preview-stage,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .result-image-preview,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .free-image,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .free-image-placeholder {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  aspect-ratio: auto !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-preview-stage,
+.workflow-canvas .canvas-node.free-node.is-compact-image-surface .result-image-preview {
+  overflow: hidden !important;
 }
 
 /* Topbar scanability: semantic icon chips make dense actions easier to find. */
