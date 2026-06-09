@@ -96,6 +96,7 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
   const [activeRendererKind, setActiveRendererKind] = useState<CanvasImageRendererKind>(rendererKind);
   const slotsVersion = useCanvasRasterImageSlotStore((state) => state.version);
   const pixelRatio = useMemo(() => pixelRatioForCanvas(), []);
+  const rasterStyle = useMemo(() => screenLayerStyle(viewport, canvasSize), [canvasSize, viewport]);
   const drawStateRef = useRef({ viewport, canvasSize, pixelRatio });
   drawStateRef.current = { viewport, canvasSize, pixelRatio };
 
@@ -250,10 +251,10 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
       className={`canvas-raster-image-layer canvas-raster-image-layer--${activeRendererKind}`}
       aria-hidden="true"
       style={{
-        left: screenLayerStyle(viewport, canvasSize).left,
-        top: screenLayerStyle(viewport, canvasSize).top,
-        width: screenLayerStyle(viewport, canvasSize).width,
-        height: screenLayerStyle(viewport, canvasSize).height,
+        left: rasterStyle.left,
+        top: rasterStyle.top,
+        width: rasterStyle.width,
+        height: rasterStyle.height,
       }}
     />
   );
