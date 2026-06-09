@@ -71,6 +71,16 @@ function pixelRatioForCanvas() {
   return Math.max(1, Math.min(3, dpr));
 }
 
+function screenLayerStyle(viewport: CanvasViewport, canvasSize: CanvasSize) {
+  const zoom = Math.max(viewport.zoom, 0.001);
+  return {
+    left: -viewport.x / zoom,
+    top: -viewport.y / zoom,
+    width: canvasSize.width / zoom,
+    height: canvasSize.height / zoom,
+  };
+}
+
 export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
   containerRef,
   enabled,
@@ -89,13 +99,31 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
   const drawStateRef = useRef({ viewport, canvasSize, pixelRatio });
   drawStateRef.current = { viewport, canvasSize, pixelRatio };
 
+  const applyCanvasViewportStyle = useCallback((activeViewport: CanvasViewport, activeCanvasSize: CanvasSize) => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    const style = screenLayerStyle(activeViewport, activeCanvasSize);
+    canvas.style.left = `${style.left}px`;
+    canvas.style.top = `${style.top}px`;
+    canvas.style.width = `${style.width}px`;
+    canvas.style.height = `${style.height}px`;
+  }, []);
+
   const draw = useCallback((request?: CanvasRasterImageLayerDrawRequest) => {
     const renderer = rendererRef.current;
     const container = containerRef.current;
     if (!renderer || !container || !canvasRef.current) {
       return;
     }
-    const { canvasSize: activeCanvasSize, pixelRatio: statePixelRatio } = drawStateRef.current;
+    const {
+      viewport: stateViewport,
+      canvasSize: activeCanvasSize,
+      pixelRatio: statePixelRatio,
+    } = drawStateRef.current;
+    const activeViewport = request?.viewport ?? stateViewport;
+    applyCanvasViewportStyle(activeViewport, activeCanvasSize);
     const containerRect = container.getBoundingClientRect();
     const screenRect: CanvasRect = {
       left: 0,
@@ -117,9 +145,12 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
     });
     renderer.setItems(items);
     renderer.invalidate();
-  }, [containerRef]);
+  }, [applyCanvasViewportStyle, containerRef]);
 
   const scheduleDraw = useCallback((request?: CanvasRasterImageLayerDrawRequest) => {
+    if (request?.viewport) {
+      applyCanvasViewportStyle(request.viewport, drawStateRef.current.canvasSize);
+    }
     if (typeof window === 'undefined' || frameRef.current !== null) {
       if (request?.viewport) {
         pendingDrawRequestRef.current = request;
@@ -219,10 +250,10 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
       className={`canvas-raster-image-layer canvas-raster-image-layer--${activeRendererKind}`}
       aria-hidden="true"
       style={{
-        left: 0,
-        top: 0,
-        width: canvasSize.width,
-        height: canvasSize.height,
+        left: screenLayerStyle(viewport, canvasSize).left,
+        top: screenLayerStyle(viewport, canvasSize).top,
+        width: screenLayerStyle(viewport, canvasSize).width,
+        height: screenLayerStyle(viewport, canvasSize).height,
       }}
     />
   );

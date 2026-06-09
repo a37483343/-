@@ -5321,6 +5321,14 @@ export function WorkflowCanvas() {
               onCutEdge={stableCutCanvasEdge}
             />
 
+            <CanvasImageRasterLayer
+              containerRef={canvasRef}
+              enabled={rasterImageLayerEnabled}
+              rendererKind={CANVAS_RASTER_IMAGE_RENDERER}
+              viewport={liveViewport}
+              canvasSize={canvasSize}
+            />
+
             <NodeLayer
               nodeIds={visibleNodeIds}
               textProviders={textProviders}
@@ -5354,14 +5362,6 @@ export function WorkflowCanvas() {
 
             <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
           </CanvasViewportLayer>
-
-          <CanvasImageRasterLayer
-            containerRef={canvasRef}
-            enabled={rasterImageLayerEnabled}
-            rendererKind={CANVAS_RASTER_IMAGE_RENDERER}
-            viewport={liveViewport}
-            canvasSize={canvasSize}
-          />
         </CanvasRasterImageLayerProvider>
 
         {knowledgePanelOpen ? (
