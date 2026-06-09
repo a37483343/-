@@ -207,6 +207,7 @@ import {
   ensureImageAssetPreview,
   fileToDataUrl,
   getImageAsset,
+  readImageDimensions,
   saveImageAsset,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
@@ -674,14 +675,17 @@ async function fileToAsset(file: File): Promise<ImageAssetRecord> {
     fileToDataUrl(file),
     createImageThumbnailFromBlob(file).catch(() => undefined),
   ]);
+  const dimensions = thumbnail?.originalWidth && thumbnail.originalHeight
+    ? {}
+    : await readImageDimensions(dataUrl).catch(() => ({}));
   return {
     id: createAssetId('asset'),
     name: file.name || 'uploaded-image',
     mimeType: file.type || 'image/png',
     dataUrl,
     createdAt: new Date().toISOString(),
-    width: thumbnail?.originalWidth,
-    height: thumbnail?.originalHeight,
+    width: thumbnail?.originalWidth ?? dimensions.width,
+    height: thumbnail?.originalHeight ?? dimensions.height,
     thumbnailDataUrl: thumbnail?.dataUrl,
     thumbnailWidth: thumbnail?.width,
     thumbnailHeight: thumbnail?.height,
@@ -1264,6 +1268,7 @@ export function WorkflowCanvas() {
   const recoveredViewportProjectRef = useRef<string | undefined>(undefined);
   const interactionActiveRef = useRef(false);
   const panningActiveRef = useRef(false);
+  const capturedPointerIdRef = useRef<number | null>(null);
   const panCullingViewportRef = useRef<CanvasViewport | null>(null);
   const panCullingSyncAtRef = useRef(0);
   const [canvasSize, setCanvasSize] = useState(() => ({
@@ -2151,7 +2156,7 @@ export function WorkflowCanvas() {
     if (!drag) {
       return;
     }
-    applyViewportDom(viewportRef.current, { syncGrid: drag.kind !== 'pan', syncRaster: drag.kind !== 'pan' });
+    applyViewportDom(viewportRef.current, { syncGrid: drag.kind !== 'pan', syncRaster: true });
   });
 
   useLayoutEffect(() => {
@@ -2549,6 +2554,7 @@ export function WorkflowCanvas() {
     }
     panCullingSyncAtRef.current = now;
     panCullingViewportRef.current = nextViewport;
+    setLiveViewport((current) => (sameViewport(current, nextViewport) ? current : nextViewport));
     syncCullingViewport(nextViewport);
   }
 
@@ -2707,7 +2713,7 @@ export function WorkflowCanvas() {
 
     if (drag.kind === 'pan') {
       const nextViewport = viewportForPanDrag(drag, point, activeViewport, normalizeCanvasViewport);
-      applyViewport(nextViewport, { persist: false, syncGrid: false, syncRaster: false });
+      applyViewport(nextViewport, { persist: false, syncGrid: true, syncRaster: true });
       maybeSyncPanCullingViewport(nextViewport);
       return;
     }
@@ -4214,14 +4220,26 @@ export function WorkflowCanvas() {
   }
 
   function capturePointer(pointerId: number) {
-    if (!canvasRef.current?.hasPointerCapture(pointerId)) {
-      canvasRef.current?.setPointerCapture(pointerId);
+    try {
+      if (!canvasRef.current?.hasPointerCapture(pointerId)) {
+        canvasRef.current?.setPointerCapture(pointerId);
+      }
+      capturedPointerIdRef.current = pointerId;
+    } catch {
+      capturedPointerIdRef.current = pointerId;
     }
   }
 
   function releasePointer(pointerId: number) {
-    if (canvasRef.current?.hasPointerCapture(pointerId)) {
-      canvasRef.current.releasePointerCapture(pointerId);
+    try {
+      if (canvasRef.current?.hasPointerCapture(pointerId)) {
+        canvasRef.current.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Pointer capture may already be released after a browser-level cancel.
+    }
+    if (capturedPointerIdRef.current === pointerId) {
+      capturedPointerIdRef.current = null;
     }
   }
 
@@ -4701,6 +4719,80 @@ export function WorkflowCanvas() {
     cleanupInteractionState();
   }
 
+  function finalizeCapturedPointerInteraction(
+    pointerId: number,
+    options: { completeConnection?: boolean; completeSelection?: boolean; releasePointer?: boolean; commitPreview?: boolean } = {},
+  ) {
+    const drag = dragRef.current;
+    if (!drag || drag.kind !== 'pan' || drag.pointerId !== pointerId) {
+      return;
+    }
+    finalizeInteraction(undefined, options);
+    if (options.releasePointer) {
+      releasePointer(pointerId);
+    }
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    function handleWindowPointerMove(event: globalThis.PointerEvent) {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) {
+        return;
+      }
+      if (drag.kind === 'pan') {
+        event.preventDefault();
+        scheduleDragFrame(event.clientX, event.clientY);
+      }
+    }
+
+    function handleWindowPointerUp(event: globalThis.PointerEvent) {
+      finalizeCapturedPointerInteraction(event.pointerId, {
+        completeConnection: true,
+        completeSelection: true,
+        releasePointer: true,
+      });
+    }
+
+    function handleWindowPointerCancel(event: globalThis.PointerEvent) {
+      finalizeCapturedPointerInteraction(event.pointerId, {
+        completeConnection: false,
+        completeSelection: false,
+        releasePointer: true,
+        commitPreview: false,
+      });
+    }
+
+    function handleWindowMouseDown(event: globalThis.MouseEvent) {
+      if (event.button === 1 && canvasRef.current?.contains(event.target as Node | null)) {
+        event.preventDefault();
+      }
+    }
+
+    function handleWindowAuxClick(event: globalThis.MouseEvent) {
+      if (event.button === 1) {
+        event.preventDefault();
+      }
+    }
+
+    window.addEventListener('pointermove', handleWindowPointerMove, { passive: false });
+    window.addEventListener('pointerup', handleWindowPointerUp);
+    window.addEventListener('pointercancel', handleWindowPointerCancel);
+    window.addEventListener('mousedown', handleWindowMouseDown, { capture: true, passive: false });
+    window.addEventListener('auxclick', handleWindowAuxClick, { capture: true });
+
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', handleWindowPointerUp);
+      window.removeEventListener('pointercancel', handleWindowPointerCancel);
+      window.removeEventListener('mousedown', handleWindowMouseDown, { capture: true });
+      window.removeEventListener('auxclick', handleWindowAuxClick, { capture: true });
+    };
+  }, []);
+
   function stopDrag(event: PointerEvent<HTMLDivElement>) {
     finalizeInteraction(event, { completeConnection: true, completeSelection: true, releasePointer: true });
   }
@@ -4716,7 +4808,7 @@ export function WorkflowCanvas() {
     event.preventDefault();
     const screenPoint = toCanvasScreen(event.clientX, event.clientY);
     const nextZoom = viewportRef.current.zoom * Math.exp(-normalizeWheelDelta(event) * WHEEL_ZOOM_INTENSITY);
-    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false, syncRaster: false });
+    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false, syncRaster: true });
     beginInteraction();
     scheduleInteractionCommit();
   }
@@ -5229,15 +5321,6 @@ export function WorkflowCanvas() {
               onCutEdge={stableCutCanvasEdge}
             />
 
-            <CanvasImageRasterLayer
-              containerRef={canvasRef}
-              enabled={rasterImageLayerEnabled}
-              rendererKind={CANVAS_RASTER_IMAGE_RENDERER}
-              viewport={liveViewport}
-              canvasSize={canvasSize}
-              worldRect={cullingRect}
-            />
-
             <NodeLayer
               nodeIds={visibleNodeIds}
               textProviders={textProviders}
@@ -5271,6 +5354,14 @@ export function WorkflowCanvas() {
 
             <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
           </CanvasViewportLayer>
+
+          <CanvasImageRasterLayer
+            containerRef={canvasRef}
+            enabled={rasterImageLayerEnabled}
+            rendererKind={CANVAS_RASTER_IMAGE_RENDERER}
+            viewport={liveViewport}
+            canvasSize={canvasSize}
+          />
         </CanvasRasterImageLayerProvider>
 
         {knowledgePanelOpen ? (

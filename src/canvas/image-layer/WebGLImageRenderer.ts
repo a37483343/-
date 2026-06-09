@@ -102,11 +102,28 @@ function coverQuad(item: CanvasImageDrawItem, asset: LoadedCanvasImageAsset) {
   ]);
 }
 
+function rectQuad(item: CanvasImageDrawItem) {
+  const x0 = item.x;
+  const y0 = item.y;
+  const x1 = item.x + item.width;
+  const y1 = item.y + item.height;
+
+  return new Float32Array([
+    x0, y0, 0, 0,
+    x1, y0, 1, 0,
+    x0, y1, 0, 1,
+    x0, y1, 0, 1,
+    x1, y0, 1, 0,
+    x1, y1, 1, 1,
+  ]);
+}
+
 export class WebGLImageRenderer implements CanvasImageRenderer {
   private canvas?: HTMLCanvasElement;
   private gl?: WebGLRenderingContext;
   private program?: WebGLProgram;
   private buffer?: WebGLBuffer;
+  private placeholderTexture?: WebGLTexture;
   private positionLocation = -1;
   private texCoordLocation = -1;
   private resolutionLocation: WebGLUniformLocation | null = null;
@@ -149,6 +166,7 @@ export class WebGLImageRenderer implements CanvasImageRenderer {
     this.texCoordLocation = gl.getAttribLocation(program, 'a_texCoord');
     this.resolutionLocation = gl.getUniformLocation(program, 'u_resolution');
     this.opacityLocation = gl.getUniformLocation(program, 'u_opacity');
+    this.placeholderTexture = this.createPlaceholderTexture();
     this.disposed = false;
 
     gl.useProgram(program);
@@ -195,12 +213,44 @@ export class WebGLImageRenderer implements CanvasImageRenderer {
       if (this.program) {
         this.gl.deleteProgram(this.program);
       }
+      if (this.placeholderTexture) {
+        this.gl.deleteTexture(this.placeholderTexture);
+      }
     }
     this.textureCache.clear();
     this.items = [];
     this.gl = undefined;
     this.program = undefined;
     this.buffer = undefined;
+    this.placeholderTexture = undefined;
+  }
+
+  private createPlaceholderTexture() {
+    const gl = this.gl;
+    if (!gl) {
+      return undefined;
+    }
+    const texture = gl.createTexture();
+    if (!texture) {
+      return undefined;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([118, 124, 132, 70]),
+    );
+    return texture;
   }
 
   private createTexture(asset: LoadedCanvasImageAsset) {
@@ -280,6 +330,19 @@ export class WebGLImageRenderer implements CanvasImageRenderer {
     this.items.forEach((item) => {
       const cached = this.ensureTexture(item);
       if (cached.status !== 'loaded') {
+        if (this.placeholderTexture) {
+          const scaledItem = {
+            ...item,
+            x: item.x * pixelRatio,
+            y: item.y * pixelRatio,
+            width: item.width * pixelRatio,
+            height: item.height * pixelRatio,
+          };
+          gl.bindTexture(gl.TEXTURE_2D, this.placeholderTexture);
+          gl.uniform1f(this.opacityLocation, Math.min(item.opacity, 0.72));
+          gl.bufferData(gl.ARRAY_BUFFER, rectQuad(scaledItem), gl.STREAM_DRAW);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
         return;
       }
       const scaledItem = {

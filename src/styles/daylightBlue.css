@@ -5910,23 +5910,21 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-layer,
 html[data-canvas-theme="light"] .workflow-canvas .canvas-grid,
 html[data-canvas-theme="light"] .workflow-canvas.theme-light .canvas-grid,
 .workflow-canvas.theme-light .canvas-grid {
+  display: block !important;
   opacity: 1 !important;
   background-color: transparent !important;
   background-image:
     radial-gradient(circle, var(--daylight-board-dot) 0 1px, transparent 1.35px),
     linear-gradient(var(--daylight-board-line) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(37, 99, 235, 0.055) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(226, 232, 240, 0.18)) !important;
+    linear-gradient(90deg, rgba(37, 99, 235, 0.055) 1px, transparent 1px) !important;
   background-size:
-    24px 24px,
-    144px 144px,
-    144px 144px,
-    100% 100% !important;
+    var(--grid-size, 32px) var(--grid-size, 32px),
+    calc(var(--grid-size, 32px) * 6) calc(var(--grid-size, 32px) * 6),
+    calc(var(--grid-size, 32px) * 6) calc(var(--grid-size, 32px) * 6) !important;
   background-position:
-    0 0,
-    0 0,
-    0 0,
-    0 0 !important;
+    var(--grid-x, 0) var(--grid-y, 0),
+    var(--grid-x, 0) var(--grid-y, 0),
+    var(--grid-x, 0) var(--grid-y, 0) !important;
 }
 
 /* Final daylight node polish: calmer image-generator controls and blue connection affordances. */

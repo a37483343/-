@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { screenToWorld, type CanvasRect } from '../features/viewport/viewportGeometry';
+import type { CanvasRect } from '../features/viewport/viewportGeometry';
 import { Canvas2DImageRenderer } from '../image-layer/Canvas2DImageRenderer';
 import { WebGLImageRenderer } from '../image-layer/WebGLImageRenderer';
 import { getCanvasRasterImageSlots, useCanvasRasterImageSlotStore } from '../image-layer/rasterImageStore';
@@ -16,7 +16,6 @@ interface CanvasImageRasterLayerProps {
   rendererKind: CanvasImageRendererKind;
   viewport: CanvasViewport;
   canvasSize: CanvasSize;
-  worldRect: CanvasRect;
 }
 
 function rectsIntersect(a: CanvasRect, b: CanvasRect) {
@@ -26,29 +25,24 @@ function rectsIntersect(a: CanvasRect, b: CanvasRect) {
 function canvasItemForSlot(
   slot: ReturnType<typeof getCanvasRasterImageSlots>[number],
   containerRect: DOMRect,
-  viewport: CanvasViewport,
-  worldRect: CanvasRect,
+  screenRect: CanvasRect,
 ): CanvasImageDrawItem | undefined {
   const rect = slot.element.getBoundingClientRect();
   if (rect.width <= 1 || rect.height <= 1) {
     return undefined;
   }
 
-  const topLeft = screenToWorld({
-    x: rect.left - containerRect.left,
-    y: rect.top - containerRect.top,
-  }, viewport);
   const itemRect: CanvasRect = {
-    left: topLeft.x,
-    top: topLeft.y,
-    right: topLeft.x + rect.width / viewport.zoom,
-    bottom: topLeft.y + rect.height / viewport.zoom,
-    width: rect.width / viewport.zoom,
-    height: rect.height / viewport.zoom,
-    centerX: topLeft.x + rect.width / viewport.zoom / 2,
-    centerY: topLeft.y + rect.height / viewport.zoom / 2,
+    left: rect.left - containerRect.left,
+    top: rect.top - containerRect.top,
+    right: rect.right - containerRect.left,
+    bottom: rect.bottom - containerRect.top,
+    width: rect.width,
+    height: rect.height,
+    centerX: rect.left - containerRect.left + rect.width / 2,
+    centerY: rect.top - containerRect.top + rect.height / 2,
   };
-  if (!rectsIntersect(itemRect, worldRect)) {
+  if (!rectsIntersect(itemRect, screenRect)) {
     return undefined;
   }
 
@@ -56,11 +50,11 @@ function canvasItemForSlot(
     id: slot.id,
     assetId: slot.assetId,
     alt: slot.alt,
-    x: itemRect.left - worldRect.left,
-    y: itemRect.top - worldRect.top,
+    x: itemRect.left,
+    y: itemRect.top,
     width: itemRect.width,
     height: itemRect.height,
-    radius: Math.min(12 / viewport.zoom, itemRect.width / 2, itemRect.height / 2),
+    radius: Math.min(12, itemRect.width / 2, itemRect.height / 2),
     opacity: slot.opacity,
   };
 }
@@ -72,9 +66,9 @@ function createRenderer(kind: CanvasImageRendererKind, onInvalidate: () => void)
   return new Canvas2DImageRenderer({ onInvalidate });
 }
 
-function pixelRatioForViewport(viewport: CanvasViewport) {
+function pixelRatioForCanvas() {
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-  return Math.max(1, Math.min(4, dpr * viewport.zoom));
+  return Math.max(1, Math.min(3, dpr));
 }
 
 export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
@@ -83,7 +77,6 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
   rendererKind,
   viewport,
   canvasSize,
-  worldRect,
 }: CanvasImageRasterLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -92,9 +85,9 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
   const rendererKindRef = useRef<CanvasImageRendererKind>(rendererKind);
   const [activeRendererKind, setActiveRendererKind] = useState<CanvasImageRendererKind>(rendererKind);
   const slotsVersion = useCanvasRasterImageSlotStore((state) => state.version);
-  const pixelRatio = useMemo(() => pixelRatioForViewport(viewport), [viewport]);
-  const drawStateRef = useRef({ viewport, worldRect, pixelRatio });
-  drawStateRef.current = { viewport, worldRect, pixelRatio };
+  const pixelRatio = useMemo(() => pixelRatioForCanvas(), []);
+  const drawStateRef = useRef({ viewport, canvasSize, pixelRatio });
+  drawStateRef.current = { viewport, canvasSize, pixelRatio };
 
   const draw = useCallback((request?: CanvasRasterImageLayerDrawRequest) => {
     const renderer = rendererRef.current;
@@ -102,17 +95,25 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
     if (!renderer || !container || !canvasRef.current) {
       return;
     }
-    const { viewport: stateViewport, worldRect: activeWorldRect, pixelRatio: statePixelRatio } = drawStateRef.current;
-    const activeViewport = request?.viewport ?? stateViewport;
-    const activePixelRatio = request?.viewport ? pixelRatioForViewport(request.viewport) : statePixelRatio;
+    const { canvasSize: activeCanvasSize, pixelRatio: statePixelRatio } = drawStateRef.current;
     const containerRect = container.getBoundingClientRect();
+    const screenRect: CanvasRect = {
+      left: 0,
+      top: 0,
+      right: activeCanvasSize.width,
+      bottom: activeCanvasSize.height,
+      width: activeCanvasSize.width,
+      height: activeCanvasSize.height,
+      centerX: activeCanvasSize.width / 2,
+      centerY: activeCanvasSize.height / 2,
+    };
     const items = getCanvasRasterImageSlots()
-      .map((slot) => canvasItemForSlot(slot, containerRect, activeViewport, activeWorldRect))
+      .map((slot) => canvasItemForSlot(slot, containerRect, screenRect))
       .filter(Boolean) as CanvasImageDrawItem[];
     renderer.setMetrics({
-      width: activeWorldRect.width,
-      height: activeWorldRect.height,
-      pixelRatio: activePixelRatio,
+      width: activeCanvasSize.width,
+      height: activeCanvasSize.height,
+      pixelRatio: statePixelRatio,
     });
     renderer.setItems(items);
     renderer.invalidate();
@@ -206,7 +207,7 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
       return;
     }
     scheduleDraw();
-  }, [canvasSize, enabled, pixelRatio, scheduleDraw, slotsVersion, viewport, worldRect]);
+  }, [canvasSize, enabled, pixelRatio, scheduleDraw, slotsVersion, viewport]);
 
   if (!enabled) {
     return null;
@@ -218,10 +219,10 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
       className={`canvas-raster-image-layer canvas-raster-image-layer--${activeRendererKind}`}
       aria-hidden="true"
       style={{
-        left: worldRect.left,
-        top: worldRect.top,
-        width: worldRect.width,
-        height: worldRect.height,
+        left: 0,
+        top: 0,
+        width: canvasSize.width,
+        height: canvasSize.height,
       }}
     />
   );

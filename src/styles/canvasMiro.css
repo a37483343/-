@@ -46,10 +46,8 @@
   --canvas-ui-accent: var(--miro-blue);
   --canvas-ui-danger: var(--miro-red);
   --canvas-ui-muted: var(--miro-muted);
-  background:
-    radial-gradient(circle, rgba(31, 42, 55, 0.12) 1px, transparent 1.4px),
-    linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
-  background-size: 28px 28px, auto !important;
+  background: linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
+  background-size: auto !important;
   color: var(--miro-ink) !important;
 }
 
@@ -80,14 +78,14 @@
   --miro-empty-preview-gloss-start: rgba(255, 255, 255, 0.055);
   --miro-empty-preview-gloss-end: rgba(255, 255, 255, 0.014);
   --canvas-ui-focus-ring: 0 0 0 3px rgba(110, 160, 255, 0.28);
-  background:
-    radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.5px),
-    linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
-  background-size: 30px 30px, auto !important;
+  background: linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
+  background-size: auto !important;
 }
 
 .workflow-canvas.theme-dark .canvas-grid {
+  display: block !important;
   background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.5px),
     linear-gradient(rgba(255, 255, 255, 0.036) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.036) 1px, transparent 1px) !important;
 }
@@ -99,9 +97,19 @@
 }
 
 .workflow-canvas .canvas-grid {
+  display: block !important;
   background-image:
+    radial-gradient(circle, rgba(112, 137, 154, 0.16) 1px, transparent 1.8px),
     linear-gradient(rgba(112, 137, 154, 0.048) 1px, transparent 1px),
     linear-gradient(90deg, rgba(112, 137, 154, 0.048) 1px, transparent 1px) !important;
+  background-position:
+    var(--grid-x, 0) var(--grid-y, 0),
+    var(--grid-x, 0) var(--grid-y, 0),
+    var(--grid-x, 0) var(--grid-y, 0) !important;
+  background-size:
+    var(--grid-size, 32px) var(--grid-size, 32px),
+    calc(var(--grid-size, 32px) * 6) calc(var(--grid-size, 32px) * 6),
+    calc(var(--grid-size, 32px) * 6) calc(var(--grid-size, 32px) * 6) !important;
   opacity: 0.36 !important;
 }
 

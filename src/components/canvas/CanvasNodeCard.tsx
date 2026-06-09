@@ -996,6 +996,10 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   const [asset, setAsset] = useState<ImageAssetRecord | undefined>();
   const [source, setSource] = useState<string | undefined>();
   const lastOpenPointerDownRef = useRef(0);
+  const mountedRef = useRef(false);
+  const activeAssetIdRef = useRef<string | undefined>(assetId);
+  const fullSourceFallbackRef = useRef(false);
+  const fallbackSourcesRef = useRef<string[]>([]);
   const rasterSlotId = useId();
   const rasterSlotRef = useRef<HTMLDivElement | null>(null);
   const rasterLayerEnabled = useCanvasRasterImageLayerEnabled();
@@ -1012,6 +1016,10 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
   useEffect(() => {
     let mounted = true;
     const acquiredSources: string[] = [];
+    mountedRef.current = true;
+    activeAssetIdRef.current = assetId;
+    fullSourceFallbackRef.current = false;
+    releaseFallbackSources();
     const assignSource = (nextSource: string) => {
       acquiredSources.push(nextSource);
       if (mounted) {
@@ -1024,7 +1032,7 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
     setSource(undefined);
     markCanvasPerf(`assetPreview.load.${assetId ?? 'empty'}`);
     if (useRasterSlot) {
-      const loadAsset = getCachedImageThumbnail(assetId);
+      const loadAsset = getCachedImageThumbnail(assetId, { generateIfMissing: false });
       loadAsset
         .then((record) => record ?? getCachedImageAsset(assetId))
         .then((record) => {
@@ -1034,6 +1042,9 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
           }
           setAsset(record);
           if (record) {
+            if (!record.thumbnailDataUrl && !record.previewDataUrl) {
+              void getCachedPreviewAsset(record).catch(() => undefined);
+            }
             const width = record.thumbnailWidth ?? record.previewWidth ?? record.width;
             const height = record.thumbnailHeight ?? record.previewHeight ?? record.height;
             if (onAssetReady) {
@@ -1048,6 +1059,8 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
         });
       return () => {
         mounted = false;
+        mountedRef.current = false;
+        releaseFallbackSources();
       };
     }
 
@@ -1092,10 +1105,42 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
       });
     return () => {
       mounted = false;
+      mountedRef.current = false;
       acquiredSources.forEach((sourceValue) => releaseCachedImageSource(sourceValue));
       acquiredSources.length = 0;
+      releaseFallbackSources();
     };
   }, [assetId, renderMode, useRasterSlot]);
+
+  function releaseFallbackSources() {
+    fallbackSourcesRef.current.forEach((sourceValue) => releaseCachedImageSource(sourceValue));
+    fallbackSourcesRef.current = [];
+  }
+
+  async function fallbackToFullSource(failedSource?: string) {
+    if (renderMode !== 'preview' || !asset || fullSourceFallbackRef.current) {
+      return;
+    }
+    fullSourceFallbackRef.current = true;
+    try {
+      const targetAssetId = asset.id;
+      const fullAsset = await getCachedImageAsset(targetAssetId).catch(() => undefined) ?? asset;
+      const fullSource = await getCachedImageSource(fullAsset, 'full');
+      if (!mountedRef.current || activeAssetIdRef.current !== targetAssetId) {
+        releaseCachedImageSource(fullSource);
+        return;
+      }
+      if (fullSource === failedSource) {
+        releaseCachedImageSource(fullSource);
+        return;
+      }
+      fallbackSourcesRef.current.push(fullSource);
+      setAsset(fullAsset);
+      setSource(fullSource);
+    } catch {
+      // A broken preview should not break node rendering; keep the placeholder.
+    }
+  }
 
   function openPreview() {
     if (onOpen && asset) {
@@ -1173,6 +1218,9 @@ const CanvasAssetPreview = memo(function CanvasAssetPreview({
       style={imageStyle}
       onLoad={(event) => {
         reportAssetReady(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+      }}
+      onError={() => {
+        void fallbackToFullSource(source);
       }}
       onDragStart={(event) => event.preventDefault()}
       decoding="async"
