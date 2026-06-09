@@ -1,7 +1,7 @@
 import type { CanvasNodeData, CanvasPoint, CanvasSize, CanvasViewport } from '../../../types';
 
 export const DEFAULT_MIN_ZOOM = 0.25;
-export const ABSOLUTE_MIN_ZOOM = 0.08;
+export const ABSOLUTE_MIN_ZOOM = 0.01;
 export const MAX_ZOOM = 1.8;
 export const MAX_WHEEL_DELTA = 120;
 export const FIT_VIEW_PADDING_SCREEN = 160;

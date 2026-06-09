@@ -93,13 +93,11 @@ import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagn
 import { useNodeDragController, type NodeDragSession, type NodeDragSnapInput } from '../canvas/hooks/useNodeDragController';
 import {
   ABSOLUTE_MIN_ZOOM,
-  DEFAULT_MIN_ZOOM,
   boundsForNodes,
   boundsForRects,
   canvasScreenRect,
   clamp,
   edgeWorldRect,
-  minZoomForRect,
   nodeRect,
   normalizeViewport,
   normalizeWheelDelta,
@@ -2511,16 +2509,8 @@ export function WorkflowCanvas() {
     return rectFromScreenBounds(left, top, right, bottom);
   }
 
-  function getCanvasViewportMinZoom(candidateNodes = nodesRef.current) {
-    const contentBounds = boundsForNodes(candidateNodes);
-    if (!contentBounds) {
-      return DEFAULT_MIN_ZOOM;
-    }
-    return minZoomForRect(contentBounds, getCanvasSafeViewport());
-  }
-
-  function normalizeCanvasViewport(nextViewport: CanvasViewport, candidateNodes = nodesRef.current) {
-    return normalizeViewport(nextViewport, getCanvasViewportMinZoom(candidateNodes));
+  function normalizeCanvasViewport(nextViewport: CanvasViewport) {
+    return normalizeViewport(nextViewport, ABSOLUTE_MIN_ZOOM);
   }
 
   function syncCullingViewport(nextViewport: CanvasViewport) {
@@ -2560,9 +2550,9 @@ export function WorkflowCanvas() {
 
   function applyViewport(
     nextViewport: CanvasViewport,
-    options?: { persist?: boolean; syncGrid?: boolean; syncRaster?: boolean; candidateNodes?: CanvasNodeData[] },
+    options?: { persist?: boolean; syncGrid?: boolean; syncRaster?: boolean },
   ) {
-    const normalizedViewport = normalizeCanvasViewport(nextViewport, options?.candidateNodes);
+    const normalizedViewport = normalizeCanvasViewport(nextViewport);
     viewportRef.current = normalizedViewport;
     applyViewportDom(normalizedViewport, { syncGrid: options?.syncGrid, syncRaster: options?.syncRaster });
     if (options?.persist !== false) {
@@ -2814,10 +2804,10 @@ export function WorkflowCanvas() {
   function zoomViewportAtScreenPoint(
     nextZoom: number,
     screenPoint: CanvasPoint,
-    options?: { persist?: boolean; syncGrid?: boolean; syncRaster?: boolean; candidateNodes?: CanvasNodeData[] },
+    options?: { persist?: boolean; syncGrid?: boolean; syncRaster?: boolean },
   ) {
     applyViewport(
-      viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint, getCanvasViewportMinZoom()),
+      viewportZoomedAroundPoint(viewportRef.current, nextZoom, screenPoint, ABSOLUTE_MIN_ZOOM),
       options,
     );
   }
@@ -4049,7 +4039,7 @@ export function WorkflowCanvas() {
       const payload = await parseCanvasProjectImportFile(file);
       setCanvasGraph(payload.nodes, payload.edges);
       if (payload.viewport) {
-        applyViewport(payload.viewport, { candidateNodes: payload.nodes });
+        applyViewport(payload.viewport);
       }
       pushToast({ tone: 'success', title: '画布已导入', detail: `${payload.nodes.length} 个节点 / ${payload.edges.length} 条连线` });
     } catch (error) {
@@ -4216,7 +4206,7 @@ export function WorkflowCanvas() {
       ...liveViewport,
       x: Math.round(safeViewport.centerX - worldX * liveViewport.zoom),
       y: Math.round(safeViewport.centerY - worldY * liveViewport.zoom),
-    }, getCanvasViewportMinZoom()));
+    }, ABSOLUTE_MIN_ZOOM));
   }
 
   function capturePointer(pointerId: number) {

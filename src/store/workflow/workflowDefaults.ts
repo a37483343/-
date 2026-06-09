@@ -18,7 +18,7 @@ import {
 } from './workflowImageProviders';
 
 export const MAX_PERSISTED_CANVAS_COORDINATE = 1_000_000_000;
-export const MIN_PERSISTED_CANVAS_ZOOM = 0.08;
+export const MIN_PERSISTED_CANVAS_ZOOM = 0.01;
 export const MAX_PERSISTED_CANVAS_ZOOM = 1.8;
 export const MAX_PERSISTED_NODE_SIZE: CanvasSize = { width: 1400, height: 1200 };
 export const COLLAPSED_IMAGE_PREVIEW_SIZE: CanvasSize = { width: 360, height: 96 };
