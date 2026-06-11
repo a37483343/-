@@ -2,7 +2,7 @@ import { PanelRight, Play, Trash2 } from 'lucide-react';
 import { memo } from 'react';
 import type { PointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
-import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel, openAIImageModelLabel } from '../../services/llm/openaiImageModels';
+import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
 import type {
   CanvasGenerationHistoryItem,
   CanvasNodeData,
@@ -12,8 +12,9 @@ import type {
 } from '../../types';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
-import { GenerationHistoryPanel } from './CanvasNodeCard';
+import { GenerationHistoryPanel } from './nodes/views/image/GenerationHistoryPanel';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
+import { imageModelDisplayLabel } from './nodes/shared/providerModelOptions';
 
 interface CanvasInspectorProps {
   selectedNode?: CanvasNodeData;
@@ -37,7 +38,14 @@ function stopInspectorInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
-const GEMINI_IMAGE_MODELS = ['nanobanana2', 'nano-banana-pro'];
+const GEMINI_IMAGE_MODELS = [
+  'nanobanana2',
+  'gemini-3.1-flash-image',
+  'gemini-3.1-flash-image-preview',
+  'nano-banana-pro',
+  'gemini-3-pro-image',
+  'gemini-3-pro-image-preview',
+];
 
 function recommendedImageModels(provider: ImageProviderConfig | undefined) {
   if (provider?.type === 'gemini') {
@@ -162,7 +170,7 @@ export const CanvasInspector = memo(function CanvasInspector({
                     })}
                   >
                     {selectedImageModelOptions.map((model) => (
-                      <option key={model} value={model}>{openAIImageModelLabel(model)}</option>
+                      <option key={model} value={model}>{imageModelDisplayLabel(model)} / {model}</option>
                     ))}
                   </select>
                 ) : (

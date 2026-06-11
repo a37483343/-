@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Check,
   Clock3,
+  Download,
   FolderOpen,
   FolderPlus,
   Folders,
@@ -12,28 +13,34 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ChangeEvent, type ErrorInfo, type ReactNode } from 'react';
 import { GenerationStudio, type StudioMode } from './components/GenerationStudio';
 import { ModeLanding, type ModeKey } from './components/ModeLanding';
 import { ToastViewport } from './components/ToastViewport';
 import { WorkflowCanvas } from './components/WorkflowCanvas';
 import { useToastStore } from './store/toastStore';
 import { useWorkflowStore } from './store/workflowStore';
+import { hasPendingWorkflowPersistence } from './store/workflow/workflowPersistence';
 import type { Project } from './types';
+import { canvasProjectRepository } from './utils/projectRepository';
 import {
-  createProject,
-  deleteProjectData,
-  ensureProjectMigration,
-  getProject,
-  readCurrentProjectId,
-  readProjects,
-  renameProject,
-  removeProject,
-  writeCurrentProjectId,
-  writeCurrentView,
-} from './utils/projectRepository';
+  CANVAS_PROJECT_PACKAGE_EXTENSION,
+  downloadCanvasProjectPackage,
+  importCanvasProjectPackage,
+} from './utils/canvasProjectPackage';
+import {
+  CANVAS_ASSET_LIBRARY_CATEGORIES,
+  CANVAS_ASSET_LIBRARY_CATEGORY_LABELS,
+  deleteCanvasAssetLibraryAsset,
+  listCanvasAssetLibraryItems,
+  updateCanvasAssetLibraryMetadata,
+  type CanvasAssetLibraryCategory,
+  type CanvasAssetLibraryItem,
+} from './utils/canvasAssetLibrary';
+import { broadcastProjectsChanged, subscribeCanvasProjectSync } from './utils/projectSync';
 import {
   getCachedProjectPreview,
   PROJECT_PREVIEW_CHANGED_EVENT,
@@ -44,6 +51,7 @@ import { readStorage, writeStorage } from './utils/storage';
 
 type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
+const projectRepository = canvasProjectRepository;
 
 interface CanvasErrorBoundaryProps {
   children: ReactNode;
@@ -145,13 +153,13 @@ function formatProjectTime(timestamp: number) {
 }
 
 function getInitialAppState() {
-  const projects = ensureProjectMigration();
-  const currentProjectId = readCurrentProjectId();
+  const projects = projectRepository.ensureProjectMigration();
+  const currentProjectId = projectRepository.readCurrentProjectId();
   const hasCurrentProject = Boolean(currentProjectId && projects.some((project) => project.id === currentProjectId));
 
   if (!hasCurrentProject) {
-    writeCurrentProjectId(undefined);
-    writeCurrentView('projects');
+    projectRepository.writeCurrentProjectId(undefined);
+    projectRepository.writeCurrentView('projects');
   }
 
   return {
@@ -177,10 +185,11 @@ interface ProjectCardProps {
   onSelect: (projectId: string) => void;
   onEnter: (projectId: string) => void;
   onRename: (projectId: string, name: string) => void;
+  onExport: (projectId: string) => void;
   onDelete: (projectId: string) => void;
 }
 
-function ProjectCard({ project, selected, preview, onSelect, onEnter, onRename, onDelete }: ProjectCardProps) {
+function ProjectCard({ project, selected, preview, onSelect, onEnter, onRename, onExport, onDelete }: ProjectCardProps) {
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(project.name);
 
@@ -288,6 +297,17 @@ function ProjectCard({ project, selected, preview, onSelect, onEnter, onRename, 
           <ArrowRight size={15} />
           进入画布
         </button>
+        <button
+          className="ghost-button compact-button"
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onExport(project.id);
+          }}
+        >
+          <Download size={15} />
+          导出
+        </button>
         <button className="danger-button compact-button project-delete-button" type="button" onClick={() => onDelete(project.id)}>
           <Trash2 size={15} />
           删除
@@ -350,14 +370,203 @@ function ProjectDeleteDialog({ project, deleting, onCancel, onConfirm }: Project
   );
 }
 
+interface AssetLibraryDialogProps {
+  onClose: () => void;
+  onToast: (toast: { tone: 'success' | 'error' | 'info'; title: string; detail?: string }) => void;
+}
+
+function assetLibraryPreviewSource(item: CanvasAssetLibraryItem) {
+  return item.asset.previewDataUrl ?? item.asset.thumbnailDataUrl ?? item.asset.dataUrl;
+}
+
+function assetLibraryProjectNames(item: CanvasAssetLibraryItem) {
+  return item.references.projects.map((project) => project.name).join('，');
+}
+
+function AssetLibraryDialog({ onClose, onToast }: AssetLibraryDialogProps) {
+  const [items, setItems] = useState<CanvasAssetLibraryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>();
+  const [query, setQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<CanvasAssetLibraryCategory | 'all'>('all');
+  const [deletingAssetId, setDeletingAssetId] = useState<string>();
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(undefined);
+    void listCanvasAssetLibraryItems()
+      .then((nextItems) => {
+        if (!cancelled) {
+          setItems(nextItems);
+        }
+      })
+      .catch((loadError) => {
+        if (!cancelled) {
+          setError(loadError instanceof Error ? loadError.message : '无法读取本地资产库。');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (categoryFilter !== 'all' && item.metadata.category !== categoryFilter) {
+        return false;
+      }
+      if (!normalizedQuery) {
+        return true;
+      }
+      return [
+        item.asset.name,
+        item.asset.id,
+        item.metadata.source,
+        item.metadata.note,
+        CANVAS_ASSET_LIBRARY_CATEGORY_LABELS[item.metadata.category],
+        assetLibraryProjectNames(item),
+      ].some((value) => value?.toLowerCase().includes(normalizedQuery));
+    });
+  }, [categoryFilter, items, query]);
+
+  function changeCategory(item: CanvasAssetLibraryItem, category: CanvasAssetLibraryCategory) {
+    const metadata = updateCanvasAssetLibraryMetadata(item.asset.id, { category });
+    setItems((current) => current.map((candidate) => (
+      candidate.asset.id === item.asset.id ? { ...candidate, metadata } : candidate
+    )));
+  }
+
+  async function deleteAsset(item: CanvasAssetLibraryItem) {
+    if (item.references.refCount) {
+      onToast({ tone: 'info', title: '图片仍在使用', detail: '请先从项目节点里移除引用，再删除资产。' });
+      return;
+    }
+    setDeletingAssetId(item.asset.id);
+    try {
+      await deleteCanvasAssetLibraryAsset(item.asset.id);
+      setItems((current) => current.filter((candidate) => candidate.asset.id !== item.asset.id));
+      onToast({ tone: 'success', title: '资产已删除', detail: item.asset.name });
+    } catch (deleteError) {
+      onToast({
+        tone: 'error',
+        title: '资产删除失败',
+        detail: deleteError instanceof Error ? deleteError.message : '无法删除本地图片资产。',
+      });
+    } finally {
+      setDeletingAssetId(undefined);
+    }
+  }
+
+  return (
+    <div
+      className="asset-library-dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <section className="asset-library-dialog" role="dialog" aria-modal="true" aria-labelledby="asset-library-title">
+        <header className="asset-library-dialog-header">
+          <div>
+            <span className="asset-library-dialog-icon" aria-hidden="true">
+              <Images size={18} />
+            </span>
+            <div>
+              <h2 id="asset-library-title">资产库</h2>
+              <p>{items.length} 个图片资产 / {items.filter((item) => item.references.refCount > 0).length} 个正在使用</p>
+            </div>
+          </div>
+          <button className="project-card-icon-button" type="button" title="关闭资产库" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="asset-library-toolbar">
+          <label>
+            <span>搜索</span>
+            <input value={query} placeholder="名称、ID、分类或项目" onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <label>
+            <span>分类</span>
+            <select
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value as CanvasAssetLibraryCategory | 'all')}
+            >
+              <option value="all">全部分类</option>
+              {CANVAS_ASSET_LIBRARY_CATEGORIES.map((category) => (
+                <option key={category} value={category}>{CANVAS_ASSET_LIBRARY_CATEGORY_LABELS[category]}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {error ? <div className="asset-library-state is-error">{error}</div> : null}
+        {loading ? <div className="asset-library-state">正在读取资产库...</div> : null}
+        {!loading && !error && !filteredItems.length ? (
+          <div className="asset-library-state">暂无匹配资产。</div>
+        ) : null}
+
+        <div className="asset-library-grid">
+          {filteredItems.map((item) => (
+            <article key={item.asset.id} className="asset-library-card">
+              <div className="asset-library-card-preview">
+                <img src={assetLibraryPreviewSource(item)} alt={item.asset.name} loading="lazy" draggable={false} />
+              </div>
+              <div className="asset-library-card-body">
+                <strong title={item.asset.name}>{item.asset.name}</strong>
+                <small>{item.asset.width && item.asset.height ? `${item.asset.width} × ${item.asset.height}` : item.asset.mimeType}</small>
+                <span title={assetLibraryProjectNames(item) || '未被项目引用'}>
+                  {item.references.refCount ? `引用 ${item.references.refCount} 个项目` : '未引用'}
+                </span>
+              </div>
+              <div className="asset-library-card-actions">
+                <select
+                  value={item.metadata.category}
+                  onChange={(event) => changeCategory(item, event.target.value as CanvasAssetLibraryCategory)}
+                >
+                  {CANVAS_ASSET_LIBRARY_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>{CANVAS_ASSET_LIBRARY_CATEGORY_LABELS[category]}</option>
+                  ))}
+                </select>
+                <button
+                  className="danger-button compact-button"
+                  type="button"
+                  disabled={Boolean(item.references.refCount) || deletingAssetId === item.asset.id}
+                  title={item.references.refCount ? '该图片仍被项目引用' : '删除资产'}
+                  onClick={() => void deleteAsset(item)}
+                >
+                  <Trash2 size={14} />
+                  删除
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 interface ProjectWorkspaceProps {
   projects: Project[];
   currentProjectId?: string;
   onBackHome: () => void;
   onCreateProject: () => void;
+  onImportProjectPackage: (file: File) => void;
+  onOpenAssetLibrary: () => void;
   onEnterProject: (projectId: string) => void;
   onReturnCurrent: () => void;
   onRenameProject: (projectId: string, name: string) => void;
+  onExportProject: (projectId: string) => void;
   onDeleteProject: (projectId: string) => void;
 }
 
@@ -366,11 +575,15 @@ function ProjectWorkspace({
   currentProjectId,
   onBackHome,
   onCreateProject,
+  onImportProjectPackage,
+  onOpenAssetLibrary,
   onEnterProject,
   onReturnCurrent,
   onRenameProject,
+  onExportProject,
   onDeleteProject,
 }: ProjectWorkspaceProps) {
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(() => projects[0]?.id);
   const [projectPreviews, setProjectPreviews] = useState<Record<string, ProjectPreviewResult>>(
     () => cachedPreviewsForProjects(projects),
@@ -435,9 +648,24 @@ function ProjectWorkspace({
     };
   }, [projects]);
 
+  function handleProjectPackageInput(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) {
+      onImportProjectPackage(file);
+    }
+  }
+
   return (
     <main className="project-workspace-shell">
       <section className="project-workspace-panel">
+        <input
+          ref={importInputRef}
+          type="file"
+          accept={`application/json,.json,${CANVAS_PROJECT_PACKAGE_EXTENSION}`}
+          hidden
+          onChange={handleProjectPackageInput}
+        />
         <header className="project-workspace-header">
           <div className="project-workspace-title">
             <span className="project-workspace-title-icon" aria-hidden="true">
@@ -462,6 +690,14 @@ function ProjectWorkspace({
             <button className="ghost-button" type="button" onClick={onReturnCurrent}>
               <FolderOpen size={16} />
               返回当前画布
+            </button>
+            <button className="ghost-button" type="button" onClick={onOpenAssetLibrary}>
+              <Images size={16} />
+              资产库
+            </button>
+            <button className="ghost-button" type="button" onClick={() => importInputRef.current?.click()}>
+              <Upload size={16} />
+              导入项目包
             </button>
             <button className="primary-button" type="button" onClick={onCreateProject}>
               <Plus size={16} />
@@ -508,6 +744,7 @@ function ProjectWorkspace({
                   onSelect={setSelectedProjectId}
                   onEnter={onEnterProject}
                   onRename={onRenameProject}
+                  onExport={onExportProject}
                   onDelete={onDeleteProject}
                 />
               ))
@@ -534,12 +771,12 @@ function ProjectWorkspace({
 
 function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBackToProjects: () => void }) {
   const loadProject = useWorkflowStore((state) => state.loadProject);
-  const project = getProject(projectId);
+  const project = projectRepository.getProject(projectId);
 
   useEffect(() => {
     loadProject(projectId);
-    writeCurrentProjectId(projectId);
-    writeCurrentView('canvas');
+    projectRepository.writeCurrentProjectId(projectId);
+    projectRepository.writeCurrentView('canvas');
     writeCurrentScreen('canvas');
   }, [loadProject, projectId]);
 
@@ -584,6 +821,8 @@ export default function App() {
   const [appState, setAppState] = useState(getInitialAppState);
   const [deleteTargetProject, setDeleteTargetProject] = useState<Project>();
   const [deletingProjectId, setDeletingProjectId] = useState<string>();
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const remoteSaveNoticeRef = useRef<Record<string, number>>({});
   const pushToast = useToastStore((state) => state.pushToast);
 
   const currentProjectName = useMemo(
@@ -591,11 +830,45 @@ export default function App() {
     [appState.currentProjectId, appState.projects],
   );
 
+  useEffect(() => {
+    return subscribeCanvasProjectSync((message) => {
+      setAppState((state) => ({
+        ...state,
+        projects: projectRepository.readProjects(),
+        currentProjectId: projectRepository.readCurrentProjectId() ?? state.currentProjectId,
+      }));
+
+      if (message.type !== 'project-saved') {
+        return;
+      }
+
+      const currentProjectId = useWorkflowStore.getState().currentProjectId;
+      if (!currentProjectId || currentProjectId !== message.projectId) {
+        return;
+      }
+
+      const noticeKey = `${message.projectId}:${message.revision ?? message.updatedAt}`;
+      if (remoteSaveNoticeRef.current[noticeKey]) {
+        return;
+      }
+      remoteSaveNoticeRef.current[noticeKey] = Date.now();
+
+      const hasLocalPendingSave = hasPendingWorkflowPersistence(message.projectId);
+      pushToast({
+        tone: 'info',
+        title: hasLocalPendingSave ? '当前项目在其他窗口也更新了' : '项目已在其他窗口保存',
+        detail: hasLocalPendingSave
+          ? '当前窗口还有未保存修改，请确认后再重新进入项目。'
+          : '返回项目工作台或重新进入项目可加载最新版本。',
+      });
+    });
+  }, [pushToast]);
+
   function refreshProjects() {
     setAppState((state) => ({
       ...state,
-      projects: readProjects(),
-      currentProjectId: readCurrentProjectId(),
+      projects: projectRepository.readProjects(),
+      currentProjectId: projectRepository.readCurrentProjectId(),
     }));
   }
 
@@ -603,21 +876,26 @@ export default function App() {
     writeCurrentScreen('home');
     setAppState((state) => ({
       ...state,
-      projects: readProjects(),
-      currentProjectId: readCurrentProjectId(),
+      projects: projectRepository.readProjects(),
+      currentProjectId: projectRepository.readCurrentProjectId(),
       screen: 'home',
     }));
   }
 
   function openProjectWorkspace() {
-    writeCurrentView('projects');
+    projectRepository.writeCurrentView('projects');
     writeCurrentScreen('projects');
     setAppState((state) => ({
       ...state,
-      projects: readProjects(),
-      currentProjectId: readCurrentProjectId(),
+      projects: projectRepository.readProjects(),
+      currentProjectId: projectRepository.readCurrentProjectId(),
       screen: 'projects',
     }));
+  }
+
+  function openAssetLibrary() {
+    useWorkflowStore.getState().persistCanvasState();
+    setAssetLibraryOpen(true);
   }
 
   function openMode(mode: ModeKey) {
@@ -642,14 +920,14 @@ export default function App() {
   }
 
   function enterProject(projectId: string) {
-    if (!getProject(projectId)) {
+    if (!projectRepository.getProject(projectId)) {
       pushToast({ tone: 'error', title: '项目不存在', detail: '该项目可能已经被删除。' });
       refreshProjects();
       return;
     }
 
-    writeCurrentProjectId(projectId);
-    writeCurrentView('canvas');
+    projectRepository.writeCurrentProjectId(projectId);
+    projectRepository.writeCurrentView('canvas');
     writeCurrentScreen('canvas');
     setAppState((state) => ({
       ...state,
@@ -659,20 +937,83 @@ export default function App() {
   }
 
   function createAndEnterProject() {
-    const project = createProject();
+    const project = projectRepository.createProject();
     useWorkflowStore.getState().resetForProject(project.id);
+    broadcastProjectsChanged();
     setAppState({
-      projects: readProjects(),
+      projects: projectRepository.readProjects(),
       currentProjectId: project.id,
       screen: 'canvas',
     });
-    writeCurrentView('canvas');
+    projectRepository.writeCurrentView('canvas');
     writeCurrentScreen('canvas');
   }
 
+  async function exportExistingProject(projectId: string) {
+    const project = projectRepository.getProject(projectId);
+    if (!project) {
+      pushToast({ tone: 'error', title: '项目不存在', detail: '该项目可能已经被删除。' });
+      refreshProjects();
+      return;
+    }
+
+    const workflow = useWorkflowStore.getState();
+    if (workflow.currentProjectId === projectId) {
+      workflow.persistCanvasState();
+    }
+
+    try {
+      const result = await downloadCanvasProjectPackage(projectId);
+      const missing = result.missingAssetIds.length;
+      pushToast({
+        tone: missing ? 'info' : 'success',
+        title: '项目包已导出',
+        detail: missing
+          ? `已导出 ${result.assetCount} 个图片资产，${missing} 个引用缺失。`
+          : `已导出 ${result.assetCount} 个图片资产。`,
+      });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: '项目包导出失败',
+        detail: error instanceof Error ? error.message : '无法生成项目包。',
+      });
+    }
+  }
+
+  async function importProjectPackageFile(file: File) {
+    try {
+      const result = await importCanvasProjectPackage(file);
+      useWorkflowStore.getState().loadProject(result.project.id);
+      projectRepository.writeCurrentProjectId(result.project.id);
+      projectRepository.writeCurrentView('canvas');
+      writeCurrentScreen('canvas');
+      setAppState({
+        projects: projectRepository.readProjects(),
+        currentProjectId: result.project.id,
+        screen: 'canvas',
+      });
+      broadcastProjectsChanged();
+      scheduleAppIdle(() => {
+        void refreshProjectPreview(result.project.id);
+      }, 300);
+      pushToast({
+        tone: result.missingAssetCount ? 'info' : 'success',
+        title: '项目包已导入',
+        detail: `${result.nodeCount} 个节点 / ${result.edgeCount} 条连线 / ${result.assetCount} 个图片资产`,
+      });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: '项目包导入失败',
+        detail: error instanceof Error ? error.message : '文件格式不正确。',
+      });
+    }
+  }
+
   function returnToCurrentCanvas() {
-    const projectId = appState.currentProjectId ?? readCurrentProjectId();
-    if (!projectId || !getProject(projectId)) {
+    const projectId = appState.currentProjectId ?? projectRepository.readCurrentProjectId();
+    if (!projectId || !projectRepository.getProject(projectId)) {
       pushToast({ tone: 'info', title: '还没有最近项目', detail: '请先新建项目或选择一个已有项目。' });
       refreshProjects();
       return;
@@ -681,7 +1022,7 @@ export default function App() {
   }
 
   function renameExistingProject(projectId: string, name: string) {
-    const renamed = renameProject(projectId, name);
+    const renamed = projectRepository.renameProject(projectId, name);
     if (!renamed) {
       pushToast({ tone: 'error', title: '项目名称不能为空' });
       return;
@@ -689,14 +1030,15 @@ export default function App() {
 
     setAppState((state) => ({
       ...state,
-      projects: readProjects(),
-      currentProjectId: readCurrentProjectId(),
+      projects: projectRepository.readProjects(),
+      currentProjectId: projectRepository.readCurrentProjectId(),
     }));
+    broadcastProjectsChanged();
     pushToast({ tone: 'success', title: '项目已重命名', detail: renamed.name });
   }
 
   function requestDeleteProject(projectId: string) {
-    const project = getProject(projectId);
+    const project = projectRepository.getProject(projectId);
     if (!project) {
       refreshProjects();
       return;
@@ -711,7 +1053,7 @@ export default function App() {
     }
 
     const projectId = deleteTargetProject.id;
-    const project = getProject(projectId);
+    const project = projectRepository.getProject(projectId);
     if (!project) {
       setDeleteTargetProject(undefined);
       refreshProjects();
@@ -720,8 +1062,8 @@ export default function App() {
 
     setDeletingProjectId(projectId);
     try {
-      await deleteProjectData(projectId);
-      removeProject(projectId);
+      await projectRepository.deleteProjectData(projectId);
+      projectRepository.removeProject(projectId);
     } catch (error) {
       setDeletingProjectId(undefined);
       pushToast({
@@ -741,10 +1083,11 @@ export default function App() {
     setDeleteTargetProject(undefined);
     setDeletingProjectId(undefined);
     setAppState({
-      projects: readProjects(),
-      currentProjectId: deletingCurrent ? undefined : readCurrentProjectId(),
+      projects: projectRepository.readProjects(),
+      currentProjectId: deletingCurrent ? undefined : projectRepository.readCurrentProjectId(),
       screen: 'projects',
     });
+    broadcastProjectsChanged();
     pushToast({ tone: 'success', title: '项目已删除', detail: project.name });
   }
 
@@ -767,9 +1110,12 @@ export default function App() {
           currentProjectId={appState.currentProjectId}
           onBackHome={openHome}
           onCreateProject={createAndEnterProject}
+          onImportProjectPackage={(file) => void importProjectPackageFile(file)}
+          onOpenAssetLibrary={openAssetLibrary}
           onEnterProject={enterProject}
           onReturnCurrent={returnToCurrentCanvas}
           onRenameProject={renameExistingProject}
+          onExportProject={(projectId) => void exportExistingProject(projectId)}
           onDeleteProject={requestDeleteProject}
         />
         {deleteTargetProject ? (
@@ -779,6 +1125,9 @@ export default function App() {
             onCancel={() => setDeleteTargetProject(undefined)}
             onConfirm={() => void confirmDeleteProject()}
           />
+        ) : null}
+        {assetLibraryOpen ? (
+          <AssetLibraryDialog onClose={() => setAssetLibraryOpen(false)} onToast={pushToast} />
         ) : null}
       </>
     );

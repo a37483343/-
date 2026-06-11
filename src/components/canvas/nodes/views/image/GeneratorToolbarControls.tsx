@@ -44,11 +44,13 @@ interface GeneratorCodexBackendSelectProps {
 const CODEX_IMAGE_BACKEND_LABELS: Record<NonNullable<CanvasGenerationConfig['codexImageBackend']>, string> = {
   'codex-native': 'Codex 原生',
   'openai-image-api': 'GPT Image 2 API',
+  'image-provider-api': 'Image Provider API',
 };
 
 const CODEX_IMAGE_BACKEND_OPTIONS = [
   { value: 'codex-native', label: CODEX_IMAGE_BACKEND_LABELS['codex-native'] },
   { value: 'openai-image-api', label: CODEX_IMAGE_BACKEND_LABELS['openai-image-api'] },
+  { value: 'image-provider-api', label: CODEX_IMAGE_BACKEND_LABELS['image-provider-api'] },
 ];
 
 export function GeneratorCodexBackendSelect({

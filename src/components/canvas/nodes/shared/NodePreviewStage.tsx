@@ -1,0 +1,334 @@
+import { Loader2, Send } from 'lucide-react';
+import type { CSSProperties, PointerEvent, ReactNode } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { isMetaInstructionNodeType } from '../../../../canvas/metaInstructionKinds';
+import {
+  assetAspectRatio,
+  nodePreviewAspectRatio,
+  sizeForDisplayAspectRatio,
+} from '../../../../canvas/render/canvasNodeGeometry';
+import {
+  isImagePreviewCollapsed,
+  isImagePreviewHidden,
+  previewAssetIdsForNode,
+} from '../../../../canvas/features/image-preview/imagePreviewState';
+import { isNodeRunning } from '../../../../canvas/features/execution/nodeRunState';
+import { getCanvasNodePluginView } from '../views';
+import type {
+  CanvasImagePreviewSourceState,
+  CanvasNodeData,
+} from '../../../../types';
+import type { ImageAssetRecord } from '../../../../utils/assetRepository';
+import { CanvasAssetPreview } from '../image-preview/CanvasAssetPreview';
+import {
+  CollapsedImagePreviewCard,
+  HiddenImagePreviewPlaceholder,
+  ImagePreviewNodeStage,
+} from '../image-preview/ImagePreviewNodeStage';
+import { ResultImagePreview } from '../image-preview/ResultImagePreview';
+import { MetaInstructionOutputStage } from '../meta-instruction/MetaInstructionOutput';
+
+function stopNodeInput(event: PointerEvent<HTMLElement>) {
+  event.stopPropagation();
+}
+
+function normalizeImageGenerationCount(count: number) {
+  return Math.max(1, Math.min(16, Math.round(count || 1)));
+}
+
+function estimatedGenerationProgress(elapsedMs: number) {
+  const fastPhase = Math.min(62, (elapsedMs / 22_000) * 62);
+  const slowPhase = elapsedMs <= 22_000 ? 0 : Math.min(30, ((elapsedMs - 22_000) / 80_000) * 30);
+  return Math.min(96, fastPhase + slowPhase);
+}
+
+function generationProgressStage(progress: number) {
+  if (progress < 32) {
+    return '发送生成请求';
+  }
+  if (progress < 68) {
+    return '等待模型返回';
+  }
+  if (progress < 92) {
+    return '保存预览资源';
+  }
+  return '即将完成';
+}
+
+function formatElapsedSeconds(elapsedMs: number) {
+  return `${Math.max(1, Math.round(elapsedMs / 1000))}s`;
+}
+
+function GenerationProgressOverlay({ count = 1 }: { count?: number }) {
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const normalizedCount = normalizeImageGenerationCount(count);
+  const batchCount = Math.ceil(normalizedCount / 2);
+  const isBatch = normalizedCount > 4;
+
+  useEffect(() => {
+    const startedAt = performance.now();
+    const timerId = window.setInterval(() => {
+      setElapsedMs(performance.now() - startedAt);
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, []);
+
+  const progress = Math.round(estimatedGenerationProgress(elapsedMs));
+  const stage = generationProgressStage(progress);
+  const progressStyle = {
+    '--node-generation-progress': `${progress}%`,
+  } as CSSProperties;
+
+  return (
+    <div className="node-generation-progress" aria-live="polite" style={progressStyle}>
+      <div className="node-generation-progress__mark">
+        <Loader2 className="is-spinning" size={20} />
+      </div>
+      <div className="node-generation-progress__copy">
+        <strong>{isBatch ? `正在批量生成 ${normalizedCount} 张` : '正在生成图片'}</strong>
+        <span>{stage}，已等待 {formatElapsedSeconds(elapsedMs)}</span>
+      </div>
+      <div
+        className="node-generation-progress__bar"
+        role="progressbar"
+        aria-label="图片生成进行中"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+      >
+        <span />
+      </div>
+      <div className="node-generation-progress__meta">
+        <span>{normalizedCount} 张</span>
+        <span>{isBatch ? `约 ${batchCount} 轮并发请求` : '完成后自动写入节点'}</span>
+      </div>
+    </div>
+  );
+}
+
+interface NodePreviewStageProps {
+  node: CanvasNodeData;
+  meta: { label: string; icon: ReactNode };
+  isResult: boolean;
+  isGenerator: boolean;
+  inputPreviewAssetIds?: string[];
+  inputPreviewSourceState?: CanvasImagePreviewSourceState;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+  onDownloadImage: (assetId: string, title: string) => void;
+  onImageAspectRatio?: (ratio: number) => void;
+  onPatch: (id: string, patch: Partial<CanvasNodeData>) => void;
+  selected: boolean;
+  isDragging?: boolean;
+  textEditorRef?: { current: HTMLTextAreaElement | null };
+  metaInstructionImageConcurrency: number;
+}
+
+export const NodePreviewStage = memo(function NodePreviewStage({
+  node,
+  meta,
+  isResult,
+  isGenerator,
+  inputPreviewAssetIds,
+  inputPreviewSourceState,
+  onOpenImagePreview,
+  onDownloadImage,
+  onImageAspectRatio,
+  onPatch,
+  selected,
+  isDragging,
+  textEditorRef,
+  metaInstructionImageConcurrency,
+}: NodePreviewStageProps) {
+  const previewAssetId = previewAssetIdsForNode(node)[0] ?? inputPreviewAssetIds?.[0];
+  const [resolvedAssetRatio, setResolvedAssetRatio] = useState<{
+    assetId?: string;
+    value: NonNullable<ReturnType<typeof assetAspectRatio>>;
+  }>();
+  const currentAssetRatio = resolvedAssetRatio && resolvedAssetRatio.assetId === previewAssetId
+    ? resolvedAssetRatio.value
+    : undefined;
+  const fallbackIcon = isGenerator ? <Send size={30} /> : meta.icon;
+  const lightweightPreviewDrag = Boolean(
+    isDragging && (
+      node.type === 'image' ||
+      node.type === 'result' ||
+      (isGenerator && node.generationConfig?.mode === 'image')
+    ),
+  );
+  const showGenerationProgress = isGenerator &&
+    node.generationConfig?.mode === 'image' &&
+    isNodeRunning(node.status) &&
+    !lightweightPreviewDrag;
+  const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
+  const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
+  const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
+    ? sizeForDisplayAspectRatio(node.generationConfig.aspectRatio)
+    : undefined;
+  const previewStyle = previewAspectRatio
+    ? ({
+      '--node-preview-aspect-ratio': previewAspectRatio,
+      ...(generatorPreviewSize ? { '--node-preview-width': `${generatorPreviewSize.width}px` } : {}),
+    } as CSSProperties)
+    : undefined;
+  const previewClassName = [
+    'node-preview-stage',
+    'node-preview-stage--empty',
+    isGenerator ? 'node-preview-stage--generator' : '',
+    showGenerationProgress ? 'node-preview-stage--progressing' : '',
+    lightweightPreviewDrag ? 'is-lightweight-drag-preview' : '',
+    node.type === 'image' || node.type === 'result' ? 'node-preview-stage--asset' : '',
+    node.type === 'video' ? 'node-preview-stage--video' : '',
+    node.type === 'audio' ? 'node-preview-stage--audio' : '',
+    node.type === 'agent' ? 'node-preview-stage--agent' : '',
+  ].filter(Boolean).join(' ');
+
+  const handleAssetReady = useCallback((asset: ImageAssetRecord) => {
+    const ratio = assetAspectRatio(asset);
+    if (!ratio) {
+      return;
+    }
+    setResolvedAssetRatio((current) => (
+      current?.assetId === previewAssetId && current?.value?.cssValue === ratio.cssValue
+        ? current
+        : { assetId: previewAssetId, value: ratio }
+    ));
+    onImageAspectRatio?.(ratio.ratio);
+  }, [onImageAspectRatio, previewAssetId]);
+
+  function renderImagePreviewNode() {
+    return (
+      <ImagePreviewNodeStage
+        node={node}
+        inputPreviewAssetIds={inputPreviewAssetIds}
+        inputPreviewSourceState={inputPreviewSourceState}
+        onOpen={onOpenImagePreview}
+        onDownload={onDownloadImage}
+        onAssetReady={handleAssetReady}
+        renderAssetPreview={(assetId, alt, options) => (
+          <CanvasAssetPreview
+            assetId={assetId}
+            alt={alt}
+            onOpen={onOpenImagePreview}
+            onAssetReady={options?.onAssetReady}
+            preferRaster={false}
+          />
+        )}
+      />
+    );
+  }
+
+  function renderResultPreview() {
+    const assetIds = previewAssetIdsForNode(node);
+    if (isImagePreviewCollapsed(node)) {
+      return (
+        <div className="node-preview-stage node-preview-stage--image is-collapsed-preview" style={previewStyle}>
+          <CollapsedImagePreviewCard node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+        </div>
+      );
+    }
+    if (isImagePreviewHidden(node) && assetIds.length) {
+      return (
+        <div className="node-preview-stage node-preview-stage--image is-hidden-preview" style={previewStyle}>
+          <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+        </div>
+      );
+    }
+
+    return (
+      <div className="node-preview-stage node-preview-stage--image" style={previewStyle}>
+        <ResultImagePreview
+          node={node}
+          onOpen={onOpenImagePreview}
+          onDownload={onDownloadImage}
+          onAssetReady={handleAssetReady}
+          preferRaster={false}
+        />
+      </div>
+    );
+  }
+
+  function renderGeneratorPreview() {
+    if (!isGenerator || !previewAssetId) {
+      return undefined;
+    }
+
+    const assetIds = previewAssetIdsForNode(node);
+    const generatedPreviewClassName = [
+      'node-preview-stage',
+      'node-preview-stage--image',
+      'node-preview-stage--generated',
+      showGenerationProgress ? 'node-preview-stage--progressing' : 'is-full-bleed',
+      lightweightPreviewDrag ? 'is-lightweight-drag-preview' : '',
+    ].join(' ');
+    if (isImagePreviewCollapsed(node)) {
+      return (
+        <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated is-collapsed-preview ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+          <CollapsedImagePreviewCard node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+          {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+        </div>
+      );
+    }
+    if (isImagePreviewHidden(node)) {
+      return (
+        <div className={`node-preview-stage node-preview-stage--image node-preview-stage--generated is-hidden-preview ${showGenerationProgress ? 'node-preview-stage--progressing' : ''}`} style={previewStyle}>
+          <HiddenImagePreviewPlaceholder node={node} assetIds={assetIds} onOpen={onOpenImagePreview} />
+          {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+        </div>
+      );
+    }
+
+    return (
+      <div className={generatedPreviewClassName} style={previewStyle}>
+        <CanvasAssetPreview
+          assetId={previewAssetId}
+          alt={node.title}
+          onOpen={onOpenImagePreview}
+          onAssetReady={handleAssetReady}
+          preferRaster={false}
+        />
+        {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+      </div>
+    );
+  }
+
+  function renderEmptyPreview() {
+    return (
+      <div className={previewClassName} style={previewStyle}>
+        <span className="node-preview-stage__icon">{fallbackIcon}</span>
+        <span>{isGenerator ? '生成预览区域' : meta.label}</span>
+        {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
+      </div>
+    );
+  }
+
+  const nodePluginView = getCanvasNodePluginView(node.type);
+  const customNodePreview = nodePluginView.view?.renderPreview?.({
+    node,
+    selected,
+    previewStyle,
+    isResult,
+    isGenerator,
+    previewAssetId,
+    showGenerationProgress,
+    textEditorRef,
+    onPatch,
+    onStopPointerDown: stopNodeInput,
+    slots: {
+      renderImagePreview: renderImagePreviewNode,
+      renderResultPreview,
+      renderGeneratorPreview,
+      renderEmptyPreview,
+    },
+  });
+
+  if (isMetaInstructionNodeType(node.type)) {
+    return <MetaInstructionOutputStage imageConcurrency={metaInstructionImageConcurrency} node={node} />;
+  }
+
+  if (customNodePreview) {
+    return customNodePreview;
+  }
+
+  return renderEmptyPreview();
+});

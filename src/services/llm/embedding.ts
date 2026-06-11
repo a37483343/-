@@ -12,7 +12,20 @@ interface OpenAIEmbeddingPayload {
 }
 
 function normalizeBaseUrl(baseUrl: string) {
-  return baseUrl.trim().replace(/\/+$/, '');
+  const trimmed = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      url.pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+      return url.toString().replace(/\/+$/, '');
+    } catch {
+      // Fall through to string normalization for partially typed URLs.
+    }
+  }
+  return trimmed.replace(/([^:]\/)\/+/g, '$1').replace(/\/+$/, '');
 }
 
 function resolveEmbeddingsUrl(baseUrl: string) {

@@ -13,7 +13,20 @@ interface OpenAIChatCompletionPayload {
 }
 
 function normalizeBaseUrl(baseUrl: string) {
-  return baseUrl.trim().replace(/\/+$/, '');
+  const trimmed = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      url.pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+      return url.toString().replace(/\/+$/, '');
+    } catch {
+      // Fall through to string normalization for partially typed URLs.
+    }
+  }
+  return trimmed.replace(/([^:]\/)\/+/g, '$1').replace(/\/+$/, '');
 }
 
 function resolveChatCompletionsUrl(baseUrl: string) {
@@ -35,6 +48,31 @@ function extractErrorMessage(payload: unknown, fallback: string) {
     }
   }
   return fallback;
+}
+
+function compactResponsePreview(text: string) {
+  return text.replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+function nonJsonResponseMessage(response: Response, text: string) {
+  const contentType = response.headers.get('content-type') || 'unknown content-type';
+  const preview = compactResponsePreview(text);
+  return [
+    `API returned a non-JSON response (HTTP ${response.status}, ${contentType}).`,
+    'Check whether the Base URL and Provider type match this endpoint.',
+    preview ? `Response starts with: ${preview}` : undefined,
+  ].filter(Boolean).join(' ');
+}
+
+function parseChatCompletionPayload(text: string, response: Response) {
+  if (!text) {
+    return { ok: true as const, payload: {} as OpenAIChatCompletionPayload };
+  }
+  try {
+    return { ok: true as const, payload: JSON.parse(text) as OpenAIChatCompletionPayload };
+  } catch {
+    return { ok: false as const, error: nonJsonResponseMessage(response, text) };
+  }
 }
 
 function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
@@ -112,7 +150,19 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
     cleanupTimeout = undefined;
 
     const text = await response.text();
-    const payload = (text ? JSON.parse(text) : {}) as OpenAIChatCompletionPayload;
+    const parsed = parseChatCompletionPayload(text, response);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        error: parsed.error,
+        raw: {
+          status: response.status,
+          contentType: response.headers.get('content-type'),
+          textPreview: compactResponsePreview(text),
+        },
+      };
+    }
+    const payload = parsed.payload;
 
     if (!response.ok) {
       return {

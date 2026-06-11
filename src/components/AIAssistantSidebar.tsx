@@ -71,6 +71,7 @@ import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/Assi
 import { AssistantMascot, type AssistantMascotExpression } from './ai-assistant/AssistantMascot';
 import { AssistantMessageList } from './ai-assistant/AssistantMessageList';
 import { CodexSidecarPanel } from './CodexSidecarPanel';
+import { imageModelDisplayLabel } from './canvas/nodes/shared/providerModelOptions';
 import { GlassButton } from './ui/GlassButton';
 import { GlassPanel } from './ui/GlassPanel';
 
@@ -113,12 +114,46 @@ function stopCanvasEvent(event: PointerEvent<HTMLElement>) {
 }
 
 interface ImageModelChoice {
-  id: 'nanobanana2' | 'nano-banana-pro' | 'gpt-image-2';
+  id: string;
   title: string;
   detail: string;
   provider?: ImageProviderConfig;
   model?: string;
   disabled?: boolean;
+}
+
+function compactImageModelId(model?: string) {
+  return (model ?? '').trim().toLowerCase().replace(/^models\//, '').replace(/[\s_-]+/g, '');
+}
+
+function isGeminiFlashImageModel(model?: string) {
+  const compact = compactImageModelId(model);
+  return compact === 'nanobanana2' ||
+    compact === 'nanobanana' ||
+    compact === 'gemini3.1flashimage' ||
+    compact === 'gemini31flashimage' ||
+    compact === 'gemini3.1flashimagepreview' ||
+    compact === 'gemini31flashimagepreview';
+}
+
+function isGeminiProImageModel(model?: string) {
+  const compact = compactImageModelId(model);
+  return compact === 'nanobananapro' ||
+    compact === 'gemini3proimage' ||
+    compact === 'gemini3proimagepreview';
+}
+
+function preferredGeminiImageModel(
+  provider: ImageProviderConfig | undefined,
+  family: 'flash' | 'pro',
+  fallback: string,
+) {
+  const matchesFamily = family === 'flash' ? isGeminiFlashImageModel : isGeminiProImageModel;
+  const candidates = [
+    provider?.model,
+    ...(provider?.modelList ?? []),
+  ].filter(Boolean) as string[];
+  return candidates.find(matchesFamily) ?? fallback;
 }
 
 interface PendingImageRun {
@@ -202,7 +237,7 @@ function codexConnectionLabel(status: CodexConnectionStatus) {
     return 'Codex 正在重连';
   }
   if (status === 'offline') {
-    return 'Sidecar 未连接';
+    return '连接器未连接';
   }
   if (status === 'error') {
     return 'Codex 连接异常';
@@ -261,7 +296,7 @@ function codexHeaderStatusDetail(status: CodexConnectionStatus) {
     return '正在恢复连接';
   }
   if (status === 'offline') {
-    return 'Sidecar 未响应';
+    return '连接器未响应';
   }
   if (status === 'error') {
     return '查看下方错误';
@@ -328,7 +363,7 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
             />
           )}
           <div className="ai-assistant-header__copy">
-            <p className="eyebrow">{codexMode ? 'CODEX SIDECAR' : 'AI COPILOT'}</p>
+            <p className="eyebrow">{codexMode ? 'CODEX 连接器' : 'AI 助手'}</p>
             {codexMode ? (
               <div className="codex-header-title-row">
                 <strong>Codex</strong>
@@ -431,6 +466,8 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const firstSelectedMetaInstructionNode = selectedNodes.find((node) => isMetaInstructionNodeType(node.type));
   const imageModelChoices = useMemo<ImageModelChoice[]>(() => {
     const geminiProvider = imageProviders.find((provider) => provider.type === 'gemini');
+    const geminiFlashModel = preferredGeminiImageModel(geminiProvider, 'flash', 'nanobanana2');
+    const geminiProModel = preferredGeminiImageModel(geminiProvider, 'pro', 'nano-banana-pro');
     const openAiProvider = imageProviders.find((provider) => (
       provider.type === 'openai' &&
       [provider.model, ...(provider.modelList ?? [])].some(isOpenAIImageModel)
@@ -439,23 +476,23 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
     return [
       {
-        id: 'nanobanana2',
-        title: 'Nano Banana 2',
+        id: geminiFlashModel,
+        title: imageModelDisplayLabel(geminiFlashModel),
         detail: geminiProvider
-          ? `${geminiProvider.label} / nanobanana2`
+          ? `${geminiProvider.label} / ${geminiFlashModel}`
           : '未找到 Gemini 图片 Provider',
         provider: geminiProvider,
-        model: 'nanobanana2',
+        model: geminiFlashModel,
         disabled: !geminiProvider,
       },
       {
-        id: 'nano-banana-pro',
-        title: 'Nano Banana Pro',
+        id: geminiProModel,
+        title: imageModelDisplayLabel(geminiProModel),
         detail: geminiProvider
-          ? `${geminiProvider.label} / nano-banana-pro`
+          ? `${geminiProvider.label} / ${geminiProModel}`
           : '未找到 Gemini 图片 Provider',
         provider: geminiProvider,
-        model: 'nano-banana-pro',
+        model: geminiProModel,
         disabled: !geminiProvider,
       },
       {
@@ -1234,7 +1271,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
                   >
                     {imageModelChoices.map((choice) => (
                       <option key={choice.id} value={choice.id} disabled={choice.disabled}>
-                        {choice.title}
+                        {choice.disabled ? choice.title : `${choice.title} / ${choice.detail}`}
                       </option>
                     ))}
                   </select>

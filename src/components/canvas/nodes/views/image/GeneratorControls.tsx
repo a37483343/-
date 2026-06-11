@@ -1,0 +1,281 @@
+import { Bot, Link2 } from 'lucide-react';
+import { useCallback } from 'react';
+import type { MouseEvent, PointerEvent } from 'react';
+import type { GeneratorTextInputSource } from '../../../../../canvas/generatorInputSources';
+import type { ImageGenerationSize, ProviderConfig, ProviderType } from '../../../../../services/llm';
+import type { TextModelOption } from '../../../../../services/llm/textModels';
+import type { CanvasGenerationConfig, CanvasNodeData } from '../../../../../types';
+import {
+  getCachedCanvasImageAsset,
+  getCachedCanvasImageThumbnail,
+} from '../../../../../stores/canvasAssetStore';
+import { NodeModeChips } from '../../shared';
+import { CanvasAssetPreview } from '../../image-preview/CanvasAssetPreview';
+import { GeneratedOutputSummary } from './GeneratedOutputSummary';
+import { GeneratorReferencePreview } from './GeneratorInputPreviews';
+import { ImageModelPicker, TextModelPicker } from './GeneratorModelPickers';
+import { GeneratorPromptMentionEditor } from './GeneratorPromptMentionEditor';
+import {
+  GeneratorAspectRatioSelect,
+  GeneratorCodexBackendSelect,
+  GeneratorCountSelect,
+  GeneratorImageSizeSelect,
+  GeneratorModeSelect,
+  GeneratorOutputMetrics,
+  GeneratorSubmitButton,
+} from './GeneratorToolbarControls';
+import type { CanvasNodePatchHandler } from '../types';
+import type { ImageModelOption } from '../../shared/providerModelOptions';
+
+export interface GeneratorControlsState {
+  node: CanvasNodeData;
+  config: NonNullable<CanvasNodeData['generationConfig']>;
+  modeLabels: Record<CanvasGenerationConfig['mode'], string>;
+  hasReferenceInput: boolean;
+  referenceAssetIds?: string[];
+  inputSummary?: { images: number; texts: number };
+  inputTextSources?: GeneratorTextInputSource[];
+  textProviders: ProviderConfig[];
+  selectedTextModel: string;
+  selectedTextProviderType?: ProviderType;
+  textModelMenuOpen: boolean;
+  isCodexImageNode: boolean;
+  codexImageBackend: NonNullable<CanvasGenerationConfig['codexImageBackend']>;
+  codexBackendTitle: string;
+  selectedModel: string;
+  selectedProviderId?: string;
+  imageModelOptions: ImageModelOption[];
+  imageModelMenuOpen: boolean;
+  selectedDisplayAspectRatio: CanvasGenerationConfig['aspectRatio'];
+  selectedAspectRatioIcon: { className: string; label: string };
+  visibleAspectRatios: readonly CanvasGenerationConfig['aspectRatio'][];
+  showImageSizeSelect: boolean;
+  selectedApiImageSize: ImageGenerationSize;
+  targetDimensionsLabel: string;
+  imageSizeOptions: readonly ImageGenerationSize[];
+  countOptions: readonly number[];
+  creditEstimate: number;
+  isOpenAIQuota: boolean;
+  canGenerate: boolean;
+  generateTitle: string;
+  running: boolean;
+  imagePreviewHidden: boolean;
+  imagePreviewCollapsed: boolean;
+}
+
+export interface GeneratorControlsActions {
+  onPatch: CanvasNodePatchHandler;
+  onTextToImage: () => void;
+  onReferenceMode: () => void;
+  onNextPhase: (label: string) => void;
+  onStopPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onModeChange: (mode: CanvasGenerationConfig['mode']) => void;
+  onTextModelMenuOpenChange: (open: boolean) => void;
+  onSelectTextModel: (option: TextModelOption) => void;
+  onCodexBackendChange: (backend: NonNullable<CanvasGenerationConfig['codexImageBackend']>) => void;
+  onImageModelMenuOpenChange: (open: boolean) => void;
+  onSelectImageModel: (option: ImageModelOption) => void;
+  onAspectRatioChange: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
+  onImageSizeChange: (imageSize: ImageGenerationSize) => void;
+  onCountChange: (count: number) => void;
+  onGenerateClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+}
+
+interface GeneratorControlsProps {
+  state: GeneratorControlsState;
+  actions: GeneratorControlsActions;
+}
+
+export function GeneratorControls({
+  state,
+  actions,
+}: GeneratorControlsProps) {
+  const {
+    node,
+    config,
+    modeLabels,
+    hasReferenceInput,
+    referenceAssetIds,
+    inputSummary,
+    inputTextSources,
+    textProviders,
+    selectedTextModel,
+    selectedTextProviderType,
+    textModelMenuOpen,
+    isCodexImageNode,
+    codexImageBackend,
+    codexBackendTitle,
+    selectedModel,
+    selectedProviderId,
+    imageModelOptions,
+    imageModelMenuOpen,
+    selectedDisplayAspectRatio,
+    selectedAspectRatioIcon,
+    visibleAspectRatios,
+    showImageSizeSelect,
+    selectedApiImageSize,
+    targetDimensionsLabel,
+    imageSizeOptions,
+    countOptions,
+    creditEstimate,
+    isOpenAIQuota,
+    canGenerate,
+    generateTitle,
+    running,
+    imagePreviewHidden,
+    imagePreviewCollapsed,
+  } = state;
+  const {
+    onPatch,
+    onTextToImage,
+    onReferenceMode,
+    onNextPhase,
+    onStopPointerDown,
+    onModeChange,
+    onTextModelMenuOpenChange,
+    onSelectTextModel,
+    onCodexBackendChange,
+    onImageModelMenuOpenChange,
+    onSelectImageModel,
+    onAspectRatioChange,
+    onImageSizeChange,
+    onCountChange,
+    onGenerateClick,
+    onOpenImagePreview,
+  } = actions;
+  const loadReferenceAsset = useCallback(async (assetId: string) => {
+    const thumbnail = await getCachedCanvasImageThumbnail(assetId).catch(() => undefined);
+    return thumbnail ?? await getCachedCanvasImageAsset(assetId).catch(() => undefined);
+  }, []);
+  const renderAssetPreview = useCallback((assetId: string, alt: string) => (
+    <CanvasAssetPreview assetId={assetId} alt={alt} onOpen={onOpenImagePreview} />
+  ), [onOpenImagePreview]);
+
+  return (
+    <>
+      <NodeModeChips
+        mode={config.mode}
+        nodeType={node.type}
+        hasReferenceInput={hasReferenceInput}
+        onTextToImage={onTextToImage}
+        onReferenceMode={onReferenceMode}
+        onNextPhase={onNextPhase}
+        onStopPointerDown={onStopPointerDown}
+      />
+      {config.mode === 'agent' ? (
+        <div className="node-next-phase-banner">
+          <span>
+            <Bot size={14} />
+            Agent 编排
+          </span>
+          <strong>可读取画布上下文并创建提示词分支。</strong>
+        </div>
+      ) : null}
+      <div className="node-source-row">
+        <GeneratorReferencePreview
+          assetIds={referenceAssetIds}
+          renderAssetPreview={renderAssetPreview}
+        />
+        <div className="generator-input-summary">
+          <Link2 size={14} />
+          <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
+        </div>
+      </div>
+      <GeneratorPromptMentionEditor
+        node={node}
+        referenceAssetIds={referenceAssetIds}
+        textInputSources={inputTextSources}
+        onPatch={onPatch}
+        loadReferenceAsset={loadReferenceAsset}
+        renderAssetPreview={renderAssetPreview}
+        onStopPointerDown={onStopPointerDown}
+      />
+      <div className="generator-toolbar">
+        <GeneratorModeSelect
+          mode={config.mode}
+          modeLabels={modeLabels}
+          onModeChange={onModeChange}
+          onStopPointerDown={onStopPointerDown}
+        />
+        {config.mode === 'text' || config.mode === 'agent' ? (
+          <TextModelPicker
+            selectedModel={selectedTextModel}
+            selectedProviderType={selectedTextProviderType}
+            providers={textProviders}
+            open={textModelMenuOpen}
+            onOpenChange={onTextModelMenuOpenChange}
+            onSelect={onSelectTextModel}
+          />
+        ) : isCodexImageNode ? (
+          <GeneratorCodexBackendSelect
+            backend={codexImageBackend}
+            title={codexBackendTitle}
+            onBackendChange={onCodexBackendChange}
+            onStopPointerDown={onStopPointerDown}
+          />
+        ) : (
+          <ImageModelPicker
+            selectedModel={selectedModel}
+            selectedProviderId={selectedProviderId}
+            options={imageModelOptions}
+            open={imageModelMenuOpen}
+            onOpenChange={onImageModelMenuOpenChange}
+            onSelect={onSelectImageModel}
+          />
+        )}
+        {config.mode === 'image' ? (
+          <>
+            <GeneratorAspectRatioSelect
+              displayAspectRatio={selectedDisplayAspectRatio}
+              iconClassName={selectedAspectRatioIcon.className}
+              iconLabel={selectedAspectRatioIcon.label}
+              visibleAspectRatios={visibleAspectRatios}
+              onAspectRatioChange={onAspectRatioChange}
+              onStopPointerDown={onStopPointerDown}
+            />
+            {showImageSizeSelect ? (
+              <GeneratorImageSizeSelect
+                apiImageSize={selectedApiImageSize}
+                targetDimensionsLabel={targetDimensionsLabel}
+                sizeOptions={imageSizeOptions}
+                onImageSizeChange={onImageSizeChange}
+                onStopPointerDown={onStopPointerDown}
+              />
+            ) : null}
+            <GeneratorCountSelect
+              count={config.count}
+              countOptions={countOptions}
+              onCountChange={onCountChange}
+              onStopPointerDown={onStopPointerDown}
+            />
+            <GeneratorOutputMetrics
+              creditEstimate={creditEstimate}
+              isOpenAIQuota={isOpenAIQuota}
+              targetDimensionsLabel={targetDimensionsLabel}
+            />
+          </>
+        ) : null}
+        <GeneratorSubmitButton
+          canGenerate={canGenerate}
+          generateTitle={generateTitle}
+          mode={config.mode}
+          onClick={onGenerateClick}
+          onStopPointerDown={onStopPointerDown}
+          running={running}
+        />
+      </div>
+      {node.error ? <p className="free-node-error">{node.error}</p> : null}
+      {(config.mode === 'text' || config.mode === 'agent') && node.textOutput ? (
+        <div className="generator-text-output">{node.textOutput}</div>
+      ) : null}
+      {imagePreviewHidden || imagePreviewCollapsed ? null : (
+        <GeneratedOutputSummary
+          assetIds={node.outputAssetIds}
+          onOpen={onOpenImagePreview}
+          onStopPointerDown={onStopPointerDown}
+        />
+      )}
+    </>
+  );
+}

@@ -20,6 +20,7 @@ export interface CanvasConnectionDraftState {
 
 export interface CanvasInteractionState {
   selectedNodeIds: string[];
+  selectedNodeIdSet: ReadonlySet<string>;
   selectedEdgeId?: string;
   hoveredNodeId?: string;
   hoveredEdgeId?: string;
@@ -38,6 +39,10 @@ function sameStringList(left: string[], right: string[]) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function stringSetFromList(values: string[]) {
+  return new Set(values);
+}
+
 function syncSelectionFromWorkflowState(state = useWorkflowStore.getState()) {
   useCanvasInteractionStore.setState((current) => {
     const selectedNodeIds = state.selectedCanvasNodeIds;
@@ -48,13 +53,29 @@ function syncSelectionFromWorkflowState(state = useWorkflowStore.getState()) {
     return {
       ...current,
       selectedNodeIds,
+      selectedNodeIdSet: stringSetFromList(selectedNodeIds),
       selectedEdgeId,
     };
   });
 }
 
+export function selectCanvasNodeSelectionState(nodeId: string) {
+  return (state: CanvasInteractionState) => ({
+    selected: state.selectedNodeIdSet.has(nodeId),
+    selectedNodeCount: state.selectedNodeIds.length,
+  });
+}
+
+export function selectCanvasEdgeInteractionState(edgeId: string) {
+  return (state: CanvasInteractionState) => ({
+    selected: state.selectedEdgeId === edgeId,
+    hovered: state.hoveredEdgeId === edgeId,
+  });
+}
+
 export const useCanvasInteractionStore = create<CanvasInteractionState>((set) => ({
   selectedNodeIds: [],
+  selectedNodeIdSet: new Set(),
   selectedEdgeId: undefined,
   hoveredNodeId: undefined,
   hoveredEdgeId: undefined,

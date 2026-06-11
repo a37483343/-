@@ -6,6 +6,7 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../../../../utils/assetRepository';
+import { withImageFileExtension } from '../../../../utils/imageAssetNaming';
 import type { ComposedImageEditLayer } from './layerComposer';
 import { dataUrlMimeType, generatedImagesFromResult } from './imageRefineGeneration';
 
@@ -48,7 +49,7 @@ export async function saveImageRefineRunAssets(
   const images = assertImageRefineGenerationResult(input.result);
   const beforeAsset = await ensureImageAssetPreview({
     id: createAssetId('image-edit-before'),
-    name: `${title}-${BEFORE_IMAGE_SUFFIX}.png`,
+    name: withImageFileExtension(`${title}-${BEFORE_IMAGE_SUFFIX}`, input.composed.mimeType),
     mimeType: input.composed.mimeType,
     dataUrl: input.composed.dataUrl,
     width: input.composed.width,
@@ -59,10 +60,11 @@ export async function saveImageRefineRunAssets(
   cacheCanvasImageAsset(beforeAsset);
 
   const resultAssets = await Promise.all(images.map(async (image, index) => {
+    const mimeType = image.mimeType ?? dataUrlMimeType(image.dataUrl);
     const asset = await ensureImageAssetPreview({
       id: createAssetId('image-edit-result'),
-      name: `${title}-${REFINE_RESULT_SUFFIX}-${index + 1}.png`,
-      mimeType: image.mimeType ?? dataUrlMimeType(image.dataUrl),
+      name: withImageFileExtension(`${title}-${REFINE_RESULT_SUFFIX}-${index + 1}`, mimeType),
+      mimeType,
       dataUrl: image.dataUrl,
       width: image.width,
       height: image.height,

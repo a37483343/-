@@ -1,0 +1,395 @@
+/* Provider model picker and discovery overlay styles. */
+
+.workflow-canvas .provider-model-picker__header strong {
+  color: var(--miro-ink) !important;
+  font-size: 15px !important;
+  font-weight: 930 !important;
+  line-height: 1.15 !important;
+}
+
+.workflow-canvas .provider-model-picker__header small {
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 760 !important;
+}
+
+.workflow-canvas .provider-model-picker__search {
+  display: grid !important;
+  grid-template-columns: 20px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 40px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 0 10px !important;
+  background: var(--miro-surface) !important;
+}
+
+.workflow-canvas .provider-model-picker__search svg {
+  color: var(--miro-muted) !important;
+}
+
+.workflow-canvas .provider-model-picker__search input {
+  width: 100% !important;
+  min-width: 0 !important;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--miro-ink) !important;
+  font-size: 13px !important;
+  font-weight: 760 !important;
+  outline: none !important;
+}
+
+.workflow-canvas .provider-model-picker__groups {
+  display: grid !important;
+  gap: 12px !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain !important;
+  padding-right: 2px !important;
+}
+
+.workflow-canvas .provider-model-picker__group {
+  display: grid !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .provider-model-picker__group h3 {
+  margin: 0 !important;
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+
+.workflow-canvas .provider-model-picker__model {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 54px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 8px !important;
+  background: rgba(255, 255, 255, 0.34) !important;
+}
+
+.workflow-canvas.theme-dark .provider-model-picker__model {
+  background: rgba(12, 15, 18, 0.34) !important;
+}
+
+.workflow-canvas .provider-model-picker__model.is-active {
+  border-color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+}
+
+.workflow-canvas .provider-model-picker__model > div:first-child {
+  display: grid !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .provider-model-picker__model strong,
+.workflow-canvas .provider-model-picker__model small {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .provider-model-picker__model strong {
+  color: var(--miro-ink) !important;
+  font-size: 13px !important;
+  font-weight: 860 !important;
+  line-height: 1.2 !important;
+}
+
+.workflow-canvas .provider-model-picker__model small {
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 720 !important;
+}
+
+.workflow-canvas .provider-model-picker__model-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.workflow-canvas .provider-model-picker__empty {
+  margin: 0 !important;
+  border: 1px dashed var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 14px !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 760 !important;
+}
+
+.provider-model-picker-backdrop {
+  --miro-ink: #f2f5f3;
+  --miro-muted: #a6b0b5;
+  --miro-surface: rgba(33, 36, 39, 0.92);
+  --miro-surface-strong: #262b2e;
+  --miro-border: rgba(235, 242, 239, 0.13);
+  --miro-border-strong: rgba(235, 242, 239, 0.23);
+  --miro-blue: #6ea0ff;
+  --miro-blue-soft: rgba(110, 160, 255, 0.16);
+  --canvas-radius-control: 8px;
+  --canvas-radius-node: 12px;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9200 !important;
+  display: grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+  padding: 18px !important;
+  background: rgba(7, 10, 13, 0.52) !important;
+  overscroll-behavior: contain !important;
+}
+
+html[data-canvas-theme="light"] .provider-model-picker-backdrop,
+body[data-canvas-theme="light"] .provider-model-picker-backdrop {
+  --miro-ink: #1b1f24;
+  --miro-muted: #66727f;
+  --miro-surface: rgba(255, 255, 255, 0.92);
+  --miro-surface-strong: #ffffff;
+  --miro-border: rgba(25, 31, 38, 0.13);
+  --miro-border-strong: rgba(25, 31, 38, 0.24);
+  --miro-blue: #2f6df6;
+  --miro-blue-soft: rgba(47, 109, 246, 0.14);
+  background: rgba(15, 23, 42, 0.3) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker {
+  display: grid !important;
+  grid-template-rows: auto auto minmax(0, 1fr) !important;
+  gap: 12px !important;
+  box-sizing: border-box !important;
+  width: min(680px, calc(100vw - 36px)) !important;
+  max-height: min(640px, calc(100vh - 44px)) !important;
+  border: 1px solid var(--miro-border-strong) !important;
+  border-radius: var(--canvas-radius-node) !important;
+  padding: 14px !important;
+  overflow: hidden !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-ink) !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34) !important;
+}
+
+html[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker,
+body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker {
+  box-shadow: 0 24px 70px rgba(31, 41, 55, 0.18) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__header {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__header > div {
+  display: grid !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__header strong {
+  color: var(--miro-ink) !important;
+  font-size: 15px !important;
+  font-weight: 930 !important;
+  line-height: 1.15 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__header small {
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 760 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__search {
+  display: grid !important;
+  grid-template-columns: 20px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 40px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 0 10px !important;
+  background: var(--miro-surface) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__search svg {
+  color: var(--miro-muted) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__search input {
+  width: 100% !important;
+  min-width: 0 !important;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--miro-ink) !important;
+  font-size: 13px !important;
+  font-weight: 760 !important;
+  outline: none !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__groups {
+  display: grid !important;
+  gap: 12px !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain !important;
+  padding-right: 2px !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__group {
+  display: grid !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__group h3 {
+  margin: 0 !important;
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 54px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 8px !important;
+  background: rgba(12, 15, 18, 0.34) !important;
+}
+
+html[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker__model,
+body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker__model {
+  background: rgba(255, 255, 255, 0.34) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model.is-active {
+  border-color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model > div:first-child {
+  display: grid !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model strong,
+.provider-model-picker-backdrop .provider-model-picker__model small {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model strong {
+  color: var(--miro-ink) !important;
+  font-size: 13px !important;
+  font-weight: 860 !important;
+  line-height: 1.2 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model small {
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 720 !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__model-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker .compact-button,
+.provider-model-picker-backdrop .provider-model-picker .primary-button,
+.provider-model-picker-backdrop .provider-model-picker .ghost-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  min-height: 32px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 0 10px !important;
+  color: var(--miro-ink) !important;
+  background: var(--miro-surface) !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+  white-space: nowrap !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker .primary-button {
+  border-color: var(--miro-blue) !important;
+  color: #ffffff !important;
+  background: var(--miro-blue) !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker .compact-button:hover,
+.provider-model-picker-backdrop .provider-model-picker .compact-button:focus-visible,
+.provider-model-picker-backdrop .provider-model-picker .ghost-button:hover,
+.provider-model-picker-backdrop .provider-model-picker .ghost-button:focus-visible {
+  border-color: var(--miro-blue) !important;
+  color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+  outline: none !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker .primary-button:hover,
+.provider-model-picker-backdrop .provider-model-picker .primary-button:focus-visible {
+  filter: brightness(1.04) !important;
+  outline: none !important;
+}
+
+.provider-model-picker-backdrop .provider-model-picker__empty {
+  margin: 0 !important;
+  border: 1px dashed var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  padding: 14px !important;
+  color: var(--miro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 760 !important;
+}
+
+@media (max-width: 640px) {
+  .workflow-canvas .provider-model-discovery__header,
+  .workflow-canvas .provider-model-picker__model,
+  .provider-model-picker-backdrop .provider-model-picker__model {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .workflow-canvas .provider-model-discovery__header {
+    display: grid !important;
+  }
+
+  .workflow-canvas .provider-model-discovery__actions,
+  .workflow-canvas .provider-model-picker__model-actions,
+  .provider-model-picker-backdrop .provider-model-picker__model-actions {
+    width: 100% !important;
+    justify-content: stretch !important;
+  }
+
+  .workflow-canvas .provider-model-discovery__actions .compact-button,
+  .workflow-canvas .provider-model-picker__model-actions .compact-button,
+  .workflow-canvas .provider-model-picker__model-actions .primary-button,
+  .provider-model-picker-backdrop .provider-model-picker__model-actions .compact-button,
+  .provider-model-picker-backdrop .provider-model-picker__model-actions .primary-button {
+    flex: 1 1 0 !important;
+  }
+}

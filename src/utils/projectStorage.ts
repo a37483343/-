@@ -28,6 +28,26 @@ export function projectWorkflowStorageKey(projectId: string) {
   return `${LEGACY_WORKFLOW_KEY}:${projectId}`;
 }
 
+export function readProjectWorkflowState<T>(projectId: string, fallback: T) {
+  return readStorage<T>(projectWorkflowStorageKey(projectId), fallback);
+}
+
+export function readProjectWorkflowRaw(projectId: string) {
+  return readRawStorage(projectWorkflowStorageKey(projectId));
+}
+
+export function writeProjectWorkflowState(projectId: string, payload: unknown) {
+  writeStorage(projectWorkflowStorageKey(projectId), payload);
+}
+
+export function writeProjectWorkflowRaw(projectId: string, raw: string) {
+  writeRawStorage(projectWorkflowStorageKey(projectId), raw);
+}
+
+export function removeProjectWorkflowState(projectId: string) {
+  removeStorage(projectWorkflowStorageKey(projectId));
+}
+
 function createProjectId() {
   return `project-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -84,6 +104,7 @@ export function createProject(name = defaultProjectName()): Project {
     name,
     createdAt: now,
     updatedAt: now,
+    revision: 0,
   };
   writeProjects([project, ...readProjects()]);
   writeCurrentProjectId(project.id);
@@ -100,6 +121,25 @@ export function touchProjectUpdatedAt(projectId: string, updatedAt = Date.now())
       project.id === projectId ? { ...project, updatedAt } : project
     )),
   );
+}
+
+export function markProjectSaved(projectId: string, savedAt = Date.now()) {
+  let savedProject: Project | undefined;
+  writeProjects(
+    readProjects().map((project) => {
+      if (project.id !== projectId) {
+        return project;
+      }
+      savedProject = {
+        ...project,
+        updatedAt: savedAt,
+        savedAt,
+        revision: Math.max(0, project.revision ?? 0) + 1,
+      };
+      return savedProject;
+    }),
+  );
+  return savedProject;
 }
 
 export function renameProject(projectId: string, name: string) {
@@ -151,9 +191,8 @@ function assetIdsFromWorkflow(raw: string | null) {
 }
 
 export async function deleteProjectData(projectId: string) {
-  const key = projectWorkflowStorageKey(projectId);
-  const assetIds = assetIdsFromWorkflow(readRawStorage(key));
-  removeStorage(key);
+  const assetIds = assetIdsFromWorkflow(readProjectWorkflowRaw(projectId));
+  removeProjectWorkflowState(projectId);
   removeStorage(knowledgeStorageKey(projectId));
   try {
     await deleteImageAssets(assetIds);
@@ -182,6 +221,6 @@ export function ensureProjectMigration() {
   }
 
   const migrated = createProject();
-  writeRawStorage(projectWorkflowStorageKey(migrated.id), legacyRaw);
+  writeProjectWorkflowRaw(migrated.id, legacyRaw);
   return [migrated];
 }

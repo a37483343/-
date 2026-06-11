@@ -23,6 +23,10 @@ type NormalizedImage = {
   postProcessed?: boolean;
 };
 type ImageOutputFit = NonNullable<GenerateImageInput['outputFit']>;
+type DimensionEnforcementOptions = {
+  preventPostProcess?: boolean;
+  preventUpscale?: boolean;
+};
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
 export const MAX_IMAGE_GENERATION_COUNT = 20;
@@ -207,6 +211,7 @@ async function enforceImageDimensions(
   target: { width: number; height: number },
   outputFit: ImageOutputFit,
   signal?: AbortSignal,
+  options?: DimensionEnforcementOptions,
 ): Promise<NormalizedImage> {
   const fallbackMimeType = image.mimeType ?? dataUrlMimeType(image.dataUrl);
   const sourceImage = await imageSourceForDimensionEnforcement(image, fallbackMimeType, signal);
@@ -228,6 +233,21 @@ async function enforceImageDimensions(
   }
 
   if (sourceWidth === target.width && sourceHeight === target.height) {
+    return {
+      ...image,
+      dataUrl: sourceImage.dataUrl,
+      mimeType: sourceImage.mimeType,
+      width: sourceWidth,
+      height: sourceHeight,
+      sourceWidth,
+      sourceHeight,
+      finalWidth: sourceWidth,
+      finalHeight: sourceHeight,
+      postProcessed: false,
+    };
+  }
+
+  if (options?.preventPostProcess || (options?.preventUpscale && (target.width > sourceWidth || target.height > sourceHeight))) {
     return {
       ...image,
       dataUrl: sourceImage.dataUrl,
@@ -301,6 +321,56 @@ async function enforceImageDimensions(
   };
 }
 
+function stripModelDisplaySuffix(model: string) {
+  return model
+    .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
+    .trim();
+}
+
+function isGeminiLikeImageModel(model?: string) {
+  const compact = stripModelDisplaySuffix(model ?? '').toLowerCase().replace(/[\s_-]+/g, '');
+  return compact.includes('gemini') || compact.includes('nanobanana');
+}
+
+function shouldPreventGeminiOutputUpscale(input: GenerateImageInput) {
+  return input.providerType === 'gemini' || isGeminiLikeImageModel(input.model);
+}
+
+function geminiUpscalePreventionWarning(
+  images: NormalizedImage[],
+  target: { width: number; height: number; imageSize?: string },
+) {
+  const image = images.find((item) => (
+    item.sourceWidth &&
+    item.sourceHeight &&
+    !item.postProcessed &&
+    (target.width > item.sourceWidth || target.height > item.sourceHeight)
+  ));
+  if (!image?.sourceWidth || !image.sourceHeight) {
+    return undefined;
+  }
+
+  return [
+    `Gemini 通道返回 ${image.sourceWidth} x ${image.sourceHeight}，低于请求的 ${target.imageSize ?? '目标尺寸'} ${target.width} x ${target.height}。`,
+    '已保留原始像素，避免本地拉伸成伪 4K；请检查该通道是否真正转发 Gemini imageSize=4K / responseFormat.image.imageSize 参数。',
+  ].join('');
+}
+
+function geminiOutputSpecError(
+  images: NormalizedImage[],
+  target: { width: number; height: number; imageSize?: string; aspectRatio?: string },
+) {
+  const image = images.find((item) => item.sourceWidth !== target.width || item.sourceHeight !== target.height);
+  if (!image?.sourceWidth || !image.sourceHeight) {
+    return undefined;
+  }
+
+  return [
+    `Gemini 通道返回 ${image.sourceWidth} x ${image.sourceHeight}，不符合请求的 ${target.aspectRatio ?? '目标比例'} / ${target.imageSize ?? '目标尺寸'} ${target.width} x ${target.height}。`,
+    '已拒绝保存这张图，避免把 1:1 或低分辨率结果当成真 4K。请检查该通道是否真正转发 generationConfig.responseFormat.image.aspectRatio/imageSize 或 extra_body.google.image_config.aspect_ratio/image_size。',
+  ].join('');
+}
+
 async function enforceImageOutputSpec(result: GenerateImageResult, input: GenerateImageInput): Promise<GenerateImageResult> {
   if (!result.ok) {
     return result;
@@ -330,12 +400,33 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
     return result;
   }
 
+  const preventGeminiPostProcess = shouldPreventGeminiOutputUpscale(input);
   const normalizedImages = await Promise.all(images.map((image) => enforceImageDimensions(
     image,
     target,
     input.outputFit ?? 'cover',
     input.signal,
+    { preventPostProcess: preventGeminiPostProcess },
   )));
+  const specError = preventGeminiPostProcess ? geminiOutputSpecError(normalizedImages, target) : undefined;
+  if (specError) {
+    return {
+      ...result,
+      ok: false,
+      imageDataUrl: normalizedImages[0].dataUrl,
+      images: normalizedImages,
+      mimeType: normalizedImages[0].mimeType,
+      width: normalizedImages[0].width,
+      height: normalizedImages[0].height,
+      sourceWidth: normalizedImages[0].sourceWidth,
+      sourceHeight: normalizedImages[0].sourceHeight,
+      finalWidth: normalizedImages[0].finalWidth,
+      finalHeight: normalizedImages[0].finalHeight,
+      postProcessed: normalizedImages[0].postProcessed,
+      error: [result.error, specError].filter(Boolean).join('\n'),
+    };
+  }
+  const error = result.error;
 
   return {
     ...result,
@@ -349,6 +440,7 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
     finalWidth: normalizedImages[0].finalWidth,
     finalHeight: normalizedImages[0].finalHeight,
     postProcessed: normalizedImages[0].postProcessed,
+    error,
   };
 }
 
@@ -395,7 +487,7 @@ function normalizeModelKey(model: string) {
 }
 
 function compactModelKey(model: string) {
-  return normalizeModelKey(model).replace(/[\s_-]+/g, '');
+  return normalizeModelKey(stripModelDisplaySuffix(model)).replace(/[\s_-]+/g, '');
 }
 
 function modelChannelUnavailable(error?: string) {
@@ -460,29 +552,33 @@ async function generateImageWithTransientRetry(
 function modelRetryCandidates(provider: ImageProviderConfig, requestedModel: string) {
   function aliasesFor(model: string) {
     const compact = compactModelKey(model);
-    if (compact === 'nanobanana2' || compact === 'gemini3.1flashimagepreview') {
-      return [
-        model,
+    const trimmed = model.trim();
+    const hasDisplaySuffix = stripModelDisplaySuffix(trimmed) !== trimmed;
+    if (compact === 'nanobanana2' || compact === 'gemini3.1flashimage' || compact === 'gemini3.1flashimagepreview') {
+      const aliases = [
         'nanobanana2',
         'nano-banana-2',
+        'gemini-3.1-flash-image',
         'gemini-3.1-flash-image-preview',
         'gemini-2.5-flash-image',
       ];
+      return hasDisplaySuffix ? ['gemini-3.1-flash-image', ...aliases, model] : [model, ...aliases];
     }
-    if (compact === 'nanobananapro' || compact === 'gemini3proimagepreview') {
-      return [
-        model,
+    if (compact === 'nanobananapro' || compact === 'gemini3proimage' || compact === 'gemini3proimagepreview') {
+      const aliases = [
         'nanobananapro',
         'nano-banana-pro',
+        'gemini-3-pro-image',
         'gemini-3-pro-image-preview',
       ];
+      return hasDisplaySuffix ? ['gemini-3-pro-image', ...aliases, model] : [model, ...aliases];
     }
     if (compact === 'nanobanana' || compact === 'gemini2.5flashimage') {
-      return [
-        model,
+      const aliases = [
         'nano-banana',
         'gemini-2.5-flash-image',
       ];
+      return hasDisplaySuffix ? ['gemini-2.5-flash-image', ...aliases, model] : [model, ...aliases];
     }
     return [model];
   }
@@ -651,7 +747,12 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
       const candidateRequest = { ...request, model };
       const result = await generateOpenAIChatImage({ ...candidateRequest, providerType: 'openai' });
       if (result.ok) {
-        return enforceImageOutputSpec({ ...result, model }, candidateRequest);
+        const enforcedResult = await enforceImageOutputSpec({ ...result, model }, candidateRequest);
+        if (enforcedResult.ok) {
+          return enforcedResult;
+        }
+        lastResult = enforcedResult;
+        break;
       }
       lastResult = { ...result, model };
       if (!shouldTryNextOpenAICompatibleGeminiAlias(result.error)) {

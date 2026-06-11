@@ -1,0 +1,83 @@
+/* Shared canvas node action placement and UI metadata hooks. */
+
+.workflow-canvas .canvas-node.generator-node .node-delete-button {
+  right: auto !important;
+  left: var(--node-delete-left, calc(100% - 36px)) !important;
+  top: 8px !important;
+}
+
+.workflow-canvas .canvas-node.free-node--image .node-delete-button {
+  right: 8px !important;
+  left: auto !important;
+  top: 8px !important;
+}
+
+/* Phase 8 UI system metadata layer. These rules are intentionally narrow:
+   primitives keep their existing class styling while shared tokens provide
+   stable inspection and refactor hooks. */
+.workflow-canvas [data-canvas-ui],
+.workflow-canvas [data-canvas-surface] {
+  box-sizing: border-box;
+  letter-spacing: 0;
+}
+
+.workflow-canvas [data-canvas-ui="button"],
+.workflow-canvas [data-canvas-ui="icon-button"],
+.workflow-canvas [data-canvas-ui="menu-item"],
+.workflow-canvas [data-canvas-ui="select-shell"] {
+  min-height: var(--canvas-ui-control-height);
+  border-radius: var(--canvas-ui-control-radius);
+}
+
+.workflow-canvas [data-canvas-ui="panel"],
+.workflow-canvas [data-canvas-ui="menu"],
+.workflow-canvas [data-canvas-surface="api-settings-popover"],
+.workflow-canvas [data-canvas-surface="knowledge-panel"],
+.workflow-canvas [data-canvas-surface="pan-settings-popover"] {
+  border-color: var(--canvas-ui-border) !important;
+  border-radius: var(--canvas-ui-panel-radius) !important;
+}
+
+.workflow-canvas [data-canvas-ui="menu"] {
+  padding: 6px;
+}
+
+.workflow-canvas [data-canvas-ui="menu-item"] {
+  border: 1px solid transparent;
+}
+
+.workflow-canvas [data-canvas-ui="button"][data-canvas-active="true"],
+.workflow-canvas [data-canvas-ui="icon-button"][data-canvas-active="true"],
+.workflow-canvas [data-canvas-ui="menu-item"][data-canvas-active="true"] {
+  border-color: var(--canvas-ui-accent) !important;
+  background: var(--miro-blue-soft) !important;
+  color: var(--canvas-ui-accent) !important;
+}
+
+.workflow-canvas [data-canvas-ui][data-canvas-disabled="true"],
+.workflow-canvas [data-canvas-ui]:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.workflow-canvas [data-canvas-ui="button"]:focus-visible,
+.workflow-canvas [data-canvas-ui="icon-button"]:focus-visible,
+.workflow-canvas [data-canvas-ui="menu-item"]:focus-visible,
+.workflow-canvas [data-canvas-ui="select-shell"]:focus-within,
+.workflow-canvas [data-canvas-surface="shortcut-hint"]:focus-visible {
+  outline: none !important;
+  box-shadow: var(--canvas-ui-focus-ring) !important;
+}
+
+.workflow-canvas [data-canvas-surface="topbar"] {
+  --canvas-ui-control-height: var(--canvas-topbar-button-h, var(--miro-control-h));
+}
+
+.workflow-canvas [data-canvas-surface="bottom-hud"],
+.workflow-canvas [data-canvas-surface="selected-node-mini"] {
+  max-width: calc(100vw - 24px);
+}
+
+.workflow-canvas [data-canvas-surface="node-frame"].is-selected {
+  z-index: 30;
+}

@@ -485,6 +485,150 @@ function quoteCommandPart(value) {
   return /[\s"'`]/.test(text) ? `"${text.replace(/"/g, '\\"')}"` : text;
 }
 
+function commandBaseName(file) {
+  return path.basename(String(file || '')).toLowerCase();
+}
+
+function commandHasPathSeparator(file) {
+  return /[\\/]/.test(String(file || ''));
+}
+
+function resolveCommandOnPath(file) {
+  const clean = String(file || '').trim().replace(/^"|"$/g, '');
+  if (!clean) {
+    return '';
+  }
+  if (path.isAbsolute(clean) || commandHasPathSeparator(clean)) {
+    try {
+      return fs.existsSync(clean) ? clean : '';
+    } catch {
+      return '';
+    }
+  }
+
+  const pathEntries = String(process.env.PATH || '')
+    .split(path.delimiter)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const hasExtension = Boolean(path.extname(clean));
+  const extensions = process.platform === 'win32'
+    ? String(process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD;.PS1')
+      .split(';')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+    : [''];
+  const names = hasExtension ? [clean] : extensions.map((extension) => `${clean}${extension}`);
+
+  for (const directory of pathEntries) {
+    for (const name of names) {
+      const candidate = path.join(directory, name);
+      try {
+        if (fs.existsSync(candidate)) {
+          return candidate;
+        }
+      } catch {
+        // Keep scanning PATH entries that are readable.
+      }
+    }
+  }
+  return '';
+}
+
+function isNpmLauncherCommand(command) {
+  const parsed = splitCommandLine(command);
+  const base = commandBaseName(parsed.file).replace(/\.(cmd|bat|ps1|exe)$/i, '');
+  return (base === 'npx' || base === 'npm') && /@openai[\\/]codex|@openai\/codex/i.test(parsed.args.join(' '));
+}
+
+function friendlyMissingCommandMessage(command, file) {
+  const base = commandBaseName(file).replace(/\.(cmd|bat|ps1|exe)$/i, '');
+  if (base === 'npx') {
+    return 'npx was not found on PATH. Install Node.js/npm, or set a working Codex CLI command in advanced settings.';
+  }
+  if (base === 'npm') {
+    return 'npm was not found on PATH. Install Node.js/npm, or set a working Codex CLI command in advanced settings.';
+  }
+  if (base === 'codex') {
+    return 'Codex CLI was not found on PATH. Install the Codex CLI, or set its full path in advanced settings.';
+  }
+  return `Command "${file || command}" was not found on PATH. Set a working Codex CLI command in advanced settings.`;
+}
+
+function commandPreflightError(command) {
+  const parsed = splitCommandLine(command);
+  if (!parsed.file) {
+    return 'Codex command is empty.';
+  }
+  if (!resolveCommandOnPath(parsed.file)) {
+    return friendlyMissingCommandMessage(command, parsed.file);
+  }
+  return '';
+}
+
+function friendlyCommandError(error, stderr, command) {
+  const parsed = splitCommandLine(command);
+  const raw = `${error?.message || ''}${stderr ? `\n${stderr}` : ''}`.trim();
+  if (error?.code === 'ENOENT' || /spawn\b.*\bENOENT\b/i.test(raw)) {
+    return friendlyMissingCommandMessage(command, parsed.file);
+  }
+  if (error?.code === 'EPERM' || error?.code === 'EACCES' || /access is denied|permission denied|spawn\b.*\bEPERM/i.test(raw)) {
+    return `Windows denied access when starting "${parsed.file}". Choose a Codex CLI installed outside WindowsApps, or configure another command.`;
+  }
+  if (/not recognized as an internal or external command|is not recognized/i.test(raw)) {
+    return friendlyMissingCommandMessage(command, parsed.file);
+  }
+  if (/timed out/i.test(raw)) {
+    return `Command "${command}" timed out while checking the Codex CLI.`;
+  }
+  if (/\uFFFD/.test(raw) && /\b(node|npm|npx|codex)(?:\.cmd|\.exe)?\b/i.test(raw)) {
+    return `Command "${command}" failed while starting a helper executable. Check that Node.js/npm and the Codex CLI are installed and reachable.`;
+  }
+  return raw || 'Codex CLI command failed.';
+}
+
+function envWithCommandPath(command, baseEnv = process.env) {
+  const parsed = splitCommandLine(command);
+  const resolved = resolveCommandOnPath(parsed.file);
+  if (!resolved || !path.isAbsolute(resolved)) {
+    return baseEnv;
+  }
+  const commandDir = path.dirname(resolved);
+  const currentPath = baseEnv.PATH || baseEnv.Path || '';
+  if (currentPath.split(path.delimiter).some((entry) => entry.toLowerCase() === commandDir.toLowerCase())) {
+    return baseEnv;
+  }
+  const nextPath = [commandDir, currentPath].filter(Boolean).join(path.delimiter);
+  return {
+    ...baseEnv,
+    PATH: nextPath,
+    Path: nextPath,
+  };
+}
+
+function bundledNpxCommand(runtimeRoot) {
+  const npxCli = path.join(runtimeRoot, 'node_modules', 'npm', 'bin', 'npx-cli.js');
+  if (!fs.existsSync(npxCli)) {
+    return '';
+  }
+  const runtimeNode = process.platform === 'win32'
+    ? path.join(runtimeRoot, 'node.exe')
+    : path.join(runtimeRoot, 'bin', 'node');
+  const nodeExecutable = fs.existsSync(runtimeNode) ? runtimeNode : process.execPath;
+  return `${quoteCommandPart(nodeExecutable)} ${quoteCommandPart(npxCli)} -y @openai/codex`;
+}
+
+function bundledNpxCandidates() {
+  const bundleRoot = path.resolve(__dirname, '..');
+  const processNodeDir = path.dirname(process.execPath);
+  return uniqueStrings([
+    path.join(bundleRoot, 'runtime'),
+    path.join(bundleRoot, 'release', 'ai-canvas-codex-portable', 'runtime'),
+    path.join(bundleRoot, 'release', '.desktop-build', 'runtime-package', 'runtime'),
+    processNodeDir,
+    path.dirname(processNodeDir),
+  ].map(bundledNpxCommand));
+}
+
 function windowsCodexDesktopCandidates() {
   if (process.platform !== 'win32') {
     return [];
@@ -516,13 +660,8 @@ function windowsCodexDesktopCandidates() {
 }
 
 function npmCodexCandidates() {
-  const bundleRoot = path.resolve(__dirname, '..');
-  const bundledNpxCli = path.join(bundleRoot, 'runtime', 'node_modules', 'npm', 'bin', 'npx-cli.js');
-  const bundledNpx = fs.existsSync(bundledNpxCli)
-    ? `${quoteCommandPart(process.execPath)} ${quoteCommandPart(bundledNpxCli)} -y @openai/codex`
-    : '';
   return [
-    bundledNpx,
+    ...bundledNpxCandidates(),
     process.platform === 'win32' ? 'npx.cmd -y @openai/codex' : 'npx -y @openai/codex',
     'npx -y @openai/codex',
     process.platform === 'win32' ? 'npm.cmd exec --yes @openai/codex --' : 'npm exec --yes @openai/codex --',
@@ -598,6 +737,15 @@ function whereCodexCandidates() {
 
 function testCodexCommand(command, timeoutMs = CODEX_DETECT_COMMAND_TIMEOUT_MS) {
   return new Promise((resolve) => {
+    const preflightError = commandPreflightError(command);
+    if (preflightError) {
+      resolve({
+        available: false,
+        command,
+        error: preflightError,
+      });
+      return;
+    }
     const invocation = commandInvocation(command, ['--version']);
     try {
       execFile(
@@ -606,13 +754,14 @@ function testCodexCommand(command, timeoutMs = CODEX_DETECT_COMMAND_TIMEOUT_MS) 
         {
           windowsHide: true,
           timeout: timeoutMs,
+          env: envWithCommandPath(command),
         },
         (error, stdout, stderr) => {
           if (error) {
             resolve({
               available: false,
               command,
-              error: `${error.message}${stderr ? `\n${stderr}` : ''}`.trim(),
+              error: friendlyCommandError(error, stderr, command),
             });
             return;
           }
@@ -628,7 +777,7 @@ function testCodexCommand(command, timeoutMs = CODEX_DETECT_COMMAND_TIMEOUT_MS) 
       resolve({
         available: false,
         command,
-        error: error && error.message ? error.message : String(error),
+        error: friendlyCommandError(error, '', command),
       });
     }
   });
@@ -1483,6 +1632,12 @@ function configuredCodexCommandIsTrusted() {
   if (isRejectedCodexCommand(codexCommand)) {
     return false;
   }
+  if (isBareCodexCommand(codexCommand) || isNpmLauncherCommand(codexCommand)) {
+    return false;
+  }
+  if (commandPreflightError(codexCommand)) {
+    return false;
+  }
   if (
     codexDetectCache &&
     codexDetectCache.available === false &&
@@ -1497,7 +1652,7 @@ function configuredCodexCommandIsTrusted() {
       codexDetectCache?.available ||
       process.env.CODEX_CLI_PATH ||
       process.env.CODEX_CLI_COMMAND ||
-      codexCommand !== 'codex'
+      !isBareCodexCommand(codexCommand)
     )
   );
 }
@@ -1534,6 +1689,57 @@ function startCodexDetectRefresh() {
   return codexDetectRefreshPromise;
 }
 
+function codexDetectionFailureMessage(checked, timedOut = false) {
+  if (timedOut) {
+    return 'Codex CLI detection timed out before all candidates were checked.';
+  }
+  const results = Array.isArray(checked) ? checked : [];
+  const messages = results.map((result) => String(result?.error || '')).filter(Boolean);
+  const commands = results.map((result) => String(result?.command || '').trim()).filter(Boolean);
+  const hasNpmMissing = results.some((result) => (
+    isNpmLauncherCommand(result?.command) &&
+    /not found on PATH|ENOENT|not recognized/i.test(String(result?.error || ''))
+  ));
+  const hasCodexMissing = results.some((result) => (
+    isBareCodexCommand(result?.command) &&
+    /not found on PATH|ENOENT/i.test(String(result?.error || ''))
+  ));
+  const hasAccessDenied = messages.some((message) => /Windows denied access|access is denied|permission denied|EPERM|EACCES/i.test(message));
+  const hasTimeout = messages.some((message) => /timed out/i.test(message));
+  const parts = ['Codex CLI is not available.'];
+
+  if (hasCodexMissing) {
+    parts.push('No executable codex command was found on PATH.');
+  }
+  if (hasNpmMissing) {
+    parts.push('npm/npx is not available, so @openai/codex cannot be launched through npx.');
+  }
+  if (hasAccessDenied) {
+    parts.push('A Codex executable was found, but Windows denied access from this sidecar process.');
+  }
+  if (hasTimeout) {
+    parts.push('One or more @openai/codex checks timed out.');
+  }
+  parts.push('Install a runnable Codex CLI or set its full command in Codex Sidecar advanced settings.');
+  if (commands.length) {
+    parts.push(`Checked: ${commands.slice(0, 6).join('; ')}${commands.length > 6 ? '; ...' : ''}.`);
+  }
+  return uniqueStrings(parts).join(' ');
+}
+
+async function fastCodexCandidates(failedCommand) {
+  const candidates = [
+    ...commonCodexCandidates(),
+    ...await whereCodexCandidates(),
+    'codex',
+  ];
+  const failedKey = codexCommandKey(failedCommand);
+  return filterRejectedCodexCandidates(uniqueStrings(candidates))
+    .filter((candidate) => codexCommandKey(candidate) !== failedKey)
+    .filter((candidate) => !isNpmLauncherCommand(candidate))
+    .slice(0, 5);
+}
+
 async function detectCodex({ fast = false, force = false } = {}) {
   if (!force && codexCommandVerified && codexDetectCache?.available) {
     return cachedCodexDetection();
@@ -1566,13 +1772,26 @@ async function detectCodex({ fast = false, force = false } = {}) {
     if (quickResult.available) {
       return rememberCodexDetection({ ...quickResult, verified: true }, 'fast');
     }
+    const checked = [quickResult];
+    for (const candidate of await fastCodexCandidates(quickResult.command)) {
+      const result = await testCodexCommand(candidate, Math.min(CODEX_FAST_DETECT_COMMAND_TIMEOUT_MS, 1800));
+      checked.push(result);
+      if (result.available) {
+        return rememberCodexDetection({ ...result, verified: true, candidates: checked }, 'fast');
+      }
+    }
+    if (!codexDetectRefreshPromise) {
+      startCodexDetectRefresh();
+    }
     return {
       ...quickResult,
       available: false,
       verified: false,
       detectionMode: 'fast',
       checkedAt: now(),
-      warning: 'Fast Codex detection failed. Use recovery for a full command scan.',
+      error: codexDetectionFailureMessage(checked),
+      warning: 'Fast Codex detection failed. A full command scan is running in the background.',
+      candidates: checked,
     };
   }
 
@@ -1584,7 +1803,7 @@ async function detectCodex({ fast = false, force = false } = {}) {
     ...await windowsCodexAppxCandidates(),
   ];
   const fallbackCandidates = process.platform === 'win32'
-    ? [...npmCodexCandidates(), 'codex']
+    ? ['codex', ...npmCodexCandidates()]
     : ['codex', ...npmCodexCandidates()];
   const candidates = filterRejectedCodexCandidates(uniqueStrings([
     ...explicitCandidates,
@@ -1613,7 +1832,7 @@ async function detectCodex({ fast = false, force = false } = {}) {
     available: false,
     verified: false,
     command: codexCommand,
-    error: timedOut ? 'Codex CLI detection timed out before all candidates were checked.' : first.error,
+    error: codexDetectionFailureMessage(checked, timedOut),
     candidates: checked,
   };
   codexCommandVerified = false;
@@ -2085,7 +2304,7 @@ class CodexProjectSession {
     this.spawnCommand = spawnCommand;
     this.proc = spawn(invocation.file, invocation.args, {
       cwd: this.workspace,
-      env: envForCodexRuntime(runtime),
+      env: envWithCommandPath(spawnCommand, envForCodexRuntime(runtime)),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });

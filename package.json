@@ -21,7 +21,12 @@
     "verify:release-hardening": "node scripts/verify-canvas-release-hardening.mjs",
     "verify:release-candidate": "node scripts/verify-canvas-release-candidate.mjs",
     "verify:canvas": "npm run typecheck && npm run verify:node-plugins && npm run verify:run-engine && npm run verify:release-hardening && npm run verify:release-candidate && npm run smoke:canvas",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "video:studio": "remotion studio remotion/index.ts --config remotion.config.ts",
+    "video:render": "remotion render remotion/index.ts CanvasInterviewVideo artifacts/interview-video-package/remotion/canvas-interview-video.mp4 --overwrite --config remotion.config.ts",
+    "video:still": "remotion still remotion/index.ts CanvasInterviewVideo artifacts/interview-video-package/remotion/cover.png --frame=90 --overwrite --config remotion.config.ts",
+    "video:render:emotional": "remotion render remotion/index.ts CanvasEmotionalStoryVideo artifacts/interview-video-package/remotion/canvas-emotional-story-video.mp4 --overwrite --config remotion.config.ts",
+    "video:still:emotional": "remotion still remotion/index.ts CanvasEmotionalStoryVideo artifacts/interview-video-package/remotion/emotional-cover.png --frame=120 --overwrite --config remotion.config.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.1.1",
@@ -33,7 +38,9 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@remotion/cli": "^4.0.475",
     "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3"
+    "@types/react-dom": "^19.2.3",
+    "remotion": "^4.0.475"
   }
 }

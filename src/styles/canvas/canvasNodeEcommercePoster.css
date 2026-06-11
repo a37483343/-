@@ -1,0 +1,426 @@
+/* Ecommerce poster selected-node detail styles. */
+
+/* Restored e-commerce poster compact shell from the pre-cleanup compact layout. */
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
+  display: contents !important;
+  grid-template-columns: none !important;
+  gap: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-control-row,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-control-row {
+  grid-row: 2 !important;
+  display: grid !important;
+  grid-template-columns: minmax(180px, 1fr) 118px 112px 118px 50px !important;
+  align-items: stretch !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-status-row,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-status-row {
+  grid-row: 3 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 2px !important;
+  overflow: hidden !important;
+  color: rgba(211, 224, 218, 0.72) !important;
+  font-size: 11px !important;
+  font-weight: 780 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-status-item,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-status-item {
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-status-target,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-status-target {
+  flex: 0 1 auto !important;
+  max-width: 42% !important;
+  margin-left: auto !important;
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-control-row,
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-control-row {
+      grid-template-columns: minmax(104px, 1fr) 86px 76px 88px 42px !important;
+      gap: 8px !important;
+    }
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-status-row,
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-status-row {
+      gap: 6px !important;
+      font-size: 10px !important;
+    }
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-settings-panel,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-settings-panel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: 14px 70px !important;
+  gap: 8px !important;
+  height: 112px !important;
+  min-height: 112px !important;
+  padding: 10px 14px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
+  grid-row: 2 !important;
+  display: grid !important;
+  grid-template-columns: minmax(248px, 0.42fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  gap: 20px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 70px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-parameter-column .meta-instruction-control-row,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-parameter-column .meta-instruction-control-row {
+  display: grid !important;
+  grid-template-columns: 112px minmax(158px, 1fr) 112px 50px !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
+      grid-template-columns: minmax(202px, 0.42fr) minmax(0, 1fr) !important;
+      gap: 12px !important;
+    }
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-parameter-column .meta-instruction-control-row,
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-parameter-column .meta-instruction-control-row {
+      grid-template-columns: 84px minmax(112px, 1fr) 76px 42px !important;
+      gap: 8px !important;
+    }
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-settings-panel,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-settings-panel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: 14px 70px !important;
+  gap: 8px !important;
+  height: 112px !important;
+  min-height: 112px !important;
+  padding: 10px 14px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
+  grid-row: 2 !important;
+  display: grid !important;
+  grid-template-columns: minmax(248px, 0.42fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  gap: 20px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 70px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-parameter-column .meta-instruction-control-row,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-parameter-column .meta-instruction-control-row {
+  display: grid !important;
+  grid-template-columns: 112px minmax(158px, 1fr) 112px 50px !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
+      grid-template-columns: minmax(202px, 0.42fr) minmax(0, 1fr) !important;
+      gap: 12px !important;
+    }
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-parameter-column .meta-instruction-control-row,
+  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-parameter-column .meta-instruction-control-row {
+      grid-template-columns: 84px minmax(112px, 1fr) 76px 42px !important;
+      gap: 8px !important;
+    }
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected {
+  display: grid !important;
+  grid-template-rows: 26px 204px auto !important;
+  row-gap: 8px !important;
+  box-sizing: border-box !important;
+  width: 548px !important;
+  min-height: 0 !important;
+  max-width: calc(100vw - 32px) !important;
+  border: 1px solid rgba(226, 235, 230, 0.15) !important;
+  border-radius: 16px !important;
+  padding: 12px !important;
+  color: rgba(240, 248, 244, 0.94) !important;
+  background:
+    linear-gradient(180deg, rgba(35, 40, 41, 0.98), rgba(13, 16, 17, 0.98)),
+    rgba(14, 17, 18, 0.98) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  left: auto !important;
+  z-index: 5 !important;
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 30px 0 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .node-title-badge,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .node-title-badge {
+  display: grid !important;
+  grid-template-columns: 8px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 9px !important;
+  width: 100% !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  color: rgba(244, 250, 247, 0.96) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .node-title-badge > svg,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .node-title-badge > svg {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .node-title-badge::before,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .node-title-badge::before {
+  content: "" !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 999px !important;
+  background: var(--canvas-accent-lime) !important;
+  box-shadow: 0 0 0 4px var(--canvas-accent-soft) !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .node-title-input,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .node-title-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .node-title-text,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .node-title-text {
+  display: block !important;
+  overflow: hidden !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 26px !important;
+  color: rgba(244, 250, 247, 0.96) !important;
+  font-size: 14px !important;
+  font-weight: 850 !important;
+  line-height: 26px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .canvas-node-status-dot,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .canvas-node-status-dot {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .node-delete-button,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .node-delete-button {
+  top: 10px !important;
+  right: 10px !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  border: 1px solid rgba(226, 235, 230, 0.14) !important;
+  border-radius: 999px !important;
+  color: rgba(236, 244, 240, 0.7) !important;
+  background: rgba(2, 4, 5, 0.34) !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-media,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-media {
+  width: 100% !important;
+  height: 204px !important;
+  min-height: 204px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-preview-stage,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-preview-stage {
+  display: grid !important;
+  grid-template-rows: 24px minmax(0, 1fr) !important;
+  width: 100% !important;
+  height: 204px !important;
+  min-height: 204px !important;
+  gap: 8px !important;
+  border: 1px solid rgba(226, 235, 230, 0.14) !important;
+  border-radius: 13px !important;
+  padding: 10px 12px 12px !important;
+  overflow: hidden !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.014)),
+    rgba(19, 23, 24, 0.82) !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-preview-header,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-preview-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 24px !important;
+  gap: 5px !important;
+  color: rgba(226, 236, 231, 0.72) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 24px !important;
+  text-align: center !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-preview-header strong,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-preview-header strong {
+  color: rgba(249, 252, 250, 0.96) !important;
+  font-size: 15px !important;
+  font-weight: 920 !important;
+  line-height: 24px !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-gallery,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-gallery {
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  gap: 9px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 0 1px 2px !important;
+  scrollbar-width: thin !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-tile,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-tile {
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) 24px !important;
+  flex: 0 0 78px !important;
+  width: 78px !important;
+  min-width: 78px !important;
+  gap: 6px !important;
+  border: 1px solid rgba(226, 235, 230, 0.13) !important;
+  border-radius: 10px !important;
+  padding: 6px !important;
+  background: rgba(6, 9, 10, 0.46) !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-tile__media,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-tile__media {
+  min-height: 0 !important;
+  border-radius: 7px !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-tile__footer,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-tile__footer {
+  grid-template-columns: 18px minmax(0, 1fr) !important;
+  gap: 5px !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-tile__index,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-tile__index {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 10px !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-tile__footer small,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-tile__footer small {
+  font-size: 10px !important;
+  line-height: 14px !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-control-dock,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-control-dock {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-control-dock > .node-dock-expand,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-control-dock > .node-dock-expand,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-state-actions,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-state-actions,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .free-node-error,
+.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .free-node-error {
+  display: none !important;
+}

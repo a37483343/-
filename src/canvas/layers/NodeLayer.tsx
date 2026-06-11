@@ -1,15 +1,23 @@
 import { Component, memo, useCallback, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
 import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
-import { useCanvasDataStore } from '../../stores/canvasDataStore';
-import { useCanvasDragStore } from '../../stores/canvasDragStore';
-import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
-import { CompactImageSurfaceCard, MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
+import {
+  selectCanvasNodeById,
+  selectCanvasNodeRenderSnapshotById,
+  useCanvasDataStore,
+} from '../../stores/canvasDataStore';
+import { selectCanvasNodeDragging, useCanvasDragStore } from '../../stores/canvasDragStore';
+import { selectCanvasNodeSelectionState, useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
+import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
+import { CompactImageSurfaceCard } from '../../components/canvas/nodes/image-preview/CompactImageSurfaceCard';
+import { NodeConnectionHandles } from '../../components/canvas/nodes/shared';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
+import { BULK_SELECTION_LIGHTWEIGHT_THRESHOLD } from '../render/canvasSelectionPerformance';
 
 type ResizeHandle = 'right' | 'bottom' | 'corner';
 
@@ -160,7 +168,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onClearReferenceInputs,
   onReorderReferenceInputSlots,
 }: FullNodeFrameContentProps) {
-  const node = useCanvasDataStore((state) => state.nodesById[nodeId]);
+  const node = useCanvasDataStore(selectCanvasNodeById(nodeId));
   useCanvasRenderDiagnostics('FullNodeFrameContent', {
     nodeId,
     nodeType: node?.type,
@@ -221,13 +229,19 @@ const NodeFrame = memo(function NodeFrame({
   onOpenImagePreview,
   ...fullNodeFrameProps
 }: NodeFrameProps) {
-  const snapshot = useCanvasDataStore((state) => state.nodeRenderSnapshotsById[nodeId]);
-  const selected = useCanvasInteractionStore((state) => state.selectedNodeIds.includes(nodeId));
-  const isDragging = useCanvasDragStore((state) => state.draggingNodeIds.includes(nodeId));
+  const snapshot = useCanvasDataStore(selectCanvasNodeRenderSnapshotById(nodeId));
+  const compactNode = useCanvasDataStore(selectCanvasNodeById(nodeId));
+  const {
+    selected,
+    selectedNodeCount,
+  } = useCanvasInteractionStore(useShallow(selectCanvasNodeSelectionState(nodeId)));
+  const isDragging = useCanvasDragStore(selectCanvasNodeDragging(nodeId));
+  const bulkSelectionActive = selectedNodeCount > BULK_SELECTION_LIGHTWEIGHT_THRESHOLD;
   useCanvasRenderDiagnostics('NodeFrame', {
     nodeId,
     nodeType: snapshot?.type,
     selected,
+    bulkSelectionActive,
     isDragging,
   });
   const setNodeElement = useCallback((element: HTMLDivElement | null) => {
@@ -242,8 +256,18 @@ const NodeFrame = memo(function NodeFrame({
     fullNodeFrameProps.previewSourceState?.isRunning ||
       fullNodeFrameProps.previewSourceState?.hasError,
   );
-  const useCompactImageSurface = snapshot.compactEligible && !selected && !hasLivePreviewSourceState;
+  const useCompactImageSurface = snapshot.compactEligible &&
+    (!selected || bulkSelectionActive) &&
+    !hasLivePreviewSourceState;
   const hasNodeAffordances = selected || (!useCompactImageSurface && Boolean(fullNodeFrameProps.referenceInputSlots?.length));
+  const renderFrameConnectionHandles = Boolean(
+    selected &&
+      compactNode &&
+      (
+        snapshot.isImagePreview ||
+        snapshot.isResult
+      ),
+  );
 
   return (
     <div
@@ -253,6 +277,7 @@ const NodeFrame = memo(function NodeFrame({
         selected ? 'is-selected' : '',
         isDragging ? 'is-dragging' : '',
         hasNodeAffordances ? 'has-node-affordances' : '',
+        renderFrameConnectionHandles ? 'has-frame-connection-handles' : '',
       ].filter(Boolean).join(' ')}
       data-testid="canvas-node"
       data-canvas-surface="node-frame"
@@ -261,11 +286,19 @@ const NodeFrame = memo(function NodeFrame({
       style={{ transform: `translate3d(${snapshot.position.x}px, ${snapshot.position.y}px, 0)` }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
+      {renderFrameConnectionHandles && compactNode ? (
+        <NodeConnectionHandles
+          node={compactNode}
+          selected={selected}
+          onConnectStart={fullNodeFrameProps.onConnectStart}
+        />
+      ) : null}
       {useCompactImageSurface ? (
         <CompactImageSurfaceCard
           snapshot={snapshot}
           inputPreviewAssetIds={snapshot.isImagePreview ? previewAssetIds : undefined}
           isDragging={isDragging}
+          selected={selected}
           onPointerDown={onPointerDown}
           onSelect={onSelect}
           onOpenImagePreview={onOpenImagePreview}

@@ -18,6 +18,7 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../utils/assetRepository';
+import { withImageFileExtension } from '../utils/imageAssetNaming';
 import { saveGeneratedImageHistoryFromAssets } from '../utils/generatedHistoryStorage';
 import {
   createGptImage2EcommercePosterPrompt,
@@ -579,10 +580,11 @@ async function saveGeneratedImages(
 ) {
   return Promise.all(images.map(async (image, index) => {
     const createdAt = new Date().toISOString();
+    const mimeType = image.mimeType || 'image/png';
     const asset = await ensureImageAssetPreview({
       id: createAssetId('meta-generated'),
-      name: `meta-generated-${index + 1}.png`,
-      mimeType: image.mimeType,
+      name: withImageFileExtension(`meta-generated-${index + 1}`, mimeType),
+      mimeType,
       dataUrl: image.dataUrl,
       createdAt,
       width: image.width,

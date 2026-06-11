@@ -5,6 +5,8 @@ export interface Project {
   name: string;
   createdAt: number;
   updatedAt: number;
+  revision?: number;
+  savedAt?: number;
 }
 
 export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
@@ -38,7 +40,7 @@ export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
 export type CanvasCodexSpeed = 'balanced' | 'fast' | 'thorough';
 
-export type CanvasCodexImageBackend = 'codex-native' | 'openai-image-api';
+export type CanvasCodexImageBackend = 'codex-native' | 'openai-image-api' | 'image-provider-api';
 
 export type CanvasAgentKnowledgeScope = 'project' | 'connected';
 
@@ -157,6 +159,8 @@ export interface CanvasCodexImageWorkflowSettings {
   aspectRatio: CanvasGenerationConfig['aspectRatio'];
   imageSize: ImageGenerationSize;
   openAIImageProviderId?: string;
+  imageProviderId?: string;
+  imageModel?: string;
   targetDimensions?: CanvasGenerationConfig['targetDimensions'];
 }
 

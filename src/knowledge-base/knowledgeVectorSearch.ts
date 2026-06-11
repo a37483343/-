@@ -98,6 +98,8 @@ export function getEmbeddingProviderIssue(provider?: ProviderConfig) {
   return undefined;
 }
 
+export const getEmbeddingProvidersIssue = getEmbeddingProviderIssue;
+
 function hashEmbeddingToken(token: string) {
   let hash = 2166136261;
   for (let index = 0; index < token.length; index += 1) {

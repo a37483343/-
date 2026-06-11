@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWorkflowStore } from '../../store/workflowStore';
+import { selectWorkflowLogCount } from '../../store/workflow/workflowSelectors';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { AgentEngineControl } from './AgentEngineControl';
 import { CanvasButton, CanvasMenuItemButton, CanvasPanel, canvasUiAttributes, type CanvasButtonProps } from './ui';
@@ -144,7 +145,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleLogs,
   onToggleTopbarCompact,
 }: CanvasTopbarProps) {
-  const logCount = useWorkflowStore((state) => state.logs.length);
+  const logCount = useWorkflowStore(selectWorkflowLogCount);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
 

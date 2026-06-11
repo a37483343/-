@@ -1,6 +1,6 @@
 import type { CanvasGenerationHistoryItem, CanvasImageEditState, CanvasNodeData } from '../types';
 import { deleteImageAssets, listImageAssets } from '../utils/assetRepository';
-import { projectWorkflowStorageKey, readProjects } from '../utils/projectRepository';
+import { canvasProjectRepository } from '../utils/projectRepository';
 import { readRawStorage } from '../utils/storage';
 
 interface StoredWorkflowAssetNode {
@@ -60,7 +60,7 @@ function assetIdsFromNodes(nodes: StoredWorkflowAssetNode[]) {
 }
 
 function readWorkflowAssetIds(projectId: string) {
-  const raw = readRawStorage(projectWorkflowStorageKey(projectId));
+  const raw = canvasProjectRepository.readProjectWorkflowRaw(projectId);
   if (!raw) {
     return [];
   }
@@ -218,7 +218,7 @@ export async function cleanupCanvasStorage({
     .map((node) => node.id);
 
   const retainedAssetIds = new Set<string>();
-  readProjects().forEach((project) => {
+  canvasProjectRepository.readProjects().forEach((project) => {
     const ids = project.id === currentProjectId
       ? assetIdsFromNodes(cleanedNodes)
       : readWorkflowAssetIds(project.id);

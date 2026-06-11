@@ -15,6 +15,8 @@ _codex_git_repo/
 .tmp-chrome-profile/
 .tmp-chrome-shot/
 tmp-video-frames/
+artifacts/canvas-smoke-profile-*/
+artifacts/interview-video-package/
 
 # Runtime files
 .dev-server.pid

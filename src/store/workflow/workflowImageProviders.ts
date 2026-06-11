@@ -10,7 +10,10 @@ import {
 } from '../../utils/localProviderSecrets';
 
 export const openAIImageModels = [...OPENAI_IMAGE_MODELS];
-export const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
+export const geminiImageModels = [
+  'nanobanana2',
+  'nano-banana-pro',
+];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -21,19 +24,32 @@ export function normalizeImageModel(model?: string, _imageSize?: string) {
   return canonicalOpenAIImageModel(cleanModel);
 }
 
+function stripModelDisplaySuffix(model: string) {
+  return model
+    .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
+    .trim();
+}
+
 export function normalizeGeminiImageModel(model?: string) {
-  const cleanModel = (model ?? '').trim();
-  const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
+  const cleanModel = (model ?? '').trim().replace(/^models\//, '');
+  const compactModel = stripModelDisplaySuffix(cleanModel).toLowerCase().replace(/[\s_-]+/g, '');
   if (
     compactModel === 'nanobanana2' ||
+    compactModel === 'nanobanana' ||
+    compactModel === 'nanobanana2bigmodel' ||
+    compactModel === 'gemini3.1flashimage' ||
+    compactModel === 'gemini31flashimage' ||
     compactModel === 'gemini3.1flashimagepreview' ||
-    compactModel === 'gemini31flashimagepreview' ||
-    compactModel === 'gemini2.5flashimage' ||
-    compactModel === 'gemini25flashimage'
+    compactModel === 'gemini31flashimagepreview'
   ) {
     return 'nanobanana2';
   }
-  if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
+  if (
+    compactModel === 'nanobananapro' ||
+    compactModel === 'nanobananaprobigmodel' ||
+    compactModel === 'gemini3proimage' ||
+    compactModel === 'gemini3proimagepreview'
+  ) {
     return 'nano-banana-pro';
   }
   return cleanModel;

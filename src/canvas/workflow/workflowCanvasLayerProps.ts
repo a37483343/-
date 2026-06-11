@@ -1,0 +1,88 @@
+import type { MouseEvent, PointerEvent, RefObject } from 'react';
+import type { ProviderConfig } from '../../services/llm';
+import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
+import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
+import type { CanvasEdgeCutAction } from '../features/connection/useCanvasEdgeCutAction';
+import type { CanvasImageRendererKind } from '../image-layer/types';
+import type { ReferenceInputSlot } from '../referenceInputSlots';
+import type { GeneratorTextInputSource } from '../generatorInputSources';
+import type {
+  CanvasEdgeHandle,
+  CanvasImagePreviewSourceState,
+  CanvasNodeData,
+  CanvasPoint,
+  CanvasSize,
+  CanvasViewport,
+  ImageProviderConfig,
+} from '../../types';
+
+export type WorkflowCanvasResizeHandle = 'right' | 'bottom' | 'corner';
+export type WorkflowCanvasSnapGuideAxis = 'vertical' | 'horizontal';
+
+export interface WorkflowCanvasViewportLayerProps {
+  rasterImageLayerEnabled: boolean;
+  rasterImageRenderer: CanvasImageRendererKind;
+  canvasRef: RefObject<HTMLElement | null>;
+  canvasGridRef: RefObject<HTMLDivElement | null>;
+  worldElementRef: RefObject<HTMLDivElement | null>;
+  viewport: CanvasViewport;
+  canvasSize: CanvasSize;
+}
+
+export interface WorkflowCanvasEdgeLayerProps {
+  edgeIds: string[];
+  registerEdgeElement: (edgeId: string, kind: 'visible' | 'hit', element: SVGPathElement | null) => void;
+  nodeHandlePoint: (node: CanvasNodeData, handle: CanvasEdgeHandle) => CanvasPoint;
+  edgePath: (from: CanvasPoint, to: CanvasPoint) => string;
+  onSelectEdge: (edgeId: string) => void;
+  onShowEdgeCutAction: (edgeId: string, event: MouseEvent<SVGPathElement>) => void;
+  onScheduleHideEdgeCutAction: () => void;
+  onContextMenu: (event: MouseEvent<Element>) => void;
+}
+
+export interface WorkflowCanvasInteractionLayerProps {
+  edgeCutAction: CanvasEdgeCutAction | null;
+  registerConnectionDraftElement: (element: SVGPathElement | null) => void;
+  onClearEdgeCutHideTimer: () => void;
+  onScheduleHideEdgeCutAction: () => void;
+  onCutEdge: (edgeId: string) => void;
+}
+
+export interface WorkflowCanvasNodeLayerProps {
+  nodeIds: string[];
+  textProviders: ProviderConfig[];
+  imageProviders: ImageProviderConfig[];
+  activeImageProviderId?: string;
+  knowledgeRecordCount: number;
+  knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
+  inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
+  inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
+  inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  inputPreviewAssetIdsByNodeId: Map<string, string[]>;
+  inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
+  inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
+  isModelCallNode: (node: CanvasNodeData) => boolean;
+  registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
+  onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
+  onSelect: (id: string, additive: boolean) => void;
+  onDelete: (id: string) => void;
+  onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
+  onGenerate: (node: CanvasNodeData) => void;
+  onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
+  onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
+  onDownloadImage: (assetId: string, title: string) => void;
+  onOpenImageEdit: (node: CanvasNodeData) => void;
+  onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
+  onResizeStart: (
+    event: PointerEvent<HTMLButtonElement>,
+    node: CanvasNodeData,
+    handle: WorkflowCanvasResizeHandle,
+  ) => void;
+  onClearReferenceInputs?: (nodeId: string) => number;
+  onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
+}
+
+export interface WorkflowCanvasSelectionLayerProps {
+  registerSnapGuideElement: (axis: WorkflowCanvasSnapGuideAxis, element: HTMLDivElement | null) => void;
+}

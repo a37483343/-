@@ -46,6 +46,20 @@ export function useCanvasInteractionLayer({
   });
   const { applyViewportDom } = useCanvasViewport({ worldRef, gridRef });
 
+  function applySelectionBoxChrome(element: HTMLDivElement) {
+    element.style.setProperty('border-radius', '0', 'important');
+    element.style.setProperty('border-color', 'rgba(98, 201, 160, 0.78)', 'important');
+    element.style.setProperty('background', 'rgba(98, 201, 160, 0.09)', 'important');
+    element.style.setProperty(
+      'box-shadow',
+      'inset 0 0 0 1px rgba(199, 255, 221, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.12)',
+      'important',
+    );
+    element.style.setProperty('filter', 'none', 'important');
+    element.style.setProperty('backdrop-filter', 'none', 'important');
+    element.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+  }
+
   useEffect(() => {
     nodeByIdRef.current = new Map(nodes.map((node) => [node.id, node]));
   }, [nodes]);
@@ -129,6 +143,9 @@ export function useCanvasInteractionLayer({
   }
 
   const registerSelectionBoxElement = useCallback((element: HTMLDivElement | null) => {
+    if (element) {
+      applySelectionBoxChrome(element);
+    }
     selectionBoxElementRef.current = element;
   }, []);
 
@@ -145,6 +162,7 @@ export function useCanvasInteractionLayer({
     if (!element) {
       return;
     }
+    applySelectionBoxChrome(element);
     element.style.display = 'block';
     element.style.left = `${Math.min(start.x, current.x)}px`;
     element.style.top = `${Math.min(start.y, current.y)}px`;

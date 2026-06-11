@@ -68,6 +68,13 @@ export interface CodexHealthResult {
   error?: string;
 }
 
+export interface CodexSidecarStartResult {
+  ok: boolean;
+  started?: boolean;
+  url?: string;
+  error?: string;
+}
+
 export interface CodexRecoverResult extends CodexDetectResult {
   ok?: boolean;
   recovered?: boolean;
@@ -418,6 +425,63 @@ export async function discoverCodexSidecarUrl(preferredUrl?: string) {
     health: await probeCodexSidecarHealth(candidate, 900),
   })));
   return results.find((result) => result.health)?.candidate;
+}
+
+function isLocalBrowserOrigin() {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const hostname = window.location.hostname.toLowerCase();
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
+}
+
+async function startLocalCodexSidecar(timeoutMs = 15000) {
+  if (!isLocalBrowserOrigin()) {
+    return undefined;
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  try {
+    const response = await fetch('/__canvas/codex-sidecar/start', {
+      method: 'POST',
+      signal: controller?.signal,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    const text = await response.text();
+    const payload = text ? JSON.parse(text) as CodexSidecarStartResult : { ok: response.ok };
+    if (!response.ok) {
+      return {
+        ...payload,
+        ok: false,
+        error: payload.error || response.statusText,
+      } satisfies CodexSidecarStartResult;
+    }
+    return payload;
+  } catch {
+    return undefined;
+  } finally {
+    if (timeout !== undefined) {
+      clearTimeout(timeout);
+    }
+  }
+}
+
+export async function ensureCodexSidecarUrl(preferredUrl?: string) {
+  const discoveredUrl = await discoverCodexSidecarUrl(preferredUrl);
+  if (discoveredUrl) {
+    return discoveredUrl;
+  }
+
+  const started = await startLocalCodexSidecar();
+  if (started?.ok && started.url) {
+    return started.url;
+  }
+
+  return discoverCodexSidecarUrl(preferredUrl);
 }
 
 export async function listCodexSkills(baseUrl?: string) {

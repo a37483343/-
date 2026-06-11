@@ -1,9 +1,10 @@
 import { GlassPanel } from '../ui/GlassPanel';
 import { useWorkflowStore } from '../../store/workflowStore';
-import { openAIImageModelLabel } from '../../services/llm/openaiImageModels';
+import { selectWorkflowClearLogs, selectWorkflowLogs } from '../../store/workflow/workflowSelectors';
 import type { RunLogKnowledgeSource } from '../../types';
 import { memo } from 'react';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
+import { imageModelDisplayLabel } from './nodes/shared/providerModelOptions';
 
 const retrievalModeLabels: Record<RunLogKnowledgeSource['retrievalMode'], string> = {
   vector: '向量',
@@ -31,8 +32,8 @@ interface CanvasLogDrawerProps {
 }
 
 export const CanvasLogDrawer = memo(function CanvasLogDrawer({ open, hasMinimap, onClose }: CanvasLogDrawerProps) {
-  const logs = useWorkflowStore((state) => state.logs);
-  const clearLogs = useWorkflowStore((state) => state.clearLogs);
+  const logs = useWorkflowStore(selectWorkflowLogs);
+  const clearLogs = useWorkflowStore(selectWorkflowClearLogs);
   useCanvasRenderDiagnostics('CanvasLogDrawer', {
     open,
     hasMinimap,
@@ -54,7 +55,7 @@ export const CanvasLogDrawer = memo(function CanvasLogDrawer({ open, hasMinimap,
           <article className={`canvas-log-item canvas-log-item--${log.status}`} key={log.id}>
             <span>{log.status === 'success' ? '成功' : log.status === 'failed' ? '失败' : '运行中'}</span>
             <strong>{log.message}</strong>
-            <small>{log.providerName} / {openAIImageModelLabel(log.model)} / {new Date(log.startedAt).toLocaleString()}</small>
+            <small>{log.providerName} / {imageModelDisplayLabel(log.model)} / {new Date(log.startedAt).toLocaleString()}</small>
             {log.contextUsage ? (
               <small>
                 上下文 {log.contextUsage.totalTokens}/{log.contextUsage.inputBudgetTokens} tokens

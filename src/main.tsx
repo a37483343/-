@@ -6,6 +6,7 @@ import './styles/glass.css';
 import './styles/theme.css';
 import './styles/appModes.css';
 import './styles/canvasMiro.css';
+import './styles/canvasPerformance.css';
 import './styles/imageEditWorkspace.css';
 import './styles/codexSidecar.css';
 import './styles/agentNode.css';

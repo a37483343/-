@@ -31,17 +31,29 @@ type GeminiImagePayloadMode = 'responseFormat' | 'imageConfig';
 
 const MODEL_ALIASES: Record<string, string> = {
   'nano banana': 'gemini-2.5-flash-image',
-  'nano banana 2': 'gemini-3.1-flash-image-preview',
-  'nano-banana-2': 'gemini-3.1-flash-image-preview',
-  nanobanana2: 'gemini-3.1-flash-image-preview',
+  'nano banana 2': 'gemini-3.1-flash-image',
+  'nano-banana-2': 'gemini-3.1-flash-image',
+  nanobanana2: 'gemini-3.1-flash-image',
   'gemini 2.5 flash image': 'gemini-2.5-flash-image',
+  'gemini 3.1 flash image': 'gemini-3.1-flash-image',
   'gemini 3.1 flash image preview': 'gemini-3.1-flash-image-preview',
-  'nano banana pro': 'gemini-3-pro-image-preview',
-  'nano-banana-pro': 'gemini-3-pro-image-preview',
-  nanobananapro: 'gemini-3-pro-image-preview',
+  'nano banana pro': 'gemini-3-pro-image',
+  'nano-banana-pro': 'gemini-3-pro-image',
+  nanobananapro: 'gemini-3-pro-image',
+  'gemini 3 pro image': 'gemini-3-pro-image',
   'gemini 3 pro image preview': 'gemini-3-pro-image-preview',
 };
 const GEMINI_PROXY_PREFIX = '/__gemini';
+
+function stripModelDisplaySuffix(model: string) {
+  return model
+    .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
+    .trim();
+}
+
+function compactModelKey(model: string) {
+  return model.toLowerCase().replace(/[\s_-]+/g, '');
+}
 
 function normalizeBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, '');
@@ -58,9 +70,30 @@ function resolveGeminiUrl(baseUrl: string, model: string) {
 }
 
 export function normalizeGeminiImageModel(model?: string) {
-  const cleanModel = (model || 'gemini-3-pro-image-preview').trim().replace(/^models\//, '');
+  const cleanModel = stripModelDisplaySuffix((model || 'gemini-3-pro-image-preview').trim().replace(/^models\//, ''));
   const alias = MODEL_ALIASES[cleanModel.toLowerCase()];
-  return alias ?? cleanModel;
+  if (alias) {
+    return alias;
+  }
+
+  const compact = compactModelKey(cleanModel);
+  if (compact === 'nanobanana2' || compact === 'gemini3.1flashimage' || compact === 'gemini31flashimage') {
+    return 'gemini-3.1-flash-image';
+  }
+  if (compact === 'gemini3.1flashimagepreview' || compact === 'gemini31flashimagepreview') {
+    return 'gemini-3.1-flash-image-preview';
+  }
+  if (compact === 'nanobananapro' || compact === 'gemini3proimage') {
+    return 'gemini-3-pro-image';
+  }
+  if (compact === 'gemini3proimagepreview') {
+    return 'gemini-3-pro-image-preview';
+  }
+  if (compact === 'nanobanana' || compact === 'gemini2.5flashimage' || compact === 'gemini25flashimage') {
+    return 'gemini-2.5-flash-image';
+  }
+
+  return cleanModel;
 }
 
 function resolveLocalGeminiProxyBaseUrl(baseUrl: string) {
@@ -158,6 +191,31 @@ function extractGeminiError(payload: unknown, fallback: string) {
   return fallback;
 }
 
+function compactResponsePreview(text: string) {
+  return text.replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+function nonJsonResponseMessage(response: Response, text: string) {
+  const contentType = response.headers.get('content-type') || 'unknown content-type';
+  const preview = compactResponsePreview(text);
+  return [
+    `Gemini API returned a non-JSON response (HTTP ${response.status}, ${contentType}).`,
+    'Check whether this Base URL is a native Gemini endpoint or an OpenAI-compatible gateway.',
+    preview ? `Response starts with: ${preview}` : undefined,
+  ].filter(Boolean).join(' ');
+}
+
+function parseGeminiPayload(text: string, response: Response) {
+  if (!text) {
+    return { ok: true as const, payload: {} as GeminiPayload };
+  }
+  try {
+    return { ok: true as const, payload: JSON.parse(text) as GeminiPayload };
+  } catch {
+    return { ok: false as const, error: nonJsonResponseMessage(response, text) };
+  }
+}
+
 function shouldUseResponseFormatImage(model: string) {
   const cleanModel = normalizeGeminiImageModel(model).toLowerCase();
   return cleanModel.includes('-image');
@@ -165,7 +223,10 @@ function shouldUseResponseFormatImage(model: string) {
 
 function supportsImageSize(model: string) {
   const cleanModel = normalizeGeminiImageModel(model).toLowerCase();
-  return cleanModel === 'gemini-3-pro-image-preview' || cleanModel === 'gemini-3.1-flash-image-preview';
+  return cleanModel === 'gemini-3-pro-image' ||
+    cleanModel === 'gemini-3-pro-image-preview' ||
+    cleanModel === 'gemini-3.1-flash-image' ||
+    cleanModel === 'gemini-3.1-flash-image-preview';
 }
 
 function shouldRetryWithLegacyImageConfig(errorMessage?: string) {
@@ -333,7 +394,19 @@ export async function callGemini(input: CallLLMInput): Promise<CallLLMResult> {
     cleanupTimeout = undefined;
 
     const text = await response.text();
-    const payload = (text ? JSON.parse(text) : {}) as GeminiPayload;
+    const parsed = parseGeminiPayload(text, response);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        error: parsed.error,
+        raw: {
+          status: response.status,
+          contentType: response.headers.get('content-type'),
+          textPreview: compactResponsePreview(text),
+        },
+      };
+    }
+    const payload = parsed.payload;
 
     if (!response.ok) {
       return {

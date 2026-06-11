@@ -4,8 +4,8 @@ import {
   checkCodexSidecarHealth,
   configureCodexSidecar,
   createCodexSkill,
-  discoverCodexSidecarUrl,
   detectCodexSidecar,
+  ensureCodexSidecarUrl,
   importCodexSkill,
   initialCodexSidecarUrl,
   interruptCodexTurn as postCodexInterrupt,
@@ -44,6 +44,7 @@ import type {
 } from '../types';
 import { readStorage, writeStorage } from '../utils/storage';
 import { normalizeCodexModel } from '../codex/codexModels';
+import { localizeCodexRuntimeText } from '../codex/codexLocalization';
 
 export type CodexConnectionStatus = 'idle' | 'detecting' | 'starting' | 'reconnecting' | 'ready' | 'offline' | 'error';
 
@@ -190,12 +191,12 @@ const DEFAULT_CODEX_IMAGE_SETTINGS: CanvasCodexImageWorkflowSettings = {
   imageSize: '1K',
 };
 const eventSources = new Map<string, EventSource>();
-const reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const reconnectTimers = new Map<string, number>();
 const reconnectAttempts = new Map<string, number>();
 const sidecarLastSeenAt = new Map<string, number>();
 const SIDECAR_OFFLINE_RECONNECT_ATTEMPTS = 10;
 const SIDECAR_RECENT_CONNECTION_GRACE_MS = 90000;
-const RECOVERY_NOTICE_CONTENT = 'Codex runtime recovered. The next run will use the current local Codex account or API settings.';
+const RECOVERY_NOTICE_CONTENT = 'Codex 运行时已恢复。下一次运行会使用当前本机 Codex 账号或 API 设置。';
 
 function closeProjectEventSource(projectId: string) {
   const source = eventSources.get(projectId);
@@ -297,18 +298,38 @@ function persistedConfigFromState(
 function normalizeError(error: unknown) {
   if (error instanceof Error) {
     if (error.name === 'AbortError') {
-      return 'Codex Sidecar detection timed out.';
+      return 'Codex 连接器检测超时。';
     }
-    return error.message || error.name;
+    return normalizeCodexErrorText(error.message || error.name);
   }
   if (typeof error === 'string') {
-    return error;
+    return normalizeCodexErrorText(error);
   }
-  return 'Unknown Codex Sidecar error';
+  return '未知 Codex 连接器错误';
+}
+
+function normalizeCodexErrorText(value: unknown, fallback = 'Codex 连接器错误') {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) {
+    return localizeCodexRuntimeText(fallback);
+  }
+  if (/npx(?:\.cmd)?/i.test(text) && /@openai\/codex/i.test(text) && /not found|not recognized|ENOENT|\uFFFD/i.test(text)) {
+    return 'Codex CLI 不可用：没有找到 npm/npx，无法启动 @openai/codex。请安装 Node.js/npm，或在高级设置里填写可用的 Codex CLI 命令。';
+  }
+  if (/npm(?:\.cmd)?/i.test(text) && /@openai\/codex/i.test(text) && /not found|not recognized|ENOENT|\uFFFD/i.test(text)) {
+    return 'Codex CLI 不可用：没有找到 npm，无法启动 @openai/codex。请安装 Node.js/npm，或在高级设置里填写可用的 Codex CLI 命令。';
+  }
+  if (/spawn codex ENOENT/i.test(text)) {
+    return '没有在 PATH 中找到 Codex CLI。请安装 Codex CLI，或在高级设置里填写完整路径。';
+  }
+  if (/spawn .*EPERM|access is denied|permission denied/i.test(text)) {
+    return 'Windows 拒绝启动 Codex CLI。请在高级设置里使用 WindowsApps 之外的 Codex CLI 路径。';
+  }
+  return localizeCodexRuntimeText(text);
 }
 
 function isTransientCodexStreamError(message: string) {
-  return /Reconnecting|willRetry["']?\s*:\s*true|responseStreamDisconnected|stream disconnected|stream closed before response/i.test(message);
+  return /Reconnecting|willRetry["']?\s*:\s*true|responseStreamDisconnected|stream disconnected|stream closed before response|流连接.*中断|正在重试/i.test(message);
 }
 
 function uniqueSkillIds(skillIds: string[]) {
@@ -328,11 +349,15 @@ function uniqueSkillIds(skillIds: string[]) {
 function normalizeCodexImageSettings(
   settings?: Partial<CanvasCodexImageWorkflowSettings>,
 ): CanvasCodexImageWorkflowSettings {
-  const backend = settings?.backend === 'openai-image-api' ? 'openai-image-api' : 'codex-native';
+  const backend = settings?.backend === 'openai-image-api' || settings?.backend === 'image-provider-api'
+    ? settings.backend
+    : 'codex-native';
   const requestedSize = settings?.imageSize;
   const imageSize = backend === 'openai-image-api'
     ? requestedSize === '4K' ? '4K' : '2K'
-    : '1K';
+    : backend === 'image-provider-api'
+      ? requestedSize === '1K' || requestedSize === '4K' ? requestedSize : '2K'
+      : '1K';
   const aspectRatio = settings?.aspectRatio && CODEX_IMAGE_ASPECT_RATIOS.includes(settings.aspectRatio)
     ? settings.aspectRatio
     : DEFAULT_CODEX_IMAGE_SETTINGS.aspectRatio;
@@ -352,6 +377,8 @@ function normalizeCodexImageSettings(
     aspectRatio,
     imageSize,
     openAIImageProviderId: settings?.openAIImageProviderId?.trim() || undefined,
+    imageProviderId: settings?.imageProviderId?.trim() || undefined,
+    imageModel: settings?.imageModel?.trim() || undefined,
     targetDimensions: backend === 'openai-image-api' ? targetDimensions : undefined,
   };
 }
@@ -465,7 +492,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
   }
 
   async function resolveSidecarUrl() {
-    const discoveredUrl = await discoverCodexSidecarUrl(get().sidecarUrl);
+    const discoveredUrl = await ensureCodexSidecarUrl(get().sidecarUrl);
     if (discoveredUrl) {
       adoptSidecarUrl(discoveredUrl);
     }
@@ -540,7 +567,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         recentSkillIds: state.recentSkillIds.filter((skillId) => !missing.includes(skillId)),
       }));
       persistConfig();
-      throw new Error('Selected Codex skill was removed locally. The list has been refreshed; choose another skill.');
+      throw new Error('选中的 Codex 技能已从本机移除。列表已刷新，请重新选择。');
     }
     return { primarySkillId: primarySkillId || undefined, supportingSkillIds };
   }
@@ -588,7 +615,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     }
 
     if (event.type === 'connectionRetry') {
-      const message = event.message || event.text || 'Codex stream interrupted; retrying.';
+      const message = localizeCodexRuntimeText(event.message || event.text || 'Codex 流连接已中断，正在重试。');
       set({
         codexStatus: 'reconnecting',
         codexError: undefined,
@@ -613,7 +640,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           id: createCodexMessageId('codex-request-context'),
           role: 'system' as const,
           kind: 'tool' as const,
-          content: 'Codex request context',
+          content: 'Codex 请求上下文',
           rawContent: event.message.trim(),
           createdAt: event.createdAt ?? new Date().toISOString(),
           turnId: event.turnId,
@@ -698,10 +725,10 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     if (event.type === 'toolStart' || event.type === 'toolStop' || event.type === 'log') {
       const title = event.title || (
         event.type === 'toolStart'
-          ? 'Tool started'
+          ? '工具已启动'
           : event.type === 'toolStop'
-            ? 'Tool finished'
-            : 'Codex log'
+            ? '工具已完成'
+            : 'Codex 日志'
       );
       appendProjectMessage(eventProjectId, {
         role: 'system',
@@ -724,8 +751,9 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
     }
 
     if (event.type === 'error') {
-      const error = event.message || event.text || 'Codex Sidecar error';
-      if (isTransientCodexStreamError(error)) {
+      const rawError = event.message || event.text || 'Codex 连接器错误';
+      const error = normalizeCodexErrorText(rawError);
+      if (isTransientCodexStreamError(String(rawError)) || isTransientCodexStreamError(error)) {
         set({ codexStatus: 'reconnecting', codexError: undefined });
         appendProjectMessage(eventProjectId, {
           role: 'system',
@@ -1002,14 +1030,16 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         set({
           codexInfo: result,
           codexStatus: result.available ? 'ready' : 'error',
-          codexError: result.available ? undefined : result.error || 'Codex CLI is not available.',
+          codexCommand: result.command || codexCommand,
+          codexError: result.available ? undefined : normalizeCodexErrorText(result.error, 'Codex CLI 不可用。'),
         });
+        persistConfig();
         return result;
       } catch (error) {
         const message = normalizeError(error);
         set({
           codexStatus: 'offline',
-          codexError: `Cannot configure Codex Sidecar: ${message}`,
+          codexError: `无法配置 Codex 连接器：${message}`,
         });
         return undefined;
       }
@@ -1028,7 +1058,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           codexStatus: result.available ? 'ready' : 'error',
           codexInfo: result,
           codexCommand: result.command || get().codexCommand,
-          codexError: result.available ? undefined : result.error || 'Codex CLI is not available.',
+          codexError: result.available ? undefined : normalizeCodexErrorText(result.error, 'Codex CLI 不可用。'),
         });
         persistConfig();
         return result;
@@ -1066,7 +1096,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           codexInfo: result,
           codexSession: undefined,
           codexCommand: result.command || get().codexCommand,
-          codexError: result.available ? undefined : result.error || 'Codex CLI is not available.',
+          codexError: result.available ? undefined : normalizeCodexErrorText(result.error, 'Codex CLI 不可用。'),
         });
         persistConfig();
         if (projectId) {
@@ -1076,7 +1106,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
             kind: result.available ? 'note' : 'error',
             content: result.available
               ? RECOVERY_NOTICE_CONTENT
-              : result.error || 'Codex recovery failed.',
+              : normalizeCodexErrorText(result.error, 'Codex 恢复失败。'),
             status: result.available ? 'complete' : 'error',
           });
         }
@@ -1171,7 +1201,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
             set({
               codexStatus: shouldMarkOffline ? 'offline' : 'reconnecting',
               codexError: shouldMarkOffline
-                ? `Cannot reach Codex Sidecar at ${get().sidecarUrl}. Retrying in ${Math.round(delay / 1000)}s.`
+                ? `无法连接到 Codex 连接器 ${get().sidecarUrl}，将在 ${Math.round(delay / 1000)} 秒后重试。`
                 : undefined,
             });
             const timer = window.setTimeout(() => {
@@ -1181,7 +1211,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
                   markSidecarSeen(projectId);
                   get().connectProjectEvents(projectId);
                 } else {
-                  throw new Error(health.error || 'Codex Sidecar health check failed.');
+                  throw new Error(health.error || 'Codex 连接器健康检查失败。');
                 }
               }).catch(() => {
                 if (get().engine === 'codex-sidecar') {
@@ -1216,7 +1246,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         set({
           codexStatus: session.status === 'ready' ? 'ready' : 'error',
           codexSession: session,
-          codexError: session.error,
+          codexError: session.error ? normalizeCodexErrorText(session.error) : undefined,
         });
         return session;
       } catch (error) {
@@ -1246,7 +1276,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
         set({
           codexStatus: session.status === 'ready' ? 'ready' : 'error',
           codexSession: session,
-          codexError: session.error,
+          codexError: session.error ? normalizeCodexErrorText(session.error) : undefined,
         });
         if (!options?.silent || session.status !== 'ready') {
           appendProjectMessage(projectId, {
@@ -1291,7 +1321,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
       try {
         const session = await get().startCodex(projectId);
         if (session?.status !== 'ready') {
-          throw new Error(session?.error || 'Codex session failed to start.');
+          throw new Error(session?.error || get().codexError || 'Codex 会话启动失败。');
         }
         const auth = resolveCodexAuthConfig();
         const skillSelection = options.skipSelectedSkills
@@ -1332,7 +1362,7 @@ export const useAgentEngineStore = create<AgentEngineState>((set, get) => {
           baseUrl: sidecarUrl,
         });
         if (!result.ok) {
-          throw new Error(result.error || 'Codex turn failed to start.');
+          throw new Error(result.error || 'Codex 回合启动失败。');
         }
       } catch (error) {
         const message = normalizeError(error);

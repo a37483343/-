@@ -1,0 +1,50 @@
+[
+  {
+    "id": "hook",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+22%",
+    "pitch": "+3Hz",
+    "pauseAfter": 0.35,
+    "text": "这不是一个为了截图好看的 demo。它是我这段时间真正推进下来的 AI 画布。做它的时候，我一直在想：AI 创作不该只困在聊天窗口里，它需要一个能整理、回看、继续生长的空间。"
+  },
+  {
+    "id": "pain",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+18%",
+    "pitch": "+1Hz",
+    "pauseAfter": 0.3,
+    "text": "最开始的痛点很真实。提示词改了很多版，参考图散在不同地方，模型参数也反复试。结果有了，但过程找不回来了。所以我把这些东西拆成节点：Prompt、图片、模型调用、结果，每一步都能被连接。"
+  },
+  {
+    "id": "flow",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+22%",
+    "pitch": "+2Hz",
+    "pauseAfter": 0.25,
+    "text": "真正使用时，它不是让用户照着固定流程走。你可以创建本地项目，在画布上自由添加节点，再用 text、image、json 端口连起来。运行前检查图结构，运行后把文本、图片资产和历史记录写回项目。"
+  },
+  {
+    "id": "engineering",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+18%",
+    "pitch": "-1Hz",
+    "pauseAfter": 0.25,
+    "text": "工程上，我没有把它当成一个页面堆出来。主画布负责交互，store 管理项目状态，graphCompiler 校验依赖，canvasRunner 调度执行。文本和图片模型分别走网关，后续优化不会把逻辑搅在一起。"
+  },
+  {
+    "id": "ai-coding",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+20%",
+    "pitch": "+2Hz",
+    "pauseAfter": 0.35,
+    "text": "AI coding 在这里很有帮助，但它不是替我决定方向。它帮我拆需求、写代码、定位问题；我负责架构边界、数据兼容和验收标准。对我来说，会用 AI，是让想法更快变成可靠产品。"
+  },
+  {
+    "id": "closing",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+16%",
+    "pitch": "+3Hz",
+    "pauseAfter": 0.55,
+    "text": "所以这个视频想表达的，不是我做了一个漂亮界面。而是我能把一个模糊想法，拆成产品，做成工程，再把它讲清楚。"
+  }
+]

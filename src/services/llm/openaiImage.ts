@@ -50,7 +50,20 @@ const GENERATED_IMAGE_DIMENSION_TIMEOUT_MS = 30000;
 const GENERATED_IMAGE_DOWNLOAD_TIMEOUT_MS = 60000;
 
 function normalizeBaseUrl(baseUrl: string) {
-  return baseUrl.trim().replace(/\/+$/, '');
+  const trimmed = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      url.pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+      return url.toString().replace(/\/+$/, '');
+    } catch {
+      // Fall through to string normalization for partially typed URLs.
+    }
+  }
+  return trimmed.replace(/([^:]\/)\/+/g, '$1').replace(/\/+$/, '');
 }
 
 function normalizeBearerToken(apiKey: string) {
@@ -124,7 +137,7 @@ function shouldRetryWithoutImageOptions(errorMessage?: string) {
     return false;
   }
 
-  return /(unknown|unrecognized|unsupported|not\s+supported|not\s+support|extra|invalid|image_config|imageConfig|aspect_ratio|image_size|modalities|response_modalities|only\s+imagen\s+models)/i.test(errorMessage);
+  return /(unknown|unrecognized|unsupported|not\s+supported|not\s+support|extra|invalid|extra_body|extraBody|google|image_config|imageConfig|image_size|imageSize|output_resolution|outputResolution|response_format|responseFormat|generation_config|generationConfig|aspect_ratio|aspectRatio|modalities|response_modalities|responseModalities|only\s+imagen\s+models)/i.test(errorMessage);
 }
 
 function shouldTryNextOpenAIImageModel(errorMessage?: string) {
@@ -373,6 +386,69 @@ function imageInputsForChatImage(input: GenerateImageInput) {
   ];
 }
 
+function createGeminiChatImageOptions(
+  aspectRatio: NonNullable<GenerateImageInput['aspectRatio']>,
+  imageSize: NonNullable<GenerateImageInput['imageSize']>,
+) {
+  const fixedAspectRatio = aspectRatio === 'auto' ? undefined : aspectRatio;
+  const imageOptions = {
+    ...(fixedAspectRatio ? { aspectRatio: fixedAspectRatio } : {}),
+    imageSize,
+  };
+  const snakeImageOptions = {
+    ...(fixedAspectRatio ? { aspect_ratio: fixedAspectRatio } : {}),
+    image_size: imageSize,
+  };
+
+  return {
+    generationConfig: {
+      responseModalities: ['TEXT', 'IMAGE'],
+      responseFormat: { image: imageOptions },
+      imageConfig: imageOptions,
+    },
+    extra_body: {
+      google: {
+        image_config: snakeImageOptions,
+      },
+    },
+  };
+}
+
+function createGeminiChatImageOptionBodies(
+  baseBody: { model: string; messages: Array<{ role: string; content: unknown }>; stream: boolean },
+  aspectRatio: NonNullable<GenerateImageInput['aspectRatio']>,
+  imageSize: NonNullable<GenerateImageInput['imageSize']>,
+) {
+  const options = createGeminiChatImageOptions(aspectRatio, imageSize);
+  return [
+    {
+      label: 'extra_body.google.image_config + generationConfig.responseFormat.image',
+      body: {
+        ...baseBody,
+        ...options,
+      },
+    },
+    {
+      label: 'extra_body.google.image_config',
+      body: {
+        ...baseBody,
+        extra_body: options.extra_body,
+      },
+    },
+    {
+      label: 'generationConfig.responseFormat.image',
+      body: {
+        ...baseBody,
+        generationConfig: options.generationConfig,
+      },
+    },
+    {
+      label: 'no Gemini image options',
+      body: baseBody,
+    },
+  ];
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
@@ -389,7 +465,7 @@ function readGeneratedImageDimensions(dataUrl: string): Promise<{ width: number;
     }
     const image = new window.Image();
     let settled = false;
-    let timeoutId: ReturnType<typeof window.setTimeout> | undefined;
+    let timeoutId: number | undefined;
     const finish = (dimensions?: { width: number; height: number }) => {
       if (settled) {
         return;
@@ -784,7 +860,6 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
     : prompt;
   const aspectRatio = input.aspectRatio ?? '16:9';
   const imageSize = input.imageSize ?? '2K';
-  const target = resolveImageGenerationInputDimensions(input);
   const { signal, cleanup } = createTimeoutSignal(input.imageSize === '4K' ? 300000 : 180000, input.signal);
 
   try {
@@ -799,65 +874,43 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
       messages: [{ role: 'user', content }],
       stream: false,
     };
-    const bodyWithImageOptions = {
-      ...baseBody,
-      modalities: ['text', 'image'],
-      response_modalities: ['text', 'image'],
-      image_config: {
-        aspect_ratio: aspectRatio,
-        image_size: imageSize,
-        size: target?.size,
-        width: target?.width,
-        height: target?.height,
-      },
-      imageConfig: {
-        aspectRatio,
-        imageSize,
-        size: target?.size,
-        width: target?.width,
-        height: target?.height,
-      },
-      aspect_ratio: aspectRatio,
-      image_size: imageSize,
-      size: target?.size,
-      width: target?.width,
-      height: target?.height,
-    };
-    let response = await fetch(url, {
-      method: 'POST',
-      signal,
-      headers,
-      body: JSON.stringify(bodyWithImageOptions),
-    });
-    let text = await response.text();
+    const optionBodies = createGeminiChatImageOptionBodies(baseBody, aspectRatio, imageSize);
+    let response: Response | undefined;
     let payload: OpenAIChatImagePayload | Record<string, never> = {};
-    try {
-      payload = text ? JSON.parse(text) as OpenAIChatImagePayload : {};
-    } catch {
-      payload = {};
-    }
+    const routeErrors: string[] = [];
 
-    if (!response.ok && shouldRetryWithoutImageOptions(extractErrorMessage(payload, ''))) {
+    for (const requestBody of optionBodies) {
       response = await fetch(url, {
         method: 'POST',
         signal,
         headers,
-        body: JSON.stringify({
-          ...baseBody,
-          messages: [{ role: 'user', content }],
-        }),
+        body: JSON.stringify(requestBody.body),
       });
-      text = await response.text();
+      const text = await response.text();
       try {
         payload = text ? JSON.parse(text) as OpenAIChatImagePayload : {};
       } catch {
         payload = {};
       }
+
+      if (response.ok) {
+        break;
+      }
+
+      const error = extractErrorMessage(payload, `Request failed with ${response.status}`);
+      routeErrors.push(`${requestBody.label}: ${error}`);
+      if (!shouldRetryWithoutImageOptions(error)) {
+        break;
+      }
     }
-    if (!response.ok) {
+
+    if (!response?.ok) {
       return {
         ok: false,
-        error: extractErrorMessage(payload, `Request failed with ${response.status}`),
+        error: [
+          extractErrorMessage(payload, response ? `Request failed with ${response.status}` : 'Request failed.'),
+          routeErrors.length > 1 ? `Gemini option route diagnostics: ${routeErrors.join(' | ')}` : undefined,
+        ].filter(Boolean).join(' '),
         raw: payload,
       };
     }

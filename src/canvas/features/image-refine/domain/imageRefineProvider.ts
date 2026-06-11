@@ -18,17 +18,17 @@ export function providerReady(provider?: ImageProviderConfig) {
 
 export function canonicalGeminiImageModel(model?: string) {
   const cleanModel = model?.trim() ?? '';
-  const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
+  const displaySuffixStripped = cleanModel
+    .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
+    .trim();
+  const compactModel = displaySuffixStripped.toLowerCase().replace(/[\s_-]+/g, '');
   if (
     compactModel === 'nanobanana2' ||
-    compactModel === 'gemini3.1flashimagepreview' ||
-    compactModel === 'gemini31flashimagepreview' ||
-    compactModel === 'gemini2.5flashimage' ||
-    compactModel === 'gemini25flashimage'
+    compactModel === 'nanobanana'
   ) {
     return 'nanobanana2';
   }
-  if (compactModel === 'nanobananapro' || compactModel === 'gemini3proimagepreview') {
+  if (compactModel === 'nanobananapro') {
     return 'nano-banana-pro';
   }
   return cleanModel;

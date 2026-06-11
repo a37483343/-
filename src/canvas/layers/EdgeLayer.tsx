@@ -1,7 +1,15 @@
 import { memo, useCallback, type MouseEvent } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { CanvasEdgeHandle, CanvasNodeData, CanvasPoint } from '../../types';
-import { useCanvasDataStore } from '../../stores/canvasDataStore';
-import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
+import {
+  selectCanvasEdgeById,
+  selectCanvasNodeById,
+  useCanvasDataStore,
+} from '../../stores/canvasDataStore';
+import {
+  selectCanvasEdgeInteractionState,
+  useCanvasInteractionStore,
+} from '../../stores/canvasInteractionStore';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 
 interface EdgeLayerProps {
@@ -29,11 +37,10 @@ const EdgeItem = memo(function EdgeItem({
   onScheduleHideEdgeCutAction,
   onContextMenu,
 }: EdgeItemProps) {
-  const edge = useCanvasDataStore((state) => state.edgesById[edgeId]);
-  const from = useCanvasDataStore((state) => (edge ? state.nodesById[edge.fromNodeId] : undefined));
-  const to = useCanvasDataStore((state) => (edge ? state.nodesById[edge.toNodeId] : undefined));
-  const selected = useCanvasInteractionStore((state) => state.selectedEdgeId === edgeId);
-  const hovered = useCanvasInteractionStore((state) => state.hoveredEdgeId === edgeId);
+  const edge = useCanvasDataStore(selectCanvasEdgeById(edgeId));
+  const from = useCanvasDataStore(selectCanvasNodeById(edge?.fromNodeId));
+  const to = useCanvasDataStore(selectCanvasNodeById(edge?.toNodeId));
+  const { selected, hovered } = useCanvasInteractionStore(useShallow(selectCanvasEdgeInteractionState(edgeId)));
   useCanvasRenderDiagnostics('EdgeItem', {
     edgeId,
     edgeType: edge?.type,

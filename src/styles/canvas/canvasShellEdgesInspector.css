@@ -1,0 +1,271 @@
+.workflow-canvas .connection-path,
+.workflow-canvas .canvas-edge {
+  stroke: rgba(25, 31, 38, 0.34) !important;
+  stroke-width: 2 !important;
+  filter: none !important;
+}
+
+.workflow-canvas.theme-dark .connection-path,
+.workflow-canvas.theme-dark .canvas-edge {
+  stroke: rgba(235, 242, 239, 0.34) !important;
+}
+
+.workflow-canvas .connection-path.is-selected,
+.workflow-canvas .connection-path.active,
+.workflow-canvas .connection-path.is-running,
+.workflow-canvas .canvas-edge--draft {
+  stroke: var(--miro-blue) !important;
+}
+
+.workflow-canvas .connection-handle {
+  width: 24px !important;
+  height: 24px !important;
+  border: 2px solid var(--miro-blue) !important;
+  color: var(--miro-blue) !important;
+  background: var(--miro-surface-strong) !important;
+  box-shadow: 0 4px 12px rgba(47, 109, 246, 0.18) !important;
+}
+
+.workflow-canvas .connection-handle--left,
+.workflow-canvas .connection-handle--input {
+  left: -12px !important;
+}
+
+.workflow-canvas .connection-handle--right {
+  right: -12px !important;
+}
+
+.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--left {
+  left: -12px !important;
+}
+
+.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--right {
+  right: -12px !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(112px, max-content) minmax(0, 1fr) 72px 44px;
+  align-items: stretch !important;
+  gap: 8px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .inline-text-mode {
+  justify-content: center !important;
+  padding: 0 12px !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .inline-text-model-picker {
+  min-width: 0 !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .meta-instruction-count {
+  display: grid !important;
+  grid-template-columns: 16px minmax(18px, 1fr) 12px !important;
+  align-items: center !important;
+  justify-items: center !important;
+  gap: 3px !important;
+  width: 72px !important;
+  min-width: 72px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 8px !important;
+  overflow: hidden !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .meta-instruction-count > svg {
+  width: 15px !important;
+  height: 15px !important;
+  justify-self: end !important;
+  opacity: 0.88 !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .meta-instruction-count .generator-select-value {
+  justify-self: center !important;
+  width: auto !important;
+  max-width: none !important;
+  overflow: visible !important;
+  color: inherit !important;
+  font-size: 13px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .meta-instruction-count .generator-select-chevron {
+  display: grid !important;
+  place-items: center !important;
+  justify-self: start !important;
+  width: 12px !important;
+  height: 12px !important;
+  margin: 0 !important;
+  opacity: 0.9 !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .meta-instruction-count .generator-select-chevron svg {
+  width: 12px !important;
+  height: 12px !important;
+}
+
+.workflow-canvas .meta-instruction-toolbar .inline-text-submit {
+  width: 44px !important;
+  min-width: 44px !important;
+}
+
+.workflow-canvas .meta-instruction-image-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(148px, 1fr) 76px 76px 68px minmax(96px, 0.8fr) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .meta-instruction-image-model-picker {
+  min-width: 0 !important;
+}
+
+.workflow-canvas .meta-instruction-image-ratio,
+.workflow-canvas .meta-instruction-image-size,
+.workflow-canvas .meta-instruction-image-badge,
+.workflow-canvas .meta-instruction-image-target {
+  display: grid !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-inner) !important;
+  color: var(--miro-ink) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+.workflow-canvas .meta-instruction-image-ratio,
+.workflow-canvas .meta-instruction-image-size {
+  grid-template-columns: 16px minmax(0, 1fr) 12px !important;
+  gap: 4px !important;
+  padding: 0 8px !important;
+}
+
+.workflow-canvas .meta-instruction-image-badge,
+.workflow-canvas .meta-instruction-image-target {
+  grid-template-rows: auto auto !important;
+  justify-items: center !important;
+  gap: 1px !important;
+  padding: 5px 8px !important;
+  text-align: center !important;
+}
+
+.workflow-canvas .meta-instruction-image-badge span,
+.workflow-canvas .meta-instruction-image-target span {
+  color: var(--miro-muted) !important;
+  font-size: 9px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+}
+
+.workflow-canvas .meta-instruction-image-badge strong,
+.workflow-canvas .meta-instruction-image-target strong {
+  overflow: hidden !important;
+  max-width: 100% !important;
+  color: var(--miro-ink) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  line-height: 1.15 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-node-status-dot,
+.workflow-canvas .api-status-dot {
+  box-shadow: none !important;
+}
+
+.workflow-canvas .canvas-node-status-dot--running,
+.workflow-canvas .canvas-node-status-dot--generating,
+.workflow-canvas .api-status-dot--loading {
+  background: var(--miro-yellow) !important;
+}
+
+.workflow-canvas .canvas-node-status-dot--success,
+.workflow-canvas .api-status-dot--success {
+  background: var(--miro-green) !important;
+}
+
+.workflow-canvas .canvas-node-status-dot--error,
+.workflow-canvas .canvas-node-status-dot--failed,
+.workflow-canvas .api-status-dot--error {
+  background: var(--miro-red) !important;
+}
+
+.workflow-canvas .canvas-inspector {
+  top: 92px !important;
+  right: 16px !important;
+  z-index: 36 !important;
+  width: min(336px, calc(100vw - 32px)) !important;
+  max-height: calc(100vh - 184px) !important;
+  padding: 14px !important;
+}
+
+.workflow-canvas.ai-assistant-expanded .canvas-inspector {
+  display: none !important;
+}
+
+.workflow-canvas .canvas-inspector-header,
+.workflow-canvas .canvas-inspector-status,
+.workflow-canvas .canvas-inspector-actions,
+.workflow-canvas .canvas-minimap-title,
+.workflow-canvas .selected-node-mini-main {
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas .canvas-inspector-body,
+.workflow-canvas .canvas-inspector-body label {
+  gap: 9px !important;
+}
+
+.workflow-canvas .canvas-hud-panel {
+  z-index: 35 !important;
+}
+
+.workflow-canvas .canvas-history-rail {
+  position: absolute !important;
+  left: 16px !important;
+  top: 50% !important;
+  z-index: 44 !important;
+  display: grid !important;
+  gap: 8px !important;
+  padding: 7px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: 18px !important;
+  background: rgba(24, 27, 29, 0.82) !important;
+  box-shadow: var(--miro-shadow) !important;
+  transform: translateY(-50%) !important;
+  backdrop-filter: blur(18px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(130%) !important;
+}
+
+.workflow-canvas.theme-light .canvas-history-rail {
+  background: rgba(255, 255, 255, 0.88) !important;
+}
+
+.workflow-canvas .canvas-history-rail-button {
+  display: grid !important;
+  place-items: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  color: var(--miro-muted) !important;
+  background: transparent !important;
+}
+
+.workflow-canvas .canvas-history-rail-button:hover,
+.workflow-canvas .canvas-history-rail-button.is-active {
+  border-color: var(--miro-border-strong) !important;
+  color: var(--miro-ink) !important;
+  background: var(--miro-surface-strong) !important;
+}
+

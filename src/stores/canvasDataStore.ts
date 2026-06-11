@@ -48,6 +48,18 @@ export function selectCanvasEdges(state: CanvasDataState) {
   return state.edges;
 }
 
+export function selectCanvasNodeById(nodeId?: CanvasNodeId) {
+  return (state: CanvasDataState) => (nodeId ? state.nodesById[nodeId] : undefined);
+}
+
+export function selectCanvasNodeRenderSnapshotById(nodeId: CanvasNodeId) {
+  return (state: CanvasDataState) => state.nodeRenderSnapshotsById[nodeId];
+}
+
+export function selectCanvasEdgeById(edgeId: CanvasEdgeId) {
+  return (state: CanvasDataState) => state.edgesById[edgeId];
+}
+
 export const useCanvasDataStore = create<CanvasDataState>((set) => ({
   projectId: undefined,
   nodes: [],

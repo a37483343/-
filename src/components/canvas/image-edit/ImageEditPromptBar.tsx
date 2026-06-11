@@ -2,8 +2,9 @@ import { Brush, Eraser, Image as ImageIcon, Loader2, Scissors, Send, Sparkles } 
 import type { CSSProperties } from 'react';
 import type { CanvasGenerationConfig, ImageProviderConfig } from '../../../types';
 import type { GenerateImageInput, ImageGenerationSize } from '../../../services/llm';
-import { OPENAI_IMAGE_MODELS, openAIImageModelLabel } from '../../../services/llm/openaiImageModels';
+import { OPENAI_IMAGE_MODELS } from '../../../services/llm/openaiImageModels';
 import { canonicalImageEditModel } from '../../../canvas/features/image-refine';
+import { imageModelDisplayLabel } from '../nodes/shared/providerModelOptions';
 import type { ImageMaskTool } from './ImageMaskOverlay';
 
 const aspectRatioOptions: CanvasGenerationConfig['aspectRatio'][] = [
@@ -20,7 +21,14 @@ const aspectRatioOptions: CanvasGenerationConfig['aspectRatio'][] = [
 ];
 
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
-const geminiImageModels = ['nanobanana2', 'nano-banana-pro'];
+const geminiImageModels = [
+  'nanobanana2',
+  'gemini-3.1-flash-image',
+  'gemini-3.1-flash-image-preview',
+  'nano-banana-pro',
+  'gemini-3-pro-image',
+  'gemini-3-pro-image-preview',
+];
 const openAIImageModels = [...OPENAI_IMAGE_MODELS];
 
 function modelAllowedForProvider(provider: ImageProviderConfig, model: string) {
@@ -207,7 +215,7 @@ export function ImageEditPromptBar({
           aria-label="图片模型"
         >
           {modelOptions.map((model) => (
-            <option key={model} value={model}>{openAIImageModelLabel(model)}</option>
+            <option key={model} value={model}>{imageModelDisplayLabel(model)} / {model}</option>
           ))}
         </select>
         <select

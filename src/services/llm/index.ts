@@ -6,8 +6,33 @@ import { callMiniMax } from './minimax';
 import { callAnthropic } from './anthropic';
 import type { CallLLMInput, CallLLMResult, EmbedTextsInput, EmbedTextsResult } from './types';
 
+function isNativeGeminiBaseUrl(baseUrl: string) {
+  const cleanBaseUrl = baseUrl.trim();
+  if (!cleanBaseUrl || cleanBaseUrl.startsWith('/__gemini')) {
+    return true;
+  }
+
+  try {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const url = new URL(cleanBaseUrl, origin);
+    return url.hostname.toLowerCase() === 'generativelanguage.googleapis.com';
+  } catch {
+    return false;
+  }
+}
+
+function isLikelyMissingOpenAICompatibleChatRoute(error?: string) {
+  return Boolean(error && /(HTTP\s+(404|405|501)|not found|method not allowed|cannot\s+post|unsupported.+route|unsupported.+endpoint)/i.test(error));
+}
+
 export async function callLLM(input: CallLLMInput): Promise<CallLLMResult> {
   if (input.provider === 'gemini') {
+    if (!isNativeGeminiBaseUrl(input.baseUrl)) {
+      const compatibleResult = await callOpenAICompatible(input);
+      if (compatibleResult.ok || !isLikelyMissingOpenAICompatibleChatRoute(compatibleResult.error)) {
+        return compatibleResult;
+      }
+    }
     return callGemini(input);
   }
   if (input.provider === 'anthropic') {

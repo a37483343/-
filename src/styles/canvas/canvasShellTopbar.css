@@ -1,0 +1,101 @@
+.workflow-canvas .canvas-topbar,
+.workflow-canvas .floating-glass-toolbar.canvas-topbar.canvas-topbar--miro {
+  top: 12px !important;
+  left: 50% !important;
+  z-index: 50 !important;
+  width: min(1480px, calc(100vw - 28px)) !important;
+  min-height: 58px !important;
+  display: grid !important;
+  grid-template-columns: minmax(176px, 212px) minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 8px 10px 8px 12px !important;
+  transform: translateX(-50%) !important;
+}
+
+.workflow-canvas .canvas-brand {
+  display: grid !important;
+  grid-template-columns: 28px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  column-gap: 9px !important;
+  row-gap: 2px !important;
+  min-width: 0 !important;
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas .canvas-brand svg {
+  grid-row: 1 / span 2;
+  color: var(--miro-primary);
+}
+
+.workflow-canvas .canvas-brand strong,
+.workflow-canvas .canvas-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-brand strong {
+  font-size: 15px !important;
+  line-height: 1.15 !important;
+  color: var(--miro-ink) !important;
+}
+
+.workflow-canvas .canvas-brand span {
+  font-size: 11px !important;
+  line-height: 1.1 !important;
+  color: var(--miro-muted) !important;
+}
+
+.workflow-canvas .canvas-topbar-actions {
+  display: flex !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+
+.workflow-canvas .canvas-topbar-group {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 6px;
+  border-left: 1px solid var(--miro-border);
+}
+
+.workflow-canvas .canvas-topbar-group:first-child {
+  border-left: 0;
+}
+
+.workflow-canvas .canvas-tool-button {
+  gap: 6px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  padding: 0 9px !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .canvas-action-label {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.workflow-canvas .system-announcement-trigger.is-unread {
+  position: relative;
+  border-color: var(--miro-blue) !important;
+}
+
+.workflow-canvas .system-announcement-trigger.is-unread::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--canvas-radius-pill);
+  background: var(--miro-red);
+}
+

@@ -149,7 +149,10 @@ function verifyPluginFacadeSources() {
   const nodeIndexSource = readRepo('src/canvas/nodes/index.ts');
   const viewFacadeSource = readRepo('src/components/canvas/nodes/views/pluginViewRegistry.ts');
   const viewIndexSource = readRepo('src/components/canvas/nodes/views/index.ts');
-  const canvasNodeCardSource = readRepo('src/components/canvas/CanvasNodeCard.tsx');
+  const canvasNodeCardSource = [
+    readRepo('src/components/canvas/CanvasNodeCard.tsx'),
+    readRepo('src/components/canvas/nodes/CanvasNodeCardShell.tsx'),
+  ].join('\n');
   const smokeScenarioSource = readRepo('scripts/canvas-smoke/canvasSmokeScenarios.mjs');
 
   for (const expected of [

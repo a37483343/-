@@ -28,6 +28,7 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../../../utils/assetRepository';
+import { withImageFileExtension } from '../../../utils/imageAssetNaming';
 import { saveGeneratedImageHistoryFromAssets } from '../../../utils/generatedHistoryStorage';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../../store/agentEngineStore';
 import {
@@ -307,10 +308,11 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
         context.throwIfCancelled?.();
         const dataUrl = await blobToDataUrl(blob);
         const createdAt = new Date().toISOString();
+        const mimeType = blob.type || 'image/png';
         const asset = await ensureImageAssetPreview({
           id: createAssetId('codex-image'),
-          name: `codex-generated-${index + 1}.png`,
-          mimeType: blob.type || 'image/png',
+          name: withImageFileExtension(`codex-generated-${index + 1}`, mimeType),
+          mimeType,
           dataUrl,
           createdAt,
         });
@@ -507,10 +509,11 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       withCanvasTimeout((async () => {
         context.throwIfCancelled?.();
         const createdAt = new Date().toISOString();
+        const mimeType = image.mimeType || 'image/png';
         const asset = await ensureImageAssetPreview({
           id: createAssetId('generated'),
-          name: `generated-${index + 1}.png`,
-          mimeType: image.mimeType,
+          name: withImageFileExtension(`generated-${index + 1}`, mimeType),
+          mimeType,
           dataUrl: image.dataUrl,
           createdAt,
           width: image.width,

@@ -27,7 +27,20 @@ interface ModelListPayload {
 const DEFAULT_MODEL_DISCOVERY_TIMEOUT_MS = 22000;
 
 function normalizeBaseUrl(baseUrl: string) {
-  return baseUrl.trim().replace(/\/+$/, '');
+  const trimmed = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      url.pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+      return url.toString().replace(/\/+$/, '');
+    } catch {
+      // Fall through to string normalization for partially typed URLs.
+    }
+  }
+  return trimmed.replace(/([^:]\/)\/+/g, '$1').replace(/\/+$/, '');
 }
 
 function uniqueStrings(values: string[]) {
@@ -175,6 +188,31 @@ function errorMessageFromPayload(payload: unknown, fallback: string) {
     }
   }
   return fallback;
+}
+
+function compactResponsePreview(text: string) {
+  return text.replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+function nonJsonResponseMessage(response: Response, text: string) {
+  const contentType = response.headers.get('content-type') || 'unknown content-type';
+  const preview = compactResponsePreview(text);
+  return [
+    `Model list endpoint returned a non-JSON response (HTTP ${response.status}, ${contentType}).`,
+    'Check whether the Base URL is an API endpoint and whether the Provider type matches this gateway.',
+    preview ? `Response starts with: ${preview}` : undefined,
+  ].filter(Boolean).join(' ');
+}
+
+function parseModelListPayload(text: string, response: Response) {
+  if (!text) {
+    return { ok: true as const, payload: {} as ModelListPayload };
+  }
+  try {
+    return { ok: true as const, payload: JSON.parse(text) as ModelListPayload };
+  } catch {
+    return { ok: false as const, error: nonJsonResponseMessage(response, text) };
+  }
 }
 
 function normalizeModelId(rawId: string, providerType: ProviderType) {
@@ -436,7 +474,12 @@ export async function fetchProviderModels(input: FetchProviderModelsInput): Prom
       cleanupTimeout = undefined;
 
       const text = await response.text();
-      const payload = (text ? JSON.parse(text) : {}) as ModelListPayload;
+      const parsed = parseModelListPayload(text, response);
+      if (!parsed.ok) {
+        lastError = parsed.error;
+        continue;
+      }
+      const payload = parsed.payload;
       if (!response.ok) {
         lastError = errorMessageFromPayload(payload, `模型列表请求失败：HTTP ${response.status}`);
         continue;
@@ -487,11 +530,18 @@ export function discoveredModelIdsForCapability(models: DiscoveredModel[] | unde
 
 export function isPrimaryImageGenerationModel(modelId: string) {
   const normalized = modelId.trim().toLowerCase();
+  const displaySuffixStripped = normalized
+    .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
+    .trim();
   return normalized === 'gpt-image-2' ||
-    normalized === 'gemini-3.1-flash-image-preview[按量]' ||
+    normalized === 'gpt-image-2-2k' ||
+    normalized === 'gpt-image-2-4k' ||
     normalized === 'nanobanana2' ||
     normalized === 'nano-banana-pro' ||
-    normalized === 'gemini-3-pro-image-preview[按量]';
+    displaySuffixStripped === 'gemini-3.1-flash-image' ||
+    displaySuffixStripped === 'gemini-3.1-flash-image-preview' ||
+    displaySuffixStripped === 'gemini-3-pro-image' ||
+    displaySuffixStripped === 'gemini-3-pro-image-preview';
 }
 
 export function primaryImageModelIds(models: DiscoveredModel[] | undefined) {

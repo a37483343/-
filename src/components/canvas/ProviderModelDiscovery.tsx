@@ -1,5 +1,6 @@
 import { Check, ChevronDown, CloudDownload, ListChecks, Loader2, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   discoveredModelIdsForCapability,
   fetchProviderModels,
@@ -11,6 +12,11 @@ import {
   type ProviderType,
 } from '../../services/llm';
 import { useToastStore } from '../../store/toastStore';
+import {
+  canonicalImageModel,
+  imageModelDisplayLabel,
+  isNanoBananaGeminiImageModel,
+} from './nodes/shared/providerModelOptions';
 
 export interface ProviderModelDiscoveryTarget {
   id: string;
@@ -156,6 +162,58 @@ function modelCapabilitySummary(model: DiscoveredModel) {
   return model.capabilities.map((capability) => CAPABILITY_LABELS[capability]).join(' / ');
 }
 
+function modelDisplayLabel(model: string, capability: ModelCapability, fallbackLabel?: string) {
+  if (capability === 'image') {
+    return imageModelDisplayLabel(model);
+  }
+  const cleanFallback = fallbackLabel?.trim();
+  return cleanFallback && modelKey(cleanFallback) !== modelKey(model) ? cleanFallback : model;
+}
+
+function scopedModelListForProvider(
+  models: string[],
+  providerType: ProviderType,
+  preferredCapability: ModelCapability,
+) {
+  if (preferredCapability !== 'image' || providerType !== 'gemini') {
+    return models;
+  }
+  return mergeModelLists([], models.map(canonicalImageModel).filter(isNanoBananaGeminiImageModel));
+}
+
+function scopedDiscoveredModelsForProvider(
+  models: DiscoveredModel[],
+  providerType: ProviderType,
+  preferredCapability: ModelCapability,
+) {
+  if (preferredCapability !== 'image') {
+    return models.filter((model) => model.capabilities.includes(preferredCapability));
+  }
+  if (providerType !== 'gemini') {
+    return models.filter((model) => model.capabilities.includes('image'));
+  }
+
+  const byId = new Map<string, DiscoveredModel>();
+  models.forEach((model) => {
+    if (!model.capabilities.includes('image') || !isNanoBananaGeminiImageModel(model.id)) {
+      return;
+    }
+    const id = canonicalImageModel(model.id);
+    const normalized: DiscoveredModel = {
+      ...model,
+      id,
+      label: imageModelDisplayLabel(id),
+      capabilities: ['image'],
+      raw: model.raw ?? model,
+    };
+    const existing = byId.get(id);
+    if (!existing || (existing.confidence !== 'api' && normalized.confidence === 'api')) {
+      byId.set(id, normalized);
+    }
+  });
+  return [...byId.values()];
+}
+
 export function ProviderModelDiscovery({
   provider,
   preferredCapability,
@@ -170,8 +228,14 @@ export function ProviderModelDiscovery({
   const [listExpanded, setListExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ tone: 'info' | 'success' | 'error'; text: string }>();
-  const discoveredModels = provider.discoveredModels ?? [];
-  const modelList = provider.modelList ?? [];
+  const discoveredModels = useMemo(
+    () => scopedDiscoveredModelsForProvider(provider.discoveredModels ?? [], provider.providerType, preferredCapability),
+    [preferredCapability, provider.discoveredModels, provider.providerType],
+  );
+  const modelList = useMemo(
+    () => scopedModelListForProvider(provider.modelList ?? [], provider.providerType, preferredCapability),
+    [preferredCapability, provider.modelList, provider.providerType],
+  );
   const compactModelList = useMemo(
     () => defaultVisibleModelList(modelList, preferredCapability),
     [modelList, preferredCapability],
@@ -212,7 +276,7 @@ export function ProviderModelDiscovery({
         return;
       }
 
-      const scopedModels = result.models.filter((model) => model.capabilities.includes(preferredCapability));
+      const scopedModels = scopedDiscoveredModelsForProvider(result.models, provider.providerType, preferredCapability);
       const preferredModelIds = discoveredModelIdsForCapability(scopedModels, preferredCapability);
       const defaultModelIds = defaultModelIdsForCapability(scopedModels, preferredCapability);
       if (!preferredModelIds.length) {
@@ -283,6 +347,87 @@ export function ProviderModelDiscovery({
     setPickerOpen(false);
   }
 
+  const pickerDialog = pickerOpen ? (
+    <div
+      className="provider-model-picker-backdrop"
+      role="presentation"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) {
+          setPickerOpen(false);
+        }
+      }}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <section
+        className="provider-model-picker"
+        role="dialog"
+        aria-modal="true"
+        aria-label="选择模型"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <div className="provider-model-picker__header">
+          <div>
+            <strong>选择模型</strong>
+            <small>{provider.label} · {discoveredModels.length} 个模型</small>
+          </div>
+          <button className="ghost-button compact-button" type="button" onClick={() => setPickerOpen(false)}>
+            完成
+          </button>
+        </div>
+        <label className="provider-model-picker__search">
+          <Search size={15} />
+          <input
+            value={query}
+            placeholder="搜索模型名称"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <div className="provider-model-picker__groups">
+          {groupedModels.length ? groupedModels.map((group) => (
+            <section className="provider-model-picker__group" key={group.capability}>
+              <h3>{CAPABILITY_LABELS[group.capability]}</h3>
+              {group.items.map((model) => {
+                const selected = modelInList(modelList, model.id);
+                const active = modelKey(model.id) === modelKey(provider.model);
+                const displayLabel = modelDisplayLabel(model.id, preferredCapability, model.label);
+                return (
+                  <article className={`provider-model-picker__model ${active ? 'is-active' : ''}`} key={model.id}>
+                    <div>
+                      <strong title={model.id}>{displayLabel}</strong>
+                      <small title={model.id}>{model.id} · {modelCapabilitySummary(model)} · {model.confidence === 'api' ? 'API 元数据' : '规则识别'}</small>
+                    </div>
+                    <div className="provider-model-picker__model-actions">
+                      <button
+                        type="button"
+                        className="ghost-button compact-button"
+                        onClick={() => toggleModel(model.id)}
+                      >
+                        {selected ? <Check size={14} /> : <ListChecks size={14} />}
+                        {selected ? '已加入' : '加入'}
+                      </button>
+                      <button
+                        type="button"
+                        className="primary-button compact-button"
+                        onClick={() => useModel(model.id)}
+                      >
+                        使用
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          )) : (
+            <p className="provider-model-picker__empty">
+              {discoveredModels.length ? '没有匹配的模型。' : '还没有拉取模型。'}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  ) : null;
+
   return (
     <section className="provider-model-discovery" aria-label={title}>
       <div className="provider-model-discovery__header">
@@ -347,24 +492,30 @@ export function ProviderModelDiscovery({
         role="list"
         aria-label={CAPABILITY_LABELS[preferredCapability]}
       >
-        {visibleModelList.length ? visibleModelList.map((model) => (
-          <div
-            className={`provider-model-discovery__row ${modelKey(model) === modelKey(provider.model) ? 'is-active' : ''}`}
-            key={model}
-            role="listitem"
-          >
-            <span title={model}>{model}</span>
-            <button
-              type="button"
-              className="icon-button"
-              title="从本地模型列表移除"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => toggleModel(model)}
+        {visibleModelList.length ? visibleModelList.map((model) => {
+          const displayLabel = modelDisplayLabel(model, preferredCapability);
+          return (
+            <div
+              className={`provider-model-discovery__row ${modelKey(model) === modelKey(provider.model) ? 'is-active' : ''}`}
+              key={model}
+              role="listitem"
             >
-              <Trash2 size={14} />
-            </button>
-          </div>
-        )) : modelList.length ? (
+              <span className="provider-model-discovery__row-text" title={model}>
+                <strong>{displayLabel}</strong>
+                <small>{model}</small>
+              </span>
+              <button
+                type="button"
+                className="icon-button"
+                title="从本地模型列表移除"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => toggleModel(model)}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          );
+        }) : modelList.length ? (
           <p className="provider-model-discovery__empty">当前列表没有推荐模型，可展开完整列表或重新拉取。</p>
         ) : (
           <p className="provider-model-discovery__empty">{emptyText}</p>
@@ -376,84 +527,7 @@ export function ProviderModelDiscovery({
         <p className="provider-model-discovery__note">上次拉取：{updatedAt}</p>
       ) : null}
 
-      {pickerOpen ? (
-        <div
-          className="provider-model-picker-backdrop"
-          role="presentation"
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            if (event.target === event.currentTarget) {
-              setPickerOpen(false);
-            }
-          }}
-        >
-          <section
-            className="provider-model-picker"
-            role="dialog"
-            aria-modal="true"
-            aria-label="选择模型"
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <div className="provider-model-picker__header">
-              <div>
-                <strong>选择模型</strong>
-                <small>{provider.label} · {discoveredModels.length} 个模型</small>
-              </div>
-              <button className="ghost-button compact-button" type="button" onClick={() => setPickerOpen(false)}>
-                完成
-              </button>
-            </div>
-            <label className="provider-model-picker__search">
-              <Search size={15} />
-              <input
-                value={query}
-                placeholder="搜索模型名称"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <div className="provider-model-picker__groups">
-              {groupedModels.length ? groupedModels.map((group) => (
-                <section className="provider-model-picker__group" key={group.capability}>
-                  <h3>{CAPABILITY_LABELS[group.capability]}</h3>
-                  {group.items.map((model) => {
-                    const selected = modelInList(modelList, model.id);
-                    const active = modelKey(model.id) === modelKey(provider.model);
-                    return (
-                      <article className={`provider-model-picker__model ${active ? 'is-active' : ''}`} key={model.id}>
-                        <div>
-                          <strong title={model.id}>{model.id}</strong>
-                          <small>{modelCapabilitySummary(model)} · {model.confidence === 'api' ? 'API 元数据' : '规则识别'}</small>
-                        </div>
-                        <div className="provider-model-picker__model-actions">
-                          <button
-                            type="button"
-                            className="ghost-button compact-button"
-                            onClick={() => toggleModel(model.id)}
-                          >
-                            {selected ? <Check size={14} /> : <ListChecks size={14} />}
-                            {selected ? '已加入' : '加入'}
-                          </button>
-                          <button
-                            type="button"
-                            className="primary-button compact-button"
-                            onClick={() => useModel(model.id)}
-                          >
-                            使用
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </section>
-              )) : (
-                <p className="provider-model-picker__empty">
-                  {discoveredModels.length ? '没有匹配的模型。' : '还没有拉取模型。'}
-                </p>
-              )}
-            </div>
-          </section>
-        </div>
-      ) : null}
+      {pickerDialog && typeof document !== 'undefined' ? createPortal(pickerDialog, document.body) : null}
     </section>
   );
 }

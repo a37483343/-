@@ -1,7 +1,6 @@
 import type { CanvasEdgeData, CanvasNodeData } from '../types';
 import { getImageAssetThumbnail, type ImageAssetRecord } from './assetRepository';
-import { projectWorkflowStorageKey } from './projectRepository';
-import { readRawStorage } from './storage';
+import { canvasProjectRepository } from './projectRepository';
 
 const PREVIEW_WIDTH = 420;
 const PREVIEW_HEIGHT = 236;
@@ -78,7 +77,7 @@ function notifyPreviewChanged(projectId: string, preview: ProjectPreviewResult) 
 }
 
 function parseProjectState(projectId: string) {
-  const raw = readRawStorage(projectWorkflowStorageKey(projectId));
+  const raw = canvasProjectRepository.readProjectWorkflowRaw(projectId);
   if (!raw) {
     return undefined;
   }

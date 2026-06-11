@@ -3124,14 +3124,20 @@
 
 .codex-attachment-strip {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow: hidden;
+  min-width: 0;
+  max-height: 62px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
 }
 
-.codex-attachment-strip span {
+.codex-attachment-chip {
   min-width: 0;
-  max-width: 112px;
-  display: inline-flex;
+  flex: 1 1 118px;
+  max-width: 148px;
+  display: inline-grid;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
   gap: 5px;
   padding: 4px 7px 4px 4px;
@@ -3140,14 +3146,22 @@
   background: rgba(255, 255, 255, 0.052);
   color: rgba(230, 241, 234, 0.72);
   font-size: 10.5px;
+  line-height: 1;
 }
 
 .codex-attachment-strip img {
   width: 22px;
   height: 22px;
-  flex: 0 0 22px;
   border-radius: 6px;
   object-fit: cover;
+}
+
+.codex-attachment-name {
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .codex-attach-hint {
@@ -3821,6 +3835,12 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-image) 34%, transparent);
 }
 
+.codex-composer-image-rail__mode button:nth-child(3).is-selected {
+  background: color-mix(in srgb, var(--codex-accent-model) 18%, transparent);
+  color: color-mix(in srgb, var(--codex-accent-model) 82%, #ffffff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--codex-accent-model) 34%, transparent);
+}
+
 .codex-composer-size-segment button.is-selected {
   background: color-mix(in srgb, var(--codex-accent-pixels) 16%, transparent);
   color: color-mix(in srgb, var(--codex-accent-pixels) 80%, #ffffff);
@@ -3883,6 +3903,10 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
 
 .codex-composer-image-rail__mode button:first-child svg {
   color: var(--codex-accent-ready);
+}
+
+.codex-composer-image-rail__mode button:nth-child(3) svg {
+  color: var(--codex-accent-model);
 }
 
 .codex-message {

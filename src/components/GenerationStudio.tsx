@@ -42,16 +42,18 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { composeImagePromptWithKnowledge, type ComposeImagePromptResult, type ImagePromptComposerStage } from '../knowledge/composition/imagePromptComposerService';
 import { productContextSummary, type ProductContext } from '../knowledge/context/productContextService';
 import { searchKnowledge } from '../knowledge/retrieval/knowledgeRetrieval';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
 import { callLLM, type CallLLMInput, type CallLLMResult, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';
-import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel, openAIImageModelLabel } from '../services/llm/openaiImageModels';
+import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import { providerTypeLabel, useApiStore } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
+import { selectWorkflowGenerationStudioState } from '../store/workflow/workflowSelectors';
 import type { ImageProviderConfig } from '../types';
 import {
   createAssetId,
@@ -77,6 +79,7 @@ import {
   type StudioAgentRun,
 } from '../utils/studioAgentStorage';
 import { AgentResultStage } from './studio/AgentResultStage';
+import { imageModelDisplayLabel } from './canvas/nodes/shared/providerModelOptions';
 import { ToastViewport } from './ToastViewport';
 
 export type StudioMode = 'image' | 'video' | 'agent';
@@ -694,17 +697,21 @@ function officialUrlForImageProvider(provider?: ImageProviderConfig) {
 }
 
 function imageModelLabel(model: string) {
-  const labels: Record<string, string> = {
-    nanobanana2: 'Nano Banana 2 大模型 / Gemini',
-    'nano-banana-pro': 'Nano Banana Pro / Gemini',
-    'gemini-3.1-flash-image-preview': 'Nano Banana 2 大模型 / Gemini',
-    'gemini-2.5-flash-image': 'Nano Banana 2 大模型 / Gemini',
-    'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
-  };
-  return labels[model] ?? openAIImageModelLabel(model);
+  return imageModelDisplayLabel(model);
 }
 
-const GEMINI_IMAGE_MODELS = ['nanobanana2', 'nano-banana-pro'];
+function imageModelSelectLabel(model: string) {
+  return `${imageModelDisplayLabel(model)} / ${model}`;
+}
+
+const GEMINI_IMAGE_MODELS = [
+  'nanobanana2',
+  'gemini-3.1-flash-image',
+  'gemini-3.1-flash-image-preview',
+  'nano-banana-pro',
+  'gemini-3-pro-image',
+  'gemini-3-pro-image-preview',
+];
 
 function canonicalImageModel(model?: string) {
   return canonicalOpenAIImageModel(model);
@@ -737,7 +744,11 @@ function uniqueImageModelOptions(models: Array<string | undefined>) {
 
 function imageModelOptionsForProvider(provider: ImageProviderConfig) {
   if (provider.type === 'gemini') {
-    return GEMINI_IMAGE_MODELS;
+    return uniqueImageModelOptions([
+      provider.model,
+      ...(provider.modelList ?? []),
+      ...GEMINI_IMAGE_MODELS,
+    ]);
   }
   if (provider.type === 'openai') {
     return [...OPENAI_IMAGE_MODELS];
@@ -1623,12 +1634,14 @@ function StudioImageDetailModal({
 
 export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas }: GenerationStudioProps) {
   const pushToast = useToastStore((state) => state.pushToast);
-  const imageProviders = useWorkflowStore((state) => state.imageProviders);
-  const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
-  const setActiveImageProvider = useWorkflowStore((state) => state.setActiveImageProvider);
-  const updateImageProvider = useWorkflowStore((state) => state.updateImageProvider);
-  const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
-  const canvasNodes = useWorkflowStore((state) => state.canvasNodes);
+  const {
+    imageProviders,
+    activeImageProviderId,
+    setActiveImageProvider,
+    updateImageProvider,
+    currentProjectId,
+    canvasNodes,
+  } = useWorkflowStore(useShallow(selectWorkflowGenerationStudioState));
   const textProviders = useApiStore((state) => state.providers);
   const activeTextProviderId = useApiStore((state) => state.activeProviderId);
   const setActiveTextProvider = useApiStore((state) => state.setActiveProvider);
@@ -3345,7 +3358,7 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
             onChange={(event) => updateImageProvider(activeImageProvider.id, { model: event.target.value })}
           >
             {imageModelOptions.map((model) => (
-              <option key={model} value={model}>{imageModelLabel(model)}</option>
+              <option key={model} value={model}>{imageModelSelectLabel(model)}</option>
             ))}
           </select>
         </label>

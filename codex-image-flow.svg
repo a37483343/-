@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Codex 生图链路效果图</title>
+  <desc id="desc">画布 Generator 节点、参考图解析、Codex sidecar、Codex CLI、imageGeneration artifact 和 fallback 的流程示意图。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#f7fafc"/>
+      <stop offset="0.55" stop-color="#eef4f8"/>
+      <stop offset="1" stop-color="#f9f7f2"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" x2="1">
+      <stop offset="0" stop-color="#2764d8"/>
+      <stop offset="1" stop-color="#4291d0"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" x2="1">
+      <stop offset="0" stop-color="#13866f"/>
+      <stop offset="1" stop-color="#4aa36f"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" x2="1">
+      <stop offset="0" stop-color="#b36a08"/>
+      <stop offset="1" stop-color="#d99a24"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" x2="1">
+      <stop offset="0" stop-color="#b4233c"/>
+      <stop offset="1" stop-color="#d85a5f"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#122033" flood-opacity="0.14"/>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#326fcf"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#667085"/>
+    </marker>
+    <style>
+      .title { font: 700 42px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #182231; letter-spacing: 0; }
+      .subtitle { font: 400 20px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #52606f; letter-spacing: 0; }
+      .card-title { font: 700 24px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #162033; letter-spacing: 0; }
+      .card-text { font: 400 18px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #4a5565; letter-spacing: 0; }
+      .small { font: 400 15px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #667085; letter-spacing: 0; }
+      .pill-text { font: 700 16px "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; fill: #fff; letter-spacing: 0; }
+      .step { fill: #fff; stroke: #d7e0ea; stroke-width: 1.5; filter: url(#shadow); }
+      .thin { fill: #fff; stroke: #d9e2ea; stroke-width: 1.2; }
+      .zone { fill: rgba(255,255,255,0.58); stroke: #d4dde7; stroke-width: 1.4; }
+      .arrow { fill: none; stroke: #326fcf; stroke-width: 3.2; marker-end: url(#arrow-blue); stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-gray { fill: none; stroke: #667085; stroke-width: 2.6; marker-end: url(#arrow-gray); stroke-linecap: round; stroke-linejoin: round; }
+      .dashed { stroke-dasharray: 9 8; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <text x="80" y="80" class="title">Codex 生图逻辑效果图</text>
+  <text x="80" y="116" class="subtitle">画布负责组织输入，sidecar 负责桥接本机 Codex CLI，Codex runtime 负责调用内置 imageGeneration 并产出图片 artifact。</text>
+
+  <rect x="64" y="156" width="470" height="760" rx="24" class="zone"/>
+  <rect x="566" y="156" width="420" height="760" rx="24" class="zone"/>
+  <rect x="1018" y="156" width="518" height="760" rx="24" class="zone"/>
+
+  <text x="92" y="198" class="card-title">1. 画布前端</text>
+  <text x="594" y="198" class="card-title">2. 本地 sidecar</text>
+  <text x="1046" y="198" class="card-title">3. Codex CLI / runtime</text>
+
+  <rect x="104" y="244" width="350" height="112" rx="18" class="step"/>
+  <rect x="122" y="264" width="78" height="34" rx="17" fill="url(#blue)"/>
+  <text x="144" y="287" class="pill-text">节点</text>
+  <text x="122" y="324" class="card-title">Generator / Model Call</text>
+  <text x="122" y="350" class="card-text">用户点击运行图片生成</text>
+
+  <rect x="104" y="406" width="350" height="162" rx="18" class="step"/>
+  <rect x="122" y="426" width="96" height="34" rx="17" fill="url(#green)"/>
+  <text x="145" y="449" class="pill-text">输入</text>
+  <text x="122" y="486" class="card-title">解析 prompt + 参考图</text>
+  <text x="122" y="518" class="card-text">节点 prompt / 上游文本</text>
+  <text x="122" y="546" class="card-text">上游图片 assetId / outputAssetIds</text>
+
+  <rect x="104" y="626" width="350" height="166" rx="18" class="step"/>
+  <rect x="122" y="646" width="108" height="34" rx="17" fill="url(#amber)"/>
+  <text x="145" y="669" class="pill-text">分流</text>
+  <text x="122" y="706" class="card-title">providerId 判断</text>
+  <text x="122" y="738" class="card-text">普通 provider 直接调图片 API</text>
+  <text x="122" y="766" class="card-text">codex-sidecar 进入 Codex 链路</text>
+
+  <rect x="604" y="244" width="344" height="130" rx="18" class="step"/>
+  <rect x="622" y="264" width="132" height="34" rx="17" fill="url(#blue)"/>
+  <text x="646" y="287" class="pill-text">HTTP</text>
+  <text x="622" y="324" class="card-title">POST /projects/:id/image</text>
+  <text x="622" y="350" class="card-text">prompt + 最多 6 张参考图 dataURL</text>
+
+  <rect x="604" y="428" width="344" height="154" rx="18" class="step"/>
+  <rect x="622" y="448" width="132" height="34" rx="17" fill="url(#green)"/>
+  <text x="646" y="471" class="pill-text">参考图</text>
+  <text x="622" y="508" class="card-title">写入 references/</text>
+  <text x="622" y="540" class="card-text">dataURL 转本地图片文件</text>
+  <text x="622" y="568" class="card-text">路径追加到 Codex prompt</text>
+
+  <rect x="604" y="636" width="344" height="150" rx="18" class="step"/>
+  <rect x="622" y="656" width="132" height="34" rx="17" fill="url(#amber)"/>
+  <text x="645" y="679" class="pill-text">桥接</text>
+  <text x="622" y="716" class="card-title">启动 / 复用 codex app-server</text>
+  <text x="622" y="748" class="card-text">stdin/stdout JSON-RPC</text>
+  <text x="622" y="776" class="card-text">监听 imageGeneration 事件</text>
+
+  <rect x="1060" y="244" width="398" height="138" rx="18" class="step"/>
+  <rect x="1078" y="264" width="134" height="34" rx="17" fill="url(#blue)"/>
+  <text x="1100" y="287" class="pill-text">Codex</text>
+  <text x="1078" y="324" class="card-title">turn/start</text>
+  <text x="1078" y="356" class="card-text">要求调用内置 imageGeneration 工具</text>
+
+  <rect x="1060" y="436" width="398" height="154" rx="18" class="step"/>
+  <rect x="1078" y="456" width="134" height="34" rx="17" fill="url(#green)"/>
+  <text x="1098" y="479" class="pill-text">产物</text>
+  <text x="1078" y="516" class="card-title">image artifact</text>
+  <text x="1078" y="548" class="card-text">savedPath / path / base64</text>
+  <text x="1078" y="576" class="card-text">sidecar 保存到 outputs/</text>
+
+  <rect x="1060" y="644" width="398" height="148" rx="18" class="step"/>
+  <rect x="1078" y="664" width="134" height="34" rx="17" fill="url(#amber)"/>
+  <text x="1099" y="687" class="pill-text">回写</text>
+  <text x="1078" y="724" class="card-title">返回前端并入库</text>
+  <text x="1078" y="756" class="card-text">fetch /assets → blob → dataURL</text>
+  <text x="1078" y="784" class="card-text">保存 asset，更新节点输出</text>
+
+  <rect x="604" y="828" width="344" height="70" rx="18" class="thin"/>
+  <text x="622" y="858" class="card-title">Fallback</text>
+  <text x="622" y="884" class="small">native 无 artifact 时，尝试 OpenAI Image API backend</text>
+
+  <path d="M454 300 C508 300 540 300 604 300" class="arrow"/>
+  <path d="M454 486 C506 486 542 500 604 502" class="arrow"/>
+  <path d="M454 708 C508 708 540 708 604 708" class="arrow"/>
+  <path d="M948 306 C996 306 1012 306 1060 306" class="arrow"/>
+  <path d="M948 512 C994 512 1014 512 1060 512" class="arrow"/>
+  <path d="M948 708 C996 708 1012 708 1060 708" class="arrow"/>
+
+  <path d="M1258 590 C1258 612 1258 622 1258 644" class="arrow"/>
+  <path d="M1060 718 C1010 718 998 858 948 858" class="arrow-gray dashed"/>
+  <path d="M604 858 C528 858 498 752 454 752" class="arrow-gray dashed"/>
+
+  <rect x="104" y="838" width="350" height="60" rx="18" fill="#fff" stroke="#d9e2ea" stroke-width="1.2"/>
+  <text x="122" y="864" class="card-title">普通图片 API 路径</text>
+  <text x="122" y="890" class="small">OpenAI / Gemini：参考图作为 API 输入，不经过 Codex CLI</text>
+
+  <text x="90" y="950" class="small">核心记忆：Codex native = 前端整理输入 → sidecar 落参考图和发 turn → Codex CLI 调内置 imageGeneration → sidecar 捕获 artifact → 前端保存资产。</text>
+</svg>

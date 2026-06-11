@@ -118,6 +118,11 @@ function verifyImageAssetSources() {
 function verifyFileChainSources() {
   const projectImport = readRepo('src/canvas/features/import-export/canvasProjectImport.ts');
   const workflowCanvas = readRepo('src/components/WorkflowCanvas.tsx');
+  const workflowFileCommands = readRepo('src/canvas/workflow/useWorkflowCanvasFileCommands.ts');
+  const workflowNodeCommands = readRepo('src/canvas/workflow/useWorkflowCanvasNodeCommands.ts');
+  const imagePreviewCommands = readRepo('src/canvas/workflow/useWorkflowCanvasImagePreviewCommands.ts');
+  const projectPackage = readRepo('src/utils/canvasProjectPackage.ts');
+  const appShell = readRepo('src/App.tsx');
   const knowledgePanel = readRepo('src/components/KnowledgeBasePanel.tsx');
   requireAllIncludes(projectImport, [
     'parseCanvasProjectImportFile',
@@ -127,12 +132,42 @@ function verifyFileChainSources() {
     'viewport.zoom',
   ], 'canvas project import source');
   requireAllIncludes(workflowCanvas, [
-    'parseCanvasProjectImportFile',
+    'useWorkflowCanvasFileCommands',
+    'useWorkflowCanvasNodeCommands',
+    'useWorkflowCanvasImagePreviewCommands',
     'canvasImportRef',
+    'downloadImageAsset',
+    'handleCanvasImportChange',
+  ], 'workflow file/download integration');
+  requireAllIncludes(workflowFileCommands, [
+    'canvasImportRef',
+    'openCanvasImportPicker',
+    'handleCanvasImportChange',
+    'importCanvasFile',
+  ], 'workflow file command source');
+  requireAllIncludes(workflowNodeCommands, [
+    'parseCanvasProjectImportFile',
+    'setCanvasGraph',
+    'applyViewport',
+  ], 'workflow canvas import command source');
+  requireAllIncludes(imagePreviewCommands, [
     'downloadImageAsset',
     'link.download',
     'getImageAsset',
-  ], 'workflow file/download chain');
+  ], 'workflow image download command source');
+  requireAllIncludes(projectPackage, [
+    'createCanvasProjectPackage',
+    'downloadCanvasProjectPackage',
+    'importCanvasProjectPackage',
+    'imageAssetRepository.getImageAsset',
+    'imageAssetRepository.saveImageAsset',
+    'link.download',
+  ], 'project package import/export source');
+  requireAllIncludes(appShell, [
+    'downloadCanvasProjectPackage',
+    'importCanvasProjectPackage',
+    'handleProjectPackageInput',
+  ], 'project package app shell integration');
   requireAllIncludes(knowledgePanel, [
     'exportKnowledgePanelJson',
     'importKnowledgePanelJson',
@@ -159,6 +194,10 @@ function verifyLargeCanvasSources() {
   const spatialIndex = readRepo('src/canvas/canvasSpatialIndex.ts');
   const edgeIndex = readRepo('src/canvas/canvasEdgeIndex.ts');
   const workflowCanvas = readRepo('src/components/WorkflowCanvas.tsx');
+  const renderState = readRepo('src/canvas/workflow/useWorkflowCanvasRenderState.ts');
+  const visibleNodeState = readRepo('src/canvas/workflow/useWorkflowCanvasVisibleNodeState.ts');
+  const minimapState = readRepo('src/canvas/workflow/useWorkflowCanvasMinimap.ts');
+  const edgeController = readRepo('src/canvas/core/EdgeRenderController.ts');
   requireAllIncludes(spatialIndex, [
     'buildCanvasSpatialIndex',
     'DEFAULT_BUCKET_SIZE',
@@ -171,11 +210,30 @@ function verifyLargeCanvasSources() {
   ], 'large canvas edge index');
   requireAllIncludes(workflowCanvas, [
     'buildCanvasSpatialIndex',
+    'useWorkflowCanvasRenderState',
+    'useWorkflowCanvasMinimap',
+    'minimapNodes',
+  ], 'large canvas workflow integration');
+  requireAllIncludes(renderState, [
+    'cullingEnabled',
+    'viewportWorldRect',
+    'cullingOverscanScreen',
+    'imageHeavyCullingEnabled',
+  ], 'large canvas render state integration');
+  requireAllIncludes(visibleNodeState, [
     'timeCanvasPerf',
     'visibleNodes',
-    'minimapNodes',
     '[canvas-perf] culling',
-  ], 'large canvas workflow integration');
+  ], 'large canvas visible node integration');
+  requireAllIncludes(minimapState, [
+    'timeCanvasPerf',
+    'minimapNodes',
+  ], 'large canvas minimap integration');
+  requireAllIncludes(edgeController, [
+    'buildCanvasEdgeIndex',
+    'connectedEdgeIdsForNodes',
+    'timeCanvasPerf',
+  ], 'large canvas edge render integration');
 }
 
 function verifySmokeAndPackageGate() {
@@ -233,10 +291,18 @@ function run() {
     'src/utils/projectStorage.ts',
     'src/utils/imageAssets.ts',
     'src/utils/assetRepository.ts',
+    'src/utils/canvasProjectPackage.ts',
     'src/canvas/features/import-export/canvasProjectImport.ts',
+    'src/canvas/workflow/useWorkflowCanvasFileCommands.ts',
+    'src/canvas/workflow/useWorkflowCanvasNodeCommands.ts',
+    'src/canvas/workflow/useWorkflowCanvasImagePreviewCommands.ts',
     'src/canvas/canvasCleanup.ts',
     'src/canvas/canvasSpatialIndex.ts',
     'src/canvas/canvasEdgeIndex.ts',
+    'src/canvas/workflow/useWorkflowCanvasRenderState.ts',
+    'src/canvas/workflow/useWorkflowCanvasVisibleNodeState.ts',
+    'src/canvas/workflow/useWorkflowCanvasMinimap.ts',
+    'src/canvas/core/EdgeRenderController.ts',
   ]) {
     requireFile(path);
   }

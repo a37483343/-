@@ -29,12 +29,9 @@ import {
   isMetaInstructionNodeType,
 } from '../canvas/metaInstructionKinds';
 import { serializeImageLayerTransform } from '../canvas/imageEditing/layerTransform';
-import { readStorage } from '../utils/storage';
 import { setProviderSecret } from '../utils/localProviderSecrets';
 import {
-  LEGACY_WORKFLOW_KEY,
-  projectWorkflowStorageKey,
-  readCurrentProjectId,
+  canvasProjectRepository,
 } from '../utils/projectRepository';
 import { timeCanvasPerf } from '../utils/canvasPerf';
 import {
@@ -92,8 +89,6 @@ export {
   resumeWorkflowPersistence,
   suspendWorkflowPersistence,
 } from './workflow/workflowPersistence';
-
-const STORE_KEY = LEGACY_WORKFLOW_KEY;
 
 function normalizeCanvasEdgeHandle(handle: unknown, fallback: CanvasEdgeHandle): CanvasEdgeHandle {
   return handle === 'left' ||
@@ -844,9 +839,8 @@ function normalizeCanvasPrefs(prefs?: Partial<CanvasPrefs>): CanvasPrefs {
 
 function loadState(projectId?: string): PersistedWorkflowState {
   const fallback = defaultState(projectId);
-  const storageKey = projectId ? projectWorkflowStorageKey(projectId) : STORE_KEY;
   const persisted = projectId
-    ? readStorage<Partial<PersistedWorkflowState>>(storageKey, fallback)
+    ? canvasProjectRepository.readProjectWorkflowState<Partial<PersistedWorkflowState>>(projectId, fallback)
     : fallback;
   const shots = Array.isArray(persisted.shots) ? persisted.shots : [];
   const shotIds = new Set(shots.map((shot) => shot.id));
@@ -884,7 +878,7 @@ function loadState(projectId?: string): PersistedWorkflowState {
   };
 }
 
-const initialProjectId = readCurrentProjectId();
+const initialProjectId = canvasProjectRepository.readCurrentProjectId();
 const initialState = loadState(initialProjectId);
 
 export const useWorkflowStore = create<WorkflowStore>((set) => ({
