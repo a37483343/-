@@ -3,22 +3,12 @@ import type { CSSProperties } from 'react';
 import type { CanvasGenerationConfig, ImageProviderConfig } from '../../../types';
 import type { GenerateImageInput, ImageGenerationSize } from '../../../services/llm';
 import { OPENAI_IMAGE_MODELS } from '../../../services/llm/openaiImageModels';
+import { SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS } from '../../../services/imageAspectRatios';
 import { canonicalImageEditModel } from '../../../canvas/features/image-refine';
 import { imageModelDisplayLabel } from '../nodes/shared/providerModelOptions';
 import type { ImageMaskTool } from './ImageMaskOverlay';
 
-const aspectRatioOptions: CanvasGenerationConfig['aspectRatio'][] = [
-  '1:1',
-  '2:3',
-  '3:2',
-  '3:4',
-  '4:3',
-  '4:5',
-  '5:4',
-  '9:16',
-  '16:9',
-  '21:9',
-];
+const aspectRatioOptions = SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS;
 
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
 const geminiImageModels = [

@@ -322,6 +322,9 @@ function normalizeCodexErrorText(value: unknown, fallback = 'Codex 连接器错�
   if (/spawn codex ENOENT/i.test(text)) {
     return '没有在 PATH 中找到 Codex CLI。请安装 Codex CLI，或在高级设置里填写完整路径。';
   }
+  if (/Codex Desktop app was found in WindowsApps|packaged executable cannot be launched as a CLI/i.test(text)) {
+    return '检测到 WindowsApps 里的 Codex 桌面版，但它的包内可执行文件不能作为 CLI 从连接器启动。请安装独立 Codex CLI，或安装 Node.js/npm 让连接器通过 npx 启动 @openai/codex。';
+  }
   if (/spawn .*EPERM|access is denied|permission denied/i.test(text)) {
     return 'Windows 拒绝启动 Codex CLI。请在高级设置里使用 WindowsApps 之外的 Codex CLI 路径。';
   }

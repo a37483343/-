@@ -3,11 +3,32 @@ import type { CanvasNodeData } from '../types';
 import type { AssistantImageAttachment, AssistantImageMention, AssistantMessage } from './assistantTypes';
 import { attachmentSummary, META_INSTRUCTION_INPUT_MARKER, nodeSummary } from './assistantComposerModel';
 
+const CHAT_HISTORY_LIMIT = 10;
+const CHAT_HISTORY_TEXT_LIMIT = 1000;
+function compactAssistantContextText(value: string, limit: number) {
+  const text = value.trim();
+  if (text.length <= limit) {
+    return text;
+  }
+
+  const headLength = Math.floor(limit * 0.65);
+  const tailLength = Math.max(0, limit - headLength);
+  const omitted = text.length - headLength - tailLength;
+  return [
+    text.slice(0, headLength).trimEnd(),
+    `[context truncated: ${omitted} chars]`,
+    text.slice(-tailLength).trimStart(),
+  ].join('\n\n');
+}
+
 export function assistantChatHistory(messages: AssistantMessage[]): LLMMessage[] {
   return messages
     .filter((message) => !message.tone)
-    .slice(-16)
-    .map((message) => ({ role: message.role, content: message.content }));
+    .slice(-CHAT_HISTORY_LIMIT)
+    .map((message) => ({
+      role: message.role,
+      content: compactAssistantContextText(message.content, CHAT_HISTORY_TEXT_LIMIT),
+    }));
 }
 
 export function buildAssistantUserContent({

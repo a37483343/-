@@ -32,11 +32,23 @@ function copyDir(source, target) {
   fs.cpSync(source, target, { recursive: true });
 }
 
+function findNpmRuntime() {
+  const nodeDir = path.dirname(process.execPath);
+  const parentDir = path.dirname(nodeDir);
+  const candidates = [
+    path.join(nodeDir, 'node_modules', 'npm'),
+    path.join(nodeDir, 'bin', 'node_modules', 'npm'),
+    path.join(nodeDir, 'lib', 'node_modules', 'npm'),
+    path.join(parentDir, 'node_modules', 'npm'),
+    path.join(parentDir, 'lib', 'node_modules', 'npm'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || '';
+}
+
 function copyBundledNpm() {
-  const nodeRoot = path.dirname(process.execPath);
-  const npmSource = path.join(nodeRoot, 'node_modules', 'npm');
-  if (!fs.existsSync(npmSource)) {
-    console.warn(`npm runtime not found at ${npmSource}; portable package will still use system npm/npx if available.`);
+  const npmSource = findNpmRuntime();
+  if (!npmSource) {
+    console.warn('npm runtime not found beside the build Node executable; portable package will still use system npm/npx if available.');
     return;
   }
   copyDir(npmSource, path.join(runtimeDir, 'node_modules', 'npm'));
@@ -67,7 +79,8 @@ function writeReadme() {
 }
 
 function main() {
-  const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  const npmRuntime = findNpmRuntime();
+  const npmCli = npmRuntime ? path.join(npmRuntime, 'bin', 'npm-cli.js') : '';
   if (fs.existsSync(npmCli)) {
     run(process.execPath, [npmCli, 'run', 'build']);
   } else {

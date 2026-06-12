@@ -17,6 +17,7 @@ import { ImageModelPicker, TextModelPicker } from './GeneratorModelPickers';
 import { GeneratorPromptMentionEditor } from './GeneratorPromptMentionEditor';
 import {
   GeneratorAspectRatioSelect,
+  GeneratorCompactParameterStrip,
   GeneratorCodexBackendSelect,
   GeneratorCountSelect,
   GeneratorImageSizeSelect,
@@ -179,7 +180,12 @@ export function GeneratorControls({
         />
         <div className="generator-input-summary">
           <Link2 size={14} />
-          <span>输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本</span>
+          <span className="generator-input-summary__full">
+            输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本
+          </span>
+          <span className="generator-input-summary__compact">
+            {inputSummary?.images ?? 0} 图 / {inputSummary?.texts ?? 0} 文
+          </span>
         </div>
       </div>
       <GeneratorPromptMentionEditor
@@ -247,6 +253,22 @@ export function GeneratorControls({
               count={config.count}
               countOptions={countOptions}
               onCountChange={onCountChange}
+              onStopPointerDown={onStopPointerDown}
+            />
+            <GeneratorCompactParameterStrip
+              count={config.count}
+              countOptions={countOptions}
+              displayAspectRatio={selectedDisplayAspectRatio}
+              iconClassName={selectedAspectRatioIcon.className}
+              iconLabel={selectedAspectRatioIcon.label}
+              selectedApiImageSize={selectedApiImageSize}
+              showImageSizeSelect={showImageSizeSelect}
+              targetDimensionsLabel={targetDimensionsLabel}
+              sizeOptions={imageSizeOptions}
+              visibleAspectRatios={visibleAspectRatios}
+              onAspectRatioChange={onAspectRatioChange}
+              onCountChange={onCountChange}
+              onImageSizeChange={onImageSizeChange}
               onStopPointerDown={onStopPointerDown}
             />
             <GeneratorOutputMetrics

@@ -1,4 +1,5 @@
 import type { CanvasCodexImageWorkflowSettings, CanvasGenerationConfig } from '../types';
+import { SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS } from '../services/imageAspectRatios';
 import { createAssetId, ensureImageAssetPreview, type ImageAssetRecord } from '../utils/assetRepository';
 
 export interface CodexImagePromptItem {
@@ -29,22 +30,7 @@ export interface CodexImageStitchResult {
 
 const SCREEN_HEADING_PATTERN = /(?:^|\n)\s*(?:#{1,4}\s*)?(?:[-*]\s*)?(?:\*\*)?\s*(?:第\s*)?(\d{1,2})\s*(?:屏|页|頁|段|图|圖|张|張|screen)\b[^\n]*/gi;
 const GENERATION_HEADING_PATTERN = /(?:^|\n)\s*(?:#{1,4}\s*)?(?:[-*]\s*)?(?:\*\*)?\s*(?:生成|画面|圖片|图片|Image|Prompt)\s*(\d{1,2})\s*[：:.\-、]?[^\n]*/gi;
-const ASPECT_RATIO_VALUES: CanvasGenerationConfig['aspectRatio'][] = [
-  '1:1',
-  '2:3',
-  '3:2',
-  '3:4',
-  '4:3',
-  '4:5',
-  '5:4',
-  '9:16',
-  '16:9',
-  '21:9',
-  '2:1',
-  '1:2',
-  '3:1',
-  '1:3',
-];
+const ASPECT_RATIO_VALUES: readonly CanvasGenerationConfig['aspectRatio'][] = SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS;
 const MAX_STITCH_WIDTH = 1600;
 const MAX_STITCH_HEIGHT = 30000;
 const IMAGE_PLAN_HINT_PATTERN = /(?:prompt|image|screen|banner|poster|detail|hero|ecommerce|product|\u751f\u6210|\u56fe\u7247|\u56fe\u50cf|\u753b\u9762|\u8be6\u60c5\u9875|\u957f\u56fe|\u6d77\u62a5|\u4e3b\u56fe|\u573a\u666f|\u955c\u5934|\u89c6\u89c9|\u7b2c\s*\d+\s*\u5c4f)/i;

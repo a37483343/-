@@ -8,7 +8,7 @@ import {
   metaInstructionNodeShortLabel,
 } from '../../canvas/metaInstructionKinds';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
-import { FIXED_IMAGE_ASPECT_RATIOS } from '../../services/imageAspectRatios';
+import { SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS } from '../../services/imageAspectRatios';
 import type { ImageGenerationSize, ProviderConfig } from '../../services/llm';
 import { codexModelSupportsFastMode } from '../../codex/codexModels';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
@@ -77,7 +77,7 @@ import {
 } from './nodes/shared/canvasNodeCardGeneration';
 import { areCanvasNodePropsEqual } from './nodes/shared/canvasNodeCardEquality';
 
-const fixedAspectRatios = FIXED_IMAGE_ASPECT_RATIOS;
+const fixedAspectRatios = SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS;
 const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const codexApiImageSizes = ['2K', '4K'] as const satisfies readonly ImageGenerationSize[];
 const metaInstructionCountOptions = [1, 2, 3, 5, 8, 10, 12] as const;

@@ -19,9 +19,20 @@ export const FIXED_IMAGE_ASPECT_RATIOS = [
   '1:3',
 ] as const satisfies readonly CanvasFixedAspectRatio[];
 
+export const SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS = [
+  '1:1',
+  '2:3',
+  '3:2',
+  '3:4',
+  '4:3',
+  '9:16',
+  '16:9',
+  '21:9',
+] as const satisfies readonly CanvasFixedAspectRatio[];
+
 export const IMAGE_ASPECT_RATIO_OPTIONS = [
   AUTO_IMAGE_ASPECT_RATIO,
-  ...FIXED_IMAGE_ASPECT_RATIOS,
+  ...SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS,
 ] as const satisfies readonly CanvasGenerationAspectRatio[];
 
 export interface ImageTargetDimensions {
@@ -55,6 +66,10 @@ export function isFixedImageAspectRatio(value?: string): value is CanvasFixedAsp
   return (FIXED_IMAGE_ASPECT_RATIOS as readonly string[]).includes(value ?? '');
 }
 
+export function isSelectableFixedImageAspectRatio(value?: string): value is CanvasFixedAspectRatio {
+  return (SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS as readonly string[]).includes(value ?? '');
+}
+
 export function normalizedImageTargetDimensions(
   dimensions?: { width?: unknown; height?: unknown },
 ): ImageTargetDimensions | undefined {
@@ -86,14 +101,14 @@ export function fixedAspectRatioFromDimensions(
 
   const divisor = gcd(target.width, target.height);
   const reduced = `${target.width / divisor}:${target.height / divisor}`;
-  if (isFixedImageAspectRatio(reduced)) {
+  if (isSelectableFixedImageAspectRatio(reduced)) {
     return reduced;
   }
 
   const targetRatio = target.width / target.height;
   let closest = fallback;
   let closestDistance = Number.POSITIVE_INFINITY;
-  for (const candidate of FIXED_IMAGE_ASPECT_RATIOS) {
+  for (const candidate of SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS) {
     const [rawWidth, rawHeight] = candidate.split(':').map((part) => Number(part));
     const candidateRatio = rawWidth / rawHeight;
     const distance = Math.abs(Math.log(targetRatio / candidateRatio));

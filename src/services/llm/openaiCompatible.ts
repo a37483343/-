@@ -1,11 +1,7 @@
 import type { CallLLMInput, CallLLMResult } from './types';
+import { extractChatResponseContent } from './chatResponseContent';
 
 interface OpenAIChatCompletionPayload {
-  choices?: Array<{
-    message?: {
-      content?: string;
-    };
-  }>;
   error?: {
     message?: string;
   };
@@ -75,6 +71,92 @@ function parseChatCompletionPayload(text: string, response: Response) {
   }
 }
 
+function parseStreamEventData(eventText: string) {
+  return eventText
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trimStart())
+    .join('\n')
+    .trim();
+}
+
+async function readOpenAICompatibleStream(
+  response: Response,
+  onDelta: NonNullable<CallLLMInput['onDelta']>,
+) {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    return { ok: false as const, error: 'API did not provide a readable response stream.' };
+  }
+
+  const decoder = new TextDecoder();
+  const rawChunks: unknown[] = [];
+  let buffer = '';
+  let content = '';
+
+  function consumeEvent(eventText: string) {
+    const data = parseStreamEventData(eventText) || eventText.trim();
+    if (!data || data === '[DONE]') {
+      return;
+    }
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(data);
+    } catch {
+      return;
+    }
+
+    rawChunks.push(payload);
+    if (payload && typeof payload === 'object' && 'error' in payload) {
+      throw new Error(extractErrorMessage(payload, 'Streaming request failed.'));
+    }
+
+    const delta = extractChatResponseContent(payload);
+    if (!delta) {
+      return;
+    }
+
+    content += delta;
+    onDelta(delta);
+  }
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (value) {
+      buffer += decoder.decode(value, { stream: !done });
+    }
+
+    const events = buffer.split(/\r?\n\r?\n/);
+    buffer = events.pop() ?? '';
+    events.forEach(consumeEvent);
+
+    if (done) {
+      break;
+    }
+  }
+
+  if (buffer.trim()) {
+    consumeEvent(buffer);
+  }
+
+  const finalContent = content.trim();
+  if (!finalContent) {
+    return {
+      ok: false as const,
+      error: 'API stream ended without a recognizable assistant text delta.',
+      raw: { stream: true, chunks: rawChunks.slice(-20) },
+    };
+  }
+
+  return {
+    ok: true as const,
+    content: finalContent,
+    raw: { stream: true, chunks: rawChunks.slice(-20) },
+  };
+}
+
 function createTimeoutSignal(timeoutMs = 45000, externalSignal?: AbortSignal) {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -132,6 +214,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
   try {
     const { signal, cleanup } = createTimeoutSignal(input.timeoutMs, input.signal);
     cleanupTimeout = cleanup;
+    const useStream = Boolean(input.stream && input.onDelta);
     const response = await fetch(resolveChatCompletionsUrl(input.baseUrl), {
       method: 'POST',
       signal,
@@ -144,10 +227,15 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
         messages: input.messages.map(toOpenAIMessage),
         temperature: input.temperature ?? 0.3,
         max_tokens: input.maxTokens ?? 512,
+        ...(useStream ? { stream: true } : {}),
       }),
     });
     cleanupTimeout();
     cleanupTimeout = undefined;
+
+    if (useStream && response.ok && response.body) {
+      return await readOpenAICompatibleStream(response, input.onDelta!);
+    }
 
     const text = await response.text();
     const parsed = parseChatCompletionPayload(text, response);
@@ -172,10 +260,18 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
       };
     }
 
-    const content = payload.choices?.[0]?.message?.content;
+    const content = extractChatResponseContent(payload);
+    if (!content) {
+      return {
+        ok: false,
+        error: 'API 请求成功，但响应中没有可识别的助手文本。请检查 Provider 类型、Base URL 或兼容接口返回格式。',
+        raw: payload,
+      };
+    }
+
     return {
       ok: true,
-      content: typeof content === 'string' ? content : JSON.stringify(payload, null, 2),
+      content,
       raw: payload,
     };
   } catch (error) {

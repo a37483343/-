@@ -9,7 +9,7 @@ const { spawn, execFile, execFileSync } = require('node:child_process');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
-const SIDECAR_VERSION = '0.1.4-initialize-lock';
+const SIDECAR_VERSION = '0.1.5-windowsapps-cli';
 const SIDECAR_STARTED_AT = new Date().toISOString();
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
 let codexCommandVerified = false;
@@ -493,6 +493,33 @@ function commandHasPathSeparator(file) {
   return /[\\/]/.test(String(file || ''));
 }
 
+function isWindowsAppsCodexResource(filePath) {
+  if (process.platform !== 'win32') {
+    return false;
+  }
+  const normalized = String(filePath || '').replace(/^"|"$/g, '').replace(/\//g, '\\').toLowerCase();
+  return normalized.includes('\\windowsapps\\openai.codex_') &&
+    normalized.includes('\\app\\resources\\') &&
+    /\\codex(?:\.exe)?$/.test(normalized);
+}
+
+function isWindowsAppsCodexPackagePath(filePath) {
+  if (process.platform !== 'win32') {
+    return false;
+  }
+  return String(filePath || '').replace(/^"|"$/g, '').replace(/\//g, '\\').toLowerCase()
+    .includes('\\windowsapps\\openai.codex_');
+}
+
+function windowsAppsCodexResourceMessage(filePath) {
+  const location = String(filePath || '').trim();
+  return [
+    'The Codex Desktop app was found in WindowsApps, but its packaged executable cannot be launched as a CLI from this sidecar process.',
+    'Install the standalone Codex CLI, install Node.js/npm so @openai/codex can be launched through npx, or set a CLI command outside WindowsApps in advanced settings.',
+    location ? `Blocked path: ${location}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
 function resolveCommandOnPath(file) {
   const clean = String(file || '').trim().replace(/^"|"$/g, '');
   if (!clean) {
@@ -537,7 +564,11 @@ function resolveCommandOnPath(file) {
 function isNpmLauncherCommand(command) {
   const parsed = splitCommandLine(command);
   const base = commandBaseName(parsed.file).replace(/\.(cmd|bat|ps1|exe)$/i, '');
-  return (base === 'npx' || base === 'npm') && /@openai[\\/]codex|@openai\/codex/i.test(parsed.args.join(' '));
+  const args = parsed.args.join(' ');
+  const runsNpxCli = /(?:^|\s|[\\/])npx-cli\.js(?:\s|$)/i.test(args) ||
+    /[\\/]npm[\\/]bin[\\/]npx-cli\.js/i.test(args);
+  return (base === 'npx' || base === 'npm' || runsNpxCli) &&
+    /@openai[\\/]codex|@openai\/codex/i.test(args);
 }
 
 function friendlyMissingCommandMessage(command, file) {
@@ -559,8 +590,12 @@ function commandPreflightError(command) {
   if (!parsed.file) {
     return 'Codex command is empty.';
   }
-  if (!resolveCommandOnPath(parsed.file)) {
+  const resolved = resolveCommandOnPath(parsed.file);
+  if (!resolved) {
     return friendlyMissingCommandMessage(command, parsed.file);
+  }
+  if (isWindowsAppsCodexResource(resolved)) {
+    return windowsAppsCodexResourceMessage(resolved);
   }
   return '';
 }
@@ -568,6 +603,10 @@ function commandPreflightError(command) {
 function friendlyCommandError(error, stderr, command) {
   const parsed = splitCommandLine(command);
   const raw = `${error?.message || ''}${stderr ? `\n${stderr}` : ''}`.trim();
+  const resolved = resolveCommandOnPath(parsed.file);
+  if (isWindowsAppsCodexResource(resolved || parsed.file)) {
+    return windowsAppsCodexResourceMessage(resolved || parsed.file);
+  }
   if (error?.code === 'ENOENT' || /spawn\b.*\bENOENT\b/i.test(raw)) {
     return friendlyMissingCommandMessage(command, parsed.file);
   }
@@ -589,7 +628,7 @@ function friendlyCommandError(error, stderr, command) {
 function envWithCommandPath(command, baseEnv = process.env) {
   const parsed = splitCommandLine(command);
   const resolved = resolveCommandOnPath(parsed.file);
-  if (!resolved || !path.isAbsolute(resolved)) {
+  if (!resolved || !path.isAbsolute(resolved) || isWindowsAppsCodexResource(resolved)) {
     return baseEnv;
   }
   const commandDir = path.dirname(resolved);
@@ -605,15 +644,41 @@ function envWithCommandPath(command, baseEnv = process.env) {
   };
 }
 
+function npmCliCandidates(runtimeRoot) {
+  const parentRoot = path.dirname(runtimeRoot);
+  return uniqueStrings([
+    path.join(runtimeRoot, 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+    path.join(runtimeRoot, 'bin', 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+    path.join(runtimeRoot, 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+    path.join(parentRoot, 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+    path.join(parentRoot, 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+  ]);
+}
+
+function runtimeNodeCandidates(runtimeRoot) {
+  const candidates = process.platform === 'win32'
+    ? [
+      path.join(runtimeRoot, 'node.exe'),
+      path.join(runtimeRoot, 'bin', 'node.exe'),
+      process.execPath,
+    ]
+    : [
+      path.join(runtimeRoot, 'bin', 'node'),
+      path.join(runtimeRoot, 'node'),
+      process.execPath,
+    ];
+  if (isWindowsAppsCodexPackagePath(runtimeRoot)) {
+    return uniqueStrings([process.execPath, ...candidates]);
+  }
+  return uniqueStrings(candidates);
+}
+
 function bundledNpxCommand(runtimeRoot) {
-  const npxCli = path.join(runtimeRoot, 'node_modules', 'npm', 'bin', 'npx-cli.js');
-  if (!fs.existsSync(npxCli)) {
+  const npxCli = npmCliCandidates(runtimeRoot).find((candidate) => fs.existsSync(candidate));
+  if (!npxCli) {
     return '';
   }
-  const runtimeNode = process.platform === 'win32'
-    ? path.join(runtimeRoot, 'node.exe')
-    : path.join(runtimeRoot, 'bin', 'node');
-  const nodeExecutable = fs.existsSync(runtimeNode) ? runtimeNode : process.execPath;
+  const nodeExecutable = runtimeNodeCandidates(runtimeRoot).find((candidate) => fs.existsSync(candidate)) || process.execPath;
   return `${quoteCommandPart(nodeExecutable)} ${quoteCommandPart(npxCli)} -y @openai/codex`;
 }
 
@@ -626,7 +691,36 @@ function bundledNpxCandidates() {
     path.join(bundleRoot, 'release', '.desktop-build', 'runtime-package', 'runtime'),
     processNodeDir,
     path.dirname(processNodeDir),
+    ...windowsCodexDesktopNodeRuntimeRoots(),
   ].map(bundledNpxCommand));
+}
+
+function windowsCodexDesktopNodeRuntimeRoots() {
+  if (process.platform !== 'win32') {
+    return [];
+  }
+  const roots = uniqueStrings([
+    process.env.ProgramW6432,
+    process.env.ProgramFiles,
+    process.env['ProgramFiles(x86)'],
+    'C:\\Program Files',
+  ]);
+  const candidates = [];
+  for (const root of roots) {
+    const windowsApps = path.join(root, 'WindowsApps');
+    let entries = [];
+    try {
+      entries = fs.readdirSync(windowsApps, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries
+      .filter((entry) => entry.isDirectory() && /^OpenAI\.Codex_/i.test(entry.name))
+      .forEach((entry) => {
+        candidates.push(path.join(windowsApps, entry.name, 'app', 'resources', 'cua_node'));
+      });
+  }
+  return candidates;
 }
 
 function windowsCodexDesktopCandidates() {
@@ -672,11 +766,14 @@ function commonCodexCandidates() {
   const home = os.homedir();
   const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
   const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const bundleRoot = path.resolve(__dirname, '..');
   const configuredCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND;
   const activeCommand = !configuredCommand && !isBareCodexCommand(codexCommand) ? codexCommand : '';
   return uniqueStrings([
     configuredCommand,
     activeCommand,
+    path.join(bundleRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'codex.cmd' : 'codex'),
+    path.join(bundleRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'codex.ps1' : 'codex'),
     path.join(appData, 'npm', 'codex.cmd'),
     path.join(appData, 'npm', 'codex.ps1'),
     path.join(localAppData, 'Programs', 'codex', 'codex.exe'),
@@ -719,6 +816,36 @@ function windowsCodexAppxCandidates() {
   });
 }
 
+function windowsCodexAppxNpxCandidates() {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') {
+      resolve([]);
+      return;
+    }
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        "Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue | ForEach-Object { $_.InstallLocation }",
+      ],
+      { windowsHide: true, timeout: 3000 },
+      (error, stdout) => {
+        if (error) {
+          resolve([]);
+          return;
+        }
+        const installLocations = String(stdout || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        resolve(uniqueStrings(installLocations.map((installLocation) => (
+          bundledNpxCommand(path.join(installLocation, 'app', 'resources', 'cua_node'))
+        ))));
+      },
+    );
+  });
+}
+
 function whereCodexCandidates() {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') {
@@ -747,13 +874,16 @@ function testCodexCommand(command, timeoutMs = CODEX_DETECT_COMMAND_TIMEOUT_MS) 
       return;
     }
     const invocation = commandInvocation(command, ['--version']);
+    const commandTimeoutMs = isNpmLauncherCommand(command)
+      ? Math.max(timeoutMs, 60000)
+      : timeoutMs;
     try {
       execFile(
         invocation.file,
         invocation.args,
         {
           windowsHide: true,
-          timeout: timeoutMs,
+          timeout: commandTimeoutMs,
           env: envWithCommandPath(command),
         },
         (error, stdout, stderr) => {
@@ -1704,6 +1834,7 @@ function codexDetectionFailureMessage(checked, timedOut = false) {
     isBareCodexCommand(result?.command) &&
     /not found on PATH|ENOENT/i.test(String(result?.error || ''))
   ));
+  const hasWindowsAppsBlocked = messages.some((message) => /Codex Desktop app was found in WindowsApps|packaged executable cannot be launched as a CLI/i.test(message));
   const hasAccessDenied = messages.some((message) => /Windows denied access|access is denied|permission denied|EPERM|EACCES/i.test(message));
   const hasTimeout = messages.some((message) => /timed out/i.test(message));
   const parts = ['Codex CLI is not available.'];
@@ -1713,6 +1844,9 @@ function codexDetectionFailureMessage(checked, timedOut = false) {
   }
   if (hasNpmMissing) {
     parts.push('npm/npx is not available, so @openai/codex cannot be launched through npx.');
+  }
+  if (hasWindowsAppsBlocked) {
+    parts.push('The Codex Desktop app was found in WindowsApps, but its packaged executable cannot be launched as a CLI from this sidecar process.');
   }
   if (hasAccessDenied) {
     parts.push('A Codex executable was found, but Windows denied access from this sidecar process.');
@@ -1801,6 +1935,7 @@ async function detectCodex({ fast = false, force = false } = {}) {
     ...commonCodexCandidates(),
     ...await whereCodexCandidates(),
     ...await windowsCodexAppxCandidates(),
+    ...await windowsCodexAppxNpxCandidates(),
   ];
   const fallbackCandidates = process.platform === 'win32'
     ? ['codex', ...npmCodexCandidates()]

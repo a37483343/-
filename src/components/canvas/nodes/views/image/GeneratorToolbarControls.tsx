@@ -164,6 +164,83 @@ export function GeneratorCountSelect({
   );
 }
 
+interface GeneratorCompactParameterStripProps {
+  count: number;
+  countOptions: readonly number[];
+  displayAspectRatio: CanvasGenerationConfig['aspectRatio'];
+  iconClassName: string;
+  iconLabel: string;
+  onAspectRatioChange: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
+  onCountChange: (count: number) => void;
+  onImageSizeChange: (imageSize: ImageGenerationSize) => void;
+  onStopPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  selectedApiImageSize: ImageGenerationSize;
+  showImageSizeSelect: boolean;
+  sizeOptions: readonly ImageGenerationSize[];
+  targetDimensionsLabel: string;
+  visibleAspectRatios: readonly CanvasGenerationConfig['aspectRatio'][];
+}
+
+export function GeneratorCompactParameterStrip({
+  count,
+  countOptions,
+  displayAspectRatio,
+  iconClassName,
+  iconLabel,
+  onAspectRatioChange,
+  onCountChange,
+  onImageSizeChange,
+  onStopPointerDown,
+  selectedApiImageSize,
+  showImageSizeSelect,
+  sizeOptions,
+  targetDimensionsLabel,
+  visibleAspectRatios,
+}: GeneratorCompactParameterStripProps) {
+  return (
+    <div
+      className={`generator-compact-params ${showImageSizeSelect ? '' : 'generator-compact-params--two'}`.trim()}
+      aria-label="图片参数"
+    >
+      <CanvasSelectShell
+        className="generator-select-shell generator-compact-param generator-compact-param--ratio"
+        title={`${iconLabel} ${displayAspectRatio}`}
+        icon={<span className={iconClassName} aria-hidden="true" />}
+        displayValue={displayAspectRatio}
+        selectValue={displayAspectRatio}
+        ariaLabel="图片比例"
+        onSelectPointerDown={onStopPointerDown}
+        onValueChange={(value) => onAspectRatioChange(value as CanvasGenerationConfig['aspectRatio'])}
+        options={visibleAspectRatios.map((ratio) => ({ value: ratio, label: ratio }))}
+      />
+      {showImageSizeSelect ? (
+        <CanvasSelectShell
+          className="generator-select-shell generator-compact-param generator-compact-param--size"
+          title={`输出分辨率 ${selectedApiImageSize} · ${targetDimensionsLabel}`}
+          icon={<RulerDimensionLine size={14} />}
+          displayValue={selectedApiImageSize}
+          selectValue={selectedApiImageSize}
+          ariaLabel="图片分辨率"
+          onSelectPointerDown={onStopPointerDown}
+          onValueChange={(value) => onImageSizeChange(value as ImageGenerationSize)}
+          options={sizeOptions.map((size) => ({ value: size, label: size }))}
+        />
+      ) : null}
+      <CanvasSelectShell
+        className="generator-select-shell generator-compact-param generator-compact-param--count"
+        title={`生成 ${count} 张，超过 4 张会自动分批并发处理`}
+        icon={<Images size={14} />}
+        displayValue={`${count}张`}
+        selectValue={String(count)}
+        ariaLabel="生成数量"
+        onSelectPointerDown={onStopPointerDown}
+        onValueChange={(value) => onCountChange(Number(value))}
+        options={countOptions.map((option) => ({ value: String(option), label: `${option} 张` }))}
+      />
+    </div>
+  );
+}
+
 interface GeneratorOutputMetricsProps {
   creditEstimate: number;
   isOpenAIQuota: boolean;

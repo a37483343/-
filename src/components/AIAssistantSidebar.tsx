@@ -48,6 +48,7 @@ import type {
 } from '../assistant/assistantTypes';
 import { callLLM } from '../services/llm';
 import type { ImageGenerationSize, LLMImageAttachment, ProviderConfig } from '../services/llm';
+import { normalizeStoredChatResponse } from '../services/llm/chatResponseContent';
 import {
   OPENAI_IMAGE_DEFAULT_MODEL,
   isOpenAIImageModel,
@@ -174,6 +175,9 @@ const ASSISTANT_DEFAULT_TIMEOUT_MS = 120000;
 const ASSISTANT_HEAVY_ACTION_TIMEOUT_MS = 150000;
 const ASSISTANT_HEAVY_IMAGE_ACTION_TIMEOUT_MS = 240000;
 const ASSISTANT_IMAGE_CHAT_TIMEOUT_MS = 120000;
+const ASSISTANT_CHAT_REQUEST_TEXT_LIMIT = 7000;
+const ASSISTANT_TEXT_ACTION_REQUEST_TEXT_LIMIT = 10000;
+const ASSISTANT_HEAVY_REQUEST_TEXT_LIMIT = 16000;
 
 function assistantActionTimeoutMs(action: AssistantAction, imageCount: number) {
   if (action === 'finalize-requirement' || action === 'co-create-brief') {
@@ -185,8 +189,71 @@ function assistantActionTimeoutMs(action: AssistantAction, imageCount: number) {
   return ASSISTANT_DEFAULT_TIMEOUT_MS;
 }
 
+function assistantRequestTextLimit(action: AssistantAction) {
+  if (action === 'finalize-requirement' || action === 'co-create-brief') {
+    return ASSISTANT_HEAVY_REQUEST_TEXT_LIMIT;
+  }
+  if (action === 'write-script' || action === 'optimize-prompt') {
+    return ASSISTANT_TEXT_ACTION_REQUEST_TEXT_LIMIT;
+  }
+  return ASSISTANT_CHAT_REQUEST_TEXT_LIMIT;
+}
+
+function assistantMaxTokens(action: AssistantAction) {
+  if (action === 'write-script') {
+    return 1800;
+  }
+  if (action === 'finalize-requirement' || action === 'co-create-brief') {
+    return 4096;
+  }
+  if (action === 'optimize-prompt') {
+    return 900;
+  }
+  return 700;
+}
+
+function compactAssistantRequestText(value: string, limit: number) {
+  const text = value.trim();
+  if (text.length <= limit) {
+    return text;
+  }
+
+  const headLength = Math.floor(limit * 0.65);
+  const tailLength = Math.max(0, limit - headLength);
+  const omitted = text.length - headLength - tailLength;
+  return [
+    text.slice(0, headLength).trimEnd(),
+    `[request context truncated: ${omitted} chars]`,
+    text.slice(-tailLength).trimStart(),
+  ].join('\n\n');
+}
+
+function supportsAssistantStreaming(providerType: ProviderConfig['providerType']) {
+  return providerType === 'openai-compatible' ||
+    providerType === 'deepseek' ||
+    providerType === 'glm' ||
+    providerType === 'qwen' ||
+    providerType === 'modelscope' ||
+    providerType === 'kimi' ||
+    providerType === 'custom';
+}
+
+const ASSISTANT_RATE_SURGE_PATTERN = /(request rate increased too quickly|rate increased too quickly|scale requests more smoothly)/i;
+const ASSISTANT_RATE_LIMIT_PATTERN = /(concurrency limit exceeded|too many requests|rate limit|retry later|request failed with 429)/i;
+
+function isAssistantRateSurgeError(error?: string) {
+  return Boolean(error && ASSISTANT_RATE_SURGE_PATTERN.test(error));
+}
+
+function isAssistantRateLimitError(error?: string) {
+  return Boolean(error && ASSISTANT_RATE_LIMIT_PATTERN.test(error));
+}
+
 function normalizeAssistantError(error?: string) {
-  if (error && /(concurrency limit exceeded|too many requests|rate limit|retry later|request failed with 429)/i.test(error)) {
+  if (isAssistantRateSurgeError(error)) {
+    return '模型服务触发了请求速率保护：短时间内请求增长过快。系统已放慢自动重试，请等待 20-60 秒后再发送，或切换到限额更高/响应更快的文本模型。';
+  }
+  if (isAssistantRateLimitError(error)) {
     return '模型服务当前并发已满：已自动重试但仍未成功。请稍等 10-30 秒后再发送，或切换到另一个可用文本模型。';
   }
   if (error && /(request timed out|请求超时|timed out|timeout|abort)/i.test(error)) {
@@ -206,16 +273,30 @@ function assistantErrorFromUnknown(error: unknown) {
 }
 
 function isAssistantRetryableError(error?: string) {
-  return Boolean(error && /(concurrency limit exceeded|too many requests|rate limit|retry later|temporarily unavailable|server.+busy|overload|request failed with (429|500|502|503|504))/i.test(error));
+  return Boolean(error && (
+    isAssistantRateSurgeError(error) ||
+    isAssistantRateLimitError(error) ||
+    /(temporarily unavailable|server.+busy|overload|request failed with (500|502|503|504))/i.test(error)
+  ));
 }
 
-function assistantRetryDelayMs(attempt: number) {
+function assistantMaxRetriesForError(error?: string) {
+  return isAssistantRateSurgeError(error) || isAssistantRateLimitError(error) ? 1 : 2;
+}
+
+function assistantRetryDelayMs(attempt: number, error?: string) {
+  if (isAssistantRateSurgeError(error)) {
+    return 12000 + attempt * 18000;
+  }
+  if (isAssistantRateLimitError(error)) {
+    return 6000 + attempt * 10000;
+  }
   return 1200 + attempt * 1800;
 }
 
-function waitForAssistantRetry(attempt: number) {
+function waitForAssistantRetry(attempt: number, error?: string) {
   return new Promise<void>((resolve) => {
-    window.setTimeout(resolve, assistantRetryDelayMs(attempt));
+    window.setTimeout(resolve, assistantRetryDelayMs(attempt, error));
   });
 }
 
@@ -544,7 +625,11 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   }
 
   useEffect(() => {
-    setMessages(readStorage<AssistantMessage[]>(assistantChatStorageKey(projectId), []));
+    setMessages(readStorage<AssistantMessage[]>(assistantChatStorageKey(projectId), []).map((message) => (
+      message.role === 'assistant'
+        ? { ...message, content: normalizeStoredChatResponse(message.content) }
+        : message
+    )));
   }, [projectId]);
 
   useEffect(() => {
@@ -590,14 +675,24 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   }
 
   function appendMessage(message: Omit<AssistantMessage, 'id' | 'createdAt'>) {
+    const nextMessage = {
+      id: createAssistantId('assistant-message'),
+      createdAt: new Date().toISOString(),
+      ...message,
+    };
     setMessages((items) => [
       ...items,
-      {
-        id: createAssistantId('assistant-message'),
-        createdAt: new Date().toISOString(),
-        ...message,
-      },
+      nextMessage,
     ].slice(-40));
+    return nextMessage.id;
+  }
+
+  function patchAssistantMessage(id: string, patch: Partial<Omit<AssistantMessage, 'id' | 'createdAt'>>) {
+    setMessages((items) => items.map((message) => (
+      message.id === id
+        ? { ...message, ...patch }
+        : message
+    )));
   }
 
   function clearChatHistory() {
@@ -821,7 +916,25 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     }
 
     const requestImages = options?.images ?? [];
+    const requestUserContent = compactAssistantRequestText(userContent, assistantRequestTextLimit(action));
     const timeoutMs = assistantActionTimeoutMs(action, requestImages.length);
+    const canStream = supportsAssistantStreaming(activeTextProvider!.providerType);
+    let streamedContent = '';
+    let streamMessageId: string | undefined;
+    const handleDelta = canStream
+      ? (delta: string) => {
+        streamedContent += delta;
+        const visibleContent = streamedContent.trimStart();
+        if (!visibleContent) {
+          return;
+        }
+        if (!streamMessageId) {
+          streamMessageId = appendMessage({ role: 'assistant', content: visibleContent });
+          return;
+        }
+        patchAssistantMessage(streamMessageId, { content: visibleContent });
+      }
+      : undefined;
     startAssistantLoading(action, timeoutMs);
     const maxRetries = 2;
     let result: Awaited<ReturnType<typeof callLLM>> | undefined;
@@ -837,7 +950,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
             ...chatHistory,
             {
               role: 'user',
-              content: userContent,
+              content: requestUserContent,
               ...(requestImages.length ? { images: requestImages } : {}),
             },
           ],
@@ -848,19 +961,23 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
               : action === 'co-create-brief'
                 ? 0.42
                 : 0.55,
-          maxTokens: action === 'write-script'
-            ? 1800
-            : action === 'finalize-requirement' || action === 'co-create-brief'
-              ? 4096
-              : 1000,
+          maxTokens: assistantMaxTokens(action),
           timeoutMs,
+          stream: canStream,
+          onDelta: handleDelta,
         });
 
-        if (result.ok || !isAssistantRetryableError(result.error) || attempt === maxRetries) {
+        if (
+          result.ok ||
+          streamedContent ||
+          !isAssistantRetryableError(result.error) ||
+          attempt >= assistantMaxRetriesForError(result.error) ||
+          attempt === maxRetries
+        ) {
           break;
         }
 
-        await waitForAssistantRetry(attempt);
+        await waitForAssistantRetry(attempt, result.error);
       }
     } catch (error) {
       result = { ok: false, error: assistantErrorFromUnknown(error) };
@@ -869,12 +986,21 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     }
 
     if (!result?.ok) {
-      appendMessage({ role: 'assistant', content: normalizeAssistantError(result?.error), tone: 'error' });
+      const errorContent = normalizeAssistantError(result?.error);
+      if (streamMessageId) {
+        patchAssistantMessage(streamMessageId, { content: errorContent, tone: 'error' });
+      } else {
+        appendMessage({ role: 'assistant', content: errorContent, tone: 'error' });
+      }
       return undefined;
     }
 
     const content = result.content?.trim() || '模型返回了空内容。';
-    appendMessage({ role: 'assistant', content });
+    if (streamMessageId) {
+      patchAssistantMessage(streamMessageId, { content });
+    } else {
+      appendMessage({ role: 'assistant', content });
+    }
     if (options?.updateInput && content) {
       setComposerFromText(content);
     }

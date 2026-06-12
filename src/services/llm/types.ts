@@ -80,6 +80,8 @@ export interface CallLLMInput {
   maxTokens?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
+  stream?: boolean;
+  onDelta?: (delta: string) => void;
 }
 
 export interface CallLLMResult {

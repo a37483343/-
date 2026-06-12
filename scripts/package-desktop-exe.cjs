@@ -50,8 +50,22 @@ function copyDir(source, target) {
   fs.cpSync(source, target, { recursive: true });
 }
 
+function findNpmRuntime() {
+  const nodeDir = path.dirname(process.execPath);
+  const parentDir = path.dirname(nodeDir);
+  const candidates = [
+    path.join(nodeDir, 'node_modules', 'npm'),
+    path.join(nodeDir, 'bin', 'node_modules', 'npm'),
+    path.join(nodeDir, 'lib', 'node_modules', 'npm'),
+    path.join(parentDir, 'node_modules', 'npm'),
+    path.join(parentDir, 'lib', 'node_modules', 'npm'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || '';
+}
+
 function buildFrontend() {
-  const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  const npmRuntime = findNpmRuntime();
+  const npmCli = npmRuntime ? path.join(npmRuntime, 'bin', 'npm-cli.js') : '';
   if (fs.existsSync(npmCli)) {
     run(process.execPath, [npmCli, 'run', 'build']);
   } else {
@@ -70,11 +84,11 @@ function prepareArchives() {
   copyFile(process.execPath, path.join(runtimePackage, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'));
   copyFile(path.join(root, 'scripts', 'codex-sidecar.cjs'), path.join(runtimePackage, 'scripts', 'codex-sidecar.cjs'));
 
-  const npmSource = path.join(path.dirname(process.execPath), 'node_modules', 'npm');
-  if (fs.existsSync(npmSource)) {
+  const npmSource = findNpmRuntime();
+  if (npmSource) {
     copyDir(npmSource, path.join(runtimePackage, 'runtime', 'node_modules', 'npm'));
   } else {
-    console.warn(`npm runtime not found at ${npmSource}; EXE will still use system npm/npx if available.`);
+    console.warn('npm runtime not found beside the build Node executable; EXE will still use system npm/npx if available.');
   }
   compressFolderContents(runtimePackage, runtimeZip);
 }
