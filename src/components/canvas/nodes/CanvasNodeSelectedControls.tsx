@@ -39,7 +39,11 @@ export function CanvasNodeSelectedControls({
   onStopPointerDown,
   onNextPhase,
 }: CanvasNodeSelectedControlsProps) {
-  const showFallbackNote = node.type !== 'prompt' && node.type !== 'text' && !isMetaInstruction && !isAgent;
+  const showFallbackNote = !nodeViewSelectedControls &&
+    node.type !== 'prompt' &&
+    node.type !== 'text' &&
+    !isMetaInstruction &&
+    !isAgent;
 
   return (
     <>

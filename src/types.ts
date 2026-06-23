@@ -30,6 +30,33 @@ export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'gener
 
 export type ImageProviderType = 'gemini' | 'openai';
 
+export type VideoProviderProtocol =
+  | 'ark-content-generation'
+  | 'seedance-relay'
+  | 'openai-compatible-video';
+
+export type VideoGenerationResolution = '480p' | '720p' | '1080p';
+
+export type VideoGenerationAspectRatio =
+  | 'adaptive'
+  | '16:9'
+  | '9:16'
+  | '1:1'
+  | '4:3'
+  | '3:4'
+  | '21:9';
+
+export type VideoReferenceMode = 'text' | 'first-last' | 'omni-reference';
+
+export type LegacyVideoReferenceMode = 'auto' | 'reference-images';
+
+export type VideoReferenceRole =
+  | 'first_frame'
+  | 'last_frame'
+  | 'reference_image'
+  | 'reference_video'
+  | 'reference_audio';
+
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
 export type CanvasAgentEngine = 'native' | 'codex-sidecar';
@@ -152,6 +179,15 @@ export interface CanvasGenerationConfig {
     height: number;
   };
   referenceAssetOrder?: string[];
+  videoDurationSeconds?: number;
+  videoAspectRatio?: VideoGenerationAspectRatio;
+  videoResolution?: VideoGenerationResolution;
+  videoWatermark?: boolean;
+  videoGenerateAudio?: boolean;
+  videoCameraFixed?: boolean;
+  videoEnhancePrompt?: boolean;
+  videoUpsample?: boolean;
+  videoReferenceMode?: VideoReferenceMode;
 }
 
 export interface CanvasCodexImageWorkflowSettings {
@@ -183,6 +219,7 @@ export interface CanvasAgentConfig {
 export interface CanvasGenerationHistoryItem {
   id: string;
   assetId: string;
+  mediaType?: 'image' | 'video' | 'audio';
   providerLabel: string;
   model: string;
   requestedModel?: string;
@@ -254,10 +291,44 @@ export interface CanvasImageEditRevision {
   createdAt: string;
 }
 
+export type CanvasImageAnnotationType = 'arrow-text' | 'circle-text';
+
+export interface CanvasImageAnnotation {
+  id: string;
+  type: CanvasImageAnnotationType;
+  color: string;
+  strokeWidth: number;
+  start: CanvasPoint;
+  end: CanvasPoint;
+  label: string;
+  labelPosition: CanvasPoint;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CanvasImageTransformRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type CanvasImageMoveScaleOperation = 'move' | 'copy';
+
+export interface CanvasImageMoveScaleState {
+  sourceRect?: CanvasImageTransformRect;
+  targetRect?: CanvasImageTransformRect;
+  operation: CanvasImageMoveScaleOperation;
+  strength: number;
+  updatedAt: string;
+}
+
 export interface CanvasImageEditState {
   layers: CanvasImageEditLayer[];
   activeLayerId?: string;
   resultAssetIds?: string[];
+  annotations?: CanvasImageAnnotation[];
+  moveScale?: CanvasImageMoveScaleState;
   draftMask?: CanvasImageEditMaskSnapshot;
   maskSnapshots?: CanvasImageEditMaskSnapshot[];
   activeMaskSnapshotId?: string;
@@ -373,6 +444,21 @@ export interface ImageProviderConfig {
   lastCheckedAt?: string;
 }
 
+export interface VideoProviderConfig {
+  id: string;
+  label: string;
+  protocol: VideoProviderProtocol;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  modelList: string[];
+  discoveredModels?: DiscoveredModel[];
+  modelListUpdatedAt?: string;
+  status?: ConnectionStatus;
+  error?: string;
+  lastCheckedAt?: string;
+}
+
 export interface DirectorConfig {
   projectId: string;
   taskId: string;
@@ -477,6 +563,7 @@ export interface CanvasRunContext {
   edges: CanvasEdgeData[];
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
+  videoProviders: VideoProviderConfig[];
   isCancelled?: () => boolean;
   throwIfCancelled?: () => void;
   updateNode: (id: string, patch: Partial<CanvasNodeData>) => void;

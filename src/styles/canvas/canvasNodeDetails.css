@@ -126,8 +126,10 @@ html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__body,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-single,
 .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview,
 html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-stage__body,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-single,
 html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview {
   display: block !important;
   box-sizing: border-box !important;
@@ -148,10 +150,14 @@ html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image
 
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image,
 .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image-placeholder,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-single > .free-image,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-single > .free-image-placeholder,
 .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image,
 .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image-placeholder,
 html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image,
 html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) > .image-preview-node-stage__body > .free-image-placeholder,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-single > .free-image,
+html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage:is(.is-full-bleed, .is-single.has-assets) .image-preview-node-single > .free-image-placeholder,
 html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image,
 html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image .node-preview-stage.node-preview-stage--image:not(.is-collapsed-preview):not(.is-hidden-preview) .result-image-preview > .free-image-placeholder {
   display: block !important;

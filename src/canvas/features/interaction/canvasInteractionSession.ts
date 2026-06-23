@@ -150,9 +150,6 @@ export function resizedNodeSizeForDrag(input: {
 }) {
   const dx = Math.round((input.point.clientX - input.drag.startX) / input.zoom);
   const dy = Math.round((input.point.clientY - input.drag.startY) / input.zoom);
-  if (input.nodeType === 'image') {
-    return proportionalInteractionResizeSize(input.nodeType, input.drag.originSize, dx, dy);
-  }
   return clampInteractionNodeSize(input.nodeType, {
     width: input.drag.handle === 'bottom' ? input.drag.originSize.width : input.drag.originSize.width + dx,
     height: input.drag.handle === 'right' ? input.drag.originSize.height : input.drag.originSize.height + dy,

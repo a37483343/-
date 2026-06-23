@@ -104,13 +104,7 @@ function numericAspectRatio(ratio?: string) {
   return width / height;
 }
 
-function sizeForDisplayAspectRatio(ratio?: string) {
-  if (isAutoImageAspectRatio(ratio)) {
-    return { width: 520, height: 520 };
-  }
-
-  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
-  const value = width / height;
+function sizeForNumericAspectRatio(value: number) {
   const maxWidth = 560;
   const maxHeight = 520;
   const minWidth = 260;
@@ -127,6 +121,15 @@ function sizeForDisplayAspectRatio(ratio?: string) {
     width: Math.max(minWidth, Math.round(maxHeight * value)),
     height: maxHeight,
   };
+}
+
+function sizeForDisplayAspectRatio(ratio?: string) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return { width: 520, height: 520 };
+  }
+
+  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
+  return sizeForNumericAspectRatio(width / height);
 }
 
 function nodeConnectionFrame(node: CanvasNodeData): CanvasNodeRenderFrame {
@@ -151,16 +154,20 @@ function nodeConnectionFrame(node: CanvasNodeData): CanvasNodeRenderFrame {
 }
 
 function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolean, isResult: boolean) {
+  if (node.displayAspectRatio) {
+    return aspectRatioCssValue(node.displayAspectRatio);
+  }
+
   if (isGenerator && node.generationConfig?.mode === 'image') {
+    return aspectRatioCssValue(node.generationConfig.aspectRatio);
+  }
+
+  if (node.generationConfig?.aspectRatio) {
     return aspectRatioCssValue(node.generationConfig.aspectRatio);
   }
 
   if (isResult && node.size.width > 0 && node.size.height > 0) {
     return `${node.size.width} / ${node.size.height}`;
-  }
-
-  if (node.displayAspectRatio) {
-    return aspectRatioCssValue(node.displayAspectRatio);
   }
 
   return undefined;
@@ -175,7 +182,7 @@ export function createCanvasNodeRenderSnapshot(node: CanvasNodeData): CanvasNode
   const primaryAssetId = previewAssetIds[0];
   const imagePreviewHidden = isImagePreviewHidden(node);
   const imagePreviewCollapsed = isImagePreviewCollapsed(node);
-  const imageSurfaceHasVisual = isImagePreview || isResult || (isImageGenerator && previewAssetIds.length > 0);
+  const imageSurfaceHasVisual = previewAssetIds.length > 0 || (isImageGenerator && previewAssetIds.length > 0);
   const isImageSurfaceNode = isImagePreview || isResult || isImageGenerator;
   const compactFrame = isImageGenerator && !imagePreviewHidden && !imagePreviewCollapsed
     ? nodeConnectionFrame(node)
@@ -205,6 +212,7 @@ export function createCanvasNodeRenderSnapshot(node: CanvasNodeData): CanvasNode
     imageSurfaceHasVisual,
     compactEligible: Boolean(
       imageSurfaceHasVisual &&
+        previewAssetIds.length > 0 &&
         !imagePreviewCollapsed &&
         !imagePreviewHidden &&
         !isNodeRunning(node.status),

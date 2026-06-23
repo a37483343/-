@@ -52,13 +52,19 @@ export interface CanvasNodeFloatingToolbarSlots {
 export interface CanvasNodeSelectedControlsContext {
   node: CanvasNodeData;
   metaLabel: string;
+  config?: CanvasNodeData['generationConfig'];
+  videoModelPicker?: ReactNode;
   promptEditorRef: RefObject<HTMLTextAreaElement | null>;
   textModelPicker: ReactNode;
   inlineTextLoading: boolean;
   nodeRunning: boolean;
+  canRunNode?: boolean;
+  runNodeTitle?: string;
   canInlineGenerate: boolean;
   onPatch: CanvasNodePatchHandler;
+  onPatchConfig?: (patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) => void;
   onStopPointerDown: CanvasNodePointerDownHandler;
+  onRunNode?: () => void;
   onRunInlineText: () => void | Promise<void>;
   onNextPhase?: (label: string) => void;
   slots?: CanvasNodeSelectedControlsSlots;

@@ -112,13 +112,13 @@ export function useWorkflowCanvasNodeCommands({
   }, [addCanvasNode, closeCreateMenu, defaultImageProviderForNewNode, defaultPosition]);
 
   const addImagePreviewNode = useCallback((position = defaultPosition()) => {
-    addCanvasNode('image', position, {
+    const node = addCanvasNode('image', position, {
       title: '图片预览节点',
       prompt: '',
-      size: { width: 640, height: 420 },
     });
+    selectCanvasNodes([node.id]);
     closeCreateMenu();
-  }, [addCanvasNode, closeCreateMenu, defaultPosition]);
+  }, [addCanvasNode, closeCreateMenu, defaultPosition, selectCanvasNodes]);
 
   const addImageFile = useCallback(async (file: File, position: CanvasPoint, options?: { quiet?: boolean }) => {
     if (!isSupportedImageFile(file)) {

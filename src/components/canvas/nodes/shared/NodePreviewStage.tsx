@@ -292,6 +292,23 @@ export const NodePreviewStage = memo(function NodePreviewStage({
     );
   }
 
+  function renderMediaPreviewNode() {
+    if (!previewAssetId) {
+      return undefined;
+    }
+
+    return (
+      <div className="node-preview-stage node-preview-stage--asset node-preview-stage--video" style={previewStyle}>
+        <CanvasAssetPreview
+          assetId={previewAssetId}
+          alt={node.title}
+          onAssetReady={handleAssetReady}
+          preferRaster={false}
+        />
+      </div>
+    );
+  }
+
   function renderEmptyPreview() {
     return (
       <div className={previewClassName} style={previewStyle}>
@@ -328,6 +345,10 @@ export const NodePreviewStage = memo(function NodePreviewStage({
 
   if (customNodePreview) {
     return customNodePreview;
+  }
+
+  if (node.type === 'video') {
+    return renderMediaPreviewNode() ?? renderEmptyPreview();
   }
 
   return renderEmptyPreview();

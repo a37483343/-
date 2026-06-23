@@ -18,6 +18,7 @@ export function createStoreBackedCanvasRunContext(
     edges: workflow.canvasEdges,
     textProviders: api.providers,
     imageProviders: workflow.imageProviders,
+    videoProviders: workflow.videoProviders,
     isCancelled: cancellation?.isCancelled,
     throwIfCancelled: cancellation?.throwIfCancelled,
     updateNode: (id, patch) => workflow.updateCanvasNode(id, patch, {

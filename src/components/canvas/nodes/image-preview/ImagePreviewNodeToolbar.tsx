@@ -1,8 +1,9 @@
-import { ChevronDown, Download, Grid2X2, Grid3X3, WandSparkles } from 'lucide-react';
+import { ChevronDown, Download, Grid2X2, Grid3X3, PenLine, WandSparkles } from 'lucide-react';
 import type { PointerEvent, ReactNode } from 'react';
 import { CanvasToolbar } from '../../ui';
 
 export type ImagePreviewToolbarActionKey = 'retouch' | 'grid' | 'split' | 'download';
+export type ImagePreviewToolbarActiveTool = 'annotate' | 'move-scale';
 
 interface ImagePreviewToolbarTool {
   key: ImagePreviewToolbarActionKey;
@@ -15,6 +16,9 @@ interface ImagePreviewToolbarTool {
 
 interface ImagePreviewNodeToolbarProps {
   onAction: (key: ImagePreviewToolbarActionKey, label: string) => void;
+  onAnnotate?: () => void;
+  onMoveScale?: () => void;
+  activeTool?: ImagePreviewToolbarActiveTool;
 }
 
 const imagePreviewToolbarTools: ImagePreviewToolbarTool[] = [
@@ -28,7 +32,11 @@ function stopToolbarPointer(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
-export function ImagePreviewNodeToolbar({ onAction }: ImagePreviewNodeToolbarProps) {
+export function ImagePreviewNodeToolbar({
+  onAction,
+  onAnnotate,
+  activeTool,
+}: ImagePreviewNodeToolbarProps) {
   return (
     <CanvasToolbar
       className="image-preview-future-toolbar"
@@ -38,6 +46,29 @@ export function ImagePreviewNodeToolbar({ onAction }: ImagePreviewNodeToolbarPro
       onPointerDown={stopToolbarPointer}
       onClick={(event) => event.stopPropagation()}
     >
+      {onAnnotate ? (
+        <button
+          className={[
+            'image-preview-future-button',
+            'image-preview-future-button--annotate',
+            activeTool === 'annotate' ? 'is-active' : '',
+          ].filter(Boolean).join(' ')}
+          data-testid="image-preview-toolbar-annotate"
+          data-action-key="annotate"
+          type="button"
+          aria-pressed={activeTool === 'annotate'}
+          title="标注修改"
+          aria-label="标注修改当前图片"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onAnnotate();
+          }}
+        >
+          <PenLine size={14} />
+          <span className="image-preview-future-label">标注</span>
+        </button>
+      ) : null}
       {imagePreviewToolbarTools.map((tool) => (
         <button
           key={tool.key}

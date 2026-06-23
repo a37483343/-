@@ -1,7 +1,7 @@
 import type { CanvasNodeType } from '../../types';
 import { agentNodeModule } from './agent';
 import { imageGeneratorNodeModule, imagePreviewNodeModule, imageResultNodeModule } from './image';
-import { audioNodeModule, videoNodeModule } from './media';
+import { audioNodeModule } from './media';
 import { metaInstructionNodeModule } from './meta';
 import { modelCallNodeModule } from './model';
 import {
@@ -14,6 +14,7 @@ import { promptNodeModule } from './prompt';
 import { apiNodeModule } from './system';
 import { mediaPromptNodeModule, textNodeModule, textOrganizeNodeModule } from './text';
 import type { CanvasNodeModule } from './types';
+import { videoPreviewNodeModule } from './video';
 
 export interface CanvasNodePlugin<TType extends CanvasNodeType = CanvasNodeType> {
   type: TType;
@@ -32,7 +33,7 @@ export const canvasNodeModules = {
   [imagePreviewNodeModule.type]: imagePreviewNodeModule,
   [imageResultNodeModule.type]: imageResultNodeModule,
   [imageGeneratorNodeModule.type]: imageGeneratorNodeModule,
-  [videoNodeModule.type]: videoNodeModule,
+  [videoPreviewNodeModule.type]: videoPreviewNodeModule,
   [audioNodeModule.type]: audioNodeModule,
   [agentNodeModule.type]: agentNodeModule,
 } satisfies Record<CanvasNodeType, CanvasNodeModule>;

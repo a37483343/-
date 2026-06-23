@@ -16,6 +16,7 @@ export interface CanvasNodeRegistryExecutors {
   runAgent: CanvasNodeExecutor;
   runGenerator: CanvasNodeExecutor;
   runMetaInstruction: CanvasNodeExecutor;
+  runVideo: CanvasNodeExecutor;
 }
 
 export function createCanvasNodeDefinitions(executors: CanvasNodeRegistryExecutors) {
@@ -24,6 +25,7 @@ export function createCanvasNodeDefinitions(executors: CanvasNodeRegistryExecuto
     'ecommerce-poster': executors.runMetaInstruction,
     generator: executors.runGenerator,
     'model-call': executors.runGenerator,
+    video: executors.runVideo,
   };
   return Object.fromEntries(
     Object.values(getCanvasNodeModules()).map((module) => {

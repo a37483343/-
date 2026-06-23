@@ -93,7 +93,7 @@ export async function resolveCanvasGeneratorInputs(
 
   for (const assetId of effectiveReferenceAssetIds) {
     const asset = await getImageAsset(assetId);
-    if (asset) {
+    if (asset?.mimeType?.startsWith('image/')) {
       referenceImages.push(asset.width && asset.height ? asset : await withImageDimensions(asset));
     }
   }

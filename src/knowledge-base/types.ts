@@ -36,7 +36,7 @@ export type AgentTaskType =
   | 'custom';
 
 export interface KnowledgeMetadata {
-  source?: 'manual' | 'canvas-sync' | 'agent' | 'workflow-template' | 'feedback' | 'ingestion';
+  source?: 'manual' | 'canvas-sync' | 'agent' | 'workflow-template' | 'feedback' | 'ingestion' | 'obsidian';
   scope?: KnowledgeScope;
   modality?: KnowledgeModality;
   taskType?: AgentTaskType;
@@ -54,6 +54,18 @@ export interface KnowledgeMetadata {
   ingestCount?: number;
   lastIngestedAt?: string;
   mergedFromIds?: string[];
+  vaultId?: string;
+  vaultName?: string;
+  sourcePath?: string;
+  fileName?: string;
+  fileMtime?: number;
+  fileSize?: number;
+  headingPath?: string[];
+  blockIndex?: number;
+  obsidianTags?: string[];
+  wikilinks?: string[];
+  obsidianDeleted?: boolean;
+  deletedAt?: string;
 }
 
 export interface KnowledgeRecord {

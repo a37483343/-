@@ -265,6 +265,9 @@ function loadImage(dataUrl: string): Promise<HTMLImageElement | undefined> {
 }
 
 function loadPreviewImage(asset: ImageAssetRecord): Promise<HTMLImageElement | undefined> {
+  if (!asset.mimeType.startsWith('image/')) {
+    return Promise.resolve(undefined);
+  }
   const key = previewSourceSignature(asset);
   let imageRequest = previewImageCache.get(key);
   if (!imageRequest) {

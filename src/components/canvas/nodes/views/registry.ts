@@ -7,6 +7,7 @@ import {
   modelCallNodeView,
 } from './image';
 import { promptNodeView, textNodeView } from './text';
+import { videoPreviewNodeView } from './video';
 import type { CanvasNodeViewModule } from './types';
 
 const canvasNodeViews: Partial<Record<CanvasNodeType, CanvasNodeViewModule>> = {
@@ -17,6 +18,7 @@ const canvasNodeViews: Partial<Record<CanvasNodeType, CanvasNodeViewModule>> = {
   [modelCallNodeView.type]: modelCallNodeView,
   [promptNodeView.type]: promptNodeView,
   [textNodeView.type]: textNodeView,
+  [videoPreviewNodeView.type]: videoPreviewNodeView,
 };
 
 export function getCanvasNodeView(type: CanvasNodeType) {

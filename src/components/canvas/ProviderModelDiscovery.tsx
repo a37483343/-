@@ -255,8 +255,9 @@ export function ProviderModelDiscovery({
       return;
     }
 
+    const capabilityLabel = CAPABILITY_LABELS[preferredCapability];
     setLoading(true);
-    setNotice({ tone: 'info', text: '正在拉取生图模型...' });
+    setNotice({ tone: 'info', text: `正在拉取${capabilityLabel}...` });
     try {
       const result = await fetchProviderModels({
         providerType: provider.providerType,
@@ -280,9 +281,9 @@ export function ProviderModelDiscovery({
       const preferredModelIds = discoveredModelIdsForCapability(scopedModels, preferredCapability);
       const defaultModelIds = defaultModelIdsForCapability(scopedModels, preferredCapability);
       if (!preferredModelIds.length) {
-        const message = `已读取 ${result.models.length} 个模型，但没有识别出生图模型。`;
+        const message = `已读取 ${result.models.length} 个模型，但没有识别出${capabilityLabel}。`;
         setNotice({ tone: 'error', text: message });
-        pushToast({ tone: 'error', title: '没有生图模型', detail: message });
+        pushToast({ tone: 'error', title: `没有${capabilityLabel}`, detail: message });
         onPatch({
           model: provider.model,
           modelList,
@@ -308,8 +309,8 @@ export function ProviderModelDiscovery({
       setNotice({
         tone: 'success',
         text: defaultModelIds.length === preferredModelIds.length
-          ? `已拉取 ${preferredModelIds.length} 个生图模型。`
-          : `已拉取 ${preferredModelIds.length} 个生图模型，${defaultModelIds.length} 个加入常用选择。`,
+          ? `已拉取 ${preferredModelIds.length} 个${capabilityLabel}。`
+          : `已拉取 ${preferredModelIds.length} 个${capabilityLabel}，${defaultModelIds.length} 个加入常用选择。`,
       });
       pushToast({
         tone: 'success',

@@ -76,7 +76,7 @@ export function NodeResizeHandles({
   node: CanvasNodeData;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: NodeResizeHandle) => void;
 }) {
-  const handles: NodeResizeHandle[] = node.type === 'image' ? ['corner'] : ['right', 'bottom', 'corner'];
+  const handles: NodeResizeHandle[] = ['right', 'bottom', 'corner'];
   return (
     <>
       {handles.includes('right') ? (
@@ -102,8 +102,8 @@ export function NodeResizeHandles({
       <button
         className="node-resize-handle node-resize-handle--corner"
         type="button"
-        title={node.type === 'image' ? '等比缩放图片节点' : '缩放节点大小'}
-        aria-label={node.type === 'image' ? '等比缩放图片节点' : '缩放节点大小'}
+        title="缩放节点大小"
+        aria-label="缩放节点大小"
         onPointerDown={(event) => onResizeStart(event, node, 'corner')}
         onClick={(event) => event.stopPropagation()}
       />

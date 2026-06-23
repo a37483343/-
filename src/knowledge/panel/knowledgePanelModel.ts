@@ -11,7 +11,7 @@ import {
   type KnowledgeType,
 } from './knowledgePanelServices';
 
-export type KnowledgeSectionId = 'feed' | 'editor' | 'feedback' | 'list';
+export type KnowledgeSectionId = 'feed' | 'editor' | 'feedback' | 'list' | 'obsidian';
 
 export type KnowledgeDraft = Pick<KnowledgeRecord, 'title' | 'content' | 'tags' | 'summary' | 'relatedNodeIds'> & {
   type: KnowledgeType;

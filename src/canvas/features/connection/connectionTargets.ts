@@ -45,6 +45,9 @@ export function edgeTypeForInputPort(toPortId: string): CanvasEdgeData['type'] {
   if (toPortId === PORTS.imageIn) {
     return 'result';
   }
+  if (toPortId === PORTS.videoIn) {
+    return 'result';
+  }
   if (toPortId === PORTS.textIn) {
     return 'text-result';
   }

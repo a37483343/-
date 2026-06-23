@@ -301,6 +301,10 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
           get().pendingThumbnailById.delete(assetId);
           return undefined;
         }
+        if (!asset.mimeType.startsWith('image/')) {
+          get().pendingThumbnailById.delete(assetId);
+          return asset;
+        }
 
         const upgraded = await get().getPreviewAsset(asset).catch(() => undefined);
         get().pendingThumbnailById.delete(assetId);
@@ -322,6 +326,10 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
     return request;
   },
   getPreviewAsset: (asset) => {
+    if (!asset.mimeType.startsWith('image/')) {
+      return Promise.resolve(asset);
+    }
+
     if (hasUsablePreview(asset)) {
       return Promise.resolve(previewNormalizedAsset(asset));
     }
@@ -358,7 +366,7 @@ export const useCanvasAssetStore = create<CanvasAssetState>((set, get) => ({
   },
   getObjectUrl: (asset, renderMode) => {
     const source = imageSourceForRenderMode(asset, renderMode);
-    if (!source.startsWith('data:image/')) {
+    if (!source.startsWith('data:')) {
       return Promise.resolve(source);
     }
 

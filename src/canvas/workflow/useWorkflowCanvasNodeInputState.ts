@@ -16,6 +16,7 @@ import { previewAssetIdsForNode } from '../features/image-preview/imagePreviewSt
 import {
   imagePreviewSourceStateForNode,
   isModelCallNode,
+  isGeneratorInputNode,
   isNodeError,
   mergeImagePreviewSourceStates,
 } from '../features/execution/nodeRunState';
@@ -40,7 +41,7 @@ export function useWorkflowCanvasNodeInputState({
   const inputReferenceAssetIdsByNodeId = useMemo(() => {
     const references = new Map<string, string[]>();
     nodes.forEach((node) => {
-      if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
+      if (!isGeneratorInputNode(node)) {
         return;
       }
       const assetIds = collectGeneratorReferenceAssetIds(
@@ -121,7 +122,7 @@ export function useWorkflowCanvasNodeInputState({
 
     const slotsByNodeId = new Map<string, ReferenceInputSlot[]>();
     nodes.forEach((node) => {
-      if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
+      if (!isGeneratorInputNode(node)) {
         return;
       }
 
@@ -178,7 +179,7 @@ export function useWorkflowCanvasNodeInputState({
         }
         return;
       }
-      if (!isModelCallNode(node) || node.generationConfig?.mode !== 'image') {
+      if (!isGeneratorInputNode(node)) {
         return;
       }
       const referenceAssetIds = collectGeneratorReferenceAssetIds(

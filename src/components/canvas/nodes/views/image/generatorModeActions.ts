@@ -4,7 +4,7 @@ import {
   defaultTextModelOption,
   modelForTextProvider,
 } from '../../../../../services/llm/textModels';
-import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig } from '../../../../../types';
+import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../../types';
 import {
   isTextProviderConnected,
   textModelOptions,
@@ -23,16 +23,20 @@ export function resolveGeneratorModeAction({
   modeLabels,
   textProviders,
   imageProviders,
+  videoProviders,
   selectedProvider,
+  selectedVideoProvider,
 }: {
   mode: CanvasGenerationConfig['mode'];
   currentConfig: GenerationConfig;
   modeLabels: Record<CanvasGenerationConfig['mode'], string>;
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
+  videoProviders: VideoProviderConfig[];
   selectedProvider?: ImageProviderConfig;
+  selectedVideoProvider?: VideoProviderConfig;
 }): GeneratorModeAction {
-  if (mode === 'video' || mode === 'audio' || mode === 'agent') {
+  if (mode === 'audio' || mode === 'agent') {
     return { type: 'next-phase', label: modeLabels[mode] };
   }
 
@@ -60,6 +64,28 @@ export function resolveGeneratorModeAction({
         mode,
         providerId: provider?.id ?? currentConfig.providerId,
         model: provider?.model ?? currentConfig.model,
+      },
+    };
+  }
+
+  if (mode === 'video') {
+    const provider = selectedVideoProvider ?? videoProviders[0];
+    return {
+      type: 'patch',
+      patch: {
+        mode,
+        providerId: provider?.id ?? currentConfig.providerId,
+        model: provider?.model ?? currentConfig.model,
+        aspectRatio: currentConfig.aspectRatio === 'auto' ? '16:9' : currentConfig.aspectRatio,
+        videoAspectRatio: currentConfig.videoAspectRatio ?? '16:9',
+        videoDurationSeconds: currentConfig.videoDurationSeconds ?? 5,
+        videoResolution: currentConfig.videoResolution ?? '720p',
+        videoWatermark: currentConfig.videoWatermark ?? false,
+        videoGenerateAudio: currentConfig.videoGenerateAudio ?? true,
+        videoCameraFixed: currentConfig.videoCameraFixed ?? false,
+        videoEnhancePrompt: currentConfig.videoEnhancePrompt ?? true,
+        videoUpsample: currentConfig.videoUpsample ?? false,
+        videoReferenceMode: currentConfig.videoReferenceMode ?? 'text',
       },
     };
   }

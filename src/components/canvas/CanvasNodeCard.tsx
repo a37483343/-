@@ -20,6 +20,7 @@ import type {
   CanvasNodeData,
   CanvasSize,
   ImageProviderConfig,
+  VideoProviderConfig,
 } from '../../types';
 import { useCanvasRasterImageLayerEnabled } from '../../canvas/image-layer/rasterImageLayerContext';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
@@ -35,6 +36,7 @@ import {
 import { isModelCallNode, isNodeError, isNodeRunning } from '../../canvas/features/execution/nodeRunState';
 import {
   ImagePreviewNodeToolbar,
+  type ImagePreviewToolbarActiveTool,
 } from './nodes/image-preview/ImagePreviewNodeToolbar';
 import {
   NodeConnectionHandles,
@@ -51,7 +53,7 @@ import {
 import { CanvasNodeSelectedControls } from './nodes/CanvasNodeSelectedControls';
 import { imageModelDisplayLabel } from './nodes/shared/providerModelOptions';
 import { getCanvasNodePluginView } from './nodes/views';
-import { TextModelPicker } from './nodes/views/image/GeneratorModelPickers';
+import { TextModelPicker, VideoModelPicker } from './nodes/views/image/GeneratorModelPickers';
 import { MetaInstructionControls } from './nodes/views/meta-instruction/MetaInstructionControls';
 import {
   buildCanvasNodeClassName,
@@ -110,10 +112,14 @@ export interface CanvasNodeProps {
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
+  videoProviders: VideoProviderConfig[];
+  activeVideoProviderId?: string;
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   selected: boolean;
   isDragging?: boolean;
+  annotationFocus?: boolean;
+  imageToolMode?: ImagePreviewToolbarActiveTool;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
   onSelect: (id: string, additive: boolean) => void;
   onDelete: (id: string) => void;
@@ -124,6 +130,8 @@ export interface CanvasNodeProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onStartAnnotation?: (node: CanvasNodeData) => void;
+  onStartMoveScale?: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
@@ -142,10 +150,14 @@ function CanvasNodeCard({
   textProviders,
   imageProviders,
   activeImageProviderId,
+  videoProviders = [],
+  activeVideoProviderId,
   knowledgeRecordCount,
   knowledgeVectorStatus,
   selected,
   isDragging = false,
+  annotationFocus = false,
+  imageToolMode,
   onPointerDown,
   onSelect,
   onDelete,
@@ -156,6 +168,8 @@ function CanvasNodeCard({
   onOpenImagePreview,
   onDownloadImage,
   onOpenImageEdit,
+  onStartAnnotation,
+  onStartMoveScale,
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
@@ -193,6 +207,7 @@ function CanvasNodeCard({
   const textOutputRef = useRef<HTMLTextAreaElement | null>(null);
   const [textModelMenuOpen, setTextModelMenuOpen] = useState(false);
   const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
+  const [videoModelMenuOpen, setVideoModelMenuOpen] = useState(false);
   const [selectedAgentTemplateId, setSelectedAgentTemplateId] = useState(DEFAULT_AGENT_TEMPLATE_ID);
   const lightweightCanvasRendering = useCanvasInteractionModeStore(selectCanvasIsPanning);
   const rasterImageLayerEnabled = useCanvasRasterImageLayerEnabled();
@@ -252,11 +267,14 @@ function CanvasNodeCard({
   const agentCodexQuotaLabel = (node.agentConfig?.codexQuotaLabel || globalCodexQuotaLabel || '').trim();
   const isIndependentCodexAgent = isCodexAgent && agentCodexAuthMode === 'independent';
   const codexAuthReady = !isIndependentCodexAgent || Boolean(agentCodexBaseUrl && agentCodexApiKey);
-  const showReferenceInputRail = selected && isGenerator && config?.mode === 'image';
+  const showReferenceInputRail = selected &&
+    ((isGenerator && config?.mode === 'image') || node.type === 'video') &&
+    !annotationFocus;
   const {
     textConfig,
     activeImageProvider,
     selectedProvider,
+    selectedVideoProvider,
     isCodexImageNode,
     codexImageBackend,
     selectedCodexOpenAIProvider,
@@ -265,7 +283,9 @@ function CanvasNodeCard({
     selectedTextProviderReady,
     selectedTextProviderIssue,
     selectedModel,
+    selectedVideoModel,
     imageModelOptions,
+    videoModelOptions,
     selectedTextModel,
     selectedImageSize,
     usesGptImageApiPresets,
@@ -293,6 +313,8 @@ function CanvasNodeCard({
     textProviders,
     imageProviders,
     activeImageProviderId,
+    videoProviders,
+    activeVideoProviderId,
     codexApiImageSizes,
   });
   const agentModel = node.agentConfig?.model || (agentEngine === 'codex-sidecar' ? globalCodexModel : textConfig.model);
@@ -347,7 +369,7 @@ function CanvasNodeCard({
       : !hasPromptSource
         ? '请先填写生成描述，或连接文本节点提供提示词'
         : config.mode === 'agent' ? AGENT_NEXT_PHASE_MESSAGE : '生成文本'
-    : generationDisabledReason(node, imageGenerationReadinessProvider, config, inputSummary);
+    : generationDisabledReason(node, imageGenerationReadinessProvider, config, inputSummary, selectedVideoProvider);
   const canGenerate = Boolean(
     isGenerator &&
       config &&
@@ -364,9 +386,30 @@ function CanvasNodeCard({
               (config.model.trim() || selectedProvider.model.trim())
           : config.mode === 'text'
             ? selectedTextProviderReady
-            : false
+            : config.mode === 'video'
+              ? selectedVideoProvider?.baseUrl.trim() &&
+                selectedVideoProvider.apiKey.trim() &&
+                (config.model.trim() || selectedVideoProvider.model.trim())
+              : false
       ) &&
       hasPromptSource &&
+      !isNodeRunning(node.status),
+  );
+  const videoConfig = config?.mode === 'video' ? config : undefined;
+  const videoNodeGenerateTitle = generationDisabledReason(
+    node,
+    imageGenerationReadinessProvider,
+    videoConfig,
+    inputSummary,
+    selectedVideoProvider,
+  );
+  const canRunVideoNode = Boolean(
+    node.type === 'video' &&
+      videoConfig &&
+      selectedVideoProvider?.baseUrl.trim() &&
+      selectedVideoProvider.apiKey.trim() &&
+      (videoConfig.model.trim() || selectedVideoProvider.model.trim()) &&
+      (node.prompt?.trim() || inputSummary?.texts || inputSummary?.images) &&
       !isNodeRunning(node.status),
   );
   const canInlineGenerate = Boolean(
@@ -463,30 +506,34 @@ function CanvasNodeCard({
       !imagePreviewCollapsed &&
       !isNodeRunning(node.status),
   );
-  const className = buildCanvasNodeClassName({
-    node,
-    selected,
-    isDragging,
-    isConnectTarget,
-    isMetaInstruction,
-    isGenerator,
-    config,
-    hasGeneratedPreviewFullBleed,
-    isCodexAgent,
-    rasterImageLayerEnabled,
-    isImageSurfaceNode,
-    compactImageSurface,
-    lightweightImageNode,
-    lightweightImageDragRendering,
-    imagePreviewHidden,
-    imagePreviewCollapsed,
-  });
+  const className = [
+    buildCanvasNodeClassName({
+      node,
+      selected,
+      isDragging,
+      isConnectTarget,
+      isMetaInstruction,
+      isGenerator,
+      config,
+      hasGeneratedPreviewFullBleed,
+      isCodexAgent,
+      rasterImageLayerEnabled,
+      isImageSurfaceNode,
+      compactImageSurface,
+      lightweightImageNode,
+      lightweightImageDragRendering,
+      imagePreviewHidden,
+      imagePreviewCollapsed,
+    }),
+    annotationFocus ? 'is-annotation-focus' : '',
+  ].filter(Boolean).join(' ');
 
   const {
     patchConfig,
     patchImageAspectRatio,
     selectTextModel,
     selectImageModel,
+    selectVideoModel,
     patchAgentConfig,
     patchAgentCodexAuthMode,
     applyAgentTemplate,
@@ -509,7 +556,9 @@ function CanvasNodeCard({
     globalCodexModel,
     textProviders,
     imageProviders,
+    videoProviders,
     selectedProvider,
+    selectedVideoProvider,
     selectedTextProvider,
     selectedTextModel,
     selectedTextProviderIssue,
@@ -521,6 +570,7 @@ function CanvasNodeCard({
     modeLabels: generationModeLabels,
     setTextModelMenuOpen,
     setImageModelMenuOpen,
+    setVideoModelMenuOpen,
     setSelectedAgentTemplateId,
     onClearReferenceInputs,
     onPatch,
@@ -555,6 +605,17 @@ function CanvasNodeCard({
       className="inline-text-model-picker"
     />
   );
+  const inlineVideoModelPicker = (
+    <VideoModelPicker
+      selectedModel={selectedVideoModel}
+      selectedProviderId={selectedVideoProvider?.id}
+      options={videoModelOptions}
+      open={videoModelMenuOpen}
+      onOpenChange={setVideoModelMenuOpen}
+      onSelect={selectVideoModel}
+      className="inline-video-model-picker"
+    />
+  );
   const nodeViewTitleActions = nodeView?.renderTitleActions?.({
     node,
     onStopPointerDown: stopNodeInput,
@@ -568,7 +629,14 @@ function CanvasNodeCard({
     isDragging,
     slots: {
       renderImagePreviewToolbar: () => (
-        !imagePreviewCollapsed ? <ImagePreviewNodeToolbar onAction={handleImagePreviewToolbarAction} /> : null
+        !imagePreviewCollapsed ? (
+          <ImagePreviewNodeToolbar
+            onAction={handleImagePreviewToolbarAction}
+            onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
+            onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
+            activeTool={imageToolMode}
+          />
+        ) : null
       ),
     },
   });
@@ -597,6 +665,10 @@ function CanvasNodeCard({
     selectedModel,
     selectedProviderId: selectedProvider?.id,
     imageModelOptions,
+    selectedVideoModel,
+    selectedVideoProviderId: selectedVideoProvider?.id,
+    videoModelOptions,
+    videoModelMenuOpen,
     selectedDisplayAspectRatio,
     selectedAspectRatioIcon,
     visibleAspectRatios,
@@ -635,6 +707,8 @@ function CanvasNodeCard({
     onCodexBackendChange: handleCodexBackendChange,
     onImageModelMenuOpenChange: setImageModelMenuOpen,
     onSelectImageModel: selectImageModel,
+    onVideoModelMenuOpenChange: setVideoModelMenuOpen,
+    onSelectVideoModel: selectVideoModel,
     onAspectRatioChange: patchImageAspectRatio,
     onPatchConfig: patchConfig,
     onGenerateClick: handleGenerateClick,
@@ -645,16 +719,23 @@ function CanvasNodeCard({
     onApplyAgentTemplate: applyAgentTemplate,
     onApplyKnowledgeTestPrompt: applyAgentKnowledgeTestPrompt,
     onCreateCodexImageWorkflow,
-  });  const nodeViewSelectedControls = lightweightImageDragRendering ? undefined : nodeView?.renderSelectedControls?.({
+  });
+  const nodeViewSelectedControls = lightweightImageDragRendering ? undefined : nodeView?.renderSelectedControls?.({
     node,
     metaLabel: meta.label,
+    config,
+    videoModelPicker: inlineVideoModelPicker,
     promptEditorRef: textAreaRef,
     textModelPicker: inlineTextModelPicker,
     inlineTextLoading,
     nodeRunning: isNodeRunning(node.status),
+    canRunNode: node.type === 'video' ? canRunVideoNode : canGenerate,
+    runNodeTitle: node.type === 'video' ? videoNodeGenerateTitle : generateTitle,
     canInlineGenerate,
     onPatch,
+    onPatchConfig: patchConfig,
     onStopPointerDown: stopNodeInput,
+    onRunNode: () => onGenerate(node),
     onRunInlineText: runInlineTextNode,
     onNextPhase: pushNextPhaseToast,
     slots: {
@@ -670,17 +751,26 @@ function CanvasNodeCard({
     isAgent ? 'agent-node-media' : '',
   ].filter(Boolean).join(' ');
   const floatingToolbar = nodeViewFloatingToolbar ?? (
-    isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? <ImagePreviewNodeToolbar onAction={handleImagePreviewToolbarAction} /> : null
-  );
-  const connectionHandles = (
-    <NodeConnectionHandles
-      node={node}
-      selected={selected}
-      onConnectStart={onConnectStart}
-      hideLeftHandle={showReferenceInputRail}
-    />
-  );
-  const renderConnectionHandlesInsideCard = !isImagePreview && !isResult;
+      isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? (
+        <ImagePreviewNodeToolbar
+          onAction={handleImagePreviewToolbarAction}
+          onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
+          onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
+          activeTool={imageToolMode}
+        />
+      ) : null
+    );
+  const connectionHandles = annotationFocus
+    ? null
+    : (
+      <NodeConnectionHandles
+        node={node}
+        selected={selected}
+        onConnectStart={onConnectStart}
+        hideLeftHandle={showReferenceInputRail}
+      />
+    );
+  const renderConnectionHandlesInsideCard = !annotationFocus && !isImagePreview && !isResult;
   const mediaChildren = (
     <>
       <NodePreviewStage
@@ -784,7 +874,8 @@ function CanvasNodeCard({
       hasConnectTarget={hasInputPorts(node)}
       imagePreviewCollapsed={imagePreviewCollapsed}
       compactImageSurface={compactImageSurface}
-      showSelectedControls={selected && !isImagePreview && !lightweightImageDragRendering}
+      annotationFocus={annotationFocus}
+      showSelectedControls={selected && !annotationFocus && !isImagePreview && !lightweightImageDragRendering}
       mediaShellStyle={mediaShellStyle}
       mediaShellClassName={mediaShellClassName}
       headerClassName={isMetaInstruction ? 'ecommerce-poster-header' : undefined}

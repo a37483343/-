@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type {
   CanvasAgentConfig,
   CanvasGenerationConfig,
+  CanvasImageAnnotation,
+  CanvasImageAnnotationType,
   CanvasImageEditLayerBlendMode,
   CanvasImageEditMaskSnapshot,
   CanvasImageEditState,
@@ -17,6 +19,7 @@ import type {
   CanvasViewport,
   DirectorConfig,
   ImageProviderConfig,
+  VideoProviderConfig,
   WorkflowNodeData,
 } from '../types';
 import {
@@ -51,6 +54,7 @@ import {
   createDefaultDirector,
   createDefaultGenerationConfig,
   createDefaultTextGenerationConfig,
+  createDefaultVideoGenerationConfig,
   defaultCanvasPrefs,
   defaultEdges,
   defaultNodes,
@@ -69,6 +73,19 @@ import {
   normalizeRunLogs,
   recommendedImageModelList,
 } from './workflow/workflowImageProviders';
+import {
+  normalizeSeedanceDurationSeconds,
+  normalizeSeedanceVideoAspectRatio,
+  normalizeSeedanceVideoReferenceMode,
+} from '../services/seedanceVideoSpec';
+import {
+  defaultVideoProviders,
+  isTransientVideoGenerationError,
+  normalizeVideoModel,
+  normalizeVideoProviders,
+  normalizeVideoProviderProtocol,
+  recommendedVideoModelList,
+} from './workflow/workflowVideoProviders';
 import { createWorkflowId } from './workflow/workflowIds';
 import {
   deferWorkflowPersistence,
@@ -402,6 +419,53 @@ function isImageEditMaskSnapshot(
   return Boolean(snapshot);
 }
 
+function normalizeAnnotationPoint(point: unknown) {
+  if (!isRecord(point)) {
+    return undefined;
+  }
+  return {
+    x: finiteClampedNumber(point.x, 0, -4, 4),
+    y: finiteClampedNumber(point.y, 0, -4, 4),
+  };
+}
+
+function normalizeCanvasImageAnnotationType(type: unknown): CanvasImageAnnotationType {
+  return type === 'circle-text' ? 'circle-text' : 'arrow-text';
+}
+
+function normalizeCanvasImageAnnotation(annotation: unknown): CanvasImageAnnotation | undefined {
+  if (!isRecord(annotation) || typeof annotation.id !== 'string') {
+    return undefined;
+  }
+  const start = normalizeAnnotationPoint(annotation.start);
+  const end = normalizeAnnotationPoint(annotation.end);
+  const labelPosition = normalizeAnnotationPoint(annotation.labelPosition);
+  if (!start || !end || !labelPosition) {
+    return undefined;
+  }
+  const now = new Date().toISOString();
+  return {
+    id: annotation.id.trim() || createWorkflowId('image-annotation'),
+    type: normalizeCanvasImageAnnotationType(annotation.type),
+    color: typeof annotation.color === 'string' && annotation.color.trim()
+      ? annotation.color.trim()
+      : '#d13b3b',
+    strokeWidth: finiteClampedNumber(annotation.strokeWidth, 3, 1, 16),
+    start,
+    end,
+    label: typeof annotation.label === 'string' ? annotation.label.trim().slice(0, 240) : '',
+    labelPosition,
+    createdAt: typeof annotation.createdAt === 'string' ? annotation.createdAt : now,
+    updatedAt: typeof annotation.updatedAt === 'string' ? annotation.updatedAt : now,
+  };
+}
+
+function isCanvasImageAnnotation(
+  annotation: CanvasImageAnnotation | undefined,
+): annotation is CanvasImageAnnotation {
+  return Boolean(annotation);
+}
+
 function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
   if (!state || typeof state !== 'object') {
     return undefined;
@@ -431,6 +495,11 @@ function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
     ? state.activeLayerId
     : layers.at(-1)?.id;
   const resultAssetIds = normalizeNodeReferenceAssetIds(state.resultAssetIds);
+  const annotations = Array.isArray(state.annotations)
+    ? state.annotations
+        .map(normalizeCanvasImageAnnotation)
+        .filter(isCanvasImageAnnotation)
+    : undefined;
   const draftMask = normalizeImageEditMaskSnapshot(state.draftMask, '蒙版草稿');
   const maskSnapshots = Array.isArray(state.maskSnapshots)
     ? state.maskSnapshots
@@ -463,7 +532,14 @@ function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
     revisions?.some((revision) => revision.id === state.activeRevisionId)
     ? state.activeRevisionId
     : undefined;
-  if (!layers.length && !resultAssetIds?.length && !draftMask && !maskSnapshots?.length && !revisions?.length) {
+  if (
+    !layers.length &&
+    !resultAssetIds?.length &&
+    !annotations?.length &&
+    !draftMask &&
+    !maskSnapshots?.length &&
+    !revisions?.length
+  ) {
     return undefined;
   }
 
@@ -471,6 +547,7 @@ function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
     layers,
     activeLayerId,
     resultAssetIds,
+    annotations,
     draftMask,
     maskSnapshots,
     activeMaskSnapshotId,
@@ -553,6 +630,8 @@ function defaultState(projectId?: string): PersistedWorkflowState {
     canvasPrefs: defaultCanvasPrefs,
     imageProviders: defaultImageProviders,
     activeImageProviderId: defaultImageProviders[0].id,
+    videoProviders: defaultVideoProviders,
+    activeVideoProviderId: defaultVideoProviders[0].id,
   };
 }
 
@@ -596,6 +675,8 @@ function normalizeGenerationConfig(
 ) {
   const nodeFallback = nodeType === 'agent'
     ? { ...createDefaultTextGenerationConfig(), mode: 'agent' as const }
+    : config?.mode === 'video'
+      ? createDefaultVideoGenerationConfig()
     : config?.mode === 'text' || config?.mode === 'agent'
       ? createDefaultTextGenerationConfig()
       : createDefaultGenerationConfig();
@@ -627,18 +708,38 @@ function normalizeGenerationConfig(
   const rawTargetDimensions = isRecord(config.targetDimensions) ? config.targetDimensions : undefined;
   const targetWidth = rawTargetDimensions ? finiteNumber(rawTargetDimensions.width, 0) : 0;
   const targetHeight = rawTargetDimensions ? finiteNumber(rawTargetDimensions.height, 0) : 0;
+  const videoDurationSeconds = normalizeSeedanceDurationSeconds(config.videoDurationSeconds ?? fallback.videoDurationSeconds ?? 5);
+  const videoAspectRatio = normalizeSeedanceVideoAspectRatio(config.videoAspectRatio ?? config.aspectRatio ?? fallback.videoAspectRatio ?? fallback.aspectRatio);
+  const videoResolution = config.videoResolution === '480p' || config.videoResolution === '720p' || config.videoResolution === '1080p'
+    ? config.videoResolution
+    : fallback.videoResolution ?? '720p';
+  const videoReferenceMode = normalizeSeedanceVideoReferenceMode(config.videoReferenceMode ?? fallback.videoReferenceMode ?? 'text');
 
   const normalized: CanvasGenerationConfig = {
     mode,
     providerId,
     model: mode === 'image'
       ? normalizeGeminiImageModel(rawModel) || normalizeImageModel(rawModel, imageSize)
-      : rawModel,
+      : mode === 'video'
+        ? normalizeVideoModel(rawModel, fallback.model)
+        : rawModel,
     aspectRatio,
     imageSize,
     count: Math.max(1, Math.min(16, Math.round(finiteNumber(config.count, fallback.count)))),
     strength: Math.max(0, Math.min(100, Math.round(finiteNumber(config.strength, fallback.strength)))),
   };
+
+  if (mode === 'video') {
+    normalized.videoDurationSeconds = videoDurationSeconds;
+    normalized.videoAspectRatio = videoAspectRatio;
+    normalized.videoResolution = videoResolution;
+    normalized.videoWatermark = Boolean(config.videoWatermark ?? fallback.videoWatermark ?? false);
+    normalized.videoGenerateAudio = Boolean(config.videoGenerateAudio ?? fallback.videoGenerateAudio ?? false);
+    normalized.videoCameraFixed = Boolean(config.videoCameraFixed ?? fallback.videoCameraFixed ?? false);
+    normalized.videoEnhancePrompt = Boolean(config.videoEnhancePrompt ?? fallback.videoEnhancePrompt ?? false);
+    normalized.videoUpsample = Boolean(config.videoUpsample ?? fallback.videoUpsample ?? false);
+    normalized.videoReferenceMode = videoReferenceMode;
+  }
 
   if (codexImageBackend) {
     normalized.codexImageBackend = codexImageBackend;
@@ -845,6 +946,7 @@ function loadState(projectId?: string): PersistedWorkflowState {
   const shots = Array.isArray(persisted.shots) ? persisted.shots : [];
   const shotIds = new Set(shots.map((shot) => shot.id));
   const imageProviders = normalizeImageProviders(persisted.imageProviders);
+  const videoProviders = normalizeVideoProviders(persisted.videoProviders);
   const canvasNodes = normalizeCanvasNodes(persisted.canvasNodes);
   const selectedCanvasNodeIds = Array.isArray(persisted.selectedCanvasNodeIds)
     ? persisted.selectedCanvasNodeIds.filter((id) => canvasNodes.some((node) => node.id === id))
@@ -875,6 +977,10 @@ function loadState(projectId?: string): PersistedWorkflowState {
     activeImageProviderId: imageProviders.some((provider) => provider.id === persisted.activeImageProviderId)
       ? persisted.activeImageProviderId!
       : imageProviders[0].id,
+    videoProviders,
+    activeVideoProviderId: videoProviders.some((provider) => provider.id === persisted.activeVideoProviderId)
+      ? persisted.activeVideoProviderId!
+      : videoProviders[0].id,
   };
 }
 
@@ -1539,5 +1645,116 @@ export const useWorkflowStore = create<WorkflowStore>((set) => ({
       persist(next);
       return next;
     });
+  },
+  updateVideoProvider: (id, patch) => {
+    if ('apiKey' in patch) {
+      setProviderSecret('video', id, patch.apiKey);
+    }
+    set((state) => {
+      const videoProviders = state.videoProviders.map((provider) => (
+        provider.id === id
+          ? (() => {
+            const connectionChanged =
+              patch.baseUrl !== undefined ||
+              patch.apiKey !== undefined ||
+              patch.model !== undefined ||
+              patch.protocol !== undefined;
+            const protocol = normalizeVideoProviderProtocol(patch.protocol ?? provider.protocol);
+            const recommendedModels = recommendedVideoModelList({ id: provider.id, protocol });
+            const rawRequestedModel = patch.model ?? provider.model;
+            const model = normalizeVideoModel(rawRequestedModel, provider.model) || recommendedModels[0] || provider.model;
+            const modelList = Array.from(new Set([
+              ...recommendedModels,
+              ...(provider.modelList ?? []),
+              ...(patch.modelList ?? []),
+              model,
+            ].map((item) => normalizeVideoModel(item, model)).filter(Boolean)));
+            const shouldClearStatus = patch.status === 'error' && isTransientVideoGenerationError(patch.error);
+            return {
+              ...provider,
+              ...patch,
+              protocol,
+              model,
+              modelList,
+              status: shouldClearStatus
+                ? 'idle'
+                : patch.status ?? (connectionChanged ? 'idle' : provider.status ?? 'idle'),
+              error:
+                shouldClearStatus
+                  ? undefined
+                  : 'error' in patch
+                    ? patch.error
+                    : patch.status === 'success' || patch.status === 'loading'
+                      ? undefined
+                      : connectionChanged
+                        ? undefined
+                        : provider.error,
+              lastCheckedAt: shouldClearStatus
+                ? undefined
+                : patch.lastCheckedAt ?? (connectionChanged ? undefined : provider.lastCheckedAt),
+            };
+          })()
+          : provider
+      ));
+      const next = { ...state, videoProviders };
+      persist(next);
+      return next;
+    });
+  },
+  setActiveVideoProvider: (id) => {
+    set((state) => {
+      const next = { ...state, activeVideoProviderId: id };
+      persist(next);
+      return next;
+    });
+  },
+  addVideoProvider: (protocol = 'seedance-relay') => {
+    const normalizedProtocol = normalizeVideoProviderProtocol(protocol);
+    const fallback = defaultVideoProviders.find((provider) => provider.protocol === normalizedProtocol) ?? defaultVideoProviders[1];
+    const id = createWorkflowId('video-provider');
+    set((state) => {
+      const provider: VideoProviderConfig = {
+        ...fallback,
+        id,
+        label: `${fallback.label} ${state.videoProviders.filter((item) => item.protocol === normalizedProtocol).length + 1}`,
+        baseUrl: normalizedProtocol === 'ark-content-generation' ? fallback.baseUrl : '',
+        apiKey: '',
+        status: 'idle',
+        error: undefined,
+        lastCheckedAt: undefined,
+      };
+      const next = {
+        ...state,
+        videoProviders: [...state.videoProviders, provider],
+        activeVideoProviderId: id,
+      };
+      persist(next);
+      return next;
+    });
+    return id;
+  },
+  deleteVideoProvider: (id) => {
+    let deleted = false;
+    set((state) => {
+      if (state.videoProviders.length <= 1) {
+        return state;
+      }
+      const videoProviders = state.videoProviders.filter((provider) => provider.id !== id);
+      if (videoProviders.length === state.videoProviders.length) {
+        return state;
+      }
+      setProviderSecret('video', id, '');
+      const next = {
+        ...state,
+        videoProviders,
+        activeVideoProviderId: state.activeVideoProviderId === id
+          ? videoProviders[0].id
+          : state.activeVideoProviderId,
+      };
+      persist(next);
+      deleted = true;
+      return next;
+    });
+    return deleted;
   },
 }));

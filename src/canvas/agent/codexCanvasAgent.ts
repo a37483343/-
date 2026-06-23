@@ -1,13 +1,20 @@
 import { sendCodexTurnAndWait } from '../../services/codexSidecar';
+import { useApiStore } from '../../store/apiStore';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../store/agentEngineStore';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
 import { normalizeCodexModel } from '../../codex/codexModels';
 import {
   buildCanvasAgentContextPipeline,
   createCanvasRuntimeId,
+  describeAgentKnowledgeSearch,
   describeAgentKnowledgeSetting,
   toRunLogKnowledgeSources,
 } from './agentContextPipeline';
+import { resolveAgentKnowledgeConfig } from './agentKnowledgeConfig';
+import {
+  createCanvasRuntimeKnowledgeDisabledStatus,
+  prepareCanvasRuntimeKnowledgeSearch,
+} from '../runtime';
 import { codexCanvasAgentProjectId } from './codexAgentScope';
 
 const CODEX_CANVAS_AGENT_TIMEOUT_MS = 240000;
@@ -115,12 +122,24 @@ export async function runCodexCanvasAgent(
 
   context.updateNode(node.id, { status: 'running', error: undefined });
   context.throwIfCancelled?.();
-  const { knowledgeConfig, agentContext } = await buildCanvasAgentContextPipeline({
+  const knowledgeConfig = resolveAgentKnowledgeConfig(node.agentConfig);
+  const knowledgeProviderState = useApiStore.getState();
+  const knowledgeProvider = knowledgeProviderState.providers.find((provider) => provider.id === knowledgeProviderState.activeProviderId) ?? knowledgeProviderState.providers[0];
+  const vectorIndex = knowledgeConfig.enabled && knowledgeProvider
+    ? await prepareCanvasRuntimeKnowledgeSearch(context.projectId, knowledgeProvider)
+    : createCanvasRuntimeKnowledgeDisabledStatus(
+      knowledgeConfig.enabled
+        ? 'No text provider is configured for knowledge vector search.'
+        : 'Knowledge reading disabled by Agent node settings.',
+    );
+  context.throwIfCancelled?.();
+  const { agentContext } = await buildCanvasAgentContextPipeline({
     node,
     context,
     userInput,
     model,
     maxTokens: 4096,
+    knowledgeConfig,
     toolContract: 'Codex can reason about canvas nodes and should return canvas-ready text output. It must not mutate files or the canvas directly from this prompt.',
   });
   context.throwIfCancelled?.();
@@ -145,6 +164,16 @@ export async function runCodexCanvasAgent(
       inputBudgetTokens: agentContext.budget.inputBudgetTokens,
       truncated: agentContext.budget.truncated,
     },
+  });
+  context.addLog({
+    id: createCanvasRuntimeId('log'),
+    nodeId: 'output',
+    providerName,
+    model,
+    status: 'started',
+    message: describeAgentKnowledgeSearch(vectorIndex, agentContext.sources),
+    startedAt,
+    knowledgeSources: toRunLogKnowledgeSources(agentContext.sources),
   });
 
   try {

@@ -1,0 +1,1021 @@
+.workflow-canvas .canvas-annotation-layer {
+  position: absolute;
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 84;
+}
+
+.workflow-canvas .canvas-annotation-frame {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.workflow-canvas .canvas-annotation-arrow,
+.workflow-canvas .canvas-annotation-circle {
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px rgb(255 255 255 / 0.55));
+}
+
+.workflow-canvas .canvas-annotation-hitbox {
+  pointer-events: stroke;
+  fill: none;
+  stroke: transparent;
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-annotation-label-wrap {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.workflow-canvas .canvas-annotation-label {
+  display: inline-block;
+  max-width: 220px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  line-height: 1.16;
+  font-weight: 700;
+  text-shadow:
+    0 1px 0 rgb(255 255 255 / 0.85),
+    0 0 8px rgb(255 255 255 / 0.75);
+}
+
+.workflow-canvas .canvas-annotation-handle {
+  fill: #ffffff;
+  stroke: #c93a3a;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.workflow-canvas .canvas-annotation-target-frame {
+  fill: transparent;
+  stroke: #c93a3a;
+  stroke-width: 2;
+  stroke-dasharray: 10 8;
+  opacity: 0.65;
+  vector-effect: non-scaling-stroke;
+}
+
+.workflow-canvas .canvas-annotation.is-selected .canvas-annotation-arrow,
+.workflow-canvas .canvas-annotation.is-selected .canvas-annotation-circle {
+  filter: drop-shadow(0 0 6px rgb(201 58 58 / 0.45));
+}
+
+.workflow-canvas .canvas-annotation.is-draft {
+  opacity: 0.82;
+}
+
+.workflow-canvas .canvas-annotation.is-pending .canvas-annotation-arrow,
+.workflow-canvas .canvas-annotation.is-pending .canvas-annotation-circle {
+  filter:
+    drop-shadow(0 1px 1px rgb(255 255 255 / 0.75))
+    drop-shadow(0 0 7px rgb(201 58 58 / 0.34));
+}
+
+.workflow-canvas .canvas-move-scale-image-frame {
+  fill: transparent;
+  stroke: rgb(255 255 255 / 0.2);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.workflow-canvas .canvas-move-scale-rect {
+  fill: rgb(37 99 235 / 0.08);
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 2px rgb(15 23 42 / 0.35));
+}
+
+.workflow-canvas .canvas-move-scale-rect--source {
+  stroke: #60a5fa;
+}
+
+.workflow-canvas .canvas-move-scale-rect--target,
+.workflow-canvas .canvas-move-scale-rect--draft {
+  fill: rgb(20 184 166 / 0.1);
+  stroke: #14b8a6;
+}
+
+.workflow-canvas .canvas-move-scale-vector {
+  stroke: #2563eb;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 6 7;
+  opacity: 0.72;
+  vector-effect: non-scaling-stroke;
+}
+
+.workflow-canvas .canvas-move-scale-handle {
+  fill: #ffffff;
+  stroke: #14b8a6;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 2px rgb(15 23 42 / 0.38));
+}
+
+.workflow-canvas .canvas-move-scale-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgb(148 163 184 / 0.28);
+  border-radius: 10px;
+  color: #f8fafc;
+  background: rgb(15 23 42 / 0.88);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.26);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-move-scale-toolbar-wrap {
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.workflow-canvas .canvas-move-scale-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 4px 5px;
+  border: 1px solid rgb(100 116 139 / 0.32);
+  border-radius: 10px;
+  color: #e5e7eb;
+  background: rgb(2 6 23 / 0.9);
+  box-shadow:
+    0 14px 32px rgb(0 0 0 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(14px);
+}
+
+.workflow-canvas .canvas-move-scale-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  border-radius: 7px;
+  color: #dbe4ef;
+  background: rgb(30 41 59 / 0.68);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-move-scale-toolbar button:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgb(226 232 240 / 0.4);
+  background: rgb(51 65 85 / 0.88);
+}
+
+.workflow-canvas .canvas-move-scale-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.workflow-canvas .canvas-move-scale-toolbar button.is-active {
+  color: #022c22;
+  border-color: rgb(94 234 212 / 0.84);
+  background: #5eead4;
+}
+
+.workflow-canvas .canvas-move-scale-strength {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 34px;
+  padding: 0 7px;
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-move-scale-generate {
+  min-width: 84px;
+  color: #020617 !important;
+  border-color: rgb(250 204 21 / 0.86) !important;
+  background: #facc15 !important;
+}
+
+.workflow-canvas .canvas-move-scale-close {
+  width: 28px;
+  min-width: 28px !important;
+  padding: 0 !important;
+  font-size: 18px !important;
+}
+
+.workflow-canvas.is-annotation-mode {
+  cursor: crosshair;
+}
+
+.workflow-canvas.is-move-scale-mode {
+  cursor: crosshair;
+}
+
+.workflow-canvas.is-annotation-mode .node-position.is-selected[data-node-type="image"] > .canvas-node,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected[data-node-type="image"] > .canvas-node,
+.workflow-canvas.is-annotation-mode .canvas-node[data-node-type="image"].is-selected,
+.workflow-canvas.is-move-scale-mode .canvas-node[data-node-type="image"].is-selected,
+.workflow-canvas .node-position.is-annotation-focus > .canvas-node,
+.workflow-canvas .canvas-node.is-annotation-focus {
+  border-color: rgb(201 58 58 / 0.86);
+  box-shadow:
+    0 0 0 2px rgb(201 58 58 / 0.72),
+    0 18px 54px rgb(201 58 58 / 0.14),
+    var(--node-shadow, 0 18px 40px rgb(0 0 0 / 0.28));
+}
+
+.workflow-canvas .node-position.is-annotation-focus > .connection-handle,
+.workflow-canvas.is-annotation-mode .node-position.is-selected > .connection-handle,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected > .connection-handle,
+.workflow-canvas .canvas-node.is-annotation-focus > .node-delete-button,
+.workflow-canvas.is-annotation-mode .node-position.is-selected > .canvas-node > .node-delete-button,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected > .canvas-node > .node-delete-button,
+.workflow-canvas .canvas-node.is-annotation-focus > .node-resize-handle,
+.workflow-canvas.is-annotation-mode .node-position.is-selected > .canvas-node > .node-resize-handle,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected > .canvas-node > .node-resize-handle,
+.workflow-canvas .canvas-node.is-annotation-focus > .free-node-title,
+.workflow-canvas.is-annotation-mode .node-position.is-selected > .canvas-node > .free-node-title,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected > .canvas-node > .free-node-title,
+.workflow-canvas .canvas-node.is-annotation-focus .node-control-dock,
+.workflow-canvas.is-annotation-mode .node-position.is-selected .node-control-dock,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected .node-control-dock,
+.workflow-canvas .canvas-node.is-annotation-focus .canvas-node-footer,
+.workflow-canvas.is-annotation-mode .node-position.is-selected .canvas-node-footer,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected .canvas-node-footer,
+.workflow-canvas .canvas-node.is-annotation-focus .connection-handle,
+.workflow-canvas.is-annotation-mode .node-position.is-selected .connection-handle,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected .connection-handle,
+.workflow-canvas .canvas-node.is-annotation-focus .reference-input-rail,
+.workflow-canvas.is-annotation-mode .node-position.is-selected .reference-input-rail,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected .reference-input-rail {
+  display: none !important;
+}
+
+.workflow-canvas .node-position.is-annotation-focus,
+.workflow-canvas .canvas-node.is-annotation-focus,
+.workflow-canvas.is-move-scale-mode .node-position.is-selected {
+  cursor: crosshair;
+}
+
+.workflow-canvas .node-position.is-annotation-focus :is(
+  .node-preview-stage,
+  .image-preview-node-stage,
+  .image-preview-node-tile,
+  .result-image-preview,
+  .free-image,
+  .free-image-placeholder
+),
+.workflow-canvas .canvas-node.is-annotation-focus :is(
+  .node-preview-stage,
+  .image-preview-node-stage,
+  .image-preview-node-tile,
+  .result-image-preview,
+  .free-image,
+  .free-image-placeholder
+) {
+  cursor: crosshair !important;
+}
+
+.workflow-canvas .image-preview-future-button--annotate {
+  color: #fee2e2;
+  border-color: rgb(248 113 113 / 0.28);
+  background: rgb(69 10 10 / 0.28);
+}
+
+.workflow-canvas .image-preview-future-button--annotate:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgb(248 113 113 / 0.52);
+  background: rgb(127 29 29 / 0.5);
+}
+
+.workflow-canvas .image-preview-future-button--annotate.is-active,
+.workflow-canvas .image-preview-future-button--annotate.is-active:hover:not(:disabled),
+.workflow-canvas .image-preview-future-button--annotate.is-active:focus-visible {
+  color: #ffffff !important;
+  border-color: rgb(248 113 113 / 0.76) !important;
+  background: rgb(185 28 28 / 0.86) !important;
+  box-shadow: 0 0 0 1px rgb(254 202 202 / 0.22), 0 8px 20px rgb(185 28 28 / 0.22) !important;
+}
+
+.workflow-canvas .image-preview-future-button--move-scale {
+  color: #ccfbf1;
+  border-color: rgb(45 212 191 / 0.26);
+  background: rgb(20 83 76 / 0.28);
+}
+
+.workflow-canvas .image-preview-future-button--move-scale:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgb(45 212 191 / 0.5);
+  background: rgb(15 118 110 / 0.46);
+}
+
+.workflow-canvas .image-preview-future-button--move-scale.is-active,
+.workflow-canvas .image-preview-future-button--move-scale.is-active:hover:not(:disabled),
+.workflow-canvas .image-preview-future-button--move-scale.is-active:focus-visible {
+  color: #042f2e !important;
+  border-color: rgb(94 234 212 / 0.82) !important;
+  background: rgb(94 234 212 / 0.92) !important;
+  box-shadow: 0 0 0 1px rgb(240 253 250 / 0.3), 0 8px 20px rgb(20 184 166 / 0.22) !important;
+}
+
+.workflow-canvas .annotation-floating-toolbar {
+  position: absolute;
+  left: 16px;
+  top: 72px;
+  z-index: 88;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  color: #e5e7eb;
+  pointer-events: auto;
+  border: 1px solid rgb(100 116 139 / 0.34);
+  border-radius: 10px;
+  background: rgb(15 23 42 / 0.92);
+  box-shadow:
+    0 16px 44px rgb(0 0 0 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(16px);
+}
+
+.workflow-canvas .annotation-floating-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid rgb(148 163 184 / 0.22);
+  border-radius: 7px;
+  color: #dbe4ef;
+  background: rgb(30 41 59 / 0.72);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.workflow-canvas .annotation-floating-toolbar button:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgb(226 232 240 / 0.42);
+  background: rgb(51 65 85 / 0.9);
+}
+
+.workflow-canvas .annotation-floating-toolbar button:focus-visible,
+.workflow-canvas .annotation-color-control:focus-within {
+  outline: 2px solid rgb(125 211 252 / 0.9);
+  outline-offset: 2px;
+}
+
+.workflow-canvas .annotation-floating-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.workflow-canvas .annotation-floating-toolbar--trigger {
+  padding: 3px;
+  border-color: rgb(148 163 184 / 0.28);
+  border-radius: 11px;
+  background: rgb(2 6 23 / 0.82);
+}
+
+.workflow-canvas .annotation-trigger-button {
+  min-width: 92px;
+  height: 32px;
+  padding: 0 11px;
+  color: #f8fafc;
+  border-color: rgb(148 163 184 / 0.32);
+  background: rgb(30 41 59 / 0.88);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+.workflow-canvas .annotation-trigger-button:hover:not(:disabled) {
+  border-color: rgb(248 113 113 / 0.48);
+  background: rgb(51 65 85 / 0.94);
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded {
+  min-height: 48px;
+  padding: 6px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  border-color: rgb(248 113 113 / 0.35);
+  background: rgb(2 6 23 / 0.9);
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded.is-running {
+  opacity: 0.94;
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded.is-style-open {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded.is-style-open.is-placement-bottom {
+  border-top-left-radius: 10px;
+  border-top-right-radius: 10px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.workflow-canvas .annotation-toolbar-status,
+.workflow-canvas .annotation-toolbar-section,
+.workflow-canvas .annotation-toolbar-actions,
+.workflow-canvas .annotation-tool-control,
+.workflow-canvas .annotation-stroke-control {
+  display: inline-flex;
+  align-items: center;
+}
+
+.workflow-canvas .annotation-toolbar-status {
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgb(248 113 113 / 0.2);
+  border-radius: 8px;
+  color: #fecaca;
+  background: rgb(69 10 10 / 0.36);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.workflow-canvas .annotation-toolbar-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f87171;
+  box-shadow: 0 0 0 3px rgb(248 113 113 / 0.16);
+}
+
+.workflow-canvas .annotation-toolbar-section {
+  gap: 6px;
+  min-height: 34px;
+  padding-left: 8px;
+  border-left: 1px solid rgb(148 163 184 / 0.18);
+}
+
+.workflow-canvas .annotation-toolbar-actions {
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 8px;
+  border-left: 1px solid rgb(148 163 184 / 0.18);
+}
+
+.workflow-canvas .annotation-tool-control,
+.workflow-canvas .annotation-stroke-control {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgb(148 163 184 / 0.16);
+  border-radius: 8px;
+  background: rgb(15 23 42 / 0.62);
+}
+
+.workflow-canvas .annotation-tool-control button {
+  min-width: 62px;
+  height: 30px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.workflow-canvas .annotation-tool-control button.is-active {
+  color: #ffffff;
+  border-color: rgb(254 202 202 / 0.5);
+  background: #c93a3a;
+  box-shadow: 0 5px 16px rgb(201 58 58 / 0.28);
+}
+
+.workflow-canvas .annotation-color-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 42px;
+  height: 32px;
+  border: 1px solid rgb(148 163 184 / 0.22);
+  border-radius: 7px;
+  color: #cbd5e1;
+  background: rgb(30 41 59 / 0.72);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.workflow-canvas .annotation-color-control:hover {
+  border-color: rgb(226 232 240 / 0.42);
+  background: rgb(51 65 85 / 0.9);
+}
+
+.workflow-canvas .annotation-color-swatch {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgb(255 255 255 / 0.84);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.34);
+}
+
+.workflow-canvas .annotation-color-control input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.workflow-canvas .annotation-color-control:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.workflow-canvas .annotation-stroke-control button {
+  gap: 5px;
+  min-width: 38px;
+  height: 28px;
+  padding: 0 7px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.workflow-canvas .annotation-stroke-control button.is-active {
+  color: #ffffff;
+  border-color: rgb(165 180 252 / 0.48);
+  background: #4f46e5;
+  box-shadow: 0 5px 16px rgb(79 70 229 / 0.24);
+}
+
+.workflow-canvas .annotation-stroke-preview {
+  display: inline-block;
+  width: 13px;
+  border-top: 2px solid currentColor;
+  border-radius: 999px;
+}
+
+.workflow-canvas .annotation-stroke-preview--3 {
+  border-top-width: 3px;
+}
+
+.workflow-canvas .annotation-stroke-preview--5 {
+  border-top-width: 5px;
+}
+
+.workflow-canvas .annotation-icon-button {
+  width: 32px;
+  padding: 0;
+}
+
+.workflow-canvas .annotation-icon-button--danger:hover:not(:disabled) {
+  color: #fecaca;
+  border-color: rgb(248 113 113 / 0.44);
+  background: rgb(127 29 29 / 0.52);
+}
+
+.workflow-canvas .annotation-done-button {
+  min-width: 74px;
+  color: #dbeafe;
+}
+
+.workflow-canvas .annotation-generate-button {
+  min-width: 120px;
+  color: #022c22;
+  border-color: rgb(94 234 212 / 0.82);
+  background: #5eead4;
+  box-shadow: 0 8px 22px rgb(20 184 166 / 0.24);
+}
+
+.workflow-canvas .annotation-generate-button:hover:not(:disabled) {
+  color: #022c22;
+  border-color: #99f6e4;
+  background: #99f6e4;
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded {
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px;
+  justify-content: flex-start;
+  border-color: rgb(148 163 184 / 0.24);
+  background: rgb(2 6 23 / 0.88);
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded button {
+  height: 30px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.workflow-canvas .annotation-toolbar-status {
+  gap: 5px;
+  height: 30px;
+  padding-inline: 8px;
+  border-color: rgb(148 163 184 / 0.16);
+  color: #e5e7eb;
+  background: rgb(15 23 42 / 0.68);
+}
+
+.workflow-canvas .annotation-toolbar-status__dot {
+  width: 6px;
+  height: 6px;
+  background: #fb7185;
+  box-shadow: 0 0 0 3px rgb(251 113 133 / 0.12);
+}
+
+.workflow-canvas .annotation-toolbar-section {
+  gap: 4px;
+  min-height: 30px;
+  padding-left: 6px;
+  border-left-color: rgb(148 163 184 / 0.14);
+}
+
+.workflow-canvas .annotation-toolbar-actions {
+  gap: 4px;
+  padding-left: 6px;
+  border-left-color: rgb(148 163 184 / 0.14);
+}
+
+.workflow-canvas .annotation-tool-control {
+  gap: 1px;
+  padding: 2px;
+  border-color: rgb(148 163 184 / 0.14);
+  background: rgb(15 23 42 / 0.54);
+}
+
+.workflow-canvas .annotation-tool-control button {
+  min-width: 56px;
+  height: 26px;
+  padding-inline: 7px;
+}
+
+.workflow-canvas .annotation-tool-control button.is-active {
+  border-color: rgb(248 113 113 / 0.38);
+  background: rgb(185 28 28 / 0.82);
+  box-shadow: none;
+}
+
+.workflow-canvas .annotation-style-control {
+  position: relative;
+  display: inline-flex;
+}
+
+.workflow-canvas .annotation-style-button {
+  width: 54px;
+  padding-inline: 7px;
+}
+
+.workflow-canvas .annotation-style-button .annotation-color-swatch {
+  width: 11px;
+  height: 11px;
+}
+
+.workflow-canvas .annotation-style-button .annotation-stroke-preview {
+  width: 11px;
+}
+
+.workflow-canvas .annotation-style-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 32px max-content 32px max-content;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8px;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid rgb(148 163 184 / 0.24);
+  border-bottom-color: rgb(148 163 184 / 0.12);
+  border-radius: 10px 10px 0 0;
+  color: #e5e7eb;
+  background: rgb(15 23 42 / 0.94);
+  box-shadow:
+    0 10px 28px rgb(0 0 0 / 0.26),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(16px);
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded.is-placement-bottom .annotation-style-row {
+  top: calc(100% - 1px);
+  bottom: auto;
+  border-top-color: rgb(148 163 184 / 0.12);
+  border-bottom-color: rgb(148 163 184 / 0.24);
+  border-radius: 0 0 10px 10px;
+  box-shadow:
+    0 14px 30px rgb(0 0 0 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.workflow-canvas .annotation-style-row__label {
+  color: #aab7ca;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.workflow-canvas .annotation-style-popover {
+  position: absolute;
+  left: 50%;
+  top: auto;
+  bottom: calc(100% + 6px);
+  z-index: 98;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 8px;
+  width: 264px;
+  box-sizing: border-box;
+  padding: 9px;
+  border: 1px solid rgb(148 163 184 / 0.24);
+  border-radius: 9px;
+  color: #e5e7eb;
+  background: rgb(15 23 42 / 0.94);
+  box-shadow:
+    0 12px 30px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transform: translateX(-50%);
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded.is-placement-bottom .annotation-style-popover {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.workflow-canvas .annotation-style-popover::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  border-right: 1px solid rgb(148 163 184 / 0.24);
+  border-bottom: 1px solid rgb(148 163 184 / 0.24);
+  background: rgb(15 23 42 / 0.94);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.workflow-canvas .annotation-floating-toolbar--expanded.is-placement-bottom .annotation-style-popover::after {
+  top: -5px;
+  bottom: auto;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 1px solid rgb(148 163 184 / 0.24);
+  border-top: 1px solid rgb(148 163 184 / 0.24);
+}
+
+.workflow-canvas .annotation-style-popover__label {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+  border: 0;
+  color: #aab7ca;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.workflow-canvas .annotation-style-popover__label:not(:first-child) {
+  margin-top: 0;
+}
+
+.workflow-canvas .annotation-style-color-grid,
+.workflow-canvas .annotation-style-strokes {
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.workflow-canvas .annotation-style-color-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 20px);
+  justify-content: start;
+}
+
+.workflow-canvas .annotation-style-color-grid {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.workflow-canvas .annotation-style-strokes {
+  display: flex;
+}
+
+.workflow-canvas .annotation-style-color,
+.workflow-canvas .annotation-style-strokes button {
+  position: relative;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.workflow-canvas .annotation-style-color span {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgb(255 255 255 / 0.82);
+  border-radius: 4px;
+}
+
+.workflow-canvas .annotation-style-color.is-active,
+.workflow-canvas .annotation-style-strokes button.is-active {
+  border-color: rgb(125 211 252 / 0.72);
+  background: rgb(14 165 233 / 0.18);
+}
+
+.workflow-canvas .annotation-style-color--custom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(148 163 184 / 0.22);
+  background: rgb(30 41 59 / 0.72);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.workflow-canvas .annotation-style-color--custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.workflow-canvas .annotation-style-strokes button {
+  width: 42px;
+  min-width: 42px;
+  border-color: rgb(148 163 184 / 0.2);
+  background: rgb(30 41 59 / 0.56);
+}
+
+.workflow-canvas .annotation-style-strokes .annotation-stroke-preview {
+  width: 24px;
+}
+
+.workflow-canvas .annotation-style-strokes {
+  gap: 5px;
+}
+
+.workflow-canvas .annotation-style-strokes button:hover:not(:disabled) {
+  background: rgb(51 65 85 / 0.84);
+}
+
+.workflow-canvas .annotation-style-strokes button.is-active .annotation-stroke-preview {
+  color: #bae6fd;
+}
+
+.workflow-canvas .annotation-icon-button {
+  width: 30px;
+}
+
+.workflow-canvas .annotation-done-button {
+  min-width: 62px;
+}
+
+.workflow-canvas .annotation-generate-button {
+  min-width: 112px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.workflow-canvas .annotation-generate-button span,
+.workflow-canvas .annotation-done-button span,
+.workflow-canvas .annotation-tool-control span {
+  white-space: nowrap;
+}
+
+.workflow-canvas .annotation-label-popover {
+  position: absolute;
+  z-index: 96;
+  box-sizing: border-box;
+  width: 274px;
+  padding: 10px;
+  border: 1px solid rgb(201 58 58 / 0.32);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.98);
+  box-shadow:
+    0 18px 50px rgb(15 23 42 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+.workflow-canvas .annotation-label-popover::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 16px;
+  width: 10px;
+  height: 10px;
+  border-left: 1px solid rgb(201 58 58 / 0.32);
+  border-bottom: 1px solid rgb(201 58 58 / 0.32);
+  background: rgb(255 255 255 / 0.98);
+  transform: rotate(45deg);
+}
+
+.workflow-canvas .annotation-label-popover textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  border: 1px solid rgb(148 163 184 / 0.5);
+  border-radius: 8px;
+  padding: 9px;
+  color: #111827;
+  background: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.workflow-canvas .annotation-label-popover textarea:focus {
+  outline: 2px solid rgb(201 58 58 / 0.28);
+  border-color: rgb(201 58 58 / 0.55);
+}
+
+.workflow-canvas .annotation-label-popover__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.workflow-canvas .annotation-label-popover__actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgb(148 163 184 / 0.45);
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.workflow-canvas .annotation-label-popover__actions button:hover {
+  border-color: rgb(100 116 139 / 0.5);
+  background: #eef2ff;
+}
+
+.workflow-canvas .annotation-label-popover__actions button.is-primary {
+  color: #ffffff;
+  border-color: #c93a3a;
+  background: #c93a3a;
+}
+
+@media (max-width: 860px) {
+  .workflow-canvas .annotation-floating-toolbar--expanded {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    min-height: 48px;
+  }
+
+  .workflow-canvas .annotation-toolbar-actions {
+    margin-left: 0;
+  }
+}

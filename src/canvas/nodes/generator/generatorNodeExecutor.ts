@@ -28,7 +28,7 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../../../utils/assetRepository';
-import { withImageFileExtension } from '../../../utils/imageAssetNaming';
+import { withImageFileExtension, withVideoFileExtension } from '../../../utils/imageAssetNaming';
 import { saveGeneratedImageHistoryFromAssets } from '../../../utils/generatedHistoryStorage';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../../store/agentEngineStore';
 import {
@@ -40,6 +40,7 @@ import {
   resolveCanvasImageProvider,
   resolveCanvasTextProvider,
 } from '../../runtime';
+import { runCanvasVideoGeneration } from '../video/runCanvasVideoGeneration';
 
 const CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
 const CANVAS_IMAGE_ASSET_SAVE_CONCURRENCY = 3;
@@ -608,6 +609,12 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   };
 }
 
+async function runVideoGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
+  return runCanvasVideoGeneration(node, context, {
+    promptRequiredMessage: 'Please enter a video generation prompt on the generator node or connected text nodes.',
+  });
+}
+
 async function runTextGenerator(node: CanvasNodeData, context: CanvasRunContext): Promise<CanvasRunResult> {
   const config = node.generationConfig;
   if (!config || config.mode !== 'text') {
@@ -728,6 +735,9 @@ export async function runGenerator(node: CanvasNodeData, context: CanvasRunConte
   }
   if (node.generationConfig?.mode === 'text') {
     return runTextGenerator(node, context);
+  }
+  if (node.generationConfig?.mode === 'video') {
+    return runVideoGenerator(node, context);
   }
   return runImageGenerator(node, context);
 }

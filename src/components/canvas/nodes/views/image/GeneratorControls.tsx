@@ -13,8 +13,9 @@ import { NodeModeChips } from '../../shared';
 import { CanvasAssetPreview } from '../../image-preview/CanvasAssetPreview';
 import { GeneratedOutputSummary } from './GeneratedOutputSummary';
 import { GeneratorReferencePreview } from './GeneratorInputPreviews';
-import { ImageModelPicker, TextModelPicker } from './GeneratorModelPickers';
+import { ImageModelPicker, TextModelPicker, VideoModelPicker } from './GeneratorModelPickers';
 import { GeneratorPromptMentionEditor } from './GeneratorPromptMentionEditor';
+import { CanvasSeedanceVideoControls } from '../video/CanvasSeedanceVideoControls';
 import {
   GeneratorAspectRatioSelect,
   GeneratorCompactParameterStrip,
@@ -26,7 +27,7 @@ import {
   GeneratorSubmitButton,
 } from './GeneratorToolbarControls';
 import type { CanvasNodePatchHandler } from '../types';
-import type { ImageModelOption } from '../../shared/providerModelOptions';
+import type { ImageModelOption, VideoModelOption } from '../../shared/providerModelOptions';
 
 export interface GeneratorControlsState {
   node: CanvasNodeData;
@@ -47,6 +48,10 @@ export interface GeneratorControlsState {
   selectedProviderId?: string;
   imageModelOptions: ImageModelOption[];
   imageModelMenuOpen: boolean;
+  selectedVideoModel: string;
+  selectedVideoProviderId?: string;
+  videoModelOptions: VideoModelOption[];
+  videoModelMenuOpen: boolean;
   selectedDisplayAspectRatio: CanvasGenerationConfig['aspectRatio'];
   selectedAspectRatioIcon: { className: string; label: string };
   visibleAspectRatios: readonly CanvasGenerationConfig['aspectRatio'][];
@@ -76,6 +81,8 @@ export interface GeneratorControlsActions {
   onCodexBackendChange: (backend: NonNullable<CanvasGenerationConfig['codexImageBackend']>) => void;
   onImageModelMenuOpenChange: (open: boolean) => void;
   onSelectImageModel: (option: ImageModelOption) => void;
+  onVideoModelMenuOpenChange: (open: boolean) => void;
+  onSelectVideoModel: (option: VideoModelOption) => void;
   onAspectRatioChange: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
   onImageSizeChange: (imageSize: ImageGenerationSize) => void;
   onCountChange: (count: number) => void;
@@ -111,6 +118,10 @@ export function GeneratorControls({
     selectedProviderId,
     imageModelOptions,
     imageModelMenuOpen,
+    selectedVideoModel,
+    selectedVideoProviderId,
+    videoModelOptions,
+    videoModelMenuOpen,
     selectedDisplayAspectRatio,
     selectedAspectRatioIcon,
     visibleAspectRatios,
@@ -139,6 +150,8 @@ export function GeneratorControls({
     onCodexBackendChange,
     onImageModelMenuOpenChange,
     onSelectImageModel,
+    onVideoModelMenuOpenChange,
+    onSelectVideoModel,
     onAspectRatioChange,
     onImageSizeChange,
     onCountChange,
@@ -152,6 +165,14 @@ export function GeneratorControls({
   const renderAssetPreview = useCallback((assetId: string, alt: string) => (
     <CanvasAssetPreview assetId={assetId} alt={alt} onOpen={onOpenImagePreview} />
   ), [onOpenImagePreview]);
+  const patchGenerationConfig = useCallback((patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) => {
+    onPatch(node.id, {
+      generationConfig: {
+        ...config,
+        ...patch,
+      },
+    });
+  }, [config, node.id, onPatch]);
 
   return (
     <>
@@ -212,6 +233,15 @@ export function GeneratorControls({
             open={textModelMenuOpen}
             onOpenChange={onTextModelMenuOpenChange}
             onSelect={onSelectTextModel}
+          />
+        ) : config.mode === 'video' ? (
+          <VideoModelPicker
+            selectedModel={selectedVideoModel}
+            selectedProviderId={selectedVideoProviderId}
+            options={videoModelOptions}
+            open={videoModelMenuOpen}
+            onOpenChange={onVideoModelMenuOpenChange}
+            onSelect={onSelectVideoModel}
           />
         ) : isCodexImageNode ? (
           <GeneratorCodexBackendSelect
@@ -277,6 +307,14 @@ export function GeneratorControls({
               targetDimensionsLabel={targetDimensionsLabel}
             />
           </>
+        ) : null}
+        {config.mode === 'video' ? (
+          <CanvasSeedanceVideoControls
+            compact
+            config={config}
+            onPatchConfig={patchGenerationConfig}
+            onStopPointerDown={onStopPointerDown}
+          />
         ) : null}
         <GeneratorSubmitButton
           canGenerate={canGenerate}

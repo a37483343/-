@@ -19,13 +19,7 @@ export function aspectRatioCssValue(ratio?: string) {
   return `${width} / ${height}`;
 }
 
-export function sizeForDisplayAspectRatio(ratio?: string) {
-  if (isAutoImageAspectRatio(ratio)) {
-    return { width: 520, height: 520 };
-  }
-
-  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
-  const value = width / height;
+function sizeForNumericAspectRatio(value: number) {
   const maxWidth = 560;
   const maxHeight = 520;
   const minWidth = 260;
@@ -44,7 +38,20 @@ export function sizeForDisplayAspectRatio(ratio?: string) {
   };
 }
 
-export function numericAspectRatio(ratio?: string) {
+export function sizeForDisplayAspectRatio(
+  ratio?: string,
+) {
+  if (isAutoImageAspectRatio(ratio)) {
+    return { width: 520, height: 520 };
+  }
+
+  const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
+  return sizeForNumericAspectRatio(width / height);
+}
+
+export function numericAspectRatio(
+  ratio?: string,
+) {
   if (isAutoImageAspectRatio(ratio)) {
     return 1;
   }
@@ -66,16 +73,20 @@ export function assetAspectRatio(asset?: { width?: number; height?: number }) {
 }
 
 export function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolean, isResult: boolean) {
+  if (node.displayAspectRatio) {
+    return aspectRatioCssValue(node.displayAspectRatio);
+  }
+
   if (isGenerator && node.generationConfig?.mode === 'image') {
+    return aspectRatioCssValue(node.generationConfig.aspectRatio);
+  }
+
+  if (node.generationConfig?.aspectRatio) {
     return aspectRatioCssValue(node.generationConfig.aspectRatio);
   }
 
   if (isResult && node.size.width > 0 && node.size.height > 0) {
     return `${node.size.width} / ${node.size.height}`;
-  }
-
-  if (node.displayAspectRatio) {
-    return aspectRatioCssValue(node.displayAspectRatio);
   }
 
   return undefined;
@@ -118,7 +129,9 @@ export function sourcePortForNode(node: CanvasNodeData) {
   if (isModelCallNode(node)) {
     const outputId = node.generationConfig?.mode === 'text' || node.generationConfig?.mode === 'agent'
       ? PORTS.generatorTextOut
-      : PORTS.generatorImagesOut;
+      : node.generationConfig?.mode === 'video'
+        ? PORTS.generatorVideosOut
+        : PORTS.generatorImagesOut;
     if (getPortDefinition(node, outputId, 'output')) {
       return outputId;
     }

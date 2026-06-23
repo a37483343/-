@@ -142,6 +142,45 @@ export function useCanvasInteractionLayer({
     return nodeElement.querySelector<HTMLElement>('.canvas-node');
   }
 
+  function annotationFrameElementsForNode(nodeId: string) {
+    const worldElement = worldRef.current;
+    if (!worldElement) {
+      return [];
+    }
+    return Array.from(worldElement.querySelectorAll<SVGSVGElement>('.canvas-annotation-frame'))
+      .filter((element) => element.dataset.annotationNodeId === nodeId);
+  }
+
+  function applyAnnotationPreviewPositions(previewPositions: Map<string, CanvasPoint>) {
+    previewPositions.forEach((position, id) => {
+      const node = nodeByIdRef.current.get(id);
+      if (!node) {
+        return;
+      }
+      const dx = position.x - node.position.x;
+      const dy = position.y - node.position.y;
+      annotationFrameElementsForNode(id).forEach((element) => {
+        element.style.transform = dx || dy
+          ? `translate3d(${dx}px, ${dy}px, 0)`
+          : '';
+      });
+    });
+  }
+
+  function clearAnnotationPreviewPositions(nodeIds?: Set<string>) {
+    const worldElement = worldRef.current;
+    if (!worldElement) {
+      return;
+    }
+    worldElement.querySelectorAll<SVGSVGElement>('.canvas-annotation-frame').forEach((element) => {
+      const nodeId = element.dataset.annotationNodeId;
+      if (!nodeId || (nodeIds && !nodeIds.has(nodeId))) {
+        return;
+      }
+      element.style.transform = '';
+    });
+  }
+
   const registerSelectionBoxElement = useCallback((element: HTMLDivElement | null) => {
     if (element) {
       applySelectionBoxChrome(element);
@@ -245,6 +284,7 @@ export function useCanvasInteractionLayer({
         element.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
       }
     });
+    applyAnnotationPreviewPositions(previewPositions);
     requestCanvasRasterImageLayerDraw();
     if (options?.syncEdges === false) {
       return;
@@ -292,10 +332,15 @@ export function useCanvasInteractionLayer({
   const clearNodePreviewPositions = useCallback((options?: { resetDom?: boolean }) => {
     const previewPositions = previewPositionsRef.current;
     previewPositionsRef.current = null;
-    if (!previewPositions?.size || !options?.resetDom) {
+    if (!previewPositions?.size) {
+      clearAnnotationPreviewPositions();
       return;
     }
     const movedIds = new Set(previewPositions.keys());
+    clearAnnotationPreviewPositions(movedIds);
+    if (!options?.resetDom) {
+      return;
+    }
     movedIds.forEach((id) => {
       const node = nodeByIdRef.current.get(id);
       const element = nodeElementByIdRef.current.get(id);
@@ -346,6 +391,9 @@ export function useCanvasInteractionLayer({
         changedIds.add(id);
       }
     });
+    if (previewPositions?.size) {
+      applyAnnotationPreviewPositions(previewPositions);
+    }
     previewSizes?.forEach((size, id) => {
       const element = nodeElementByIdRef.current.get(id);
       const card = element ? nodeCardElement(element) : null;

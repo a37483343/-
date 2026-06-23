@@ -15,6 +15,10 @@ export function assetIdsForNode(node?: CanvasNodeData) {
     ...(node.generationHistory ?? []).map((item) => item.assetId),
     ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
     ...(node.imageEditState?.resultAssetIds ?? []),
+    ...(node.imageEditState?.revisions ?? []).flatMap((revision) => [
+      revision.beforeAssetId,
+      revision.afterAssetId,
+    ]),
   ];
 }
 

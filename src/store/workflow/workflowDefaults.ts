@@ -16,6 +16,11 @@ import {
   defaultImageProvider,
   defaultImageProviders,
 } from './workflowImageProviders';
+import {
+  defaultVideoProvider,
+  defaultVideoProviders,
+} from './workflowVideoProviders';
+import { SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS } from '../../services/seedanceVideoSpec';
 
 export const MAX_PERSISTED_CANVAS_COORDINATE = 1_000_000_000;
 export const MIN_PERSISTED_CANVAS_ZOOM = 0.01;
@@ -149,6 +154,28 @@ export function createDefaultTextGenerationConfig(providerId = 'openai-main'): C
   };
 }
 
+export function createDefaultVideoGenerationConfig(providerId = defaultVideoProviders[0].id): CanvasGenerationConfig {
+  const provider = defaultVideoProviders.find((item) => item.id === providerId) ?? defaultVideoProvider;
+  return {
+    mode: 'video',
+    providerId,
+    model: provider.model,
+    aspectRatio: '16:9',
+    videoAspectRatio: '16:9',
+    imageSize: '2K',
+    count: 1,
+    strength: 85,
+    videoDurationSeconds: SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS,
+    videoResolution: '720p',
+    videoWatermark: false,
+    videoGenerateAudio: true,
+    videoCameraFixed: false,
+    videoEnhancePrompt: true,
+    videoUpsample: false,
+    videoReferenceMode: 'text',
+  };
+}
+
 export function nodeDefaults(type: CanvasNodeType) {
   const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
     prompt: {
@@ -206,7 +233,8 @@ export function nodeDefaults(type: CanvasNodeType) {
     video: {
       title: '视频',
       size: { width: 520, height: 292 },
-      prompt: '视频生成能力将在下一阶段接入。',
+      prompt: '',
+      generationConfig: createDefaultVideoGenerationConfig(),
     },
     audio: {
       title: '音频',

@@ -9,7 +9,7 @@ import {
   textProviderSupportsModel,
   type TextModelOption,
 } from '../../../../services/llm/textModels';
-import type { ImageProviderConfig } from '../../../../types';
+import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 
 const imageModelLabels: Record<string, string> = {
   nanobanana2: 'Nano Banana 2 / Gemini',
@@ -36,6 +36,14 @@ export interface ImageModelOption {
   shortLabel: string;
   familyLabel: string;
   modelIdLabel: string;
+  detailLabel: string;
+}
+
+export interface VideoModelOption {
+  key: string;
+  providerId: string;
+  model: string;
+  shortLabel: string;
   detailLabel: string;
 }
 
@@ -233,4 +241,41 @@ export function textModelOptionForSelection(selectedModel: string, selectedProvi
     return providerOption;
   }
   return modelOption ?? providerOption;
+}
+
+export function videoModelDisplayLabel(model?: string) {
+  const clean = (model ?? '').trim();
+  const compact = clean.toLowerCase().replace(/[_\s.]+/g, '-');
+  if (!clean) {
+    return 'Video';
+  }
+  if (compact.includes('seedance-2-0-fast') || compact.includes('seedance2-0-fast')) {
+    return 'Seedance 2.0 Fast';
+  }
+  if (compact.includes('seedance-2-0') || compact.includes('seedance2-0')) {
+    return 'Seedance 2.0';
+  }
+  if (compact.includes('sora-2-pro')) {
+    return 'Sora 2 Pro';
+  }
+  if (compact.includes('sora-2')) {
+    return 'Sora 2';
+  }
+  return clean;
+}
+
+export function videoModelOptionsForProviders(providers: VideoProviderConfig[]): VideoModelOption[] {
+  return providers.flatMap((provider) => {
+    const models = Array.from(new Set([
+      provider.model,
+      ...(provider.modelList ?? []),
+    ].map((model) => model.trim()).filter(Boolean)));
+    return models.map((model) => ({
+      key: `${provider.id}:${model}`,
+      providerId: provider.id,
+      model,
+      shortLabel: videoModelDisplayLabel(model),
+      detailLabel: `${model} / ${provider.label}`,
+    }));
+  });
 }

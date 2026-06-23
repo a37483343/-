@@ -49,6 +49,7 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
   inputPreviewAssetIds,
   isDragging = false,
   selected = false,
+  annotationFocus = false,
   onPointerDown,
   onSelect,
   onOpenImagePreview,
@@ -57,6 +58,7 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
   inputPreviewAssetIds?: string[];
   isDragging?: boolean;
   selected?: boolean;
+  annotationFocus?: boolean;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
   onSelect: (id: string, additive: boolean) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
@@ -76,6 +78,7 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
     snapshot.isImageSurfaceNode ? 'is-image-surface-node' : '',
     'is-compact-image-surface',
     selected ? 'is-selected' : '',
+    annotationFocus ? 'is-annotation-focus' : '',
     isDragging ? 'is-dragging-node is-lightweight-drag-node' : '',
     snapshot.imagePreviewMode === 'hidden' ? 'is-image-preview-hidden' : '',
     snapshot.imagePreviewMode === 'collapsed' ? 'is-image-preview-collapsed' : '',
@@ -101,11 +104,13 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
       data-canvas-node-execution={nodePluginManifest?.execution}
       data-canvas-node-graph-executor={nodePluginManifest?.capabilities.graphExecutor ? 'true' : undefined}
       data-canvas-node-inline-action={nodePluginManifest?.capabilities.inlineAction ? 'true' : undefined}
+      data-annotation-focus={annotationFocus ? 'true' : undefined}
       data-node-id={snapshot.id}
       data-node-type={snapshot.type}
       {...(hasInputPortsForType ? { 'data-connect-target': snapshot.id } : {})}
       style={compactImageSurfaceStyle(snapshot)}
-      onPointerDown={(event) => onPointerDown(event, snapshot.id)}
+      onPointerDownCapture={annotationFocus ? (event) => onPointerDown(event, snapshot.id) : undefined}
+      onPointerDown={annotationFocus ? undefined : (event) => onPointerDown(event, snapshot.id)}
       onWheel={stopCompactImageWheel}
       onClick={(event) => onSelect(snapshot.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >

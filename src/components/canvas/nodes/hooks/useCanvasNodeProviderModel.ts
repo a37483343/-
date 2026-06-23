@@ -23,7 +23,7 @@ import {
   createTextGenerationConfig,
   defaultTextModel,
 } from '../../../../canvas/workflow/workflowCanvasGenerationConfig';
-import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig } from '../../../../types';
+import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 import {
   imageModelOptionsForProviders,
   imageProviderSupportsModel,
@@ -31,6 +31,7 @@ import {
   textModelOptionForSelection,
   textProviderForOption,
   textProviderUnavailableMessage,
+  videoModelOptionsForProviders,
 } from '../shared/providerModelOptions';
 
 const aspectRatios = IMAGE_ASPECT_RATIO_OPTIONS;
@@ -59,6 +60,8 @@ interface CanvasNodeProviderModelInput {
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
+  videoProviders?: VideoProviderConfig[];
+  activeVideoProviderId?: string;
   codexApiImageSizes: readonly ImageGenerationSize[];
 }
 
@@ -69,6 +72,8 @@ export function useCanvasNodeProviderModel({
   textProviders,
   imageProviders,
   activeImageProviderId,
+  videoProviders = [],
+  activeVideoProviderId,
   codexApiImageSizes,
 }: CanvasNodeProviderModelInput) {
   return useMemo(() => {
@@ -82,6 +87,15 @@ export function useCanvasNodeProviderModel({
       (imageProviderSupportsModel(configuredImageProvider, config?.model) || !modelMatchedImageProvider)
       ? configuredImageProvider
       : modelMatchedImageProvider ?? activeImageProvider ?? configuredImageProvider ?? imageProviders[0];
+    const activeVideoProvider = videoProviders.find((provider) => provider.id === activeVideoProviderId);
+    const configuredVideoProvider = videoProviders.find((provider) => provider.id === config?.providerId);
+    const modelMatchedVideoProvider = videoProviders.find((provider) => (
+      [provider.model, ...(provider.modelList ?? [])].some((model) => model.trim() === config?.model?.trim())
+    ));
+    const selectedVideoProvider = configuredVideoProvider &&
+      ([configuredVideoProvider.model, ...(configuredVideoProvider.modelList ?? [])].some((model) => model.trim() === config?.model?.trim()) || !modelMatchedVideoProvider)
+      ? configuredVideoProvider
+      : modelMatchedVideoProvider ?? activeVideoProvider ?? configuredVideoProvider ?? videoProviders[0];
     const isCodexImageNode = isGenerator && config?.mode === 'image' && config.providerId === 'codex-sidecar';
     const codexImageBackend = config?.codexImageBackend ?? 'codex-native';
     const openAIImageProviders = imageProviders.filter((provider) => provider.type === 'openai');
@@ -105,7 +119,11 @@ export function useCanvasNodeProviderModel({
       ? textProviderUnavailableMessage(selectedTextOption, selectedTextProvider)
       : '当前文本模型不在可用列表内，请在 API 设置中选择 Gemini、GPT 或 DeepSeek 并测试连接。';
     const selectedModel = config?.model || selectedProvider?.model || '';
+    const selectedVideoModel = config?.mode === 'video'
+      ? config.model || selectedVideoProvider?.model || ''
+      : selectedVideoProvider?.model || '';
     const imageModelOptions = imageModelOptionsForProviders(imageProviders);
+    const videoModelOptions = videoModelOptionsForProviders(videoProviders);
     const selectedAspectRatio = config?.aspectRatio ?? '16:9';
     const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
     const usesGptImageApiPresets = (isCodexImageNode && codexImageBackend === 'openai-image-api') ||
@@ -166,6 +184,8 @@ export function useCanvasNodeProviderModel({
       textConfig,
       activeImageProvider,
       selectedProvider,
+      activeVideoProvider,
+      selectedVideoProvider,
       isCodexImageNode,
       codexImageBackend,
       selectedCodexOpenAIProvider,
@@ -174,7 +194,9 @@ export function useCanvasNodeProviderModel({
       selectedTextProviderReady,
       selectedTextProviderIssue,
       selectedModel,
+      selectedVideoModel,
       imageModelOptions,
+      videoModelOptions,
       selectedTextModel,
       selectedAspectRatio,
       selectedImageSize,
@@ -198,5 +220,5 @@ export function useCanvasNodeProviderModel({
       showImageSizeSelect: config?.mode === 'image',
       imageSizeOptions: usesGptImageApiPresets ? codexApiImageSizes : undefined,
     };
-  }, [activeImageProviderId, codexApiImageSizes, config, imageProviders, isGenerator, node.metaInstructionState, node.type, textProviders]);
+  }, [activeImageProviderId, activeVideoProviderId, codexApiImageSizes, config, imageProviders, isGenerator, node.metaInstructionState, node.type, textProviders, videoProviders]);
 }

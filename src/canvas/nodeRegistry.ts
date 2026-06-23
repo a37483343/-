@@ -9,6 +9,7 @@ import { PORTS } from './nodes/ports';
 import { createCanvasNodeDefinitions } from './nodes/registry';
 import { runAgent } from './nodes/agent';
 import { runGenerator } from './nodes/generator';
+import { runVideoNode } from './nodes/video';
 
 export { PORTS } from './nodes/ports';
 
@@ -16,6 +17,7 @@ const nodeDefinitions = createCanvasNodeDefinitions({
   runAgent,
   runGenerator,
   runMetaInstruction: runMetaInstructionNode,
+  runVideo: runVideoNode,
 });
 
 export function getNodeDefinition(type: CanvasNodeType) {
@@ -47,6 +49,12 @@ export function inferEdgePorts(edge: Pick<CanvasEdgeData, 'type'>, fromNode?: Ca
     return { fromPortId: PORTS.imageOut, toPortId: PORTS.generatorReferencesIn };
   }
   if (edge.type === 'result') {
+    if (toNode?.type === 'video') {
+      const fromPortId = fromNode && getPortDefinition(fromNode, PORTS.videoOut, 'output')
+        ? PORTS.videoOut
+        : PORTS.generatorVideosOut;
+      return { fromPortId, toPortId: PORTS.videoIn };
+    }
     return { fromPortId: PORTS.generatorImagesOut, toPortId: PORTS.imageIn };
   }
   if (edge.type === 'text-result') {

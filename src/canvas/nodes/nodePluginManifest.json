@@ -183,22 +183,20 @@
     {
       "type": "video",
       "family": "media",
-      "runtimeModule": "src/canvas/nodes/media/videoNodeModule.ts",
-      "runtimeExport": "videoNodeModule",
-      "viewStatus": "card-fallback",
-      "viewFallback": {
-        "owner": "src/components/canvas/CanvasNodeCard.tsx",
-        "reason": "Video node is a visible placeholder until real video generation is connected."
-      },
-      "execution": "planned-placeholder",
+      "runtimeModule": "src/canvas/nodes/video/videoPreviewNodeModule.ts",
+      "runtimeExport": "videoPreviewNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/video/VideoNodeViews.tsx",
+      "viewExport": "videoPreviewNodeView",
+      "execution": "provider-backed",
       "capabilities": {
-        "graphExecutor": false,
-        "providerBacked": false,
+        "graphExecutor": true,
+        "providerBacked": true,
         "inlineAction": false,
-        "planned": true,
+        "planned": false,
         "passive": false,
-        "registeredView": false,
-        "cardFallbackView": true
+        "registeredView": true,
+        "cardFallbackView": false
       }
     },
     {

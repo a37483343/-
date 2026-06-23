@@ -66,11 +66,14 @@ export {
 export {
   canvasImageProviderModels,
   canvasImageProviderSupportsModel,
+  canvasVideoProviderModels,
+  canvasVideoProviderSupportsModel,
   resolveCanvasCodexOpenAIImageProvider,
   resolveCanvasImageProvider,
   resolveCanvasImageProviderFromSettings,
   resolveCanvasTextProvider,
   resolveCanvasTextProviderForNode,
+  resolveCanvasVideoProvider,
 } from './providerAdapters';
 export type {
   CanvasImageProviderSettings,

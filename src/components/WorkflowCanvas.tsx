@@ -73,10 +73,12 @@ import { useGeneratedHistoryStore } from '../store/generatedHistoryStore';
 import { createWorkflowId, deferWorkflowPersistence, useWorkflowStore } from '../store/workflowStore';
 import {
   selectWorkflowActiveImageProviderId,
+  selectWorkflowActiveVideoProviderId,
   selectWorkflowCanvasPrefs,
   selectWorkflowCurrentProjectId,
   selectWorkflowImageProviders,
   selectWorkflowUndoCanvas,
+  selectWorkflowVideoProviders,
   selectWorkflowViewport,
 } from '../store/workflow/workflowSelectors';
 import { selectCanvasEdges as selectCanvasDataEdges, selectCanvasNodes as selectCanvasDataNodes, useCanvasDataStore } from '../stores/canvasDataStore';
@@ -90,7 +92,6 @@ import type {
   CanvasNodeData,
   CanvasNodeType,
   CanvasPoint,
-  CanvasSize,
   CanvasViewport,
 } from '../types';
 import { readStorage } from '../utils/storage';
@@ -104,6 +105,7 @@ import {
 import { WorkflowCanvasDialogLayer } from './canvas/WorkflowCanvasDialogLayer';
 import { WorkflowCanvasAssistantLayer } from './canvas/WorkflowCanvasAssistantLayer';
 import { WorkflowCanvasOverlayLayer } from './canvas/WorkflowCanvasOverlayLayer';
+import { AnnotationToolbar } from './canvas/AnnotationToolbar';
 import { useWorkflowCanvasAssistantContext } from '../canvas/workflow/useWorkflowCanvasAssistantContext';
 import { useWorkflowCanvasKnowledgeStatus } from '../canvas/workflow/useWorkflowCanvasKnowledgeStatus';
 import { useWorkflowCanvasSystemAnnouncements } from '../canvas/workflow/useWorkflowCanvasSystemAnnouncements';
@@ -124,6 +126,8 @@ import { useWorkflowCanvasReferenceInputCommands } from '../canvas/workflow/useW
 import { useWorkflowCanvasMetaInstructionCommands } from '../canvas/workflow/useWorkflowCanvasMetaInstructionCommands';
 import { useWorkflowCanvasViewportController } from '../canvas/workflow/useWorkflowCanvasViewportController';
 import { useWorkflowCanvasCodexImageWorkflow } from '../canvas/workflow/useWorkflowCanvasCodexImageWorkflow';
+import { useWorkflowCanvasAnnotationCommands } from '../canvas/workflow/useWorkflowCanvasAnnotationCommands';
+import { useAnnotationToolbarPlacement } from '../canvas/workflow/useAnnotationToolbarPlacement';
 import { useWorkflowCanvasConnectionController } from '../canvas/workflow/useWorkflowCanvasConnectionController';
 import { useWorkflowCanvasDragStartController } from '../canvas/workflow/useWorkflowCanvasDragStartController';
 import { useWorkflowCanvasDerivedState } from '../canvas/workflow/useWorkflowCanvasDerivedState';
@@ -159,6 +163,7 @@ import { EdgeLayer } from '../canvas/layers/EdgeLayer';
 import { CanvasImageRasterLayer } from '../canvas/layers/CanvasImageRasterLayer';
 import { InteractionLayer } from '../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../canvas/layers/NodeLayer';
+import { CanvasAnnotationLayer } from '../canvas/layers/CanvasAnnotationLayer';
 import { CanvasRasterImageLayerProvider } from '../canvas/image-layer/rasterImageLayerContext';
 import type { ImagePreviewSelection } from './canvas/nodes/image-preview/ImagePreviewModal';
 import { WorldSelectionLayer } from '../canvas/layers/SelectionLayer';
@@ -234,9 +239,13 @@ export function WorkflowCanvas() {
   const {
     imageProviders,
     activeImageProviderId,
+    videoProviders,
+    activeVideoProviderId,
   } = useWorkflowStore(useShallow((state) => ({
     imageProviders: selectWorkflowImageProviders(state),
     activeImageProviderId: selectWorkflowActiveImageProviderId(state),
+    videoProviders: selectWorkflowVideoProviders(state),
+    activeVideoProviderId: selectWorkflowActiveVideoProviderId(state),
   })));
   const selectCanvasNode = useCanvasInteractionStore((state) => state.selectNode);
   const selectCanvasNodes = useCanvasInteractionStore((state) => state.selectNodes);
@@ -970,6 +979,43 @@ export function WorkflowCanvas() {
     pushToast,
   });
 
+  const annotationCommands = useWorkflowCanvasAnnotationCommands({
+    canvasRef,
+    nodes,
+    selectedNodeIds: selectedCanvasNodeIds,
+    inputPreviewAssetIdsByNodeId,
+    imageProviders,
+    activeImageProviderId,
+    toWorld,
+    addNode: addCanvasNode,
+    updateNode: updateCanvasNode,
+    selectNodes: selectCanvasNodes,
+    pushToast,
+  });
+  const annotationToolbarVisible = Boolean(
+    annotationCommands.canAnnotateSelectedNode ||
+      annotationCommands.annotationMode ||
+      annotationCommands.toolbarExpanded,
+  );
+  const annotationToolbarPlacement = useAnnotationToolbarPlacement({
+    canvasRef,
+    targetNode: annotationCommands.selectedNode,
+    viewport: liveViewport,
+    canvasSize,
+    visible: annotationToolbarVisible,
+    expanded: annotationCommands.toolbarExpanded,
+  });
+  const annotationFocusNodeId = annotationCommands.annotationMode || annotationCommands.moveScaleMode
+    ? annotationCommands.selectedNode?.id
+    : undefined;
+  const activeImageTool = annotationCommands.selectedNode
+    ? annotationCommands.moveScaleMode
+      ? { nodeId: annotationCommands.selectedNode.id, mode: 'move-scale' as const }
+      : annotationCommands.annotationMode
+        ? { nodeId: annotationCommands.selectedNode.id, mode: 'annotate' as const }
+        : undefined
+    : undefined;
+
   function connectCanvasNodes(
     fromNode: CanvasNodeData,
     fromHandle: CanvasEdgeHandle,
@@ -1469,6 +1515,42 @@ export function WorkflowCanvas() {
     x: Math.max(16, canvasSize.width - 876),
     y: 86,
   }), [canvasSize.width]);
+  const handleCanvasPointerDown = useStableEvent((event: PointerEvent<HTMLDivElement>) => {
+    if (annotationCommands.handleCanvasPointerDown(event)) {
+      return;
+    }
+    startCanvasPointer(event);
+  });
+  const handleCanvasPointerMove = useStableEvent((event: PointerEvent<HTMLDivElement>) => {
+    if (annotationCommands.handlePointerMove(event)) {
+      return;
+    }
+    moveDrag(event);
+  });
+  const handleCanvasPointerUp = useStableEvent((event: PointerEvent<HTMLDivElement>) => {
+    if (annotationCommands.handlePointerUp(event)) {
+      return;
+    }
+    stopDrag(event);
+  });
+  const handleCanvasPointerCancel = useStableEvent((event: PointerEvent<HTMLDivElement>) => {
+    if (annotationCommands.handlePointerCancel(event)) {
+      return;
+    }
+    cancelDrag(event);
+  });
+  const handleCanvasNodePointerDown = useStableEvent((event: PointerEvent<HTMLDivElement>, nodeId: string) => {
+    if (annotationCommands.handleNodePointerDown(event, nodeId)) {
+      return;
+    }
+    stableStartNodeDrag(event, nodeId);
+  });
+  const handleStartAnnotation = useStableEvent((node: CanvasNodeData) => {
+    annotationCommands.enterAnnotationMode(node.id);
+  });
+  const handleStartMoveScale = useStableEvent((node: CanvasNodeData) => {
+    annotationCommands.enterMoveScaleMode(node.id);
+  });
   return (
     <section className="canvas-stage">
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={handleImageFileChange} />
@@ -1491,14 +1573,17 @@ export function WorkflowCanvas() {
           themeMode === 'light' ? 'theme-light' : 'theme-dark',
           canvasPanMode === 'space-left' ? 'pan-mode-space-left' : 'pan-mode-wheel',
           spacePanActive ? 'is-space-pan-ready' : '',
+          annotationCommands.annotationMode ? 'is-annotation-mode' : '',
+          annotationCommands.moveScaleMode ? 'is-move-scale-mode' : '',
+          annotationCommands.toolbarExpanded ? 'is-annotation-toolbar-expanded' : '',
           'reduce-motion',
         ].filter(Boolean).join(' ')}
         ref={canvasRef}
         tabIndex={0}
-        onPointerDown={startCanvasPointer}
-        onPointerMove={moveDrag}
-        onPointerUp={stopDrag}
-        onPointerCancel={cancelDrag}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerCancel}
         onLostPointerCapture={() => {
           finalizeInteraction(undefined, { completeConnection: false, releasePointer: false, commitPreview: false });
         }}
@@ -1605,6 +1690,10 @@ export function WorkflowCanvas() {
               textProviders={textProviders}
               imageProviders={imageProviders}
               activeImageProviderId={activeImageProviderId}
+              videoProviders={videoProviders}
+              activeVideoProviderId={activeVideoProviderId}
+              annotationFocusNodeId={annotationFocusNodeId}
+              activeImageTool={activeImageTool}
               knowledgeRecordCount={knowledgeRecordCount}
               knowledgeVectorStatus={knowledgeVectorStatus}
               inputSummaryByNodeId={inputSummaryByNodeId}
@@ -1615,7 +1704,7 @@ export function WorkflowCanvas() {
               inputReferenceSlotsByNodeId={inputReferenceSlotsByNodeId}
               isModelCallNode={isModelCallNode}
               registerNodeElement={registerNodeElement}
-              onPointerDown={stableStartNodeDrag}
+              onPointerDown={handleCanvasNodePointerDown}
               onSelect={stableHandleNodeSelect}
               onDelete={stableNodeDelete}
               onPatch={updateCanvasNode}
@@ -1625,10 +1714,33 @@ export function WorkflowCanvas() {
               onOpenImagePreview={stableOpenImagePreview}
               onDownloadImage={stableDownloadImage}
               onOpenImageEdit={stableOpenImageEdit}
+              onStartAnnotation={handleStartAnnotation}
+              onStartMoveScale={handleStartMoveScale}
               onConnectStart={stableStartConnect}
               onResizeStart={stableStartNodeResize}
               onClearReferenceInputs={stableClearReferenceInputs}
               onReorderReferenceInputSlots={stableReorderReferenceInputSlots}
+            />
+
+            <CanvasAnnotationLayer
+              nodes={nodes}
+              selectedNodeIds={selectedCanvasNodeIds}
+              selectedAnnotationId={annotationCommands.selectedAnnotationId}
+              draft={annotationCommands.draft}
+              moveScaleMode={annotationCommands.moveScaleMode}
+              moveScaleDraft={annotationCommands.moveScaleDraftPreview}
+              activeMoveScale={annotationCommands.selectedNode ? {
+                nodeId: annotationCommands.selectedNode.id,
+                edit: annotationCommands.selectedMoveScale,
+                running: annotationCommands.running,
+              } : undefined}
+              imageRects={annotationCommands.imageRects}
+              pendingAnnotation={annotationCommands.pendingAnnotationPreview}
+              onSelectAnnotation={annotationCommands.selectAnnotation}
+              onMoveScaleOperationChange={annotationCommands.setMoveScaleOperation}
+              onMoveScaleStrengthChange={annotationCommands.setMoveScaleStrength}
+              onClearMoveScale={annotationCommands.clearSelectedMoveScale}
+              onRunMoveScale={() => void annotationCommands.runSelectedMoveScaleEdit()}
             />
 
             <WorldSelectionLayer registerSnapGuideElement={registerSnapGuideElement} />
@@ -1734,6 +1846,38 @@ export function WorkflowCanvas() {
             onDeleteHistoryItem: stableDeleteHistoryItem,
             onOpenImagePreview: stableOpenImagePreview,
           } : null}
+        />
+
+        <AnnotationToolbar
+          visible={annotationToolbarVisible && !annotationCommands.moveScaleMode}
+          expanded={annotationCommands.toolbarExpanded}
+          annotationMode={annotationCommands.annotationMode}
+          canAnnotate={annotationCommands.canAnnotateSelectedNode}
+          annotationCount={annotationCommands.selectedAnnotations.length}
+          running={annotationCommands.running}
+          annotationTool={annotationCommands.annotationTool}
+          color={annotationCommands.annotationColor}
+          strokeWidth={annotationCommands.annotationStrokeWidth}
+          selectedAnnotationId={annotationCommands.selectedAnnotationId}
+          placementStyle={annotationToolbarPlacement?.style}
+          placement={annotationToolbarPlacement?.placement}
+          pendingLabel={annotationCommands.pendingAnnotation ? {
+            x: annotationCommands.pendingAnnotation.screen.x,
+            y: annotationCommands.pendingAnnotation.screen.y,
+            value: annotationCommands.labelDraft,
+          } : null}
+          onEnterAnnotationMode={annotationCommands.enterAnnotationMode}
+          onExitAnnotationMode={annotationCommands.exitAnnotationMode}
+          onAnnotationToolChange={annotationCommands.setAnnotationTool}
+          onColorChange={annotationCommands.setAnnotationColor}
+          onStrokeWidthChange={annotationCommands.setAnnotationStrokeWidth}
+          onDeleteSelected={annotationCommands.deleteSelectedAnnotation}
+          onUndo={annotationCommands.undoLastAnnotation}
+          onClear={annotationCommands.clearSelectedNodeAnnotations}
+          onRun={() => void annotationCommands.runSelectedAnnotatedEdit()}
+          onLabelChange={annotationCommands.setLabelDraft}
+          onConfirmLabel={annotationCommands.commitPendingAnnotation}
+          onCancelLabel={annotationCommands.cancelPendingAnnotation}
         />
 
       </div>

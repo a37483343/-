@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
-import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig } from '../../types';
+import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../types';
 import {
   selectCanvasNodeById,
   selectCanvasNodeRenderSnapshotById,
@@ -13,6 +13,7 @@ import { selectCanvasNodeDragging, useCanvasDragStore } from '../../stores/canva
 import { selectCanvasNodeSelectionState, useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { CompactImageSurfaceCard } from '../../components/canvas/nodes/image-preview/CompactImageSurfaceCard';
+import type { ImagePreviewToolbarActiveTool } from '../../components/canvas/nodes/image-preview/ImagePreviewNodeToolbar';
 import { NodeConnectionHandles } from '../../components/canvas/nodes/shared';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
@@ -20,12 +21,17 @@ import type { GeneratorTextInputSource } from '../generatorInputSources';
 import { BULK_SELECTION_LIGHTWEIGHT_THRESHOLD } from '../render/canvasSelectionPerformance';
 
 type ResizeHandle = 'right' | 'bottom' | 'corner';
+type ActiveImageTool = { nodeId: string; mode: ImagePreviewToolbarActiveTool };
 
 interface NodeLayerProps {
   nodeIds: string[];
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
+  videoProviders?: VideoProviderConfig[];
+  activeVideoProviderId?: string;
+  annotationFocusNodeId?: string;
+  activeImageTool?: ActiveImageTool;
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
@@ -46,6 +52,8 @@ interface NodeLayerProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onStartAnnotation?: (node: CanvasNodeData) => void;
+  onStartMoveScale?: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
@@ -132,9 +140,10 @@ class NodeRenderBoundary extends Component<NodeRenderBoundaryProps, NodeRenderBo
   }
 }
 
-interface FullNodeFrameContentProps extends Omit<NodeFrameProps, 'registerNodeElement'> {
+interface FullNodeFrameContentProps extends Omit<NodeFrameProps, 'registerNodeElement' | 'annotationFocusNodeId'> {
   selected: boolean;
   isDragging: boolean;
+  annotationFocus: boolean;
 }
 
 const FullNodeFrameContent = memo(function FullNodeFrameContent({
@@ -142,6 +151,9 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   textProviders,
   imageProviders,
   activeImageProviderId,
+  videoProviders = [],
+  activeVideoProviderId,
+  activeImageTool,
   knowledgeRecordCount,
   knowledgeVectorStatus,
   inputSummary,
@@ -153,6 +165,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   isModelCallNode,
   selected,
   isDragging,
+  annotationFocus,
   onPointerDown,
   onSelect,
   onDelete,
@@ -163,6 +176,8 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onOpenImagePreview,
   onDownloadImage,
   onOpenImageEdit,
+  onStartAnnotation,
+  onStartMoveScale,
   onConnectStart,
   onResizeStart,
   onClearReferenceInputs,
@@ -181,7 +196,9 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   }
 
   const modelCall = isModelCallNode(node);
-  const supportsNodeInputs = modelCall || node.type === 'agent';
+  const supportsGeneratorInputs = modelCall || node.type === 'video';
+  const supportsNodeInputs = supportsGeneratorInputs || node.type === 'agent';
+  const supportsMediaInputPreview = node.type === 'image' || node.type === 'video';
 
   return (
     <NodeRenderBoundary node={node} onDelete={onDelete}>
@@ -190,17 +207,21 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         textProviders={textProviders}
         imageProviders={imageProviders}
         activeImageProviderId={activeImageProviderId}
+        videoProviders={videoProviders}
+        activeVideoProviderId={activeVideoProviderId}
         knowledgeRecordCount={knowledgeRecordCount}
         knowledgeVectorStatus={knowledgeVectorStatus}
         selected={selected}
         isDragging={isDragging}
+        annotationFocus={annotationFocus}
+        imageToolMode={activeImageTool?.nodeId === nodeId ? activeImageTool.mode : undefined}
         isConnectTarget={false}
         inputSummary={supportsNodeInputs ? inputSummary : undefined}
         inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
         referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
-        inputPreviewAssetIds={node.type === 'image' ? previewAssetIds : undefined}
-        inputPreviewSourceState={node.type === 'image' ? previewSourceState : undefined}
-        referenceInputSlots={modelCall ? referenceInputSlots : undefined}
+        inputPreviewAssetIds={supportsMediaInputPreview ? previewAssetIds : undefined}
+        inputPreviewSourceState={supportsMediaInputPreview ? previewSourceState : undefined}
+        referenceInputSlots={supportsGeneratorInputs ? referenceInputSlots : undefined}
         onPointerDown={onPointerDown}
         onSelect={onSelect}
         onDelete={onDelete}
@@ -211,6 +232,8 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}
         onOpenImageEdit={onOpenImageEdit}
+        onStartAnnotation={onStartAnnotation}
+        onStartMoveScale={onStartMoveScale}
         onConnectStart={onConnectStart}
         onResizeStart={onResizeStart}
         onClearReferenceInputs={onClearReferenceInputs}
@@ -223,6 +246,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
 const NodeFrame = memo(function NodeFrame({
   nodeId,
   registerNodeElement,
+  annotationFocusNodeId,
   previewAssetIds,
   onPointerDown,
   onSelect,
@@ -237,6 +261,7 @@ const NodeFrame = memo(function NodeFrame({
   } = useCanvasInteractionStore(useShallow(selectCanvasNodeSelectionState(nodeId)));
   const isDragging = useCanvasDragStore(selectCanvasNodeDragging(nodeId));
   const bulkSelectionActive = selectedNodeCount > BULK_SELECTION_LIGHTWEIGHT_THRESHOLD;
+  const annotationFocus = annotationFocusNodeId === nodeId;
   useCanvasRenderDiagnostics('NodeFrame', {
     nodeId,
     nodeType: snapshot?.type,
@@ -276,8 +301,9 @@ const NodeFrame = memo(function NodeFrame({
         'node-position',
         selected ? 'is-selected' : '',
         isDragging ? 'is-dragging' : '',
+        annotationFocus ? 'is-annotation-focus' : '',
         hasNodeAffordances ? 'has-node-affordances' : '',
-        renderFrameConnectionHandles ? 'has-frame-connection-handles' : '',
+        renderFrameConnectionHandles && !annotationFocus ? 'has-frame-connection-handles' : '',
       ].filter(Boolean).join(' ')}
       data-testid="canvas-node"
       data-canvas-surface="node-frame"
@@ -286,7 +312,7 @@ const NodeFrame = memo(function NodeFrame({
       style={{ transform: `translate3d(${snapshot.position.x}px, ${snapshot.position.y}px, 0)` }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
-      {renderFrameConnectionHandles && compactNode ? (
+      {renderFrameConnectionHandles && compactNode && !annotationFocus ? (
         <NodeConnectionHandles
           node={compactNode}
           selected={selected}
@@ -299,6 +325,7 @@ const NodeFrame = memo(function NodeFrame({
           inputPreviewAssetIds={snapshot.isImagePreview ? previewAssetIds : undefined}
           isDragging={isDragging}
           selected={selected}
+          annotationFocus={annotationFocus}
           onPointerDown={onPointerDown}
           onSelect={onSelect}
           onOpenImagePreview={onOpenImagePreview}
@@ -309,6 +336,7 @@ const NodeFrame = memo(function NodeFrame({
           previewAssetIds={previewAssetIds}
           selected={selected}
           isDragging={isDragging}
+          annotationFocus={annotationFocus}
           onPointerDown={onPointerDown}
           onSelect={onSelect}
           onOpenImagePreview={onOpenImagePreview}

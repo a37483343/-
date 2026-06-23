@@ -4,12 +4,9 @@ import {
   imagePreviewNodeSizeForAspectRatio,
 } from '../../../../canvas/imageNodeSizing';
 import { sameCanvasSize } from '../../../../canvas/render/canvasPreviewViewport';
+import { effectiveImageAssetIdsForNode } from '../../../../canvas/features/image-preview/imagePreviewState';
 import type { CanvasNodeData } from '../../../../types';
 import type { ImagePreviewToolbarActionKey } from '../image-preview/ImagePreviewNodeToolbar';
-
-function uniqueAssetIds(assetIds: Array<string | undefined>) {
-  return Array.from(new Set(assetIds.filter(Boolean) as string[]));
-}
 
 interface ImagePreviewNodeActionsInput {
   node: CanvasNodeData;
@@ -52,7 +49,10 @@ export function useImagePreviewNodeActions({
   }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
 
   const imagePreviewDownloadAssetId = isImagePreview
-    ? uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...nodePreviewAssetIds])[0]
+    ? effectiveImageAssetIdsForNode(
+      { ...node, outputAssetIds: nodePreviewAssetIds },
+      inputPreviewAssetIds,
+    )[0]
     : undefined;
 
   function handleImagePreviewToolbarAction(key: ImagePreviewToolbarActionKey, label: string) {

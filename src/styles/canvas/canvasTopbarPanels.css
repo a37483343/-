@@ -35,7 +35,7 @@
 
 .workflow-canvas .api-settings-overview {
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(54px, auto)) !important;
+  grid-template-columns: repeat(5, minmax(54px, auto)) !important;
   gap: 8px !important;
   flex: 0 0 auto !important;
 }
@@ -164,6 +164,11 @@
   background: rgba(245, 197, 66, 0.13) !important;
 }
 
+.workflow-canvas .api-provider-card--video.is-active {
+  border-color: rgba(92, 219, 214, 0.54) !important;
+  background: rgba(92, 219, 214, 0.12) !important;
+}
+
 .workflow-canvas .api-provider-card__mark {
   display: grid !important;
   place-items: center !important;
@@ -205,6 +210,13 @@
 .workflow-canvas .api-provider-sidebar__add {
   width: 100% !important;
   min-height: 34px !important;
+}
+
+.workflow-canvas .api-provider-sidebar__stack-actions {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 6px !important;
+  min-width: 0 !important;
 }
 
 .workflow-canvas .api-settings-workspace {
@@ -270,6 +282,12 @@
   border-color: rgba(245, 197, 66, 0.46) !important;
   color: var(--miro-yellow) !important;
   background: rgba(245, 197, 66, 0.12) !important;
+}
+
+.workflow-canvas .api-settings-kind-pill--video {
+  border-color: rgba(92, 219, 214, 0.44) !important;
+  color: #8be7e2 !important;
+  background: rgba(92, 219, 214, 0.11) !important;
 }
 
 .workflow-canvas .api-settings-workspace-actions {

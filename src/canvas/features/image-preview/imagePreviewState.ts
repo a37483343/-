@@ -7,6 +7,37 @@ export function previewAssetIdsForNode(node?: CanvasNodeData) {
   return previewAssetIdsForGeneratorSource(node);
 }
 
+export function uniqueImageAssetIds(assetIds: Array<string | undefined>) {
+  return Array.from(new Set(assetIds.filter(Boolean) as string[]));
+}
+
+function imageEditAssetIdsForNode(node?: CanvasNodeData) {
+  if (!node) {
+    return [];
+  }
+  return [
+    ...(node.generationHistory ?? []).map((item) => item.assetId),
+    ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
+    ...(node.imageEditState?.resultAssetIds ?? []),
+    ...(node.imageEditState?.revisions ?? []).flatMap((revision) => [
+      revision.beforeAssetId,
+      revision.afterAssetId,
+    ]),
+  ];
+}
+
+export function effectiveImageAssetIdsForNode(node?: CanvasNodeData, inputPreviewAssetIds?: string[]) {
+  return uniqueImageAssetIds([
+    ...(inputPreviewAssetIds ?? []),
+    ...previewAssetIdsForNode(node),
+    ...imageEditAssetIdsForNode(node),
+  ]);
+}
+
+export function primaryEffectiveImageAssetId(node?: CanvasNodeData, inputPreviewAssetIds?: string[]) {
+  return effectiveImageAssetIdsForNode(node, inputPreviewAssetIds)[0];
+}
+
 export function isImagePreviewHidden(node?: CanvasNodeData) {
   return node?.imagePreviewMode === 'hidden';
 }
@@ -49,5 +80,5 @@ export function restoreImagePreviewPatch(
 }
 
 export function canToggleImagePreviewMode(node: CanvasNodeData) {
-  return previewAssetIdsForNode(node).length > 0;
+  return effectiveImageAssetIdsForNode(node).length > 0;
 }

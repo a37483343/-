@@ -157,7 +157,7 @@ async function buildMergedResults(
   const promptTemplates = listPromptTemplates(input.projectId)
     .slice(0, 4)
     .map((record) => ({ record, score: 4, matchedFields: ['template'] }));
-  const knowledgeRecords = listKnowledge(input.projectId);
+  const knowledgeRecords = listKnowledge(input.projectId).filter((record) => !record.metadata?.obsidianDeleted);
   const recentlyIngested = knowledgeRecords
     .filter((record) => record.metadata?.lastIngestedAt)
     .slice(0, 5)
@@ -201,6 +201,18 @@ function contextPriorityBonus(result: KnowledgeSearchResult, relatedNodeIds: str
   }
   if (result.record.metadata?.rating === 'negative' || result.record.tags.includes('avoid-rule')) {
     bonus += 6;
+  }
+  if (result.record.metadata?.source === 'obsidian') {
+    bonus += 3;
+    if (result.matchedFields.includes('obsidian')) {
+      bonus += 6;
+    }
+    if (result.record.metadata.headingPath?.length) {
+      bonus += 2;
+    }
+    if (result.record.metadata.wikilinks?.length) {
+      bonus += 1;
+    }
   }
   return bonus;
 }
@@ -251,9 +263,19 @@ function formatKnowledgeResult(
   const summary = result.record.summary
     ? clampTextToTokenBudget(result.record.summary, 120).text
     : '';
+  const obsidianSource = result.record.metadata?.source === 'obsidian'
+    ? [
+      result.record.metadata.vaultName ? `vault: ${result.record.metadata.vaultName}` : '',
+      result.record.metadata.sourcePath ? `path: ${result.record.metadata.sourcePath}` : '',
+      result.record.metadata.headingPath?.length ? `heading: ${result.record.metadata.headingPath.join(' / ')}` : '',
+      result.record.metadata.wikilinks?.length ? `links: ${result.record.metadata.wikilinks.slice(0, 8).join(', ')}` : '',
+    ].filter(Boolean).join('\n')
+    : '';
   const metadata = showSources
     ? [
       `type: ${result.record.type}`,
+      result.record.metadata?.source ? `source: ${result.record.metadata.source}` : '',
+      obsidianSource,
       result.record.tags.length ? `tags: ${result.record.tags.join(', ')}` : '',
       result.record.metadata?.scope ? `scope: ${result.record.metadata.scope}` : '',
       result.record.metadata?.taskType ? `taskType: ${result.record.metadata.taskType}` : '',
@@ -263,6 +285,8 @@ function formatKnowledgeResult(
     ].filter(Boolean).join('\n')
     : [
       `type: ${result.record.type}`,
+      result.record.metadata?.source ? `source: ${result.record.metadata.source}` : '',
+      obsidianSource,
       result.record.tags.length ? `tags: ${result.record.tags.join(', ')}` : '',
       summary ? `summary: ${summary}` : '',
     ].filter(Boolean).join('\n');

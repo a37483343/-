@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
@@ -30,6 +31,9 @@ import {
   type CodexImageWorkflowResult,
 } from '../canvas/codexImageWorkflow';
 import { codexModelLabel, codexModelSupportsFastMode } from '../codex/codexModels';
+import { searchKnowledge } from '../knowledge-base/knowledgeSearch';
+import { clampTextToTokenBudget } from '../knowledge-base/tokenEstimate';
+import type { KnowledgeSearchResult } from '../knowledge-base/types';
 import {
   CODEX_SKILL_DROP_EVENT,
   collectCodexSkillImportFiles,
@@ -90,10 +94,15 @@ const EMPTY_MESSAGES: CodexPanelMessage[] = [];
 const EMPTY_ASSET_IDS: string[] = [];
 const CODEX_REFERENCE_IMAGE_LIMIT = 6;
 type CodexTraceMode = 'brief' | 'process' | 'debug';
+type CodexPanelKnowledgeLimit = 3 | 5 | 8;
 
 const CODEX_TRACE_MODE_STORAGE_KEY = 'ai-canvas-codex-trace-mode-v1';
+const CODEX_PANEL_KNOWLEDGE_ENABLED_STORAGE_KEY = 'ai-canvas-codex-panel-knowledge-enabled-v1';
+const CODEX_PANEL_KNOWLEDGE_LIMIT_STORAGE_KEY = 'ai-canvas-codex-panel-knowledge-limit-v1';
+const CODEX_PANEL_KNOWLEDGE_CONTEXT_TOKEN_BUDGET = 3600;
 const SKILL_DRAFT_JSON_START = 'CANVAS_SKILL_DRAFT_JSON_START';
 const SKILL_DRAFT_JSON_END = 'CANVAS_SKILL_DRAFT_JSON_END';
+const codexPanelKnowledgeLimits: CodexPanelKnowledgeLimit[] = [3, 5, 8];
 const traceModeOptions: Array<{ value: CodexTraceMode; label: string; title: string }> = [
   { value: 'brief', label: '简洁', title: '只显示用户输入和最终回复' },
   { value: 'process', label: '过程', title: '显示运行过程、工具调用和最近事件' },
@@ -292,6 +301,18 @@ interface CodexSkillDraftRequest {
   request: string;
 }
 
+interface CodexPanelKnowledgeSource {
+  id: string;
+  title: string;
+  source: string;
+  path?: string;
+}
+
+interface CodexPanelKnowledgeContext {
+  text: string;
+  sources: CodexPanelKnowledgeSource[];
+}
+
 interface CodexSlashState {
   open: boolean;
   query: string;
@@ -342,23 +363,117 @@ function selectedNodeSummary(nodes: CanvasNodeData[]) {
   }).join('\n\n');
 }
 
+function compactLine(value: string) {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+function formatKnowledgeSourceLabel(result: KnowledgeSearchResult) {
+  const metadata = result.record.metadata;
+  if (metadata?.source === 'obsidian') {
+    return metadata.vaultName ? `obsidian:${metadata.vaultName}` : 'obsidian';
+  }
+  return metadata?.source || 'project';
+}
+
+function knowledgeSourcePath(result: KnowledgeSearchResult) {
+  const metadata = result.record.metadata;
+  return metadata?.sourcePath || metadata?.fileName || metadata?.headingPath?.join(' > ');
+}
+
+function formatCodexPanelKnowledgeResult(result: KnowledgeSearchResult, index: number) {
+  const record = result.record;
+  const metadata = record.metadata;
+  const path = knowledgeSourcePath(result);
+  const heading = metadata?.headingPath?.join(' > ');
+  const tags = [
+    ...record.tags,
+    ...(metadata?.obsidianTags ?? []),
+  ].filter(Boolean).slice(0, 10);
+  const content = clampTextToTokenBudget(record.content.trim(), 650).text;
+  return [
+    `### Source ${index + 1}: ${compactLine(record.title)}`,
+    `type: ${record.type}`,
+    `source: ${formatKnowledgeSourceLabel(result)}`,
+    path ? `path: ${path}` : '',
+    heading ? `heading: ${heading}` : '',
+    tags.length ? `tags: ${Array.from(new Set(tags)).join(', ')}` : '',
+    result.matchedFields.length ? `matched: ${result.matchedFields.join(', ')}` : '',
+    '',
+    content,
+  ].filter(Boolean).join('\n');
+}
+
+function buildCodexPanelKnowledgeContext({
+  projectId,
+  draft,
+  selectedNodes,
+  selectedNodeContextText,
+  limit,
+}: {
+  projectId: string;
+  draft: string;
+  selectedNodes: CanvasNodeData[];
+  selectedNodeContextText?: string;
+  limit: CodexPanelKnowledgeLimit;
+}): CodexPanelKnowledgeContext {
+  const keyword = [
+    draft,
+    selectedNodeSummary(selectedNodes),
+    selectedNodeContextText,
+  ].filter(Boolean).join('\n').trim();
+  if (!keyword) {
+    return { text: '', sources: [] };
+  }
+
+  const results = searchKnowledge({
+    projectId,
+    keyword,
+    limit,
+  });
+  if (!results.length) {
+    return { text: '', sources: [] };
+  }
+
+  const rawContext = [
+    '[Project knowledge]',
+    'Use these project knowledge records as private reference for this Codex turn. Prefer direct user instructions when they conflict with stored knowledge. Cite a source only when it helps the answer.',
+    '',
+    ...results.map(formatCodexPanelKnowledgeResult),
+  ].join('\n');
+  const clamped = clampTextToTokenBudget(rawContext, CODEX_PANEL_KNOWLEDGE_CONTEXT_TOKEN_BUDGET);
+  return {
+    text: clamped.text,
+    sources: results.map((result) => ({
+      id: result.record.id,
+      title: result.record.title,
+      source: formatKnowledgeSourceLabel(result),
+      path: knowledgeSourcePath(result),
+    })),
+  };
+}
+
 function buildCodexPrompt({
   draft,
   selectedNodes,
   selectedNodeContextText,
   selectedNodeContextImages = [],
   imageOutputSettingsInstruction,
+  knowledgeContextText,
 }: {
   draft: string;
   selectedNodes: CanvasNodeData[];
   selectedNodeContextText?: string;
   selectedNodeContextImages?: AssistantImageAttachment[];
   imageOutputSettingsInstruction?: string;
+  knowledgeContextText?: string;
 }) {
   const uniqueContextImages = uniqueAssistantImageAttachments(selectedNodeContextImages);
   const parts = [
     draft.trim(),
     imageOutputSettingsInstruction ? `\n\n${imageOutputSettingsInstruction}` : '',
+    knowledgeContextText?.trim()
+      ? `\n\n${knowledgeContextText.trim()}`
+      : '',
     selectedNodes.length ? `\n\n[Selected canvas nodes]\n${selectedNodeSummary(selectedNodes)}` : '',
     selectedNodeContextText?.trim()
       ? `\n\n[Canvas upstream context]\n${selectedNodeContextText.trim().slice(0, 12000)}`
@@ -519,12 +634,12 @@ function stripCanvasContextBlocks(content: string) {
     }
   }
 
-  const contextMarker = clean.match(/\n{2,}\[(?:Selected canvas nodes|Canvas upstream context|Selected image context|Reference image files)\]/i);
+  const contextMarker = clean.match(/\n{2,}\[(?:Project knowledge|Selected canvas nodes|Canvas upstream context|Selected image context|Reference image files)\]/i);
   if (contextMarker && typeof contextMarker.index === 'number') {
     clean = clean.slice(0, contextMarker.index).trim();
   }
 
-  if (/^\[(?:Selected canvas nodes|Canvas upstream context|Selected image context|Reference image files)\]/i.test(clean)) {
+  if (/^\[(?:Project knowledge|Selected canvas nodes|Canvas upstream context|Selected image context|Reference image files)\]/i.test(clean)) {
     return '';
   }
   return clean;
@@ -578,6 +693,23 @@ function readInitialTraceMode(): CodexTraceMode {
   return stored === 'brief' || stored === 'debug' || stored === 'process'
     ? stored
     : 'process';
+}
+
+function readInitialCodexPanelKnowledgeEnabled() {
+  if (typeof window === 'undefined') {
+    return true;
+  }
+  return window.localStorage.getItem(CODEX_PANEL_KNOWLEDGE_ENABLED_STORAGE_KEY) !== 'false';
+}
+
+function readInitialCodexPanelKnowledgeLimit(): CodexPanelKnowledgeLimit {
+  if (typeof window === 'undefined') {
+    return 5;
+  }
+  const stored = Number(window.localStorage.getItem(CODEX_PANEL_KNOWLEDGE_LIMIT_STORAGE_KEY));
+  return codexPanelKnowledgeLimits.includes(stored as CodexPanelKnowledgeLimit)
+    ? stored as CodexPanelKnowledgeLimit
+    : 5;
 }
 
 function isFormattedHeading(line: string) {
@@ -999,6 +1131,9 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const imageProviders = useWorkflowStore(selectWorkflowImageProviders);
   const [draft, setDraft] = useState('');
   const [traceMode, setTraceMode] = useState<CodexTraceMode>(() => readInitialTraceMode());
+  const [knowledgeEnabled, setKnowledgeEnabled] = useState(() => readInitialCodexPanelKnowledgeEnabled());
+  const [knowledgeLimit, setKnowledgeLimit] = useState<CodexPanelKnowledgeLimit>(() => readInitialCodexPanelKnowledgeLimit());
+  const [lastKnowledgeSources, setLastKnowledgeSources] = useState<CodexPanelKnowledgeSource[]>([]);
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [messageActionState, setMessageActionState] = useState<Record<string, CodexMessageActionState>>({});
@@ -1270,6 +1405,18 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   }, [traceMode]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CODEX_PANEL_KNOWLEDGE_ENABLED_STORAGE_KEY, knowledgeEnabled ? 'true' : 'false');
+    }
+  }, [knowledgeEnabled]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CODEX_PANEL_KNOWLEDGE_LIMIT_STORAGE_KEY, String(knowledgeLimit));
+    }
+  }, [knowledgeLimit]);
+
+  useEffect(() => {
     if (!busy) {
       setActivityExpanded(false);
       setRunStartedAt(undefined);
@@ -1391,11 +1538,22 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
       setDraft('');
       setSlashState({ open: false, query: '', mode: 'primary', from: 0, to: 0 });
       setSkillDraftRequest({ startedAt: Date.now(), request: newSkillRequest });
+      setLastKnowledgeSources([]);
       await sendCodexMessage(projectId, prompt, visibleDraft, [], { skipSelectedSkills: true });
       return;
     }
+    const knowledgeContext = knowledgeEnabled
+      ? buildCodexPanelKnowledgeContext({
+        projectId,
+        draft: visibleDraft,
+        selectedNodes,
+        selectedNodeContextText,
+        limit: knowledgeLimit,
+      })
+      : { text: '', sources: [] };
+    setLastKnowledgeSources(knowledgeContext.sources);
     const prompt = buildCodexPrompt({
-      draft,
+      draft: visibleDraft,
       selectedNodes,
       selectedNodeContextText,
       selectedNodeContextImages: uniqueSelectedNodeContextImages,
@@ -1405,6 +1563,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         modelLabel: codexImageModelLabel,
         dimensionsLabel: codexImageDimensionsLabel,
       }),
+      knowledgeContextText: knowledgeContext.text,
     });
     const referenceImages = codexReferenceImagesFromContext(uniqueSelectedNodeContextImages);
     setDraft('');
@@ -2440,6 +2599,34 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
         />
         <div className="codex-composer-actions">
           <span className="codex-attach-hint"><Paperclip size={14} /> 可读取选中节点上下文</span>
+          <div className={`codex-knowledge-rail ${knowledgeEnabled ? 'is-enabled' : 'is-disabled'}`}>
+            <GlassButton
+              className="compact-button codex-knowledge-toggle"
+              active={knowledgeEnabled}
+              title={knowledgeEnabled ? '已启用项目知识库检索' : '已关闭项目知识库检索'}
+              aria-pressed={knowledgeEnabled}
+              onClick={() => setKnowledgeEnabled((value) => !value)}
+            >
+              <BookOpen size={14} />
+              <span>知识</span>
+              {knowledgeEnabled && lastKnowledgeSources.length ? <strong>{lastKnowledgeSources.length}</strong> : null}
+            </GlassButton>
+            <div className="codex-knowledge-limit" role="radiogroup" aria-label="知识库检索条数" title="每轮最多检索的知识条数">
+              {codexPanelKnowledgeLimits.map((limit) => (
+                <button
+                  key={limit}
+                  type="button"
+                  className={knowledgeLimit === limit ? 'is-selected' : ''}
+                  disabled={!knowledgeEnabled}
+                  aria-checked={knowledgeLimit === limit}
+                  role="radio"
+                  onClick={() => setKnowledgeLimit(limit)}
+                >
+                  {limit}
+                </button>
+              ))}
+            </div>
+          </div>
           <GlassButton
             className="compact-button"
             title="清空面板记录"

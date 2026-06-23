@@ -19,6 +19,10 @@ function metadataPrefix(record: KnowledgeRecord) {
   return [
     `Title: ${record.title}`,
     `Type: ${record.type}`,
+    record.metadata?.source ? `Source: ${record.metadata.source}` : '',
+    record.metadata?.sourcePath ? `Source path: ${record.metadata.sourcePath}` : '',
+    record.metadata?.headingPath?.length ? `Heading path: ${record.metadata.headingPath.join(' / ')}` : '',
+    record.metadata?.wikilinks?.length ? `Wikilinks: ${record.metadata.wikilinks.slice(0, 12).join(', ')}` : '',
     record.tags.length ? `Tags: ${record.tags.join(', ')}` : '',
     record.summary ? `Summary: ${record.summary}` : '',
     'Content:',

@@ -26,6 +26,15 @@ export {
 } from '../library/knowledgeLibraryService';
 
 export {
+  bindObsidianVaultFolder,
+  readObsidianVaultBindingStatus,
+  syncObsidianVaultToKnowledge,
+  type ObsidianVaultBindingStatus,
+  type ObsidianVaultSyncOptions,
+  type ObsidianVaultSyncResult,
+} from '../../knowledge-base/obsidianVaultSync';
+
+export {
   applyKnowledgeClassificationSuggestion,
   classifyKnowledgeRecordBatch,
   findDefaultClassifiedKnowledge,

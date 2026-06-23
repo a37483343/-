@@ -7,6 +7,7 @@ import {
   Plus,
   Settings2,
   Trash2,
+  Video as VideoIcon,
   X,
 } from 'lucide-react';
 import type { PointerEvent, WheelEvent } from 'react';
@@ -17,7 +18,7 @@ import { useApiStore } from '../../../../store/apiStore';
 import { useWorkflowStore } from '../../../../store/workflowStore';
 import { selectWorkflowApiPanelState } from '../../../../store/workflow/workflowSelectors';
 import { useToastStore } from '../../../../store/toastStore';
-import type { ImageProviderConfig } from '../../../../types';
+import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 import type { ProviderModelDiscoveryTarget } from '../../ProviderModelDiscovery';
 import {
   canonicalImageModel,
@@ -37,6 +38,7 @@ import { ChatTestSection } from './ChatTestSection';
 import { ImageProviderSettingsSection } from './ImageProviderSettingsSection';
 import { TextProviderSettingsSection } from './TextProviderSettingsSection';
 import { useApiSettingsPanelTests } from './useApiSettingsPanelTests';
+import { providerTypeForVideoProtocol, VideoProviderSettingsSection } from './VideoProviderSettingsSection';
 
 interface ApiSettingsPanelProps {
   className?: string;
@@ -45,7 +47,8 @@ interface ApiSettingsPanelProps {
 
 type ApiPanelTarget =
   | { kind: 'text'; id: string }
-  | { kind: 'image'; id: string };
+  | { kind: 'image'; id: string }
+  | { kind: 'video'; id: string };
 
 const STATUS_LABELS: Record<NonNullable<ProviderConfig['status']>, string> = {
   idle: '待验证',
@@ -70,12 +73,29 @@ function imageProviderReady(provider?: ImageProviderConfig) {
   return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && provider.model.trim());
 }
 
+function videoProviderReady(provider?: VideoProviderConfig) {
+  return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim() && provider.model.trim());
+}
+
 function modelCountText(count: number) {
   return `${count} 模型`;
 }
 
 function providerStatusLabel(status?: ProviderConfig['status']) {
   return STATUS_LABELS[status ?? 'idle'];
+}
+
+function officialUrlForVideoProvider(provider?: VideoProviderConfig) {
+  if (!provider) {
+    return '';
+  }
+  if (provider.protocol === 'ark-content-generation') {
+    return 'https://console.volcengine.com/ark';
+  }
+  if (provider.protocol === 'openai-compatible-video') {
+    return 'https://platform.openai.com/api-keys';
+  }
+  return '';
 }
 
 export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) {
@@ -91,14 +111,22 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     activeImageProviderId,
     setActiveImageProvider,
     updateImageProvider,
+    videoProviders,
+    activeVideoProviderId,
+    setActiveVideoProvider,
+    updateVideoProvider,
+    addVideoProvider,
+    deleteVideoProvider,
     addLog,
   } = useWorkflowStore(useShallow(selectWorkflowApiPanelState));
   const pushToast = useToastStore((state) => state.pushToast);
   const [showKey, setShowKey] = useState(false);
   const [showImageKey, setShowImageKey] = useState(false);
+  const [showVideoKey, setShowVideoKey] = useState(false);
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
+  const activeVideoProvider = videoProviders.find((provider) => provider.id === activeVideoProviderId) ?? videoProviders[0];
   const activeImageProviderModelDiscoveryTarget: ProviderModelDiscoveryTarget = {
     id: activeImageProvider.id,
     label: activeImageProvider.label,
@@ -110,9 +138,21 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     discoveredModels: activeImageProvider.discoveredModels,
     modelListUpdatedAt: activeImageProvider.modelListUpdatedAt,
   };
+  const activeVideoProviderModelDiscoveryTarget: ProviderModelDiscoveryTarget = {
+    id: activeVideoProvider.id,
+    label: activeVideoProvider.label,
+    providerType: providerTypeForVideoProtocol(activeVideoProvider.protocol),
+    baseUrl: activeVideoProvider.baseUrl,
+    apiKey: activeVideoProvider.apiKey,
+    model: activeVideoProvider.model,
+    modelList: activeVideoProvider.modelList,
+    discoveredModels: activeVideoProvider.discoveredModels,
+    modelListUpdatedAt: activeVideoProvider.modelListUpdatedAt,
+  };
   const activeImageProviderModelOptions = providerPrimaryImageModels(activeImageProvider);
   const activeImageProviderSelectedModel = canonicalImageModel(activeImageProvider.model);
   const activeImageProviderOfficialUrl = officialUrlForImageProvider(activeImageProvider);
+  const activeVideoProviderOfficialUrl = officialUrlForVideoProvider(activeVideoProvider);
   const {
     chatInput,
     setChatInput,
@@ -122,7 +162,10 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     canChat,
     canTestImageProvider,
     canTestAllImageProviders,
+    canTestVideoProvider,
+    canTestAllVideoProviders,
     imageProviderStatus,
+    videoProviderStatus,
     textProviderStatusMessage,
     textProviderStatusTone,
     warning,
@@ -130,12 +173,17 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     sendChat,
     testImageConnection,
     testAllImageConnections,
+    testVideoConnection,
+    testAllVideoConnections,
   } = useApiSettingsPanelTests({
     activeProvider,
     activeImageProvider,
+    activeVideoProvider,
     imageProviders,
+    videoProviders,
     setProviderStatus,
     updateImageProvider,
+    updateVideoProvider,
     addLog,
     pushToast,
   });
@@ -148,7 +196,14 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     if (target.kind === 'image' && imageProviders.some((provider) => provider.id === target.id)) {
       return;
     }
+    if (target.kind === 'video' && videoProviders.some((provider) => provider.id === target.id)) {
+      return;
+    }
 
+    if (target.kind === 'video' && activeVideoProvider?.id) {
+      setTarget({ kind: 'video', id: activeVideoProvider.id });
+      return;
+    }
     if (target.kind === 'image' && activeImageProvider?.id) {
       setTarget({ kind: 'image', id: activeImageProvider.id });
       return;
@@ -157,22 +212,24 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     if (activeProvider?.id) {
       setTarget({ kind: 'text', id: activeProvider.id });
     }
-  }, [activeImageProvider?.id, activeProvider?.id, imageProviders, providers, target]);
+  }, [activeImageProvider?.id, activeProvider?.id, activeVideoProvider?.id, imageProviders, providers, target, videoProviders]);
 
   const selectedKind = target.kind;
   const connectedCount = useMemo(
     () => [
       ...providers.map((provider) => provider.status),
       ...imageProviders.map((provider) => provider.status),
+      ...videoProviders.map((provider) => provider.status),
     ].filter((status) => status === 'success').length,
-    [imageProviders, providers],
+    [imageProviders, providers, videoProviders],
   );
   const configuredCount = useMemo(
     () => [
       ...providers.filter(textProviderReady),
       ...imageProviders.filter(imageProviderReady),
+      ...videoProviders.filter(videoProviderReady),
     ].length,
-    [imageProviders, providers],
+    [imageProviders, providers, videoProviders],
   );
 
   function selectTextProvider(id: string) {
@@ -183,6 +240,11 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
   function selectImageProvider(id: string) {
     setTarget({ kind: 'image', id });
     setActiveImageProvider(id);
+  }
+
+  function selectVideoProvider(id: string) {
+    setTarget({ kind: 'video', id });
+    setActiveVideoProvider(id);
   }
 
   function addTextProvider() {
@@ -196,13 +258,44 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     }
   }
 
-  const selectedTitle = selectedKind === 'text' ? activeProvider.profileName : activeImageProvider.label;
-  const selectedModel = selectedKind === 'text' ? activeProvider.model : activeImageProvider.model;
-  const selectedStatus = selectedKind === 'text' ? activeProvider.status : activeImageProvider.status ?? 'idle';
-  const selectedReady = selectedKind === 'text' ? textProviderReady(activeProvider) : imageProviderReady(activeImageProvider);
+  function addVideoProviderFromSidebar(protocol: VideoProviderConfig['protocol']) {
+    const nextId = addVideoProvider(protocol);
+    setTarget({ kind: 'video', id: nextId });
+  }
+
+  function deleteSelectedVideoProvider() {
+    if (!deleteVideoProvider(activeVideoProvider.id)) {
+      pushToast({ tone: 'error', title: '至少保留一个视频 Provider' });
+      return;
+    }
+    setTarget({ kind: 'video', id: videoProviders.find((provider) => provider.id !== activeVideoProvider.id)?.id ?? activeVideoProvider.id });
+  }
+
+  const selectedTitle = selectedKind === 'text'
+    ? activeProvider.profileName
+    : selectedKind === 'image'
+      ? activeImageProvider.label
+      : activeVideoProvider.label;
+  const selectedModel = selectedKind === 'text'
+    ? activeProvider.model
+    : selectedKind === 'image'
+      ? activeImageProvider.model
+      : activeVideoProvider.model;
+  const selectedStatus = selectedKind === 'text'
+    ? activeProvider.status
+    : selectedKind === 'image'
+      ? activeImageProvider.status ?? 'idle'
+      : activeVideoProvider.status ?? 'idle';
+  const selectedReady = selectedKind === 'text'
+    ? textProviderReady(activeProvider)
+    : selectedKind === 'image'
+      ? imageProviderReady(activeImageProvider)
+      : videoProviderReady(activeVideoProvider);
   const selectedOfficialUrl = selectedKind === 'text'
     ? officialUrlForProvider(activeProvider)
-    : activeImageProviderOfficialUrl;
+    : selectedKind === 'image'
+      ? activeImageProviderOfficialUrl
+      : activeVideoProviderOfficialUrl;
 
   return (
     <div
@@ -219,7 +312,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
           <span className="node-card-icon"><Settings2 size={18} /></span>
           <div>
             <strong>API 设置中心</strong>
-            <small>统一管理文本模型和图片生成服务</small>
+            <small>统一管理文本模型、图片生成和视频生成服务</small>
           </div>
         </div>
         <div className="api-settings-overview" aria-label="API 配置状态">
@@ -230,6 +323,10 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
           <span>
             <strong>{imageProviders.length}</strong>
             <small>图片</small>
+          </span>
+          <span>
+            <strong>{videoProviders.length}</strong>
+            <small>视频</small>
           </span>
           <span>
             <strong>{configuredCount}</strong>
@@ -316,17 +413,84 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
               ))}
             </div>
           </div>
+
+          <div className="api-provider-sidebar__section">
+            <div className="api-provider-sidebar__title">
+              <VideoIcon size={13} />
+              <span>视频生成</span>
+            </div>
+            <div className="api-provider-sidebar__list">
+              {videoProviders.map((provider) => (
+                <button
+                  key={provider.id}
+                  type="button"
+                  className={[
+                    'api-provider-card api-provider-card--video',
+                    target.kind === 'video' && target.id === provider.id ? 'is-active' : '',
+                    videoProviderReady(provider) ? 'is-configured' : 'is-missing',
+                    provider.status === 'success' ? 'is-connected' : '',
+                  ].filter(Boolean).join(' ')}
+                  onPointerDown={stopNodeInput}
+                  onClick={() => selectVideoProvider(provider.id)}
+                >
+                  <span className="api-provider-card__mark">
+                    <VideoIcon size={14} />
+                  </span>
+                  <span className="api-provider-card__copy">
+                    <strong>{provider.label}</strong>
+                    <small>{provider.model || '未选择模型'}</small>
+                  </span>
+                  <span className={`api-status-dot api-status-dot--${provider.status ?? 'idle'}`} title={providerStatusLabel(provider.status)} />
+                </button>
+              ))}
+            </div>
+            <div className="api-provider-sidebar__stack-actions">
+              <button
+                type="button"
+                className="ghost-button compact-button api-provider-sidebar__add"
+                onPointerDown={stopNodeInput}
+                onClick={() => addVideoProviderFromSidebar('seedance-relay')}
+              >
+                <Plus size={14} />
+                Seedance 中转
+              </button>
+              <button
+                type="button"
+                className="ghost-button compact-button api-provider-sidebar__add"
+                onPointerDown={stopNodeInput}
+                onClick={() => addVideoProviderFromSidebar('ark-content-generation')}
+              >
+                <Plus size={14} />
+                方舟
+              </button>
+              <button
+                type="button"
+                className="ghost-button compact-button api-provider-sidebar__add"
+                onPointerDown={stopNodeInput}
+                onClick={() => addVideoProviderFromSidebar('openai-compatible-video')}
+              >
+                <Plus size={14} />
+                OpenAI 兼容
+              </button>
+            </div>
+          </div>
         </aside>
 
         <main className="api-settings-workspace">
           <div className="api-settings-workspace-head">
             <div>
               <span className={`api-settings-kind-pill api-settings-kind-pill--${selectedKind}`}>
-                {selectedKind === 'text' ? 'TEXT' : 'IMAGE'}
+                {selectedKind === 'text' ? 'TEXT' : selectedKind === 'image' ? 'IMAGE' : 'VIDEO'}
               </span>
               <h3>{selectedTitle}</h3>
               <p>
-                {modelCountText(selectedKind === 'text' ? activeProvider.modelList.length : activeImageProvider.modelList.length)}
+                {modelCountText(
+                  selectedKind === 'text'
+                    ? activeProvider.modelList.length
+                    : selectedKind === 'image'
+                      ? activeImageProvider.modelList.length
+                      : activeVideoProvider.modelList.length,
+                )}
                 {' · '}
                 {selectedModel || '未选择模型'}
               </p>
@@ -356,6 +520,16 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
                   className="danger-button compact-button"
                   onPointerDown={stopNodeInput}
                   onClick={deleteTextProvider}
+                >
+                  <Trash2 size={14} />
+                  删除
+                </button>
+              ) : selectedKind === 'video' ? (
+                <button
+                  type="button"
+                  className="danger-button compact-button"
+                  onPointerDown={stopNodeInput}
+                  onClick={deleteSelectedVideoProvider}
                 >
                   <Trash2 size={14} />
                   删除
@@ -400,7 +574,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
                 onStopPointerDown={stopNodeInput}
               />
             </>
-          ) : (
+          ) : selectedKind === 'image' ? (
             <ImageProviderSettingsSection
               imageProviders={imageProviders}
               activeProvider={activeImageProvider}
@@ -420,6 +594,23 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
               onOpenExternal={openExternal}
               onTestProvider={() => void testImageConnection()}
               onTestAllProviders={() => void testAllImageConnections()}
+            />
+          ) : (
+            <VideoProviderSettingsSection
+              videoProviders={videoProviders}
+              activeProvider={activeVideoProvider}
+              modelDiscoveryTarget={activeVideoProviderModelDiscoveryTarget}
+              status={videoProviderStatus}
+              showKey={showVideoKey}
+              canTestProvider={canTestVideoProvider}
+              canTestAllProviders={canTestAllVideoProviders}
+              showProviderSelector={false}
+              onStopPointerDown={stopNodeInput}
+              onSetActiveProvider={selectVideoProvider}
+              onUpdateProvider={updateVideoProvider}
+              onToggleShowKey={() => setShowVideoKey((value) => !value)}
+              onTestProvider={() => void testVideoConnection()}
+              onTestAllProviders={() => void testAllVideoConnections()}
             />
           )}
         </main>

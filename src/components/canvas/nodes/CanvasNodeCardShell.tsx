@@ -19,6 +19,7 @@ interface CanvasNodeCardShellProps {
   hasConnectTarget: boolean;
   imagePreviewCollapsed: boolean;
   compactImageSurface: boolean;
+  annotationFocus?: boolean;
   showSelectedControls: boolean;
   mediaShellStyle?: CSSProperties;
   mediaShellClassName?: string;
@@ -50,6 +51,7 @@ export function CanvasNodeCardShell({
   hasConnectTarget,
   imagePreviewCollapsed,
   compactImageSurface,
+  annotationFocus = false,
   showSelectedControls,
   mediaShellStyle,
   mediaShellClassName,
@@ -71,6 +73,9 @@ export function CanvasNodeCardShell({
   onTitlePointerDown,
   onResizeStart,
 }: CanvasNodeCardShellProps) {
+  const showNodeChrome = !compactImageSurface && !annotationFocus;
+  const showResizeHandles = node.type === 'text' && !imagePreviewCollapsed && !annotationFocus;
+
   return (
     <div
       ref={nodeRef}
@@ -84,20 +89,22 @@ export function CanvasNodeCardShell({
       data-canvas-node-execution={nodePluginManifest?.execution}
       data-canvas-node-graph-executor={nodePluginManifest?.capabilities.graphExecutor ? 'true' : undefined}
       data-canvas-node-inline-action={nodePluginManifest?.capabilities.inlineAction ? 'true' : undefined}
+      data-annotation-focus={annotationFocus ? 'true' : undefined}
       data-node-id={node.id}
       data-node-type={node.type}
       {...(hasConnectTarget ? { 'data-connect-target': node.id } : {})}
       style={style}
-      onPointerDown={(event) => onPointerDown(event, node.id)}
+      onPointerDownCapture={annotationFocus ? (event) => onPointerDown(event, node.id) : undefined}
+      onPointerDown={annotationFocus ? undefined : (event) => onPointerDown(event, node.id)}
       onWheel={onWheel}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
-      {compactImageSurface ? null : <NodeDeleteButton onClick={() => onDelete(node.id)} />}
-      {node.type === 'text' && !imagePreviewCollapsed ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
+      {showNodeChrome ? <NodeDeleteButton onClick={() => onDelete(node.id)} /> : null}
+      {showResizeHandles ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
       {floatingToolbar}
-      {connectionHandles}
+      {annotationFocus ? null : connectionHandles}
 
-      {compactImageSurface ? null : (
+      {showNodeChrome ? (
         <CanvasNodeHeader
           className={headerClassName}
           icon={meta.icon}
@@ -111,13 +118,13 @@ export function CanvasNodeCardShell({
           onTitleChange={onPatchTitle}
           actions={titleActions}
         />
-      )}
+      ) : null}
 
       <div className={mediaShellClassName} style={mediaShellStyle}>
         {mediaChildren}
       </div>
 
-      {showSelectedControls ? (
+      {showSelectedControls && !annotationFocus ? (
         <>
           <NodeControlDock className={headerClassName ? 'ecommerce-poster-control-dock' : undefined}>
             {selectedControls}

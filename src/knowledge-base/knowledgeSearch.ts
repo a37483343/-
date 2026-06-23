@@ -14,6 +14,22 @@ function includesAny(source: string, terms: string[]) {
   return terms.some((term) => normalized.includes(term));
 }
 
+function obsidianSearchText(record: KnowledgeRecord) {
+  if (record.metadata?.source !== 'obsidian') {
+    return '';
+  }
+  return [
+    record.metadata.vaultName,
+    record.metadata.sourcePath,
+    record.metadata.fileName,
+    record.metadata.headingPath?.join(' '),
+    record.metadata.obsidianTags?.join(' '),
+    record.metadata.wikilinks?.join(' '),
+    record.metadata.aliases?.join(' '),
+    record.metadata.usageContexts?.join(' '),
+  ].filter(Boolean).join('\n');
+}
+
 function scoreRecord(record: KnowledgeRecord, query: KnowledgeSearchQuery): KnowledgeSearchResult | undefined {
   const terms = tokenize(query.keyword ?? '');
   const queryTags = (query.tags ?? []).map((tag) => tag.toLowerCase().trim()).filter(Boolean);
@@ -72,6 +88,11 @@ function scoreRecord(record: KnowledgeRecord, query: KnowledgeSearchQuery): Know
       matchedFields.add('tags');
       score += 8;
     }
+    const obsidianText = obsidianSearchText(record);
+    if (obsidianText && includesAny(obsidianText, terms)) {
+      matchedFields.add('obsidian');
+      score += 12;
+    }
     if (record.metadata && includesAny(JSON.stringify(record.metadata), terms)) {
       matchedFields.add('metadata');
       score += 4;
@@ -98,6 +119,7 @@ function scoreRecord(record: KnowledgeRecord, query: KnowledgeSearchQuery): Know
 
 export function searchKnowledge(query: KnowledgeSearchQuery): KnowledgeSearchResult[] {
   return listKnowledge(query.projectId)
+    .filter((record) => !record.metadata?.obsidianDeleted)
     .map((record) => scoreRecord(record, query))
     .filter((result): result is KnowledgeSearchResult => Boolean(result))
     .sort((a, b) => b.score - a.score || Date.parse(b.record.updatedAt) - Date.parse(a.record.updatedAt))

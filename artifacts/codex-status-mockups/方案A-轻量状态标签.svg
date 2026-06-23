@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330">
+  <defs>
+    <pattern id="gridA" width="18" height="18" patternUnits="userSpaceOnUse">
+      <path d="M18 0H0V18" fill="none" stroke="rgba(255,255,255,.045)" stroke-width="1"/>
+      <circle cx="0" cy="0" r="1" fill="rgba(255,255,255,.05)"/>
+    </pattern>
+    <filter id="shadowA" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="-14" dy="16" stdDeviation="22" flood-color="#000" flood-opacity=".32"/>
+    </filter>
+    <linearGradient id="panelA" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#101713"/>
+      <stop offset="1" stop-color="#060908"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="760" height="330" fill="#020403"/>
+  <rect width="760" height="330" fill="url(#gridA)" opacity=".75"/>
+
+  <g filter="url(#shadowA)">
+    <rect x="60" y="34" width="640" height="262" rx="20" fill="url(#panelA)" stroke="rgba(218,230,222,.10)"/>
+  </g>
+
+  <text x="60" y="20" fill="#dce7dd" opacity=".72" font-size="13" font-family="Microsoft YaHei, Segoe UI, sans-serif">
+    方案 A：图标保持中性，连接状态只放在标题旁
+  </text>
+
+  <!-- Header -->
+  <g transform="translate(82 56)">
+    <rect x="0" y="0" width="38" height="38" rx="12" fill="rgba(255,255,255,.045)" stroke="rgba(218,230,222,.14)"/>
+    <path d="M10 12h18v15H10z" fill="none" stroke="rgba(233,244,236,.82)" stroke-width="1.55" stroke-linejoin="round"/>
+    <path d="M13 16l4 3.2-4 3.2" fill="none" stroke="rgba(233,244,236,.82)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M19 24h6" stroke="rgba(233,244,236,.82)" stroke-width="1.55" stroke-linecap="round"/>
+
+    <text x="52" y="12" fill="#d7ff61" font-size="11" font-weight="800" letter-spacing=".4" font-family="Microsoft YaHei, Segoe UI, sans-serif">CODEX 连接器</text>
+    <text x="52" y="36" fill="#f3fff5" font-size="26" font-weight="760" font-family="Microsoft YaHei, Segoe UI, sans-serif">Codex</text>
+
+    <g transform="translate(142 19)">
+      <circle cx="4" cy="4" r="4" fill="#74d99a"/>
+      <text x="14" y="8" fill="rgba(205,241,216,.84)" font-size="12" font-weight="700" font-family="Microsoft YaHei, Segoe UI, sans-serif">已连接</text>
+    </g>
+
+    <rect x="566" y="1" width="42" height="34" rx="8" fill="rgba(255,255,255,.065)" stroke="rgba(218,230,222,.12)"/>
+    <path d="M582 12l6 6-6 6" fill="none" stroke="#dce7dd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <line x1="82" y1="118" x2="678" y2="118" stroke="rgba(218,230,222,.10)"/>
+
+  <!-- Runtime bar -->
+  <g transform="translate(82 134)">
+    <rect width="596" height="48" rx="11" fill="rgba(255,255,255,.032)" stroke="rgba(218,230,222,.09)"/>
+    <g transform="translate(12 13)">
+      <rect x="0" y="0" width="72" height="22" rx="11" fill="rgba(255,255,255,.035)" stroke="rgba(218,230,222,.08)"/>
+      <circle cx="13" cy="11" r="4" fill="#74d99a"/>
+      <text x="23" y="15" fill="rgba(213,226,216,.70)" font-size="11" font-weight="700" font-family="Microsoft YaHei, Segoe UI, sans-serif">已就绪</text>
+    </g>
+    <text x="102" y="31" fill="rgba(239,247,241,.88)" font-size="13" font-weight="760" font-family="Microsoft YaHei, Segoe UI, sans-serif">GPT-5.5 · 本机 Codex · 超高推理 · 快速</text>
+
+    <g transform="translate(430 9)" fill="none" stroke="rgba(221,234,225,.62)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="0" y="0" width="30" height="30" rx="7" fill="rgba(255,255,255,.045)" stroke="rgba(218,230,222,.11)"/>
+      <path d="M11 9v12M18 9v12M9 12h4M16 18h5"/>
+      <rect x="36" y="0" width="30" height="30" rx="7" fill="rgba(255,255,255,.045)" stroke="rgba(218,230,222,.11)"/>
+      <path d="M47 9a7 7 0 1 1-2 12M45 9h5v5"/>
+      <rect x="72" y="0" width="30" height="30" rx="7" fill="rgba(255,255,255,.045)" stroke="rgba(218,230,222,.11)"/>
+      <path d="M82 10h10M82 15h10M82 20h10"/>
+      <rect x="108" y="0" width="56" height="30" rx="8" fill="rgba(255,255,255,.045)" stroke="rgba(218,230,222,.11)"/>
+    </g>
+    <text x="551" y="28" fill="rgba(221,234,225,.72)" font-size="12" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, sans-serif">新对话</text>
+  </g>
+
+  <!-- Skills row -->
+  <g transform="translate(82 194)">
+    <rect width="596" height="50" rx="12" fill="rgba(255,255,255,.032)" stroke="rgba(218,230,222,.09)"/>
+    <text x="18" y="31" fill="rgba(213,226,216,.68)" font-size="12" font-family="Microsoft YaHei, Segoe UI, sans-serif">本轮技能</text>
+    <rect x="98" y="9" width="480" height="32" rx="9" fill="rgba(255,255,255,.035)" stroke="rgba(218,230,222,.10)"/>
+    <text x="116" y="29" fill="rgba(239,247,241,.90)" font-size="13" font-weight="760" font-family="Microsoft YaHei, Segoe UI, sans-serif">自动</text>
+    <text x="152" y="29" fill="rgba(213,226,216,.56)" font-size="11" font-family="Microsoft YaHei, Segoe UI, sans-serif">自动选择或按 /skill 调用</text>
+    <path d="M560 21l5 5 5-5" fill="none" stroke="rgba(221,234,225,.72)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="82" y="274" fill="rgba(213,226,216,.54)" font-size="12" font-family="Microsoft YaHei, Segoe UI, sans-serif">
+    视觉重点：成功状态安静存在；标题更清楚；错误/重连时再提高警示强度。
+  </text>
+</svg>

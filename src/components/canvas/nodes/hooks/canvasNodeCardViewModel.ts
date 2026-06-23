@@ -56,10 +56,11 @@ export function buildCanvasNodeSurfaceViewModel({
       !imagePreviewCollapsed &&
       !imagePreviewHidden,
   );
-  const imageSurfaceHasVisual = isImagePreview || isResult || (isImageGenerator && nodePreviewAssetIds.length > 0);
+  const imageSurfaceHasVisual = nodePreviewAssetIds.length > 0 || (isImageGenerator && nodePreviewAssetIds.length > 0);
   const isImageSurfaceNode = isImagePreview || isResult || isImageGenerator;
   const compactImageSurface = Boolean(
     imageSurfaceHasVisual &&
+      nodePreviewAssetIds.length > 0 &&
       !selected &&
       !imagePreviewCollapsed &&
       !imagePreviewHidden &&

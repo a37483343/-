@@ -28,11 +28,15 @@ export function createCanvasNodeCompletionPatch(
   latestNode: CanvasNodeData,
   options: { ok: boolean; error?: string },
 ): Partial<CanvasNodeData> {
+  const outputAssetIds = result.outputs?.imageAssetIds ??
+    result.outputs?.videoAssetIds ??
+    result.outputs?.audioAssetIds ??
+    latestNode.outputAssetIds;
   return {
     status: options.ok ? 'success' : 'error',
     error: options.ok ? undefined : options.error ?? result.error,
     textOutput: result.outputs?.textOutput ?? latestNode.textOutput,
-    outputAssetIds: result.outputs?.imageAssetIds ?? latestNode.outputAssetIds,
+    outputAssetIds,
     generationHistory: mergeCanvasGenerationHistory(result, latestNode),
   };
 }

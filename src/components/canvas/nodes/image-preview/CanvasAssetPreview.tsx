@@ -1,4 +1,4 @@
-import { Image as ImageIcon } from 'lucide-react';
+import { Image as ImageIcon, Video as VideoIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import { useCanvasRasterImageLayerEnabled } from '../../../../canvas/image-layer/rasterImageLayerContext';
@@ -262,8 +262,33 @@ export const CanvasAssetPreview = memo(function CanvasAssetPreview({
   if (!asset || !source) {
     return (
       <div className="free-image-placeholder">
-        <ImageIcon size={34} />
+        {asset?.mimeType?.startsWith('video/') ? <VideoIcon size={34} /> : <ImageIcon size={34} />}
       </div>
+    );
+  }
+
+  if (asset.mimeType.startsWith('video/')) {
+    return (
+      <video
+        className="free-image free-video-preview"
+        src={source}
+        controls
+        playsInline
+        preload="metadata"
+        draggable={false}
+        title={alt}
+        style={imageStyle}
+        onLoadedMetadata={(event) => {
+          reportAssetReady(event.currentTarget.videoWidth, event.currentTarget.videoHeight);
+        }}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+        }}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      />
     );
   }
 

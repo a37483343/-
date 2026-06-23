@@ -14,10 +14,12 @@ import type {
   CanvasSize,
   CanvasViewport,
   ImageProviderConfig,
+  VideoProviderConfig,
 } from '../../types';
 
 export type WorkflowCanvasResizeHandle = 'right' | 'bottom' | 'corner';
 export type WorkflowCanvasSnapGuideAxis = 'vertical' | 'horizontal';
+export type WorkflowCanvasImageToolMode = 'annotate' | 'move-scale';
 
 export interface WorkflowCanvasViewportLayerProps {
   rasterImageLayerEnabled: boolean;
@@ -53,6 +55,10 @@ export interface WorkflowCanvasNodeLayerProps {
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
+  videoProviders?: VideoProviderConfig[];
+  activeVideoProviderId?: string;
+  annotationFocusNodeId?: string;
+  activeImageTool?: { nodeId: string; mode: WorkflowCanvasImageToolMode };
   knowledgeRecordCount: number;
   knowledgeVectorStatus?: KnowledgeVectorIndexStatus;
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
@@ -73,6 +79,8 @@ export interface WorkflowCanvasNodeLayerProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onStartAnnotation?: (node: CanvasNodeData) => void;
+  onStartMoveScale?: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onResizeStart: (
     event: PointerEvent<HTMLButtonElement>,

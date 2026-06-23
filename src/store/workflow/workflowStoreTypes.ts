@@ -13,6 +13,7 @@ import type {
   NodeRunStatus,
   RunLog,
   ShotRecord,
+  VideoProviderConfig,
   WorkflowEdge,
   WorkflowNodeData,
   WorkflowNodeType,
@@ -63,6 +64,8 @@ export interface PersistedWorkflowState {
   canvasPrefs: CanvasPrefs;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId: string;
+  videoProviders: VideoProviderConfig[];
+  activeVideoProviderId: string;
 }
 
 export interface WorkflowStore extends PersistedWorkflowState {
@@ -109,6 +112,10 @@ export interface WorkflowStore extends PersistedWorkflowState {
   updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
   setActiveImageProvider: (id: string) => void;
+  updateVideoProvider: (id: string, patch: Partial<VideoProviderConfig>) => void;
+  setActiveVideoProvider: (id: string) => void;
+  addVideoProvider: (protocol?: VideoProviderConfig['protocol']) => string;
+  deleteVideoProvider: (id: string) => boolean;
 }
 
 export type PersistableWorkflowState = PersistedWorkflowState & { currentProjectId?: string };

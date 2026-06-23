@@ -148,6 +148,14 @@ export function isImageGeneratorNode(node: CanvasNodeData) {
   return isModelCallNode(node) && node.generationConfig?.mode === 'image';
 }
 
+export function isVideoGeneratorNode(node: CanvasNodeData) {
+  return node.type === 'video' || (isModelCallNode(node) && node.generationConfig?.mode === 'video');
+}
+
+export function isGeneratorInputNode(node: CanvasNodeData) {
+  return isModelCallNode(node) || node.type === 'video';
+}
+
 export function isCodexImageGeneratorNode(node: CanvasNodeData) {
   return isImageGeneratorNode(node) && node.generationConfig?.providerId === 'codex-sidecar';
 }

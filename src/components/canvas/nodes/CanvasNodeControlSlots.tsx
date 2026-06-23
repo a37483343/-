@@ -19,7 +19,7 @@ import type { AgentReadinessItem } from '../agent/AgentReadinessStrip';
 import { CanvasNodeAgentControls } from './CanvasNodeAgentControls';
 import type { CanvasNodePatchHandler } from './views/types';
 import { GeneratorControls } from './views/image/GeneratorControls';
-import type { ImageModelOption } from './shared/providerModelOptions';
+import type { ImageModelOption, VideoModelOption } from './shared/providerModelOptions';
 
 const imageGenerationCountOptions = [1, 2, 3, 4, 8, 12, 16, MAX_IMAGE_GENERATION_COUNT] as const;
 
@@ -41,12 +41,16 @@ interface CanvasNodeControlSlotsContext {
   fallbackTextModel: string;
   textModelMenuOpen: boolean;
   imageModelMenuOpen: boolean;
+  videoModelMenuOpen: boolean;
   isCodexImageNode: boolean;
   codexImageBackend: NonNullable<CanvasGenerationConfig['codexImageBackend']>;
   selectedCodexOpenAIProviderLabel?: string;
   selectedModel: string;
   selectedProviderId?: string;
   imageModelOptions: ImageModelOption[];
+  selectedVideoModel: string;
+  selectedVideoProviderId?: string;
+  videoModelOptions: VideoModelOption[];
   selectedDisplayAspectRatio: CanvasGenerationConfig['aspectRatio'];
   selectedAspectRatioIcon: { className: string; label: string };
   visibleAspectRatios: readonly CanvasGenerationConfig['aspectRatio'][];
@@ -85,6 +89,8 @@ interface CanvasNodeControlSlotsContext {
   onCodexBackendChange: (backend: NonNullable<CanvasGenerationConfig['codexImageBackend']>) => void;
   onImageModelMenuOpenChange: (open: boolean) => void;
   onSelectImageModel: (option: ImageModelOption) => void;
+  onVideoModelMenuOpenChange: (open: boolean) => void;
+  onSelectVideoModel: (option: VideoModelOption) => void;
   onAspectRatioChange: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
   onPatchConfig: (patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) => void;
   onGenerateClick: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -171,6 +177,10 @@ export function createCanvasNodeControlSlots(context: CanvasNodeControlSlotsCont
           selectedProviderId: context.selectedProviderId,
           imageModelOptions: context.imageModelOptions,
           imageModelMenuOpen: context.imageModelMenuOpen,
+          selectedVideoModel: context.selectedVideoModel,
+          selectedVideoProviderId: context.selectedVideoProviderId,
+          videoModelOptions: context.videoModelOptions,
+          videoModelMenuOpen: context.videoModelMenuOpen,
           selectedDisplayAspectRatio: context.selectedDisplayAspectRatio,
           selectedAspectRatioIcon: context.selectedAspectRatioIcon,
           visibleAspectRatios: context.visibleAspectRatios,
@@ -199,8 +209,13 @@ export function createCanvasNodeControlSlots(context: CanvasNodeControlSlotsCont
           onCodexBackendChange: context.onCodexBackendChange,
           onImageModelMenuOpenChange: context.onImageModelMenuOpenChange,
           onSelectImageModel: context.onSelectImageModel,
+          onVideoModelMenuOpenChange: context.onVideoModelMenuOpenChange,
+          onSelectVideoModel: context.onSelectVideoModel,
           onAspectRatioChange: context.onAspectRatioChange,
-          onImageSizeChange: (imageSize) => context.onPatchConfig({ imageSize, targetDimensions: undefined }),
+          onImageSizeChange: (imageSize) => context.onPatchConfig({
+            imageSize,
+            targetDimensions: undefined,
+          }),
           onCountChange: (count) => context.onPatchConfig({ count }),
           onGenerateClick: context.onGenerateClick,
           onOpenImagePreview: context.onOpenImagePreview,

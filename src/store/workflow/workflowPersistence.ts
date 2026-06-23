@@ -79,6 +79,8 @@ function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState
     canvasPrefs: state.canvasPrefs,
     imageProviders: stripProviderSecrets(state.imageProviders),
     activeImageProviderId: state.activeImageProviderId,
+    videoProviders: stripProviderSecrets(state.videoProviders),
+    activeVideoProviderId: state.activeVideoProviderId,
   };
 }
 

@@ -1,8 +1,9 @@
-import { BookOpen, BrainCircuit, Database, Download, FileText, FolderOpen, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, BrainCircuit, Database, Download, FileText, FolderOpen, Link, Plus, RefreshCw, Save, Search, Star, ThumbsDown, ThumbsUp, Trash2, Upload, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react';
 import {
   applyKnowledgeIngestionCandidate,
   applyKnowledgeClassificationSuggestion,
+  bindObsidianVaultFolder,
   createKnowledgeItemFromFile,
   bindKnowledgeLibraryFolder,
   deleteKnowledge,
@@ -12,10 +13,12 @@ import {
   isSupportedKnowledgeFile,
   knowledgeVectorModelLabel,
   listKnowledge,
+  readObsidianVaultBindingStatus,
   readProjectKnowledgeVectorIndexStatus,
   saveKnowledgeSourceFiles,
   saveMemory,
   saveQualityFeedback,
+  syncObsidianVaultToKnowledge,
   upsertKnowledge,
   visibleKnowledgeUserTags as visibleUserTags,
   type KnowledgeCategoryId,
@@ -33,6 +36,9 @@ import {
   type KnowledgeScope,
   type KnowledgeType,
   type KnowledgeVectorIndexStatus,
+  type ObsidianVaultBindingStatus,
+  type ObsidianVaultSyncOptions,
+  type ObsidianVaultSyncResult,
 } from '../knowledge/panel/knowledgePanelServices';
 import {
   categoryFromRecord,
@@ -94,6 +100,31 @@ import { GlassPanel } from './ui/GlassPanel';
 import { useCanvasRenderDiagnostics } from '../canvas/hooks/useCanvasRenderDiagnostics';
 
 const KNOWLEDGE_PANEL_POSITION_KEY = 'dark-ai-knowledge-panel-screen-position-v1';
+const OBSIDIAN_SYNC_OPTIONS_KEY = 'dark-ai-obsidian-sync-options-v1';
+const OBSIDIAN_SYNC_HISTORY_KEY = 'dark-ai-obsidian-sync-history-v1';
+const OBSIDIAN_AUTO_SYNC_KEY = 'dark-ai-obsidian-auto-sync-v1';
+const OBSIDIAN_SYNC_HISTORY_LIMIT = 8;
+const OBSIDIAN_AUTO_SYNC_INTERVAL_OPTIONS = [15, 30, 60] as const;
+
+interface ObsidianAutoSyncSettings {
+  enabled: boolean;
+  intervalMinutes: number;
+}
+
+interface ObsidianSyncHistoryEntry {
+  id: string;
+  mode: 'manual' | 'auto';
+  syncedAt: string;
+  vaultName?: string;
+  scannedFiles: number;
+  skippedFiles: number;
+  importedBlocks: number;
+  createdRecords: number;
+  updatedRecords: number;
+  deletedRecords: number;
+  unchangedRecords: number;
+  error?: string;
+}
 
 interface KnowledgeBasePanelProps {
   projectId?: string;
@@ -122,6 +153,75 @@ function isCanvasPoint(value: unknown): value is CanvasPoint {
 function readPanelPosition(projectId: string | undefined, fallback: CanvasPoint) {
   const saved = readStorage<unknown>(knowledgePanelPositionKey(projectId), undefined);
   return isCanvasPoint(saved) ? saved : fallback;
+}
+
+function obsidianSyncOptionsKey(projectId?: string) {
+  return projectId ? `${OBSIDIAN_SYNC_OPTIONS_KEY}:${projectId}` : OBSIDIAN_SYNC_OPTIONS_KEY;
+}
+
+function obsidianSyncHistoryKey(projectId?: string) {
+  return projectId ? `${OBSIDIAN_SYNC_HISTORY_KEY}:${projectId}` : OBSIDIAN_SYNC_HISTORY_KEY;
+}
+
+function obsidianAutoSyncKey(projectId?: string) {
+  return projectId ? `${OBSIDIAN_AUTO_SYNC_KEY}:${projectId}` : OBSIDIAN_AUTO_SYNC_KEY;
+}
+
+function readObsidianAutoSync(projectId?: string): ObsidianAutoSyncSettings {
+  const stored = readStorage<Partial<ObsidianAutoSyncSettings>>(obsidianAutoSyncKey(projectId), {
+    enabled: false,
+    intervalMinutes: 30,
+  });
+  const intervalMinutes = Number(stored.intervalMinutes);
+  return {
+    enabled: stored.enabled === true,
+    intervalMinutes: OBSIDIAN_AUTO_SYNC_INTERVAL_OPTIONS.includes(intervalMinutes as typeof OBSIDIAN_AUTO_SYNC_INTERVAL_OPTIONS[number])
+      ? intervalMinutes
+      : 30,
+  };
+}
+
+function obsidianSyncChangeCount(result: ObsidianVaultSyncResult) {
+  return result.createdRecords + result.updatedRecords + result.deletedRecords;
+}
+
+function obsidianSyncHistoryEntry(result: ObsidianVaultSyncResult, mode: 'manual' | 'auto'): ObsidianSyncHistoryEntry {
+  return {
+    id: `${mode}-${result.syncedAt}-${Math.random().toString(36).slice(2, 8)}`,
+    mode,
+    syncedAt: result.syncedAt,
+    vaultName: result.vaultName ?? result.status.vaultName,
+    scannedFiles: result.scannedFiles,
+    skippedFiles: result.skippedFiles,
+    importedBlocks: result.importedBlocks,
+    createdRecords: result.createdRecords,
+    updatedRecords: result.updatedRecords,
+    deletedRecords: result.deletedRecords,
+    unchangedRecords: result.unchangedRecords,
+    error: result.error,
+  };
+}
+
+function parseCsvList(value: string) {
+  return value
+    .split(/[,，\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function listInputValue(value?: string[]) {
+  return (value ?? []).join(', ');
+}
+
+function obsidianSourceLabel(record: KnowledgeRecord) {
+  if (record.metadata?.source !== 'obsidian') {
+    return undefined;
+  }
+  return [
+    record.metadata.vaultName ? `Obsidian:${record.metadata.vaultName}` : 'Obsidian',
+    record.metadata.sourcePath,
+    record.metadata.headingPath?.length ? `#${record.metadata.headingPath.join(' / ')}` : '',
+  ].filter(Boolean).join(' ');
 }
 
 export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
@@ -169,6 +269,18 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const [libraryStatus, setLibraryStatus] = useState<KnowledgeLibraryBindingStatus>();
   const [librarySaveResult, setLibrarySaveResult] = useState<KnowledgeLibrarySaveResult>();
   const [libraryBusy, setLibraryBusy] = useState(false);
+  const [obsidianStatus, setObsidianStatus] = useState<ObsidianVaultBindingStatus>();
+  const [obsidianSyncResult, setObsidianSyncResult] = useState<ObsidianVaultSyncResult>();
+  const [obsidianPreviewResult, setObsidianPreviewResult] = useState<ObsidianVaultSyncResult>();
+  const [obsidianSyncHistory, setObsidianSyncHistory] = useState<ObsidianSyncHistoryEntry[]>(() => readStorage(obsidianSyncHistoryKey(projectId), []));
+  const [obsidianAutoSync, setObsidianAutoSync] = useState<ObsidianAutoSyncSettings>(() => readObsidianAutoSync(projectId));
+  const [obsidianBusy, setObsidianBusy] = useState(false);
+  const [obsidianOptions, setObsidianOptions] = useState<ObsidianVaultSyncOptions>(() => readStorage(obsidianSyncOptionsKey(projectId), {
+    includeFolders: [],
+    excludeFolders: ['.obsidian', 'Templates', 'Archive', 'attachments', 'assets'],
+    requiredTags: [],
+    excludedTags: [],
+  }));
   const [activeSection, setActiveSection] = useState<KnowledgeSectionId>('list');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [panelPosition, setPanelPosition] = useState(() => readPanelPosition(projectId, initialPosition));
@@ -177,6 +289,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const knowledgeImportInputRef = useRef<HTMLInputElement>(null);
   const autoSaveTimerRef = useRef<number | undefined>(undefined);
   const autoSaveReadyRef = useRef(false);
+  const obsidianSyncRunningRef = useRef(false);
   const fileDragDepthRef = useRef(0);
   const classificationAbortRef = useRef<AbortController | undefined>(undefined);
   const panelDragRef = useRef<{
@@ -265,6 +378,38 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   }, [libraryStatus?.bound, libraryStatus?.permission, projectId, pushToast, version]);
 
   useEffect(() => {
+    let active = true;
+    setObsidianSyncResult(undefined);
+    setObsidianPreviewResult(undefined);
+    setObsidianSyncHistory(readStorage(obsidianSyncHistoryKey(projectId), []));
+    setObsidianAutoSync(readObsidianAutoSync(projectId));
+    setObsidianOptions(readStorage(obsidianSyncOptionsKey(projectId), {
+      includeFolders: [],
+      excludeFolders: ['.obsidian', 'Templates', 'Archive', 'attachments', 'assets'],
+      requiredTags: [],
+      excludedTags: [],
+    }));
+    void readObsidianVaultBindingStatus(projectId)
+      .then((status) => {
+        if (active) {
+          setObsidianStatus(status);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setObsidianStatus({
+            supported: true,
+            bound: false,
+            error: error instanceof Error ? error.message : 'Unable to read Obsidian vault binding.',
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
+
+  useEffect(() => {
     const nextKey = knowledgePanelPositionKey(projectId);
     if (panelPositionKeyRef.current === nextKey) {
       return;
@@ -319,6 +464,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const feedbackDisabled = !selectedFeedbackRecord && !selectedNode;
   const latestAgentOutput = records.find((record) => record.type === 'agent-output');
   const latestFeedback = records.find((record) => record.type === 'quality-feedback');
+  const obsidianRecordCount = records.filter((record) => record.metadata?.source === 'obsidian').length;
   const allSectionItems: Array<{ id: KnowledgeSectionId; title: string; summary: string; badge?: number }> = [
     {
       id: 'list',
@@ -335,6 +481,14 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
           ? '已有待入库内容'
           : '上传文件或粘贴项目资料',
       badge: ingestionCandidates.length || undefined,
+    },
+    {
+      id: 'obsidian',
+      title: 'Obsidian',
+      summary: obsidianStatus?.bound
+        ? `${obsidianStatus.vaultName ?? obsidianStatus.directoryName ?? 'Vault'} / ${obsidianRecordCount} 条`
+        : '绑定 vault 后同步 Markdown 笔记',
+      badge: obsidianRecordCount || undefined,
     },
     {
       id: 'editor',
@@ -358,6 +512,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   const sectionItems = allSectionItems.filter((item) => (
     item.id === 'list' ||
     item.id === 'feed' ||
+    item.id === 'obsidian' ||
     (item.id === 'editor' && activeSection === 'editor')
   ));
   const activeSectionItem = allSectionItems.find((item) => item.id === activeSection) ?? allSectionItems[0];
@@ -570,6 +725,154 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
       void refreshLibraryStatus();
     }
   }
+
+  function updateObsidianOptions(patch: Partial<ObsidianVaultSyncOptions>) {
+    setObsidianOptions((current) => {
+      const next = { ...current, ...patch };
+      writeStorage(obsidianSyncOptionsKey(projectId), next);
+      return next;
+    });
+    setObsidianPreviewResult(undefined);
+  }
+
+  function updateObsidianAutoSync(patch: Partial<ObsidianAutoSyncSettings>) {
+    setObsidianAutoSync((current) => {
+      const intervalMinutes = patch.intervalMinutes ?? current.intervalMinutes;
+      const next = {
+        enabled: patch.enabled ?? current.enabled,
+        intervalMinutes: OBSIDIAN_AUTO_SYNC_INTERVAL_OPTIONS.includes(intervalMinutes as typeof OBSIDIAN_AUTO_SYNC_INTERVAL_OPTIONS[number])
+          ? intervalMinutes
+          : current.intervalMinutes,
+      };
+      writeStorage(obsidianAutoSyncKey(projectId), next);
+      return next;
+    });
+  }
+
+  function recordObsidianSyncHistory(result: ObsidianVaultSyncResult, mode: 'manual' | 'auto') {
+    setObsidianSyncHistory((current) => {
+      const next = [
+        obsidianSyncHistoryEntry(result, mode),
+        ...current,
+      ].slice(0, OBSIDIAN_SYNC_HISTORY_LIMIT);
+      writeStorage(obsidianSyncHistoryKey(projectId), next);
+      return next;
+    });
+  }
+
+  async function bindObsidianVault() {
+    setObsidianBusy(true);
+    try {
+      const status = await bindObsidianVaultFolder(projectId);
+      setObsidianStatus(status);
+      setActiveSection('obsidian');
+      pushToast({
+        tone: 'success',
+        title: 'Obsidian vault 已绑定',
+        detail: `已绑定 ${status.vaultName ?? status.directoryName ?? 'vault'}，可以开始同步 Markdown 笔记。`,
+      });
+    } catch (error) {
+      const isAbort = error instanceof DOMException && error.name === 'AbortError';
+      pushToast({
+        tone: isAbort ? 'info' : 'error',
+        title: isAbort ? '已取消绑定' : 'Obsidian vault 绑定失败',
+        detail: isAbort ? '没有选择 vault 文件夹。' : error instanceof Error ? error.message : '无法绑定 Obsidian vault。',
+      });
+    } finally {
+      setObsidianBusy(false);
+    }
+  }
+
+  async function previewObsidianVaultSync() {
+    if (obsidianSyncRunningRef.current) {
+      return;
+    }
+    obsidianSyncRunningRef.current = true;
+    setObsidianBusy(true);
+    try {
+      const result = await syncObsidianVaultToKnowledge(projectId, {
+        ...obsidianOptions,
+        dryRun: true,
+      });
+      setObsidianStatus(result.status);
+      setObsidianPreviewResult(result);
+      if (result.error) {
+        pushToast({ tone: 'error', title: 'Obsidian 预检失败', detail: result.error });
+        return;
+      }
+      pushToast({
+        tone: 'info',
+        title: 'Obsidian 预检完成',
+        detail: `将扫描 ${result.scannedFiles} 个文件，预计新增 ${result.createdRecords}、更新 ${result.updatedRecords}、删除 ${result.deletedRecords}。`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Obsidian vault 预检失败。';
+      pushToast({ tone: 'error', title: 'Obsidian 预检失败', detail: message });
+    } finally {
+      obsidianSyncRunningRef.current = false;
+      setObsidianBusy(false);
+    }
+  }
+
+  async function syncObsidianVault(mode: 'manual' | 'auto' = 'manual') {
+    if (obsidianSyncRunningRef.current) {
+      return;
+    }
+    obsidianSyncRunningRef.current = true;
+    setObsidianBusy(true);
+    try {
+      const result = await syncObsidianVaultToKnowledge(projectId, obsidianOptions);
+      setObsidianStatus(result.status);
+      setObsidianSyncResult(result);
+      setObsidianPreviewResult(undefined);
+      recordObsidianSyncHistory(result, mode);
+      if (result.error) {
+        pushToast({ tone: 'error', title: mode === 'auto' ? 'Obsidian 自动同步失败' : 'Obsidian 同步失败', detail: result.error });
+        return;
+      }
+      bumpVersion();
+      let vectorDetail = '未配置 Embedding 时会使用关键词检索。';
+      if (activeProvider && (result.createdRecords || result.updatedRecords || result.deletedRecords)) {
+        const status = await refreshVectorIndex();
+        vectorDetail = status?.enabled
+          ? `向量索引已更新：${status.indexedRecords} 条知识 / ${status.indexedChunks} 个分块。`
+          : `向量索引未建立：${status?.error ?? '当前使用关键词检索。'}`;
+      }
+      pushToast({
+        tone: mode === 'auto' && obsidianSyncChangeCount(result) === 0 ? 'info' : 'success',
+        title: mode === 'auto' ? 'Obsidian 自动同步完成' : 'Obsidian 同步完成',
+        detail: `扫描 ${result.scannedFiles} 个文件，入库 ${result.importedBlocks} 个知识块，新增 ${result.createdRecords}，更新 ${result.updatedRecords}，删除 ${result.deletedRecords}。${vectorDetail}`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Obsidian vault 同步失败。';
+      pushToast({ tone: 'error', title: mode === 'auto' ? 'Obsidian 自动同步失败' : 'Obsidian 同步失败', detail: message });
+    } finally {
+      obsidianSyncRunningRef.current = false;
+      setObsidianBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!obsidianAutoSync.enabled || !obsidianStatus?.bound || obsidianStatus.permission !== 'granted') {
+      return undefined;
+    }
+    const intervalMs = obsidianAutoSync.intervalMinutes * 60_000;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') {
+        return;
+      }
+      void syncObsidianVault('auto');
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [
+    activeProvider?.id,
+    obsidianAutoSync.enabled,
+    obsidianAutoSync.intervalMinutes,
+    obsidianOptions,
+    obsidianStatus?.bound,
+    obsidianStatus?.permission,
+    projectId,
+  ]);
 
   async function importKnowledgeJson(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -1483,6 +1786,169 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
             </div>
           ) : null}
 
+          {activeSection === 'obsidian' ? (
+            <div className="knowledge-module-scroll knowledge-ingestion-box">
+              <div className={`knowledge-file-upload ${obsidianStatus?.bound ? 'is-dragging' : ''}`}>
+                <div>
+                  <Link size={15} />
+                  <span>
+                    <strong>{obsidianStatus?.bound ? obsidianStatus.vaultName ?? obsidianStatus.directoryName ?? 'Obsidian vault' : '绑定 Obsidian vault'}</strong>
+                    <small>
+                      {obsidianStatus?.bound
+                        ? `权限：${obsidianStatus.permission ?? 'unknown'} / 已同步 ${obsidianRecordCount} 个知识块`
+                        : obsidianStatus?.error ?? '选择一个 Obsidian vault 文件夹，将 Markdown 笔记同步进当前项目知识库。'}
+                    </small>
+                  </span>
+                </div>
+                <GlassButton className="compact-button" onClick={() => void bindObsidianVault()} disabled={obsidianBusy}>
+                  <FolderOpen size={14} /> {obsidianStatus?.bound ? '重新绑定' : '绑定 vault'}
+                </GlassButton>
+              </div>
+
+              <div className="knowledge-obsidian-automation">
+                <label className={`knowledge-obsidian-toggle ${obsidianAutoSync.enabled ? 'is-enabled' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={obsidianAutoSync.enabled}
+                    disabled={!obsidianStatus?.bound || obsidianBusy}
+                    onChange={(event) => updateObsidianAutoSync({ enabled: event.target.checked })}
+                  />
+                  <span>
+                    <strong>自动同步</strong>
+                    <small>保持 vault 与项目知识库同步</small>
+                  </span>
+                </label>
+                <label className="knowledge-obsidian-interval">
+                  <span>间隔</span>
+                  <select
+                    value={obsidianAutoSync.intervalMinutes}
+                    disabled={!obsidianAutoSync.enabled || obsidianBusy}
+                    onChange={(event) => updateObsidianAutoSync({ intervalMinutes: Number(event.target.value) })}
+                  >
+                    {OBSIDIAN_AUTO_SYNC_INTERVAL_OPTIONS.map((minutes) => (
+                      <option key={minutes} value={minutes}>{minutes} 分钟</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="knowledge-editor-row">
+                <input
+                  value={listInputValue(obsidianOptions.includeFolders)}
+                  placeholder="包含文件夹，留空表示全库，例如 Projects, Notes"
+                  onChange={(event) => updateObsidianOptions({ includeFolders: parseCsvList(event.target.value) })}
+                />
+                <input
+                  value={listInputValue(obsidianOptions.excludeFolders)}
+                  placeholder="排除文件夹，例如 .obsidian, Templates, Archive"
+                  onChange={(event) => updateObsidianOptions({ excludeFolders: parseCsvList(event.target.value) })}
+                />
+              </div>
+              <div className="knowledge-editor-row">
+                <input
+                  value={listInputValue(obsidianOptions.requiredTags)}
+                  placeholder="只同步这些标签，留空表示不限，例如 canvas, 项目知识"
+                  onChange={(event) => updateObsidianOptions({ requiredTags: parseCsvList(event.target.value) })}
+                />
+                <input
+                  value={listInputValue(obsidianOptions.excludedTags)}
+                  placeholder="排除标签，例如 daily, private"
+                  onChange={(event) => updateObsidianOptions({ excludedTags: parseCsvList(event.target.value) })}
+                />
+              </div>
+
+              <div className="knowledge-feed-actions">
+                <GlassButton className="compact-button" onClick={() => void previewObsidianVaultSync()} disabled={obsidianBusy || !obsidianStatus?.bound}>
+                  <Search size={14} /> {obsidianBusy ? '预检中' : '预检'}
+                </GlassButton>
+                <GlassButton className="compact-button" variant="primary" onClick={() => void syncObsidianVault()} disabled={obsidianBusy || !obsidianStatus?.bound}>
+                  <RefreshCw size={14} /> {obsidianBusy ? '同步中' : '同步到项目知识库'}
+                </GlassButton>
+                <GlassButton className="compact-button" onClick={() => { setFilterId('all'); setActiveSection('list'); }}>
+                  <BookOpen size={14} /> 查看知识列表
+                </GlassButton>
+              </div>
+
+              {obsidianPreviewResult ? (
+                <div className={`knowledge-classification-panel ${obsidianPreviewResult.error ? 'is-error' : 'is-ready'}`}>
+                  <div className="knowledge-classification-header">
+                    <div>
+                      <strong>预检结果</strong>
+                      <span>
+                        {obsidianPreviewResult.dryRun ? '仅扫描，不写入知识库。' : '已计算变更。'}
+                        {' '}
+                        扫描 {obsidianPreviewResult.scannedFiles} 个文件 / 入库 {obsidianPreviewResult.importedBlocks} 个知识块 / 跳过 {obsidianPreviewResult.skippedFiles} 项
+                      </span>
+                    </div>
+                    <Search size={14} />
+                  </div>
+                  <p>
+                    预计新增 {obsidianPreviewResult.createdRecords}，更新 {obsidianPreviewResult.updatedRecords}，
+                    删除 {obsidianPreviewResult.deletedRecords}，未变化 {obsidianPreviewResult.unchangedRecords}。
+                  </p>
+                  {obsidianPreviewResult.error ? <p>{obsidianPreviewResult.error}</p> : null}
+                </div>
+              ) : null}
+
+              {obsidianSyncResult ? (
+                <div className="knowledge-classification-panel">
+                  <div className="knowledge-classification-header">
+                    <div>
+                      <strong>最近同步</strong>
+                      <span>
+                        扫描 {obsidianSyncResult.scannedFiles} 个文件 / 入库 {obsidianSyncResult.importedBlocks} 个知识块 / 跳过 {obsidianSyncResult.skippedFiles} 项
+                      </span>
+                    </div>
+                    {obsidianBusy ? <RefreshCw className="is-spinning" size={14} /> : null}
+                  </div>
+                  <p>
+                    新增 {obsidianSyncResult.createdRecords}，更新 {obsidianSyncResult.updatedRecords}，
+                    删除 {obsidianSyncResult.deletedRecords}，未变化 {obsidianSyncResult.unchangedRecords}。
+                  </p>
+                  {obsidianSyncResult.error ? <p>{obsidianSyncResult.error}</p> : null}
+                </div>
+              ) : null}
+
+              {obsidianSyncHistory.length ? (
+                <div className="knowledge-sync-history">
+                  <div className="knowledge-duplicate-header">
+                    <div>
+                      <strong>同步历史</strong>
+                      <span>保留最近 {OBSIDIAN_SYNC_HISTORY_LIMIT} 次结果</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setObsidianSyncHistory([]);
+                        writeStorage(obsidianSyncHistoryKey(projectId), []);
+                      }}
+                    >
+                      清空历史
+                    </button>
+                  </div>
+                  <div className="knowledge-sync-history-list">
+                    {obsidianSyncHistory.map((entry) => (
+                      <article className={`knowledge-sync-history-item ${entry.error ? 'is-error' : ''}`} key={entry.id}>
+                        <div>
+                          <strong>{entry.mode === 'auto' ? '自动同步' : '手动同步'}</strong>
+                          <small>{new Date(entry.syncedAt).toLocaleString()}</small>
+                        </div>
+                        <p>
+                          {entry.vaultName ?? 'Obsidian vault'} / 扫描 {entry.scannedFiles} / 变更 {entry.createdRecords + entry.updatedRecords + entry.deletedRecords} /
+                          预估 {entry.importedBlocks} 块
+                        </p>
+                        <small>
+                          新增 {entry.createdRecords}，更新 {entry.updatedRecords}，删除 {entry.deletedRecords}，未变化 {entry.unchangedRecords}。
+                        </small>
+                        {entry.error ? <em>{entry.error}</em> : null}
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {activeSection === 'editor' ? (
             <div className="knowledge-module-scroll knowledge-editor">
               <div className="knowledge-editor-row">
@@ -1566,6 +2032,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
                         visibleUserTags(record.tags).join(', ') || '无标签',
                         record.metadata?.scope,
                         record.metadata?.taskType,
+                        obsidianSourceLabel(record),
                         new Date(record.updatedAt).toLocaleString(),
                       ].filter(Boolean).join(' / ')}
                     </small>

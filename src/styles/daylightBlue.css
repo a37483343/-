@@ -8509,3 +8509,59 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   border-radius: 4px !important;
   transform: none !important;
 }
+
+/* Scheme A: Codex header connection state stays lightweight in light theme too. */
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-assistant-header-icon::after,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-assistant-header-icon::after {
+  display: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row {
+  gap: 9px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 126px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip i,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip i {
+  width: 7px !important;
+  height: 7px !important;
+  flex: 0 0 7px !important;
+  box-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready i,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready i {
+  background: #16a34a !important;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.1) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip b,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip b {
+  color: rgba(51, 65, 85, 0.72) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready b,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready b {
+  color: #166534 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill svg,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill svg {
+  color: rgba(71, 85, 105, 0.58) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill.is-ready svg,
+.workflow-canvas.theme-light .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill.is-ready svg {
+  color: rgba(22, 163, 74, 0.7) !important;
+}

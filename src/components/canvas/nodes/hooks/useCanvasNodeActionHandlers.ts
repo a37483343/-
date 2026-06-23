@@ -26,6 +26,7 @@ import type {
   CanvasGenerationConfig,
   CanvasNodeData,
   ImageProviderConfig,
+  VideoProviderConfig,
 } from '../../../../types';
 import {
   resolveCodexBackendPatch,
@@ -42,6 +43,7 @@ import {
   textProviderForOption,
   textProviderUnavailableMessage,
   type ImageModelOption,
+  type VideoModelOption,
 } from '../shared/providerModelOptions';
 import {
   normalizeImageGenerationCount,
@@ -69,7 +71,9 @@ interface UseCanvasNodeActionHandlersOptions {
   globalCodexModel: string;
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
+  videoProviders: VideoProviderConfig[];
   selectedProvider: ImageProviderConfig | undefined;
+  selectedVideoProvider: VideoProviderConfig | undefined;
   selectedTextProvider: ProviderConfig | undefined;
   selectedTextModel: string;
   selectedTextProviderIssue: string | undefined;
@@ -81,6 +85,7 @@ interface UseCanvasNodeActionHandlersOptions {
   modeLabels: Record<CanvasGenerationConfig['mode'], string>;
   setTextModelMenuOpen: Dispatch<SetStateAction<boolean>>;
   setImageModelMenuOpen: Dispatch<SetStateAction<boolean>>;
+  setVideoModelMenuOpen: Dispatch<SetStateAction<boolean>>;
   setSelectedAgentTemplateId: Dispatch<SetStateAction<string>>;
   onClearReferenceInputs?: (nodeId: string) => number;
   onPatch: PatchCanvasNode;
@@ -99,7 +104,9 @@ export function useCanvasNodeActionHandlers({
   globalCodexModel,
   textProviders,
   imageProviders,
+  videoProviders,
   selectedProvider,
+  selectedVideoProvider,
   selectedTextProvider,
   selectedTextModel,
   selectedTextProviderIssue,
@@ -111,6 +118,7 @@ export function useCanvasNodeActionHandlers({
   modeLabels,
   setTextModelMenuOpen,
   setImageModelMenuOpen,
+  setVideoModelMenuOpen,
   setSelectedAgentTemplateId,
   onClearReferenceInputs,
   onPatch,
@@ -207,6 +215,11 @@ export function useCanvasNodeActionHandlers({
     setImageModelMenuOpen(false);
   }
 
+  function selectVideoModel(option: VideoModelOption) {
+    patchConfig({ providerId: option.providerId, model: option.model });
+    setVideoModelMenuOpen(false);
+  }
+
   function patchAgentConfig(patch: NonNullable<CanvasNodeData['agentConfig']>) {
     onPatch(node.id, {
       agentConfig: {
@@ -255,7 +268,11 @@ export function useCanvasNodeActionHandlers({
       return;
     }
     if (!canGenerate) {
-      const title = config?.mode === 'image' ? '暂不能生成图片' : '暂不能生成内容';
+      const title = config?.mode === 'image'
+        ? '暂不能生成图片'
+        : config?.mode === 'video'
+          ? '暂不能生成视频'
+          : '暂不能生成内容';
       pushToast({ tone: 'error', title, detail: generateTitle });
       onPatch(node.id, { status: 'error', error: generateTitle }, { undo: false });
       return;
@@ -337,7 +354,9 @@ export function useCanvasNodeActionHandlers({
       modeLabels,
       textProviders,
       imageProviders,
+      videoProviders,
       selectedProvider,
+      selectedVideoProvider,
     });
     if (action.type === 'next-phase') {
       pushNextPhaseToast(action.label);
@@ -364,6 +383,7 @@ export function useCanvasNodeActionHandlers({
     patchImageAspectRatio,
     selectTextModel,
     selectImageModel,
+    selectVideoModel,
     patchAgentConfig,
     patchAgentCodexAuthMode,
     applyAgentTemplate,

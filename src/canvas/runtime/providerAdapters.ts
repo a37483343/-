@@ -1,4 +1,4 @@
-import type { CanvasNodeData, CanvasRunContext, ImageProviderConfig } from '../../types';
+import type { CanvasNodeData, CanvasRunContext, ImageProviderConfig, VideoProviderConfig } from '../../types';
 import { canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
 import { resolveTextProviderAndModel } from '../../services/llm/textModels';
 
@@ -67,4 +67,28 @@ export function resolveCanvasImageProviderFromSettings(
     (canvasImageProviderSupportsModel(configuredProvider, settings?.model) || !modelProvider)
     ? configuredProvider
     : modelProvider ?? configuredProvider ?? context.imageProviders[0];
+}
+
+export function canvasVideoProviderModels(provider: VideoProviderConfig) {
+  return Array.from(new Set([
+    provider.model,
+    ...(provider.modelList ?? []),
+  ].map((model) => model.trim()).filter(Boolean)));
+}
+
+export function canvasVideoProviderSupportsModel(provider: VideoProviderConfig | undefined, model?: string) {
+  const cleanModel = (model ?? '').trim();
+  return Boolean(provider && cleanModel && canvasVideoProviderModels(provider).includes(cleanModel));
+}
+
+export function resolveCanvasVideoProvider(
+  context: CanvasRunContext,
+  config: CanvasNodeData['generationConfig'],
+) {
+  const configuredProvider = context.videoProviders.find((item) => item.id === config?.providerId);
+  const modelProvider = context.videoProviders.find((item) => canvasVideoProviderSupportsModel(item, config?.model));
+  return configuredProvider &&
+    (canvasVideoProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
+    ? configuredProvider
+    : modelProvider ?? configuredProvider ?? context.videoProviders[0];
 }

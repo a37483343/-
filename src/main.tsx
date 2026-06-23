@@ -11,6 +11,7 @@ import './styles/imageEditWorkspace.css';
 import './styles/codexSidecar.css';
 import './styles/agentNode.css';
 import './styles/daylightBlue.css';
+import './styles/canvasAnnotations.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

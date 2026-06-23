@@ -59,7 +59,7 @@ export function useCanvasImageThumbnailBackfill(nodes: CanvasNodeData[], enabled
       cursor += BACKFILL_BATCH_SIZE;
       await Promise.all(batch.map(async (assetId) => {
         const asset = await getCachedCanvasImageAsset(assetId).catch(() => undefined);
-        if (!asset || (asset.thumbnailDataUrl && asset.thumbnailWidth && asset.thumbnailHeight)) {
+        if (!asset || !asset.mimeType.startsWith('image/') || (asset.thumbnailDataUrl && asset.thumbnailWidth && asset.thumbnailHeight)) {
           return;
         }
         await getCachedCanvasPreviewAsset(asset).catch(() => undefined);

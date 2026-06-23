@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Image as ImageIcon,
   Type,
+  Video,
 } from 'lucide-react';
 import type { PointerEvent } from 'react';
 import { useEffect, useRef } from 'react';
@@ -17,7 +18,9 @@ import {
   textModelOptions,
   textProviderForOption,
   textProviderUnavailableMessage,
+  videoModelDisplayLabel,
   type ImageModelOption,
+  type VideoModelOption,
 } from '../../shared/providerModelOptions';
 
 function stopPickerPointerDown(event: PointerEvent<HTMLElement>) {
@@ -202,6 +205,101 @@ export function ImageModelPicker({
       </button>
       {open ? (
         <div className="generator-model-menu generator-model-menu--image" role="menu">
+          {options.map((option) => {
+            const selected = option.key === selectedOption?.key;
+            return (
+              <button
+                key={option.key}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                className={selected ? 'is-selected' : ''}
+                onClick={() => onSelect(option)}
+              >
+                <span className="generator-model-option-text">
+                  <strong>{option.shortLabel}</strong>
+                  <small>{option.detailLabel}</small>
+                </span>
+                {selected ? <CheckCircle2 size={13} aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function VideoModelPicker({
+  selectedModel,
+  selectedProviderId,
+  options,
+  open,
+  onOpenChange,
+  onSelect,
+  className,
+}: {
+  selectedModel: string;
+  selectedProviderId?: string;
+  options: VideoModelOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (option: VideoModelOption) => void;
+  className?: string;
+}) {
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const selectedOption = options.find((option) => (
+    option.providerId === selectedProviderId && option.model === selectedModel
+  )) ?? options.find((option) => option.model === selectedModel);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    function handlePointerDown(event: globalThis.PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) {
+        onOpenChange(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onOpenChange(false);
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  return (
+    <div
+      ref={pickerRef}
+      className={`generator-select-shell generator-select-shell--model generator-select-shell--custom ${className ?? ''} ${open ? 'is-open' : ''}`.trim()}
+      title={selectedOption?.detailLabel ?? selectedModel}
+      onPointerDown={stopPickerPointerDown}
+    >
+      <button
+        type="button"
+        className={`generator-model-trigger ${open ? 'is-open' : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="视频模型"
+        onClick={() => onOpenChange(!open)}
+      >
+        <Video size={14} />
+        <span className="generator-select-value">{selectedOption?.shortLabel ?? videoModelDisplayLabel(selectedModel)}</span>
+        <span className="select-caret" aria-hidden="true">
+          <ChevronDown size={14} />
+        </span>
+      </button>
+      {open ? (
+        <div className="generator-model-menu generator-model-menu--video" role="menu">
           {options.map((option) => {
             const selected = option.key === selectedOption?.key;
             return (

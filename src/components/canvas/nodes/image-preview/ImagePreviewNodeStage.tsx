@@ -2,12 +2,11 @@ import { Download, EyeOff, Grid2X2, Image as ImageIcon, Loader2, X } from 'lucid
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import {
+  effectiveImageAssetIdsForNode,
   isImagePreviewCollapsed,
   isImagePreviewHidden,
-  previewAssetIdsForNode,
 } from '../../../../canvas/features/image-preview/imagePreviewState';
 import { isNodeError, isNodeRunning } from '../../../../canvas/features/execution/nodeRunState';
-import { uniqueAssetIds } from '../../../../canvas/features/assets/nodeAssetIds';
 import { getCachedCanvasImageAsset } from '../../../../stores/canvasAssetStore';
 import type { CanvasImagePreviewSourceState, CanvasNodeData } from '../../../../types';
 import type { ImageAssetRecord } from '../../../../utils/assetRepository';
@@ -151,7 +150,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   renderAssetPreview: RenderImagePreviewAsset;
 }) {
   const assetIds = useMemo(
-    () => uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...previewAssetIdsForNode(node)]),
+    () => effectiveImageAssetIdsForNode(node, inputPreviewAssetIds),
     [inputPreviewAssetIds, node],
   );
   const primaryAssetId = assetIds[0];
@@ -224,7 +223,8 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   const columnCount = Math.min(3, Math.max(1, visibleSlotCount));
   const rowCount = Math.max(1, Math.ceil(visibleSlotCount / columnCount));
   const primaryAssetRatio = assetAspectRatio(primaryAsset)?.cssValue;
-  const previewAspectRatio = imagePreviewAspectRatioCssValue(localPreviewSourceState?.aspectRatio ?? node.displayAspectRatio) ?? primaryAssetRatio;
+  const previewAspectRatio = imagePreviewAspectRatioCssValue(localPreviewSourceState?.aspectRatio ?? node.displayAspectRatio) ??
+    primaryAssetRatio;
   const galleryStyle = {
     '--image-preview-columns': String(columnCount),
     '--image-preview-rows': String(rowCount),
@@ -361,7 +361,9 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
             {failedSlots.map(renderFailedTile)}
           </div>
         ) : primaryAssetId ? (
-          renderAssetPreview(primaryAssetId, node.title, { onAssetReady })
+          <div className="image-preview-node-single" style={galleryStyle}>
+            {renderAssetPreview(primaryAssetId, node.title, { onAssetReady })}
+          </div>
         ) : (
           <div className="image-preview-node-empty">
             {isGenerating ? <Loader2 className="is-spinning" size={28} /> : <ImageIcon size={28} />}

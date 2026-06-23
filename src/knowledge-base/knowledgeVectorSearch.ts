@@ -240,7 +240,7 @@ export async function ensureProjectKnowledgeVectorIndex(
     };
   }
 
-  const records = listKnowledge(projectId).filter((record) => record.content.trim());
+  const records = listKnowledge(projectId).filter((record) => record.content.trim() && !record.metadata?.obsidianDeleted);
   const chunks = await listKnowledgeVectorChunks(projectId);
   const chunksByKnowledgeId = groupChunksByKnowledgeId(chunks);
   const recordIds = new Set(records.map((record) => record.id));
@@ -373,7 +373,7 @@ function createVectorSearchAdapter(provider: ProviderConfig, embeddingModel: str
         return keywordResults.slice(0, limit);
       }
 
-      const records = listKnowledge(query.projectId);
+      const records = listKnowledge(query.projectId).filter((record) => !record.metadata?.obsidianDeleted);
       const recordsById = new Map(records.map((record) => [record.id, record]));
       const bestVectorMatches = new Map<string, KnowledgeSearchResult>();
       const chunks = await listKnowledgeVectorChunks(query.projectId);

@@ -11,6 +11,7 @@ export const imageGeneratorNodeModule = defineCanvasNodeModule({
       { id: PORTS.generatorPromptIn, name: 'Prompt', type: 'text', direction: 'input', multiple: true },
       { id: PORTS.generatorReferencesIn, name: 'References', type: 'image', direction: 'input', multiple: true },
       { id: PORTS.generatorImagesOut, name: 'Generated images', type: 'image', direction: 'output', multiple: true },
+      { id: PORTS.generatorVideosOut, name: 'Generated videos', type: 'video', direction: 'output', multiple: true },
       { id: PORTS.generatorTextOut, name: 'Generated text', type: 'text', direction: 'output' },
     ],
   },

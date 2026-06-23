@@ -20,10 +20,14 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     previous.textProviders === next.textProviders &&
     previous.imageProviders === next.imageProviders &&
     previous.activeImageProviderId === next.activeImageProviderId &&
+    previous.videoProviders === next.videoProviders &&
+    previous.activeVideoProviderId === next.activeVideoProviderId &&
     previous.knowledgeRecordCount === next.knowledgeRecordCount &&
     sameKnowledgeVectorStatus(previous.knowledgeVectorStatus, next.knowledgeVectorStatus) &&
     previous.selected === next.selected &&
     previous.isDragging === next.isDragging &&
+    previous.annotationFocus === next.annotationFocus &&
+    previous.imageToolMode === next.imageToolMode &&
     previous.onPointerDown === next.onPointerDown &&
     previous.onSelect === next.onSelect &&
     previous.onDelete === next.onDelete &&
@@ -34,6 +38,8 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onOpenImageEdit === next.onOpenImageEdit &&
+    previous.onStartAnnotation === next.onStartAnnotation &&
+    previous.onStartMoveScale === next.onStartMoveScale &&
     previous.onConnectStart === next.onConnectStart &&
     previous.onResizeStart === next.onResizeStart &&
     previous.onClearReferenceInputs === next.onClearReferenceInputs &&

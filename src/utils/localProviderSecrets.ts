@@ -2,11 +2,12 @@ import { readStorage, writeStorage } from './storage';
 
 const LOCAL_PROVIDER_SECRETS_KEY = 'dark-ai-local-provider-secrets-v1';
 
-export type ProviderSecretScope = 'text' | 'image';
+export type ProviderSecretScope = 'text' | 'image' | 'video';
 
 interface LocalProviderSecrets {
   text: Record<string, string>;
   image: Record<string, string>;
+  video: Record<string, string>;
 }
 
 type ProviderWithSecret = {
@@ -18,6 +19,7 @@ function emptySecrets(): LocalProviderSecrets {
   return {
     text: {},
     image: {},
+    video: {},
   };
 }
 
@@ -25,6 +27,7 @@ function normalizeSecrets(value: Partial<LocalProviderSecrets> | undefined): Loc
   return {
     text: value?.text && typeof value.text === 'object' ? value.text : {},
     image: value?.image && typeof value.image === 'object' ? value.image : {},
+    video: value?.video && typeof value.video === 'object' ? value.video : {},
   };
 }
 
