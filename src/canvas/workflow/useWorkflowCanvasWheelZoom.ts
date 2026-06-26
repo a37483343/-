@@ -1,0 +1,38 @@
+import type { RefObject, WheelEvent } from 'react';
+import { isInteractiveCanvasTarget } from '../features/interaction/canvasInteractionTargets';
+import { normalizeWheelDelta } from '../features/viewport/viewportGeometry';
+import { useStableEvent } from '../hooks/useStableCanvasValues';
+import type { CanvasPoint, CanvasViewport } from '../../types';
+import { WHEEL_ZOOM_INTENSITY } from './workflowCanvasConstants';
+
+interface UseWorkflowCanvasWheelZoomOptions {
+  viewportRef: RefObject<CanvasViewport>;
+  toCanvasScreen: (clientX: number, clientY: number) => CanvasPoint;
+  zoomViewportAtScreenPoint: (
+    nextZoom: number,
+    screenPoint: CanvasPoint,
+    options?: { persist?: boolean; syncRaster?: boolean },
+  ) => void;
+  beginInteraction: () => void;
+  scheduleInteractionCommit: () => void;
+}
+
+export function useWorkflowCanvasWheelZoom({
+  viewportRef,
+  toCanvasScreen,
+  zoomViewportAtScreenPoint,
+  beginInteraction,
+  scheduleInteractionCommit,
+}: UseWorkflowCanvasWheelZoomOptions) {
+  return useStableEvent((event: WheelEvent<HTMLDivElement>) => {
+    if (isInteractiveCanvasTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    const screenPoint = toCanvasScreen(event.clientX, event.clientY);
+    const nextZoom = viewportRef.current.zoom * Math.exp(-normalizeWheelDelta(event) * WHEEL_ZOOM_INTENSITY);
+    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false, syncRaster: true });
+    beginInteraction();
+    scheduleInteractionCommit();
+  });
+}

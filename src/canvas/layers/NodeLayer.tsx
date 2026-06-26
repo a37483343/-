@@ -1,4 +1,4 @@
-import { Component, memo, useCallback, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
+import { Component, memo, useCallback, type CSSProperties, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../runtime';
@@ -14,11 +14,14 @@ import { selectCanvasNodeSelectionState, useCanvasInteractionStore } from '../..
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { CompactImageSurfaceCard } from '../../components/canvas/nodes/image-preview/CompactImageSurfaceCard';
 import type { ImagePreviewToolbarActiveTool } from '../../components/canvas/nodes/image-preview/ImagePreviewNodeToolbar';
-import { NodeConnectionHandles } from '../../components/canvas/nodes/shared';
+import { CanvasNodeHeader, NodeConnectionHandles } from '../../components/canvas/nodes/shared';
+import { canvasNodeTypeMeta, canvasStatusLabel } from '../../components/canvas/nodes/shared/canvasNodeCardMeta';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
 import { BULK_SELECTION_LIGHTWEIGHT_THRESHOLD } from '../render/canvasSelectionPerformance';
+import { canvasStatusClass } from '../render/canvasNodeStatus';
+import type { CanvasNodeRenderSnapshot } from '../render/canvasNodeRenderSnapshot';
 
 type ResizeHandle = 'right' | 'bottom' | 'corner';
 type ActiveImageTool = { nodeId: string; mode: ImagePreviewToolbarActiveTool };
@@ -138,6 +141,64 @@ class NodeRenderBoundary extends Component<NodeRenderBoundaryProps, NodeRenderBo
       </div>
     );
   }
+}
+
+function stopDragPreviewTitlePointer(event: PointerEvent<HTMLInputElement>) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function LightweightAgentDragFrame({
+  selected,
+  snapshot,
+}: {
+  selected: boolean;
+  snapshot: CanvasNodeRenderSnapshot;
+}) {
+  const meta = canvasNodeTypeMeta(snapshot.type);
+  const statusClass = canvasStatusClass(snapshot.status);
+  const statusLabel = canvasStatusLabel(snapshot.status);
+  const style = {
+    '--agent-drag-width': `${snapshot.size.width}px`,
+    '--agent-drag-height': `${Math.max(44, snapshot.size.height)}px`,
+  } as CSSProperties;
+
+  return (
+    <div
+      className={[
+        'free-node',
+        'canvas-node',
+        'free-node--agent',
+        'is-agent-drag-preview',
+        'is-lightweight-drag-node',
+        'is-dragging-node',
+        selected ? 'is-selected selected' : '',
+      ].filter(Boolean).join(' ')}
+      data-testid="canvas-node-card"
+      data-canvas-surface="node-card"
+      data-canvas-node-status={snapshot.status}
+      data-node-id={snapshot.id}
+      data-node-type={snapshot.type}
+      style={style}
+      aria-label={snapshot.title}
+    >
+      <CanvasNodeHeader
+        icon={meta.icon}
+        typeLabel={meta.label}
+        title={snapshot.title}
+        titleAriaLabel="Agent node title"
+        statusClass={statusClass}
+        statusLabel={statusLabel}
+        onTitlePointerDown={stopDragPreviewTitlePointer}
+        onTitleChange={() => undefined}
+      />
+      <div className="agent-node-drag-preview-body" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+    </div>
+  );
 }
 
 interface FullNodeFrameContentProps extends Omit<NodeFrameProps, 'registerNodeElement' | 'annotationFocusNodeId'> {
@@ -285,8 +346,10 @@ const NodeFrame = memo(function NodeFrame({
     (!selected || bulkSelectionActive) &&
     !hasLivePreviewSourceState;
   const hasNodeAffordances = selected || (!useCompactImageSurface && Boolean(fullNodeFrameProps.referenceInputSlots?.length));
+  const useLightweightAgentDragFrame = isDragging && snapshot.type === 'agent' && !annotationFocus;
   const renderFrameConnectionHandles = Boolean(
     selected &&
+      !useLightweightAgentDragFrame &&
       compactNode &&
       (
         snapshot.isImagePreview ||
@@ -319,7 +382,12 @@ const NodeFrame = memo(function NodeFrame({
           onConnectStart={fullNodeFrameProps.onConnectStart}
         />
       ) : null}
-      {useCompactImageSurface ? (
+      {useLightweightAgentDragFrame ? (
+        <LightweightAgentDragFrame
+          snapshot={snapshot}
+          selected={selected}
+        />
+      ) : useCompactImageSurface ? (
         <CompactImageSurfaceCard
           snapshot={snapshot}
           inputPreviewAssetIds={snapshot.isImagePreview ? previewAssetIds : undefined}

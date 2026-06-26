@@ -117,13 +117,22 @@ function verifyImageAssetSources() {
 
 function verifyFileChainSources() {
   const projectImport = readRepo('src/canvas/features/import-export/canvasProjectImport.ts');
-  const workflowCanvas = readRepo('src/components/WorkflowCanvas.tsx');
+  const workflowCanvas = [
+    readRepo('src/components/WorkflowCanvas.tsx'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasGraphData.ts'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasViewportRenderState.ts'),
+  ].join('\n');
   const workflowFileCommands = readRepo('src/canvas/workflow/useWorkflowCanvasFileCommands.ts');
   const workflowNodeCommands = readRepo('src/canvas/workflow/useWorkflowCanvasNodeCommands.ts');
   const imagePreviewCommands = readRepo('src/canvas/workflow/useWorkflowCanvasImagePreviewCommands.ts');
   const projectPackage = readRepo('src/utils/canvasProjectPackage.ts');
   const appShell = readRepo('src/App.tsx');
-  const knowledgePanel = readRepo('src/components/KnowledgeBasePanel.tsx');
+  const knowledgePanel = [
+    readRepo('src/components/KnowledgeBasePanel.tsx'),
+    readRepo('src/components/knowledge/KnowledgeLibraryStatusBar.tsx'),
+    readRepo('src/components/knowledge/useKnowledgePanelLibraryActions.ts'),
+    readRepo('src/knowledge/panel/knowledgePanelWorkflows.ts'),
+  ].join('\n');
   requireAllIncludes(projectImport, [
     'parseCanvasProjectImportFile',
     'JSON.parse',
@@ -193,7 +202,11 @@ function verifyCleanupSources() {
 function verifyLargeCanvasSources() {
   const spatialIndex = readRepo('src/canvas/canvasSpatialIndex.ts');
   const edgeIndex = readRepo('src/canvas/canvasEdgeIndex.ts');
-  const workflowCanvas = readRepo('src/components/WorkflowCanvas.tsx');
+  const workflowCanvas = [
+    readRepo('src/components/WorkflowCanvas.tsx'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasGraphData.ts'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasViewportRenderState.ts'),
+  ].join('\n');
   const renderState = readRepo('src/canvas/workflow/useWorkflowCanvasRenderState.ts');
   const visibleNodeState = readRepo('src/canvas/workflow/useWorkflowCanvasVisibleNodeState.ts');
   const minimapState = readRepo('src/canvas/workflow/useWorkflowCanvasMinimap.ts');

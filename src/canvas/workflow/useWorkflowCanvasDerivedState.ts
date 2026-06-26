@@ -4,7 +4,6 @@ import type { CanvasEdgeData, CanvasNodeData } from '../../types';
 import { useCanvasImageThumbnailBackfill } from '../hooks/useCanvasImageThumbnailBackfill';
 import {
   useStableInspectorNode,
-  useStableKnowledgeGraph,
   useStableSelectedNodeSummaries,
 } from '../hooks/useStableCanvasValues';
 import { isCanvasImageLikeNode } from '../render/canvasRenderHeuristics';
@@ -13,27 +12,20 @@ import { boundsForNodes } from '../features/viewport/viewportGeometry';
 import { timeCanvasPerf } from '../../utils/canvasPerf';
 import { CANVAS_LOW_EFFECT_IMAGE_NODE_THRESHOLD } from './workflowCanvasConstants';
 
-const EMPTY_CANVAS_NODES: CanvasNodeData[] = [];
-const EMPTY_CANVAS_EDGES: CanvasEdgeData[] = [];
-
 interface UseWorkflowCanvasDerivedStateOptions {
   nodes: CanvasNodeData[];
-  canvasEdges: CanvasEdgeData[];
   nodeById: Map<string, CanvasNodeData>;
   selectedCanvasNodeIds: string[];
   deferredSelectedNodeIds: string[];
-  knowledgePanelOpen: boolean;
   textProviders: ProviderConfig[];
   activeTextProviderId?: string;
 }
 
 export function useWorkflowCanvasDerivedState({
   nodes,
-  canvasEdges,
   nodeById,
   selectedCanvasNodeIds,
   deferredSelectedNodeIds,
-  knowledgePanelOpen,
   textProviders,
   activeTextProviderId,
 }: UseWorkflowCanvasDerivedStateOptions) {
@@ -68,11 +60,6 @@ export function useWorkflowCanvasDerivedState({
     [deferredSelectedNodes],
   );
 
-  const knowledgeGraph = useStableKnowledgeGraph(
-    knowledgePanelOpen ? nodes : EMPTY_CANVAS_NODES,
-    knowledgePanelOpen ? canvasEdges : EMPTY_CANVAS_EDGES,
-  );
-
   const imageNodeCount = useMemo(
     () => nodes.reduce((count, node) => (isCanvasImageLikeNode(node) ? count + 1 : count), 0),
     [nodes],
@@ -98,7 +85,6 @@ export function useWorkflowCanvasDerivedState({
     deferredSelectedNodeSummaries,
     deferredSelectedImageGeneratorCount,
     deferredSelectedImageGeneratorRunningCount,
-    knowledgeGraph,
     imageNodeCount,
     activeTextProvider,
     selectedBounds,

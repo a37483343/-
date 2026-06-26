@@ -236,7 +236,8 @@ export function selectVisibleKnowledgeRecords({
     type: 'all',
     limit: 500,
   }).map((result) => result.record);
-  const source = hasSearchInput ? searchedRecords : records;
+  const source = (hasSearchInput ? searchedRecords : records)
+    .filter((record) => !record.metadata?.obsidianDeleted);
   const filteredRecords = source.filter((record) => (
     matchesKnowledgeDomain(record, domainId) && matchesKnowledgeFilter(record, filterId)
   ));

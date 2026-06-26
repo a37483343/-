@@ -1,0 +1,63 @@
+import { useMemo } from 'react';
+import type { WorkflowCanvasRootViewProps } from './WorkflowCanvasRootView';
+import type { RootViewAssistantParams } from './workflowCanvasRootViewPropTypes';
+import type { WorkflowCanvasStableActions } from '../../canvas/workflow/useWorkflowCanvasStableActions';
+
+export function useWorkflowCanvasAssistantLayerProps({
+  activeTextProvider,
+  aiAssistantCollapsed,
+  codexGeneratedImageAssetIds,
+  currentProjectId,
+  deferredInspectorNode,
+  deferredSelectedNodeIds,
+  deferredSelectedNodes,
+  getKnowledgeCanvasSnapshot,
+  imageProviders,
+  knowledgePanelInitialPosition,
+  knowledgePanelOpen,
+  nodes,
+  selectedNodeContextImages,
+  selectedNodeContextText,
+  setAiAssistantCollapsed,
+}: RootViewAssistantParams, stableActions: WorkflowCanvasStableActions): WorkflowCanvasRootViewProps['assistantLayerProps'] {
+  return useMemo(() => ({
+    projectId: currentProjectId,
+    knowledgePanelOpen,
+    knowledgeNodeCount: nodes.length,
+    getKnowledgeCanvasSnapshot,
+    selectedNode: deferredInspectorNode,
+    knowledgePanelInitialPosition,
+    onCloseKnowledgePanel: stableActions.stableCloseKnowledgePanel,
+    aiAssistantCollapsed,
+    selectedNodes: deferredSelectedNodes,
+    selectedCount: deferredSelectedNodeIds.length,
+    activeTextProvider,
+    imageProviders,
+    selectedNodeContextText,
+    selectedNodeContextImages,
+    codexGeneratedImageAssetIds,
+    onCreateImageNodeFromAsset: stableActions.stableCreateAssistantImageNode,
+    onAppendPromptToSelectedNodes: stableActions.stableAppendPromptToSelectedNodes,
+    onCreateCodexImageWorkflow: stableActions.stableCreateCodexImageWorkflow,
+    onStitchCodexImageWorkflow: stableActions.stableStitchCodexImageWorkflow,
+    onWriteMetaInstructionNode: stableActions.stableWriteMetaInstructionNode,
+    onAssistantCollapsedChange: setAiAssistantCollapsed,
+  }), [
+    activeTextProvider,
+    aiAssistantCollapsed,
+    codexGeneratedImageAssetIds,
+    currentProjectId,
+    deferredInspectorNode,
+    deferredSelectedNodeIds.length,
+    deferredSelectedNodes,
+    getKnowledgeCanvasSnapshot,
+    imageProviders,
+    knowledgePanelInitialPosition,
+    knowledgePanelOpen,
+    nodes.length,
+    selectedNodeContextImages,
+    selectedNodeContextText,
+    setAiAssistantCollapsed,
+    stableActions,
+  ]);
+}

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import type { CanvasEdgeData, CanvasNodeData } from '../../types';
+import type { CanvasNodeData } from '../../types';
 
 interface StableSelectedNodeSummary {
   id: string;
@@ -40,14 +40,6 @@ export function useStableInspectorNode(node?: CanvasNodeData) {
     nodeRef.current = node;
   }
   return nodeRef.current;
-}
-
-export function useStableKnowledgeGraph(nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
-  const graphRef = useRef({ nodes, edges });
-  if (!sameKnowledgeNodeList(graphRef.current.nodes, nodes) || !sameCanvasEdgeList(graphRef.current.edges, edges)) {
-    graphRef.current = { nodes, edges };
-  }
-  return graphRef.current;
 }
 
 export function sameStringList(a?: string[], b?: string[]) {
@@ -93,47 +85,4 @@ function sameInspectorNode(a?: CanvasNodeData, b?: CanvasNodeData) {
     a.referencedAssetIds === b.referencedAssetIds &&
     a.outputAssetIds === b.outputAssetIds &&
     a.generationHistory === b.generationHistory;
-}
-
-function sameKnowledgeNode(a: CanvasNodeData, b: CanvasNodeData) {
-  return a.id === b.id &&
-    a.type === b.type &&
-    a.title === b.title &&
-    a.assetId === b.assetId &&
-    a.prompt === b.prompt &&
-    a.textOutput === b.textOutput &&
-    a.createdAt === b.createdAt &&
-    a.generationConfig === b.generationConfig &&
-    a.referencedAssetIds === b.referencedAssetIds &&
-    a.outputAssetIds === b.outputAssetIds;
-}
-
-function sameKnowledgeNodeList(a: CanvasNodeData[], b: CanvasNodeData[]) {
-  if (a === b) {
-    return true;
-  }
-  if (a.length !== b.length) {
-    return false;
-  }
-  return a.every((node, index) => sameKnowledgeNode(node, b[index]));
-}
-
-function sameCanvasEdgeList(a: CanvasEdgeData[], b: CanvasEdgeData[]) {
-  if (a === b) {
-    return true;
-  }
-  if (a.length !== b.length) {
-    return false;
-  }
-  return a.every((edge, index) => {
-    const other = b[index];
-    return edge.id === other.id &&
-      edge.fromNodeId === other.fromNodeId &&
-      edge.fromHandle === other.fromHandle &&
-      edge.fromPortId === other.fromPortId &&
-      edge.toNodeId === other.toNodeId &&
-      edge.toHandle === other.toHandle &&
-      edge.toPortId === other.toPortId &&
-      edge.type === other.type;
-  });
 }

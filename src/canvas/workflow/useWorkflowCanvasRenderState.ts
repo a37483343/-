@@ -29,7 +29,6 @@ interface UseWorkflowCanvasRenderStateOptions {
   edgeCutActionEdgeId?: string;
   menuNodeId?: string;
   connectionActionFromNodeId?: string;
-  draggingCanvasNodeIds: string[];
   imageNodeCount: number;
   imageCullingNodeThreshold: number;
 }
@@ -47,7 +46,6 @@ export function useWorkflowCanvasRenderState({
   edgeCutActionEdgeId,
   menuNodeId,
   connectionActionFromNodeId,
-  draggingCanvasNodeIds,
   imageNodeCount,
   imageCullingNodeThreshold,
 }: UseWorkflowCanvasRenderStateOptions) {
@@ -80,7 +78,6 @@ export function useWorkflowCanvasRenderState({
     edgeCutActionEdgeId,
     menuNodeId,
     connectionActionFromNodeId,
-    draggingCanvasNodeIds,
   });
 
   const {

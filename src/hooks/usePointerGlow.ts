@@ -8,7 +8,7 @@ export function attachPointerGlow(element: HTMLElement) {
 
   function flush() {
     frame = 0;
-    if (element.closest('.is-interacting, .reduce-motion, .is-low-effects')) {
+    if (element.closest('.is-interacting, .is-dragging, .reduce-motion, .is-low-effects')) {
       return;
     }
     const rect = element.getBoundingClientRect();
@@ -17,7 +17,7 @@ export function attachPointerGlow(element: HTMLElement) {
   }
 
   function handlePointerMove(event: PointerEvent) {
-    if (element.closest('.is-interacting, .reduce-motion, .is-low-effects')) {
+    if (element.closest('.is-interacting, .is-dragging, .reduce-motion, .is-low-effects')) {
       return;
     }
     nextClientX = event.clientX;

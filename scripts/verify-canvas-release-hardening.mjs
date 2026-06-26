@@ -27,7 +27,14 @@ function assertIncludes(text, required, label) {
 const checklist = readText('docs/qa/canvas-release-hardening-checklist.md');
 const smoke = readText('scripts/canvas-smoke/canvasSmokeScenarios.mjs');
 const packageJson = JSON.parse(readText('package.json'));
-const knowledgePanel = readText('src/components/KnowledgeBasePanel.tsx');
+const knowledgePanel = [
+  readText('src/components/KnowledgeBasePanel.tsx'),
+  readText('src/components/knowledge/KnowledgeAdvancedActions.tsx'),
+  readText('src/components/knowledge/KnowledgeFeedSection.tsx'),
+  readText('src/components/knowledge/KnowledgeLibraryStatusBar.tsx'),
+  readText('src/components/knowledge/KnowledgePrimaryActions.tsx'),
+  readText('src/components/knowledge/KnowledgeVectorStatusBar.tsx'),
+].join('\n');
 const imageEditHeader = readText('src/components/canvas/image-edit/ImageEditWorkspaceHeader.tsx');
 const imageEditPromptBar = readText('src/components/canvas/image-edit/ImageEditPromptBar.tsx');
 const imageEditMaskManager = readText('src/components/canvas/image-edit/ImageEditMaskManager.tsx');

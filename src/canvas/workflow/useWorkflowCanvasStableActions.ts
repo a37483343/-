@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useMemo, type RefObject } from 'react';
 import { rerunMetaInstructionNodeBranches, runCanvasNode } from '../execution/canvasRunner';
 import { useStableEvent } from '../hooks/useStableCanvasValues';
 import { useCanvasKeyboardShortcuts } from '../features/keyboard/useCanvasKeyboardShortcuts';
@@ -249,7 +249,7 @@ export function useWorkflowCanvasStableActions({
   const stableCreateNodeFromHistory = useStableEvent(createNodeFromHistoryItem);
   const stableCloseLogs = useStableEvent(() => setLogsOpen(false));
 
-  return {
+  return useMemo(() => ({
     stableStartNodeDrag,
     stableStartNodeResize,
     stableHandleNodeSelect,
@@ -309,5 +309,7 @@ export function useWorkflowCanvasStableActions({
     stableSetHistoryOutput,
     stableCreateNodeFromHistory,
     stableCloseLogs,
-  };
+  }), []);
 }
+
+export type WorkflowCanvasStableActions = ReturnType<typeof useWorkflowCanvasStableActions>;

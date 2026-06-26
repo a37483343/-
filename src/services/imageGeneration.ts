@@ -10,18 +10,18 @@ import {
 import { resolveImageGenerationInputDimensions } from './imageDimensions';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
+import {
+  compactModelKey,
+  dataUrlMimeType,
+  imageRequestAbortResult,
+  imagesFromGenerationResult,
+  normalizeGenerationCount,
+  normalizeImageModelForRequest,
+  normalizeModelKey,
+  stripModelDisplaySuffix,
+  type NormalizedImage,
+} from './imageGenerationUtils';
 
-type NormalizedImage = {
-  dataUrl: string;
-  mimeType: string;
-  width?: number;
-  height?: number;
-  sourceWidth?: number;
-  sourceHeight?: number;
-  finalWidth?: number;
-  finalHeight?: number;
-  postProcessed?: boolean;
-};
 type ImageOutputFit = NonNullable<GenerateImageInput['outputFit']>;
 type DimensionEnforcementOptions = {
   preventPostProcess?: boolean;
@@ -36,63 +36,6 @@ const IMAGE_PROVIDER_REFERENCE_TEST_PROMPT = [
   'Use the uploaded reference as visual guidance and generate a clean square verification image.',
   'No text, no watermark.',
 ].join(' ');
-
-function dataUrlMimeType(dataUrl: string, fallback = 'image/png') {
-  return dataUrl.match(/^data:([^;,]+);base64,/)?.[1] ?? fallback;
-}
-
-function normalizeGenerationCount(count?: number) {
-  return Math.min(Math.max(Math.round(count ?? 1), 1), MAX_IMAGE_GENERATION_COUNT);
-}
-
-function imageRequestAbortMessage(signal?: AbortSignal) {
-  const reason = signal && 'reason' in signal ? (signal as AbortSignal & { reason?: unknown }).reason : undefined;
-  if (reason instanceof Error && reason.message.trim()) {
-    return reason.message.trim();
-  }
-  if (typeof reason === 'string' && reason.trim()) {
-    return reason.trim();
-  }
-  return '请求已取消。';
-}
-
-function imageRequestAbortResult(input: Pick<GenerateImageInput, 'model' | 'signal'>): GenerateImageResult | undefined {
-  return input.signal?.aborted
-    ? { ok: false, model: input.model, error: imageRequestAbortMessage(input.signal) }
-    : undefined;
-}
-
-function imagesFromGenerationResult(result: GenerateImageResult): NormalizedImage[] {
-  if (result.images?.length) {
-    return result.images.map((image) => ({
-      dataUrl: image.dataUrl,
-      mimeType: image.mimeType ?? dataUrlMimeType(image.dataUrl),
-      width: image.width,
-      height: image.height,
-      sourceWidth: image.sourceWidth,
-      sourceHeight: image.sourceHeight,
-      finalWidth: image.finalWidth,
-      finalHeight: image.finalHeight,
-      postProcessed: image.postProcessed,
-    }));
-  }
-
-  if (!result.imageDataUrl) {
-    return [];
-  }
-
-  return [{
-    dataUrl: result.imageDataUrl,
-    mimeType: result.mimeType ?? dataUrlMimeType(result.imageDataUrl),
-    width: result.width,
-    height: result.height,
-    sourceWidth: result.sourceWidth,
-    sourceHeight: result.sourceHeight,
-    finalWidth: result.finalWidth,
-    finalHeight: result.finalHeight,
-    postProcessed: result.postProcessed,
-  }];
-}
 
 function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -321,12 +264,6 @@ async function enforceImageDimensions(
   };
 }
 
-function stripModelDisplaySuffix(model: string) {
-  return model
-    .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
-    .trim();
-}
-
 function isGeminiLikeImageModel(model?: string) {
   const compact = stripModelDisplaySuffix(model ?? '').toLowerCase().replace(/[\s_-]+/g, '');
   return compact.includes('gemini') || compact.includes('nanobanana');
@@ -476,18 +413,6 @@ function isOpenAICompatibleChatImageModel(model?: string) {
 
 function shouldUseOpenAICompatibleChatImage(provider: ImageProviderConfig, model?: string) {
   return isOpenAICompatibleImageGateway(provider) && isOpenAICompatibleChatImageModel(model || provider.model);
-}
-
-function normalizeImageModelForRequest(model?: string) {
-  return (model ?? '').trim();
-}
-
-function normalizeModelKey(model: string) {
-  return model.trim().toLowerCase().replace(/^models\//, '');
-}
-
-function compactModelKey(model: string) {
-  return normalizeModelKey(stripModelDisplaySuffix(model)).replace(/[\s_-]+/g, '');
 }
 
 function modelChannelUnavailable(error?: string) {
@@ -803,7 +728,7 @@ export async function generateImagesByCount(
   provider: ImageProviderConfig,
   input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>,
 ): Promise<GenerateImageResult> {
-  const count = normalizeGenerationCount(input.count);
+  const count = normalizeGenerationCount(input.count, MAX_IMAGE_GENERATION_COUNT);
   const singleImageInput = { ...input, count: 1 };
 
   const aborted = imageRequestAbortResult(input);

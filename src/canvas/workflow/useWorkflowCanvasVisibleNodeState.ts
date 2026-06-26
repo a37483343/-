@@ -24,7 +24,6 @@ interface UseWorkflowCanvasVisibleNodeStateOptions {
   edgeCutActionEdgeId?: string;
   menuNodeId?: string;
   connectionActionFromNodeId?: string;
-  draggingCanvasNodeIds: string[];
 }
 
 export function useWorkflowCanvasVisibleNodeState({
@@ -43,7 +42,6 @@ export function useWorkflowCanvasVisibleNodeState({
   edgeCutActionEdgeId,
   menuNodeId,
   connectionActionFromNodeId,
-  draggingCanvasNodeIds,
 }: UseWorkflowCanvasVisibleNodeStateOptions) {
   const cullingPerfKeyRef = useRef('');
 
@@ -58,7 +56,6 @@ export function useWorkflowCanvasVisibleNodeState({
     if (connectionActionFromNodeId) {
       ids.add(connectionActionFromNodeId);
     }
-    draggingCanvasNodeIds.forEach((id) => ids.add(id));
 
     const forceEdgeEndpoints = (edgeId?: string) => {
       if (!edgeId) {
@@ -76,7 +73,6 @@ export function useWorkflowCanvasVisibleNodeState({
   }, [
     canvasEdges,
     connectionActionFromNodeId,
-    draggingCanvasNodeIds,
     edgeCutActionEdgeId,
     menuNodeId,
     selectedCanvasEdgeId,

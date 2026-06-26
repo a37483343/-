@@ -1,0 +1,172 @@
+import type { RefObject } from 'react';
+import type { AssistantImageAttachment } from '../../assistant/assistantTypes';
+import type { WorkflowCanvasAnnotationCommands } from '../../canvas/workflow/useWorkflowCanvasAnnotationCommands';
+import type { WorkflowCanvasStableActions } from '../../canvas/workflow/useWorkflowCanvasStableActions';
+import type { ProviderConfig } from '../../services/llm';
+import type { getLatestSystemAnnouncement } from '../../system-announcements/announcements';
+import type {
+  CanvasEdgeData,
+  CanvasGenerationConfig,
+  CanvasNodeData,
+  CanvasNodeType,
+  CanvasPanMode,
+  CanvasPoint,
+  CanvasPrefs,
+  CanvasViewport,
+  ImageProviderConfig,
+} from '../../types';
+import type { CodexAspectRatioDialogState } from './CanvasDialogs';
+import type { CanvasConnectionActionType, ConnectionActionMenuState } from './CanvasContextMenus';
+import type { CanvasMinimapNodeItem, CanvasSelectedNodeSummary } from './CanvasHud';
+import type { ImagePreviewSelection } from './nodes/image-preview/ImagePreviewModal';
+import type { WorkflowCanvasRootViewProps } from './WorkflowCanvasRootView';
+
+export type SystemAnnouncement = ReturnType<typeof getLatestSystemAnnouncement>;
+
+export type RootViewEventProps = Pick<
+  WorkflowCanvasRootViewProps,
+  | 'fileInputRef'
+  | 'canvasImportRef'
+  | 'onImageFileChange'
+  | 'onCanvasImportChange'
+  | 'canvasRef'
+  | 'onPointerDown'
+  | 'onPointerMove'
+  | 'onPointerUp'
+  | 'onPointerCancel'
+  | 'onLostPointerCapture'
+  | 'onDoubleClick'
+  | 'onWheel'
+  | 'onContextMenu'
+  | 'onDragOver'
+  | 'onDragLeave'
+  | 'onDrop'
+  | 'worldLayerProps'
+>;
+
+export interface RootViewShellProps {
+  dragOver: boolean;
+  logsOpen: boolean;
+  selectedCanvasNodeIds: string[];
+  imageHeavyCullingEnabled: boolean;
+  lowEffects: boolean;
+  rasterImageLayerEnabled: boolean;
+  aiAssistantCollapsed: boolean;
+  agentEngine: string;
+  themeMode: 'light' | 'dark';
+  canvasPanMode: CanvasPanMode;
+  spacePanActive: boolean;
+  annotationCommands: WorkflowCanvasAnnotationCommands;
+  canvasPrefs: CanvasPrefs;
+}
+
+export interface RootViewTopbarParams {
+  canvasPrefs: CanvasPrefs;
+  currentProjectId: string | null | undefined;
+  nodes: CanvasNodeData[];
+  renderableCanvasEdges: CanvasEdgeData[];
+  knowledgePanelOpen: boolean;
+  seenAnnouncementVersion: string | undefined;
+  systemAnnouncement: SystemAnnouncement;
+  apiSettingsOpen: boolean;
+  themeMode: 'light' | 'dark';
+}
+
+export interface RootViewDialogParams {
+  apiSettingsRef: RefObject<HTMLDivElement | null>;
+  apiSettingsOpen: boolean;
+  announcementOpen: boolean;
+  systemAnnouncement: SystemAnnouncement;
+  dismissSystemAnnouncement: () => void;
+  cleanupDialogOpen: boolean;
+  cleanupRunning: boolean;
+  setCleanupDialogOpen: (open: boolean) => void;
+  cleanupCanvas: () => Promise<void> | void;
+  codexAspectRatioDialog: CodexAspectRatioDialogState | null;
+  resolveCodexAspectRatioChoice: (aspectRatio: CanvasGenerationConfig['aspectRatio'] | undefined) => void;
+  previewImage: ImagePreviewSelection | null;
+  setPreviewImage: (image: ImagePreviewSelection | null) => void;
+  editingImageNode: CanvasNodeData | undefined;
+  imageProviders: ImageProviderConfig[];
+  activeImageProviderId?: string;
+  closeImageEditWorkspace: () => void;
+  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
+  logsOpen: boolean;
+  canvasPrefs: CanvasPrefs;
+}
+
+export interface RootViewAssistantParams {
+  currentProjectId: string | null | undefined;
+  knowledgePanelOpen: boolean;
+  nodes: CanvasNodeData[];
+  getKnowledgeCanvasSnapshot: () => { nodes: CanvasNodeData[]; edges: CanvasEdgeData[] };
+  deferredInspectorNode?: CanvasNodeData;
+  knowledgePanelInitialPosition: CanvasPoint;
+  deferredSelectedNodes: CanvasNodeData[];
+  deferredSelectedNodeIds: string[];
+  activeTextProvider?: ProviderConfig;
+  imageProviders: ImageProviderConfig[];
+  selectedNodeContextText: string;
+  selectedNodeContextImages: AssistantImageAttachment[];
+  codexGeneratedImageAssetIds: string[];
+  aiAssistantCollapsed: boolean;
+  setAiAssistantCollapsed: (collapsed: boolean) => void;
+}
+
+export interface RootViewOverlayParams {
+  registerSelectionBoxElement: (element: HTMLDivElement | null) => void;
+  minimapNodes: CanvasMinimapNodeItem[];
+  selectedCanvasNodeIdSet: ReadonlySet<string>;
+  minimapViewportOverlayStyle: WorkflowCanvasRootViewProps['overlayLayerProps']['minimapProps']['minimapViewportStyle'];
+  liveViewport: CanvasViewport;
+  nodes: CanvasNodeData[];
+  renderableCanvasEdges: CanvasEdgeData[];
+  deferredSelectedNodeSummaries: CanvasSelectedNodeSummary[];
+  deferredSelectedNodeIds: string[];
+  deferredSelectedImageGeneratorCount: number;
+  deferredSelectedImageGeneratorRunningCount: number;
+  selectedImagePreviewNodes: CanvasNodeData[];
+  selectedImagePreviewEditNode: CanvasNodeData | undefined;
+  selectedImagePreviewDownloadTarget: { assetId: string; title: string } | undefined;
+  selectedHiddenImagePreviewCount: number;
+  selectedCollapsedImagePreviewCount: number;
+  selectedCanvasEdgeId?: string;
+  canvasPrefs: CanvasPrefs;
+  canvasPanMode: CanvasPanMode;
+  spacePanActive: boolean;
+  updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
+  updateCanvasPanMode: (mode: CanvasPanMode) => void;
+  connectionActionMenu: ConnectionActionMenuState | null;
+  createNodeFromConnectionAction: (type: CanvasConnectionActionType, state: ConnectionActionMenuState) => void;
+  closeConnectionActionMenu: () => void;
+  menu: { x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null;
+  openImageFilePicker: () => void;
+  addNode: (type: CanvasNodeType, position?: CanvasPoint) => void;
+  addImagePreviewNode: (position?: CanvasPoint) => void;
+  addImageGenerationNode: (position?: CanvasPoint) => void;
+  closeCreateMenu: () => void;
+  pasteImageAt: () => Promise<void> | void;
+  textProviders: ProviderConfig[];
+  imageProviders: ImageProviderConfig[];
+  deferredInspectorNode?: CanvasNodeData;
+  expandedHistoryNodeIds: ReadonlySet<string>;
+  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
+}
+
+export interface RootViewAnnotationToolbarParams {
+  annotationToolbarVisible: boolean;
+  annotationToolbarPlacement?: {
+    style?: WorkflowCanvasRootViewProps['annotationToolbarProps']['placementStyle'];
+    placement?: WorkflowCanvasRootViewProps['annotationToolbarProps']['placement'];
+  } | null;
+}
+
+export interface UseWorkflowCanvasRootViewPropsParams extends RootViewEventProps {
+  stableActions: WorkflowCanvasStableActions;
+  shell: RootViewShellProps;
+  topbar: RootViewTopbarParams;
+  dialog: RootViewDialogParams;
+  assistant: RootViewAssistantParams;
+  overlay: RootViewOverlayParams;
+  annotationToolbar: RootViewAnnotationToolbarParams;
+}

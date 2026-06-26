@@ -1,24 +1,18 @@
-﻿import type { MouseEvent, PointerEvent, WheelEvent } from 'react';
-import { memo, useMemo, useRef, useState } from 'react';
+﻿import type { PointerEvent } from 'react';
+import { memo, useRef, useState } from 'react';
 import type { CodexImageWorkflowResult } from '../../canvas/codexImageWorkflow';
 import {
-  ECOMMERCE_POSTER_NODE_TYPE,
-  ECOMMERCE_POSTER_PROMPT,
   isMetaInstructionNodeType,
   metaInstructionNodeShortLabel,
 } from '../../canvas/metaInstructionKinds';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
-import { SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS } from '../../services/imageAspectRatios';
-import type { ImageGenerationSize, ProviderConfig } from '../../services/llm';
-import { codexModelSupportsFastMode } from '../../codex/codexModels';
+import type { ProviderConfig } from '../../services/llm';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { useToastStore } from '../../store/toastStore';
 import type {
   CanvasEdgeHandle,
-  CanvasGenerationConfig,
   CanvasImagePreviewSourceState,
   CanvasNodeData,
-  CanvasSize,
   ImageProviderConfig,
   VideoProviderConfig,
 } from '../../types';
@@ -33,30 +27,26 @@ import {
   isImagePreviewHidden,
   previewAssetIdsForNode,
 } from '../../canvas/features/image-preview/imagePreviewState';
-import { isModelCallNode, isNodeError, isNodeRunning } from '../../canvas/features/execution/nodeRunState';
+import { isModelCallNode } from '../../canvas/features/execution/nodeRunState';
 import {
   ImagePreviewNodeToolbar,
   type ImagePreviewToolbarActiveTool,
 } from './nodes/image-preview/ImagePreviewNodeToolbar';
 import {
-  NodeConnectionHandles,
   type NodeResizeHandle as ResizeHandle,
 } from './nodes/shared';
-import { DraggableReferenceInputRail } from './nodes/shared/DraggableReferenceInputRail';
-import { NodePreviewStage } from './nodes/shared/NodePreviewStage';
 import { ApiCanvasNodeCard } from './nodes/api/ApiCanvasNodeCard';
-import { CanvasNodeCardShell } from './nodes/CanvasNodeCardShell';
+import { CanvasNodeCardBody } from './nodes/CanvasNodeCardBody';
+import { CanvasNodeMediaContent } from './nodes/CanvasNodeMediaContent';
 import {
   createCanvasNodeControlSlots,
   DEFAULT_AGENT_TEMPLATE_ID,
 } from './nodes/CanvasNodeControlSlots';
 import { CanvasNodeSelectedControls } from './nodes/CanvasNodeSelectedControls';
-import { imageModelDisplayLabel } from './nodes/shared/providerModelOptions';
 import { getCanvasNodePluginView } from './nodes/views';
 import { TextModelPicker, VideoModelPicker } from './nodes/views/image/GeneratorModelPickers';
-import { MetaInstructionControls } from './nodes/views/meta-instruction/MetaInstructionControls';
+import { CanvasNodeMetaInstructionSection } from './nodes/CanvasNodeMetaInstructionSection';
 import {
-  buildCanvasNodeClassName,
   buildCanvasNodeFrameViewModel,
   buildCanvasNodeSurfaceViewModel,
 } from './nodes/hooks/canvasNodeCardViewModel';
@@ -66,46 +56,24 @@ import { useAgentNodeReadiness } from './nodes/hooks/useAgentNodeReadiness';
 import { useMetaInstructionNodeActions } from './nodes/hooks/useMetaInstructionNodeActions';
 import { useImagePreviewNodeActions } from './nodes/hooks/useImagePreviewNodeActions';
 import { useCanvasNodeActionHandlers } from './nodes/hooks/useCanvasNodeActionHandlers';
-import { useCanvasNodeGlobalSettings } from './nodes/hooks/useCanvasNodeGlobalSettings';
+import { buildCanvasNodeRuntimeViewModel } from './nodes/hooks/useCanvasNodeRuntimeViewModel';
+import { useCanvasNodePluginSlots } from './nodes/hooks/useCanvasNodePluginSlots';
+import { useCanvasNodeAgentRuntime } from './nodes/hooks/useCanvasNodeAgentRuntime';
 import {
   canvasNodeTypeMeta,
   canvasStatusLabel,
   hasInputPorts,
   isResultNode,
 } from './nodes/shared/canvasNodeCardMeta';
-import {
-  estimateImageCredits,
-  generationDisabledReason,
-} from './nodes/shared/canvasNodeCardGeneration';
 import { areCanvasNodePropsEqual } from './nodes/shared/canvasNodeCardEquality';
-
-const fixedAspectRatios = SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS;
-const imageSizes = ['1K', '2K', '4K'] as const satisfies readonly ImageGenerationSize[];
-const codexApiImageSizes = ['2K', '4K'] as const satisfies readonly ImageGenerationSize[];
-const metaInstructionCountOptions = [1, 2, 3, 5, 8, 10, 12] as const;
-const META_INSTRUCTION_IMAGE_CONCURRENCY = 2;
-const generationModeLabels: Record<CanvasGenerationConfig['mode'], string> = {
-  image: '图片生成',
-  video: '视频生成',
-  audio: '音频生成',
-  text: '文本生成',
-  agent: 'Agent 模式',
-};
-const NEXT_PHASE_DETAIL = '将在下一阶段接入。';
-const AGENT_NEXT_PHASE_MESSAGE = 'Agent 节点功能将在下一阶段接入。';
-
-function stopNodeInput(event: PointerEvent<HTMLElement>) {
-  event.stopPropagation();
-}
-
-function stopNodeDoubleClick(event: MouseEvent<HTMLElement>) {
-  event.preventDefault();
-  event.stopPropagation();
-}
-
-function stopNodeWheel(event: WheelEvent<HTMLElement>) {
-  event.stopPropagation();
-}
+import {
+  META_INSTRUCTION_IMAGE_CONCURRENCY,
+  codexApiImageSizes,
+  generationModeLabels,
+  imageSizes,
+  stopNodeInput,
+  stopNodeWheel,
+} from './nodes/canvasNodeCardConstants';
 
 export interface CanvasNodeProps {
   node: CanvasNodeData;
@@ -192,18 +160,6 @@ function CanvasNodeCard({
   });
   usePointerGlow(nodeGlowRef);
   const pushToast = useToastStore((state) => state.pushToast);
-  const {
-    currentProjectId,
-    defaultCodexApiBaseUrl,
-    globalAgentEngine,
-    globalCodexAuthMode,
-    globalAgentReasoningEffort,
-    globalCodexSpeed,
-    globalCodexModel,
-    globalCodexBaseUrl,
-    globalCodexApiKey,
-    globalCodexQuotaLabel,
-  } = useCanvasNodeGlobalSettings();
   const textOutputRef = useRef<HTMLTextAreaElement | null>(null);
   const [textModelMenuOpen, setTextModelMenuOpen] = useState(false);
   const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
@@ -257,16 +213,6 @@ function CanvasNodeCard({
   const isMetaInstruction = isMetaInstructionNodeType(node.type);
   const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
   const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
-  const agentEngine = node.agentConfig?.engine ?? globalAgentEngine;
-  const agentReasoningEffort = node.agentConfig?.reasoningEffort ?? globalAgentReasoningEffort;
-  const agentSpeed = node.agentConfig?.speed ?? globalCodexSpeed;
-  const isCodexAgent = isAgent && agentEngine === 'codex-sidecar';
-  const agentCodexAuthMode = node.agentConfig?.codexAuthMode ?? globalCodexAuthMode;
-  const agentCodexBaseUrl = (node.agentConfig?.codexBaseUrl || globalCodexBaseUrl || defaultCodexApiBaseUrl).trim();
-  const agentCodexApiKey = (node.agentConfig?.codexApiKey || globalCodexApiKey || '').trim();
-  const agentCodexQuotaLabel = (node.agentConfig?.codexQuotaLabel || globalCodexQuotaLabel || '').trim();
-  const isIndependentCodexAgent = isCodexAgent && agentCodexAuthMode === 'independent';
-  const codexAuthReady = !isIndependentCodexAgent || Boolean(agentCodexBaseUrl && agentCodexApiKey);
   const showReferenceInputRail = selected &&
     ((isGenerator && config?.mode === 'image') || node.type === 'video') &&
     !annotationFocus;
@@ -317,8 +263,21 @@ function CanvasNodeCard({
     activeVideoProviderId,
     codexApiImageSizes,
   });
-  const agentModel = node.agentConfig?.model || (agentEngine === 'codex-sidecar' ? globalCodexModel : textConfig.model);
-  const agentFastModeSupported = codexModelSupportsFastMode(agentModel);
+  const {
+    currentProjectId,
+    globalCodexModel,
+    agentEngine,
+    agentReasoningEffort,
+    agentSpeed,
+    isCodexAgent,
+    agentCodexAuthMode,
+    agentCodexBaseUrl,
+    agentCodexQuotaLabel,
+    isIndependentCodexAgent,
+    codexAuthReady,
+    agentModel,
+    agentFastModeSupported,
+  } = useCanvasNodeAgentRuntime(node, textConfig.model, isAgent);
   const {
     inlineTextLoading,
     runInlineTextNode,
@@ -347,84 +306,57 @@ function CanvasNodeCard({
     config,
     selectedDisplayAspectRatio,
   });
-  const creditEstimate = config ? estimateImageCredits(config) : 0;
-  const nodePromptText = node.prompt?.trim() ?? '';
-  const hasPromptSource = Boolean(nodePromptText || inputSummary?.texts || inputSummary?.images);
-  const hasEffectiveMetaInstructionSource = Boolean(
-    isMetaInstruction &&
-      (
-        (
-          nodePromptText &&
-          (node.type !== ECOMMERCE_POSTER_NODE_TYPE || nodePromptText !== ECOMMERCE_POSTER_PROMPT.trim())
-        ) ||
-        inputSummary?.texts ||
-        inputSummary?.images
-      ),
-  );
-  const hasReferenceInput = Boolean((inputSummary?.images ?? 0) > 0 || referenceAssetIds?.length);
-  const isAgentPending = config?.mode === 'agent' && !isAgent;
-  const generateTitle = config?.mode === 'text' || config?.mode === 'agent'
-    ? !selectedTextProviderReady
-      ? selectedTextProviderIssue
-      : !hasPromptSource
-        ? '请先填写生成描述，或连接文本节点提供提示词'
-        : config.mode === 'agent' ? AGENT_NEXT_PHASE_MESSAGE : '生成文本'
-    : generationDisabledReason(node, imageGenerationReadinessProvider, config, inputSummary, selectedVideoProvider);
-  const canGenerate = Boolean(
-    isGenerator &&
-      config &&
-      config.mode !== 'agent' &&
-      (
-        config.mode === 'image'
-          ? isCodexImageNode
-            ? codexImageBackend === 'openai-image-api'
-              ? selectedCodexOpenAIProvider?.baseUrl.trim() &&
-                selectedCodexOpenAIProvider.apiKey.trim()
-              : true
-            : selectedProvider?.baseUrl.trim() &&
-              selectedProvider?.apiKey.trim() &&
-              (config.model.trim() || selectedProvider.model.trim())
-          : config.mode === 'text'
-            ? selectedTextProviderReady
-            : config.mode === 'video'
-              ? selectedVideoProvider?.baseUrl.trim() &&
-                selectedVideoProvider.apiKey.trim() &&
-                (config.model.trim() || selectedVideoProvider.model.trim())
-              : false
-      ) &&
-      hasPromptSource &&
-      !isNodeRunning(node.status),
-  );
-  const videoConfig = config?.mode === 'video' ? config : undefined;
-  const videoNodeGenerateTitle = generationDisabledReason(
+  const {
+    creditEstimate,
+    hasReferenceInput,
+    isAgentPending,
+    generateTitle,
+    canGenerate,
+    videoNodeGenerateTitle,
+    canRunVideoNode,
+    canInlineGenerate,
+    canRunMetaInstruction,
+    hasEffectiveMetaInstructionSource,
+    metaInstructionBranches,
+    failedMetaInstructionBranches,
+    runningMetaInstructionBranchCount,
+    queuedMetaInstructionBranchCount,
+    metaInstructionModelInfo,
+    isMetaInstructionBusy,
+    className,
+  } = buildCanvasNodeRuntimeViewModel({
     node,
-    imageGenerationReadinessProvider,
-    videoConfig,
+    selected,
+    isDragging,
+    annotationFocus,
+    isConnectTarget,
+    isGenerator,
+    isMetaInstruction,
+    isInlineTextNode,
+    isCodexImageNode,
+    codexImageBackend,
+    isCodexAgent,
+    config,
     inputSummary,
+    referenceAssetIds,
+    selectedProvider,
     selectedVideoProvider,
-  );
-  const canRunVideoNode = Boolean(
-    node.type === 'video' &&
-      videoConfig &&
-      selectedVideoProvider?.baseUrl.trim() &&
-      selectedVideoProvider.apiKey.trim() &&
-      (videoConfig.model.trim() || selectedVideoProvider.model.trim()) &&
-      (node.prompt?.trim() || inputSummary?.texts || inputSummary?.images) &&
-      !isNodeRunning(node.status),
-  );
-  const canInlineGenerate = Boolean(
-    isInlineTextNode &&
-      selectedTextProviderReady &&
-      node.prompt?.trim() &&
-      !inlineTextLoading &&
-      !isNodeRunning(node.status),
-  );
-  const canRunMetaInstruction = Boolean(
-    isMetaInstruction &&
-      selectedTextProviderReady &&
-      hasEffectiveMetaInstructionSource &&
-      !isNodeRunning(node.status),
-  );
+    selectedCodexOpenAIProvider,
+    selectedTextProvider,
+    selectedTextProviderReady,
+    selectedTextProviderIssue,
+    selectedTextModel,
+    imageGenerationReadinessProvider,
+    inlineTextLoading,
+    nodePreviewAssetIds,
+    imagePreviewHidden,
+    imagePreviewCollapsed,
+    rasterImageLayerEnabled,
+    isImageSurfaceNode,
+    compactImageSurface,
+    lightweightImageNode,
+    lightweightImageDragRendering,
+  });
   const {
     canRunAgent,
     agentRunTitle,
@@ -450,17 +382,6 @@ function CanvasNodeCard({
     knowledgeRecordCount,
     knowledgeVectorStatus,
   });
-  const metaInstructionBranches = node.metaInstructionState?.branches ?? [];
-  const failedMetaInstructionBranches = metaInstructionBranches.filter((branch) => branch.status === 'error');
-  const runningMetaInstructionBranchCount = metaInstructionBranches.filter((branch) => branch.status === 'running').length;
-  const queuedMetaInstructionBranchCount = metaInstructionBranches.filter((branch) => branch.status === 'queued').length;
-  const metaInstructionModelInfo = node.metaInstructionState?.settings?.imageProviderLabel
-    ? `规划模型：${selectedTextProvider?.profileName ?? '文本模型'} / ${selectedTextModel || selectedTextProvider?.model || '未选择模型'} · 生图模型：${node.metaInstructionState.settings.imageProviderLabel} / ${imageModelDisplayLabel(node.metaInstructionState.settings.model ?? '未选择模型')} · ${node.metaInstructionState.settings.aspectRatio} / ${node.metaInstructionState.settings.imageSize}`
-    : '';
-  const isMetaInstructionBusy = Boolean(
-    isMetaInstruction &&
-      isNodeRunning(node.status),
-  );
   const {
     canCopyMetaInstructionBranches,
     canRerunMetaInstructionBranches,
@@ -497,36 +418,6 @@ function CanvasNodeCard({
     pushToast,
     onGenerate,
   });
-  const generatedPreviewRootAssetId = isGenerator ? nodePreviewAssetIds[0] : undefined;
-  const hasGeneratedPreviewFullBleed = Boolean(
-    isGenerator &&
-      config?.mode === 'image' &&
-      generatedPreviewRootAssetId &&
-      !imagePreviewHidden &&
-      !imagePreviewCollapsed &&
-      !isNodeRunning(node.status),
-  );
-  const className = [
-    buildCanvasNodeClassName({
-      node,
-      selected,
-      isDragging,
-      isConnectTarget,
-      isMetaInstruction,
-      isGenerator,
-      config,
-      hasGeneratedPreviewFullBleed,
-      isCodexAgent,
-      rasterImageLayerEnabled,
-      isImageSurfaceNode,
-      compactImageSurface,
-      lightweightImageNode,
-      lightweightImageDragRendering,
-      imagePreviewHidden,
-      imagePreviewCollapsed,
-    }),
-    annotationFocus ? 'is-annotation-focus' : '',
-  ].filter(Boolean).join(' ');
 
   const {
     patchConfig,
@@ -594,6 +485,16 @@ function CanvasNodeCard({
   });
 
   const nodeView = nodePluginView.view;
+  const renderImagePreviewToolbar = () => (
+    !imagePreviewCollapsed ? (
+      <ImagePreviewNodeToolbar
+        onAction={handleImagePreviewToolbarAction}
+        onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
+        onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
+        activeTool={imageToolMode}
+      />
+    ) : null
+  );
   const inlineTextModelPicker = (
     <TextModelPicker
       selectedModel={selectedTextModel}
@@ -616,30 +517,6 @@ function CanvasNodeCard({
       className="inline-video-model-picker"
     />
   );
-  const nodeViewTitleActions = nodeView?.renderTitleActions?.({
-    node,
-    onStopPointerDown: stopNodeInput,
-    onCopyText: copyNodeText,
-    onFocusText: focusNodeText,
-    onDownloadText: downloadNodeText,
-  });
-  const nodeViewFloatingToolbar = lightweightImageDragRendering ? undefined : nodeView?.renderFloatingToolbar?.({
-    node,
-    selected,
-    isDragging,
-    slots: {
-      renderImagePreviewToolbar: () => (
-        !imagePreviewCollapsed ? (
-          <ImagePreviewNodeToolbar
-            onAction={handleImagePreviewToolbarAction}
-            onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
-            onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
-            activeTool={imageToolMode}
-          />
-        ) : null
-      ),
-    },
-  });
   const {
     renderAgentControls,
     renderGeneratorControls,
@@ -720,28 +597,37 @@ function CanvasNodeCard({
     onApplyKnowledgeTestPrompt: applyAgentKnowledgeTestPrompt,
     onCreateCodexImageWorkflow,
   });
-  const nodeViewSelectedControls = lightweightImageDragRendering ? undefined : nodeView?.renderSelectedControls?.({
+  const {
+    titleActions: nodeViewTitleActions,
+    floatingToolbar: nodeViewFloatingToolbar,
+    selectedControls: nodeViewSelectedControls,
+  } = useCanvasNodePluginSlots({
+    nodeView,
     node,
+    selected,
+    isDragging,
+    lightweightImageDragRendering,
     metaLabel: meta.label,
     config,
     videoModelPicker: inlineVideoModelPicker,
     promptEditorRef: textAreaRef,
     textModelPicker: inlineTextModelPicker,
     inlineTextLoading,
-    nodeRunning: isNodeRunning(node.status),
     canRunNode: node.type === 'video' ? canRunVideoNode : canGenerate,
     runNodeTitle: node.type === 'video' ? videoNodeGenerateTitle : generateTitle,
     canInlineGenerate,
+    renderAgentControls,
+    renderGeneratorControls,
+    renderImagePreviewToolbar,
     onPatch,
     onPatchConfig: patchConfig,
     onStopPointerDown: stopNodeInput,
+    onCopyText: copyNodeText,
+    onFocusText: focusNodeText,
+    onDownloadText: downloadNodeText,
     onRunNode: () => onGenerate(node),
     onRunInlineText: runInlineTextNode,
     onNextPhase: pushNextPhaseToast,
-    slots: {
-      renderAgentControls,
-      renderGeneratorControls,
-    },
   });
   const nodeStatusClass = canvasStatusClass(node.status);
   const nodeStatusLabel = canvasStatusLabel(node.status);
@@ -752,61 +638,38 @@ function CanvasNodeCard({
   ].filter(Boolean).join(' ');
   const floatingToolbar = nodeViewFloatingToolbar ?? (
       isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? (
-        <ImagePreviewNodeToolbar
-          onAction={handleImagePreviewToolbarAction}
-          onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
-          onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
-          activeTool={imageToolMode}
-        />
+        renderImagePreviewToolbar()
       ) : null
     );
-  const connectionHandles = annotationFocus
-    ? null
-    : (
-      <NodeConnectionHandles
-        node={node}
-        selected={selected}
-        onConnectStart={onConnectStart}
-        hideLeftHandle={showReferenceInputRail}
-      />
-    );
-  const renderConnectionHandlesInsideCard = !annotationFocus && !isImagePreview && !isResult;
   const mediaChildren = (
-    <>
-      <NodePreviewStage
-        node={node}
-        meta={meta}
-        isResult={isResult}
-        isGenerator={isGenerator}
-        inputPreviewAssetIds={inputPreviewAssetIds}
-        inputPreviewSourceState={inputPreviewSourceState}
-        onOpenImagePreview={onOpenImagePreview}
-        onDownloadImage={onDownloadImage}
-        onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
-        onPatch={onPatch}
-        selected={selected}
-        isDragging={lightweightImageDragRendering}
-        textEditorRef={textOutputRef}
-        metaInstructionImageConcurrency={META_INSTRUCTION_IMAGE_CONCURRENCY}
-      />
-      {showReferenceInputRail && !compactImageSurface ? (
-        <DraggableReferenceInputRail
-          node={node}
-          slots={referenceInputSlots}
-          onConnectStart={onConnectStart}
-          onReorderSlots={onReorderReferenceInputSlots}
-        />
-      ) : null}
-      {renderConnectionHandlesInsideCard ? connectionHandles : null}
-    </>
-  );
-  const metaInstructionControls = isMetaInstruction ? (
-    <MetaInstructionControls
+    <CanvasNodeMediaContent
       node={node}
-      imageConcurrency={META_INSTRUCTION_IMAGE_CONCURRENCY}
-      imageSizeOptions={imageSizes}
-      countOptions={metaInstructionCountOptions}
-      fixedAspectRatios={fixedAspectRatios}
+      meta={meta}
+      isResult={isResult}
+      isGenerator={isGenerator}
+      isImagePreview={isImagePreview}
+      selected={selected}
+      annotationFocus={annotationFocus}
+      compactImageSurface={compactImageSurface}
+      showReferenceInputRail={showReferenceInputRail}
+      lightweightImageDragRendering={lightweightImageDragRendering}
+      inputPreviewAssetIds={inputPreviewAssetIds}
+      inputPreviewSourceState={inputPreviewSourceState}
+      textEditorRef={textOutputRef}
+      referenceInputSlots={referenceInputSlots}
+      metaInstructionImageConcurrency={META_INSTRUCTION_IMAGE_CONCURRENCY}
+      onOpenImagePreview={onOpenImagePreview}
+      onDownloadImage={onDownloadImage}
+      onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
+      onPatch={onPatch}
+      onConnectStart={onConnectStart}
+      onReorderReferenceInputSlots={onReorderReferenceInputSlots}
+    />
+  );
+  const metaInstructionControls = (
+    <CanvasNodeMetaInstructionSection
+      visible={isMetaInstruction}
+      node={node}
       imageSources={metaImageSourceOptions}
       selectedImageProvider={selectedMetaImageProvider}
       selectedImageModel={selectedMetaImageModel}
@@ -840,7 +703,7 @@ function CanvasNodeCard({
       onRerunBranches={handleMetaInstructionRerun}
       onOpenImagePreview={onOpenImagePreview}
     />
-  ) : null;
+  );
   const selectedControls = (
     <CanvasNodeSelectedControls
       node={node}
@@ -865,7 +728,7 @@ function CanvasNodeCard({
   );
 
   return (
-    <CanvasNodeCardShell
+    <CanvasNodeCardBody
       node={node}
       nodeRef={nodeGlowRef}
       nodePluginManifest={nodePluginManifest}

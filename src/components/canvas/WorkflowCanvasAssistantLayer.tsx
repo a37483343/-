@@ -31,10 +31,8 @@ interface MetaInstructionWriteOptions {
 interface WorkflowCanvasAssistantLayerProps {
   projectId: string | null | undefined;
   knowledgePanelOpen: boolean;
-  knowledgeGraph: {
-    nodes: CanvasNodeData[];
-    edges: CanvasEdgeData[];
-  };
+  knowledgeNodeCount: number;
+  getKnowledgeCanvasSnapshot: () => { nodes: CanvasNodeData[]; edges: CanvasEdgeData[] };
   selectedNode?: CanvasNodeData;
   knowledgePanelInitialPosition: CanvasPoint;
   onCloseKnowledgePanel: () => void;
@@ -60,7 +58,8 @@ interface WorkflowCanvasAssistantLayerProps {
 export const WorkflowCanvasAssistantLayer = memo(function WorkflowCanvasAssistantLayer({
   projectId,
   knowledgePanelOpen,
-  knowledgeGraph,
+  knowledgeNodeCount,
+  getKnowledgeCanvasSnapshot,
   selectedNode,
   knowledgePanelInitialPosition,
   onCloseKnowledgePanel,
@@ -85,8 +84,8 @@ export const WorkflowCanvasAssistantLayer = memo(function WorkflowCanvasAssistan
         <Suspense fallback={null}>
           <LazyKnowledgeBasePanel
             projectId={projectId ?? undefined}
-            nodes={knowledgeGraph.nodes}
-            edges={knowledgeGraph.edges}
+            nodeCount={knowledgeNodeCount}
+            getCanvasSnapshot={getKnowledgeCanvasSnapshot}
             selectedNode={selectedNode}
             initialPosition={knowledgePanelInitialPosition}
             onClose={onCloseKnowledgePanel}

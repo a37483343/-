@@ -8046,7 +8046,7 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
 .knowledge-panel {
   top: 86px;
   right: 364px;
-  z-index: 42;
+  z-index: 72;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -8080,6 +8080,37 @@ html[data-canvas-theme="light"] .system-announcement-card-icon {
 
 .knowledge-panel.is-dragging .knowledge-panel-header {
   cursor: grabbing;
+}
+
+.knowledge-panel.is-dragging {
+  contain: layout paint style;
+  will-change: transform;
+  user-select: none;
+  background: rgba(8, 18, 13, 0.96) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+}
+
+.knowledge-panel[data-dragging-panel="true"],
+.knowledge-panel[data-dragging-panel="true"] *,
+.knowledge-panel[data-dragging-panel="true"]::before,
+.knowledge-panel[data-dragging-panel="true"]::after {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+}
+
+.knowledge-panel[data-dragging-panel="true"] .glass-button,
+.knowledge-panel[data-dragging-panel="true"] .knowledge-panel-tools label,
+.knowledge-panel[data-dragging-panel="true"] .knowledge-panel-tools select,
+.knowledge-panel[data-dragging-panel="true"] .knowledge-library-status,
+.knowledge-panel[data-dragging-panel="true"] .knowledge-vector-status,
+.knowledge-panel[data-dragging-panel="true"] .knowledge-workbench {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .knowledge-panel-header > div {
@@ -9173,6 +9204,50 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   min-height: 0;
   overflow: auto;
   padding: 12px;
+}
+
+.knowledge-list--virtual {
+  display: block;
+  position: relative;
+}
+
+.knowledge-list-virtual-spacer {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+}
+
+.knowledge-list-virtual-row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding-bottom: 12px;
+  contain: layout paint style;
+  will-change: transform;
+}
+
+.knowledge-list-virtual-row > .knowledge-list-item {
+  height: calc(100% - 12px);
+  overflow: hidden;
+  contain: layout paint style;
+}
+
+.knowledge-list--virtual .knowledge-list-item strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.knowledge-list--virtual .knowledge-list-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.knowledge-list--virtual .knowledge-list-preview {
+  max-height: 190px;
 }
 
 .knowledge-list-item {

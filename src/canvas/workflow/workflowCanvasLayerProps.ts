@@ -4,10 +4,15 @@ import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowl
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
 import type { CanvasEdgeCutAction } from '../features/connection/useCanvasEdgeCutAction';
 import type { CanvasImageRendererKind } from '../image-layer/types';
+import type { AnnotationDraft, MoveScaleDraftPreview } from '../layers/CanvasAnnotationLayer';
+import type { AnnotationRect } from '../annotations/annotationGeometry';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
 import type {
   CanvasEdgeHandle,
+  CanvasImageAnnotation,
+  CanvasImageMoveScaleOperation,
+  CanvasImageMoveScaleState,
   CanvasImagePreviewSourceState,
   CanvasNodeData,
   CanvasPoint,
@@ -93,4 +98,38 @@ export interface WorkflowCanvasNodeLayerProps {
 
 export interface WorkflowCanvasSelectionLayerProps {
   registerSnapGuideElement: (axis: WorkflowCanvasSnapGuideAxis, element: HTMLDivElement | null) => void;
+}
+
+export interface WorkflowCanvasAnnotationLayerProps {
+  nodes: CanvasNodeData[];
+  selectedNodeIds: string[];
+  selectedAnnotationId?: string;
+  draft?: AnnotationDraft | null;
+  moveScaleMode?: boolean;
+  moveScaleDraft?: MoveScaleDraftPreview | null;
+  activeMoveScale?: {
+    nodeId: string;
+    edit?: CanvasImageMoveScaleState;
+    running?: boolean;
+  };
+  imageRects?: Record<string, AnnotationRect>;
+  pendingAnnotation?: {
+    nodeId: string;
+    annotation: CanvasImageAnnotation;
+    imageRect?: AnnotationRect;
+  } | null;
+  onSelectAnnotation?: (nodeId: string, annotationId: string) => void;
+  onMoveScaleOperationChange?: (operation: CanvasImageMoveScaleOperation) => void;
+  onMoveScaleStrengthChange?: (strength: number) => void;
+  onClearMoveScale?: () => void;
+  onRunMoveScale?: () => void;
+}
+
+export interface WorkflowCanvasWorldLayerProps {
+  viewportLayer: WorkflowCanvasViewportLayerProps;
+  edgeLayer: WorkflowCanvasEdgeLayerProps;
+  interactionLayer: WorkflowCanvasInteractionLayerProps;
+  nodeLayer: WorkflowCanvasNodeLayerProps;
+  annotationLayer: WorkflowCanvasAnnotationLayerProps;
+  selectionLayer: WorkflowCanvasSelectionLayerProps;
 }

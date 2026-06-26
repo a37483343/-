@@ -2,29 +2,17 @@ import { memo } from 'react';
 import { EdgeLayer } from '../../canvas/layers/EdgeLayer';
 import { InteractionLayer } from '../../canvas/layers/InteractionLayer';
 import { NodeLayer } from '../../canvas/layers/NodeLayer';
+import { CanvasAnnotationLayer } from '../../canvas/layers/CanvasAnnotationLayer';
 import { WorldSelectionLayer } from '../../canvas/layers/SelectionLayer';
 import { CanvasWorldRasterLayer, CanvasWorldSurface } from '../../canvas/layers/CanvasWorldSurface';
-import type {
-  WorkflowCanvasEdgeLayerProps,
-  WorkflowCanvasInteractionLayerProps,
-  WorkflowCanvasNodeLayerProps,
-  WorkflowCanvasSelectionLayerProps,
-  WorkflowCanvasViewportLayerProps,
-} from '../../canvas/workflow/workflowCanvasLayerProps';
-
-interface WorkflowCanvasWorldLayerProps {
-  viewportLayer: WorkflowCanvasViewportLayerProps;
-  edgeLayer: WorkflowCanvasEdgeLayerProps;
-  interactionLayer: WorkflowCanvasInteractionLayerProps;
-  nodeLayer: WorkflowCanvasNodeLayerProps;
-  selectionLayer: WorkflowCanvasSelectionLayerProps;
-}
+import type { WorkflowCanvasWorldLayerProps } from '../../canvas/workflow/workflowCanvasLayerProps';
 
 export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
   viewportLayer,
   edgeLayer,
   interactionLayer,
   nodeLayer,
+  annotationLayer,
   selectionLayer,
 }: WorkflowCanvasWorldLayerProps) {
   return (
@@ -96,6 +84,23 @@ export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
           onResizeStart={nodeLayer.onResizeStart}
           onClearReferenceInputs={nodeLayer.onClearReferenceInputs}
           onReorderReferenceInputSlots={nodeLayer.onReorderReferenceInputSlots}
+        />
+
+        <CanvasAnnotationLayer
+          nodes={annotationLayer.nodes}
+          selectedNodeIds={annotationLayer.selectedNodeIds}
+          selectedAnnotationId={annotationLayer.selectedAnnotationId}
+          draft={annotationLayer.draft}
+          moveScaleMode={annotationLayer.moveScaleMode}
+          moveScaleDraft={annotationLayer.moveScaleDraft}
+          activeMoveScale={annotationLayer.activeMoveScale}
+          imageRects={annotationLayer.imageRects}
+          pendingAnnotation={annotationLayer.pendingAnnotation}
+          onSelectAnnotation={annotationLayer.onSelectAnnotation}
+          onMoveScaleOperationChange={annotationLayer.onMoveScaleOperationChange}
+          onMoveScaleStrengthChange={annotationLayer.onMoveScaleStrengthChange}
+          onClearMoveScale={annotationLayer.onClearMoveScale}
+          onRunMoveScale={annotationLayer.onRunMoveScale}
         />
 
         <WorldSelectionLayer registerSnapGuideElement={selectionLayer.registerSnapGuideElement} />
