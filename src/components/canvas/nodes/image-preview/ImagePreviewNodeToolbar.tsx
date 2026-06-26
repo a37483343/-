@@ -22,7 +22,7 @@ interface ImagePreviewNodeToolbarProps {
 }
 
 const imagePreviewToolbarTools: ImagePreviewToolbarTool[] = [
-  { key: 'retouch', label: '精修', icon: <WandSparkles size={14} />, hasMenu: true },
+  { key: 'retouch', label: '精修', icon: <WandSparkles size={14} /> },
   { key: 'grid', label: '多宫格', icon: <Grid3X3 size={14} />, hasMenu: true, planned: true },
   { key: 'split', label: '宫格切分', icon: <Grid2X2 size={14} />, hasMenu: true, planned: true },
   { key: 'download', label: '下载', icon: <Download size={14} />, iconOnly: true },

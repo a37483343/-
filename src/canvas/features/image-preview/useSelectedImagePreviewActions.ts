@@ -7,6 +7,7 @@ import {
   expandedImagePreviewMode,
   isImagePreviewCollapsed,
   isImagePreviewHidden,
+  effectiveImageAssetIdsForNode,
   previewAssetIdsForNode,
   restoreImagePreviewPatch,
 } from './imagePreviewState';
@@ -43,8 +44,10 @@ export function useSelectedImagePreviewActions({
   );
 
   const selectedImagePreviewEditNode = useMemo(
-    () => selectedImagePreviewNodes.find((node) => previewAssetIdsForNode(node).length),
-    [selectedImagePreviewNodes],
+    () => selectedImagePreviewNodes.find((node) => (
+      effectiveImageAssetIdsForNode(node, inputPreviewAssetIdsByNodeId.get(node.id)).length
+    )),
+    [inputPreviewAssetIdsByNodeId, selectedImagePreviewNodes],
   );
 
   const selectedImagePreviewDownloadTarget = useMemo(() => {

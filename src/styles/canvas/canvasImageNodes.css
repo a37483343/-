@@ -329,7 +329,7 @@
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview .free-image {
-  object-fit: cover !important;
+  object-fit: contain !important;
 }
 
 /* Bottom shortcut hint stays compact until clicked, then wraps to its full text. */
@@ -526,7 +526,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.generator-node:not(
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview .free-image {
-  object-fit: cover !important;
+  object-fit: contain !important;
 }
 
 .workflow-canvas .canvas-node.free-node .free-node-title,

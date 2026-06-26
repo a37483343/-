@@ -29,6 +29,7 @@ import {
 } from '../canvas/features/interaction/canvasInteractionSession';
 import type { SelectionBox } from '../canvas/features/selection/selectionBox';
 import {
+  effectiveImageAssetIdsForNode,
   previewAssetIdsForNode,
 } from '../canvas/features/image-preview/imagePreviewState';
 import { useSelectedImagePreviewActions } from '../canvas/features/image-preview/useSelectedImagePreviewActions';
@@ -258,17 +259,6 @@ export function WorkflowCanvas() {
     closeImagePreview: closePreviewImage,
   });
   const {
-    openImagePreview,
-    openImageEdit,
-    navigateImagePreview,
-    downloadImageAsset,
-  } = useWorkflowCanvasImagePreviewCommands({
-    nodes,
-    setPreviewImage,
-    openImageEditWorkspace,
-    pushToast,
-  });
-  const {
     inputReferenceAssetIdsByNodeId,
     inputPreviewAssetIdsByNodeId,
     inputPreviewSourceStateByNodeId,
@@ -279,6 +269,19 @@ export function WorkflowCanvas() {
     nodes,
     canvasEdges,
     nodeById,
+  });
+  const {
+    openImagePreview,
+    openImageEdit,
+    navigateImagePreview,
+    downloadImageAsset,
+  } = useWorkflowCanvasImagePreviewCommands({
+    nodes,
+    inputPreviewAssetIdsByNodeId,
+    setPreviewImage,
+    openImageEditWorkspace,
+    updateCanvasNode,
+    pushToast,
   });
 
   const {
@@ -697,10 +700,17 @@ export function WorkflowCanvas() {
     selectNodes: selectCanvasNodes,
     pushToast,
   });
+  const selectedImagePreviewToolbarNode = selectedNodes.length === 1 &&
+    Boolean(selectedNodes[0]) &&
+    (selectedNodes[0]?.type === 'image' || selectedNodes[0]?.type === 'result') &&
+    effectiveImageAssetIdsForNode(
+      selectedNodes[0],
+      inputPreviewAssetIdsByNodeId.get(selectedNodes[0].id),
+    ).length > 0;
   const annotationToolbarVisible = Boolean(
-    annotationCommands.canAnnotateSelectedNode ||
-      annotationCommands.annotationMode ||
-      annotationCommands.toolbarExpanded,
+    annotationCommands.annotationMode ||
+      annotationCommands.toolbarExpanded ||
+      (annotationCommands.canAnnotateSelectedNode && !selectedImagePreviewToolbarNode),
   );
   const annotationToolbarPlacement = useAnnotationToolbarPlacement({
     canvasRef,

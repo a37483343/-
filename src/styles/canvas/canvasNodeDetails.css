@@ -171,7 +171,7 @@ html[data-canvas-theme] .workflow-canvas .canvas-node.free-node.free-node--image
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
-  object-fit: cover !important;
+  object-fit: contain !important;
   object-position: center center !important;
   transform: translateZ(0) !important;
 }

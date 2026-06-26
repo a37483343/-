@@ -20,6 +20,11 @@ import {
   AUTO_IMAGE_PREVIEW_OFFSET_X,
   AUTO_IMAGE_PREVIEW_OFFSET_Y,
 } from './workflowCanvasConstants';
+import {
+  GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS,
+  imagePreviewNodeSizeForAsset,
+} from '../imageNodeSizing';
+import { getImageAsset } from '../../utils/assetRepository';
 
 type CanvasNodeRunResult = Awaited<ReturnType<typeof runCanvasNode>>;
 
@@ -122,7 +127,7 @@ export function useWorkflowCanvasImagePreviewNodeCommands({
     return previewNode;
   }, [addCanvasEdge, addCanvasNode, canvasEdgesRef]);
 
-  const finalizeAutoImagePreviewNode = useCallback((
+  const finalizeAutoImagePreviewNode = useCallback(async (
     sourceNode: CanvasNodeData,
     previewNode: CanvasNodeData | undefined,
     result: CanvasNodeRunResult,
@@ -177,11 +182,16 @@ export function useWorkflowCanvasImagePreviewNodeCommands({
     const partialFailureDetail = sourceFailureMessages.length
       ? sourceFailureMessages.slice(0, 5).join('\n')
       : `已生成 ${generatedAssetIds.length}/${expectedCount} 张图片，部分生成失败。`;
+    const generatedAsset = await getImageAsset(generatedAssetIds[0]).catch(() => undefined);
+    const previewNodeSize = generatedAsset
+      ? imagePreviewNodeSizeForAsset(generatedAsset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS)
+      : undefined;
     updateCanvasNode(previewNode.id, {
       assetId: generatedAssetIds[0],
       outputAssetIds: generatedAssetIds,
-      displayAspectRatio: sourceAspectRatio,
+      displayAspectRatio: previewNodeSize ? undefined : sourceAspectRatio,
       generationConfig: sourceGenerationConfig,
+      ...(previewNodeSize ? { size: previewNodeSize } : {}),
       prompt: generatedPrompt ? `来源：${latestSourceNode.title}\n\n${generatedPrompt}` : `来源：${latestSourceNode.title}`,
       status: hasPartialFailure ? 'error' : 'success',
       error: hasPartialFailure ? partialFailureDetail : undefined,

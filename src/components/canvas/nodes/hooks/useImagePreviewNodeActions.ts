@@ -2,10 +2,12 @@ import { useCallback } from 'react';
 import {
   LIVE_IMAGE_NODE_SIZE_CONSTRAINTS,
   imagePreviewNodeSizeForAspectRatio,
+  imagePreviewNodeSizeForAsset,
 } from '../../../../canvas/imageNodeSizing';
 import { sameCanvasSize } from '../../../../canvas/render/canvasPreviewViewport';
 import { effectiveImageAssetIdsForNode } from '../../../../canvas/features/image-preview/imagePreviewState';
 import type { CanvasNodeData } from '../../../../types';
+import type { ImageAssetRecord } from '../../../../utils/assetRepository';
 import type { ImagePreviewToolbarActionKey } from '../image-preview/ImagePreviewNodeToolbar';
 
 interface ImagePreviewNodeActionsInput {
@@ -31,11 +33,21 @@ export function useImagePreviewNodeActions({
   onNextPhase,
   pushToast,
 }: ImagePreviewNodeActionsInput) {
-  const syncImagePreviewAspectRatio = useCallback((ratio: number) => {
+  const syncImagePreviewAspectRatio = useCallback((
+    ratio: number,
+    asset?: Pick<ImageAssetRecord, 'width' | 'height'>,
+  ) => {
     if (!isImagePreview) {
       return;
     }
-    const nextSize = imagePreviewNodeSizeForAspectRatio(ratio, node.size, LIVE_IMAGE_NODE_SIZE_CONSTRAINTS);
+    const currentRatio = node.size.width > 0 && node.size.height > 0
+      ? node.size.width / node.size.height
+      : undefined;
+    const ratioMismatch = currentRatio ? Math.abs(currentRatio - ratio) / ratio > 0.02 : true;
+    const shouldUseAssetSize = Boolean(asset && (node.generationConfig || node.displayAspectRatio || ratioMismatch));
+    const nextSize = shouldUseAssetSize
+      ? imagePreviewNodeSizeForAsset(asset, LIVE_IMAGE_NODE_SIZE_CONSTRAINTS)
+      : imagePreviewNodeSizeForAspectRatio(ratio, node.size, LIVE_IMAGE_NODE_SIZE_CONSTRAINTS);
     const patch: Partial<CanvasNodeData> = {};
     if (!sameCanvasSize(nextSize, node.size)) {
       patch.size = nextSize;

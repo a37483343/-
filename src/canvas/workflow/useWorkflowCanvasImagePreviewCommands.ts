@@ -1,6 +1,10 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
-import { previewAssetIdsForNode } from '../features/image-preview/imagePreviewState';
+import {
+  effectiveImageAssetIdsForNode,
+  previewAssetIdsForNode,
+} from '../features/image-preview/imagePreviewState';
 import { previewSelectionForAsset } from '../features/image-preview/imagePreviewGallery';
+import { uniqueAssetIds } from '../features/assets/nodeAssetIds';
 import { imageDownloadName } from '../runtime/canvasImageFileAssets';
 import type { ToastMessage } from '../../store/toastStore';
 import type { CanvasNodeData } from '../../types';
@@ -11,15 +15,19 @@ type PushToast = (toast: Omit<ToastMessage, 'id'>) => void;
 
 interface UseWorkflowCanvasImagePreviewCommandsOptions {
   nodes: CanvasNodeData[];
+  inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   setPreviewImage: Dispatch<SetStateAction<ImagePreviewSelection | null>>;
   openImageEditWorkspace: (nodeId: string) => void;
+  updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   pushToast: PushToast;
 }
 
 export function useWorkflowCanvasImagePreviewCommands({
   nodes,
+  inputPreviewAssetIdsByNodeId,
   setPreviewImage,
   openImageEditWorkspace,
+  updateCanvasNode,
   pushToast,
 }: UseWorkflowCanvasImagePreviewCommandsOptions) {
   const openImagePreview = useCallback((assetId: string, title: string) => {
@@ -27,7 +35,9 @@ export function useWorkflowCanvasImagePreviewCommands({
   }, [nodes, setPreviewImage]);
 
   const openImageEdit = useCallback((node: CanvasNodeData) => {
-    if (!previewAssetIdsForNode(node).length) {
+    const ownAssetIds = previewAssetIdsForNode(node);
+    const effectiveAssetIds = effectiveImageAssetIdsForNode(node, inputPreviewAssetIdsByNodeId.get(node.id));
+    if (!effectiveAssetIds.length) {
       pushToast({
         tone: 'error',
         title: '当前节点没有可精修图片',
@@ -35,8 +45,14 @@ export function useWorkflowCanvasImagePreviewCommands({
       });
       return;
     }
+    if (!ownAssetIds.length) {
+      updateCanvasNode(node.id, {
+        assetId: effectiveAssetIds[0],
+        outputAssetIds: uniqueAssetIds([...(node.outputAssetIds ?? []), ...effectiveAssetIds]),
+      }, { undo: false });
+    }
     openImageEditWorkspace(node.id);
-  }, [openImageEditWorkspace, pushToast]);
+  }, [inputPreviewAssetIdsByNodeId, openImageEditWorkspace, pushToast, updateCanvasNode]);
 
   const navigateImagePreview = useCallback((index: number) => {
     setPreviewImage((current) => {

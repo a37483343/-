@@ -116,7 +116,7 @@ interface NodePreviewStageProps {
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
-  onImageAspectRatio?: (ratio: number) => void;
+  onImageAspectRatio?: (ratio: number, asset?: Pick<ImageAssetRecord, 'width' | 'height'>) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>) => void;
   selected: boolean;
   isDragging?: boolean;
@@ -193,7 +193,7 @@ export const NodePreviewStage = memo(function NodePreviewStage({
         ? current
         : { assetId: previewAssetId, value: ratio }
     ));
-    onImageAspectRatio?.(ratio.ratio);
+    onImageAspectRatio?.(ratio.ratio, asset);
   }, [onImageAspectRatio, previewAssetId]);
 
   function renderImagePreviewNode() {

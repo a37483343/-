@@ -33,11 +33,6 @@ export const LIVE_IMAGE_NODE_SIZE_CONSTRAINTS: ImageNodeSizeConstraints = {
   fallback: { width: 560, height: 315 },
 };
 
-const IMAGE_PREVIEW_NODE_CHROME = {
-  width: 26,
-  height: 112,
-};
-
 function positiveNumber(value: unknown) {
   const numberValue = Number(value);
   return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : undefined;
@@ -131,32 +126,12 @@ export function imageNodeSizeForAsset(
   return fitImageSize(width, height, ratio, constraints);
 }
 
-function imagePreviewOuterSize(previewSize: CanvasSize): CanvasSize {
-  return {
-    width: previewSize.width + IMAGE_PREVIEW_NODE_CHROME.width,
-    height: previewSize.height + IMAGE_PREVIEW_NODE_CHROME.height,
-  };
-}
-
-function imagePreviewInnerSize(size?: CanvasSize) {
-  if (!size) {
-    return undefined;
-  }
-
-  return {
-    width: Math.max(1, size.width - IMAGE_PREVIEW_NODE_CHROME.width),
-    height: Math.max(1, size.height - IMAGE_PREVIEW_NODE_CHROME.height),
-  };
-}
-
 export function imagePreviewNodeSizeForAspectRatio(
   ratio: number | undefined,
   currentSize: CanvasSize | undefined,
   constraints: ImageNodeSizeConstraints,
 ) {
-  return imagePreviewOuterSize(
-    imageNodeSizeForAspectRatio(ratio, imagePreviewInnerSize(currentSize), constraints),
-  );
+  return imageNodeSizeForAspectRatio(ratio, currentSize, constraints);
 }
 
 export function imagePreviewNodeSizeForAspectRatioString(
@@ -170,5 +145,5 @@ export function imagePreviewNodeSizeForAsset(
   asset: Pick<ImageAssetRecord, 'width' | 'height'> | undefined,
   constraints: ImageNodeSizeConstraints,
 ) {
-  return imagePreviewOuterSize(imageNodeSizeForAsset(asset, constraints));
+  return imageNodeSizeForAsset(asset, constraints);
 }

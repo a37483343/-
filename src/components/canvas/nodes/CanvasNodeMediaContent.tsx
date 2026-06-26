@@ -5,6 +5,7 @@ import type {
   CanvasNodeData,
 } from '../../../types';
 import type { ReferenceInputSlot } from '../../../canvas/referenceInputSlots';
+import type { ImageAssetRecord } from '../../../utils/assetRepository';
 import { NodeConnectionHandles } from './shared';
 import { DraggableReferenceInputRail } from './shared/DraggableReferenceInputRail';
 import { NodePreviewStage } from './shared/NodePreviewStage';
@@ -27,7 +28,7 @@ interface CanvasNodeMediaContentProps {
   metaInstructionImageConcurrency: number;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
-  onImageAspectRatio?: (ratio: number) => void;
+  onImageAspectRatio?: (ratio: number, asset?: Pick<ImageAssetRecord, 'width' | 'height'>) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;

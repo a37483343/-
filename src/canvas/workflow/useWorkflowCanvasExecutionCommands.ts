@@ -37,7 +37,7 @@ type FinalizeAutoImagePreviewNode = (
   sourceNode: CanvasNodeData,
   previewNode: CanvasNodeData | undefined,
   result: RunCanvasNodeResult,
-) => void;
+) => void | Promise<void>;
 
 interface UseWorkflowCanvasExecutionCommandsOptions {
   nodes: CanvasNodeData[];
@@ -115,7 +115,7 @@ export function useWorkflowCanvasExecutionCommands({
       }
       const result = await runCanvasNode(sourceNode.id);
       if (!isCanvasRunAbortError(result.error)) {
-        finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
+        await finalizeAutoImagePreviewNode(sourceNode, previewNode, result);
       }
       return result;
     } catch (error) {

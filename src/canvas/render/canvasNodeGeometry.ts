@@ -77,6 +77,10 @@ export function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolea
     return aspectRatioCssValue(node.displayAspectRatio);
   }
 
+  if (node.type === 'image' && node.size.width > 0 && node.size.height > 0) {
+    return `${node.size.width} / ${node.size.height}`;
+  }
+
   if (isGenerator && node.generationConfig?.mode === 'image') {
     return aspectRatioCssValue(node.generationConfig.aspectRatio);
   }
