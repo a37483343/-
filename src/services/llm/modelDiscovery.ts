@@ -1,4 +1,5 @@
 import type { DiscoveredModel, ModelCapability, ProviderType } from './types';
+import { resolveZhcnAokeProxyUrl } from './zhcnAokeGateway';
 
 export interface FetchProviderModelsInput {
   providerType: ProviderType;
@@ -80,19 +81,21 @@ function resolveOpenAICompatibleModelUrls(baseUrl: string) {
 
   const lower = normalized.toLowerCase();
   if (lower.endsWith('/models')) {
-    return [normalized];
+    return [resolveZhcnAokeProxyUrl(normalized)];
   }
   if (lower.endsWith('/chat/completions')) {
-    return [normalized.replace(/\/chat\/completions$/i, '/models')];
+    return [resolveZhcnAokeProxyUrl(normalized.replace(/\/chat\/completions$/i, '/models'))];
   }
   if (lower.endsWith('/images/generations')) {
-    return [normalized.replace(/\/images\/generations$/i, '/models')];
+    return [resolveZhcnAokeProxyUrl(normalized.replace(/\/images\/generations$/i, '/models'))];
   }
   if (lower.endsWith('/v1')) {
-    return uniqueStrings([`${normalized}/models`, normalized.replace(/\/v1$/i, '/models')]);
+    return uniqueStrings([`${normalized}/models`, normalized.replace(/\/v1$/i, '/models')])
+      .map(resolveZhcnAokeProxyUrl);
   }
 
-  return uniqueStrings([`${normalized}/v1/models`, `${normalized}/models`]);
+  return uniqueStrings([`${normalized}/v1/models`, `${normalized}/models`])
+    .map(resolveZhcnAokeProxyUrl);
 }
 
 function parsedUrl(value: string) {

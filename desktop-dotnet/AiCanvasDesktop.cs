@@ -480,6 +480,7 @@ namespace AiCanvasDesktop
     internal sealed class LocalServer
     {
         private const string GeminiOrigin = "https://generativelanguage.googleapis.com";
+        private const string ZhcnAokeOrigin = "https://ai.zhcn-vip-aoke.com";
         private readonly string _root;
         private readonly string _host;
         private readonly int _port;
@@ -552,7 +553,13 @@ namespace AiCanvasDesktop
                 string path = context.Request.Url.AbsolutePath;
                 if (path.StartsWith("/__gemini", StringComparison.OrdinalIgnoreCase))
                 {
-                    ProxyGemini(context);
+                    ProxyHttp(context, "/__gemini", GeminiOrigin, "Gemini");
+                    return;
+                }
+
+                if (path.StartsWith("/__zhcn-aoke", StringComparison.OrdinalIgnoreCase))
+                {
+                    ProxyHttp(context, "/__zhcn-aoke", ZhcnAokeOrigin, "ZHCN Aoke");
                     return;
                 }
 
@@ -638,11 +645,11 @@ namespace AiCanvasDesktop
             return null;
         }
 
-        private void ProxyGemini(HttpListenerContext context)
+        private void ProxyHttp(HttpListenerContext context, string prefix, string origin, string label)
         {
             string rawUrl = context.Request.RawUrl;
-            string targetPath = rawUrl.Substring("/__gemini".Length);
-            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(GeminiOrigin + targetPath);
+            string targetPath = rawUrl.Substring(prefix.Length);
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(origin + targetPath);
             request.Method = context.Request.HttpMethod;
             request.Timeout = 45000;
             request.ReadWriteTimeout = 45000;
@@ -677,7 +684,7 @@ namespace AiCanvasDesktop
                 }
                 else
                 {
-                    WriteText(context.Response, 502, "Gemini proxy request failed: " + ex.Message);
+                    WriteText(context.Response, 502, label + " proxy request failed: " + ex.Message);
                 }
             }
         }

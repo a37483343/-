@@ -200,6 +200,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/__geeknow/, ''),
       },
+      '/__zhcn-aoke': {
+        target: 'https://ai.zhcn-vip-aoke.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__zhcn-aoke/, ''),
+      },
     },
   },
 });

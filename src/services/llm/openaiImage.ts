@@ -11,6 +11,10 @@ import {
   openAIImageSizeForModel,
   resolveOpenAIImageGenerationInputDimensions,
 } from './openaiImageModels';
+import {
+  normalizeZhcnAokeImageModelForRequest,
+  resolveZhcnAokeProxyUrl,
+} from './zhcnAokeGateway';
 
 interface OpenAIImagePayload {
   data?: Array<{
@@ -80,31 +84,31 @@ function normalizeBearerToken(apiKey: string) {
 function resolveImagesUrl(baseUrl: string) {
   const normalized = normalizeBaseUrl(baseUrl || 'https://api.openai.com/v1');
   if (normalized.endsWith('/images/edits')) {
-    return normalized.replace(/\/images\/edits$/i, '/images/generations');
+    return resolveZhcnAokeProxyUrl(normalized.replace(/\/images\/edits$/i, '/images/generations'));
   }
   if (normalized.endsWith('/images/generations')) {
-    return normalized;
+    return resolveZhcnAokeProxyUrl(normalized);
   }
-  return `${normalized}/images/generations`;
+  return resolveZhcnAokeProxyUrl(`${normalized}/images/generations`);
 }
 
 function resolveImageEditsUrl(baseUrl: string) {
   const normalized = normalizeBaseUrl(baseUrl || 'https://api.openai.com/v1');
   if (normalized.endsWith('/images/generations')) {
-    return normalized.replace(/\/images\/generations$/i, '/images/edits');
+    return resolveZhcnAokeProxyUrl(normalized.replace(/\/images\/generations$/i, '/images/edits'));
   }
   if (normalized.endsWith('/images/edits')) {
-    return normalized;
+    return resolveZhcnAokeProxyUrl(normalized);
   }
-  return `${normalized}/images/edits`;
+  return resolveZhcnAokeProxyUrl(`${normalized}/images/edits`);
 }
 
 function resolveChatCompletionsUrl(baseUrl: string) {
   const normalized = normalizeBaseUrl(baseUrl || 'https://api.openai.com/v1');
   if (normalized.endsWith('/chat/completions')) {
-    return normalized;
+    return resolveZhcnAokeProxyUrl(normalized);
   }
-  return `${normalized}/chat/completions`;
+  return resolveZhcnAokeProxyUrl(`${normalized}/chat/completions`);
 }
 
 function extractErrorMessage(payload: unknown, fallback: string) {
@@ -246,6 +250,10 @@ function openAIImageRequestSizeParam(
     return openAIImageSize;
   }
   return resolveImageGenerationInputDimensions(input)?.size ?? 'auto';
+}
+
+function openAIImageRequestModel(input: GenerateImageInput, model: string) {
+  return normalizeZhcnAokeImageModelForRequest(input.baseUrl, model) ?? openAIImageApiModel(model);
 }
 
 function normalizedOpenAIImageRequestInput(input: GenerateImageInput, model: string): GenerateImageInput {
@@ -645,7 +653,7 @@ function imagesFromOpenAIPayload(payload: OpenAIImagePayload) {
 
 async function generateOpenAIImageEdit(input: GenerateImageInput, model: string): Promise<GenerateImageResult> {
   const formData = new FormData();
-  formData.append('model', openAIImageApiModel(model));
+  formData.append('model', openAIImageRequestModel(input, model));
   formData.append('prompt', createImageGenerationInstruction(input));
   formData.append('size', openAIImageRequestSizeParam(input, model));
   formData.append('n', String(normalizeCount(input.count)));
@@ -718,7 +726,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
 }
 
 async function generateOpenAIImageGeneration(input: GenerateImageInput, model: string): Promise<GenerateImageResult> {
-  const requestModel = openAIImageApiModel(model);
+  const requestModel = openAIImageRequestModel(input, model);
   const { signal, cleanup } = createTimeoutSignal(timeoutForImageRequest(input), input.signal);
   try {
     const apiKey = normalizeBearerToken(input.apiKey);

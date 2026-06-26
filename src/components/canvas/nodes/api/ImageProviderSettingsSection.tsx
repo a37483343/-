@@ -1,6 +1,7 @@
-import { CheckCircle2, ExternalLink, Eye, EyeOff, Image as ImageIcon, Loader2, Wifi } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Eye, EyeOff, Image as ImageIcon, Loader2, Route, Wifi } from 'lucide-react';
 import type { PointerEvent } from 'react';
 import type { ConnectionStatus } from '../../../../services/llm';
+import { imageProviderProtocolSummary } from '../../../../services/imageProviderProtocols';
 import type { ImageProviderConfig } from '../../../../types';
 import { ProviderModelDiscovery, type ProviderModelDiscoveryTarget } from '../../ProviderModelDiscovery';
 import { imageModelDisplayLabel } from '../shared/providerModelOptions';
@@ -47,6 +48,8 @@ export function ImageProviderSettingsSection({
   onTestProvider,
   onTestAllProviders,
 }: ImageProviderSettingsSectionProps) {
+  const protocolSummary = imageProviderProtocolSummary(activeProvider);
+
   return (
     <div className="api-node-section">
       <div className="api-node-title">
@@ -143,6 +146,34 @@ export function ImageProviderSettingsSection({
         emptyText="还没有生图模型，请先拉取或在上方手动填写模型。"
         onPatch={(patch) => onUpdateProvider(activeProvider.id, patch)}
       />
+      <section className="image-provider-protocols" aria-label="图片 API 协议">
+        <div className="image-provider-protocols__header">
+          <div>
+            <strong>
+              <Route size={14} />
+              协议 / 端点
+            </strong>
+            <small>{protocolSummary.siteLabel} · 请求模型 {protocolSummary.requestModel || '未选择'}</small>
+          </div>
+          {protocolSummary.usesLocalProxy ? (
+            <span title={`本地代理前缀：${protocolSummary.localProxyPrefix}`}>本地代理</span>
+          ) : null}
+        </div>
+        <div className="image-provider-protocols__list">
+          {protocolSummary.protocols.map((protocol, index) => (
+            <article className={`image-provider-protocols__row ${protocol.enabled ? 'is-enabled' : 'is-disabled'}`} key={`${protocol.id}-${index}`}>
+              <div>
+                <strong>{protocol.label}</strong>
+                <small>{protocol.note}</small>
+              </div>
+              <code>{protocol.method} {protocol.endpoint}</code>
+            </article>
+          ))}
+        </div>
+        {protocolSummary.notes.length ? (
+          <p className="image-provider-protocols__note">{protocolSummary.notes.join(' ')}</p>
+        ) : null}
+      </section>
       <span className={`api-status-dot api-status-dot--${status}`} title={status} />
       {status === 'success' ? (
         <p className="free-node-success">图片 API 连接成功，已真实生成一张测试图并丢弃。</p>
