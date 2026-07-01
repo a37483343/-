@@ -664,6 +664,7 @@ function runtimeNodeCandidates(runtimeRoot) {
     ? [
       path.join(runtimeRoot, 'node.exe'),
       path.join(runtimeRoot, 'bin', 'node.exe'),
+      ...nodeInstallRootsFromDirectory(runtimeRoot).map((root) => path.join(root, 'node.exe')),
       process.execPath,
     ]
     : [
@@ -675,6 +676,72 @@ function runtimeNodeCandidates(runtimeRoot) {
     return uniqueStrings([process.execPath, ...candidates]);
   }
   return uniqueStrings(candidates);
+}
+
+function nodeInstallRootsFromDirectory(root) {
+  if (!root) {
+    return [];
+  }
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && /^node-v/i.test(entry.name))
+    .map((entry) => path.join(root, entry.name));
+}
+
+function windowsNodeInstallRoots() {
+  if (process.platform !== 'win32') {
+    return [];
+  }
+  const home = os.homedir();
+  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const wingetPackages = path.join(localAppData, 'Microsoft', 'WinGet', 'Packages');
+  let wingetPackageDirs = [];
+  try {
+    wingetPackageDirs = fs.readdirSync(wingetPackages, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /nodejs/i.test(entry.name))
+      .map((entry) => path.join(wingetPackages, entry.name));
+  } catch {
+    wingetPackageDirs = [];
+  }
+
+  return uniqueStrings([
+    path.dirname(process.execPath),
+    path.dirname(path.dirname(process.execPath)),
+    path.join(process.env.ProgramW6432 || 'C:\\Program Files', 'nodejs'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'nodejs'),
+    path.join(localAppData, 'Programs', 'nodejs'),
+    ...wingetPackageDirs,
+    ...wingetPackageDirs.flatMap(nodeInstallRootsFromDirectory),
+  ]).filter((candidate) => {
+    try {
+      return fs.existsSync(candidate);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function explicitNpxCommandsFromNodeRoots() {
+  if (process.platform !== 'win32') {
+    return [];
+  }
+  return windowsNodeInstallRoots().flatMap((root) => [
+    `${quoteCommandPart(path.join(root, 'npx.cmd'))} -y @openai/codex`,
+    `${quoteCommandPart(path.join(root, 'npm.cmd'))} exec --yes @openai/codex --`,
+  ]).filter((command) => {
+    const parsed = splitCommandLine(command);
+    try {
+      return fs.existsSync(parsed.file);
+    } catch {
+      return false;
+    }
+  });
 }
 
 function bundledNpxCommand(runtimeRoot) {
@@ -760,6 +827,7 @@ function windowsCodexDesktopCandidates() {
 function npmCodexCandidates() {
   return [
     ...bundledNpxCandidates(),
+    ...explicitNpxCommandsFromNodeRoots(),
     process.platform === 'win32' ? 'npx.cmd -y @openai/codex' : 'npx -y @openai/codex',
     'npx -y @openai/codex',
     process.platform === 'win32' ? 'npm.cmd exec --yes @openai/codex --' : 'npm exec --yes @openai/codex --',
@@ -2458,12 +2526,12 @@ async function fastCodexCandidates(failedCommand) {
   const candidates = [
     ...commonCodexCandidates(),
     ...await whereCodexCandidates(),
+    ...explicitNpxCommandsFromNodeRoots(),
     'codex',
   ];
   const failedKey = codexCommandKey(failedCommand);
   return filterRejectedCodexCandidates(uniqueStrings(candidates))
     .filter((candidate) => codexCommandKey(candidate) !== failedKey)
-    .filter((candidate) => !isNpmLauncherCommand(candidate))
     .slice(0, 5);
 }
 

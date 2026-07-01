@@ -189,6 +189,16 @@ export default defineConfig({
     },
   },
   server: {
+    watch: {
+      ignored: [
+        '**/.git/**',
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/artifacts/**',
+        '**/.npm-cache/**',
+        '**/_codex_git_repo/**',
+      ],
+    },
     proxy: {
       '/__gemini': {
         target: 'https://generativelanguage.googleapis.com',

@@ -32,6 +32,7 @@ import {
   ImagePreviewNodeToolbar,
   type ImagePreviewToolbarActiveTool,
 } from './nodes/image-preview/ImagePreviewNodeToolbar';
+import type { ImageGridSplitSpec } from '../../canvas/features/image-preview/imageGridSplit';
 import {
   type NodeResizeHandle as ResizeHandle,
 } from './nodes/shared';
@@ -98,6 +99,7 @@ export interface CanvasNodeProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
@@ -136,6 +138,7 @@ function CanvasNodeCard({
   onOpenImagePreview,
   onDownloadImage,
   onOpenImageEdit,
+  onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
   onConnectStart,
@@ -480,6 +483,7 @@ function CanvasNodeCard({
     onPatch,
     onOpenImageEdit,
     onDownloadImage,
+    onSplitImageGrid,
     onNextPhase: pushNextPhaseToast,
     pushToast,
   });

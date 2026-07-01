@@ -81,6 +81,7 @@ import { useWorkflowCanvasPreferences } from '../canvas/workflow/useWorkflowCanv
 import { useWorkflowCanvasNodeInputState } from '../canvas/workflow/useWorkflowCanvasNodeInputState';
 import { useWorkflowCanvasImagePreviewNodeCommands } from '../canvas/workflow/useWorkflowCanvasImagePreviewNodeCommands';
 import { useWorkflowCanvasImagePreviewCommands } from '../canvas/workflow/useWorkflowCanvasImagePreviewCommands';
+import { useWorkflowCanvasImageGridSplitCommands } from '../canvas/workflow/useWorkflowCanvasImageGridSplitCommands';
 import { useWorkflowCanvasImageEditSession } from '../canvas/workflow/useWorkflowCanvasImageEditSession';
 import { useWorkflowCanvasNodeCommands } from '../canvas/workflow/useWorkflowCanvasNodeCommands';
 import { useWorkflowCanvasFileCommands } from '../canvas/workflow/useWorkflowCanvasFileCommands';
@@ -283,6 +284,15 @@ export function WorkflowCanvas() {
     updateCanvasNode,
     pushToast,
   });
+  const {
+    splitImagePreviewGrid,
+  } = useWorkflowCanvasImageGridSplitCommands({
+    nodesRef,
+    inputPreviewAssetIdsByNodeId,
+    addCanvasNode,
+    selectCanvasNodes,
+    pushToast,
+  });
 
   const {
     selectedNodes,
@@ -317,6 +327,7 @@ export function WorkflowCanvas() {
     selectedImagePreviewNodes,
     selectedImagePreviewEditNode,
     selectedImagePreviewDownloadTarget,
+    selectedImagePreviewDownloadTargets,
     selectedHiddenImagePreviewCount,
     selectedCollapsedImagePreviewCount,
     setSelectedImagePreviewMode,
@@ -859,6 +870,7 @@ export function WorkflowCanvas() {
     restoreSelectedImagePreviews,
     navigateImagePreview,
     downloadImageAsset,
+    splitImagePreviewGrid,
     openSelectedImagePreviewEdit,
     downloadSelectedImagePreview,
     showEdgeCutAction,
@@ -1071,6 +1083,7 @@ export function WorkflowCanvas() {
       selectedImagePreviewNodes,
       selectedImagePreviewEditNode,
       selectedImagePreviewDownloadTarget,
+      selectedImagePreviewDownloadTargets,
       selectedHiddenImagePreviewCount,
       selectedCollapsedImagePreviewCount,
       selectedCanvasEdgeId,

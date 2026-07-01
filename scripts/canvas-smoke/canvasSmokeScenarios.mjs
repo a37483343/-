@@ -352,7 +352,7 @@ async function checkImagePreviewNode(client) {
       value.retouchPlanned === false &&
       value.downloadPlanned === false &&
       value.gridPlanned === true &&
-      value.splitPlanned === true &&
+      value.splitPlanned === false &&
       value.hasStageDownload &&
       value.downloadEntrypointCount >= 3 &&
       value.hudRetouchDisabled === false &&
@@ -361,6 +361,28 @@ async function checkImagePreviewNode(client) {
     'Image preview selected controls',
     { attempts: 60, intervalMs: 250 },
   );
+
+  await clickSelector(client, '[data-testid="image-preview-toolbar-split"]', 'image preview grid split');
+  const splitMenu = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const menu = document.querySelector('.image-preview-grid-split-menu');
+      return {
+        visible: Boolean(menu),
+        presetCount: menu?.querySelectorAll('.image-preview-grid-split-menu-item').length || 0,
+        inputCount: menu?.querySelectorAll('.image-preview-grid-split-field input').length || 0,
+        hasSubmit: Boolean(menu?.querySelector('.image-preview-grid-split-submit')),
+      };
+    })()`,
+    (value) => value?.visible && value.presetCount >= 4 && value.inputCount === 2 && value.hasSubmit,
+    'Image preview grid split menu',
+    { attempts: 30, intervalMs: 200 },
+  );
+  await clickSelector(client, '[data-testid="canvas-topbar"]', 'canvas topbar');
+  await waitForNoSelector(client, '.image-preview-grid-split-menu', 'image preview grid split menu', {
+    attempts: 30,
+    intervalMs: 200,
+  });
 
   await clickSelector(client, '[data-testid="image-preview-toolbar-retouch"]', 'image preview retouch');
   await waitForSelector(client, '[data-testid="image-edit-workspace"]', 'image edit workspace', {
@@ -387,7 +409,7 @@ async function checkImagePreviewNode(client) {
   );
   await clickSelector(client, '[data-testid="image-edit-workspace-close"]', 'image edit workspace close');
   await waitForNoSelector(client, '[data-testid="image-edit-workspace"]', 'image edit workspace');
-  return { ...state, workspace };
+  return { ...state, splitMenu, workspace };
 }
 
 export async function runCanvasSmokeScenarios(client) {

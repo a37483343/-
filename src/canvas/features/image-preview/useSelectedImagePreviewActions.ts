@@ -2,6 +2,10 @@ import { useCallback, useMemo } from 'react';
 import type { CanvasNodeData } from '../../../types';
 import { uniqueAssetIds } from '../assets/nodeAssetIds';
 import {
+  downloadImagePreviewTargetZip,
+  type ImagePreviewDownloadTarget,
+} from './imagePreviewBatchDownload';
+import {
   canToggleImagePreviewMode,
   collapseImagePreviewPatch,
   expandedImagePreviewMode,
@@ -50,18 +54,25 @@ export function useSelectedImagePreviewActions({
     [inputPreviewAssetIdsByNodeId, selectedImagePreviewNodes],
   );
 
-  const selectedImagePreviewDownloadTarget = useMemo(() => {
+  const selectedImagePreviewDownloadTargets = useMemo<ImagePreviewDownloadTarget[]>(() => {
+    const targets: ImagePreviewDownloadTarget[] = [];
+    const usedAssetIds = new Set<string>();
     for (const node of selectedImagePreviewNodes) {
       const assetId = uniqueAssetIds([
         ...(inputPreviewAssetIdsByNodeId.get(node.id) ?? []),
         ...previewAssetIdsForNode(node),
       ])[0];
-      if (assetId) {
-        return { assetId, title: node.title };
+      if (assetId && !usedAssetIds.has(assetId)) {
+        usedAssetIds.add(assetId);
+        targets.push({ assetId, title: node.title });
       }
     }
-    return undefined;
+    return targets;
   }, [inputPreviewAssetIdsByNodeId, selectedImagePreviewNodes]);
+
+  const selectedImagePreviewDownloadTarget = useMemo(() => (
+    selectedImagePreviewDownloadTargets[0]
+  ), [selectedImagePreviewDownloadTargets]);
 
   const selectedHiddenImagePreviewCount = useMemo(
     () => selectedImagePreviewNodes.filter(isImagePreviewHidden).length,
@@ -121,17 +132,39 @@ export function useSelectedImagePreviewActions({
   }, [onOpenImageEdit, pushToast, selectedImagePreviewEditNode]);
 
   const downloadSelectedImagePreview = useCallback(() => {
-    if (!selectedImagePreviewDownloadTarget) {
+    if (!selectedImagePreviewDownloadTargets.length) {
       pushToast({ tone: 'error', title: '没有可下载图片', detail: '请选择已有图片结果的预览节点。' });
       return;
     }
-    onDownloadImage(selectedImagePreviewDownloadTarget.assetId, selectedImagePreviewDownloadTarget.title);
-  }, [onDownloadImage, pushToast, selectedImagePreviewDownloadTarget]);
+    if (selectedImagePreviewDownloadTargets.length === 1) {
+      const target = selectedImagePreviewDownloadTargets[0];
+      onDownloadImage(target.assetId, target.title);
+      return;
+    }
+    void downloadImagePreviewTargetZip(
+      selectedImagePreviewDownloadTargets,
+      `selected-images-${selectedImagePreviewDownloadTargets.length}.zip`,
+    )
+      .then(() => {
+        pushToast({
+          tone: 'success',
+          title: `已打包 ${selectedImagePreviewDownloadTargets.length} 张图片`,
+        });
+      })
+      .catch((error) => {
+        pushToast({
+          tone: 'error',
+          title: '批量下载失败',
+          detail: error instanceof Error ? error.message : '无法读取本地图片资产。',
+        });
+      });
+  }, [onDownloadImage, pushToast, selectedImagePreviewDownloadTargets]);
 
   return {
     selectedImagePreviewNodes,
     selectedImagePreviewEditNode,
     selectedImagePreviewDownloadTarget,
+    selectedImagePreviewDownloadTargets,
     selectedHiddenImagePreviewCount,
     selectedCollapsedImagePreviewCount,
     setSelectedImagePreviewMode,

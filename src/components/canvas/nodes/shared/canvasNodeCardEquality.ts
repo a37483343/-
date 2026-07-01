@@ -38,6 +38,7 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onOpenImageEdit === next.onOpenImageEdit &&
+    previous.onSplitImageGrid === next.onSplitImageGrid &&
     previous.onStartAnnotation === next.onStartAnnotation &&
     previous.onStartMoveScale === next.onStartMoveScale &&
     previous.onConnectStart === next.onConnectStart &&

@@ -8,7 +8,11 @@ import { sameCanvasSize } from '../../../../canvas/render/canvasPreviewViewport'
 import { effectiveImageAssetIdsForNode } from '../../../../canvas/features/image-preview/imagePreviewState';
 import type { CanvasNodeData } from '../../../../types';
 import type { ImageAssetRecord } from '../../../../utils/assetRepository';
-import type { ImagePreviewToolbarActionKey } from '../image-preview/ImagePreviewNodeToolbar';
+import type { ImageGridSplitSpec } from '../../../../canvas/features/image-preview/imageGridSplit';
+import type {
+  ImagePreviewToolbarActionKey,
+  ImagePreviewToolbarActionOptions,
+} from '../image-preview/ImagePreviewNodeToolbar';
 
 interface ImagePreviewNodeActionsInput {
   node: CanvasNodeData;
@@ -18,6 +22,7 @@ interface ImagePreviewNodeActionsInput {
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onDownloadImage: (assetId: string, title: string) => void;
+  onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onNextPhase: (label: string) => void;
   pushToast: (toast: { tone: 'success' | 'error' | 'info'; title: string; detail?: string }) => void;
 }
@@ -30,6 +35,7 @@ export function useImagePreviewNodeActions({
   onPatch,
   onOpenImageEdit,
   onDownloadImage,
+  onSplitImageGrid,
   onNextPhase,
   pushToast,
 }: ImagePreviewNodeActionsInput) {
@@ -67,7 +73,11 @@ export function useImagePreviewNodeActions({
     )[0]
     : undefined;
 
-  function handleImagePreviewToolbarAction(key: ImagePreviewToolbarActionKey, label: string) {
+  function handleImagePreviewToolbarAction(
+    key: ImagePreviewToolbarActionKey,
+    label: string,
+    options?: ImagePreviewToolbarActionOptions,
+  ) {
     if (key === 'retouch') {
       onOpenImageEdit(node);
       return;
@@ -82,6 +92,14 @@ export function useImagePreviewNodeActions({
         return;
       }
       onDownloadImage(imagePreviewDownloadAssetId, node.title || label);
+      return;
+    }
+    if (key === 'split') {
+      if (!options?.splitSpec || !onSplitImageGrid) {
+        onNextPhase(label);
+        return;
+      }
+      void onSplitImageGrid(node, options.splitSpec);
       return;
     }
     onNextPhase(label);

@@ -8,6 +8,7 @@ import type { AnnotationDraft, MoveScaleDraftPreview } from '../layers/CanvasAnn
 import type { AnnotationRect } from '../annotations/annotationGeometry';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
+import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
 import type {
   CanvasEdgeHandle,
   CanvasImageAnnotation,
@@ -84,6 +85,7 @@ export interface WorkflowCanvasNodeLayerProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;

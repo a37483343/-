@@ -82,18 +82,20 @@
 
 .workflow-canvas .canvas-node > .image-preview-future-toolbar {
   position: absolute !important;
-  z-index: 18 !important;
+  z-index: 80 !important;
   top: -74px !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
   display: inline-flex !important;
   align-items: center !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
   gap: 4px !important;
   width: max-content !important;
-  max-width: min(560px, calc(100vw - 48px)) !important;
+  max-width: min(720px, calc(100vw - 48px)) !important;
   min-height: 38px !important;
   padding: 5px 8px !important;
-  overflow-x: auto !important;
+  overflow: visible !important;
   overscroll-behavior-x: contain !important;
   border: 1px solid var(--miro-border-strong) !important;
   border-radius: var(--canvas-radius-pill) !important;
@@ -116,6 +118,7 @@
 }
 
 .workflow-canvas .image-preview-future-button {
+  flex: 0 0 auto !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -161,6 +164,183 @@
 
 .workflow-canvas .image-preview-future-label {
   display: inline-block !important;
+}
+
+.workflow-canvas .image-preview-future-tool {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+}
+
+.workflow-canvas .image-preview-future-button.is-menu-open {
+  border-color: var(--miro-border-strong) !important;
+  background: var(--miro-surface) !important;
+}
+
+.workflow-canvas .image-preview-grid-split-menu {
+  position: absolute !important;
+  z-index: 90 !important;
+  top: calc(100% + 10px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 9px !important;
+  width: 268px !important;
+  padding: 10px !important;
+  border: 1px solid var(--miro-border-strong) !important;
+  border-radius: 8px !important;
+  background:
+    linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
+  color: var(--miro-ink) !important;
+  box-shadow: 0 16px 34px rgba(31, 39, 50, 0.22) !important;
+  white-space: normal !important;
+}
+
+.workflow-canvas .image-preview-grid-split-menu-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  min-height: 22px !important;
+}
+
+.workflow-canvas .image-preview-grid-split-menu-head span {
+  color: var(--miro-ink) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+}
+
+.workflow-canvas .image-preview-grid-split-menu-head small {
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+}
+
+.workflow-canvas .image-preview-grid-split-presets {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+
+.workflow-canvas .image-preview-grid-split-menu-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 30px !important;
+  min-width: 0 !important;
+  padding: 0 6px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  background: var(--miro-surface) !important;
+  color: var(--miro-ink) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+}
+
+.workflow-canvas .image-preview-grid-split-menu-item:hover,
+.workflow-canvas .image-preview-grid-split-menu-item:focus-visible {
+  border-color: var(--miro-blue) !important;
+  background: var(--miro-blue-soft) !important;
+  color: var(--miro-blue) !important;
+  outline: none !important;
+}
+
+.workflow-canvas .image-preview-grid-split-custom {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr auto !important;
+  align-items: end !important;
+  gap: 6px !important;
+}
+
+.workflow-canvas .image-preview-grid-split-field {
+  display: grid !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .image-preview-grid-split-field span {
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+}
+
+.workflow-canvas .image-preview-grid-split-field input {
+  width: 100% !important;
+  height: 32px !important;
+  min-width: 0 !important;
+  padding: 0 8px !important;
+  border: 1px solid var(--miro-border) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  background: var(--miro-surface-strong) !important;
+  color: var(--miro-ink) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+  box-shadow: none !important;
+}
+
+.workflow-canvas .image-preview-grid-split-field input:focus {
+  border-color: var(--miro-blue) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--miro-blue-soft) !important;
+}
+
+.workflow-canvas .image-preview-grid-split-submit {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 32px !important;
+  min-width: 56px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--miro-primary) !important;
+  border-radius: var(--canvas-radius-control) !important;
+  background: var(--miro-primary) !important;
+  color: var(--miro-board-2) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  touch-action: manipulation !important;
+}
+
+.workflow-canvas.theme-dark .image-preview-grid-split-submit {
+  color: #141618 !important;
+}
+
+.workflow-canvas .image-preview-grid-split-submit:hover,
+.workflow-canvas .image-preview-grid-split-submit:focus-visible {
+  filter: brightness(0.98) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--miro-blue-soft) !important;
+}
+
+.workflow-canvas .image-preview-grid-split-submit:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.46 !important;
+  filter: none !important;
+}
+
+.workflow-canvas .image-preview-grid-split-error {
+  min-height: 14px !important;
+  color: rgba(230, 83, 83, 0.92) !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
 }
 
 .workflow-canvas .free-node--agent {

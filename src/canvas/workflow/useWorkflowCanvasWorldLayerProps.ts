@@ -182,6 +182,7 @@ export function useWorkflowCanvasWorldLayerProps({
     onOpenImagePreview: stableActions.stableOpenImagePreview,
     onDownloadImage: stableActions.stableDownloadImage,
     onOpenImageEdit: stableActions.stableOpenImageEdit,
+    onSplitImageGrid: stableActions.stableSplitImageGrid,
     onStartAnnotation: handleStartAnnotation,
     onStartMoveScale: handleStartMoveScale,
     onConnectStart: stableActions.stableStartConnect,

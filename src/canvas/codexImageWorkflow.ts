@@ -38,8 +38,8 @@ const ASPECT_RATIO_PATTERN = /(\d{1,2})\s*(?::|：|比|x|X|\/)\s*(\d{1,2})/;
 const FINAL_PROMPT_SECTION_PATTERN = /(?:^|\n)\s*(?:#{1,4}\s*)?(?:[-*]\s*)?(?:\*\*)?\s*(?:\[|【)?\s*(?:(?:final\s+)?(?:image\s+)?prompts?|最终(?:确认)?的?(?:生图|出图|图片生成|图像生成|AI\s*绘图|绘图)?(?:提示词|文案|清单|列表|方案)|(?:成品|确认(?:好|后)?|可执行|正式)(?:生图|出图|图片生成|图像生成|AI\s*绘图|绘图)?(?:提示词|文案|清单|列表|方案)|(?:生图|出图|图片生成|图像生成|AI\s*绘图|绘图)(?:提示词|文案|清单|列表|方案))\s*(?:如下|如下所示)?\s*(?:\]|】)?\s*(?:[:：]\s*)?(?:\*\*)?\s*$/gim;
 const NUMBERED_PROMPT_START_PATTERN = /^\s*(?:[-*]\s*)?(?:\*\*)?\s*(?:(?:第\s*)?(\d{1,2})\s*(屏|页|頁|段|图|圖|张|張|screen)\s*[：:.\-、]?\s*|(\d{1,2})\s*[.)、]\s+)(.+)$/i;
 const PROMPT_TITLE_PATTERN = /^([^：:，,。.\n]{2,36})[：:]\s*/;
-const NUMBERED_PROMPT_HINT_PATTERN = /(?:\d{3,5}\s*[xX×]\s*\d{3,5}\s*px|\b\d{1,2}\s*:\s*\d{1,2}\b|prompt|image|screen|banner|poster|detail|hero|ecommerce|product|logo|amazon|tiktok|shopify|主视觉|卖点|结构|场景|详情|海报|主图|屏|画面|镜头|构图|视觉|产品|尺寸|标题|副标题|背景|光影|摄影|电商|折叠|便携|展示|生成)/i;
-const NUMBERED_PROMPT_STRONG_HINT_PATTERN = /(?:prompt|image|screen|banner|poster|detail|hero|ecommerce|amazon|tiktok|shopify|主视觉|卖点|结构|场景|详情|海报|主图|屏|画面|镜头|构图|视觉|标题|副标题|背景|光影|摄影|电商|展示|生成)/i;
+const NUMBERED_PROMPT_HINT_PATTERN = /(?:\d{3,5}\s*[xX×]\s*\d{3,5}\s*(?:px)?|\b\d{1,2}\s*:\s*\d{1,2}\b|prompt|image|screen|banner|poster|detail|hero|ecommerce|product|logo|amazon|tiktok|shopify|square|portrait|landscape|background|illustration|cartoon|render|robot|character|主视觉|卖点|结构|场景|详情|海报|主图|屏|画面|镜头|构图|视觉|产品|尺寸|标题|副标题|背景|光影|摄影|电商|折叠|便携|展示|生成)/i;
+const NUMBERED_PROMPT_STRONG_HINT_PATTERN = /(?:prompt|image|screen|banner|poster|detail|hero|ecommerce|amazon|tiktok|shopify|square|portrait|landscape|background|illustration|cartoon|render|robot|character|主视觉|卖点|结构|场景|详情|海报|主图|屏|画面|镜头|构图|视觉|标题|副标题|背景|光影|摄影|电商|展示|生成)/i;
 const REPORT_FIELD_TITLE_PATTERN = /^(?:识别报告|品牌(?:名称|名|规格|调性)?|产品(?:名称|类型|规格|尺寸|尺寸比例|材质|卖点)?|核心卖点|目标(?:受众|国家|地区|市场)|包装|外观|特殊需求|使用语言|电商平台|平台|参考图|上传图|容量|颜色|材质|尺寸)$/;
 
 function normalizeCodexContent(content: string) {

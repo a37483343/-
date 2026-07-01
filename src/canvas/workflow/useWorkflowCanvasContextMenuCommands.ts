@@ -91,7 +91,7 @@ export function useWorkflowCanvasContextMenuCommands({
     const textOption = defaultTextModelOption();
     const textProvider = textProviders.find((item) => item.providerType === textOption.providerType) ?? textProviders[0];
     const baseGenerationConfig = {
-      mode: type,
+      mode: type === 'video' ? 'video' : 'image',
       providerId: imageProvider?.id ?? 'openai-image',
       model: imageProvider?.model ?? OPENAI_IMAGE_DEFAULT_MODEL,
       aspectRatio: '16:9',
@@ -110,6 +110,14 @@ export function useWorkflowCanvasContextMenuCommands({
           ...createTextGenerationConfig(textProvider?.id ?? defaultTextProviderId, textOption.model),
           mode: 'agent',
         },
+      });
+    } else if (type === 'image-preview') {
+      nextNode = addCanvasNode('image', position, {
+        title: '图片预览',
+        prompt: '',
+        displayAspectRatio: fromNode.displayAspectRatio ??
+          fromNode.generationConfig?.aspectRatio ??
+          fromNode.metaInstructionState?.settings?.aspectRatio,
       });
     } else {
       nextNode = addCanvasNode('model-call', position, {

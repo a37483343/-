@@ -46,7 +46,7 @@ function statusLabel(status: CodexConnectionStatus) {
 }
 
 function engineLabel(engine: CanvasAgentEngine) {
-  return engine === 'codex-sidecar' ? 'Codex' : 'Native';
+  return engine === 'codex-sidecar' ? 'Codex' : '画布原生';
 }
 
 function authModeLabel(mode: CanvasCodexAuthMode) {
@@ -215,7 +215,7 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
           <strong>{engineLabel(engine)}</strong>
           <small>
             <span className={`agent-engine-status-dot is-${authTone}`} />
-            {engine === 'codex-sidecar' ? authModeLabel(codexAuthMode) : '内置 Agent'}
+            {engine === 'codex-sidecar' ? authModeLabel(codexAuthMode) : '节点上下文'}
           </small>
         </span>
         <span className="agent-engine-button__reasoning">
@@ -258,8 +258,8 @@ export const AgentEngineControl = memo(function AgentEngineControl({ projectId }
               >
                 <Bot size={16} />
                 <span>
-                  <strong>Minflow Native</strong>
-                  <small>内置画布 Agent</small>
+                  <strong>画布原生 Agent</strong>
+                  <small>节点上下文内置执行</small>
                 </span>
                 {engine === 'native' ? <Check size={15} /> : null}
               </button>

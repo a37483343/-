@@ -10,6 +10,7 @@ import type {
   CanvasPrefs,
 } from '../../types';
 import type { ImageAssetRecord } from '../../utils/assetRepository';
+import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
 import { BUTTON_ZOOM_FACTOR } from './workflowCanvasConstants';
 
 type SetState<T> = (value: T | ((current: T) => T)) => void;
@@ -30,6 +31,7 @@ interface UseWorkflowCanvasStableActionsOptions {
   restoreSelectedImagePreviews: () => void;
   navigateImagePreview: (...args: any[]) => any;
   downloadImageAsset: (assetId: string, title: string) => any;
+  splitImagePreviewGrid: (node: CanvasNodeData, spec: ImageGridSplitSpec) => any;
   openSelectedImagePreviewEdit: () => void;
   downloadSelectedImagePreview: () => void;
   showEdgeCutAction: (...args: any[]) => any;
@@ -91,6 +93,7 @@ export function useWorkflowCanvasStableActions({
   restoreSelectedImagePreviews,
   navigateImagePreview,
   downloadImageAsset,
+  splitImagePreviewGrid,
   openSelectedImagePreviewEdit,
   downloadSelectedImagePreview,
   showEdgeCutAction,
@@ -186,6 +189,9 @@ export function useWorkflowCanvasStableActions({
   const stableDownloadImage = useStableEvent((assetId: string, title: string) => {
     void downloadImageAsset(assetId, title);
   });
+  const stableSplitImageGrid = useStableEvent((node: CanvasNodeData, spec: ImageGridSplitSpec) => {
+    void splitImagePreviewGrid(node, spec);
+  });
   const stableOpenSelectedImagePreviewEdit = useStableEvent(openSelectedImagePreviewEdit);
   const stableDownloadSelectedImagePreview = useStableEvent(downloadSelectedImagePreview);
   const stableShowEdgeCutAction = useStableEvent(showEdgeCutAction);
@@ -264,6 +270,7 @@ export function useWorkflowCanvasStableActions({
     stableRestoreSelectedImagePreviews,
     stableNavigateImagePreview,
     stableDownloadImage,
+    stableSplitImageGrid,
     stableOpenSelectedImagePreviewEdit,
     stableDownloadSelectedImagePreview,
     stableShowEdgeCutAction,

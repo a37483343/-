@@ -20,6 +20,7 @@ import type { CanvasConnectionActionType, ConnectionActionMenuState } from './Ca
 import type { CanvasMinimapNodeItem, CanvasSelectedNodeSummary } from './CanvasHud';
 import type { ImagePreviewSelection } from './nodes/image-preview/ImagePreviewModal';
 import type { WorkflowCanvasRootViewProps } from './WorkflowCanvasRootView';
+import type { ImagePreviewDownloadTarget } from '../../canvas/features/image-preview/imagePreviewBatchDownload';
 
 export type SystemAnnouncement = ReturnType<typeof getLatestSystemAnnouncement>;
 
@@ -128,6 +129,7 @@ export interface RootViewOverlayParams {
   selectedImagePreviewNodes: CanvasNodeData[];
   selectedImagePreviewEditNode: CanvasNodeData | undefined;
   selectedImagePreviewDownloadTarget: { assetId: string; title: string } | undefined;
+  selectedImagePreviewDownloadTargets: ImagePreviewDownloadTarget[];
   selectedHiddenImagePreviewCount: number;
   selectedCollapsedImagePreviewCount: number;
   selectedCanvasEdgeId?: string;

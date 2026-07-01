@@ -14,6 +14,7 @@ import { selectCanvasNodeSelectionState, useCanvasInteractionStore } from '../..
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { CompactImageSurfaceCard } from '../../components/canvas/nodes/image-preview/CompactImageSurfaceCard';
 import type { ImagePreviewToolbarActiveTool } from '../../components/canvas/nodes/image-preview/ImagePreviewNodeToolbar';
+import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
 import { CanvasNodeHeader, NodeConnectionHandles } from '../../components/canvas/nodes/shared';
 import { canvasNodeTypeMeta, canvasStatusLabel } from '../../components/canvas/nodes/shared/canvasNodeCardMeta';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
@@ -55,6 +56,7 @@ interface NodeLayerProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
@@ -237,6 +239,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onOpenImagePreview,
   onDownloadImage,
   onOpenImageEdit,
+  onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
   onConnectStart,
@@ -293,6 +296,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}
         onOpenImageEdit={onOpenImageEdit}
+        onSplitImageGrid={onSplitImageGrid}
         onStartAnnotation={onStartAnnotation}
         onStartMoveScale={onStartMoveScale}
         onConnectStart={onConnectStart}
