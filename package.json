@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "build": "tsc -b && vite build",
     "smoke:canvas": "node scripts/canvas-smoke-check.mjs",
+    "benchmark:canvas": "node scripts/canvas-performance-benchmark.mjs",
     "verify:node-plugins": "node scripts/verify-canvas-node-plugins.mjs",
     "verify:run-engine": "node scripts/verify-canvas-run-engine.mjs",
     "verify:release-hardening": "node scripts/verify-canvas-release-hardening.mjs",

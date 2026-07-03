@@ -30,6 +30,10 @@ interface PromptMentionRange {
   query: string;
 }
 
+type PromptVisualSegment =
+  | { type: 'text'; text: string }
+  | { type: 'mention'; text: string; option: ReferenceMentionOption };
+
 function fileStem(name: string) {
   const dotIndex = name.lastIndexOf('.');
   return dotIndex > 0 ? name.slice(0, dotIndex) : name;
@@ -94,9 +98,74 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function removeMentionToken(prompt: string, label: string) {
-  const tokenPattern = new RegExp(`@${escapeRegExp(label)}(?=\\s|$)`, 'g');
-  return prompt.replace(tokenPattern, '').replace(/[ \t]{2,}/g, ' ');
+function mentionAliasesForOption(option: ReferenceMentionOption) {
+  const stem = fileStem(option.name).trim();
+  return Array.from(new Set([
+    option.label,
+    stem,
+    compactMentionLabel(stem),
+    option.name.trim(),
+  ].map((alias) => alias.replace(/@/g, '').trim()).filter(Boolean)));
+}
+
+function mentionTokenPattern(alias: string, flags = '') {
+  return new RegExp(`@${escapeRegExp(alias)}(?=\\s|$)`, flags);
+}
+
+function removeMentionTokens(prompt: string, option: ReferenceMentionOption) {
+  let nextPrompt = prompt;
+  mentionAliasesForOption(option).forEach((alias) => {
+    nextPrompt = nextPrompt.replace(mentionTokenPattern(alias, 'g'), '');
+  });
+  return nextPrompt.replace(/[ \t]{2,}/g, ' ');
+}
+
+function createPromptVisualSegments(prompt: string, options: ReferenceMentionOption[]): PromptVisualSegment[] {
+  if (!prompt || !options.length) {
+    return prompt ? [{ type: 'text', text: prompt }] : [];
+  }
+
+  const optionByAlias = new Map<string, ReferenceMentionOption>();
+  options.forEach((option) => {
+    mentionAliasesForOption(option).forEach((alias) => {
+      if (!optionByAlias.has(alias)) {
+        optionByAlias.set(alias, option);
+      }
+    });
+  });
+  const aliases = Array.from(optionByAlias.keys()).sort((a, b) => b.length - a.length);
+  if (!aliases.length) {
+    return [{ type: 'text', text: prompt }];
+  }
+
+  const mentionPattern = new RegExp(`@(${aliases.map(escapeRegExp).join('|')})(?=\\s|$)`, 'g');
+  const segments: PromptVisualSegment[] = [];
+  let cursor = 0;
+
+  for (const match of prompt.matchAll(mentionPattern)) {
+    const start = match.index ?? 0;
+    const text = match[0] ?? '';
+    const label = match[1] ?? '';
+    const option = optionByAlias.get(label);
+    if (!text || !option) {
+      continue;
+    }
+    if (start > cursor) {
+      segments.push({ type: 'text', text: prompt.slice(cursor, start) });
+    }
+    segments.push({ type: 'mention', text, option });
+    cursor = start + text.length;
+  }
+
+  if (cursor < prompt.length) {
+    segments.push({ type: 'text', text: prompt.slice(cursor) });
+  }
+
+  return segments.length ? segments : [{ type: 'text', text: prompt }];
+}
+
+function promptMentionPreviewSource(asset?: ImageAssetRecord) {
+  return asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl;
 }
 
 
@@ -118,6 +187,7 @@ export function GeneratorPromptMentionEditor({
   onStopPointerDown: (event: PointerEvent<HTMLElement>) => void;
 }) {
   const promptTextAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const promptVisualLayerRef = useRef<HTMLDivElement | null>(null);
   const [assetRecordsById, setAssetRecordsById] = useState<Map<string, ImageAssetRecord>>(new Map());
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
@@ -141,9 +211,18 @@ export function GeneratorPromptMentionEditor({
     return Array.from(new Set(node.referencedAssetIds ?? []))
       .filter((assetId) => availableAssetIds.has(assetId));
   }, [node.referencedAssetIds, referenceAssetKey]);
-  const selectedOptions = selectedAssetIds
-    .map((assetId) => optionByAssetId.get(assetId))
-    .filter(Boolean) as ReferenceMentionOption[];
+  const selectedOptions = useMemo(
+    () => selectedAssetIds
+      .map((assetId) => optionByAssetId.get(assetId))
+      .filter(Boolean) as ReferenceMentionOption[],
+    [optionByAssetId, selectedAssetIds],
+  );
+  const promptValue = node.prompt ?? '';
+  const promptVisualSegments = useMemo(
+    () => createPromptVisualSegments(promptValue, selectedOptions),
+    [promptValue, selectedOptions],
+  );
+  const hasPromptVisualMentions = promptVisualSegments.some((segment) => segment.type === 'mention');
   const filteredMentionOptions = useMemo(() => {
     if (!mentionOpen || !referenceOptions.length) {
       return [];
@@ -192,6 +271,22 @@ export function GeneratorPromptMentionEditor({
     setActiveMentionIndex((index) => Math.min(index, Math.max(0, filteredMentionOptions.length - 1)));
   }, [filteredMentionOptions.length]);
 
+  useEffect(() => {
+    const target = promptTextAreaRef.current;
+    if (target) {
+      syncPromptVisualScroll(target);
+    }
+  }, [promptValue, hasPromptVisualMentions]);
+
+  function syncPromptVisualScroll(target: HTMLTextAreaElement) {
+    const visualLayer = promptVisualLayerRef.current;
+    if (!visualLayer) {
+      return;
+    }
+    visualLayer.scrollTop = target.scrollTop;
+    visualLayer.scrollLeft = target.scrollLeft;
+  }
+
   function updateMentionState(target: HTMLTextAreaElement) {
     const range = findPromptMention(target.value, target.selectionStart ?? target.value.length);
     setMentionRange(range);
@@ -203,7 +298,7 @@ export function GeneratorPromptMentionEditor({
   function selectedAssetIdsForPrompt(value: string) {
     return selectedAssetIds.filter((assetId) => {
       const option = optionByAssetId.get(assetId);
-      return option ? value.includes(`@${option.label}`) : false;
+      return option ? mentionAliasesForOption(option).some((alias) => mentionTokenPattern(alias).test(value)) : false;
     });
   }
 
@@ -250,7 +345,7 @@ export function GeneratorPromptMentionEditor({
     const option = optionByAssetId.get(assetId);
     const nextSelectedAssetIds = selectedAssetIds.filter((item) => item !== assetId);
     onPatch(node.id, {
-      prompt: option ? removeMentionToken(node.prompt ?? '', option.label) : node.prompt,
+      prompt: option ? removeMentionTokens(node.prompt ?? '', option) : node.prompt,
       referencedAssetIds: nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined,
     });
   }
@@ -258,6 +353,7 @@ export function GeneratorPromptMentionEditor({
   function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
     patchPromptValue(event.currentTarget.value);
     updateMentionState(event.currentTarget);
+    syncPromptVisualScroll(event.currentTarget);
   }
 
   function handlePromptKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
@@ -286,7 +382,7 @@ export function GeneratorPromptMentionEditor({
   }
 
   return (
-    <div className="node-mention-editor" onPointerDown={onStopPointerDown}>
+    <div className={`node-mention-editor ${mentionOpen ? 'is-mention-open' : ''}`.trim()} onPointerDown={onStopPointerDown}>
       {selectedOptions.length ? (
         <div className="node-mentioned-images" aria-label="已选择参考图">
           {selectedOptions.map((option) => (
@@ -308,15 +404,50 @@ export function GeneratorPromptMentionEditor({
         </div>
       ) : null}
       <GeneratorTextInputPreview sources={textInputSources} />
-      <div className="node-mention-input-shell">
+      <div className={`node-mention-input-shell ${hasPromptVisualMentions ? 'node-mention-input-shell--visual' : ''} ${mentionOpen ? 'is-mention-open' : ''}`.trim()}>
+        {hasPromptVisualMentions ? (
+          <div
+            ref={promptVisualLayerRef}
+            className="node-prompt-visual-layer"
+            aria-hidden="true"
+          >
+            {promptVisualSegments.map((segment, index) => (
+              segment.type === 'mention' ? (() => {
+                const previewSource = promptMentionPreviewSource(assetRecordsById.get(segment.option.assetId));
+                return (
+                  <span
+                    className="node-prompt-visual-mention"
+                    key={`${segment.option.assetId}-${index}`}
+                    title={segment.option.name}
+                  >
+                    <span className="node-prompt-visual-mention__measure">{segment.text}</span>
+                    <span
+                      className={`node-prompt-visual-mention__thumb ${previewSource ? '' : 'is-loading'}`.trim()}
+                      aria-hidden="true"
+                    >
+                      {previewSource ? (
+                        <img src={previewSource} alt="" draggable={false} />
+                      ) : (
+                        <span className="node-prompt-visual-mention__placeholder" />
+                      )}
+                    </span>
+                  </span>
+                );
+              })() : (
+                <span key={`text-${index}`}>{segment.text}</span>
+              )
+            ))}
+          </div>
+        ) : null}
         <textarea
           ref={promptTextAreaRef}
-          className="node-prompt-field node-prompt-field--generator"
-          value={node.prompt ?? ''}
+          className={`node-prompt-field node-prompt-field--generator ${hasPromptVisualMentions ? 'node-prompt-field--visual-mentions' : ''}`.trim()}
+          value={promptValue}
           placeholder={promptPlaceholder}
           onPointerDown={onStopPointerDown}
           onChange={handlePromptChange}
           onKeyDown={handlePromptKeyDown}
+          onScroll={(event) => syncPromptVisualScroll(event.currentTarget)}
           onKeyUp={(event) => {
             if (['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
               return;

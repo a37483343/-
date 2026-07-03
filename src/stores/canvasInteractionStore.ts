@@ -66,6 +66,14 @@ export function selectCanvasNodeSelectionState(nodeId: string) {
   });
 }
 
+export function selectCanvasNodeSelected(nodeId: string) {
+  return (state: CanvasInteractionState) => state.selectedNodeIdSet.has(nodeId);
+}
+
+export function selectCanvasSelectedNodeCount(state: CanvasInteractionState) {
+  return state.selectedNodeIds.length;
+}
+
 export function selectCanvasEdgeInteractionState(edgeId: string) {
   return (state: CanvasInteractionState) => ({
     selected: state.selectedEdgeId === edgeId,

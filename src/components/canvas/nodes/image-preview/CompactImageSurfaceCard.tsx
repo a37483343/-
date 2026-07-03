@@ -110,7 +110,10 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
       {...(hasInputPortsForType ? { 'data-connect-target': snapshot.id } : {})}
       style={compactImageSurfaceStyle(snapshot)}
       onPointerDownCapture={annotationFocus ? (event) => onPointerDown(event, snapshot.id) : undefined}
-      onPointerDown={annotationFocus ? undefined : (event) => onPointerDown(event, snapshot.id)}
+      onPointerDown={annotationFocus ? undefined : (event) => {
+        onPointerDown(event, snapshot.id);
+        event.stopPropagation();
+      }}
       onWheel={stopCompactImageWheel}
       onClick={(event) => onSelect(snapshot.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >

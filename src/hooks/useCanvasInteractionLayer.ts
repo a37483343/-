@@ -27,6 +27,7 @@ export function useCanvasInteractionLayer({
   edgePath,
 }: CanvasInteractionLayerOptions) {
   const nodeElementByIdRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const annotationFrameElementsByNodeIdRef = useRef<Map<string, Set<SVGSVGElement>>>(new Map());
   const selectionBoxElementRef = useRef<HTMLDivElement | null>(null);
   const connectionDraftElementRef = useRef<SVGPathElement | null>(null);
   const snapGuideElementByAxisRef = useRef<{ vertical?: HTMLDivElement | null; horizontal?: HTMLDivElement | null }>({});
@@ -68,67 +69,24 @@ export function useCanvasInteractionLayer({
     edgesRef.current = edges;
   }, [edges]);
 
-  const syncEdgeDomPathsDirect = useCallback((
-    edgeIds: string[],
-    previewPositions?: Map<string, CanvasPoint> | null,
-    previewSizes?: Map<string, CanvasSize> | null,
-  ) => {
-    const worldElement = worldRef.current;
-    if (!worldElement || !edgeIds.length) {
-      return 0;
-    }
-
-    const requestedEdgeIds = new Set(edgeIds);
-    let updated = 0;
-    edgesRef.current.forEach((edge) => {
-      if (!requestedEdgeIds.has(edge.id)) {
-        return;
-      }
-      const from = nodeByIdRef.current.get(edge.fromNodeId);
-      const to = nodeByIdRef.current.get(edge.toNodeId);
-      if (!from || !to) {
-        return;
-      }
-      const fromPosition = previewPositions?.get(from.id);
-      const toPosition = previewPositions?.get(to.id);
-      const fromSize = previewSizes?.get(from.id);
-      const toSize = previewSizes?.get(to.id);
-      const fromNode = fromPosition || fromSize
-        ? { ...from, position: fromPosition ?? from.position, size: fromSize ?? from.size }
-        : from;
-      const toNode = toPosition || toSize
-        ? { ...to, position: toPosition ?? to.position, size: toSize ?? to.size }
-        : to;
-      const pathD = edgePath(
-        nodeHandlePoint(fromNode, edge.fromHandle),
-        nodeHandlePoint(toNode, edge.toHandle),
-      );
-      worldElement.querySelectorAll<SVGPathElement>(`path[data-edge-id="${edge.id}"]`).forEach((element) => {
-        element.setAttribute('d', pathD);
-        updated += 1;
-      });
-    });
-    return updated;
-  }, [edgePath, nodeHandlePoint, worldRef]);
-
   const syncConnectedEdgeDomPositions = useCallback((
     changedIds: Set<string>,
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
+    options?: { syncHitPath?: boolean },
   ) => {
+    const updated = syncConnectedEdgeDomPositionsBase(changedIds, previewPositions, previewSizes, options);
+    if (updated > 0 || !changedIds.size) {
+      return updated;
+    }
+
     const connectedEdgeIds = edgesRef.current
       .filter((edge) => changedIds.has(edge.fromNodeId) || changedIds.has(edge.toNodeId))
       .map((edge) => edge.id);
-    const updated = syncConnectedEdgeDomPositionsBase(changedIds, previewPositions, previewSizes);
-    const directUpdated = syncEdgeDomPathsDirect(connectedEdgeIds, previewPositions, previewSizes);
-    if (updated > 0 || directUpdated > 0 || !changedIds.size) {
-      return updated + directUpdated;
-    }
-
     return connectedEdgeIds.length
-      ? syncEdgeDomPositions(connectedEdgeIds, previewPositions, previewSizes)
+      ? syncEdgeDomPositions(connectedEdgeIds, previewPositions, previewSizes, options)
       : 0;
-  }, [syncConnectedEdgeDomPositionsBase, syncEdgeDomPathsDirect, syncEdgeDomPositions]);
+  }, [syncConnectedEdgeDomPositionsBase, syncEdgeDomPositions]);
 
   const registerNodeElement = useCallback((nodeId: string, element: HTMLDivElement | null) => {
     if (element) {
@@ -138,17 +96,33 @@ export function useCanvasInteractionLayer({
     nodeElementByIdRef.current.delete(nodeId);
   }, []);
 
+  const registerAnnotationFrameElement = useCallback((
+    nodeId: string,
+    element: SVGSVGElement | null,
+    previousElement?: SVGSVGElement | null,
+  ) => {
+    const elementsByNodeId = annotationFrameElementsByNodeIdRef.current;
+    if (previousElement && previousElement !== element) {
+      const currentElements = elementsByNodeId.get(nodeId);
+      currentElements?.delete(previousElement);
+      if (currentElements && currentElements.size === 0) {
+        elementsByNodeId.delete(nodeId);
+      }
+    }
+    if (!element) {
+      return;
+    }
+    const currentElements = elementsByNodeId.get(nodeId) ?? new Set<SVGSVGElement>();
+    currentElements.add(element);
+    elementsByNodeId.set(nodeId, currentElements);
+  }, []);
+
   function nodeCardElement(nodeElement: HTMLDivElement) {
     return nodeElement.querySelector<HTMLElement>('.canvas-node');
   }
 
   function annotationFrameElementsForNode(nodeId: string) {
-    const worldElement = worldRef.current;
-    if (!worldElement) {
-      return [];
-    }
-    return Array.from(worldElement.querySelectorAll<SVGSVGElement>('.canvas-annotation-frame'))
-      .filter((element) => element.dataset.annotationNodeId === nodeId);
+    return Array.from(annotationFrameElementsByNodeIdRef.current.get(nodeId) ?? []);
   }
 
   function applyAnnotationPreviewPositions(previewPositions: Map<string, CanvasPoint>) {
@@ -168,16 +142,13 @@ export function useCanvasInteractionLayer({
   }
 
   function clearAnnotationPreviewPositions(nodeIds?: Set<string>) {
-    const worldElement = worldRef.current;
-    if (!worldElement) {
-      return;
-    }
-    worldElement.querySelectorAll<SVGSVGElement>('.canvas-annotation-frame').forEach((element) => {
-      const nodeId = element.dataset.annotationNodeId;
-      if (!nodeId || (nodeIds && !nodeIds.has(nodeId))) {
+    annotationFrameElementsByNodeIdRef.current.forEach((elements, nodeId) => {
+      if (nodeIds && !nodeIds.has(nodeId)) {
         return;
       }
-      element.style.transform = '';
+      elements.forEach((element) => {
+        element.style.transform = '';
+      });
     });
   }
 
@@ -201,7 +172,6 @@ export function useCanvasInteractionLayer({
     if (!element) {
       return;
     }
-    applySelectionBoxChrome(element);
     element.style.display = 'block';
     element.style.left = `${Math.min(start.x, current.x)}px`;
     element.style.top = `${Math.min(start.y, current.y)}px`;
@@ -275,7 +245,7 @@ export function useCanvasInteractionLayer({
   const applyNodePreviewPositions = useCallback((
     previewPositions: Map<string, CanvasPoint>,
     changedIds?: Set<string>,
-    options?: { syncEdges?: boolean },
+    options?: { syncEdges?: boolean; syncRaster?: boolean; syncEdgeHitPath?: boolean },
   ) => {
     previewPositionsRef.current = previewPositions;
     previewPositions.forEach((position, id) => {
@@ -285,11 +255,15 @@ export function useCanvasInteractionLayer({
       }
     });
     applyAnnotationPreviewPositions(previewPositions);
-    requestCanvasRasterImageLayerDraw();
+    if (options?.syncRaster !== false) {
+      requestCanvasRasterImageLayerDraw();
+    }
     if (options?.syncEdges === false) {
       return;
     }
-    syncConnectedEdgeDomPositions(changedIds ?? new Set(previewPositions.keys()), previewPositions, previewSizesRef.current);
+    syncConnectedEdgeDomPositions(changedIds ?? new Set(previewPositions.keys()), previewPositions, previewSizesRef.current, {
+      syncHitPath: options?.syncEdgeHitPath,
+    });
   }, [syncConnectedEdgeDomPositions]);
 
   const markDraggingNodes = useCallback((nodeIds: Iterable<string>) => {
@@ -432,6 +406,7 @@ export function useCanvasInteractionLayer({
     markDraggingNodes,
     clearDraggingNodes,
     registerNodeElement,
+    registerAnnotationFrameElement,
     registerEdgeElement,
     syncConnectedEdgeDomPositions,
     registerSelectionBoxElement,

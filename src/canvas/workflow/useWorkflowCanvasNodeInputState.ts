@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { PORTS } from '../nodeRegistry';
 import {
   compareReferenceInputEdges,
@@ -25,6 +25,12 @@ import type {
   CanvasImagePreviewSourceState,
   CanvasNodeData,
 } from '../../types';
+import {
+  sameGeneratorTextInputSources,
+  sameImagePreviewSourceState,
+  sameInputSummary,
+  sameStringList,
+} from '../render/canvasNodePropComparisons';
 import { GENERATOR_INPUT_PORTS } from './workflowCanvasConstants';
 
 interface UseWorkflowCanvasNodeInputStateOptions {
@@ -33,11 +39,61 @@ interface UseWorkflowCanvasNodeInputStateOptions {
   nodeById: Map<string, CanvasNodeData>;
 }
 
+function stabilizeMapValues<T>(
+  next: Map<string, T>,
+  previousRef: { current: Map<string, T> },
+  sameValue: (previous: T, next: T) => boolean,
+) {
+  const previous = previousRef.current;
+  let changed = previous.size !== next.size;
+  const stable = new Map<string, T>();
+
+  next.forEach((value, key) => {
+    const previousValue = previous.get(key);
+    if (previousValue !== undefined && sameValue(previousValue, value)) {
+      stable.set(key, previousValue);
+      return;
+    }
+    changed = true;
+    stable.set(key, value);
+  });
+
+  if (!changed) {
+    return previous;
+  }
+
+  previousRef.current = stable;
+  return stable;
+}
+
+function sameReferenceInputSlots(previous: ReferenceInputSlot[], next: ReferenceInputSlot[]) {
+  if (previous === next) {
+    return true;
+  }
+  if (previous.length !== next.length) {
+    return false;
+  }
+  return previous.every((slot, index) => {
+    const nextSlot = next[index];
+    return slot.handle === nextSlot.handle &&
+      slot.label === nextSlot.label &&
+      slot.edgeId === nextSlot.edgeId &&
+      sameStringList(slot.assetIds, nextSlot.assetIds);
+  });
+}
+
 export function useWorkflowCanvasNodeInputState({
   nodes,
   canvasEdges,
   nodeById,
 }: UseWorkflowCanvasNodeInputStateOptions) {
+  const inputReferenceAssetIdsByNodeIdRef = useRef(new Map<string, string[]>());
+  const inputPreviewAssetIdsByNodeIdRef = useRef(new Map<string, string[]>());
+  const inputPreviewSourceStateByNodeIdRef = useRef(new Map<string, CanvasImagePreviewSourceState>());
+  const inputReferenceSlotsByNodeIdRef = useRef(new Map<string, ReferenceInputSlot[]>());
+  const inputSummaryByNodeIdRef = useRef(new Map<string, { images: number; texts: number }>());
+  const inputTextSourcesByNodeIdRef = useRef(new Map<string, GeneratorTextInputSource[]>());
+
   const inputReferenceAssetIdsByNodeId = useMemo(() => {
     const references = new Map<string, string[]>();
     nodes.forEach((node) => {
@@ -54,7 +110,7 @@ export function useWorkflowCanvasNodeInputState({
         references.set(node.id, assetIds);
       }
     });
-    return references;
+    return stabilizeMapValues(references, inputReferenceAssetIdsByNodeIdRef, sameStringList);
   }, [canvasEdges, nodes]);
 
   const inputPreviewAssetIdsByNodeId = useMemo(() => {
@@ -83,7 +139,7 @@ export function useWorkflowCanvasNodeInputState({
       }
     });
 
-    return previews;
+    return stabilizeMapValues(previews, inputPreviewAssetIdsByNodeIdRef, sameStringList);
   }, [canvasEdges, nodeById]);
 
   const inputPreviewSourceStateByNodeId = useMemo(() => {
@@ -106,7 +162,7 @@ export function useWorkflowCanvasNodeInputState({
       );
     });
 
-    return states;
+    return stabilizeMapValues(states, inputPreviewSourceStateByNodeIdRef, sameImagePreviewSourceState);
   }, [canvasEdges, nodeById]);
 
   const inputReferenceSlotsByNodeId = useMemo(() => {
@@ -148,7 +204,7 @@ export function useWorkflowCanvasNodeInputState({
       ]);
     });
 
-    return slotsByNodeId;
+    return stabilizeMapValues(slotsByNodeId, inputReferenceSlotsByNodeIdRef, sameReferenceInputSlots);
   }, [canvasEdges, nodeById, nodes]);
 
   const inputSummaryByNodeId = useMemo(() => {
@@ -194,7 +250,7 @@ export function useWorkflowCanvasNodeInputState({
         summaries.set(node.id, { images, texts });
       }
     });
-    return summaries;
+    return stabilizeMapValues(summaries, inputSummaryByNodeIdRef, sameInputSummary);
   }, [canvasEdges, nodes]);
 
   const inputTextSourcesByNodeId = useMemo(() => {
@@ -211,7 +267,7 @@ export function useWorkflowCanvasNodeInputState({
       current.push(createGeneratorTextInputSource(edge.id, source));
       sourcesByNodeId.set(edge.toNodeId, current);
     });
-    return sourcesByNodeId;
+    return stabilizeMapValues(sourcesByNodeId, inputTextSourcesByNodeIdRef, sameGeneratorTextInputSources);
   }, [canvasEdges, nodeById]);
 
   return {

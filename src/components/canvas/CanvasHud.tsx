@@ -134,7 +134,9 @@ export const CanvasHud = memo(function CanvasHud({
     edgeCount,
     selectedNodes: selectedNodes.length,
   });
-  const showSelectedNodeMini = selectedNodes.length > 1 || selectedImagePreviewCount > 0;
+  const showSelectedNodeMini = selectedImageGeneratorCount > 0
+    ? false
+    : selectedNodes.length > 1 || selectedImagePreviewCount > 0;
   const [hintExpanded, setHintExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;

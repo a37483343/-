@@ -53,6 +53,7 @@ interface UseWorkflowCanvasInteractionFinalizerOptions {
   clientToWorld: (clientX: number, clientY: number) => CanvasPoint;
   selectCanvasNodes: (ids: string[]) => void;
   selectCanvasNode: (id: string, mode: 'replace' | 'toggle' | 'add') => void;
+  onMarqueeSelectionComplete?: (ids: string[]) => void;
   completeConnection: (event: PointerEvent<HTMLDivElement>, drag: Extract<DragState, { kind: 'connect' }>) => void;
   normalizeCanvasViewport: (viewport: CanvasViewport) => CanvasViewport;
   applyViewport: (viewport: CanvasViewport, options?: { persist?: boolean }) => void;
@@ -97,6 +98,7 @@ export function useWorkflowCanvasInteractionFinalizer({
   clientToWorld,
   selectCanvasNodes,
   selectCanvasNode,
+  onMarqueeSelectionComplete,
   completeConnection,
   normalizeCanvasViewport,
   applyViewport,
@@ -195,7 +197,11 @@ export function useWorkflowCanvasInteractionFinalizer({
         finalSelectionBox,
         spatialIndexRef.current.queryRect(selectionWorldRect(finalSelectionBox)),
       );
-      selectCanvasNodes(finalSelectionBox.additive ? Array.from(new Set([...selectedCanvasNodeIds, ...selected])) : selected);
+      const nextSelected = finalSelectionBox.additive
+        ? Array.from(new Set([...selectedCanvasNodeIds, ...selected]))
+        : selected;
+      selectCanvasNodes(nextSelected);
+      onMarqueeSelectionComplete?.(selected);
     }
 
     if (drag.kind === 'connect' && options.completeConnection && event) {
@@ -247,7 +253,7 @@ export function useWorkflowCanvasInteractionFinalizer({
     options: FinalizeInteractionOptions = {},
   ) {
     const drag = dragRef.current;
-    if (!drag || drag.kind !== 'pan' || drag.pointerId !== pointerId) {
+    if (!drag || drag.pointerId !== pointerId) {
       return;
     }
     finalizeInteraction(undefined, options);

@@ -412,8 +412,530 @@ async function checkImagePreviewNode(client) {
   return { ...state, splitMenu, workspace };
 }
 
+async function checkCanvasNodeDragAndLoweredControls(client) {
+  const initial = await evaluateOnPage(client, `(() => {
+    const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-model"]');
+    const card = document.querySelector('[data-testid="canvas-node-card"][data-node-id="smoke-model"]');
+    if (!(frame instanceof HTMLElement) || !(card instanceof HTMLElement)) {
+      return { ok: false, reason: 'missing-smoke-model' };
+    }
+    const before = frame.getBoundingClientRect();
+    const startX = before.left + Math.min(220, before.width / 2);
+    const startY = before.top + Math.min(150, before.height / 2);
+    const hit = frame;
+    const edgePath = document.querySelector('.canvas-edge[data-edge-id="smoke-edge-generated-image"]');
+    return {
+      ok: true,
+      role: frame.getAttribute('role'),
+      roleDescription: frame.getAttribute('aria-roledescription'),
+      startX,
+      startY,
+      hitTag: hit?.tagName,
+      hitClass: hit instanceof HTMLElement ? hit.className : undefined,
+      edgePathD: edgePath instanceof SVGPathElement ? edgePath.getAttribute('d') : undefined,
+      before: { left: before.left, top: before.top },
+    };
+  })()`);
+  assertSmoke(initial.ok, 'Canvas node drag smoke node missing', initial);
+  assertSmoke(
+    initial.role === 'button' && initial.roleDescription === 'canvas node',
+    'Canvas node frame drag semantics missing',
+    initial,
+  );
+
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: initial.startX,
+    y: initial.startY,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+  for (let step = 1; step <= 6; step += 1) {
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: initial.startX - (80 * step) / 6,
+      y: initial.startY - (80 * step) / 6,
+      button: 'left',
+      buttons: 1,
+    });
+  }
+  const liveEdgeState = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-model"]');
+      const edgePath = document.querySelector('.canvas-edge[data-edge-id="smoke-edge-generated-image"]');
+      const d = edgePath instanceof SVGPathElement ? edgePath.getAttribute('d') : undefined;
+      return {
+        hasFrame: frame instanceof HTMLElement,
+        hasEdgePath: edgePath instanceof SVGPathElement,
+        initialPath: ${JSON.stringify(initial.edgePathD)},
+        currentPath: d,
+        edgeFollowedDuringDrag: Boolean(d && d !== ${JSON.stringify(initial.edgePathD)}),
+        nodeDragging: frame instanceof HTMLElement ? frame.classList.contains('is-dragging') : false,
+      };
+    })()`,
+    (value) => Boolean(value?.edgeFollowedDuringDrag),
+    'Canvas edge follows node during live drag',
+    { attempts: 10, intervalMs: 50 },
+  );
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: initial.startX - 80,
+    y: initial.startY - 80,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+  const movedState = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-model"]');
+      if (!(frame instanceof HTMLElement)) return { moved: false, reason: 'missing-frame' };
+      const after = frame.getBoundingClientRect();
+      const moved = Math.abs(after.left - ${JSON.stringify(initial.before.left)}) > 8 ||
+        Math.abs(after.top - ${JSON.stringify(initial.before.top)}) > 8;
+      return {
+        moved,
+        initial: ${JSON.stringify(initial)},
+        after: { left: after.left, top: after.top },
+        activeDrag: Boolean(document.querySelector('[aria-pressed="true"]')),
+      };
+    })()`,
+    (value) => Boolean(value?.moved),
+    'Canvas node drag movement',
+    { attempts: 30, intervalMs: 100 },
+  );
+  await clickSelector(client, '[data-testid="canvas-node-card"][data-node-id="smoke-model"]', 'smoke model node');
+  const state = await evaluateOnPage(client, `(() => {
+    const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-model"]');
+    const card = document.querySelector('[data-testid="canvas-node-card"][data-node-id="smoke-model"]');
+    if (!(frame instanceof HTMLElement) || !(card instanceof HTMLElement)) {
+      return { ok: false, reason: 'missing-smoke-model-after-drag' };
+    }
+    const after = frame.getBoundingClientRect();
+    const dock = card.querySelector('.node-control-dock');
+    const dockRect = dock?.getBoundingClientRect();
+    const dockStyle = dock ? getComputedStyle(dock) : undefined;
+    const toolbar = dock?.querySelector('.generator-toolbar');
+    const submit = dock?.querySelector('.generate-submit');
+    const header = dock?.querySelector('.generator-control-header');
+    const sourceRow = header?.querySelector('.node-source-row');
+    const modeGroup = header?.querySelector('.generator-mode-group');
+    const modeChips = header?.querySelector('.node-mode-chips');
+    const prompt = dock?.querySelector('.node-prompt-field');
+    const toolbarRect = toolbar?.getBoundingClientRect();
+    const submitRect = submit?.getBoundingClientRect();
+    const headerRect = header?.getBoundingClientRect();
+    const sourceRect = sourceRow?.getBoundingClientRect();
+    const modeGroupRect = modeGroup?.getBoundingClientRect();
+    const chipsRect = modeChips?.getBoundingClientRect();
+    const promptRect = prompt?.getBoundingClientRect();
+    const sourceStyle = sourceRow instanceof HTMLElement ? getComputedStyle(sourceRow) : undefined;
+    const probePoints = dockRect ? [
+      [dockRect.left + dockRect.width / 2, dockRect.top + Math.min(dockRect.height - 8, Math.max(8, dockRect.height / 2))],
+      [dockRect.left + Math.min(dockRect.width - 12, 24), dockRect.top + Math.min(dockRect.height - 8, Math.max(8, dockRect.height / 2))],
+      [dockRect.right - Math.min(dockRect.width - 12, 24), dockRect.top + Math.min(dockRect.height - 8, Math.max(8, dockRect.height / 2))],
+    ] : [];
+    const probeElements = probePoints.map(([x, y]) => document.elementFromPoint(x, y));
+    const dockTop = dockRect?.top ?? 0;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    return {
+      ok: true,
+      role: frame.getAttribute('role'),
+      roleDescription: frame.getAttribute('aria-roledescription'),
+      ariaPressed: frame.getAttribute('aria-pressed'),
+      cardClassName: card.className,
+      liveEdgeState: ${JSON.stringify(liveEdgeState)},
+      before: ${JSON.stringify(initial.before)},
+      after: { left: after.left, top: after.top },
+      moved: Math.abs(after.left - ${JSON.stringify(initial.before.left)}) > 8 ||
+        Math.abs(after.top - ${JSON.stringify(initial.before.top)}) > 8,
+      selected: card.classList.contains('is-selected') || card.classList.contains('selected'),
+      dock: dock ? {
+        position: dockStyle.position,
+        className: dock instanceof HTMLElement ? dock.className : undefined,
+        headerClassName: header instanceof HTMLElement ? header.className : undefined,
+        sourceClassName: sourceRow instanceof HTMLElement ? sourceRow.className : undefined,
+        top: dockStyle.top,
+        marginTop: dockStyle.marginTop,
+        rectTop: dockRect.top,
+        height: dockRect.height,
+        width: dockRect.width,
+        nodeBottom: after.bottom,
+        gap: dockRect.top - after.bottom,
+        below: dockRect.top >= after.bottom + 8,
+        expanded: dockRect.height >= 120,
+        probeElementClasses: probeElements.map((element) => element instanceof HTMLElement ? element.className : undefined),
+        visibleInViewport: dockTop >= 0 && dockTop + Math.min(dockRect.height, 120) <= viewportHeight,
+        probePointsInsideDock: probeElements.every((element) => element instanceof HTMLElement && (dock.contains(element) || element === dock)),
+        toolbarVisible: toolbarRect && dockRect
+          ? toolbarRect.bottom <= dockRect.bottom + 1 && toolbarRect.top >= dockRect.top - 1
+          : false,
+        submitVisible: submitRect && dockRect
+          ? submitRect.bottom <= dockRect.bottom + 1 && submitRect.top >= dockRect.top - 1
+          : false,
+        toolbarStartsNearDockLeft: toolbarRect && dockRect
+          ? toolbarRect.left <= dockRect.left + 20
+          : false,
+        submitSpansToolbarRows: submitRect && toolbarRect
+          ? submitRect.height >= toolbarRect.height - 2
+          : false,
+        sourceRowCount: dock.querySelectorAll('.node-source-row').length,
+        modeGroupCount: dock.querySelectorAll('.generator-mode-group').length,
+        emptyReferencePlaceholderCount: dock.querySelectorAll('.generator-thumb--empty').length,
+        inputSummaryCount: dock.querySelectorAll('.generator-input-summary').length,
+        sourceTrayClassApplied: sourceRow instanceof HTMLElement
+          ? sourceRow.classList.contains('generator-source-tray')
+          : false,
+        sourceDisplay: sourceStyle?.display,
+        sourceVisible: sourceRect && sourceStyle
+          ? sourceStyle.display !== 'none' && sourceRect.width >= 70 && sourceRect.height >= 30
+          : false,
+        sourceInsideHeader: Boolean(header && sourceRow && header.contains(sourceRow)),
+        sourceSeparatedFromMode: sourceRect && chipsRect
+          ? sourceRect.left >= chipsRect.right + 8
+          : false,
+        headerSourceAligned: sourceRect && chipsRect
+          ? Math.abs((sourceRect.top + sourceRect.height / 2) - (chipsRect.top + chipsRect.height / 2)) <= 4
+          : false,
+        headerAbovePrompt: headerRect && promptRect
+          ? headerRect.bottom <= promptRect.top - 6
+          : false,
+        sourceDoesNotOverlapPrompt: sourceRect && promptRect
+          ? sourceRect.bottom <= promptRect.top ||
+            sourceRect.top >= promptRect.bottom ||
+            sourceRect.right <= promptRect.left ||
+            sourceRect.left >= promptRect.right
+          : false,
+        headerRect: headerRect ? {
+          top: headerRect.top,
+          bottom: headerRect.bottom,
+          height: headerRect.height,
+          width: headerRect.width,
+        } : null,
+        sourceRect: sourceRect ? {
+          top: sourceRect.top,
+          bottom: sourceRect.bottom,
+          left: sourceRect.left,
+          right: sourceRect.right,
+          height: sourceRect.height,
+          width: sourceRect.width,
+        } : null,
+        chipsRect: chipsRect ? {
+          top: chipsRect.top,
+          bottom: chipsRect.bottom,
+          left: chipsRect.left,
+          right: chipsRect.right,
+          height: chipsRect.height,
+          width: chipsRect.width,
+        } : null,
+        modeGroupRect: modeGroupRect ? {
+          top: modeGroupRect.top,
+          bottom: modeGroupRect.bottom,
+          left: modeGroupRect.left,
+          right: modeGroupRect.right,
+          height: modeGroupRect.height,
+          width: modeGroupRect.width,
+        } : null,
+        promptRect: promptRect ? {
+          top: promptRect.top,
+          bottom: promptRect.bottom,
+          height: promptRect.height,
+          width: promptRect.width,
+        } : null,
+        toolbarRect: toolbarRect ? {
+          top: toolbarRect.top,
+          bottom: toolbarRect.bottom,
+          height: toolbarRect.height,
+          width: toolbarRect.width,
+        } : null,
+        submitRect: submitRect ? {
+          top: submitRect.top,
+          bottom: submitRect.bottom,
+          height: submitRect.height,
+        } : null,
+        toolbarChildren: toolbar ? Array.from(toolbar.children).map((child) => {
+          const rect = child.getBoundingClientRect();
+          return {
+            className: child instanceof HTMLElement ? child.className : undefined,
+            tagName: child.tagName,
+            display: child instanceof HTMLElement ? getComputedStyle(child).display : undefined,
+            rect: { top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
+          };
+        }) : [],
+      } : null,
+    };
+  })()`);
+  assertSmoke(state.ok, 'Canvas node drag smoke state missing after drag', state);
+  assertSmoke(state.moved, 'Canvas node drag did not move smoke node', state);
+  assertSmoke(state.selected, 'Dragged smoke node was not selected after click', state);
+  assertSmoke(state.dock?.position === 'absolute', 'Selected generator controls are not positioned below the node', state);
+  assertSmoke(state.dock?.below, 'Selected generator controls still overlap the node body', state);
+  assertSmoke(state.dock?.expanded, 'Selected generator controls are collapsed instead of expanded below the node', state);
+  assertSmoke(state.dock?.visibleInViewport, 'Selected generator controls are outside the viewport', state);
+  assertSmoke(state.dock?.probePointsInsideDock, 'Selected generator controls are covered by another canvas layer', state);
+  assertSmoke(
+    state.dock?.sourceRowCount === 1 &&
+      state.dock?.modeGroupCount === 1 &&
+      state.dock?.inputSummaryCount === 1 &&
+      state.dock?.sourceTrayClassApplied &&
+      state.dock?.sourceVisible &&
+      state.dock?.sourceInsideHeader &&
+      state.dock?.sourceSeparatedFromMode &&
+      state.dock?.headerSourceAligned &&
+      state.dock?.headerAbovePrompt &&
+      state.dock?.sourceDoesNotOverlapPrompt,
+    'Selected generator source controls are not aligned in the header',
+    state,
+  );
+  assertSmoke(
+    state.dock?.toolbarVisible &&
+      state.dock?.submitVisible &&
+      state.dock?.toolbarStartsNearDockLeft &&
+      state.dock?.submitSpansToolbarRows,
+    'Selected generator toolbar is clipped or visually crowded inside the dock',
+    state,
+  );
+  return state;
+}
+
+async function checkPanCullingDiagnostics(client) {
+  await evaluateOnPage(client, `(() => {
+    localStorage.setItem('dark-ai-canvas-render-diagnostics', '1');
+    window.__canvasRenderDiagnostics?.reset?.();
+    return true;
+  })()`);
+  await evaluateOnPage(
+    client,
+    'new Promise((resolve) => setTimeout(() => resolve(true), 650))',
+    { awaitPromise: true, timeout: 2000 },
+  );
+
+  const initial = await evaluateOnPage(client, `(() => {
+    const root = document.querySelector('[data-testid="workflow-canvas"]');
+    if (!(root instanceof HTMLElement)) {
+      return { ok: false, reason: 'missing-canvas-root' };
+    }
+    const rect = root.getBoundingClientRect();
+    return {
+      ok: true,
+      startX: rect.left + Math.min(rect.width - 40, Math.max(40, rect.width / 2)),
+      startY: rect.top + Math.min(rect.height - 40, Math.max(40, rect.height / 2)),
+      beforeClassName: root.className,
+    };
+  })()`);
+  assertSmoke(initial.ok, 'Pan diagnostics canvas root missing', initial);
+
+  const panInput = await evaluateOnPage(
+    client,
+    `new Promise((resolve) => {
+      const root = document.querySelector('[data-testid="workflow-canvas"]');
+      if (!(root instanceof HTMLElement)) {
+        resolve({ ok: false, reason: 'missing-canvas-root' });
+        return;
+      }
+      const pointerId = 991;
+      const startX = ${JSON.stringify(initial.startX)};
+      const startY = ${JSON.stringify(initial.startY)};
+      const eventBase = {
+        pointerId,
+        pointerType: 'mouse',
+        bubbles: true,
+        cancelable: true,
+        button: 1,
+        buttons: 4,
+        clientX: startX,
+        clientY: startY,
+      };
+      root.dispatchEvent(new PointerEvent('pointerdown', eventBase));
+      let step = 0;
+      const move = () => {
+        step += 1;
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          ...eventBase,
+          clientX: startX + (160 * step) / 5,
+          clientY: startY + (90 * step) / 5,
+        }));
+        if (step < 5) {
+          requestAnimationFrame(move);
+          return;
+        }
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          ...eventBase,
+          button: 1,
+          buttons: 0,
+          clientX: startX + 160,
+          clientY: startY + 90,
+        }));
+        setTimeout(() => resolve({ ok: true }), 180);
+      };
+      requestAnimationFrame(move);
+    })`,
+    { awaitPromise: true, timeout: 5000 },
+  );
+  assertSmoke(panInput?.ok, 'Pan diagnostics pointer event dispatch failed', panInput);
+
+  const diagnostics = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const root = document.querySelector('[data-testid="workflow-canvas"]');
+      const diagnosticsApi = window.__canvasRenderDiagnostics?.dump?.();
+      const events = diagnosticsApi?.events ?? {};
+      const lastDetails = diagnosticsApi?.lastDetails ?? {};
+      return {
+        hasDiagnosticsApi: Boolean(window.__canvasRenderDiagnostics),
+        isPanning: root instanceof HTMLElement ? root.classList.contains('is-panning') : undefined,
+        beginCount: events['viewport.panCulling.begin'] ?? 0,
+        endCount: events['viewport.panCulling.end'] ?? 0,
+        refreshCount: events['viewport.panCulling.refresh'] ?? 0,
+        lastBegin: lastDetails['viewport.panCulling.begin'],
+        lastRefresh: lastDetails['viewport.panCulling.refresh'],
+      };
+    })()`,
+    (value) => Boolean(value?.hasDiagnosticsApi && value.beginCount >= 1 && value.endCount >= 1 && value.isPanning === false),
+    'Pan culling diagnostics',
+    { attempts: 30, intervalMs: 100 },
+  );
+  return diagnostics;
+}
+
+async function checkSelectionKeepsImageSurfacesVisible(client) {
+  const bulkSelectionIds = [
+    'smoke-image',
+    'smoke-bulk-image-1',
+    'smoke-bulk-image-2',
+    'smoke-bulk-image-3',
+    'smoke-bulk-image-4',
+    'smoke-bulk-image-5',
+    'smoke-bulk-image-6',
+    'smoke-bulk-image-7',
+    'smoke-bulk-image-8',
+  ];
+  const bulkSelection = await evaluateOnPage(
+    client,
+    `(() => {
+      const api = window.__canvasPerfBenchmark;
+      if (!api?.selectNodes) {
+        return { ok: false, reason: 'missing-benchmark-selection-api' };
+      }
+      return api.selectNodes(${JSON.stringify(bulkSelectionIds)});
+    })()`,
+    { awaitPromise: true, timeout: 8000 },
+  );
+  assertSmoke(
+    bulkSelection?.ok && bulkSelection.selectedNodeIds?.length > 8,
+    'Bulk selection setup did not select enough nodes',
+    bulkSelection,
+  );
+
+  const selectedState = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-image"]');
+      const card = document.querySelector('[data-testid="canvas-node-card"][data-node-id="smoke-image"]');
+      const image = frame?.querySelector('.free-image, .free-image-placeholder');
+      const stage = frame?.querySelector('.node-preview-stage, .image-preview-node-stage, .result-image-preview');
+      const imageRect = image instanceof HTMLElement ? image.getBoundingClientRect() : undefined;
+      const imageStyle = image instanceof HTMLElement ? getComputedStyle(image) : undefined;
+      const stageStyle = stage instanceof HTMLElement ? getComputedStyle(stage) : undefined;
+      return {
+        ok: card instanceof HTMLElement,
+        selectedCount: ${JSON.stringify(bulkSelection.selectedNodeIds?.length ?? 0)},
+        selected: card instanceof HTMLElement && card.classList.contains('is-selected'),
+        cardClassName: card instanceof HTMLElement ? card.className : undefined,
+        compact: card instanceof HTMLElement && card.classList.contains('is-compact-image-surface'),
+        hasImageElement: image instanceof HTMLElement,
+        imageDisplay: imageStyle?.display,
+        imageVisibility: imageStyle?.visibility,
+        imageOpacity: imageStyle?.opacity,
+        imageContentVisibility: imageStyle?.contentVisibility,
+        stageContentVisibility: stageStyle?.contentVisibility,
+        imageRect: imageRect ? { width: imageRect.width, height: imageRect.height } : undefined,
+        imageVisible: Boolean(
+          image instanceof HTMLElement &&
+          imageRect &&
+          imageRect.width > 20 &&
+          imageRect.height > 20 &&
+          imageStyle?.display !== 'none' &&
+          imageStyle?.visibility !== 'hidden' &&
+          Number(imageStyle?.opacity ?? '1') > 0.5
+        ),
+      };
+    })()`,
+    (value) => Boolean(
+      value?.ok &&
+        value.selectedCount > 8 &&
+        value.selected &&
+        !value.compact &&
+        value.imageVisible &&
+        value.imageContentVisibility !== 'auto' &&
+        value.stageContentVisibility !== 'auto'
+    ),
+    'Bulk selection should keep selected image surfaces in the full visible renderer',
+    { attempts: 40, intervalMs: 100, timeout: 8000 },
+  );
+
+  const selectingState = await evaluateOnPage(client, `(() => {
+    const root = document.querySelector('[data-testid="workflow-canvas"]');
+    const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-image"]');
+    const card = document.querySelector('[data-testid="canvas-node-card"][data-node-id="smoke-image"]');
+    const image = frame?.querySelector('.free-image, .free-image-placeholder');
+    if (!(root instanceof HTMLElement) || !(frame instanceof HTMLElement)) {
+      return { ok: false, reason: 'missing-selection-image-target' };
+    }
+    root.classList.add('is-interacting', 'is-selecting');
+    const stage = frame.querySelector('.node-preview-stage, .image-preview-node-stage, .result-image-preview');
+    const imageRect = image instanceof HTMLElement ? image.getBoundingClientRect() : undefined;
+    const imageStyle = image instanceof HTMLElement ? getComputedStyle(image) : undefined;
+    const stageStyle = stage instanceof HTMLElement ? getComputedStyle(stage) : undefined;
+    const cardStyle = card instanceof HTMLElement ? getComputedStyle(card) : undefined;
+    const state = {
+      ok: true,
+      isSelecting: root.classList.contains('is-selecting'),
+      hasImageElement: image instanceof HTMLElement,
+      cardClassName: card instanceof HTMLElement ? card.className : undefined,
+      cardContain: cardStyle?.contain,
+      imageDisplay: imageStyle?.display,
+      imageVisibility: imageStyle?.visibility,
+      imageOpacity: imageStyle?.opacity,
+      imageContentVisibility: imageStyle?.contentVisibility,
+      imageContain: imageStyle?.contain,
+      stageContentVisibility: stageStyle?.contentVisibility,
+      stageContain: stageStyle?.contain,
+      imageRect: imageRect ? { width: imageRect.width, height: imageRect.height } : undefined,
+      imageVisible: Boolean(
+        image instanceof HTMLElement &&
+        imageRect &&
+        imageRect.width > 20 &&
+        imageRect.height > 20 &&
+        imageStyle?.display !== 'none' &&
+        imageStyle?.visibility !== 'hidden' &&
+        Number(imageStyle?.opacity ?? '1') > 0.5
+      ),
+    };
+    root.classList.remove('is-selecting', 'is-interacting');
+    return state;
+  })()`);
+  assertSmoke(
+    selectingState.ok &&
+      selectingState.isSelecting &&
+      selectingState.imageVisible &&
+      selectingState.imageContentVisibility !== 'auto' &&
+      selectingState.stageContentVisibility !== 'auto' &&
+      selectingState.imageContain === 'none' &&
+      selectingState.stageContain === 'none',
+    'Selection should keep image surfaces visibly painted',
+    selectingState,
+  );
+  return { selectedState, selectingState };
+}
+
 export async function runCanvasSmokeScenarios(client) {
   const baseCanvas = await checkBaseCanvas(client);
+  const canvasNodeDrag = await checkCanvasNodeDragAndLoweredControls(client);
+  const panCullingDiagnostics = await checkPanCullingDiagnostics(client);
+  const selectionImageVisibility = await checkSelectionKeepsImageSurfacesVisible(client);
   const apiSettings = await checkApiSettings(client);
   const moreMenu = await checkMoreMenu(client);
   const knowledgePanel = await checkKnowledgePanel(client);
@@ -422,6 +944,9 @@ export async function runCanvasSmokeScenarios(client) {
 
   return {
     baseCanvas,
+    canvasNodeDrag,
+    panCullingDiagnostics,
+    selectionImageVisibility,
     apiSettings,
     moreMenu,
     knowledgePanel,

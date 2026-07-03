@@ -1,5 +1,4 @@
 import { Component, memo, useCallback, type CSSProperties, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
@@ -10,7 +9,10 @@ import {
   useCanvasDataStore,
 } from '../../stores/canvasDataStore';
 import { selectCanvasNodeDragging, useCanvasDragStore } from '../../stores/canvasDragStore';
-import { selectCanvasNodeSelectionState, useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
+import {
+  selectCanvasNodeSelected,
+  useCanvasInteractionStore,
+} from '../../stores/canvasInteractionStore';
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { CompactImageSurfaceCard } from '../../components/canvas/nodes/image-preview/CompactImageSurfaceCard';
 import type { ImagePreviewToolbarActiveTool } from '../../components/canvas/nodes/image-preview/ImagePreviewNodeToolbar';
@@ -20,7 +22,6 @@ import { canvasNodeTypeMeta, canvasStatusLabel } from '../../components/canvas/n
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
-import { BULK_SELECTION_LIGHTWEIGHT_THRESHOLD } from '../render/canvasSelectionPerformance';
 import { canvasStatusClass } from '../render/canvasNodeStatus';
 import type { CanvasNodeRenderSnapshot } from '../render/canvasNodeRenderSnapshot';
 
@@ -320,23 +321,21 @@ const NodeFrame = memo(function NodeFrame({
 }: NodeFrameProps) {
   const snapshot = useCanvasDataStore(selectCanvasNodeRenderSnapshotById(nodeId));
   const compactNode = useCanvasDataStore(selectCanvasNodeById(nodeId));
-  const {
-    selected,
-    selectedNodeCount,
-  } = useCanvasInteractionStore(useShallow(selectCanvasNodeSelectionState(nodeId)));
+  const selected = useCanvasInteractionStore(selectCanvasNodeSelected(nodeId));
   const isDragging = useCanvasDragStore(selectCanvasNodeDragging(nodeId));
-  const bulkSelectionActive = selectedNodeCount > BULK_SELECTION_LIGHTWEIGHT_THRESHOLD;
   const annotationFocus = annotationFocusNodeId === nodeId;
   useCanvasRenderDiagnostics('NodeFrame', {
     nodeId,
     nodeType: snapshot?.type,
     selected,
-    bulkSelectionActive,
     isDragging,
   });
   const setNodeElement = useCallback((element: HTMLDivElement | null) => {
     registerNodeElement(nodeId, element);
   }, [nodeId, registerNodeElement]);
+  const setFrameElement = useCallback((element: HTMLDivElement | null) => {
+    setNodeElement(element);
+  }, [setNodeElement]);
 
   if (!snapshot) {
     return null;
@@ -347,7 +346,7 @@ const NodeFrame = memo(function NodeFrame({
       fullNodeFrameProps.previewSourceState?.hasError,
   );
   const useCompactImageSurface = snapshot.compactEligible &&
-    (!selected || bulkSelectionActive) &&
+    !selected &&
     !hasLivePreviewSourceState;
   const hasNodeAffordances = selected || (!useCompactImageSurface && Boolean(fullNodeFrameProps.referenceInputSlots?.length));
   const useLightweightAgentDragFrame = isDragging && snapshot.type === 'agent' && !annotationFocus;
@@ -363,7 +362,7 @@ const NodeFrame = memo(function NodeFrame({
 
   return (
     <div
-      ref={setNodeElement}
+      ref={setFrameElement}
       className={[
         'node-position',
         selected ? 'is-selected' : '',
@@ -376,7 +375,15 @@ const NodeFrame = memo(function NodeFrame({
       data-canvas-surface="node-frame"
       data-node-id={snapshot.id}
       data-node-type={snapshot.type}
+      role="button"
+      aria-roledescription="canvas node"
       style={{ transform: `translate3d(${snapshot.position.x}px, ${snapshot.position.y}px, 0)` }}
+      onMouseDown={annotationFocus ? undefined : (event) => {
+        event.stopPropagation();
+      }}
+      onPointerDown={annotationFocus ? undefined : (event) => {
+        event.stopPropagation();
+      }}
       onDoubleClick={(event) => event.stopPropagation()}
     >
       {renderFrameConnectionHandles && compactNode && !annotationFocus ? (

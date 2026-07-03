@@ -39,6 +39,8 @@ function stopInspectorInput(event: PointerEvent<HTMLElement>) {
 }
 
 const GEMINI_IMAGE_MODELS = [
+  'gemini-2.5-flash-image',
+  'nano-banana',
   'nanobanana2',
   'gemini-3.1-flash-image',
   'gemini-3.1-flash-image-preview',

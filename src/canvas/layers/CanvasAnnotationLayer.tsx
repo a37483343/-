@@ -1,4 +1,4 @@
-import { memo, type PointerEvent, type ReactNode } from 'react';
+import { memo, useCallback, useRef, type PointerEvent, type ReactNode } from 'react';
 import {
   annotationGeometryForRect,
   imageAnnotationRectForNode,
@@ -35,6 +35,7 @@ export interface MoveScaleDraftPreview {
 interface CanvasAnnotationLayerProps {
   nodes: CanvasNodeData[];
   selectedNodeIds: string[];
+  registerAnnotationFrameElement?: RegisterAnnotationFrameElement;
   selectedAnnotationId?: string;
   draft?: AnnotationDraft | null;
   moveScaleMode?: boolean;
@@ -56,6 +57,12 @@ interface CanvasAnnotationLayerProps {
   onClearMoveScale?: () => void;
   onRunMoveScale?: () => void;
 }
+
+type RegisterAnnotationFrameElement = (
+  nodeId: string,
+  element: SVGSVGElement | null,
+  previousElement?: SVGSVGElement | null,
+) => void;
 
 function localizeGeometry(geometry: WorldAnnotationGeometry): WorldAnnotationGeometry {
   const { imageRect } = geometry;
@@ -96,15 +103,24 @@ function AnnotationFrame({
   nodeId,
   imageRect,
   selectable,
+  registerFrameElement,
   children,
 }: {
   nodeId: string;
   imageRect: AnnotationRect;
   selectable?: boolean;
+  registerFrameElement?: RegisterAnnotationFrameElement;
   children: ReactNode;
 }) {
+  const frameElementRef = useRef<SVGSVGElement | null>(null);
+  const setFrameElement = useCallback((element: SVGSVGElement | null) => {
+    registerFrameElement?.(nodeId, element, frameElementRef.current);
+    frameElementRef.current = element;
+  }, [nodeId, registerFrameElement]);
+
   return (
     <svg
+      ref={setFrameElement}
       className={[
         'canvas-annotation-frame',
         selectable ? 'is-selectable' : '',
@@ -181,6 +197,7 @@ function AnnotationArrow({
   selected,
   pending,
   onSelectAnnotation,
+  registerFrameElement,
 }: {
   annotation: CanvasImageAnnotation;
   node: CanvasNodeData;
@@ -188,6 +205,7 @@ function AnnotationArrow({
   selected: boolean;
   pending?: boolean;
   onSelectAnnotation?: (nodeId: string, annotationId: string) => void;
+  registerFrameElement?: RegisterAnnotationFrameElement;
 }) {
   const geometry = annotationGeometryForImageRect(annotation, imageRect);
   const markerId = `annotation-arrow-${annotation.id}`;
@@ -200,7 +218,12 @@ function AnnotationArrow({
     onSelectAnnotation(node.id, annotation.id);
   };
   return (
-    <AnnotationFrame nodeId={node.id} imageRect={imageRect} selectable={Boolean(onSelectAnnotation)}>
+    <AnnotationFrame
+      nodeId={node.id}
+      imageRect={imageRect}
+      selectable={Boolean(onSelectAnnotation)}
+      registerFrameElement={registerFrameElement}
+    >
       <g className={[
         'canvas-annotation',
         selected ? 'is-selected' : '',
@@ -246,6 +269,7 @@ function AnnotationCircle({
   selected,
   pending,
   onSelectAnnotation,
+  registerFrameElement,
 }: {
   annotation: CanvasImageAnnotation;
   node: CanvasNodeData;
@@ -253,6 +277,7 @@ function AnnotationCircle({
   selected: boolean;
   pending?: boolean;
   onSelectAnnotation?: (nodeId: string, annotationId: string) => void;
+  registerFrameElement?: RegisterAnnotationFrameElement;
 }) {
   const geometry = annotationGeometryForImageRect(annotation, imageRect);
   const ellipse = annotationEllipse(geometry);
@@ -265,7 +290,12 @@ function AnnotationCircle({
     onSelectAnnotation(node.id, annotation.id);
   };
   return (
-    <AnnotationFrame nodeId={node.id} imageRect={imageRect} selectable={Boolean(onSelectAnnotation)}>
+    <AnnotationFrame
+      nodeId={node.id}
+      imageRect={imageRect}
+      selectable={Boolean(onSelectAnnotation)}
+      registerFrameElement={registerFrameElement}
+    >
       <g className={[
         'canvas-annotation',
         selected ? 'is-selected' : '',
@@ -296,11 +326,19 @@ function AnnotationCircle({
   );
 }
 
-function DraftArrow({ draft, imageRect }: { draft: AnnotationDraft; imageRect: AnnotationRect }) {
+function DraftArrow({
+  draft,
+  imageRect,
+  registerFrameElement,
+}: {
+  draft: AnnotationDraft;
+  imageRect: AnnotationRect;
+  registerFrameElement?: RegisterAnnotationFrameElement;
+}) {
   const start = localDraftPoint(draft.start, imageRect);
   const end = localDraftPoint(draft.end, imageRect);
   return (
-    <AnnotationFrame nodeId={draft.nodeId} imageRect={imageRect}>
+    <AnnotationFrame nodeId={draft.nodeId} imageRect={imageRect} registerFrameElement={registerFrameElement}>
       <g className="canvas-annotation is-draft">
         <path
           className="canvas-annotation-arrow"
@@ -322,12 +360,20 @@ function DraftArrow({ draft, imageRect }: { draft: AnnotationDraft; imageRect: A
   );
 }
 
-function DraftCircle({ draft, imageRect }: { draft: AnnotationDraft; imageRect: AnnotationRect }) {
+function DraftCircle({
+  draft,
+  imageRect,
+  registerFrameElement,
+}: {
+  draft: AnnotationDraft;
+  imageRect: AnnotationRect;
+  registerFrameElement?: RegisterAnnotationFrameElement;
+}) {
   const start = localDraftPoint(draft.start, imageRect);
   const end = localDraftPoint(draft.end, imageRect);
   const ellipse = annotationEllipse({ start, end });
   return (
-    <AnnotationFrame nodeId={draft.nodeId} imageRect={imageRect}>
+    <AnnotationFrame nodeId={draft.nodeId} imageRect={imageRect} registerFrameElement={registerFrameElement}>
       <g className="canvas-annotation is-draft">
         <ellipse
           className="canvas-annotation-circle"
@@ -352,10 +398,18 @@ function DraftCircle({ draft, imageRect }: { draft: AnnotationDraft; imageRect: 
   );
 }
 
-function DraftAnnotation({ draft, imageRect }: { draft: AnnotationDraft; imageRect: AnnotationRect }) {
+function DraftAnnotation({
+  draft,
+  imageRect,
+  registerFrameElement,
+}: {
+  draft: AnnotationDraft;
+  imageRect: AnnotationRect;
+  registerFrameElement?: RegisterAnnotationFrameElement;
+}) {
   return draft.type === 'circle-text'
-    ? <DraftCircle draft={draft} imageRect={imageRect} />
-    : <DraftArrow draft={draft} imageRect={imageRect} />;
+    ? <DraftCircle draft={draft} imageRect={imageRect} registerFrameElement={registerFrameElement} />
+    : <DraftArrow draft={draft} imageRect={imageRect} registerFrameElement={registerFrameElement} />;
 }
 
 function localMoveScaleRect(rect: CanvasImageTransformRect, imageRect: AnnotationRect) {
@@ -483,6 +537,7 @@ function MoveScaleOverlay({
   edit,
   draft,
   running,
+  registerFrameElement,
   onOperationChange,
   onStrengthChange,
   onClear,
@@ -493,6 +548,7 @@ function MoveScaleOverlay({
   edit?: CanvasImageMoveScaleState;
   draft?: MoveScaleDraftPreview | null;
   running?: boolean;
+  registerFrameElement?: RegisterAnnotationFrameElement;
   onOperationChange?: (operation: CanvasImageMoveScaleOperation) => void;
   onStrengthChange?: (strength: number) => void;
   onClear?: () => void;
@@ -502,7 +558,7 @@ function MoveScaleOverlay({
   const targetRect = edit?.targetRect ? localMoveScaleRect(edit.targetRect, imageRect) : undefined;
   const draftRect = draft ? localDraftRect(draft, imageRect) : undefined;
   return (
-    <AnnotationFrame nodeId={nodeId} imageRect={imageRect}>
+    <AnnotationFrame nodeId={nodeId} imageRect={imageRect} registerFrameElement={registerFrameElement}>
       <g className="canvas-move-scale">
         <rect
           className="canvas-move-scale-image-frame"
@@ -589,6 +645,7 @@ function AnnotationMark({
   selected,
   pending,
   onSelectAnnotation,
+  registerFrameElement,
 }: {
   annotation: CanvasImageAnnotation;
   node: CanvasNodeData;
@@ -596,6 +653,7 @@ function AnnotationMark({
   selected: boolean;
   pending?: boolean;
   onSelectAnnotation?: (nodeId: string, annotationId: string) => void;
+  registerFrameElement?: RegisterAnnotationFrameElement;
 }) {
   return annotation.type === 'circle-text' ? (
     <AnnotationCircle
@@ -605,6 +663,7 @@ function AnnotationMark({
       selected={selected}
       pending={pending}
       onSelectAnnotation={onSelectAnnotation}
+      registerFrameElement={registerFrameElement}
     />
   ) : (
     <AnnotationArrow
@@ -614,6 +673,7 @@ function AnnotationMark({
       selected={selected}
       pending={pending}
       onSelectAnnotation={onSelectAnnotation}
+      registerFrameElement={registerFrameElement}
     />
   );
 }
@@ -621,6 +681,7 @@ function AnnotationMark({
 export const CanvasAnnotationLayer = memo(function CanvasAnnotationLayer({
   nodes,
   selectedNodeIds,
+  registerAnnotationFrameElement,
   selectedAnnotationId,
   draft,
   moveScaleMode = false,
@@ -659,6 +720,7 @@ export const CanvasAnnotationLayer = memo(function CanvasAnnotationLayer({
             imageRect={imageRectForNode(node)}
             selected={selectedNodeSet.has(node.id) && selectedAnnotationId === annotation.id}
             onSelectAnnotation={onSelectAnnotation}
+            registerFrameElement={registerAnnotationFrameElement}
           />
         ))
       ))}
@@ -683,6 +745,7 @@ export const CanvasAnnotationLayer = memo(function CanvasAnnotationLayer({
             onStrengthChange={onMoveScaleStrengthChange}
             onClear={onClearMoveScale}
             onRun={onRunMoveScale}
+            registerFrameElement={registerAnnotationFrameElement}
           />
         );
       }) : null}
@@ -694,9 +757,16 @@ export const CanvasAnnotationLayer = memo(function CanvasAnnotationLayer({
           selected={false}
           pending
           onSelectAnnotation={undefined}
+          registerFrameElement={registerAnnotationFrameElement}
         />
       ) : null}
-      {draft && draftNode && draftImageRect ? <DraftAnnotation draft={draft} imageRect={draftImageRect} /> : null}
+      {draft && draftNode && draftImageRect ? (
+        <DraftAnnotation
+          draft={draft}
+          imageRect={draftImageRect}
+          registerFrameElement={registerAnnotationFrameElement}
+        />
+      ) : null}
     </div>
   );
 });

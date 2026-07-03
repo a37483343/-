@@ -60,6 +60,7 @@ interface UseWorkflowCanvasWorldLayerPropsParams {
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
+  registerAnnotationFrameElement: WorkflowCanvasWorldLayerProps['annotationLayer']['registerAnnotationFrameElement'];
   handleCanvasNodePointerDown: (event: ReactPointerEvent<HTMLDivElement>, nodeId: string) => void;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   handleStartAnnotation: (node: CanvasNodeData) => void;
@@ -103,6 +104,7 @@ export function useWorkflowCanvasWorldLayerProps({
   inputPreviewSourceStateByNodeId,
   inputReferenceSlotsByNodeId,
   registerNodeElement,
+  registerAnnotationFrameElement,
   handleCanvasNodePointerDown,
   updateCanvasNode,
   handleStartAnnotation,
@@ -217,6 +219,7 @@ export function useWorkflowCanvasWorldLayerProps({
   const annotationLayer = useMemo(() => ({
     nodes,
     selectedNodeIds: selectedCanvasNodeIds,
+    registerAnnotationFrameElement,
     selectedAnnotationId: annotationCommands.selectedAnnotationId,
     draft: annotationCommands.draft,
     moveScaleMode: annotationCommands.moveScaleMode,
@@ -243,6 +246,7 @@ export function useWorkflowCanvasWorldLayerProps({
     annotationCommands.setMoveScaleStrength,
     handleRunSelectedMoveScaleEdit,
     nodes,
+    registerAnnotationFrameElement,
     selectedCanvasNodeIds,
   ]);
 

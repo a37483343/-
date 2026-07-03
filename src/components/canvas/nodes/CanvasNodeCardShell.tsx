@@ -95,7 +95,10 @@ export function CanvasNodeCardShell({
       {...(hasConnectTarget ? { 'data-connect-target': node.id } : {})}
       style={style}
       onPointerDownCapture={annotationFocus ? (event) => onPointerDown(event, node.id) : undefined}
-      onPointerDown={annotationFocus ? undefined : (event) => onPointerDown(event, node.id)}
+      onPointerDown={annotationFocus ? undefined : (event) => {
+        onPointerDown(event, node.id);
+        event.stopPropagation();
+      }}
       onWheel={onWheel}
       onClick={(event) => onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >

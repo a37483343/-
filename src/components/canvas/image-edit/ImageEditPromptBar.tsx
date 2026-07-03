@@ -12,6 +12,8 @@ const aspectRatioOptions = SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS;
 
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
 const geminiImageModels = [
+  'gemini-2.5-flash-image',
+  'nano-banana',
   'nanobanana2',
   'gemini-3.1-flash-image',
   'gemini-3.1-flash-image-preview',

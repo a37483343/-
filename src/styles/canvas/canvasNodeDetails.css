@@ -462,18 +462,17 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
     0 0 0 1px rgba(198, 255, 220, 0.46),
     0 0 16px rgba(92, 223, 133, 0.48) !important;
 }
-/* Selection drag performance: the canvas owns pointer capture while lassoing, so nodes can stop hit-testing. */
-.workflow-canvas.is-selecting .node-position,
-.workflow-canvas.is-selecting .canvas-node {
-  pointer-events: none !important;
+/* Selection drag performance: pointer capture keeps events on the canvas; avoid restyling every node. */
+.workflow-canvas.is-selecting {
+  cursor: crosshair;
 }
 
-.workflow-canvas.is-selecting .canvas-node,
-.workflow-canvas.is-selecting .canvas-node::before,
-.workflow-canvas.is-selecting .canvas-node::after,
-.workflow-canvas.is-selecting .node-preview-stage,
-.workflow-canvas.is-selecting .result-image-preview,
-.workflow-canvas.is-selecting .image-preview-node-stage {
+.workflow-canvas.is-selecting .node-position.is-selected .canvas-node,
+.workflow-canvas.is-selecting .node-position.is-selected .canvas-node::before,
+.workflow-canvas.is-selecting .node-position.is-selected .canvas-node::after,
+.workflow-canvas.is-selecting .node-position.is-selected .node-preview-stage,
+.workflow-canvas.is-selecting .node-position.is-selected .result-image-preview,
+.workflow-canvas.is-selecting .node-position.is-selected .image-preview-node-stage {
   transition: none !important;
   filter: none !important;
 }
@@ -508,7 +507,7 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
 }
 
 .workflow-canvas.is-panning .node-resize-handle,
-.workflow-canvas.is-selecting .node-resize-handle,
+.workflow-canvas.is-selecting .node-position.is-selected .node-resize-handle,
 .workflow-canvas.is-interacting .node-resize-handle--corner::before {
   opacity: 0 !important;
 }

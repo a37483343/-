@@ -33,6 +33,7 @@ interface UseWorkflowCanvasDragStartControllerOptions {
   setConnectionActionMenu: (value: null) => void;
   nodeDragController: NodeDragStarter;
   beginInteraction: () => void;
+  beginSelectionInteraction: () => void;
   beginPanInteraction: (clientX: number, clientY: number, pointerId: number) => void;
   focusCanvas: () => void;
   capturePointer: (pointerId: number) => void;
@@ -60,6 +61,7 @@ export function useWorkflowCanvasDragStartController({
   setConnectionActionMenu,
   nodeDragController,
   beginInteraction,
+  beginSelectionInteraction,
   beginPanInteraction,
   focusCanvas,
   capturePointer,
@@ -225,7 +227,7 @@ export function useWorkflowCanvasDragStartController({
     }
 
     selectCanvasEdge(undefined);
-    beginInteraction();
+    beginSelectionInteraction();
     const screen = toCanvasScreen(event.clientX, event.clientY);
     const world = toWorld(event.clientX, event.clientY);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -237,6 +239,7 @@ export function useWorkflowCanvasDragStartController({
   }, [
     applySelectionPreview,
     beginInteraction,
+    beginSelectionInteraction,
     beginPanInteraction,
     canvasPanModeRef,
     capturePointer,

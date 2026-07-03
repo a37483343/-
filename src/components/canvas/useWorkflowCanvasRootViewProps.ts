@@ -59,6 +59,7 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
     dragOver,
     logsOpen,
     hasSelection: Boolean(selectedCanvasNodeIds.length),
+    hasMultiSelection: selectedCanvasNodeIds.length > 1,
     imageHeavyCullingEnabled,
     lowEffects,
     rasterImageLayerEnabled,

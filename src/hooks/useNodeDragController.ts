@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { CanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import type { CanvasSnapGuide } from './useCanvasInteractionLayer';
 import type { CanvasNodeData, CanvasPoint, CanvasViewport } from '../types';
-import { markCanvasPerf, measureCanvasPerf } from '../utils/canvasPerf';
+import { markCanvasPerf, measureCanvasPerf, recordCanvasDiagnosticEvent } from '../utils/canvasPerf';
 
 export interface NodeDragBounds {
   left: number;
@@ -74,7 +74,7 @@ interface UseNodeDragControllerOptions {
   applyNodePreviewPositions: (
     previewPositions: Map<string, CanvasPoint>,
     changedIds?: Set<string>,
-    options?: { syncEdges?: boolean },
+    options?: { syncEdges?: boolean; syncRaster?: boolean; syncEdgeHitPath?: boolean },
   ) => void;
   applySnapGuidePreview: (guides: CanvasSnapGuide[]) => void;
   onFirstMove: (session: NodeDragSession) => void;
@@ -97,17 +97,21 @@ export function useNodeDragController({
   const sessionRef = useRef<NodeDragSession | null>(null);
   const frameRef = useRef<number | null>(null);
   const pointRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const deltaRef = useRef<{ x: number; y: number } | null>(null);
   const frameTickRef = useRef(0);
 
   const flushFrame = useCallback(() => {
     frameRef.current = null;
     const point = pointRef.current;
+    const delta = deltaRef.current;
     const session = sessionRef.current;
-    if (!point || !session) {
+    if ((!point && !delta) || !session) {
       return;
     }
 
-    const movedDistance = Math.hypot(point.clientX - session.startX, point.clientY - session.startY);
+    const screenDx = delta?.x ?? (point ? point.clientX - session.startX : 0);
+    const screenDy = delta?.y ?? (point ? point.clientY - session.startY : 0);
+    const movedDistance = Math.hypot(screenDx, screenDy);
     if (movedDistance < 3 && !session.moved) {
       return;
     }
@@ -125,8 +129,8 @@ export function useNodeDragController({
 
     const viewport = viewportRef.current;
     const activeNodes = nodesRef.current;
-    const dx = Math.round((point.clientX - session.startX) / viewport.zoom);
-    const dy = Math.round((point.clientY - session.startY) / viewport.zoom);
+    const dx = Math.round(screenDx / viewport.zoom);
+    const dy = Math.round(screenDy / viewport.zoom);
     const enableNodeSnap = enableAlignmentSnapDuringDrag &&
       activeNodes.length <= nodeSnapMaxNodes &&
       imageNodeCountRef.current <= nodeSnapMaxImages;
@@ -152,8 +156,16 @@ export function useNodeDragController({
     frameTickRef.current += 1;
     const shouldSyncEdges = edgeSyncInterval > 0 &&
       (frameTickRef.current === 1 || frameTickRef.current % edgeSyncInterval === 0);
+    recordCanvasDiagnosticEvent('nodeDrag.frame', {
+      frameTick: frameTickRef.current,
+      draggedNodes: session.nodeOrigins.length,
+      syncEdges: shouldSyncEdges,
+      snapGuides: snapped.guides.length,
+    });
     applyNodePreviewPositions(session.previewPositions, session.draggedIdSet, {
       syncEdges: shouldSyncEdges,
+      syncRaster: false,
+      syncEdgeHitPath: false,
     });
     applySnapGuidePreview(snapped.guides);
     measureCanvasPerf('nodeDrag.frame', 'nodeDrag.frame.start');
@@ -186,11 +198,21 @@ export function useNodeDragController({
     }
     sessionRef.current = session;
     pointRef.current = null;
+    deltaRef.current = null;
     frameTickRef.current = 0;
   }, []);
 
   const schedule = useCallback((clientX: number, clientY: number) => {
     pointRef.current = { clientX, clientY };
+    deltaRef.current = null;
+    if (frameRef.current === null) {
+      frameRef.current = window.requestAnimationFrame(flushFrame);
+    }
+  }, [flushFrame]);
+
+  const scheduleDelta = useCallback((deltaX: number, deltaY: number) => {
+    deltaRef.current = { x: deltaX, y: deltaY };
+    pointRef.current = null;
     if (frameRef.current === null) {
       frameRef.current = window.requestAnimationFrame(flushFrame);
     }
@@ -216,6 +238,7 @@ export function useNodeDragController({
     }
     sessionRef.current = null;
     pointRef.current = null;
+    deltaRef.current = null;
     frameTickRef.current = 0;
   }, []);
 
@@ -230,6 +253,7 @@ export function useNodeDragController({
   return {
     start,
     schedule,
+    scheduleDelta,
     flushPendingFrame,
     commit,
     reset,

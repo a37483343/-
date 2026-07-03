@@ -168,10 +168,16 @@ function CanvasNodeCard({
   const [imageModelMenuOpen, setImageModelMenuOpen] = useState(false);
   const [videoModelMenuOpen, setVideoModelMenuOpen] = useState(false);
   const [selectedAgentTemplateId, setSelectedAgentTemplateId] = useState(DEFAULT_AGENT_TEMPLATE_ID);
-  const lightweightCanvasRendering = useCanvasInteractionModeStore(selectCanvasIsPanning);
   const rasterImageLayerEnabled = useCanvasRasterImageLayerEnabled();
   const nodePluginView = getCanvasNodePluginView(node.type);
   const nodePluginManifest = nodePluginView.manifest;
+  const isAgent = node.type === 'agent';
+  const isMetaInstruction = isMetaInstructionNodeType(node.type);
+  const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
+  const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
+  const lightweightCanvasRendering = useCanvasInteractionModeStore((state) => (
+    isMetaInstruction ? selectCanvasIsPanning(state) : false
+  ));
 
   if (node.type === 'api') {
     return (
@@ -212,10 +218,6 @@ function CanvasNodeCard({
     rasterImageLayerEnabled,
     config,
   });
-  const isAgent = node.type === 'agent';
-  const isMetaInstruction = isMetaInstructionNodeType(node.type);
-  const metaInstructionLabel = metaInstructionNodeShortLabel(node.type);
-  const isInlineTextNode = node.type === 'text' || node.type === 'prompt';
   const showReferenceInputRail = selected &&
     ((isGenerator && config?.mode === 'image') || node.type === 'video') &&
     !annotationFocus;

@@ -26,6 +26,43 @@ interface UseWorkflowCanvasVisibleNodeStateOptions {
   connectionActionFromNodeId?: string;
 }
 
+function sameStringSet(left: ReadonlySet<string>, right: ReadonlySet<string>) {
+  if (left === right) {
+    return true;
+  }
+  if (left.size !== right.size) {
+    return false;
+  }
+  for (const value of right) {
+    if (!left.has(value)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameStringList(left: string[], right: string[]) {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function stabilizeStringSet(next: Set<string>, previousRef: { current: Set<string> }) {
+  const previous = previousRef.current;
+  if (sameStringSet(previous, next)) {
+    return previous;
+  }
+  previousRef.current = next;
+  return next;
+}
+
+function stabilizeStringList(next: string[], previousRef: { current: string[] }) {
+  const previous = previousRef.current;
+  if (sameStringList(previous, next)) {
+    return previous;
+  }
+  previousRef.current = next;
+  return next;
+}
+
 export function useWorkflowCanvasVisibleNodeState({
   nodes,
   canvasEdges,
@@ -44,6 +81,8 @@ export function useWorkflowCanvasVisibleNodeState({
   connectionActionFromNodeId,
 }: UseWorkflowCanvasVisibleNodeStateOptions) {
   const cullingPerfKeyRef = useRef('');
+  const visibleCanvasNodeIdsRef = useRef(new Set<string>());
+  const visibleNodeIdsRef = useRef<string[]>([]);
 
   const forcedVisibleNodeIds = useMemo(() => {
     const ids = new Set<string>();
@@ -79,7 +118,7 @@ export function useWorkflowCanvasVisibleNodeState({
     selectedCanvasNodeIds,
   ]);
 
-  const visibleCanvasNodeIds = useMemo(() => resolveVisibleCanvasNodeIds({
+  const visibleCanvasNodeIds = useMemo(() => stabilizeStringSet(resolveVisibleCanvasNodeIds({
     cullingEnabled,
     imageHeavyCullingEnabled,
     nodes,
@@ -88,7 +127,7 @@ export function useWorkflowCanvasVisibleNodeState({
     cullingRect,
     imageCullingRect,
     forcedVisibleNodeIds,
-  }), [
+  }), visibleCanvasNodeIdsRef), [
     cullingEnabled,
     cullingRect,
     forcedVisibleNodeIds,
@@ -107,7 +146,7 @@ export function useWorkflowCanvasVisibleNodeState({
   );
 
   const visibleNodeIds = useMemo(
-    () => visibleNodes.map((node) => node.id),
+    () => stabilizeStringList(visibleNodes.map((node) => node.id), visibleNodeIdsRef),
     [visibleNodes],
   );
 

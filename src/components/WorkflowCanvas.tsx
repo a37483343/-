@@ -385,12 +385,14 @@ export function WorkflowCanvas() {
   const {
     applyInteractionDomState,
     beginInteraction,
+    beginSelectionInteraction,
     scheduleInteractionCommit,
     capturePointer,
     releasePointer,
     focusCanvas,
     setNodeDraggingDomState,
     setSelectingDomState,
+    setMarqueeSelectionDomState,
   } = useWorkflowCanvasInteractionDom({
     canvasRef,
     viewportRef,
@@ -400,6 +402,16 @@ export function WorkflowCanvas() {
     endPanViewportSync,
     commitViewportInteraction,
   });
+
+  useEffect(() => {
+    if (!selectedCanvasNodeIds.length) {
+      setMarqueeSelectionDomState(false);
+    }
+  }, [selectedCanvasNodeIds.length, setMarqueeSelectionDomState]);
+
+  const handleMarqueeSelectionComplete = useCallback((ids: string[]) => {
+    setMarqueeSelectionDomState(ids.length > 0);
+  }, [setMarqueeSelectionDomState]);
   const {
     edgeCutAction,
     clearEdgeCutHideTimer,
@@ -496,6 +508,7 @@ export function WorkflowCanvas() {
     markDraggingNodes,
     clearDraggingNodes,
     registerNodeElement,
+    registerAnnotationFrameElement,
     registerEdgeElement,
     syncConnectedEdgeDomPositions,
     registerSelectionBoxElement,
@@ -806,6 +819,7 @@ export function WorkflowCanvas() {
     },
     interactionDom: {
       beginInteraction,
+      beginSelectionInteraction,
       scheduleInteractionCommit,
       applyInteractionDomState,
       capturePointer,
@@ -819,6 +833,7 @@ export function WorkflowCanvas() {
       selectCanvasNodes,
       selectCanvasEdge,
       scheduleDeferredSelectionSync,
+      onMarqueeSelectionComplete: handleMarqueeSelectionComplete,
     },
     previews: {
       applySelectionPreview,
@@ -851,6 +866,7 @@ export function WorkflowCanvas() {
       suppressNodeClickSelectionRef.current = null;
       return;
     }
+    setMarqueeSelectionDomState(false);
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
   }
 
@@ -973,6 +989,7 @@ export function WorkflowCanvas() {
     inputPreviewSourceStateByNodeId,
     inputReferenceSlotsByNodeId,
     registerNodeElement,
+    registerAnnotationFrameElement,
     handleCanvasNodePointerDown,
     updateCanvasNode,
     handleStartAnnotation,

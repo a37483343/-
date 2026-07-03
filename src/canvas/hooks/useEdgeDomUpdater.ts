@@ -9,6 +9,10 @@ interface UseEdgeDomUpdaterOptions {
   edgePath: (from: CanvasPoint, to: CanvasPoint) => string;
 }
 
+interface EdgeDomSyncOptions {
+  syncHitPath?: boolean;
+}
+
 export function useEdgeDomUpdater({
   nodes,
   edges,
@@ -38,16 +42,18 @@ export function useEdgeDomUpdater({
     changedIds: Set<string>,
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
+    options?: EdgeDomSyncOptions,
   ) => {
-    return controllerRef.current?.syncConnectedEdges(changedIds, previewPositions, previewSizes) ?? 0;
+    return controllerRef.current?.syncConnectedEdges(changedIds, previewPositions, previewSizes, options) ?? 0;
   }, []);
 
   const syncEdgeDomPositions = useCallback((
     edgeIds: Iterable<string>,
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
+    options?: EdgeDomSyncOptions,
   ) => {
-    return controllerRef.current?.syncEdges(edgeIds, previewPositions, previewSizes) ?? 0;
+    return controllerRef.current?.syncEdges(edgeIds, previewPositions, previewSizes, options) ?? 0;
   }, []);
 
   return {

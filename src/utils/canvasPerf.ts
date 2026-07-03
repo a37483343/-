@@ -7,16 +7,31 @@ let renderDiagnosticsCheckedAt = 0;
 type CanvasRenderDiagnosticValue = string | number | boolean | null | undefined;
 export type CanvasRenderDiagnosticDetail = Record<string, CanvasRenderDiagnosticValue>;
 
+interface CanvasPerfMeasureSummary {
+  count: number;
+  total: number;
+  average: number;
+  last: number;
+  max: number;
+  slowCount: number;
+}
+
 interface CanvasRenderDiagnosticsApi {
   renders: Record<string, number>;
   commits: Record<string, number>;
+  renderDetails: Record<string, number>;
+  commitDetails: Record<string, number>;
   events: Record<string, number>;
+  measures: Record<string, CanvasPerfMeasureSummary>;
   lastDetails: Record<string, CanvasRenderDiagnosticDetail | undefined>;
   reset: () => void;
   dump: () => {
     renders: Record<string, number>;
     commits: Record<string, number>;
+    renderDetails: Record<string, number>;
+    commitDetails: Record<string, number>;
     events: Record<string, number>;
+    measures: Record<string, CanvasPerfMeasureSummary>;
     lastDetails: Record<string, CanvasRenderDiagnosticDetail | undefined>;
   };
 }
@@ -62,12 +77,18 @@ function getRenderDiagnosticsApi() {
   if (!window.__canvasRenderDiagnostics) {
     const renders: Record<string, number> = {};
     const commits: Record<string, number> = {};
+    const renderDetails: Record<string, number> = {};
+    const commitDetails: Record<string, number> = {};
     const events: Record<string, number> = {};
+    const measures: Record<string, CanvasPerfMeasureSummary> = {};
     const lastDetails: Record<string, CanvasRenderDiagnosticDetail | undefined> = {};
     window.__canvasRenderDiagnostics = {
       renders,
       commits,
+      renderDetails,
+      commitDetails,
       events,
+      measures,
       lastDetails,
       reset: () => {
         Object.keys(renders).forEach((key) => {
@@ -76,8 +97,17 @@ function getRenderDiagnosticsApi() {
         Object.keys(commits).forEach((key) => {
           delete commits[key];
         });
+        Object.keys(renderDetails).forEach((key) => {
+          delete renderDetails[key];
+        });
+        Object.keys(commitDetails).forEach((key) => {
+          delete commitDetails[key];
+        });
         Object.keys(events).forEach((key) => {
           delete events[key];
+        });
+        Object.keys(measures).forEach((key) => {
+          delete measures[key];
         });
         Object.keys(lastDetails).forEach((key) => {
           delete lastDetails[key];
@@ -86,13 +116,33 @@ function getRenderDiagnosticsApi() {
       dump: () => ({
         renders: { ...renders },
         commits: { ...commits },
+        renderDetails: { ...renderDetails },
+        commitDetails: { ...commitDetails },
         events: { ...events },
+        measures: Object.fromEntries(Object.entries(measures).map(([key, measure]) => [
+          key,
+          { ...measure },
+        ])),
         lastDetails: { ...lastDetails },
       }),
     };
   }
 
   return window.__canvasRenderDiagnostics;
+}
+
+function renderDetailKey(component: string, detail?: CanvasRenderDiagnosticDetail) {
+  if (!detail) {
+    return component;
+  }
+
+  const detailText = Object.entries(detail)
+    .filter((entry): entry is [string, Exclude<CanvasRenderDiagnosticValue, undefined>] => entry[1] !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .join('|');
+
+  return detailText ? `${component}|${detailText}` : component;
 }
 
 function recordRenderDiagnosticCount(
@@ -112,6 +162,9 @@ function recordRenderDiagnosticCount(
 
   api[bucket][component] = (api[bucket][component] ?? 0) + 1;
   api.lastDetails[component] = detail;
+  const detailBucket = bucket === 'renders' ? api.renderDetails : api.commitDetails;
+  const detailKey = renderDetailKey(component, detail);
+  detailBucket[detailKey] = (detailBucket[detailKey] ?? 0) + 1;
 
   if (canUsePerformance()) {
     performance.mark(`canvas:${component}.${bucket}.${renderCount}`);
@@ -161,6 +214,29 @@ export function recordCanvasDiagnosticEvent(name: string, detail?: CanvasRenderD
   }
 }
 
+function recordCanvasPerfDuration(name: string, duration: number) {
+  if (!canUseRenderDiagnostics()) {
+    return;
+  }
+
+  const api = getRenderDiagnosticsApi();
+  if (!api) {
+    return;
+  }
+
+  const current = api.measures[name];
+  const nextCount = (current?.count ?? 0) + 1;
+  const nextTotal = (current?.total ?? 0) + duration;
+  api.measures[name] = {
+    count: nextCount,
+    total: nextTotal,
+    average: nextTotal / nextCount,
+    last: duration,
+    max: Math.max(current?.max ?? 0, duration),
+    slowCount: (current?.slowCount ?? 0) + (duration >= CANVAS_PERF_SLOW_MS ? 1 : 0),
+  };
+}
+
 export function markCanvasPerf(name: string) {
   if (!canUsePerformance()) {
     return;
@@ -181,6 +257,7 @@ export function measureCanvasPerf(name: string, start: string, end?: string) {
     const measurement = endMark
       ? performance.measure(measureName, startMark, endMark)
       : performance.measure(measureName, startMark);
+    recordCanvasPerfDuration(name, measurement.duration);
     if (measurement.duration >= CANVAS_PERF_SLOW_MS) {
       console.info(`[canvas-perf] ${name}: ${measurement.duration.toFixed(1)}ms`);
     }
@@ -200,6 +277,7 @@ export function timeCanvasPerf<T>(name: string, fn: () => T): T {
     return fn();
   } finally {
     const duration = performance.now() - start;
+    recordCanvasPerfDuration(name, duration);
     if (duration >= CANVAS_PERF_SLOW_MS) {
       console.info(`[canvas-perf] ${name}: ${duration.toFixed(1)}ms`);
     }

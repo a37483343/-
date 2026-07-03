@@ -13,11 +13,13 @@ import {
   viewportZoomedAroundPoint,
 } from '../features/viewport/viewportGeometry';
 import { useCanvasViewport, type ApplyViewportDomOptions } from '../hooks/useCanvasViewport';
+import { recordCanvasDiagnosticEvent } from '../../utils/canvasPerf';
 import type { CanvasNodeData, CanvasPoint, CanvasViewport } from '../../types';
 import {
   CANVAS_SAFE_AREA_EDGE_MARGIN,
   CANVAS_SAFE_AREA_MARGIN,
   FREEZE_CULLING_DURING_PAN,
+  PAN_CULLING_FREEZE_THRESHOLD_RATIO,
   PAN_CULLING_REFRESH_INTERVAL_MS,
   PAN_CULLING_REFRESH_MIN_SCREEN,
   PAN_CULLING_REFRESH_THRESHOLD_RATIO,
@@ -168,9 +170,21 @@ export function useWorkflowCanvasViewportController({
   const beginPanViewportSync = useCallback(() => {
     panCullingViewportRef.current = viewportRef.current;
     panCullingSyncAtRef.current = 0;
+    recordCanvasDiagnosticEvent('viewport.panCulling.begin', {
+      x: viewportRef.current.x,
+      y: viewportRef.current.y,
+      zoom: viewportRef.current.zoom,
+      freezeMode: FREEZE_CULLING_DURING_PAN,
+    });
   }, []);
 
   const endPanViewportSync = useCallback(() => {
+    recordCanvasDiagnosticEvent('viewport.panCulling.end', {
+      x: viewportRef.current.x,
+      y: viewportRef.current.y,
+      zoom: viewportRef.current.zoom,
+      freezeMode: FREEZE_CULLING_DURING_PAN,
+    });
     panCullingViewportRef.current = null;
     panCullingSyncAtRef.current = 0;
   }, []);
@@ -183,17 +197,20 @@ export function useWorkflowCanvasViewportController({
     if (!cullingEnabled || !panningActiveRef.current) {
       return;
     }
-    if (FREEZE_CULLING_DURING_PAN) {
-      return;
-    }
     const baseline = panCullingViewportRef.current ?? cullingViewportRef.current;
     const threshold = Math.max(
       PAN_CULLING_REFRESH_MIN_SCREEN,
-      cullingOverscanScreen * PAN_CULLING_REFRESH_THRESHOLD_RATIO,
+      cullingOverscanScreen * (
+        FREEZE_CULLING_DURING_PAN
+          ? PAN_CULLING_FREEZE_THRESHOLD_RATIO
+          : PAN_CULLING_REFRESH_THRESHOLD_RATIO
+      ),
     );
+    const deltaX = Math.abs(nextViewport.x - baseline.x);
+    const deltaY = Math.abs(nextViewport.y - baseline.y);
     if (
-      Math.abs(nextViewport.x - baseline.x) < threshold &&
-      Math.abs(nextViewport.y - baseline.y) < threshold
+      deltaX < threshold &&
+      deltaY < threshold
     ) {
       return;
     }
@@ -203,6 +220,13 @@ export function useWorkflowCanvasViewportController({
     }
     panCullingSyncAtRef.current = now;
     panCullingViewportRef.current = nextViewport;
+    recordCanvasDiagnosticEvent('viewport.panCulling.refresh', {
+      deltaX,
+      deltaY,
+      threshold,
+      overscan: cullingOverscanScreen,
+      freezeMode: FREEZE_CULLING_DURING_PAN,
+    });
     setLiveViewport((current) => (sameViewport(current, nextViewport) ? current : nextViewport));
     syncCullingViewport(nextViewport);
   }, [panningActiveRef, syncCullingViewport]);

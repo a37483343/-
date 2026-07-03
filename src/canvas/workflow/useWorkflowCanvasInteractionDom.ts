@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react';
 import { deferWorkflowPersistence } from '../../store/workflowStore';
 import type { CanvasViewport } from '../../types';
 import { setCanvasInteractionMode } from '../../stores/canvasInteractionModeStore';
@@ -24,10 +24,17 @@ export function useWorkflowCanvasInteractionDom({
 }: UseWorkflowCanvasInteractionDomOptions) {
   const interactionCommitTimerRef = useRef<number | null>(null);
   const capturedPointerIdRef = useRef<number | null>(null);
+  const marqueeSelectionActiveRef = useRef(false);
+  const selectionInteractionActiveRef = useRef(false);
 
   useLayoutEffect(() => {
-    canvasRef.current?.classList.toggle('is-interacting', interactionActiveRef.current);
+    canvasRef.current?.classList.toggle(
+      'is-interacting',
+      interactionActiveRef.current && !selectionInteractionActiveRef.current,
+    );
     canvasRef.current?.classList.toggle('is-panning', panningActiveRef.current);
+    canvasRef.current?.classList.toggle('is-selecting', selectionInteractionActiveRef.current);
+    canvasRef.current?.classList.toggle('has-marquee-selection', marqueeSelectionActiveRef.current);
   });
 
   useEffect(() => () => {
@@ -37,8 +44,10 @@ export function useWorkflowCanvasInteractionDom({
   }, []);
 
   function applyInteractionDomState(active: boolean, panning = false) {
+    selectionInteractionActiveRef.current = false;
     interactionActiveRef.current = active;
     panningActiveRef.current = panning;
+    canvasRef.current?.classList.remove('is-selecting');
     canvasRef.current?.classList.toggle('is-interacting', active);
     canvasRef.current?.classList.toggle('is-panning', panning);
     setCanvasInteractionMode(panning ? 'pan' : active ? 'interacting' : 'idle');
@@ -56,6 +65,20 @@ export function useWorkflowCanvasInteractionDom({
       interactionCommitTimerRef.current = null;
     }
     applyInteractionDomState(true, panningActiveRef.current);
+  }
+
+  function beginSelectionInteraction() {
+    deferWorkflowPersistence();
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+      interactionCommitTimerRef.current = null;
+    }
+    selectionInteractionActiveRef.current = true;
+    interactionActiveRef.current = true;
+    panningActiveRef.current = false;
+    canvasRef.current?.classList.remove('is-interacting', 'is-panning');
+    canvasRef.current?.classList.add('is-selecting');
+    endPanViewportSync();
   }
 
   function scheduleInteractionCommit(delay = 140) {
@@ -103,17 +126,25 @@ export function useWorkflowCanvasInteractionDom({
   }
 
   function setSelectingDomState(active: boolean) {
+    selectionInteractionActiveRef.current = active;
     canvasRef.current?.classList.toggle('is-selecting', active);
   }
+
+  const setMarqueeSelectionDomState = useCallback((active: boolean) => {
+    marqueeSelectionActiveRef.current = active;
+    canvasRef.current?.classList.toggle('has-marquee-selection', active);
+  }, [canvasRef]);
 
   return {
     applyInteractionDomState,
     beginInteraction,
+    beginSelectionInteraction,
     scheduleInteractionCommit,
     capturePointer,
     releasePointer,
     focusCanvas,
     setNodeDraggingDomState,
     setSelectingDomState,
+    setMarqueeSelectionDomState,
   };
 }

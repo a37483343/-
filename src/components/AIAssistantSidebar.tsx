@@ -131,6 +131,8 @@ function isGeminiFlashImageModel(model?: string) {
   const compact = compactImageModelId(model);
   return compact === 'nanobanana2' ||
     compact === 'nanobanana' ||
+    compact === 'gemini2.5flashimage' ||
+    compact === 'gemini25flashimage' ||
     compact === 'gemini3.1flashimage' ||
     compact === 'gemini31flashimage' ||
     compact === 'gemini3.1flashimagepreview' ||

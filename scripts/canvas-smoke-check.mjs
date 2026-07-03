@@ -111,6 +111,23 @@ function seedStorageExpression(origin) {
         createdAt: isoNow,
         updatedAt: isoNow,
       },
+      ...Array.from({ length: 8 }, (_, index) => ({
+        id: `smoke-bulk-image-${index + 1}`,
+        type: 'image',
+        title: `Smoke Bulk Image ${index + 1}`,
+        position: {
+          x: 820 + (index % 4) * 150,
+          y: 560 + Math.floor(index / 4) * 130,
+        },
+        size: { width: 120, height: 92 },
+        assetId: SMOKE_ASSET_ID,
+        outputAssetIds: [SMOKE_ASSET_ID],
+        imagePreviewMode: 'thumbnail',
+        displayAspectRatio: '1:1',
+        status: 'success',
+        createdAt: isoNow,
+        updatedAt: isoNow,
+      })),
     ],
     canvasEdges: [
       {

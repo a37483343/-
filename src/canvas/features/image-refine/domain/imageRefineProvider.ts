@@ -23,8 +23,14 @@ export function canonicalGeminiImageModel(model?: string) {
     .trim();
   const compactModel = displaySuffixStripped.toLowerCase().replace(/[\s_-]+/g, '');
   if (
-    compactModel === 'nanobanana2' ||
-    compactModel === 'nanobanana'
+    compactModel === 'nanobanana' ||
+    compactModel === 'gemini2.5flashimage' ||
+    compactModel === 'gemini25flashimage'
+  ) {
+    return 'gemini-2.5-flash-image';
+  }
+  if (
+    compactModel === 'nanobanana2'
   ) {
     return 'nanobanana2';
   }

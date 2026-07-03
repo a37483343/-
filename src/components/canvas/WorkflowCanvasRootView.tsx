@@ -17,6 +17,7 @@ export interface WorkflowCanvasRootViewProps {
   dragOver: boolean;
   logsOpen: boolean;
   hasSelection: boolean;
+  hasMultiSelection: boolean;
   imageHeavyCullingEnabled: boolean;
   lowEffects: boolean;
   rasterImageLayerEnabled: boolean;
@@ -57,6 +58,7 @@ export function WorkflowCanvasRootView({
   dragOver,
   logsOpen,
   hasSelection,
+  hasMultiSelection,
   imageHeavyCullingEnabled,
   lowEffects,
   rasterImageLayerEnabled,
@@ -96,6 +98,7 @@ export function WorkflowCanvasRootView({
           dragOver,
           logsOpen,
           hasSelection,
+          hasMultiSelection,
           imageHeavyCullingEnabled,
           lowEffects,
           rasterImageLayerEnabled,

@@ -2,6 +2,7 @@ export interface WorkflowCanvasRootClassNameOptions {
   dragOver: boolean;
   logsOpen: boolean;
   hasSelection: boolean;
+  hasMultiSelection: boolean;
   imageHeavyCullingEnabled: boolean;
   lowEffects: boolean;
   rasterImageLayerEnabled: boolean;
@@ -23,6 +24,7 @@ export function workflowCanvasRootClassName({
   dragOver,
   logsOpen,
   hasSelection,
+  hasMultiSelection,
   imageHeavyCullingEnabled,
   lowEffects,
   rasterImageLayerEnabled,
@@ -43,6 +45,7 @@ export function workflowCanvasRootClassName({
     dragOver ? 'is-drag-over' : '',
     logsOpen ? 'is-logs-open' : '',
     hasSelection ? 'has-selection' : '',
+    hasMultiSelection ? 'has-multi-selection' : '',
     canvasPrefs.showMinimap ? 'has-minimap' : '',
     imageHeavyCullingEnabled ? 'is-image-heavy' : '',
     lowEffects ? 'is-low-effects' : '',

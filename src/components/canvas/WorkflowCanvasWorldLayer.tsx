@@ -89,6 +89,7 @@ export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
         <CanvasAnnotationLayer
           nodes={annotationLayer.nodes}
           selectedNodeIds={annotationLayer.selectedNodeIds}
+          registerAnnotationFrameElement={annotationLayer.registerAnnotationFrameElement}
           selectedAnnotationId={annotationLayer.selectedAnnotationId}
           draft={annotationLayer.draft}
           moveScaleMode={annotationLayer.moveScaleMode}

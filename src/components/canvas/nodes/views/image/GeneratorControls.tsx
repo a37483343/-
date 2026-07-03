@@ -176,15 +176,34 @@ export function GeneratorControls({
 
   return (
     <>
-      <NodeModeChips
-        mode={config.mode}
-        nodeType={node.type}
-        hasReferenceInput={hasReferenceInput}
-        onTextToImage={onTextToImage}
-        onReferenceMode={onReferenceMode}
-        onNextPhase={onNextPhase}
-        onStopPointerDown={onStopPointerDown}
-      />
+      <div className="generator-control-header">
+        <div className="generator-mode-group">
+          <NodeModeChips
+            mode={config.mode}
+            nodeType={node.type}
+            hasReferenceInput={hasReferenceInput}
+            onTextToImage={onTextToImage}
+            onReferenceMode={onReferenceMode}
+            onNextPhase={onNextPhase}
+            onStopPointerDown={onStopPointerDown}
+          />
+        </div>
+        <div className="node-source-row generator-source-tray" aria-label="节点输入来源">
+          <GeneratorReferencePreview
+            assetIds={referenceAssetIds}
+            renderAssetPreview={renderAssetPreview}
+          />
+          <div className="generator-input-summary" title="已连接输入来源">
+            <Link2 size={14} />
+            <span className="generator-input-summary__full">
+              输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本
+            </span>
+            <span className="generator-input-summary__compact">
+              {inputSummary?.images ?? 0} 图 / {inputSummary?.texts ?? 0} 文
+            </span>
+          </div>
+        </div>
+      </div>
       {config.mode === 'agent' ? (
         <div className="node-next-phase-banner">
           <span>
@@ -194,21 +213,6 @@ export function GeneratorControls({
           <strong>可读取画布上下文并创建提示词分支。</strong>
         </div>
       ) : null}
-      <div className="node-source-row">
-        <GeneratorReferencePreview
-          assetIds={referenceAssetIds}
-          renderAssetPreview={renderAssetPreview}
-        />
-        <div className="generator-input-summary">
-          <Link2 size={14} />
-          <span className="generator-input-summary__full">
-            输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本
-          </span>
-          <span className="generator-input-summary__compact">
-            {inputSummary?.images ?? 0} 图 / {inputSummary?.texts ?? 0} 文
-          </span>
-        </div>
-      </div>
       <GeneratorPromptMentionEditor
         node={node}
         referenceAssetIds={referenceAssetIds}

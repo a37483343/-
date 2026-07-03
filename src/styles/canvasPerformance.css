@@ -190,6 +190,28 @@
   pointer-events: none !important;
 }
 
+.workflow-canvas.is-node-dragging .canvas-edge-hit-path {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas.is-node-dragging .canvas-edge-layer {
+  pointer-events: none !important;
+}
+
+.workflow-canvas.is-node-dragging :is(
+  .connection-path,
+  .connection-path.active,
+  .connection-path.is-selected,
+  .connection-path.is-running,
+  .canvas-edge,
+  .canvas-edge--draft
+) {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+}
+
 .workflow-canvas.is-panning :is(
   .connection-path.is-running,
   .connection-path,
@@ -235,18 +257,74 @@
 }
 
 .workflow-canvas.is-interacting .canvas-node.is-selected,
-.workflow-canvas.is-interacting .canvas-node.selected,
-.workflow-canvas .node-position.is-dragging .canvas-node {
+.workflow-canvas.is-interacting .canvas-node.selected {
   contain: none !important;
 }
 
 .workflow-canvas .canvas-node.generator-node,
 .workflow-canvas .canvas-node.generator-node.is-selected,
 .workflow-canvas .canvas-node.generator-node.selected,
-.workflow-canvas.is-interacting .canvas-node.generator-node,
-.workflow-canvas .node-position.is-dragging .canvas-node.generator-node {
+.workflow-canvas.is-interacting .canvas-node.generator-node {
   contain: none !important;
   overflow: visible !important;
+}
+
+.workflow-canvas .node-position.is-dragging .canvas-node,
+.workflow-canvas .node-position.is-dragging .canvas-node:is(.is-selected, .selected, .generator-node) {
+  contain: layout paint style !important;
+  overflow: hidden !important;
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+  box-shadow: 0 4px 14px rgba(31, 39, 50, 0.12) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.workflow-canvas .node-position.is-dragging :is(
+  .node-control-dock,
+  .canvas-node-footer,
+  .node-delete-button,
+  .node-resize-handle,
+  .connection-handle,
+  .image-preview-future-toolbar,
+  .image-node-download,
+  .generator-toolbar,
+  .generator-output-metrics,
+  .generator-reference-thumb,
+  .node-mentioned-image__thumb,
+  .generation-history-panel,
+  .node-generation-progress,
+  .reference-input-rail,
+  .meta-instruction-branch-list,
+  .meta-branch-gallery
+) {
+  display: none !important;
+  pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .node-position.is-dragging .canvas-node,
+.workflow-canvas .node-position.is-dragging .node-media-shell,
+.workflow-canvas .node-position.is-dragging .node-preview-stage,
+.workflow-canvas .node-position.is-dragging .result-image-preview,
+.workflow-canvas .node-position.is-dragging .free-image,
+.workflow-canvas .node-position.is-dragging .free-image-placeholder {
+  filter: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.workflow-canvas .node-position.is-dragging .canvas-node::before,
+.workflow-canvas .node-position.is-dragging .canvas-node::after,
+.workflow-canvas .node-position.is-dragging .node-preview-stage::before,
+.workflow-canvas .node-position.is-dragging .node-preview-stage::after {
+  display: none !important;
+  transition: none !important;
+  animation: none !important;
 }
 
 .workflow-canvas.is-panning .canvas-node,
@@ -263,7 +341,6 @@
 /* Compact image surfaces keep the canvas cheap when many image nodes are visible. */
 .workflow-canvas .canvas-node.free-node.is-compact-image-surface,
 .workflow-canvas .canvas-node.free-node.is-compact-image-surface:hover,
-.workflow-canvas.is-interacting .canvas-node.free-node.is-compact-image-surface:not(.is-selected):not(.selected),
 .workflow-canvas.is-panning .canvas-node.free-node.is-compact-image-surface,
 .workflow-canvas .node-position.is-dragging .canvas-node.free-node.is-compact-image-surface {
   contain: layout paint style !important;
@@ -349,6 +426,70 @@
 .workflow-canvas .canvas-node.free-node.is-compact-image-surface .node-preview-stage,
 .workflow-canvas .canvas-node.free-node.is-compact-image-surface .result-image-preview {
   overflow: hidden !important;
+}
+
+.workflow-canvas.is-interacting :is(
+  .canvas-node.free-node.is-image-surface-node,
+  .canvas-node.free-node.free-node--image,
+  .canvas-node.free-node.generator-node--image
+),
+.workflow-canvas.is-interacting :is(
+  .canvas-node.free-node.is-image-surface-node,
+  .canvas-node.free-node.free-node--image,
+  .canvas-node.free-node.generator-node--image
+) :is(
+  .node-media-shell,
+  .node-preview-stage,
+  .node-preview-stage--image,
+  .node-preview-stage--generated,
+  .image-preview-node-stage,
+  .image-preview-node-stage__body,
+  .image-preview-node-single,
+  .result-image-preview,
+  .free-image,
+  .free-image-placeholder
+) {
+  content-visibility: visible !important;
+  contain: none !important;
+  contain-intrinsic-size: auto !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.workflow-canvas.is-selecting .node-position.is-selected :is(
+  .canvas-node.free-node.is-image-surface-node,
+  .canvas-node.free-node.is-compact-image-surface,
+  .canvas-node.free-node.free-node--image,
+  .canvas-node.free-node.generator-node--image
+) :is(
+  .node-media-shell,
+  .node-preview-stage,
+  .image-preview-node-stage,
+  .image-preview-node-stage__body,
+  .image-preview-node-single,
+  .result-image-preview,
+  .free-image,
+  .free-image-placeholder
+) {
+  content-visibility: visible !important;
+  contain: none !important;
+  contain-intrinsic-size: auto !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.workflow-canvas.is-interacting :is(
+  .canvas-node.free-node.is-image-surface-node,
+  .canvas-node.free-node.free-node--image,
+  .canvas-node.free-node.generator-node--image
+) :is(.free-image, .free-image-placeholder),
+.workflow-canvas.is-selecting .node-position.is-selected :is(
+  .canvas-node.free-node.is-image-surface-node,
+  .canvas-node.free-node.is-compact-image-surface,
+  .canvas-node.free-node.free-node--image,
+  .canvas-node.free-node.generator-node--image
+) :is(.free-image, .free-image-placeholder) {
+  display: block !important;
 }
 
 @keyframes imagePreviewSkeletonSweep {

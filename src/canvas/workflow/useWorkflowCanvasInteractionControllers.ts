@@ -28,14 +28,16 @@ import { useWorkflowCanvasDragStartController } from './useWorkflowCanvasDragSta
 import { useWorkflowCanvasInteractionFinalizer } from './useWorkflowCanvasInteractionFinalizer';
 import { useWorkflowCanvasWheelZoom } from './useWorkflowCanvasWheelZoom';
 import { useWorkflowCanvasWindowPointerEvents } from './useWorkflowCanvasWindowPointerEvents';
-import { snapDragToNodes } from './workflowCanvasSnap';
+import { boundsForDraggedNodes, snapDragToNodes } from './workflowCanvasSnap';
 import {
   ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG,
   NODE_DRAG_EDGE_SYNC_INTERVAL,
   NODE_SNAP_MAX_IMAGES,
   NODE_SNAP_MAX_NODES,
 } from './workflowCanvasConstants';
-import type { MutableRefObject, RefObject, Dispatch, SetStateAction } from 'react';
+import { useEffect, type MutableRefObject, type RefObject, type Dispatch, type SetStateAction } from 'react';
+import { markCanvasPerf } from '../../utils/canvasPerf';
+import { deferWorkflowPersistence } from '../../store/workflowStore';
 
 type DragState = CanvasInteractionDragState;
 
@@ -62,6 +64,22 @@ interface CanvasMenuState {
   world: CanvasPoint;
   nodeId?: string;
   edgeId?: string;
+}
+
+interface CanvasPerfBenchmarkApi {
+  selectNodes: (nodeIds: string[]) => Promise<{ ok: boolean; selectedNodeIds?: string[]; reason?: string }>;
+  dragNode: (options: {
+    nodeId: string;
+    deltaX?: number;
+    deltaY?: number;
+    frames?: number;
+  }) => Promise<{ ok: boolean; reason?: string }>;
+}
+
+declare global {
+  interface Window {
+    __canvasPerfBenchmark?: CanvasPerfBenchmarkApi;
+  }
 }
 
 interface UseWorkflowCanvasInteractionControllersOptions {
@@ -126,6 +144,7 @@ interface UseWorkflowCanvasInteractionControllersOptions {
   };
   interactionDom: {
     beginInteraction: () => void;
+    beginSelectionInteraction: () => void;
     scheduleInteractionCommit: () => void;
     applyInteractionDomState: (active: boolean, panning?: boolean) => void;
     capturePointer: (pointerId: number) => void;
@@ -139,6 +158,7 @@ interface UseWorkflowCanvasInteractionControllersOptions {
     selectCanvasNodes: (ids: string[]) => void;
     selectCanvasEdge: (id?: string) => void;
     scheduleDeferredSelectionSync: () => void;
+    onMarqueeSelectionComplete?: (ids: string[]) => void;
   };
   previews: {
     applySelectionPreview: (start: CanvasPoint, current: CanvasPoint) => void;
@@ -161,7 +181,7 @@ interface UseWorkflowCanvasInteractionControllersOptions {
     applyNodePreviewPositions: (
       previewPositions: Map<string, CanvasPoint>,
       changedIds?: Set<string>,
-      options?: { syncEdges?: boolean },
+      options?: { syncEdges?: boolean; syncRaster?: boolean; syncEdgeHitPath?: boolean },
     ) => void;
     applySnapGuidePreview: (guides: CanvasSnapGuide[]) => void;
     setDraggingNodeIds: (nodeIds: Iterable<string>) => void;
@@ -206,7 +226,6 @@ export function useWorkflowCanvasInteractionControllers({
     interactionDom.beginInteraction();
     interactionDom.setNodeDraggingDomState(true);
     previews.markDraggingNodes(session.draggedIdSet);
-    dragNodes.setDraggingNodeIds(session.draggedIdSet);
   });
   const nodeDragController = useNodeDragController({
     nodesRef: refs.nodesRef,
@@ -278,6 +297,7 @@ export function useWorkflowCanvasInteractionControllers({
     setConnectionActionMenu: menus.setConnectionActionMenu,
     nodeDragController,
     beginInteraction: interactionDom.beginInteraction,
+    beginSelectionInteraction: interactionDom.beginSelectionInteraction,
     beginPanInteraction: dragFrame.beginPanInteraction,
     focusCanvas: interactionDom.focusCanvas,
     capturePointer: interactionDom.capturePointer,
@@ -325,6 +345,7 @@ export function useWorkflowCanvasInteractionControllers({
     clientToWorld: viewport.clientToWorld,
     selectCanvasNodes: selection.selectCanvasNodes,
     selectCanvasNode: selection.selectCanvasNode,
+    onMarqueeSelectionComplete: selection.onMarqueeSelectionComplete,
     completeConnection: connection.completeConnection,
     normalizeCanvasViewport: viewport.normalizeCanvasViewport,
     applyViewport: viewport.applyViewport,
@@ -367,6 +388,104 @@ export function useWorkflowCanvasInteractionControllers({
     scheduleDragFrame: dragFrame.scheduleDragFrame,
     finalizeCapturedPointerInteraction: stableFinalizeCapturedPointerInteraction,
   });
+
+  const runBenchmarkNodeDrag = useStableEvent(async ({
+    nodeId,
+    deltaX = 260,
+    deltaY = 140,
+    frames = 12,
+  }: {
+    nodeId: string;
+    deltaX?: number;
+    deltaY?: number;
+    frames?: number;
+  }) => {
+    if (refs.dragRef.current) {
+      return { ok: false, reason: 'interaction-active' };
+    }
+    const node = refs.nodesRef.current.find((item) => item.id === nodeId);
+    if (!node) {
+      return { ok: false, reason: 'node-not-found' };
+    }
+    const frameCount = Math.max(1, Math.round(frames));
+    const pointerId = 700001;
+    const dragIds = graph.selectedCanvasNodeIds.includes(nodeId) ? graph.selectedCanvasNodeIds : [nodeId];
+    const dragIdSet = new Set(dragIds);
+    const nodeOrigins = refs.nodesRef.current
+      .filter((item) => dragIdSet.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        x: item.position.x,
+        y: item.position.y,
+        width: item.size.width,
+        height: item.size.height,
+      }));
+
+    markCanvasPerf('nodeDrag.pointerdown');
+    deferWorkflowPersistence();
+    nodeDragController.start({
+      pointerId,
+      sourceNodeId: nodeId,
+      startX: 0,
+      startY: 0,
+      nodeOrigins,
+      draggedIdSet: dragIdSet,
+      originBounds: boundsForDraggedNodes(nodeOrigins) ?? {
+        left: node.position.x,
+        top: node.position.y,
+        right: node.position.x + node.size.width,
+        bottom: node.position.y + node.size.height,
+        centerX: node.position.x + node.size.width / 2,
+        centerY: node.position.y + node.size.height / 2,
+        width: node.size.width,
+        height: node.size.height,
+      },
+      previewPositions: new Map(),
+      moved: false,
+      pendingSelection: undefined,
+    });
+    commands.canvasCommands.beginTransaction('benchmark-drag-nodes', { nodeIds: dragIds });
+    refs.dragRef.current = { kind: 'node', pointerId };
+
+    for (let step = 1; step <= frameCount; step += 1) {
+      nodeDragController.scheduleDelta((deltaX * step) / frameCount, (deltaY * step) / frameCount);
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    }
+
+    finalizer.finalizeCapturedPointerInteraction(pointerId, {
+      completeConnection: false,
+      releasePointer: false,
+    });
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    return { ok: true };
+  });
+  const selectBenchmarkNodes = useStableEvent(async (nodeIds: string[]) => {
+    const existingIds = new Set(refs.nodesRef.current.map((node) => node.id));
+    const selectedNodeIds = nodeIds.filter((nodeId) => existingIds.has(nodeId));
+    if (selectedNodeIds.length !== nodeIds.length) {
+      return { ok: false, selectedNodeIds, reason: 'missing-node' };
+    }
+    selection.selectCanvasNodes(selectedNodeIds);
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    return { ok: true, selectedNodeIds };
+  });
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') {
+      return undefined;
+    }
+    const api: CanvasPerfBenchmarkApi = {
+      selectNodes: selectBenchmarkNodes,
+      dragNode: runBenchmarkNodeDrag,
+    };
+    window.__canvasPerfBenchmark = api;
+    return () => {
+      if (window.__canvasPerfBenchmark === api) {
+        delete window.__canvasPerfBenchmark;
+      }
+    };
+  }, [runBenchmarkNodeDrag, selectBenchmarkNodes]);
 
   return {
     startConnect: connection.startConnect,

@@ -4,6 +4,10 @@ import { recordCanvasDiagnosticEvent, timeCanvasPerf } from '../../utils/canvasP
 
 type EdgePathElementKind = 'visible' | 'hit';
 
+interface EdgeSyncOptions {
+  syncHitPath?: boolean;
+}
+
 interface EdgePathElements {
   visible?: SVGPathElement;
   hit?: SVGPathElement;
@@ -71,24 +75,36 @@ export class EdgeRenderController {
     changedNodeIds: Set<string>,
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
+    options?: EdgeSyncOptions,
   ) {
     const edgeIds = this.connectedEdgeIdsForNodes(changedNodeIds);
-    return this.syncEdges(edgeIds, previewPositions, previewSizes);
+    return this.syncEdges(edgeIds, previewPositions, previewSizes, options);
   }
 
   syncEdges(
     edgeIds: Iterable<string>,
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
+    options?: EdgeSyncOptions,
   ) {
     return timeCanvasPerf('edgeRender.syncConnectedEdges', () => {
+      let attempted = 0;
       let updated = 0;
+      let updatedPaths = 0;
       for (const edgeId of edgeIds) {
-        if (this.syncEdge(edgeId, previewPositions, previewSizes)) {
+        attempted += 1;
+        const pathCount = this.syncEdge(edgeId, previewPositions, previewSizes, options);
+        if (pathCount > 0) {
           updated += 1;
+          updatedPaths += pathCount;
         }
       }
-      recordCanvasDiagnosticEvent('edgeRender.syncConnectedEdges', { updated });
+      recordCanvasDiagnosticEvent('edgeRender.syncConnectedEdges', {
+        attempted,
+        updated,
+        updatedPaths,
+        skipped: attempted - updated,
+      });
       return updated;
     });
   }
@@ -97,26 +113,38 @@ export class EdgeRenderController {
     edgeId: string,
     previewPositions?: Map<string, CanvasPoint> | null,
     previewSizes?: Map<string, CanvasSize> | null,
+    options?: EdgeSyncOptions,
   ) {
     const edge = this.edgesById.get(edgeId);
     if (!edge) {
-      return false;
+      return 0;
+    }
+
+    const elements = this.edgeElementsById.get(edgeId);
+    if (!elements?.visible && !elements?.hit) {
+      return 0;
     }
 
     const from = this.nodesById.get(edge.fromNodeId);
     const to = this.nodesById.get(edge.toNodeId);
     if (!from || !to) {
-      return false;
+      return 0;
     }
 
     const pathD = this.edgePath(
       this.nodeHandlePoint(this.nodeWithPreviewState(from, previewPositions, previewSizes), edge.fromHandle),
       this.nodeHandlePoint(this.nodeWithPreviewState(to, previewPositions, previewSizes), edge.toHandle),
     );
-    const elements = this.edgeElementsById.get(edgeId);
-    elements?.visible?.setAttribute('d', pathD);
-    elements?.hit?.setAttribute('d', pathD);
-    return Boolean(elements?.visible || elements?.hit);
+    let updated = 0;
+    if (elements.visible) {
+      elements.visible.setAttribute('d', pathD);
+      updated += 1;
+    }
+    if (options?.syncHitPath !== false && elements.hit) {
+      elements.hit.setAttribute('d', pathD);
+      updated += 1;
+    }
+    return updated;
   }
 
   private nodeWithPreviewState(

@@ -105,6 +105,11 @@ export interface WorkflowCanvasSelectionLayerProps {
 export interface WorkflowCanvasAnnotationLayerProps {
   nodes: CanvasNodeData[];
   selectedNodeIds: string[];
+  registerAnnotationFrameElement: (
+    nodeId: string,
+    element: SVGSVGElement | null,
+    previousElement?: SVGSVGElement | null,
+  ) => void;
   selectedAnnotationId?: string;
   draft?: AnnotationDraft | null;
   moveScaleMode?: boolean;
