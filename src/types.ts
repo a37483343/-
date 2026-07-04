@@ -28,7 +28,7 @@ export type CanvasNodeType =
 
 export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'generating' | 'failed';
 
-export type ImageProviderType = 'gemini' | 'openai';
+export type ImageProviderType = 'gemini' | 'openai' | 'midjourney';
 
 export type VideoProviderProtocol =
   | 'ark-content-generation'

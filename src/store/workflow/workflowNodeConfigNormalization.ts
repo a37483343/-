@@ -20,8 +20,8 @@ import {
 import {
   defaultImageProvider,
   defaultImageProviderIds,
-  normalizeGeminiImageModel,
-  normalizeImageModel,
+  defaultImageProviders,
+  normalizeProviderImageModel,
 } from './workflowImageProviders';
 import {
   normalizeVideoModel,
@@ -56,6 +56,9 @@ export function normalizeGenerationConfig(
     ? config.providerId
     : fallback.providerId;
   const rawModel = typeof config.model === 'string' ? config.model : fallback.model;
+  const imageProviderForModel = mode === 'image'
+    ? defaultImageProviders.find((provider) => provider.id === providerId) ?? defaultImageProvider
+    : undefined;
   const aspectRatio = ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'].includes(config.aspectRatio ?? '')
     ? config.aspectRatio as CanvasGenerationConfig['aspectRatio']
     : fallback.aspectRatio;
@@ -82,7 +85,7 @@ export function normalizeGenerationConfig(
     mode,
     providerId,
     model: mode === 'image'
-      ? normalizeGeminiImageModel(rawModel) || normalizeImageModel(rawModel, imageSize)
+      ? normalizeProviderImageModel(imageProviderForModel ?? defaultImageProvider, rawModel, fallback.model)
       : mode === 'video'
         ? normalizeVideoModel(rawModel, fallback.model)
         : rawModel,

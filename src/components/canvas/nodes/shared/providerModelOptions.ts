@@ -9,6 +9,7 @@ import {
   textProviderSupportsModel,
   type TextModelOption,
 } from '../../../../services/llm/textModels';
+import { midjourneyImageModels } from '../../../../store/workflow/workflowImageProviders';
 import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 
 const imageModelLabels: Record<string, string> = {
@@ -19,6 +20,10 @@ const imageModelLabels: Record<string, string> = {
   'gemini-2.5-flash-image': 'Nano Banana 2 / Gemini',
   'gemini-3-pro-image': 'Nano Banana Pro / Gemini',
   'gemini-3-pro-image-preview': 'Nano Banana Pro / Gemini',
+  'midjourney-imagine': 'Midjourney Imagine',
+  'midjourney-v6.1': 'Midjourney v6.1',
+  'midjourney-v6': 'Midjourney v6',
+  'niji-v6': 'Niji v6',
 };
 
 const GEMINI_IMAGE_MODELS = [
@@ -76,6 +81,14 @@ export function imageModelVariantLabel(model: string) {
       return 'Gemini 3 Pro Preview';
     case 'gpt-image-2':
       return 'GPT Image 2';
+    case 'midjourney-imagine':
+      return 'Imagine';
+    case 'midjourney-v6.1':
+      return 'MJ v6.1';
+    case 'midjourney-v6':
+      return 'MJ v6';
+    case 'niji-v6':
+      return 'Niji v6';
     default:
       return cleanModel;
   }
@@ -89,7 +102,36 @@ export function imageModelDisplayLabel(model: string) {
     : familyLabel;
 }
 
+function canonicalMidjourneyImageModel(compactModel: string) {
+  if (
+    compactModel === 'midjourneyimagine' ||
+    compactModel === 'mj' ||
+    compactModel === 'imagine'
+  ) {
+    return 'midjourney-imagine';
+  }
+  if (compactModel === 'midjourneyv6' || compactModel === 'mjv6') {
+    return 'midjourney-v6';
+  }
+  if (
+    compactModel === 'midjourneyv6.1' ||
+    compactModel === 'midjourneyv61' ||
+    compactModel === 'mjv61'
+  ) {
+    return 'midjourney-v6.1';
+  }
+  if (compactModel === 'nijiv6') {
+    return 'niji-v6';
+  }
+  return undefined;
+}
+
 export function canonicalImageModel(model: string) {
+  const compactRawModel = model.trim().toLowerCase().replace(/^models\//, '').replace(/[\s_-]+/g, '');
+  const directMidjourneyModel = canonicalMidjourneyImageModel(compactRawModel);
+  if (directMidjourneyModel) {
+    return directMidjourneyModel;
+  }
   const cleanModel = canonicalOpenAIImageModel(model).trim().replace(/^models\//, '');
   const compactModel = cleanModel.toLowerCase().replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '').replace(/[\s_-]+/g, '');
   if (
@@ -119,9 +161,17 @@ export function isNanoBananaGeminiImageModel(model: string) {
   return canonical === 'nanobanana2' || canonical === 'nano-banana-pro';
 }
 
+export function isMidjourneyImageModel(model: string) {
+  const canonical = canonicalImageModel(model);
+  return midjourneyImageModels.includes(canonical);
+}
+
 export function recommendedImageModels(provider: ImageProviderConfig) {
   if (provider.type === 'gemini') {
     return GEMINI_IMAGE_MODELS;
+  }
+  if (provider.type === 'midjourney') {
+    return midjourneyImageModels;
   }
   if (provider.type === 'openai') {
     return [...OPENAI_IMAGE_MODELS];
@@ -140,6 +190,7 @@ export function providerImageModels(provider: ImageProviderConfig) {
     .map((model) => canonicalImageModel(model))
     .filter(Boolean)
     .filter((model) => provider.type !== 'gemini' || isNanoBananaGeminiImageModel(model))
+    .filter((model) => provider.type !== 'midjourney' || isMidjourneyImageModel(model))
     .filter((model) => {
       const key = model.toLowerCase();
       if (seen.has(key)) {
@@ -209,8 +260,8 @@ export function textProviderUnavailableMessage(option: TextModelOption, provider
 }
 
 export function imageModelOptionsForProviders(providers: ImageProviderConfig[]): ImageModelOption[] {
-  return providers.filter((provider) => provider.type === 'gemini').flatMap((provider) => (
-    providerPrimaryImageModels(provider).filter(isNanoBananaGeminiImageModel).map((model) => {
+  return providers.flatMap((provider) => (
+    providerPrimaryImageModels(provider).map((model) => {
       const familyLabel = shortImageModelLabel(model);
       const shortLabel = imageModelDisplayLabel(model);
       const modelIdLabel = model.trim();

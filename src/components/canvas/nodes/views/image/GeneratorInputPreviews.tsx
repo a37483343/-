@@ -10,27 +10,42 @@ export function GeneratorReferencePreview({
   renderAssetPreview: (assetId: string, alt: string) => ReactNode;
 }) {
   const uniqueAssetIds = Array.from(new Set(assetIds ?? []));
-  const visibleAssetIds = uniqueAssetIds.slice(0, 4);
+  const visibleAssetIds = uniqueAssetIds.slice(0, 3);
   const hiddenCount = Math.max(0, uniqueAssetIds.length - visibleAssetIds.length);
+  const referenceLabel = uniqueAssetIds.length ? `${uniqueAssetIds.length} 张参考图` : '添加参考图';
+  const referenceTitle = uniqueAssetIds.length ? `${uniqueAssetIds.length} 张已连接参考图` : '连接图片节点后会在这里显示参考图预览';
 
   if (!visibleAssetIds.length) {
     return (
-      <div className="generator-thumb generator-thumb--empty" title="连接图片节点后会在这里显示参考图预览">
-        <ImageIcon size={18} />
+      <div className="generator-reference-status generator-reference-status--empty" title={referenceTitle}>
+        <span className="generator-reference-stack" aria-hidden="true">
+          <span className="generator-reference-stack-empty">
+            <ImageIcon size={16} />
+          </span>
+        </span>
+        <span className="generator-reference-status__label">{referenceLabel}</span>
       </div>
     );
   }
 
   return (
-    <div className="generator-thumb generator-thumb--references" title={`${uniqueAssetIds.length} 张已连接参考图`}>
-      <div className={`generator-reference-grid generator-reference-grid--${visibleAssetIds.length}`}>
+    <div
+      className={`generator-reference-status ${uniqueAssetIds.length > 1 ? 'generator-reference-status--multiple' : 'generator-reference-status--single'}`}
+      title={referenceTitle}
+    >
+      <span className="generator-reference-stack" aria-hidden="true">
         {visibleAssetIds.map((assetId) => (
-          <span className="generator-reference-thumb" key={assetId}>
-            {renderAssetPreview(assetId, '连接参考图')}
+          <span className="generator-reference-stack-thumb" key={assetId}>
+            {renderAssetPreview(assetId, '已连接参考图')}
           </span>
         ))}
-      </div>
-      {hiddenCount ? <span className="generator-reference-more">+{hiddenCount}</span> : null}
+        {uniqueAssetIds.length > 1 ? (
+          <span className="generator-reference-stack-count">
+            {hiddenCount ? `+${hiddenCount}` : uniqueAssetIds.length}
+          </span>
+        ) : null}
+      </span>
+      <span className="generator-reference-status__label">{referenceLabel}</span>
     </div>
   );
 }
@@ -72,4 +87,3 @@ export function GeneratorTextInputPreview({ sources }: { sources?: GeneratorText
     </div>
   );
 }
-

@@ -2,7 +2,6 @@ import { PanelRight, Play, Trash2 } from 'lucide-react';
 import { memo } from 'react';
 import type { PointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
-import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
 import type {
   CanvasGenerationHistoryItem,
   CanvasNodeData,
@@ -14,7 +13,6 @@ import { GlassButton } from '../ui/GlassButton';
 import { GlassPanel } from '../ui/GlassPanel';
 import { GenerationHistoryPanel } from './nodes/views/image/GenerationHistoryPanel';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
-import { imageModelDisplayLabel } from './nodes/shared/providerModelOptions';
 
 interface CanvasInspectorProps {
   selectedNode?: CanvasNodeData;
@@ -38,51 +36,10 @@ function stopInspectorInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
-const GEMINI_IMAGE_MODELS = [
-  'gemini-2.5-flash-image',
-  'nano-banana',
-  'nanobanana2',
-  'gemini-3.1-flash-image',
-  'gemini-3.1-flash-image-preview',
-  'nano-banana-pro',
-  'gemini-3-pro-image',
-  'gemini-3-pro-image-preview',
-];
-
-function recommendedImageModels(provider: ImageProviderConfig | undefined) {
-  if (provider?.type === 'gemini') {
-    return GEMINI_IMAGE_MODELS;
-  }
-  if (provider?.type === 'openai') {
-    return [...OPENAI_IMAGE_MODELS];
-  }
-  return [];
-}
-
-function imageModelOptions(provider: ImageProviderConfig | undefined, currentModel: string) {
-  const seen = new Set<string>();
-  return [
-    currentModel,
-    provider?.model,
-    ...(provider?.modelList ?? []),
-    ...recommendedImageModels(provider),
-  ]
-    .map((model) => canonicalOpenAIImageModel(model))
-    .filter(Boolean)
-    .filter((model) => {
-      const key = model.toLowerCase();
-      if (seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    });
-}
-
 export const CanvasInspector = memo(function CanvasInspector({
   selectedNode,
   textProviders,
-  imageProviders,
+  imageProviders: _imageProviders,
   historyExpanded,
   getNodeTypeLabel,
   getStatusClass,
@@ -101,16 +58,6 @@ export const CanvasInspector = memo(function CanvasInspector({
     nodeType: selectedNode?.type,
     historyExpanded,
   });
-  const selectedImageProvider = selectedNode?.generationConfig?.mode === 'image'
-    ? imageProviders.find((provider) => provider.id === selectedNode.generationConfig?.providerId)
-    : undefined;
-  const selectedImageModel = selectedNode?.generationConfig?.mode === 'image'
-    ? canonicalOpenAIImageModel(selectedNode.generationConfig.model)
-    : '';
-  const selectedImageModelOptions = selectedNode?.generationConfig?.mode === 'image'
-    ? imageModelOptions(selectedImageProvider, selectedNode.generationConfig.model)
-    : [];
-
   return (
     <GlassPanel className="canvas-inspector canvas-float">
       <div className="canvas-inspector-header">
@@ -134,7 +81,7 @@ export const CanvasInspector = memo(function CanvasInspector({
             <span>节点类型</span>
             <input value={getNodeTypeLabel(selectedNode.type)} readOnly />
           </label>
-          {selectedNode.generationConfig ? (
+          {selectedNode.generationConfig && selectedNode.generationConfig.mode !== 'image' ? (
             <>
               <label>
                 <span>模型服务商</span>
@@ -142,9 +89,7 @@ export const CanvasInspector = memo(function CanvasInspector({
                   value={selectedNode.generationConfig.providerId}
                   onPointerDown={stopInspectorInput}
                   onChange={(event) => {
-                    const provider = selectedNode.generationConfig?.mode === 'image'
-                      ? imageProviders.find((item) => item.id === event.target.value)
-                      : textProviders.find((item) => item.id === event.target.value);
+                    const provider = textProviders.find((item) => item.id === event.target.value);
                     onPatchNode(selectedNode.id, {
                       generationConfig: {
                         ...selectedNode.generationConfig!,
@@ -154,36 +99,22 @@ export const CanvasInspector = memo(function CanvasInspector({
                     });
                   }}
                 >
-                  {(selectedNode.generationConfig.mode === 'image' ? imageProviders : textProviders).map((provider) => (
+                  {textProviders.map((provider) => (
                     <option key={provider.id} value={provider.id}>
-                      {'profileName' in provider ? provider.profileName : provider.label}
+                      {provider.profileName}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
                 <span>模型</span>
-                {selectedNode.generationConfig.mode === 'image' ? (
-                  <select
-                    value={selectedImageModel}
-                    onPointerDown={stopInspectorInput}
-                    onChange={(event) => onPatchNode(selectedNode.id, {
-                      generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
-                    })}
-                  >
-                    {selectedImageModelOptions.map((model) => (
-                      <option key={model} value={model}>{imageModelDisplayLabel(model)} / {model}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    value={selectedNode.generationConfig.model}
-                    onPointerDown={stopInspectorInput}
-                    onChange={(event) => onPatchNode(selectedNode.id, {
-                      generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
-                    })}
-                  />
-                )}
+                <input
+                  value={selectedNode.generationConfig.model}
+                  onPointerDown={stopInspectorInput}
+                  onChange={(event) => onPatchNode(selectedNode.id, {
+                    generationConfig: { ...selectedNode.generationConfig!, model: event.target.value },
+                  })}
+                />
               </label>
             </>
           ) : null}

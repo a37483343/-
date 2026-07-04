@@ -541,6 +541,10 @@ export function isPrimaryImageGenerationModel(modelId: string) {
     normalized === 'gpt-image-2-4k' ||
     normalized === 'nanobanana2' ||
     normalized === 'nano-banana-pro' ||
+    normalized === 'midjourney-imagine' ||
+    normalized === 'midjourney-v6.1' ||
+    normalized === 'midjourney-v6' ||
+    normalized === 'niji-v6' ||
     displaySuffixStripped === 'gemini-3.1-flash-image' ||
     displaySuffixStripped === 'gemini-3.1-flash-image-preview' ||
     displaySuffixStripped === 'gemini-3-pro-image' ||

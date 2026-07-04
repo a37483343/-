@@ -7,6 +7,9 @@ import {
 
 export type ImageProviderProtocolId =
   | 'gemini-native'
+  | 'midjourney-submit'
+  | 'midjourney-query'
+  | 'midjourney-image'
   | 'openai-image'
   | 'openai-chat-image'
   | 'openai-models';
@@ -77,7 +80,13 @@ function siteLabel(provider: ImageProviderConfig) {
   if (isZhcnAokeGatewayUrl(provider.baseUrl)) {
     return 'ZHCN Aoke';
   }
-  return provider.type === 'gemini' ? 'Google Gemini' : 'OpenAI-compatible';
+  if (provider.type === 'gemini') {
+    return 'Google Gemini';
+  }
+  if (provider.type === 'midjourney') {
+    return 'Midjourney relay';
+  }
+  return 'OpenAI-compatible';
 }
 
 function isGeminiLikeImageModel(model: string) {
@@ -118,6 +127,41 @@ export function imageProviderProtocolSummary(provider: ImageProviderConfig): Ima
           method: 'GET',
           enabled: true,
           note: '用于拉取模型列表。',
+        },
+      ],
+      notes,
+    };
+  }
+
+  if (provider.type === 'midjourney') {
+    return {
+      siteLabel: siteLabel(provider),
+      usesLocalProxy: false,
+      requestModel,
+      protocols: [
+        {
+          id: 'midjourney-submit',
+          label: 'Imagine Submit',
+          endpoint: endpoint(provider.baseUrl || 'https://td.geeknow.top', '/mj/submit/imagine'),
+          method: 'POST',
+          enabled: true,
+          note: '提交 Midjourney imagine 任务，返回 task id 后继续轮询。',
+        },
+        {
+          id: 'midjourney-query',
+          label: 'Task Fetch',
+          endpoint: endpoint(provider.baseUrl || 'https://td.geeknow.top', '/mj/task/{id}/fetch'),
+          method: 'GET',
+          enabled: true,
+          note: '查询任务状态，成功后读取 imageUrl / imageUrls。',
+        },
+        {
+          id: 'midjourney-image',
+          label: 'Image Proxy',
+          endpoint: endpoint(provider.baseUrl || 'https://td.geeknow.top', '/mj/image/{id}'),
+          method: 'GET',
+          enabled: true,
+          note: '网关图片代理，用于下载最终图片。',
         },
       ],
       notes,

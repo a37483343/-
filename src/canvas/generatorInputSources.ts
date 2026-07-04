@@ -51,15 +51,7 @@ export function collectGeneratorReferenceAssetIds(
   ports: GeneratorInputPortIds,
 ) {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const incomingEdgesByNodeId = new Map<string, CanvasEdgeData[]>();
-  edges.forEach((edge) => {
-    const incoming = incomingEdgesByNodeId.get(edge.toNodeId) ?? [];
-    incoming.push(edge);
-    incomingEdgesByNodeId.set(edge.toNodeId, incoming);
-  });
-
   const assetIds: string[] = [];
-  const visitedNodeIds = new Set<string>();
 
   function addAssetIds(nextAssetIds: string[]) {
     nextAssetIds.forEach((assetId) => {
@@ -69,39 +61,15 @@ export function collectGeneratorReferenceAssetIds(
     });
   }
 
-  function collectUpstreamImages(nodeId: string) {
-    if (visitedNodeIds.has(nodeId)) {
+  // Reference collection is intentionally direct: A -> B -> C gives C only B.
+  edges.forEach((edge) => {
+    if (edge.toNodeId !== targetNodeId) {
       return;
     }
-    visitedNodeIds.add(nodeId);
-
-    const node = nodeById.get(nodeId);
-    addAssetIds(previewAssetIdsForGeneratorSource(node));
-
-    (incomingEdgesByNodeId.get(nodeId) ?? []).forEach((edge) => {
-      const isImageInput =
-        edge.toPortId === ports.generatorReferencesIn ||
-        edge.toPortId === ports.imageIn ||
-        edge.type === 'reference' ||
-        edge.type === 'result';
-      const isTextInput =
-        edge.toPortId === ports.generatorPromptIn ||
-        edge.type === 'prompt' ||
-        edge.type === 'text-result';
-
-      if (isImageInput || isTextInput) {
-        collectUpstreamImages(edge.fromNodeId);
-      }
-    });
-  }
-
-  (incomingEdgesByNodeId.get(targetNodeId) ?? []).forEach((edge) => {
-    if (edge.toPortId === ports.generatorReferencesIn) {
-      collectUpstreamImages(edge.fromNodeId);
+    if (edge.toPortId !== ports.generatorReferencesIn && edge.toPortId !== ports.generatorPromptIn) {
+      return;
     }
-    if (edge.toPortId === ports.generatorPromptIn) {
-      collectUpstreamImages(edge.fromNodeId);
-    }
+    addAssetIds(previewAssetIdsForGeneratorSource(nodeById.get(edge.fromNodeId)));
   });
 
   return assetIds;

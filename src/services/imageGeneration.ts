@@ -8,6 +8,7 @@ import {
   resolveOpenAIImageGenerationInputDimensions,
 } from './llm';
 import { resolveImageGenerationInputDimensions } from './imageDimensions';
+import { generateMidjourneyImage } from './midjourneyImage';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
 import {
@@ -652,6 +653,16 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
   }
 
   const model = normalizeImageModelForRequest(input.model || provider.model);
+  if (provider.type === 'midjourney') {
+    return generateMidjourneyImage({
+      ...input,
+      providerType: provider.type,
+      baseUrl: provider.baseUrl.trim(),
+      apiKey: provider.apiKey.trim(),
+      model,
+    });
+  }
+
   const useOpenAIImageDimensions = isOpenAICompatibleImageGateway(provider) && isOpenAIImageModel(model);
   const request = {
     ...input,

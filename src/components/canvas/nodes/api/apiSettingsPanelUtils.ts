@@ -76,6 +76,9 @@ export function officialUrlForImageProvider(provider?: ImageProviderConfig) {
   if (!provider) {
     return '';
   }
+  if (provider.type === 'midjourney') {
+    return 'https://td.geeknow.top/';
+  }
   if (provider.type === 'gemini') {
     return 'https://aistudio.google.com/app/apikey';
   }

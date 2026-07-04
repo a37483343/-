@@ -1,6 +1,11 @@
 import type { CanvasNodeData, CanvasRunContext, ImageProviderConfig, VideoProviderConfig } from '../../types';
-import { canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
 import { resolveTextProviderAndModel } from '../../services/llm/textModels';
+import { canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
+import {
+  midjourneyImageModels,
+  normalizeGeminiImageModel,
+  normalizeProviderImageModel,
+} from '../../store/workflow/workflowImageProviders';
 
 export interface CanvasImageProviderSettings {
   imageProviderId?: string;
@@ -25,11 +30,38 @@ export function canvasImageProviderModels(provider: ImageProviderConfig) {
   return Array.from(new Set([
     provider.model,
     ...(provider.modelList ?? []),
-  ].map((model) => canonicalOpenAIImageModel(model)).filter(Boolean)));
+  ].map((model) => normalizeProviderImageModel(provider, model, provider.model)).filter(Boolean)));
+}
+
+function requestedImageModelForProvider(provider: ImageProviderConfig, model?: string) {
+  const cleanModel = (model ?? '').trim();
+  if (!cleanModel) {
+    return '';
+  }
+  if (provider.type === 'gemini') {
+    return normalizeGeminiImageModel(cleanModel);
+  }
+  if (provider.type === 'midjourney') {
+    const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
+    if (compactModel === 'midjourneyimagine' || compactModel === 'mj' || compactModel === 'imagine') {
+      return 'midjourney-imagine';
+    }
+    if (compactModel === 'midjourneyv6' || compactModel === 'mjv6') {
+      return 'midjourney-v6';
+    }
+    if (compactModel === 'midjourneyv6.1' || compactModel === 'midjourneyv61' || compactModel === 'mjv61') {
+      return 'midjourney-v6.1';
+    }
+    if (compactModel === 'nijiv6') {
+      return 'niji-v6';
+    }
+    return cleanModel;
+  }
+  return canonicalOpenAIImageModel(cleanModel);
 }
 
 export function canvasImageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
-  const cleanModel = canonicalOpenAIImageModel(model);
+  const cleanModel = provider ? requestedImageModelForProvider(provider, model) : '';
   return Boolean(provider && cleanModel && canvasImageProviderModels(provider).includes(cleanModel));
 }
 

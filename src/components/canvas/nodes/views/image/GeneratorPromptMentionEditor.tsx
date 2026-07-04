@@ -21,6 +21,7 @@ interface ReferenceMentionOption {
   assetId: string;
   name: string;
   label: string;
+  slotLabel: string;
   searchText: string;
 }
 
@@ -56,10 +57,12 @@ function createReferenceMentionOptions(assetIds: string[], assetsById: Map<strin
   const labelCounts = new Map<string, number>();
   const baseOptions = assetIds.map((assetId, index) => {
     const asset = assetsById.get(assetId);
-    const name = asset?.name?.trim() || `参考图${index + 1}`;
-    const label = normalizeMentionLabel(name, `参考图${index + 1}`);
+    const slotLabel = `图${index + 1}`;
+    const fallback = `参考图${index + 1}`;
+    const name = asset?.name?.trim() || fallback;
+    const label = normalizeMentionLabel(name, slotLabel);
     labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-    return { assetId, name, label };
+    return { assetId, name, label, slotLabel };
   });
   const duplicateIndexes = new Map<string, number>();
 
@@ -72,7 +75,7 @@ function createReferenceMentionOptions(assetIds: string[], assetsById: Map<strin
     return {
       ...option,
       label,
-      searchText: `${label} ${option.name}`.toLowerCase(),
+      searchText: `${label} ${option.slotLabel} ${option.name}`.toLowerCase(),
     };
   });
 }
@@ -84,7 +87,7 @@ function findPromptMention(value: string, cursor: number): PromptMentionRange | 
     return undefined;
   }
   const query = beforeCursor.slice(start + 1);
-  if (query.includes('@') || /\s/.test(query)) {
+  if (query.includes('@') || /[\s，。！？、,.;:；：!?]/.test(query)) {
     return undefined;
   }
   return {
@@ -102,14 +105,17 @@ function mentionAliasesForOption(option: ReferenceMentionOption) {
   const stem = fileStem(option.name).trim();
   return Array.from(new Set([
     option.label,
+    option.slotLabel,
     stem,
     compactMentionLabel(stem),
     option.name.trim(),
   ].map((alias) => alias.replace(/@/g, '').trim()).filter(Boolean)));
 }
 
+const MENTION_TOKEN_BOUNDARY = String.raw`(?=\s|$|[，。！？、,.;:；：!?])`;
+
 function mentionTokenPattern(alias: string, flags = '') {
-  return new RegExp(`@${escapeRegExp(alias)}(?=\\s|$)`, flags);
+  return new RegExp(`@${escapeRegExp(alias)}${MENTION_TOKEN_BOUNDARY}`, flags);
 }
 
 function removeMentionTokens(prompt: string, option: ReferenceMentionOption) {
@@ -138,7 +144,7 @@ function createPromptVisualSegments(prompt: string, options: ReferenceMentionOpt
     return [{ type: 'text', text: prompt }];
   }
 
-  const mentionPattern = new RegExp(`@(${aliases.map(escapeRegExp).join('|')})(?=\\s|$)`, 'g');
+  const mentionPattern = new RegExp(`@(${aliases.map(escapeRegExp).join('|')})${MENTION_TOKEN_BOUNDARY}`, 'g');
   const segments: PromptVisualSegment[] = [];
   let cursor = 0;
 

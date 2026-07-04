@@ -1,6 +1,7 @@
 import {
   geminiImageModels,
   isTransientImageGenerationError,
+  midjourneyImageModels,
   normalizeProviderImageModel,
   recommendedImageModelList,
 } from './workflowImageProviders';
@@ -29,7 +30,11 @@ export function updateImageProviderConfig(
   const model = requestedModel || provider.model;
   const modelWasNormalized = typeof rawRequestedModel === 'string' && model !== rawRequestedModel.trim();
   const modelList = Array.from(new Set([
-    ...(provider.type === 'gemini' ? geminiImageModels : recommendedModels),
+    ...(provider.type === 'gemini'
+      ? geminiImageModels
+      : provider.type === 'midjourney'
+        ? midjourneyImageModels
+        : recommendedModels),
     ...(provider.modelList ?? []),
     ...(patch.modelList ?? []),
     model,
