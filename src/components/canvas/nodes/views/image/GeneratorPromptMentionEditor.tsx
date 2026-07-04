@@ -1,5 +1,11 @@
-import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent, ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  ClipboardEvent as ReactClipboardEvent,
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent,
+  ReactNode,
+} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { GeneratorTextInputSource } from '../../../../../canvas/generatorInputSources';
 import type { CanvasNodeData } from '../../../../../types';
@@ -31,7 +37,7 @@ interface PromptMentionRange {
   query: string;
 }
 
-type PromptVisualSegment =
+type PromptDisplaySegment =
   | { type: 'text'; text: string }
   | { type: 'mention'; text: string; option: ReferenceMentionOption };
 
@@ -54,28 +60,17 @@ function normalizeMentionLabel(name: string, fallback: string) {
 }
 
 function createReferenceMentionOptions(assetIds: string[], assetsById: Map<string, ImageAssetRecord>) {
-  const labelCounts = new Map<string, number>();
-  const baseOptions = assetIds.map((assetId, index) => {
+  return assetIds.map((assetId, index) => {
     const asset = assetsById.get(assetId);
     const slotLabel = `图${index + 1}`;
     const fallback = `参考图${index + 1}`;
     const name = asset?.name?.trim() || fallback;
-    const label = normalizeMentionLabel(name, slotLabel);
-    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-    return { assetId, name, label, slotLabel };
-  });
-  const duplicateIndexes = new Map<string, number>();
-
-  return baseOptions.map((option) => {
-    const duplicateCount = labelCounts.get(option.label) ?? 0;
-    const duplicateIndex = duplicateCount > 1
-      ? (duplicateIndexes.set(option.label, (duplicateIndexes.get(option.label) ?? 0) + 1), duplicateIndexes.get(option.label))
-      : undefined;
-    const label = duplicateIndex ? `${option.label}_${duplicateIndex}` : option.label;
     return {
-      ...option,
-      label,
-      searchText: `${label} ${option.slotLabel} ${option.name}`.toLowerCase(),
+      assetId,
+      name,
+      label: slotLabel,
+      slotLabel,
+      searchText: `${slotLabel} ${normalizeMentionLabel(name, slotLabel)} ${name}`.toLowerCase(),
     };
   });
 }
@@ -126,7 +121,24 @@ function removeMentionTokens(prompt: string, option: ReferenceMentionOption) {
   return nextPrompt.replace(/[ \t]{2,}/g, ' ');
 }
 
-function createPromptVisualSegments(prompt: string, options: ReferenceMentionOption[]): PromptVisualSegment[] {
+function normalizePromptMentionTokens(prompt: string, options: ReferenceMentionOption[]) {
+  let nextPrompt = prompt;
+  options.forEach((option) => {
+    mentionAliasesForOption(option).forEach((alias) => {
+      if (alias === option.slotLabel) {
+        return;
+      }
+      nextPrompt = nextPrompt.replace(mentionTokenPattern(alias, 'g'), `@${option.slotLabel}`);
+    });
+  });
+  return nextPrompt;
+}
+
+function promptMentionPreviewSource(asset?: ImageAssetRecord) {
+  return asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl;
+}
+
+function createPromptDisplaySegments(prompt: string, options: ReferenceMentionOption[]): PromptDisplaySegment[] {
   if (!prompt || !options.length) {
     return prompt ? [{ type: 'text', text: prompt }] : [];
   }
@@ -145,7 +157,7 @@ function createPromptVisualSegments(prompt: string, options: ReferenceMentionOpt
   }
 
   const mentionPattern = new RegExp(`@(${aliases.map(escapeRegExp).join('|')})${MENTION_TOKEN_BOUNDARY}`, 'g');
-  const segments: PromptVisualSegment[] = [];
+  const segments: PromptDisplaySegment[] = [];
   let cursor = 0;
 
   for (const match of prompt.matchAll(mentionPattern)) {
@@ -170,10 +182,217 @@ function createPromptVisualSegments(prompt: string, options: ReferenceMentionOpt
   return segments.length ? segments : [{ type: 'text', text: prompt }];
 }
 
-function promptMentionPreviewSource(asset?: ImageAssetRecord) {
-  return asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl;
+function mentionTokenFromElement(element: Element) {
+  return element instanceof HTMLElement ? element.dataset.mentionToken ?? '' : '';
 }
 
+function promptNodeLength(node: Node): number {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent?.length ?? 0;
+  }
+  if (node instanceof HTMLBRElement) {
+    return 1;
+  }
+  if (!(node instanceof HTMLElement)) {
+    return 0;
+  }
+  const mentionToken = mentionTokenFromElement(node);
+  if (mentionToken) {
+    return mentionToken.length;
+  }
+  return Array.from(node.childNodes).reduce((length, child) => length + promptNodeLength(child), 0);
+}
+
+function promptOffsetFromDomPoint(root: HTMLElement, container: Node, offset: number) {
+  let cursor = 0;
+  let found = false;
+
+  function visit(node: Node) {
+    if (found) {
+      return;
+    }
+    if (node === container) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        cursor += Math.min(offset, node.textContent?.length ?? 0);
+      } else {
+        Array.from(node.childNodes).slice(0, offset).forEach((child) => {
+          cursor += promptNodeLength(child);
+        });
+      }
+      found = true;
+      return;
+    }
+    if (node instanceof HTMLElement) {
+      const mentionToken = mentionTokenFromElement(node);
+      if (mentionToken) {
+        if (node.contains(container)) {
+          cursor += mentionToken.length;
+          found = true;
+          return;
+        }
+        cursor += mentionToken.length;
+        return;
+      }
+    }
+    if (node.nodeType === Node.TEXT_NODE || node instanceof HTMLBRElement) {
+      cursor += promptNodeLength(node);
+      return;
+    }
+    Array.from(node.childNodes).forEach(visit);
+  }
+
+  visit(root);
+  return cursor;
+}
+
+function getPromptEditorSelectionOffset(root: HTMLElement) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) {
+    return serializePromptEditor(root).length;
+  }
+  const range = selection.getRangeAt(0);
+  if (!root.contains(range.endContainer)) {
+    return serializePromptEditor(root).length;
+  }
+  return promptOffsetFromDomPoint(root, range.endContainer, range.endOffset);
+}
+
+function setPromptEditorSelectionOffset(root: HTMLElement, offset: number) {
+  const selection = window.getSelection();
+  if (!selection) {
+    return;
+  }
+
+  const range = document.createRange();
+  let remaining = Math.max(0, offset);
+
+  function setAfter(node: Node) {
+    const parent = node.parentNode;
+    if (!parent) {
+      range.setStart(root, root.childNodes.length);
+      return;
+    }
+    const index = Array.prototype.indexOf.call(parent.childNodes, node);
+    range.setStart(parent, index + 1);
+  }
+
+  function place(node: Node): boolean {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const length = node.textContent?.length ?? 0;
+      if (remaining <= length) {
+        range.setStart(node, remaining);
+        return true;
+      }
+      remaining -= length;
+      return false;
+    }
+    if (node instanceof HTMLBRElement) {
+      if (remaining <= 1) {
+        setAfter(node);
+        return true;
+      }
+      remaining -= 1;
+      return false;
+    }
+    if (node instanceof HTMLElement) {
+      const mentionToken = mentionTokenFromElement(node);
+      if (mentionToken) {
+        if (remaining <= 0) {
+          const parent = node.parentNode;
+          const index = parent ? Array.prototype.indexOf.call(parent.childNodes, node) : 0;
+          range.setStart(parent ?? root, index);
+          return true;
+        }
+        if (remaining <= mentionToken.length) {
+          setAfter(node);
+          return true;
+        }
+        remaining -= mentionToken.length;
+        return false;
+      }
+    }
+    return Array.from(node.childNodes).some(place);
+  }
+
+  if (!Array.from(root.childNodes).some(place)) {
+    range.setStart(root, root.childNodes.length);
+  }
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function serializePromptEditor(root: HTMLElement) {
+  let prompt = '';
+
+  function walk(node: Node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      prompt += node.textContent ?? '';
+      return;
+    }
+    if (node instanceof HTMLBRElement) {
+      prompt += '\n';
+      return;
+    }
+    if (!(node instanceof HTMLElement)) {
+      return;
+    }
+    const mentionToken = mentionTokenFromElement(node);
+    if (mentionToken) {
+      prompt += mentionToken;
+      return;
+    }
+    Array.from(node.childNodes).forEach(walk);
+  }
+
+  Array.from(root.childNodes).forEach(walk);
+  return prompt.replace(/\u00a0/g, ' ');
+}
+
+function syncPromptEditorDom(
+  root: HTMLElement,
+  segments: PromptDisplaySegment[],
+  assetsById: Map<string, ImageAssetRecord>,
+) {
+  const fragment = document.createDocumentFragment();
+  segments.forEach((segment) => {
+    if (segment.type === 'text') {
+      fragment.append(document.createTextNode(segment.text));
+      return;
+    }
+
+    const mentionElement = document.createElement('span');
+    mentionElement.className = 'node-prompt-inline-mention';
+    mentionElement.contentEditable = 'false';
+    mentionElement.dataset.mentionToken = segment.text;
+    mentionElement.dataset.assetId = segment.option.assetId;
+    mentionElement.title = segment.option.name;
+
+    const thumbElement = document.createElement('span');
+    thumbElement.className = 'node-prompt-inline-mention__thumb';
+    thumbElement.setAttribute('aria-hidden', 'true');
+    const previewSource = promptMentionPreviewSource(assetsById.get(segment.option.assetId));
+    if (previewSource) {
+      const imageElement = document.createElement('img');
+      imageElement.src = previewSource;
+      imageElement.alt = '';
+      imageElement.draggable = false;
+      thumbElement.append(imageElement);
+    } else {
+      const placeholderElement = document.createElement('span');
+      placeholderElement.className = 'free-image-placeholder';
+      thumbElement.append(placeholderElement);
+    }
+
+    const labelElement = document.createElement('span');
+    labelElement.className = 'node-prompt-inline-mention__label';
+    labelElement.textContent = `@${segment.option.label}`;
+
+    mentionElement.append(thumbElement, labelElement);
+    fragment.append(mentionElement);
+  });
+  root.replaceChildren(fragment);
+}
 
 export function GeneratorPromptMentionEditor({
   node,
@@ -192,8 +411,9 @@ export function GeneratorPromptMentionEditor({
   renderAssetPreview: (assetId: string, alt: string) => ReactNode;
   onStopPointerDown: (event: PointerEvent<HTMLElement>) => void;
 }) {
-  const promptTextAreaRef = useRef<HTMLTextAreaElement | null>(null);
-  const promptVisualLayerRef = useRef<HTMLDivElement | null>(null);
+  const promptEditorRef = useRef<HTMLDivElement | null>(null);
+  const pendingSelectionOffsetRef = useRef<number | undefined>(undefined);
+  const composingRef = useRef(false);
   const [assetRecordsById, setAssetRecordsById] = useState<Map<string, ImageAssetRecord>>(new Map());
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
@@ -224,11 +444,10 @@ export function GeneratorPromptMentionEditor({
     [optionByAssetId, selectedAssetIds],
   );
   const promptValue = node.prompt ?? '';
-  const promptVisualSegments = useMemo(
-    () => createPromptVisualSegments(promptValue, selectedOptions),
-    [promptValue, selectedOptions],
+  const promptDisplaySegments = useMemo(
+    () => createPromptDisplaySegments(promptValue, referenceOptions),
+    [promptValue, referenceOptions],
   );
-  const hasPromptVisualMentions = promptVisualSegments.some((segment) => segment.type === 'mention');
   const filteredMentionOptions = useMemo(() => {
     if (!mentionOpen || !referenceOptions.length) {
       return [];
@@ -246,6 +465,16 @@ export function GeneratorPromptMentionEditor({
     : hasConnectedTextInputs
       ? '补充画面细节...'
       : '描述你想生成的画面...';
+
+  useEffect(() => {
+    if (!promptValue || !selectedOptions.length) {
+      return;
+    }
+    const normalizedPrompt = normalizePromptMentionTokens(promptValue, selectedOptions);
+    if (normalizedPrompt !== promptValue) {
+      onPatch(node.id, { prompt: normalizedPrompt });
+    }
+  }, [node.id, onPatch, promptValue, selectedOptions]);
 
   useEffect(() => {
     let mounted = true;
@@ -277,24 +506,28 @@ export function GeneratorPromptMentionEditor({
     setActiveMentionIndex((index) => Math.min(index, Math.max(0, filteredMentionOptions.length - 1)));
   }, [filteredMentionOptions.length]);
 
-  useEffect(() => {
-    const target = promptTextAreaRef.current;
-    if (target) {
-      syncPromptVisualScroll(target);
-    }
-  }, [promptValue, hasPromptVisualMentions]);
-
-  function syncPromptVisualScroll(target: HTMLTextAreaElement) {
-    const visualLayer = promptVisualLayerRef.current;
-    if (!visualLayer) {
+  useLayoutEffect(() => {
+    const target = promptEditorRef.current;
+    if (!target || composingRef.current) {
       return;
     }
-    visualLayer.scrollTop = target.scrollTop;
-    visualLayer.scrollLeft = target.scrollLeft;
-  }
+    const pendingOffset = pendingSelectionOffsetRef.current;
+    const shouldRestoreSelection = document.activeElement === target;
+    const selectionOffset = shouldRestoreSelection
+      ? pendingOffset ?? getPromptEditorSelectionOffset(target)
+      : undefined;
+    syncPromptEditorDom(target, promptDisplaySegments, assetRecordsById);
+    pendingSelectionOffsetRef.current = undefined;
+    if (selectionOffset !== undefined) {
+      setPromptEditorSelectionOffset(target, selectionOffset);
+    }
+  }, [assetRecordsById, promptDisplaySegments]);
 
-  function updateMentionState(target: HTMLTextAreaElement) {
-    const range = findPromptMention(target.value, target.selectionStart ?? target.value.length);
+  function updateMentionState(value: string, cursor: number) {
+    if (composingRef.current) {
+      return;
+    }
+    const range = findPromptMention(value, cursor);
     setMentionRange(range);
     setMentionQuery(range?.query ?? '');
     setMentionOpen(Boolean(range));
@@ -302,29 +535,28 @@ export function GeneratorPromptMentionEditor({
   }
 
   function selectedAssetIdsForPrompt(value: string) {
-    return selectedAssetIds.filter((assetId) => {
-      const option = optionByAssetId.get(assetId);
-      return option ? mentionAliasesForOption(option).some((alias) => mentionTokenPattern(alias).test(value)) : false;
-    });
+    return referenceOptions
+      .filter((option) => mentionAliasesForOption(option).some((alias) => mentionTokenPattern(alias).test(value)))
+      .map((option) => option.assetId);
   }
 
   function patchPromptValue(value: string) {
     const patch: Partial<CanvasNodeData> = { prompt: value };
-    if (node.referencedAssetIds?.length) {
-      const nextSelectedAssetIds = selectedAssetIdsForPrompt(value);
-      if (!sameStringList(node.referencedAssetIds, nextSelectedAssetIds)) {
-        patch.referencedAssetIds = nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined;
-      }
+    const nextSelectedAssetIds = selectedAssetIdsForPrompt(value);
+    const nextReferencedAssetIds = nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined;
+    const currentReferencedAssetIds = node.referencedAssetIds?.length ? node.referencedAssetIds : undefined;
+    if (!sameStringList(currentReferencedAssetIds, nextReferencedAssetIds)) {
+      patch.referencedAssetIds = nextReferencedAssetIds;
     }
     onPatch(node.id, patch);
   }
 
   function insertMention(option: ReferenceMentionOption) {
-    const target = promptTextAreaRef.current;
-    const prompt = target?.value ?? node.prompt ?? '';
-    const selectionStart = target?.selectionStart ?? prompt.length;
-    const selectionEnd = target?.selectionEnd ?? selectionStart;
-    const liveRange = target ? findPromptMention(prompt, selectionStart) : undefined;
+    const target = promptEditorRef.current;
+    const prompt = target ? serializePromptEditor(target) : node.prompt ?? '';
+    const selectionStart = target ? getPromptEditorSelectionOffset(target) : prompt.length;
+    const selectionEnd = selectionStart;
+    const liveRange = findPromptMention(prompt, selectionStart);
     const range = liveRange ?? mentionRange;
     const insertStart = range?.start ?? selectionStart;
     const insertEnd = Math.max(range?.end ?? selectionStart, selectionEnd);
@@ -333,6 +565,7 @@ export function GeneratorPromptMentionEditor({
     const nextCursor = insertStart + mention.length;
     const nextSelectedAssetIds = Array.from(new Set([...selectedAssetIds, option.assetId]));
 
+    pendingSelectionOffsetRef.current = nextCursor;
     onPatch(node.id, {
       prompt: nextPrompt,
       referencedAssetIds: nextSelectedAssetIds,
@@ -343,7 +576,9 @@ export function GeneratorPromptMentionEditor({
 
     window.setTimeout(() => {
       target?.focus();
-      target?.setSelectionRange(nextCursor, nextCursor);
+      if (target) {
+        setPromptEditorSelectionOffset(target, nextCursor);
+      }
     }, 0);
   }
 
@@ -356,35 +591,83 @@ export function GeneratorPromptMentionEditor({
     });
   }
 
-  function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
-    patchPromptValue(event.currentTarget.value);
-    updateMentionState(event.currentTarget);
-    syncPromptVisualScroll(event.currentTarget);
+  function commitPromptEditor(target: HTMLDivElement, nextSelectionOffset = getPromptEditorSelectionOffset(target)) {
+    const nextPrompt = serializePromptEditor(target);
+    pendingSelectionOffsetRef.current = nextSelectionOffset;
+    patchPromptValue(nextPrompt);
+    updateMentionState(nextPrompt, nextSelectionOffset);
   }
 
-  function handlePromptKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
-    if (!mentionOpen) {
+  function insertTextAtSelection(text: string) {
+    const target = promptEditorRef.current;
+    if (!target) {
       return;
     }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      setMentionOpen(false);
+    target.focus();
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) {
       return;
     }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActiveMentionIndex((index) => Math.min(index + 1, Math.max(0, filteredMentionOptions.length - 1)));
+    const range = selection.getRangeAt(0);
+    if (!target.contains(range.commonAncestorContainer)) {
       return;
     }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActiveMentionIndex((index) => Math.max(0, index - 1));
+    range.deleteContents();
+    const textNode = document.createTextNode(text);
+    range.insertNode(textNode);
+    range.setStart(textNode, text.length);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    commitPromptEditor(target);
+  }
+
+  function handlePromptInput(event: FormEvent<HTMLDivElement>) {
+    const target = event.currentTarget;
+    if (composingRef.current) {
+      pendingSelectionOffsetRef.current = getPromptEditorSelectionOffset(target);
+      patchPromptValue(serializePromptEditor(target));
       return;
     }
-    if ((event.key === 'Enter' || event.key === 'Tab') && filteredMentionOptions.length) {
-      event.preventDefault();
-      insertMention(filteredMentionOptions[activeMentionIndex] ?? filteredMentionOptions[0]);
+    commitPromptEditor(target);
+  }
+
+  function handlePromptKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (mentionOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMentionOpen(false);
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActiveMentionIndex((index) => Math.min(index + 1, Math.max(0, filteredMentionOptions.length - 1)));
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActiveMentionIndex((index) => Math.max(0, index - 1));
+        return;
+      }
+      if ((event.key === 'Enter' || event.key === 'Tab') && filteredMentionOptions.length) {
+        event.preventDefault();
+        insertMention(filteredMentionOptions[activeMentionIndex] ?? filteredMentionOptions[0]);
+        return;
+      }
     }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      insertTextAtSelection('\n');
+    }
+  }
+
+  function handlePromptPaste(event: ReactClipboardEvent<HTMLDivElement>) {
+    const plainText = event.clipboardData.getData('text/plain');
+    if (!plainText) {
+      return;
+    }
+    event.preventDefault();
+    insertTextAtSelection(plainText);
   }
 
   return (
@@ -410,58 +693,42 @@ export function GeneratorPromptMentionEditor({
         </div>
       ) : null}
       <GeneratorTextInputPreview sources={textInputSources} />
-      <div className={`node-mention-input-shell ${hasPromptVisualMentions ? 'node-mention-input-shell--visual' : ''} ${mentionOpen ? 'is-mention-open' : ''}`.trim()}>
-        {hasPromptVisualMentions ? (
-          <div
-            ref={promptVisualLayerRef}
-            className="node-prompt-visual-layer"
-            aria-hidden="true"
-          >
-            {promptVisualSegments.map((segment, index) => (
-              segment.type === 'mention' ? (() => {
-                const previewSource = promptMentionPreviewSource(assetRecordsById.get(segment.option.assetId));
-                return (
-                  <span
-                    className="node-prompt-visual-mention"
-                    key={`${segment.option.assetId}-${index}`}
-                    title={segment.option.name}
-                  >
-                    <span className="node-prompt-visual-mention__measure">{segment.text}</span>
-                    <span
-                      className={`node-prompt-visual-mention__thumb ${previewSource ? '' : 'is-loading'}`.trim()}
-                      aria-hidden="true"
-                    >
-                      {previewSource ? (
-                        <img src={previewSource} alt="" draggable={false} />
-                      ) : (
-                        <span className="node-prompt-visual-mention__placeholder" />
-                      )}
-                    </span>
-                  </span>
-                );
-              })() : (
-                <span key={`text-${index}`}>{segment.text}</span>
-              )
-            ))}
-          </div>
-        ) : null}
-        <textarea
-          ref={promptTextAreaRef}
-          className={`node-prompt-field node-prompt-field--generator ${hasPromptVisualMentions ? 'node-prompt-field--visual-mentions' : ''}`.trim()}
-          value={promptValue}
-          placeholder={promptPlaceholder}
+      <div className={`node-mention-input-shell ${mentionOpen ? 'is-mention-open' : ''}`.trim()}>
+        <div
+          ref={promptEditorRef}
+          className={`node-prompt-field node-prompt-field--generator node-rich-prompt-field ${promptValue ? '' : 'is-empty'}`.trim()}
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-label="生成提示词"
+          aria-multiline="true"
+          data-placeholder={promptPlaceholder}
           onPointerDown={onStopPointerDown}
-          onChange={handlePromptChange}
+          onInput={handlePromptInput}
           onKeyDown={handlePromptKeyDown}
-          onScroll={(event) => syncPromptVisualScroll(event.currentTarget)}
+          onPaste={handlePromptPaste}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={(event) => {
+            composingRef.current = false;
+            commitPromptEditor(event.currentTarget);
+          }}
           onKeyUp={(event) => {
             if (['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
               return;
             }
-            updateMentionState(event.currentTarget);
+            const cursor = getPromptEditorSelectionOffset(event.currentTarget);
+            updateMentionState(serializePromptEditor(event.currentTarget), cursor);
           }}
-          onClick={(event) => updateMentionState(event.currentTarget)}
-          onFocus={(event) => updateMentionState(event.currentTarget)}
+          onClick={(event) => {
+            const cursor = getPromptEditorSelectionOffset(event.currentTarget);
+            updateMentionState(serializePromptEditor(event.currentTarget), cursor);
+          }}
+          onFocus={(event) => {
+            const cursor = getPromptEditorSelectionOffset(event.currentTarget);
+            updateMentionState(serializePromptEditor(event.currentTarget), cursor);
+          }}
           onBlur={() => window.setTimeout(() => setMentionOpen(false), 140)}
         />
         {mentionOpen ? (

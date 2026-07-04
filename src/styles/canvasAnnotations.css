@@ -2067,10 +2067,24 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-control-d
 .workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-layer,
 .workflow-canvas.workflow-canvas .node-control-dock .node-prompt-field.node-prompt-field--visual-mentions {
   font-family: inherit !important;
-  font-size: 13px !important;
+  font-size: 12px !important;
   font-weight: 640 !important;
-  line-height: 1.45 !important;
+  line-height: 1.42 !important;
   letter-spacing: 0 !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-input-shell.node-mention-input-shell--visual {
+  flex: 0 0 62px !important;
+  min-height: 62px !important;
+  max-height: 62px !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-input-shell.node-mention-input-shell--visual .node-prompt-field,
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-input-shell.node-mention-input-shell--visual .node-prompt-visual-layer {
+  height: 62px !important;
+  min-height: 62px !important;
+  max-height: 62px !important;
+  padding: 10px 12px !important;
 }
 
 .workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention {
@@ -2123,4 +2137,98 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-reference-status,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-reference-status {
   color: #16231c !important;
+}
+
+/* The header capsule is the normal reference summary; show image chips only while choosing with @. */
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-editor:not(.is-mention-open) > .node-mentioned-images {
+  display: none !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-editor.is-mention-open > .node-mentioned-images {
+  display: flex !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-rich-prompt-field {
+  display: block !important;
+  min-width: 0 !important;
+  color: rgba(244, 252, 248, 0.94) !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  outline: none !important;
+  cursor: text !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-rich-prompt-field.is-empty::before {
+  content: attr(data-placeholder) !important;
+  color: rgba(214, 229, 222, 0.5) !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-inline-mention {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  max-width: 92px !important;
+  height: 22px !important;
+  margin: 0 2px !important;
+  border: 1px solid rgba(126, 255, 181, 0.34) !important;
+  border-radius: 999px !important;
+  padding: 2px 6px 2px 3px !important;
+  color: rgba(226, 255, 238, 0.96) !important;
+  background: rgba(92, 255, 161, 0.12) !important;
+  box-shadow: 0 0 0 1px rgba(126, 255, 181, 0.06), 0 4px 10px rgba(0, 0, 0, 0.2) !important;
+  font-size: 11px !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  vertical-align: -5px !important;
+  white-space: nowrap !important;
+  cursor: default !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-inline-mention__thumb {
+  display: inline-flex !important;
+  flex: 0 0 16px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  overflow: hidden !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-inline-mention__thumb :where(img, .free-image, .free-image-placeholder) {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border-radius: inherit !important;
+  object-fit: cover !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-inline-mention__label {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-rich-prompt-field,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-rich-prompt-field {
+  color: #16231c !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-rich-prompt-field.is-empty::before,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-rich-prompt-field.is-empty::before {
+  color: rgba(55, 65, 81, 0.52) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-inline-mention,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-inline-mention {
+  border-color: rgba(38, 130, 75, 0.28) !important;
+  color: #173522 !important;
+  background: rgba(227, 247, 235, 0.95) !important;
+  box-shadow: 0 0 0 1px rgba(38, 130, 75, 0.08), 0 4px 10px rgba(24, 52, 34, 0.12) !important;
 }
