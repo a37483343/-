@@ -13186,9 +13186,21 @@ html[data-canvas-theme="light"] .workflow-canvas svg {
   overflow: hidden !important;
 }
 
-.workflow-canvas .canvas-brand svg {
+.workflow-canvas .canvas-brand svg,
+.workflow-canvas .canvas-brand-icon {
   grid-row: 1 / span 2 !important;
   grid-column: 1 !important;
+}
+
+.workflow-canvas .canvas-brand-icon {
+  width: 28px !important;
+  height: 28px !important;
+  align-self: center !important;
+  border-radius: 8px !important;
+  object-fit: cover !important;
+  box-shadow:
+    0 6px 16px rgba(20, 68, 84, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.74) !important;
 }
 
 .workflow-canvas .canvas-brand strong,

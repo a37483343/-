@@ -23,9 +23,21 @@
   color: var(--miro-ink) !important;
 }
 
-.workflow-canvas .canvas-brand svg {
+.workflow-canvas .canvas-brand svg,
+.workflow-canvas .canvas-brand-icon {
   grid-row: 1 / span 2;
   color: var(--miro-primary);
+}
+
+.workflow-canvas .canvas-brand-icon {
+  width: 28px;
+  height: 28px;
+  align-self: center;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow:
+    0 6px 16px rgba(20, 68, 84, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.74);
 }
 
 .workflow-canvas .canvas-brand strong,

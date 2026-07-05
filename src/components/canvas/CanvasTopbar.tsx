@@ -4,7 +4,6 @@ import {
   ChevronsLeftRight,
   Eraser,
   Ellipsis,
-  Layers3,
   Map as MapIcon,
   MessageSquare,
   Moon,
@@ -195,11 +194,11 @@ export const CanvasTopbar = memo(function CanvasTopbar({
       data-testid="canvas-topbar"
       data-canvas-surface="topbar"
     >
-      <div className="canvas-brand" title="AI 节点画布">
-        <Layers3 size={18} />
-        <strong>AI 节点画布</strong>
-        <span className="canvas-brand-stats" aria-label={`${nodeCount} 个节点，${edgeCount} 条连线`}>
-          <span>{nodeCount} 节点 · {edgeCount} 连线</span>
+      <div className="canvas-brand" title="潮丸 Flow AI 画布">
+        <img className="canvas-brand-icon" src="/app-icon.png" alt="丸仔" title="丸仔" draggable={false} />
+        <strong>潮丸 Flow AI 画布</strong>
+        <span className="canvas-brand-stats" aria-label={`AI 视觉工作台，${nodeCount} 个节点，${edgeCount} 条连线`}>
+          <span>AI 视觉工作台</span>
         </span>
       </div>
 
