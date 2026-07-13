@@ -1,6 +1,7 @@
 ﻿import type { PointerEvent } from 'react';
 import { memo, useRef, useState } from 'react';
 import type { CodexImageWorkflowResult } from '../../canvas/codexImageWorkflow';
+import type { CanvasReferenceMentionCandidate } from '../../canvas/referenceMentions';
 import {
   isMetaInstructionNodeType,
   metaInstructionNodeShortLabel,
@@ -9,6 +10,10 @@ import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowl
 import type { ProviderConfig } from '../../services/llm';
 import { usePointerGlow } from '../../hooks/usePointerGlow';
 import { useToastStore } from '../../store/toastStore';
+import {
+  useCanvasDataStore,
+  type CanvasDataState,
+} from '../../stores/canvasDataStore';
 import type {
   CanvasEdgeHandle,
   CanvasImagePreviewSourceState,
@@ -19,6 +24,7 @@ import type {
 import { useCanvasRasterImageLayerEnabled } from '../../canvas/image-layer/rasterImageLayerContext';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { canvasStatusClass } from '../../canvas/render/canvasNodeStatus';
+import { PORTS } from '../../canvas/nodes/ports';
 import type { ReferenceInputSlot } from '../../canvas/referenceInputSlots';
 import type { GeneratorTextInputSource } from '../../canvas/generatorInputSources';
 import { selectCanvasIsPanning, useCanvasInteractionModeStore } from '../../stores/canvasInteractionModeStore';
@@ -94,6 +100,7 @@ export interface CanvasNodeProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onFocusNode?: (node: CanvasNodeData) => void;
   onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
@@ -110,9 +117,40 @@ export interface CanvasNodeProps {
   inputSummary?: { images: number; texts: number };
   inputTextSources?: GeneratorTextInputSource[];
   referenceAssetIds?: string[];
+  referenceMentionCandidates?: CanvasReferenceMentionCandidate[];
   inputPreviewAssetIds?: string[];
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
   referenceInputSlots?: ReferenceInputSlot[];
+}
+
+function selectImagePreviewSourceNode(
+  node: CanvasNodeData,
+  sourceNodeId?: string,
+) {
+  return (state: CanvasDataState) => {
+    if (sourceNodeId) {
+      return state.nodesById[sourceNodeId];
+    }
+
+    const template = node.workflowTemplate;
+    if (template?.kind !== 'video-reference' || template.stepIndex !== 4) {
+      return undefined;
+    }
+
+    const sourceEdge = state.edges.find((edge) => (
+      edge.toNodeId === node.id &&
+      (edge.toPortId === PORTS.imageIn || edge.type === 'result')
+    ));
+    if (sourceEdge) {
+      return state.nodesById[sourceEdge.fromNodeId];
+    }
+
+    return state.nodes.find((candidate) => (
+      candidate.workflowTemplate?.id === template.id &&
+      candidate.workflowTemplate?.kind === template.kind &&
+      candidate.workflowTemplate?.stepIndex === 3
+    ));
+  };
 }
 
 function CanvasNodeCard({
@@ -133,6 +171,7 @@ function CanvasNodeCard({
   onDelete,
   onPatch,
   onGenerate,
+  onFocusNode,
   onCreateCodexImageWorkflow,
   onRerunMetaInstructionBranches,
   onOpenImagePreview,
@@ -149,6 +188,7 @@ function CanvasNodeCard({
   inputSummary,
   inputTextSources,
   referenceAssetIds,
+  referenceMentionCandidates,
   inputPreviewAssetIds,
   inputPreviewSourceState,
   referenceInputSlots,
@@ -200,10 +240,13 @@ function CanvasNodeCard({
   const imagePreviewCollapsed = isImagePreviewCollapsed(node);
   const imagePreviewHidden = isImagePreviewHidden(node);
   const nodePreviewAssetIds = previewAssetIdsForNode(node);
+  const previewSourceNode = useCanvasDataStore(selectImagePreviewSourceNode(node, inputPreviewSourceState?.sourceNodeId));
+  const rerunPreviewSource = previewSourceNode ? () => onGenerate(previewSourceNode) : undefined;
   const {
     isImagePreview,
     lightweightImageDragRendering,
     lightweightImageNode,
+    imageSurfaceHasVisual,
     isImageSurfaceNode,
     compactImageSurface,
   } = buildCanvasNodeSurfaceViewModel({
@@ -218,6 +261,12 @@ function CanvasNodeCard({
     rasterImageLayerEnabled,
     config,
   });
+  const imageSurfaceHasEffectiveAsset = imageSurfaceHasVisual || Boolean(inputPreviewAssetIds?.length);
+  const showImageSurfaceToolbar = isImageSurfaceNode &&
+    imageSurfaceHasEffectiveAsset &&
+    selected &&
+    !isDragging &&
+    !annotationFocus;
   const showReferenceInputRail = selected &&
     ((isGenerator && config?.mode === 'image') || node.type === 'video') &&
     !annotationFocus;
@@ -479,7 +528,7 @@ function CanvasNodeCard({
     handleImagePreviewToolbarAction,
   } = useImagePreviewNodeActions({
     node,
-    isImagePreview,
+    canUseImagePreviewActions: isImageSurfaceNode && imageSurfaceHasEffectiveAsset,
     inputPreviewAssetIds,
     nodePreviewAssetIds,
     onPatch,
@@ -492,14 +541,13 @@ function CanvasNodeCard({
 
   const nodeView = nodePluginView.view;
   const renderImagePreviewToolbar = () => (
-    !imagePreviewCollapsed ? (
-      <ImagePreviewNodeToolbar
-        onAction={handleImagePreviewToolbarAction}
-        onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
-        onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
-        activeTool={imageToolMode}
-      />
-    ) : null
+    <ImagePreviewNodeToolbar
+      onAction={handleImagePreviewToolbarAction}
+      onRerunSource={rerunPreviewSource}
+      onAnnotate={onStartAnnotation ? () => onStartAnnotation(node) : undefined}
+      onMoveScale={onStartMoveScale ? () => onStartMoveScale(node) : undefined}
+      activeTool={imageToolMode}
+    />
   );
   const inlineTextModelPicker = (
     <TextModelPicker
@@ -523,6 +571,18 @@ function CanvasNodeCard({
       className="inline-video-model-picker"
     />
   );
+  const workflowTemplate = node.workflowTemplate;
+  const handleSelectWorkflowStep = workflowTemplate ? (stepIndex: number) => {
+    const targetNode = useCanvasDataStore.getState().nodes.find((candidate) => (
+      candidate.workflowTemplate?.id === workflowTemplate.id &&
+      candidate.workflowTemplate?.kind === workflowTemplate.kind &&
+      candidate.workflowTemplate?.stepIndex === stepIndex
+    ));
+    if (targetNode) {
+      onSelect(targetNode.id, false);
+      onFocusNode?.(targetNode);
+    }
+  } : undefined;
   const {
     renderAgentControls,
     renderGeneratorControls,
@@ -596,6 +656,7 @@ function CanvasNodeCard({
     onPatchConfig: patchConfig,
     onGenerateClick: handleGenerateClick,
     onOpenImagePreview,
+    onSelectWorkflowStep: handleSelectWorkflowStep,
     onRunAgent: handleAgentRunClick,
     onPatchAgentConfig: patchAgentConfig,
     onPatchAgentCodexAuthMode: patchAgentCodexAuthMode,
@@ -617,6 +678,7 @@ function CanvasNodeCard({
     config,
     videoModelPicker: inlineVideoModelPicker,
     promptEditorRef: textAreaRef,
+    referenceMentionCandidates,
     textModelPicker: inlineTextModelPicker,
     inlineTextLoading,
     canRunNode: node.type === 'video' ? canRunVideoNode : canGenerate,
@@ -634,19 +696,25 @@ function CanvasNodeCard({
     onRunNode: () => onGenerate(node),
     onRunInlineText: runInlineTextNode,
     onNextPhase: pushNextPhaseToast,
+    onOpenImagePreview,
   });
   const nodeStatusClass = canvasStatusClass(node.status);
   const nodeStatusLabel = canvasStatusLabel(node.status);
+  const workflowTemplateStageTag = workflowTemplate
+    ? `${workflowTemplate.stepIndex}. ${workflowTemplate.stepLabel}`
+    : undefined;
+  const workflowTemplateClassName = workflowTemplate
+    ? `canvas-node-card--workflow-template canvas-node-card--workflow-${workflowTemplate.kind} canvas-node-card--workflow-step-${workflowTemplate.stepIndex}`
+    : undefined;
   const mediaShellClassName = [
     'node-media-shell',
     isMetaInstruction ? 'ecommerce-poster-media' : '',
     isAgent ? 'agent-node-media' : '',
   ].filter(Boolean).join(' ');
-  const floatingToolbar = nodeViewFloatingToolbar ?? (
-      isImagePreview && selected && !isDragging && !imagePreviewCollapsed ? (
-        renderImagePreviewToolbar()
-      ) : null
-    );
+  const defaultImagePreviewToolbar = showImageSurfaceToolbar
+    ? renderImagePreviewToolbar()
+    : null;
+  const floatingToolbar = defaultImagePreviewToolbar ?? nodeViewFloatingToolbar;
   const mediaChildren = (
     <CanvasNodeMediaContent
       node={node}
@@ -666,6 +734,9 @@ function CanvasNodeCard({
       metaInstructionImageConcurrency={META_INSTRUCTION_IMAGE_CONCURRENCY}
       onOpenImagePreview={onOpenImagePreview}
       onDownloadImage={onDownloadImage}
+      onRerunImagePreviewSource={rerunPreviewSource}
+      onEditImagePreview={isImageSurfaceNode && imageSurfaceHasEffectiveAsset ? () => onOpenImageEdit(node) : undefined}
+      onSelectWorkflowStep={handleSelectWorkflowStep}
       onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
       onPatch={onPatch}
       onConnectStart={onConnectStart}
@@ -724,12 +795,15 @@ function CanvasNodeCard({
       isMetaInstruction={isMetaInstruction}
       isAgent={isAgent}
       isInlineTextNode={isInlineTextNode}
+      workflowInputSummary={inputSummary}
+      workflowReferenceAssetIds={referenceAssetIds}
       fallbackNote={(
         <span className="free-node-note">当前节点可编排、可连接占位；真实生成能力将在后续阶段接入。</span>
       )}
       onPatch={onPatch}
       onStopPointerDown={stopNodeInput}
       onNextPhase={pushNextPhaseToast}
+      onSelectWorkflowStep={handleSelectWorkflowStep}
     />
   );
 
@@ -754,10 +828,11 @@ function CanvasNodeCard({
       selectedControls={selectedControls}
       statusClass={nodeStatusClass}
       statusLabel={nodeStatusLabel}
-      stageTag={isAgentPending ? '下一阶段' : undefined}
+      stageTag={workflowTemplateStageTag ?? (isAgentPending ? '下一阶段' : undefined)}
+      templateClassName={workflowTemplateClassName}
       mediaChildren={mediaChildren}
       onPointerDown={onPointerDown}
-      onWheel={stopNodeWheel}
+      onWheel={node.type === 'scene3d' ? undefined : stopNodeWheel}
       onSelect={onSelect}
       onDelete={onDelete}
       onPatchTitle={(title) => onPatch(node.id, { title })}

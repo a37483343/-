@@ -8,6 +8,7 @@ import type { AnnotationDraft, MoveScaleDraftPreview } from '../layers/CanvasAnn
 import type { AnnotationRect } from '../annotations/annotationGeometry';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
+import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
 import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
 import type {
   CanvasEdgeHandle,
@@ -70,6 +71,7 @@ export interface WorkflowCanvasNodeLayerProps {
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
   inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  referenceMentionCandidates: CanvasReferenceMentionCandidate[];
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
@@ -80,6 +82,7 @@ export interface WorkflowCanvasNodeLayerProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onFocusNode?: (node: CanvasNodeData) => void;
   onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;

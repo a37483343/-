@@ -1,4 +1,4 @@
-import { Bot, Link2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Bot, Link2 } from 'lucide-react';
 import { useCallback } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
 import type { GeneratorTextInputSource } from '../../../../../canvas/generatorInputSources';
@@ -88,6 +88,7 @@ export interface GeneratorControlsActions {
   onCountChange: (count: number) => void;
   onGenerateClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
+  onSelectWorkflowStep?: (stepIndex: number) => void;
 }
 
 interface GeneratorControlsProps {
@@ -157,6 +158,7 @@ export function GeneratorControls({
     onCountChange,
     onGenerateClick,
     onOpenImagePreview,
+    onSelectWorkflowStep,
   } = actions;
   const loadReferenceAsset = useCallback(async (assetId: string) => {
     const thumbnail = await getCachedCanvasImageThumbnail(assetId).catch(() => undefined);
@@ -173,6 +175,28 @@ export function GeneratorControls({
       },
     });
   }, [config, node.id, onPatch]);
+  const isVideoReferenceGenerator = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 3;
+  const hasTemplateTextInput = (inputSummary?.texts ?? 0) > 0;
+  const hasTemplateReferenceInput = hasReferenceInput || (inputSummary?.images ?? 0) > 0 || Boolean(referenceAssetIds?.length);
+  const templateReadinessComplete = hasTemplateTextInput && hasTemplateReferenceInput;
+  const missingTemplateReadinessItems = [
+    hasTemplateTextInput
+      ? undefined
+      : {
+          label: '缺第 1 步提示词',
+          detail: '先连接或填写左侧提示词',
+          stepIndex: 1,
+          actionLabel: '去写提示词',
+        },
+    hasTemplateReferenceInput
+      ? undefined
+      : {
+          label: '缺第 2 步构图参考',
+          detail: '先保存 3D 快照或连接图片',
+          stepIndex: 2,
+          actionLabel: '去定构图',
+        },
+  ].filter(Boolean) as Array<{ label: string; detail: string; stepIndex: number; actionLabel: string }>;
 
   return (
     <>
@@ -213,6 +237,35 @@ export function GeneratorControls({
           <strong>可读取画布上下文并创建提示词分支。</strong>
         </div>
       ) : null}
+      {isVideoReferenceGenerator && !templateReadinessComplete ? (
+        <div
+          className="generator-readiness-panel generator-readiness-panel--repair has-missing"
+          aria-label="视频同款链路生成前检查"
+        >
+          {missingTemplateReadinessItems.map((item) => (
+            <div className="generator-readiness-item is-missing" key={item.label}>
+              <AlertCircle size={14} />
+              <span>{item.label}</span>
+              <small>{item.detail}</small>
+              {onSelectWorkflowStep ? (
+                <button
+                  className="generator-readiness-item__action"
+                  type="button"
+                  onPointerDown={onStopPointerDown}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onSelectWorkflowStep(item.stepIndex);
+                  }}
+                >
+                  <span>{item.actionLabel}</span>
+                  <ArrowRight size={13} />
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       <GeneratorPromptMentionEditor
         node={node}
         referenceAssetIds={referenceAssetIds}
@@ -222,7 +275,7 @@ export function GeneratorControls({
         renderAssetPreview={renderAssetPreview}
         onStopPointerDown={onStopPointerDown}
       />
-      <div className="generator-toolbar">
+      <div className={`generator-toolbar ${isVideoReferenceGenerator ? 'generator-toolbar--workflow-template' : ''}`.trim()}>
         <GeneratorModeSelect
           mode={config.mode}
           modeLabels={modeLabels}
@@ -323,6 +376,7 @@ export function GeneratorControls({
         <GeneratorSubmitButton
           canGenerate={canGenerate}
           generateTitle={generateTitle}
+          label={isVideoReferenceGenerator ? (running ? '生成中' : '生成图片') : undefined}
           mode={config.mode}
           onClick={onGenerateClick}
           onStopPointerDown={onStopPointerDown}

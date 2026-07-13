@@ -21,6 +21,7 @@ export interface WorkflowCanvasRootViewProps {
   imageHeavyCullingEnabled: boolean;
   lowEffects: boolean;
   rasterImageLayerEnabled: boolean;
+  hasWorkflowTemplate: boolean;
   aiAssistantCollapsed: boolean;
   agentEngine: string;
   themeMode: 'light' | 'dark';
@@ -36,7 +37,7 @@ export interface WorkflowCanvasRootViewProps {
   onPointerCancel: ComponentProps<'div'>['onPointerCancel'];
   onLostPointerCapture: ComponentProps<'div'>['onLostPointerCapture'];
   onDoubleClick: ComponentProps<'div'>['onDoubleClick'];
-  onWheel: ComponentProps<'div'>['onWheel'];
+  onWheel?: ComponentProps<'div'>['onWheel'];
   onContextMenu: ComponentProps<'div'>['onContextMenu'];
   onDragOver: ComponentProps<'div'>['onDragOver'];
   onDragLeave: ComponentProps<'div'>['onDragLeave'];
@@ -62,6 +63,7 @@ export function WorkflowCanvasRootView({
   imageHeavyCullingEnabled,
   lowEffects,
   rasterImageLayerEnabled,
+  hasWorkflowTemplate,
   aiAssistantCollapsed,
   agentEngine,
   themeMode,
@@ -102,6 +104,7 @@ export function WorkflowCanvasRootView({
           imageHeavyCullingEnabled,
           lowEffects,
           rasterImageLayerEnabled,
+          hasWorkflowTemplate,
           aiAssistantCollapsed,
           agentEngine,
           themeMode,

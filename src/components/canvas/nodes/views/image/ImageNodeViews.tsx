@@ -17,7 +17,7 @@ function renderImageResultSelectedControls({
       <textarea
         className="node-prompt-field"
         value={node.prompt ?? ''}
-        placeholder="濉啓杩欏紶鍥剧墖鐨勮鑹层€佸満鏅€侀鏍硷紝鎴栦綔涓哄弬鑰冨浘鐨勮鏄?.."
+        placeholder="填写这张图片的角色、场景、风格，或作为参考图的说明..."
         onPointerDown={onStopPointerDown}
         onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
       />

@@ -266,6 +266,7 @@ export function WorkflowCanvas() {
     inputReferenceSlotsByNodeId,
     inputSummaryByNodeId,
     inputTextSourcesByNodeId,
+    referenceMentionCandidates,
   } = useWorkflowCanvasNodeInputState({
     nodes,
     canvasEdges,
@@ -404,13 +405,13 @@ export function WorkflowCanvas() {
   });
 
   useEffect(() => {
-    if (!selectedCanvasNodeIds.length) {
+    if (selectedCanvasNodeIds.length <= 1) {
       setMarqueeSelectionDomState(false);
     }
   }, [selectedCanvasNodeIds.length, setMarqueeSelectionDomState]);
 
   const handleMarqueeSelectionComplete = useCallback((ids: string[]) => {
-    setMarqueeSelectionDomState(ids.length > 0);
+    setMarqueeSelectionDomState(ids.length > 1);
   }, [setMarqueeSelectionDomState]);
   const {
     edgeCutAction,
@@ -561,12 +562,14 @@ export function WorkflowCanvas() {
     addAssistantImageAsset,
     addImageGenerationNode,
     addImagePreviewNode,
+    addVideoReferenceTemplate,
     createNodeFromGeneratedHistoryItem,
     importCanvasFile,
     clearCanvas,
     alignSelectedNodes,
   } = useWorkflowCanvasNodeCommands({
     addCanvasNode,
+    addCanvasEdge,
     updateCanvasNodesBatch,
     setCanvasGraph,
     clearCanvasGraph,
@@ -767,7 +770,6 @@ export function WorkflowCanvas() {
     createNodeFromConnectionAction,
     openContextMenu,
     openMenuOnCanvasDoubleClick,
-    zoomCanvas,
   } = useWorkflowCanvasInteractionControllers({
     refs: {
       canvasRef,
@@ -870,6 +872,46 @@ export function WorkflowCanvas() {
     selectCanvasNode(id, additive ? 'toggle' : 'replace');
   }
 
+  const focusWorkflowTemplateNode = useCallback((nodeId: string) => {
+    const targetNode = nodesRef.current.find((node) => node.id === nodeId);
+    if (!targetNode) {
+      return;
+    }
+    const template = targetNode.workflowTemplate;
+    const pairedPreviewNode = template?.kind === 'video-reference' && template.stepIndex === 3
+      ? nodesRef.current.find((node) => (
+        node.workflowTemplate?.kind === 'video-reference' &&
+        node.workflowTemplate.id === template.id &&
+        node.workflowTemplate.stepIndex === 4
+      ))
+      : undefined;
+    const focusBounds = pairedPreviewNode
+      ? {
+        left: Math.min(targetNode.position.x, pairedPreviewNode.position.x),
+        top: Math.min(targetNode.position.y, pairedPreviewNode.position.y),
+        right: Math.max(
+          targetNode.position.x + targetNode.size.width,
+          pairedPreviewNode.position.x + pairedPreviewNode.size.width,
+        ),
+        bottom: Math.max(
+          targetNode.position.y + targetNode.size.height,
+          pairedPreviewNode.position.y + pairedPreviewNode.size.height,
+        ),
+      }
+      : undefined;
+    setMarqueeSelectionDomState(false);
+    selectCanvasNode(targetNode.id, 'replace');
+    focusViewportAtWorldPoint(
+      focusBounds
+        ? (focusBounds.left + focusBounds.right) / 2
+        : targetNode.position.x + targetNode.size.width / 2,
+      focusBounds
+        ? (focusBounds.top + focusBounds.bottom) / 2
+        : targetNode.position.y + targetNode.size.height / 2,
+      { minZoom: 0.92 },
+    );
+  }, [focusViewportAtWorldPoint, nodesRef, selectCanvasNode, setMarqueeSelectionDomState]);
+
   const stableActions = useWorkflowCanvasStableActions({
     canvasRef,
     selectedCanvasNodeIdsRef,
@@ -898,6 +940,7 @@ export function WorkflowCanvas() {
     openContextMenu,
     setApiSettingsOpen,
     addNode,
+    addVideoReferenceTemplate,
     toWorld,
     runSelectedNode,
     runSelectedGeneratorNodes,
@@ -985,6 +1028,7 @@ export function WorkflowCanvas() {
     inputSummaryByNodeId,
     inputTextSourcesByNodeId,
     inputReferenceAssetIdsByNodeId,
+    referenceMentionCandidates,
     inputPreviewAssetIdsByNodeId,
     inputPreviewSourceStateByNodeId,
     inputReferenceSlotsByNodeId,
@@ -1000,6 +1044,7 @@ export function WorkflowCanvas() {
     annotationActiveMoveScale,
     handleRunSelectedMoveScaleEdit,
     registerSnapGuideElement,
+    focusViewportAtWorldPoint,
   });
   const rootViewProps = useWorkflowCanvasRootViewProps({
     stableActions,
@@ -1014,7 +1059,7 @@ export function WorkflowCanvas() {
     onPointerCancel: handleCanvasPointerCancel,
     onLostPointerCapture: handleLostPointerCapture,
     onDoubleClick: openMenuOnCanvasDoubleClick,
-    onWheel: zoomCanvas,
+    onWheel: undefined,
     onContextMenu: openContextMenu,
     onDragOver: handleDragOver,
     onDragLeave: handleDragLeave,
@@ -1103,6 +1148,10 @@ export function WorkflowCanvas() {
       selectedImagePreviewDownloadTargets,
       selectedHiddenImagePreviewCount,
       selectedCollapsedImagePreviewCount,
+      inputSummaryByNodeId,
+      inputReferenceAssetIdsByNodeId,
+      inputPreviewAssetIdsByNodeId,
+      inputPreviewSourceStateByNodeId,
       selectedCanvasEdgeId,
       updateCanvasPrefs,
       updateCanvasPanMode,
@@ -1117,6 +1166,7 @@ export function WorkflowCanvas() {
       addNode,
       addImagePreviewNode,
       addImageGenerationNode,
+      addVideoReferenceTemplate,
       closeCreateMenu,
       pasteImageAt,
       textProviders,
@@ -1124,6 +1174,7 @@ export function WorkflowCanvas() {
       deferredInspectorNode,
       expandedHistoryNodeIds,
       updateCanvasNode,
+      onFocusWorkflowTemplateNode: focusWorkflowTemplateNode,
     },
     annotationToolbar: {
       annotationToolbarVisible,

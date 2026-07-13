@@ -4,6 +4,8 @@ import type {
   CanvasImageEditLayerBlendMode,
   CanvasImageEditMaskSnapshot,
   CanvasImageEditState,
+  CanvasImageMoveScaleOperation,
+  CanvasImageMoveScaleState,
   CanvasMetaInstructionState,
 } from '../../types';
 import { serializeImageLayerTransform } from '../../canvas/imageEditing/layerTransform';
@@ -109,6 +111,45 @@ function isCanvasImageAnnotation(
   return Boolean(annotation);
 }
 
+function normalizeImageTransformRect(rect: unknown) {
+  if (!isRecord(rect)) {
+    return undefined;
+  }
+  const width = finiteClampedNumber(rect.width, 0, 0, 4);
+  const height = finiteClampedNumber(rect.height, 0, 0, 4);
+  if (width <= 0 || height <= 0) {
+    return undefined;
+  }
+  return {
+    x: finiteClampedNumber(rect.x, 0, -4, 4),
+    y: finiteClampedNumber(rect.y, 0, -4, 4),
+    width,
+    height,
+  };
+}
+
+function normalizeMoveScaleOperation(value: unknown): CanvasImageMoveScaleOperation {
+  return value === 'copy' ? 'copy' : 'move';
+}
+
+function normalizeCanvasImageMoveScaleState(state: unknown): CanvasImageMoveScaleState | undefined {
+  if (!isRecord(state)) {
+    return undefined;
+  }
+  const sourceRect = normalizeImageTransformRect(state.sourceRect);
+  const targetRect = normalizeImageTransformRect(state.targetRect);
+  if (!sourceRect || !targetRect) {
+    return undefined;
+  }
+  return {
+    sourceRect,
+    targetRect,
+    operation: normalizeMoveScaleOperation(state.operation),
+    strength: finiteClampedNumber(state.strength, 30, 0, 100),
+    updatedAt: typeof state.updatedAt === 'string' ? state.updatedAt : new Date().toISOString(),
+  };
+}
+
 export function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
   if (!state || typeof state !== 'object') {
     return undefined;
@@ -143,6 +184,7 @@ export function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
         .map(normalizeCanvasImageAnnotation)
         .filter(isCanvasImageAnnotation)
     : undefined;
+  const moveScale = normalizeCanvasImageMoveScaleState(state.moveScale);
   const draftMask = normalizeImageEditMaskSnapshot(state.draftMask, '蒙版草稿');
   const maskSnapshots = Array.isArray(state.maskSnapshots)
     ? state.maskSnapshots
@@ -179,6 +221,7 @@ export function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
     !layers.length &&
     !resultAssetIds?.length &&
     !annotations?.length &&
+    !moveScale &&
     !draftMask &&
     !maskSnapshots?.length &&
     !revisions?.length
@@ -191,6 +234,7 @@ export function normalizeCanvasImageEditState(state?: CanvasImageEditState) {
     activeLayerId,
     resultAssetIds,
     annotations,
+    moveScale,
     draftMask,
     maskSnapshots,
     activeMaskSnapshotId,

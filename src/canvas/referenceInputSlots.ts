@@ -1,10 +1,13 @@
-import type { CanvasEdgeData, CanvasEdgeHandle, CanvasPoint } from '../types';
+import type { CanvasEdgeData, CanvasEdgeHandle, CanvasNodeType, CanvasPoint } from '../types';
 
 export interface ReferenceInputSlot {
   handle: CanvasEdgeHandle;
   label: string;
   edgeId?: string;
   assetIds: string[];
+  sourceNodeId?: string;
+  sourceNodeType?: CanvasNodeType;
+  sourceTitle?: string;
 }
 
 export const REFERENCE_INPUT_HANDLE_PREFIX = 'reference-';

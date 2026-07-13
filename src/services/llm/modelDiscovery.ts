@@ -269,7 +269,7 @@ function capabilityFromToken(token: string): ModelCapability | undefined {
   if (!normalized) {
     return undefined;
   }
-  if (/(image|img|vision-output|txt2img|generations|imagen|dall-e|dalle|flux|sdxl|stable-diffusion|midjourney)/i.test(normalized)) {
+  if (/(image|img|vision-output|txt2img|generations|imagen|dall-e|dalle|flux|sdxl|stable-diffusion)/i.test(normalized)) {
     return 'image';
   }
   if (/(video|sora|veo|kling|runway|pika|hailuo|seedance)/i.test(normalized)) {
@@ -356,7 +356,7 @@ function capabilitiesFromApi(item: unknown) {
 function capabilitiesFromModelId(id: string) {
   const compact = id.toLowerCase();
   const caps = new Set<ModelCapability>();
-  if (/(gpt-image|image-preview|image|imagen|dall[-_ ]?e|dalle|nano[-_ ]?banana|flux|sdxl|stable-diffusion|midjourney|\bmj[_-]|_imagine|imagine|upscale|inpaint|seedream|ideogram|recraft|kolors|jimeng|dreamina)/i.test(compact)) {
+  if (/(gpt-image|image-preview|image|imagen|dall[-_ ]?e|dalle|nano[-_ ]?banana|flux|sdxl|stable-diffusion|_imagine|imagine|upscale|inpaint|seedream|ideogram|recraft|kolors|jimeng|dreamina)/i.test(compact)) {
     caps.add('image');
   }
   if (/(video|sora|veo|kling|runway|hailuo|seedance|pika|wan\d|wan[-_ ]?\d)/i.test(compact)) {
@@ -541,10 +541,6 @@ export function isPrimaryImageGenerationModel(modelId: string) {
     normalized === 'gpt-image-2-4k' ||
     normalized === 'nanobanana2' ||
     normalized === 'nano-banana-pro' ||
-    normalized === 'midjourney-imagine' ||
-    normalized === 'midjourney-v6.1' ||
-    normalized === 'midjourney-v6' ||
-    normalized === 'niji-v6' ||
     displaySuffixStripped === 'gemini-3.1-flash-image' ||
     displaySuffixStripped === 'gemini-3.1-flash-image-preview' ||
     displaySuffixStripped === 'gemini-3-pro-image' ||

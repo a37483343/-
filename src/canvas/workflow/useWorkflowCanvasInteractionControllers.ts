@@ -375,6 +375,7 @@ export function useWorkflowCanvasInteractionControllers({
     });
   });
   const zoomCanvas = useWorkflowCanvasWheelZoom({
+    canvasRef: refs.canvasRef,
     viewportRef: refs.viewportRef,
     toCanvasScreen: viewport.toCanvasScreen,
     zoomViewportAtScreenPoint: viewport.zoomViewportAtScreenPoint,

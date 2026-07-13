@@ -6064,6 +6064,17 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .reference-inpu
     0 8px 18px rgba(37, 99, 235, 0.14) !important;
 }
 
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .reference-input-slot.reference-input-slot.is-pending,
+.workflow-canvas.theme-light.workflow-canvas .reference-input-slot.reference-input-slot.is-pending {
+  border-color: rgba(217, 119, 6, 0.68) !important;
+  color: #b45309 !important;
+  background:
+    repeating-linear-gradient(135deg, rgba(251, 191, 36, 0.2) 0 5px, rgba(255, 251, 235, 0.96) 5px 10px) !important;
+  box-shadow:
+    0 0 0 3px rgba(251, 191, 36, 0.16),
+    0 8px 18px rgba(217, 119, 6, 0.16) !important;
+}
+
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .reference-input-slot__order button,
 .workflow-canvas.theme-light.workflow-canvas .reference-input-slot__order button {
   border-color: rgba(37, 99, 235, 0.24) !important;

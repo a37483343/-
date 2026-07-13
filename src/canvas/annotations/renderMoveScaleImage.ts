@@ -13,7 +13,7 @@ function loadImage(dataUrl: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Could not decode the source image for move/scale rendering.'));
+    image.onerror = () => reject(new Error('无法解码源图片，不能渲染移动缩放参考图。'));
     image.src = dataUrl;
   });
 }

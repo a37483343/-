@@ -80,6 +80,15 @@
   background: var(--miro-node-media) !important;
 }
 
+.workflow-canvas .node-position.is-selected > .canvas-node.free-node--image,
+.workflow-canvas .node-position.is-selected > .canvas-node.free-node--result,
+.workflow-canvas .node-position.is-selected > .canvas-node.is-image-surface-node,
+.workflow-canvas .canvas-node.free-node--image:is(.is-selected, .selected),
+.workflow-canvas .canvas-node.free-node--result:is(.is-selected, .selected),
+.workflow-canvas .canvas-node.is-image-surface-node:is(.is-selected, .selected) {
+  overflow: visible !important;
+}
+
 .workflow-canvas .canvas-node > .image-preview-future-toolbar {
   position: absolute !important;
   z-index: 80 !important;

@@ -3,6 +3,7 @@ import { SelectionLayer } from '../../canvas/layers/SelectionLayer';
 import { CanvasCreateMenu, ConnectionActionMenu, type CanvasConnectionActionType, type ConnectionActionMenuState } from './CanvasContextMenus';
 import { CanvasHud, CanvasMinimap } from './CanvasHud';
 import { CanvasInspector } from './CanvasInspector';
+import { CanvasWorkflowTemplateRail } from './CanvasWorkflowTemplateRail';
 
 export interface WorkflowCanvasOverlayLayerProps {
   registerSelectionBoxElement: (element: HTMLDivElement | null) => void;
@@ -14,6 +15,7 @@ export interface WorkflowCanvasOverlayLayerProps {
   onCloseConnectionActionMenu: () => void;
   createMenuProps: ComponentProps<typeof CanvasCreateMenu> | null;
   inspectorProps: ComponentProps<typeof CanvasInspector> | null;
+  workflowTemplateRailProps: ComponentProps<typeof CanvasWorkflowTemplateRail> | null;
 }
 
 export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLayer({
@@ -26,10 +28,15 @@ export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLay
   onCloseConnectionActionMenu,
   createMenuProps,
   inspectorProps,
+  workflowTemplateRailProps,
 }: WorkflowCanvasOverlayLayerProps) {
   return (
     <>
       <SelectionLayer registerSelectionBoxElement={registerSelectionBoxElement} />
+
+      {workflowTemplateRailProps ? (
+        <CanvasWorkflowTemplateRail {...workflowTemplateRailProps} />
+      ) : null}
 
       {showMinimap ? (
         <CanvasMinimap {...minimapProps} />

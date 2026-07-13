@@ -22,6 +22,7 @@ import { canvasNodeTypeMeta, canvasStatusLabel } from '../../components/canvas/n
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
+import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
 import { canvasStatusClass } from '../render/canvasNodeStatus';
 import type { CanvasNodeRenderSnapshot } from '../render/canvasNodeRenderSnapshot';
 
@@ -42,6 +43,7 @@ interface NodeLayerProps {
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
   inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  referenceMentionCandidates: CanvasReferenceMentionCandidate[];
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
@@ -52,6 +54,7 @@ interface NodeLayerProps {
   onDelete: (id: string) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onGenerate: (node: CanvasNodeData) => void;
+  onFocusNode?: (node: CanvasNodeData) => void;
   onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onRerunMetaInstructionBranches?: (node: CanvasNodeData, branchIds?: string[]) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
@@ -223,6 +226,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   inputSummary,
   inputTextSources,
   referenceAssetIds,
+  referenceMentionCandidates,
   previewAssetIds,
   previewSourceState,
   referenceInputSlots,
@@ -235,6 +239,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onDelete,
   onPatch,
   onGenerate,
+  onFocusNode,
   onCreateCodexImageWorkflow,
   onRerunMetaInstructionBranches,
   onOpenImagePreview,
@@ -284,6 +289,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         inputSummary={supportsNodeInputs ? inputSummary : undefined}
         inputTextSources={supportsNodeInputs ? inputTextSources : undefined}
         referenceAssetIds={supportsNodeInputs ? referenceAssetIds : undefined}
+        referenceMentionCandidates={referenceMentionCandidates}
         inputPreviewAssetIds={supportsMediaInputPreview ? previewAssetIds : undefined}
         inputPreviewSourceState={supportsMediaInputPreview ? previewSourceState : undefined}
         referenceInputSlots={supportsGeneratorInputs ? referenceInputSlots : undefined}
@@ -292,6 +298,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onDelete={onDelete}
         onPatch={onPatch}
         onGenerate={onGenerate}
+        onFocusNode={onFocusNode}
         onCreateCodexImageWorkflow={onCreateCodexImageWorkflow}
         onRerunMetaInstructionBranches={onRerunMetaInstructionBranches}
         onOpenImagePreview={onOpenImagePreview}
@@ -382,6 +389,10 @@ const NodeFrame = memo(function NodeFrame({
         event.stopPropagation();
       }}
       onPointerDown={annotationFocus ? undefined : (event) => {
+        if (snapshot.type === 'director') {
+          onPointerDown(event, snapshot.id);
+          return;
+        }
         event.stopPropagation();
       }}
       onDoubleClick={(event) => event.stopPropagation()}

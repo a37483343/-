@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { Component, useEffect, useMemo, useRef, useState, type ChangeEvent, type ErrorInfo, type ReactNode } from 'react';
+import { DirectorWorkbench } from './components/DirectorWorkbench';
 import { GenerationStudio, type StudioMode } from './components/GenerationStudio';
 import { ModeLanding, type ModeKey } from './components/ModeLanding';
 import { ToastViewport } from './components/ToastViewport';
@@ -49,8 +50,9 @@ import {
 } from './utils/projectPreview';
 import { readStorage, writeStorage } from './utils/storage';
 
-type AppScreen = 'home' | 'projects' | 'canvas' | StudioMode;
+type AppScreen = 'home' | 'projects' | 'canvas' | 'director' | StudioMode;
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
+const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 const projectRepository = canvasProjectRepository;
 
 interface CanvasErrorBoundaryProps {
@@ -122,6 +124,7 @@ function isAppScreen(value: unknown): value is AppScreen {
   return value === 'home' ||
     value === 'projects' ||
     value === 'canvas' ||
+    value === 'director' ||
     value === 'image' ||
     value === 'video' ||
     value === 'agent';
@@ -140,6 +143,12 @@ function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
 
 function writeCurrentScreen(screen: AppScreen) {
   writeStorage(CURRENT_SCREEN_KEY, screen);
+}
+
+function syncCanvasThemeDataset() {
+  const themeMode = readStorage<'dark' | 'light'>(CANVAS_THEME_MODE_KEY, 'light') === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.canvasTheme = themeMode;
+  document.body.dataset.canvasTheme = themeMode;
 }
 
 function formatProjectTime(timestamp: number) {
@@ -825,6 +834,10 @@ export default function App() {
   const remoteSaveNoticeRef = useRef<Record<string, number>>({});
   const pushToast = useToastStore((state) => state.pushToast);
 
+  useEffect(() => {
+    syncCanvasThemeDataset();
+  }, []);
+
   const currentProjectName = useMemo(
     () => appState.projects.find((project) => project.id === appState.currentProjectId)?.name,
     [appState.currentProjectId, appState.projects],
@@ -1100,6 +1113,10 @@ export default function App() {
         onOpenCanvas={openProjectWorkspace}
       />
     );
+  }
+
+  if (appState.screen === 'director') {
+    return <DirectorWorkbench onBackHome={openHome} onOpenCanvas={openProjectWorkspace} />;
   }
 
   if (appState.screen === 'projects') {

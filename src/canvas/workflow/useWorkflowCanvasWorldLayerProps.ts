@@ -1,4 +1,4 @@
-import { useMemo, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useMemo, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
 import { isModelCallNode } from '../features/execution/nodeRunState';
@@ -11,6 +11,7 @@ import type {
 import type {
   ReferenceInputSlot,
 } from '../referenceInputSlots';
+import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
 import type {
   WorkflowCanvasWorldLayerProps,
   WorkflowCanvasResizeHandle,
@@ -56,6 +57,7 @@ interface UseWorkflowCanvasWorldLayerPropsParams {
   inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
   inputTextSourcesByNodeId: Map<string, GeneratorTextInputSource[]>;
   inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  referenceMentionCandidates: CanvasReferenceMentionCandidate[];
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
@@ -71,6 +73,7 @@ interface UseWorkflowCanvasWorldLayerPropsParams {
   annotationActiveMoveScale?: WorkflowCanvasWorldLayerProps['annotationLayer']['activeMoveScale'];
   handleRunSelectedMoveScaleEdit: () => void;
   registerSnapGuideElement: WorkflowCanvasWorldLayerProps['selectionLayer']['registerSnapGuideElement'];
+  focusViewportAtWorldPoint: (worldX: number, worldY: number, options?: { minZoom?: number; zoom?: number }) => void;
 }
 
 export function useWorkflowCanvasWorldLayerProps({
@@ -100,6 +103,7 @@ export function useWorkflowCanvasWorldLayerProps({
   inputSummaryByNodeId,
   inputTextSourcesByNodeId,
   inputReferenceAssetIdsByNodeId,
+  referenceMentionCandidates,
   inputPreviewAssetIdsByNodeId,
   inputPreviewSourceStateByNodeId,
   inputReferenceSlotsByNodeId,
@@ -115,7 +119,16 @@ export function useWorkflowCanvasWorldLayerProps({
   annotationActiveMoveScale,
   handleRunSelectedMoveScaleEdit,
   registerSnapGuideElement,
+  focusViewportAtWorldPoint,
 }: UseWorkflowCanvasWorldLayerPropsParams): WorkflowCanvasWorldLayerProps {
+  const focusNode = useCallback((node: CanvasNodeData) => {
+    focusViewportAtWorldPoint(
+      node.position.x + node.size.width / 2,
+      node.position.y + node.size.height / 2,
+      node.workflowTemplate ? { minZoom: 0.92 } : undefined,
+    );
+  }, [focusViewportAtWorldPoint]);
+
   const viewportLayer = useMemo(() => ({
     rasterImageLayerEnabled,
     rasterImageRenderer: CANVAS_RASTER_IMAGE_RENDERER,
@@ -169,6 +182,7 @@ export function useWorkflowCanvasWorldLayerProps({
     inputSummaryByNodeId,
     inputTextSourcesByNodeId,
     inputReferenceAssetIdsByNodeId,
+    referenceMentionCandidates,
     inputPreviewAssetIdsByNodeId,
     inputPreviewSourceStateByNodeId,
     inputReferenceSlotsByNodeId,
@@ -179,6 +193,7 @@ export function useWorkflowCanvasWorldLayerProps({
     onDelete: stableActions.stableNodeDelete,
     onPatch: updateCanvasNode,
     onGenerate: stableActions.stableNodeGenerate,
+    onFocusNode: focusNode,
     onCreateCodexImageWorkflow: stableActions.stableCreateCodexImageWorkflow,
     onRerunMetaInstructionBranches: stableActions.stableRerunMetaInstructionBranches,
     onOpenImagePreview: stableActions.stableOpenImagePreview,
@@ -196,6 +211,7 @@ export function useWorkflowCanvasWorldLayerProps({
     activeImageTool,
     activeVideoProviderId,
     annotationFocusNodeId,
+    focusNode,
     handleCanvasNodePointerDown,
     handleStartAnnotation,
     handleStartMoveScale,
@@ -203,6 +219,7 @@ export function useWorkflowCanvasWorldLayerProps({
     inputPreviewAssetIdsByNodeId,
     inputPreviewSourceStateByNodeId,
     inputReferenceAssetIdsByNodeId,
+    referenceMentionCandidates,
     inputReferenceSlotsByNodeId,
     inputSummaryByNodeId,
     inputTextSourcesByNodeId,

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode, type RefObject } from 'react';
 import { isNodeRunning } from '../../../../canvas/features/execution/nodeRunState';
+import type { CanvasReferenceMentionCandidate } from '../../../../canvas/referenceMentions';
 import type { CanvasNodeData } from '../../../../types';
 import type { CanvasNodeViewModule } from '../views/types';
 
@@ -13,6 +14,7 @@ interface UseCanvasNodePluginSlotsOptions {
   config?: CanvasNodeData['generationConfig'];
   videoModelPicker: ReactNode;
   promptEditorRef: RefObject<HTMLTextAreaElement | null>;
+  referenceMentionCandidates?: CanvasReferenceMentionCandidate[];
   textModelPicker: ReactNode;
   inlineTextLoading: boolean;
   canRunNode?: boolean;
@@ -30,6 +32,7 @@ interface UseCanvasNodePluginSlotsOptions {
   onRunNode: () => void;
   onRunInlineText: () => void | Promise<void>;
   onNextPhase: (label: string) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
 }
 
 export function useCanvasNodePluginSlots({
@@ -42,6 +45,7 @@ export function useCanvasNodePluginSlots({
   config,
   videoModelPicker,
   promptEditorRef,
+  referenceMentionCandidates,
   textModelPicker,
   inlineTextLoading,
   canRunNode,
@@ -59,6 +63,7 @@ export function useCanvasNodePluginSlots({
   onRunNode,
   onRunInlineText,
   onNextPhase,
+  onOpenImagePreview,
 }: UseCanvasNodePluginSlotsOptions) {
   return useMemo(() => {
     const titleActions = nodeView?.renderTitleActions?.({
@@ -82,6 +87,7 @@ export function useCanvasNodePluginSlots({
       config,
       videoModelPicker,
       promptEditorRef,
+      referenceMentionCandidates,
       textModelPicker,
       inlineTextLoading,
       nodeRunning: isNodeRunning(node.status),
@@ -94,6 +100,7 @@ export function useCanvasNodePluginSlots({
       onRunNode,
       onRunInlineText,
       onNextPhase,
+      onOpenImagePreview,
       slots: {
         renderAgentControls,
         renderGeneratorControls,
@@ -119,12 +126,14 @@ export function useCanvasNodePluginSlots({
     onDownloadText,
     onFocusText,
     onNextPhase,
+    onOpenImagePreview,
     onPatch,
     onPatchConfig,
     onRunInlineText,
     onRunNode,
     onStopPointerDown,
     promptEditorRef,
+    referenceMentionCandidates,
     renderAgentControls,
     renderGeneratorControls,
     renderImagePreviewToolbar,

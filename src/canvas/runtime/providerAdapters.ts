@@ -2,7 +2,6 @@ import type { CanvasNodeData, CanvasRunContext, ImageProviderConfig, VideoProvid
 import { resolveTextProviderAndModel } from '../../services/llm/textModels';
 import { canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
 import {
-  midjourneyImageModels,
   normalizeGeminiImageModel,
   normalizeProviderImageModel,
 } from '../../store/workflow/workflowImageProviders';
@@ -40,22 +39,6 @@ function requestedImageModelForProvider(provider: ImageProviderConfig, model?: s
   }
   if (provider.type === 'gemini') {
     return normalizeGeminiImageModel(cleanModel);
-  }
-  if (provider.type === 'midjourney') {
-    const compactModel = cleanModel.toLowerCase().replace(/[\s_-]+/g, '');
-    if (compactModel === 'midjourneyimagine' || compactModel === 'mj' || compactModel === 'imagine') {
-      return 'midjourney-imagine';
-    }
-    if (compactModel === 'midjourneyv6' || compactModel === 'mjv6') {
-      return 'midjourney-v6';
-    }
-    if (compactModel === 'midjourneyv6.1' || compactModel === 'midjourneyv61' || compactModel === 'mjv61') {
-      return 'midjourney-v6.1';
-    }
-    if (compactModel === 'nijiv6') {
-      return 'niji-v6';
-    }
-    return cleanModel;
   }
   return canonicalOpenAIImageModel(cleanModel);
 }

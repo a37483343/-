@@ -391,6 +391,12 @@
   animation: none !important;
 }
 
+.workflow-canvas .canvas-node.free-node.is-image-surface-node.is-compact-image-surface:is(.is-selected, .selected) > .image-preview-future-toolbar {
+  display: inline-flex !important;
+  pointer-events: auto !important;
+  animation: none !important;
+}
+
 .workflow-canvas .canvas-node.free-node.is-compact-image-surface .connection-handle {
   display: none !important;
   pointer-events: none !important;

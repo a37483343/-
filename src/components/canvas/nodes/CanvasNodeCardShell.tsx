@@ -32,9 +32,10 @@ interface CanvasNodeCardShellProps {
   statusClass: string;
   statusLabel: string;
   stageTag?: string;
+  templateClassName?: string;
   mediaChildren: ReactNode;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
-  onWheel: (event: WheelEvent<HTMLElement>) => void;
+  onWheel?: (event: WheelEvent<HTMLElement>) => void;
   onSelect: (id: string, additive: boolean) => void;
   onDelete: (id: string) => void;
   onPatchTitle: (title: string) => void;
@@ -64,6 +65,7 @@ export function CanvasNodeCardShell({
   statusClass,
   statusLabel,
   stageTag,
+  templateClassName,
   mediaChildren,
   onPointerDown,
   onWheel,
@@ -79,7 +81,7 @@ export function CanvasNodeCardShell({
   return (
     <div
       ref={nodeRef}
-      className={className}
+      className={[className, templateClassName].filter(Boolean).join(' ')}
       data-testid="canvas-node-card"
       data-canvas-surface="node-card"
       data-canvas-node-status={node.status}
@@ -92,6 +94,9 @@ export function CanvasNodeCardShell({
       data-annotation-focus={annotationFocus ? 'true' : undefined}
       data-node-id={node.id}
       data-node-type={node.type}
+      data-canvas-template-kind={node.workflowTemplate?.kind}
+      data-canvas-template-id={node.workflowTemplate?.id}
+      data-canvas-template-step={node.workflowTemplate?.stepIndex}
       {...(hasConnectTarget ? { 'data-connect-target': node.id } : {})}
       style={style}
       onPointerDownCapture={annotationFocus ? (event) => onPointerDown(event, node.id) : undefined}

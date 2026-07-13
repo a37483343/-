@@ -62,7 +62,7 @@ export function minSizeForInteractionNode(type: CanvasNodeType): CanvasSize {
   if (type === 'model-call' || type === 'agent' || type === 'generator') {
     return { width: 420, height: 220 };
   }
-  if (type === 'result' || type === 'image') {
+  if (type === 'result' || type === 'image' || type === 'director') {
     return { width: 360, height: 240 };
   }
   if (type === 'prompt' || type === 'text') {

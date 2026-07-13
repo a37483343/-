@@ -137,6 +137,7 @@ export function buildCanvasNodeFrameViewModel({
   const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
   const compactAgentFrame = isAgent && !selected;
   const selectedAgentFrame = isAgent && selected;
+  const customPreviewFrame = node.type === 'scene3d' || node.type === 'director';
   const generatorDockStyleVars = isGenerator ? imageGeneratorDockStyleVars(config) : {};
   const nodeStyle = isImagePreview
     ? ({ width: node.size.width, height: node.size.height, ...generatorDockStyleVars } as CSSProperties)
@@ -176,6 +177,16 @@ export function buildCanvasNodeFrameViewModel({
           '--node-title-left': '0px',
           '--node-title-max-width': `${compactImageGeneratorFrame.width}px`,
           '--node-delete-left': `${Math.max(8, compactImageGeneratorFrame.width - 36)}px`,
+          ...generatorDockStyleVars,
+        } as CSSProperties)
+    : customPreviewFrame
+      ? ({
+          width: node.size.width,
+          minHeight: 0,
+          height: 'auto',
+          '--node-title-left': '0px',
+          '--node-title-max-width': `${node.size.width}px`,
+          '--node-delete-left': `${Math.max(8, node.size.width - 36)}px`,
           ...generatorDockStyleVars,
         } as CSSProperties)
       : ({

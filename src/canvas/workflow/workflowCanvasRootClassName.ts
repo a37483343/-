@@ -6,6 +6,7 @@ export interface WorkflowCanvasRootClassNameOptions {
   imageHeavyCullingEnabled: boolean;
   lowEffects: boolean;
   rasterImageLayerEnabled: boolean;
+  hasWorkflowTemplate: boolean;
   aiAssistantCollapsed: boolean;
   agentEngine: string;
   themeMode: 'light' | 'dark';
@@ -28,6 +29,7 @@ export function workflowCanvasRootClassName({
   imageHeavyCullingEnabled,
   lowEffects,
   rasterImageLayerEnabled,
+  hasWorkflowTemplate,
   aiAssistantCollapsed,
   agentEngine,
   themeMode,
@@ -50,6 +52,7 @@ export function workflowCanvasRootClassName({
     imageHeavyCullingEnabled ? 'is-image-heavy' : '',
     lowEffects ? 'is-low-effects' : '',
     rasterImageLayerEnabled ? 'has-raster-image-layer' : '',
+    hasWorkflowTemplate ? 'has-workflow-template' : '',
     canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
     aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
     !aiAssistantCollapsed && agentEngine === 'codex-sidecar' ? 'codex-sidecar-expanded' : '',

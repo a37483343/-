@@ -157,7 +157,7 @@ export function useWorkflowCanvasCodexImageWorkflow({
       position,
       deps: { addNode: addCanvasNode, saveImageAsset },
       titleFallback: title,
-      prompt: `鏉ヨ嚜鍙充晶 Codex\n\n${title}`,
+      prompt: `来自右侧 Codex\n\n${title}`,
     });
     codexSidebarImageNextWorldYRef.current = position.y + node.size.height + DROPPED_IMAGE_NODE_GAP;
     updateCodexMessage(projectId, message.id, {
@@ -275,7 +275,7 @@ export function useWorkflowCanvasCodexImageWorkflow({
           ? requestedImageModel ?? requestedImageProvider?.model ?? ''
           : codexSettings.model;
       const generatorNode = addCanvasNode('model-call', { x: anchor.x, y: nextY }, {
-        title: item.title || `Codex 鍥剧墖 ${index + 1}`,
+        title: item.title || `Codex 图片 ${index + 1}`,
         prompt: item.prompt,
         generationConfig: {
           mode: 'image',
@@ -395,7 +395,7 @@ export function useWorkflowCanvasCodexImageWorkflow({
         }
 
         const assets = await Promise.all(imagePaths.map((imagePath, imageIndex) => (
-          importCodexGeneratedImage(imagePath, item.title || `Codex 鍥剧墖 ${index + 1}`, imageIndex)
+          importCodexGeneratedImage(imagePath, item.title || `Codex 图片 ${index + 1}`, imageIndex)
         )));
         const assetIds = assets.map((asset) => asset.id);
         generatedAssetIds.push(...assetIds);

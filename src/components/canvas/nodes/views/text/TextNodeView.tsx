@@ -1,11 +1,22 @@
 import { Clipboard, Download, Loader2, Pencil, Send, Type } from 'lucide-react';
+import {
+  getCachedCanvasImageAsset,
+  getCachedCanvasImageThumbnail,
+} from '../../../../../stores/canvasAssetStore';
 import { NodeActionButton, NodeActionToolbar } from '../../shared';
+import { CanvasAssetPreview } from '../../image-preview/CanvasAssetPreview';
+import { GeneratorPromptMentionEditor } from '../image/GeneratorPromptMentionEditor';
 import type {
   CanvasNodePreviewViewContext,
   CanvasNodeSelectedControlsContext,
   CanvasNodeTitleActionsContext,
   CanvasNodeViewModule,
 } from '../types';
+
+async function loadTextReferenceAsset(assetId: string) {
+  const thumbnail = await getCachedCanvasImageThumbnail(assetId).catch(() => undefined);
+  return thumbnail ?? await getCachedCanvasImageAsset(assetId).catch(() => undefined);
+}
 
 function renderTextNodeTitleActions({
   onStopPointerDown,
@@ -14,7 +25,7 @@ function renderTextNodeTitleActions({
   onDownloadText,
 }: CanvasNodeTitleActionsContext) {
   return (
-    <NodeActionToolbar className="text-node-actions text-node-actions--title" aria-label="Text node actions">
+    <NodeActionToolbar className="text-node-actions text-node-actions--title" aria-label="文本节点操作">
       <NodeActionButton title="复制文本" onPointerDown={onStopPointerDown} onClick={() => void onCopyText()}>
         <Clipboard size={13} /> 复制
       </NodeActionButton>
@@ -70,24 +81,37 @@ function renderTextNodePreview({
 function renderTextNodeSelectedControls({
   node,
   metaLabel,
-  promptEditorRef,
   textModelPicker,
   inlineTextLoading,
   nodeRunning,
   canInlineGenerate,
+  referenceMentionCandidates,
+  onOpenImagePreview,
   onPatch,
   onStopPointerDown,
   onRunInlineText,
 }: CanvasNodeSelectedControlsContext) {
+  const availableReferenceCandidates = referenceMentionCandidates?.filter((candidate) => candidate.sourceNodeId !== node.id);
+  const isVideoReferencePrompt = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 1;
+
   return (
     <>
-      <textarea
-        ref={promptEditorRef}
-        className="node-prompt-field"
-        value={node.prompt ?? ''}
-        placeholder={`${metaLabel} 节点内容...`}
-        onPointerDown={onStopPointerDown}
-        onChange={(event) => onPatch(node.id, { prompt: event.target.value })}
+      <GeneratorPromptMentionEditor
+        node={node}
+        referenceCandidates={availableReferenceCandidates}
+        onPatch={onPatch}
+        loadReferenceAsset={loadTextReferenceAsset}
+        renderAssetPreview={(assetId, alt) => (
+          <CanvasAssetPreview assetId={assetId} alt={alt} onOpen={onOpenImagePreview} />
+        )}
+        onStopPointerDown={onStopPointerDown}
+        placeholder={isVideoReferencePrompt
+          ? '描述要复刻的视频画面：主体、动作、镜头、光线、背景。输入 @ 可引用图片或 3D 快照。'
+          : `${metaLabel} 节点内容，按 @ 引用画布图片 / 3D 取景...`}
+        emptyMessage={isVideoReferencePrompt
+          ? '还没有可引用素材。先保存 3D 快照，或把图片拖到画布中。'
+          : '画布中还没有可引用的图片或 3D 取景'}
+        selectedReferencesLabel={isVideoReferencePrompt ? '本次复刻参考' : '已选择画布引用'}
       />
       <div className="inline-text-toolbar">
         <span className="inline-text-mode">

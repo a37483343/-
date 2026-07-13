@@ -12,7 +12,7 @@ export const AI_ASSISTANT_COLLAPSED_KEY = 'dark-ai-assistant-sidebar-collapsed-v
 export const META_INSTRUCTION_INPUT_MARKER = '\u3010\u5143\u6307\u4ee4\u8f93\u5165\u3011';
 
 const CHAT_KEY_PREFIX = 'dark-ai-assistant-sidebar-chat-v1';
-const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+const IMAGE_MODEL_PATTERN = /(image|gpt-image|imagen|dall-e|seedream|gimage|flux)/i;
 
 export function assistantChatStorageKey(projectId: string) {
   return `${CHAT_KEY_PREFIX}:${projectId}`;

@@ -4,6 +4,11 @@ import {
   collectGeneratorReferenceAssetIds,
   textOutputForGeneratorSource,
 } from '../generatorInputSources';
+import {
+  createCanvasReferenceMentionCandidates,
+  resolveMentionedReferenceAssetIds,
+  uniqueReferenceMentionAssetIds,
+} from '../referenceMentions';
 import { PORTS } from '../nodes/ports';
 import { compareReferenceInputEdges } from '../referenceInputSlots';
 
@@ -46,6 +51,27 @@ export function canvasGeneratorPromptError(prompt: string, message: string) {
   return canvasGeneratorPromptMissing(prompt) ? message : undefined;
 }
 
+function collectPromptMentionReferenceAssetIds(
+  targetNodeId: string,
+  nodes: CanvasNodeData[],
+  edges: CanvasRunContext['edges'],
+) {
+  const nodeById = new Map(nodes.map((item) => [item.id, item]));
+  const candidates = createCanvasReferenceMentionCandidates(nodes);
+  return uniqueReferenceMentionAssetIds(edges
+    .filter((edge) => edge.toNodeId === targetNodeId && edge.toPortId === PORTS.generatorPromptIn)
+    .flatMap((edge) => {
+      const source = nodeById.get(edge.fromNodeId);
+      if (!source) {
+        return [];
+      }
+      return [
+        ...(source.referencedAssetIds ?? []),
+        ...resolveMentionedReferenceAssetIds(textOutputForGeneratorSource(source), candidates),
+      ];
+    }));
+}
+
 export async function resolveCanvasGeneratorInputs(
   node: CanvasNodeData,
   context: CanvasRunContext,
@@ -81,15 +107,24 @@ export async function resolveCanvasGeneratorInputs(
     context.edges,
     GENERATOR_INPUT_PORTS,
   );
+  const promptMentionReferenceAssetIds = collectPromptMentionReferenceAssetIds(
+    node.id,
+    context.nodes,
+    context.edges,
+  );
 
   const selectedReferenceAssetIds = (node.referencedAssetIds ?? [])
     .filter((assetId, index, assetIds) => (
       assetIds.indexOf(assetId) === index &&
       connectedReferenceAssetIds.includes(assetId)
     ));
-  const effectiveReferenceAssetIds = selectedReferenceAssetIds.length
+  const directReferenceAssetIds = selectedReferenceAssetIds.length
     ? selectedReferenceAssetIds
     : connectedReferenceAssetIds;
+  const effectiveReferenceAssetIds = uniqueReferenceMentionAssetIds([
+    ...directReferenceAssetIds,
+    ...promptMentionReferenceAssetIds,
+  ]);
 
   for (const assetId of effectiveReferenceAssetIds) {
     const asset = await getImageAsset(assetId);

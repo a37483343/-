@@ -1,10 +1,13 @@
 import { useCallback, type ChangeEvent } from 'react';
 import { createImageNodeFromAsset } from '../canvasCommands';
+import { PORTS } from '../nodeRegistry';
+import { referenceInputHandleForIndex } from '../referenceInputSlots';
 import { fileToAsset, isSupportedImageFile } from '../runtime/canvasImageFileAssets';
 import { parseCanvasProjectImportFile } from '../features/import-export/canvasProjectImport';
 import type { CanvasRect } from '../features/viewport/viewportGeometry';
 import { OPENAI_IMAGE_DEFAULT_MODEL } from '../../services/llm/openaiImageModels';
 import type { ToastMessage } from '../../store/toastStore';
+import type { CanvasEdgeInput } from '../hooks/useCanvasCommands';
 import type {
   CanvasEdgeData,
   CanvasNodeData,
@@ -42,6 +45,7 @@ type UpdateCanvasNodesBatch = (
 
 interface UseWorkflowCanvasNodeCommandsOptions {
   addCanvasNode: AddCanvasNode;
+  addCanvasEdge: (edge: CanvasEdgeInput) => CanvasEdgeData | undefined;
   updateCanvasNodesBatch: UpdateCanvasNodesBatch;
   setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[]) => void;
   clearCanvasGraph: () => void;
@@ -59,9 +63,56 @@ interface UseWorkflowCanvasNodeCommandsOptions {
 }
 
 const DEFAULT_CREATE_POSITION: CanvasPoint = { x: 140, y: 140 };
+const VIDEO_REFERENCE_TEMPLATE_BOUNDS = { width: 1704, height: 688 };
+
+function videoReferenceViewportRightInset() {
+  const fallbackInset = window.innerWidth <= 760 ? 24 : 112;
+  const assistantRect = document
+    .querySelector<HTMLElement>('.ai-assistant-sidebar:not(.is-collapsed)')
+    ?.getBoundingClientRect();
+
+  if (!assistantRect || assistantRect.left <= window.innerWidth * 0.35) {
+    return fallbackInset;
+  }
+
+  return Math.max(fallbackInset, Math.round(window.innerWidth - assistantRect.left + 40));
+}
+
+function viewportForVideoReferenceTemplate(position: CanvasPoint): CanvasViewport {
+  if (typeof window === 'undefined') {
+    return { x: 0, y: 0, zoom: 0.78 };
+  }
+  const compactViewport = window.innerWidth <= 760;
+  const horizontalPadding = compactViewport ? 24 : 112;
+  const rightInset = videoReferenceViewportRightInset();
+  const verticalPadding = compactViewport ? 214 : 168;
+  const bottomPadding = compactViewport ? 132 : 112;
+  const availableWidth = Math.max(
+    compactViewport ? 320 : 560,
+    window.innerWidth - horizontalPadding - rightInset,
+  );
+  const availableHeight = Math.max(360, window.innerHeight - verticalPadding - bottomPadding);
+  const zoom = Math.min(
+    0.86,
+    Math.max(
+      compactViewport ? 0.4 : rightInset > horizontalPadding ? 0.5 : 0.58,
+      Math.min(
+        availableWidth / VIDEO_REFERENCE_TEMPLATE_BOUNDS.width,
+        availableHeight / VIDEO_REFERENCE_TEMPLATE_BOUNDS.height,
+      ),
+    ),
+  );
+
+  return {
+    x: Math.round(horizontalPadding - position.x * zoom),
+    y: Math.round(verticalPadding - position.y * zoom),
+    zoom: Number(zoom.toFixed(3)),
+  };
+}
 
 export function useWorkflowCanvasNodeCommands({
   addCanvasNode,
+  addCanvasEdge,
   updateCanvasNodesBatch,
   setCanvasGraph,
   clearCanvasGraph,
@@ -119,6 +170,114 @@ export function useWorkflowCanvasNodeCommands({
     selectCanvasNodes([node.id]);
     closeCreateMenu();
   }, [addCanvasNode, closeCreateMenu, defaultPosition, selectCanvasNodes]);
+
+  const addVideoReferenceTemplate = useCallback((position = defaultPosition()) => {
+    const imageProvider = defaultImageProviderForNewNode();
+    const templateId = `video-reference-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const templateLabel = '视频同款链路';
+    const templateMeta = (stepIndex: number, stepLabel: string) => ({
+      id: templateId,
+      kind: 'video-reference' as const,
+      label: templateLabel,
+      stepIndex,
+      stepLabel,
+    });
+    const generatorConfig: NonNullable<CanvasNodeData['generationConfig']> = {
+      mode: 'image',
+      providerId: imageProvider?.id ?? 'openai-image',
+      model: imageProvider?.model ?? OPENAI_IMAGE_DEFAULT_MODEL,
+      aspectRatio: '16:9',
+      imageSize: '2K',
+      count: 1,
+      strength: 85,
+    };
+    const promptNode = addCanvasNode('prompt', position, {
+      title: '文本提示 · 画布引用',
+      prompt: [
+        '使用画布里的图片角色与 3D 取景作为结构参考，生成一张主体稳定、构图清晰的画面。',
+        '保存 3D 快照或连接图片后，可在这里输入 @ 选择具体参考。',
+      ].join('\n\n'),
+      workflowTemplate: templateMeta(1, '写提示词'),
+      size: { width: 540, height: 236 },
+    });
+    const sceneNode = addCanvasNode('scene3d', {
+      x: position.x,
+      y: position.y + 316,
+    }, {
+      title: '3D 取景参考',
+      workflowTemplate: templateMeta(2, '定构图'),
+      size: { width: 540, height: 372 },
+    });
+    const generatorNode = addCanvasNode('model-call', {
+      x: position.x + 660,
+      y: position.y + 72,
+    }, {
+      title: '图片生成 · 文本 + 3D',
+      prompt: '',
+      generationConfig: generatorConfig,
+      workflowTemplate: templateMeta(3, '生成图片'),
+      size: { width: 560, height: 315 },
+    });
+    const previewNode = addCanvasNode('image', {
+      x: position.x + 1284,
+      y: position.y + 72,
+    }, {
+      title: '生成结果预览',
+      prompt: `来源：${generatorNode.title}`,
+      displayAspectRatio: generatorConfig.aspectRatio,
+      generationConfig: generatorConfig,
+      outputAssetIds: [],
+      status: 'idle',
+      workflowTemplate: templateMeta(4, '看结果'),
+      size: { width: 420, height: 236 },
+    });
+
+    addCanvasEdge({
+      fromNodeId: promptNode.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.textOut,
+      toNodeId: generatorNode.id,
+      toHandle: 'left',
+      toPortId: PORTS.generatorPromptIn,
+      type: 'prompt',
+    });
+    addCanvasEdge({
+      fromNodeId: sceneNode.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.imageOut,
+      toNodeId: generatorNode.id,
+      toHandle: referenceInputHandleForIndex(1),
+      toPortId: PORTS.generatorReferencesIn,
+      type: 'reference',
+    });
+    addCanvasEdge({
+      fromNodeId: generatorNode.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.generatorImagesOut,
+      toNodeId: previewNode.id,
+      toHandle: 'input',
+      toPortId: PORTS.imageIn,
+      type: 'result',
+    });
+
+    selectCanvasNodes([promptNode.id]);
+    applyViewport(viewportForVideoReferenceTemplate(position));
+    closeCreateMenu();
+    pushToast({
+      tone: 'success',
+      title: '视频同款链路已创建',
+      detail: '已定位到第 1 步。按提示写画面目标后，可在步骤卡片里跳到下一步。',
+    });
+  }, [
+    addCanvasEdge,
+    addCanvasNode,
+    applyViewport,
+    closeCreateMenu,
+    defaultImageProviderForNewNode,
+    defaultPosition,
+    pushToast,
+    selectCanvasNodes,
+  ]);
 
   const addImageFile = useCallback(async (file: File, position: CanvasPoint, options?: { quiet?: boolean }) => {
     if (!isSupportedImageFile(file)) {
@@ -274,6 +433,7 @@ export function useWorkflowCanvasNodeCommands({
     addAssistantImageAsset,
     addImageGenerationNode,
     addImagePreviewNode,
+    addVideoReferenceTemplate,
     createNodeFromGeneratedHistoryItem,
     importCanvasFile,
     clearCanvas,

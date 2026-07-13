@@ -181,6 +181,44 @@
       }
     },
     {
+      "type": "scene3d",
+      "family": "image",
+      "runtimeModule": "src/canvas/nodes/scene3d/scene3dNodeModule.ts",
+      "runtimeExport": "scene3DNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/scene3d/Scene3DNodeView.tsx",
+      "viewExport": "scene3DNodeView",
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": true,
+        "planned": false,
+        "passive": true,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "director",
+      "family": "image",
+      "runtimeModule": "src/canvas/nodes/director/directorNodeModule.ts",
+      "runtimeExport": "directorNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/director/DirectorNodeView.tsx",
+      "viewExport": "directorNodeView",
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": true,
+        "planned": false,
+        "passive": true,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
       "type": "video",
       "family": "media",
       "runtimeModule": "src/canvas/nodes/video/videoPreviewNodeModule.ts",

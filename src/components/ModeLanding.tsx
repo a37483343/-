@@ -1,6 +1,6 @@
-import { ArrowRight, Bot, ImageIcon, Layers3, Sparkles, Video, Workflow } from 'lucide-react';
+import { ArrowRight, Bot, Camera, ImageIcon, Layers3, Sparkles, Video, Workflow } from 'lucide-react';
 
-export type ModeKey = 'image' | 'video' | 'agent' | 'canvas';
+export type ModeKey = 'image' | 'video' | 'agent' | 'director' | 'canvas';
 
 interface ModeLandingProps {
   projectCount: number;
@@ -35,6 +35,13 @@ const modeCards: Array<{
     eyebrow: 'Assistant',
     detail: '上下文、工具、任务链、结果整理',
     icon: Bot,
+  },
+  {
+    key: 'director',
+    title: '导演工作台',
+    eyebrow: 'Director',
+    detail: '3D 摆位、机位、构图、截图记录',
+    icon: Camera,
   },
   {
     key: 'canvas',

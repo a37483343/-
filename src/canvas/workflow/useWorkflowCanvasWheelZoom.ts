@@ -1,4 +1,4 @@
-import type { RefObject, WheelEvent } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { isInteractiveCanvasTarget } from '../features/interaction/canvasInteractionTargets';
 import { normalizeWheelDelta } from '../features/viewport/viewportGeometry';
 import { useStableEvent } from '../hooks/useStableCanvasValues';
@@ -6,6 +6,7 @@ import type { CanvasPoint, CanvasViewport } from '../../types';
 import { WHEEL_ZOOM_INTENSITY } from './workflowCanvasConstants';
 
 interface UseWorkflowCanvasWheelZoomOptions {
+  canvasRef: RefObject<HTMLDivElement | null>;
   viewportRef: RefObject<CanvasViewport>;
   toCanvasScreen: (clientX: number, clientY: number) => CanvasPoint;
   zoomViewportAtScreenPoint: (
@@ -18,14 +19,15 @@ interface UseWorkflowCanvasWheelZoomOptions {
 }
 
 export function useWorkflowCanvasWheelZoom({
+  canvasRef,
   viewportRef,
   toCanvasScreen,
   zoomViewportAtScreenPoint,
   beginInteraction,
   scheduleInteractionCommit,
 }: UseWorkflowCanvasWheelZoomOptions) {
-  return useStableEvent((event: WheelEvent<HTMLDivElement>) => {
-    if (isInteractiveCanvasTarget(event.target)) {
+  const handleWheelZoom = useStableEvent((event: WheelEvent) => {
+    if (event.target && isInteractiveCanvasTarget(event.target)) {
       return;
     }
     event.preventDefault();
@@ -35,4 +37,18 @@ export function useWorkflowCanvasWheelZoom({
     beginInteraction();
     scheduleInteractionCommit();
   });
+
+  useEffect(() => {
+    const element = canvasRef.current;
+    if (!element) {
+      return undefined;
+    }
+
+    element.addEventListener('wheel', handleWheelZoom, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', handleWheelZoom);
+    };
+  }, [canvasRef, handleWheelZoom]);
+
+  return handleWheelZoom;
 }

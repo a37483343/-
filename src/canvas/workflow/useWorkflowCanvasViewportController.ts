@@ -293,12 +293,18 @@ export function useWorkflowCanvasViewportController({
     }));
   }, [applyViewport, getCanvasSafeViewport, getCanvasSize, nodes, resetViewport]);
 
-  const focusViewportAtWorldPoint = useCallback((worldX: number, worldY: number) => {
+  const focusViewportAtWorldPoint = useCallback((
+    worldX: number,
+    worldY: number,
+    options?: { minZoom?: number; zoom?: number },
+  ) => {
     const safeViewport = getCanvasSafeViewport();
+    const targetZoom = options?.zoom ?? Math.max(liveViewport.zoom, options?.minZoom ?? liveViewport.zoom);
     applyViewport(normalizeViewport({
       ...liveViewport,
-      x: Math.round(safeViewport.centerX - worldX * liveViewport.zoom),
-      y: Math.round(safeViewport.centerY - worldY * liveViewport.zoom),
+      zoom: targetZoom,
+      x: Math.round(safeViewport.centerX - worldX * targetZoom),
+      y: Math.round(safeViewport.centerY - worldY * targetZoom),
     }, ABSOLUTE_MIN_ZOOM));
   }, [applyViewport, getCanvasSafeViewport, liveViewport]);
 

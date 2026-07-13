@@ -109,7 +109,7 @@ export interface EmbedTextsResult {
 }
 
 export interface GenerateImageInput {
-  providerType?: 'gemini' | 'openai' | 'midjourney';
+  providerType?: 'gemini' | 'openai';
   baseUrl: string;
   apiKey: string;
   prompt: string;

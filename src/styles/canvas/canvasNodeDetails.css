@@ -673,6 +673,7 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   border-radius: 13px !important;
   padding: 10px 12px !important;
   overflow: auto !important;
+  overscroll-behavior: contain !important;
   font-size: 12px !important;
   font-weight: 640 !important;
   line-height: 1.42 !important;

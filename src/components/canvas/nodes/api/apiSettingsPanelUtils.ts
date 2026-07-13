@@ -3,7 +3,7 @@ import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../../../store
 import type { ImageProviderConfig } from '../../../../types';
 
 export const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
-export const IMAGE_MODEL_PATTERN = /(image|qwen-image|gpt-image|imagen|dall-e|midjourney|seedream|gimage|flux)/i;
+export const IMAGE_MODEL_PATTERN = /(image|qwen-image|gpt-image|imagen|dall-e|seedream|gimage|flux)/i;
 export const TEXT_PROVIDER_CONCURRENCY_RETRY_DELAY_MS = 1400;
 export const providerTypes = ['anthropic', 'gemini', 'openai-compatible', 'deepseek', 'qwen', 'modelscope'] as const satisfies readonly ProviderType[];
 
@@ -75,9 +75,6 @@ export function officialUrlForProvider(provider: ReturnType<typeof useApiStore.g
 export function officialUrlForImageProvider(provider?: ImageProviderConfig) {
   if (!provider) {
     return '';
-  }
-  if (provider.type === 'midjourney') {
-    return 'https://td.geeknow.top/';
   }
   if (provider.type === 'gemini') {
     return 'https://aistudio.google.com/app/apikey';

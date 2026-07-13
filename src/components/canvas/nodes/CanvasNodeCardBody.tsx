@@ -25,9 +25,10 @@ export interface CanvasNodeCardBodyProps {
   statusClass: string;
   statusLabel: string;
   stageTag?: string;
+  templateClassName?: string;
   mediaChildren: ReactNode;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
-  onWheel: (event: WheelEvent<HTMLElement>) => void;
+  onWheel?: (event: WheelEvent<HTMLElement>) => void;
   onSelect: (id: string, additive: boolean) => void;
   onDelete: (id: string) => void;
   onPatchTitle: (title: string) => void;

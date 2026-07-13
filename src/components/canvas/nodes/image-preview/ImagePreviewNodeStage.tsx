@@ -1,4 +1,4 @@
-import { Download, EyeOff, Grid2X2, Image as ImageIcon, Loader2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Download, EyeOff, Grid2X2, Image as ImageIcon, Loader2, Maximize2, RotateCcw, WandSparkles, X } from 'lucide-react';
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import {
@@ -138,6 +138,9 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   inputPreviewSourceState,
   onOpen,
   onDownload,
+  onRerunSource,
+  onEdit,
+  onSelectWorkflowStep,
   onAssetReady,
   renderAssetPreview,
 }: {
@@ -146,6 +149,9 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpen: (assetId: string, title: string) => void;
   onDownload: (assetId: string, title: string) => void;
+  onRerunSource?: () => void;
+  onEdit?: () => void;
+  onSelectWorkflowStep?: (stepIndex: number) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
   renderAssetPreview: RenderImagePreviewAsset;
 }) {
@@ -189,6 +195,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
     Boolean(node.generationConfig) &&
     !assetIds.length &&
     (node.title.startsWith('图片预览') || Boolean(node.prompt?.startsWith('来源：')));
+  const isVideoReferencePreview = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 4;
   const useLocalPreviewState = isNodeRunning(node.status) || isNodeError(node.status) || isAutoGenerationPreview;
   const localPreviewSourceState: CanvasImagePreviewSourceState | undefined = inputPreviewSourceState ?? (
     useLocalPreviewState
@@ -232,10 +239,11 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   } as CSSProperties;
   const hasGenerationState = Boolean(localPreviewSourceState);
   const isGenerating = Boolean(localPreviewSourceState?.isRunning);
+  const hasWorkflowError = Boolean(localPreviewSourceState?.hasError);
   const isFullBleedSingleAsset = Boolean(primaryAssetId) && visibleSlotCount === 1 && !pendingCount && !failedCount;
   const countLabel = assetIds.length ? `${assetIds.length} 张图片` : '等待图片输出';
   const progressLabel = hasGenerationState
-    ? `${isGenerating ? '生成中' : localPreviewSourceState?.hasError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
+    ? `${isGenerating ? '生成中' : hasWorkflowError ? '生成异常' : assetIds.length ? '已完成' : '等待生成'} ${assetIds.length}/${Math.max(1, expectedCount)}`
     : assetIds.length ? `${assetIds.length} 张` : '未连接';
   const footerLabel = assetIds.length
     ? [countLabel, primaryDimensions, isGenerating ? progressLabel : '双击查看真实分辨率'].filter(Boolean).join(' · ')
@@ -263,6 +271,170 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
   const footerTitle = failedMessages.length
     ? [footerLabel, ...failedMessages.slice(0, 5)].filter(Boolean).join('\n')
     : footerLabel;
+  const workflowReviewTitle = isGenerating
+    ? '正在生成结果'
+    : hasWorkflowError && primaryAssetId
+      ? '部分结果需要处理'
+      : primaryAssetId
+      ? '检查生成结果'
+      : hasWorkflowError
+        ? '生成没有完成'
+        : '等待生成结果';
+  const workflowSourceTitle = localPreviewSourceState?.sourceTitle || '第 3 步图片生成';
+  const workflowReviewDetail = isGenerating
+    ? `${workflowSourceTitle} 正在输出图片，完成后会自动出现在这里。`
+    : hasWorkflowError && primaryAssetId
+      ? `已保留 ${assetIds.length} 张成功结果，失败项可重试，或回到第 3 步调整输入。`
+      : primaryAssetId
+        ? '双击图片可查看原图，也可以回改输入、重跑、编辑或下载这一版。'
+    : hasWorkflowError
+      ? '生成失败或没有返回图片。查看错误后，可以回到第 3 步改输入再重试。'
+    : onRerunSource && onSelectWorkflowStep
+      ? '先检查第 3 步输入，确认提示词、构图参考和模型无误后再运行生成。'
+      : onRerunSource
+        ? '确认第 3 步输入无误后，可在这里直接运行图片生成。'
+      : '未找到上游生成节点。请检查第 3 步是否还连接到这里。';
+  const workflowReviewMetaItems = [
+    hasGenerationState ? { label: '来源', value: workflowSourceTitle } : undefined,
+    hasGenerationState ? { label: '完成', value: `${assetIds.length}/${Math.max(1, expectedCount)}` } : undefined,
+    isGenerating ? { label: '进行中', value: String(Math.max(1, localPreviewSourceState?.runningCount ?? pendingCount)) } : undefined,
+    failedCount ? { label: '失败', value: String(failedCount) } : undefined,
+  ].filter((item): item is { label: string; value: string } => Boolean(item));
+  const workflowErrorSummary = failedMessages[0]?.trim();
+
+  function renderWorkflowReviewPanel() {
+    if (!isVideoReferencePreview) {
+      return null;
+    }
+    const canRunSource = Boolean(onRerunSource) && !isGenerating;
+    const canInspectSource = Boolean(onSelectWorkflowStep) && !isGenerating;
+
+    return (
+      <div
+        className={[
+          'image-preview-workflow-review',
+          primaryAssetId ? 'has-result' : 'is-empty',
+          isGenerating ? 'is-running' : '',
+          hasWorkflowError ? 'has-error' : '',
+        ].filter(Boolean).join(' ')}
+        aria-live={isGenerating || hasWorkflowError ? 'polite' : undefined}
+      >
+        <div className="image-preview-workflow-review__copy">
+          <strong>{workflowReviewTitle}</strong>
+          <small>{workflowReviewDetail}</small>
+          <span className="image-preview-workflow-review__status">{progressLabel}</span>
+          {workflowReviewMetaItems.length ? (
+            <span className="image-preview-workflow-review__meta" data-testid="image-preview-workflow-review-meta">
+              {workflowReviewMetaItems.map((item) => (
+                <span className="image-preview-workflow-review__meta-item" key={item.label}>
+                  <em>{item.label}</em>
+                  <b>{item.value}</b>
+                </span>
+              ))}
+            </span>
+          ) : null}
+          {workflowErrorSummary ? (
+            <span className="image-preview-workflow-review__error" data-testid="image-preview-workflow-review-error">
+              <AlertTriangle size={13} />
+              <span>{workflowErrorSummary}</span>
+            </span>
+          ) : null}
+        </div>
+        <div className="image-preview-workflow-review__actions" aria-label="视频链路结果操作">
+          {primaryAssetId ? (
+            <button
+              className="image-preview-workflow-review__button image-preview-workflow-review__button--primary"
+              type="button"
+              onPointerDown={stopImagePreviewInput}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onOpen(primaryAssetId, node.title);
+              }}
+            >
+              <Maximize2 size={14} />
+              <span>打开检查</span>
+            </button>
+          ) : null}
+          {onSelectWorkflowStep ? (
+            <button
+              className="image-preview-workflow-review__button"
+              data-testid="image-preview-workflow-review-inspect-input"
+              type="button"
+              disabled={!canInspectSource}
+              title={isGenerating ? '生成中，完成后再检查输入' : '回到第 3 步检查提示词、构图参考和模型设置'}
+              onPointerDown={stopImagePreviewInput}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!canInspectSource) {
+                  return;
+                }
+                onSelectWorkflowStep(3);
+              }}
+            >
+              <ArrowLeft size={14} />
+              <span>{primaryAssetId ? '改输入' : '检查输入'}</span>
+            </button>
+          ) : null}
+          {onRerunSource ? (
+            <button
+              className={[
+                'image-preview-workflow-review__button',
+                primaryAssetId ? '' : 'image-preview-workflow-review__button--primary',
+              ].filter(Boolean).join(' ')}
+              type="button"
+              disabled={!canRunSource}
+              title={isGenerating ? '生成中，完成后再重跑' : primaryAssetId ? '重新运行第 3 步图片生成' : hasWorkflowError ? '重试第 3 步图片生成' : '运行第 3 步图片生成'}
+              onPointerDown={stopImagePreviewInput}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!canRunSource) {
+                  return;
+                }
+                onRerunSource();
+              }}
+            >
+              <RotateCcw size={14} />
+              <span>{primaryAssetId ? '重跑生成' : hasWorkflowError ? '重试生成' : '运行生成'}</span>
+            </button>
+          ) : null}
+          {primaryAssetId && onEdit ? (
+            <button
+              className="image-preview-workflow-review__button"
+              type="button"
+              onPointerDown={stopImagePreviewInput}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onEdit();
+              }}
+            >
+              <WandSparkles size={14} />
+              <span>编辑图片</span>
+            </button>
+          ) : null}
+          {primaryAssetId ? (
+            <button
+              className="image-preview-workflow-review__button image-preview-workflow-review__button--icon"
+              type="button"
+              title="下载当前结果"
+              aria-label="下载当前结果"
+              onPointerDown={stopImagePreviewInput}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onDownload(primaryAssetId, node.title);
+              }}
+            >
+              <Download size={14} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   if (isImagePreviewCollapsed(node)) {
     return (
@@ -368,9 +540,13 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
           <div className="image-preview-node-empty">
             {isGenerating ? <Loader2 className="is-spinning" size={28} /> : <ImageIcon size={28} />}
             <span>{isGenerating ? progressLabel : '等待生成节点图片输出'}</span>
+            {isVideoReferencePreview ? (
+              <small>运行第 3 步图片生成后，结果会自动同步到这里。</small>
+            ) : null}
           </div>
         )}
       </div>
+      {renderWorkflowReviewPanel()}
       <div className="image-preview-node-stage__footer">
         <span title={footerTitle}>{footerLabel}</span>
         {primaryAssetId ? (

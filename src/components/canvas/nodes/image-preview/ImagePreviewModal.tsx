@@ -6,7 +6,7 @@ import {
   RulerDimensionLine,
   X,
 } from 'lucide-react';
-import type { CSSProperties, PointerEvent, WheelEvent } from 'react';
+import type { CSSProperties, PointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { clamp } from '../../../../canvas/features/viewport/viewportGeometry';
 import {
@@ -46,6 +46,7 @@ export function ImagePreviewModal({
   const [previewDragging, setPreviewDragging] = useState(false);
   const [previewImageSize, setPreviewImageSize] = useState<CanvasSize | null>(null);
   const [previewFrameSize, setPreviewFrameSize] = useState<CanvasSize>({ width: 0, height: 0 });
+  const previewModalRef = useRef<HTMLDivElement | null>(null);
   const previewFrameRef = useRef<HTMLDivElement | null>(null);
   const previewTransformRef = useRef<{
     zoom: number;
@@ -189,6 +190,21 @@ export function ImagePreviewModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [hasPreviewNavigation, onClose, onNavigate, previewFitZoom, previewFrameSize, previewImageSize, previewIndex, previewItems.length, previewZoom]);
 
+  useEffect(() => {
+    const modal = previewModalRef.current;
+    if (!modal) {
+      return undefined;
+    }
+
+    function stopModalWheel(event: WheelEvent) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    modal.addEventListener('wheel', stopModalWheel, { passive: false });
+    return () => modal.removeEventListener('wheel', stopModalWheel);
+  }, []);
+
   function setPreviewTransform(
     nextZoom: number,
     options?: {
@@ -230,11 +246,35 @@ export function ImagePreviewModal({
     fitPreviewToFrame();
   }
 
-  function zoomPreview(event: WheelEvent<HTMLDivElement>) {
+  function applyPreviewWheelZoom(event: {
+    deltaMode: number;
+    deltaY: number;
+    preventDefault: () => void;
+    stopPropagation: () => void;
+  }) {
     event.preventDefault();
     event.stopPropagation();
     const { zoom: currentZoom } = previewTransformRef.current;
     setPreviewTransform(currentZoom * Math.exp(-normalizePreviewWheelDelta(event) * 0.0018));
+  }
+
+  useEffect(() => {
+    const frame = previewFrameRef.current;
+    if (!frame) {
+      return undefined;
+    }
+
+    function handleNativePreviewWheel(event: WheelEvent) {
+      applyPreviewWheelZoom(event);
+      event.stopImmediatePropagation();
+    }
+
+    frame.addEventListener('wheel', handleNativePreviewWheel, { passive: false });
+    return () => frame.removeEventListener('wheel', handleNativePreviewWheel);
+  });
+
+  function zoomPreview(event: ReactWheelEvent<HTMLDivElement>) {
+    applyPreviewWheelZoom(event);
   }
 
   function startPreviewPan(event: PointerEvent<HTMLDivElement>) {
@@ -332,6 +372,7 @@ export function ImagePreviewModal({
 
   return (
     <div
+      ref={previewModalRef}
       className="image-preview-modal"
       role="dialog"
       aria-modal="true"

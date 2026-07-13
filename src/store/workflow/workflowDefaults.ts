@@ -21,6 +21,8 @@ import {
   defaultVideoProviders,
 } from './workflowVideoProviders';
 import { SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS } from '../../services/seedanceVideoSpec';
+import { createDefaultScene3DState } from '../../canvas/scene3d/scene3dDefaults';
+import { createDefaultDirectorWorkbenchProject } from '../../director/directorWorkbenchState';
 
 export const MAX_PERSISTED_CANVAS_COORDINATE = 1_000_000_000;
 export const MIN_PERSISTED_CANVAS_ZOOM = 0.01;
@@ -97,6 +99,8 @@ export const canvasNodeTypes = new Set<string>([
   'api',
   'text',
   'image',
+  'scene3d',
+  'director',
   'video',
   'audio',
   'agent',
@@ -177,7 +181,7 @@ export function createDefaultVideoGenerationConfig(providerId = defaultVideoProv
 }
 
 export function nodeDefaults(type: CanvasNodeType) {
-  const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig'>> = {
+  const defaults: Record<CanvasNodeType, Pick<CanvasNodeData, 'title' | 'size' | 'prompt' | 'generationConfig' | 'scene3dState' | 'directorWorkbenchState'>> = {
     prompt: {
       title: 'Prompt 节点',
       size: { width: 560, height: 315 },
@@ -229,6 +233,18 @@ export function nodeDefaults(type: CanvasNodeType) {
     image: {
       title: '图片预览节点',
       size: { width: 640, height: 420 },
+    },
+    scene3d: {
+      title: '3D 取景节点',
+      size: { width: 420, height: 640 },
+      prompt: '',
+      scene3dState: createDefaultScene3DState(),
+    },
+    director: {
+      title: '导演台',
+      size: { width: 540, height: 372 },
+      prompt: '',
+      directorWorkbenchState: createDefaultDirectorWorkbenchProject(),
     },
     video: {
       title: '视频',

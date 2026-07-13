@@ -95,6 +95,7 @@ interface CanvasNodeControlSlotsContext {
   onPatchConfig: (patch: Partial<NonNullable<CanvasNodeData['generationConfig']>>) => void;
   onGenerateClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
+  onSelectWorkflowStep?: (stepIndex: number) => void;
   onRunAgent: () => void;
   onPatchAgentConfig: (patch: CanvasAgentConfig) => void;
   onPatchAgentCodexAuthMode: (codexAuthMode?: CanvasCodexAuthMode) => void;
@@ -219,6 +220,7 @@ export function createCanvasNodeControlSlots(context: CanvasNodeControlSlotsCont
           onCountChange: (count) => context.onPatchConfig({ count }),
           onGenerateClick: context.onGenerateClick,
           onOpenImagePreview: context.onOpenImagePreview,
+          onSelectWorkflowStep: context.onSelectWorkflowStep,
         }}
       />
     );

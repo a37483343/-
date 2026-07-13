@@ -16,7 +16,7 @@ import type {
 
 interface ImagePreviewNodeActionsInput {
   node: CanvasNodeData;
-  isImagePreview: boolean;
+  canUseImagePreviewActions: boolean;
   inputPreviewAssetIds?: string[];
   nodePreviewAssetIds: string[];
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
@@ -29,7 +29,7 @@ interface ImagePreviewNodeActionsInput {
 
 export function useImagePreviewNodeActions({
   node,
-  isImagePreview,
+  canUseImagePreviewActions,
   inputPreviewAssetIds,
   nodePreviewAssetIds,
   onPatch,
@@ -43,7 +43,7 @@ export function useImagePreviewNodeActions({
     ratio: number,
     asset?: Pick<ImageAssetRecord, 'width' | 'height'>,
   ) => {
-    if (!isImagePreview) {
+    if (!canUseImagePreviewActions) {
       return;
     }
     const currentRatio = node.size.width > 0 && node.size.height > 0
@@ -64,9 +64,9 @@ export function useImagePreviewNodeActions({
     if (Object.keys(patch).length) {
       onPatch(node.id, patch, { undo: false });
     }
-  }, [isImagePreview, node.displayAspectRatio, node.id, node.size, onPatch]);
+  }, [canUseImagePreviewActions, node.displayAspectRatio, node.id, node.size, onPatch]);
 
-  const imagePreviewDownloadAssetId = isImagePreview
+  const imagePreviewDownloadAssetId = canUseImagePreviewActions
     ? effectiveImageAssetIdsForNode(
       { ...node, outputAssetIds: nodePreviewAssetIds },
       inputPreviewAssetIds,

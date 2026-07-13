@@ -16,7 +16,22 @@ export function isInteractiveCanvasTarget(target: EventTarget) {
   }
 
   return Boolean(
-    target.closest('button, input, select, textarea, a, .canvas-float, .canvas-menu, .connection-handle'),
+    target.closest([
+      'button',
+      'input',
+      'select',
+      'textarea',
+      'a',
+      '[contenteditable="true"]',
+      '[contenteditable="plaintext-only"]',
+      '[role="textbox"]',
+      '.node-prompt-field',
+      '.node-rich-prompt-field',
+      '.image-preview-modal',
+      '.canvas-float',
+      '.canvas-menu',
+      '.connection-handle',
+    ].join(', ')),
   );
 }
 

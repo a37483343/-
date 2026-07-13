@@ -337,7 +337,7 @@ interface StudioUndoSnapshot {
   activeQuickActionId: string;
 }
 
-const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux|midjourney)/i;
+const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux)/i;
 const STUDIO_IMAGE_DRAFT_STORAGE_PREFIX = 'dark-ai-studio-image-draft-v1';
 const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
 const STUDIO_VIDEO_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-video-results-v1';

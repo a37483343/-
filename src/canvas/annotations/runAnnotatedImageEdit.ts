@@ -59,7 +59,7 @@ function revisionPrompt(annotationPrompt: string) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Unknown error';
+  return error instanceof Error ? error.message : '未知错误';
 }
 
 export async function runAnnotatedImageEdit({
@@ -75,19 +75,19 @@ export async function runAnnotatedImageEdit({
 }: RunAnnotatedImageEditOptions): Promise<RunAnnotatedImageEditResult> {
   const annotations = sourceNode.imageEditState?.annotations ?? [];
   if (!annotations.length) {
-    throw new Error('Please add at least one annotation before generating a revised image.');
+    throw new Error('请先添加至少一条标注，再生成修改图。');
   }
   const provider = activeImageProvider(imageProviders, activeImageProviderId);
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
-    throw new Error('Please configure an image provider before generating from annotations.');
+    throw new Error('请先配置图片 Provider，再根据标注生成修改图。');
   }
   const assetId = sourceAssetId ?? sourceNode.assetId;
   if (!assetId) {
-    throw new Error('Could not find the selected source image asset.');
+    throw new Error('没有找到当前选中图片的本地资产。');
   }
   const sourceAsset = await getImageAsset(assetId);
   if (!sourceAsset?.dataUrl) {
-    throw new Error('Could not find the selected source image asset.');
+    throw new Error('没有找到当前选中图片的本地资产。');
   }
 
   const configuredTargetDimensions = sourceNode.generationConfig?.targetDimensions;
@@ -134,7 +134,6 @@ export async function runAnnotatedImageEdit({
       width: annotatedReferenceRender.width,
       height: annotatedReferenceRender.height,
     });
-
     const prompt = revisionPrompt(annotatedReferenceRender.prompt);
     const result = await generateImagesByCount(provider, {
       prompt,
@@ -158,11 +157,11 @@ export async function runAnnotatedImageEdit({
       signal,
     });
     if (!result.ok) {
-      throw new Error(result.error ?? 'Image generation from annotations failed.');
+      throw new Error(result.error ?? '根据标注生成修改图失败。');
     }
     const generated = firstGeneratedImage(result);
     if (!generated?.dataUrl) {
-      throw new Error('The image provider did not return a revised image.');
+      throw new Error('图片 Provider 没有返回修改图。');
     }
 
     const resultAsset = await ensureImageAssetPreview({
@@ -174,6 +173,7 @@ export async function runAnnotatedImageEdit({
       width: generated.width,
       height: generated.height,
     });
+    await saveImageAsset(annotatedReference);
     await saveImageAsset(resultAsset);
     const placement = placementForAnnotatedResult(sourceNode, resultAsset, nodes);
     const resultNode: CanvasNodeData = {

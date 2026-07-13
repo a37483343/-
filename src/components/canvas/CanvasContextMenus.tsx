@@ -1,10 +1,13 @@
 import {
   Bot,
+  Box,
   Clipboard,
   FileVideo,
   Image as ImageIcon,
   Maximize2,
+  MonitorPlay,
   Send,
+  Sparkles,
   ShoppingBag,
   Type,
   Upload,
@@ -37,7 +40,10 @@ interface CanvasCreateMenuProps {
   onAddText: () => void;
   onAddEcommercePoster: () => void;
   onAddImagePreview: () => void;
+  onAddScene3D: () => void;
+  onAddDirector: () => void;
   onAddImageGeneration: () => void;
+  onAddVideoReferenceTemplate: () => void;
   onAddVideo: () => void;
   onAddAgent: () => void;
   onFitScreen: () => void;
@@ -114,7 +120,10 @@ export function CanvasCreateMenu({
   onAddText,
   onAddEcommercePoster,
   onAddImagePreview,
+  onAddScene3D,
+  onAddDirector,
   onAddImageGeneration,
+  onAddVideoReferenceTemplate,
   onAddVideo,
   onAddAgent,
   onFitScreen,
@@ -134,8 +143,17 @@ export function CanvasCreateMenu({
       <MenuItem icon={<ImageIcon size={16} />} onClick={onAddImagePreview}>
         添加图片预览节点
       </MenuItem>
+      <MenuItem icon={<Box size={16} />} onClick={onAddScene3D}>
+        添加 3D 取景节点
+      </MenuItem>
+      <MenuItem icon={<MonitorPlay size={16} />} onClick={onAddDirector}>
+        添加导演台节点
+      </MenuItem>
       <MenuItem icon={<Send size={16} />} onClick={onAddImageGeneration}>
         添加图片生成节点
+      </MenuItem>
+      <MenuItem icon={<Sparkles size={16} />} onClick={onAddVideoReferenceTemplate}>
+        视频同款链路
       </MenuItem>
       <MenuItem icon={<FileVideo size={16} />} onClick={onAddVideo}>
         添加视频节点

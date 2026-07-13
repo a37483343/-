@@ -51,7 +51,7 @@ function activeImageProvider(providers: ImageProviderConfig[], activeImageProvid
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Unknown error';
+  return error instanceof Error ? error.message : '未知错误';
 }
 
 export async function runMoveScaleImageEdit({
@@ -67,19 +67,19 @@ export async function runMoveScaleImageEdit({
 }: RunMoveScaleImageEditOptions): Promise<RunMoveScaleImageEditResult> {
   const edit = sourceNode.imageEditState?.moveScale;
   if (!edit?.sourceRect || !edit.targetRect) {
-    throw new Error('Please select an object and choose its target position before generating.');
+    throw new Error('请先框选主体并移动到目标位置。');
   }
   const provider = activeImageProvider(imageProviders, activeImageProviderId);
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) {
-    throw new Error('Please configure an image provider before generating move/scale edits.');
+    throw new Error('请先配置图片 Provider，再生成移动缩放修改图。');
   }
   const assetId = sourceAssetId ?? sourceNode.assetId;
   if (!assetId) {
-    throw new Error('Could not find the selected source image asset.');
+    throw new Error('没有找到当前选中图片的本地资产。');
   }
   const sourceAsset = await getImageAsset(assetId);
   if (!sourceAsset?.dataUrl) {
-    throw new Error('Could not find the selected source image asset.');
+    throw new Error('没有找到当前选中图片的本地资产。');
   }
 
   const targetDimensions = sourceAsset.width && sourceAsset.height
@@ -148,11 +148,11 @@ export async function runMoveScaleImageEdit({
       signal,
     });
     if (!result.ok) {
-      throw new Error(result.error ?? 'Move/scale image generation failed.');
+      throw new Error(result.error ?? '移动缩放改图生成失败。');
     }
     const generated = firstGeneratedImage(result);
     if (!generated?.dataUrl) {
-      throw new Error('The image provider did not return a move/scale result image.');
+      throw new Error('图片 Provider 没有返回移动缩放修改图。');
     }
 
     const resultAsset = await ensureImageAssetPreview({
@@ -164,11 +164,12 @@ export async function runMoveScaleImageEdit({
       width: generated.width,
       height: generated.height,
     });
+    await saveImageAsset(guideAsset);
     await saveImageAsset(resultAsset);
     const placement = placementForAnnotatedResult(sourceNode, resultAsset, nodes);
     const resultNode: CanvasNodeData = {
       ...placeholderNode,
-      title: `${sourceNode.title || 'Move scale image'} revised`,
+      title: `${sourceNode.title || '图片'} 移动缩放修改图`,
       prompt: guideRender.prompt,
       assetId: resultAsset.id,
       position: placement.position,

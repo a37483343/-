@@ -28,6 +28,9 @@ interface CanvasNodeMediaContentProps {
   metaInstructionImageConcurrency: number;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
+  onRerunImagePreviewSource?: () => void;
+  onEditImagePreview?: () => void;
+  onSelectWorkflowStep?: (stepIndex: number) => void;
   onImageAspectRatio?: (ratio: number, asset?: Pick<ImageAssetRecord, 'width' | 'height'>) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
@@ -52,6 +55,9 @@ export function CanvasNodeMediaContent({
   metaInstructionImageConcurrency,
   onOpenImagePreview,
   onDownloadImage,
+  onRerunImagePreviewSource,
+  onEditImagePreview,
+  onSelectWorkflowStep,
   onImageAspectRatio,
   onPatch,
   onConnectStart,
@@ -80,6 +86,9 @@ export function CanvasNodeMediaContent({
         inputPreviewSourceState={inputPreviewSourceState}
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}
+        onRerunImagePreviewSource={onRerunImagePreviewSource}
+        onEditImagePreview={onEditImagePreview}
+        onSelectWorkflowStep={onSelectWorkflowStep}
         onImageAspectRatio={onImageAspectRatio}
         onPatch={onPatch}
         selected={selected}

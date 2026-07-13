@@ -21,6 +21,8 @@ export type CanvasNodeType =
   | 'api'
   | 'text'
   | 'image'
+  | 'scene3d'
+  | 'director'
   | 'video'
   | 'audio'
   | 'agent'
@@ -28,7 +30,7 @@ export type CanvasNodeType =
 
 export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'generating' | 'failed';
 
-export type ImageProviderType = 'gemini' | 'openai' | 'midjourney';
+export type ImageProviderType = 'gemini' | 'openai';
 
 export type VideoProviderProtocol =
   | 'ark-content-generation'
@@ -336,6 +338,69 @@ export interface CanvasImageEditState {
   activeRevisionId?: string;
 }
 
+export type CanvasScene3DPrimitiveKind =
+  | 'box'
+  | 'cylinder'
+  | 'cone'
+  | 'sphere'
+  | 'torus'
+  | 'pyramid'
+  | 'plane'
+  | 'figure';
+
+export type CanvasScene3DViewMode = 'camera' | 'free';
+
+export type CanvasScene3DTransformMode = 'translate' | 'rotate' | 'scale';
+
+export type CanvasScene3DVector3 = [number, number, number];
+
+export interface CanvasScene3DTransform {
+  position: CanvasScene3DVector3;
+  rotation: CanvasScene3DVector3;
+  scale: CanvasScene3DVector3;
+}
+
+export interface CanvasScene3DObject {
+  id: string;
+  name: string;
+  kind: CanvasScene3DPrimitiveKind;
+  color: string;
+  visible?: boolean;
+  locked?: boolean;
+  transform: CanvasScene3DTransform;
+}
+
+export interface CanvasScene3DModel {
+  fileName: string;
+  dataUrl: string;
+  transform: CanvasScene3DTransform;
+}
+
+export interface CanvasScene3DSceneSettings {
+  backgroundColor: string;
+  showGrid: boolean;
+  showRuleOfThirds: boolean;
+  showLabels: boolean;
+  snapToGrid: boolean;
+}
+
+export interface CanvasScene3DState {
+  version: 1;
+  aspectRatio: CanvasFixedAspectRatio;
+  focalLengthMm: number;
+  viewMode: CanvasScene3DViewMode;
+  transformMode: CanvasScene3DTransformMode;
+  selectedObjectId?: string;
+  camera: {
+    position: CanvasScene3DVector3;
+    target: CanvasScene3DVector3;
+  };
+  objects: CanvasScene3DObject[];
+  model?: CanvasScene3DModel;
+  scene: CanvasScene3DSceneSettings;
+  updatedAt?: string;
+}
+
 export type CanvasMetaInstructionStatus =
   | 'idle'
   | 'planning'
@@ -403,6 +468,14 @@ export interface CanvasImagePreviewSourceState {
 
 export type CanvasImagePreviewMode = 'thumbnail' | 'hidden' | 'collapsed';
 
+export interface CanvasNodeWorkflowTemplateMeta {
+  id: string;
+  kind: 'video-reference';
+  label: string;
+  stepIndex: number;
+  stepLabel: string;
+}
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -423,6 +496,9 @@ export interface CanvasNodeData {
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
   imageEditState?: CanvasImageEditState;
+  scene3dState?: CanvasScene3DState;
+  directorWorkbenchState?: import('./director/directorWorkbenchTypes').DirectorWorkbenchProject;
+  workflowTemplate?: CanvasNodeWorkflowTemplateMeta;
   status: CanvasNodeStatus;
   error?: string;
   createdAt: string;

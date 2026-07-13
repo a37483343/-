@@ -50,21 +50,21 @@ export function useAnnotationGenerationCommands({
 
   const runSelectedAnnotatedEdit = useCallback(async () => {
     if (!activeEditableNode || !canAnnotateSelectedNode) {
-      pushToast({ tone: 'error', title: 'Select an image node first.' });
+      pushToast({ tone: 'error', title: '请先选中一张图片节点。' });
       return;
     }
     const sourceAssetId = primaryAssetIdForNode(activeEditableNode);
     if (!sourceAssetId) {
-      pushToast({ tone: 'error', title: 'Could not find the selected source image asset.' });
+      pushToast({ tone: 'error', title: '没有找到当前选中图片的本地资产。' });
       return;
     }
     if (!selectedAnnotations.length) {
-      pushToast({ tone: 'info', title: 'Add annotations before generating.' });
+      pushToast({ tone: 'info', title: '请先添加圈选或箭头标注。' });
       return;
     }
     setRunning(true);
     try {
-      pushToast({ tone: 'info', title: 'Generating revised image from annotations...' });
+      pushToast({ tone: 'info', title: '正在根据标注生成修改图...' });
       const result = await runAnnotatedImageEdit({
         sourceNode: activeEditableNode,
         sourceAssetId,
@@ -77,15 +77,15 @@ export function useAnnotationGenerationCommands({
       });
       pushToast({
         tone: 'success',
-        title: 'Revised image added beside the original.',
+        title: '修改图已添加到原图旁边。',
         detail: result.resultAsset.name,
       });
       onAnnotatedEditComplete();
     } catch (error) {
       pushToast({
         tone: 'error',
-        title: 'Annotation edit failed',
-        detail: error instanceof Error ? error.message : 'Unknown error',
+        title: '标注改图失败',
+        detail: error instanceof Error ? error.message : '未知错误',
       });
     } finally {
       setRunning(false);
@@ -112,7 +112,7 @@ export function useAnnotationGenerationCommands({
     }
     const sourceAssetId = primaryAssetIdForNode(activeEditableNode);
     if (!sourceAssetId) {
-      pushToast({ tone: 'error', title: 'Could not find the selected source image asset.' });
+      pushToast({ tone: 'error', title: '没有找到当前选中图片的本地资产。' });
       return;
     }
     const edit = selectedMoveScale ?? activeEditableNode.imageEditState?.moveScale;
@@ -150,7 +150,7 @@ export function useAnnotationGenerationCommands({
       pushToast({
         tone: 'error',
         title: '移动缩放生成失败',
-        detail: error instanceof Error ? error.message : 'Unknown error',
+        detail: error instanceof Error ? error.message : '未知错误',
       });
     } finally {
       setRunning(false);

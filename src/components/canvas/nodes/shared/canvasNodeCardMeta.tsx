@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import {
   Bot,
+  Box,
+  Clapperboard,
   FileAudio,
   FileVideo,
   Image as ImageIcon,
@@ -35,6 +37,8 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   image: { label: '图片预览', icon: <ImageIcon size={18} /> },
   video: { label: '视频', icon: <FileVideo size={18} /> },
   audio: { label: '音频', icon: <FileAudio size={18} /> },
+  scene3d: { label: '3D 取景', icon: <Box size={18} /> },
+  director: { label: '导演台', icon: <Clapperboard size={18} /> },
   agent: { label: 'Agent', icon: <Bot size={18} /> },
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
 };

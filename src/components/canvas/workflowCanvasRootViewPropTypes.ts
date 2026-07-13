@@ -7,6 +7,7 @@ import type { getLatestSystemAnnouncement } from '../../system-announcements/ann
 import type {
   CanvasEdgeData,
   CanvasGenerationConfig,
+  CanvasImagePreviewSourceState,
   CanvasNodeData,
   CanvasNodeType,
   CanvasPanMode,
@@ -132,6 +133,10 @@ export interface RootViewOverlayParams {
   selectedImagePreviewDownloadTargets: ImagePreviewDownloadTarget[];
   selectedHiddenImagePreviewCount: number;
   selectedCollapsedImagePreviewCount: number;
+  inputSummaryByNodeId: Map<string, { images: number; texts: number }>;
+  inputReferenceAssetIdsByNodeId: Map<string, string[]>;
+  inputPreviewAssetIdsByNodeId: Map<string, string[]>;
+  inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   selectedCanvasEdgeId?: string;
   canvasPrefs: CanvasPrefs;
   canvasPanMode: CanvasPanMode;
@@ -146,6 +151,7 @@ export interface RootViewOverlayParams {
   addNode: (type: CanvasNodeType, position?: CanvasPoint) => void;
   addImagePreviewNode: (position?: CanvasPoint) => void;
   addImageGenerationNode: (position?: CanvasPoint) => void;
+  addVideoReferenceTemplate: (position?: CanvasPoint) => void;
   closeCreateMenu: () => void;
   pasteImageAt: () => Promise<void> | void;
   textProviders: ProviderConfig[];
@@ -153,6 +159,7 @@ export interface RootViewOverlayParams {
   deferredInspectorNode?: CanvasNodeData;
   expandedHistoryNodeIds: ReadonlySet<string>;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
+  onFocusWorkflowTemplateNode: (nodeId: string) => void;
 }
 
 export interface RootViewAnnotationToolbarParams {

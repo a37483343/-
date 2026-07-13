@@ -43,6 +43,7 @@ interface UseWorkflowCanvasStableActionsOptions {
   openContextMenu: (...args: any[]) => any;
   setApiSettingsOpen: SetState<boolean>;
   addNode: (...args: any[]) => any;
+  addVideoReferenceTemplate: (position?: CanvasPoint) => void;
   toWorld: (x: number, y: number) => CanvasPoint;
   runSelectedNode: () => any;
   runSelectedGeneratorNodes: (nodeIds: string[]) => any;
@@ -105,6 +106,7 @@ export function useWorkflowCanvasStableActions({
   openContextMenu,
   setApiSettingsOpen,
   addNode,
+  addVideoReferenceTemplate,
   toWorld,
   runSelectedNode,
   runSelectedGeneratorNodes,
@@ -205,6 +207,8 @@ export function useWorkflowCanvasStableActions({
   const stableCloseApiSettings = useStableEvent(() => setApiSettingsOpen(false));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
   const stableAddEcommercePosterNode = useStableEvent(() => addNode(ECOMMERCE_POSTER_NODE_TYPE, toWorld(window.innerWidth / 2 - 360, 180)));
+  const stableAddDirectorNode = useStableEvent(() => addNode('director', toWorld(window.innerWidth / 2 - 320, 220)));
+  const stableAddVideoReferenceTemplate = useStableEvent(() => addVideoReferenceTemplate(toWorld(window.innerWidth / 2 - 780, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
     void runSelectedNode();
   });
@@ -284,6 +288,8 @@ export function useWorkflowCanvasStableActions({
     stableCloseApiSettings,
     stableAddPromptNode,
     stableAddEcommercePosterNode,
+    stableAddDirectorNode,
+    stableAddVideoReferenceTemplate,
     stableRunSelectedNode,
     stableRunSelectedGenerators,
     stableStopRunningNodes,

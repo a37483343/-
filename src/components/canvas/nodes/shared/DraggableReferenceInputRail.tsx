@@ -1,4 +1,4 @@
-import { Image as ImageIcon, Plus } from 'lucide-react';
+import { Image as ImageIcon, ImageOff, Plus } from 'lucide-react';
 import type { PointerEvent } from 'react';
 import { useAssetReorder } from '../../../../hooks/useAssetReorder';
 import { selectCanvasIsPanning, useCanvasInteractionModeStore } from '../../../../stores/canvasInteractionModeStore';
@@ -40,10 +40,14 @@ export function DraggableReferenceInputRail({
     >
       {slots.map((slot) => {
         const occupied = Boolean(slot.edgeId);
+        const hasAssets = slot.assetIds.length > 0;
+        const pending = occupied && !hasAssets;
         const reorderProps = occupied && slot.edgeId && canReorder ? itemProps(slot.edgeId) : {};
-        const title = occupied
-          ? `${slot.label}: connected ${Math.max(1, slot.assetIds.length)} reference image${canReorder ? ', drag to reorder' : ''}`
-          : `${slot.label}: connect or start from this reference slot`;
+        const title = pending
+          ? `${slot.label}: 已连接${slot.sourceTitle ? `「${slot.sourceTitle}」` : '来源节点'}，但还没有可用参考图。请先在来源节点保存图片输出。`
+          : occupied
+            ? `${slot.label}: 已连接 ${slot.assetIds.length} 张参考图${canReorder ? '，可拖动排序' : ''}`
+            : `${slot.label}: 连接或从这个参考图槽开始连线`;
         return (
           <div
             className={`reference-input-slot-wrap ${lightweight ? 'is-lightweight' : ''}`}
@@ -54,9 +58,15 @@ export function DraggableReferenceInputRail({
             {...reorderProps}
           >
             <button
-              className={`reference-input-slot ${occupied ? 'is-occupied' : 'is-empty'} ${lightweight ? 'is-lightweight' : ''}`}
+              className={[
+                'reference-input-slot',
+                occupied ? 'is-occupied' : 'is-empty',
+                pending ? 'is-pending' : '',
+                lightweight ? 'is-lightweight' : '',
+              ].filter(Boolean).join(' ')}
               type="button"
               title={title}
+              aria-label={title}
               data-reference-slot="true"
               data-reference-slot-node-id={node.id}
               data-reference-slot-handle={slot.handle}
@@ -73,6 +83,8 @@ export function DraggableReferenceInputRail({
               <span className="reference-input-slot__dot" aria-hidden="true">
                 {slot.assetIds[0] ? (
                   lightweight ? <ImageIcon size={14} /> : <CanvasAssetPreview assetId={slot.assetIds[0]} alt={slot.label} />
+                ) : pending ? (
+                  <ImageOff size={18} />
                 ) : (
                   <Plus size={18} />
                 )}

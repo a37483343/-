@@ -10,8 +10,14 @@ import {
 import {
   collectGeneratorReferenceAssetIds,
   createGeneratorTextInputSource,
+  textOutputForGeneratorSource,
   type GeneratorTextInputSource,
 } from '../generatorInputSources';
+import {
+  createCanvasReferenceMentionCandidates,
+  resolveMentionedReferenceAssetIds,
+  uniqueReferenceMentionAssetIds,
+} from '../referenceMentions';
 import { previewAssetIdsForNode } from '../features/image-preview/imagePreviewState';
 import {
   imagePreviewSourceStateForNode,
@@ -78,8 +84,32 @@ function sameReferenceInputSlots(previous: ReferenceInputSlot[], next: Reference
     return slot.handle === nextSlot.handle &&
       slot.label === nextSlot.label &&
       slot.edgeId === nextSlot.edgeId &&
+      slot.sourceNodeId === nextSlot.sourceNodeId &&
+      slot.sourceNodeType === nextSlot.sourceNodeType &&
+      slot.sourceTitle === nextSlot.sourceTitle &&
       sameStringList(slot.assetIds, nextSlot.assetIds);
   });
+}
+
+function collectPromptMentionReferenceAssetIds(
+  targetNodeId: string,
+  nodes: CanvasNodeData[],
+  edges: CanvasEdgeData[],
+  candidates: ReturnType<typeof createCanvasReferenceMentionCandidates>,
+) {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  return uniqueReferenceMentionAssetIds(edges
+    .filter((edge) => edge.toNodeId === targetNodeId && edge.toPortId === PORTS.generatorPromptIn)
+    .flatMap((edge) => {
+      const source = nodeById.get(edge.fromNodeId);
+      if (!source) {
+        return [];
+      }
+      return [
+        ...(source.referencedAssetIds ?? []),
+        ...resolveMentionedReferenceAssetIds(textOutputForGeneratorSource(source), candidates),
+      ];
+    }));
 }
 
 export function useWorkflowCanvasNodeInputState({
@@ -93,6 +123,10 @@ export function useWorkflowCanvasNodeInputState({
   const inputReferenceSlotsByNodeIdRef = useRef(new Map<string, ReferenceInputSlot[]>());
   const inputSummaryByNodeIdRef = useRef(new Map<string, { images: number; texts: number }>());
   const inputTextSourcesByNodeIdRef = useRef(new Map<string, GeneratorTextInputSource[]>());
+  const referenceMentionCandidates = useMemo(
+    () => createCanvasReferenceMentionCandidates(nodes),
+    [nodes],
+  );
 
   const inputReferenceAssetIdsByNodeId = useMemo(() => {
     const references = new Map<string, string[]>();
@@ -106,12 +140,18 @@ export function useWorkflowCanvasNodeInputState({
         canvasEdges,
         GENERATOR_INPUT_PORTS,
       );
+      collectPromptMentionReferenceAssetIds(node.id, nodes, canvasEdges, referenceMentionCandidates)
+        .forEach((assetId) => {
+          if (!assetIds.includes(assetId)) {
+            assetIds.push(assetId);
+          }
+        });
       if (assetIds.length) {
         references.set(node.id, assetIds);
       }
     });
     return stabilizeMapValues(references, inputReferenceAssetIdsByNodeIdRef, sameStringList);
-  }, [canvasEdges, nodes]);
+  }, [canvasEdges, nodes, referenceMentionCandidates]);
 
   const inputPreviewAssetIdsByNodeId = useMemo(() => {
     const previews = new Map<string, string[]>();
@@ -192,6 +232,9 @@ export function useWorkflowCanvasNodeInputState({
           label: referenceInputSlotLabel(index + 1),
           edgeId: edge.id,
           assetIds: previewAssetIdsForNode(nodeById.get(edge.fromNodeId)),
+          sourceNodeId: edge.fromNodeId,
+          sourceNodeType: nodeById.get(edge.fromNodeId)?.type,
+          sourceTitle: nodeById.get(edge.fromNodeId)?.title,
         }));
 
       slotsByNodeId.set(node.id, [
@@ -209,13 +252,9 @@ export function useWorkflowCanvasNodeInputState({
 
   const inputSummaryByNodeId = useMemo(() => {
     const summaries = new Map<string, { images: number; texts: number }>();
-    const directReferenceEdgeCounts = new Map<string, number>();
     const textEdgeCounts = new Map<string, number>();
 
     canvasEdges.forEach((edge) => {
-      if (edge.toPortId === PORTS.generatorReferencesIn) {
-        directReferenceEdgeCounts.set(edge.toNodeId, (directReferenceEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
-      }
       const isTextInputEdge =
         edge.toPortId === PORTS.generatorPromptIn ||
         edge.toPortId === 'input' ||
@@ -244,14 +283,20 @@ export function useWorkflowCanvasNodeInputState({
         canvasEdges,
         GENERATOR_INPUT_PORTS,
       );
-      const images = referenceAssetIds.length || directReferenceEdgeCounts.get(node.id) || 0;
+      collectPromptMentionReferenceAssetIds(node.id, nodes, canvasEdges, referenceMentionCandidates)
+        .forEach((assetId) => {
+          if (!referenceAssetIds.includes(assetId)) {
+            referenceAssetIds.push(assetId);
+          }
+        });
+      const images = referenceAssetIds.length;
       const texts = textEdgeCounts.get(node.id) ?? 0;
       if (images || texts) {
         summaries.set(node.id, { images, texts });
       }
     });
     return stabilizeMapValues(summaries, inputSummaryByNodeIdRef, sameInputSummary);
-  }, [canvasEdges, nodes]);
+  }, [canvasEdges, nodes, referenceMentionCandidates]);
 
   const inputTextSourcesByNodeId = useMemo(() => {
     const sourcesByNodeId = new Map<string, GeneratorTextInputSource[]>();
@@ -277,5 +322,6 @@ export function useWorkflowCanvasNodeInputState({
     inputReferenceSlotsByNodeId,
     inputSummaryByNodeId,
     inputTextSourcesByNodeId,
+    referenceMentionCandidates,
   };
 }

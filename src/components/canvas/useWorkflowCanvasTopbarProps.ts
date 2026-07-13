@@ -27,6 +27,8 @@ export function useWorkflowCanvasTopbarProps({
     onToggleApiSettings: stableActions.stableToggleApiSettings,
     onAddPrompt: stableActions.stableAddPromptNode,
     onAddEcommercePoster: stableActions.stableAddEcommercePosterNode,
+    onAddDirector: stableActions.stableAddDirectorNode,
+    onAddVideoReferenceTemplate: stableActions.stableAddVideoReferenceTemplate,
     onRun: stableActions.stableRunSelectedNode,
     onStop: stableActions.stableStopRunningNodes,
     onImport: stableActions.stableOpenCanvasImport,

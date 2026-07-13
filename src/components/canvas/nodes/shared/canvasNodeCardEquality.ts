@@ -49,6 +49,7 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
     sameGeneratorTextInputSources(previous.inputTextSources, next.inputTextSources) &&
     sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&
+    previous.referenceMentionCandidates === next.referenceMentionCandidates &&
     sameStringList(previous.inputPreviewAssetIds, next.inputPreviewAssetIds) &&
     sameImagePreviewSourceState(previous.inputPreviewSourceState, next.inputPreviewSourceState) &&
     previous.referenceInputSlots === next.referenceInputSlots;

@@ -1,4 +1,5 @@
 import type { CSSProperties, PointerEvent, ReactNode, RefObject } from 'react';
+import type { CanvasReferenceMentionCandidate } from '../../../../canvas/referenceMentions';
 import type { CanvasNodeData, CanvasNodeType } from '../../../../types';
 
 export type CanvasNodePatchHandler = (
@@ -55,6 +56,7 @@ export interface CanvasNodeSelectedControlsContext {
   config?: CanvasNodeData['generationConfig'];
   videoModelPicker?: ReactNode;
   promptEditorRef: RefObject<HTMLTextAreaElement | null>;
+  referenceMentionCandidates?: CanvasReferenceMentionCandidate[];
   textModelPicker: ReactNode;
   inlineTextLoading: boolean;
   nodeRunning: boolean;
@@ -67,6 +69,7 @@ export interface CanvasNodeSelectedControlsContext {
   onRunNode?: () => void;
   onRunInlineText: () => void | Promise<void>;
   onNextPhase?: (label: string) => void;
+  onOpenImagePreview?: (assetId: string, title: string) => void;
   slots?: CanvasNodeSelectedControlsSlots;
 }
 

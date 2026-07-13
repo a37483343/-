@@ -116,6 +116,9 @@ interface NodePreviewStageProps {
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
+  onRerunImagePreviewSource?: () => void;
+  onEditImagePreview?: () => void;
+  onSelectWorkflowStep?: (stepIndex: number) => void;
   onImageAspectRatio?: (ratio: number, asset?: Pick<ImageAssetRecord, 'width' | 'height'>) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>) => void;
   selected: boolean;
@@ -133,6 +136,9 @@ export const NodePreviewStage = memo(function NodePreviewStage({
   inputPreviewSourceState,
   onOpenImagePreview,
   onDownloadImage,
+  onRerunImagePreviewSource,
+  onEditImagePreview,
+  onSelectWorkflowStep,
   onImageAspectRatio,
   onPatch,
   selected,
@@ -204,6 +210,9 @@ export const NodePreviewStage = memo(function NodePreviewStage({
         inputPreviewSourceState={inputPreviewSourceState}
         onOpen={onOpenImagePreview}
         onDownload={onDownloadImage}
+        onRerunSource={onRerunImagePreviewSource}
+        onEdit={onEditImagePreview}
+        onSelectWorkflowStep={onSelectWorkflowStep}
         onAssetReady={handleAssetReady}
         renderAssetPreview={(assetId, alt, options) => (
           <CanvasAssetPreview

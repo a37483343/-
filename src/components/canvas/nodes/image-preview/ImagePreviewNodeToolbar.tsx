@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Grid2X2, Grid3X3, PenLine, WandSparkles } from 'lucide-react';
+import { ChevronDown, Download, Grid2X2, Grid3X3, Move, PenLine, RotateCcw, WandSparkles } from 'lucide-react';
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import {
   IMAGE_GRID_SPLIT_CELL_LIMIT,
@@ -29,13 +29,14 @@ interface ImagePreviewNodeToolbarProps {
     label: string,
     options?: ImagePreviewToolbarActionOptions,
   ) => void;
+  onRerunSource?: () => void;
   onAnnotate?: () => void;
   onMoveScale?: () => void;
   activeTool?: ImagePreviewToolbarActiveTool;
 }
 
 const imagePreviewToolbarTools: ImagePreviewToolbarTool[] = [
-  { key: 'retouch', label: '精修', icon: <WandSparkles size={14} /> },
+  { key: 'retouch', label: '图片编辑', icon: <WandSparkles size={14} /> },
   { key: 'grid', label: '多宫格', icon: <Grid3X3 size={14} />, hasMenu: true, planned: true },
   { key: 'split', label: '宫格切分', icon: <Grid2X2 size={14} />, hasMenu: true },
   { key: 'download', label: '下载', icon: <Download size={14} />, iconOnly: true },
@@ -54,7 +55,9 @@ function normalizeGridSide(value: number) {
 
 export function ImagePreviewNodeToolbar({
   onAction,
+  onRerunSource,
   onAnnotate,
+  onMoveScale,
   activeTool,
 }: ImagePreviewNodeToolbarProps) {
   const [splitMenuOpen, setSplitMenuOpen] = useState(false);
@@ -106,6 +109,24 @@ export function ImagePreviewNodeToolbar({
       onPointerDown={stopToolbarPointer}
       onClick={(event) => event.stopPropagation()}
     >
+      {onRerunSource ? (
+        <button
+          className="image-preview-future-button image-preview-future-button--rerun"
+          data-testid="image-preview-toolbar-rerun-source"
+          data-action-key="rerun-source"
+          type="button"
+          title="重新运行上游生成节点"
+          aria-label="重新运行上游生成节点"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onRerunSource();
+          }}
+        >
+          <RotateCcw size={14} />
+          <span className="image-preview-future-label">重跑</span>
+        </button>
+      ) : null}
       {onAnnotate ? (
         <button
           className={[
@@ -117,8 +138,8 @@ export function ImagePreviewNodeToolbar({
           data-action-key="annotate"
           type="button"
           aria-pressed={activeTool === 'annotate'}
-          title="标注修改"
-          aria-label="标注修改当前图片"
+          title="圈选或箭头标注修改"
+          aria-label="圈选或箭头标注当前图片"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -127,6 +148,29 @@ export function ImagePreviewNodeToolbar({
         >
           <PenLine size={14} />
           <span className="image-preview-future-label">标注</span>
+        </button>
+      ) : null}
+      {onMoveScale ? (
+        <button
+          className={[
+            'image-preview-future-button',
+            'image-preview-future-button--move-scale',
+            activeTool === 'move-scale' ? 'is-active' : '',
+          ].filter(Boolean).join(' ')}
+          data-testid="image-preview-toolbar-move-scale"
+          data-action-key="move-scale"
+          type="button"
+          aria-pressed={activeTool === 'move-scale'}
+          title="框选主体并移动缩放"
+          aria-label="框选主体并移动缩放"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onMoveScale();
+          }}
+        >
+          <Move size={14} />
+          <span className="image-preview-future-label">移位</span>
         </button>
       ) : null}
       {imagePreviewToolbarTools.map((tool) => (

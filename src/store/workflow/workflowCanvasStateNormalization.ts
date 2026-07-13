@@ -9,6 +9,7 @@ import type {
 import { PORTS } from '../../canvas/nodeRegistry';
 import { isMetaInstructionNodeType } from '../../canvas/metaInstructionKinds';
 import { normalizeReferenceInputHandles } from '../../canvas/referenceInputSlots';
+import { normalizeDirectorWorkbenchProject } from '../../director/directorWorkbenchState';
 import { buildCanvasEdge } from './workflowCanvasEdgeNormalization';
 import { createCanvasNode, normalizeCanvasNodeType } from './workflowCanvasNodeFactory';
 import { normalizeAgentConfig, normalizeGenerationConfig } from './workflowNodeConfigNormalization';
@@ -134,6 +135,9 @@ export function normalizeCanvasNodes(nodes: CanvasNodeData[] | undefined, fallba
       metaInstructionState: isMetaInstructionNodeType(type)
         ? normalizeMetaInstructionState(node.metaInstructionState)
         : node.metaInstructionState,
+      directorWorkbenchState: type === 'director'
+        ? normalizeDirectorWorkbenchProject(node.directorWorkbenchState)
+        : node.directorWorkbenchState,
       referencedAssetIds: normalizeNodeReferenceAssetIds(node.referencedAssetIds),
       status: normalizeCanvasNodeStatus(node.status),
       createdAt: typeof node.createdAt === 'string' ? node.createdAt : new Date().toISOString(),

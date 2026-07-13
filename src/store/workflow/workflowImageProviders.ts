@@ -14,12 +14,6 @@ export const geminiImageModels = [
   'nanobanana2',
   'nano-banana-pro',
 ];
-export const midjourneyImageModels = [
-  'midjourney-imagine',
-  'midjourney-v6.1',
-  'midjourney-v6',
-  'niji-v6',
-];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -66,11 +60,6 @@ export function normalizeProviderImageModel(
   model?: string,
   fallbackModel?: string,
 ) {
-  if (provider.type === 'midjourney') {
-    const cleanModel = (model ?? '').trim();
-    const fallback = (fallbackModel ?? '').trim();
-    return cleanModel || fallback || midjourneyImageModels[0];
-  }
   if (provider.type === 'gemini') {
     return normalizeGeminiImageModel(model) || normalizeGeminiImageModel(fallbackModel) || geminiImageModels[0];
   }
@@ -124,22 +113,12 @@ export const defaultImageProviders: ImageProviderConfig[] = [
     modelList: geminiImageModels,
     status: 'idle',
   },
-  {
-    id: 'geeknow-midjourney',
-    label: 'Geeknow Midjourney',
-    type: 'midjourney',
-    baseUrl: 'https://td.geeknow.top',
-    apiKey: '',
-    model: midjourneyImageModels[0],
-    modelList: midjourneyImageModels,
-    status: 'idle',
-  },
 ];
 
 export const defaultImageProvider = defaultImageProviders[0];
 export const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
 
-const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini', 'midjourney']);
+const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
 
 function defaultImageModelList(providerId: string) {
   if (providerId === 'openai-image') {
@@ -148,9 +127,6 @@ function defaultImageModelList(providerId: string) {
   if (providerId === 'gemini-image') {
     return geminiImageModels;
   }
-  if (providerId === 'geeknow-midjourney') {
-    return midjourneyImageModels;
-  }
   return undefined;
 }
 
@@ -158,8 +134,6 @@ export function recommendedImageModelList(provider: Pick<ImageProviderConfig, 'i
   return defaultImageModelList(provider.id) ??
     (provider.type === 'gemini'
       ? geminiImageModels
-      : provider.type === 'midjourney'
-        ? midjourneyImageModels
       : provider.type === 'openai'
         ? openAIImageModels
         : []);

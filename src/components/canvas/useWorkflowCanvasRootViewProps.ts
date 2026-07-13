@@ -49,6 +49,7 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
   const assistantLayerProps = useWorkflowCanvasAssistantLayerProps(params.assistant, params.stableActions);
   const overlayLayerProps = useWorkflowCanvasOverlayLayerProps(params.overlay, params.stableActions);
   const annotationToolbarProps = useWorkflowCanvasAnnotationToolbarProps(params.annotationToolbar, annotationCommands);
+  const hasWorkflowTemplate = params.overlay.nodes.some((node) => node.workflowTemplate?.kind === 'video-reference');
 
   return useMemo(() => ({
     fileInputRef,
@@ -63,6 +64,7 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
     imageHeavyCullingEnabled,
     lowEffects,
     rasterImageLayerEnabled,
+    hasWorkflowTemplate,
     aiAssistantCollapsed,
     agentEngine,
     themeMode,
@@ -105,6 +107,7 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
     dragOver,
     fileInputRef,
     imageHeavyCullingEnabled,
+    hasWorkflowTemplate,
     logsOpen,
     lowEffects,
     onCanvasImportChange,

@@ -336,6 +336,19 @@
   box-shadow: 0 0 0 1px rgb(240 253 250 / 0.3), 0 8px 20px rgb(20 184 166 / 0.22) !important;
 }
 
+.workflow-canvas .image-preview-future-button--rerun {
+  color: #fef3c7;
+  border-color: rgb(245 158 11 / 0.3);
+  background: rgb(69 26 3 / 0.24);
+}
+
+.workflow-canvas .image-preview-future-button--rerun:hover:not(:disabled),
+.workflow-canvas .image-preview-future-button--rerun:focus-visible {
+  color: #fffbeb;
+  border-color: rgb(245 158 11 / 0.58);
+  background: rgb(146 64 14 / 0.38);
+}
+
 .workflow-canvas .annotation-floating-toolbar {
   position: absolute;
   left: 16px;
@@ -1769,6 +1782,24 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   pointer-events: none !important;
   transition: none !important;
   animation: none !important;
+}
+
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .node-position.is-selected > .canvas-node.free-node--image,
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .node-position.is-selected > .canvas-node.free-node--result,
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .node-position.is-selected > .canvas-node.is-image-surface-node,
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .canvas-node.free-node--image:is(.is-selected, .selected),
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .canvas-node.free-node--result:is(.is-selected, .selected),
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .canvas-node.is-image-surface-node:is(.is-selected, .selected) {
+  overflow: visible !important;
+}
+
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .node-position.is-selected > .canvas-node.free-node--image > .image-preview-future-toolbar.image-preview-future-toolbar,
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .node-position.is-selected > .canvas-node.free-node--result > .image-preview-future-toolbar.image-preview-future-toolbar,
+.workflow-canvas.workflow-canvas:not(.has-marquee-selection):not(.has-multi-selection) .node-position.is-selected > .canvas-node.is-image-surface-node > .image-preview-future-toolbar.image-preview-future-toolbar {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
 /* Final @ image picker lock: keep the menu above the generator toolbar and fully opaque. */

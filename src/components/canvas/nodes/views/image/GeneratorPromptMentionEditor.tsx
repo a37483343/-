@@ -4,10 +4,12 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent,
   ReactNode,
+  WheelEvent as ReactWheelEvent,
 } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { GeneratorTextInputSource } from '../../../../../canvas/generatorInputSources';
+import type { CanvasReferenceMentionCandidate } from '../../../../../canvas/referenceMentions';
 import type { CanvasNodeData } from '../../../../../types';
 import type { ImageAssetRecord } from '../../../../../utils/assetRepository';
 import type { CanvasNodePatchHandler } from '../types';
@@ -71,6 +73,32 @@ function createReferenceMentionOptions(assetIds: string[], assetsById: Map<strin
       label: slotLabel,
       slotLabel,
       searchText: `${slotLabel} ${normalizeMentionLabel(name, slotLabel)} ${name}`.toLowerCase(),
+    };
+  });
+}
+
+function createReferenceMentionOptionsFromCandidates(
+  candidates: CanvasReferenceMentionCandidate[],
+  assetsById: Map<string, ImageAssetRecord>,
+) {
+  return candidates.map((candidate, index) => {
+    const asset = assetsById.get(candidate.assetId);
+    const slotLabel = candidate.label.trim() || `图${index + 1}`;
+    const fallback = candidate.name.trim() || asset?.name?.trim() || `参考图${index + 1}`;
+    const name = fallback;
+    return {
+      assetId: candidate.assetId,
+      name,
+      label: slotLabel,
+      slotLabel,
+      searchText: [
+        slotLabel,
+        normalizeMentionLabel(name, slotLabel),
+        name,
+        asset?.name,
+        candidate.sourceTitle,
+        candidate.searchText,
+      ].filter(Boolean).join(' ').toLowerCase(),
     };
   });
 }
@@ -397,19 +425,29 @@ function syncPromptEditorDom(
 export function GeneratorPromptMentionEditor({
   node,
   referenceAssetIds,
+  referenceCandidates,
   textInputSources,
   onPatch,
   loadReferenceAsset,
   renderAssetPreview,
   onStopPointerDown,
+  promptField = 'prompt',
+  placeholder,
+  emptyMessage,
+  selectedReferencesLabel = '已选择参考图',
 }: {
   node: CanvasNodeData;
   referenceAssetIds?: string[];
+  referenceCandidates?: CanvasReferenceMentionCandidate[];
   textInputSources?: GeneratorTextInputSource[];
   onPatch: CanvasNodePatchHandler;
   loadReferenceAsset: (assetId: string) => Promise<ImageAssetRecord | undefined>;
   renderAssetPreview: (assetId: string, alt: string) => ReactNode;
   onStopPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  promptField?: 'prompt' | 'textOutput';
+  placeholder?: string;
+  emptyMessage?: string;
+  selectedReferencesLabel?: string;
 }) {
   const promptEditorRef = useRef<HTMLDivElement | null>(null);
   const pendingSelectionOffsetRef = useRef<number | undefined>(undefined);
@@ -419,14 +457,17 @@ export function GeneratorPromptMentionEditor({
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionRange, setMentionRange] = useState<PromptMentionRange | undefined>();
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
-  const uniqueReferenceAssetIds = useMemo(
-    () => Array.from(new Set(referenceAssetIds ?? [])),
-    [referenceAssetIds],
-  );
+  const uniqueReferenceAssetIds = useMemo(() => (
+    referenceCandidates?.length
+      ? Array.from(new Set(referenceCandidates.map((candidate) => candidate.assetId)))
+      : Array.from(new Set(referenceAssetIds ?? []))
+  ), [referenceAssetIds, referenceCandidates]);
   const referenceAssetKey = uniqueReferenceAssetIds.join('\u0001');
   const referenceOptions = useMemo(
-    () => createReferenceMentionOptions(uniqueReferenceAssetIds, assetRecordsById),
-    [assetRecordsById, referenceAssetKey],
+    () => referenceCandidates?.length
+      ? createReferenceMentionOptionsFromCandidates(referenceCandidates, assetRecordsById)
+      : createReferenceMentionOptions(uniqueReferenceAssetIds, assetRecordsById),
+    [assetRecordsById, referenceAssetKey, referenceCandidates],
   );
   const optionByAssetId = useMemo(
     () => new Map(referenceOptions.map((option) => [option.assetId, option])),
@@ -443,7 +484,7 @@ export function GeneratorPromptMentionEditor({
       .filter(Boolean) as ReferenceMentionOption[],
     [optionByAssetId, selectedAssetIds],
   );
-  const promptValue = node.prompt ?? '';
+  const promptValue = promptField === 'textOutput' ? node.textOutput ?? '' : node.prompt ?? '';
   const promptDisplaySegments = useMemo(
     () => createPromptDisplaySegments(promptValue, referenceOptions),
     [promptValue, referenceOptions],
@@ -458,13 +499,13 @@ export function GeneratorPromptMentionEditor({
       : referenceOptions).slice(0, 8);
   }, [mentionOpen, mentionQuery, referenceOptions]);
   const hasConnectedTextInputs = Boolean(textInputSources?.length);
-  const promptPlaceholder = uniqueReferenceAssetIds.length
+  const promptPlaceholder = placeholder ?? (uniqueReferenceAssetIds.length
     ? hasConnectedTextInputs
       ? '补充画面细节，输入 @ 选择已连接参考图...'
       : '描述你想生成的画面，输入 @ 选择已连接参考图...'
     : hasConnectedTextInputs
       ? '补充画面细节...'
-      : '描述你想生成的画面...';
+      : '描述你想生成的画面...');
 
   useEffect(() => {
     if (!promptValue || !selectedOptions.length) {
@@ -472,9 +513,11 @@ export function GeneratorPromptMentionEditor({
     }
     const normalizedPrompt = normalizePromptMentionTokens(promptValue, selectedOptions);
     if (normalizedPrompt !== promptValue) {
-      onPatch(node.id, { prompt: normalizedPrompt });
+      onPatch(node.id, promptField === 'textOutput'
+        ? { textOutput: normalizedPrompt }
+        : { prompt: normalizedPrompt });
     }
-  }, [node.id, onPatch, promptValue, selectedOptions]);
+  }, [node.id, onPatch, promptField, promptValue, selectedOptions]);
 
   useEffect(() => {
     let mounted = true;
@@ -541,7 +584,9 @@ export function GeneratorPromptMentionEditor({
   }
 
   function patchPromptValue(value: string) {
-    const patch: Partial<CanvasNodeData> = { prompt: value };
+    const patch: Partial<CanvasNodeData> = promptField === 'textOutput'
+      ? { textOutput: value }
+      : { prompt: value };
     const nextSelectedAssetIds = selectedAssetIdsForPrompt(value);
     const nextReferencedAssetIds = nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined;
     const currentReferencedAssetIds = node.referencedAssetIds?.length ? node.referencedAssetIds : undefined;
@@ -553,7 +598,7 @@ export function GeneratorPromptMentionEditor({
 
   function insertMention(option: ReferenceMentionOption) {
     const target = promptEditorRef.current;
-    const prompt = target ? serializePromptEditor(target) : node.prompt ?? '';
+    const prompt = target ? serializePromptEditor(target) : promptValue;
     const selectionStart = target ? getPromptEditorSelectionOffset(target) : prompt.length;
     const selectionEnd = selectionStart;
     const liveRange = findPromptMention(prompt, selectionStart);
@@ -566,10 +611,15 @@ export function GeneratorPromptMentionEditor({
     const nextSelectedAssetIds = Array.from(new Set([...selectedAssetIds, option.assetId]));
 
     pendingSelectionOffsetRef.current = nextCursor;
-    onPatch(node.id, {
-      prompt: nextPrompt,
-      referencedAssetIds: nextSelectedAssetIds,
-    });
+    onPatch(node.id, promptField === 'textOutput'
+      ? {
+          textOutput: nextPrompt,
+          referencedAssetIds: nextSelectedAssetIds,
+        }
+      : {
+          prompt: nextPrompt,
+          referencedAssetIds: nextSelectedAssetIds,
+        });
     setMentionOpen(false);
     setMentionRange(undefined);
     setMentionQuery('');
@@ -585,10 +635,16 @@ export function GeneratorPromptMentionEditor({
   function removeSelectedReference(assetId: string) {
     const option = optionByAssetId.get(assetId);
     const nextSelectedAssetIds = selectedAssetIds.filter((item) => item !== assetId);
-    onPatch(node.id, {
-      prompt: option ? removeMentionTokens(node.prompt ?? '', option) : node.prompt,
-      referencedAssetIds: nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined,
-    });
+    const nextPrompt = option ? removeMentionTokens(promptValue, option) : promptValue;
+    onPatch(node.id, promptField === 'textOutput'
+      ? {
+          textOutput: nextPrompt,
+          referencedAssetIds: nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined,
+        }
+      : {
+          prompt: nextPrompt,
+          referencedAssetIds: nextSelectedAssetIds.length ? nextSelectedAssetIds : undefined,
+        });
   }
 
   function commitPromptEditor(target: HTMLDivElement, nextSelectionOffset = getPromptEditorSelectionOffset(target)) {
@@ -670,10 +726,19 @@ export function GeneratorPromptMentionEditor({
     insertTextAtSelection(plainText);
   }
 
+  function handlePromptWheel(event: ReactWheelEvent<HTMLDivElement>) {
+    const target = event.currentTarget;
+    if (target.scrollHeight <= target.clientHeight) {
+      return;
+    }
+
+    event.stopPropagation();
+  }
+
   return (
     <div className={`node-mention-editor ${mentionOpen ? 'is-mention-open' : ''}`.trim()} onPointerDown={onStopPointerDown}>
       {selectedOptions.length ? (
-        <div className="node-mentioned-images" aria-label="已选择参考图">
+        <div className="node-mentioned-images" aria-label={selectedReferencesLabel}>
           {selectedOptions.map((option) => (
             <span className="node-mentioned-image" key={option.assetId} title={option.name}>
               <span className="node-mentioned-image__thumb" aria-hidden="true">
@@ -700,13 +765,14 @@ export function GeneratorPromptMentionEditor({
           contentEditable
           suppressContentEditableWarning
           role="textbox"
-          aria-label="生成提示词"
+          aria-label={promptField === 'textOutput' ? '画布文本内容' : '生成提示词'}
           aria-multiline="true"
           data-placeholder={promptPlaceholder}
           onPointerDown={onStopPointerDown}
           onInput={handlePromptInput}
           onKeyDown={handlePromptKeyDown}
           onPaste={handlePromptPaste}
+          onWheel={handlePromptWheel}
           onCompositionStart={() => {
             composingRef.current = true;
           }}
@@ -734,7 +800,7 @@ export function GeneratorPromptMentionEditor({
         {mentionOpen ? (
           <div className="node-mention-menu" role="listbox" aria-label="选择参考图">
             {!uniqueReferenceAssetIds.length ? (
-              <p className="node-mention-empty">先连接图片节点后再使用 @ 选择参考图</p>
+              <p className="node-mention-empty">{emptyMessage ?? '先连接图片节点后再使用 @ 选择参考图'}</p>
             ) : filteredMentionOptions.length ? (
               filteredMentionOptions.map((option, index) => (
                 <button

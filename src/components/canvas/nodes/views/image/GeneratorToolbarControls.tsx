@@ -269,6 +269,7 @@ export function GeneratorOutputMetrics({
 interface GeneratorSubmitButtonProps {
   canGenerate: boolean;
   generateTitle: string;
+  label?: string;
   mode: CanvasGenerationConfig['mode'];
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onStopPointerDown: (event: PointerEvent<HTMLElement>) => void;
@@ -278,22 +279,27 @@ interface GeneratorSubmitButtonProps {
 export function GeneratorSubmitButton({
   canGenerate,
   generateTitle,
+  label,
   mode,
   onClick,
   onStopPointerDown,
   running,
 }: GeneratorSubmitButtonProps) {
+  const fallbackLabel = mode === 'agent' ? '运行 Agent' : mode === 'text' ? '生成文本' : '生成图片';
+
   return (
     <button
       className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''} ${running ? 'is-running' : ''}`}
       type="button"
       disabled={running}
       aria-disabled={!canGenerate}
-      title={canGenerate ? (mode === 'agent' ? '运行 Agent' : mode === 'text' ? '生成文本' : '生成图片') : generateTitle}
+      aria-label={label ?? fallbackLabel}
+      title={canGenerate ? (label ?? fallbackLabel) : generateTitle}
       onPointerDown={onStopPointerDown}
       onClick={onClick}
     >
       {running ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
+      {label ? <span className="generate-submit__label">{label}</span> : null}
     </button>
   );
 }

@@ -16,6 +16,8 @@ _codex_git_repo/
 .tmp-chrome-shot/
 tmp-video-frames/
 artifacts/canvas-smoke-profile-*/
+artifacts/director-*-profile-*/
+artifacts/scene3d-*-profile-*/
 artifacts/interview-video-package/
 
 # Runtime files

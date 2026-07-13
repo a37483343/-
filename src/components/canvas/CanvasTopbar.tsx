@@ -2,6 +2,7 @@ import {
   BellRing,
   BookOpen,
   ChevronsLeftRight,
+  Clapperboard,
   Eraser,
   Ellipsis,
   Map as MapIcon,
@@ -11,6 +12,7 @@ import {
   Play,
   Settings2,
   ShoppingBag,
+  Sparkles,
   Square,
   SunMedium,
   TerminalSquare,
@@ -39,6 +41,8 @@ interface CanvasTopbarProps {
   onToggleApiSettings: () => void;
   onAddPrompt: () => void;
   onAddEcommercePoster: () => void;
+  onAddDirector: () => void;
+  onAddVideoReferenceTemplate: () => void;
   onRun: () => void;
   onStop: () => void;
   onImport: () => void;
@@ -132,6 +136,8 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleApiSettings,
   onAddPrompt,
   onAddEcommercePoster,
+  onAddDirector,
+  onAddVideoReferenceTemplate,
   onRun,
   onStop,
   onImport,
@@ -219,6 +225,12 @@ export const CanvasTopbar = memo(function CanvasTopbar({
           </CanvasToolButton>
           <CanvasToolButton className="canvas-tool-button--ecommerce-poster" data-testid="canvas-topbar-add-ecommerce" label="电商" title="添加电商海报通用节点" onClick={onAddEcommercePoster}>
             <ShoppingBag size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton className="canvas-tool-button--director" data-testid="canvas-topbar-add-director" label="导演台" title="添加导演台节点" onClick={onAddDirector}>
+            <Clapperboard size={15} />
+          </CanvasToolButton>
+          <CanvasToolButton className="canvas-tool-button--video-reference" data-testid="canvas-topbar-add-video-reference" label="视频链路" title="创建文本、3D 取景、图片生成和结果预览链路" onClick={onAddVideoReferenceTemplate}>
+            <Sparkles size={15} />
           </CanvasToolButton>
         </div>
 
