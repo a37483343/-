@@ -79,7 +79,7 @@ import { GlassPanel } from './ui/GlassPanel';
 export { AI_ASSISTANT_COLLAPSED_KEY, AI_ASSISTANT_IMAGE_DRAG_TYPE };
 export type { AssistantImageDragPayload };
 
-interface AIAssistantExpandedPanelProps extends Omit<AIAssistantSidebarProps, 'onCollapsedChange' | 'selectedCount'> {
+interface AIAssistantExpandedPanelProps extends Omit<AIAssistantSidebarProps, 'collapsed' | 'onCollapsedChange' | 'selectedCount'> {
   onAssistantBusyChange?: (busy: boolean) => void;
 }
 
@@ -107,6 +107,7 @@ interface AIAssistantSidebarProps {
   onCreateCodexImageWorkflow?: (content: string) => Promise<CodexImageWorkflowResult>;
   onStitchCodexImageWorkflow?: (imageAssetIds: string[]) => Promise<CodexImageStitchResult>;
   onWriteMetaInstructionNode: (instruction: string, options?: MetaInstructionImageRunOptions) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
+  collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
@@ -400,12 +401,14 @@ function assistantBranchCountFromText(instruction: string) {
 export const AIAssistantSidebar = memo(function AIAssistantSidebar({
   selectedNodes,
   selectedCount: selectedCountProp,
+  collapsed: controlledCollapsed,
   onCollapsedChange,
   ...expandedProps
 }: AIAssistantSidebarProps) {
   const agentEngine = useAgentEngineStore((state) => state.engine);
   const codexStatus = useAgentEngineStore((state) => state.codexStatus);
-  const [collapsed, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, false));
+  const [collapsedState, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
+  const collapsed = controlledCollapsed ?? collapsedState;
   const [assistantBusy, setAssistantBusy] = useState(false);
   const selectedCount = selectedCountProp ?? selectedNodes.length;
   const mascotExpression: AssistantMascotExpression = assistantBusy ? 'thinking' : 'idle';
@@ -417,7 +420,9 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
   }, [collapsed, onCollapsedChange]);
 
   function setCollapsed(next: boolean) {
-    setCollapsedState(next);
+    if (controlledCollapsed === undefined) {
+      setCollapsedState(next);
+    }
     writeStorage(AI_ASSISTANT_COLLAPSED_KEY, next);
     onCollapsedChange?.(next);
   }

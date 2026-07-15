@@ -8,7 +8,8 @@ export type CanvasNodeModuleFamily =
   | 'meta'
   | 'result'
   | 'system'
-  | 'text';
+  | 'text'
+  | 'tool';
 
 export interface CanvasNodeChromeContract {
   header: boolean;

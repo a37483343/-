@@ -389,10 +389,6 @@ const NodeFrame = memo(function NodeFrame({
         event.stopPropagation();
       }}
       onPointerDown={annotationFocus ? undefined : (event) => {
-        if (snapshot.type === 'director') {
-          onPointerDown(event, snapshot.id);
-          return;
-        }
         event.stopPropagation();
       }}
       onDoubleClick={(event) => event.stopPropagation()}

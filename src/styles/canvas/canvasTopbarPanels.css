@@ -535,8 +535,8 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
   }
 
   .workflow-canvas .canvas-tool-button {
-    width: 34px !important;
-    min-width: 34px !important;
+    width: 44px !important;
+    min-width: 44px !important;
     padding: 0 7px !important;
     justify-content: center !important;
   }
@@ -798,7 +798,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 
 /* Topbar alignment: keep every tool button, icon chip, and label on one center line. */
 .workflow-canvas.canvas-root {
-  --canvas-topbar-button-h: 34px;
+  --canvas-topbar-button-h: 44px;
   --canvas-topbar-icon-size: 23px;
   --canvas-topbar-icon-svg-size: 14px;
   --canvas-topbar-label-h: 14px;
@@ -891,6 +891,13 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 
 .workflow-canvas .canvas-topbar.is-comfortable .canvas-topbar-actions .canvas-action-label {
   display: inline-flex !important;
+}
+
+@media (max-width: 1360px) {
+  .workflow-canvas .canvas-topbar-actions .canvas-action-label,
+  .workflow-canvas .canvas-topbar.is-comfortable .canvas-topbar-actions .canvas-action-label {
+    display: none !important;
+  }
 }
 
 .workflow-canvas .canvas-topbar.is-compact,
@@ -1079,8 +1086,8 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-more-menu::before,
   .workflow-canvas .canvas-tool-button,
   .workflow-canvas .canvas-topbar-actions .glass-button.canvas-tool-button,
   .workflow-canvas .canvas-topbar-actions .compact-button.canvas-tool-button {
-    width: 32px !important;
-    min-width: 32px !important;
+    width: 44px !important;
+    min-width: 44px !important;
     padding-inline: 5px !important;
   }
 

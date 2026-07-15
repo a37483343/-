@@ -14,6 +14,7 @@ import { promptNodeModule } from './prompt';
 import { apiNodeModule } from './system';
 import { mediaPromptNodeModule, textNodeModule, textOrganizeNodeModule } from './text';
 import { scene3DNodeModule } from './scene3d';
+import { shotblockNodeModule } from './shotblock';
 import { directorNodeModule } from './director';
 import type { CanvasNodeModule } from './types';
 import { videoPreviewNodeModule } from './video';
@@ -34,6 +35,7 @@ export const canvasNodeModules = {
   [apiNodeModule.type]: apiNodeModule,
   [imagePreviewNodeModule.type]: imagePreviewNodeModule,
   [scene3DNodeModule.type]: scene3DNodeModule,
+  [shotblockNodeModule.type]: shotblockNodeModule,
   [directorNodeModule.type]: directorNodeModule,
   [imageResultNodeModule.type]: imageResultNodeModule,
   [imageGeneratorNodeModule.type]: imageGeneratorNodeModule,

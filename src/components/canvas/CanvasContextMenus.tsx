@@ -1,11 +1,11 @@
 import {
   Bot,
   Box,
+  Clapperboard,
   Clipboard,
   FileVideo,
   Image as ImageIcon,
   Maximize2,
-  MonitorPlay,
   Send,
   Sparkles,
   ShoppingBag,
@@ -41,7 +41,7 @@ interface CanvasCreateMenuProps {
   onAddEcommercePoster: () => void;
   onAddImagePreview: () => void;
   onAddScene3D: () => void;
-  onAddDirector: () => void;
+  onAddShotblock: () => void;
   onAddImageGeneration: () => void;
   onAddVideoReferenceTemplate: () => void;
   onAddVideo: () => void;
@@ -121,7 +121,7 @@ export function CanvasCreateMenu({
   onAddEcommercePoster,
   onAddImagePreview,
   onAddScene3D,
-  onAddDirector,
+  onAddShotblock,
   onAddImageGeneration,
   onAddVideoReferenceTemplate,
   onAddVideo,
@@ -146,8 +146,8 @@ export function CanvasCreateMenu({
       <MenuItem icon={<Box size={16} />} onClick={onAddScene3D}>
         添加 3D 取景节点
       </MenuItem>
-      <MenuItem icon={<MonitorPlay size={16} />} onClick={onAddDirector}>
-        添加导演台节点
+      <MenuItem icon={<Clapperboard size={16} />} onClick={onAddShotblock}>
+        添加 Shotblock 3D 分镜节点
       </MenuItem>
       <MenuItem icon={<Send size={16} />} onClick={onAddImageGeneration}>
         添加图片生成节点

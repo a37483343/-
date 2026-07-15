@@ -3,6 +3,7 @@ import { workflowCanvasRootClassName } from '../../canvas/workflow/workflowCanva
 import type { CanvasPrefs } from '../../types';
 import { AnnotationToolbar } from './AnnotationToolbar';
 import { CanvasTopbar } from './CanvasTopbar';
+import { CanvasWorkspaceRail } from './CanvasWorkspaceRail';
 import { WorkflowCanvasAssistantLayer } from './WorkflowCanvasAssistantLayer';
 import { WorkflowCanvasDialogLayer } from './WorkflowCanvasDialogLayer';
 import { WorkflowCanvasOverlayLayer } from './WorkflowCanvasOverlayLayer';
@@ -42,6 +43,7 @@ export interface WorkflowCanvasRootViewProps {
   onDragOver: ComponentProps<'div'>['onDragOver'];
   onDragLeave: ComponentProps<'div'>['onDragLeave'];
   onDrop: ComponentProps<'div'>['onDrop'];
+  workspaceRailProps: ComponentProps<typeof CanvasWorkspaceRail>;
   topbarProps: ComponentProps<typeof CanvasTopbar>;
   dialogLayerProps: ComponentProps<typeof WorkflowCanvasDialogLayer>;
   worldLayerProps: ComponentProps<typeof WorkflowCanvasWorldLayer>;
@@ -84,6 +86,7 @@ export function WorkflowCanvasRootView({
   onDragOver,
   onDragLeave,
   onDrop,
+  workspaceRailProps,
   topbarProps,
   dialogLayerProps,
   worldLayerProps,
@@ -136,6 +139,7 @@ export function WorkflowCanvasRootView({
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
+        <CanvasWorkspaceRail {...workspaceRailProps} />
         <CanvasTopbar {...topbarProps} />
         <WorkflowCanvasDialogLayer {...dialogLayerProps} />
         <WorkflowCanvasWorldLayer {...worldLayerProps} />

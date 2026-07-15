@@ -22,6 +22,7 @@ export type CanvasNodeType =
   | 'text'
   | 'image'
   | 'scene3d'
+  | 'shotblock'
   | 'director'
   | 'video'
   | 'audio'
@@ -476,6 +477,19 @@ export interface CanvasNodeWorkflowTemplateMeta {
   stepLabel: string;
 }
 
+export interface CanvasShotblockState {
+  storageScopeId: string;
+  projectName: string;
+  sceneName: string;
+  targetModel: string;
+  aspectId: string;
+  actorCount: number;
+  propCount: number;
+  cameraCount: number;
+  shotCount: number;
+  updatedAt: string;
+}
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -497,7 +511,7 @@ export interface CanvasNodeData {
   generationHistory?: CanvasGenerationHistoryItem[];
   imageEditState?: CanvasImageEditState;
   scene3dState?: CanvasScene3DState;
-  directorWorkbenchState?: import('./director/directorWorkbenchTypes').DirectorWorkbenchProject;
+  shotblockState?: CanvasShotblockState;
   workflowTemplate?: CanvasNodeWorkflowTemplateMeta;
   status: CanvasNodeStatus;
   error?: string;

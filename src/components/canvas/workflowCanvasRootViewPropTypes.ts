@@ -15,6 +15,7 @@ import type {
   CanvasPrefs,
   CanvasViewport,
   ImageProviderConfig,
+  VideoProviderConfig,
 } from '../../types';
 import type { CodexAspectRatioDialogState } from './CanvasDialogs';
 import type { CanvasConnectionActionType, ConnectionActionMenuState } from './CanvasContextMenus';
@@ -62,9 +63,25 @@ export interface RootViewShellProps {
   canvasPrefs: CanvasPrefs;
 }
 
+export interface RootViewWorkspaceParams {
+  projectName?: string;
+  apiSettingsOpen: boolean;
+  knowledgePanelOpen: boolean;
+  openImageFilePicker: () => void;
+  onOpenProjects: () => void;
+  onOpenCanvas: () => void;
+  onOpenImageStudio: () => void;
+  onOpenVideoStudio: () => void;
+  onOpenAssetLibrary: () => void;
+  onOpenKnowledge: () => void;
+  onOpenSettings: () => void;
+  clearNodeSelection: () => void;
+  setAiAssistantCollapsed: (collapsed: boolean) => void;
+}
+
 export interface RootViewTopbarParams {
+  projectName?: string;
   canvasPrefs: CanvasPrefs;
-  currentProjectId: string | null | undefined;
   nodes: CanvasNodeData[];
   renderableCanvasEdges: CanvasEdgeData[];
   knowledgePanelOpen: boolean;
@@ -156,7 +173,9 @@ export interface RootViewOverlayParams {
   pasteImageAt: () => Promise<void> | void;
   textProviders: ProviderConfig[];
   imageProviders: ImageProviderConfig[];
+  videoProviders: VideoProviderConfig[];
   deferredInspectorNode?: CanvasNodeData;
+  clearNodeSelection: () => void;
   expandedHistoryNodeIds: ReadonlySet<string>;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onFocusWorkflowTemplateNode: (nodeId: string) => void;
@@ -173,6 +192,7 @@ export interface RootViewAnnotationToolbarParams {
 export interface UseWorkflowCanvasRootViewPropsParams extends RootViewEventProps {
   stableActions: WorkflowCanvasStableActions;
   shell: RootViewShellProps;
+  workspace: RootViewWorkspaceParams;
   topbar: RootViewTopbarParams;
   dialog: RootViewDialogParams;
   assistant: RootViewAssistantParams;

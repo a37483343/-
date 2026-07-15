@@ -1,0 +1,55 @@
+/* Shotblock design tokens — "grading-suite dark": deep charcoal surfaces,
+   tungsten-amber accent, signal colors reserved for continuity semantics. */
+
+:root {
+  /* surfaces, darkest to lightest */
+  --bg-0: oklch(13.5% 0.012 262);
+  --bg-1: oklch(17.5% 0.014 262);
+  --bg-2: oklch(21.5% 0.016 262);
+  --bg-3: oklch(26.5% 0.018 262);
+  --line: oklch(34% 0.02 262 / 0.55);
+  --line-soft: oklch(30% 0.018 262 / 0.35);
+
+  /* type */
+  --text-hi: oklch(94% 0.012 85);
+  --text-mid: oklch(73% 0.018 80);
+  --text-low: oklch(54% 0.018 262);
+
+  /* tungsten accent */
+  --accent: oklch(79% 0.131 72);
+  --accent-deep: oklch(66% 0.135 58);
+  --accent-glow: oklch(79% 0.131 72 / 0.16);
+
+  /* semantic: continuity signals */
+  --ok: oklch(74% 0.15 152);
+  --warn: oklch(78% 0.14 90);
+  --danger: oklch(63% 0.21 27);
+  --danger-glow: oklch(63% 0.21 27 / 0.22);
+  --info: oklch(71% 0.1 232);
+
+  /* typography */
+  --font-display: "Microsoft YaHei UI", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --font-mono: var(--font-display);
+  --text-xs: 0.6875rem;
+  --text-sm: 0.78rem;
+  --text-base: 0.875rem;
+  --text-lg: 1.05rem;
+
+  /* rhythm */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  --duration-fast: 140ms;
+  --duration-normal: 280ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.5), 0 4px 14px oklch(0% 0 0 / 0.35);
+  --shadow-2: 0 2px 6px oklch(0% 0 0 / 0.55), 0 12px 40px oklch(0% 0 0 / 0.45);
+}

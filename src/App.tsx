@@ -1,25 +1,26 @@
 import {
   ArrowRight,
+  BookOpen,
   Check,
   Clock3,
   Download,
   FolderOpen,
   FolderPlus,
   Folders,
-  House,
   Image as ImageIcon,
   Images,
   LayoutDashboard,
   Pencil,
   Plus,
+  Settings2,
   Trash2,
   Upload,
+  Workflow,
   X,
 } from 'lucide-react';
-import { Component, useEffect, useMemo, useRef, useState, type ChangeEvent, type ErrorInfo, type ReactNode } from 'react';
-import { DirectorWorkbench } from './components/DirectorWorkbench';
-import { GenerationStudio, type StudioMode } from './components/GenerationStudio';
-import { ModeLanding, type ModeKey } from './components/ModeLanding';
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ErrorInfo, type ReactNode } from 'react';
+import type { StudioMode } from './components/GenerationStudio';
+import { CanvasWorkspaceRail, type WorkspaceView } from './components/canvas/CanvasWorkspaceRail';
 import { ToastViewport } from './components/ToastViewport';
 import { WorkflowCanvas } from './components/WorkflowCanvas';
 import { useToastStore } from './store/toastStore';
@@ -50,10 +51,23 @@ import {
 } from './utils/projectPreview';
 import { readStorage, writeStorage } from './utils/storage';
 
-type AppScreen = 'home' | 'projects' | 'canvas' | 'director' | StudioMode;
+type AppScreen = 'projects' | WorkspaceView | 'agent';
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
 const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 const projectRepository = canvasProjectRepository;
+
+const LazyGenerationStudio = lazy(async () => {
+  const module = await import('./components/GenerationStudio');
+  return { default: module.GenerationStudio };
+});
+const LazyKnowledgeBasePanel = lazy(async () => {
+  const module = await import('./components/KnowledgeBasePanel');
+  return { default: module.KnowledgeBasePanel };
+});
+const LazyApiSettingsPanel = lazy(async () => {
+  const module = await import('./components/canvas/nodes/api/ApiSettingsPanel');
+  return { default: module.ApiSettingsPanel };
+});
 
 interface CanvasErrorBoundaryProps {
   children: ReactNode;
@@ -120,33 +134,29 @@ function scheduleAppIdle(callback: () => void, timeout = 1000) {
   return () => window.clearTimeout(handle);
 }
 
-function isAppScreen(value: unknown): value is AppScreen {
-  return value === 'home' ||
-    value === 'projects' ||
-    value === 'canvas' ||
-    value === 'director' ||
-    value === 'image' ||
-    value === 'video' ||
-    value === 'agent';
-}
-
-function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
-  const screen = readStorage<unknown>(CURRENT_SCREEN_KEY, 'home');
-  if (!isAppScreen(screen)) {
-    return 'home';
-  }
-  if (screen === 'canvas' && !hasCurrentProject) {
-    return 'projects';
-  }
-  return screen;
-}
-
 function writeCurrentScreen(screen: AppScreen) {
   writeStorage(CURRENT_SCREEN_KEY, screen);
 }
 
+function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
+  if (!hasCurrentProject) {
+    return 'projects';
+  }
+  const screen = readStorage<unknown>(CURRENT_SCREEN_KEY, 'canvas');
+  return screen === 'projects' ||
+    screen === 'canvas' ||
+    screen === 'image' ||
+    screen === 'video' ||
+    screen === 'agent' ||
+    screen === 'assets' ||
+    screen === 'knowledge' ||
+    screen === 'settings'
+    ? screen
+    : 'canvas';
+}
+
 function syncCanvasThemeDataset() {
-  const themeMode = readStorage<'dark' | 'light'>(CANVAS_THEME_MODE_KEY, 'light') === 'dark' ? 'dark' : 'light';
+  const themeMode = readStorage<'dark' | 'light'>(CANVAS_THEME_MODE_KEY, 'dark') === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.canvasTheme = themeMode;
   document.body.dataset.canvasTheme = themeMode;
 }
@@ -161,7 +171,11 @@ function formatProjectTime(timestamp: number) {
   });
 }
 
-function getInitialAppState() {
+function getInitialAppState(): {
+  projects: Project[];
+  currentProjectId?: string;
+  screen: AppScreen;
+} {
   const projects = projectRepository.ensureProjectMigration();
   const currentProjectId = projectRepository.readCurrentProjectId();
   const hasCurrentProject = Boolean(currentProjectId && projects.some((project) => project.id === currentProjectId));
@@ -382,6 +396,7 @@ function ProjectDeleteDialog({ project, deleting, onCancel, onConfirm }: Project
 interface AssetLibraryDialogProps {
   onClose: () => void;
   onToast: (toast: { tone: 'success' | 'error' | 'info'; title: string; detail?: string }) => void;
+  embedded?: boolean;
 }
 
 function assetLibraryPreviewSource(item: CanvasAssetLibraryItem) {
@@ -392,7 +407,7 @@ function assetLibraryProjectNames(item: CanvasAssetLibraryItem) {
   return item.references.projects.map((project) => project.name).join('，');
 }
 
-function AssetLibraryDialog({ onClose, onToast }: AssetLibraryDialogProps) {
+function AssetLibraryDialog({ onClose, onToast, embedded = false }: AssetLibraryDialogProps) {
   const [items, setItems] = useState<CanvasAssetLibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -475,15 +490,20 @@ function AssetLibraryDialog({ onClose, onToast }: AssetLibraryDialogProps) {
 
   return (
     <div
-      className="asset-library-dialog-backdrop"
-      role="presentation"
+      className={embedded ? 'asset-library-embedded' : 'asset-library-dialog-backdrop'}
+      role={embedded ? undefined : 'presentation'}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        if (!embedded && event.target === event.currentTarget) {
           onClose();
         }
       }}
     >
-      <section className="asset-library-dialog" role="dialog" aria-modal="true" aria-labelledby="asset-library-title">
+      <section
+        className="asset-library-dialog"
+        role={embedded ? 'region' : 'dialog'}
+        aria-modal={embedded ? undefined : true}
+        aria-labelledby="asset-library-title"
+      >
         <header className="asset-library-dialog-header">
           <div>
             <span className="asset-library-dialog-icon" aria-hidden="true">
@@ -568,7 +588,6 @@ function AssetLibraryDialog({ onClose, onToast }: AssetLibraryDialogProps) {
 interface ProjectWorkspaceProps {
   projects: Project[];
   currentProjectId?: string;
-  onBackHome: () => void;
   onCreateProject: () => void;
   onImportProjectPackage: (file: File) => void;
   onOpenAssetLibrary: () => void;
@@ -582,7 +601,6 @@ interface ProjectWorkspaceProps {
 function ProjectWorkspace({
   projects,
   currentProjectId,
-  onBackHome,
   onCreateProject,
   onImportProjectPackage,
   onOpenAssetLibrary,
@@ -686,16 +704,6 @@ function ProjectWorkspace({
             </div>
           </div>
           <div className="project-workspace-actions">
-            <button
-              className="ghost-button project-mode-switch-button"
-              type="button"
-              title="返回创作工作台，切换图片、视频、Agent 或画布"
-              aria-label="返回创作工作台"
-              onClick={onBackHome}
-            >
-              <House size={16} />
-              返回创作工作台
-            </button>
             <button className="ghost-button" type="button" onClick={onReturnCurrent}>
               <FolderOpen size={16} />
               返回当前画布
@@ -778,7 +786,25 @@ function ProjectWorkspace({
   );
 }
 
-function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBackToProjects: () => void }) {
+function CanvasPage({
+  projectId,
+  onBackToProjects,
+  onOpenCanvas,
+  onOpenImageStudio,
+  onOpenVideoStudio,
+  onOpenAssetLibrary,
+  onOpenKnowledge,
+  onOpenSettings,
+}: {
+  projectId: string;
+  onBackToProjects: () => void;
+  onOpenCanvas: () => void;
+  onOpenImageStudio: () => void;
+  onOpenVideoStudio: () => void;
+  onOpenAssetLibrary: () => void;
+  onOpenKnowledge: () => void;
+  onOpenSettings: () => void;
+}) {
   const loadProject = useWorkflowStore((state) => state.loadProject);
   const project = projectRepository.getProject(projectId);
 
@@ -811,16 +837,109 @@ function CanvasPage({ projectId, onBackToProjects }: { projectId: string; onBack
 
   return (
     <main className="app-shell app-shell--canvas-first">
-      <div className="canvas-project-switch canvas-float">
-        <button className="ghost-button compact-button" type="button" onClick={handleBackToProjects}>
-          <House size={15} />
-          项目工作台
-        </button>
-        <span>{project?.name ?? '当前项目'}</span>
-      </div>
       <CanvasErrorBoundary onBackToProjects={handleBackToProjects} onResetViewport={handleResetCanvasViewport}>
-        <WorkflowCanvas />
+        <WorkflowCanvas
+          projectName={project?.name}
+          onOpenProjects={handleBackToProjects}
+          onOpenCanvas={onOpenCanvas}
+          onOpenImageStudio={onOpenImageStudio}
+          onOpenVideoStudio={onOpenVideoStudio}
+          onOpenAssetLibrary={onOpenAssetLibrary}
+          onOpenKnowledge={onOpenKnowledge}
+          onOpenSettings={onOpenSettings}
+        />
       </CanvasErrorBoundary>
+      <ToastViewport />
+    </main>
+  );
+}
+
+interface WorkspaceNavigationCallbacks {
+  onOpenProjects: () => void;
+  onOpenCanvas: () => void;
+  onOpenImageStudio: () => void;
+  onOpenVideoStudio: () => void;
+  onOpenAssetLibrary: () => void;
+  onOpenKnowledge: () => void;
+  onOpenSettings: () => void;
+}
+
+function WorkspaceUtilityPage({
+  screen,
+  projectId,
+  projectName,
+  navigation,
+  onToast,
+}: {
+  screen: Extract<WorkspaceView, 'assets' | 'knowledge' | 'settings'>;
+  projectId: string;
+  projectName?: string;
+  navigation: WorkspaceNavigationCallbacks;
+  onToast: (toast: { tone: 'success' | 'error' | 'info'; title: string; detail?: string }) => void;
+}) {
+  const nodes = useWorkflowStore((state) => state.canvasNodes);
+  const utilityMeta = screen === 'assets'
+    ? { title: '素材库', icon: Images }
+    : screen === 'knowledge'
+      ? { title: '知识库', icon: BookOpen }
+      : { title: '模型设置', icon: Settings2 };
+  const UtilityIcon = utilityMeta.icon;
+  const getCanvasSnapshot = () => {
+    const workflow = useWorkflowStore.getState();
+    return { nodes: workflow.canvasNodes, edges: workflow.canvasEdges };
+  };
+
+  return (
+    <main className="workspace-utility-shell">
+      <CanvasWorkspaceRail
+        projectName={projectName}
+        activeView={screen}
+        quickCreateMode="workspace"
+        onOpenProjects={navigation.onOpenProjects}
+        onOpenCanvas={navigation.onOpenCanvas}
+        onOpenImageStudio={navigation.onOpenImageStudio}
+        onOpenVideoStudio={navigation.onOpenVideoStudio}
+        onOpenAssetLibrary={navigation.onOpenAssetLibrary}
+        onOpenKnowledge={navigation.onOpenKnowledge}
+        onOpenSettings={navigation.onOpenSettings}
+      />
+      <header className="workspace-utility-topbar">
+        <div className="workspace-utility-heading">
+          <span aria-hidden="true"><UtilityIcon size={19} /></span>
+          <div>
+            <small>{projectName ?? '当前项目'}</small>
+            <h1>{utilityMeta.title}</h1>
+          </div>
+        </div>
+        <button className="primary-button" type="button" onClick={navigation.onOpenCanvas}>
+          <Workflow size={16} />
+          无限画布
+        </button>
+      </header>
+      <section className={`workspace-utility-content workspace-utility-content--${screen}`}>
+        {screen === 'assets' ? (
+          <AssetLibraryDialog embedded onClose={navigation.onOpenCanvas} onToast={onToast} />
+        ) : null}
+        {screen === 'knowledge' ? (
+          <Suspense fallback={<div className="workspace-utility-loading" aria-busy="true">正在加载知识库...</div>}>
+            <LazyKnowledgeBasePanel
+              embedded
+              projectId={projectId}
+              nodeCount={nodes.length}
+              getCanvasSnapshot={getCanvasSnapshot}
+              initialPosition={{ x: 96, y: 84 }}
+              onClose={navigation.onOpenCanvas}
+            />
+          </Suspense>
+        ) : null}
+        {screen === 'settings' ? (
+          <Suspense fallback={<div className="workspace-utility-loading" aria-busy="true">正在加载模型设置...</div>}>
+            <div className="workspace-settings-panel workflow-canvas theme-dark">
+              <LazyApiSettingsPanel />
+            </div>
+          </Suspense>
+        ) : null}
+      </section>
       <ToastViewport />
     </main>
   );
@@ -833,15 +952,27 @@ export default function App() {
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const remoteSaveNoticeRef = useRef<Record<string, number>>({});
   const pushToast = useToastStore((state) => state.pushToast);
+  const loadProject = useWorkflowStore((state) => state.loadProject);
+  const currentProjectName = useMemo(
+    () => appState.projects.find((project) => project.id === appState.currentProjectId)?.name,
+    [appState.currentProjectId, appState.projects],
+  );
 
   useEffect(() => {
     syncCanvasThemeDataset();
   }, []);
 
-  const currentProjectName = useMemo(
-    () => appState.projects.find((project) => project.id === appState.currentProjectId)?.name,
-    [appState.currentProjectId, appState.projects],
-  );
+  useEffect(() => {
+    const projectId = appState.currentProjectId;
+    if (!projectId || appState.screen === 'projects') {
+      return;
+    }
+    if (useWorkflowStore.getState().currentProjectId !== projectId) {
+      loadProject(projectId);
+    }
+    projectRepository.writeCurrentProjectId(projectId);
+    projectRepository.writeCurrentView('canvas');
+  }, [appState.currentProjectId, appState.screen, loadProject]);
 
   useEffect(() => {
     return subscribeCanvasProjectSync((message) => {
@@ -885,16 +1016,6 @@ export default function App() {
     }));
   }
 
-  function openHome() {
-    writeCurrentScreen('home');
-    setAppState((state) => ({
-      ...state,
-      projects: projectRepository.readProjects(),
-      currentProjectId: projectRepository.readCurrentProjectId(),
-      screen: 'home',
-    }));
-  }
-
   function openProjectWorkspace() {
     projectRepository.writeCurrentView('projects');
     writeCurrentScreen('projects');
@@ -906,30 +1027,32 @@ export default function App() {
     }));
   }
 
-  function openAssetLibrary() {
+  function openAssetLibraryDialog() {
     useWorkflowStore.getState().persistCanvasState();
     setAssetLibraryOpen(true);
   }
 
-  function openMode(mode: ModeKey) {
-    if (mode === 'canvas') {
+  function openWorkspaceScreen(screen: WorkspaceView) {
+    const projectId = appState.currentProjectId ?? projectRepository.readCurrentProjectId();
+    if (!projectId || !projectRepository.getProject(projectId)) {
       openProjectWorkspace();
       return;
     }
-
-    writeCurrentScreen(mode);
+    useWorkflowStore.getState().persistCanvasState();
+    projectRepository.writeCurrentProjectId(projectId);
+    projectRepository.writeCurrentView('canvas');
+    writeCurrentScreen(screen);
     setAppState((state) => ({
       ...state,
-      screen: mode,
+      currentProjectId: projectId,
+      screen,
     }));
   }
 
-  function switchStudioMode(mode: StudioMode) {
-    writeCurrentScreen(mode);
-    setAppState((state) => ({
-      ...state,
-      screen: mode,
-    }));
+  function openStudio(mode: StudioMode) {
+    if (mode === 'image' || mode === 'video') {
+      openWorkspaceScreen(mode);
+    }
   }
 
   function enterProject(projectId: string) {
@@ -1104,31 +1227,60 @@ export default function App() {
     pushToast({ tone: 'success', title: '项目已删除', detail: project.name });
   }
 
-  if (appState.screen === 'image' || appState.screen === 'video' || appState.screen === 'agent') {
+  const workspaceNavigation: WorkspaceNavigationCallbacks = {
+    onOpenProjects: openProjectWorkspace,
+    onOpenCanvas: () => openWorkspaceScreen('canvas'),
+    onOpenImageStudio: () => openWorkspaceScreen('image'),
+    onOpenVideoStudio: () => openWorkspaceScreen('video'),
+    onOpenAssetLibrary: () => openWorkspaceScreen('assets'),
+    onOpenKnowledge: () => openWorkspaceScreen('knowledge'),
+    onOpenSettings: () => openWorkspaceScreen('settings'),
+  };
+
+  if (
+    appState.currentProjectId &&
+    (appState.screen === 'image' || appState.screen === 'video' || appState.screen === 'agent')
+  ) {
     return (
-      <GenerationStudio
-        mode={appState.screen}
-        onBackHome={openHome}
-        onModeChange={switchStudioMode}
-        onOpenCanvas={openProjectWorkspace}
+      <Suspense fallback={<main className="app-shell app-shell--canvas-first" aria-busy="true" />}>
+        <LazyGenerationStudio
+          mode={appState.screen}
+          projectName={currentProjectName}
+          onOpenProjects={workspaceNavigation.onOpenProjects}
+          onModeChange={openStudio}
+          onOpenCanvas={workspaceNavigation.onOpenCanvas}
+          onOpenAssetLibrary={workspaceNavigation.onOpenAssetLibrary}
+          onOpenKnowledge={workspaceNavigation.onOpenKnowledge}
+          onOpenSettings={workspaceNavigation.onOpenSettings}
+        />
+      </Suspense>
+    );
+  }
+
+  if (
+    appState.currentProjectId &&
+    (appState.screen === 'assets' || appState.screen === 'knowledge' || appState.screen === 'settings')
+  ) {
+    return (
+      <WorkspaceUtilityPage
+        screen={appState.screen}
+        projectId={appState.currentProjectId}
+        projectName={currentProjectName}
+        navigation={workspaceNavigation}
+        onToast={pushToast}
       />
     );
   }
 
-  if (appState.screen === 'director') {
-    return <DirectorWorkbench onBackHome={openHome} onOpenCanvas={openProjectWorkspace} />;
-  }
-
-  if (appState.screen === 'projects') {
+  if (appState.screen === 'projects' || !appState.currentProjectId) {
     return (
       <>
         <ProjectWorkspace
           projects={appState.projects}
           currentProjectId={appState.currentProjectId}
-          onBackHome={openHome}
           onCreateProject={createAndEnterProject}
           onImportProjectPackage={(file) => void importProjectPackageFile(file)}
-          onOpenAssetLibrary={openAssetLibrary}
+          onOpenAssetLibrary={openAssetLibraryDialog}
           onEnterProject={enterProject}
           onReturnCurrent={returnToCurrentCanvas}
           onRenameProject={renameExistingProject}
@@ -1150,15 +1302,16 @@ export default function App() {
     );
   }
 
-  if (appState.screen === 'canvas' && appState.currentProjectId) {
-    return <CanvasPage projectId={appState.currentProjectId} onBackToProjects={openProjectWorkspace} />;
-  }
-
   return (
-    <ModeLanding
-      currentProjectName={currentProjectName}
-      projectCount={appState.projects.length}
-      onOpenMode={openMode}
+    <CanvasPage
+      projectId={appState.currentProjectId}
+      onBackToProjects={workspaceNavigation.onOpenProjects}
+      onOpenCanvas={workspaceNavigation.onOpenCanvas}
+      onOpenImageStudio={workspaceNavigation.onOpenImageStudio}
+      onOpenVideoStudio={workspaceNavigation.onOpenVideoStudio}
+      onOpenAssetLibrary={workspaceNavigation.onOpenAssetLibrary}
+      onOpenKnowledge={workspaceNavigation.onOpenKnowledge}
+      onOpenSettings={workspaceNavigation.onOpenSettings}
     />
   );
 }

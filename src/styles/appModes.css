@@ -4,17 +4,11 @@
   z-index: 1;
   min-height: 100vh;
   color: var(--text);
-  background:
-    radial-gradient(circle at 14% 18%, rgba(216, 255, 95, 0.1), transparent 24%),
-    radial-gradient(circle at 82% 16%, rgba(101, 160, 255, 0.12), transparent 28%),
-    linear-gradient(180deg, #030605 0%, #000201 100%);
+  background: #040705;
 }
 
 body.studio-mode-active {
-  background:
-    radial-gradient(circle at 14% 18%, rgba(216, 255, 95, 0.1), transparent 24%),
-    radial-gradient(circle at 82% 16%, rgba(101, 160, 255, 0.12), transparent 28%),
-    linear-gradient(180deg, #030605 0%, #000201 100%);
+  background: #040705;
 }
 
 body.studio-mode-active #root {
@@ -280,7 +274,7 @@ body.studio-mode-active::before {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
-  padding: 12px 20px 18px;
+  padding: 12px 20px 18px 98px;
   overflow: hidden;
 }
 
@@ -295,6 +289,52 @@ body.studio-mode-active::before {
   width: 100%;
   min-height: 56px;
   margin: 0 auto 12px;
+}
+
+.studio-workspace-heading,
+.studio-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-workspace-heading__icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(216, 255, 95, 0.18);
+  border-radius: 8px;
+  color: #d8ff5f;
+  background: rgba(216, 255, 95, 0.06);
+}
+
+.studio-workspace-heading > div {
+  display: grid;
+  gap: 2px;
+}
+
+.studio-workspace-heading span,
+.studio-workspace-heading h1 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+.studio-workspace-heading > div > span {
+  color: rgba(183, 202, 190, 0.68);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.studio-workspace-heading h1 {
+  color: #f3faf5;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.studio-topbar-actions .ghost-button,
+.studio-topbar-actions .primary-button {
+  min-height: 44px;
 }
 
 .studio-tabs {
@@ -350,10 +390,8 @@ body.studio-mode-active::before {
   min-width: 0;
   min-height: 0;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018)),
-    rgba(17, 22, 22, 0.86);
+  border-radius: 8px;
+  background: rgba(16, 21, 18, 0.94);
   box-shadow:
     0 28px 90px rgba(0, 0, 0, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -1716,8 +1754,8 @@ body.studio-mode-active::before {
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(255, 110, 110, 0.38);
   border-radius: 10px;
   color: rgba(255, 184, 184, 0.96);
@@ -1737,7 +1775,7 @@ body.studio-mode-active::before {
   color: #fff;
   background: rgba(48, 13, 13, 0.96);
   outline: none;
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .studio-result-actions {
@@ -1747,7 +1785,7 @@ body.studio-mode-active::before {
   z-index: 3;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .studio-result-actions .studio-result-delete {
@@ -1762,7 +1800,7 @@ body.studio-mode-active::before {
   justify-content: center;
   gap: 6px;
   min-width: 76px;
-  height: 34px;
+  height: 44px;
   border: 1px solid rgba(203, 255, 36, 0.34);
   border-radius: 10px;
   color: #eaffb7;
@@ -1781,7 +1819,7 @@ body.studio-mode-active::before {
   border-color: rgba(203, 255, 36, 0.72);
   background: rgba(44, 54, 8, 0.9);
   outline: none;
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .studio-result-retry:disabled {
@@ -1796,11 +1834,12 @@ body.studio-mode-active::before {
 }
 
 .studio-result-card.has-delete .studio-result-meta {
-  padding-right: 44px;
+  padding-right: 0;
+  padding-bottom: 54px;
 }
 
 .studio-result-card.is-error.has-delete .studio-result-meta {
-  padding-right: 124px;
+  padding-right: 0;
 }
 
 .studio-result-meta > div {
@@ -3282,10 +3321,15 @@ body.studio-mode-active::before {
 }
 
 @media (max-width: 760px) {
-  .mode-landing-shell,
-  .studio-shell {
+  .mode-landing-shell {
     height: auto;
     padding: 12px;
+    overflow-x: hidden;
+  }
+
+  .studio-shell {
+    height: auto;
+    padding: 10px 10px 16px 74px;
     overflow-x: hidden;
   }
 
@@ -3300,6 +3344,14 @@ body.studio-mode-active::before {
   .studio-topbar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .studio-topbar-actions {
+    width: 100%;
+  }
+
+  .studio-topbar-actions > button {
+    flex: 1;
   }
 
   .mode-card-grid,

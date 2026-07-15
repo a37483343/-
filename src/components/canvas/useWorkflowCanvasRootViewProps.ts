@@ -4,6 +4,7 @@ import { useWorkflowCanvasAssistantLayerProps } from './useWorkflowCanvasAssista
 import { useWorkflowCanvasDialogLayerProps } from './useWorkflowCanvasDialogLayerProps';
 import { useWorkflowCanvasOverlayLayerProps } from './useWorkflowCanvasOverlayLayerProps';
 import { useWorkflowCanvasTopbarProps } from './useWorkflowCanvasTopbarProps';
+import { useWorkflowCanvasWorkspaceRailProps } from './useWorkflowCanvasWorkspaceRailProps';
 import type { WorkflowCanvasRootViewProps } from './WorkflowCanvasRootView';
 import type { UseWorkflowCanvasRootViewPropsParams } from './workflowCanvasRootViewPropTypes';
 
@@ -44,6 +45,7 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
     canvasPrefs,
   } = shell;
 
+  const workspaceRailProps = useWorkflowCanvasWorkspaceRailProps(params.workspace, params.stableActions);
   const topbarProps = useWorkflowCanvasTopbarProps(params.topbar, params.stableActions);
   const dialogLayerProps = useWorkflowCanvasDialogLayerProps(params.dialog, params.stableActions);
   const assistantLayerProps = useWorkflowCanvasAssistantLayerProps(params.assistant, params.stableActions);
@@ -85,6 +87,7 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
     onDragOver,
     onDragLeave,
     onDrop,
+    workspaceRailProps,
     topbarProps,
     dialogLayerProps,
     worldLayerProps,
@@ -130,5 +133,6 @@ export function useWorkflowCanvasRootViewProps(params: UseWorkflowCanvasRootView
     themeMode,
     topbarProps,
     worldLayerProps,
+    workspaceRailProps,
   ]);
 }

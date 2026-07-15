@@ -914,6 +914,12 @@ html[data-canvas-theme="dark"] .scene3d-modal__shortcut-grid kbd,
     min-width: 0;
   }
 
+  .scene3d-modal__toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 260px;
+    overflow-x: hidden;
+  }
+
   .scene3d-modal__viewport-meta {
     display: none;
   }

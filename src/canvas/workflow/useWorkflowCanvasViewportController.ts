@@ -102,6 +102,15 @@ export function useWorkflowCanvasViewportController({
       top = Math.max(top, Math.round(topbarRect.bottom - canvasRect.top + CANVAS_SAFE_AREA_MARGIN));
     }
 
+    const workspaceRailRect = canvasElement.querySelector<HTMLElement>('.canvas-workspace-rail')?.getBoundingClientRect();
+    if (
+      workspaceRailRect &&
+      workspaceRailRect.right > canvasRect.left &&
+      workspaceRailRect.right < canvasRect.left + currentCanvasSize.width * 0.35
+    ) {
+      left = Math.max(left, Math.round(workspaceRailRect.right - canvasRect.left + CANVAS_SAFE_AREA_MARGIN));
+    }
+
     const assistantRect = canvasElement.querySelector<HTMLElement>('.ai-assistant-sidebar:not(.is-collapsed)')?.getBoundingClientRect();
     if (
       assistantRect &&
@@ -110,6 +119,16 @@ export function useWorkflowCanvasViewportController({
       assistantRect.left > canvasRect.left + currentCanvasSize.width * 0.35
     ) {
       right = Math.min(right, Math.round(assistantRect.left - canvasRect.left - CANVAS_SAFE_AREA_MARGIN));
+    }
+
+    const inspectorRect = canvasElement.querySelector<HTMLElement>('.canvas-inspector')?.getBoundingClientRect();
+    if (
+      inspectorRect &&
+      inspectorRect.left < canvasRect.right &&
+      inspectorRect.right > canvasRect.left &&
+      inspectorRect.left > canvasRect.left + currentCanvasSize.width * 0.15
+    ) {
+      right = Math.min(right, Math.round(inspectorRect.left - canvasRect.left - CANVAS_SAFE_AREA_MARGIN));
     }
 
     const bottomSelectors = [

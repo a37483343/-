@@ -1,1 +1,1 @@
-export { scene3DNodeView } from './Scene3DNodeView';
+export { scene3DNodeView } from './LazyScene3DNodeView';

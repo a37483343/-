@@ -16,7 +16,7 @@ export type CanvasThemeMode = 'dark' | 'light';
 export function useWorkflowCanvasPreferences() {
   const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
   const [themeMode, setThemeMode] = useState<CanvasThemeMode>(() => (
-    readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'light') === 'dark' ? 'dark' : 'light'
+    readStorage<CanvasThemeMode>(CANVAS_THEME_MODE_KEY, 'dark') === 'dark' ? 'dark' : 'light'
   ));
   const [canvasPanMode, setCanvasPanModeState] = useState<CanvasPanMode>(() => (
     readStorage<CanvasPanMode>(CANVAS_PAN_MODE_KEY, 'wheel') === 'space-left' ? 'space-left' : 'wheel'

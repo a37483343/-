@@ -10,7 +10,6 @@ import {
   ExternalLink,
   FolderOpen,
   Gauge,
-  House,
   ImageIcon,
   Download,
   KeyRound,
@@ -44,6 +43,7 @@ import {
   useState,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { createImageNodeFromAsset } from '../canvas/canvasCommands';
 import { composeImagePromptWithKnowledge, type ComposeImagePromptResult, type ImagePromptComposerStage } from '../knowledge/composition/imagePromptComposerService';
 import { productContextSummary, type ProductContext } from '../knowledge/context/productContextService';
 import { searchKnowledge } from '../knowledge/retrieval/knowledgeRetrieval';
@@ -91,6 +91,7 @@ import {
   type StudioAgentRun,
 } from '../utils/studioAgentStorage';
 import { AgentResultStage } from './studio/AgentResultStage';
+import { CanvasWorkspaceRail } from './canvas/CanvasWorkspaceRail';
 import { imageModelDisplayLabel } from './canvas/nodes/shared/providerModelOptions';
 import { ToastViewport } from './ToastViewport';
 import { withVideoFileExtension } from '../utils/imageAssetNaming';
@@ -99,9 +100,13 @@ export type StudioMode = 'image' | 'video' | 'agent';
 
 interface GenerationStudioProps {
   mode: StudioMode;
-  onBackHome: () => void;
+  projectName?: string;
+  onOpenProjects: () => void;
   onModeChange: (mode: StudioMode) => void;
   onOpenCanvas: () => void;
+  onOpenAssetLibrary: () => void;
+  onOpenKnowledge: () => void;
+  onOpenSettings: () => void;
 }
 
 interface AssistantMessage {
@@ -1805,7 +1810,16 @@ function StudioImageDetailModal({
   );
 }
 
-export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas }: GenerationStudioProps) {
+export function GenerationStudio({
+  mode,
+  projectName,
+  onOpenProjects,
+  onModeChange,
+  onOpenCanvas,
+  onOpenAssetLibrary,
+  onOpenKnowledge,
+  onOpenSettings,
+}: GenerationStudioProps) {
   const pushToast = useToastStore((state) => state.pushToast);
   const {
     imageProviders,
@@ -3525,6 +3539,38 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
     }
   }
 
+  async function addImageResultToCanvas(result: ImageResult) {
+    if (!result.assetId) {
+      pushToast({ tone: 'error', title: '无法加入画布', detail: '该图片没有可用的本地资产。' });
+      return;
+    }
+
+    try {
+      const asset = await loadStudioImageAsset(result);
+      if (!asset) {
+        pushToast({ tone: 'error', title: '无法加入画布', detail: '本地图片资产不存在。' });
+        return;
+      }
+      const right = canvasNodes.length
+        ? Math.max(...canvasNodes.map((node) => node.position.x + node.size.width))
+        : 0;
+      const node = await createImageNodeFromAsset({
+        asset,
+        position: { x: right + 100, y: 180 },
+        prompt: result.prompt,
+        deps: {
+          addNode: addCanvasNode,
+          saveImageAsset,
+        },
+      });
+      selectCanvasNode(node.id);
+      pushToast({ tone: 'success', title: '图片已加入画布' });
+      onOpenCanvas();
+    } catch (error) {
+      pushToast({ tone: 'error', title: '无法加入画布', detail: errorMessage(error) });
+    }
+  }
+
   async function loadStudioVideoAsset(result: VideoResult) {
     if (result.dataUrl) {
       return {
@@ -5093,19 +5139,45 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
                   </button>
                 </div>
               ) : hasVisibleResults && !isPendingImageResult(result) ? (
-                <button
-                  className="studio-result-delete"
-                  type="button"
-                  title={result.error ? '删除记录' : '删除图片'}
-                  aria-label={result.error ? '删除记录' : `删除图片 ${index + 1}`}
-                  onKeyDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void deleteImageResult(result);
-                  }}
-                >
-                  <Trash2 size={15} />
-                </button>
+                <div className="studio-result-actions">
+                  <button
+                    type="button"
+                    className="studio-result-retry"
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void addImageResultToCanvas(result);
+                    }}
+                  >
+                    <Workflow size={14} />
+                    加入画布
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-result-retry"
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void downloadImageResult(result);
+                    }}
+                  >
+                    <Download size={14} />
+                    下载
+                  </button>
+                  <button
+                    className="studio-result-delete"
+                    type="button"
+                    title="删除图片"
+                    aria-label={`删除图片 ${index + 1}`}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void deleteImageResult(result);
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               ) : null}
             </article>
           ))}
@@ -5118,9 +5190,22 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
   const ActiveIcon = activeMode.icon;
   const primaryBusy = agentLoading || knowledgePromptLoading || (mode === 'image' && imageSubmitting) || (mode === 'video' && videoSubmitting);
   const assistantActions = getAssistantActions();
+  const workspaceActiveView = mode === 'video' ? 'video' : 'image';
 
   return (
     <main className={`studio-shell studio-shell--${mode}`}>
+      <CanvasWorkspaceRail
+        projectName={projectName}
+        activeView={workspaceActiveView}
+        quickCreateMode="workspace"
+        onOpenProjects={onOpenProjects}
+        onOpenCanvas={onOpenCanvas}
+        onOpenImageStudio={() => onModeChange('image')}
+        onOpenVideoStudio={() => onModeChange('video')}
+        onOpenAssetLibrary={onOpenAssetLibrary}
+        onOpenKnowledge={onOpenKnowledge}
+        onOpenSettings={onOpenSettings}
+      />
       <input
         ref={folderInputRef}
         className="studio-hidden-input"
@@ -5131,34 +5216,25 @@ export function GenerationStudio({ mode, onBackHome, onModeChange, onOpenCanvas 
       />
 
       <header className="studio-topbar">
-        <button className="ghost-button" type="button" onClick={onBackHome}>
-          <House size={16} />
-          功能首页
-        </button>
-
-        <div className="studio-tabs" role="tablist" aria-label="生成类型">
-          {studioModes.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.key}
-                className={item.key === mode ? 'is-active' : ''}
-                type="button"
-                role="tab"
-                aria-selected={item.key === mode}
-                onClick={() => onModeChange(item.key)}
-              >
-                <Icon size={16} />
-                {item.label}
-              </button>
-            );
-          })}
+        <div className="studio-workspace-heading">
+          <span className="studio-workspace-heading__icon" aria-hidden="true">
+            <ActiveIcon size={19} />
+          </span>
+          <div>
+            <span>{projectName ?? '当前项目'}</span>
+            <h1>{activeMode.label}工作台</h1>
+          </div>
         </div>
-
-        <button className="primary-button" type="button" onClick={onOpenCanvas}>
-          <Workflow size={16} />
-          无限画布
-        </button>
+        <div className="studio-topbar-actions">
+          <button className="ghost-button" type="button" onClick={onOpenSettings}>
+            <SlidersHorizontal size={16} />
+            模型设置
+          </button>
+          <button className="primary-button" type="button" onClick={onOpenCanvas}>
+            <Workflow size={16} />
+            无限画布
+          </button>
+        </div>
       </header>
 
       <section className="studio-layout">

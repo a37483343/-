@@ -29,7 +29,7 @@ function hasAiAssistantTextSelection() {
 }
 
 function shouldIgnoreCanvasKeyboardShortcut(target: EventTarget | null) {
-  if (typeof document !== 'undefined' && document.querySelector('.image-edit-workspace')) {
+  if (typeof document !== 'undefined' && document.querySelector('.image-edit-workspace, .shotblock-workspace-overlay')) {
     return true;
   }
   return isEditableShortcutTarget(target) || isAiAssistantTarget(target) || hasAiAssistantTextSelection();
@@ -42,7 +42,7 @@ export function shouldIgnoreSpacePanShortcut(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
-  return Boolean(target.closest('button, [role="button"], input, textarea, select, a, .canvas-float, .canvas-menu, .image-preview-modal, .image-edit-workspace'));
+  return Boolean(target.closest('button, [role="button"], input, textarea, select, a, .canvas-float, .canvas-menu, .image-preview-modal, .image-edit-workspace, .shotblock-workspace-overlay'));
 }
 
 export function isSpaceKeyEvent(event: KeyboardEvent) {
@@ -108,6 +108,9 @@ export function useCanvasKeyboardShortcuts({
 
     function handlePaste(event: ClipboardEvent) {
       if (!canvasRef.current) {
+        return;
+      }
+      if (document.querySelector('.shotblock-workspace-overlay')) {
         return;
       }
       if (isEditableShortcutTarget(event.target) || isAiAssistantTarget(event.target)) {

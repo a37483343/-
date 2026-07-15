@@ -13,7 +13,8 @@ import './styles/agentNode.css';
 import './styles/daylightBlue.css';
 import './styles/canvasAnnotations.css';
 import './styles/canvasWorkflowTemplate.css';
-import './styles/directorWorkbench.css';
+import './styles/canvasWorkspace.css';
+import './styles/workspaceUtility.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

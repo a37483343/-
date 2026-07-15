@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifestPath = 'src/canvas/nodes/nodePluginManifest.json';
 const expectedVersion = 'phase-9-node-plugins-v1';
-const allowedFamilies = new Set(['agent', 'generator', 'image', 'media', 'meta', 'result', 'system', 'text']);
+const allowedFamilies = new Set(['agent', 'generator', 'image', 'media', 'meta', 'result', 'system', 'text', 'tool']);
 const allowedViewStatuses = new Set(['registered', 'card-fallback']);
 const allowedExecutions = new Set(['none', 'planned-placeholder', 'provider-backed', 'ui-inline']);
 const expectedCapabilityKeys = [

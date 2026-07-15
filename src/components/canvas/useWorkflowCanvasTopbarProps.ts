@@ -4,18 +4,17 @@ import type { RootViewTopbarParams } from './workflowCanvasRootViewPropTypes';
 import type { WorkflowCanvasStableActions } from '../../canvas/workflow/useWorkflowCanvasStableActions';
 
 export function useWorkflowCanvasTopbarProps({
-  apiSettingsOpen,
   canvasPrefs,
-  currentProjectId,
   knowledgePanelOpen,
   nodes,
+  projectName,
   renderableCanvasEdges,
   seenAnnouncementVersion,
   systemAnnouncement,
   themeMode,
 }: RootViewTopbarParams, stableActions: WorkflowCanvasStableActions): WorkflowCanvasRootViewProps['topbarProps'] {
   return useMemo(() => ({
-    projectId: currentProjectId ?? 'default',
+    projectName,
     nodeCount: nodes.length,
     edgeCount: renderableCanvasEdges.length,
     showMinimap: canvasPrefs.showMinimap,
@@ -23,12 +22,6 @@ export function useWorkflowCanvasTopbarProps({
     hasUnreadAnnouncement: seenAnnouncementVersion !== systemAnnouncement.version,
     themeMode,
     compactTopbar: canvasPrefs.compactTopbar,
-    apiSettingsOpen,
-    onToggleApiSettings: stableActions.stableToggleApiSettings,
-    onAddPrompt: stableActions.stableAddPromptNode,
-    onAddEcommercePoster: stableActions.stableAddEcommercePosterNode,
-    onAddDirector: stableActions.stableAddDirectorNode,
-    onAddVideoReferenceTemplate: stableActions.stableAddVideoReferenceTemplate,
     onRun: stableActions.stableRunSelectedNode,
     onStop: stableActions.stableStopRunningNodes,
     onImport: stableActions.stableOpenCanvasImport,
@@ -41,12 +34,11 @@ export function useWorkflowCanvasTopbarProps({
     onToggleLogs: stableActions.stableToggleLogs,
     onToggleTopbarCompact: stableActions.stableToggleTopbarCompact,
   }), [
-    apiSettingsOpen,
     canvasPrefs.compactTopbar,
     canvasPrefs.showMinimap,
-    currentProjectId,
     knowledgePanelOpen,
     nodes.length,
+    projectName,
     renderableCanvasEdges.length,
     seenAnnouncementVersion,
     stableActions,

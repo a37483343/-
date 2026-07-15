@@ -115,7 +115,29 @@ import {
 
 type DragState = CanvasInteractionDragState;
 
-export function WorkflowCanvas() {
+interface WorkflowCanvasProps {
+  projectName?: string;
+  onOpenProjects: () => void;
+  onOpenCanvas: () => void;
+  onOpenImageStudio: () => void;
+  onOpenVideoStudio: () => void;
+  onOpenAssetLibrary: () => void;
+  onOpenKnowledge: () => void;
+  onOpenSettings: () => void;
+  panelRequest?: { kind: 'knowledge' | 'settings'; nonce: number };
+}
+
+export function WorkflowCanvas({
+  projectName,
+  onOpenProjects,
+  onOpenCanvas,
+  onOpenImageStudio,
+  onOpenVideoStudio,
+  onOpenAssetLibrary,
+  onOpenKnowledge,
+  onOpenSettings,
+  panelRequest,
+}: WorkflowCanvasProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const canvasGridRef = useRef<HTMLDivElement | null>(null);
   const worldElementRef = useRef<HTMLDivElement | null>(null);
@@ -148,7 +170,7 @@ export function WorkflowCanvas() {
     cleanupRunning,
     setCleanupRunning,
   } = useWorkflowCanvasFloatingState();
-  const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, false));
+  const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
   const {
     systemAnnouncement,
     seenAnnouncementVersion,
@@ -167,6 +189,18 @@ export function WorkflowCanvas() {
     spacePanActive,
     spacePanActiveRef,
   } = useWorkflowCanvasPreferences();
+  useEffect(() => {
+    if (!panelRequest) {
+      return;
+    }
+    if (panelRequest.kind === 'knowledge') {
+      setApiSettingsOpen(false);
+      setKnowledgePanelOpen(true);
+      return;
+    }
+    setKnowledgePanelOpen(false);
+    setApiSettingsOpen(true);
+  }, [panelRequest?.kind, panelRequest?.nonce, setApiSettingsOpen, setKnowledgePanelOpen]);
   const {
     nodes,
     canvasEdges,
@@ -213,6 +247,7 @@ export function WorkflowCanvas() {
   })));
   const selectCanvasNode = useCanvasInteractionStore((state) => state.selectNode);
   const selectCanvasNodes = useCanvasInteractionStore((state) => state.selectNodes);
+  const clearCanvasNodeSelection = useCallback(() => selectCanvasNodes([]), [selectCanvasNodes]);
   const selectCanvasEdge = useCanvasInteractionStore((state) => state.selectEdge);
   const setHoveredEdgeId = useCanvasInteractionStore((state) => state.setHoveredEdgeId);
   const setDraggingNodeIds = useCanvasDragStore((state) => state.setDraggingNodeIds);
@@ -383,6 +418,57 @@ export function WorkflowCanvas() {
       nodes,
     ],
   });
+  useEffect(() => {
+    const inspectorNode = deferredInspectorNode;
+    if (!inspectorNode) {
+      return undefined;
+    }
+    const nodeId = inspectorNode.id;
+    let timer = 0;
+    const ensureSelectedNodeVisible = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const canvasElement = canvasRef.current;
+        const inspectorElement = canvasElement?.querySelector<HTMLElement>('.canvas-inspector');
+        const nodeElement = Array.from(canvasElement?.querySelectorAll<HTMLElement>('[data-node-id]') ?? [])
+          .find((element) => element.dataset.nodeId === nodeId && element.classList.contains('canvas-node'));
+        const canvasRect = canvasElement?.getBoundingClientRect();
+        if (!canvasElement || !canvasRect || !inspectorElement || !nodeElement || canvasRect.width <= 760) {
+          return;
+        }
+
+        const inspectorRect = inspectorElement.getBoundingClientRect();
+        const selectedNodeRect = nodeElement.getBoundingClientRect();
+        const overlapsInspector = selectedNodeRect.right > inspectorRect.left - 24
+          && selectedNodeRect.left < inspectorRect.right
+          && selectedNodeRect.bottom > inspectorRect.top
+          && selectedNodeRect.top < inspectorRect.bottom;
+        if (!overlapsInspector) {
+          return;
+        }
+
+        focusViewportAtWorldPoint(
+          inspectorNode.position.x + inspectorNode.size.width / 2,
+          inspectorNode.position.y + inspectorNode.size.height / 2,
+        );
+      }, 80);
+    };
+
+    ensureSelectedNodeVisible();
+    window.addEventListener('resize', ensureSelectedNodeVisible);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', ensureSelectedNodeVisible);
+    };
+  }, [
+    deferredInspectorNode?.id,
+    deferredInspectorNode?.position.x,
+    deferredInspectorNode?.position.y,
+    deferredInspectorNode?.size.height,
+    deferredInspectorNode?.size.width,
+    focusViewportAtWorldPoint,
+  ]);
   const {
     applyInteractionDomState,
     beginInteraction,
@@ -938,8 +1024,11 @@ export function WorkflowCanvas() {
     clearReferenceInputsForNode,
     reorderReferenceInputSlots,
     openContextMenu,
+    clearNodeSelection: clearCanvasNodeSelection,
+    apiSettingsOpen,
     setApiSettingsOpen,
     addNode,
+    addImageGenerationNode,
     addVideoReferenceTemplate,
     toWorld,
     runSelectedNode,
@@ -949,6 +1038,7 @@ export function WorkflowCanvas() {
     openCleanupDialog,
     clearCanvas,
     updateCanvasPrefs,
+    knowledgePanelOpen,
     setKnowledgePanelOpen,
     openSystemAnnouncement,
     toggleThemeMode,
@@ -1080,8 +1170,23 @@ export function WorkflowCanvas() {
       annotationCommands,
       canvasPrefs,
     },
+    workspace: {
+      projectName,
+      apiSettingsOpen,
+      knowledgePanelOpen,
+      openImageFilePicker,
+      onOpenProjects,
+      onOpenCanvas,
+      onOpenImageStudio,
+      onOpenVideoStudio,
+      onOpenAssetLibrary,
+      onOpenKnowledge,
+      onOpenSettings,
+      clearNodeSelection: clearCanvasNodeSelection,
+      setAiAssistantCollapsed,
+    },
     topbar: {
-      currentProjectId,
+      projectName,
       nodes,
       renderableCanvasEdges,
       knowledgePanelOpen,
@@ -1171,7 +1276,9 @@ export function WorkflowCanvas() {
       pasteImageAt,
       textProviders,
       imageProviders,
+      videoProviders,
       deferredInspectorNode,
+      clearNodeSelection: clearCanvasNodeSelection,
       expandedHistoryNodeIds,
       updateCanvasNode,
       onFocusWorkflowTemplateNode: focusWorkflowTemplateNode,

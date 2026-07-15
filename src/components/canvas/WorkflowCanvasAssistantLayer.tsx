@@ -95,6 +95,7 @@ export const WorkflowCanvasAssistantLayer = memo(function WorkflowCanvasAssistan
 
       <AIAssistantSidebar
         projectId={projectId ?? 'default'}
+        collapsed={aiAssistantCollapsed}
         selectedNodes={aiAssistantCollapsed ? EMPTY_ASSISTANT_NODES : selectedNodes}
         selectedCount={selectedCount}
         activeTextProvider={activeTextProvider}

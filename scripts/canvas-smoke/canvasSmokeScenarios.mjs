@@ -7,16 +7,16 @@ import {
   waitForSmokeCondition,
 } from './smokeAssertions.mjs';
 
-const MENU_ITEM_TEST_IDS = [
-  'canvas-more-menu-item-import',
-  'canvas-more-menu-item-cleanup',
-  'canvas-more-menu-item-minimap',
-  'canvas-more-menu-item-knowledge',
-  'canvas-more-menu-item-announcement',
-  'canvas-more-menu-item-theme',
-  'canvas-more-menu-item-compact',
-  'canvas-more-menu-item-logs',
-  'canvas-more-menu-item-clear',
+const TOPBAR_TOOL_TEST_IDS = [
+  'canvas-topbar-tool-import',
+  'canvas-topbar-tool-cleanup',
+  'canvas-topbar-tool-minimap',
+  'canvas-topbar-tool-knowledge',
+  'canvas-topbar-tool-announcement',
+  'canvas-topbar-tool-theme',
+  'canvas-topbar-tool-compact',
+  'canvas-topbar-tool-logs',
+  'canvas-topbar-tool-clear',
 ];
 
 const KNOWLEDGE_BASE_TEST_IDS = [
@@ -165,77 +165,73 @@ async function checkBaseCanvas(client) {
 }
 
 async function checkApiSettings(client) {
-  await clickSelector(client, '[data-testid="canvas-topbar-api-settings"]', 'API settings toggle');
-  await waitForSelector(client, '[data-testid="canvas-api-settings-popover"]', 'API settings popover');
+  await clickSelector(client, '[data-testid="canvas-workspace-api-settings"]', 'API settings workspace');
+  await waitForSelector(client, '.workspace-utility-content--settings .api-settings-panel', 'API settings workspace');
   const opened = await evaluateOnPage(client, `(() => {
-    const popover = document.querySelector('[data-testid="canvas-api-settings-popover"]');
+    const workspace = document.querySelector('.workspace-utility-content--settings');
+    const panel = workspace?.querySelector('.api-settings-panel');
     return {
-      visible: Boolean(popover),
-      surface: popover?.getAttribute('data-canvas-surface'),
-      text: popover?.textContent?.trim().slice(0, 200) || '',
+      visible: Boolean(workspace && panel),
+      activeNav: document.querySelector('[data-testid="canvas-workspace-api-settings"]')?.getAttribute('aria-current'),
+      text: panel?.textContent?.trim().slice(0, 200) || '',
     };
   })()`);
-  assertSmoke(opened.visible, 'API settings popover did not open', opened);
-  assertSmoke(opened.surface === 'api-settings-popover', 'API settings popover surface marker missing', opened);
-  await clickSelector(client, '[data-testid="canvas-topbar-api-settings"]', 'API settings toggle close');
-  await waitForNoSelector(client, '[data-testid="canvas-api-settings-popover"]', 'API settings popover');
+  assertSmoke(opened.visible, 'API settings workspace did not open', opened);
+  assertSmoke(opened.activeNav === 'page', 'API settings navigation state missing', opened);
+  await clickSelector(client, '[data-testid="canvas-workspace-open-canvas"]', 'return to canvas from settings');
+  await waitForSelector(client, '[data-testid="workflow-canvas"]', 'canvas after API settings');
   return opened;
 }
 
-async function checkMoreMenu(client) {
-  await clickSelector(client, '[data-testid="canvas-topbar-more"]', 'more menu toggle');
-  const menu = await waitForSmokeCondition(
+async function checkTopbarTools(client) {
+  return waitForSmokeCondition(
     client,
     `(() => {
-      const missing = ${JSON.stringify(MENU_ITEM_TEST_IDS)}.filter((id) => !document.querySelector('[data-testid="' + id + '"]'));
-      const menu = document.querySelector('[data-testid="canvas-more-menu"]');
-      const items = Array.from(document.querySelectorAll('[data-testid^="canvas-more-menu-item-"]'));
+      const center = document.querySelector('[data-testid="canvas-topbar-center-tools"]');
+      const missing = ${JSON.stringify(TOPBAR_TOOL_TEST_IDS)}.filter((id) => !document.querySelector('[data-testid="' + id + '"]'));
+      const centerRect = center?.getBoundingClientRect();
       return {
-        hasMenu: Boolean(menu),
-        menuUi: menu?.getAttribute('data-canvas-ui'),
-        menuVersion: menu?.getAttribute('data-canvas-ui-version'),
-        menuSurface: menu?.getAttribute('data-canvas-surface'),
-        itemCount: items.length,
-        itemUiCount: items.filter((item) => item.getAttribute('data-canvas-ui') === 'menu-item').length,
-        itemVersionCount: items.filter((item) => item.getAttribute('data-canvas-ui-version') === 'phase-8-ui-v1').length,
+        hasCenter: Boolean(center),
+        centerWidth: centerRect?.width || 0,
+        hasLegacyMoreButton: Boolean(document.querySelector('[data-testid="canvas-topbar-more"]')),
+        hasLegacyMoreMenu: Boolean(document.querySelector('[data-testid="canvas-more-menu"]')),
         missing,
       };
     })()`,
     (value) => (
-      value?.hasMenu &&
-      value.menuUi === 'menu' &&
-      value.menuVersion === 'phase-8-ui-v1' &&
-      value.menuSurface === 'topbar-more-menu' &&
-      value.itemCount >= MENU_ITEM_TEST_IDS.length &&
-      value.itemUiCount >= MENU_ITEM_TEST_IDS.length &&
-      value.itemVersionCount >= MENU_ITEM_TEST_IDS.length &&
+      value?.hasCenter &&
+      value.centerWidth > 80 &&
+      !value.hasLegacyMoreButton &&
+      !value.hasLegacyMoreMenu &&
       Array.isArray(value.missing) &&
       value.missing.length === 0
     ),
-    'Canvas more menu items',
+    'Centered topbar tools',
     { attempts: 30, intervalMs: 200 },
   );
-  return menu;
 }
 
 async function checkKnowledgePanel(client) {
-  await clickSelector(client, '[data-testid="canvas-more-menu-item-knowledge"]', 'knowledge menu item');
-  await waitForSelector(client, '[data-testid="knowledge-panel"]', 'knowledge panel', {
+  await clickSelector(client, '[data-testid="canvas-workspace-knowledge"]', 'knowledge workspace');
+  await waitForSelector(client, '.workspace-utility-content--knowledge [data-testid="knowledge-panel"]', 'knowledge workspace', {
     attempts: 80,
     intervalMs: 250,
   });
   const panel = await evaluateOnPage(client, `(() => {
-    const panel = document.querySelector('[data-testid="knowledge-panel"]');
+    const workspace = document.querySelector('.workspace-utility-content--knowledge');
+    const panel = workspace?.querySelector('[data-testid="knowledge-panel"]');
     const required = ${JSON.stringify(KNOWLEDGE_BASE_TEST_IDS)};
     return {
-      visible: Boolean(panel),
+      visible: Boolean(workspace && panel),
+      embedded: panel?.classList.contains('is-embedded') || false,
+      activeNav: document.querySelector('[data-testid="canvas-workspace-knowledge"]')?.getAttribute('aria-current'),
       surface: panel?.getAttribute('data-canvas-surface'),
       text: panel?.textContent?.trim().slice(0, 300) || '',
-      hasClose: Boolean(document.querySelector('[data-testid="knowledge-panel-close"]')),
       missingBaseActions: required.filter((id) => !document.querySelector('[data-testid="' + id + '"]')),
     };
   })()`);
-  assertSmoke(panel.visible && panel.hasClose, 'Knowledge panel did not expose expected controls', panel);
+  assertSmoke(panel.visible && panel.embedded, 'Embedded knowledge workspace did not open', panel);
+  assertSmoke(panel.activeNav === 'page', 'Knowledge workspace navigation state missing', panel);
   assertSmoke(panel.surface === 'knowledge-panel', 'Knowledge panel surface marker missing', panel);
   assertSmoke(panel.text.includes('Agent') || panel.text.includes('Knowledge'), 'Knowledge panel header missing', panel);
   assertSmoke(panel.missingBaseActions.length === 0, 'Knowledge panel base release-hardening actions missing', panel);
@@ -265,11 +261,8 @@ async function checkKnowledgePanel(client) {
     'Knowledge feed classification release-hardening actions',
     { attempts: 30, intervalMs: 200 },
   );
-  await clickSelector(client, '[data-testid="knowledge-panel-close"]', 'knowledge panel close');
-  await waitForNoSelector(client, '[data-testid="knowledge-panel"]', 'knowledge panel', {
-    attempts: 40,
-    intervalMs: 200,
-  });
+  await clickSelector(client, '[data-testid="canvas-workspace-open-canvas"]', 'return to canvas from knowledge');
+  await waitForSelector(client, '[data-testid="workflow-canvas"]', 'canvas after knowledge workspace');
   return { ...panel, advanced, feed };
 }
 
@@ -937,7 +930,7 @@ export async function runCanvasSmokeScenarios(client) {
   const panCullingDiagnostics = await checkPanCullingDiagnostics(client);
   const selectionImageVisibility = await checkSelectionKeepsImageSurfacesVisible(client);
   const apiSettings = await checkApiSettings(client);
-  const moreMenu = await checkMoreMenu(client);
+  const topbarTools = await checkTopbarTools(client);
   const knowledgePanel = await checkKnowledgePanel(client);
   const hudSettings = await checkHudSettings(client);
   const imagePreview = await checkImagePreviewNode(client);
@@ -948,7 +941,7 @@ export async function runCanvasSmokeScenarios(client) {
     panCullingDiagnostics,
     selectionImageVisibility,
     apiSettings,
-    moreMenu,
+    topbarTools,
     knowledgePanel,
     hudSettings,
     imagePreview,

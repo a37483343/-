@@ -69,6 +69,7 @@ interface KnowledgeBasePanelProps {
   getCanvasSnapshot: () => { nodes: CanvasNodeData[]; edges: CanvasEdgeData[] };
   initialPosition: CanvasPoint;
   onClose: () => void;
+  embedded?: boolean;
 }
 
 export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
@@ -78,6 +79,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   getCanvasSnapshot,
   initialPosition,
   onClose,
+  embedded = false,
 }: KnowledgeBasePanelProps) {
   useCanvasRenderDiagnostics('KnowledgeBasePanel', {
     nodeCount,
@@ -473,11 +475,11 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
   return (
     <GlassPanel
       ref={panelElementRef}
-      className={`knowledge-panel canvas-float ${isDraggingPanel ? 'is-dragging' : ''}`}
+      className={`knowledge-panel canvas-float ${embedded ? 'is-embedded' : ''} ${isDraggingPanel ? 'is-dragging' : ''}`}
       data-testid="knowledge-panel"
       data-canvas-surface="knowledge-panel"
       data-dragging-panel={isDraggingPanel ? 'true' : undefined}
-      style={panelStyle}
+      style={embedded ? undefined : panelStyle}
       onPointerDown={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
     >
@@ -493,10 +495,10 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
         recordCount={records.length}
         nodeCount={nodeCount}
         onClose={onClose}
-        onPointerDown={startPanelDrag}
-        onPointerMove={movePanel}
-        onPointerUp={stopPanelDrag}
-        onPointerCancel={stopPanelDrag}
+        onPointerDown={embedded ? undefined : startPanelDrag}
+        onPointerMove={embedded ? undefined : movePanel}
+        onPointerUp={embedded ? undefined : stopPanelDrag}
+        onPointerCancel={embedded ? undefined : stopPanelDrag}
       />
 
       <KnowledgePanelToolbar

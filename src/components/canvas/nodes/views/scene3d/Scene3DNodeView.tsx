@@ -19,7 +19,17 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   cloneScene3DState,
@@ -45,10 +55,9 @@ import {
 } from '../../../../../utils/assetRepository';
 import { CanvasAssetPreview } from '../../image-preview/CanvasAssetPreview';
 import { CanvasButton, CanvasIconButton } from '../../../ui';
-import {
-  Scene3DViewport,
-  type Scene3DFreeView,
-  type Scene3DViewportHandle,
+import type {
+  Scene3DFreeView,
+  Scene3DViewportHandle,
 } from '../../../scene3d/Scene3DViewport';
 import type {
   CanvasNodePreviewViewContext,
@@ -59,6 +68,11 @@ import type {
 const MODEL_OBJECT_ID = 'scene3d-model';
 const MAX_MODEL_FILE_SIZE = 16 * 1024 * 1024;
 const sceneProjectFileName = 'canvas-3d-director-scene.json';
+
+const LazyScene3DViewport = lazy(async () => {
+  const module = await import('../../../scene3d/Scene3DViewport');
+  return { default: module.Scene3DViewport };
+});
 
 const aspectRatioOptions: CanvasFixedAspectRatio[] = ['9:16', '16:9', '1:1', '4:3', '3:4'];
 const transformModeShortcutLabels: Record<CanvasScene3DTransformMode, string> = {
@@ -1020,11 +1034,17 @@ function Scene3DEditorModal({
               <span>{draft.aspectRatio}</span>
               <span>{draft.focalLengthMm}mm</span>
             </div>
-            <Scene3DViewport
-              ref={viewportRef}
-              state={draft}
-              onStateChange={updateDraft}
-            />
+            <Suspense
+              fallback={(
+                <div className="scene3d-viewport" role="status" aria-label="Loading 3D viewport" />
+              )}
+            >
+              <LazyScene3DViewport
+                ref={viewportRef}
+                state={draft}
+                onStateChange={updateDraft}
+              />
+            </Suspense>
           </main>
         </div>
       </div>

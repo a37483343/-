@@ -139,6 +139,14 @@ function codexSidecarDevStarter(): Plugin {
 
 export default defineConfig({
   plugins: [react(), codexSidecarDevStarter()],
+  resolve: {
+    alias: [
+      {
+        find: /^three$/,
+        replacement: path.resolve(process.cwd(), 'node_modules', 'three', 'src', 'Three.js'),
+      },
+    ],
+  },
   build: {
     rollupOptions: {
       output: {
@@ -157,6 +165,64 @@ export default defineConfig({
             return 'state-vendor';
           }
 
+          if (moduleId.includes('/node_modules/three/examples/jsm/loaders/')) {
+            return 'three-loaders';
+          }
+
+          if (moduleId.includes('/node_modules/three/examples/jsm/')) {
+            return 'three-extras';
+          }
+
+          if (moduleId.includes('/node_modules/three/src/')) {
+            if (
+              moduleId.endsWith('/Three.js') ||
+              moduleId.endsWith('/Three.Core.js') ||
+              moduleId.endsWith('/Three.Legacy.js')
+            ) {
+              return 'three-namespace';
+            }
+            if (
+              moduleId.endsWith('/renderers/shaders/UniformsUtils.js') ||
+              moduleId.endsWith('/renderers/shaders/ShaderChunk/default_vertex.glsl.js') ||
+              moduleId.endsWith('/renderers/shaders/ShaderChunk/default_fragment.glsl.js') ||
+              moduleId.endsWith('/extras/DataUtils.js') ||
+              moduleId.endsWith('/extras/ImageUtils.js')
+            ) {
+              return 'three-core';
+            }
+            if (
+              moduleId.includes('/renderers/') ||
+              moduleId.endsWith('/extras/PMREMGenerator.js')
+            ) {
+              return 'three-renderer';
+            }
+            if (
+              moduleId.includes('/animation/') ||
+              moduleId.includes('/audio/') ||
+              moduleId.includes('/loaders/')
+            ) {
+              return 'three-runtime';
+            }
+            if (
+              moduleId.includes('/geometries/') ||
+              moduleId.includes('/extras/')
+            ) {
+              return 'three-geometry';
+            }
+            if (moduleId.includes('/helpers/')) {
+              return 'three-helpers';
+            }
+            return 'three-core';
+          }
+
+          if (moduleId.includes('/node_modules/three/')) {
+            return 'three-core';
+          }
+
+          if (moduleId.includes('/node_modules/@react-three/')) {
+            return 'react-three-vendor';
+          }
+
           if (
             moduleId.includes('/src/components/canvas/nodes/api/') &&
             !moduleId.endsWith('/src/components/canvas/nodes/api/ApiCanvasNodeCard.tsx')
@@ -165,17 +231,29 @@ export default defineConfig({
           }
 
           if (
-            moduleId.includes('/src/canvas/image-layer/') ||
-            moduleId.includes('/src/canvas/execution/') ||
-            moduleId.endsWith('/src/canvas/nodeRegistry.ts') ||
+            moduleId.endsWith('/src/components/canvas/nodes/views/scene3d/Scene3DNodeView.tsx') ||
+            moduleId.includes('/src/components/canvas/scene3d/')
+          ) {
+            return 'scene3d-workspace';
+          }
+
+          if (
             moduleId.includes('/src/canvas/workflow/codex-image/') ||
-            moduleId.includes('/src/canvas/workflow/useWorkflowCanvasCodexImageWorkflow') ||
-            moduleId.includes('/src/canvas/layers/NodeLayer') ||
+            moduleId.includes('/src/canvas/workflow/useWorkflowCanvasCodexImageWorkflow')
+          ) {
+            return 'codex-image-workflow';
+          }
+
+          if (moduleId.includes('/src/canvas/layers/NodeLayer')) {
+            return 'canvas-node-layer';
+          }
+
+          if (
             moduleId.includes('/src/components/canvas/CanvasNodeCard') ||
             moduleId.includes('/src/components/canvas/nodes/views/') ||
             moduleId.includes('/src/components/canvas/nodes/hooks/')
           ) {
-            return 'canvas-workflow';
+            return 'canvas-node-card';
           }
 
           if (
@@ -195,6 +273,7 @@ export default defineConfig({
         '**/node_modules/**',
         '**/dist/**',
         '**/artifacts/**',
+        '**/output/**',
         '**/.npm-cache/**',
         '**/_codex_git_repo/**',
       ],

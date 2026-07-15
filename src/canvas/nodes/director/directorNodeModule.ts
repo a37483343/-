@@ -5,18 +5,18 @@ export const directorNodeModule = defineCanvasNodeModule({
   type: 'director',
   definition: {
     type: 'director',
-    title: 'Director desk',
+    title: 'Deprecated node',
     ports: [
-      { id: PORTS.imageOut, name: 'Camera reference', type: 'image', direction: 'output' },
+      { id: PORTS.imageOut, name: 'Legacy output', type: 'image', direction: 'output' },
     ],
   },
   ui: {
     family: 'image',
-    displayName: 'Director desk',
+    displayName: '已停用节点',
     chrome: {
       header: true,
       status: true,
-      toolbar: true,
+      toolbar: false,
     },
   },
 });

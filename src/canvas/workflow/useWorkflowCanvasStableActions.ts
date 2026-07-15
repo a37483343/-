@@ -41,8 +41,11 @@ interface UseWorkflowCanvasStableActionsOptions {
   clearReferenceInputsForNode: (...args: any[]) => any;
   reorderReferenceInputSlots: (...args: any[]) => any;
   openContextMenu: (...args: any[]) => any;
+  clearNodeSelection: () => void;
+  apiSettingsOpen: boolean;
   setApiSettingsOpen: SetState<boolean>;
   addNode: (...args: any[]) => any;
+  addImageGenerationNode: (position?: CanvasPoint) => void;
   addVideoReferenceTemplate: (position?: CanvasPoint) => void;
   toWorld: (x: number, y: number) => CanvasPoint;
   runSelectedNode: () => any;
@@ -52,6 +55,7 @@ interface UseWorkflowCanvasStableActionsOptions {
   openCleanupDialog: () => void;
   clearCanvas: () => void;
   updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
+  knowledgePanelOpen: boolean;
   setKnowledgePanelOpen: SetState<boolean>;
   openSystemAnnouncement: () => void;
   toggleThemeMode: () => void;
@@ -104,8 +108,11 @@ export function useWorkflowCanvasStableActions({
   clearReferenceInputsForNode,
   reorderReferenceInputSlots,
   openContextMenu,
+  clearNodeSelection,
+  apiSettingsOpen,
   setApiSettingsOpen,
   addNode,
+  addImageGenerationNode,
   addVideoReferenceTemplate,
   toWorld,
   runSelectedNode,
@@ -115,6 +122,7 @@ export function useWorkflowCanvasStableActions({
   openCleanupDialog,
   clearCanvas,
   updateCanvasPrefs,
+  knowledgePanelOpen,
   setKnowledgePanelOpen,
   openSystemAnnouncement,
   toggleThemeMode,
@@ -203,11 +211,19 @@ export function useWorkflowCanvasStableActions({
   const stableClearReferenceInputs = useStableEvent(clearReferenceInputsForNode);
   const stableReorderReferenceInputSlots = useStableEvent(reorderReferenceInputSlots);
   const stableOpenContextMenu = useStableEvent(openContextMenu);
-  const stableToggleApiSettings = useStableEvent(() => setApiSettingsOpen((value) => !value));
+  const stableToggleApiSettings = useStableEvent(() => {
+    const nextOpen = !apiSettingsOpen;
+    if (nextOpen) {
+      setKnowledgePanelOpen(false);
+      clearNodeSelection();
+    }
+    setApiSettingsOpen(nextOpen);
+  });
   const stableCloseApiSettings = useStableEvent(() => setApiSettingsOpen(false));
   const stableAddPromptNode = useStableEvent(() => addNode('prompt', toWorld(window.innerWidth / 2 - 240, 180)));
   const stableAddEcommercePosterNode = useStableEvent(() => addNode(ECOMMERCE_POSTER_NODE_TYPE, toWorld(window.innerWidth / 2 - 360, 180)));
-  const stableAddDirectorNode = useStableEvent(() => addNode('director', toWorld(window.innerWidth / 2 - 320, 220)));
+  const stableAddImageGenerationNode = useStableEvent(() => addImageGenerationNode(toWorld(window.innerWidth / 2 - 280, 180)));
+  const stableAddVideoNode = useStableEvent(() => addNode('video', toWorld(window.innerWidth / 2 - 260, 180)));
   const stableAddVideoReferenceTemplate = useStableEvent(() => addVideoReferenceTemplate(toWorld(window.innerWidth / 2 - 780, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
     void runSelectedNode();
@@ -220,7 +236,14 @@ export function useWorkflowCanvasStableActions({
   const stableOpenCleanupDialog = useStableEvent(openCleanupDialog);
   const stableClearCanvas = useStableEvent(clearCanvas);
   const stableToggleMinimap = useStableEvent(() => updateCanvasPrefs({ showMinimap: !canvasPrefs.showMinimap }));
-  const stableToggleKnowledgePanel = useStableEvent(() => setKnowledgePanelOpen((value) => !value));
+  const stableToggleKnowledgePanel = useStableEvent(() => {
+    const nextOpen = !knowledgePanelOpen;
+    if (nextOpen) {
+      setApiSettingsOpen(false);
+      clearNodeSelection();
+    }
+    setKnowledgePanelOpen(nextOpen);
+  });
   const stableOpenSystemAnnouncement = useStableEvent(openSystemAnnouncement);
   const stableToggleThemeMode = useStableEvent(toggleThemeMode);
   const stableToggleLogs = useStableEvent(() => setLogsOpen((value) => !value));
@@ -288,7 +311,8 @@ export function useWorkflowCanvasStableActions({
     stableCloseApiSettings,
     stableAddPromptNode,
     stableAddEcommercePosterNode,
-    stableAddDirectorNode,
+    stableAddImageGenerationNode,
+    stableAddVideoNode,
     stableAddVideoReferenceTemplate,
     stableRunSelectedNode,
     stableRunSelectedGenerators,

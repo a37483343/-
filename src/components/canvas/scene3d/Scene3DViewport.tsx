@@ -2,9 +2,6 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'rea
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import type {
   CanvasFixedAspectRatio,
   CanvasScene3DObject,
@@ -285,7 +282,7 @@ function prepareImportedModel(object: THREE.Object3D, id: string, name: string) 
   assignSceneObjectId(object, id);
 }
 
-function loadImportedModel(
+async function loadImportedModel(
   model: CanvasScene3DState['model'],
   onLoad: (object: THREE.Object3D) => void,
   onError: () => void,
@@ -295,15 +292,18 @@ function loadImportedModel(
   }
 
   if (/\.obj$/i.test(model.fileName)) {
+    const { OBJLoader } = await import('three/examples/jsm/loaders/OBJLoader.js');
     new OBJLoader().load(model.dataUrl, onLoad, undefined, onError);
     return;
   }
 
   if (/\.fbx$/i.test(model.fileName)) {
+    const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
     new FBXLoader().load(model.dataUrl, onLoad, undefined, onError);
     return;
   }
 
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   new GLTFLoader().load(
     model.dataUrl,
     (gltf) => onLoad(gltf.scene),
@@ -714,7 +714,7 @@ export const Scene3DViewport = forwardRef<Scene3DViewportHandle, Scene3DViewport
 
       let disposed = false;
       if (nextState.model?.dataUrl) {
-        loadImportedModel(
+        void loadImportedModel(
           nextState.model,
           (model) => {
             if (disposed) {
@@ -734,7 +734,7 @@ export const Scene3DViewport = forwardRef<Scene3DViewportHandle, Scene3DViewport
             }
           },
           () => undefined,
-        );
+        ).catch(() => undefined);
       }
 
       return () => {

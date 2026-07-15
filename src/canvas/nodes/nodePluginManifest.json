@@ -200,22 +200,43 @@
       }
     },
     {
-      "type": "director",
-      "family": "image",
-      "runtimeModule": "src/canvas/nodes/director/directorNodeModule.ts",
-      "runtimeExport": "directorNodeModule",
+      "type": "shotblock",
+      "family": "tool",
+      "runtimeModule": "src/canvas/nodes/shotblock/shotblockNodeModule.ts",
+      "runtimeExport": "shotblockNodeModule",
       "viewStatus": "registered",
-      "viewModule": "src/components/canvas/nodes/views/director/DirectorNodeView.tsx",
-      "viewExport": "directorNodeView",
-      "execution": "none",
+      "viewModule": "src/components/canvas/nodes/views/shotblock/ShotblockNodeView.tsx",
+      "viewExport": "shotblockNodeView",
+      "execution": "ui-inline",
       "capabilities": {
         "graphExecutor": false,
         "providerBacked": false,
         "inlineAction": true,
         "planned": false,
-        "passive": true,
+        "passive": false,
         "registeredView": true,
         "cardFallbackView": false
+      }
+    },
+    {
+      "type": "director",
+      "family": "image",
+      "runtimeModule": "src/canvas/nodes/director/directorNodeModule.ts",
+      "runtimeExport": "directorNodeModule",
+      "viewStatus": "card-fallback",
+      "viewFallback": {
+        "owner": "src/components/canvas/CanvasNodeCard.tsx",
+        "reason": "The retired director node type is retained only for persisted canvas compatibility and has no dedicated UI."
+      },
+      "execution": "none",
+      "capabilities": {
+        "graphExecutor": false,
+        "providerBacked": false,
+        "inlineAction": false,
+        "planned": false,
+        "passive": true,
+        "registeredView": false,
+        "cardFallbackView": true
       }
     },
     {

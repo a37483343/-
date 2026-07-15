@@ -139,13 +139,14 @@ export function useWorkflowCanvasNodeCommands({
   );
 
   const addNode = useCallback((type: CanvasNodeType, position = defaultPosition()) => {
-    addCanvasNode(type, position);
+    const node = addCanvasNode(type, position);
+    selectCanvasNodes([node.id]);
     closeCreateMenu();
-  }, [addCanvasNode, closeCreateMenu, defaultPosition]);
+  }, [addCanvasNode, closeCreateMenu, defaultPosition, selectCanvasNodes]);
 
   const addImageGenerationNode = useCallback((position = defaultPosition()) => {
     const imageProvider = defaultImageProviderForNewNode();
-    addCanvasNode('model-call', position, {
+    const node = addCanvasNode('model-call', position, {
       title: '图片生成节点',
       prompt: '',
       generationConfig: {
@@ -159,8 +160,9 @@ export function useWorkflowCanvasNodeCommands({
       },
       size: { width: 560, height: 315 },
     });
+    selectCanvasNodes([node.id]);
     closeCreateMenu();
-  }, [addCanvasNode, closeCreateMenu, defaultImageProviderForNewNode, defaultPosition]);
+  }, [addCanvasNode, closeCreateMenu, defaultImageProviderForNewNode, defaultPosition, selectCanvasNodes]);
 
   const addImagePreviewNode = useCallback((position = defaultPosition()) => {
     const node = addCanvasNode('image', position, {
