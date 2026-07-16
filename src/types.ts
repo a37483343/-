@@ -9,8 +9,6 @@ export interface Project {
   savedAt?: number;
 }
 
-export type WorkflowNodeType = 'api' | 'script' | 'split' | 'polish' | 'output';
-
 export type CanvasNodeType =
   | 'prompt'
   | 'ecommerce-poster'
@@ -23,7 +21,6 @@ export type CanvasNodeType =
   | 'image'
   | 'scene3d'
   | 'shotblock'
-  | 'director'
   | 'video'
   | 'audio'
   | 'agent'
@@ -102,14 +99,6 @@ export type CanvasPortType = 'text' | 'image' | 'video' | 'audio' | 'json';
 
 export type CanvasPortDirection = 'input' | 'output';
 
-export type NodeRunStatus = 'idle' | 'running' | 'success' | 'failed';
-
-export type QueueMode = 'idle' | 'running' | 'paused' | 'stopped' | 'completed';
-
-export type ShotStatus = 'pending' | 'splitting' | 'polishing' | 'done' | 'failed';
-
-export type ShotImageStatus = 'idle' | 'generating' | 'success' | 'failed';
-
 export interface CanvasPoint {
   x: number;
   y: number;
@@ -130,21 +119,6 @@ export interface CanvasPrefs {
 export interface CanvasSize {
   width: number;
   height: number;
-}
-
-export interface WorkflowNodeData {
-  id: WorkflowNodeType;
-  type: WorkflowNodeType;
-  title: string;
-  description: string;
-  position: CanvasPoint;
-  status: NodeRunStatus;
-}
-
-export interface WorkflowEdge {
-  id: string;
-  from: WorkflowNodeType;
-  to: WorkflowNodeType;
 }
 
 export interface CanvasEdgeData {
@@ -549,38 +523,6 @@ export interface VideoProviderConfig {
   lastCheckedAt?: string;
 }
 
-export interface DirectorConfig {
-  projectId: string;
-  taskId: string;
-  projectBrief: string;
-  characterProfile: string;
-  visualGoal: string;
-  styleGuide: string;
-  shotCount: number;
-  language: string;
-}
-
-export interface ShotRecord {
-  id: string;
-  index: number;
-  title: string;
-  duration: string;
-  scene: string;
-  action: string;
-  camera: string;
-  rawPrompt: string;
-  polishedPrompt?: string;
-  status: ShotStatus;
-  error?: string;
-  imageStatus?: ShotImageStatus;
-  imageDataUrl?: string;
-  imageMimeType?: string;
-  imageModel?: string;
-  imageError?: string;
-  imageGeneratedAt?: string;
-  updatedAt: string;
-}
-
 export interface ModelCallConfig {
   concurrency: number;
   retries: number;
@@ -614,7 +556,7 @@ export interface RunLogContextUsage {
 
 export interface RunLog {
   id: string;
-  nodeId?: WorkflowNodeType;
+  nodeId?: string;
   shotId?: string;
   providerName: string;
   model: string;
@@ -672,18 +614,4 @@ export interface CanvasNodeDefinition {
   ports: CanvasPortDefinition[];
   executable?: boolean;
   executor?: (node: CanvasNodeData, context: CanvasRunContext) => Promise<CanvasRunResult>;
-}
-
-export interface QueueProgress {
-  total: number;
-  completed: number;
-  failed: number;
-  running: number;
-  percent: number;
-}
-
-export interface RunnerContext {
-  provider: ProviderConfig;
-  director: DirectorConfig;
-  retries: number;
 }

@@ -1,0 +1,1392 @@
+/* Daylight blue theme: final light-mode pass that removes visible green accents. */
+html[data-canvas-theme="light"] {
+  color-scheme: light;
+  --bg-main: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-card: #f8fafc;
+  --border-soft: rgba(31, 41, 55, 0.14);
+  --text-main: #172033;
+  --text-muted: #637084;
+  --green-main: #2563eb;
+  --green-soft: rgba(37, 99, 235, 0.12);
+  --red-main: #dc2626;
+  --yellow-main: #b7791f;
+  --bg: var(--bg-main);
+  --panel: rgba(255, 255, 255, 0.92);
+  --panel-strong: rgba(255, 255, 255, 0.98);
+  --surface: rgba(37, 99, 235, 0.06);
+  --surface-strong: rgba(37, 99, 235, 0.11);
+  --line: var(--border-soft);
+  --line-strong: rgba(37, 99, 235, 0.42);
+  --text: var(--text-main);
+  --muted: var(--text-muted);
+  --soft: #e7edf6;
+  --accent: #2563eb;
+  --accent-2: #60a5fa;
+  --accent-deep: #1d4ed8;
+  --danger: var(--red-main);
+  --warning: var(--yellow-main);
+  --success: #1d4ed8;
+  --day-text: #172033;
+  --day-text-strong: #0f172a;
+  --day-text-muted: #637084;
+  --day-text-soft: #7b8797;
+  --day-panel: rgba(255, 255, 255, 0.92);
+  --day-panel-solid: #ffffff;
+  --day-card: rgba(248, 250, 252, 0.96);
+  --day-line: rgba(31, 41, 55, 0.14);
+  --day-line-strong: rgba(37, 99, 235, 0.36);
+  --day-accent: #2563eb;
+  --day-accent-blue: #2563eb;
+  --day-warning: #b7791f;
+  --day-danger: #dc2626;
+  --canvas-accent-mint: #60a5fa;
+  --canvas-accent-lime: #2563eb;
+  --canvas-accent-ink: #ffffff;
+  --canvas-accent-soft: rgba(37, 99, 235, 0.1);
+  --canvas-accent-border: rgba(37, 99, 235, 0.34);
+  --canvas-accent-gradient: linear-gradient(180deg, #60a5fa, #2563eb);
+  --liquid-green: #2563eb;
+  --liquid-green-soft: rgba(37, 99, 235, 0.1);
+  background: #ffffff;
+  color: var(--day-text);
+}
+
+html[data-canvas-theme="light"] body {
+  background: #ffffff !important;
+  color: var(--day-text);
+}
+
+html[data-canvas-theme="light"] body::before {
+  display: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.canvas-root {
+  --green-main: #2563eb;
+  --green-soft: rgba(37, 99, 235, 0.12);
+  --surface: rgba(37, 99, 235, 0.06);
+  --surface-strong: rgba(37, 99, 235, 0.11);
+  --line-strong: rgba(37, 99, 235, 0.42);
+  --accent: #2563eb;
+  --accent-2: #60a5fa;
+  --accent-deep: #1d4ed8;
+  --success: #1d4ed8;
+  --miro-board: #ffffff;
+  --miro-board-2: #ffffff;
+  --miro-ink: #172033;
+  --miro-muted: #637084;
+  --miro-soft: #eef3f9;
+  --miro-surface: rgba(255, 255, 255, 0.92);
+  --miro-surface-strong: #ffffff;
+  --miro-border: rgba(31, 41, 55, 0.13);
+  --miro-border-strong: rgba(31, 41, 55, 0.24);
+  --miro-primary: #111827;
+  --miro-blue: #2563eb;
+  --miro-blue-soft: rgba(37, 99, 235, 0.14);
+  --miro-green: #2563eb;
+  --miro-yellow: #f4b740;
+  --miro-red: #dc2626;
+  --miro-shadow: 0 12px 32px rgba(31, 41, 55, 0.12);
+  --miro-shadow-strong: 0 18px 48px rgba(31, 41, 55, 0.18);
+  --miro-node-prompt: #fff6b8;
+  --miro-node-text: #fff0c6;
+  --miro-node-action: #f8fbff;
+  --miro-node-media: #f4f1ff;
+  --miro-node-agent: #eef2ff;
+  background: #ffffff !important;
+  color: var(--miro-ink) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.theme-light,
+html[data-canvas-theme="light"] .workflow-canvas.theme-light * {
+  scrollbar-color: rgba(37, 99, 235, 0.34) rgba(148, 163, 184, 0.14);
+}
+
+html[data-canvas-theme="light"] .canvas-stage,
+html[data-canvas-theme="light"] .canvas-stage .workflow-canvas,
+html[data-canvas-theme="light"] .canvas-stage .free-canvas {
+  background: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-grid {
+  opacity: 0.26 !important;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.13) 1px, transparent 1px) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-panel,
+  .canvas-float,
+  .floating-glass-toolbar,
+  .canvas-inspector,
+  .canvas-minimap,
+  .canvas-status-bar,
+  .selected-node-mini,
+  .canvas-log-drawer,
+  .canvas-menu,
+  .ai-assistant-sidebar,
+  .knowledge-panel,
+  .canvas-project-switch,
+  .canvas-pan-settings-popover,
+  .agent-node-settings-popover,
+  .agent-node-result-popover,
+  .generator-model-menu
+) {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.9)),
+    var(--day-panel) !important;
+  box-shadow:
+    0 18px 48px rgba(31, 41, 55, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .canvas-brand strong,
+  .canvas-inspector-header strong,
+  .selected-node-mini strong,
+  .ai-assistant-header strong,
+  .ai-assistant-empty strong,
+  .canvas-log-header strong,
+  .canvas-log-item strong,
+  .canvas-minimap-title,
+  .node-card-header strong,
+  .api-node-section strong,
+  .generator-model-menu strong,
+  .agent-node-identity strong,
+  .agent-node-info-tile strong,
+  .agent-node-progress-card strong,
+  .codex-agent-node-activity__row strong
+) {
+  color: var(--day-text-strong) !important;
+  text-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .canvas-brand span,
+  .canvas-node-footer,
+  .canvas-inspector p,
+  .canvas-inspector-body label span,
+  .canvas-status-bar,
+  .canvas-status-bar label,
+  .canvas-hint,
+  .selected-node-mini span,
+  .ai-assistant-header span,
+  .ai-assistant-drop-hint,
+  .ai-assistant-message-meta,
+  .free-node-note,
+  .canvas-log-item small,
+  .muted-text,
+  .agent-node-identity small,
+  .agent-node-info-tile span,
+  .agent-node-progress-card small,
+  .codex-agent-node-activity__row small
+) {
+  color: var(--day-text-muted) !important;
+  text-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button,
+  .ghost-button,
+  .compact-button,
+  .icon-button,
+  .canvas-pan-settings-trigger,
+  .canvas-pan-mode-toggle button,
+  .agent-node-icon-button,
+  .agent-node-run-button,
+  .agent-node-result-button,
+  .agent-node-action-bar button,
+  .agent-node-settings-popover button,
+  .codex-agent-node-actions button,
+  .codex-agent-node-console__run
+) {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  background:
+    linear-gradient(180deg, #ffffff, #f3f6fa),
+    rgba(255, 255, 255, 0.9) !important;
+  box-shadow:
+    0 8px 18px rgba(31, 41, 55, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  text-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button:hover,
+  .ghost-button:hover,
+  .icon-button:hover,
+  .canvas-pan-settings-trigger:hover,
+  .agent-node-icon-button:hover,
+  .agent-node-run-button:hover:not(:disabled),
+  .agent-node-result-button:hover:not(:disabled),
+  .agent-node-action-bar button:hover:not(:disabled),
+  .agent-node-settings-popover button:hover,
+  .codex-agent-node-actions button:hover:not(:disabled)
+) {
+  border-color: rgba(37, 99, 235, 0.34) !important;
+  color: var(--day-accent) !important;
+  background:
+    linear-gradient(180deg, #ffffff, #eff6ff),
+    rgba(255, 255, 255, 0.94) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button.is-active,
+  .theme-toggle-button,
+  .canvas-pan-mode-toggle button.is-selected,
+  .node-mode-chips span.is-active,
+  .node-mode-chips button.is-active,
+  .api-profile-pill.is-active,
+  .agent-node-segmented button.is-selected,
+  .agent-node-result-button.is-selected,
+  .agent-node-icon-button[aria-pressed="true"],
+  .agent-node-mini-segmented button.is-selected,
+  .agent-node-source-toggle.is-selected,
+  .generator-model-menu button.is-selected
+) {
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  color: #1d4ed8 !important;
+  background:
+    linear-gradient(180deg, #eff6ff, #dbeafe),
+    rgba(239, 246, 255, 0.96) !important;
+}
+
+/* Daylight icon treatments avoid the old green glow and use blue gradients instead. */
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-tool-button--run,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-tool-button--cleanup,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-tool-button--knowledge {
+  --tool-icon-bg: linear-gradient(180deg, #dbeafe, #60a5fa) !important;
+  --tool-icon-border: rgba(37, 99, 235, 0.34) !important;
+  --tool-icon-ink: #1d4ed8 !important;
+  --tool-icon-shadow: transparent !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-tool-button.is-active,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-api-settings-popover {
+  border-color: rgba(37, 99, 235, 0.34) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button--primary,
+  .primary-button,
+  .generate-submit:not(:disabled),
+  .inline-text-submit:not(:disabled),
+  .selected-node-run:not(:disabled),
+  .meta-instruction-run-button:not(:disabled)
+) {
+  border-color: rgba(29, 78, 216, 0.52) !important;
+  color: #ffffff !important;
+  background: linear-gradient(180deg, #2f6df6, #1d4ed8) !important;
+  box-shadow:
+    0 12px 24px rgba(37, 99, 235, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  input,
+  select,
+  textarea,
+  .ai-assistant-composer-box,
+  .node-chat-input,
+  .ai-assistant-composer-input,
+  .ai-assistant-composer-text
+) {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  caret-color: var(--day-accent) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(input:focus, select:focus, textarea:focus) {
+  border-color: var(--day-accent) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(input::placeholder, textarea::placeholder) {
+  color: var(--day-text-soft) !important;
+  opacity: 1;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node {
+  border-color: var(--miro-border) !important;
+  color: var(--miro-ink) !important;
+  background: var(--miro-node-action) !important;
+  box-shadow: var(--miro-shadow) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node:hover {
+  border-color: var(--miro-border-strong) !important;
+  box-shadow: var(--miro-shadow-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(.canvas-node.is-selected, .canvas-node.selected, .canvas-node.is-connect-target) {
+  border-color: rgba(37, 99, 235, 0.5) !important;
+  box-shadow:
+    0 0 0 2px rgba(37, 99, 235, 0.16),
+    var(--miro-shadow-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.is-success {
+  border-color: rgba(29, 78, 216, 0.48) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .free-node--prompt,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--prompt {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 46px),
+    #fff6b8 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .free-node--text,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--text {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 46px),
+    #fff0c6 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .free-node--image,
+html[data-canvas-theme="light"] .workflow-canvas .free-node--result {
+  background: #f4f1ff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .free-node--agent,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected),
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--agent.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--agent.selected {
+  --agent-accent: #2563eb;
+  --agent-green: #1d4ed8;
+  --agent-line: rgba(37, 99, 235, 0.22);
+  --agent-panel: #f8fbff;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  background:
+    linear-gradient(180deg, #ffffff, #eef2ff),
+    #f8fbff !important;
+  box-shadow:
+    0 18px 42px rgba(31, 41, 55, 0.14),
+    0 0 0 1px rgba(37, 99, 235, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.86) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-avatar.is-codex-sidecar,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-state-pill.is-success,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-readiness-pill.is-success,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-result-popover header strong,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-progress-card.is-result .agent-node-progress-dot,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-auth-line.is-ready,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-settings-checks span.is-ready {
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+  background: rgba(219, 234, 254, 0.72) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-title-badge,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--agent:not(.is-selected):not(.selected) .node-title-input {
+  color: var(--day-text) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-panel,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-task-card,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-summary-grid,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-progress-card,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-result-preview,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-console,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-context,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-activity,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-result {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-composer-box.is-image-dragging {
+  border-color: rgba(37, 99, 235, 0.62) !important;
+  background:
+    linear-gradient(180deg, rgba(219, 234, 254, 0.62), rgba(255, 255, 255, 0.92)),
+    rgba(255, 255, 255, 0.94) !important;
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 235, 0.12),
+    inset 0 0 0 1px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .node-preview-stage,
+  .result-image-preview,
+  .free-image-placeholder,
+  .node-control-dock,
+  .api-node-section,
+  .agent-readiness-panel,
+  .generation-history-panel,
+  .generator-model-menu,
+  .node-chat-message,
+  .generator-text-inputs,
+  .generator-text-source,
+  .node-mention-menu,
+  .node-mentioned-image,
+  .ai-assistant-message,
+  .ai-assistant-image-card,
+  .ai-assistant-mention-picker,
+  .ai-assistant-mention-chip,
+  .ai-assistant-mention-target
+) {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(248, 250, 252, 0.92)),
+    #f8fbff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-preview-stage--progressing,
+html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress {
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  color: var(--day-text) !important;
+  background:
+    linear-gradient(180deg, rgba(239, 246, 255, 0.82), rgba(219, 234, 254, 0.72)),
+    #f8fbff !important;
+  box-shadow:
+    0 0 0 1px rgba(37, 99, 235, 0.16),
+    0 18px 42px rgba(37, 99, 235, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__mark {
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  color: #1d4ed8 !important;
+  background: rgba(255, 255, 255, 0.76) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__bar {
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  background: rgba(219, 234, 254, 0.7) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__bar > span,
+html[data-canvas-theme="light"] .workflow-canvas .node-generation-progress__bar::before {
+  background: linear-gradient(90deg, #60a5fa, #2563eb) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .connection-handle,
+html[data-canvas-theme="light"] .workflow-canvas .node-media-shell .connection-handle,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle {
+  border-color: #2563eb !important;
+  color: #2563eb !important;
+  background: #ffffff !important;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.82),
+    0 10px 22px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-edge,
+html[data-canvas-theme="light"] .workflow-canvas .connection-path {
+  stroke: rgba(100, 116, 139, 0.58) !important;
+  stroke-width: 2 !important;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.82)) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-edge--draft,
+html[data-canvas-theme="light"] .workflow-canvas .connection-path.active,
+html[data-canvas-theme="light"] .workflow-canvas .connection-path.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .connection-path.is-running {
+  stroke: #2563eb !important;
+  stroke-width: 2.2 !important;
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.82))
+    drop-shadow(0 0 4px rgba(37, 99, 235, 0.22)) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-minimap-viewport,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-selection-box,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide {
+  border-color: rgba(37, 99, 235, 0.78) !important;
+  background: rgba(37, 99, 235, 0.08) !important;
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.16) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--idle,
+html[data-canvas-theme="light"] .workflow-canvas .status-dot.idle {
+  background: #94a3b8 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--running,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--generating,
+html[data-canvas-theme="light"] .workflow-canvas .api-status-dot--loading,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-state-pill.is-running,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-progress-card.is-thinking .agent-node-progress-dot,
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-status-dot.is-running,
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-result-dot.is-running {
+  background: var(--day-warning) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--success,
+html[data-canvas-theme="light"] .workflow-canvas .api-status-dot--success,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-state-pill.is-success,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-readiness-pill.is-success,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-progress-card.is-result .agent-node-progress-dot,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-activity__row.is-result .codex-agent-node-activity__dot,
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-status-dot.is-success,
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-result-dot.is-success {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--error,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed,
+html[data-canvas-theme="light"] .workflow-canvas .api-status-dot--error,
+html[data-canvas-theme="light"] .workflow-canvas .agent-node-progress-card.is-error .agent-node-progress-dot,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-activity__row.is-error .codex-agent-node-activity__dot {
+  background: var(--day-danger) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .canvas-menu-item:hover,
+  .menu-item:hover,
+  .connection-action-item:hover,
+  .node-mention-menu button:hover,
+  .node-mention-menu button.is-active,
+  .generator-model-menu button:hover,
+  .ai-assistant-message--user
+) {
+  color: var(--day-accent) !important;
+  background: rgba(219, 234, 254, 0.72) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-collapsed {
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.96), rgba(239, 246, 255, 0.9)),
+    #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-message-skill-badge {
+  border-color: rgba(37, 99, 235, 0.25) !important;
+  color: #1d4ed8 !important;
+  background: rgba(219, 234, 254, 0.78) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-assistant-header-icon.is-ready::after,
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-ready i,
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity__beacon {
+  background: #1d4ed8 !important;
+  box-shadow:
+    0 0 0 2px rgba(37, 99, 235, 0.14),
+    0 0 10px rgba(37, 99, 235, 0.34) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-ready,
+html[data-canvas-theme="light"] .workflow-canvas .codex-status-pill,
+html[data-canvas-theme="light"] .workflow-canvas .codex-runtime-shell.is-busy,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-status-strip.has-skills,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-mode-tabs button.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-option.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-toggle input[type="checkbox"]:checked,
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer-image-rail__mode button.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer-size-segment button.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-select-menu button.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-engine-toggle button.is-selected,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-auth-toggle button.is-selected {
+  border-color: rgba(37, 99, 235, 0.34) !important;
+  color: #1d4ed8 !important;
+  background: rgba(219, 234, 254, 0.72) !important;
+  box-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-toggle input[type="checkbox"]:checked::before,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-select-menu button.is-selected .codex-aspect-preview {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-ready b,
+html[data-canvas-theme="light"] .workflow-canvas .codex-quick-actions button:hover,
+html[data-canvas-theme="light"] .workflow-canvas .codex-image-card footer button,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-console__header span,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-console__run,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-activity__row.is-result .codex-agent-node-activity__dot,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-result span {
+  color: #1d4ed8 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-sidecar-panel,
+html[data-canvas-theme="light"] .workflow-canvas .codex-sidecar-status,
+html[data-canvas-theme="light"] .workflow-canvas .codex-sidecar-controls,
+html[data-canvas-theme="light"] .workflow-canvas .codex-runtime-shell,
+html[data-canvas-theme="light"] .workflow-canvas .codex-context-strip,
+html[data-canvas-theme="light"] .workflow-canvas .codex-canvas-workflow-strip,
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity,
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-menu,
+html[data-canvas-theme="light"] .workflow-canvas .codex-slash-menu,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-config-panel,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.is-codex-agent,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-console {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.9)),
+    #ffffff !important;
+  box-shadow:
+    0 12px 28px rgba(31, 41, 55, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity.is-running {
+  border-color: rgba(180, 119, 31, 0.28) !important;
+  background:
+    linear-gradient(180deg, rgba(254, 243, 199, 0.76), rgba(255, 255, 255, 0.9)),
+    #ffffff !important;
+  box-shadow:
+    inset 3px 0 0 rgba(180, 119, 31, 0.55),
+    inset 0 0 0 1px rgba(180, 119, 31, 0.18) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity__beacon::after {
+  border-color: rgba(37, 99, 235, 0.32) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity--trace-card .codex-activity__summary:hover,
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity--trace-card .codex-activity__summary:focus-visible,
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity__summary:focus-visible,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-trigger:hover,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-option:hover,
+html[data-canvas-theme="light"] .workflow-canvas .codex-quick-actions button:hover {
+  border-color: rgba(37, 99, 235, 0.3) !important;
+  color: #1d4ed8 !important;
+  background: rgba(219, 234, 254, 0.68) !important;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer-image-rail,
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer-image-rail__mode,
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer-size-segment,
+html[data-canvas-theme="light"] .workflow-canvas .codex-composer-select-shell,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-select-trigger,
+html[data-canvas-theme="light"] .workflow-canvas .codex-quick-actions button,
+html[data-canvas-theme="light"] .workflow-canvas .codex-image-card img,
+html[data-canvas-theme="light"] .workflow-canvas .codex-image-loading,
+html[data-canvas-theme="light"] .workflow-canvas .codex-attachment-chip {
+  border-color: var(--day-line) !important;
+  color: var(--day-text) !important;
+  background: rgba(248, 250, 252, 0.88) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-image-card footer button,
+html[data-canvas-theme="light"] .workflow-canvas .codex-agent-node-console__run {
+  border-color: rgba(37, 99, 235, 0.36) !important;
+  background: rgba(219, 234, 254, 0.72) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-pending {
+  color: #b7791f !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas svg {
+  filter: none !important;
+}
+
+/* Final daylight cleanup: pure white board, readable sidecar, blue interactions. */
+html[data-canvas-theme="light"] body::after,
+html[data-canvas-theme="light"] .workflow-canvas.canvas-root::before,
+html[data-canvas-theme="light"] .workflow-canvas.canvas-root::after {
+  display: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas,
+html[data-canvas-theme="light"] .workflow-canvas :where(button, input, select, textarea) {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif !important;
+  letter-spacing: 0 !important;
+  text-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas {
+  --codex-day-text: #172033;
+  --codex-day-strong: #0f172a;
+  --codex-day-muted: #64748b;
+  --codex-day-soft: #f8fafc;
+  --codex-day-line: #d9e2ef;
+  --codex-day-blue: #2563eb;
+  --codex-day-blue-deep: #1d4ed8;
+  --codex-day-blue-soft: #eff6ff;
+  --codex-day-amber: #b7791f;
+  --codex-day-amber-soft: #fffbeb;
+  --codex-day-red: #dc2626;
+  --codex-day-red-soft: #fef2f2;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.canvas-root,
+html[data-canvas-theme="light"] .workflow-canvas .free-canvas,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-world {
+  background-color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button--primary,
+  .primary-button,
+  .generate-submit:not(:disabled),
+  .inline-text-submit:not(:disabled),
+  .selected-node-run:not(:disabled),
+  .meta-instruction-run-button:not(:disabled),
+  .codex-send-button:not(:disabled)
+) {
+  border-color: #1d4ed8 !important;
+  background: linear-gradient(180deg, #2f6df6, #1d4ed8) !important;
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .glass-button--primary,
+  .primary-button,
+  .generate-submit:not(:disabled),
+  .inline-text-submit:not(:disabled),
+  .selected-node-run:not(:disabled),
+  .meta-instruction-run-button:not(:disabled),
+  .codex-send-button:not(:disabled)
+) :where(span, strong, b, em) {
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .meta-instruction-provider-tabs button.is-selected,
+  .node-mode-chips span.is-active,
+  .node-mode-chips button.is-active,
+  .api-profile-pill.is-active,
+  .agent-node-segmented button.is-selected,
+  .agent-node-mini-segmented button.is-selected,
+  .agent-node-source-toggle.is-selected,
+  .generator-model-menu button.is-selected
+) {
+  border-color: rgba(37, 99, 235, 0.36) !important;
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.1) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+  --codex-day-strong: #0f172a;
+  --codex-day-soft: #f8fafc;
+  --codex-day-amber: #b7791f;
+  --codex-day-amber-soft: #fffbeb;
+  --codex-day-red: #dc2626;
+  --codex-day-red-soft: #fef2f2;
+  border: 1px solid var(--codex-day-line) !important;
+  box-shadow:
+    -10px 0 28px rgba(15, 23, 42, 0.08),
+    0 20px 60px rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header {
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid #e5eaf2 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header__copy .eyebrow {
+  color: var(--codex-day-muted) !important;
+  font-size: 10.5px !important;
+  line-height: 1.15 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header__copy strong,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row > strong {
+  color: var(--codex-day-strong) !important;
+  font-size: 20px !important;
+  line-height: 1.1 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row {
+  min-width: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip {
+  width: auto !important;
+  min-width: 148px !important;
+  max-width: 184px !important;
+  border-color: var(--codex-day-line) !important;
+  background: var(--codex-day-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip b {
+  color: var(--codex-day-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip em {
+  color: var(--codex-day-muted) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-ready {
+  border-color: rgba(37, 99, 235, 0.28) !important;
+  background: var(--codex-day-blue-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-ready i,
+html[data-canvas-theme="light"] .workflow-canvas .codex-assistant-header-icon.is-ready::after {
+  background: var(--codex-day-blue-deep) !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-ready b {
+  color: var(--codex-day-blue-deep) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-pending {
+  border-color: rgba(183, 121, 31, 0.32) !important;
+  background: var(--codex-day-amber-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-pending i {
+  background: var(--codex-day-amber) !important;
+  box-shadow: 0 0 0 2px rgba(183, 121, 31, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-pending b {
+  color: var(--codex-day-amber) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-error {
+  border-color: rgba(220, 38, 38, 0.28) !important;
+  background: var(--codex-day-red-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-error i {
+  background: var(--codex-day-red) !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-header-status-chip.is-error b {
+  color: var(--codex-day-red) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-sidecar-panel,
+  .codex-sidecar-status,
+  .codex-sidecar-controls,
+  .codex-runtime-shell,
+  .codex-context-strip,
+  .codex-canvas-workflow-strip,
+  .codex-trace-mode-strip,
+  .codex-skill-status-strip,
+  .codex-activity,
+  .codex-composer,
+  .codex-skill-menu,
+  .codex-slash-menu,
+  .codex-agent-config-panel
+) {
+  border: 1px solid var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+  box-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-sidecar-status,
+  .codex-runtime-shell,
+  .codex-context-strip,
+  .codex-canvas-workflow-strip,
+  .codex-trace-mode-strip,
+  .codex-skill-status-strip,
+  .codex-activity
+) {
+  background: #f8fafc !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-panel {
+  border: 0 !important;
+  padding-top: 12px !important;
+  background: transparent !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-runtime-bar > strong,
+  .codex-control-row strong,
+  .codex-speed-row > strong,
+  .codex-context-strip strong,
+  .codex-canvas-workflow-strip__copy strong,
+  .codex-skill-trigger__copy strong,
+  .codex-skill-option strong,
+  .codex-slash-results strong,
+  .codex-activity__copy strong,
+  .codex-message-body h4,
+  .codex-message-body,
+  .codex-composer-select-shell strong
+) {
+  color: var(--codex-day-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-status-pill,
+  .codex-control-row span,
+  .codex-reasoning-row > span,
+  .codex-skill-row > span,
+  .codex-skill-row small,
+  .codex-skill-status-strip__label,
+  .codex-skill-trigger__copy small,
+  .codex-skill-option small,
+  .codex-slash-results small,
+  .codex-context-strip span,
+  .codex-canvas-workflow-strip__copy small,
+  .codex-trace-mode-strip > span,
+  .codex-activity__copy small,
+  .codex-activity__mode-row > span,
+  .codex-activity__item > span,
+  .codex-message header,
+  .codex-message-actions span,
+  .codex-message-actions small,
+  .codex-empty-state,
+  .codex-attach-hint,
+  .codex-composer-select-shell span,
+  .codex-composer-image-rail__summary
+) {
+  color: var(--codex-day-muted) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-skill-control select,
+  .codex-skill-control button,
+  .codex-reasoning-row button,
+  .codex-trace-mode-strip button,
+  .codex-activity__mode-row button,
+  .codex-skill-trigger,
+  .codex-skill-option,
+  .codex-skill-option > button:first-child,
+  .codex-slash-results button,
+  .codex-copy-button,
+  .codex-message-actions button,
+  .codex-composer-image-rail,
+  .codex-composer-image-rail__mode,
+  .codex-composer-size-segment,
+  .codex-composer-select-shell,
+  .codex-aspect-select-trigger,
+  .codex-composer-image-rail__summary,
+  .codex-quick-actions button,
+  .codex-attachment-chip
+) {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-reasoning-row button,
+  .codex-trace-mode-strip button,
+  .codex-activity__mode-row button,
+  .codex-composer-image-rail__mode button,
+  .codex-composer-size-segment button
+) {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-reasoning-row button.is-selected,
+  .codex-trace-mode-strip button.is-selected,
+  .codex-activity__mode-row button.is-selected,
+  .codex-skill-mode-tabs button.is-selected,
+  .codex-skill-option.is-selected,
+  .codex-composer-image-rail__mode button.is-selected,
+  .codex-composer-size-segment button.is-selected,
+  .codex-aspect-select-menu button.is-selected,
+  .codex-agent-engine-toggle button.is-selected,
+  .codex-agent-auth-toggle button.is-selected
+) {
+  border-color: rgba(37, 99, 235, 0.36) !important;
+  background: var(--codex-day-blue-soft) !important;
+  color: var(--codex-day-blue-deep) !important;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.1) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-skill-control select:focus,
+  .codex-reasoning-row button:focus-visible,
+  .codex-trace-mode-strip button:focus-visible,
+  .codex-activity__mode-row button:focus-visible,
+  .codex-skill-trigger:focus-visible,
+  .codex-copy-button:focus-visible,
+  .codex-message-actions button:focus-visible,
+  .codex-composer-select-shell:focus-within,
+  .codex-aspect-select-trigger:focus-visible,
+  .codex-composer textarea:focus
+) {
+  outline: 0 !important;
+  border-color: var(--codex-day-blue) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea {
+  min-height: 84px !important;
+  border: 1px solid var(--codex-day-line) !important;
+  caret-color: var(--codex-day-blue) !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer-actions {
+  min-width: 0 !important;
+  flex-wrap: wrap !important;
+  row-gap: 8px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-pill-bar button,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-canvas-workflow-strip button {
+  border: 1px solid rgba(37, 99, 235, 0.36) !important;
+  background: var(--codex-day-blue-soft) !important;
+  color: var(--codex-day-blue-deep) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(
+  .codex-copy-button:hover:not(:disabled),
+  .codex-message-actions button:hover:not(:disabled),
+  .codex-quick-actions button:hover,
+  .codex-skill-trigger:hover,
+  .codex-skill-option:hover
+) {
+  border-color: rgba(37, 99, 235, 0.32) !important;
+  background: var(--codex-day-blue-soft) !important;
+  color: var(--codex-day-blue-deep) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-toggle {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-toggle input[type="checkbox"] {
+  border-color: #cbd5e1 !important;
+  background: #e2e8f0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-toggle input[type="checkbox"]::before {
+  background: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-toggle input[type="checkbox"]:checked {
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  background: rgba(37, 99, 235, 0.22) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-toggle input[type="checkbox"]:checked::before {
+  background: var(--codex-day-blue) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-attach-hint {
+  flex: 1 1 180px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-send-button:not(:disabled) {
+  min-width: 82px !important;
+  border-color: var(--codex-day-blue-deep) !important;
+  background: linear-gradient(180deg, #2f6df6, #1d4ed8) !important;
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-send-button:not(:disabled) span {
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-send-button:disabled {
+  border-color: #d9e2ef !important;
+  background: #eef2f7 !important;
+  color: #64748b !important;
+  opacity: 1 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-stop-button.is-active {
+  border-color: rgba(220, 38, 38, 0.28) !important;
+  background: var(--codex-day-red-soft) !important;
+  color: var(--codex-day-red) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message {
+  border: 1px solid #e5eaf2 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message.is-streaming,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-activity.is-running {
+  border-color: rgba(183, 121, 31, 0.28) !important;
+  background: var(--codex-day-amber-soft) !important;
+  box-shadow: inset 3px 0 0 rgba(183, 121, 31, 0.56) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message-body code,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-message-body pre,
+html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-debug-context pre {
+  border: 1px solid #e5eaf2 !important;
+  background: #f8fafc !important;
+  color: var(--codex-day-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity__beacon,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-source-dot,
+html[data-canvas-theme="light"] .workflow-canvas .codex-copy-button.is-copied,
+html[data-canvas-theme="light"] .workflow-canvas .codex-copy-status,
+html[data-canvas-theme="light"] .workflow-canvas .codex-message-actions small.is-done,
+html[data-canvas-theme="light"] .workflow-canvas .codex-message-actions small.is-stitched,
+html[data-canvas-theme="light"] .workflow-canvas .codex-canvas-workflow-strip.is-done .codex-canvas-workflow-strip__copy small {
+  color: var(--codex-day-blue-deep) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-copy-button.is-copied {
+  border-color: rgba(37, 99, 235, 0.34) !important;
+  background: var(--codex-day-blue-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity__beacon,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-source-dot {
+  background: var(--codex-day-blue-deep) !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-activity.is-running .codex-activity__beacon {
+  background: var(--codex-day-amber) !important;
+  box-shadow: 0 0 0 2px rgba(183, 121, 31, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-error-line,
+html[data-canvas-theme="light"] .workflow-canvas .codex-message-actions small.is-error,
+html[data-canvas-theme="light"] .workflow-canvas .codex-canvas-workflow-strip.is-error .codex-canvas-workflow-strip__copy small {
+  color: var(--codex-day-red) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-error-line {
+  border-color: rgba(220, 38, 38, 0.22) !important;
+  background: var(--codex-day-red-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-preview {
+  background: #f8fafc !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-preview::before {
+  border-color: #94a3b8 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-select-menu,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-menu,
+html[data-canvas-theme="light"] .workflow-canvas .codex-slash-menu,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-create-dialog {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-create-form input,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-create-form textarea,
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-search input {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-skill-create-preview {
+  border-color: var(--codex-day-line) !important;
+  background: #f8fafc !important;
+}
+
+html[data-canvas-theme="light"] .toast--success {
+  border-color: rgba(37, 99, 235, 0.38) !important;
+}
+
+html[data-canvas-theme="light"] .free-node-success,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-log-item--success span,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-footer--success,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node-footer--success .canvas-node-status-dot {
+  color: #1d4ed8 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .status-dot.success,
+  .canvas-node-status-dot--success,
+  .api-status-dot--success,
+  .meta-branch-progress-dot.is-success,
+  .meta-instruction-branch-status-dot.is-success,
+  .meta-instruction-branch-result-dot.is-success,
+  .meta-instruction-output-stage__dot.is-success,
+  .meta-instruction-output-stage__queue span.is-success,
+  .meta-instruction-output-stage__queue-dot.is-success
+) {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas :where(
+  .meta-branch-tile__index.is-success,
+  .meta-branch-progress-dot.is-success
+) {
+  border-color: rgba(37, 99, 235, 0.32) !important;
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-log-item--success span {
+  background: rgba(37, 99, 235, 0.1) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-trigger,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-popover,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-space-pan-cue {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-trigger:hover,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-trigger:focus-visible {
+  border-color: rgba(37, 99, 235, 0.36) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-popover::after {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-trigger strong,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-popover header strong,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-popover section > span,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-space-pan-cue strong {
+  color: var(--codex-day-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-popover header span,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-settings-popover li,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-space-pan-cue span {
+  color: var(--codex-day-muted) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-mode-toggle {
+  border-color: var(--codex-day-line) !important;
+  background: #f8fafc !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-mode-toggle button {
+  color: var(--codex-day-text) !important;
+  background: #ffffff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-pan-mode-toggle button.is-selected {
+  border-color: rgba(37, 99, 235, 0.36) !important;
+  background: var(--codex-day-blue-soft) !important;
+  color: var(--codex-day-blue-deep) !important;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.1) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog-backdrop {
+  background: rgba(15, 23, 42, 0.34) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-dialog {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+  box-shadow: 0 26px 70px rgba(15, 23, 42, 0.18) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog h2,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog p,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid strong {
+  color: var(--codex-day-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog small,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid span,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid small {
+  color: var(--codex-day-muted) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog-actions .glass-button {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog-actions .glass-button--primary,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-cleanup-dialog-actions .glass-button--primary:hover {
+  border-color: var(--codex-day-blue-deep) !important;
+  background: linear-gradient(180deg, #2f6df6, #1d4ed8) !important;
+  color: #ffffff !important;
+  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid button {
+  border-color: var(--codex-day-line) !important;
+  background: #ffffff !important;
+  color: var(--codex-day-text) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid button:hover,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid button:focus-visible,
+html[data-canvas-theme="light"] .workflow-canvas .codex-aspect-grid button.is-default {
+  border-color: rgba(37, 99, 235, 0.36) !important;
+  background: var(--codex-day-blue-soft) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .image-preview-node-stage.is-generating .image-preview-node-stage__header strong {
+  border-color: rgba(183, 121, 31, 0.32) !important;
+  background: var(--codex-day-amber-soft) !important;
+  color: var(--codex-day-amber) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .image-preview-node-stage.is-generating .image-preview-node-stage__body {
+  border-color: rgba(183, 121, 31, 0.24) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .image-preview-node-tile--pending {
+  background:
+    linear-gradient(135deg, rgba(183, 121, 31, 0.08), rgba(255, 255, 255, 0.02)),
+    var(--miro-surface-strong) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.generator-node:not(.is-selected):not(.selected):hover .node-preview-stage--empty,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.free-node--image:not(.is-selected):not(.selected):hover .image-preview-node-stage.is-empty {
+  border-color: rgba(37, 99, 235, 0.32) !important;
+  background: var(--codex-day-blue-soft) !important;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.1) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-progress span {
+  background: linear-gradient(90deg, #60a5fa, #2563eb) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-status-dot.is-running,
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-branch-result-dot.is-running,
+html[data-canvas-theme="light"] .workflow-canvas .meta-instruction-output-stage__dot.is-running {
+  background: var(--codex-day-amber) !important;
+  box-shadow: 0 0 0 4px rgba(183, 121, 31, 0.12) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .node-title-badge::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .node-title-badge::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-queue-note::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-queue-note::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-header .node-title-badge::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected > .ecommerce-poster-header .node-title-badge::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-queue-note::before,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-queue-note::before {
+  background: #1d4ed8 !important;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12) !important;
+}
+

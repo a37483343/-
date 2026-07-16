@@ -9,6 +9,7 @@ import {
 } from '../image-layer/rasterImageEvents';
 import type { CanvasImageDrawItem, CanvasImageRenderer, CanvasImageRendererKind } from '../image-layer/types';
 import type { CanvasSize, CanvasViewport } from '../../types';
+import { timeCanvasPerf } from '../../utils/canvasPerf';
 
 interface CanvasImageRasterLayerProps {
   containerRef: RefObject<HTMLElement | null>;
@@ -22,25 +23,33 @@ function rectsIntersect(a: CanvasRect, b: CanvasRect) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
-function canvasItemForSlot(
-  slot: ReturnType<typeof getCanvasRasterImageSlots>[number],
-  containerRect: DOMRect,
+interface CachedRasterSlotGeometry {
+  slot: ReturnType<typeof getCanvasRasterImageSlots>[number];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function canvasItemForSlotGeometry(
+  geometry: CachedRasterSlotGeometry,
+  viewport: CanvasViewport,
   screenRect: CanvasRect,
 ): CanvasImageDrawItem | undefined {
-  const rect = slot.element.getBoundingClientRect();
-  if (rect.width <= 1 || rect.height <= 1) {
-    return undefined;
-  }
-
+  const { slot } = geometry;
+  const left = viewport.x + geometry.x * viewport.zoom;
+  const top = viewport.y + geometry.y * viewport.zoom;
+  const width = geometry.width * viewport.zoom;
+  const height = geometry.height * viewport.zoom;
   const itemRect: CanvasRect = {
-    left: rect.left - containerRect.left,
-    top: rect.top - containerRect.top,
-    right: rect.right - containerRect.left,
-    bottom: rect.bottom - containerRect.top,
-    width: rect.width,
-    height: rect.height,
-    centerX: rect.left - containerRect.left + rect.width / 2,
-    centerY: rect.top - containerRect.top + rect.height / 2,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    centerX: left + width / 2,
+    centerY: top + height / 2,
   };
   if (!rectsIntersect(itemRect, screenRect)) {
     return undefined;
@@ -74,10 +83,12 @@ function pixelRatioForCanvas() {
 function screenLayerStyle(viewport: CanvasViewport, canvasSize: CanvasSize) {
   const zoom = Math.max(viewport.zoom, 0.001);
   return {
-    left: -viewport.x / zoom,
-    top: -viewport.y / zoom,
-    width: canvasSize.width / zoom,
-    height: canvasSize.height / zoom,
+    left: 0,
+    top: 0,
+    width: canvasSize.width,
+    height: canvasSize.height,
+    transform: `translate3d(${-viewport.x / zoom}px, ${-viewport.y / zoom}px, 0) scale(${1 / zoom})`,
+    transformOrigin: '0 0',
   };
 }
 
@@ -91,14 +102,16 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number | null>(null);
   const pendingDrawRequestRef = useRef<CanvasRasterImageLayerDrawRequest | undefined>(undefined);
+  const slotGeometryRef = useRef<CachedRasterSlotGeometry[]>([]);
+  const slotGeometryVersionRef = useRef(-1);
   const rendererRef = useRef<CanvasImageRenderer | null>(null);
   const rendererKindRef = useRef<CanvasImageRendererKind>(rendererKind);
   const [activeRendererKind, setActiveRendererKind] = useState<CanvasImageRendererKind>(rendererKind);
   const slotsVersion = useCanvasRasterImageSlotStore((state) => state.version);
   const pixelRatio = useMemo(() => pixelRatioForCanvas(), []);
   const rasterStyle = useMemo(() => screenLayerStyle(viewport, canvasSize), [canvasSize, viewport]);
-  const drawStateRef = useRef({ viewport, canvasSize, pixelRatio });
-  drawStateRef.current = { viewport, canvasSize, pixelRatio };
+  const drawStateRef = useRef({ viewport, canvasSize, pixelRatio, slotsVersion });
+  drawStateRef.current = { viewport, canvasSize, pixelRatio, slotsVersion };
 
   const applyCanvasViewportStyle = useCallback((activeViewport: CanvasViewport, activeCanvasSize: CanvasSize) => {
     const canvas = canvasRef.current;
@@ -106,10 +119,7 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
       return;
     }
     const style = screenLayerStyle(activeViewport, activeCanvasSize);
-    canvas.style.left = `${style.left}px`;
-    canvas.style.top = `${style.top}px`;
-    canvas.style.width = `${style.width}px`;
-    canvas.style.height = `${style.height}px`;
+    canvas.style.transform = style.transform;
   }, []);
 
   const draw = useCallback((request?: CanvasRasterImageLayerDrawRequest) => {
@@ -118,34 +128,54 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
     if (!renderer || !container || !canvasRef.current) {
       return;
     }
-    const {
-      viewport: stateViewport,
-      canvasSize: activeCanvasSize,
-      pixelRatio: statePixelRatio,
-    } = drawStateRef.current;
-    const activeViewport = request?.viewport ?? stateViewport;
-    applyCanvasViewportStyle(activeViewport, activeCanvasSize);
-    const containerRect = container.getBoundingClientRect();
-    const screenRect: CanvasRect = {
-      left: 0,
-      top: 0,
-      right: activeCanvasSize.width,
-      bottom: activeCanvasSize.height,
-      width: activeCanvasSize.width,
-      height: activeCanvasSize.height,
-      centerX: activeCanvasSize.width / 2,
-      centerY: activeCanvasSize.height / 2,
-    };
-    const items = getCanvasRasterImageSlots()
-      .map((slot) => canvasItemForSlot(slot, containerRect, screenRect))
-      .filter(Boolean) as CanvasImageDrawItem[];
-    renderer.setMetrics({
-      width: activeCanvasSize.width,
-      height: activeCanvasSize.height,
-      pixelRatio: statePixelRatio,
+    timeCanvasPerf('rasterImageLayer.draw', () => {
+      const {
+        viewport: stateViewport,
+        canvasSize: activeCanvasSize,
+        pixelRatio: statePixelRatio,
+        slotsVersion: activeSlotsVersion,
+      } = drawStateRef.current;
+      const activeViewport = request?.viewport ?? stateViewport;
+      applyCanvasViewportStyle(activeViewport, activeCanvasSize);
+      if (!request?.viewport || slotGeometryVersionRef.current !== activeSlotsVersion) {
+        const containerRect = container.getBoundingClientRect();
+        const zoom = Math.max(stateViewport.zoom, 0.001);
+        slotGeometryRef.current = getCanvasRasterImageSlots().flatMap((slot) => {
+          const rect = slot.element.getBoundingClientRect();
+          if (rect.width <= 1 || rect.height <= 1) {
+            return [];
+          }
+          return [{
+            slot,
+            x: (rect.left - containerRect.left - stateViewport.x) / zoom,
+            y: (rect.top - containerRect.top - stateViewport.y) / zoom,
+            width: rect.width / zoom,
+            height: rect.height / zoom,
+          }];
+        });
+        slotGeometryVersionRef.current = activeSlotsVersion;
+      }
+      const screenRect: CanvasRect = {
+        left: 0,
+        top: 0,
+        right: activeCanvasSize.width,
+        bottom: activeCanvasSize.height,
+        width: activeCanvasSize.width,
+        height: activeCanvasSize.height,
+        centerX: activeCanvasSize.width / 2,
+        centerY: activeCanvasSize.height / 2,
+      };
+      const items = slotGeometryRef.current
+        .map((geometry) => canvasItemForSlotGeometry(geometry, activeViewport, screenRect))
+        .filter(Boolean) as CanvasImageDrawItem[];
+      renderer.setMetrics({
+        width: activeCanvasSize.width,
+        height: activeCanvasSize.height,
+        pixelRatio: statePixelRatio,
+      });
+      renderer.setItems(items);
+      renderer.invalidate();
     });
-    renderer.setItems(items);
-    renderer.invalidate();
   }, [applyCanvasViewportStyle, containerRef]);
 
   const scheduleDraw = useCallback((request?: CanvasRasterImageLayerDrawRequest) => {
@@ -173,6 +203,8 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
     if (!enabled) {
       rendererRef.current?.dispose();
       rendererRef.current = null;
+      slotGeometryRef.current = [];
+      slotGeometryVersionRef.current = -1;
       return undefined;
     }
 
@@ -255,6 +287,8 @@ export const CanvasImageRasterLayer = memo(function CanvasImageRasterLayer({
         top: rasterStyle.top,
         width: rasterStyle.width,
         height: rasterStyle.height,
+        transform: rasterStyle.transform,
+        transformOrigin: rasterStyle.transformOrigin,
       }}
     />
   );

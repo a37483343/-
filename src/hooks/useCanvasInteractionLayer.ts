@@ -33,6 +33,8 @@ export function useCanvasInteractionLayer({
   const snapGuideElementByAxisRef = useRef<{ vertical?: HTMLDivElement | null; horizontal?: HTMLDivElement | null }>({});
   const previewPositionsRef = useRef<Map<string, CanvasPoint> | null>(null);
   const previewSizesRef = useRef<Map<string, CanvasSize> | null>(null);
+  const dragGhostLayerRef = useRef<HTMLDivElement | null>(null);
+  const dragGhostNodeIdsRef = useRef<Set<string>>(new Set());
   const nodeByIdRef = useRef(new Map(nodes.map((node) => [node.id, node])));
   const edgesRef = useRef(edges);
   const {
@@ -68,6 +70,12 @@ export function useCanvasInteractionLayer({
   useEffect(() => {
     edgesRef.current = edges;
   }, [edges]);
+
+  useEffect(() => () => {
+    dragGhostLayerRef.current?.remove();
+    dragGhostLayerRef.current = null;
+    dragGhostNodeIdsRef.current.clear();
+  }, []);
 
   const syncConnectedEdgeDomPositions = useCallback((
     changedIds: Set<string>,
@@ -277,11 +285,21 @@ export function useCanvasInteractionLayer({
     });
   }, []);
 
+  const markMovingNodes = useCallback((nodeIds: Iterable<string>) => {
+    dragGhostLayerRef.current?.remove();
+    dragGhostLayerRef.current = null;
+    dragGhostNodeIdsRef.current.clear();
+    markDraggingNodes(nodeIds);
+  }, [markDraggingNodes]);
+
   const clearDraggingNodes = useCallback(() => {
     nodeElementByIdRef.current.forEach((element) => {
-      element.classList.remove('is-dragging');
+      element.classList.remove('is-live-dragging', 'is-dragging');
       nodeCardElement(element)?.classList.remove('is-dragging-node');
     });
+    dragGhostLayerRef.current?.remove();
+    dragGhostLayerRef.current = null;
+    dragGhostNodeIdsRef.current.clear();
   }, []);
 
   const applyNodePreviewSizes = useCallback((previewSizes: Map<string, CanvasSize>) => {
@@ -404,6 +422,7 @@ export function useCanvasInteractionLayer({
     clearNodePreviewPositions,
     clearNodePreviewSizes,
     markDraggingNodes,
+    markMovingNodes,
     clearDraggingNodes,
     registerNodeElement,
     registerAnnotationFrameElement,

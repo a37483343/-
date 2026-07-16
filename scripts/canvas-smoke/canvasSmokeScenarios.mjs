@@ -87,7 +87,7 @@ function smokeStateExpression() {
       nodeIds: nodes.map((node) => node.getAttribute('data-node-id')).filter(Boolean),
       nodeTypes: nodeCards.map((node) => node.getAttribute('data-node-type')).filter(Boolean),
       nodeStatuses: nodeCards.map((node) => node.getAttribute('data-canvas-node-status')).filter(Boolean),
-      pluginVersionCount: nodeCards.filter((node) => node.getAttribute('data-canvas-node-plugin-version') === 'phase-9-node-plugins-v1').length,
+      pluginVersionCount: nodeCards.filter((node) => node.getAttribute('data-canvas-node-plugin-version') === 'canvas-node-plugins-v2').length,
       pluginFamilies: [...new Set(nodeCards.map((node) => node.getAttribute('data-canvas-node-family')).filter(Boolean))],
       pluginViewStatuses: [...new Set(nodeCards.map((node) => node.getAttribute('data-canvas-node-view-status')).filter(Boolean))],
       pluginExecutions: [...new Set(nodeCards.map((node) => node.getAttribute('data-canvas-node-execution')).filter(Boolean))],
@@ -331,7 +331,7 @@ async function checkImagePreviewNode(client) {
       value.selectedMini &&
       value.selectedCardSurface === 'node-card' &&
       value.selectedCardStatus === 'success' &&
-      value.selectedPluginVersion === 'phase-9-node-plugins-v1' &&
+      value.selectedPluginVersion === 'canvas-node-plugins-v2' &&
       value.selectedPluginFamily === 'image' &&
       value.selectedPluginViewStatus === 'registered' &&
       value.selectedPluginExecution === 'none' &&

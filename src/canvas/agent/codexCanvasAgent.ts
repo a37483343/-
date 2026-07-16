@@ -1,5 +1,5 @@
 import { sendCodexTurnAndWait } from '../../services/codexSidecar';
-import { useApiStore } from '../../store/apiStore';
+import { getActiveTextProviderConfig } from '../../providers/textProviderAccess';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../store/agentEngineStore';
 import type { CanvasNodeData, CanvasRunContext, CanvasRunResult } from '../../types';
 import { normalizeCodexModel } from '../../codex/codexModels';
@@ -123,8 +123,7 @@ export async function runCodexCanvasAgent(
   context.updateNode(node.id, { status: 'running', error: undefined });
   context.throwIfCancelled?.();
   const knowledgeConfig = resolveAgentKnowledgeConfig(node.agentConfig);
-  const knowledgeProviderState = useApiStore.getState();
-  const knowledgeProvider = knowledgeProviderState.providers.find((provider) => provider.id === knowledgeProviderState.activeProviderId) ?? knowledgeProviderState.providers[0];
+  const knowledgeProvider = getActiveTextProviderConfig();
   const vectorIndex = knowledgeConfig.enabled && knowledgeProvider
     ? await prepareCanvasRuntimeKnowledgeSearch(context.projectId, knowledgeProvider)
     : createCanvasRuntimeKnowledgeDisabledStatus(

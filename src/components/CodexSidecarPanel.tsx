@@ -46,8 +46,7 @@ import {
   type CodexConnectionStatus,
   type CodexPanelMessage,
 } from '../store/agentEngineStore';
-import { useWorkflowStore } from '../store/workflowStore';
-import { selectWorkflowImageProviders } from '../store/workflow/workflowSelectors';
+import { useMediaProviderRuntime } from '../providers';
 import type {
   CodexImageReferenceInput,
   CodexSkillCreateInput,
@@ -1128,7 +1127,7 @@ export const CodexSidecarPanel = memo(function CodexSidecarPanel({
   const interruptCodexTurn = useAgentEngineStore((state) => state.interruptCodexTurn);
   const clearCodexMessages = useAgentEngineStore((state) => state.clearCodexMessages);
   const updateCodexMessage = useAgentEngineStore((state) => state.updateCodexMessage);
-  const imageProviders = useWorkflowStore(selectWorkflowImageProviders);
+  const { imageProviders } = useMediaProviderRuntime();
   const [draft, setDraft] = useState('');
   const [traceMode, setTraceMode] = useState<CodexTraceMode>(() => readInitialTraceMode());
   const [knowledgeEnabled, setKnowledgeEnabled] = useState(() => readInitialCodexPanelKnowledgeEnabled());

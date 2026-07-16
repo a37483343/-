@@ -1,74 +1,7 @@
-﻿/* Extracted from canvasMiro.css lines 1666-2642. Keep import order stable. */
+/* Extracted from canvasMiro.css lines 1666-2642. Keep import order stable. */
 /* Hard final override: keep meta-instruction status out of the control row. */
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-toolbar,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-toolbar {
-  display: contents !important;
-  grid-template-columns: none !important;
-  gap: 0 !important;
-  width: auto !important;
-  max-width: none !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-control-row,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-control-row {
-  grid-row: 2 !important;
-  display: grid !important;
-  grid-template-columns: minmax(180px, 1fr) 118px 112px 118px 50px !important;
-  align-items: stretch !important;
-  gap: 12px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 42px !important;
-  overflow: visible !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-status-row,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-status-row {
-  grid-row: 3 !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  height: 22px !important;
-  min-height: 22px !important;
-  padding: 0 2px !important;
-  overflow: hidden !important;
-  color: rgba(211, 224, 218, 0.72) !important;
-  font-size: 11px !important;
-  font-weight: 780 !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-status-item,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-status-item {
-  flex: 0 0 auto !important;
-  min-width: max-content !important;
-  max-width: none !important;
-  overflow: visible !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-status-target,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-status-target {
-  flex: 0 1 auto !important;
-  max-width: 42% !important;
-  margin-left: auto !important;
-}
 
 @media (max-width: 760px) {
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-control-row,
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-control-row {
-    grid-template-columns: minmax(104px, 1fr) 86px 76px 88px 42px !important;
-    gap: 8px !important;
-  }
-
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-status-row,
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-status-row {
-    gap: 6px !important;
-    font-size: 10px !important;
-  }
 }
 
 .workflow-canvas .selected-node-mini {
@@ -323,13 +256,6 @@
 .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview .free-image,
 .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview .free-image-placeholder {
   display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 0 !important;
-}
-
-.workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview .free-image {
-  object-fit: contain !important;
 }
 
 /* Bottom shortcut hint stays compact until clicked, then wraps to its full text. */
@@ -575,19 +501,15 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 
 .workflow-canvas .canvas-node.generator-node .generator-toolbar {
   display: grid !important;
-  grid-template-columns: 122px 170px 108px !important;
   grid-auto-rows: 38px !important;
   grid-template-rows: 38px 38px 34px !important;
-  width: 452px !important;
   min-width: 0 !important;
   max-width: none !important;
-  padding-right: 52px !important;
   gap: 10px !important;
 }
 
 .workflow-canvas .canvas-node.generator-node .generator-toolbar > label,
 .workflow-canvas .canvas-node.generator-node .generator-toolbar .generator-select-shell,
-.workflow-canvas .canvas-node.generator-node .generator-toolbar .credit-estimate,
 .workflow-canvas .canvas-node.generator-node .generator-toolbar .generate-submit {
   box-sizing: border-box !important;
   min-width: 0 !important;
@@ -659,12 +581,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   padding-block: 6px !important;
 }
 
-.workflow-canvas .canvas-node.generator-node .generator-toolbar .credit-estimate {
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-}
-
 .workflow-canvas .canvas-node.generator-node .generator-output-metrics {
   grid-column: 1 / 3 !important;
   grid-row: 3 !important;
@@ -732,18 +648,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 }
 
 /* Light mode: keep API embedding status surfaces consistent with the surrounding card. */
-.workflow-canvas.canvas-root:not(.theme-dark) .api-embedding-status,
-html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status {
-  border-color: var(--miro-border) !important;
-  background: rgba(255, 255, 255, 0.54) !important;
-  color: var(--miro-ink) !important;
-  box-shadow: none !important;
-}
-
-.workflow-canvas.canvas-root:not(.theme-dark) .api-embedding-status span,
-html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
-  color: var(--miro-muted) !important;
-}
 
 /* Image preview nodes keep the same rounded media frame when selected. */
 .workflow-canvas .canvas-node.free-node.free-node--image,
@@ -883,7 +787,6 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
 
 /* Topbar scanability: semantic icon chips make dense actions easier to find. */
 .workflow-canvas .canvas-brand .canvas-brand-stats {
-  display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
   grid-column: 2 !important;
@@ -924,19 +827,11 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   column-gap: 18px !important;
 }
 
-.workflow-canvas .canvas-topbar .canvas-brand {
-  width: 224px !important;
-  padding-right: 12px !important;
-}
-
 .workflow-canvas .canvas-topbar-actions {
   grid-column: 2 !important;
 }
 
 .workflow-canvas .canvas-tool-icon {
-  display: inline-grid !important;
-  place-items: center !important;
-  flex: 0 0 auto !important;
   border: 1px solid var(--tool-icon-border, rgba(82, 245, 159, 0.62)) !important;
   color: var(--tool-icon-ink, #022b16) !important;
   background: var(--tool-icon-bg, linear-gradient(180deg, var(--accent-2), var(--accent))) !important;
@@ -946,24 +841,13 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
 }
 
 .workflow-canvas .canvas-tool-icon {
-  width: 23px !important;
-  height: 23px !important;
   border-radius: var(--canvas-radius-pill) !important;
 }
 
 .workflow-canvas .canvas-tool-icon svg {
-  width: 14px !important;
-  height: 14px !important;
   color: currentColor !important;
   stroke-width: 2.45 !important;
   filter: none !important;
-}
-
-.workflow-canvas .canvas-tool-button--api {
-  --tool-icon-bg: linear-gradient(180deg, #b8fff1, #4ee5cf);
-  --tool-icon-border: rgba(78, 229, 207, 0.68);
-  --tool-icon-ink: #06332e;
-  --tool-icon-shadow: rgba(78, 229, 207, 0.16);
 }
 
 .workflow-canvas .canvas-api-settings-popover-shell {
@@ -972,8 +856,6 @@ html[data-canvas-theme="light"] .workflow-canvas .api-embedding-status span {
   left: 50% !important;
   z-index: 5000 !important;
   box-sizing: border-box !important;
-  width: min(580px, calc(100vw - 28px)) !important;
-  max-height: calc(100vh - 104px) !important;
   transform: translateX(-50%) !important;
   overflow: visible !important;
 }

@@ -402,8 +402,7 @@
   background: rgb(51 65 85 / 0.9);
 }
 
-.workflow-canvas .annotation-floating-toolbar button:focus-visible,
-.workflow-canvas .annotation-color-control:focus-within {
+.workflow-canvas .annotation-floating-toolbar button:focus-visible {
   outline: 2px solid rgb(125 211 252 / 0.9);
   outline-offset: 2px;
 }
@@ -436,12 +435,7 @@
 }
 
 .workflow-canvas .annotation-floating-toolbar--expanded {
-  min-height: 48px;
-  padding: 6px;
-  justify-content: center;
   flex-wrap: nowrap;
-  border-color: rgb(248 113 113 / 0.35);
-  background: rgb(2 6 23 / 0.9);
 }
 
 .workflow-canvas .annotation-floating-toolbar--expanded.is-running {
@@ -463,93 +457,45 @@
 .workflow-canvas .annotation-toolbar-status,
 .workflow-canvas .annotation-toolbar-section,
 .workflow-canvas .annotation-toolbar-actions,
-.workflow-canvas .annotation-tool-control,
-.workflow-canvas .annotation-stroke-control {
+.workflow-canvas .annotation-tool-control {
   display: inline-flex;
   align-items: center;
 }
 
 .workflow-canvas .annotation-toolbar-status {
-  gap: 6px;
-  height: 34px;
   padding: 0 10px;
   border: 1px solid rgb(248 113 113 / 0.2);
   border-radius: 8px;
-  color: #fecaca;
-  background: rgb(69 10 10 / 0.36);
   font-size: 12px;
   font-weight: 750;
   white-space: nowrap;
 }
 
 .workflow-canvas .annotation-toolbar-status__dot {
-  width: 7px;
-  height: 7px;
   border-radius: 999px;
-  background: #f87171;
-  box-shadow: 0 0 0 3px rgb(248 113 113 / 0.16);
 }
 
 .workflow-canvas .annotation-toolbar-section {
-  gap: 6px;
-  min-height: 34px;
-  padding-left: 8px;
   border-left: 1px solid rgb(148 163 184 / 0.18);
 }
 
 .workflow-canvas .annotation-toolbar-actions {
-  gap: 6px;
   margin-left: auto;
-  padding-left: 8px;
   border-left: 1px solid rgb(148 163 184 / 0.18);
 }
 
-.workflow-canvas .annotation-tool-control,
-.workflow-canvas .annotation-stroke-control {
-  gap: 2px;
-  padding: 2px;
+.workflow-canvas .annotation-tool-control {
   border: 1px solid rgb(148 163 184 / 0.16);
   border-radius: 8px;
-  background: rgb(15 23 42 / 0.62);
 }
 
 .workflow-canvas .annotation-tool-control button {
-  min-width: 62px;
-  height: 30px;
   border-color: transparent;
   background: transparent;
 }
 
 .workflow-canvas .annotation-tool-control button.is-active {
   color: #ffffff;
-  border-color: rgb(254 202 202 / 0.5);
-  background: #c93a3a;
-  box-shadow: 0 5px 16px rgb(201 58 58 / 0.28);
-}
-
-.workflow-canvas .annotation-color-control {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  box-sizing: border-box;
-  width: 42px;
-  height: 32px;
-  border: 1px solid rgb(148 163 184 / 0.22);
-  border-radius: 7px;
-  color: #cbd5e1;
-  background: rgb(30 41 59 / 0.72);
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    opacity 150ms ease;
-}
-
-.workflow-canvas .annotation-color-control:hover {
-  border-color: rgb(226 232 240 / 0.42);
-  background: rgb(51 65 85 / 0.9);
 }
 
 .workflow-canvas .annotation-color-swatch {
@@ -558,36 +504,6 @@
   border: 2px solid rgb(255 255 255 / 0.84);
   border-radius: 4px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.34);
-}
-
-.workflow-canvas .annotation-color-control input[type="color"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.workflow-canvas .annotation-color-control:has(input:disabled) {
-  cursor: not-allowed;
-  opacity: 0.42;
-}
-
-.workflow-canvas .annotation-stroke-control button {
-  gap: 5px;
-  min-width: 38px;
-  height: 28px;
-  padding: 0 7px;
-  border-color: transparent;
-  background: transparent;
-}
-
-.workflow-canvas .annotation-stroke-control button.is-active {
-  color: #ffffff;
-  border-color: rgb(165 180 252 / 0.48);
-  background: #4f46e5;
-  box-shadow: 0 5px 16px rgb(79 70 229 / 0.24);
 }
 
 .workflow-canvas .annotation-stroke-preview {
@@ -606,7 +522,6 @@
 }
 
 .workflow-canvas .annotation-icon-button {
-  width: 32px;
   padding: 0;
 }
 
@@ -617,12 +532,10 @@
 }
 
 .workflow-canvas .annotation-done-button {
-  min-width: 74px;
   color: #dbeafe;
 }
 
 .workflow-canvas .annotation-generate-button {
-  min-width: 120px;
   color: #022c22;
   border-color: rgb(94 234 212 / 0.82);
   background: #5eead4;
@@ -759,77 +672,6 @@
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-}
-
-.workflow-canvas .annotation-style-popover {
-  position: absolute;
-  left: 50%;
-  top: auto;
-  bottom: calc(100% + 6px);
-  z-index: 98;
-  display: grid;
-  align-items: center;
-  grid-template-columns: 32px minmax(0, 1fr);
-  column-gap: 8px;
-  row-gap: 8px;
-  width: 264px;
-  box-sizing: border-box;
-  padding: 9px;
-  border: 1px solid rgb(148 163 184 / 0.24);
-  border-radius: 9px;
-  color: #e5e7eb;
-  background: rgb(15 23 42 / 0.94);
-  box-shadow:
-    0 12px 30px rgb(0 0 0 / 0.3),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
-  transform: translateX(-50%);
-}
-
-.workflow-canvas .annotation-floating-toolbar--expanded.is-placement-bottom .annotation-style-popover {
-  top: calc(100% + 6px);
-  bottom: auto;
-}
-
-.workflow-canvas .annotation-style-popover::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -5px;
-  width: 8px;
-  height: 8px;
-  border-right: 1px solid rgb(148 163 184 / 0.24);
-  border-bottom: 1px solid rgb(148 163 184 / 0.24);
-  background: rgb(15 23 42 / 0.94);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.workflow-canvas .annotation-floating-toolbar--expanded.is-placement-bottom .annotation-style-popover::after {
-  top: -5px;
-  bottom: auto;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 1px solid rgb(148 163 184 / 0.24);
-  border-top: 1px solid rgb(148 163 184 / 0.24);
-}
-
-.workflow-canvas .annotation-style-popover__label {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  clip: auto;
-  white-space: nowrap;
-  border: 0;
-  color: #aab7ca;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.workflow-canvas .annotation-style-popover__label:not(:first-child) {
-  margin-top: 0;
 }
 
 .workflow-canvas .annotation-style-color-grid,
@@ -1094,7 +936,6 @@
   margin: 0 !important;
 }
 
-.workflow-canvas .canvas-node.generator-node:is(.is-selected, .selected) > .node-control-dock > .generator-control-header .node-source-row .generator-thumb,
 .workflow-canvas .canvas-node.generator-node:is(.is-selected, .selected) > .node-control-dock > .generator-control-header .generator-input-summary {
   display: grid !important;
   place-items: center !important;
@@ -1142,25 +983,12 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
-  height: auto !important;
-  min-height: 256px !important;
-  max-height: none !important;
-  gap: 12px !important;
-  padding: 12px !important;
-  overflow: visible !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header,
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header {
-  display: grid !important;
   grid-template-columns: minmax(0, 1fr) 80px !important;
-  align-items: center !important;
-  gap: 10px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 40px !important;
-  margin: 0 !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-mode-chips.node-mode-chips,
@@ -1214,12 +1042,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   padding: 0 !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.node-source-row .generator-thumb.generator-thumb,
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-input-summary.generator-input-summary,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.node-source-row .generator-thumb.generator-thumb,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-input-summary.generator-input-summary,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.node-source-row .generator-thumb.generator-thumb,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-input-summary.generator-input-summary {
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-input-summary.generator-input-summary, .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-input-summary.generator-input-summary, .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .generator-input-summary.generator-input-summary {
   display: grid !important;
   place-items: center !important;
   flex: 0 0 36px !important;
@@ -1270,54 +1093,12 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   line-height: 1.45 !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-visual-layer,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-visual-layer,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-visual-layer {
-  height: 80px !important;
-  min-height: 80px !important;
-  max-height: 80px !important;
-  margin: 0 !important;
-  padding: 14px 16px !important;
-  font-size: 13px !important;
-  line-height: 1.45 !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions {
-  color: transparent !important;
-  background: transparent !important;
-  caret-color: rgba(244, 252, 248, 0.95) !important;
-  -webkit-text-fill-color: transparent !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions::selection,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions::selection,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions::selection {
-  color: transparent !important;
-  background: rgba(126, 255, 181, 0.26) !important;
-  -webkit-text-fill-color: transparent !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-visual-layer,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-visual-layer {
-  color: #172033 !important;
-  background: #ffffff !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-prompt-field.node-prompt-field--visual-mentions {
-  caret-color: #172033 !important;
-}
-
 /* Final generator header composition: mode switch and input sources are separate controls. */
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header,
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header {
   display: flex !important;
   align-items: center !important;
-  justify-content: flex-end !important;
-  gap: 14px !important;
   width: 100% !important;
   min-width: 0 !important;
   min-height: 40px !important;
@@ -1424,12 +1205,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   pointer-events: none !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-thumb.generator-thumb,
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-input-summary.generator-input-summary,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-thumb.generator-thumb,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-input-summary.generator-input-summary,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-thumb.generator-thumb,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-input-summary.generator-input-summary {
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-input-summary.generator-input-summary, .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-input-summary.generator-input-summary, .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-input-summary.generator-input-summary {
   display: grid !important;
   place-items: center !important;
   flex: 0 0 32px !important;
@@ -1449,56 +1225,6 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   line-height: 1 !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-thumb--empty.generator-thumb--empty,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-thumb--empty.generator-thumb--empty,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-thumb--empty.generator-thumb--empty {
-  background: rgb(148 163 184 / 0.1) !important;
-  color: rgb(196 208 220 / 0.86) !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-grid,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-grid,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-grid {
-  width: 100% !important;
-  height: 100% !important;
-  gap: 1px !important;
-  overflow: hidden !important;
-  border-radius: inherit !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-thumb,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-thumb,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-thumb {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 100% !important;
-  overflow: hidden !important;
-  border-radius: 0 !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-thumb > *,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-thumb > *,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-thumb > * {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-more,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-more,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray .generator-reference-more {
-  right: -1px !important;
-  bottom: -1px !important;
-  min-width: 14px !important;
-  height: 14px !important;
-  padding: 0 3px !important;
-  border: 1px solid rgb(12 18 24 / 0.8) !important;
-  border-radius: 999px !important;
-  background: rgb(16 24 32 / 0.92) !important;
-  color: #ffffff !important;
-  font-size: 9px !important;
-  line-height: 12px !important;
-}
-
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray svg,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray svg,
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray svg {
@@ -1513,17 +1239,6 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
 }
 
 /* Generator dock balance: use the left side and give the action area breathing room. */
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header),
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header),
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) {
-  left: 10px !important;
-  width: calc(100% - 20px) !important;
-  box-sizing: border-box !important;
-  transform: none !important;
-  translate: none !important;
-  padding: 12px 14px 14px !important;
-  gap: 10px !important;
-}
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header,
@@ -1544,29 +1259,6 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   margin-left: 0 !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar.generator-toolbar,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar.generator-toolbar,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar.generator-toolbar {
-  display: grid !important;
-  grid-template-columns: minmax(118px, 0.9fr) minmax(160px, 1.45fr) minmax(104px, 0.8fr) 50px !important;
-  grid-template-areas:
-    "mode model model submit"
-    "ratio size count submit" !important;
-  grid-auto-rows: 42px !important;
-  align-items: stretch !important;
-  gap: 10px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--mode,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--mode,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--mode {
-  grid-area: mode !important;
-}
-
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--model,
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--custom,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--model,
@@ -1574,37 +1266,6 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--model,
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--custom {
   grid-area: model !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--ratio,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--ratio,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--ratio {
-  grid-area: ratio !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--size,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--size,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--size {
-  grid-area: size !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--count,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--count,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generator-select-shell--count {
-  grid-area: count !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generate-submit.generate-submit,
-.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generate-submit.generate-submit,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar .generate-submit.generate-submit {
-  grid-area: submit !important;
-  place-self: stretch !important;
-  width: 50px !important;
-  min-width: 50px !important;
-  height: auto !important;
-  min-height: 94px !important;
-  max-height: none !important;
-  border-radius: 14px !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar label,
@@ -1889,13 +1550,8 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   .free-image-placeholder,
   .node-mention-menu__thumb
 ),
-.workflow-canvas.workflow-canvas .node-control-dock .node-mentioned-image,
-.workflow-canvas.workflow-canvas .node-control-dock .node-mentioned-image :where(span, img, .free-image, .free-image-placeholder),
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-layer,
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention,
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention::before,
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention__thumb,
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention__thumb img {
+  .workflow-canvas.workflow-canvas .node-control-dock .node-mentioned-image,
+  .workflow-canvas.workflow-canvas .node-control-dock .node-mentioned-image :where(span, img, .free-image, .free-image-placeholder) {
   opacity: 1 !important;
   filter: none !important;
   backdrop-filter: none !important;
@@ -1904,29 +1560,10 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
 }
 
 .workflow-canvas.workflow-canvas .node-control-dock .node-mention-menu__thumb,
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention__thumb,
 .workflow-canvas.workflow-canvas .node-control-dock .node-mentioned-image__thumb {
   border-color: rgba(238, 255, 245, 0.2) !important;
   background: #0b1210 !important;
   background-color: #0b1210 !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-layer {
-  color: #f7fff9 !important;
-  background: #0f1412 !important;
-  background-color: #0f1412 !important;
-  background-image: none !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention::before {
-  border-color: rgba(126, 255, 181, 0.62) !important;
-  background: #14251a !important;
-  background-color: #14251a !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-field--visual-mentions {
-  opacity: 1 !important;
-  caret-color: #f7fff9 !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-control-dock .node-mention-menu,
@@ -1961,18 +1598,6 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-control-d
   border-color: rgba(38, 130, 75, 0.22) !important;
   background: #e9f6ee !important;
   background-color: #e9f6ee !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-layer,
-.workflow-canvas.theme-light.workflow-canvas .node-control-dock .node-prompt-visual-layer {
-  color: #16231c !important;
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-control-dock .node-prompt-field--visual-mentions,
-.workflow-canvas.theme-light.workflow-canvas .node-control-dock .node-prompt-field--visual-mentions {
-  caret-color: #16231c !important;
 }
 
 /* Reference source capsule: combine status text, thumbnail stack, and link affordance. */
@@ -2095,67 +1720,6 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .node-control-d
 }
 
 /* Keep @image visual chips layout-compatible with the hidden textarea text. */
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-layer,
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-field.node-prompt-field--visual-mentions {
-  font-family: inherit !important;
-  font-size: 12px !important;
-  font-weight: 640 !important;
-  line-height: 1.42 !important;
-  letter-spacing: 0 !important;
-}
-
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-input-shell.node-mention-input-shell--visual {
-  flex: 0 0 62px !important;
-  min-height: 62px !important;
-  max-height: 62px !important;
-}
-
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-input-shell.node-mention-input-shell--visual .node-prompt-field,
-.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock:has(> .generator-control-header) .node-mention-input-shell.node-mention-input-shell--visual .node-prompt-visual-layer {
-  height: 62px !important;
-  min-height: 62px !important;
-  max-height: 62px !important;
-  padding: 10px 12px !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention {
-  position: relative !important;
-  display: inline-block !important;
-  width: auto !important;
-  min-width: 30px !important;
-  height: 30px !important;
-  margin: 0 2px !important;
-  overflow: visible !important;
-  color: transparent !important;
-  line-height: 30px !important;
-  vertical-align: -8px !important;
-  white-space: pre !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention__measure {
-  display: inline !important;
-  visibility: hidden !important;
-  font: inherit !important;
-  letter-spacing: 0 !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention::before {
-  inset: 1px 50% auto auto !important;
-  width: 30px !important;
-  height: 28px !important;
-  transform: translateX(50%) !important;
-  border-radius: 10px !important;
-}
-
-.workflow-canvas.workflow-canvas .node-control-dock .node-prompt-visual-mention__thumb {
-  position: absolute !important;
-  top: 50% !important;
-  left: 50% !important;
-  width: 24px !important;
-  height: 24px !important;
-  transform: translate(-50%, -50%) !important;
-  border-radius: 8px !important;
-}
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock > .generator-control-header.generator-control-header .node-source-row.generator-source-tray {

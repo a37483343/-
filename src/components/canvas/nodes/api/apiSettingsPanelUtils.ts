@@ -1,5 +1,5 @@
-import { callLLM, type ProviderType } from '../../../../services/llm';
-import { providerTypeLabel, PROVIDER_META, useApiStore } from '../../../../store/apiStore';
+import { callLLM, type ProviderConfig, type ProviderType } from '../../../../services/llm';
+import { providerTypeLabel, PROVIDER_META } from '../../../../store/apiStore';
 import type { ImageProviderConfig } from '../../../../types';
 
 export const DEFAULT_TEST_PROMPT = '你好，请用一句话回复连接成功。';
@@ -66,7 +66,7 @@ export function providerTypeSelectLabel(providerType: ProviderType) {
   return `${providerTypeLabel(providerType)} / ${PROVIDER_META[providerType].defaultModel}`;
 }
 
-export function officialUrlForProvider(provider: ReturnType<typeof useApiStore.getState>['providers'][number]) {
+export function officialUrlForProvider(provider: ProviderConfig) {
   return provider.providerType === 'custom'
     ? provider.officialUrl.trim()
     : PROVIDER_META[provider.providerType].officialUrl;

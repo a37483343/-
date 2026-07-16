@@ -30,6 +30,24 @@ const BENCHMARK_MULTI_DRAG_NODE_IDS = ['smoke-prompt', 'smoke-model', 'smoke-ima
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artifactsDir = resolve(repoRoot, 'artifacts');
 const benchmarkUrl = process.env.CANVAS_PERF_URL || DEFAULT_URL;
+const benchmarkRuntime = process.env.CANVAS_PERF_RUNTIME || 'development';
+const benchmarkShowMinimap = process.env.CANVAS_PERF_SHOW_MINIMAP !== '0';
+const benchmarkReduceTransparency = process.env.CANVAS_PERF_REDUCE_TRANSPARENCY === '1';
+const benchmarkGpuEnabled = process.env.CANVAS_PERF_DISABLE_GPU !== '1';
+const benchmarkImageNodeCount = Math.max(
+  1,
+  Number.parseInt(process.env.CANVAS_PERF_IMAGE_NODES || '24', 10) || 24,
+);
+const benchmarkFrameCount = Math.max(
+  12,
+  Number.parseInt(process.env.CANVAS_PERF_FRAMES || '60', 10) || 60,
+);
+const requestedScenarios = new Set(
+  (process.env.CANVAS_PERF_SCENARIOS || 'drag,selectedDrag,multiSelectedDrag,pan,wheelZoom')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
 const outputPath = resolve(
   repoRoot,
   process.env.CANVAS_PERF_OUTPUT || 'artifacts/canvas-performance-benchmark.json',
@@ -126,19 +144,21 @@ function benchmarkNodes(nodeCount) {
     },
   ];
   const extraCount = Math.max(0, nodeCount - baseNodes.length);
+  const extraImageCount = Math.max(0, Math.min(extraCount, benchmarkImageNodeCount - 1));
   const extraNodes = Array.from({ length: extraCount }, (_, offset) => {
     const index = offset + baseNodes.length;
     const column = index % columns;
     const row = Math.floor(index / columns);
-    const isPrompt = index % 2 === 0;
+    const isImage = offset < extraImageCount;
+    const isPrompt = !isImage && index % 2 === 0;
     return {
       id: `perf-node-${index}`,
-      type: isPrompt ? 'prompt' : 'model-call',
+      type: isImage ? 'image' : isPrompt ? 'prompt' : 'model-call',
       title: `Perf Node ${index + 1}`,
       position: { x: column * xGap, y: row * yGap },
-      size: { width: isPrompt ? 300 : 420, height: isPrompt ? 150 : 240 },
-      prompt: isPrompt ? `Benchmark prompt ${index + 1}` : `Generate benchmark output ${index + 1}`,
-      generationConfig: isPrompt ? undefined : {
+      size: { width: isImage ? 360 : isPrompt ? 300 : 420, height: isImage ? 240 : isPrompt ? 150 : 240 },
+      prompt: isImage ? undefined : isPrompt ? `Benchmark prompt ${index + 1}` : `Generate benchmark output ${index + 1}`,
+      generationConfig: isPrompt || isImage ? undefined : {
         mode: 'text',
         providerId: 'openai-main',
         model: 'gpt-5.1',
@@ -147,7 +167,9 @@ function benchmarkNodes(nodeCount) {
         count: 1,
         strength: 40,
       },
-      outputAssetIds: [],
+      outputAssetIds: isImage ? [`perf-asset-${index}`] : [],
+      imagePreviewMode: isImage ? 'thumbnail' : undefined,
+      displayAspectRatio: isImage ? '3:2' : undefined,
       status: 'idle',
       createdAt: isoNow,
       updatedAt: isoNow,
@@ -202,8 +224,8 @@ function seedStorageExpression(origin, nodeCount) {
     selectedCanvasNodeIds: [],
     canvasPrefs: {
       compactTopbar: false,
-      reduceTransparency: true,
-      showMinimap: false,
+      reduceTransparency: benchmarkReduceTransparency,
+      showMinimap: benchmarkShowMinimap,
     },
   };
   return `
@@ -254,6 +276,15 @@ async function waitForBenchmarkCanvas(client, nodeCount) {
   );
 }
 
+async function reloadBenchmarkCanvas(client, url, nodeCount, settleMs = 1000) {
+  await client.send('Page.navigate', { url: url.href }, 20000).catch(() => {
+    client.fire('Page.navigate', { url: url.href });
+  });
+  const canvas = await waitForBenchmarkCanvas(client, nodeCount);
+  await wait(settleMs);
+  return canvas;
+}
+
 async function resetDiagnostics(client) {
   await evaluateOnPage(client, `(() => {
     localStorage.setItem('dark-ai-canvas-render-diagnostics', '1');
@@ -261,6 +292,156 @@ async function resetDiagnostics(client) {
     return Boolean(window.__canvasRenderDiagnostics);
   })()`);
   await wait(360);
+}
+
+async function startInteractionProbe(client) {
+  return evaluateOnPage(client, `(() => {
+    window.__canvasPerfInteractionProbe?.cancel?.();
+    const frameSamples = [];
+    const longTasks = [];
+    const phaseMarks = {};
+    const measureSnapshots = {};
+    const startedAt = performance.now();
+    let animationFrameId = 0;
+    let previousFrameAt;
+    let observer;
+    const onFrame = (timestamp) => {
+      if (previousFrameAt !== undefined) {
+        frameSamples.push({
+          startTime: timestamp - startedAt - (timestamp - previousFrameAt),
+          endTime: timestamp - startedAt,
+          duration: timestamp - previousFrameAt,
+        });
+      }
+      previousFrameAt = timestamp;
+      animationFrameId = requestAnimationFrame(onFrame);
+    };
+    if (typeof PerformanceObserver !== 'undefined') {
+      try {
+        observer = new PerformanceObserver((list) => {
+          list.getEntries().forEach((entry) => longTasks.push({
+            startTime: entry.startTime - startedAt,
+            duration: entry.duration,
+          }));
+        });
+        observer.observe({ type: 'longtask' });
+      } catch {
+        observer = undefined;
+      }
+    }
+    animationFrameId = requestAnimationFrame(onFrame);
+    window.__canvasPerfInteractionProbe = {
+      cancel: () => {
+        cancelAnimationFrame(animationFrameId);
+        observer?.disconnect();
+      },
+      markPhase: (name) => {
+        phaseMarks[name] = performance.now() - startedAt;
+        measureSnapshots[name] = window.__canvasRenderDiagnostics?.dump?.().measures ?? {};
+      },
+      finish: () => {
+        cancelAnimationFrame(animationFrameId);
+        observer?.takeRecords?.().forEach((entry) => longTasks.push({
+          startTime: entry.startTime - startedAt,
+          duration: entry.duration,
+        }));
+        observer?.disconnect();
+        const summarizeFrames = (samples) => {
+          const intervals = samples.map((sample) => sample.duration);
+          const sorted = [...intervals].sort((left, right) => left - right);
+          const percentile = (ratio) => {
+            if (!sorted.length) return 0;
+            return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * ratio) - 1))];
+          };
+          const overBudgetCount = intervals.filter((duration) => duration > 16.7).length;
+          const droppedFrameCount = intervals.filter((duration) => duration > 33.4).length;
+          return {
+            count: intervals.length,
+            average: intervals.length
+              ? intervals.reduce((total, duration) => total + duration, 0) / intervals.length
+              : 0,
+            p50: percentile(0.5),
+            p95: percentile(0.95),
+            p99: percentile(0.99),
+            max: sorted[sorted.length - 1] ?? 0,
+            overBudgetCount,
+            overBudgetRate: intervals.length ? overBudgetCount / intervals.length : 0,
+            droppedFrameCount,
+            droppedFrameRate: intervals.length ? droppedFrameCount / intervals.length : 0,
+          };
+        };
+        const summarizeLongTasks = (entries) => {
+          const total = entries.reduce((sum, entry) => sum + entry.duration, 0);
+          return {
+            count: entries.length,
+            total,
+            max: entries.length ? Math.max(...entries.map((entry) => entry.duration)) : 0,
+            entries: entries.slice(0, 8),
+          };
+        };
+        const activeStart = phaseMarks.activeStart ?? 0;
+        const activeEnd = phaseMarks.activeEnd;
+        const activeFrameSamples = typeof activeEnd === 'number'
+          ? frameSamples.filter((sample) => sample.startTime >= activeStart && sample.endTime <= activeEnd)
+          : frameSamples;
+        const activeLongTasks = typeof activeEnd === 'number'
+          ? longTasks.filter((entry) => entry.startTime >= activeStart && entry.startTime + entry.duration <= activeEnd)
+          : longTasks;
+        const result = {
+          frames: summarizeFrames(frameSamples),
+          longTasks: summarizeLongTasks(longTasks),
+          active: {
+            startedAt: activeStart,
+            endedAt: activeEnd,
+            frames: summarizeFrames(activeFrameSamples),
+            longTasks: summarizeLongTasks(activeLongTasks),
+          },
+          phases: phaseMarks,
+          measureSnapshots,
+          dom: {
+            elementCount: document.getElementsByTagName('*').length,
+            canvasNodeCount: document.querySelectorAll('[data-testid="canvas-node"]').length,
+            minimapNodeCount: Number(document.querySelector('.canvas-minimap-node-layer')?.dataset.nodeCount ?? 0),
+          },
+          memory: typeof performance.memory?.usedJSHeapSize === 'number'
+            ? { usedJSHeapSize: performance.memory.usedJSHeapSize }
+            : undefined,
+        };
+        delete window.__canvasPerfInteractionProbe;
+        return result;
+      },
+    };
+    return true;
+  })()`);
+}
+
+async function stopInteractionProbe(client) {
+  return evaluateOnPage(
+    client,
+    `(() => window.__canvasPerfInteractionProbe?.finish?.())()`,
+    { timeout: 15000 },
+  );
+}
+
+async function measureIdleFrameCadence(client) {
+  await startInteractionProbe(client);
+  await evaluateOnPage(
+    client,
+    `new Promise((resolve) => {
+      let frame = 0;
+      const tick = () => {
+        frame += 1;
+        if (frame >= ${JSON.stringify(benchmarkFrameCount)}) {
+          resolve(true);
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`,
+    { awaitPromise: true, timeout: 30000 },
+  );
+  return stopInteractionProbe(client);
 }
 
 async function selectBenchmarkNodes(client, nodeIds) {
@@ -300,10 +481,11 @@ async function dragBenchmarkNode(client, options = {}) {
     selectedNodeIds = [],
     deltaX = 260,
     deltaY = 140,
-    frames = 12,
+    frames = benchmarkFrameCount,
   } = options;
   if (selectedNodeIds.length) {
     await selectBenchmarkNodes(client, selectedNodeIds);
+    await wait(1200);
   } else {
     await clearBenchmarkSelection(client);
   }
@@ -322,6 +504,7 @@ async function dragBenchmarkNode(client, options = {}) {
   assertSmoke(initial.ok, 'Benchmark drag node missing', initial);
 
   await resetDiagnostics(client);
+  await startInteractionProbe(client);
   const dragInput = await evaluateOnPage(
     client,
     `window.__canvasPerfBenchmark?.dragNode?.({
@@ -333,6 +516,7 @@ async function dragBenchmarkNode(client, options = {}) {
     { awaitPromise: true, timeout: 30000 },
   );
   assertSmoke(dragInput?.ok, 'Benchmark drag API failed', dragInput);
+  const interaction = await stopInteractionProbe(client);
 
   const result = await evaluateOnPage(client, `(() => {
     const frame = document.querySelector('[data-testid="canvas-node"][data-node-id="${BENCHMARK_DRAG_NODE_ID}"]');
@@ -344,10 +528,11 @@ async function dragBenchmarkNode(client, options = {}) {
     };
   })()`, { timeout: 15000 });
   assertSmoke(result.moved, 'Benchmark drag did not move the node', result);
-  return result.diagnostics;
+  return { ...result.diagnostics, interaction };
 }
 
 async function panBenchmarkCanvas(client) {
+  await clearBenchmarkSelection(client);
   const initial = await evaluateOnPage(client, `(() => {
     const root = document.querySelector('[data-testid="workflow-canvas"]');
     if (!(root instanceof HTMLElement)) {
@@ -363,6 +548,7 @@ async function panBenchmarkCanvas(client) {
   assertSmoke(initial.ok, 'Benchmark pan root missing', initial);
 
   await resetDiagnostics(client);
+  await startInteractionProbe(client);
   const panInput = await evaluateOnPage(
     client,
     `new Promise((resolve) => {
@@ -384,19 +570,21 @@ async function panBenchmarkCanvas(client) {
         clientX: startX,
         clientY: startY,
       };
+      window.__canvasPerfInteractionProbe?.markPhase?.('activeStart');
       root.dispatchEvent(new PointerEvent('pointerdown', eventBase));
       let step = 0;
       const move = () => {
         step += 1;
         window.dispatchEvent(new PointerEvent('pointermove', {
           ...eventBase,
-          clientX: startX - (360 * step) / 12,
-          clientY: startY - (220 * step) / 12,
+          clientX: startX - (360 * step) / ${JSON.stringify(benchmarkFrameCount)},
+          clientY: startY - (220 * step) / ${JSON.stringify(benchmarkFrameCount)},
         }));
-        if (step < 12) {
+        if (step < ${JSON.stringify(benchmarkFrameCount)}) {
           requestAnimationFrame(move);
           return;
         }
+        window.__canvasPerfInteractionProbe?.markPhase?.('activeEnd');
         window.dispatchEvent(new PointerEvent('pointerup', {
           ...eventBase,
           button: 1,
@@ -411,12 +599,77 @@ async function panBenchmarkCanvas(client) {
     { awaitPromise: true, timeout: 30000 },
   );
   assertSmoke(panInput?.ok, 'Benchmark pan pointer dispatch failed', panInput);
+  const interaction = await stopInteractionProbe(client);
+  const diagnostics = await evaluateOnPage(
+    client,
+    `(() => window.__canvasRenderDiagnostics?.dump?.())()`,
+    { timeout: 15000 },
+  );
+  return { ...diagnostics, interaction };
+}
 
-  return evaluateOnPage(client, `(() => window.__canvasRenderDiagnostics?.dump?.())()`, { timeout: 15000 });
+async function wheelZoomBenchmarkCanvas(client) {
+  await clearBenchmarkSelection(client);
+  const initialTransform = await evaluateOnPage(client, `(() => {
+    const world = document.querySelector('.canvas-world');
+    return world instanceof HTMLElement ? world.style.transform : '';
+  })()`);
+  await resetDiagnostics(client);
+  await startInteractionProbe(client);
+  const wheelInput = await evaluateOnPage(
+    client,
+    `new Promise((resolve) => {
+      const root = document.querySelector('[data-testid="workflow-canvas"]');
+      if (!(root instanceof HTMLElement)) {
+        resolve({ ok: false, reason: 'missing-canvas-root' });
+        return;
+      }
+      const rect = root.getBoundingClientRect();
+      const clientX = rect.left + rect.width * 0.55;
+      const clientY = rect.top + rect.height * 0.45;
+      window.__canvasPerfInteractionProbe?.markPhase?.('activeStart');
+      let frame = 0;
+      const dispatchFrame = () => {
+        frame += 1;
+        for (let eventIndex = 0; eventIndex < 4; eventIndex += 1) {
+          root.dispatchEvent(new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            deltaMode: WheelEvent.DOM_DELTA_PIXEL,
+          deltaY: frame <= ${JSON.stringify(Math.floor(benchmarkFrameCount / 2))} ? -1.2 : 0.9,
+          }));
+        }
+        if (frame < ${JSON.stringify(benchmarkFrameCount)}) {
+          requestAnimationFrame(dispatchFrame);
+          return;
+        }
+        requestAnimationFrame(() => {
+          window.__canvasPerfInteractionProbe?.markPhase?.('activeEnd');
+          resolve({ ok: true });
+        });
+      };
+      requestAnimationFrame(dispatchFrame);
+    })`,
+    { awaitPromise: true, timeout: 30000 },
+  );
+  assertSmoke(wheelInput?.ok, 'Benchmark wheel zoom failed', wheelInput);
+  const interaction = await stopInteractionProbe(client);
+  const result = await evaluateOnPage(client, `(() => {
+    const world = document.querySelector('.canvas-world');
+    return {
+      transform: world instanceof HTMLElement ? world.style.transform : '',
+      diagnostics: window.__canvasRenderDiagnostics?.dump?.(),
+    };
+  })()`, { timeout: 15000 });
+  assertSmoke(result.transform !== initialTransform, 'Benchmark wheel zoom did not update viewport', result);
+  return { ...result.diagnostics, interaction };
 }
 
 function summarizeDiagnostics(diagnostics) {
   const measures = diagnostics?.measures ?? {};
+  const activeMeasures = diagnostics?.interaction?.measureSnapshots?.activeEnd ?? measures;
   const events = diagnostics?.events ?? {};
   const renders = diagnostics?.renders ?? {};
   const commits = diagnostics?.commits ?? {};
@@ -438,24 +691,33 @@ function summarizeDiagnostics(diagnostics) {
     .sort((left, right) => right[1] - left[1])
     .slice(0, 16)
     .map(([name, count]) => ({ name, count }));
+  const selectMeasures = (source) => ({
+    nodeDragFrame: source['nodeDrag.frame'],
+    inputToFirstFrame: source['nodeDrag.pointerdownToFirstFrame'],
+    edgeSync: source['edgeRender.syncConnectedEdges'],
+    visibleNodes: source['WorkflowCanvas.visibleNodes'],
+    applyViewport: source['viewport.applyViewport'],
+    rasterDraw: source['rasterImageLayer.draw'],
+  });
   return {
-    measures: {
-      nodeDragFrame: measures['nodeDrag.frame'],
-      edgeSync: measures['edgeRender.syncConnectedEdges'],
-      visibleNodes: measures['WorkflowCanvas.visibleNodes'],
-      applyViewport: measures['viewport.applyViewport'],
-    },
+    measures: selectMeasures(measures),
+    activeMeasures: selectMeasures(activeMeasures),
     events: {
       nodeDragFrame: events['nodeDrag.frame'] ?? 0,
       edgeSync: events['edgeRender.syncConnectedEdges'] ?? 0,
       panCullingBegin: events['viewport.panCulling.begin'] ?? 0,
       panCullingRefresh: events['viewport.panCulling.refresh'] ?? 0,
       panCullingEnd: events['viewport.panCulling.end'] ?? 0,
+      nodeLayerPropsChanged: events['NodeLayer.propsChanged'] ?? 0,
     },
     topRenders: renderEntries,
     topCommits: commitEntries,
     topRenderDetails: renderDetailEntries,
     topCommitDetails: commitDetailEntries,
+    interaction: diagnostics?.interaction,
+    lastDetails: {
+      nodeLayerPropsChanged: diagnostics?.lastDetails?.['NodeLayer.propsChanged'],
+    },
   };
 }
 
@@ -463,7 +725,9 @@ async function runBenchmarkForCount({ browser, targetUrl, nodeCount }) {
   const url = new URL(withBenchmarkParams(targetUrl, nodeCount));
   const profileDir = resolve(artifactsDir, `canvas-perf-profile-${nodeCount}-${process.pid}`);
   const port = await getFreePort();
-  const { browserProcess, browserErrors } = launchSmokeBrowser(browser, port, profileDir);
+  const { browserProcess, browserErrors } = launchSmokeBrowser(browser, port, profileDir, {
+    disableGpu: !benchmarkGpuEnabled,
+  });
   let client;
   try {
     await waitForCdp(port);
@@ -480,27 +744,46 @@ async function runBenchmarkForCount({ browser, targetUrl, nodeCount }) {
     await client.send('Page.addScriptToEvaluateOnNewDocument', {
       source: seedStorageExpression(url.origin, nodeCount),
     });
-    await client.send('Page.navigate', { url: url.href }, 20000).catch(() => {
-      client.fire('Page.navigate', { url: url.href });
-    });
-    const canvas = await waitForBenchmarkCanvas(client, nodeCount);
-    const dragDiagnostics = await dragBenchmarkNode(client);
-    const selectedDragDiagnostics = await dragBenchmarkNode(client, {
-      selectedNodeIds: [BENCHMARK_DRAG_NODE_ID],
-    });
-    const multiSelectedDragDiagnostics = await dragBenchmarkNode(client, {
-      selectedNodeIds: BENCHMARK_MULTI_DRAG_NODE_IDS,
-    });
-    const panDiagnostics = await panBenchmarkCanvas(client);
+    const canvas = await reloadBenchmarkCanvas(client, url, nodeCount, 1500);
+    const idle = await measureIdleFrameCadence(client);
+    const runIsolatedScenario = async (enabled, runScenario) => {
+      if (!enabled) {
+        return undefined;
+      }
+      await reloadBenchmarkCanvas(client, url, nodeCount);
+      return runScenario();
+    };
+    const dragDiagnostics = await runIsolatedScenario(
+      requestedScenarios.has('drag'),
+      () => dragBenchmarkNode(client),
+    );
+    const selectedDragDiagnostics = await runIsolatedScenario(
+      requestedScenarios.has('selectedDrag'),
+      () => dragBenchmarkNode(client, { selectedNodeIds: [BENCHMARK_DRAG_NODE_ID] }),
+    );
+    const multiSelectedDragDiagnostics = await runIsolatedScenario(
+      requestedScenarios.has('multiSelectedDrag'),
+      () => dragBenchmarkNode(client, { selectedNodeIds: BENCHMARK_MULTI_DRAG_NODE_IDS }),
+    );
+    const panDiagnostics = await runIsolatedScenario(
+      requestedScenarios.has('pan'),
+      () => panBenchmarkCanvas(client),
+    );
+    const wheelZoomDiagnostics = await runIsolatedScenario(
+      requestedScenarios.has('wheelZoom'),
+      () => wheelZoomBenchmarkCanvas(client),
+    );
     const consoleErrors = client.consoleMessages.filter((message) => message.type === 'error');
     const logErrors = client.logEntries.filter((entry) => entry.level === 'error');
     return {
       nodeCount,
       canvas,
-      drag: summarizeDiagnostics(dragDiagnostics),
-      selectedDrag: summarizeDiagnostics(selectedDragDiagnostics),
-      multiSelectedDrag: summarizeDiagnostics(multiSelectedDragDiagnostics),
-      pan: summarizeDiagnostics(panDiagnostics),
+      idle,
+      ...(dragDiagnostics ? { drag: summarizeDiagnostics(dragDiagnostics) } : {}),
+      ...(selectedDragDiagnostics ? { selectedDrag: summarizeDiagnostics(selectedDragDiagnostics) } : {}),
+      ...(multiSelectedDragDiagnostics ? { multiSelectedDrag: summarizeDiagnostics(multiSelectedDragDiagnostics) } : {}),
+      ...(panDiagnostics ? { pan: summarizeDiagnostics(panDiagnostics) } : {}),
+      ...(wheelZoomDiagnostics ? { wheelZoom: summarizeDiagnostics(wheelZoomDiagnostics) } : {}),
       runtimeIssues: {
         consoleErrorCount: consoleErrors.length,
         exceptionCount: client.exceptions.length,
@@ -542,6 +825,15 @@ async function run() {
     url: benchmarkUrl,
     browser,
     nodeCounts: counts,
+    profile: {
+      runtime: benchmarkRuntime,
+      showMinimap: benchmarkShowMinimap,
+      reduceTransparency: benchmarkReduceTransparency,
+      gpuEnabled: benchmarkGpuEnabled,
+      imageNodeCount: benchmarkImageNodeCount,
+      frameCount: benchmarkFrameCount,
+      scenarios: Array.from(requestedScenarios),
+    },
     generatedAt: new Date().toISOString(),
     results,
   };

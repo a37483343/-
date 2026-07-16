@@ -8,7 +8,6 @@ import {
   minimapBoundsForCanvas,
   minimapViewportStyle,
 } from '../render/canvasMinimapLayout';
-import { MINIMAP_NODE_DIMENSION } from './workflowCanvasConstants';
 
 const EMPTY_MINIMAP_NODES: CanvasMinimapNodeItem[] = [];
 const EMPTY_MINIMAP_STYLE: CSSProperties = {};
@@ -47,10 +46,8 @@ export function useWorkflowCanvasMinimap({
         const centerY = node.position.y + node.size.height / 2;
         return {
           id: node.id,
-          left: `${((centerX - minimapBounds.left) / minimapBounds.width) * 100}%`,
-          top: `${((centerY - minimapBounds.top) / minimapBounds.height) * 100}%`,
-          width: MINIMAP_NODE_DIMENSION,
-          height: MINIMAP_NODE_DIMENSION,
+          x: (centerX - minimapBounds.left) / minimapBounds.width,
+          y: (centerY - minimapBounds.top) / minimapBounds.height,
         };
       }));
     },
@@ -63,7 +60,8 @@ export function useWorkflowCanvasMinimap({
   );
 
   const focusMinimapPoint = useCallback((event: MouseEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
+    const stage = event.currentTarget.querySelector<HTMLElement>('.canvas-minimap-stage');
+    const rect = stage?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
     const worldX = minimapBounds.left + ((event.clientX - rect.left) / rect.width) * minimapBounds.width;
     const worldY = minimapBounds.top + ((event.clientY - rect.top) / rect.height) * minimapBounds.height;
     focusViewportAtWorldPoint(worldX, worldY);

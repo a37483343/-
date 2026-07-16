@@ -1,0 +1,586 @@
+/* Selected image-generator toolbar: keep every control inside the dock without cramming one long row. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(104px, 0.9fr) minmax(150px, 1.25fr) minmax(104px, 0.9fr) 44px !important;
+  align-items: center !important;
+  justify-content: stretch !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 96px !important;
+  height: auto !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar:has(.generator-select-shell.is-open),
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar:has(.generator-select-shell.is-open) {
+  overflow: visible !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar > label,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-model-trigger,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar > label,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-model-trigger {
+  display: grid !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  border-radius: var(--canvas-radius-control, 8px) !important;
+  overflow: hidden !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--mode,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--mode {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  flex: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom {
+  grid-column: 2 / 4 !important;
+  grid-row: 1 !important;
+  flex: none !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  border: 0 !important;
+  border-radius: var(--canvas-radius-control, 8px) !important;
+  overflow: visible !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom > .generator-model-trigger,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom > .generator-model-trigger {
+  display: grid !important;
+  max-width: 100% !important;
+  justify-self: stretch !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--ratio,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--ratio {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  flex: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--size,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--size {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  flex: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--count,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--count {
+  grid-column: 3 !important;
+  grid-row: 2 !important;
+  flex: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-shell, .generator-model-trigger) > svg,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-chevron, .select-caret),
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-shell, .generator-model-trigger) > svg,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-chevron, .select-caret) {
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  margin: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-select-value,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-select-value {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-align: left !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit {
+  position: static !important;
+  display: grid !important;
+  place-items: center !important;
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  flex: none !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit > svg,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit > svg {
+  display: block !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 760px) {
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar {
+    grid-template-columns: minmax(0, 1fr) 44px !important;
+    grid-auto-rows: 44px !important;
+    height: auto !important;
+    min-height: 96px !important;
+  }
+
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--mode,
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom,
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--ratio,
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--size,
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--count,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--mode,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--ratio,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--size,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--count {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+  }
+}
+
+/* Final selected image-generator spacing: match the dark/default dock rhythm in light mode. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock {
+  bottom: 4px !important;
+  row-gap: 6px !important;
+  padding: 10px 12px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mention-editor,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mention-editor {
+  width: 100% !important;
+  align-self: stretch !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator {
+  border-radius: calc(var(--canvas-radius-node, 16px) - 3px) !important;
+  padding: 12px 14px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar {
+  grid-template-rows: repeat(2, 44px) !important;
+  margin-top: 1px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .free-node-error,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .free-node-error {
+  align-self: start !important;
+  padding-top: 1px !important;
+}
+
+@media (max-width: 760px) {
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock {
+    bottom: 4px !important;
+    padding: 9px !important;
+  }
+
+  html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator,
+  .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator {
+    min-height: 82px !important;
+    max-height: 82px !important;
+    padding: 11px 12px !important;
+  }
+}
+
+/* Final selected image-generator control polish: keep the light theme aligned with the dark/default dock. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock .node-dock-expand,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock .node-dock-expand {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips {
+  align-self: center !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips button,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 13px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-source-row,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-source-row {
+  align-self: center !important;
+  gap: 8px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary {
+  align-self: center !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 0 14px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar > label,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-model-trigger,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar > label,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-model-trigger {
+  grid-template-columns: 18px minmax(0, 1fr) 28px !important;
+  align-items: center !important;
+  justify-items: stretch !important;
+  gap: 8px !important;
+  padding: 0 6px 0 14px !important;
+  line-height: 1 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-shell, .generator-model-trigger) > svg,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-shell, .generator-model-trigger) > svg {
+  justify-self: center !important;
+  width: 18px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-value),
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-value) {
+  align-self: center !important;
+  line-height: 1 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-chevron, .select-caret),
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-chevron, .select-caret) {
+  place-self: center end !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  color: #64748b !important;
+  background: rgba(15, 23, 42, 0.045) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-chevron, .select-caret) svg,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar :where(.generator-select-chevron, .select-caret) svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-trigger:hover .select-caret,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-trigger:focus-visible .select-caret,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-trigger.is-open .select-caret,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-trigger:hover .select-caret,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-trigger:focus-visible .select-caret,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-trigger.is-open .select-caret {
+  color: #2563eb !important;
+  background: #eff6ff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit {
+  transform: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit > svg:not(.is-spinning),
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit > svg:not(.is-spinning) {
+  transform: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-select-shell--custom.is-open,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-select-shell--custom.is-open {
+  z-index: 180 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu {
+  top: calc(100% + 8px) !important;
+  left: 0 !important;
+  z-index: 190 !important;
+  display: grid !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+  width: min(360px, calc(100vw - 32px)) !important;
+  min-width: 100% !important;
+  max-width: min(360px, calc(100vw - 32px)) !important;
+  max-height: min(360px, calc(100vh - 160px)) !important;
+  padding: 6px !important;
+  overflow: auto !important;
+  border: 1px solid #dbe7f5 !important;
+  border-radius: 12px !important;
+  background:
+    linear-gradient(180deg, #ffffff, #f8fbff) !important;
+  box-shadow:
+    0 18px 42px rgba(31, 41, 55, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 18px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 44px !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  padding: 8px 10px !important;
+  color: #172033 !important;
+  background: transparent !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:hover,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:focus-visible,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:hover,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:focus-visible {
+  border-color: #dbe7f5 !important;
+  background: #f1f7ff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button.is-selected,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button.is-selected {
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text {
+  gap: 3px !important;
+  min-width: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text strong,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text strong {
+  font-size: 12px !important;
+  font-weight: 780 !important;
+  line-height: 1.15 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text small,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text small {
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 620 !important;
+  line-height: 1.2 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button > svg,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button > svg {
+  justify-self: center !important;
+  width: 15px !important;
+  height: 15px !important;
+  color: #2563eb !important;
+}
+
+/* Correction: the model picker wrapper is a container, not a three-column control. */
+html[data-canvas-theme="light"] .workflow-canvas .canvas-node.generator-node:is(.is-selected, .selected) .node-dock-expand,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node:is(.is-selected, .selected) .node-dock-expand,
+.workflow-canvas.theme-light .canvas-node.generator-node:is(.is-selected, .selected) .node-dock-expand,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node:is(.is-selected, .selected) .node-dock-expand {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  justify-items: stretch !important;
+  padding: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom > .generator-model-trigger,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--custom > .generator-model-trigger {
+  grid-column: 1 / -1 !important;
+  grid-template-columns: 18px minmax(0, 1fr) 28px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+/* Final top-row alignment: keep mode chips, reference preview, and source summary on one center line. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock {
+  grid-template-rows: 40px auto auto auto !important;
+  align-items: center !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-source-row,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-source-row {
+  place-self: center start !important;
+  box-sizing: border-box !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  margin: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips button,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-mode-chips button {
+  box-sizing: border-box !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-source-row,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-source-row {
+  display: inline-grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) !important;
+  align-items: center !important;
+  justify-items: start !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary, .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary {
+  place-self: center !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary {
+  justify-self: start !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary svg,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary svg {
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  line-height: 1 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary span,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-input-summary span {
+  flex: 1 1 auto !important;
+  align-self: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  line-height: 1 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Light theme final pass for portrait/compact image-generator docks. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) > .node-control-dock,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) > .node-control-dock {
+  grid-template-rows: auto !important;
+}
+
+/* Light theme compact dock fallback; final containment rules below own the exact frame bounds. */
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) > .node-control-dock,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) > .node-control-dock {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  transform: none !important;
+  transform-origin: 50% 100% !important;
+  will-change: auto !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .node-source-row,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .node-source-row {
+  max-width: 100% !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-input-summary,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-input-summary {
+  justify-self: stretch !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator {
+  min-height: 92px !important;
+  max-height: 92px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  margin-top: 1px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar > label,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar .generator-select-shell,
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar .generator-model-trigger,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar > label,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar .generator-select-shell,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar .generator-model-trigger {
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--count,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generator-toolbar .generator-select-shell--count {
+  min-width: 0 !important;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generate-submit,
+.workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .generate-submit {
+  transform: none !important;
+}
+

@@ -1,0 +1,152 @@
+import { useCallback, type MutableRefObject } from 'react';
+import { useSelectedImagePreviewActions } from '../features/image-preview/useSelectedImagePreviewActions';
+import { useCanvasCommands } from '../hooks/useCanvasCommands';
+import { useAgentEngineStore } from '../../store/agentEngineStore';
+import { useProviderRuntime } from '../../providers';
+import { useGeneratedHistoryStore } from '../../store/generatedHistoryStore';
+import { useToastStore } from '../../store/toastStore';
+import { useWorkflowStore } from '../../store/workflowStore';
+import {
+  selectWorkflowCanvasPrefs,
+  selectWorkflowUndoCanvas,
+  selectWorkflowViewport,
+} from '../../store/workflow/workflowSelectors';
+import { useCanvasDragStore } from '../../stores/canvasDragStore';
+import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
+import { useWorkflowCanvasAssistantContext } from './useWorkflowCanvasAssistantContext';
+import { useWorkflowCanvasDerivedState } from './useWorkflowCanvasDerivedState';
+import { useWorkflowCanvasGraphData } from './useWorkflowCanvasGraphData';
+import { useWorkflowCanvasImageEditSession } from './useWorkflowCanvasImageEditSession';
+import { useWorkflowCanvasImageGridSplitCommands } from './useWorkflowCanvasImageGridSplitCommands';
+import { useWorkflowCanvasImagePreviewCommands } from './useWorkflowCanvasImagePreviewCommands';
+import { useWorkflowCanvasNodeInputState } from './useWorkflowCanvasNodeInputState';
+import { useWorkflowCanvasSelectionState } from './useWorkflowCanvasSelectionState';
+import type { useWorkflowCanvasWorkspaceController } from './useWorkflowCanvasWorkspaceController';
+
+type WorkspaceController = ReturnType<typeof useWorkflowCanvasWorkspaceController>;
+
+interface WorkflowCanvasModelControllerOptions {
+  interactionActiveRef: MutableRefObject<boolean>;
+  workspace: WorkspaceController;
+}
+
+export function useWorkflowCanvasModelController({
+  interactionActiveRef,
+  workspace,
+}: WorkflowCanvasModelControllerOptions) {
+  const graph = useWorkflowCanvasGraphData();
+  const selection = useWorkflowCanvasSelectionState({ interactionActiveRef });
+  const viewport = useWorkflowStore(selectWorkflowViewport);
+  const canvasPrefs = useWorkflowStore(selectWorkflowCanvasPrefs);
+  const providerState = useProviderRuntime();
+  const { textProviders, activeTextProviderId } = providerState;
+  const agentEngine = useAgentEngineStore((state) => state.engine);
+  const selectCanvasNode = useCanvasInteractionStore((state) => state.selectNode);
+  const selectCanvasNodes = useCanvasInteractionStore((state) => state.selectNodes);
+  const selectCanvasEdge = useCanvasInteractionStore((state) => state.selectEdge);
+  const setHoveredEdgeId = useCanvasInteractionStore((state) => state.setHoveredEdgeId);
+  const setDraggingNodeIds = useCanvasDragStore((state) => state.setDraggingNodeIds);
+  const clearDraggingNodeIds = useCanvasDragStore((state) => state.clearDraggingNodeIds);
+  const undoCanvas = useWorkflowStore(selectWorkflowUndoCanvas);
+  const pushToast = useToastStore((state) => state.pushToast);
+  const generatedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.panelOpen);
+  const setGeneratedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.setPanelOpen);
+  const canvasCommands = useCanvasCommands();
+  const clearCanvasNodeSelection = useCallback(() => selectCanvasNodes([]), [selectCanvasNodes]);
+  const mutations = {
+    addCanvasNode: canvasCommands.addNode,
+    updateCanvasNode: canvasCommands.patchNode,
+    updateCanvasNodesBatch: canvasCommands.patchNodes,
+    deleteCanvasNodes: canvasCommands.deleteNodes,
+    addCanvasEdge: canvasCommands.addEdge,
+    deleteCanvasEdge: canvasCommands.deleteEdge,
+    setCanvasGraph: canvasCommands.setGraph,
+    clearCanvasGraph: canvasCommands.clearGraph,
+    updateCanvasPrefs: canvasCommands.updatePrefs,
+    setViewport: canvasCommands.setViewport,
+    commitViewport: canvasCommands.commitViewport,
+    resetViewport: canvasCommands.resetViewport,
+  };
+  const imageEdit = useWorkflowCanvasImageEditSession({
+    currentProjectId: workspace.project.currentProjectId,
+    nodeById: graph.nodeById,
+    selectCanvasNode,
+    closeImagePreview: workspace.floating.closePreviewImage,
+  });
+  const inputs = useWorkflowCanvasNodeInputState({
+    nodes: graph.nodes,
+    canvasEdges: graph.canvasEdges,
+    nodeById: graph.nodeById,
+  });
+  const imagePreview = useWorkflowCanvasImagePreviewCommands({
+    nodes: graph.nodes,
+    inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
+    setPreviewImage: workspace.floating.setPreviewImage,
+    openImageEditWorkspace: imageEdit.openImageEditWorkspace,
+    updateCanvasNode: mutations.updateCanvasNode,
+    pushToast,
+  });
+  const imageGrid = useWorkflowCanvasImageGridSplitCommands({
+    nodesRef: graph.nodesRef,
+    inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
+    addCanvasNode: mutations.addCanvasNode,
+    selectCanvasNodes,
+    pushToast,
+  });
+  const derived = useWorkflowCanvasDerivedState({
+    nodes: graph.nodes,
+    nodeById: graph.nodeById,
+    selectedCanvasNodeIds: selection.selectedCanvasNodeIds,
+    deferredSelectedNodeIds: selection.deferredSelectedNodeIds,
+    textProviders,
+    activeTextProviderId,
+  });
+  const assistant = useWorkflowCanvasAssistantContext({
+    selectedNodes: derived.deferredSelectedNodes,
+    nodes: graph.nodes,
+    canvasEdges: graph.canvasEdges,
+  });
+  const selectedImages = useSelectedImagePreviewActions({
+    selectedNodes: derived.deferredSelectedNodes,
+    inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
+    patchNodes: mutations.updateCanvasNodesBatch,
+    pushToast,
+    onOpenImageEdit: imagePreview.openImageEdit,
+    onDownloadImage: imagePreview.downloadImageAsset,
+  });
+
+  return {
+    graph,
+    selection: {
+      ...selection,
+      selectCanvasNode,
+      selectCanvasNodes,
+      clearCanvasNodeSelection,
+      selectCanvasEdge,
+      setHoveredEdgeId,
+    },
+    providers: {
+      agentEngine,
+      ...providerState,
+    },
+    stores: {
+      viewport,
+      canvasPrefs,
+      setDraggingNodeIds,
+      clearDraggingNodeIds,
+      undoCanvas,
+      pushToast,
+      generatedHistoryPanelOpen,
+      setGeneratedHistoryPanelOpen,
+      canvasCommands,
+    },
+    mutations,
+    imageEdit,
+    inputs,
+    imagePreview,
+    imageGrid,
+    derived,
+    assistant,
+    selectedImages,
+  };
+}

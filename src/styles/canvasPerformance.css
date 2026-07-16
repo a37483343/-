@@ -96,8 +96,53 @@
   -webkit-font-smoothing: antialiased;
 }
 
+.workflow-canvas.is-interacting .canvas-node,
+.workflow-canvas.is-interacting .canvas-node:hover,
+.workflow-canvas.is-interacting :is(.glass-panel, .canvas-float) {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.workflow-canvas.is-interacting .canvas-node,
+.workflow-canvas.is-interacting .canvas-node * {
+  text-rendering: optimizeSpeed !important;
+}
+
+.workflow-canvas.is-interacting .canvas-node.generator-node,
+.workflow-canvas.is-interacting .canvas-node.generator-node:is(.is-selected, .selected) {
+  contain: layout paint style !important;
+  overflow: hidden !important;
+}
+
+/* During viewport gestures, keep headers and shells responsive while deferring heavy node bodies. */
+.workflow-canvas.is-interacting:not(.is-node-dragging) .canvas-node:not(.is-selected, .selected, .is-image-surface-node) > .node-media-shell,
+.workflow-canvas.has-raster-image-layer.is-interacting:not(.is-node-dragging) .canvas-node.is-image-surface-node:not(.is-selected, .selected) > .node-media-shell {
+  content-visibility: hidden !important;
+  contain: strict !important;
+  contain-intrinsic-size: auto 180px !important;
+}
+
 .workflow-canvas.is-panning .canvas-grid {
   opacity: 0.18 !important;
+}
+
+.workflow-canvas.is-interacting .canvas-grid {
+  display: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* The minimap can contain thousands of markers. Its viewport remains visible
+   during gestures while the static marker layer resumes after release. */
+.workflow-canvas:is(
+  .is-interacting,
+  .is-node-dragging,
+  .is-viewport-panning,
+  .is-viewport-zooming,
+  .is-selecting
+) .canvas-minimap-node-layer {
+  display: none !important;
 }
 
 .workflow-canvas.is-panning :is(
@@ -247,6 +292,106 @@
 .workflow-canvas .reference-input-slot.is-lightweight .reference-input-slot__dot {
   width: 24px !important;
   height: 24px !important;
+}
+
+/* Wheel zoom has a deliberately narrow invalidation surface. The generic
+   interaction class changes styles across the complete node subtree, which
+   makes the first wheel frame pay for an avoidable full-canvas style pass. */
+.workflow-canvas.is-viewport-zooming .canvas-world {
+  transition: none !important;
+  will-change: transform !important;
+}
+
+.workflow-canvas.is-viewport-panning .canvas-world {
+  transition: none !important;
+  will-change: transform !important;
+  cursor: grabbing !important;
+}
+
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .canvas-grid,
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .canvas-edge-hit-path {
+  display: none !important;
+}
+
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .canvas-edge,
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .connection-path,
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .canvas-node {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+}
+
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .canvas-node:not(
+  .is-selected,
+  .selected,
+  .is-image-surface-node,
+  .free-node--image,
+  .free-node--result,
+  .generator-node--image
+) {
+  content-visibility: hidden !important;
+  contain: strict !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) .canvas-node:is(.is-selected, .selected) {
+  contain: layout paint style !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) :is(
+  .canvas-node.is-image-surface-node,
+  .canvas-node.free-node--image,
+  .canvas-node.free-node--result,
+  .canvas-node.generator-node--image
+),
+.workflow-canvas:is(.is-viewport-zooming, .is-viewport-panning) :is(
+  .canvas-node.is-image-surface-node,
+  .canvas-node.free-node--image,
+  .canvas-node.free-node--result,
+  .canvas-node.generator-node--image
+) :is(
+  .node-media-shell,
+  .node-preview-stage,
+  .node-preview-stage--image,
+  .node-preview-stage--generated,
+  .image-preview-node-stage,
+  .image-preview-node-stage__body,
+  .image-preview-node-single,
+  .result-image-preview,
+  .free-image,
+  .free-image-placeholder
+) {
+  content-visibility: visible !important;
+  contain-intrinsic-size: auto !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.workflow-canvas .canvas-drag-ghost-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 40;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+  contain: layout style;
+}
+
+.workflow-canvas .canvas-drag-ghost {
+  position: absolute;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  border: 2px solid var(--canvas-accent, #7aa2ff);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--canvas-accent, #7aa2ff) 12%, transparent);
+  box-shadow: 0 6px 18px rgba(25, 41, 72, 0.16);
 }
 
 /* Keep media plates visible while selecting, dragging, and after ratio changes. */
@@ -456,7 +601,7 @@
   .free-image-placeholder
 ) {
   content-visibility: visible !important;
-  contain: none !important;
+  contain: layout paint style !important;
   contain-intrinsic-size: auto !important;
   opacity: 1 !important;
   visibility: visible !important;

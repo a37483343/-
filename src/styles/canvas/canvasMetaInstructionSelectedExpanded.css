@@ -84,51 +84,6 @@
   box-shadow: none !important;
 }
 
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-preview-stage,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-preview-stage {
-  grid-template-rows: 22px 154px !important;
-  height: 204px !important;
-  min-height: 204px !important;
-  gap: 8px !important;
-  border: 1px solid rgba(226, 235, 230, 0.12) !important;
-  border-radius: 13px !important;
-  padding: 10px 12px !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.018)),
-    rgba(21, 25, 26, 0.88) !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-preview-header,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-preview-header {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 5px !important;
-  min-height: 22px !important;
-  font-size: 11px !important;
-  font-weight: 760 !important;
-  line-height: 22px !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-preview-header strong,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-preview-header strong {
-  font-size: 13px !important;
-  font-weight: 880 !important;
-  line-height: 22px !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-branch-gallery,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-branch-gallery {
-  display: flex !important;
-  align-items: stretch !important;
-  justify-content: center !important;
-  height: 154px !important;
-  gap: 9px !important;
-  padding: 0 1px 2px !important;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
-}
-
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-branch-tile,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-branch-tile {
   flex: 0 0 78px !important;
@@ -140,19 +95,6 @@
   border-radius: 9px !important;
   padding: 6px !important;
   background: rgba(8, 11, 12, 0.52) !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-branch-tile__footer,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-branch-tile__footer {
-  grid-template-columns: 17px minmax(0, 1fr) !important;
-  gap: 5px !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-branch-tile__index,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-branch-tile__index {
-  width: 17px !important;
-  height: 17px !important;
-  font-size: 10px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .node-control-dock,
@@ -189,13 +131,6 @@
   line-height: 14px !important;
 }
 
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-toolbar,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-toolbar {
-  grid-template-columns: minmax(112px, 1fr) 62px 58px 54px 58px 82px 32px !important;
-  align-items: center !important;
-  gap: 5px !important;
-}
-
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-toolbar .generator-model-trigger,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-toolbar .generator-model-trigger,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-ratio,
@@ -203,11 +138,7 @@
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-size,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-size,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-count,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-count,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-badge,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-badge,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-target,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-target {
+.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-count {
   height: 30px !important;
   min-height: 30px !important;
   border-radius: 7px !important;
@@ -215,34 +146,8 @@
   background: rgba(255, 255, 255, 0.055) !important;
 }
 
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-badge,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-badge {
-  display: grid !important;
-  grid-template-columns: auto auto !important;
-  grid-template-rows: none !important;
-  justify-content: center !important;
-  align-items: center !important;
-  gap: 4px !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-target,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-target {
-  display: grid !important;
-  place-items: center !important;
-  padding-inline: 6px !important;
-}
-
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-target span,
-.workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-target span {
-  display: none !important;
-}
-
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-run-button,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-run-button {
-  width: 32px !important;
-  min-width: 32px !important;
-  height: 30px !important;
-  min-height: 30px !important;
   border-radius: 7px !important;
 }
 
@@ -400,13 +305,6 @@
   .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-toolbar,
   .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-toolbar {
     grid-template-columns: minmax(118px, 1fr) 56px 54px 50px 30px !important;
-  }
-
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-badge,
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-badge,
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-image-target,
-  .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-image-target {
-    display: none !important;
   }
 }
 

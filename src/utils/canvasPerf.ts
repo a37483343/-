@@ -1,8 +1,10 @@
 const CANVAS_PERF_SLOW_MS = 16;
-const CANVAS_PERF_ENABLED = import.meta.env.DEV;
+export const CANVAS_PERF_ENABLED = import.meta.env.DEV || import.meta.env.VITE_CANVAS_PERF === '1';
 export const CANVAS_RENDER_DIAGNOSTICS_KEY = 'dark-ai-canvas-render-diagnostics';
 let renderDiagnosticsEnabledCache = false;
 let renderDiagnosticsCheckedAt = 0;
+let verboseDiagnosticsEnabledCache = false;
+let verboseDiagnosticsCheckedAt = 0;
 
 type CanvasRenderDiagnosticValue = string | number | boolean | null | undefined;
 export type CanvasRenderDiagnosticDetail = Record<string, CanvasRenderDiagnosticValue>;
@@ -67,6 +69,23 @@ function canUseRenderDiagnostics() {
     renderDiagnosticsCheckedAt = now;
     return false;
   }
+}
+
+function canLogRenderDiagnostics() {
+  if (!CANVAS_PERF_ENABLED || typeof window === 'undefined') {
+    return false;
+  }
+  const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+  if (now - verboseDiagnosticsCheckedAt < 500) {
+    return verboseDiagnosticsEnabledCache;
+  }
+  try {
+    verboseDiagnosticsEnabledCache = new URLSearchParams(window.location.search).get('canvasPerfVerbose') === '1';
+  } catch {
+    verboseDiagnosticsEnabledCache = false;
+  }
+  verboseDiagnosticsCheckedAt = now;
+  return verboseDiagnosticsEnabledCache;
 }
 
 function getRenderDiagnosticsApi() {
@@ -171,7 +190,7 @@ function recordRenderDiagnosticCount(
   }
 
   const count = api[bucket][component];
-  if (count <= 5 || count % 25 === 0) {
+  if (canLogRenderDiagnostics() && (count <= 5 || count % 25 === 0)) {
     console.debug(`[canvas-render] ${component} ${bucket} #${count}`, detail ?? {});
   }
 }
@@ -209,7 +228,7 @@ export function recordCanvasDiagnosticEvent(name: string, detail?: CanvasRenderD
     performance.mark(`canvas:${name}`);
   }
   const count = api.events[name];
-  if (count <= 5 || count % 25 === 0) {
+  if (canLogRenderDiagnostics() && (count <= 5 || count % 25 === 0)) {
     console.debug(`[canvas-diagnostic] ${name} #${count}`, detail ?? {});
   }
 }
@@ -258,7 +277,7 @@ export function measureCanvasPerf(name: string, start: string, end?: string) {
       ? performance.measure(measureName, startMark, endMark)
       : performance.measure(measureName, startMark);
     recordCanvasPerfDuration(name, measurement.duration);
-    if (measurement.duration >= CANVAS_PERF_SLOW_MS) {
+    if (canLogRenderDiagnostics() && measurement.duration >= CANVAS_PERF_SLOW_MS) {
       console.info(`[canvas-perf] ${name}: ${measurement.duration.toFixed(1)}ms`);
     }
     performance.clearMeasures(measureName);
@@ -278,7 +297,7 @@ export function timeCanvasPerf<T>(name: string, fn: () => T): T {
   } finally {
     const duration = performance.now() - start;
     recordCanvasPerfDuration(name, duration);
-    if (duration >= CANVAS_PERF_SLOW_MS) {
+    if (canLogRenderDiagnostics() && duration >= CANVAS_PERF_SLOW_MS) {
       console.info(`[canvas-perf] ${name}: ${duration.toFixed(1)}ms`);
     }
   }

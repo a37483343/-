@@ -38,6 +38,7 @@ import {
   sameStringList,
 } from '../render/canvasNodePropComparisons';
 import { GENERATOR_INPUT_PORTS } from './workflowCanvasConstants';
+import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
 
 interface UseWorkflowCanvasNodeInputStateOptions {
   nodes: CanvasNodeData[];
@@ -91,6 +92,28 @@ function sameReferenceInputSlots(previous: ReferenceInputSlot[], next: Reference
   });
 }
 
+function sameReferenceMentionCandidates(
+  previous: CanvasReferenceMentionCandidate[],
+  next: CanvasReferenceMentionCandidate[],
+) {
+  if (previous === next) {
+    return true;
+  }
+  if (previous.length !== next.length) {
+    return false;
+  }
+  return previous.every((candidate, index) => {
+    const nextCandidate = next[index];
+    return candidate.assetId === nextCandidate.assetId &&
+      candidate.label === nextCandidate.label &&
+      candidate.name === nextCandidate.name &&
+      candidate.searchText === nextCandidate.searchText &&
+      candidate.sourceTitle === nextCandidate.sourceTitle &&
+      candidate.sourceNodeId === nextCandidate.sourceNodeId &&
+      candidate.sourceNodeType === nextCandidate.sourceNodeType;
+  });
+}
+
 function collectPromptMentionReferenceAssetIds(
   targetNodeId: string,
   nodes: CanvasNodeData[],
@@ -123,10 +146,15 @@ export function useWorkflowCanvasNodeInputState({
   const inputReferenceSlotsByNodeIdRef = useRef(new Map<string, ReferenceInputSlot[]>());
   const inputSummaryByNodeIdRef = useRef(new Map<string, { images: number; texts: number }>());
   const inputTextSourcesByNodeIdRef = useRef(new Map<string, GeneratorTextInputSource[]>());
-  const referenceMentionCandidates = useMemo(
+  const referenceMentionCandidatesRef = useRef<CanvasReferenceMentionCandidate[]>([]);
+  const nextReferenceMentionCandidates = useMemo(
     () => createCanvasReferenceMentionCandidates(nodes),
     [nodes],
   );
+  if (!sameReferenceMentionCandidates(referenceMentionCandidatesRef.current, nextReferenceMentionCandidates)) {
+    referenceMentionCandidatesRef.current = nextReferenceMentionCandidates;
+  }
+  const referenceMentionCandidates = referenceMentionCandidatesRef.current;
 
   const inputReferenceAssetIdsByNodeId = useMemo(() => {
     const references = new Map<string, string[]>();

@@ -1,0 +1,23 @@
+{
+  "maximums": {
+    "lines": 47941,
+    "bytes": 1631378,
+    "rules": 5603,
+    "declarations": 22951,
+    "selectors": 7189,
+    "duplicateSelectorExtraOccurrences": 2278,
+    "duplicateDeclarationExtraOccurrences": 538,
+    "exactDuplicateRuleExtraOccurrences": 0,
+    "important": 9758,
+    "unusedClassCandidates": 31,
+    "parseErrors": 0
+  },
+  "directoryLineMaximums": {
+    "src/styles/theme/": 2600,
+    "src/styles/themes/daylight/": 1450
+  },
+  "fileLineMaximums": {
+    "src/styles/theme.css": 20,
+    "src/styles/daylightBlue.css": 15
+  }
+}

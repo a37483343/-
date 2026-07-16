@@ -34,7 +34,7 @@ import {
   vectorIndexToastTitle,
   vectorIndexToastTone,
 } from '../knowledge/panel/knowledgePanelWorkflows';
-import { useApiStore } from '../store/apiStore';
+import { useTextProviderRuntime } from '../providers';
 import { useToastStore } from '../store/toastStore';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint } from '../types';
 import { GlassPanel } from './ui/GlassPanel';
@@ -115,8 +115,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel({
     movePanel,
     stopPanelDrag,
   } = useKnowledgePanelPosition({ projectId, initialPosition });
-  const providers = useApiStore((state) => state.providers);
-  const activeProviderId = useApiStore((state) => state.activeProviderId);
+  const { textProviders: providers, activeTextProviderId: activeProviderId } = useTextProviderRuntime();
   const pushToast = useToastStore((state) => state.pushToast);
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const {

@@ -82,8 +82,8 @@ const connectionActionItems: Array<{
 export function ConnectionActionMenu({ state, onSelect, onClose }: ConnectionActionMenuProps) {
   const visibleItems = connectionActionItems.filter((item) => (
     !item.imageOutputOnly ||
-      state.fromPortId === PORTS.imageOut ||
-      state.fromPortId === PORTS.generatorImagesOut
+    state.fromPortId === PORTS.imageOut ||
+    state.fromPortId === PORTS.generatorImagesOut
   ));
 
   return (

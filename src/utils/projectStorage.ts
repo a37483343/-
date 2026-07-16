@@ -7,6 +7,7 @@ export const PROJECTS_KEY = 'dark-ai-projects-v1';
 export const CURRENT_PROJECT_KEY = 'dark-ai-current-project-id-v1';
 export const CURRENT_VIEW_KEY = 'dark-ai-current-view-v1';
 export const LEGACY_WORKFLOW_KEY = 'dark-ai-director-workflow-v2';
+export const WORKFLOW_SCHEMA_V2_BACKUP_SUFFIX = ':pre-schema-v2-backup';
 
 export type AppView = 'projects' | 'canvas';
 
@@ -28,6 +29,10 @@ export function projectWorkflowStorageKey(projectId: string) {
   return `${LEGACY_WORKFLOW_KEY}:${projectId}`;
 }
 
+export function projectWorkflowBackupStorageKey(projectId: string) {
+  return `${projectWorkflowStorageKey(projectId)}${WORKFLOW_SCHEMA_V2_BACKUP_SUFFIX}`;
+}
+
 export function readProjectWorkflowState<T>(projectId: string, fallback: T) {
   return readStorage<T>(projectWorkflowStorageKey(projectId), fallback);
 }
@@ -44,8 +49,18 @@ export function writeProjectWorkflowRaw(projectId: string, raw: string) {
   writeRawStorage(projectWorkflowStorageKey(projectId), raw);
 }
 
+export function backupProjectWorkflowRaw(projectId: string, raw: string) {
+  const key = projectWorkflowBackupStorageKey(projectId);
+  if (readRawStorage(key) === null) writeRawStorage(key, raw);
+}
+
+export function readProjectWorkflowBackupRaw(projectId: string) {
+  return readRawStorage(projectWorkflowBackupStorageKey(projectId));
+}
+
 export function removeProjectWorkflowState(projectId: string) {
   removeStorage(projectWorkflowStorageKey(projectId));
+  removeStorage(projectWorkflowBackupStorageKey(projectId));
 }
 
 function createProjectId() {

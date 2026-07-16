@@ -3,8 +3,6 @@ import type {
   CanvasGenerationHistoryItem,
   CanvasNodeData,
   CanvasPrefs,
-  DirectorConfig,
-  WorkflowNodeData,
 } from '../../types';
 import { PORTS } from '../../canvas/nodeRegistry';
 import { isMetaInstructionNodeType } from '../../canvas/metaInstructionKinds';
@@ -17,12 +15,11 @@ import { normalizeCanvasPoint, normalizeCanvasSize } from './workflowViewportNor
 import { createWorkflowId } from './workflowIds';
 import {
   COLLAPSED_IMAGE_PREVIEW_SIZE,
-  createDefaultDirector,
   defaultCanvasPrefs,
-  defaultNodes,
   nodeDefaults,
 } from './workflowDefaults';
 import { isRecord } from './workflowStateUtils';
+import { migrateLegacyCanvasNodeRecords } from './workflowLegacyCompatibility';
 
 function normalizeCanvasNodeStatus(status?: CanvasNodeData['status']): CanvasNodeData['status'] {
   if (status === 'generating') {
@@ -58,32 +55,6 @@ function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
     .slice(0, 30);
 }
 
-export function mergeNodes(nodes?: WorkflowNodeData[]) {
-  const persisted = new Map(
-    (Array.isArray(nodes) ? nodes : [])
-      .filter((node): node is WorkflowNodeData => isRecord(node) && typeof node.id === 'string')
-      .map((node) => [node.id, node]),
-  );
-  return defaultNodes.map((node) => {
-    const existing = persisted.get(node.id);
-    return {
-      ...node,
-      position: normalizeCanvasPoint(existing?.position, node.position),
-      status: existing?.status ?? node.status,
-    };
-  });
-}
-
-export function normalizeDirector(director?: Partial<DirectorConfig>, projectId?: string): DirectorConfig {
-  const fallback = createDefaultDirector(projectId);
-  return {
-    ...fallback,
-    ...director,
-    projectId: projectId ?? director?.projectId ?? fallback.projectId,
-    shotCount: Math.min(Math.max(Number(director?.shotCount ?? 6), 1), 12),
-  };
-}
-
 function normalizeNodeReferenceAssetIds(assetIds?: string[]) {
   const normalized = Array.from(new Set((Array.isArray(assetIds) ? assetIds : [])
     .map((assetId) => typeof assetId === 'string' ? assetId.trim() : '')
@@ -91,16 +62,11 @@ function normalizeNodeReferenceAssetIds(assetIds?: string[]) {
   return normalized.length ? normalized : undefined;
 }
 
-export function normalizeCanvasNodes(nodes: CanvasNodeData[] | undefined, fallback: CanvasNodeData[]) {
-  const sourceNodes = Array.isArray(nodes) ? nodes : fallback;
+export function normalizeCanvasNodes(nodes: unknown, fallback: CanvasNodeData[]) {
+  const rawNodes = Array.isArray(nodes) ? nodes : fallback;
+  const sourceNodes = migrateLegacyCanvasNodeRecords(rawNodes);
   const normalized = sourceNodes.flatMap((sourceNode) => {
     if (!isRecord(sourceNode)) {
-      return [];
-    }
-
-    const rawTypeValue = (sourceNode as { type?: unknown }).type;
-    const rawType = typeof rawTypeValue === 'string' ? rawTypeValue : undefined;
-    if (rawType === 'prompt-optimizer' || rawType === 'meta-instruction' || rawType === 'director') {
       return [];
     }
 
@@ -141,7 +107,7 @@ export function normalizeCanvasNodes(nodes: CanvasNodeData[] | undefined, fallba
     }];
   });
   if (!normalized.length) {
-    return sourceNodes.length ? fallback : [];
+    return rawNodes.length ? fallback : [];
   }
   return normalized.some((node) => node.type === 'model-call')
     ? normalized

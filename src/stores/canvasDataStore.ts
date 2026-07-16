@@ -135,30 +135,3 @@ export const useCanvasDataStore = create<CanvasDataState>((set) => ({
     useWorkflowStore.getState().moveCanvasNodesBatch(positions, options);
   },
 }));
-
-function syncFromWorkflowState(state = useWorkflowStore.getState()) {
-  useCanvasDataStore.getState().setGraph({
-    projectId: state.currentProjectId,
-    nodes: state.canvasNodes,
-    edges: state.canvasEdges,
-  });
-}
-
-syncFromWorkflowState();
-
-const unsubscribeCanvasDataWorkflowSync = useWorkflowStore.subscribe((state, previous) => {
-  if (
-    state.currentProjectId === previous.currentProjectId &&
-    state.canvasNodes === previous.canvasNodes &&
-    state.canvasEdges === previous.canvasEdges
-  ) {
-    return;
-  }
-  syncFromWorkflowState(state);
-});
-
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    unsubscribeCanvasDataWorkflowSync();
-  });
-}

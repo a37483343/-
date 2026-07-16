@@ -7,16 +7,9 @@ import type {
   CanvasPoint,
   CanvasPrefs,
   CanvasViewport,
-  DirectorConfig,
   ImageProviderConfig,
-  ModelCallConfig,
-  NodeRunStatus,
   RunLog,
-  ShotRecord,
   VideoProviderConfig,
-  WorkflowEdge,
-  WorkflowNodeData,
-  WorkflowNodeType,
 } from '../../types';
 
 export interface CanvasUndoSnapshot {
@@ -47,14 +40,8 @@ export type CanvasEdgeInput =
   Partial<Pick<CanvasEdgeData, 'fromPortId' | 'toPortId'>>;
 
 export interface PersistedWorkflowState {
-  nodes: WorkflowNodeData[];
-  edges: WorkflowEdge[];
-  selectedNodeId: WorkflowNodeType;
+  schemaVersion: number;
   viewport: CanvasViewport;
-  director: DirectorConfig;
-  modelCall: ModelCallConfig;
-  shots: ShotRecord[];
-  selectedShotIds: string[];
   logs: RunLog[];
   canvasNodes: CanvasNodeData[];
   selectedCanvasNodeId?: string;
@@ -74,23 +61,11 @@ export interface WorkflowStore extends PersistedWorkflowState {
   loadProject: (projectId: string) => void;
   resetForProject: (projectId: string) => void;
   clearProject: () => void;
-  selectNode: (id: WorkflowNodeType) => void;
-  moveNode: (id: WorkflowNodeType, position: CanvasPoint) => void;
   setViewport: (viewport: CanvasViewport, options?: { persist?: boolean }) => void;
   commitViewport: (viewport: CanvasViewport) => void;
-  updateDirector: (patch: Partial<DirectorConfig>) => void;
-  updateModelCall: (patch: Partial<ModelCallConfig>) => void;
-  setNodeStatus: (id: WorkflowNodeType, status: NodeRunStatus) => void;
-  setShots: (shots: ShotRecord[]) => void;
-  updateShot: (id: string, patch: Partial<ShotRecord>) => void;
-  toggleShotSelection: (id: string) => void;
-  selectAllShots: () => void;
-  clearShotSelection: () => void;
-  clearResults: () => void;
   addLog: (log: RunLog, options?: CanvasLogMutationOptions) => void;
   clearLogs: () => void;
   resetViewport: () => void;
-  resetNodeLayout: () => void;
   addCanvasNode: (type: CanvasNodeType, position: CanvasPoint, patch?: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => CanvasNodeData;
   addCanvasNodesBatch: (nodes: CanvasNodeCreateInput[], options?: CanvasMutationOptions) => CanvasNodeData[];
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: CanvasMutationOptions) => void;

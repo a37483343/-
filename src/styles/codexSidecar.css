@@ -1,140 +1,3 @@
-.workflow-canvas .agent-engine-control {
-  position: relative;
-  flex: 0 0 auto;
-  min-width: 0;
-}
-
-.workflow-canvas .agent-engine-button {
-  height: var(--canvas-topbar-button-h, 34px);
-  min-height: var(--canvas-topbar-button-h, 34px);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 260px;
-  padding: 0 9px;
-  border: 1px solid var(--miro-border);
-  border-radius: var(--canvas-radius-control, 8px);
-  background: color-mix(in srgb, var(--miro-surface-strong) 88%, transparent);
-  color: var(--miro-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-button:hover {
-  border-color: var(--miro-border-strong);
-  background: var(--miro-surface-strong);
-}
-
-.workflow-canvas .agent-engine-button__icon {
-  width: 23px;
-  height: 23px;
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 23px;
-  border-radius: 7px;
-  background: var(--miro-blue-soft);
-  color: var(--miro-blue);
-}
-
-.workflow-canvas .agent-engine-button--codex-sidecar .agent-engine-button__icon {
-  background: rgba(216, 255, 95, 0.14);
-  color: var(--miro-green);
-}
-
-.workflow-canvas .agent-engine-button__copy {
-  display: grid;
-  align-content: center;
-  gap: 1px;
-  flex: 0 0 64px;
-  min-width: 64px;
-  text-align: left;
-}
-
-.workflow-canvas .agent-engine-button__copy strong,
-.workflow-canvas .agent-engine-button__copy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-button__copy strong {
-  font-size: 12px;
-  line-height: 1.12;
-}
-
-.workflow-canvas .agent-engine-button__copy small {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--miro-muted);
-  font-size: 10.5px;
-  line-height: 1.12;
-}
-
-.workflow-canvas .agent-engine-status-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 999px;
-  background: var(--miro-muted);
-}
-
-.workflow-canvas .agent-engine-status-dot.is-ready,
-.workflow-canvas .agent-engine-status-dot.is-native {
-  background: var(--miro-green);
-}
-
-.workflow-canvas .agent-engine-status-dot.is-pending {
-  background: var(--miro-yellow);
-}
-
-.workflow-canvas .agent-engine-status-dot.is-error {
-  background: var(--miro-red);
-}
-
-.workflow-canvas .agent-engine-button__reasoning {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--miro-soft);
-  color: var(--miro-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-menu {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 80;
-  width: min(340px, calc(100vw - 32px));
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--miro-border);
-  border-radius: 14px;
-  background: var(--miro-surface-strong);
-  color: var(--miro-ink);
-  box-shadow: var(--miro-shadow-strong);
-}
-
-.workflow-canvas .agent-engine-menu__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.workflow-canvas .agent-engine-menu__header strong {
-  display: block;
-  font-size: 14px;
-  line-height: 1.1;
-}
-
-.workflow-canvas .agent-engine-icon-button,
 .workflow-canvas .codex-panel-icon-button,
 .workflow-canvas .codex-panel-text-button {
   width: 30px;
@@ -148,7 +11,6 @@
   cursor: pointer;
 }
 
-.workflow-canvas .agent-engine-icon-button:hover,
 .workflow-canvas .codex-panel-icon-button:hover,
 .workflow-canvas .codex-panel-text-button:hover {
   border-color: var(--miro-border-strong);
@@ -169,135 +31,17 @@
   opacity: 0.5;
 }
 
-.workflow-canvas .agent-engine-options {
-  display: grid;
-  gap: 8px;
-}
-
-.workflow-canvas .agent-engine-option {
-  min-height: 58px;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 18px;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px;
-  border: 1px solid var(--miro-border);
-  border-radius: 10px;
-  background: var(--miro-surface);
-  color: var(--miro-ink);
-  text-align: left;
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-option.is-selected {
-  border-color: var(--miro-blue);
-  background: var(--miro-blue-soft);
-}
-
-.workflow-canvas .agent-engine-option span {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.workflow-canvas .agent-engine-option strong,
-.workflow-canvas .agent-engine-option small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-option strong {
-  font-size: 13px;
-}
-
-.workflow-canvas .agent-engine-option small {
-  color: var(--miro-muted);
-  font-size: 11px;
-}
-
-.workflow-canvas .agent-engine-status-card {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.workflow-canvas .agent-engine-status-card div {
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--miro-border);
-  border-radius: 8px;
-  background: var(--miro-soft);
-}
-
-.workflow-canvas .agent-engine-status-card span,
-.workflow-canvas .agent-engine-field span,
-.workflow-canvas .agent-engine-reasoning > span {
-  display: block;
-  color: var(--miro-muted);
-  font-size: 10.5px;
-}
-
-.workflow-canvas .agent-engine-status-card strong {
-  display: block;
-  min-width: 0;
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--miro-ink);
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-field {
-  display: grid;
-  gap: 6px;
-}
-
-.workflow-canvas .agent-engine-field input {
-  width: 100%;
-  height: 32px;
-  padding: 0 9px;
-  border: 1px solid var(--miro-border);
-  border-radius: 8px;
-  background: var(--miro-surface);
-  color: var(--miro-ink);
-  font: inherit;
-  font-size: 12px;
-}
-
-.workflow-canvas .agent-engine-reasoning {
-  display: grid;
-  gap: 7px;
-}
-
-.workflow-canvas .agent-engine-reasoning > div {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.workflow-canvas .agent-engine-reasoning button,
 .workflow-canvas .codex-reasoning-row button {
-  height: 28px;
   border: 1px solid var(--miro-border);
   border-radius: 8px;
-  background: var(--miro-surface);
-  color: var(--miro-muted);
   font-size: 12px;
   cursor: pointer;
 }
 
-.workflow-canvas .agent-engine-reasoning button.is-selected,
 .workflow-canvas .codex-reasoning-row button.is-selected {
-  border-color: var(--miro-blue);
-  background: var(--miro-blue-soft);
-  color: var(--miro-blue);
   font-weight: 700;
 }
 
-.workflow-canvas .agent-engine-error,
 .workflow-canvas .codex-error-line {
   margin: 0;
   padding: 8px 10px;
@@ -528,11 +272,6 @@
   overflow: hidden;
 }
 
-.codex-runtime-shell.is-busy {
-  background: rgba(216, 255, 95, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.12);
-}
-
 .codex-runtime-bar {
   min-height: 38px;
   display: grid;
@@ -545,7 +284,6 @@
 .codex-runtime-bar > strong {
   min-width: 0;
   overflow: hidden;
-  color: rgba(248, 255, 250, 0.9);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -581,19 +319,6 @@
   min-width: 0;
   color: rgba(224, 238, 229, 0.82);
   font-size: 12px;
-}
-
-.codex-status-pill svg {
-  color: #d8ff5f;
-}
-
-.codex-status-pill.is-reconnecting svg {
-  color: var(--miro-yellow);
-}
-
-.codex-status-pill.is-error svg,
-.codex-status-pill.is-offline svg {
-  color: #ff9a93;
 }
 
 .codex-sidecar-controls {
@@ -735,15 +460,6 @@
   min-height: 46px;
   padding: 7px 9px 7px 10px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.046);
-  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.08);
-}
-
-.codex-skill-status-strip.has-skills {
-  background: rgba(216, 255, 95, 0.07);
-  box-shadow:
-    inset 2px 0 0 rgba(216, 255, 95, 0.58),
-    inset 0 0 0 1px rgba(216, 255, 95, 0.12);
 }
 
 .codex-skill-status-strip__label {
@@ -1249,9 +965,6 @@
   padding: 6px;
   border: 1px solid rgba(216, 255, 95, 0.14);
   border-radius: 8px;
-  background:
-    linear-gradient(135deg, rgba(216, 255, 95, 0.09), rgba(54, 124, 214, 0.055)),
-    rgba(0, 0, 0, 0.12);
 }
 
 .codex-composer-image-rail__mode,
@@ -1396,7 +1109,6 @@
 
 .codex-aspect-select-trigger:focus-visible {
   outline: 0;
-  box-shadow: 0 0 0 2px rgba(216, 255, 95, 0.18);
 }
 
 .codex-aspect-select-trigger .codex-aspect-preview {
@@ -1410,7 +1122,6 @@
   place-items: center;
   flex: 0 0 auto;
   border-radius: 4px;
-  background: rgba(216, 255, 95, 0.035);
 }
 
 .codex-aspect-preview::before {
@@ -1419,8 +1130,6 @@
   height: var(--codex-aspect-preview-height, 12px);
   border: 1px solid rgba(216, 255, 95, 0.88);
   border-radius: 2px;
-  background: rgba(216, 255, 95, 0.045);
-  box-shadow: 0 0 0 1px rgba(216, 255, 95, 0.08);
 }
 
 .codex-aspect-select-menu {
@@ -1462,17 +1171,8 @@
   color: rgba(249, 255, 251, 0.96);
 }
 
-.codex-aspect-select-menu button.is-selected {
-  background: rgba(216, 255, 95, 0.16);
-  color: #f4ffe0;
-}
-
 .codex-aspect-select-menu button.is-selected .codex-aspect-preview {
   background: rgba(216, 255, 95, 0.09);
-}
-
-.codex-aspect-select-menu button > svg {
-  color: #d8ff5f;
 }
 
 .codex-composer-image-rail__summary {
@@ -1870,7 +1570,6 @@
 }
 
 .codex-context-strip span {
-  color: rgba(213, 226, 216, 0.58);
   font-size: 11px;
 }
 
@@ -1939,8 +1638,6 @@
   padding: 0 10px;
   border: 0;
   border-radius: 8px;
-  background: rgba(216, 255, 95, 0.16);
-  color: #f4ffe0;
   font: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -1949,7 +1646,6 @@
 }
 
 .codex-canvas-workflow-strip button:hover:not(:disabled) {
-  background: rgba(216, 255, 95, 0.24);
   color: #ffffff;
 }
 
@@ -2018,30 +1714,7 @@
   gap: 6px;
   min-width: 0;
   padding: 10px;
-  border: 0;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.052);
-}
-
-.codex-message.is-streaming {
-  background: rgba(216, 255, 95, 0.07);
-  box-shadow: inset 2px 0 0 rgba(216, 255, 95, 0.72);
-}
-
-.codex-message--user {
-  background: rgba(110, 160, 255, 0.13);
-}
-
-.codex-message--assistant {
-  background: rgba(255, 255, 255, 0.046);
-}
-
-.codex-message--thinking {
-  background: rgba(230, 182, 80, 0.1);
-}
-
-.codex-message--error {
-  background: rgba(255, 122, 115, 0.11);
 }
 
 .codex-message header {
@@ -2275,7 +1948,6 @@
   display: grid;
   gap: 8px;
   padding: 10px;
-  background: rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -2287,12 +1959,6 @@
 
 .codex-activity.is-running {
   contain: paint;
-  background:
-    linear-gradient(180deg, rgba(216, 255, 95, 0.095), rgba(30, 168, 191, 0.048)),
-    rgba(255, 255, 255, 0.042);
-  box-shadow:
-    inset 0 0 0 1px rgba(216, 255, 95, 0.22),
-    inset 3px 0 0 rgba(216, 255, 95, 0.52);
 }
 
 .workflow-canvas .codex-activity__summary {
@@ -2341,8 +2007,6 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #d8ff5f;
-  box-shadow: 0 0 0 1px rgba(216, 255, 95, 0.26);
 }
 
 .codex-activity__beacon::after {
@@ -2578,18 +2242,12 @@
   max-height: 150px;
   resize: vertical;
   padding: 10px;
-  border: 0;
   border-radius: 10px;
   outline: 0;
-  background: rgba(0, 0, 0, 0.16);
   color: rgba(249, 255, 251, 0.96);
   font: inherit;
   font-size: 13px;
   line-height: 1.45;
-}
-
-.codex-composer textarea:focus {
-  box-shadow: 0 0 0 3px rgba(216, 255, 95, 0.12);
 }
 
 .codex-composer textarea::placeholder {
@@ -2607,7 +2265,6 @@
 
 .codex-attach-hint {
   flex: 1 1 150px;
-  margin-right: auto;
   min-width: 0;
 }
 
@@ -2734,396 +2391,9 @@
 }
 
 @media (max-width: 1380px) {
-  .workflow-canvas .agent-engine-button__copy,
-  .workflow-canvas .agent-engine-button__reasoning {
-    display: none;
-  }
-
-  .workflow-canvas .agent-engine-button {
-    padding-inline: 8px;
-  }
 }
 
 @media (max-width: 900px) {
-  .workflow-canvas .agent-engine-menu {
-    right: auto;
-    left: 0;
-  }
-}
-
-.workflow-canvas .agent-engine-cascade {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  z-index: 90;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-}
-
-.workflow-canvas .agent-engine-cascade .agent-engine-menu {
-  position: relative;
-  width: 292px;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-}
-
-.workflow-canvas .agent-engine-menu--primary {
-  width: 292px !important;
-}
-
-.workflow-canvas .agent-engine-menu-group {
-  display: grid;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--miro-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--miro-soft) 62%, transparent);
-}
-
-.workflow-canvas .agent-engine-mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--miro-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--miro-soft) 72%, transparent);
-}
-
-.workflow-canvas .agent-engine-mode-tabs button {
-  height: 32px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--miro-muted);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-mode-tabs button:hover,
-.workflow-canvas .agent-engine-mode-tabs button.is-selected {
-  background: var(--miro-surface-strong);
-  color: var(--miro-blue);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--miro-blue) 24%, transparent);
-}
-
-.workflow-canvas .agent-engine-menu-row {
-  width: 100%;
-  min-height: 38px;
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--miro-ink);
-  text-align: left;
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-menu-row--submenu {
-  grid-template-columns: minmax(0, 1fr) 16px;
-}
-
-.workflow-canvas .agent-engine-menu-row:hover,
-.workflow-canvas .agent-engine-menu-row.is-active,
-.workflow-canvas .agent-engine-menu-row.is-selected {
-  background: var(--miro-surface-strong);
-}
-
-.workflow-canvas .agent-engine-menu-row:disabled,
-.workflow-canvas .agent-engine-menu-row.is-disabled {
-  cursor: default;
-  opacity: 0.58;
-}
-
-.workflow-canvas .agent-engine-menu-row.is-selected {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--miro-green) 26%, transparent);
-}
-
-.workflow-canvas .agent-engine-menu-row span {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.workflow-canvas .agent-engine-menu-row strong,
-.workflow-canvas .agent-engine-menu-row small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-menu-row strong {
-  font-size: 12px;
-  line-height: 1.1;
-}
-
-.workflow-canvas .agent-engine-menu-row small {
-  color: var(--miro-muted);
-  font-size: 10.5px;
-  line-height: 1.1;
-}
-
-.workflow-canvas .agent-engine-submenu {
-  position: absolute;
-  left: calc(100% + 8px);
-  z-index: 2;
-  width: 198px;
-  display: grid;
-  gap: 3px;
-  padding: 9px 0 8px;
-  border: 1px solid var(--miro-border);
-  border-radius: 12px;
-  background: var(--miro-surface-strong);
-  color: var(--miro-ink);
-  box-shadow: var(--miro-shadow-strong);
-}
-
-.workflow-canvas .agent-engine-submenu__header {
-  padding: 0 15px 4px;
-  color: var(--miro-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.workflow-canvas .agent-engine-connection-grid {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 6px 9px;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--miro-border);
-  border-radius: 9px;
-  background: var(--miro-soft);
-}
-
-.workflow-canvas .agent-engine-connection-grid span {
-  color: var(--miro-muted);
-  font-size: 10.5px;
-}
-
-.workflow-canvas .agent-engine-connection-grid strong {
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  overflow: hidden;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-auto-card {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  padding: 9px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--miro-soft) 78%, transparent);
-}
-
-.workflow-canvas .agent-engine-auto-card.is-ready {
-  background: color-mix(in srgb, var(--miro-green) 10%, var(--miro-soft));
-}
-
-.workflow-canvas .agent-engine-auto-card.is-pending {
-  background: color-mix(in srgb, var(--miro-yellow) 10%, var(--miro-soft));
-}
-
-.workflow-canvas .agent-engine-auto-card.is-error {
-  background: color-mix(in srgb, var(--miro-red) 8%, var(--miro-soft));
-}
-
-.workflow-canvas .agent-engine-auto-card div {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-
-.workflow-canvas .agent-engine-auto-card strong,
-.workflow-canvas .agent-engine-auto-card small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-auto-card strong {
-  font-size: 12px;
-  line-height: 1.1;
-}
-
-.workflow-canvas .agent-engine-auto-card small {
-  color: var(--miro-muted);
-  font-size: 10.5px;
-  line-height: 1.2;
-}
-
-.workflow-canvas .agent-engine-advanced-toggle {
-  width: 100%;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--miro-muted);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-advanced-toggle:hover {
-  background: var(--miro-soft);
-  color: var(--miro-ink);
-}
-
-.workflow-canvas .agent-engine-advanced-toggle[aria-expanded="true"] svg:last-child {
-  transform: rotate(180deg);
-}
-
-.workflow-canvas .agent-engine-advanced-grid {
-  display: grid;
-  gap: 9px;
-  padding: 9px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--miro-soft) 62%, transparent);
-}
-
-.workflow-canvas .agent-engine-reconnect {
-  width: 100%;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--miro-red) 34%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--miro-red) 10%, transparent);
-  color: var(--miro-red);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-auth-warning {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  align-items: start;
-  gap: 7px;
-  padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--miro-yellow) 36%, transparent);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--miro-yellow) 10%, transparent);
-  color: var(--miro-muted);
-  font-size: 11px;
-  line-height: 1.35;
-}
-
-.workflow-canvas .agent-engine-auth-warning svg {
-  margin-top: 1px;
-  color: var(--miro-yellow);
-}
-
-.workflow-canvas .agent-engine-reasoning-list button,
-.workflow-canvas .agent-engine-submenu-button,
-.workflow-canvas .agent-engine-select-list button {
-  width: 100%;
-  min-height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--miro-ink);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.workflow-canvas .agent-engine-reasoning-list button:hover,
-.workflow-canvas .agent-engine-submenu-button:hover,
-.workflow-canvas .agent-engine-select-list button:hover {
-  background: var(--miro-soft);
-}
-
-.workflow-canvas .agent-engine-select-list button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.workflow-canvas .agent-engine-select-list button:disabled:hover {
-  background: transparent;
-}
-
-.workflow-canvas .agent-engine-reasoning-list button.is-selected,
-.workflow-canvas .agent-engine-select-list button.is-selected {
-  background: var(--miro-soft);
-  font-weight: 700;
-}
-
-.workflow-canvas .agent-engine-select-list {
-  display: grid;
-  gap: 3px;
-}
-
-.workflow-canvas .agent-engine-select-list p {
-  margin: 0;
-  color: var(--miro-muted);
-  font-size: 10.5px;
-}
-
-.workflow-canvas .agent-engine-menu__header strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button {
-  min-height: 28px;
-  padding: 4px 17px;
-  border-radius: 0;
-  color: var(--miro-ink);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button > span {
-  min-width: 0;
-  display: block;
-  text-align: left;
-}
-
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button:hover,
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button.is-selected {
-  background: var(--miro-soft);
-  font-weight: 400;
-}
-
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button strong,
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-canvas .agent-engine-submenu .agent-engine-select-list button small {
-  color: var(--miro-muted);
-  font-size: 10.5px;
-}
-
-.workflow-canvas .agent-engine-field--compact {
-  gap: 4px;
 }
 
 .codex-quick-actions {
@@ -3625,8 +2895,6 @@
   gap: 0 !important;
   padding: 14px !important;
   border: 0 !important;
-  background: var(--canvas-bg) !important;
-  box-shadow: -18px 0 42px rgba(0, 0, 0, 0.22) !important;
   overflow: hidden !important;
 }
 
@@ -3641,7 +2909,6 @@
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header {
-  min-height: 54px;
   padding: 0 0 12px;
   border-bottom: 0;
 }
@@ -3659,7 +2926,6 @@
   grid-row: auto;
   height: 100%;
   min-height: 0;
-  padding-top: 10px;
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-sidecar-status {
@@ -3706,30 +2972,10 @@
   max-height: min(46vh, 360px);
 }
 
-.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer {
-  padding: 8px;
-}
-
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea {
   min-height: 76px;
   max-height: 132px;
   resize: vertical;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea {
-  border-color: rgba(216, 255, 95, 0.1) !important;
-  background: rgba(0, 0, 0, 0.18) !important;
-  color: rgba(249, 255, 251, 0.96) !important;
-  caret-color: #d8ff5f !important;
-  box-shadow: none !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea:focus {
-  box-shadow: 0 0 0 3px rgba(216, 255, 95, 0.12) !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-composer textarea::placeholder {
-  color: rgba(213, 226, 216, 0.42) !important;
 }
 
 /* Semantic color pass for the Codex sidecar. */
@@ -4125,23 +3371,6 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
   .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-skill-row {
     grid-column: 1;
   }
-
-  .workflow-canvas .agent-engine-cascade {
-    left: 0;
-    right: auto;
-  }
-
-  .workflow-canvas .agent-engine-cascade .agent-engine-menu,
-  .workflow-canvas .agent-engine-menu--primary {
-    width: min(320px, calc(100vw - 32px)) !important;
-  }
-
-  .workflow-canvas .agent-engine-submenu {
-    left: 10px;
-    right: 10px;
-    width: auto !important;
-    max-width: none;
-  }
 }
 
 /* Codex sidecar UI cleanup: calmer hierarchy, fewer competing accent colors. */
@@ -4173,7 +3402,6 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row {
   align-items: baseline;
-  gap: 8px;
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-title-row > strong {
@@ -4182,30 +3410,19 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip {
-  width: auto;
-  max-width: 126px;
   height: auto;
   min-height: 18px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip i {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
   background: rgba(148, 163, 184, 0.78);
-  box-shadow: none;
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip b {
   overflow: hidden;
-  color: rgba(221, 234, 225, 0.68);
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -4215,15 +3432,6 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip em {
   display: none;
-}
-
-.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready i {
-  background: #c9ff5f;
-  box-shadow: 0 0 0 2px rgba(201, 255, 95, 0.1);
-}
-
-.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready b {
-  color: rgba(218, 255, 167, 0.82);
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-pending i {
@@ -4296,10 +3504,6 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
   font-size: 11px;
 }
 
-.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-status-pill svg {
-  color: rgba(201, 255, 95, 0.78);
-}
-
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-runtime-bar > strong {
   color: rgba(239, 247, 241, 0.88);
   font-size: 12px;
@@ -4308,7 +3512,6 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-panel-icon-button, .codex-panel-text-button) {
   border-color: rgba(218, 230, 222, 0.11);
   background: rgba(255, 255, 255, 0.045);
-  color: rgba(221, 234, 225, 0.66);
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-panel-icon-button, .codex-panel-text-button):hover:not(:disabled) {
@@ -4461,14 +3664,6 @@ html[data-canvas-theme="light"] .workflow-canvas .ai-assistant-sidebar.is-codex-
   .codex-composer-image-rail__summary
 ) {
   color: rgba(232, 242, 235, 0.76);
-}
-
-.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip b {
-  color: rgba(234, 244, 237, 0.8);
-}
-
-.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .codex-header-status-chip.is-ready b {
-  color: rgba(232, 255, 196, 0.92);
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) :where(.codex-panel-icon-button, .codex-panel-text-button) {

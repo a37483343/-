@@ -249,7 +249,6 @@ export function normalizeScene3DState(value: unknown): CanvasScene3DState {
         ))
         .map((object) => normalizeSceneObjectDefaults(createScene3DPrimitive(object.kind as CanvasScene3DPrimitiveKind, object)))
     : defaults.objects;
-
   return {
     version: 1,
     aspectRatio: SUPPORTED_ASPECT_RATIOS.has(input.aspectRatio as CanvasFixedAspectRatio)

@@ -1,4 +1,4 @@
-import { Component, memo, useCallback, type CSSProperties, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
+import { Component, memo, useCallback, useRef, type CSSProperties, type ErrorInfo, type PointerEvent, type ReactNode } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
@@ -20,6 +20,7 @@ import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSpli
 import { CanvasNodeHeader, NodeConnectionHandles } from '../../components/canvas/nodes/shared';
 import { canvasNodeTypeMeta, canvasStatusLabel } from '../../components/canvas/nodes/shared/canvasNodeCardMeta';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
+import { recordCanvasDiagnosticEvent } from '../../utils/canvasPerf';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
 import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
@@ -87,6 +88,18 @@ interface NodeRenderBoundaryProps {
 
 interface NodeRenderBoundaryState {
   error?: Error;
+}
+
+function useNodeLayerPropChangeDiagnostics(props: Record<string, unknown>) {
+  const previousRef = useRef<Record<string, unknown> | undefined>(undefined);
+  const previous = previousRef.current;
+  if (previous) {
+    const changed = Object.keys(props).filter((key) => previous[key] !== props[key]);
+    if (changed.length) {
+      recordCanvasDiagnosticEvent('NodeLayer.propsChanged', { keys: changed.sort().join(',') });
+    }
+  }
+  previousRef.current = props;
 }
 
 class NodeRenderBoundary extends Component<NodeRenderBoundaryProps, NodeRenderBoundaryState> {
@@ -443,6 +456,16 @@ export const NodeLayer = memo(function NodeLayer({
   inputReferenceSlotsByNodeId,
   ...nodeFrameProps
 }: NodeLayerProps) {
+  useNodeLayerPropChangeDiagnostics({
+    nodeIds,
+    inputSummaryByNodeId,
+    inputTextSourcesByNodeId,
+    inputReferenceAssetIdsByNodeId,
+    inputPreviewAssetIdsByNodeId,
+    inputPreviewSourceStateByNodeId,
+    inputReferenceSlotsByNodeId,
+    ...nodeFrameProps,
+  });
   useCanvasRenderDiagnostics('NodeLayer', { nodeCount: nodeIds.length });
 
   return (

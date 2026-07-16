@@ -20,6 +20,7 @@ interface UseWorkflowCanvasRenderStateOptions {
   nodes: CanvasNodeData[];
   canvasEdges: CanvasEdgeData[];
   nodeById: Map<string, CanvasNodeData>;
+  nodeOrder: string[];
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
   spatialIndex: CanvasSpatialIndex;
   canvasSize: CanvasSize;
@@ -37,6 +38,7 @@ export function useWorkflowCanvasRenderState({
   nodes,
   canvasEdges,
   nodeById,
+  nodeOrder,
   inputReferenceSlotsByNodeId,
   spatialIndex,
   canvasSize,
@@ -66,6 +68,7 @@ export function useWorkflowCanvasRenderState({
     nodes,
     canvasEdges,
     nodeById,
+    nodeOrder,
     spatialIndex,
     cullingEnabled,
     imageHeavyCullingEnabled,

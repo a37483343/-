@@ -1,0 +1,232 @@
+/* Liquid Glass canvas layer */
+
+.canvas-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.canvas-root::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    repeating-radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 7px);
+  mix-blend-mode: screen;
+}
+
+.canvas-world,
+.canvas-edge-layer,
+.node-position,
+.canvas-selection-box,
+.canvas-snap-guide {
+  z-index: 2;
+}
+
+.canvas-node {
+  animation: node-enter 160ms ease-out both;
+}
+
+.canvas-node.is-running::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  animation: node-border-flow 1.4s linear infinite;
+}
+
+.free-node-title {
+  left: 12px;
+  top: -34px;
+}
+
+.canvas-node textarea,
+.canvas-node input,
+.canvas-node select {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(3, 9, 6, 0.82);
+}
+
+.canvas-node-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 9px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.connection-handle {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--glass-border-strong);
+  color: var(--green-main);
+  background:
+    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.72), transparent 20%),
+    rgba(8, 18, 12, 0.92);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(216, 255, 95, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.connection-handle:hover,
+.connection-handle:focus-visible {
+  transform: translateY(-50%) scale(1.2);
+}
+
+.connection-handle--right:hover,
+.connection-handle--right:focus-visible {
+  transform: translateY(-50%) scale(1.2);
+}
+
+.connection-path {
+  stroke: rgba(110, 255, 170, 0.32);
+  stroke-width: 1.8;
+  fill: none;
+  filter: drop-shadow(0 0 6px rgba(216, 255, 95, 0.18));
+}
+
+.connection-path:hover,
+.connection-path.is-selected {
+  stroke: rgba(216, 255, 95, 0.85);
+  stroke-width: 2.2;
+}
+
+.connection-path.active,
+.connection-path.is-running,
+.canvas-edge--draft {
+  stroke: rgba(216, 255, 95, 0.85);
+  stroke-dasharray: 6 8;
+  animation: flow-line 1.2s linear infinite;
+}
+
+.canvas-inspector {
+  top: 86px;
+  z-index: 28;
+  display: grid;
+  max-height: calc(100vh - 164px);
+  overflow: auto;
+}
+
+.canvas-inspector-header,
+.canvas-inspector-status,
+.canvas-inspector-actions,
+.canvas-status-bar,
+.canvas-minimap-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.canvas-inspector-header {
+  justify-content: space-between;
+}
+
+.canvas-inspector-header strong {
+  display: block;
+  color: var(--text-main);
+}
+
+.canvas-inspector-body,
+.canvas-inspector-body label {
+  display: grid;
+}
+
+.canvas-inspector-body label span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.canvas-inspector-actions {
+  flex-wrap: wrap;
+}
+
+.canvas-inspector-error summary {
+  color: var(--red-main);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.canvas-inspector-error pre {
+  max-height: 120px;
+  overflow: auto;
+  border: 1px solid rgba(255, 93, 93, 0.2);
+  border-radius: var(--radius-control);
+  padding: 8px;
+  color: #ffd5d5;
+  background: rgba(255, 93, 93, 0.08);
+  white-space: pre-wrap;
+}
+
+.canvas-minimap {
+  right: 16px;
+  bottom: 84px;
+  z-index: 28;
+  width: 232px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.canvas-minimap-title {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.canvas-minimap-stage {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background-size: 16px 16px;
+}
+
+.canvas-minimap-viewport {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 3px;
+}
+
+.canvas-minimap-viewport {
+  border: 1px solid rgba(233, 255, 241, 0.72);
+  background: rgba(233, 255, 241, 0.07);
+}
+
+.canvas-status-bar {
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.canvas-status-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.canvas-status-bar input {
+  width: 14px;
+  height: 14px;
+}
+
+.toast-viewport {
+  top: 18px;
+  right: 18px;
+  bottom: auto;
+}
+

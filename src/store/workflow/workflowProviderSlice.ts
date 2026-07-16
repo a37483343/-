@@ -1,0 +1,117 @@
+import type { VideoProviderConfig } from '../../types';
+import { setProviderSecret } from '../../utils/localProviderSecrets';
+import { createWorkflowId } from './workflowIds';
+import { persistWorkflowState } from './workflowPersistence';
+import {
+  updateImageProviderConfig,
+  updateVideoProviderConfig,
+} from './workflowProviderUpdates';
+import type { WorkflowStoreSlice } from './workflowSliceTypes';
+import {
+  defaultVideoProviders,
+  normalizeVideoProviderProtocol,
+} from './workflowVideoProviders';
+
+type WorkflowProviderAction =
+  | 'updateImageProvider'
+  | 'setActiveImageProvider'
+  | 'updateVideoProvider'
+  | 'setActiveVideoProvider'
+  | 'addVideoProvider'
+  | 'deleteVideoProvider';
+
+export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAction> = (set) => ({
+  updateImageProvider: (id, patch) => {
+    if ('apiKey' in patch) {
+      setProviderSecret('image', id, patch.apiKey);
+    }
+    set((state) => {
+      const imageProviders = state.imageProviders.map((provider) => (
+        provider.id === id
+          ? updateImageProviderConfig(provider, patch)
+          : provider
+      ));
+      const next = { ...state, imageProviders };
+      persistWorkflowState(next);
+      return next;
+    });
+  },
+  setActiveImageProvider: (id) => {
+    set((state) => {
+      const next = { ...state, activeImageProviderId: id };
+      persistWorkflowState(next);
+      return next;
+    });
+  },
+  updateVideoProvider: (id, patch) => {
+    if ('apiKey' in patch) {
+      setProviderSecret('video', id, patch.apiKey);
+    }
+    set((state) => {
+      const videoProviders = state.videoProviders.map((provider) => (
+        provider.id === id
+          ? updateVideoProviderConfig(provider, patch)
+          : provider
+      ));
+      const next = { ...state, videoProviders };
+      persistWorkflowState(next);
+      return next;
+    });
+  },
+  setActiveVideoProvider: (id) => {
+    set((state) => {
+      const next = { ...state, activeVideoProviderId: id };
+      persistWorkflowState(next);
+      return next;
+    });
+  },
+  addVideoProvider: (protocol = 'seedance-relay') => {
+    const normalizedProtocol = normalizeVideoProviderProtocol(protocol);
+    const fallback = defaultVideoProviders.find((provider) => provider.protocol === normalizedProtocol) ?? defaultVideoProviders[1];
+    const id = createWorkflowId('video-provider');
+    set((state) => {
+      const provider: VideoProviderConfig = {
+        ...fallback,
+        id,
+        label: `${fallback.label} ${state.videoProviders.filter((item) => item.protocol === normalizedProtocol).length + 1}`,
+        baseUrl: normalizedProtocol === 'ark-content-generation' ? fallback.baseUrl : '',
+        apiKey: '',
+        status: 'idle',
+        error: undefined,
+        lastCheckedAt: undefined,
+      };
+      const next = {
+        ...state,
+        videoProviders: [...state.videoProviders, provider],
+        activeVideoProviderId: id,
+      };
+      persistWorkflowState(next);
+      return next;
+    });
+    return id;
+  },
+  deleteVideoProvider: (id) => {
+    let deleted = false;
+    set((state) => {
+      if (state.videoProviders.length <= 1) {
+        return state;
+      }
+      const videoProviders = state.videoProviders.filter((provider) => provider.id !== id);
+      if (videoProviders.length === state.videoProviders.length) {
+        return state;
+      }
+      setProviderSecret('video', id, '');
+      const next = {
+        ...state,
+        videoProviders,
+        activeVideoProviderId: state.activeVideoProviderId === id
+          ? videoProviders[0].id
+          : state.activeVideoProviderId,
+      };
+      persistWorkflowState(next);
+      deleted = true;
+      return next;
+    });
+    return deleted;
+  },
+});

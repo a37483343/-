@@ -12,6 +12,7 @@ interface UseWorkflowCanvasVisibleNodeStateOptions {
   nodes: CanvasNodeData[];
   canvasEdges: CanvasEdgeData[];
   nodeById: Map<string, CanvasNodeData>;
+  nodeOrder: string[];
   spatialIndex: CanvasSpatialIndex;
   cullingEnabled: boolean;
   imageHeavyCullingEnabled: boolean;
@@ -67,6 +68,7 @@ export function useWorkflowCanvasVisibleNodeState({
   nodes,
   canvasEdges,
   nodeById,
+  nodeOrder,
   spatialIndex,
   cullingEnabled,
   imageHeavyCullingEnabled,
@@ -83,6 +85,14 @@ export function useWorkflowCanvasVisibleNodeState({
   const cullingPerfKeyRef = useRef('');
   const visibleCanvasNodeIdsRef = useRef(new Set<string>());
   const visibleNodeIdsRef = useRef<string[]>([]);
+  const edgeById = useMemo(
+    () => new Map(canvasEdges.map((edge) => [edge.id, edge])),
+    [canvasEdges],
+  );
+  const nodeOrderRank = useMemo(
+    () => new Map(nodeOrder.map((id, index) => [id, index])),
+    [nodeOrder],
+  );
 
   const forcedVisibleNodeIds = useMemo(() => {
     const ids = new Set<string>();
@@ -100,7 +110,7 @@ export function useWorkflowCanvasVisibleNodeState({
       if (!edgeId) {
         return;
       }
-      const edge = canvasEdges.find((item) => item.id === edgeId);
+      const edge = edgeById.get(edgeId);
       if (edge) {
         ids.add(edge.fromNodeId);
         ids.add(edge.toNodeId);
@@ -110,8 +120,8 @@ export function useWorkflowCanvasVisibleNodeState({
     forceEdgeEndpoints(edgeCutActionEdgeId);
     return ids;
   }, [
-    canvasEdges,
     connectionActionFromNodeId,
+    edgeById,
     edgeCutActionEdgeId,
     menuNodeId,
     selectedCanvasEdgeId,
@@ -140,9 +150,14 @@ export function useWorkflowCanvasVisibleNodeState({
 
   const visibleNodes = useMemo(
     () => timeCanvasPerf('WorkflowCanvas.visibleNodes', () => (
-      cullingEnabled ? nodes.filter((node) => visibleCanvasNodeIds.has(node.id)) : nodes
+      cullingEnabled
+        ? Array.from(visibleCanvasNodeIds)
+            .sort((left, right) => (nodeOrderRank.get(left) ?? 0) - (nodeOrderRank.get(right) ?? 0))
+            .map((id) => nodeById.get(id))
+            .filter((node): node is CanvasNodeData => Boolean(node))
+        : nodes
     )),
-    [cullingEnabled, nodes, visibleCanvasNodeIds],
+    [cullingEnabled, nodeById, nodeOrderRank, nodes, visibleCanvasNodeIds],
   );
 
   const visibleNodeIds = useMemo(

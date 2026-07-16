@@ -177,6 +177,7 @@ async function readScenePixels(canvas) {
 }
 
 async function selectNode(page, nodeId) {
+  await dismissAnnouncement(page);
   const card = page.locator(`[data-testid="canvas-node-card"][data-node-id="${nodeId}"]`);
   await card.waitFor({ state: 'visible', timeout: 30_000 });
   await card.click();

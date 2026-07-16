@@ -70,10 +70,9 @@ export async function waitForCdp(port) {
   throw new Error('Timed out waiting for the smoke browser DevTools endpoint.');
 }
 
-export function launchSmokeBrowser(browser, port, profileDir) {
-  const browserProcess = spawn(browser, [
+export function launchSmokeBrowser(browser, port, profileDir, options = {}) {
+  const browserArguments = [
     '--headless=new',
-    '--disable-gpu',
     '--disable-extensions',
     '--disable-background-networking',
     '--disable-default-apps',
@@ -84,7 +83,11 @@ export function launchSmokeBrowser(browser, port, profileDir) {
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profileDir}`,
     'about:blank',
-  ], {
+  ];
+  if (options.disableGpu !== false) {
+    browserArguments.splice(1, 0, '--disable-gpu');
+  }
+  const browserProcess = spawn(browser, browserArguments, {
     stdio: ['ignore', 'ignore', 'pipe'],
     windowsHide: true,
   });

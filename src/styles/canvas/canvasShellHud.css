@@ -1,6 +1,4 @@
 .workflow-canvas .canvas-zoom {
-  left: 16px !important;
-  right: auto !important;
   bottom: 16px !important;
   top: auto !important;
   width: auto !important;
@@ -27,13 +25,15 @@
 }
 
 .workflow-canvas .canvas-minimap {
-  right: 16px !important;
-  bottom: 66px !important;
   width: 210px !important;
   padding: 10px !important;
 }
 
 .workflow-canvas .canvas-minimap-stage {
+  --canvas-minimap-node-fill: rgba(76, 161, 103, 0.44);
+  --canvas-minimap-node-border: rgba(147, 245, 184, 0.5);
+  --canvas-minimap-selected-fill: rgba(111, 255, 160, 0.94);
+  --canvas-minimap-selected-border: rgba(198, 255, 220, 0.9);
   border: 1px solid var(--miro-border) !important;
   border-radius: var(--canvas-radius-node) !important;
   background:
@@ -42,28 +42,33 @@
   background-size: 16px 16px, auto !important;
 }
 
-.workflow-canvas .canvas-minimap-node {
-  width: var(--canvas-minimap-node-size) !important;
-  height: var(--canvas-minimap-node-size) !important;
-  min-width: var(--canvas-minimap-node-size) !important;
-  min-height: var(--canvas-minimap-node-size) !important;
-  border-radius: var(--canvas-minimap-node-radius) !important;
-  background: rgba(25, 31, 38, 0.28) !important;
-  transform: translate(-50%, -50%) !important;
+.workflow-canvas .canvas-minimap-node-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+html[data-canvas-theme="light"] .workflow-canvas .canvas-minimap-stage,
+.workflow-canvas.theme-light .canvas-minimap-stage {
+  --canvas-minimap-node-fill: rgba(37, 99, 235, 0.28);
+  --canvas-minimap-node-border: rgba(37, 99, 235, 0.42);
+  --canvas-minimap-selected-fill: rgba(37, 99, 235, 0.72);
+  --canvas-minimap-selected-border: rgba(37, 99, 235, 0.9);
 }
 
 .workflow-canvas .canvas-minimap-viewport {
   border-radius: var(--canvas-minimap-node-radius) !important;
 }
 
-.workflow-canvas .canvas-minimap-node.is-selected,
 .workflow-canvas .canvas-minimap-viewport {
   border-color: var(--miro-blue) !important;
   background: var(--miro-blue-soft) !important;
 }
 
 .workflow-canvas .canvas-status-bar {
-  left: auto !important;
   right: 16px !important;
   bottom: 16px !important;
   width: auto !important;

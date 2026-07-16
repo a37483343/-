@@ -37,9 +37,7 @@
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
-  grid-template-columns: minmax(168px, 1fr) 72px 70px 76px 42px !important;
   grid-template-rows: 36px 32px !important;
-  gap: 7px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-run-button,
@@ -53,28 +51,10 @@
   min-height: 36px !important;
 }
 
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-summary,
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-summary {
-  grid-column: 1 / -1 !important;
-  grid-row: 2 !important;
-  height: 28px !important;
-  min-height: 28px !important;
+@media (max-width: 760px) {
 }
 
 @media (max-width: 760px) {
-  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
-  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
-      grid-template-columns: minmax(150px, 1fr) minmax(72px, 0.42fr) minmax(68px, 0.4fr) minmax(78px, 0.45fr) 42px !important;
-    }
-}
-
-@media (max-width: 760px) {
-  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-badge,
-  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-badge,
-  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-target,
-  .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-target {
-      display: none !important;
-    }
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected,
@@ -84,14 +64,7 @@
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-settings-panel,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-settings-panel {
-  display: grid !important;
-  grid-template-rows: 14px 40px 22px !important;
-  gap: 8px !important;
   box-sizing: border-box !important;
-  height: var(--figure2-settings-height) !important;
-  min-height: var(--figure2-settings-height) !important;
-  padding: 10px 12px !important;
-  overflow: visible !important;
 }
 
 @media (max-width: 760px) {
@@ -99,27 +72,6 @@
   .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected {
       --figure2-settings-height: 108px !important;
     }
-}
-
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-settings-panel,
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-settings-panel {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-rows: 14px 42px 22px !important;
-  gap: 8px !important;
-  height: 112px !important;
-  min-height: 112px !important;
-  padding: 10px 12px !important;
-  overflow: visible !important;
-}
-
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {
-  display: contents !important;
-  grid-template-columns: none !important;
-  gap: 0 !important;
-  width: auto !important;
-  max-width: none !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-control-row,
@@ -193,13 +145,6 @@
   min-width: max-content !important;
   max-width: none !important;
   overflow: visible !important;
-}
-
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-status-target,
-.workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-status-target {
-  flex: 0 1 auto !important;
-  max-width: 42% !important;
-  margin-left: auto !important;
 }
 
 @media (max-width: 760px) {

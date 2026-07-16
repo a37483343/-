@@ -119,6 +119,9 @@ function verifyFileChainSources() {
   const projectImport = readRepo('src/canvas/features/import-export/canvasProjectImport.ts');
   const workflowCanvas = [
     readRepo('src/components/WorkflowCanvas.tsx'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasExecutionController.ts'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasModelController.ts'),
+    readRepo('src/canvas/workflow/useWorkflowCanvasPresentationController.ts'),
     readRepo('src/canvas/workflow/useWorkflowCanvasGraphData.ts'),
     readRepo('src/canvas/workflow/useWorkflowCanvasViewportRenderState.ts'),
   ].join('\n');
@@ -126,7 +129,11 @@ function verifyFileChainSources() {
   const workflowNodeCommands = readRepo('src/canvas/workflow/useWorkflowCanvasNodeCommands.ts');
   const imagePreviewCommands = readRepo('src/canvas/workflow/useWorkflowCanvasImagePreviewCommands.ts');
   const projectPackage = readRepo('src/utils/canvasProjectPackage.ts');
-  const appShell = readRepo('src/App.tsx');
+  const appShell = [
+    readRepo('src/App.tsx'),
+    readRepo('src/app/useAppController.ts'),
+    readRepo('src/features/projects/ProjectWorkspace.tsx'),
+  ].join('\n');
   const knowledgePanel = [
     readRepo('src/components/KnowledgeBasePanel.tsx'),
     readRepo('src/components/knowledge/KnowledgeLibraryStatusBar.tsx'),
@@ -309,6 +316,11 @@ function run() {
     'src/canvas/workflow/useWorkflowCanvasFileCommands.ts',
     'src/canvas/workflow/useWorkflowCanvasNodeCommands.ts',
     'src/canvas/workflow/useWorkflowCanvasImagePreviewCommands.ts',
+    'src/canvas/workflow/useWorkflowCanvasExecutionController.ts',
+    'src/canvas/workflow/useWorkflowCanvasModelController.ts',
+    'src/canvas/workflow/useWorkflowCanvasPresentationController.ts',
+    'src/app/useAppController.ts',
+    'src/features/projects/ProjectWorkspace.tsx',
     'src/canvas/canvasCleanup.ts',
     'src/canvas/canvasSpatialIndex.ts',
     'src/canvas/canvasEdgeIndex.ts',

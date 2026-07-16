@@ -73,10 +73,13 @@ function verifyExecutionModules() {
   }
 
   for (const expected of [
-    'useApiStore',
+    'getProviderRuntimeSnapshot',
     'useToastStore',
     'useWorkflowStore',
     'createStoreBackedCanvasRunContext',
+    'textProviders: providers.textProviders',
+    'imageProviders: providers.imageProviders',
+    'videoProviders: providers.videoProviders',
     "persist: patch.status === 'running' ? false : undefined",
   ]) {
     requireIncludes(contextFactory, expected, 'store-backed run context factory');

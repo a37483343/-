@@ -12,11 +12,9 @@ import {
 } from 'lucide-react';
 import type { PointerEvent, WheelEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
+import { useProviderWorkspace } from '../../../../providers';
 import type { ProviderConfig } from '../../../../services/llm';
-import { useApiStore } from '../../../../store/apiStore';
 import { useWorkflowStore } from '../../../../store/workflowStore';
-import { selectWorkflowApiPanelState } from '../../../../store/workflow/workflowSelectors';
 import { useToastStore } from '../../../../store/toastStore';
 import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 import type { ProviderModelDiscoveryTarget } from '../../ProviderModelDiscovery';
@@ -99,14 +97,14 @@ function officialUrlForVideoProvider(provider?: VideoProviderConfig) {
 }
 
 export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) {
-  const providers = useApiStore((state) => state.providers);
-  const activeProviderId = useApiStore((state) => state.activeProviderId);
-  const setActiveProvider = useApiStore((state) => state.setActiveProvider);
-  const addProfile = useApiStore((state) => state.addProfile);
-  const deleteProfile = useApiStore((state) => state.deleteProfile);
-  const updateProvider = useApiStore((state) => state.updateProvider);
-  const setProviderStatus = useApiStore((state) => state.setProviderStatus);
   const {
+    textProviders: providers,
+    activeTextProviderId: activeProviderId,
+    setActiveTextProvider: setActiveProvider,
+    addTextProvider: addProfile,
+    deleteTextProvider: deleteProfile,
+    updateTextProvider: updateProvider,
+    setTextProviderStatus: setProviderStatus,
     imageProviders,
     activeImageProviderId,
     setActiveImageProvider,
@@ -117,8 +115,8 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     updateVideoProvider,
     addVideoProvider,
     deleteVideoProvider,
-    addLog,
-  } = useWorkflowStore(useShallow(selectWorkflowApiPanelState));
+  } = useProviderWorkspace();
+  const addLog = useWorkflowStore((state) => state.addLog);
   const pushToast = useToastStore((state) => state.pushToast);
   const [showKey, setShowKey] = useState(false);
   const [showImageKey, setShowImageKey] = useState(false);

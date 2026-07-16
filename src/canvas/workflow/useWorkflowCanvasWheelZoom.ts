@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { isInteractiveCanvasTarget } from '../features/interaction/canvasInteractionTargets';
 import { normalizeWheelDelta } from '../features/viewport/viewportGeometry';
 import { useStableEvent } from '../hooks/useStableCanvasValues';
@@ -12,10 +12,10 @@ interface UseWorkflowCanvasWheelZoomOptions {
   zoomViewportAtScreenPoint: (
     nextZoom: number,
     screenPoint: CanvasPoint,
-    options?: { persist?: boolean; syncRaster?: boolean },
+    options?: { persist?: boolean; syncRaster?: boolean; syncGrid?: boolean },
   ) => void;
-  beginInteraction: () => void;
-  scheduleInteractionCommit: () => void;
+  beginViewportZoomInteraction: () => void;
+  scheduleInteractionCommit: (delay?: number) => void;
 }
 
 export function useWorkflowCanvasWheelZoom({
@@ -23,19 +23,43 @@ export function useWorkflowCanvasWheelZoom({
   viewportRef,
   toCanvasScreen,
   zoomViewportAtScreenPoint,
-  beginInteraction,
+  beginViewportZoomInteraction,
   scheduleInteractionCommit,
 }: UseWorkflowCanvasWheelZoomOptions) {
+  const frameRef = useRef<number | null>(null);
+  const pendingRef = useRef<{ delta: number; screenPoint: CanvasPoint } | null>(null);
+
+  const flushWheelZoom = useStableEvent(() => {
+    frameRef.current = null;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (!pending) {
+      return;
+    }
+    const nextZoom = viewportRef.current.zoom * Math.exp(-pending.delta * WHEEL_ZOOM_INTENSITY);
+    zoomViewportAtScreenPoint(nextZoom, pending.screenPoint, {
+      persist: false,
+      syncRaster: true,
+      syncGrid: false,
+    });
+  });
+
   const handleWheelZoom = useStableEvent((event: WheelEvent) => {
     if (event.target && isInteractiveCanvasTarget(event.target)) {
       return;
     }
     event.preventDefault();
     const screenPoint = toCanvasScreen(event.clientX, event.clientY);
-    const nextZoom = viewportRef.current.zoom * Math.exp(-normalizeWheelDelta(event) * WHEEL_ZOOM_INTENSITY);
-    zoomViewportAtScreenPoint(nextZoom, screenPoint, { persist: false, syncRaster: true });
-    beginInteraction();
-    scheduleInteractionCommit();
+    const normalizedDelta = normalizeWheelDelta(event);
+    pendingRef.current = {
+      delta: (pendingRef.current?.delta ?? 0) + normalizedDelta,
+      screenPoint,
+    };
+    if (frameRef.current === null) {
+      frameRef.current = window.requestAnimationFrame(flushWheelZoom);
+      beginViewportZoomInteraction();
+      scheduleInteractionCommit(220);
+    }
   });
 
   useEffect(() => {
@@ -47,8 +71,13 @@ export function useWorkflowCanvasWheelZoom({
     element.addEventListener('wheel', handleWheelZoom, { passive: false });
     return () => {
       element.removeEventListener('wheel', handleWheelZoom);
+      if (frameRef.current !== null) {
+        window.cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+      pendingRef.current = null;
     };
-  }, [canvasRef, handleWheelZoom]);
+  }, [canvasRef, flushWheelZoom, handleWheelZoom]);
 
   return handleWheelZoom;
 }

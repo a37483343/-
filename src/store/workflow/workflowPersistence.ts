@@ -6,6 +6,7 @@ import type {
 import { stripProviderSecrets } from '../../utils/localProviderSecrets';
 import { canvasProjectRepository } from '../../utils/projectRepository';
 import { broadcastProjectSaved } from '../../utils/projectSync';
+import { WORKFLOW_STATE_SCHEMA_VERSION } from './workflowStateSchema';
 
 const PERSIST_DEBOUNCE_MS = 420;
 
@@ -62,14 +63,8 @@ export function hasPendingWorkflowPersistence(projectId?: string) {
 
 function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState {
   return {
-    nodes: state.nodes,
-    edges: state.edges,
-    selectedNodeId: state.selectedNodeId,
+    schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
     viewport: state.viewport,
-    director: state.director,
-    modelCall: state.modelCall,
-    shots: state.shots,
-    selectedShotIds: state.selectedShotIds,
     logs: state.logs.slice(0, 200),
     canvasNodes: state.canvasNodes,
     selectedCanvasNodeId: state.selectedCanvasNodeId,

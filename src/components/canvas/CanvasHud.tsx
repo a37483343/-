@@ -18,7 +18,7 @@ import {
   Trash2,
   WandSparkles,
 } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { CanvasNodeType, CanvasPanMode, CanvasPrefs } from '../../types';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
@@ -28,10 +28,8 @@ type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | '
 
 export interface CanvasMinimapNodeItem {
   id: string;
-  left: string;
-  top: string;
-  width: string;
-  height: string;
+  x: number;
+  y: number;
 }
 
 export interface CanvasSelectedNodeSummary {
@@ -494,37 +492,88 @@ interface CanvasMinimapProps {
   onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
 }
 
-const CanvasMinimapNode = memo(function CanvasMinimapNode({
-  node,
-  selected,
-}: {
-  node: CanvasMinimapNodeItem;
-  selected: boolean;
-}) {
-  return (
-    <span
-      className={`canvas-minimap-node ${selected ? 'is-selected' : ''}`}
-      data-node-id={node.id}
-      style={{
-        left: node.left,
-        top: node.top,
-        width: node.width,
-        height: node.height,
-      }}
-    />
-  );
-});
-
 export const CanvasMinimap = memo(function CanvasMinimap({
   minimapNodes,
   selectedNodeIdSet,
   minimapViewportStyle,
   onFocusMinimapPoint,
 }: CanvasMinimapProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useCanvasRenderDiagnostics('CanvasMinimap', {
     minimapNodes: minimapNodes.length,
     selectedNodes: selectedNodeIdSet.size,
   });
+
+  const drawMinimap = useCallback(() => {
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!stage || !canvas || !context) {
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.round(rect.width * pixelRatio));
+    const height = Math.max(1, Math.round(rect.height * pixelRatio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    canvas.style.width = `${rect.width}px`;
+    canvas.style.height = `${rect.height}px`;
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    context.clearRect(0, 0, rect.width, rect.height);
+
+    const styles = getComputedStyle(stage);
+    const nodeSize = Number.parseFloat(styles.getPropertyValue('--canvas-minimap-node-size')) || 12;
+    const nodeFill = styles.getPropertyValue('--canvas-minimap-node-fill').trim() || 'rgba(76, 161, 103, 0.44)';
+    const nodeBorder = styles.getPropertyValue('--canvas-minimap-node-border').trim() || 'rgba(147, 245, 184, 0.5)';
+    const selectedFill = styles.getPropertyValue('--canvas-minimap-selected-fill').trim() || 'rgba(111, 255, 160, 0.94)';
+    const selectedBorder = styles.getPropertyValue('--canvas-minimap-selected-border').trim() || 'rgba(198, 255, 220, 0.9)';
+
+    const drawNode = (node: CanvasMinimapNodeItem, selected: boolean) => {
+      const left = Math.round(node.x * rect.width - nodeSize / 2);
+      const top = Math.round(node.y * rect.height - nodeSize / 2);
+      context.fillStyle = selected ? selectedFill : nodeFill;
+      context.strokeStyle = selected ? selectedBorder : nodeBorder;
+      context.lineWidth = 1;
+      if (selected) {
+        context.shadowColor = selectedFill;
+        context.shadowBlur = 8;
+      }
+      context.beginPath();
+      context.roundRect(left, top, nodeSize, nodeSize, 2);
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+    };
+
+    minimapNodes.forEach((node) => {
+      if (!selectedNodeIdSet.has(node.id)) {
+        drawNode(node, false);
+      }
+    });
+    minimapNodes.forEach((node) => {
+      if (selectedNodeIdSet.has(node.id)) {
+        drawNode(node, true);
+      }
+    });
+  }, [minimapNodes, selectedNodeIdSet]);
+
+  useLayoutEffect(() => {
+    drawMinimap();
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(drawMinimap);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [drawMinimap]);
 
   return (
     <CanvasPanel className="canvas-minimap canvas-float canvas-hud-panel" data-canvas-surface="minimap" onClick={onFocusMinimapPoint}>
@@ -532,10 +581,13 @@ export const CanvasMinimap = memo(function CanvasMinimap({
         <MapIcon size={14} />
         <span>Minimap</span>
       </div>
-      <div className="canvas-minimap-stage">
-        {minimapNodes.map((node) => (
-          <CanvasMinimapNode key={node.id} node={node} selected={selectedNodeIdSet.has(node.id)} />
-        ))}
+      <div ref={stageRef} className="canvas-minimap-stage">
+        <canvas
+          ref={canvasRef}
+          className="canvas-minimap-node-layer"
+          data-node-count={minimapNodes.length}
+          aria-hidden="true"
+        />
         <span className="canvas-minimap-viewport" style={minimapViewportStyle} />
       </div>
     </CanvasPanel>

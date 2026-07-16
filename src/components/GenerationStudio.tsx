@@ -62,7 +62,8 @@ import {
 import { generateVideo, testVideoProvider, type CanvasVideoMediaInput } from '../services/videoGeneration';
 import { callLLM, type CallLLMInput, type CallLLMResult, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';
 import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
-import { providerTypeLabel, useApiStore } from '../store/apiStore';
+import { useProviderWorkspace } from '../providers';
+import { providerTypeLabel } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
 import { selectWorkflowGenerationStudioState } from '../store/workflow/workflowSelectors';
@@ -1822,6 +1823,17 @@ export function GenerationStudio({
 }: GenerationStudioProps) {
   const pushToast = useToastStore((state) => state.pushToast);
   const {
+    addCanvasNode,
+    selectCanvasNode,
+    currentProjectId,
+    canvasNodes,
+  } = useWorkflowStore(useShallow(selectWorkflowGenerationStudioState));
+  const {
+    textProviders,
+    activeTextProviderId,
+    setActiveTextProvider,
+    updateTextProvider,
+    setTextProviderStatus,
     imageProviders,
     activeImageProviderId,
     setActiveImageProvider,
@@ -1830,16 +1842,7 @@ export function GenerationStudio({
     activeVideoProviderId,
     setActiveVideoProvider,
     updateVideoProvider,
-    addCanvasNode,
-    selectCanvasNode,
-    currentProjectId,
-    canvasNodes,
-  } = useWorkflowStore(useShallow(selectWorkflowGenerationStudioState));
-  const textProviders = useApiStore((state) => state.providers);
-  const activeTextProviderId = useApiStore((state) => state.activeProviderId);
-  const setActiveTextProvider = useApiStore((state) => state.setActiveProvider);
-  const updateTextProvider = useApiStore((state) => state.updateProvider);
-  const setTextProviderStatus = useApiStore((state) => state.setProviderStatus);
+  } = useProviderWorkspace();
   const folderInputRef = useRef<HTMLInputElement>(null);
   const videoFirstFrameInputRef = useRef<HTMLInputElement>(null);
   const videoLastFrameInputRef = useRef<HTMLInputElement>(null);

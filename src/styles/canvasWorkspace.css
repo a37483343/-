@@ -101,7 +101,6 @@
 }
 
 .canvas-workspace-rail-button:focus-visible,
-.canvas-workspace-command-trigger:focus-visible,
 .canvas-quick-create-popover button:focus-visible,
 .canvas-inspector-header-actions button:focus-visible {
   outline: 2px solid rgba(216, 255, 95, 0.88);
@@ -145,34 +144,6 @@
   background: rgba(92, 201, 235, 0.09);
 }
 
-.canvas-workspace-command-trigger {
-  position: absolute;
-  top: 22px;
-  right: 274px;
-  z-index: 3;
-  min-width: 226px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 10px;
-  padding: 0 9px 0 11px;
-  color: rgba(184, 204, 191, 0.62);
-  background: rgba(255, 255, 255, 0.025);
-  font-size: 11px;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
-}
-
-.canvas-workspace-command-trigger:hover {
-  border-color: rgba(216, 255, 95, 0.22);
-  color: rgba(234, 246, 237, 0.9);
-  background: rgba(255, 255, 255, 0.045);
-}
-
-.canvas-workspace-command-trigger kbd,
 .canvas-quick-create-popover kbd {
   margin-left: auto;
   border: 1px solid rgba(232, 255, 241, 0.1);
@@ -397,10 +368,6 @@
     width: 40px;
     padding-inline: 0 !important;
   }
-}
-
-.workflow-canvas.codex-sidecar-expanded .canvas-workspace-command-trigger {
-  display: none;
 }
 
 @media (min-width: 1101px) {
@@ -799,7 +766,6 @@ html[data-canvas-theme="light"] .canvas-workspace-rail-button:hover {
   background: rgba(36, 86, 56, 0.07);
 }
 
-html[data-canvas-theme="light"] .canvas-workspace-command-trigger,
 html[data-canvas-theme="light"] .canvas-quick-create-popover,
 html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector {
   border-color: rgba(44, 79, 59, 0.14);
@@ -839,16 +805,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-su
 }
 
 @media (max-width: 1180px) {
-  .canvas-workspace-command-trigger {
-    right: 226px;
-    min-width: 44px;
-    width: 44px;
-    justify-content: center;
-    padding: 0;
-  }
 
-  .canvas-workspace-command-trigger span,
-  .canvas-workspace-command-trigger kbd,
   .workflow-canvas .canvas-brand-stats {
     display: none;
   }
@@ -924,10 +881,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-su
     display: none !important;
   }
 
-  .canvas-workspace-command-trigger {
-    display: none;
-  }
-
   .canvas-quick-create-popover {
     left: 70px;
     width: min(304px, calc(100vw - 82px));
@@ -981,8 +934,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-su
     animation: none;
   }
 
-  .canvas-workspace-rail-button,
-  .canvas-workspace-command-trigger {
+  .canvas-workspace-rail-button {
     transition: none;
   }
 }

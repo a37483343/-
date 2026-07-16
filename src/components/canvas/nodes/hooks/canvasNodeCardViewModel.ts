@@ -137,7 +137,7 @@ export function buildCanvasNodeFrameViewModel({
   const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
   const compactAgentFrame = isAgent && !selected;
   const selectedAgentFrame = isAgent && selected;
-  const customPreviewFrame = node.type === 'scene3d' || node.type === 'director';
+  const customPreviewFrame = node.type === 'scene3d';
   const generatorDockStyleVars = isGenerator ? imageGeneratorDockStyleVars(config) : {};
   const nodeStyle = isImagePreview
     ? ({ width: node.size.width, height: node.size.height, ...generatorDockStyleVars } as CSSProperties)

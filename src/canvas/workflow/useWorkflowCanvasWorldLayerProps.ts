@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMemo, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../../knowledge/retrieval/knowledgeRetrieval';
 import { isModelCallNode } from '../features/execution/nodeRunState';
@@ -29,6 +29,7 @@ import type {
 } from '../../types';
 import type { WorkflowCanvasAnnotationCommands } from './useWorkflowCanvasAnnotationCommands';
 import type { WorkflowCanvasStableActions } from './useWorkflowCanvasStableActions';
+import { useStableEvent } from '../hooks/useStableCanvasValues';
 
 interface UseWorkflowCanvasWorldLayerPropsParams {
   stableActions: WorkflowCanvasStableActions;
@@ -121,13 +122,13 @@ export function useWorkflowCanvasWorldLayerProps({
   registerSnapGuideElement,
   focusViewportAtWorldPoint,
 }: UseWorkflowCanvasWorldLayerPropsParams): WorkflowCanvasWorldLayerProps {
-  const focusNode = useCallback((node: CanvasNodeData) => {
+  const focusNode = useStableEvent((node: CanvasNodeData) => {
     focusViewportAtWorldPoint(
       node.position.x + node.size.width / 2,
       node.position.y + node.size.height / 2,
       node.workflowTemplate ? { minZoom: 0.92 } : undefined,
     );
-  }, [focusViewportAtWorldPoint]);
+  });
 
   const viewportLayer = useMemo(() => ({
     rasterImageLayerEnabled,

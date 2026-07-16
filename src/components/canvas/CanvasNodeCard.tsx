@@ -681,8 +681,12 @@ function CanvasNodeCard({
     referenceMentionCandidates,
     textModelPicker: inlineTextModelPicker,
     inlineTextLoading,
-    canRunNode: node.type === 'video' ? canRunVideoNode : canGenerate,
-    runNodeTitle: node.type === 'video' ? videoNodeGenerateTitle : generateTitle,
+    canRunNode: node.type === 'video'
+      ? canRunVideoNode
+      : canGenerate,
+    runNodeTitle: node.type === 'video'
+      ? videoNodeGenerateTitle
+      : generateTitle,
     canInlineGenerate,
     renderAgentControls,
     renderGeneratorControls,

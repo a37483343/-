@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   ABSOLUTE_MIN_ZOOM,
   boundsForNodes,
@@ -161,9 +161,11 @@ export function useWorkflowCanvasViewportController({
 
   const syncCullingViewport = useCallback((nextViewport: CanvasViewport) => {
     cullingViewportRef.current = nextViewport;
-    setCullingViewport((current) => (
-      sameViewport(current, nextViewport) ? current : nextViewport
-    ));
+    startTransition(() => {
+      setCullingViewport((current) => (
+        sameViewport(current, nextViewport) ? current : nextViewport
+      ));
+    });
   }, []);
 
   const applyViewport = useCallback((
@@ -181,7 +183,7 @@ export function useWorkflowCanvasViewportController({
 
   const commitViewportInteraction = useCallback((nextViewport = viewportRef.current) => {
     applyViewportDom(nextViewport, { syncGrid: true, syncRaster: true });
-    setLiveViewport(nextViewport);
+    startTransition(() => setLiveViewport(nextViewport));
     syncCullingViewport(nextViewport);
     commitViewport(nextViewport);
   }, [applyViewportDom, commitViewport, syncCullingViewport]);

@@ -1,14 +1,3 @@
-.workflow-canvas .canvas-tool-button--video-reference {
-  border-color: color-mix(in srgb, #22c55e 36%, var(--canvas-panel-border) 64%);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, #14b8a6 14%, transparent), transparent),
-    var(--glass-surface, rgba(255, 255, 255, 0.08));
-}
-
-.workflow-canvas .canvas-tool-button--video-reference .canvas-tool-icon {
-  color: #2dd4bf;
-}
-
 .workflow-template-rail {
   position: absolute;
   top: 76px;

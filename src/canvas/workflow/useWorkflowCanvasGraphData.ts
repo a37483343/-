@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildCanvasSpatialIndex } from '../canvasSpatialIndex';
-import { useLatestRef } from '../hooks/useStableCanvasValues';
+import { sameStringList, useLatestRef } from '../hooks/useStableCanvasValues';
 import {
   selectCanvasEdges as selectCanvasDataEdges,
   selectCanvasNodes as selectCanvasDataNodes,
@@ -16,6 +16,12 @@ export function useWorkflowCanvasGraphData() {
     [nodes],
   );
   const spatialIndex = useMemo(() => buildCanvasSpatialIndex(nodes), [nodes]);
+  const nodeOrderRef = useRef<string[]>([]);
+  const nextNodeOrder = useMemo(() => nodes.map((node) => node.id), [nodes]);
+  if (!sameStringList(nodeOrderRef.current, nextNodeOrder)) {
+    nodeOrderRef.current = nextNodeOrder;
+  }
+  const nodeOrder = nodeOrderRef.current;
   const nodesRef = useRef(nodes);
   const canvasEdgesRef = useLatestRef(canvasEdges);
   const spatialIndexRef = useLatestRef(spatialIndex);
@@ -28,6 +34,7 @@ export function useWorkflowCanvasGraphData() {
     nodes,
     canvasEdges,
     nodeById,
+    nodeOrder,
     spatialIndex,
     nodesRef,
     canvasEdgesRef,

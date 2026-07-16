@@ -36,7 +36,7 @@ import {
   NODE_SNAP_MAX_NODES,
 } from './workflowCanvasConstants';
 import { useEffect, type MutableRefObject, type RefObject, type Dispatch, type SetStateAction } from 'react';
-import { markCanvasPerf } from '../../utils/canvasPerf';
+import { CANVAS_PERF_ENABLED, markCanvasPerf } from '../../utils/canvasPerf';
 import { deferWorkflowPersistence } from '../../store/workflowStore';
 
 type DragState = CanvasInteractionDragState;
@@ -79,6 +79,9 @@ interface CanvasPerfBenchmarkApi {
 declare global {
   interface Window {
     __canvasPerfBenchmark?: CanvasPerfBenchmarkApi;
+    __canvasPerfInteractionProbe?: {
+      markPhase?: (name: string) => void;
+    };
   }
 }
 
@@ -144,6 +147,9 @@ interface UseWorkflowCanvasInteractionControllersOptions {
   };
   interactionDom: {
     beginInteraction: () => void;
+    beginNodeDragInteraction: () => void;
+    beginViewportPanInteraction: () => void;
+    beginViewportZoomInteraction: () => void;
     beginSelectionInteraction: () => void;
     scheduleInteractionCommit: () => void;
     applyInteractionDomState: (active: boolean, panning?: boolean) => void;
@@ -170,6 +176,7 @@ interface UseWorkflowCanvasInteractionControllersOptions {
     clearConnectionDraftPreview: () => void;
     clearSnapGuidePreview: () => void;
     markDraggingNodes: (nodeIds: Iterable<string>) => void;
+    markMovingNodes: (nodeIds: Iterable<string>) => void;
     clearDraggingNodes: () => void;
     syncConnectedEdgeDomPositions: (
       nodeIds: Set<string>,
@@ -223,9 +230,9 @@ export function useWorkflowCanvasInteractionControllers({
     input.spatialIndex,
   ));
   const handleNodeDragFirstMove = useStableEvent((session: NodeDragSession) => {
-    interactionDom.beginInteraction();
+    interactionDom.beginNodeDragInteraction();
     interactionDom.setNodeDraggingDomState(true);
-    previews.markDraggingNodes(session.draggedIdSet);
+    previews.markMovingNodes(session.draggedIdSet);
   });
   const nodeDragController = useNodeDragController({
     nodesRef: refs.nodesRef,
@@ -270,8 +277,7 @@ export function useWorkflowCanvasInteractionControllers({
     nodeDragController,
     cullingEnabled: culling.enabled,
     cullingOverscanScreen: culling.overscanScreen,
-    beginInteraction: interactionDom.beginInteraction,
-    applyInteractionDomState: interactionDom.applyInteractionDomState,
+    beginViewportPanInteraction: interactionDom.beginViewportPanInteraction,
     capturePointer: interactionDom.capturePointer,
     normalizeCanvasViewport: viewport.normalizeCanvasViewport,
     applyViewport: viewport.applyViewport,
@@ -379,7 +385,7 @@ export function useWorkflowCanvasInteractionControllers({
     viewportRef: refs.viewportRef,
     toCanvasScreen: viewport.toCanvasScreen,
     zoomViewportAtScreenPoint: viewport.zoomViewportAtScreenPoint,
-    beginInteraction: interactionDom.beginInteraction,
+    beginViewportZoomInteraction: interactionDom.beginViewportZoomInteraction,
     scheduleInteractionCommit: interactionDom.scheduleInteractionCommit,
   });
 
@@ -422,6 +428,7 @@ export function useWorkflowCanvasInteractionControllers({
         height: item.size.height,
       }));
 
+    window.__canvasPerfInteractionProbe?.markPhase?.('activeStart');
     markCanvasPerf('nodeDrag.pointerdown');
     deferWorkflowPersistence();
     nodeDragController.start({
@@ -453,6 +460,7 @@ export function useWorkflowCanvasInteractionControllers({
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
     }
 
+    window.__canvasPerfInteractionProbe?.markPhase?.('activeEnd');
     finalizer.finalizeCapturedPointerInteraction(pointerId, {
       completeConnection: false,
       releasePointer: false,
@@ -473,7 +481,7 @@ export function useWorkflowCanvasInteractionControllers({
   });
 
   useEffect(() => {
-    if (!import.meta.env.DEV || typeof window === 'undefined') {
+    if (!CANVAS_PERF_ENABLED || typeof window === 'undefined') {
       return undefined;
     }
     const api: CanvasPerfBenchmarkApi = {

@@ -2,7 +2,7 @@ import manifest from './nodePluginManifest.json';
 import type { CanvasNodeType } from '../../types';
 import type { CanvasNodeModuleFamily } from './types';
 
-export const CANVAS_NODE_PLUGIN_MANIFEST_VERSION = 'phase-9-node-plugins-v1';
+export const CANVAS_NODE_PLUGIN_MANIFEST_VERSION = 'canvas-node-plugins-v2';
 
 export type CanvasNodePluginViewStatus = 'registered' | 'card-fallback';
 export type CanvasNodePluginExecution =
@@ -10,6 +10,11 @@ export type CanvasNodePluginExecution =
   | 'planned-placeholder'
   | 'provider-backed'
   | 'ui-inline';
+export type CanvasNodePluginExecutorKey =
+  | 'agent'
+  | 'generator'
+  | 'meta-instruction'
+  | 'video';
 
 export interface CanvasNodePluginManifestEntry {
   type: CanvasNodeType;
@@ -24,6 +29,7 @@ export interface CanvasNodePluginManifestEntry {
     reason: string;
   };
   execution: CanvasNodePluginExecution;
+  executorKey?: CanvasNodePluginExecutorKey;
   capabilities: {
     graphExecutor: boolean;
     providerBacked: boolean;

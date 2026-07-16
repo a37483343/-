@@ -147,15 +147,21 @@ async function seedStudioResults(page) {
   }, { id: projectId, imageId: imageAssetId, videoId: videoAssetId, imageUrl: imageDataUrl });
 }
 
-async function dismissAnnouncement(page) {
-  const modal = page.locator('.system-announcement-modal');
-  if (await modal.isVisible().catch(() => false)) {
-    await modal.locator('.system-announcement-close').click();
-    await modal.waitFor({ state: 'detached', timeout: 10_000 });
+async function dismissAnnouncement(page, attempts = 12) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const modal = page.locator('.system-announcement-modal');
+    if (await modal.isVisible().catch(() => false)) {
+      await modal.locator('.system-announcement-close').click();
+      await modal.waitFor({ state: 'detached', timeout: 10_000 });
+      return true;
+    }
+    await page.waitForTimeout(250);
   }
+  return false;
 }
 
 async function clickNav(page, testId, targetSelector) {
+  await dismissAnnouncement(page, 1);
   await page.locator(`[data-testid="${testId}"]`).click();
   await page.locator(targetSelector).waitFor({ state: 'visible', timeout: 30_000 });
 }

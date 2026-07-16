@@ -67,7 +67,7 @@ import type {
 
 const MODEL_OBJECT_ID = 'scene3d-model';
 const MAX_MODEL_FILE_SIZE = 16 * 1024 * 1024;
-const sceneProjectFileName = 'canvas-3d-director-scene.json';
+const sceneProjectFileName = 'canvas-3d-scene.json';
 
 const LazyScene3DViewport = lazy(async () => {
   const module = await import('../../../scene3d/Scene3DViewport');

@@ -1,4 +1,4 @@
-import { useApiStore } from '../../store/apiStore';
+import { getProviderRuntimeSnapshot } from '../../providers';
 import { useToastStore } from '../../store/toastStore';
 import { useWorkflowStore } from '../../store/workflowStore';
 import type { CanvasExecutionContext, CanvasRunCancellation } from '../runtime';
@@ -7,7 +7,7 @@ export function createStoreBackedCanvasRunContext(
   cancellation?: CanvasRunCancellation,
 ): CanvasExecutionContext {
   const workflow = useWorkflowStore.getState();
-  const api = useApiStore.getState();
+  const providers = getProviderRuntimeSnapshot();
   const toast = useToastStore.getState();
 
   return {
@@ -16,9 +16,9 @@ export function createStoreBackedCanvasRunContext(
     signal: cancellation?.signal,
     nodes: workflow.canvasNodes,
     edges: workflow.canvasEdges,
-    textProviders: api.providers,
-    imageProviders: workflow.imageProviders,
-    videoProviders: workflow.videoProviders,
+    textProviders: providers.textProviders,
+    imageProviders: providers.imageProviders,
+    videoProviders: providers.videoProviders,
     isCancelled: cancellation?.isCancelled,
     throwIfCancelled: cancellation?.throwIfCancelled,
     updateNode: (id, patch) => workflow.updateCanvasNode(id, patch, {

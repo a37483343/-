@@ -1,17 +1,12 @@
 import { createCanvasNode } from './workflowCanvasNodeFactory';
 import { normalizeViewportForCanvas } from './workflowViewportNormalization';
 import {
-  mergeNodes,
   normalizeCanvasEdges,
   normalizeCanvasNodes,
   normalizeCanvasPrefs,
-  normalizeDirector,
 } from './workflowCanvasStateNormalization';
 import {
-  createDefaultDirector,
   defaultCanvasPrefs,
-  defaultEdges,
-  defaultNodes,
 } from './workflowDefaults';
 import {
   defaultImageProviders,
@@ -24,20 +19,12 @@ import {
 } from './workflowVideoProviders';
 import { canvasProjectRepository } from '../../utils/projectRepository';
 import type { PersistedWorkflowState } from './workflowStoreTypes';
+import { decodeWorkflowState, WORKFLOW_STATE_SCHEMA_VERSION } from './workflowStateSchema';
 
 export function createDefaultWorkflowState(projectId?: string): PersistedWorkflowState {
   return {
-    nodes: defaultNodes,
-    edges: defaultEdges,
-    selectedNodeId: 'api',
+    schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
     viewport: { x: 0, y: 0, zoom: 1 },
-    director: createDefaultDirector(projectId),
-    modelCall: {
-      concurrency: 1,
-      retries: 1,
-    },
-    shots: [],
-    selectedShotIds: [],
     logs: [],
     canvasNodes: [
       createCanvasNode('api', { x: -620, y: 220 }),
@@ -61,11 +48,15 @@ export function createDefaultWorkflowState(projectId?: string): PersistedWorkflo
 
 export function loadWorkflowState(projectId?: string): PersistedWorkflowState {
   const fallback = createDefaultWorkflowState(projectId);
-  const persisted = projectId
-    ? canvasProjectRepository.readProjectWorkflowState<Partial<PersistedWorkflowState>>(projectId, fallback)
+  const rawPersisted = projectId
+    ? canvasProjectRepository.readProjectWorkflowState<unknown>(projectId, fallback)
     : fallback;
-  const shots = Array.isArray(persisted.shots) ? persisted.shots : [];
-  const shotIds = new Set(shots.map((shot) => shot.id));
+  const decoded = decodeWorkflowState(rawPersisted);
+  if (projectId && decoded.migrated) {
+    const raw = canvasProjectRepository.readProjectWorkflowRaw(projectId);
+    if (raw) canvasProjectRepository.backupProjectWorkflowRaw(projectId, raw);
+  }
+  const persisted = decoded.state;
   const imageProviders = normalizeImageProviders(persisted.imageProviders);
   const videoProviders = normalizeVideoProviders(persisted.videoProviders);
   const canvasNodes = normalizeCanvasNodes(persisted.canvasNodes, createDefaultWorkflowState().canvasNodes);
@@ -77,14 +68,8 @@ export function loadWorkflowState(projectId?: string): PersistedWorkflowState {
   const canvasEdges = normalizeCanvasEdges(persisted.canvasEdges, canvasNodes);
 
   return {
-    nodes: mergeNodes(persisted.nodes),
-    edges: Array.isArray(persisted.edges) && persisted.edges.length ? persisted.edges : fallback.edges,
-    selectedNodeId: persisted.selectedNodeId ?? fallback.selectedNodeId,
+    schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
     viewport: normalizeViewportForCanvas(persisted.viewport, fallback.viewport, canvasNodes),
-    director: normalizeDirector(persisted.director, projectId),
-    modelCall: { ...fallback.modelCall, ...persisted.modelCall },
-    shots,
-    selectedShotIds: (Array.isArray(persisted.selectedShotIds) ? persisted.selectedShotIds : []).filter((id) => shotIds.has(id)),
     logs: normalizeRunLogs(persisted.logs),
     canvasNodes,
     selectedCanvasNodeId: selectedCanvasNodeIds[0],

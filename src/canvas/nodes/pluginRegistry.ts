@@ -1,23 +1,12 @@
 import type { CanvasNodeType } from '../../types';
-import { agentNodeModule } from './agent';
-import { imageGeneratorNodeModule, imagePreviewNodeModule, imageResultNodeModule } from './image';
-import { audioNodeModule } from './media';
-import { metaInstructionNodeModule } from './meta';
-import { modelCallNodeModule } from './model';
+import { generatedCanvasNodeModules } from './generatedRuntimeRegistry';
 import {
   CANVAS_NODE_PLUGIN_MANIFEST_VERSION,
   canvasNodePluginManifest,
   getCanvasNodePluginManifestEntry,
   type CanvasNodePluginManifestEntry,
 } from './pluginManifest';
-import { promptNodeModule } from './prompt';
-import { apiNodeModule } from './system';
-import { mediaPromptNodeModule, textNodeModule, textOrganizeNodeModule } from './text';
-import { scene3DNodeModule } from './scene3d';
-import { shotblockNodeModule } from './shotblock';
-import { directorNodeModule } from './director';
 import type { CanvasNodeModule } from './types';
-import { videoPreviewNodeModule } from './video';
 
 export interface CanvasNodePlugin<TType extends CanvasNodeType = CanvasNodeType> {
   type: TType;
@@ -25,24 +14,7 @@ export interface CanvasNodePlugin<TType extends CanvasNodeType = CanvasNodeType>
   manifest: CanvasNodePluginManifestEntry & { type: TType };
 }
 
-export const canvasNodeModules = {
-  [promptNodeModule.type]: promptNodeModule,
-  [metaInstructionNodeModule.type]: metaInstructionNodeModule,
-  [modelCallNodeModule.type]: modelCallNodeModule,
-  [textNodeModule.type]: textNodeModule,
-  [textOrganizeNodeModule.type]: textOrganizeNodeModule,
-  [mediaPromptNodeModule.type]: mediaPromptNodeModule,
-  [apiNodeModule.type]: apiNodeModule,
-  [imagePreviewNodeModule.type]: imagePreviewNodeModule,
-  [scene3DNodeModule.type]: scene3DNodeModule,
-  [shotblockNodeModule.type]: shotblockNodeModule,
-  [directorNodeModule.type]: directorNodeModule,
-  [imageResultNodeModule.type]: imageResultNodeModule,
-  [imageGeneratorNodeModule.type]: imageGeneratorNodeModule,
-  [videoPreviewNodeModule.type]: videoPreviewNodeModule,
-  [audioNodeModule.type]: audioNodeModule,
-  [agentNodeModule.type]: agentNodeModule,
-} satisfies Record<CanvasNodeType, CanvasNodeModule>;
+export const canvasNodeModules = generatedCanvasNodeModules;
 
 const canvasNodePluginManifestEntries = canvasNodePluginManifest.nodes.reduce((entries, entry) => {
   entries[entry.type] = entry;

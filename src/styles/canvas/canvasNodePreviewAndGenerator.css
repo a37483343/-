@@ -445,14 +445,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   min-height: 52px !important;
 }
 
-.workflow-canvas .canvas-node.generator-node.generator-node--text.is-selected .node-source-row .generator-thumb,
-.workflow-canvas .canvas-node.generator-node.generator-node--text.selected .node-source-row .generator-thumb {
-  width: 52px !important;
-  height: 52px !important;
-  min-height: 52px !important;
-  border-radius: 12px !important;
-}
-
 .workflow-canvas .canvas-node.generator-node.generator-node--text.is-selected .generator-input-summary,
 .workflow-canvas .canvas-node.generator-node.generator-node--text.selected .generator-input-summary {
   height: 34px !important;

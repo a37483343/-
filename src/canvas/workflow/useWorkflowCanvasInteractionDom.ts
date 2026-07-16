@@ -26,13 +26,21 @@ export function useWorkflowCanvasInteractionDom({
   const capturedPointerIdRef = useRef<number | null>(null);
   const marqueeSelectionActiveRef = useRef(false);
   const selectionInteractionActiveRef = useRef(false);
+  const viewportZoomInteractionActiveRef = useRef(false);
+  const nodeDraggingActiveRef = useRef(false);
+  const pausedVideoElementsRef = useRef(new Set<HTMLVideoElement>());
 
   useLayoutEffect(() => {
     canvasRef.current?.classList.toggle(
       'is-interacting',
-      interactionActiveRef.current && !selectionInteractionActiveRef.current,
+      interactionActiveRef.current &&
+        !selectionInteractionActiveRef.current &&
+        !viewportZoomInteractionActiveRef.current &&
+        !panningActiveRef.current &&
+        !nodeDraggingActiveRef.current,
     );
-    canvasRef.current?.classList.toggle('is-panning', panningActiveRef.current);
+    canvasRef.current?.classList.remove('is-panning');
+    canvasRef.current?.classList.toggle('is-viewport-panning', panningActiveRef.current);
     canvasRef.current?.classList.toggle('is-selecting', selectionInteractionActiveRef.current);
     canvasRef.current?.classList.toggle('has-marquee-selection', marqueeSelectionActiveRef.current);
   });
@@ -41,16 +49,48 @@ export function useWorkflowCanvasInteractionDom({
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
     }
+    pausedVideoElementsRef.current.clear();
   }, []);
 
+  function pauseCanvasMedia() {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    canvas.querySelectorAll<HTMLVideoElement>('video.free-video-preview').forEach((video) => {
+      if (!video.paused && !video.ended) {
+        pausedVideoElementsRef.current.add(video);
+        video.pause();
+      }
+    });
+  }
+
+  function resumeCanvasMedia() {
+    const pausedVideos = Array.from(pausedVideoElementsRef.current);
+    pausedVideoElementsRef.current.clear();
+    pausedVideos.forEach((video) => {
+      if (video.isConnected && video.paused && !video.ended) {
+        void video.play().catch(() => undefined);
+      }
+    });
+  }
+
   function applyInteractionDomState(active: boolean, panning = false) {
+    const wasActive = interactionActiveRef.current;
     selectionInteractionActiveRef.current = false;
+    viewportZoomInteractionActiveRef.current = false;
     interactionActiveRef.current = active;
     panningActiveRef.current = panning;
     canvasRef.current?.classList.remove('is-selecting');
-    canvasRef.current?.classList.toggle('is-interacting', active);
-    canvasRef.current?.classList.toggle('is-panning', panning);
+    canvasRef.current?.classList.remove('is-viewport-zooming', 'is-viewport-panning', 'is-panning');
+    canvasRef.current?.classList.toggle('is-interacting', active && !panning);
+    canvasRef.current?.classList.toggle('is-viewport-panning', panning);
     setCanvasInteractionMode(panning ? 'pan' : active ? 'interacting' : 'idle');
+    if (active && !wasActive) {
+      pauseCanvasMedia();
+    } else if (!active && wasActive) {
+      resumeCanvasMedia();
+    }
     if (panning) {
       beginPanViewportSync();
     } else if (!active) {
@@ -67,16 +107,111 @@ export function useWorkflowCanvasInteractionDom({
     applyInteractionDomState(true, panningActiveRef.current);
   }
 
+  function beginNodeDragInteraction() {
+    deferWorkflowPersistence();
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+      interactionCommitTimerRef.current = null;
+    }
+    const wasActive = interactionActiveRef.current;
+    const wasPanning = panningActiveRef.current;
+    selectionInteractionActiveRef.current = false;
+    viewportZoomInteractionActiveRef.current = false;
+    nodeDraggingActiveRef.current = true;
+    interactionActiveRef.current = true;
+    panningActiveRef.current = false;
+    canvasRef.current?.classList.remove(
+      'is-interacting',
+      'is-panning',
+      'is-viewport-panning',
+      'is-viewport-zooming',
+      'is-selecting',
+    );
+    canvasRef.current?.classList.add('is-node-dragging');
+    setCanvasInteractionMode('interacting');
+    if (!wasActive) {
+      pauseCanvasMedia();
+    }
+    if (wasPanning) {
+      endPanViewportSync();
+    }
+  }
+
+  function beginViewportPanInteraction() {
+    deferWorkflowPersistence();
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+      interactionCommitTimerRef.current = null;
+    }
+    const wasActive = interactionActiveRef.current;
+    selectionInteractionActiveRef.current = false;
+    viewportZoomInteractionActiveRef.current = false;
+    nodeDraggingActiveRef.current = false;
+    interactionActiveRef.current = true;
+    panningActiveRef.current = true;
+    canvasRef.current?.classList.remove(
+      'is-interacting',
+      'is-panning',
+      'is-viewport-zooming',
+      'is-selecting',
+    );
+    canvasRef.current?.classList.add('is-viewport-panning');
+    setCanvasInteractionMode('pan');
+    if (!wasActive) {
+      pauseCanvasMedia();
+    }
+    beginPanViewportSync();
+  }
+
+  function beginViewportZoomInteraction() {
+    if (viewportZoomInteractionActiveRef.current) {
+      if (interactionCommitTimerRef.current !== null) {
+        window.clearTimeout(interactionCommitTimerRef.current);
+        interactionCommitTimerRef.current = null;
+      }
+      return;
+    }
+    deferWorkflowPersistence();
+    if (interactionCommitTimerRef.current !== null) {
+      window.clearTimeout(interactionCommitTimerRef.current);
+      interactionCommitTimerRef.current = null;
+    }
+    const wasActive = interactionActiveRef.current;
+    const wasPanning = panningActiveRef.current;
+    selectionInteractionActiveRef.current = false;
+    viewportZoomInteractionActiveRef.current = true;
+    interactionActiveRef.current = true;
+    panningActiveRef.current = false;
+    canvasRef.current?.classList.remove('is-interacting', 'is-panning', 'is-viewport-panning', 'is-selecting');
+    canvasRef.current?.classList.add('is-viewport-zooming');
+    setCanvasInteractionMode('interacting');
+    if (!wasActive) {
+      pauseCanvasMedia();
+    }
+    if (wasPanning) {
+      endPanViewportSync();
+    }
+  }
+
   function beginSelectionInteraction() {
     deferWorkflowPersistence();
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
       interactionCommitTimerRef.current = null;
     }
+    if (!interactionActiveRef.current) {
+      pauseCanvasMedia();
+    }
     selectionInteractionActiveRef.current = true;
+    viewportZoomInteractionActiveRef.current = false;
     interactionActiveRef.current = true;
     panningActiveRef.current = false;
-    canvasRef.current?.classList.remove('is-interacting', 'is-panning');
+    canvasRef.current?.classList.remove(
+      'is-interacting',
+      'is-panning',
+      'is-viewport-panning',
+      'is-viewport-zooming',
+    );
     canvasRef.current?.classList.add('is-selecting');
     endPanViewportSync();
   }
@@ -122,7 +257,11 @@ export function useWorkflowCanvasInteractionDom({
   }
 
   function setNodeDraggingDomState(active: boolean) {
+    nodeDraggingActiveRef.current = active;
     canvasRef.current?.classList.toggle('is-node-dragging', active);
+    if (active) {
+      canvasRef.current?.classList.remove('is-interacting');
+    }
   }
 
   function setSelectingDomState(active: boolean) {
@@ -138,6 +277,9 @@ export function useWorkflowCanvasInteractionDom({
   return {
     applyInteractionDomState,
     beginInteraction,
+    beginNodeDragInteraction,
+    beginViewportPanInteraction,
+    beginViewportZoomInteraction,
     beginSelectionInteraction,
     scheduleInteractionCommit,
     capturePointer,

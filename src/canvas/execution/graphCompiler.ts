@@ -62,7 +62,10 @@ function isPassiveRuntimeInputEdge(edge: CanvasEdgeData, nodesById: Map<string, 
     return true;
   }
 
-  if (edge.toPortId === PORTS.textIn || edge.toPortId === PORTS.imageIn) {
+  if (
+    edge.toPortId === PORTS.textIn ||
+    edge.toPortId === PORTS.imageIn
+  ) {
     return true;
   }
 

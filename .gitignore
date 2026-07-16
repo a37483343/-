@@ -19,6 +19,9 @@ artifacts/canvas-smoke-profile-*/
 artifacts/director-*-profile-*/
 artifacts/scene3d-*-profile-*/
 artifacts/interview-video-package/
+artifacts/css-inventory.json
+artifacts/css-visual-current/
+artifacts/css-visual-diff/
 
 # Runtime files
 .dev-server.pid

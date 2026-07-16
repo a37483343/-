@@ -1,5 +1,5 @@
 {
-  "version": "phase-9-node-plugins-v1",
+  "version": "canvas-node-plugins-v2",
   "nodes": [
     {
       "type": "prompt",
@@ -31,6 +31,7 @@
         "reason": "Meta-instruction/ecommerce poster still owns branch planning, provider settings, and branch result UI in the parent card shell."
       },
       "execution": "provider-backed",
+      "executorKey": "meta-instruction",
       "capabilities": {
         "graphExecutor": true,
         "providerBacked": true,
@@ -50,6 +51,7 @@
       "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
       "viewExport": "modelCallNodeView",
       "execution": "provider-backed",
+      "executorKey": "generator",
       "capabilities": {
         "graphExecutor": true,
         "providerBacked": true,
@@ -186,7 +188,7 @@
       "runtimeModule": "src/canvas/nodes/scene3d/scene3dNodeModule.ts",
       "runtimeExport": "scene3DNodeModule",
       "viewStatus": "registered",
-      "viewModule": "src/components/canvas/nodes/views/scene3d/Scene3DNodeView.tsx",
+      "viewModule": "src/components/canvas/nodes/views/scene3d/LazyScene3DNodeView.tsx",
       "viewExport": "scene3DNodeView",
       "execution": "none",
       "capabilities": {
@@ -219,27 +221,6 @@
       }
     },
     {
-      "type": "director",
-      "family": "image",
-      "runtimeModule": "src/canvas/nodes/director/directorNodeModule.ts",
-      "runtimeExport": "directorNodeModule",
-      "viewStatus": "card-fallback",
-      "viewFallback": {
-        "owner": "src/components/canvas/CanvasNodeCard.tsx",
-        "reason": "The retired director node type is retained only for persisted canvas compatibility and has no dedicated UI."
-      },
-      "execution": "none",
-      "capabilities": {
-        "graphExecutor": false,
-        "providerBacked": false,
-        "inlineAction": false,
-        "planned": false,
-        "passive": true,
-        "registeredView": false,
-        "cardFallbackView": true
-      }
-    },
-    {
       "type": "video",
       "family": "media",
       "runtimeModule": "src/canvas/nodes/video/videoPreviewNodeModule.ts",
@@ -248,6 +229,7 @@
       "viewModule": "src/components/canvas/nodes/views/video/VideoNodeViews.tsx",
       "viewExport": "videoPreviewNodeView",
       "execution": "provider-backed",
+      "executorKey": "video",
       "capabilities": {
         "graphExecutor": true,
         "providerBacked": true,
@@ -288,6 +270,7 @@
       "viewModule": "src/components/canvas/nodes/views/agent/AgentNodeView.tsx",
       "viewExport": "agentNodeView",
       "execution": "provider-backed",
+      "executorKey": "agent",
       "capabilities": {
         "graphExecutor": true,
         "providerBacked": true,
@@ -307,6 +290,7 @@
       "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
       "viewExport": "imageGeneratorNodeView",
       "execution": "provider-backed",
+      "executorKey": "generator",
       "capabilities": {
         "graphExecutor": true,
         "providerBacked": true,

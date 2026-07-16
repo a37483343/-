@@ -389,6 +389,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     return runCodexImageGenerator(node, context);
   }
 
+  const { prompt, referenceImages } = await resolveCanvasGeneratorInputs(node, context);
+
   const provider = useCodexOpenAIImageApi
     ? resolveCanvasCodexOpenAIImageProvider(context, config)
     : resolveCanvasImageProvider(context, config);
@@ -400,8 +402,6 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
         : 'Please configure image API Base URL and API Key first.',
     };
   }
-
-  const { prompt, referenceImages } = await resolveCanvasGeneratorInputs(node, context);
   context.throwIfCancelled?.();
   const promptError = canvasGeneratorPromptError(
     prompt,

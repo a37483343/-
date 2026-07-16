@@ -13,13 +13,6 @@ import {
   VIDEO_HEIGHT,
   VIDEO_WIDTH,
 } from './CanvasInterviewVideo';
-import {
-  MaterialMvpPreviewVideo,
-  MATERIAL_MVP_VIDEO_DURATION_IN_FRAMES,
-  MATERIAL_MVP_VIDEO_FPS,
-  MATERIAL_MVP_VIDEO_HEIGHT,
-  MATERIAL_MVP_VIDEO_WIDTH,
-} from './MaterialMvpPreviewVideo';
 import './styles.css';
 
 export const RemotionRoot = () => {
@@ -40,14 +33,6 @@ export const RemotionRoot = () => {
         fps={EMOTIONAL_VIDEO_FPS}
         width={EMOTIONAL_VIDEO_WIDTH}
         height={EMOTIONAL_VIDEO_HEIGHT}
-      />
-      <Composition
-        id="MaterialMvpPreviewVideo"
-        component={MaterialMvpPreviewVideo}
-        durationInFrames={MATERIAL_MVP_VIDEO_DURATION_IN_FRAMES}
-        fps={MATERIAL_MVP_VIDEO_FPS}
-        width={MATERIAL_MVP_VIDEO_WIDTH}
-        height={MATERIAL_MVP_VIDEO_HEIGHT}
       />
     </>
   );

@@ -5,7 +5,8 @@ import type {
   CanvasRunContext,
   CanvasRunResult,
 } from '../../types';
-import { getCanvasNodeModules } from './pluginRegistry';
+import type { CanvasNodePluginExecutorKey } from './pluginManifest';
+import { getCanvasNodeModules, getCanvasNodePluginEntry } from './pluginRegistry';
 
 export type CanvasNodeExecutor = (
   node: CanvasNodeData,
@@ -20,16 +21,16 @@ export interface CanvasNodeRegistryExecutors {
 }
 
 export function createCanvasNodeDefinitions(executors: CanvasNodeRegistryExecutors) {
-  const executorByType: Partial<Record<CanvasNodeType, CanvasNodeExecutor>> = {
+  const executorByKey: Record<CanvasNodePluginExecutorKey, CanvasNodeExecutor> = {
     agent: executors.runAgent,
-    'ecommerce-poster': executors.runMetaInstruction,
     generator: executors.runGenerator,
-    'model-call': executors.runGenerator,
+    'meta-instruction': executors.runMetaInstruction,
     video: executors.runVideo,
   };
   return Object.fromEntries(
     Object.values(getCanvasNodeModules()).map((module) => {
-      const executor = executorByType[module.type];
+      const executorKey = getCanvasNodePluginEntry(module.type).executorKey;
+      const executor = executorKey ? executorByKey[executorKey] : undefined;
       return [
         module.type,
         executor

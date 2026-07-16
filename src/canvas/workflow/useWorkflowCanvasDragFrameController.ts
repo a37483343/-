@@ -25,8 +25,7 @@ interface UseWorkflowCanvasDragFrameControllerOptions<TConnectionDraft> {
   nodeDragController: NodeDragFrameController;
   cullingEnabled: boolean;
   cullingOverscanScreen: number;
-  beginInteraction: () => void;
-  applyInteractionDomState: (active: boolean, panning?: boolean) => void;
+  beginViewportPanInteraction: () => void;
   capturePointer: (pointerId: number) => void;
   normalizeCanvasViewport: (viewport: CanvasViewport) => CanvasViewport;
   applyViewport: (
@@ -55,8 +54,7 @@ export function useWorkflowCanvasDragFrameController<TConnectionDraft>({
   nodeDragController,
   cullingEnabled,
   cullingOverscanScreen,
-  beginInteraction,
-  applyInteractionDomState,
+  beginViewportPanInteraction,
   capturePointer,
   normalizeCanvasViewport,
   applyViewport,
@@ -73,8 +71,7 @@ export function useWorkflowCanvasDragFrameController<TConnectionDraft>({
   const dragPointRef = useRef<CanvasClientPoint | null>(null);
 
   const beginPanInteraction = useStableEvent((clientX: number, clientY: number, pointerId: number) => {
-    beginInteraction();
-    applyInteractionDomState(true, true);
+    beginViewportPanInteraction();
     dragRef.current = createPanDragState({
       pointerId,
       clientX,
@@ -97,7 +94,7 @@ export function useWorkflowCanvasDragFrameController<TConnectionDraft>({
 
     if (drag.kind === 'pan') {
       const nextViewport = viewportForPanDrag(drag, point, activeViewport, normalizeCanvasViewport);
-      applyViewport(nextViewport, { persist: false, syncGrid: true, syncRaster: true });
+      applyViewport(nextViewport, { persist: false, syncGrid: false, syncRaster: true });
       maybeSyncPanCullingViewport(nextViewport, cullingEnabled, cullingOverscanScreen);
       return;
     }

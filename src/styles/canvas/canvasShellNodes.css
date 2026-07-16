@@ -384,7 +384,6 @@
 .workflow-canvas .node-card-header small,
 .workflow-canvas .free-node-note,
 .workflow-canvas .canvas-node-footer,
-.workflow-canvas .api-embedding-status span,
 .workflow-canvas .generator-input-summary {
   color: var(--miro-muted) !important;
 }
@@ -427,7 +426,6 @@
 .workflow-canvas .free-image-placeholder,
 .workflow-canvas .node-control-dock,
 .workflow-canvas .api-node-section,
-.workflow-canvas .agent-readiness-panel,
 .workflow-canvas .generation-history-panel,
 .workflow-canvas .generator-model-menu {
   border: 1px solid var(--miro-border) !important;
@@ -442,7 +440,6 @@
 .workflow-canvas.theme-dark .free-image-placeholder,
 .workflow-canvas.theme-dark .node-control-dock,
 .workflow-canvas.theme-dark .api-node-section,
-.workflow-canvas.theme-dark .agent-readiness-panel,
 .workflow-canvas.theme-dark .generation-history-panel,
 .workflow-canvas.theme-dark .generator-model-menu {
   background: rgba(20, 23, 25, 0.62) !important;
@@ -466,7 +463,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node:is(.free-node--imag
 
 .workflow-canvas .node-control-dock,
 .workflow-canvas .api-node-section,
-.workflow-canvas .agent-readiness-panel,
 .workflow-canvas .generation-history-panel,
 .workflow-canvas .generator-model-menu {
   border-radius: var(--canvas-radius-inner) !important;
@@ -506,7 +502,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .node-mode-chips span,
 .workflow-canvas .generator-select-shell,
 .workflow-canvas .inline-text-mode,
-.workflow-canvas .credit-estimate,
 .workflow-canvas .api-profile-pill,
 .workflow-canvas .canvas-node-footer {
   border-radius: var(--canvas-radius-pill) !important;
@@ -514,8 +509,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 
 .workflow-canvas .node-mode-chips span,
 .workflow-canvas .generator-select-shell,
-.workflow-canvas .inline-text-mode,
-.workflow-canvas .credit-estimate {
+.workflow-canvas .inline-text-mode {
   border: 1px solid var(--miro-border) !important;
   background: var(--miro-surface-strong) !important;
   color: var(--miro-muted) !important;

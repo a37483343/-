@@ -48,8 +48,6 @@
 }
 
 .workflow-canvas .canvas-brand strong {
-  font-size: 15px !important;
-  line-height: 1.15 !important;
   color: var(--miro-ink) !important;
 }
 
@@ -61,17 +59,12 @@
 
 .workflow-canvas .canvas-topbar-actions {
   display: flex !important;
-  justify-content: flex-end !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
-  min-width: 0 !important;
-  overflow: visible !important;
 }
 
 .workflow-canvas .canvas-topbar-group {
   display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
   gap: 5px;
   min-width: 0;
   padding: 0 6px;
@@ -92,7 +85,6 @@
 
 .workflow-canvas .canvas-action-label {
   font-size: 12px;
-  line-height: 1;
 }
 
 .workflow-canvas .system-announcement-trigger.is-unread {

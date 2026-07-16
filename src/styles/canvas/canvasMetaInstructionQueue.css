@@ -22,7 +22,6 @@
 }
 
 .workflow-canvas .meta-instruction-image-toolbar {
-  display: grid !important;
   grid-template-columns: minmax(122px, 1fr) 72px 70px 68px 58px minmax(92px, 0.82fr) 42px !important;
   align-items: stretch !important;
   gap: 7px !important;
@@ -36,9 +35,7 @@
 
 .workflow-canvas .meta-instruction-image-ratio,
 .workflow-canvas .meta-instruction-image-size,
-.workflow-canvas .meta-instruction-count,
-.workflow-canvas .meta-instruction-image-badge,
-.workflow-canvas .meta-instruction-image-target {
+.workflow-canvas .meta-instruction-count {
   min-width: 0 !important;
   height: 36px !important;
   min-height: 36px !important;
@@ -56,37 +53,6 @@
   align-items: center !important;
   gap: 4px !important;
   padding: 0 8px !important;
-}
-
-.workflow-canvas .meta-instruction-image-badge,
-.workflow-canvas .meta-instruction-image-target {
-  display: grid !important;
-  grid-template-rows: auto auto !important;
-  justify-items: center !important;
-  align-content: center !important;
-  gap: 1px !important;
-  padding: 3px 7px !important;
-  text-align: center !important;
-}
-
-.workflow-canvas .meta-instruction-image-badge span,
-.workflow-canvas .meta-instruction-image-target span {
-  color: rgba(213, 225, 219, 0.68) !important;
-  font-size: 9px !important;
-  font-weight: 900 !important;
-  line-height: 1 !important;
-}
-
-.workflow-canvas .meta-instruction-image-badge strong,
-.workflow-canvas .meta-instruction-image-target strong {
-  overflow: hidden !important;
-  max-width: 100% !important;
-  color: rgba(247, 252, 249, 0.95) !important;
-  font-size: 11px !important;
-  font-weight: 950 !important;
-  line-height: 1.15 !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
 }
 
 .workflow-canvas .meta-instruction-run-button {
@@ -173,10 +139,6 @@
 }
 
 .workflow-canvas .meta-instruction-queue-empty {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 8px !important;
   color: rgba(225, 236, 230, 0.68) !important;
   font-size: 12px !important;
   font-weight: 850 !important;
@@ -341,11 +303,6 @@
 @media (max-width: 780px) {
   .workflow-canvas .meta-instruction-image-toolbar {
     grid-template-columns: minmax(0, 1fr) 72px 70px 68px 42px !important;
-  }
-
-  .workflow-canvas .meta-instruction-image-badge,
-  .workflow-canvas .meta-instruction-image-target {
-    display: none !important;
   }
 
   .workflow-canvas .meta-instruction-branch-row {

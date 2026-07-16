@@ -35,30 +35,6 @@ export interface CanvasInteractionState {
   selectEdge: (id?: string) => void;
 }
 
-function sameStringList(left: string[], right: string[]) {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-function stringSetFromList(values: string[]) {
-  return new Set(values);
-}
-
-function syncSelectionFromWorkflowState(state = useWorkflowStore.getState()) {
-  useCanvasInteractionStore.setState((current) => {
-    const selectedNodeIds = state.selectedCanvasNodeIds;
-    const selectedEdgeId = state.selectedCanvasEdgeId;
-    if (sameStringList(current.selectedNodeIds, selectedNodeIds) && current.selectedEdgeId === selectedEdgeId) {
-      return current;
-    }
-    return {
-      ...current,
-      selectedNodeIds,
-      selectedNodeIdSet: stringSetFromList(selectedNodeIds),
-      selectedEdgeId,
-    };
-  });
-}
-
 export function selectCanvasNodeSelectionState(nodeId: string) {
   return (state: CanvasInteractionState) => ({
     selected: state.selectedNodeIdSet.has(nodeId),
@@ -103,21 +79,3 @@ export const useCanvasInteractionStore = create<CanvasInteractionState>((set) =>
     useWorkflowStore.getState().selectCanvasEdge(id);
   },
 }));
-
-syncSelectionFromWorkflowState();
-
-const unsubscribeCanvasInteractionWorkflowSync = useWorkflowStore.subscribe((state, previous) => {
-  if (
-    state.selectedCanvasEdgeId === previous.selectedCanvasEdgeId &&
-    state.selectedCanvasNodeIds === previous.selectedCanvasNodeIds
-  ) {
-    return;
-  }
-  syncSelectionFromWorkflowState(state);
-});
-
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    unsubscribeCanvasInteractionWorkflowSync();
-  });
-}

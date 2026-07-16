@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifestPath = 'src/canvas/nodes/nodePluginManifest.json';
-const expectedVersion = 'phase-9-node-plugins-v1';
+const expectedVersion = 'canvas-node-plugins-v2';
 const allowedFamilies = new Set(['agent', 'generator', 'image', 'media', 'meta', 'result', 'system', 'text', 'tool']);
 const allowedViewStatuses = new Set(['registered', 'card-fallback']);
 const allowedExecutions = new Set(['none', 'planned-placeholder', 'provider-backed', 'ui-inline']);
+const allowedExecutorKeys = new Set(['agent', 'generator', 'material', 'meta-instruction', 'video']);
 const expectedCapabilityKeys = [
   'graphExecutor',
   'providerBacked',
@@ -113,9 +114,15 @@ function assertEntryShape(entry) {
   if (entry.execution === 'ui-inline' && !entry.capabilities.inlineAction) {
     throw new Error(`${entry.type} ui-inline execution must set inlineAction capability.`);
   }
+  if (entry.capabilities.graphExecutor && !allowedExecutorKeys.has(entry.executorKey)) {
+    throw new Error(`${entry.type} graph executor must declare a valid executorKey.`);
+  }
+  if (!entry.capabilities.graphExecutor && entry.executorKey !== undefined) {
+    throw new Error(`${entry.type} declares executorKey without graphExecutor capability.`);
+  }
 }
 
-function verifyRuntimeEntry(entry, pluginRegistrySource, nodeDefinitionRegistrySource) {
+function verifyRuntimeEntry(entry, generatedRuntimeRegistrySource, nodeDefinitionRegistrySource) {
   if (!existsSync(repoPath(entry.runtimeModule))) {
     throw new Error(`${entry.type} runtime module does not exist: ${entry.runtimeModule}`);
   }
@@ -127,11 +134,11 @@ function verifyRuntimeEntry(entry, pluginRegistrySource, nodeDefinitionRegistryS
   } else {
     requireSourceIncludes(runtimeSource, `type: '${entry.type}'`, `${entry.type} runtime type`);
   }
-  requireSourceIncludes(pluginRegistrySource, `[${entry.runtimeExport}.type]: ${entry.runtimeExport}`, `${entry.type} plugin registry`);
+  requireSourceIncludes(generatedRuntimeRegistrySource, `[${entry.runtimeExport}.type]: ${entry.runtimeExport}`, `${entry.type} generated runtime registry`);
   requireSourceIncludes(nodeDefinitionRegistrySource, 'getCanvasNodeModules', `${entry.type} node definition registry`);
 }
 
-function verifyViewEntry(entry, viewRegistrySource) {
+function verifyViewEntry(entry, generatedViewRegistrySource) {
   if (entry.viewStatus !== 'registered') {
     return;
   }
@@ -141,7 +148,7 @@ function verifyViewEntry(entry, viewRegistrySource) {
   const viewSource = readRepo(entry.viewModule);
   requireSourceIncludes(viewSource, `export const ${entry.viewExport}`, `${entry.type} view module`);
   requireSourceIncludes(viewSource, `type: '${entry.type}'`, `${entry.type} view type`);
-  requireSourceIncludes(viewRegistrySource, `[${entry.viewExport}.type]: ${entry.viewExport}`, `${entry.type} view registry`);
+  requireSourceIncludes(generatedViewRegistrySource, `[${entry.viewExport}.type]: ${entry.viewExport}`, `${entry.type} generated view registry`);
 }
 
 function verifyPluginFacadeSources() {
@@ -166,6 +173,8 @@ function verifyPluginFacadeSources() {
     requireSourceIncludes(pluginRegistrySource, `function ${expected}`, 'node plugin registry facade');
     requireSourceIncludes(nodeIndexSource, expected, 'node plugin public exports');
   }
+
+  requireSourceIncludes(pluginRegistrySource, 'generatedRuntimeRegistry', 'node plugin registry facade');
 
   requireSourceIncludes(viewFacadeSource, 'getCanvasNodePluginView', 'node view plugin facade');
   if (viewFacadeSource.includes('canvas/nodes/pluginRegistry')) {
@@ -199,20 +208,24 @@ function run() {
 
   const typeSet = new Set(canvasNodeTypes);
   const manifestTypeSet = new Set(manifestTypes);
+  if (typeSet.has('director') || manifestTypeSet.has('director')) {
+    throw new Error('The retired director node must remain outside the canvas runtime model.');
+  }
   const missing = setDifference(typeSet, manifestTypeSet);
   const unknown = setDifference(manifestTypeSet, typeSet);
   if (missing.length || unknown.length) {
     throw new Error(`Node plugin manifest mismatch: ${JSON.stringify({ missing, unknown })}`);
   }
 
-  const pluginRegistrySource = verifyPluginFacadeSources();
+  verifyPluginFacadeSources();
   const nodeDefinitionRegistrySource = readRepo('src/canvas/nodes/registry.ts');
-  const viewRegistrySource = readRepo('src/components/canvas/nodes/views/registry.ts');
+  const generatedRuntimeRegistrySource = readRepo('src/canvas/nodes/generatedRuntimeRegistry.ts');
+  const generatedViewRegistrySource = readRepo('src/components/canvas/nodes/views/generatedViewRegistry.ts');
 
   for (const entry of manifest.nodes) {
     assertEntryShape(entry);
-    verifyRuntimeEntry(entry, pluginRegistrySource, nodeDefinitionRegistrySource);
-    verifyViewEntry(entry, viewRegistrySource);
+    verifyRuntimeEntry(entry, generatedRuntimeRegistrySource, nodeDefinitionRegistrySource);
+    verifyViewEntry(entry, generatedViewRegistrySource);
   }
 
   const registeredViews = manifest.nodes.filter((entry) => entry.viewStatus === 'registered').length;

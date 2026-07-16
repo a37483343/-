@@ -1,4 +1,9 @@
-import type { CanvasGenerationConfig, CanvasImageEditState, CanvasNodeData, Project } from '../types';
+import type {
+  CanvasGenerationConfig,
+  CanvasImageEditState,
+  CanvasNodeData,
+  Project,
+} from '../types';
 import type { PersistedWorkflowState } from '../store/workflow/workflowStoreTypes';
 import { imageAssetRepository, type ImageAssetRecord } from './assetRepository';
 import { canvasProjectRepository } from './projectRepository';
@@ -360,12 +365,6 @@ export async function importCanvasProjectPackage(file: File): Promise<CanvasProj
 
   const project = canvasProjectRepository.createProject(uniqueImportedProjectName(payload.project.name));
   const workflow = rewriteWorkflowAssets(payload.workflow, assetIdMap);
-  if (workflow.director) {
-    workflow.director = {
-      ...workflow.director,
-      projectId: project.id,
-    };
-  }
   canvasProjectRepository.writeProjectWorkflowState(project.id, workflow);
   canvasProjectRepository.markProjectSaved(project.id);
 
