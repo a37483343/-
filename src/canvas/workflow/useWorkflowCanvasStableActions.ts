@@ -27,6 +27,7 @@ interface UseWorkflowCanvasStableActionsOptions {
   generateForNode: (node: CanvasNodeData) => any;
   openImagePreview: (assetId: string, title: string) => void;
   openImageEdit: (node: CanvasNodeData) => void;
+  openMultiAngle: (node: CanvasNodeData) => void;
   setSelectedImagePreviewMode: (mode: 'hidden' | 'collapsed') => void;
   restoreSelectedImagePreviews: () => void;
   navigateImagePreview: (...args: any[]) => any;
@@ -94,6 +95,7 @@ export function useWorkflowCanvasStableActions({
   generateForNode,
   openImagePreview,
   openImageEdit,
+  openMultiAngle,
   setSelectedImagePreviewMode,
   restoreSelectedImagePreviews,
   navigateImagePreview,
@@ -188,6 +190,9 @@ export function useWorkflowCanvasStableActions({
   const stableOpenImageEdit = useStableEvent((node: CanvasNodeData) => {
     openImageEdit(node);
   });
+  const stableOpenMultiAngle = useStableEvent((node: CanvasNodeData) => {
+    openMultiAngle(node);
+  });
   const stableHideSelectedImagePreviews = useStableEvent(() => {
     setSelectedImagePreviewMode('hidden');
   });
@@ -267,6 +272,12 @@ export function useWorkflowCanvasStableActions({
   const stableDeleteSelected = useStableEvent(() => {
     void deleteSelectedCanvasItems();
   });
+  const stableUndoCanvas = useStableEvent(() => {
+    undoCanvas();
+  });
+  const stableCopyCanvasSelection = useStableEvent(() => {
+    copyCanvasSelection();
+  });
   const stableAlignSelectedNodes = useStableEvent(alignSelectedNodes);
   const stableRunNode = useStableEvent((id: string) => {
     void runCanvasNode(id);
@@ -292,6 +303,7 @@ export function useWorkflowCanvasStableActions({
     stableRerunMetaInstructionBranches,
     stableOpenImagePreview,
     stableOpenImageEdit,
+    stableOpenMultiAngle,
     stableHideSelectedImagePreviews,
     stableCollapseSelectedImagePreviews,
     stableRestoreSelectedImagePreviews,
@@ -338,6 +350,8 @@ export function useWorkflowCanvasStableActions({
     stableFitCanvasContent,
     stableFocusMinimapPoint,
     stableDeleteSelected,
+    stableUndoCanvas,
+    stableCopyCanvasSelection,
     stableAlignSelectedNodes,
     stableRunNode,
     stableDeleteNode,

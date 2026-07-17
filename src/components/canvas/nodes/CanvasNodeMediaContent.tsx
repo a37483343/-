@@ -5,7 +5,6 @@ import type {
   CanvasNodeData,
 } from '../../../types';
 import type { ReferenceInputSlot } from '../../../canvas/referenceInputSlots';
-import type { ImageAssetRecord } from '../../../utils/assetRepository';
 import { NodeConnectionHandles } from './shared';
 import { DraggableReferenceInputRail } from './shared/DraggableReferenceInputRail';
 import { NodePreviewStage } from './shared/NodePreviewStage';
@@ -31,7 +30,6 @@ interface CanvasNodeMediaContentProps {
   onRerunImagePreviewSource?: () => void;
   onEditImagePreview?: () => void;
   onSelectWorkflowStep?: (stepIndex: number) => void;
-  onImageAspectRatio?: (ratio: number, asset?: Pick<ImageAssetRecord, 'width' | 'height'>) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
@@ -58,7 +56,6 @@ export function CanvasNodeMediaContent({
   onRerunImagePreviewSource,
   onEditImagePreview,
   onSelectWorkflowStep,
-  onImageAspectRatio,
   onPatch,
   onConnectStart,
   onReorderReferenceInputSlots,
@@ -89,7 +86,6 @@ export function CanvasNodeMediaContent({
         onRerunImagePreviewSource={onRerunImagePreviewSource}
         onEditImagePreview={onEditImagePreview}
         onSelectWorkflowStep={onSelectWorkflowStep}
-        onImageAspectRatio={onImageAspectRatio}
         onPatch={onPatch}
         selected={selected}
         isDragging={lightweightImageDragRendering}

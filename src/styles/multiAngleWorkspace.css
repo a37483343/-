@@ -1,0 +1,772 @@
+.multi-angle-workspace {
+  position: fixed;
+  inset: 0;
+  z-index: 225;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: #f2f5f3;
+  color-scheme: dark;
+  background: rgba(5, 7, 9, 0.78);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+
+.multi-angle-workspace__chrome {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  width: min(1120px, calc(100vw - 48px));
+  height: min(860px, calc(100dvh - 48px));
+  overflow: hidden;
+  border: 1px solid rgba(235, 242, 239, 0.14);
+  border-radius: 10px;
+  background: #0d0f12;
+  box-shadow: 0 28px 84px rgba(0, 0, 0, 0.56);
+}
+
+.multi-angle-workspace button,
+.multi-angle-workspace select,
+.multi-angle-workspace textarea,
+.multi-angle-workspace input {
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.multi-angle-workspace button {
+  color: inherit;
+}
+
+.multi-angle-workspace button:focus-visible,
+.multi-angle-workspace select:focus-visible,
+.multi-angle-workspace textarea:focus-visible,
+.multi-angle-workspace input:focus-visible {
+  outline: 2px solid rgba(91, 220, 202, 0.82);
+  outline-offset: 2px;
+}
+
+.multi-angle-workspace__header {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(235, 242, 239, 0.1);
+  background: #121418;
+}
+
+.multi-angle-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.multi-angle-title > span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(91, 220, 202, 0.35);
+  border-radius: 8px;
+  color: #63ddca;
+  background: rgba(91, 220, 202, 0.11);
+}
+
+.multi-angle-title > div {
+  min-width: 0;
+}
+
+.multi-angle-title strong,
+.multi-angle-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-angle-title strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.multi-angle-title small {
+  max-width: min(52vw, 560px);
+  margin-top: 2px;
+  color: rgba(226, 232, 240, 0.58);
+  font-size: 12px;
+}
+
+.multi-angle-title em {
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: rgba(226, 232, 240, 0.62);
+  background: rgba(226, 232, 240, 0.07);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.multi-angle-icon-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.multi-angle-icon-button:hover {
+  border-color: rgba(235, 242, 239, 0.14);
+  background: rgba(235, 242, 239, 0.07);
+}
+
+.multi-angle-mode-strip {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid rgba(235, 242, 239, 0.09);
+  scrollbar-width: none;
+}
+
+.multi-angle-mode-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.multi-angle-segmented,
+.multi-angle-preset-list,
+.multi-angle-orbit-list,
+.multi-angle-lens-options,
+.multi-angle-count-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.multi-angle-segmented {
+  flex: 0 0 auto;
+  padding: 3px;
+  border: 1px solid rgba(235, 242, 239, 0.11);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.multi-angle-segmented button,
+.multi-angle-preset-list button,
+.multi-angle-lens-options button,
+.multi-angle-count-options button {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.68);
+  cursor: pointer;
+}
+
+.multi-angle-segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.multi-angle-preset-list {
+  flex: 0 0 auto;
+}
+
+.multi-angle-preset-list button {
+  border-color: rgba(235, 242, 239, 0.11);
+}
+
+.multi-angle-segmented button:hover,
+.multi-angle-preset-list button:hover,
+.multi-angle-lens-options button:hover,
+.multi-angle-count-options button:hover,
+.multi-angle-segmented button.is-active,
+.multi-angle-preset-list button.is-active,
+.multi-angle-lens-options button.is-active,
+.multi-angle-count-options button.is-active {
+  border-color: rgba(91, 220, 202, 0.34);
+  color: #eafcf9;
+  background: rgba(91, 220, 202, 0.1);
+}
+
+.multi-angle-orbit-list {
+  flex: 0 0 auto;
+}
+
+.multi-angle-orbit-list button {
+  display: grid;
+  min-width: 126px;
+  min-height: 42px;
+  align-content: center;
+  gap: 2px;
+  padding: 5px 10px;
+  border: 1px solid rgba(235, 242, 239, 0.11);
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.multi-angle-orbit-list button strong {
+  font-size: 12px;
+}
+
+.multi-angle-orbit-list button small {
+  color: rgba(226, 232, 240, 0.48);
+  font-size: 10px;
+}
+
+.multi-angle-orbit-list button.is-active {
+  border-color: rgba(91, 220, 202, 0.38);
+  background: rgba(91, 220, 202, 0.09);
+}
+
+.multi-angle-workspace__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.03fr) minmax(380px, 0.97fr);
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 16px;
+}
+
+.multi-angle-stage-panel,
+.multi-angle-parameter-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(235, 242, 239, 0.09);
+  border-radius: 8px;
+  background: #111419;
+}
+
+.multi-angle-stage-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.multi-angle-section-heading {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(235, 242, 239, 0.08);
+}
+
+.multi-angle-section-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(242, 245, 243, 0.88);
+}
+
+.multi-angle-section-heading strong {
+  font-size: 12px;
+}
+
+.multi-angle-section-heading > span,
+.multi-angle-stage-badge {
+  color: #68dac9;
+  font-size: 10px;
+}
+
+.multi-angle-stage {
+  position: relative;
+  min-height: 270px;
+  overflow: hidden;
+  background: #0a0d11;
+  isolation: isolate;
+}
+
+.multi-angle-stage__image {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(var(--multi-angle-preview-scale)) rotate(var(--multi-angle-preview-roll));
+  transition: transform 180ms ease-out;
+  user-select: none;
+}
+
+.multi-angle-stage__empty {
+  display: grid;
+  height: 100%;
+  min-height: 270px;
+  place-items: center;
+  color: rgba(226, 232, 240, 0.52);
+  font-size: 12px;
+}
+
+.multi-angle-stage__grid {
+  position: absolute;
+  z-index: 1;
+  right: -8%;
+  bottom: -27%;
+  left: -8%;
+  height: 52%;
+  opacity: 0.32;
+  background-image:
+    linear-gradient(rgba(126, 148, 170, 0.36) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(126, 148, 170, 0.36) 1px, transparent 1px);
+  background-size: 36px 24px;
+  transform: perspective(260px) rotateX(57deg);
+  transform-origin: center top;
+}
+
+.multi-angle-stage__axis {
+  position: absolute;
+  z-index: 2;
+  background: rgba(91, 220, 202, 0.35);
+  pointer-events: none;
+}
+
+.multi-angle-stage__axis--horizontal {
+  top: 50%;
+  right: 12%;
+  left: 12%;
+  height: 1px;
+}
+
+.multi-angle-stage__axis--vertical {
+  top: 12%;
+  bottom: 12%;
+  left: 50%;
+  width: 1px;
+}
+
+.multi-angle-camera-marker {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgba(91, 220, 202, 0.64);
+  border-radius: 50%;
+  color: #74e6d4;
+  background: rgba(8, 17, 18, 0.88);
+  box-shadow: 0 0 0 5px rgba(91, 220, 202, 0.08);
+  transform: translate(-50%, -50%);
+  transition: top 180ms ease-out, left 180ms ease-out;
+}
+
+.multi-angle-stage__telemetry,
+.multi-angle-stage__direction {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 6px;
+  color: rgba(235, 242, 239, 0.7);
+  background: rgba(8, 10, 13, 0.8);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.multi-angle-stage__telemetry {
+  top: 10px;
+  left: 10px;
+}
+
+.multi-angle-stage__direction {
+  right: 10px;
+  bottom: 10px;
+  color: #7fe5d5;
+}
+
+.multi-angle-stage-note {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 12px;
+  color: rgba(226, 232, 240, 0.54);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.multi-angle-stage-note svg {
+  flex: 0 0 auto;
+  color: #e8b86d;
+}
+
+.multi-angle-parameter-panel {
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  align-content: start;
+}
+
+.multi-angle-range-list {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+}
+
+.multi-angle-range-row {
+  display: grid;
+  grid-template-columns: 76px minmax(100px, 1fr) 52px;
+  min-height: 37px;
+  align-items: center;
+  gap: 10px;
+  color: rgba(226, 232, 240, 0.65);
+  font-size: 11px;
+}
+
+.multi-angle-range-row output {
+  display: grid;
+  min-height: 28px;
+  place-items: center;
+  border-radius: 6px;
+  color: rgba(242, 245, 243, 0.78);
+  background: rgba(0, 0, 0, 0.24);
+  font-variant-numeric: tabular-nums;
+}
+
+.multi-angle-workspace input[type="range"] {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.multi-angle-workspace input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5bdcca 0 var(--multi-angle-range-progress), rgba(226, 232, 240, 0.22) var(--multi-angle-range-progress));
+}
+
+.multi-angle-workspace input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  appearance: none;
+  border: 2px solid #0f1216;
+  border-radius: 50%;
+  background: #68e1cf;
+  box-shadow: 0 0 0 1px rgba(91, 220, 202, 0.35);
+}
+
+.multi-angle-control-group {
+  display: grid;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid rgba(235, 242, 239, 0.07);
+}
+
+.multi-angle-control-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(226, 232, 240, 0.58);
+  font-size: 11px;
+}
+
+.multi-angle-lens-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.multi-angle-lens-options button {
+  padding: 0 6px;
+}
+
+.multi-angle-preserve-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.multi-angle-preserve-options label {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid rgba(235, 242, 239, 0.09);
+  border-radius: 6px;
+  color: rgba(226, 232, 240, 0.62);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.multi-angle-preserve-options input {
+  accent-color: #5bdcca;
+}
+
+.multi-angle-prompt-area {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 16px 10px;
+}
+
+.multi-angle-prompt-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.multi-angle-prompt-panel > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(226, 232, 240, 0.7);
+  font-size: 11px;
+}
+
+.multi-angle-prompt-panel > span small {
+  margin-left: auto;
+  color: rgba(226, 232, 240, 0.42);
+  font-size: 10px;
+}
+
+.multi-angle-prompt-panel textarea {
+  min-height: 76px;
+  resize: none;
+  border: 1px solid rgba(235, 242, 239, 0.09);
+  border-radius: 7px;
+  padding: 9px 10px;
+  color: rgba(242, 245, 243, 0.78);
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.multi-angle-prompt-panel--automatic textarea {
+  color: rgba(176, 202, 220, 0.68);
+}
+
+.multi-angle-run-feedback {
+  min-height: 22px;
+  padding: 0 16px 6px;
+  color: rgba(226, 232, 240, 0.48);
+  font-size: 10px;
+}
+
+.multi-angle-run-feedback .is-error {
+  color: #ff9d9d;
+}
+
+.multi-angle-run-feedback .is-warning {
+  color: #f0bd72;
+}
+
+.multi-angle-workspace__footer {
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-top: 1px solid rgba(235, 242, 239, 0.1);
+  background: #121418;
+}
+
+.multi-angle-reset,
+.multi-angle-output-summary {
+  display: inline-flex;
+  min-height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: rgba(226, 232, 240, 0.58);
+  background: transparent;
+  font-size: 11px;
+}
+
+.multi-angle-reset {
+  cursor: pointer;
+}
+
+.multi-angle-reset:hover {
+  border-color: rgba(235, 242, 239, 0.11);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.multi-angle-output-summary strong {
+  color: #72dfce;
+  font-variant-numeric: tabular-nums;
+}
+
+.multi-angle-output-controls {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.multi-angle-output-controls select {
+  min-width: 86px;
+  max-width: 190px;
+  height: 40px;
+  border: 1px solid rgba(235, 242, 239, 0.12);
+  border-radius: 7px;
+  padding: 0 28px 0 9px;
+  color: rgba(242, 245, 243, 0.78);
+  background: #171a20;
+  font-size: 11px;
+}
+
+.multi-angle-output-controls select:nth-child(2) {
+  min-width: 150px;
+  flex: 1 1 180px;
+}
+
+.multi-angle-count-options {
+  padding: 3px;
+  border: 1px solid rgba(235, 242, 239, 0.1);
+  border-radius: 7px;
+}
+
+.multi-angle-count-options button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+}
+
+.multi-angle-generate {
+  display: inline-flex;
+  min-width: 112px;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(91, 220, 202, 0.48);
+  border-radius: 7px;
+  color: #07110f !important;
+  background: #69dfcd;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.multi-angle-generate:hover:not(:disabled) {
+  background: #82eadb;
+}
+
+.multi-angle-workspace button:disabled,
+.multi-angle-workspace select:disabled,
+.multi-angle-workspace textarea:disabled,
+.multi-angle-workspace input:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+}
+
+.multi-angle-workspace .is-spinning {
+  animation: multi-angle-spin 0.8s linear infinite;
+}
+
+@keyframes multi-angle-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 940px) {
+  .multi-angle-workspace {
+    padding: 12px;
+  }
+
+  .multi-angle-workspace__chrome {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+
+  .multi-angle-workspace__body {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .multi-angle-stage {
+    min-height: 320px;
+  }
+
+  .multi-angle-prompt-area {
+    grid-template-columns: 1fr;
+  }
+
+  .multi-angle-workspace__footer {
+    flex-wrap: wrap;
+  }
+
+  .multi-angle-output-controls {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: stretch;
+  }
+
+  .multi-angle-output-controls select {
+    flex: 1 1 120px;
+  }
+}
+
+@media (max-width: 620px) {
+  .multi-angle-workspace {
+    padding: 0;
+  }
+
+  .multi-angle-workspace__chrome {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .multi-angle-title em,
+  .multi-angle-output-summary {
+    display: none;
+  }
+
+  .multi-angle-workspace__body,
+  .multi-angle-prompt-area {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .multi-angle-preserve-options {
+    grid-template-columns: 1fr;
+  }
+
+  .multi-angle-output-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .multi-angle-output-controls select:nth-child(2) {
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+
+  .multi-angle-count-options {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .multi-angle-stage__image,
+  .multi-angle-camera-marker {
+    transition: none;
+  }
+}

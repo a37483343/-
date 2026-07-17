@@ -6,6 +6,7 @@ import { createWorkflowId } from './workflowIds';
 function normalizeCanvasEdgeHandle(handle: unknown, fallback: CanvasEdgeHandle): CanvasEdgeHandle {
   return handle === 'left' ||
     handle === 'right' ||
+    handle === 'bottom-right' ||
     handle === 'input' ||
     handle === 'output' ||
     isReferenceInputHandle(typeof handle === 'string' ? handle : undefined)

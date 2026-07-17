@@ -63,6 +63,7 @@ describe('workflow canvas state normalization', () => {
   it('drops orphan edges and preserves valid port-normalized edges', () => {
     const prompt = createCanvasNode('prompt', { x: 0, y: 0 }, { id: 'prompt' });
     const model = createCanvasNode('model-call', { x: 10, y: 0 }, { id: 'model' });
+    const result = createCanvasNode('result', { x: 20, y: 0 }, { id: 'result' });
     const valid: CanvasEdgeData = {
       id: 'valid',
       fromNodeId: prompt.id,
@@ -73,9 +74,19 @@ describe('workflow canvas state normalization', () => {
       toPortId: PORTS.generatorPromptIn,
       type: 'prompt',
     };
+    const bottomResult: CanvasEdgeData = {
+      id: 'bottom-result',
+      fromNodeId: model.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.generatorImagesOut,
+      toNodeId: result.id,
+      toHandle: 'bottom-right',
+      toPortId: PORTS.imageIn,
+      type: 'result',
+    };
     const orphan = { ...valid, id: 'orphan', fromNodeId: 'missing' };
 
-    expect(normalizeCanvasEdges([valid, orphan], [prompt, model])).toEqual([valid]);
+    expect(normalizeCanvasEdges([valid, bottomResult, orphan], [prompt, model, result])).toEqual([valid, bottomResult]);
   });
 
   it('fills missing canvas preferences without overwriting supplied values', () => {
@@ -83,6 +94,44 @@ describe('workflow canvas state normalization', () => {
       compactTopbar: true,
       reduceTransparency: false,
       showMinimap: true,
+    });
+  });
+
+  it('keeps backward-compatible multi-angle settings and clamps invalid camera values', () => {
+    const image = createCanvasNode('image', { x: 0, y: 0 }, {
+      id: 'multi-angle-image',
+      multiAngleState: {
+        mode: 'single',
+        presetId: 'custom',
+        orbitPreset: 'four',
+        yaw: 240,
+        pitch: -90,
+        distance: 3,
+        fieldOfView: 12,
+        roll: 45,
+        lensStyle: 'wide',
+        supplementalPrompt: 'Keep the subject centered.',
+        preserveSubject: true,
+        preserveMaterials: true,
+        preserveText: false,
+        providerId: 'provider-a',
+        model: 'model-a',
+        aspectRatio: '4:3',
+        imageSize: '2K',
+        variantCount: 2,
+      },
+    });
+
+    const normalized = normalizeCanvasNodes([image], []);
+    expect(normalized.find((node) => node.id === image.id)?.multiAngleState).toMatchObject({
+      yaw: 180,
+      pitch: -60,
+      distance: 2.4,
+      fieldOfView: 20,
+      roll: 30,
+      variantCount: 2,
+      providerId: 'provider-a',
+      aspectRatio: '4:3',
     });
   });
 });

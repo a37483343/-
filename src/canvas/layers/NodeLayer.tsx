@@ -15,6 +15,8 @@ import {
 } from '../../stores/canvasInteractionStore';
 import { MemoCanvasNode } from '../../components/canvas/CanvasNodeCard';
 import { CompactImageSurfaceCard } from '../../components/canvas/nodes/image-preview/CompactImageSurfaceCard';
+import { CompactGeneratorConfigCard } from '../../components/canvas/nodes/generator/CompactGeneratorConfigCard';
+import { CompactPromptCard } from '../../components/canvas/nodes/prompt/CompactPromptCard';
 import type { ImagePreviewToolbarActiveTool } from '../../components/canvas/nodes/image-preview/ImagePreviewNodeToolbar';
 import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
 import { CanvasNodeHeader, NodeConnectionHandles } from '../../components/canvas/nodes/shared';
@@ -61,6 +63,7 @@ interface NodeLayerProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onOpenMultiAngle: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -258,6 +261,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onOpenImagePreview,
   onDownloadImage,
   onOpenImageEdit,
+  onOpenMultiAngle,
   onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
@@ -317,6 +321,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}
         onOpenImageEdit={onOpenImageEdit}
+        onOpenMultiAngle={onOpenMultiAngle}
         onSplitImageGrid={onSplitImageGrid}
         onStartAnnotation={onStartAnnotation}
         onStartMoveScale={onStartMoveScale}
@@ -356,7 +361,6 @@ const NodeFrame = memo(function NodeFrame({
   const setFrameElement = useCallback((element: HTMLDivElement | null) => {
     setNodeElement(element);
   }, [setNodeElement]);
-
   if (!snapshot) {
     return null;
   }
@@ -366,13 +370,21 @@ const NodeFrame = memo(function NodeFrame({
       fullNodeFrameProps.previewSourceState?.hasError,
   );
   const useCompactImageSurface = snapshot.compactEligible &&
-    !selected &&
+    (!selected || snapshot.type === 'result') &&
     !hasLivePreviewSourceState;
+  const useCompactGeneratorConfig = snapshot.isImageGenerator &&
+    !selected &&
+    !hasLivePreviewSourceState &&
+    (
+      !snapshot.primaryAssetId ||
+      snapshot.imagePreviewMode === 'hidden' ||
+      snapshot.imagePreviewMode === 'collapsed'
+  );
+  const useCompactPromptCard = !selected && (snapshot.type === 'prompt' || snapshot.type === 'text');
   const hasNodeAffordances = selected || (!useCompactImageSurface && Boolean(fullNodeFrameProps.referenceInputSlots?.length));
   const useLightweightAgentDragFrame = isDragging && snapshot.type === 'agent' && !annotationFocus;
   const renderFrameConnectionHandles = Boolean(
-    selected &&
-      !useLightweightAgentDragFrame &&
+    !useLightweightAgentDragFrame &&
       compactNode &&
       (
         snapshot.isImagePreview ||
@@ -410,6 +422,8 @@ const NodeFrame = memo(function NodeFrame({
         <NodeConnectionHandles
           node={compactNode}
           selected={selected}
+          hideLeftHandle={snapshot.isImagePreview}
+          showBottomRightHandle={snapshot.type === 'result'}
           onConnectStart={fullNodeFrameProps.onConnectStart}
         />
       ) : null}
@@ -417,6 +431,25 @@ const NodeFrame = memo(function NodeFrame({
         <LightweightAgentDragFrame
           snapshot={snapshot}
           selected={selected}
+        />
+      ) : useCompactPromptCard && compactNode ? (
+        <CompactPromptCard
+          node={compactNode}
+          isDragging={isDragging}
+          onPointerDown={onPointerDown}
+          onSelect={onSelect}
+          onConnectStart={fullNodeFrameProps.onConnectStart}
+        />
+      ) : useCompactGeneratorConfig && compactNode ? (
+        <CompactGeneratorConfigCard
+          node={compactNode}
+          referenceAssetIds={fullNodeFrameProps.referenceAssetIds}
+          showReferenceInputHandle={Boolean(fullNodeFrameProps.referenceInputSlots?.some((slot) => slot.edgeId))}
+          showPromptInputHandle={Boolean(fullNodeFrameProps.inputTextSources?.length)}
+          isDragging={isDragging}
+          onPointerDown={onPointerDown}
+          onSelect={onSelect}
+          onConnectStart={fullNodeFrameProps.onConnectStart}
         />
       ) : useCompactImageSurface ? (
         <CompactImageSurfaceCard

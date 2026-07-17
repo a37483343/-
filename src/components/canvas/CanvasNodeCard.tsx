@@ -106,6 +106,7 @@ export interface CanvasNodeProps {
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
+  onOpenMultiAngle: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -177,6 +178,7 @@ function CanvasNodeCard({
   onOpenImagePreview,
   onDownloadImage,
   onOpenImageEdit,
+  onOpenMultiAngle,
   onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
@@ -358,7 +360,6 @@ function CanvasNodeCard({
     isImagePreview,
     isGenerator,
     config,
-    selectedDisplayAspectRatio,
   });
   const {
     creditEstimate,
@@ -523,16 +524,13 @@ function CanvasNodeCard({
     pushToast,
   });
 
-  const {
-    syncImagePreviewAspectRatio,
-    handleImagePreviewToolbarAction,
-  } = useImagePreviewNodeActions({
+  const { handleImagePreviewToolbarAction } = useImagePreviewNodeActions({
     node,
     canUseImagePreviewActions: isImageSurfaceNode && imageSurfaceHasEffectiveAsset,
     inputPreviewAssetIds,
     nodePreviewAssetIds,
-    onPatch,
     onOpenImageEdit,
+    onOpenMultiAngle,
     onDownloadImage,
     onSplitImageGrid,
     onNextPhase: pushNextPhaseToast,
@@ -741,7 +739,6 @@ function CanvasNodeCard({
       onRerunImagePreviewSource={rerunPreviewSource}
       onEditImagePreview={isImageSurfaceNode && imageSurfaceHasEffectiveAsset ? () => onOpenImageEdit(node) : undefined}
       onSelectWorkflowStep={handleSelectWorkflowStep}
-      onImageAspectRatio={isImagePreview ? syncImagePreviewAspectRatio : undefined}
       onPatch={onPatch}
       onConnectStart={onConnectStart}
       onReorderReferenceInputSlots={onReorderReferenceInputSlots}

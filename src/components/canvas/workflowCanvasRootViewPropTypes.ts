@@ -19,7 +19,7 @@ import type {
 } from '../../types';
 import type { CodexAspectRatioDialogState } from './CanvasDialogs';
 import type { CanvasConnectionActionType, ConnectionActionMenuState } from './CanvasContextMenus';
-import type { CanvasMinimapNodeItem, CanvasSelectedNodeSummary } from './CanvasHud';
+import type { CanvasMinimapEdgeItem, CanvasMinimapNodeItem, CanvasSelectedNodeSummary } from './CanvasHud';
 import type { ImagePreviewSelection } from './nodes/image-preview/ImagePreviewModal';
 import type { WorkflowCanvasRootViewProps } from './WorkflowCanvasRootView';
 import type { ImagePreviewDownloadTarget } from '../../canvas/features/image-preview/imagePreviewBatchDownload';
@@ -106,9 +106,17 @@ export interface RootViewDialogParams {
   previewImage: ImagePreviewSelection | null;
   setPreviewImage: (image: ImagePreviewSelection | null) => void;
   editingImageNode: CanvasNodeData | undefined;
+  multiAngleImageNode: CanvasNodeData | undefined;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
   closeImageEditWorkspace: () => void;
+  closeMultiAngleWorkspace: () => void;
+  generateMultiAngleImages: (
+    node: CanvasNodeData,
+    settings: NonNullable<CanvasNodeData['multiAngleState']>,
+    signal?: AbortSignal,
+    onProgress?: (completed: number, total: number) => void,
+  ) => Promise<import('../../canvas/features/multi-angle').MultiAngleGenerationResult>;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   logsOpen: boolean;
   canvasPrefs: CanvasPrefs;
@@ -135,6 +143,7 @@ export interface RootViewAssistantParams {
 export interface RootViewOverlayParams {
   registerSelectionBoxElement: (element: HTMLDivElement | null) => void;
   minimapNodes: CanvasMinimapNodeItem[];
+  minimapEdges: CanvasMinimapEdgeItem[];
   selectedCanvasNodeIdSet: ReadonlySet<string>;
   minimapViewportOverlayStyle: WorkflowCanvasRootViewProps['overlayLayerProps']['minimapProps']['minimapViewportStyle'];
   liveViewport: CanvasViewport;

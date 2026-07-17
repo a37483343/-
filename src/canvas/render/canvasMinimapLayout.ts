@@ -7,9 +7,12 @@ import {
   type CanvasRect,
 } from '../features/viewport/viewportGeometry';
 
-const MINIMAP_MIN_WIDTH = 3200;
-const MINIMAP_MIN_HEIGHT = 2200;
-const MINIMAP_PADDING = 420;
+const MINIMAP_MIN_WIDTH = 1000;
+const MINIMAP_MIN_HEIGHT = 1300;
+const MINIMAP_PADDING_X = 120;
+const MINIMAP_PADDING_Y = 300;
+const MINIMAP_CENTER_BIAS_X = 45;
+const MINIMAP_CENTER_BIAS_Y = -62;
 
 export interface CanvasMinimapBounds extends CanvasRect {
   viewportLeft: number;
@@ -48,10 +51,10 @@ export function minimapBoundsForCanvas(
     height: Math.max(1, canvasSize.height),
   };
   const contentBounds = boundsForRects(nodes.map(nodeRect)) ?? fallbackRect;
-  const width = Math.max(MINIMAP_MIN_WIDTH, contentBounds.width + MINIMAP_PADDING * 2);
-  const height = Math.max(MINIMAP_MIN_HEIGHT, contentBounds.height + MINIMAP_PADDING * 2);
-  const centerX = contentBounds.centerX;
-  const centerY = contentBounds.centerY;
+  const width = Math.max(MINIMAP_MIN_WIDTH, contentBounds.width + MINIMAP_PADDING_X * 2);
+  const height = Math.max(MINIMAP_MIN_HEIGHT, contentBounds.height + MINIMAP_PADDING_Y * 2);
+  const centerX = contentBounds.centerX + MINIMAP_CENTER_BIAS_X;
+  const centerY = contentBounds.centerY + MINIMAP_CENTER_BIAS_Y;
   const left = centerX - width / 2;
   const top = centerY - height / 2;
 

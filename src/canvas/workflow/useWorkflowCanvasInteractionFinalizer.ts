@@ -230,19 +230,22 @@ export function useWorkflowCanvasInteractionFinalizer({
         }
       }, 0);
     }
-    if (options.commitPreview !== false && drag.kind === 'node' && nodeDragSession?.pendingSelection) {
+    if (
+      options.commitPreview !== false &&
+      drag.kind === 'node' &&
+      nodeDragSession?.pendingSelection &&
+      !nodeDragSession.moved
+    ) {
       const pendingSelection = nodeDragSession.pendingSelection;
-      if (!nodeDragSession.moved) {
-        suppressNodeClickSelectionRef.current = pendingSelection.id;
-        window.setTimeout(() => {
-          if (suppressNodeClickSelectionRef.current === pendingSelection.id) {
-            suppressNodeClickSelectionRef.current = null;
-          }
-        }, 0);
-      }
+      suppressNodeClickSelectionRef.current = pendingSelection.id;
+      window.setTimeout(() => {
+        if (suppressNodeClickSelectionRef.current === pendingSelection.id) {
+          suppressNodeClickSelectionRef.current = null;
+        }
+      }, 0);
       selectCanvasNode(
         pendingSelection.id,
-        nodeDragSession.moved ? pendingSelection.dragMode : pendingSelection.clickMode,
+        pendingSelection.clickMode,
       );
     }
     cleanupInteractionState();

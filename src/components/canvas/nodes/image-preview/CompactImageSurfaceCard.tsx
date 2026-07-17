@@ -1,6 +1,6 @@
-import { Image as ImageIcon } from 'lucide-react';
+import { ExternalLink, Image as ImageIcon, LockKeyhole, Sparkles } from 'lucide-react';
 import type { CSSProperties, PointerEvent, WheelEvent } from 'react';
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { uniqueAssetIds } from '../../../../canvas/features/assets/nodeAssetIds';
 import { isNodeError } from '../../../../canvas/features/execution/nodeRunState';
 import { getNodeDefinition } from '../../../../canvas/nodeRegistry';
@@ -8,6 +8,7 @@ import { CANVAS_NODE_PLUGIN_MANIFEST_VERSION } from '../../../../canvas/nodes/pl
 import type { CanvasNodeRenderSnapshot } from '../../../../canvas/render/canvasNodeRenderSnapshot';
 import { getCanvasNodePluginView } from '../views';
 import { CanvasAssetPreview } from './CanvasAssetPreview';
+import type { ImageAssetRecord } from '../../../../utils/assetRepository';
 
 function compactImageSurfaceStyle(snapshot: CanvasNodeRenderSnapshot) {
   if (snapshot.compactFrame) {
@@ -67,6 +68,8 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
   const nodePluginManifest = nodePluginView.manifest;
   const assetIds = uniqueAssetIds([...(inputPreviewAssetIds ?? []), ...snapshot.previewAssetIds]);
   const primaryAssetId = assetIds[0] ?? snapshot.primaryAssetId;
+  const [assetInfo, setAssetInfo] = useState<ImageAssetRecord>();
+  useEffect(() => setAssetInfo(undefined), [primaryAssetId]);
   const hasInputPortsForType = getNodeDefinition(snapshot.type).ports.some((port) => port.direction === 'input');
   const className = [
     'free-node',
@@ -117,6 +120,13 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
       onWheel={stopCompactImageWheel}
       onClick={(event) => onSelect(snapshot.id, event.shiftKey || event.ctrlKey || event.metaKey)}
     >
+      <header className="compact-image-card-header">
+        <span className="compact-image-card-icon" aria-hidden="true">
+          {snapshot.isImageGenerator ? <Sparkles size={14} /> : <ImageIcon size={14} />}
+        </span>
+        <strong>{snapshot.title}</strong>
+        <LockKeyhole className="compact-image-card-lock" size={13} aria-label="节点位置已保存" />
+      </header>
       <div className="node-media-shell">
         <div
           className={previewClassName}
@@ -125,7 +135,7 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
           style={compactImagePreviewStyle(snapshot)}
         >
           {primaryAssetId ? (
-            <CanvasAssetPreview assetId={primaryAssetId} alt={snapshot.title} onOpen={onOpenImagePreview} />
+            <CanvasAssetPreview assetId={primaryAssetId} alt={snapshot.title} onOpen={onOpenImagePreview} onAssetReady={setAssetInfo} />
           ) : (
             <div className="result-image-preview">
               <div className="free-image-placeholder">
@@ -135,6 +145,17 @@ export const CompactImageSurfaceCard = memo(function CompactImageSurfaceCard({
           )}
         </div>
       </div>
+      <footer className="compact-image-card-footer">
+        <span>{assetInfo?.name ?? (snapshot.isImageGenerator ? '生成结果' : snapshot.isResult ? '输出图像' : '参考素材')}</span>
+        <span>
+          {assetInfo?.width && assetInfo.height
+            ? `${assetInfo.width} × ${assetInfo.height}`
+            : snapshot.generationAspectRatio && snapshot.generationAspectRatio !== 'auto'
+              ? snapshot.generationAspectRatio
+              : '自适应'}
+        </span>
+        {snapshot.isResult ? <ExternalLink size={13} aria-hidden="true" /> : null}
+      </footer>
     </div>
   );
 });

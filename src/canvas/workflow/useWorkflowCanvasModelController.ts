@@ -19,6 +19,8 @@ import { useWorkflowCanvasGraphData } from './useWorkflowCanvasGraphData';
 import { useWorkflowCanvasImageEditSession } from './useWorkflowCanvasImageEditSession';
 import { useWorkflowCanvasImageGridSplitCommands } from './useWorkflowCanvasImageGridSplitCommands';
 import { useWorkflowCanvasImagePreviewCommands } from './useWorkflowCanvasImagePreviewCommands';
+import { useWorkflowCanvasMultiAngleCommands } from './useWorkflowCanvasMultiAngleCommands';
+import { useWorkflowCanvasMultiAngleSession } from './useWorkflowCanvasMultiAngleSession';
 import { useWorkflowCanvasNodeInputState } from './useWorkflowCanvasNodeInputState';
 import { useWorkflowCanvasSelectionState } from './useWorkflowCanvasSelectionState';
 import type { useWorkflowCanvasWorkspaceController } from './useWorkflowCanvasWorkspaceController';
@@ -73,6 +75,12 @@ export function useWorkflowCanvasModelController({
     selectCanvasNode,
     closeImagePreview: workspace.floating.closePreviewImage,
   });
+  const multiAngle = useWorkflowCanvasMultiAngleSession({
+    currentProjectId: workspace.project.currentProjectId,
+    nodeById: graph.nodeById,
+    selectCanvasNode,
+    closeImagePreview: workspace.floating.closePreviewImage,
+  });
   const inputs = useWorkflowCanvasNodeInputState({
     nodes: graph.nodes,
     canvasEdges: graph.canvasEdges,
@@ -82,7 +90,14 @@ export function useWorkflowCanvasModelController({
     nodes: graph.nodes,
     inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
     setPreviewImage: workspace.floating.setPreviewImage,
-    openImageEditWorkspace: imageEdit.openImageEditWorkspace,
+    openImageEditWorkspace: (nodeId) => {
+      multiAngle.closeMultiAngleWorkspace();
+      imageEdit.openImageEditWorkspace(nodeId);
+    },
+    openMultiAngleWorkspace: (nodeId) => {
+      imageEdit.closeImageEditWorkspace();
+      multiAngle.openMultiAngleWorkspace(nodeId);
+    },
     updateCanvasNode: mutations.updateCanvasNode,
     pushToast,
   });
@@ -90,6 +105,16 @@ export function useWorkflowCanvasModelController({
     nodesRef: graph.nodesRef,
     inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
     addCanvasNode: mutations.addCanvasNode,
+    selectCanvasNodes,
+    pushToast,
+  });
+  const multiAngleCommands = useWorkflowCanvasMultiAngleCommands({
+    nodesRef: graph.nodesRef,
+    inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
+    imageProviders: providerState.imageProviders,
+    activeImageProviderId: providerState.activeImageProviderId,
+    addCanvasNode: mutations.addCanvasNode,
+    updateCanvasNode: mutations.updateCanvasNode,
     selectCanvasNodes,
     pushToast,
   });
@@ -142,6 +167,8 @@ export function useWorkflowCanvasModelController({
     },
     mutations,
     imageEdit,
+    multiAngle,
+    multiAngleCommands,
     inputs,
     imagePreview,
     imageGrid,

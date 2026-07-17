@@ -18,6 +18,7 @@ interface UseWorkflowCanvasImagePreviewCommandsOptions {
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   setPreviewImage: Dispatch<SetStateAction<ImagePreviewSelection | null>>;
   openImageEditWorkspace: (nodeId: string) => void;
+  openMultiAngleWorkspace: (nodeId: string) => void;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   pushToast: PushToast;
 }
@@ -27,6 +28,7 @@ export function useWorkflowCanvasImagePreviewCommands({
   inputPreviewAssetIdsByNodeId,
   setPreviewImage,
   openImageEditWorkspace,
+  openMultiAngleWorkspace,
   updateCanvasNode,
   pushToast,
 }: UseWorkflowCanvasImagePreviewCommandsOptions) {
@@ -53,6 +55,26 @@ export function useWorkflowCanvasImagePreviewCommands({
     }
     openImageEditWorkspace(node.id);
   }, [inputPreviewAssetIdsByNodeId, openImageEditWorkspace, pushToast, updateCanvasNode]);
+
+  const openMultiAngle = useCallback((node: CanvasNodeData) => {
+    const ownAssetIds = previewAssetIdsForNode(node);
+    const effectiveAssetIds = effectiveImageAssetIdsForNode(node, inputPreviewAssetIdsByNodeId.get(node.id));
+    if (!effectiveAssetIds.length) {
+      pushToast({
+        tone: 'error',
+        title: '当前节点没有可生成多角度的图片',
+        detail: '请先上传图片或生成图片结果。',
+      });
+      return;
+    }
+    if (!ownAssetIds.length) {
+      updateCanvasNode(node.id, {
+        assetId: effectiveAssetIds[0],
+        outputAssetIds: uniqueAssetIds([...(node.outputAssetIds ?? []), ...effectiveAssetIds]),
+      }, { undo: false });
+    }
+    openMultiAngleWorkspace(node.id);
+  }, [inputPreviewAssetIdsByNodeId, openMultiAngleWorkspace, pushToast, updateCanvasNode]);
 
   const navigateImagePreview = useCallback((index: number) => {
     setPreviewImage((current) => {
@@ -87,6 +109,7 @@ export function useWorkflowCanvasImagePreviewCommands({
   return {
     openImagePreview,
     openImageEdit,
+    openMultiAngle,
     navigateImagePreview,
     downloadImageAsset,
   };

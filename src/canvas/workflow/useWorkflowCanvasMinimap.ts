@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
-import type { CanvasMinimapNodeItem } from '../../components/canvas/CanvasHud';
-import type { CanvasNodeData, CanvasSize, CanvasViewport } from '../../types';
+import type { CanvasMinimapEdgeItem, CanvasMinimapNodeItem } from '../../components/canvas/CanvasHud';
+import type { CanvasEdgeData, CanvasNodeData, CanvasSize, CanvasViewport } from '../../types';
 import { timeCanvasPerf } from '../../utils/canvasPerf';
 import {
   EMPTY_MINIMAP_BOUNDS,
@@ -10,11 +10,13 @@ import {
 } from '../render/canvasMinimapLayout';
 
 const EMPTY_MINIMAP_NODES: CanvasMinimapNodeItem[] = [];
+const EMPTY_MINIMAP_EDGES: CanvasMinimapEdgeItem[] = [];
 const EMPTY_MINIMAP_STYLE: CSSProperties = {};
 
 interface UseWorkflowCanvasMinimapOptions {
   showMinimap: boolean;
   nodes: CanvasNodeData[];
+  edges: CanvasEdgeData[];
   canvasSize: CanvasSize;
   viewport: CanvasViewport;
   focusViewportAtWorldPoint: (worldX: number, worldY: number) => void;
@@ -23,6 +25,7 @@ interface UseWorkflowCanvasMinimapOptions {
 export function useWorkflowCanvasMinimap({
   showMinimap,
   nodes,
+  edges,
   canvasSize,
   viewport,
   focusViewportAtWorldPoint,
@@ -48,11 +51,31 @@ export function useWorkflowCanvasMinimap({
           id: node.id,
           x: (centerX - minimapBounds.left) / minimapBounds.width,
           y: (centerY - minimapBounds.top) / minimapBounds.height,
+          width: node.size.width / minimapBounds.width,
+          height: node.size.height / minimapBounds.height,
         };
       }));
     },
     [minimapBounds, nodes, showMinimap],
   );
+
+  const minimapEdges = useMemo<CanvasMinimapEdgeItem[]>(() => {
+    if (!showMinimap) {
+      return EMPTY_MINIMAP_EDGES;
+    }
+    const nodePoints = new Map(minimapNodes.map((node) => [node.id, node]));
+    return edges.flatMap((edge) => {
+      const from = nodePoints.get(edge.fromNodeId);
+      const to = nodePoints.get(edge.toNodeId);
+      return from && to ? [{
+        id: edge.id,
+        fromX: from.x,
+        fromY: from.y,
+        toX: to.x,
+        toY: to.y,
+      }] : [];
+    });
+  }, [edges, minimapNodes, showMinimap]);
 
   const minimapViewportOverlayStyle = useMemo(
     () => (showMinimap ? minimapViewportStyle(minimapBounds, viewport, canvasSize) : EMPTY_MINIMAP_STYLE),
@@ -69,6 +92,7 @@ export function useWorkflowCanvasMinimap({
 
   return {
     minimapNodes,
+    minimapEdges,
     minimapViewportOverlayStyle,
     focusMinimapPoint,
   };

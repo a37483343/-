@@ -134,10 +134,9 @@ export function useWorkflowCanvasDragStartController({
       moved: false,
       pendingSelection: isAlreadySelected
         ? undefined
-        : {
+          : {
             id: nodeId,
             clickMode: additive ? 'toggle' : 'replace',
-            dragMode: additive ? 'add' : 'replace',
           },
     });
     beginCanvasTransaction('drag-nodes', { nodeIds: dragIds });

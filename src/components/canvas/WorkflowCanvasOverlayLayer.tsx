@@ -3,6 +3,7 @@ import { SelectionLayer } from '../../canvas/layers/SelectionLayer';
 import { CanvasCreateMenu, ConnectionActionMenu, type CanvasConnectionActionType, type ConnectionActionMenuState } from './CanvasContextMenus';
 import { CanvasHud, CanvasMinimap } from './CanvasHud';
 import { CanvasInspector } from './CanvasInspector';
+import { CanvasRunQueuePanel } from './CanvasRunQueuePanel';
 import { CanvasWorkflowTemplateRail } from './CanvasWorkflowTemplateRail';
 
 export interface WorkflowCanvasOverlayLayerProps {
@@ -15,6 +16,7 @@ export interface WorkflowCanvasOverlayLayerProps {
   onCloseConnectionActionMenu: () => void;
   createMenuProps: ComponentProps<typeof CanvasCreateMenu> | null;
   inspectorProps: ComponentProps<typeof CanvasInspector> | null;
+  runQueueProps: ComponentProps<typeof CanvasRunQueuePanel>;
   workflowTemplateRailProps: ComponentProps<typeof CanvasWorkflowTemplateRail> | null;
 }
 
@@ -28,6 +30,7 @@ export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLay
   onCloseConnectionActionMenu,
   createMenuProps,
   inspectorProps,
+  runQueueProps,
   workflowTemplateRailProps,
 }: WorkflowCanvasOverlayLayerProps) {
   return (
@@ -59,6 +62,8 @@ export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLay
       {inspectorProps ? (
         <CanvasInspector {...inspectorProps} />
       ) : null}
+
+      <CanvasRunQueuePanel {...runQueueProps} />
     </>
   );
 });

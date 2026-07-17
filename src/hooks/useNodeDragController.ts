@@ -26,7 +26,6 @@ export interface NodeDragOrigin {
 export interface PendingNodeSelection {
   id: string;
   clickMode: 'replace' | 'toggle';
-  dragMode: 'replace' | 'add';
 }
 
 export interface NodeDragSession {

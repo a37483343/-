@@ -32,6 +32,9 @@ const LazyImagePreviewModal = lazy(() => (
 const LazyImageEditWorkspace = lazy(() => (
   import('./image-edit/ImageEditWorkspace').then((module) => ({ default: module.ImageEditWorkspace }))
 ));
+const LazyMultiAngleWorkspace = lazy(() => (
+  import('./multi-angle/MultiAngleWorkspace').then((module) => ({ default: module.MultiAngleWorkspace }))
+));
 
 type SystemAnnouncement = ReturnType<typeof getLatestSystemAnnouncement>;
 
@@ -55,6 +58,7 @@ interface WorkflowCanvasDialogLayerProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onNavigateImagePreview: (index: number) => void;
   editingImageNode: CanvasNodeData | undefined;
+  multiAngleImageNode: CanvasNodeData | undefined;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId: string | undefined;
   onCloseImageEdit: () => void;
@@ -63,6 +67,13 @@ interface WorkflowCanvasDialogLayerProps {
     patch: Partial<CanvasNodeData>,
     options?: { persist?: boolean; undo?: boolean },
   ) => void;
+  onCloseMultiAngle: () => void;
+  onGenerateMultiAngle: (
+    node: CanvasNodeData,
+    settings: NonNullable<CanvasNodeData['multiAngleState']>,
+    signal?: AbortSignal,
+    onProgress?: (completed: number, total: number) => void,
+  ) => Promise<import('../../canvas/features/multi-angle').MultiAngleGenerationResult>;
   logsOpen: boolean;
   hasMinimap: boolean;
   onCloseLogs: () => void;
@@ -88,10 +99,13 @@ export function WorkflowCanvasDialogLayer({
   onDownloadImage,
   onNavigateImagePreview,
   editingImageNode,
+  multiAngleImageNode,
   imageProviders,
   activeImageProviderId,
   onCloseImageEdit,
   onPatchImageEditNode,
+  onCloseMultiAngle,
+  onGenerateMultiAngle,
   logsOpen,
   hasMinimap,
   onCloseLogs,
@@ -160,6 +174,19 @@ export function WorkflowCanvasDialogLayer({
             activeImageProviderId={activeImageProviderId}
             onClose={onCloseImageEdit}
             onPatchNode={onPatchImageEditNode}
+          />
+        </Suspense>
+      ) : null}
+
+      {multiAngleImageNode ? (
+        <Suspense fallback={null}>
+          <LazyMultiAngleWorkspace
+            node={multiAngleImageNode}
+            imageProviders={imageProviders}
+            activeImageProviderId={activeImageProviderId}
+            onClose={onCloseMultiAngle}
+            onPatchNode={onPatchImageEditNode}
+            onGenerate={onGenerateMultiAngle}
           />
         </Suspense>
       ) : null}

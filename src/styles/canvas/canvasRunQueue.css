@@ -1,0 +1,781 @@
+.workflow-canvas .canvas-overlay-eyebrow {
+  display: block;
+  margin-bottom: 2px;
+  color: #7c8a81;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.workflow-canvas .canvas-run-queue,
+.workflow-canvas .canvas-task-comparison {
+  position: absolute;
+  z-index: 72;
+  box-sizing: border-box;
+  border: 1px solid rgba(219, 255, 229, 0.12);
+  border-radius: 16px;
+  color: #e8f0eb;
+  background: rgba(18, 22, 21, 0.98);
+  box-shadow: 0 22px 62px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+.workflow-canvas .canvas-run-queue {
+  top: 102px;
+  right: 24px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 332px;
+  height: min(658px, calc(100vh - 160px));
+  max-height: calc(100vh - 160px);
+  overflow: hidden;
+}
+
+.workflow-canvas .canvas-run-queue-header,
+.workflow-canvas .canvas-task-comparison-header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 13px;
+  border-bottom: 1px solid rgba(219, 255, 229, 0.08);
+}
+
+.workflow-canvas .canvas-run-queue-header {
+  min-height: 48px;
+  padding-block: 8px;
+  padding-left: 22px;
+}
+
+.workflow-canvas .canvas-run-queue-header > div:first-child,
+.workflow-canvas .canvas-task-comparison-header > div:first-child {
+  min-width: 0;
+}
+
+.workflow-canvas .canvas-run-queue-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workflow-canvas .canvas-run-queue-heading > span {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: #cbd7cf;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 10px;
+  font-weight: 760;
+}
+
+.workflow-canvas .canvas-run-queue-header strong,
+.workflow-canvas .canvas-task-comparison-header strong {
+  display: block;
+  overflow: hidden;
+  color: #f0f5f1;
+  font-size: 14px;
+  font-weight: 760;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-run-queue-header-actions,
+.workflow-canvas .canvas-run-queue-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.workflow-canvas .canvas-run-queue button,
+.workflow-canvas .canvas-task-comparison button,
+.workflow-canvas .canvas-run-queue-trigger {
+  font: inherit;
+}
+
+.workflow-canvas .canvas-run-queue-header button,
+.workflow-canvas .canvas-task-comparison-header button,
+.workflow-canvas .canvas-run-queue-item-actions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid rgba(219, 255, 229, 0.09);
+  border-radius: 9px;
+  color: #a6b4ab;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-run-queue-header button:hover,
+.workflow-canvas .canvas-task-comparison-header button:hover,
+.workflow-canvas .canvas-run-queue-item-actions button:hover {
+  border-color: rgba(185, 255, 85, 0.28);
+  color: #dfffb1;
+  background: rgba(185, 255, 85, 0.06);
+}
+
+.workflow-canvas .canvas-run-queue-pause {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  min-height: 40px;
+  margin: 8px 14px 0;
+  padding: 0 12px;
+  border: 1px solid rgba(219, 255, 229, 0.11);
+  border-radius: 9px;
+  color: #aebbb3;
+  background: #222827;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-run-queue-pause:hover {
+  border-color: rgba(185, 255, 85, 0.25);
+  color: #e3f0e7;
+  background: #29302e;
+}
+
+.workflow-canvas .canvas-run-queue-pause + .canvas-run-queue-list {
+  margin-top: 0;
+  border-bottom: 1px solid rgba(219, 255, 229, 0.07);
+}
+
+.workflow-canvas .canvas-run-queue-list {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 11px 13px;
+  overflow: auto;
+  scrollbar-color: rgba(185, 255, 85, 0.2) transparent;
+  scrollbar-width: thin;
+}
+
+.workflow-canvas .canvas-run-queue-item {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 13px;
+  min-height: 105px;
+  padding: 9px;
+  border: 1px solid rgba(219, 255, 229, 0.09);
+  border-radius: 11px;
+  background: #1b231f;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.workflow-canvas .canvas-run-queue-item.is-running {
+  min-height: 116px;
+}
+
+.workflow-canvas .canvas-run-queue-item:hover {
+  border-color: rgba(102, 230, 164, 0.28);
+  background: #232a27;
+  transform: translateY(-1px);
+}
+
+.workflow-canvas .canvas-run-queue-item.is-selected {
+  border-color: rgba(185, 255, 85, 0.66);
+  box-shadow: inset 0 0 0 1px rgba(185, 255, 85, 0.06);
+}
+
+.workflow-canvas .canvas-run-queue-thumbnail {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 82px;
+  min-height: 82px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(219, 255, 229, 0.1);
+  border-radius: 8px;
+  color: #66736b;
+  background: #141918;
+}
+
+.workflow-canvas .canvas-run-queue-thumbnail .free-image,
+.workflow-canvas .canvas-run-queue-thumbnail .free-image-placeholder,
+.workflow-canvas .canvas-run-queue-thumbnail video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 7px !important;
+}
+
+.workflow-canvas .canvas-run-queue-item-body {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.workflow-canvas .canvas-run-queue-item-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.workflow-canvas .canvas-run-queue-item-title > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #e7eee9;
+  font-size: 12.5px;
+  font-weight: 720;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-queue-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  color: #85928a;
+  font-size: 9.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  position: absolute;
+  left: 85px;
+  bottom: 10px;
+}
+
+.workflow-canvas .canvas-queue-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #78857d;
+  box-shadow: 0 0 0 2px rgba(120, 133, 125, 0.08);
+}
+
+.workflow-canvas .canvas-queue-status-dot.is-running,
+.workflow-canvas .canvas-queue-status-dot.is-success {
+  background: #66e6a4;
+  box-shadow: 0 0 8px rgba(102, 230, 164, 0.3);
+}
+
+.workflow-canvas .canvas-queue-status-dot.is-waiting,
+.workflow-canvas .canvas-queue-status-dot.is-partial {
+  background: #e6b650;
+  box-shadow: 0 0 7px rgba(230, 182, 80, 0.22);
+}
+
+.workflow-canvas .canvas-queue-status-dot.is-failed {
+  background: #ff746c;
+}
+
+.workflow-canvas .canvas-queue-status.is-running,
+.workflow-canvas .canvas-queue-status.is-success {
+  color: #68dfa0;
+}
+
+.workflow-canvas .canvas-queue-status.is-partial {
+  color: #e6b650;
+}
+
+.workflow-canvas .canvas-queue-status.is-failed {
+  color: #ff746c;
+}
+
+.workflow-canvas .canvas-run-queue-item-model {
+  overflow: hidden;
+  margin-top: 2px;
+  color: #8e9893;
+  font-size: 10.5px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-run-queue-progress {
+  height: 3px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.workflow-canvas .canvas-run-queue-progress-row {
+  display: grid;
+  grid-template-columns: 108px auto;
+  align-items: center;
+  gap: 8px;
+  width: 145px;
+  max-width: 100%;
+  margin-top: 18px;
+}
+
+.workflow-canvas .canvas-run-queue-progress-row > strong {
+  color: #aab4af;
+  font-size: 9.5px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.workflow-canvas .canvas-run-queue-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #67dfa0, #b9ff55);
+  box-shadow: 0 0 8px rgba(102, 230, 164, 0.3);
+}
+
+.workflow-canvas .canvas-run-queue-item.is-partial .canvas-run-queue-progress span {
+  background: #e6b650;
+}
+
+.workflow-canvas .canvas-run-queue-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin-top: auto;
+  color: #68756d;
+  font-size: 9px;
+  line-height: 14px;
+}
+
+.workflow-canvas .canvas-run-queue-item-actions {
+  position: absolute;
+  right: 13px;
+  top: 37px;
+  bottom: auto;
+  opacity: 1;
+  transform: none;
+}
+
+.workflow-canvas .canvas-run-queue-item:hover .canvas-run-queue-item-actions,
+.workflow-canvas .canvas-run-queue-item.is-selected .canvas-run-queue-item-actions {
+  opacity: 1;
+  transform: none;
+}
+
+.workflow-canvas .canvas-run-queue-item-actions button {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 7px;
+  background: #252c29;
+}
+
+.workflow-canvas .canvas-run-queue-item:hover .canvas-run-queue-item-foot,
+.workflow-canvas .canvas-run-queue-item.is-selected .canvas-run-queue-item-foot {
+  padding-right: 82px;
+}
+
+.workflow-canvas .canvas-run-queue-snapshot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 60px;
+  align-items: flex-start;
+  padding: 0 10px 18px;
+  border-top: 1px solid rgba(219, 255, 229, 0.07);
+  color: #829087;
+  font-size: 10.5px;
+}
+
+.workflow-canvas .canvas-run-queue-snapshot button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  border: 1px solid rgba(219, 255, 229, 0.1);
+  border-radius: 9px;
+  color: #8b9990;
+  background: #222827;
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-run-queue-snapshot button:hover:not(:disabled) {
+  color: #d9e5dd;
+  background: #29302e;
+}
+
+.workflow-canvas .canvas-run-queue-snapshot button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.workflow-canvas .canvas-run-queue-empty {
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  padding: 34px 22px;
+  color: #66736b;
+  text-align: center;
+}
+
+.workflow-canvas .canvas-run-queue-empty strong {
+  color: #b3beb7;
+  font-size: 12px;
+}
+
+.workflow-canvas .canvas-run-queue-empty span {
+  max-width: 220px;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.workflow-canvas .canvas-run-queue-trigger {
+  position: absolute;
+  z-index: 72;
+  top: 112px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 9px 0 11px;
+  border: 1px solid rgba(219, 255, 229, 0.12);
+  border-right: 0;
+  border-radius: 11px 0 0 11px;
+  color: #d4dfd8;
+  background: rgba(18, 22, 21, 0.97);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-run-queue-trigger strong {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  color: #15200f;
+  background: #b9ff55;
+  font-size: 10px;
+}
+
+.workflow-canvas .canvas-task-snapshot-toast {
+  position: absolute;
+  z-index: 71;
+  top: 90px;
+  left: 42%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 144px;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid rgba(219, 255, 229, 0.1);
+  border-radius: 10px;
+  color: #aebcb3;
+  background: rgba(18, 22, 21, 0.96);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+  font-size: 10.5px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.workflow-canvas .canvas-task-snapshot-toast svg {
+  color: #66e6a4;
+}
+
+/* Floating before/after task detail. */
+.workflow-canvas .canvas-task-comparison {
+  top: 239px;
+  right: 375px;
+  width: 354px;
+  overflow: hidden;
+  background: rgba(21, 25, 24, 0.98);
+}
+
+.workflow-canvas .canvas-task-comparison-header {
+  min-height: 48px;
+  padding-block: 8px;
+  padding-left: 20px;
+}
+
+.workflow-canvas .canvas-task-comparison-title {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.workflow-canvas .canvas-task-comparison-title > span {
+  flex: 0 0 auto;
+  color: #edf3ef;
+  font-size: 13px;
+  font-weight: 760;
+}
+
+.workflow-canvas .canvas-task-comparison-title > i {
+  color: #68766d;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.workflow-canvas .canvas-task-comparison-title > strong {
+  min-width: 0;
+  color: #98a69d;
+  font-size: 11px;
+  font-weight: 560;
+}
+
+.workflow-canvas .canvas-task-comparison-stage {
+  position: relative;
+  height: 314px;
+  margin: 0 9px;
+  overflow: hidden;
+  border: 1px solid rgba(219, 255, 229, 0.11);
+  border-radius: 10px;
+  background: #151a19;
+}
+
+.workflow-canvas .canvas-task-comparison-labels {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 38px;
+  border-bottom: 1px solid rgba(218, 230, 224, 0.12);
+  color: #d6ddda;
+  background: #1b201f;
+  font-size: 11px;
+  font-weight: 680;
+}
+
+.workflow-canvas .canvas-task-comparison-labels > span {
+  display: grid;
+  place-items: center;
+}
+
+.workflow-canvas .canvas-task-comparison-labels > span + span {
+  border-left: 1px solid rgba(218, 230, 224, 0.16);
+}
+
+.workflow-canvas .canvas-task-comparison-image {
+  position: absolute;
+  inset: 38px 0 0;
+  overflow: hidden;
+}
+
+.workflow-canvas .canvas-task-comparison-image .free-image,
+.workflow-canvas .canvas-task-comparison-image .free-image-placeholder,
+.workflow-canvas .canvas-task-comparison-image video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.workflow-canvas .canvas-task-comparison-image > span {
+  position: absolute;
+  z-index: 2;
+  top: 9px;
+  left: 9px;
+  padding: 4px 7px;
+  border: 1px solid rgba(219, 255, 229, 0.11);
+  border-radius: 6px;
+  color: #dce6df;
+  background: rgba(7, 10, 8, 0.72);
+  font-size: 10px;
+  backdrop-filter: blur(8px);
+}
+
+.workflow-canvas .canvas-task-comparison-image.is-after > span {
+  right: 9px;
+  left: auto;
+}
+
+.workflow-canvas .canvas-task-comparison-divider {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(233, 245, 236, 0.82);
+  pointer-events: none;
+}
+
+.workflow-canvas .canvas-task-comparison-divider > span {
+  position: absolute;
+  top: 54.5%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(233, 245, 236, 0.68);
+  border-radius: 50%;
+  color: #ecf6ef;
+  background: #17201a;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%);
+}
+
+.workflow-canvas .canvas-task-comparison-stage > input[type='range'] {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: col-resize;
+}
+
+.workflow-canvas .canvas-task-comparison-meta {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 9px;
+}
+
+.workflow-canvas .canvas-task-comparison-meta span {
+  overflow: hidden;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: #7f8d84;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-task-comparison-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  padding: 10px 10px 12px;
+  border-top: 1px solid rgba(219, 255, 229, 0.08);
+}
+
+.workflow-canvas .canvas-task-comparison-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid rgba(219, 255, 229, 0.1);
+  border-radius: 8px;
+  color: #bdc9c1;
+  background: #222827;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.workflow-canvas .canvas-task-comparison-actions button:hover {
+  border-color: rgba(102, 230, 164, 0.3);
+  color: #ddf8e6;
+  background: #29312e;
+}
+
+.workflow-canvas .canvas-task-comparison-actions button.is-primary {
+  border-color: rgba(185, 255, 85, 0.4);
+  color: #dfffb1;
+  background: rgba(185, 255, 85, 0.09);
+}
+
+.workflow-canvas:has(.canvas-run-queue) .canvas-inspector {
+  display: none !important;
+}
+
+/* Keep task overlays in the usable canvas instead of covering the Codex sidecar. */
+@media (min-width: 901px) {
+  #root .workflow-canvas.codex-sidecar-expanded .canvas-run-queue {
+    right: var(--codex-avoid-right) !important;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .canvas-task-comparison {
+    right: calc(var(--codex-avoid-right) + 350px) !important;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .canvas-run-queue-trigger {
+    right: var(--codex-avoid-right) !important;
+    border-right: 1px solid rgba(219, 255, 229, 0.12);
+    border-radius: 11px;
+  }
+}
+
+/* At this width the sidecar and queue are still usable, but a third column is not. */
+@media (min-width: 901px) and (max-width: 1240px) {
+  #root .workflow-canvas.codex-sidecar-expanded .canvas-task-comparison {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .workflow-canvas .canvas-task-comparison {
+    right: 354px;
+    width: min(360px, calc(100vw - 450px));
+  }
+
+  .workflow-canvas .canvas-task-comparison-stage {
+    height: 280px;
+  }
+}
+
+@media (max-width: 900px) {
+  .workflow-canvas .canvas-run-queue {
+    top: 80px;
+    right: 8px;
+    width: min(316px, calc(100vw - 84px));
+    max-height: calc(100vh - 148px);
+  }
+
+  .workflow-canvas .canvas-task-comparison {
+    display: none;
+  }
+
+  .workflow-canvas:has(.canvas-run-queue) .canvas-inspector {
+    display: none !important;
+  }
+
+  /* On compact screens the queue becomes the foreground sheet over Codex. */
+  #root .workflow-canvas.codex-sidecar-expanded:has(.canvas-run-queue) .ai-assistant-sidebar:not(.is-collapsed) {
+    opacity: 0.28;
+    pointer-events: none;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .canvas-run-queue {
+    z-index: 90;
+    right: auto;
+    left: calc(50% + 34px);
+    width: min(420px, calc(100vw - 92px));
+    box-shadow: 0 26px 80px rgba(0, 0, 0, 0.68);
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-height: 720px) {
+  .workflow-canvas .canvas-run-queue {
+    max-height: calc(100vh - 110px);
+  }
+
+  .workflow-canvas .canvas-task-comparison {
+    top: 92px;
+  }
+
+  .workflow-canvas .canvas-task-comparison-stage {
+    height: 250px;
+  }
+}

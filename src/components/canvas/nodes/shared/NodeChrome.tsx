@@ -14,13 +14,15 @@ export function NodeConnectionHandles({
   selected,
   onConnectStart,
   hideLeftHandle = false,
+  showBottomRightHandle = false,
 }: {
   node: CanvasNodeData;
   selected: boolean;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   hideLeftHandle?: boolean;
+  showBottomRightHandle?: boolean;
 }) {
-  if (!selected || !sourcePortForNode(node)) {
+  if (!sourcePortForNode(node)) {
     return null;
   }
 
@@ -28,7 +30,7 @@ export function NodeConnectionHandles({
     <>
       {hideLeftHandle ? null : (
         <button
-          className="connection-handle connection-handle--left"
+          className={`connection-handle connection-handle--left ${selected ? 'is-selected-handle' : 'is-passive-handle'}`}
           type="button"
           data-connect-source={node.id}
           data-connect-handle="left"
@@ -39,7 +41,7 @@ export function NodeConnectionHandles({
         </button>
       )}
       <button
-        className="connection-handle connection-handle--right"
+        className={`connection-handle connection-handle--right ${selected ? 'is-selected-handle' : 'is-passive-handle'}`}
         type="button"
         data-connect-source={node.id}
         data-connect-handle="right"
@@ -48,6 +50,18 @@ export function NodeConnectionHandles({
       >
         <Plus size={18} />
       </button>
+      {showBottomRightHandle ? (
+        <button
+          className={`connection-handle connection-handle--bottom-right ${selected ? 'is-selected-handle' : 'is-passive-handle'}`}
+          type="button"
+          data-connect-source={node.id}
+          data-connect-handle="bottom-right"
+          title="从右下端口拖拽创建结果分支"
+          onPointerDown={(event) => onConnectStart(event, node, 'bottom-right')}
+        >
+          <Plus size={18} />
+        </button>
+      ) : null}
     </>
   );
 }

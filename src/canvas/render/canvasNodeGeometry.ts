@@ -166,5 +166,8 @@ export function handlePointForFrame(
   if (handle === 'right') {
     return { x: frame.x + frame.width + sourceOffset, y: centerY };
   }
+  if (handle === 'bottom-right') {
+    return { x: frame.x + frame.width + sourceOffset, y: frame.y + frame.height + sourceOffset };
+  }
   return { x: frame.x + frame.width, y: centerY };
 }

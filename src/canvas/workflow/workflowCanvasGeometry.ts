@@ -21,6 +21,9 @@ export function visibleConnectionHandleForEdgeHandle(handle: CanvasEdgeHandle) {
   if (handle === 'right' || handle === 'output') {
     return 'right';
   }
+  if (handle === 'bottom-right') {
+    return 'bottom-right';
+  }
   return undefined;
 }
 
@@ -59,17 +62,58 @@ export function nodeHandlePoint(
   const frame = nodeConnectionFrame(node);
   const referencePoint = referenceInputSlotPoint(handle, frame, referenceSlotCount);
   if (referencePoint) {
-    return referencePoint;
+    const isImageGeneratorReference = isModelCallNode(node) && node.generationConfig?.mode === 'image';
+    return {
+      ...referencePoint,
+      x: referencePoint.x - (isImageGeneratorReference ? 1 : 0),
+      y: isImageGeneratorReference && node.size.height < 280
+        ? referencePoint.y - frame.height * 0.045
+        : referencePoint.y,
+    };
   }
   const centerY = frame.y + frame.height / 2;
+  const isImageGenerator = isModelCallNode(node) && node.generationConfig?.mode === 'image';
+  const outputRatio = isImageGenerator
+    ? node.size.height < 280 ? 0.455 : 0.88
+    : node.type === 'prompt' || node.type === 'text'
+      ? 0.63
+      : node.type === 'image'
+        ? 0.44
+        : node.type === 'result'
+          ? 0.475
+          : 0.5;
+  const inputRatio = isImageGenerator
+    ? 0.9
+    : node.type === 'image' || node.type === 'result'
+      ? 0.475
+      : 0.5;
   if (handle === 'input') {
-    return { x: frame.x - TARGET_INPUT_OFFSET, y: centerY };
+    return {
+      x: frame.x - TARGET_INPUT_OFFSET - (isImageGenerator ? 1 : 0),
+      y: frame.y + frame.height * inputRatio,
+    };
   }
   if (handle === 'left') {
-    return { x: frame.x - SOURCE_HANDLE_OFFSET, y: centerY };
+    return {
+      x: frame.x - SOURCE_HANDLE_OFFSET,
+      y: node.type === 'image' || node.type === 'result'
+        ? frame.y + frame.height * inputRatio
+        : centerY,
+    };
   }
-  if (handle === 'right') {
-    return { x: frame.x + frame.width + SOURCE_HANDLE_OFFSET, y: centerY };
+  if (handle === 'right' || handle === 'output') {
+    return {
+      x: frame.x + frame.width + SOURCE_HANDLE_OFFSET - (
+        node.type === 'result' ? 3 : isImageGenerator && node.size.height < 280 ? 1 : 0
+      ),
+      y: frame.y + frame.height * outputRatio,
+    };
+  }
+  if (handle === 'bottom-right') {
+    return {
+      x: frame.x + frame.width + SOURCE_HANDLE_OFFSET - (node.type === 'result' ? 3 : 0),
+      y: frame.y + frame.height + SOURCE_HANDLE_OFFSET - (node.type === 'result' ? 7 : 0),
+    };
   }
   return { x: frame.x + frame.width, y: centerY };
 }

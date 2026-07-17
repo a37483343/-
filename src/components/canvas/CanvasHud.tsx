@@ -13,10 +13,10 @@ import {
   Layers3,
   Loader2,
   Map as MapIcon,
+  Maximize2,
   Minus,
   Play,
   Plus,
-  Settings2,
   Trash2,
   WandSparkles,
 } from 'lucide-react';
@@ -25,6 +25,8 @@ import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { CanvasNodeType, CanvasPanMode, CanvasPrefs } from '../../types';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { CanvasButton, CanvasIconButton, CanvasPanel } from './ui';
+import { CanvasPanSettingsControl } from './CanvasPanSettingsControl';
+import { CanvasViewportUtilityBar } from './CanvasViewportUtilityBar';
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
 
@@ -32,6 +34,16 @@ export interface CanvasMinimapNodeItem {
   id: string;
   x: number;
   y: number;
+  width: number;
+  height: number;
+}
+
+export interface CanvasMinimapEdgeItem {
+  id: string;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
 }
 
 export interface CanvasSelectedNodeSummary {
@@ -71,6 +83,8 @@ interface CanvasHudProps {
   onHideSelectedImagePreviews: () => void;
   onCollapseSelectedImagePreviews: () => void;
   onRestoreSelectedImagePreviews: () => void;
+  onUndoCanvas: () => void;
+  onCopySelection: () => void;
 }
 
 function AlignmentButton({
@@ -129,6 +143,8 @@ export const CanvasHud = memo(function CanvasHud({
   onHideSelectedImagePreviews,
   onCollapseSelectedImagePreviews,
   onRestoreSelectedImagePreviews,
+  onUndoCanvas,
+  onCopySelection,
 }: CanvasHudProps) {
   useCanvasRenderDiagnostics('CanvasHud', {
     nodeCount,
@@ -137,10 +153,12 @@ export const CanvasHud = memo(function CanvasHud({
   });
   // A single image generator already exposes its actions below the node. Multi-selection
   // still needs the shared HUD for alignment, even when generators are part of the set.
-  const showSelectedNodeMini = selectedNodes.length > 1
-    || (selectedImageGeneratorCount === 0 && selectedImagePreviewCount > 0);
+  const singleSelectedResult = selectedNodes.length === 1 && selectedNodes[0]?.type === 'result';
+  const showSelectedNodeMini = !singleSelectedResult && (
+    selectedNodes.length > 1 ||
+    (selectedImageGeneratorCount === 0 && selectedImagePreviewCount > 0)
+  );
   const [hintExpanded, setHintExpanded] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;
   const selectedImagePreviewsCompactCount = selectedHiddenImagePreviewCount + selectedCollapsedImagePreviewCount;
   const spacePanModeEnabled = canvasPanMode === 'space-left';
@@ -171,29 +189,6 @@ export const CanvasHud = memo(function CanvasHud({
     };
   }, [hintExpanded]);
 
-  useEffect(() => {
-    if (!settingsOpen) {
-      return undefined;
-    }
-
-    const closeSettingsOutside = (event: PointerEvent) => {
-      const target = event.target;
-      const targetElement = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
-
-      if (targetElement?.closest('.canvas-pan-settings')) {
-        return;
-      }
-
-      setSettingsOpen(false);
-    };
-
-    window.addEventListener('pointerdown', closeSettingsOutside, true);
-
-    return () => {
-      window.removeEventListener('pointerdown', closeSettingsOutside, true);
-    };
-  }, [settingsOpen]);
-
   return (
     <>
       <CanvasPanel className="canvas-float canvas-zoom canvas-hud-panel" data-testid="canvas-zoom-hud" data-canvas-surface="zoom-hud">
@@ -207,6 +202,7 @@ export const CanvasHud = memo(function CanvasHud({
         <CanvasButton className="canvas-fit-button" title="适应视图" onClick={onResetViewport}>
           适应视图
         </CanvasButton>
+        <CanvasPanSettingsControl canvasPanMode={canvasPanMode} onCanvasPanModeChange={onCanvasPanModeChange} />
       </CanvasPanel>
 
       <div className="canvas-bottom-right-hud" data-testid="canvas-bottom-right-hud" data-canvas-surface="bottom-hud">
@@ -236,71 +232,6 @@ export const CanvasHud = memo(function CanvasHud({
           {shortcutHint}
         </CanvasPanel>
 
-        <CanvasPanel
-          className={`canvas-pan-settings canvas-hud-panel${settingsOpen ? ' is-open' : ''}`}
-          data-testid="canvas-pan-settings"
-          data-canvas-surface="pan-settings"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <button
-            className="canvas-pan-settings-trigger"
-            data-testid="canvas-pan-settings-trigger"
-            type="button"
-            aria-expanded={settingsOpen}
-            aria-haspopup="dialog"
-            title="打开画布设置"
-            onClick={(event) => {
-              event.stopPropagation();
-              setSettingsOpen((value) => !value);
-            }}
-          >
-            <Settings2 size={14} aria-hidden="true" />
-            <span>画布设置</span>
-            <strong>{spacePanModeEnabled ? 'Space' : '滚轮'}</strong>
-          </button>
-          {settingsOpen ? (
-            <div
-              className="canvas-pan-settings-popover"
-              data-testid="canvas-pan-settings-popover"
-              data-canvas-surface="pan-settings-popover"
-              role="dialog"
-              aria-label="画布设置"
-            >
-              <header>
-                <strong>画布设置</strong>
-                <span>只保存为本机操作习惯，不写入画布内容。</span>
-              </header>
-              <section aria-label="画布移动方式">
-                <span>画布移动方式</span>
-                <div className="canvas-pan-mode-toggle" role="radiogroup" aria-label="画布移动方式">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={canvasPanMode === 'wheel'}
-                    className={canvasPanMode === 'wheel' ? 'is-selected' : ''}
-                    onClick={() => onCanvasPanModeChange('wheel')}
-                  >
-                    滚轮/中键
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={spacePanModeEnabled}
-                    className={spacePanModeEnabled ? 'is-selected' : ''}
-                    onClick={() => onCanvasPanModeChange('space-left')}
-                  >
-                    Space + 左键
-                  </button>
-                </div>
-              </section>
-              <ul>
-                <li>按住 Space 时，左键拖动画布。</li>
-                <li>不按 Space 时，左键仍用于框选节点。</li>
-              </ul>
-            </div>
-          ) : null}
-        </CanvasPanel>
-
         <CanvasPanel className="canvas-status-bar canvas-hud-panel" data-testid="canvas-status-bar" data-canvas-surface="status-bar">
           <span>{nodeCount} nodes</span>
           <span>{edgeCount} edges</span>
@@ -314,6 +245,15 @@ export const CanvasHud = memo(function CanvasHud({
           </label>
         </CanvasPanel>
       </div>
+
+      <CanvasViewportUtilityBar
+        canCopy={selectedNodes.length > 0}
+        minimapVisible={canvasPrefs.showMinimap}
+        onUndo={onUndoCanvas}
+        onCopy={onCopySelection}
+        onToggleMinimap={() => onUpdateCanvasPrefs({ showMinimap: !canvasPrefs.showMinimap })}
+        onFit={onResetViewport}
+      />
 
       {spacePanModeEnabled && spacePanActive ? (
         <CanvasPanel className="canvas-space-pan-cue canvas-float canvas-hud-panel" data-canvas-surface="space-pan-cue" aria-live="polite">
@@ -498,21 +438,26 @@ export const CanvasHud = memo(function CanvasHud({
 
 interface CanvasMinimapProps {
   minimapNodes: CanvasMinimapNodeItem[];
+  minimapEdges: CanvasMinimapEdgeItem[];
   selectedNodeIdSet: ReadonlySet<string>;
   minimapViewportStyle: CSSProperties;
   onFocusMinimapPoint: (event: MouseEvent<HTMLDivElement>) => void;
+  onFitCanvas: () => void;
 }
 
 export const CanvasMinimap = memo(function CanvasMinimap({
   minimapNodes,
+  minimapEdges,
   selectedNodeIdSet,
   minimapViewportStyle,
   onFocusMinimapPoint,
+  onFitCanvas,
 }: CanvasMinimapProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useCanvasRenderDiagnostics('CanvasMinimap', {
     minimapNodes: minimapNodes.length,
+    minimapEdges: minimapEdges.length,
     selectedNodes: selectedNodeIdSet.size,
   });
 
@@ -545,19 +490,49 @@ export const CanvasMinimap = memo(function CanvasMinimap({
     const nodeBorder = styles.getPropertyValue('--canvas-minimap-node-border').trim() || 'rgba(147, 245, 184, 0.5)';
     const selectedFill = styles.getPropertyValue('--canvas-minimap-selected-fill').trim() || 'rgba(111, 255, 160, 0.94)';
     const selectedBorder = styles.getPropertyValue('--canvas-minimap-selected-border').trim() || 'rgba(198, 255, 220, 0.9)';
+    const edgeStroke = styles.getPropertyValue('--canvas-minimap-edge-stroke').trim() || 'rgba(190, 208, 198, 0.5)';
+
+    context.strokeStyle = edgeStroke;
+    context.lineWidth = 1;
+    context.lineCap = 'round';
+    minimapEdges.forEach((edge) => {
+      const fromX = edge.fromX * rect.width;
+      const fromY = edge.fromY * rect.height;
+      const toX = edge.toX * rect.width;
+      const toY = edge.toY * rect.height;
+      const direction = toX >= fromX ? 1 : -1;
+      const distance = Math.max(12, Math.abs(toX - fromX) * 0.46);
+      context.beginPath();
+      context.moveTo(fromX, fromY);
+      context.bezierCurveTo(
+        fromX + direction * distance,
+        fromY,
+        toX - direction * distance,
+        toY,
+        toX,
+        toY,
+      );
+      context.stroke();
+    });
 
     const drawNode = (node: CanvasMinimapNodeItem, selected: boolean) => {
-      const left = Math.round(node.x * rect.width - nodeSize / 2);
-      const top = Math.round(node.y * rect.height - nodeSize / 2);
+      const nodeWidth = selected
+        ? Math.max(30, node.width * rect.width * 0.65)
+        : Math.max(nodeSize, Math.min(30, node.width * rect.width * 0.65));
+      const nodeHeight = selected
+        ? Math.max(28, node.height * rect.height * 0.72)
+        : Math.max(12, Math.min(22, node.height * rect.height * 0.72));
+      const left = Math.round(node.x * rect.width - nodeWidth / 2);
+      const top = Math.round(node.y * rect.height - nodeHeight / 2);
       context.fillStyle = selected ? selectedFill : nodeFill;
       context.strokeStyle = selected ? selectedBorder : nodeBorder;
-      context.lineWidth = 1;
+      context.lineWidth = selected ? 1.5 : 1;
       if (selected) {
-        context.shadowColor = selectedFill;
-        context.shadowBlur = 8;
+        context.shadowColor = selectedBorder;
+        context.shadowBlur = 2;
       }
       context.beginPath();
-      context.roundRect(left, top, nodeSize, nodeSize, 2);
+      context.roundRect(left, top, nodeWidth, nodeHeight, 2);
       context.fill();
       context.stroke();
       context.shadowBlur = 0;
@@ -573,7 +548,7 @@ export const CanvasMinimap = memo(function CanvasMinimap({
         drawNode(node, true);
       }
     });
-  }, [minimapNodes, selectedNodeIdSet]);
+  }, [minimapEdges, minimapNodes, selectedNodeIdSet]);
 
   useLayoutEffect(() => {
     drawMinimap();
@@ -591,12 +566,24 @@ export const CanvasMinimap = memo(function CanvasMinimap({
       <div className="canvas-minimap-title">
         <MapIcon size={14} />
         <span>Minimap</span>
+        <button
+          type="button"
+          title="适应画布内容"
+          aria-label="适应画布内容"
+          onClick={(event) => {
+            event.stopPropagation();
+            onFitCanvas();
+          }}
+        >
+          <Maximize2 size={13} />
+        </button>
       </div>
       <div ref={stageRef} className="canvas-minimap-stage">
         <canvas
           ref={canvasRef}
           className="canvas-minimap-node-layer"
           data-node-count={minimapNodes.length}
+          data-edge-count={minimapEdges.length}
           aria-hidden="true"
         />
         <span className="canvas-minimap-viewport" style={minimapViewportStyle} />

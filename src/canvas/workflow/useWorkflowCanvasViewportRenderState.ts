@@ -61,11 +61,13 @@ export function useWorkflowCanvasViewportRenderState({
     : CANVAS_IMAGE_CULLING_NODE_THRESHOLD;
   const {
     minimapNodes,
+    minimapEdges,
     minimapViewportOverlayStyle,
     focusMinimapPoint,
   } = useWorkflowCanvasMinimap({
     showMinimap: canvasPrefsShowMinimap,
     nodes,
+    edges: canvasEdges,
     canvasSize,
     viewport: liveViewport,
     focusViewportAtWorldPoint,
@@ -91,6 +93,7 @@ export function useWorkflowCanvasViewportRenderState({
   return {
     rasterImageLayerEnabled,
     minimapNodes,
+    minimapEdges,
     minimapViewportOverlayStyle,
     focusMinimapPoint,
     ...renderState,

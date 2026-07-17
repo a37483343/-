@@ -139,6 +139,8 @@
   will-change: transform !important;
   z-index: 40 !important;
   pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
 }
 
 .workflow-canvas .node-position.has-node-affordances {

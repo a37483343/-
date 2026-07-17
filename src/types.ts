@@ -90,7 +90,7 @@ export type CanvasFixedAspectRatio =
 
 export type CanvasGenerationAspectRatio = 'auto' | CanvasFixedAspectRatio;
 
-export type CanvasEdgeHandle = 'left' | 'right' | 'input' | 'output' | CanvasReferenceInputHandle;
+export type CanvasEdgeHandle = 'left' | 'right' | 'bottom-right' | 'input' | 'output' | CanvasReferenceInputHandle;
 
 export type CanvasEdgeType = 'reference' | 'prompt' | 'result' | 'text-result';
 
@@ -400,6 +400,42 @@ export interface CanvasShotblockState {
   updatedAt: string;
 }
 
+export type CanvasMultiAngleMode = 'single' | 'orbit';
+export type CanvasMultiAnglePresetId =
+  | 'custom'
+  | 'front'
+  | 'front-left'
+  | 'front-right'
+  | 'left'
+  | 'right'
+  | 'back'
+  | 'top'
+  | 'low';
+export type CanvasMultiAngleOrbitPreset = 'three' | 'four' | 'eight';
+export type CanvasMultiAngleLensStyle = 'standard' | 'wide' | 'telephoto' | 'fisheye';
+export type CanvasMultiAngleVariantCount = 1 | 2 | 4 | 8;
+
+export interface CanvasMultiAngleState {
+  mode: CanvasMultiAngleMode;
+  presetId: CanvasMultiAnglePresetId;
+  orbitPreset: CanvasMultiAngleOrbitPreset;
+  yaw: number;
+  pitch: number;
+  distance: number;
+  fieldOfView: number;
+  roll: number;
+  lensStyle: CanvasMultiAngleLensStyle;
+  supplementalPrompt: string;
+  preserveSubject: boolean;
+  preserveMaterials: boolean;
+  preserveText: boolean;
+  providerId?: string;
+  model?: string;
+  aspectRatio: CanvasGenerationConfig['aspectRatio'];
+  imageSize: ImageGenerationSize;
+  variantCount: CanvasMultiAngleVariantCount;
+}
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -420,6 +456,7 @@ export interface CanvasNodeData {
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
   imageEditState?: CanvasImageEditState;
+  multiAngleState?: CanvasMultiAngleState;
   shotblockState?: CanvasShotblockState;
   workflowTemplate?: CanvasNodeWorkflowTemplateMeta;
   status: CanvasNodeStatus;

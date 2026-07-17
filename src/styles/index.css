@@ -6,6 +6,7 @@
 @import "./canvasMiro.css";
 @import "./canvasPerformance.css";
 @import "./imageEditWorkspace.css";
+@import "./multiAngleWorkspace.css";
 @import "./codexSidecar.css";
 @import "./agentNode.css";
 @import "./daylightBlue.css";
@@ -15,3 +16,5 @@
 @import "./workspaceUtility.css";
 @import "./canvasPureBlack.css";
 @import "./canvasChromeIslands.css";
+@import "./canvas/canvasVisionCore.css";
+@import "./canvas/canvasRunQueue.css";

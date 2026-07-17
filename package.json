@@ -18,6 +18,8 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "build": "tsc -b && vite build && npm run verify:bundle-size",
     "smoke:canvas": "node scripts/canvas-smoke-check.mjs",
+    "smoke:canvas-vision": "node scripts/canvas-vision-check.mjs",
+    "smoke:multi-angle": "node scripts/multi-angle-smoke-check.mjs",
     "smoke:workspace": "node scripts/workspace-navigation-smoke-check.mjs",
     "smoke:lazy-features": "node scripts/lazy-feature-smoke-check.mjs",
     "smoke:shotblock": "node scripts/shotblock-smoke-check.mjs",

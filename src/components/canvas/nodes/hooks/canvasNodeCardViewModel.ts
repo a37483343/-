@@ -78,12 +78,15 @@ export function buildCanvasNodeSurfaceViewModel({
   };
 }
 
-function imageGeneratorDockStyleVars(config?: CanvasNodeData['generationConfig']): CSSProperties {
+function imageGeneratorDockStyleVars(
+  config?: CanvasNodeData['generationConfig'],
+  frame?: { width: number; height: number },
+): CSSProperties {
   if (config?.mode !== 'image') {
     return {};
   }
 
-  const displaySize = sizeForDisplayAspectRatio(config.aspectRatio);
+  const displaySize = frame ?? sizeForDisplayAspectRatio(config.aspectRatio);
   const compact = displaySize.width < 460;
   const narrow = displaySize.width <= 320;
   const dockInset = compact
@@ -112,7 +115,6 @@ export function buildCanvasNodeFrameViewModel({
   isImagePreview,
   isGenerator,
   config,
-  selectedDisplayAspectRatio,
 }: {
   node: CanvasNodeData;
   selected: boolean;
@@ -120,24 +122,16 @@ export function buildCanvasNodeFrameViewModel({
   isImagePreview: boolean;
   isGenerator: boolean;
   config?: CanvasGenerationConfig;
-  selectedDisplayAspectRatio: CanvasGenerationConfig['aspectRatio'];
 }) {
-  const mediaShellStyle = isGenerator && config?.mode === 'image'
-    ? ({ width: `min(100%, ${sizeForDisplayAspectRatio(selectedDisplayAspectRatio).width}px)`, marginInline: 'auto' } as CSSProperties)
-    : undefined;
-  const selectedImageGeneratorFrame = isGenerator && selected && config?.mode === 'image'
-    ? sizeForDisplayAspectRatio(selectedDisplayAspectRatio)
-    : undefined;
   const imageGeneratorFrame = isGenerator && config?.mode === 'image'
     ? nodeConnectionFrame(node)
     : undefined;
-  const imageGeneratorFrameOffset = imageGeneratorFrame
-    ? Math.max(0, imageGeneratorFrame.x - node.position.x)
-    : 0;
-  const compactImageGeneratorFrame = imageGeneratorFrame && !selected ? imageGeneratorFrame : undefined;
+  const mediaShellStyle = isGenerator && config?.mode === 'image'
+    ? ({ width: `min(100%, ${imageGeneratorFrame?.width ?? node.size.width}px)`, marginInline: 'auto' } as CSSProperties)
+    : undefined;
   const compactAgentFrame = isAgent && !selected;
   const selectedAgentFrame = isAgent && selected;
-  const generatorDockStyleVars = isGenerator ? imageGeneratorDockStyleVars(config) : {};
+  const generatorDockStyleVars = isGenerator ? imageGeneratorDockStyleVars(config, imageGeneratorFrame) : {};
   const nodeStyle = isImagePreview
     ? ({ width: node.size.width, height: node.size.height, ...generatorDockStyleVars } as CSSProperties)
     : compactAgentFrame
@@ -157,37 +151,20 @@ export function buildCanvasNodeFrameViewModel({
           '--node-title-max-width': `${AGENT_SELECTED_NODE_WIDTH}px`,
           ...generatorDockStyleVars,
         } as CSSProperties)
-    : selectedImageGeneratorFrame
+    : imageGeneratorFrame
       ? ({
-          width: selectedImageGeneratorFrame.width,
-          minHeight: selectedImageGeneratorFrame.height,
-          height: selectedImageGeneratorFrame.height,
+          width: imageGeneratorFrame.width,
+          minHeight: imageGeneratorFrame.height,
+          height: imageGeneratorFrame.height,
+          marginLeft: Math.max(0, imageGeneratorFrame.x - node.position.x),
           '--node-title-left': '0px',
-          '--node-title-max-width': `${selectedImageGeneratorFrame.width}px`,
-          '--node-delete-left': `${Math.max(8, selectedImageGeneratorFrame.width - 36)}px`,
-          ...generatorDockStyleVars,
-        } as CSSProperties)
-    : compactImageGeneratorFrame
-      ? ({
-          width: compactImageGeneratorFrame.width,
-          height: compactImageGeneratorFrame.height,
-          minHeight: compactImageGeneratorFrame.height,
-          marginLeft: Math.max(0, compactImageGeneratorFrame.x - node.position.x),
-          '--node-title-left': '0px',
-          '--node-title-max-width': `${compactImageGeneratorFrame.width}px`,
-          '--node-delete-left': `${Math.max(8, compactImageGeneratorFrame.width - 36)}px`,
+          '--node-title-max-width': `${imageGeneratorFrame.width}px`,
+          '--node-delete-left': `${Math.max(8, imageGeneratorFrame.width - 36)}px`,
           ...generatorDockStyleVars,
         } as CSSProperties)
     : ({
         width: node.size.width,
         minHeight: node.size.height,
-        ...(imageGeneratorFrame
-          ? {
-              '--node-title-left': `${imageGeneratorFrameOffset}px`,
-              '--node-title-max-width': `${imageGeneratorFrame.width}px`,
-              '--node-delete-left': `${Math.max(8, imageGeneratorFrameOffset + imageGeneratorFrame.width - 36)}px`,
-            }
-          : {}),
         ...generatorDockStyleVars,
       } as CSSProperties);
 
@@ -197,7 +174,7 @@ export function buildCanvasNodeFrameViewModel({
   };
 }
 
-function imageGeneratorAspectClasses(config?: CanvasNodeData['generationConfig']) {
+function imageGeneratorAspectClasses(node: CanvasNodeData, config?: CanvasNodeData['generationConfig']) {
   if (config?.mode !== 'image') {
     return '';
   }
@@ -209,7 +186,7 @@ function imageGeneratorAspectClasses(config?: CanvasNodeData['generationConfig']
     : ratio < 1
       ? 'generator-node--portrait-aspect'
       : 'generator-node--landscape-aspect';
-  const displaySize = sizeForDisplayAspectRatio(config.aspectRatio);
+  const displaySize = nodeConnectionFrame(node);
   return [
     orientationClass,
     displaySize.width < 460 ? 'generator-node--compact-aspect' : '',
@@ -263,7 +240,7 @@ export function buildCanvasNodeClassName({
     isConnectTarget ? 'is-connect-target' : '',
     isGenerator ? 'generator-node' : '',
     isGenerator && config ? `generator-node--${config.mode}` : '',
-    isGenerator ? imageGeneratorAspectClasses(config) : '',
+    isGenerator ? imageGeneratorAspectClasses(node, config) : '',
     hasGeneratedPreviewFullBleed ? 'is-generated-preview-full-bleed' : '',
     isCodexAgent ? 'is-codex-agent' : '',
     rasterImageLayerEnabled ? 'uses-raster-image-layer' : '',
