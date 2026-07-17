@@ -106,11 +106,11 @@ function renderTextNodeSelectedControls({
         )}
         onStopPointerDown={onStopPointerDown}
         placeholder={isVideoReferencePrompt
-          ? '描述要复刻的视频画面：主体、动作、镜头、光线、背景。输入 @ 可引用图片或 3D 快照。'
-          : `${metaLabel} 节点内容，按 @ 引用画布图片 / 3D 取景...`}
+          ? '描述要复刻的视频画面：主体、动作、镜头、光线、背景。输入 @ 可引用画布图片。'
+          : `${metaLabel} 节点内容，按 @ 引用画布图片...`}
         emptyMessage={isVideoReferencePrompt
-          ? '还没有可引用素材。先保存 3D 快照，或把图片拖到画布中。'
-          : '画布中还没有可引用的图片或 3D 取景'}
+          ? '还没有可引用素材。先把图片拖到画布中。'
+          : '画布中还没有可引用的图片'}
         selectedReferencesLabel={isVideoReferencePrompt ? '本次复刻参考' : '已选择画布引用'}
       />
       <div className="inline-text-toolbar">

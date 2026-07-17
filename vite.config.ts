@@ -231,13 +231,6 @@ export default defineConfig({
           }
 
           if (
-            moduleId.endsWith('/src/components/canvas/nodes/views/scene3d/Scene3DNodeView.tsx') ||
-            moduleId.includes('/src/components/canvas/scene3d/')
-          ) {
-            return 'scene3d-workspace';
-          }
-
-          if (
             moduleId.includes('/src/canvas/workflow/codex-image/') ||
             moduleId.includes('/src/canvas/workflow/useWorkflowCanvasCodexImageWorkflow')
           ) {

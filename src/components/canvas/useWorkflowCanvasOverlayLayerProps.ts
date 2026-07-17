@@ -104,7 +104,6 @@ export function useWorkflowCanvasOverlayLayerProps({
       onAddText: () => addNode('text'),
       onAddEcommercePoster: () => addNode(ECOMMERCE_POSTER_NODE_TYPE),
       onAddImagePreview: () => addImagePreviewNode(),
-      onAddScene3D: () => addNode('scene3d'),
       onAddShotblock: () => addNode('shotblock'),
       onAddImageGeneration: () => addImageGenerationNode(),
       onAddVideoReferenceTemplate: () => addVideoReferenceTemplate(),

@@ -113,39 +113,47 @@ export const CanvasTopbar = memo(function CanvasTopbar({
 
       <div className="canvas-topbar-center" data-testid="canvas-topbar-center-tools">
         <div className="canvas-topbar-toolstrip" role="toolbar" aria-label="画布工具">
-          <CanvasToolButton className="canvas-tool-button--import" data-testid="canvas-topbar-tool-import" label="导入" title="导入画布 JSON" onClick={onImport}>
-            <Upload size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--cleanup" data-testid="canvas-topbar-tool-cleanup" label="清理" title="清理缓存、历史和孤儿图片" onClick={onCleanup}>
-            <Eraser size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--minimap" data-testid="canvas-topbar-tool-minimap" label="小地图" title={showMinimap ? '隐藏小地图' : '显示小地图'} active={showMinimap} onClick={onToggleMinimap}>
-            <MapIcon size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--knowledge" data-testid="canvas-topbar-tool-knowledge" label="知识库" title={knowledgePanelOpen ? '关闭知识库' : '打开知识库'} active={knowledgePanelOpen} onClick={onToggleKnowledge}>
-            <BookOpen size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton
-            className={`canvas-tool-button--announcement system-announcement-trigger ${hasUnreadAnnouncement ? 'is-unread' : ''}`}
-            data-testid="canvas-topbar-tool-announcement"
-            label="公告"
-            title={hasUnreadAnnouncement ? '查看系统公告，有未读更新' : '查看系统公告'}
-            onClick={onOpenAnnouncements}
-          >
-            <BellRing size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--theme theme-toggle-button" data-testid="canvas-topbar-tool-theme" label={themeMode === 'light' ? '夜间' : '日间'} title={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'} active={themeMode === 'light'} onClick={onToggleTheme}>
-            {themeMode === 'light' ? <Moon size={15} /> : <SunMedium size={15} />}
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--compact-toggle" data-testid="canvas-topbar-tool-compact" label={compactTopbar ? '展开' : '紧凑'} title={compactTopbar ? '显示顶栏文字标签' : '只保留顶栏图标'} active={compactTopbar} onClick={onToggleTopbarCompact}>
-            {compactTopbar ? <ChevronsLeftRight size={15} /> : <PanelTopClose size={15} />}
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--logs" data-testid="canvas-topbar-tool-logs" label={`日志 ${logCount}`} title="打开或关闭运行日志" onClick={onToggleLogs}>
-            <TerminalSquare size={15} />
-          </CanvasToolButton>
-          <CanvasToolButton className="canvas-tool-button--clear" data-testid="canvas-topbar-tool-clear" label="清空" title="清空当前画布" variant="danger" onClick={onClear}>
-            <Trash2 size={15} />
-          </CanvasToolButton>
+          <div className="canvas-topbar-toolgroup" role="group" aria-label="文件与维护">
+            <CanvasToolButton className="canvas-tool-button--import" data-testid="canvas-topbar-tool-import" label="导入" title="导入画布 JSON" onClick={onImport}>
+              <Upload size={15} />
+            </CanvasToolButton>
+            <CanvasToolButton className="canvas-tool-button--cleanup" data-testid="canvas-topbar-tool-cleanup" label="清理" title="清理缓存、历史和孤儿图片" onClick={onCleanup}>
+              <Eraser size={15} />
+            </CanvasToolButton>
+          </div>
+          <div className="canvas-topbar-toolgroup" role="group" aria-label="画布辅助">
+            <CanvasToolButton className="canvas-tool-button--minimap" data-testid="canvas-topbar-tool-minimap" label="小地图" title={showMinimap ? '隐藏小地图' : '显示小地图'} active={showMinimap} onClick={onToggleMinimap}>
+              <MapIcon size={15} />
+            </CanvasToolButton>
+            <CanvasToolButton className="canvas-tool-button--knowledge" data-testid="canvas-topbar-tool-knowledge" label="知识库" title={knowledgePanelOpen ? '关闭知识库' : '打开知识库'} active={knowledgePanelOpen} onClick={onToggleKnowledge}>
+              <BookOpen size={15} />
+            </CanvasToolButton>
+            <CanvasToolButton
+              className={`canvas-tool-button--announcement system-announcement-trigger ${hasUnreadAnnouncement ? 'is-unread' : ''}`}
+              data-testid="canvas-topbar-tool-announcement"
+              label="公告"
+              title={hasUnreadAnnouncement ? '查看系统公告，有未读更新' : '查看系统公告'}
+              onClick={onOpenAnnouncements}
+            >
+              <BellRing size={15} />
+            </CanvasToolButton>
+          </div>
+          <div className="canvas-topbar-toolgroup" role="group" aria-label="界面与日志">
+            <CanvasToolButton className="canvas-tool-button--theme theme-toggle-button" data-testid="canvas-topbar-tool-theme" label={themeMode === 'light' ? '夜间' : '日间'} title={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'} active={themeMode === 'light'} onClick={onToggleTheme}>
+              {themeMode === 'light' ? <Moon size={15} /> : <SunMedium size={15} />}
+            </CanvasToolButton>
+            <CanvasToolButton className="canvas-tool-button--compact-toggle" data-testid="canvas-topbar-tool-compact" label={compactTopbar ? '展开' : '紧凑'} title={compactTopbar ? '显示顶栏文字标签' : '只保留顶栏图标'} active={compactTopbar} onClick={onToggleTopbarCompact}>
+              {compactTopbar ? <ChevronsLeftRight size={15} /> : <PanelTopClose size={15} />}
+            </CanvasToolButton>
+            <CanvasToolButton className="canvas-tool-button--logs" data-testid="canvas-topbar-tool-logs" label={`日志 ${logCount}`} title="打开或关闭运行日志" onClick={onToggleLogs}>
+              <TerminalSquare size={15} />
+            </CanvasToolButton>
+          </div>
+          <div className="canvas-topbar-toolgroup canvas-topbar-toolgroup--danger" role="group" aria-label="危险操作">
+            <CanvasToolButton className="canvas-tool-button--clear" data-testid="canvas-topbar-tool-clear" label="清空" title="清空当前画布" variant="danger" onClick={onClear}>
+              <Trash2 size={15} />
+            </CanvasToolButton>
+          </div>
         </div>
       </div>
 

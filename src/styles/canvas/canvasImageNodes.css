@@ -54,9 +54,48 @@
 }
 
 .workflow-canvas .selected-node-align-tools {
+  display: grid !important;
+  gap: 7px !important;
+  border-top: 1px solid var(--miro-border) !important;
+  padding-top: 8px !important;
+}
+
+.workflow-canvas .selected-node-align-heading {
   display: flex !important;
-  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+
+.workflow-canvas .selected-node-align-heading strong {
+  flex: 0 0 auto !important;
+  color: var(--miro-ink) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  letter-spacing: 0.02em !important;
+}
+
+.workflow-canvas .selected-node-align-heading span {
+  overflow: hidden !important;
+  color: var(--miro-muted) !important;
+  font-size: 11px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.workflow-canvas .selected-node-align-actions {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
   gap: 4px !important;
+}
+
+.workflow-canvas .selected-node-align-divider {
+  width: 1px !important;
+  height: 20px !important;
+  margin: 0 1px !important;
+  background: var(--miro-border) !important;
 }
 
 .workflow-canvas .selected-node-align-tools .icon-button,
@@ -66,6 +105,21 @@
   height: 30px !important;
   min-height: 30px !important;
   padding: 0 !important;
+}
+
+@media (max-width: 760px) {
+  .workflow-canvas.workflow-canvas.has-selection .selected-node-mini {
+    right: 8px !important;
+    width: min(360px, calc(100vw - 88px)) !important;
+  }
+
+  .workflow-canvas .selected-node-align-actions {
+    flex-wrap: wrap !important;
+  }
+
+  .workflow-canvas .selected-node-align-divider {
+    display: none !important;
+  }
 }
 
 .workflow-canvas .canvas-log-drawer {

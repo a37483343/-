@@ -13,9 +13,10 @@
 @import "./canvas/canvasMetaInstructionSelectedCompact.css";
 @import "./canvas/canvasMetaInstructionSelectedExpanded.css";
 @import "./canvas/canvasApiProviderDiscovery.css";
+@import "./canvas/canvasApiSettingsPresets.css";
+@import "./canvas/canvasApiSettingsPlatform.css";
 @import "./canvas/canvasNodeProviderModelPicker.css";
 @import "./canvas/canvasNodePreviewAndGenerator.css";
-@import "./canvas/canvasScene3d.css";
 @import "./canvas/canvasNodeShotblock.css";
 @import "./canvas/canvasNodeMetaSettingsOverrides.css";
 @import "./canvas/canvasNodeEcommercePoster.css";

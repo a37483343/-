@@ -1,4 +1,4 @@
-import type { VideoProviderConfig } from '../../types';
+import type { ImageProviderConfig, VideoProviderConfig } from '../../types';
 import { setProviderSecret } from '../../utils/localProviderSecrets';
 import { createWorkflowId } from './workflowIds';
 import { persistWorkflowState } from './workflowPersistence';
@@ -8,6 +8,9 @@ import {
 } from './workflowProviderUpdates';
 import type { WorkflowStoreSlice } from './workflowSliceTypes';
 import {
+  defaultImageProviders,
+} from './workflowImageProviders';
+import {
   defaultVideoProviders,
   normalizeVideoProviderProtocol,
 } from './workflowVideoProviders';
@@ -15,6 +18,8 @@ import {
 type WorkflowProviderAction =
   | 'updateImageProvider'
   | 'setActiveImageProvider'
+  | 'addImageProvider'
+  | 'deleteImageProvider'
   | 'updateVideoProvider'
   | 'setActiveVideoProvider'
   | 'addVideoProvider'
@@ -42,6 +47,53 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
       persistWorkflowState(next);
       return next;
     });
+  },
+  addImageProvider: (type = 'openai') => {
+    const fallback = defaultImageProviders.find((provider) => provider.type === type) ?? defaultImageProviders[0];
+    const id = createWorkflowId('image-provider');
+    set((state) => {
+      const provider: ImageProviderConfig = {
+        ...fallback,
+        id,
+        label: `${fallback.label} ${state.imageProviders.filter((item) => item.type === type).length + 1}`,
+        apiKey: '',
+        status: 'idle',
+        error: undefined,
+        lastCheckedAt: undefined,
+      };
+      const next = {
+        ...state,
+        imageProviders: [...state.imageProviders, provider],
+        activeImageProviderId: id,
+      };
+      persistWorkflowState(next);
+      return next;
+    });
+    return id;
+  },
+  deleteImageProvider: (id) => {
+    let deleted = false;
+    set((state) => {
+      if (state.imageProviders.length <= 1) {
+        return state;
+      }
+      const imageProviders = state.imageProviders.filter((provider) => provider.id !== id);
+      if (imageProviders.length === state.imageProviders.length) {
+        return state;
+      }
+      setProviderSecret('image', id, '');
+      const next = {
+        ...state,
+        imageProviders,
+        activeImageProviderId: state.activeImageProviderId === id
+          ? imageProviders[0].id
+          : state.activeImageProviderId,
+      };
+      persistWorkflowState(next);
+      deleted = true;
+      return next;
+    });
+    return deleted;
   },
   updateVideoProvider: (id, patch) => {
     if ('apiKey' in patch) {

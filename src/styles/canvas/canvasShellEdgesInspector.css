@@ -3,6 +3,8 @@
   stroke: rgba(25, 31, 38, 0.34) !important;
   stroke-width: 2 !important;
   filter: none !important;
+  stroke-dasharray: none !important;
+  animation: none !important;
 }
 
 .workflow-canvas.theme-dark .connection-path,

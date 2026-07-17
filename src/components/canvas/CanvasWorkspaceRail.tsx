@@ -293,7 +293,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
         </div>
         <div className="canvas-workspace-rail-footer">
           <RailButton
-            label="设置"
+            label="API设置"
             active={activeView === 'settings' || apiSettingsOpen}
             testId="canvas-workspace-api-settings"
             onClick={onOpenSettings}

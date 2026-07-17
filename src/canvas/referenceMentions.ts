@@ -37,8 +37,6 @@ export function normalizeReferenceMentionLabel(name: string, fallback: string) {
 
 function nodeTypeMentionLabel(type?: CanvasNodeType) {
   switch (type) {
-    case 'scene3d':
-      return '3D取景';
     case 'result':
       return '结果';
     case 'model-call':
@@ -52,8 +50,8 @@ function nodeTypeMentionLabel(type?: CanvasNodeType) {
   }
 }
 
-function defaultMentionLabel(type: CanvasNodeType | undefined, index: number) {
-  return type === 'scene3d' ? `3D取景${index}` : `图${index}`;
+function defaultMentionLabel(index: number) {
+  return `图${index}`;
 }
 
 function candidateSearchText(candidate: Omit<CanvasReferenceMentionCandidate, 'searchText'>) {
@@ -100,7 +98,7 @@ export function createCanvasReferenceMentionCandidates(
       }
       seenAssetIds.add(assetId);
       const index = candidates.length + 1;
-      const label = defaultMentionLabel(node.type, index);
+      const label = defaultMentionLabel(index);
       const sourceTitle = node.title.trim() || nodeTypeMentionLabel(node.type);
       const name = `${nodeTypeMentionLabel(node.type)} · ${sourceTitle}`;
       const candidate = {

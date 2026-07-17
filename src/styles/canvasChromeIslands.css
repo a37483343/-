@@ -1,0 +1,398 @@
+/* Break the full-height/full-width chrome into purposeful floating islands. */
+:root {
+  --canvas-chrome-island-bg: rgba(17, 20, 19, 0.96);
+  --canvas-chrome-island-border: rgba(230, 241, 234, 0.13);
+  --canvas-chrome-island-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
+}
+
+.canvas-workspace-rail {
+  inset: 86px auto 12px 8px !important;
+  box-sizing: border-box;
+  width: 64px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+
+/* Utility and studio shells previously forced 100dvh on the rail. With top and
+   bottom insets that pushed the footer below the viewport. Let the insets own
+   the available height so both floating islands remain reachable. */
+.studio-shell > .canvas-workspace-navigation .canvas-workspace-rail,
+.workspace-utility-shell > .canvas-workspace-navigation .canvas-workspace-rail {
+  height: auto !important;
+}
+
+.canvas-workspace-rail-main,
+.canvas-workspace-rail-footer {
+  box-sizing: border-box;
+  width: 64px;
+  gap: 4px;
+  border: 1px solid var(--canvas-chrome-island-border);
+  border-radius: 17px;
+  padding: 6px;
+  background: var(--canvas-chrome-island-bg);
+  box-shadow: var(--canvas-chrome-island-shadow);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  pointer-events: auto;
+}
+
+.canvas-workspace-rail-main {
+  min-height: 0;
+  overflow-x: visible;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.canvas-workspace-rail-main::-webkit-scrollbar {
+  display: none;
+}
+
+.canvas-workspace-rail-footer {
+  margin-top: auto;
+}
+
+.canvas-workspace-rail-button {
+  width: 52px !important;
+  min-height: 56px;
+  border-radius: 11px;
+}
+
+.canvas-workspace-rail-button.is-active::before {
+  left: -7px;
+  border-radius: 3px;
+}
+
+.canvas-quick-create-popover {
+  left: 80px;
+}
+
+.workflow-canvas .canvas-topbar-toolgroup {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.workflow-canvas .canvas-topbar-toolgroup + .canvas-topbar-toolgroup {
+  margin-left: 4px;
+  border-left: 1px solid rgba(230, 241, 234, 0.1);
+  padding-left: 8px;
+}
+
+.workflow-canvas .canvas-topbar-toolgroup--danger {
+  border-left-color: rgba(248, 113, 113, 0.2) !important;
+}
+
+@media (min-width: 981px) {
+  #root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
+    top: 12px !important;
+    right: 14px !important;
+    left: 90px !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: none !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    display: grid !important;
+    grid-template-columns: 232px minmax(0, 1fr) auto !important;
+    grid-template-rows: 58px !important;
+    align-items: center !important;
+    gap: 12px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    pointer-events: none;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-brand,
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-center,
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-actions {
+    pointer-events: auto;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-brand {
+    box-sizing: border-box;
+    width: 232px !important;
+    max-width: 232px !important;
+    height: 58px !important;
+    border: 1px solid var(--canvas-chrome-island-border);
+    border-radius: 15px;
+    padding: 7px 12px !important;
+    background: var(--canvas-chrome-island-bg);
+    box-shadow: var(--canvas-chrome-island-shadow);
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-center {
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  #root .workflow-canvas .canvas-topbar .canvas-topbar-toolstrip {
+    box-sizing: border-box;
+    width: max-content !important;
+    max-width: 100%;
+    min-height: 58px;
+    justify-content: flex-start;
+    border: 1px solid var(--canvas-chrome-island-border);
+    border-radius: 15px;
+    padding: 6px;
+    background: var(--canvas-chrome-island-bg);
+    box-shadow: var(--canvas-chrome-island-shadow);
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+    pointer-events: auto;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-actions {
+    box-sizing: border-box;
+    width: auto !important;
+    height: 58px;
+    margin: 0 !important;
+    border: 1px solid var(--canvas-chrome-island-border);
+    border-radius: 15px;
+    padding: 6px !important;
+    background: var(--canvas-chrome-island-bg);
+    box-shadow: var(--canvas-chrome-island-shadow);
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+  }
+
+  #root .workflow-canvas .canvas-topbar .canvas-topbar-group--run {
+    height: 44px !important;
+    gap: 5px !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .workflow-canvas.codex-sidecar-expanded.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
+    right: calc(clamp(430px, 32vw, 520px) + 28px) !important;
+  }
+}
+
+@media (min-width: 981px) and (max-width: 1100px) {
+  .workflow-canvas.codex-sidecar-expanded.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
+    right: 468px !important;
+  }
+}
+
+@media (max-width: 980px) {
+  #root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
+    top: 12px !important;
+    right: 8px !important;
+    left: 80px !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: none !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    display: grid !important;
+    grid-template-columns: 36px minmax(0, 1fr) 104px !important;
+    grid-template-rows: 46px !important;
+    align-items: center !important;
+    gap: 7px !important;
+    border: 1px solid var(--canvas-chrome-island-border) !important;
+    border-radius: 15px !important;
+    padding: 5px 7px !important;
+    background: var(--canvas-chrome-island-bg) !important;
+    box-shadow: var(--canvas-chrome-island-shadow) !important;
+    backdrop-filter: blur(18px) saturate(125%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(125%) !important;
+    transform: none !important;
+    overflow: hidden !important;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-brand {
+    width: 36px !important;
+    max-width: 36px !important;
+    height: 46px !important;
+    grid-template-columns: 28px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 4px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-brand .canvas-brand-copy,
+  #root .workflow-canvas .canvas-topbar > .canvas-brand .canvas-brand-stats {
+    display: none !important;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-center {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  #root .workflow-canvas .canvas-topbar .canvas-topbar-toolstrip {
+    width: 100% !important;
+    min-height: 44px;
+    justify-content: flex-start;
+    border: 0;
+    border-radius: 0;
+    padding: 0 2px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-actions {
+    box-sizing: border-box;
+    width: 104px !important;
+    height: 46px;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 1px 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #root .workflow-canvas .canvas-topbar .canvas-topbar-group--run {
+    width: 104px;
+    height: 44px !important;
+    gap: 4px !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  #root .workflow-canvas .canvas-topbar .canvas-topbar-group--run .canvas-tool-button {
+    width: 50px !important;
+    min-width: 50px !important;
+    padding-inline: 0 !important;
+  }
+
+  #root .workflow-canvas .canvas-topbar .canvas-topbar-group--run .canvas-action-label {
+    display: none !important;
+  }
+}
+
+html[data-canvas-theme="light"] {
+  --canvas-chrome-island-bg: rgba(248, 251, 249, 0.96);
+  --canvas-chrome-island-border: rgba(41, 69, 51, 0.15);
+  --canvas-chrome-island-shadow: 0 14px 34px rgba(27, 52, 36, 0.12);
+}
+
+@media (max-height: 720px) {
+  .canvas-workspace-rail {
+    top: 72px !important;
+    bottom: 8px !important;
+  }
+
+  .canvas-workspace-rail-main,
+  .canvas-workspace-rail-footer {
+    gap: 2px;
+    padding-block: 5px;
+  }
+
+  .canvas-workspace-rail-button {
+    min-height: 48px;
+    grid-template-rows: 24px auto;
+    gap: 1px;
+    padding-block: 3px;
+  }
+
+  .canvas-workspace-rail-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .canvas-workspace-rail {
+    left: 5px !important;
+    width: 58px !important;
+  }
+
+  .canvas-workspace-rail-main,
+  .canvas-workspace-rail-footer {
+    width: 58px;
+    border-radius: 15px;
+    padding-inline: 4px;
+  }
+
+  .canvas-workspace-rail-button {
+    width: 48px !important;
+  }
+
+  .canvas-quick-create-popover {
+    left: 68px;
+  }
+
+  #root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
+    left: 68px !important;
+  }
+}
+
+/* Keep selection actions inside the usable canvas when the Codex sidecar is open.
+   This intentionally comes after the generic workspace offsets so they cannot
+   pull the panel underneath the sidecar again. */
+@media (min-width: 901px) {
+  #root .workflow-canvas.codex-sidecar-expanded {
+    --codex-avoid-sidebar-width: clamp(430px, 32vw, 520px);
+    --codex-avoid-right: calc(var(--codex-avoid-sidebar-width) + 34px);
+    --codex-avoid-canvas-width: calc(100vw - var(--codex-avoid-sidebar-width) - 124px);
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded.has-selection .selected-node-mini {
+    right: var(--codex-avoid-right) !important;
+    bottom: 72px !important;
+    box-sizing: border-box !important;
+    width: min(360px, var(--codex-avoid-canvas-width)) !important;
+    max-width: min(360px, var(--codex-avoid-canvas-width)) !important;
+    overflow: hidden !important;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .canvas-bottom-right-hud {
+    right: var(--codex-avoid-right) !important;
+    max-width: var(--codex-avoid-canvas-width) !important;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .selected-node-align-actions {
+    max-width: 100% !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .selected-node-align-divider {
+    margin-inline: 0 !important;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  #root .workflow-canvas.codex-sidecar-expanded {
+    --codex-avoid-sidebar-width: min(440px, calc(100vw - 24px));
+  }
+}
+
+@media (min-width: 901px) and (max-width: 940px) {
+  #root .workflow-canvas.codex-sidecar-expanded .selected-node-align-actions {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+
+  #root .workflow-canvas.codex-sidecar-expanded .selected-node-align-divider {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-workspace-rail-button {
+    transition: none;
+  }
+}

@@ -1,7 +1,6 @@
 import { useCallback, type ChangeEvent } from 'react';
 import { createImageNodeFromAsset } from '../canvasCommands';
 import { PORTS } from '../nodeRegistry';
-import { referenceInputHandleForIndex } from '../referenceInputSlots';
 import { fileToAsset, isSupportedImageFile } from '../runtime/canvasImageFileAssets';
 import { parseCanvasProjectImportFile } from '../features/import-export/canvasProjectImport';
 import type { CanvasRect } from '../features/viewport/viewportGeometry';
@@ -196,28 +195,20 @@ export function useWorkflowCanvasNodeCommands({
     const promptNode = addCanvasNode('prompt', position, {
       title: '文本提示 · 画布引用',
       prompt: [
-        '使用画布里的图片角色与 3D 取景作为结构参考，生成一张主体稳定、构图清晰的画面。',
-        '保存 3D 快照或连接图片后，可在这里输入 @ 选择具体参考。',
+        '使用画布里的角色图片与构图参考，生成一张主体稳定、构图清晰的画面。',
+        '可在这里输入 @ 选择具体素材，或把画布图片直接连接到生成节点。',
       ].join('\n\n'),
       workflowTemplate: templateMeta(1, '写提示词'),
       size: { width: 540, height: 236 },
-    });
-    const sceneNode = addCanvasNode('scene3d', {
-      x: position.x,
-      y: position.y + 316,
-    }, {
-      title: '3D 取景参考',
-      workflowTemplate: templateMeta(2, '定构图'),
-      size: { width: 540, height: 372 },
     });
     const generatorNode = addCanvasNode('model-call', {
       x: position.x + 660,
       y: position.y + 72,
     }, {
-      title: '图片生成 · 文本 + 3D',
+      title: '图片生成 · 文本 + 参考图',
       prompt: '',
       generationConfig: generatorConfig,
-      workflowTemplate: templateMeta(3, '生成图片'),
+      workflowTemplate: templateMeta(2, '生成图片'),
       size: { width: 560, height: 315 },
     });
     const previewNode = addCanvasNode('image', {
@@ -230,7 +221,7 @@ export function useWorkflowCanvasNodeCommands({
       generationConfig: generatorConfig,
       outputAssetIds: [],
       status: 'idle',
-      workflowTemplate: templateMeta(4, '看结果'),
+      workflowTemplate: templateMeta(3, '看结果'),
       size: { width: 420, height: 236 },
     });
 
@@ -242,15 +233,6 @@ export function useWorkflowCanvasNodeCommands({
       toHandle: 'left',
       toPortId: PORTS.generatorPromptIn,
       type: 'prompt',
-    });
-    addCanvasEdge({
-      fromNodeId: sceneNode.id,
-      fromHandle: 'right',
-      fromPortId: PORTS.imageOut,
-      toNodeId: generatorNode.id,
-      toHandle: referenceInputHandleForIndex(1),
-      toPortId: PORTS.generatorReferencesIn,
-      type: 'reference',
     });
     addCanvasEdge({
       fromNodeId: generatorNode.id,

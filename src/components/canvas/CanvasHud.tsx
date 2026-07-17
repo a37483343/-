@@ -3,8 +3,10 @@ import {
   AlignCenterVertical,
   AlignEndHorizontal,
   AlignEndVertical,
+  AlignHorizontalSpaceBetween,
   AlignStartHorizontal,
   AlignStartVertical,
+  AlignVerticalSpaceBetween,
   Download,
   Eye,
   EyeOff,
@@ -86,6 +88,7 @@ function AlignmentButton({
     <CanvasIconButton
       type="button"
       title={title}
+      aria-label={title}
       disabled={disabled}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={onClick}
@@ -132,9 +135,10 @@ export const CanvasHud = memo(function CanvasHud({
     edgeCount,
     selectedNodes: selectedNodes.length,
   });
-  const showSelectedNodeMini = selectedImageGeneratorCount > 0
-    ? false
-    : selectedNodes.length > 1 || selectedImagePreviewCount > 0;
+  // A single image generator already exposes its actions below the node. Multi-selection
+  // still needs the shared HUD for alignment, even when generators are part of the set.
+  const showSelectedNodeMini = selectedNodes.length > 1
+    || (selectedImageGeneratorCount === 0 && selectedImagePreviewCount > 0);
   const [hintExpanded, setHintExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const selectedImageGeneratorsRunning = selectedImageGeneratorRunningCount > 0;
@@ -444,34 +448,41 @@ export const CanvasHud = memo(function CanvasHud({
             </button>
           </div>
           {selectedNodes.length > 1 ? (
-            <div className="selected-node-align-tools" aria-label="对齐所选节点">
-              <AlignmentButton title="左对齐" disabled={false} onClick={() => onAlignSelectedNodes('left')}>
-                <AlignStartVertical size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="水平居中对齐" disabled={false} onClick={() => onAlignSelectedNodes('centerX')}>
-                <AlignCenterVertical size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="右对齐" disabled={false} onClick={() => onAlignSelectedNodes('right')}>
-                <AlignEndVertical size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="顶部对齐" disabled={false} onClick={() => onAlignSelectedNodes('top')}>
-                <AlignStartHorizontal size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="垂直居中对齐" disabled={false} onClick={() => onAlignSelectedNodes('centerY')}>
-                <AlignCenterHorizontal size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="底部对齐" disabled={false} onClick={() => onAlignSelectedNodes('bottom')}>
-                <AlignEndHorizontal size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="横向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeX')}>
-                <AlignCenterHorizontal size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="纵向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeY')}>
-                <AlignCenterVertical size={15} />
-              </AlignmentButton>
-              <AlignmentButton title="吸附到网格" disabled={false} onClick={() => onAlignSelectedNodes('grid')}>
-                <Layers3 size={15} />
-              </AlignmentButton>
+            <div className="selected-node-align-tools" role="toolbar" aria-label="对齐与分布所选节点">
+              <div className="selected-node-align-heading">
+                <strong>对齐与分布</strong>
+                <span>{selectedNodes.length >= 3 ? '可使用等距分布' : '选择 3 个节点可等距分布'}</span>
+              </div>
+              <div className="selected-node-align-actions">
+                <AlignmentButton title="左对齐" disabled={false} onClick={() => onAlignSelectedNodes('left')}>
+                  <AlignStartVertical size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="水平居中对齐" disabled={false} onClick={() => onAlignSelectedNodes('centerX')}>
+                  <AlignCenterVertical size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="右对齐" disabled={false} onClick={() => onAlignSelectedNodes('right')}>
+                  <AlignEndVertical size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="顶部对齐" disabled={false} onClick={() => onAlignSelectedNodes('top')}>
+                  <AlignStartHorizontal size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="垂直居中对齐" disabled={false} onClick={() => onAlignSelectedNodes('centerY')}>
+                  <AlignCenterHorizontal size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="底部对齐" disabled={false} onClick={() => onAlignSelectedNodes('bottom')}>
+                  <AlignEndHorizontal size={15} />
+                </AlignmentButton>
+                <span className="selected-node-align-divider" aria-hidden="true" />
+                <AlignmentButton title="横向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeX')}>
+                  <AlignHorizontalSpaceBetween size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="纵向等距分布" disabled={selectedNodes.length < 3} onClick={() => onAlignSelectedNodes('distributeY')}>
+                  <AlignVerticalSpaceBetween size={15} />
+                </AlignmentButton>
+                <AlignmentButton title="吸附到网格" disabled={false} onClick={() => onAlignSelectedNodes('grid')}>
+                  <Layers3 size={15} />
+                </AlignmentButton>
+              </div>
             </div>
           ) : null}
         </CanvasPanel>

@@ -18,14 +18,12 @@ function seededState({ mobile = false } = {}) {
   const isoNow = new Date(now).toISOString();
   const positions = mobile
     ? {
-        scene3d: { x: 20, y: 20 },
-        agent: { x: 20, y: 700 },
-        video: { x: 20, y: 1800 },
+        agent: { x: 20, y: 20 },
+        video: { x: 20, y: 1120 },
       }
     : {
-        scene3d: { x: 20, y: 20 },
-        agent: { x: 500, y: 20 },
-        video: { x: 500, y: 360 },
+        agent: { x: 20, y: 20 },
+        video: { x: 20, y: 360 },
       };
   const createNode = (id, type, title, position, size, extra = {}) => ({
     id,
@@ -59,13 +57,6 @@ function seededState({ mobile = false } = {}) {
         showMinimap: true,
       },
       canvasNodes: [
-        createNode(
-          'lazy-smoke-scene3d',
-          'scene3d',
-          'Scene3D smoke',
-          positions.scene3d,
-          { width: 420, height: 640 },
-        ),
         createNode(
           'lazy-smoke-agent',
           'agent',
@@ -140,42 +131,6 @@ async function dismissAnnouncement(page) {
   );
 }
 
-async function readScenePixels(canvas) {
-  return canvas.evaluate(async (element) => {
-    await new Promise((resolveFrame) => requestAnimationFrame(() => requestAnimationFrame(resolveFrame)));
-    const gl = element.getContext('webgl2') || element.getContext('webgl');
-    if (!gl) {
-      return { error: 'WebGL context unavailable' };
-    }
-    const width = Math.min(gl.drawingBufferWidth, 192);
-    const height = Math.min(gl.drawingBufferHeight, 192);
-    const pixels = new Uint8Array(width * height * 4);
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    let coloredPixels = 0;
-    let minLuma = 255;
-    let maxLuma = 0;
-    for (let index = 0; index < pixels.length; index += 4) {
-      const red = pixels[index];
-      const green = pixels[index + 1];
-      const blue = pixels[index + 2];
-      const alpha = pixels[index + 3];
-      const luma = Math.round(red * 0.2126 + green * 0.7152 + blue * 0.0722);
-      if (alpha > 0 && (red > 0 || green > 0 || blue > 0)) {
-        coloredPixels += 1;
-      }
-      minLuma = Math.min(minLuma, luma);
-      maxLuma = Math.max(maxLuma, luma);
-    }
-    return {
-      width: gl.drawingBufferWidth,
-      height: gl.drawingBufferHeight,
-      coloredPixels,
-      sampledPixels: width * height,
-      lumaRange: maxLuma - minLuma,
-    };
-  });
-}
-
 async function selectNode(page, nodeId) {
   await dismissAnnouncement(page);
   const card = page.locator(`[data-testid="canvas-node-card"][data-node-id="${nodeId}"]`);
@@ -247,19 +202,6 @@ try {
   await dismissAnnouncement(page);
   assert(await page.locator('vite-error-overlay').count() === 0, 'Vite error overlay is visible.');
 
-  await selectNode(page, 'lazy-smoke-scene3d');
-  await page.locator('.scene3d-selected-controls__primary').click();
-  const sceneCanvas = page.locator('canvas.scene3d-viewport__canvas');
-  await sceneCanvas.waitFor({ state: 'visible', timeout: 45_000 });
-  await page.waitForTimeout(800);
-  const scene3d = await readScenePixels(sceneCanvas);
-  assert(!scene3d.error, scene3d.error);
-  assert(scene3d.width >= 120 && scene3d.height >= 120, `Unexpected Scene3D canvas size: ${JSON.stringify(scene3d)}`);
-  assert(scene3d.coloredPixels > scene3d.sampledPixels * 0.5, `Scene3D canvas appears blank: ${JSON.stringify(scene3d)}`);
-  assert(scene3d.lumaRange > 8, `Scene3D canvas lacks rendered variation: ${JSON.stringify(scene3d)}`);
-  await page.locator('.scene3d-modal__close').click();
-  await page.locator('.scene3d-modal').waitFor({ state: 'detached', timeout: 10_000 });
-
   await selectNode(page, 'lazy-smoke-agent');
   const agentPanel = page.locator('.agent-node-panel');
   await agentPanel.waitFor({ state: 'visible', timeout: 30_000 });
@@ -300,37 +242,6 @@ try {
   await mobilePage.goto(targetUrl, { waitUntil: 'networkidle', timeout: 45_000 });
   await dismissAnnouncement(mobilePage);
   assert(await mobilePage.locator('vite-error-overlay').count() === 0, 'Mobile Vite error overlay is visible.');
-
-  await selectNode(mobilePage, 'lazy-smoke-scene3d');
-  await mobilePage.locator('.scene3d-selected-controls__primary').click();
-  const mobileSceneCanvas = mobilePage.locator('canvas.scene3d-viewport__canvas');
-  await mobileSceneCanvas.waitFor({ state: 'visible', timeout: 45_000 });
-  await mobilePage.waitForTimeout(800);
-  const scene3dMobile = await readScenePixels(mobileSceneCanvas);
-  const scene3dModalBox = await mobilePage.locator('.scene3d-modal__panel').boundingBox();
-  const scene3dToolbarMetrics = await mobilePage.locator('.scene3d-modal__toolbar').evaluate((toolbar) => ({
-    clientWidth: toolbar.clientWidth,
-    scrollWidth: toolbar.scrollWidth,
-  }));
-  assert(!scene3dMobile.error, scene3dMobile.error);
-  assert(scene3dMobile.width >= 120 && scene3dMobile.height >= 120, `Unexpected mobile Scene3D canvas size: ${JSON.stringify(scene3dMobile)}`);
-  assert(scene3dMobile.coloredPixels > scene3dMobile.sampledPixels * 0.5, `Mobile Scene3D canvas appears blank: ${JSON.stringify(scene3dMobile)}`);
-  assert(scene3dMobile.lumaRange > 8, `Mobile Scene3D canvas lacks rendered variation: ${JSON.stringify(scene3dMobile)}`);
-  assert(
-    scene3dModalBox &&
-      scene3dModalBox.x >= 0 &&
-      scene3dModalBox.y >= 0 &&
-      scene3dModalBox.x + scene3dModalBox.width <= mobileViewport.width + 1 &&
-      scene3dModalBox.y + scene3dModalBox.height <= mobileViewport.height + 1,
-    `Mobile Scene3D modal overflowed: ${JSON.stringify(scene3dModalBox)}`,
-  );
-  assert(
-    scene3dToolbarMetrics.scrollWidth <= scene3dToolbarMetrics.clientWidth + 1,
-    `Mobile Scene3D toolbar overflowed horizontally: ${JSON.stringify(scene3dToolbarMetrics)}`,
-  );
-  await mobilePage.screenshot({ path: resolve(artifactsDir, 'scene3d-mobile-smoke.png') });
-  await mobilePage.locator('.scene3d-modal__close').click();
-  await mobilePage.locator('.scene3d-modal').waitFor({ state: 'detached', timeout: 10_000 });
 
   await selectNode(mobilePage, 'lazy-smoke-agent');
   const mobileAgentPanel = mobilePage.locator('.agent-node-panel');
@@ -402,11 +313,8 @@ try {
 
   console.log(JSON.stringify({
     ok: true,
-    desktop: { scene3d, agent, video, pageErrors, consoleErrors },
+    desktop: { agent, video, pageErrors, consoleErrors },
     mobile: {
-      scene3d: scene3dMobile,
-      scene3dModalBox,
-      scene3dToolbarMetrics,
       agent: agentMobile,
       video: videoMobile,
       documentWidth: mobileDocumentWidth,

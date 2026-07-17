@@ -3,7 +3,6 @@
 import type { CanvasNodeType } from '../../../../types';
 import { promptNodeView, textNodeView } from './text/TextNodeView';
 import { modelCallNodeView, imageResultNodeView, imagePreviewNodeView, imageGeneratorNodeView } from './image/ImageNodeViews';
-import { scene3DNodeView } from './scene3d/LazyScene3DNodeView';
 import { shotblockNodeView } from './shotblock/ShotblockNodeView';
 import { videoPreviewNodeView } from './video/VideoNodeViews';
 import { agentNodeView } from './agent/AgentNodeView';
@@ -15,7 +14,6 @@ export const generatedCanvasNodeViews = {
   [imageResultNodeView.type]: imageResultNodeView,
   [textNodeView.type]: textNodeView,
   [imagePreviewNodeView.type]: imagePreviewNodeView,
-  [scene3DNodeView.type]: scene3DNodeView,
   [shotblockNodeView.type]: shotblockNodeView,
   [videoPreviewNodeView.type]: videoPreviewNodeView,
   [agentNodeView.type]: agentNodeView,

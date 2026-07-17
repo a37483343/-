@@ -211,11 +211,11 @@ export function useWorkflowCanvasInteractionController({
       return;
     }
     const template = targetNode.workflowTemplate;
-    const pairedPreviewNode = template?.kind === 'video-reference' && template.stepIndex === 3
+    const pairedPreviewNode = template?.kind === 'video-reference' && template.stepIndex === 2
       ? graph.nodesRef.current.find((node) => (
           node.workflowTemplate?.kind === 'video-reference' &&
           node.workflowTemplate.id === template.id &&
-          node.workflowTemplate.stepIndex === 4
+          node.workflowTemplate.stepIndex === 3
         ))
       : undefined;
     const focusBounds = pairedPreviewNode

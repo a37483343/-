@@ -72,23 +72,17 @@ function workflowStepStateForNode({
   }
 
   if (stepIndex === 2) {
-    return nodeAssetCount(node)
-      ? { state: 'complete', stateLabel: '已保存快照' }
-      : { state: 'missing', stateLabel: '保存 3D 快照' };
-  }
-
-  if (stepIndex === 3) {
     if (nodeAssetCount(node)) {
       return { state: 'complete', stateLabel: '已输出图片' };
     }
     const textCount = inputSummary?.texts ?? 0;
     const imageCount = Math.max(inputSummary?.images ?? 0, referenceAssetIds?.length ?? 0);
-    return textCount && imageCount
-      ? { state: 'ready', stateLabel: '可生成' }
-      : { state: 'missing', stateLabel: textCount ? '缺构图参考' : '缺提示词输入' };
+    return textCount
+      ? { state: 'ready', stateLabel: imageCount ? '文本和参考图就绪' : '文本已就绪' }
+      : { state: 'missing', stateLabel: '缺提示词输入' };
   }
 
-  if (stepIndex === 4) {
+  if (stepIndex === 3) {
     return previewAssetIds?.length || nodeAssetCount(node)
       ? { state: 'complete', stateLabel: '已有结果' }
       : { state: 'missing', stateLabel: '等待生成结果' };

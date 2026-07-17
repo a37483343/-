@@ -175,10 +175,9 @@ export function GeneratorControls({
       },
     });
   }, [config, node.id, onPatch]);
-  const isVideoReferenceGenerator = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 3;
+  const isVideoReferenceGenerator = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 2;
   const hasTemplateTextInput = (inputSummary?.texts ?? 0) > 0;
-  const hasTemplateReferenceInput = hasReferenceInput || (inputSummary?.images ?? 0) > 0 || Boolean(referenceAssetIds?.length);
-  const templateReadinessComplete = hasTemplateTextInput && hasTemplateReferenceInput;
+  const templateReadinessComplete = hasTemplateTextInput;
   const missingTemplateReadinessItems = [
     hasTemplateTextInput
       ? undefined
@@ -187,14 +186,6 @@ export function GeneratorControls({
           detail: '先连接或填写左侧提示词',
           stepIndex: 1,
           actionLabel: '去写提示词',
-        },
-    hasTemplateReferenceInput
-      ? undefined
-      : {
-          label: '缺第 2 步构图参考',
-          detail: '先保存 3D 快照或连接图片',
-          stepIndex: 2,
-          actionLabel: '去定构图',
         },
   ].filter(Boolean) as Array<{ label: string; detail: string; stepIndex: number; actionLabel: string }>;
 

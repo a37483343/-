@@ -195,7 +195,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
     Boolean(node.generationConfig) &&
     !assetIds.length &&
     (node.title.startsWith('图片预览') || Boolean(node.prompt?.startsWith('来源：')));
-  const isVideoReferencePreview = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 4;
+  const isVideoReferencePreview = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 3;
   const useLocalPreviewState = isNodeRunning(node.status) || isNodeError(node.status) || isAutoGenerationPreview;
   const localPreviewSourceState: CanvasImagePreviewSourceState | undefined = inputPreviewSourceState ?? (
     useLocalPreviewState
@@ -280,20 +280,20 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
       : hasWorkflowError
         ? '生成没有完成'
         : '等待生成结果';
-  const workflowSourceTitle = localPreviewSourceState?.sourceTitle || '第 3 步图片生成';
+  const workflowSourceTitle = localPreviewSourceState?.sourceTitle || '第 2 步图片生成';
   const workflowReviewDetail = isGenerating
     ? `${workflowSourceTitle} 正在输出图片，完成后会自动出现在这里。`
     : hasWorkflowError && primaryAssetId
-      ? `已保留 ${assetIds.length} 张成功结果，失败项可重试，或回到第 3 步调整输入。`
+      ? `已保留 ${assetIds.length} 张成功结果，失败项可重试，或回到第 2 步调整输入。`
       : primaryAssetId
         ? '双击图片可查看原图，也可以回改输入、重跑、编辑或下载这一版。'
     : hasWorkflowError
-      ? '生成失败或没有返回图片。查看错误后，可以回到第 3 步改输入再重试。'
+      ? '生成失败或没有返回图片。查看错误后，可以回到第 2 步改输入再重试。'
     : onRerunSource && onSelectWorkflowStep
-      ? '先检查第 3 步输入，确认提示词、构图参考和模型无误后再运行生成。'
+      ? '先检查第 2 步输入，确认提示词、参考图和模型无误后再运行生成。'
       : onRerunSource
-        ? '确认第 3 步输入无误后，可在这里直接运行图片生成。'
-      : '未找到上游生成节点。请检查第 3 步是否还连接到这里。';
+        ? '确认第 2 步输入无误后，可在这里直接运行图片生成。'
+        : '未找到上游生成节点。请检查第 2 步是否还连接到这里。';
   const workflowReviewMetaItems = [
     hasGenerationState ? { label: '来源', value: workflowSourceTitle } : undefined,
     hasGenerationState ? { label: '完成', value: `${assetIds.length}/${Math.max(1, expectedCount)}` } : undefined,
@@ -362,7 +362,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
               data-testid="image-preview-workflow-review-inspect-input"
               type="button"
               disabled={!canInspectSource}
-              title={isGenerating ? '生成中，完成后再检查输入' : '回到第 3 步检查提示词、构图参考和模型设置'}
+              title={isGenerating ? '生成中，完成后再检查输入' : '回到第 2 步检查提示词、参考图和模型设置'}
               onPointerDown={stopImagePreviewInput}
               onClick={(event) => {
                 event.preventDefault();
@@ -385,7 +385,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
               ].filter(Boolean).join(' ')}
               type="button"
               disabled={!canRunSource}
-              title={isGenerating ? '生成中，完成后再重跑' : primaryAssetId ? '重新运行第 3 步图片生成' : hasWorkflowError ? '重试第 3 步图片生成' : '运行第 3 步图片生成'}
+              title={isGenerating ? '生成中，完成后再重跑' : primaryAssetId ? '重新运行第 2 步图片生成' : hasWorkflowError ? '重试第 2 步图片生成' : '运行第 2 步图片生成'}
               onPointerDown={stopImagePreviewInput}
               onClick={(event) => {
                 event.preventDefault();
@@ -541,7 +541,7 @@ export const ImagePreviewNodeStage = memo(function ImagePreviewNodeStage({
             {isGenerating ? <Loader2 className="is-spinning" size={28} /> : <ImageIcon size={28} />}
             <span>{isGenerating ? progressLabel : '等待生成节点图片输出'}</span>
             {isVideoReferencePreview ? (
-              <small>运行第 3 步图片生成后，结果会自动同步到这里。</small>
+              <small>运行第 2 步图片生成后，结果会自动同步到这里。</small>
             ) : null}
           </div>
         )}

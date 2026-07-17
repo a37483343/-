@@ -1,0 +1,34 @@
+/* Neutralize the old green-tinted base surfaces without changing accents or node colors. */
+.canvas-stage,
+.canvas-stage .workflow-canvas.canvas-root.theme-dark,
+.canvas-stage .workflow-canvas.theme-dark .canvas-grid,
+.canvas-stage .free-canvas {
+  background-color: #000 !important;
+}
+
+.canvas-stage .workflow-canvas.canvas-root.theme-dark {
+  --miro-board: #000;
+  --miro-board-2: #000;
+  background: #000 !important;
+}
+
+.workspace-utility-shell {
+  background: #000;
+}
+
+.workspace-utility-topbar {
+  background: rgba(0, 0, 0, 0.96);
+}
+
+.canvas-workspace-rail {
+  background: rgba(0, 0, 0, 0.92);
+}
+
+.workspace-settings-panel {
+  background: rgba(10, 10, 10, 0.96);
+}
+
+.workspace-settings-panel .api-provider-sidebar,
+.workspace-settings-panel .api-settings-workspace {
+  background: rgba(13, 13, 13, 0.96);
+}

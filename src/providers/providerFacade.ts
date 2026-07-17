@@ -29,6 +29,8 @@ const selectMediaProviderWorkspace = (state: ReturnType<typeof useWorkflowStore.
   ...selectMediaProviderRuntime(state),
   setActiveImageProvider: state.setActiveImageProvider,
   updateImageProvider: state.updateImageProvider,
+  addImageProvider: state.addImageProvider,
+  deleteImageProvider: state.deleteImageProvider,
   setActiveVideoProvider: state.setActiveVideoProvider,
   updateVideoProvider: state.updateVideoProvider,
   addVideoProvider: state.addVideoProvider,

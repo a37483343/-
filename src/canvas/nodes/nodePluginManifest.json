@@ -183,25 +183,6 @@
       }
     },
     {
-      "type": "scene3d",
-      "family": "image",
-      "runtimeModule": "src/canvas/nodes/scene3d/scene3dNodeModule.ts",
-      "runtimeExport": "scene3DNodeModule",
-      "viewStatus": "registered",
-      "viewModule": "src/components/canvas/nodes/views/scene3d/LazyScene3DNodeView.tsx",
-      "viewExport": "scene3DNodeView",
-      "execution": "none",
-      "capabilities": {
-        "graphExecutor": false,
-        "providerBacked": false,
-        "inlineAction": true,
-        "planned": false,
-        "passive": true,
-        "registeredView": true,
-        "cardFallbackView": false
-      }
-    },
-    {
       "type": "shotblock",
       "family": "tool",
       "runtimeModule": "src/canvas/nodes/shotblock/shotblockNodeModule.ts",

@@ -133,7 +133,7 @@ function selectImagePreviewSourceNode(
     }
 
     const template = node.workflowTemplate;
-    if (template?.kind !== 'video-reference' || template.stepIndex !== 4) {
+    if (template?.kind !== 'video-reference' || template.stepIndex !== 3) {
       return undefined;
     }
 
@@ -148,7 +148,7 @@ function selectImagePreviewSourceNode(
     return state.nodes.find((candidate) => (
       candidate.workflowTemplate?.id === template.id &&
       candidate.workflowTemplate?.kind === template.kind &&
-      candidate.workflowTemplate?.stepIndex === 3
+      candidate.workflowTemplate?.stepIndex === 2
     ));
   };
 }
@@ -836,7 +836,7 @@ function CanvasNodeCard({
       templateClassName={workflowTemplateClassName}
       mediaChildren={mediaChildren}
       onPointerDown={onPointerDown}
-      onWheel={node.type === 'scene3d' ? undefined : stopNodeWheel}
+      onWheel={stopNodeWheel}
       onSelect={onSelect}
       onDelete={onDelete}
       onPatchTitle={(title) => onPatch(node.id, { title })}

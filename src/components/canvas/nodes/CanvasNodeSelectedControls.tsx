@@ -43,18 +43,12 @@ const videoReferenceStepDetails: Record<number, { title: string; detail: string;
     navLabel: '写提示词',
   },
   2: {
-    title: '把构图定下来',
-    detail: '调整 3D 视角、比例和焦段，保存快照后会变成生成节点的参考图。',
-    action: '保存 3D 快照',
-    navLabel: '定构图',
-  },
-  3: {
     title: '检查输入后生成',
-    detail: '确认左侧文本和下方参考槽都有内容，再运行图片生成。',
+    detail: '确认提示词已接入；需要固定角色或构图时，可把画布图片直接连接到参考槽。',
     action: '运行生成',
     navLabel: '生成图片',
   },
-  4: {
+  3: {
     title: '复看结果并迭代',
     detail: '结果不满意时点重跑，或进入标注、移位、图片编辑继续微调。',
     action: '重跑或编辑',
@@ -68,10 +62,6 @@ function normalizedPromptLength(value?: string) {
 
 function referencedAssetCount(node: CanvasNodeData) {
   return node.referencedAssetIds?.length ?? 0;
-}
-
-function outputAssetCount(node: CanvasNodeData) {
-  return [node.assetId, ...(node.outputAssetIds ?? [])].filter(Boolean).length;
 }
 
 function workflowCheckIcon(tone: WorkflowTemplateCheckTone) {
@@ -102,31 +92,13 @@ function videoReferenceStepChecks(
       },
       {
         label: '素材引用',
-        value: mentionCount ? `已引用 ${mentionCount} 个素材` : '可选：输入 @ 引用图片或 3D 快照',
+        value: mentionCount ? `已引用 ${mentionCount} 个素材` : '可选：输入 @ 引用画布图片',
         tone: mentionCount ? 'ready' : 'pending',
       },
     ];
   }
 
   if (stepIndex === 2) {
-    const savedCount = outputAssetCount(node);
-    const aspectRatio = node.scene3dState?.aspectRatio ?? node.displayAspectRatio ?? '16:9';
-    const focalLength = node.scene3dState?.focalLengthMm;
-    return [
-      {
-        label: '相机快照',
-        value: savedCount ? `已保存 ${savedCount} 张参考图` : '待保存 3D 参考图',
-        tone: savedCount ? 'ready' : 'missing',
-      },
-      {
-        label: '构图参数',
-        value: `${aspectRatio}${focalLength ? ` · ${focalLength}mm` : ''}`,
-        tone: 'pending',
-      },
-    ];
-  }
-
-  if (stepIndex === 3) {
     const textCount = inputSummary?.texts ?? 0;
     const imageCount = Math.max(inputSummary?.images ?? 0, referenceAssetIds?.length ?? 0);
     return [
@@ -138,11 +110,9 @@ function videoReferenceStepChecks(
         actionLabel: textCount ? undefined : '去写提示词',
       },
       {
-        label: '构图参考',
-        value: imageCount ? `已接入 ${imageCount} 张参考图` : '缺少第 2 步 3D 快照',
-        tone: imageCount ? 'ready' : 'missing',
-        targetStepIndex: imageCount ? undefined : 2,
-        actionLabel: imageCount ? undefined : '去定构图',
+        label: '参考图片',
+        value: imageCount ? `已接入 ${imageCount} 张参考图` : '可选：连接画布图片',
+        tone: imageCount ? 'ready' : 'pending',
       },
     ];
   }
@@ -170,7 +140,7 @@ function WorkflowTemplateGuide({
 
   const detail = videoReferenceStepDetails[template.stepIndex];
   const checks = videoReferenceStepChecks(node, inputSummary, referenceAssetIds);
-  const nextStep = template.stepIndex < 4 ? template.stepIndex + 1 : undefined;
+  const nextStep = template.stepIndex < 3 ? template.stepIndex + 1 : undefined;
   const nextStepDetail = nextStep ? videoReferenceStepDetails[nextStep] : undefined;
   const handleNextStepClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();

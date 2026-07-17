@@ -87,6 +87,8 @@ export interface WorkflowStore extends PersistedWorkflowState {
   updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
   setActiveImageProvider: (id: string) => void;
+  addImageProvider: (type?: ImageProviderConfig['type']) => string;
+  deleteImageProvider: (id: string) => boolean;
   updateVideoProvider: (id: string, patch: Partial<VideoProviderConfig>) => void;
   setActiveVideoProvider: (id: string) => void;
   addVideoProvider: (protocol?: VideoProviderConfig['protocol']) => string;

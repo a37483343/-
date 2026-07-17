@@ -37,7 +37,6 @@ const modulePreloadNames = [...indexHtml.matchAll(/<link[^>]+rel=["']moduleprelo
 const forbiddenEagerFeatureFragments = [
   'three-',
   'react-three-vendor',
-  'scene3d-workspace',
   'ShotblockWorkspace',
   'GenerationStudio',
   'KnowledgeBasePanel',

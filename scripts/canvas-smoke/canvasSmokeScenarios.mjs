@@ -170,14 +170,30 @@ async function checkApiSettings(client) {
   const opened = await evaluateOnPage(client, `(() => {
     const workspace = document.querySelector('.workspace-utility-content--settings');
     const panel = workspace?.querySelector('.api-settings-panel');
+    const capabilityGroups = ['text', 'image', 'video'].map((capability) => {
+      const group = panel?.querySelector('[data-testid="api-platform-group-' + capability + '"]');
+      return {
+        capability,
+        label: group?.querySelector('.api-platform-sidebar-group__head strong')?.textContent?.trim(),
+        count: Number(group?.querySelector('.api-platform-sidebar-group__head small')?.textContent?.trim() || 0),
+        cardCount: group?.querySelectorAll('.api-platform-sidebar-card').length || 0,
+      };
+    });
     return {
       visible: Boolean(workspace && panel),
       activeNav: document.querySelector('[data-testid="canvas-workspace-api-settings"]')?.getAttribute('aria-current'),
       text: panel?.textContent?.trim().slice(0, 200) || '',
+      capabilityGroups,
     };
   })()`);
   assertSmoke(opened.visible, 'API settings workspace did not open', opened);
   assertSmoke(opened.activeNav === 'page', 'API settings navigation state missing', opened);
+  assertSmoke(
+    JSON.stringify(opened.capabilityGroups?.map((group) => group.label)) === JSON.stringify(['LLM', '生图', '生视频']) &&
+      opened.capabilityGroups.every((group) => group.count === group.cardCount),
+    'API platform capability groups are missing or inconsistent',
+    opened,
+  );
   await clickSelector(client, '[data-testid="canvas-workspace-open-canvas"]', 'return to canvas from settings');
   await waitForSelector(client, '[data-testid="workflow-canvas"]', 'canvas after API settings');
   return opened;
@@ -924,11 +940,142 @@ async function checkSelectionKeepsImageSurfacesVisible(client) {
   return { selectedState, selectingState };
 }
 
+async function checkGeneratorMultiSelectionAlignmentToolbar(client) {
+  const selection = await evaluateOnPage(
+    client,
+    `(() => {
+      const api = window.__canvasPerfBenchmark;
+      if (!api?.selectNodes) {
+        return { ok: false, reason: 'missing-benchmark-selection-api' };
+      }
+      return api.selectNodes(['smoke-prompt', 'smoke-model']);
+    })()`,
+    { awaitPromise: true, timeout: 8000 },
+  );
+  assertSmoke(selection?.ok && selection.selectedNodeIds?.length === 2, 'Generator multi-selection setup failed', selection);
+
+  const toolbar = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const panel = document.querySelector('[data-testid="selected-node-mini"]');
+      const tools = panel?.querySelector('[aria-label="对齐与分布所选节点"]');
+      const leftAlign = tools?.querySelector('[aria-label="左对齐"]');
+      const distributeX = tools?.querySelector('[aria-label="横向等距分布"]');
+      const rect = panel instanceof HTMLElement ? panel.getBoundingClientRect() : undefined;
+      return {
+        visible: Boolean(
+          panel instanceof HTMLElement &&
+          rect &&
+          rect.width > 0 &&
+          rect.height > 0 &&
+          getComputedStyle(panel).display !== 'none'
+        ),
+        heading: tools?.querySelector('.selected-node-align-heading strong')?.textContent?.trim(),
+        buttonCount: tools?.querySelectorAll('button').length ?? 0,
+        leftAlignEnabled: leftAlign instanceof HTMLButtonElement ? !leftAlign.disabled : false,
+        distributeDisabled: distributeX instanceof HTMLButtonElement ? distributeX.disabled : false,
+      };
+    })()`,
+    (value) => Boolean(
+      value?.visible &&
+      value.heading === '对齐与分布' &&
+      value.buttonCount === 9 &&
+      value.leftAlignEnabled &&
+      value.distributeDisabled
+    ),
+    'Multi-selection alignment toolbar should stay visible when an image generator is selected',
+    { attempts: 30, intervalMs: 100 },
+  );
+
+  await clickSelector(client, '[aria-label="左对齐"]', 'multi-selection left align');
+  const aligned = await waitForSmokeCondition(
+    client,
+    `(() => {
+      const first = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-prompt"]');
+      const second = document.querySelector('[data-testid="canvas-node"][data-node-id="smoke-model"]');
+      if (!(first instanceof HTMLElement) || !(second instanceof HTMLElement)) {
+        return { ok: false, reason: 'missing-aligned-nodes' };
+      }
+      const firstLeft = first.getBoundingClientRect().left;
+      const secondLeft = second.getBoundingClientRect().left;
+      return { ok: true, firstLeft, secondLeft, delta: Math.abs(firstLeft - secondLeft) };
+    })()`,
+    (value) => Boolean(value?.ok && value.delta < 1),
+    'Left alignment should update both selected node positions',
+    { attempts: 30, intervalMs: 100 },
+  );
+
+  const sidecarAvoidance = await evaluateOnPage(
+    client,
+    `(new Promise((resolve) => {
+      const root = document.querySelector('[data-testid="workflow-canvas"]');
+      if (!(root instanceof HTMLElement)) {
+        resolve({ ok: false, reason: 'missing-canvas-root' });
+        return;
+      }
+      const alreadyExpanded = root.classList.contains('codex-sidecar-expanded');
+      root.classList.add('codex-sidecar-expanded');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const panel = document.querySelector('[data-testid="selected-node-mini"]');
+        const hud = document.querySelector('[data-testid="canvas-bottom-right-hud"]');
+        const actions = panel?.querySelector('.selected-node-align-actions');
+        const viewportWidth = window.innerWidth;
+        const sidecarWidth = viewportWidth <= 1100
+          ? Math.min(440, viewportWidth - 24)
+          : Math.min(520, Math.max(430, viewportWidth * 0.32));
+        const sidecarLeft = viewportWidth - sidecarWidth - 14;
+        const panelRect = panel instanceof HTMLElement ? panel.getBoundingClientRect() : undefined;
+        const hudRect = hud instanceof HTMLElement ? hud.getBoundingClientRect() : undefined;
+        const state = {
+          ok: Boolean(panelRect && hudRect),
+          viewportWidth,
+          sidecarWidth,
+          sidecarLeft,
+          panelRect: panelRect ? {
+            left: panelRect.left,
+            right: panelRect.right,
+            top: panelRect.top,
+            bottom: panelRect.bottom,
+            width: panelRect.width,
+          } : undefined,
+          hudRect: hudRect ? {
+            right: hudRect.right,
+            top: hudRect.top,
+            bottom: hudRect.bottom,
+          } : undefined,
+          panelSidecarGap: panelRect ? sidecarLeft - panelRect.right : undefined,
+          hudSidecarGap: hudRect ? sidecarLeft - hudRect.right : undefined,
+          panelHudGap: panelRect && hudRect ? hudRect.top - panelRect.bottom : undefined,
+          actionClientWidth: actions instanceof HTMLElement ? actions.clientWidth : undefined,
+          actionScrollWidth: actions instanceof HTMLElement ? actions.scrollWidth : undefined,
+          actionOverflow: actions instanceof HTMLElement ? actions.scrollWidth - actions.clientWidth : undefined,
+        };
+        if (!alreadyExpanded) root.classList.remove('codex-sidecar-expanded');
+        resolve(state);
+      }));
+    }))`,
+    { awaitPromise: true, timeout: 8000 },
+  );
+  assertSmoke(
+    sidecarAvoidance?.ok &&
+      sidecarAvoidance.panelRect?.left >= 88 &&
+      sidecarAvoidance.panelSidecarGap >= 16 &&
+      sidecarAvoidance.hudSidecarGap >= 16 &&
+      sidecarAvoidance.panelHudGap >= 16 &&
+      sidecarAvoidance.actionOverflow <= 1,
+    'Selection toolbar should avoid the Codex sidecar and bottom HUD without clipping actions',
+    sidecarAvoidance,
+  );
+
+  return { selection, toolbar, aligned, sidecarAvoidance };
+}
+
 export async function runCanvasSmokeScenarios(client) {
   const baseCanvas = await checkBaseCanvas(client);
   const canvasNodeDrag = await checkCanvasNodeDragAndLoweredControls(client);
   const panCullingDiagnostics = await checkPanCullingDiagnostics(client);
   const selectionImageVisibility = await checkSelectionKeepsImageSurfacesVisible(client);
+  const selectionAlignment = await checkGeneratorMultiSelectionAlignmentToolbar(client);
   const apiSettings = await checkApiSettings(client);
   const topbarTools = await checkTopbarTools(client);
   const knowledgePanel = await checkKnowledgePanel(client);
@@ -940,6 +1087,7 @@ export async function runCanvasSmokeScenarios(client) {
     canvasNodeDrag,
     panCullingDiagnostics,
     selectionImageVisibility,
+    selectionAlignment,
     apiSettings,
     topbarTools,
     knowledgePanel,
