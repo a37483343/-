@@ -7,6 +7,7 @@ const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const artifactsDir = resolve(process.cwd(), 'artifacts');
 const desktopScreenshot = resolve(artifactsDir, 'multi-angle-workspace-desktop.png');
 const narrowScreenshot = resolve(artifactsDir, 'multi-angle-workspace-narrow.png');
+const toolbarScreenshot = resolve(artifactsDir, 'multi-angle-toolbar-entry.png');
 const projectId = 'multi-angle-smoke-project';
 const assetId = 'multi-angle-smoke-asset';
 const now = new Date().toISOString();
@@ -123,6 +124,11 @@ await sourceNode.waitFor({ state: 'visible', timeout: 20_000 });
 await sourceNode.click({ position: { x: 120, y: 120 }, force: true });
 const openButton = page.locator('[data-testid="image-preview-toolbar-multi-angle"]');
 await openButton.waitFor({ state: 'visible', timeout: 10_000 });
+const toolbarBox = await page.locator('[data-testid="image-preview-toolbar"]').boundingBox();
+if (!toolbarBox || toolbarBox.x < 0 || toolbarBox.x + toolbarBox.width > 1440 || toolbarBox.y < 0) {
+  throw new Error(`Image toolbar escaped the viewport: ${JSON.stringify(toolbarBox)}`);
+}
+await page.screenshot({ path: toolbarScreenshot, fullPage: true });
 await openButton.click();
 await page.locator('[data-testid="multi-angle-workspace"]').waitFor({ state: 'visible', timeout: 10_000 });
 await page.locator('.multi-angle-stage__image').waitFor({ state: 'visible', timeout: 10_000 });
@@ -134,16 +140,23 @@ await page.waitForTimeout(400);
 const readLayout = () => page.evaluate(() => {
   const chrome = document.querySelector('.multi-angle-workspace__chrome');
   const stage = document.querySelector('.multi-angle-stage');
+  const stagePanel = document.querySelector('.multi-angle-stage-panel');
+  const parameterPanel = document.querySelector('.multi-angle-parameter-panel');
+  const promptArea = document.querySelector('.multi-angle-prompt-area');
   const footer = document.querySelector('.multi-angle-workspace__footer');
-  if (!(chrome instanceof HTMLElement) || !(stage instanceof HTMLElement) || !(footer instanceof HTMLElement)) return undefined;
+  if (!(chrome instanceof HTMLElement) || !(stage instanceof HTMLElement) || !(stagePanel instanceof HTMLElement) || !(parameterPanel instanceof HTMLElement) || !(promptArea instanceof HTMLElement) || !(footer instanceof HTMLElement)) return undefined;
   const chromeRect = chrome.getBoundingClientRect();
   const stageRect = stage.getBoundingClientRect();
+  const stagePanelRect = stagePanel.getBoundingClientRect();
+  const parameterPanelRect = parameterPanel.getBoundingClientRect();
+  const promptAreaRect = promptArea.getBoundingClientRect();
   const footerRect = footer.getBoundingClientRect();
   return {
     viewport: { width: innerWidth, height: innerHeight },
     chrome: { left: chromeRect.left, top: chromeRect.top, right: chromeRect.right, bottom: chromeRect.bottom, width: chromeRect.width, height: chromeRect.height },
     stage: { width: stageRect.width, height: stageRect.height },
     footer: { top: footerRect.top, bottom: footerRect.bottom },
+    sectionOverlap: innerWidth <= 940 && (stagePanelRect.bottom > parameterPanelRect.top + 1 || parameterPanelRect.bottom > promptAreaRect.top + 1 || promptAreaRect.bottom > footerRect.top + 1),
     outputText: document.querySelector('.multi-angle-output-summary')?.textContent?.replace(/\s+/g, ' ').trim(),
     horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
     hasViteOverlay: Boolean(document.querySelector('vite-error-overlay')),
@@ -152,7 +165,7 @@ const readLayout = () => page.evaluate(() => {
 });
 
 const desktopMetrics = await readLayout();
-if (!desktopMetrics || desktopMetrics.outputText !== '8 张输出' || desktopMetrics.horizontalOverflow || desktopMetrics.hasViteOverlay || desktopMetrics.controlCount < 24) {
+if (!desktopMetrics || desktopMetrics.outputText !== '8 张输出' || desktopMetrics.horizontalOverflow || desktopMetrics.hasViteOverlay || desktopMetrics.sectionOverlap || desktopMetrics.controlCount < 24) {
   throw new Error(`Desktop multi-angle layout failed: ${JSON.stringify(desktopMetrics)}`);
 }
 if (desktopMetrics.chrome.left < 0 || desktopMetrics.chrome.right > desktopMetrics.viewport.width || desktopMetrics.chrome.top < 0 || desktopMetrics.chrome.bottom > desktopMetrics.viewport.height) {
@@ -163,7 +176,7 @@ await page.screenshot({ path: desktopScreenshot, fullPage: true });
 await page.setViewportSize({ width: 760, height: 860 });
 await page.waitForTimeout(500);
 const narrowMetrics = await readLayout();
-if (!narrowMetrics || narrowMetrics.horizontalOverflow || narrowMetrics.hasViteOverlay || narrowMetrics.chrome.right > narrowMetrics.viewport.width + 1) {
+if (!narrowMetrics || narrowMetrics.horizontalOverflow || narrowMetrics.hasViteOverlay || narrowMetrics.sectionOverlap || narrowMetrics.chrome.right > narrowMetrics.viewport.width + 1) {
   throw new Error(`Narrow multi-angle layout failed: ${JSON.stringify(narrowMetrics)}`);
 }
 await page.screenshot({ path: narrowScreenshot, fullPage: false });
@@ -184,5 +197,5 @@ if (pageErrors.length || consoleErrors.some((message) => !message.includes('favi
   throw new Error(`Runtime errors detected: ${JSON.stringify({ pageErrors, consoleErrors })}`);
 }
 
-console.log(JSON.stringify({ ok: true, desktopMetrics, narrowMetrics, desktopScreenshot, narrowScreenshot }, null, 2));
+console.log(JSON.stringify({ ok: true, desktopMetrics, narrowMetrics, toolbarScreenshot, desktopScreenshot, narrowScreenshot }, null, 2));
 await browser.close();

@@ -509,6 +509,10 @@
 }
 
 .multi-angle-preserve-options input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
   accent-color: #5bdcca;
 }
 
@@ -689,14 +693,27 @@
   }
 
   .multi-angle-workspace__chrome {
+    display: block;
     width: calc(100vw - 24px);
     height: calc(100dvh - 24px);
     overflow-y: auto;
   }
 
+  .multi-angle-workspace__header {
+    position: sticky;
+    z-index: 8;
+    top: 0;
+  }
+
   .multi-angle-workspace__body {
     grid-template-columns: 1fr;
+    min-height: auto;
     overflow: visible;
+  }
+
+  .multi-angle-stage-panel,
+  .multi-angle-parameter-panel {
+    min-height: auto;
   }
 
   .multi-angle-stage {
