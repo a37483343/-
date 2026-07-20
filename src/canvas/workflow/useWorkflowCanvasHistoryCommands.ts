@@ -1,5 +1,6 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { PORTS } from '../nodeRegistry';
+import { referenceInputHandleForIndex } from '../referenceInputSlots';
 import type { CanvasEdgeInput, CanvasMutationOptions } from '../hooks/useCanvasCommands';
 import { assetIdsForNode } from '../features/assets/nodeAssetIds';
 import {
@@ -72,9 +73,10 @@ export function useWorkflowCanvasHistoryCommands({
     pushToast({ tone: 'success', title: '已设为当前输出' });
   }, [pushToast, updateCanvasNode]);
 
-  const createNodeFromHistoryItem = useCallback(async (
+  const createHistoryImageNode = useCallback(async (
     node: CanvasNodeData,
     item: CanvasGenerationHistoryItem,
+    position?: CanvasPoint,
   ) => {
     let sizedAsset: ImageAssetRecord | undefined;
     try {
@@ -101,11 +103,11 @@ export function useWorkflowCanvasHistoryCommands({
     const nodeSize = sizedAsset
       ? imagePreviewNodeSizeForAsset(sizedAsset, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS)
       : imagePreviewNodeSizeForAspectRatioString(item.aspectRatio, GENERATED_IMAGE_NODE_SIZE_CONSTRAINTS);
-    const resultNode = addCanvasNode('image', {
+    const resultNode = addCanvasNode('image', position ?? {
       x: node.position.x + node.size.width + 96,
-      y: node.position.y + nodeSize.height + 56,
+      y: node.position.y,
     }, {
-      title: '历史图片',
+      title: `${node.title} 参考结果`,
       prompt: `来源：${node.title}\n\n${item.prompt}`,
       assetId: item.assetId,
       size: nodeSize,
@@ -119,8 +121,56 @@ export function useWorkflowCanvasHistoryCommands({
       toPortId: PORTS.imageIn,
       type: 'result',
     });
-    pushToast({ tone: 'success', title: '已创建图片节点' });
+    return resultNode;
   }, [addCanvasEdge, addCanvasNode, pushToast]);
+
+  const createNodeFromHistoryItem = useCallback(async (
+    node: CanvasNodeData,
+    item: CanvasGenerationHistoryItem,
+  ) => {
+    await createHistoryImageNode(node, item);
+    pushToast({ tone: 'success', title: '已创建参考图片节点' });
+  }, [createHistoryImageNode, pushToast]);
+
+  const createBranchFromHistoryItem = useCallback(async (
+    node: CanvasNodeData,
+    item: CanvasGenerationHistoryItem,
+  ) => {
+    const referenceNode = await createHistoryImageNode(node, item, {
+      x: node.position.x + node.size.width + 96,
+      y: node.position.y,
+    });
+    const branchType: CanvasNodeType = node.type === 'model-call' || node.type === 'generator'
+      ? node.type
+      : 'generator';
+    const branchNode = addCanvasNode(branchType, {
+      x: referenceNode.position.x,
+      y: referenceNode.position.y + referenceNode.size.height + 72,
+    }, {
+      title: `${node.title} 分支`,
+      prompt: item.prompt || node.prompt,
+      size: { ...node.size },
+      generationConfig: node.generationConfig ? {
+        ...node.generationConfig,
+        mode: 'image',
+        referenceAssetOrder: [item.assetId],
+      } : undefined,
+      referencedAssetIds: [item.assetId],
+      outputAssetIds: [],
+      status: 'idle',
+      error: undefined,
+    });
+    addCanvasEdge({
+      fromNodeId: referenceNode.id,
+      fromHandle: 'right',
+      fromPortId: PORTS.imageOut,
+      toNodeId: branchNode.id,
+      toHandle: referenceInputHandleForIndex(1),
+      toPortId: PORTS.generatorReferencesIn,
+      type: 'reference',
+    });
+    pushToast({ tone: 'success', title: '已创建生成分支', detail: '所选结果已接入新节点的参考图端口。' });
+  }, [addCanvasEdge, addCanvasNode, createHistoryImageNode, pushToast]);
 
   const deleteHistoryItem = useCallback(async (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => {
     const nextHistory = (node.generationHistory ?? []).filter((entry) => entry.id !== item.id);
@@ -145,6 +195,7 @@ export function useWorkflowCanvasHistoryCommands({
     toggleGenerationHistory,
     setHistoryItemAsOutput,
     createNodeFromHistoryItem,
+    createBranchFromHistoryItem,
     deleteHistoryItem,
   };
 }

@@ -16,6 +16,7 @@ import {
 } from '../../stores/canvasDataStore';
 import type {
   CanvasEdgeHandle,
+  CanvasGenerationHistoryItem,
   CanvasImagePreviewSourceState,
   CanvasNodeData,
   ImageProviderConfig,
@@ -34,6 +35,7 @@ import {
   previewAssetIdsForNode,
 } from '../../canvas/features/image-preview/imagePreviewState';
 import { isModelCallNode } from '../../canvas/features/execution/nodeRunState';
+import { useGenerationReviewSelection } from '../../canvas/features/generation-review/useGenerationReviewSelection';
 import {
   ImagePreviewNodeToolbar,
   type ImagePreviewToolbarActiveTool,
@@ -52,6 +54,7 @@ import {
 import { CanvasNodeSelectedControls } from './nodes/CanvasNodeSelectedControls';
 import { getCanvasNodePluginView } from './nodes/views';
 import { TextModelPicker, VideoModelPicker } from './nodes/views/image/GeneratorModelPickers';
+import { GenerationReviewToolbar } from './nodes/views/image/GenerationReviewToolbar';
 import { CanvasNodeMetaInstructionSection } from './nodes/CanvasNodeMetaInstructionSection';
 import {
   buildCanvasNodeFrameViewModel,
@@ -107,6 +110,7 @@ export interface CanvasNodeProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onOpenMultiAngle: (node: CanvasNodeData) => void;
+  onOpenSmartLayer: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -118,6 +122,11 @@ export interface CanvasNodeProps {
   inputSummary?: { images: number; texts: number };
   inputTextSources?: GeneratorTextInputSource[];
   referenceAssetIds?: string[];
+  resultReviewOpen?: boolean;
+  onResultReviewOpenChange?: (nodeId: string, open: boolean) => void;
+  onUseHistoryAsReference?: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
+  onCreateBranchFromHistory?: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
+  onSetHistoryOutput?: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
   referenceMentionCandidates?: CanvasReferenceMentionCandidate[];
   inputPreviewAssetIds?: string[];
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
@@ -179,6 +188,7 @@ function CanvasNodeCard({
   onDownloadImage,
   onOpenImageEdit,
   onOpenMultiAngle,
+  onOpenSmartLayer,
   onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
@@ -190,6 +200,11 @@ function CanvasNodeCard({
   inputSummary,
   inputTextSources,
   referenceAssetIds,
+  resultReviewOpen,
+  onResultReviewOpenChange,
+  onUseHistoryAsReference,
+  onCreateBranchFromHistory,
+  onSetHistoryOutput,
   referenceMentionCandidates,
   inputPreviewAssetIds,
   inputPreviewSourceState,
@@ -220,6 +235,7 @@ function CanvasNodeCard({
   const lightweightCanvasRendering = useCanvasInteractionModeStore((state) => (
     isMetaInstruction ? selectCanvasIsPanning(state) : false
   ));
+  const resultReviewSelection = useGenerationReviewSelection(node);
 
   if (node.type === 'api') {
     return (
@@ -531,6 +547,7 @@ function CanvasNodeCard({
     nodePreviewAssetIds,
     onOpenImageEdit,
     onOpenMultiAngle,
+    onOpenSmartLayer,
     onDownloadImage,
     onSplitImageGrid,
     onNextPhase: pushNextPhaseToast,
@@ -716,7 +733,29 @@ function CanvasNodeCard({
   const defaultImagePreviewToolbar = showImageSurfaceToolbar
     ? renderImagePreviewToolbar()
     : null;
-  const floatingToolbar = defaultImagePreviewToolbar ?? nodeViewFloatingToolbar;
+  const selectedReviewItem = resultReviewSelection.selectedItem;
+  const resultReviewToolbar = resultReviewOpen && selectedReviewItem &&
+    onResultReviewOpenChange && onUseHistoryAsReference && onCreateBranchFromHistory && onSetHistoryOutput
+    ? (
+      <GenerationReviewToolbar
+        node={node}
+        itemCount={resultReviewSelection.itemCount}
+        selectedIndex={resultReviewSelection.selectedIndex}
+        selectedItem={selectedReviewItem}
+        isCurrentOutput={selectedReviewItem.assetId === node.outputAssetIds?.[0]}
+        onSelectRelativeItem={resultReviewSelection.selectRelativeItem}
+        onClose={() => onResultReviewOpenChange(node.id, false)}
+        onUseAsReference={onUseHistoryAsReference}
+        onCreateBranch={onCreateBranchFromHistory}
+        onSetOutput={onSetHistoryOutput}
+      />
+    )
+    : null;
+  const floatingToolbar = resultReviewToolbar ?? defaultImagePreviewToolbar ?? nodeViewFloatingToolbar;
+  const reviewAwareClassName = [
+    className,
+    resultReviewOpen ? 'is-result-review-open' : '',
+  ].filter(Boolean).join(' ');
   const mediaChildren = (
     <CanvasNodeMediaContent
       node={node}
@@ -730,6 +769,7 @@ function CanvasNodeCard({
       showReferenceInputRail={showReferenceInputRail}
       lightweightImageDragRendering={lightweightImageDragRendering}
       inputPreviewAssetIds={inputPreviewAssetIds}
+      referenceAssetIds={referenceAssetIds}
       inputPreviewSourceState={inputPreviewSourceState}
       textEditorRef={textOutputRef}
       referenceInputSlots={referenceInputSlots}
@@ -739,6 +779,9 @@ function CanvasNodeCard({
       onRerunImagePreviewSource={rerunPreviewSource}
       onEditImagePreview={isImageSurfaceNode && imageSurfaceHasEffectiveAsset ? () => onOpenImageEdit(node) : undefined}
       onSelectWorkflowStep={handleSelectWorkflowStep}
+      resultReviewOpen={resultReviewOpen}
+      resultReviewSelection={resultReviewSelection}
+      onResultReviewOpenChange={onResultReviewOpenChange ? (open) => onResultReviewOpenChange(node.id, open) : undefined}
       onPatch={onPatch}
       onConnectStart={onConnectStart}
       onReorderReferenceInputSlots={onReorderReferenceInputSlots}
@@ -813,7 +856,7 @@ function CanvasNodeCard({
       node={node}
       nodeRef={nodeGlowRef}
       nodePluginManifest={nodePluginManifest}
-      className={className}
+      className={reviewAwareClassName}
       style={nodeStyle}
       hasConnectTarget={hasInputPorts(node)}
       imagePreviewCollapsed={imagePreviewCollapsed}

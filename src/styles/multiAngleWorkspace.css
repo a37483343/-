@@ -283,90 +283,105 @@
 
 .multi-angle-stage {
   position: relative;
-  min-height: 270px;
+  min-height: 310px;
   overflow: hidden;
   background: #0a0d11;
+  cursor: grab;
   isolation: isolate;
+  touch-action: none;
 }
 
-.multi-angle-stage__image {
-  position: absolute;
-  inset: 0;
+.multi-angle-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.multi-angle-stage.is-disabled {
+  cursor: not-allowed;
+}
+
+.multi-angle-rig-canvas {
+  position: absolute !important;
   z-index: 0;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.multi-angle-rig-subject {
+  display: grid;
+  width: 184px;
+  height: 216px;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid rgba(210, 224, 225, 0.3);
+  border-radius: 3px;
+  color: rgba(226, 232, 240, 0.42);
+  background:
+    linear-gradient(135deg, rgba(91, 220, 202, 0.06), transparent 42%),
+    #11161a;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  user-select: none;
+}
+
+.multi-angle-rig-subject img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.multi-angle-rig-camera-label {
+  padding: 4px 7px;
+  border: 1px solid rgba(116, 230, 212, 0.34);
+  border-radius: 999px;
+  color: #9df1e4;
+  background: rgba(8, 15, 17, 0.88);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.multi-angle-stage__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   transform: scale(var(--multi-angle-preview-scale)) rotate(var(--multi-angle-preview-roll));
+  transform-origin: center;
   transition: transform 180ms ease-out;
   user-select: none;
 }
 
 .multi-angle-stage__empty {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
   display: grid;
   height: 100%;
-  min-height: 270px;
   place-items: center;
   color: rgba(226, 232, 240, 0.52);
+  background: #0a0d11;
   font-size: 12px;
 }
 
-.multi-angle-stage__grid {
+.multi-angle-stage__loading {
   position: absolute;
-  z-index: 1;
-  right: -8%;
-  bottom: -27%;
-  left: -8%;
-  height: 52%;
-  opacity: 0.32;
-  background-image:
-    linear-gradient(rgba(126, 148, 170, 0.36) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(126, 148, 170, 0.36) 1px, transparent 1px);
-  background-size: 36px 24px;
-  transform: perspective(260px) rotateX(57deg);
-  transform-origin: center top;
-}
-
-.multi-angle-stage__axis {
-  position: absolute;
-  z-index: 2;
-  background: rgba(91, 220, 202, 0.35);
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(226, 232, 240, 0.66);
+  background: rgba(8, 11, 14, 0.72);
+  font-size: 11px;
   pointer-events: none;
 }
 
-.multi-angle-stage__axis--horizontal {
-  top: 50%;
-  right: 12%;
-  left: 12%;
-  height: 1px;
-}
-
-.multi-angle-stage__axis--vertical {
-  top: 12%;
-  bottom: 12%;
-  left: 50%;
-  width: 1px;
-}
-
-.multi-angle-camera-marker {
+.multi-angle-stage__telemetry,
+.multi-angle-stage__direction,
+.multi-angle-stage__drag-hint {
   position: absolute;
   z-index: 4;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 1px solid rgba(91, 220, 202, 0.64);
-  border-radius: 50%;
-  color: #74e6d4;
-  background: rgba(8, 17, 18, 0.88);
-  box-shadow: 0 0 0 5px rgba(91, 220, 202, 0.08);
-  transform: translate(-50%, -50%);
-  transition: top 180ms ease-out, left 180ms ease-out;
-}
-
-.multi-angle-stage__telemetry,
-.multi-angle-stage__direction {
-  position: absolute;
-  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -375,8 +390,10 @@
   border-radius: 6px;
   color: rgba(235, 242, 239, 0.7);
   background: rgba(8, 10, 13, 0.8);
+  backdrop-filter: blur(8px);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .multi-angle-stage__telemetry {
@@ -385,9 +402,107 @@
 }
 
 .multi-angle-stage__direction {
+  top: 10px;
+  right: 10px;
+  color: #7fe5d5;
+}
+
+.multi-angle-stage__drag-hint {
+  bottom: 10px;
+  left: 10px;
+  color: rgba(226, 232, 240, 0.54);
+}
+
+.multi-angle-lens-monitor {
+  position: absolute;
+  z-index: 5;
   right: 10px;
   bottom: 10px;
-  color: #7fe5d5;
+  width: clamp(156px, 32%, 218px);
+  overflow: hidden;
+  border: 1px solid rgba(235, 242, 239, 0.15);
+  border-radius: 7px;
+  background: rgba(7, 9, 12, 0.9);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.multi-angle-lens-monitor header {
+  display: flex;
+  min-height: 27px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 7px;
+  border-bottom: 1px solid rgba(235, 242, 239, 0.1);
+  color: rgba(226, 232, 240, 0.68);
+  font-size: 9px;
+}
+
+.multi-angle-lens-monitor header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.multi-angle-lens-monitor header em {
+  font-style: normal;
+}
+
+.multi-angle-lens-monitor header em.is-reference {
+  color: #83e8d8;
+}
+
+.multi-angle-lens-monitor header em.is-inference {
+  color: #e8c178;
+}
+
+.multi-angle-lens-monitor header em.is-unseen {
+  color: #ef9b8f;
+}
+
+.multi-angle-lens-monitor__viewport {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    #080a0d;
+  background-size: 16px 16px;
+}
+
+.multi-angle-lens-monitor__crosshair,
+.multi-angle-lens-monitor__crosshair::before,
+.multi-angle-lens-monitor__crosshair::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.multi-angle-lens-monitor__crosshair {
+  inset: 14% 10%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.multi-angle-lens-monitor__crosshair::before,
+.multi-angle-lens-monitor__crosshair::after {
+  content: '';
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.multi-angle-lens-monitor__crosshair::before {
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+}
+
+.multi-angle-lens-monitor__crosshair::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
 }
 
 .multi-angle-stage-note {
@@ -766,6 +881,26 @@
     grid-template-columns: 1fr;
   }
 
+  .multi-angle-stage {
+    min-height: 300px;
+  }
+
+  .multi-angle-stage__telemetry {
+    gap: 6px;
+  }
+
+  .multi-angle-stage__drag-hint {
+    display: none;
+  }
+
+  .multi-angle-lens-monitor {
+    width: 150px;
+  }
+
+  .multi-angle-lens-monitor__viewport {
+    height: 92px;
+  }
+
   .multi-angle-output-controls {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -782,8 +917,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .multi-angle-stage__image,
-  .multi-angle-camera-marker {
+  .multi-angle-stage__image {
     transition: none;
   }
 }

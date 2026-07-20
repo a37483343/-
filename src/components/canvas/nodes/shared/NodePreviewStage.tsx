@@ -13,6 +13,7 @@ import {
   previewAssetIdsForNode,
 } from '../../../../canvas/features/image-preview/imagePreviewState';
 import { isNodeRunning } from '../../../../canvas/features/execution/nodeRunState';
+import type { GenerationReviewSelection } from '../../../../canvas/features/generation-review/useGenerationReviewSelection';
 import { getCanvasNodePluginView } from '../views';
 import type {
   CanvasImagePreviewSourceState,
@@ -27,6 +28,7 @@ import {
 } from '../image-preview/ImagePreviewNodeStage';
 import { ResultImagePreview } from '../image-preview/ResultImagePreview';
 import { MetaInstructionOutputStage } from '../meta-instruction/MetaInstructionOutput';
+import { InlineGenerationResultReview } from '../views/image/InlineGenerationResultReview';
 
 function stopNodeInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
@@ -113,12 +115,16 @@ interface NodePreviewStageProps {
   isResult: boolean;
   isGenerator: boolean;
   inputPreviewAssetIds?: string[];
+  referenceAssetIds?: string[];
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onRerunImagePreviewSource?: () => void;
   onEditImagePreview?: () => void;
   onSelectWorkflowStep?: (stepIndex: number) => void;
+  resultReviewOpen?: boolean;
+  resultReviewSelection?: GenerationReviewSelection;
+  onResultReviewOpenChange?: (open: boolean) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>) => void;
   selected: boolean;
   isDragging?: boolean;
@@ -132,19 +138,24 @@ export const NodePreviewStage = memo(function NodePreviewStage({
   isResult,
   isGenerator,
   inputPreviewAssetIds,
+  referenceAssetIds,
   inputPreviewSourceState,
   onOpenImagePreview,
   onDownloadImage,
   onRerunImagePreviewSource,
   onEditImagePreview,
   onSelectWorkflowStep,
+  resultReviewOpen = false,
+  resultReviewSelection,
+  onResultReviewOpenChange,
   onPatch,
   selected,
   isDragging,
   textEditorRef,
   metaInstructionImageConcurrency,
 }: NodePreviewStageProps) {
-  const previewAssetId = previewAssetIdsForNode(node)[0] ?? inputPreviewAssetIds?.[0];
+  const ownPreviewAssetId = previewAssetIdsForNode(node)[0];
+  const previewAssetId = ownPreviewAssetId ?? inputPreviewAssetIds?.[0];
   const [resolvedAssetRatio, setResolvedAssetRatio] = useState<{
     assetId?: string;
     value: NonNullable<ReturnType<typeof assetAspectRatio>>;
@@ -284,15 +295,31 @@ export const NodePreviewStage = memo(function NodePreviewStage({
       );
     }
 
+    const canReviewGeneratedImage = node.generationConfig?.mode === 'image' && Boolean(ownPreviewAssetId) &&
+      Boolean(onResultReviewOpenChange && resultReviewSelection?.selectedItem);
+
     return (
       <div className={generatedPreviewClassName} style={previewStyle}>
-        <CanvasAssetPreview
-          assetId={previewAssetId}
-          alt={node.title}
-          onOpen={onOpenImagePreview}
-          onAssetReady={handleAssetReady}
-          preferRaster={false}
-        />
+        {canReviewGeneratedImage ? (
+          <InlineGenerationResultReview
+            node={node}
+            selected={selected}
+            isDragging={Boolean(isDragging)}
+            open={resultReviewOpen}
+            currentReferenceAssetIds={referenceAssetIds}
+            reviewSelection={resultReviewSelection!}
+            onOpenChange={onResultReviewOpenChange!}
+            onAssetReady={handleAssetReady}
+          />
+        ) : (
+          <CanvasAssetPreview
+            assetId={previewAssetId}
+            alt={node.title}
+            onOpen={onOpenImagePreview}
+            onAssetReady={handleAssetReady}
+            preferRaster={false}
+          />
+        )}
         {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
       </div>
     );

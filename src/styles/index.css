@@ -6,6 +6,7 @@
 @import "./canvasMiro.css";
 @import "./canvasPerformance.css";
 @import "./imageEditWorkspace.css";
+@import "./smartLayerWorkspace.css";
 @import "./multiAngleWorkspace.css";
 @import "./codexSidecar.css";
 @import "./agentNode.css";
@@ -17,4 +18,8 @@
 @import "./canvasPureBlack.css";
 @import "./canvasChromeIslands.css";
 @import "./canvas/canvasVisionCore.css";
+@import "./canvas/canvasNodePieMenu.css";
+@import "./canvas/canvasMultiSelectionConnector.css";
+@import "./canvas/canvasSnapFeedback.css";
 @import "./canvas/canvasRunQueue.css";
+@import "./canvas/canvasNodeResultReview.css";

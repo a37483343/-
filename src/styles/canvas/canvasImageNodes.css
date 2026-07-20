@@ -752,13 +752,15 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image.is-dragging-node .image-preview-future-toolbar {
-  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
 }
 
 .workflow-canvas .node-position.is-dragging .node-control-dock,
 .workflow-canvas .node-position.is-dragging .canvas-node-footer,
 .workflow-canvas .node-position.is-dragging .image-preview-future-toolbar {
-  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
 }
 
 .workflow-canvas .node-position.is-dragging .canvas-node,
@@ -820,7 +822,9 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 .workflow-canvas .canvas-node.is-lightweight-drag-node .image-preview-future-toolbar,
 .workflow-canvas .canvas-node.is-lightweight-drag-node .generation-history-panel,
 .workflow-canvas .canvas-node.is-lightweight-drag-node .node-generation-progress {
-  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .workflow-canvas .canvas-node.is-lightweight-drag-node .node-media-shell,
@@ -836,7 +840,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 
 .workflow-canvas .canvas-node.is-lightweight-drag-node .connection-handle,
 .workflow-canvas .canvas-node.is-lightweight-drag-node .node-resize-handle {
-  pointer-events: auto !important;
+  pointer-events: none !important;
 }
 
 /* Topbar scanability: semantic icon chips make dense actions easier to find. */

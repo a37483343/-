@@ -1,4 +1,5 @@
 import type { PointerEvent, ReactNode, RefObject } from 'react';
+import type { GenerationReviewSelection } from '../../../canvas/features/generation-review/useGenerationReviewSelection';
 import type {
   CanvasEdgeHandle,
   CanvasImagePreviewSourceState,
@@ -21,6 +22,7 @@ interface CanvasNodeMediaContentProps {
   showReferenceInputRail: boolean;
   lightweightImageDragRendering: boolean;
   inputPreviewAssetIds?: string[];
+  referenceAssetIds?: string[];
   inputPreviewSourceState?: CanvasImagePreviewSourceState;
   textEditorRef: RefObject<HTMLTextAreaElement | null>;
   referenceInputSlots?: ReferenceInputSlot[];
@@ -30,6 +32,9 @@ interface CanvasNodeMediaContentProps {
   onRerunImagePreviewSource?: () => void;
   onEditImagePreview?: () => void;
   onSelectWorkflowStep?: (stepIndex: number) => void;
+  resultReviewOpen?: boolean;
+  resultReviewSelection?: GenerationReviewSelection;
+  onResultReviewOpenChange?: (open: boolean) => void;
   onPatch: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onConnectStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: CanvasEdgeHandle) => void;
   onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
@@ -47,6 +52,7 @@ export function CanvasNodeMediaContent({
   showReferenceInputRail,
   lightweightImageDragRendering,
   inputPreviewAssetIds,
+  referenceAssetIds,
   inputPreviewSourceState,
   textEditorRef,
   referenceInputSlots,
@@ -56,6 +62,9 @@ export function CanvasNodeMediaContent({
   onRerunImagePreviewSource,
   onEditImagePreview,
   onSelectWorkflowStep,
+  resultReviewOpen,
+  resultReviewSelection,
+  onResultReviewOpenChange,
   onPatch,
   onConnectStart,
   onReorderReferenceInputSlots,
@@ -80,12 +89,16 @@ export function CanvasNodeMediaContent({
         isResult={isResult}
         isGenerator={isGenerator}
         inputPreviewAssetIds={inputPreviewAssetIds}
+        referenceAssetIds={referenceAssetIds}
         inputPreviewSourceState={inputPreviewSourceState}
         onOpenImagePreview={onOpenImagePreview}
         onDownloadImage={onDownloadImage}
         onRerunImagePreviewSource={onRerunImagePreviewSource}
         onEditImagePreview={onEditImagePreview}
         onSelectWorkflowStep={onSelectWorkflowStep}
+        resultReviewOpen={resultReviewOpen}
+        resultReviewSelection={resultReviewSelection}
+        onResultReviewOpenChange={onResultReviewOpenChange}
         onPatch={onPatch}
         selected={selected}
         isDragging={lightweightImageDragRendering}

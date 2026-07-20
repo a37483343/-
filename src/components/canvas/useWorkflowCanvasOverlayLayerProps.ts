@@ -5,6 +5,9 @@ import { getWorkflowCanvasNodeTypeLabel } from '../../canvas/workflow/workflowCa
 import type { WorkflowCanvasRootViewProps } from './WorkflowCanvasRootView';
 import type { RootViewOverlayParams } from './workflowCanvasRootViewPropTypes';
 import type { WorkflowCanvasStableActions } from '../../canvas/workflow/useWorkflowCanvasStableActions';
+import { resolveMultiSelectionImageSources } from '../../canvas/features/connection/multiSelectionConnection';
+import { isImageGeneratorNode, isNodeRunning } from '../../canvas/features/execution/nodeRunState';
+import { PORTS } from '../../canvas/nodeRegistry';
 
 export function useWorkflowCanvasOverlayLayerProps({
   addImageGenerationNode,
@@ -24,6 +27,8 @@ export function useWorkflowCanvasOverlayLayerProps({
   deferredSelectedNodeIds,
   deferredSelectedNodeSummaries,
   expandedHistoryNodeIds,
+  resultReviewNodeId,
+  setResultReviewOpen,
   inputPreviewAssetIdsByNodeId,
   inputPreviewSourceStateByNodeId,
   inputReferenceAssetIdsByNodeId,
@@ -31,10 +36,13 @@ export function useWorkflowCanvasOverlayLayerProps({
   imageProviders,
   liveViewport,
   menu,
+  canvasEdges,
   minimapEdges,
   minimapNodes,
   minimapViewportOverlayStyle,
   nodes,
+  selectedBounds,
+  selectedCanvasNodeIds,
   openImageFilePicker,
   pasteImageAt,
   registerSelectionBoxElement,
@@ -54,7 +62,31 @@ export function useWorkflowCanvasOverlayLayerProps({
   updateCanvasNode,
   updateCanvasPanMode,
   updateCanvasPrefs,
+  startMultiSelectionConnect,
+  connectMultiSelectionToTarget,
 }: RootViewOverlayParams, stableActions: WorkflowCanvasStableActions): WorkflowCanvasRootViewProps['overlayLayerProps'] {
+  const multiSelectionSources = useMemo(() => (
+    resolveMultiSelectionImageSources(nodes, selectedCanvasNodeIds)
+  ), [nodes, selectedCanvasNodeIds]);
+  const referenceCountByTargetId = useMemo(() => {
+    const counts = new Map<string, number>();
+    canvasEdges.forEach((edge) => {
+      if (edge.toPortId !== PORTS.generatorReferencesIn) {
+        return;
+      }
+      counts.set(edge.toNodeId, (counts.get(edge.toNodeId) ?? 0) + 1);
+    });
+    return counts;
+  }, [canvasEdges]);
+  const multiSelectionTargets = useMemo(() => nodes
+    .filter((node) => isImageGeneratorNode(node) && !selectedCanvasNodeIdSet.has(node.id))
+    .map((node) => ({
+      id: node.id,
+      title: node.title,
+      running: isNodeRunning(node.status),
+      referenceCount: referenceCountByTargetId.get(node.id) ?? 0,
+    })), [nodes, referenceCountByTargetId, selectedCanvasNodeIdSet]);
+
   return useMemo(() => ({
     registerSelectionBoxElement,
     showMinimap: canvasPrefs.showMinimap,
@@ -119,7 +151,25 @@ export function useWorkflowCanvasOverlayLayerProps({
         closeCreateMenu();
       },
       onPaste: () => void pasteImageAt(),
+      onClose: closeCreateMenu,
     } : null,
+    multiSelectionConnectorProps: selectedBounds &&
+      selectedCanvasNodeIds.length > 1 &&
+      multiSelectionSources.length > 1 ? {
+        bounds: selectedBounds,
+        viewport: liveViewport,
+        sourceNodeIds: multiSelectionSources.map((source) => source.node.id),
+        totalSelectedCount: selectedCanvasNodeIds.length,
+        targets: multiSelectionTargets,
+        onStartConnect: startMultiSelectionConnect,
+        onConnectToTarget: (sourceNodeIds, targetNodeId) => {
+          void connectMultiSelectionToTarget(sourceNodeIds, targetNodeId);
+        },
+        onCreateImageGenerator: (sourceNodeIds, position) => {
+          const target = addImageGenerationNode(position);
+          void connectMultiSelectionToTarget(sourceNodeIds, target);
+        },
+      } : null,
     inspectorProps: deferredInspectorNode ? {
       selectedNode: deferredInspectorNode,
       onClose: clearNodeSelection,
@@ -141,12 +191,11 @@ export function useWorkflowCanvasOverlayLayerProps({
     } : null,
     runQueueProps: {
       nodes,
-      referenceAssetIdsByNodeId: inputReferenceAssetIdsByNodeId,
+      activeResultReviewNodeId: resultReviewNodeId,
       onFocusNode: onFocusWorkflowTemplateNode,
+      onOpenResultReview: (nodeId) => setResultReviewOpen(nodeId, true),
       onRunNode: stableActions.stableRunNode,
       onStopRunningNodes: stableActions.stableStopRunningNodes,
-      onSetHistoryOutput: stableActions.stableSetHistoryOutput,
-      onCreateNodeFromHistory: stableActions.stableCreateNodeFromHistory,
     },
     workflowTemplateRailProps: nodes.some((node) => node.workflowTemplate?.kind === 'video-reference') ? {
       nodes,
@@ -162,6 +211,7 @@ export function useWorkflowCanvasOverlayLayerProps({
     addImagePreviewNode,
     addVideoReferenceTemplate,
     addNode,
+    canvasEdges,
     canvasPanMode,
     canvasPrefs,
     closeConnectionActionMenu,
@@ -181,7 +231,11 @@ export function useWorkflowCanvasOverlayLayerProps({
     inputSummaryByNodeId,
     imageProviders,
     liveViewport.zoom,
+    liveViewport.x,
+    liveViewport.y,
     menu,
+    multiSelectionSources,
+    multiSelectionTargets,
     minimapEdges,
     minimapNodes,
     minimapViewportOverlayStyle,
@@ -190,7 +244,10 @@ export function useWorkflowCanvasOverlayLayerProps({
     pasteImageAt,
     registerSelectionBoxElement,
     renderableCanvasEdges.length,
+    resultReviewNodeId,
     selectedCanvasEdgeId,
+    selectedBounds,
+    selectedCanvasNodeIds,
     selectedCanvasNodeIdSet,
     selectedCollapsedImagePreviewCount,
     selectedHiddenImagePreviewCount,
@@ -200,11 +257,14 @@ export function useWorkflowCanvasOverlayLayerProps({
     selectedImagePreviewNodes.length,
     spacePanActive,
     stableActions,
+    setResultReviewOpen,
     textProviders,
     videoProviders,
     onFocusWorkflowTemplateNode,
     updateCanvasNode,
     updateCanvasPanMode,
     updateCanvasPrefs,
+    startMultiSelectionConnect,
+    connectMultiSelectionToTarget,
   ]);
 }

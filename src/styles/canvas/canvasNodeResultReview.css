@@ -1,0 +1,232 @@
+.workflow-canvas .node-preview-stage--generated {
+  position: relative;
+}
+
+.workflow-canvas .node-result-review-trigger {
+  position: absolute;
+  z-index: 8;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid rgba(226, 239, 231, 0.22);
+  border-radius: 10px;
+  color: #eef6f0;
+  background: rgba(16, 21, 19, 0.86);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 680;
+  cursor: pointer;
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.workflow-canvas .node-result-review-trigger:hover,
+.workflow-canvas .node-result-review-trigger:focus-visible {
+  border-color: rgba(185, 255, 85, 0.58);
+  color: #e7ffc7;
+  background: rgba(28, 37, 31, 0.94);
+}
+
+.workflow-canvas .node-result-review-trigger:focus-visible,
+.workflow-canvas .node-result-review input:focus-visible {
+  outline: 2px solid rgba(185, 255, 85, 0.86);
+  outline-offset: 2px;
+}
+
+.workflow-canvas .node-result-review,
+.workflow-canvas .node-result-review__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.workflow-canvas .node-result-review {
+  z-index: 9;
+  color: #edf4ef;
+  background: #141918;
+}
+
+.workflow-canvas .canvas-node.is-result-review-open > .node-delete-button {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.workflow-canvas .node-result-review__image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #141918;
+}
+
+.workflow-canvas .node-result-review__image.is-result {
+  z-index: 2;
+}
+
+.workflow-canvas .node-result-review__image .free-image,
+.workflow-canvas .node-result-review__image .free-image-placeholder,
+.workflow-canvas .node-result-review__image video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 0 !important;
+}
+
+.workflow-canvas .node-result-review__badges {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  right: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.workflow-canvas .node-result-review__badges span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid rgba(226, 239, 231, 0.18);
+  border-radius: 999px;
+  color: rgba(239, 246, 241, 0.9);
+  background: rgba(15, 20, 18, 0.58);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  font-size: 9px;
+  font-weight: 650;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0.72;
+  transition: opacity 160ms ease, background 160ms ease;
+}
+
+.workflow-canvas .node-result-review:hover .node-result-review__badges span,
+.workflow-canvas .node-result-review:focus-within .node-result-review__badges span {
+  background: rgba(15, 20, 18, 0.78);
+  opacity: 1;
+}
+
+.workflow-canvas .node-result-review__divider {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(240, 248, 242, 0.9);
+  pointer-events: none;
+}
+
+.workflow-canvas .node-result-review__divider span {
+  position: absolute;
+  top: 51%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(240, 248, 242, 0.72);
+  border-radius: 50%;
+  color: #eef7f1;
+  background: #17201a;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%);
+}
+
+.workflow-canvas .node-result-review__range {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.workflow-canvas .node-result-review__no-reference {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  left: 50%;
+  padding: 5px 9px;
+  border: 1px solid rgba(226, 239, 231, 0.14);
+  border-radius: 8px;
+  color: #c0cbc4;
+  background: rgba(15, 20, 18, 0.78);
+  font-size: 9.5px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.workflow-canvas .generation-review-toolbar {
+  flex-wrap: nowrap !important;
+}
+
+.workflow-canvas .generation-review-toolbar__separator {
+  width: 1px;
+  height: 18px;
+  flex: 0 0 1px;
+  background: var(--miro-border-strong);
+  opacity: 0.65;
+}
+
+.workflow-canvas .generation-review-toolbar__pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.workflow-canvas .generation-review-toolbar__pager > span {
+  min-width: 42px;
+  color: color-mix(in srgb, var(--miro-ink) 62%, transparent);
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.workflow-canvas .generation-review-toolbar .image-preview-future-button:disabled {
+  color: color-mix(in srgb, var(--miro-ink) 58%, transparent) !important;
+  opacity: 0.52;
+  cursor: default !important;
+  transform: none !important;
+}
+
+.workflow-canvas .generation-review-toolbar .generation-review-toolbar__primary:not(:disabled) {
+  border-color: var(--canvas-accent-border) !important;
+  color: color-mix(in srgb, var(--canvas-accent-lime) 82%, var(--miro-ink)) !important;
+  background: var(--canvas-accent-soft) !important;
+}
+
+.workflow-canvas .generation-review-toolbar .generation-review-toolbar__primary:hover:not(:disabled),
+.workflow-canvas .generation-review-toolbar .generation-review-toolbar__primary:focus-visible:not(:disabled) {
+  border-color: color-mix(in srgb, var(--canvas-accent-lime) 66%, transparent) !important;
+  background: color-mix(in srgb, var(--canvas-accent-lime) 16%, var(--miro-surface)) !important;
+}
+
+.workflow-canvas.is-viewport-zooming .node-result-review-trigger,
+.workflow-canvas.is-viewport-zooming .generation-review-toolbar,
+.workflow-canvas .node-position.is-dragging .node-result-review {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-canvas .node-result-review-trigger,
+  .workflow-canvas .node-result-review__badges span {
+    transition: none;
+  }
+}

@@ -67,6 +67,7 @@ export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
           inputPreviewAssetIdsByNodeId={nodeLayer.inputPreviewAssetIdsByNodeId}
           inputPreviewSourceStateByNodeId={nodeLayer.inputPreviewSourceStateByNodeId}
           inputReferenceSlotsByNodeId={nodeLayer.inputReferenceSlotsByNodeId}
+          resultReviewNodeId={nodeLayer.resultReviewNodeId}
           isModelCallNode={nodeLayer.isModelCallNode}
           registerNodeElement={nodeLayer.registerNodeElement}
           onPointerDown={nodeLayer.onPointerDown}
@@ -81,6 +82,7 @@ export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
           onDownloadImage={nodeLayer.onDownloadImage}
           onOpenImageEdit={nodeLayer.onOpenImageEdit}
           onOpenMultiAngle={nodeLayer.onOpenMultiAngle}
+          onOpenSmartLayer={nodeLayer.onOpenSmartLayer}
           onSplitImageGrid={nodeLayer.onSplitImageGrid}
           onStartAnnotation={nodeLayer.onStartAnnotation}
           onStartMoveScale={nodeLayer.onStartMoveScale}
@@ -88,6 +90,10 @@ export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
           onResizeStart={nodeLayer.onResizeStart}
           onClearReferenceInputs={nodeLayer.onClearReferenceInputs}
           onReorderReferenceInputSlots={nodeLayer.onReorderReferenceInputSlots}
+          onResultReviewOpenChange={nodeLayer.onResultReviewOpenChange}
+          onUseHistoryAsReference={nodeLayer.onUseHistoryAsReference}
+          onCreateBranchFromHistory={nodeLayer.onCreateBranchFromHistory}
+          onSetHistoryOutput={nodeLayer.onSetHistoryOutput}
         />
 
         <CanvasAnnotationLayer

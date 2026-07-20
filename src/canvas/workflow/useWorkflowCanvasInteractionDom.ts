@@ -28,6 +28,8 @@ export function useWorkflowCanvasInteractionDom({
   const selectionInteractionActiveRef = useRef(false);
   const viewportZoomInteractionActiveRef = useRef(false);
   const nodeDraggingActiveRef = useRef(false);
+  const nodeDragSettleFrameRef = useRef<number | null>(null);
+  const nodeDragSettleReleaseFrameRef = useRef<number | null>(null);
   const pausedVideoElementsRef = useRef(new Set<HTMLVideoElement>());
 
   useLayoutEffect(() => {
@@ -49,8 +51,39 @@ export function useWorkflowCanvasInteractionDom({
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
     }
+    if (nodeDragSettleFrameRef.current !== null) {
+      window.cancelAnimationFrame(nodeDragSettleFrameRef.current);
+    }
+    if (nodeDragSettleReleaseFrameRef.current !== null) {
+      window.cancelAnimationFrame(nodeDragSettleReleaseFrameRef.current);
+    }
+    canvasRef.current
+      ?.querySelector('.canvas-multi-selection-connector')
+      ?.classList.remove('is-node-drag-settling');
     pausedVideoElementsRef.current.clear();
   }, []);
+
+  function setNodeDragLayerState(active: boolean) {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    canvas.querySelector('.canvas-multi-selection-connector')?.classList.toggle('is-node-dragging', active);
+  }
+
+  function cancelNodeDragSettling() {
+    if (nodeDragSettleFrameRef.current !== null) {
+      window.cancelAnimationFrame(nodeDragSettleFrameRef.current);
+      nodeDragSettleFrameRef.current = null;
+    }
+    if (nodeDragSettleReleaseFrameRef.current !== null) {
+      window.cancelAnimationFrame(nodeDragSettleReleaseFrameRef.current);
+      nodeDragSettleReleaseFrameRef.current = null;
+    }
+    canvasRef.current
+      ?.querySelector('.canvas-multi-selection-connector')
+      ?.classList.remove('is-node-drag-settling');
+  }
 
   function pauseCanvasMedia() {
     const canvas = canvasRef.current;
@@ -108,6 +141,7 @@ export function useWorkflowCanvasInteractionDom({
   }
 
   function beginNodeDragInteraction() {
+    cancelNodeDragSettling();
     deferWorkflowPersistence();
     if (interactionCommitTimerRef.current !== null) {
       window.clearTimeout(interactionCommitTimerRef.current);
@@ -127,7 +161,7 @@ export function useWorkflowCanvasInteractionDom({
       'is-viewport-zooming',
       'is-selecting',
     );
-    canvasRef.current?.classList.add('is-node-dragging');
+    setNodeDragLayerState(true);
     setCanvasInteractionMode('interacting');
     if (!wasActive) {
       pauseCanvasMedia();
@@ -257,11 +291,30 @@ export function useWorkflowCanvasInteractionDom({
   }
 
   function setNodeDraggingDomState(active: boolean) {
+    const wasActive = nodeDraggingActiveRef.current;
     nodeDraggingActiveRef.current = active;
-    canvasRef.current?.classList.toggle('is-node-dragging', active);
     if (active) {
+      cancelNodeDragSettling();
+      setNodeDragLayerState(true);
       canvasRef.current?.classList.remove('is-interacting');
+      return;
     }
+    setNodeDragLayerState(false);
+    if (!wasActive) {
+      return;
+    }
+    canvasRef.current
+      ?.querySelector('.canvas-multi-selection-connector')
+      ?.classList.add('is-node-drag-settling');
+    nodeDragSettleFrameRef.current = window.requestAnimationFrame(() => {
+      nodeDragSettleFrameRef.current = null;
+      nodeDragSettleReleaseFrameRef.current = window.requestAnimationFrame(() => {
+        nodeDragSettleReleaseFrameRef.current = null;
+        canvasRef.current
+          ?.querySelector('.canvas-multi-selection-connector')
+          ?.classList.remove('is-node-drag-settling');
+      });
+    });
   }
 
   function setSelectingDomState(active: boolean) {

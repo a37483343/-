@@ -1,6 +1,8 @@
 import type { CanvasGenerationHistoryItem, Project } from '../types';
 import { knowledgeStorageKey } from '../knowledge/storage/knowledgeRepository';
 import { deleteImageAssets } from './imageAssets';
+import { smartLayerDocumentAssetIds } from '../canvas/features/smart-layer/domain/smartLayerDocument';
+import { deleteSmartLayerDocumentsForProject } from './smartLayerDocumentRepository';
 import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
 
 export const PROJECTS_KEY = 'dark-ai-projects-v1';
@@ -18,6 +20,10 @@ interface WorkflowAssetNode {
   imageEditState?: {
     layers?: Array<{ assetId?: string }>;
     resultAssetIds?: string[];
+  };
+  smartLayerState?: {
+    sourceAssetId?: string;
+    previewAssetId?: string;
   };
 }
 
@@ -199,6 +205,8 @@ function assetIdsFromWorkflow(raw: string | null) {
       ...(node.generationHistory ?? []).map((item) => item.assetId),
       ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
       ...(node.imageEditState?.resultAssetIds ?? []),
+      node.smartLayerState?.sourceAssetId,
+      node.smartLayerState?.previewAssetId,
     ]);
   } catch {
     return [];
@@ -206,7 +214,17 @@ function assetIdsFromWorkflow(raw: string | null) {
 }
 
 export async function deleteProjectData(projectId: string) {
-  const assetIds = assetIdsFromWorkflow(readProjectWorkflowRaw(projectId));
+  let smartLayerAssetIds: string[] = [];
+  try {
+    const documents = await deleteSmartLayerDocumentsForProject(projectId);
+    smartLayerAssetIds = documents.flatMap(smartLayerDocumentAssetIds);
+  } catch {
+    // Smart-layer cleanup should not prevent deleting the project shell.
+  }
+  const assetIds = Array.from(new Set([
+    ...assetIdsFromWorkflow(readProjectWorkflowRaw(projectId)),
+    ...smartLayerAssetIds,
+  ].filter(Boolean)));
   removeProjectWorkflowState(projectId);
   removeStorage(knowledgeStorageKey(projectId));
   try {

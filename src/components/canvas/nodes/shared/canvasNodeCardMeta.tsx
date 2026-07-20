@@ -5,6 +5,7 @@ import {
   FileAudio,
   FileVideo,
   Image as ImageIcon,
+  Layers3,
   MessageSquare,
   Send,
   Settings2,
@@ -35,6 +36,7 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   api: { label: 'API 设置', icon: <Settings2 size={18} /> },
   text: { label: '文本', icon: <Type size={18} /> },
   image: { label: '图片预览', icon: <ImageIcon size={18} /> },
+  'smart-layer': { label: '智能分层', icon: <Layers3 size={18} /> },
   video: { label: '视频', icon: <FileVideo size={18} /> },
   audio: { label: '音频', icon: <FileAudio size={18} /> },
   agent: { label: 'Agent', icon: <Bot size={18} /> },
@@ -42,7 +44,7 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
 };
 
 export function isResultNode(node: CanvasNodeData) {
-  return node.type === 'result' || node.type === 'image';
+  return node.type === 'result' || node.type === 'image' || node.type === 'smart-layer';
 }
 
 export function hasInputPorts(node: CanvasNodeData) {

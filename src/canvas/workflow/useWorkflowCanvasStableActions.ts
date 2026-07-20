@@ -28,6 +28,7 @@ interface UseWorkflowCanvasStableActionsOptions {
   openImagePreview: (assetId: string, title: string) => void;
   openImageEdit: (node: CanvasNodeData) => void;
   openMultiAngle: (node: CanvasNodeData) => void;
+  openSmartLayer: (node: CanvasNodeData) => void;
   setSelectedImagePreviewMode: (mode: 'hidden' | 'collapsed') => void;
   restoreSelectedImagePreviews: () => void;
   navigateImagePreview: (...args: any[]) => any;
@@ -75,6 +76,7 @@ interface UseWorkflowCanvasStableActionsOptions {
   toggleGenerationHistory: (...args: any[]) => any;
   setHistoryItemAsOutput: (...args: any[]) => any;
   createNodeFromHistoryItem: (...args: any[]) => any;
+  createBranchFromHistoryItem: (...args: any[]) => any;
   copyCanvasSelection: () => boolean;
   pasteCanvasClipboard: () => boolean;
   pasteImageFromClipboard: (event: ClipboardEvent) => void;
@@ -96,6 +98,7 @@ export function useWorkflowCanvasStableActions({
   openImagePreview,
   openImageEdit,
   openMultiAngle,
+  openSmartLayer,
   setSelectedImagePreviewMode,
   restoreSelectedImagePreviews,
   navigateImagePreview,
@@ -143,6 +146,7 @@ export function useWorkflowCanvasStableActions({
   toggleGenerationHistory,
   setHistoryItemAsOutput,
   createNodeFromHistoryItem,
+  createBranchFromHistoryItem,
   copyCanvasSelection,
   pasteCanvasClipboard,
   pasteImageFromClipboard,
@@ -192,6 +196,9 @@ export function useWorkflowCanvasStableActions({
   });
   const stableOpenMultiAngle = useStableEvent((node: CanvasNodeData) => {
     openMultiAngle(node);
+  });
+  const stableOpenSmartLayer = useStableEvent((node: CanvasNodeData) => {
+    openSmartLayer(node);
   });
   const stableHideSelectedImagePreviews = useStableEvent(() => {
     setSelectedImagePreviewMode('hidden');
@@ -291,6 +298,7 @@ export function useWorkflowCanvasStableActions({
   const stableToggleGenerationHistory = useStableEvent(toggleGenerationHistory);
   const stableSetHistoryOutput = useStableEvent(setHistoryItemAsOutput);
   const stableCreateNodeFromHistory = useStableEvent(createNodeFromHistoryItem);
+  const stableCreateBranchFromHistory = useStableEvent(createBranchFromHistoryItem);
   const stableCloseLogs = useStableEvent(() => setLogsOpen(false));
 
   return useMemo(() => ({
@@ -304,6 +312,7 @@ export function useWorkflowCanvasStableActions({
     stableOpenImagePreview,
     stableOpenImageEdit,
     stableOpenMultiAngle,
+    stableOpenSmartLayer,
     stableHideSelectedImagePreviews,
     stableCollapseSelectedImagePreviews,
     stableRestoreSelectedImagePreviews,
@@ -359,6 +368,7 @@ export function useWorkflowCanvasStableActions({
     stableToggleGenerationHistory,
     stableSetHistoryOutput,
     stableCreateNodeFromHistory,
+    stableCreateBranchFromHistory,
     stableCloseLogs,
   }), []);
 }

@@ -71,7 +71,6 @@ interface UseWorkflowCanvasInteractionFinalizerOptions {
   scheduleDeferredSelectionSync: () => void;
   clearNodePreviewPositions: (options?: { resetDom?: boolean }) => void;
   clearNodePreviewSizes: (options?: { resetDom?: boolean }) => void;
-  applyNodePositions: (positions: Array<{ id: string; position: CanvasPoint }>) => void;
   syncConnectedEdgeDomPositions: (
     nodeIds: Set<string>,
     previewPositions?: Map<string, CanvasPoint>,
@@ -116,14 +115,12 @@ export function useWorkflowCanvasInteractionFinalizer({
   scheduleDeferredSelectionSync,
   clearNodePreviewPositions,
   clearNodePreviewSizes,
-  applyNodePositions,
   syncConnectedEdgeDomPositions,
 }: UseWorkflowCanvasInteractionFinalizerOptions) {
   function commitLiveInteraction(drag: DragState | null) {
     if (drag?.kind === 'node') {
       const positions = nodeDragController.commit();
       if (positions.length) {
-        applyNodePositions(positions);
         const previewPositions = new Map(positions.map((item) => [item.id, item.position]));
         const changedNodeIds = new Set(previewPositions.keys());
         canvasCommands.commitMoveNodes(positions);

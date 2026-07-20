@@ -1,0 +1,206 @@
+{
+  "format": "dark-ai-smart-layer-project",
+  "schemaVersion": 1,
+  "exportedAt": "2026-07-19T06:53:00.387Z",
+  "document": {
+    "id": "smart-layer-smoke-document",
+    "projectId": "smart-layer-smoke-project",
+    "schemaVersion": 1,
+    "sourceAssetId": "smart-layer-source",
+    "sourceHash": "smoke",
+    "width": 640,
+    "height": 400,
+    "revision": 4,
+    "layers": [
+      {
+        "id": "background",
+        "type": "background",
+        "name": "干净背景",
+        "assetId": "smart-layer-background",
+        "repaired": true,
+        "visible": true,
+        "locked": true,
+        "opacity": 1,
+        "transform": {
+          "x": 0,
+          "y": 0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0
+        },
+        "createdAt": "2026-07-19T06:52:37.677Z",
+        "updatedAt": "2026-07-19T06:52:37.677Z"
+      },
+      {
+        "id": "object",
+        "type": "object",
+        "name": "商品主体",
+        "assetId": "smart-layer-object",
+        "maskAssetId": "smart-layer-mask",
+        "originalBounds": {
+          "x": 0.11875,
+          "y": 0.295,
+          "width": 0.375,
+          "height": 0.625
+        },
+        "confidence": 0.96,
+        "visible": true,
+        "opacity": 1,
+        "transform": {
+          "x": 0.047619047619047616,
+          "y": 0.0326530612244898,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0
+        },
+        "createdAt": "2026-07-19T06:52:37.677Z",
+        "updatedAt": "2026-07-19T06:52:55.083Z"
+      },
+      {
+        "id": "title",
+        "type": "text",
+        "name": "标题文字",
+        "text": "已修改标题",
+        "originalText": "SMART LAYER",
+        "bounds": {
+          "x": 0.545,
+          "y": 0.31,
+          "width": 0.42,
+          "height": 0.24
+        },
+        "style": {
+          "fontFamily": "Arial",
+          "fontSize": 44,
+          "fontWeight": 700,
+          "fontStyle": "normal",
+          "color": "#f6f0df",
+          "textAlign": "left",
+          "lineHeight": 1.15,
+          "letterSpacing": 1
+        },
+        "confidence": 0.99,
+        "visible": true,
+        "opacity": 1,
+        "transform": {
+          "x": 0,
+          "y": 0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0
+        },
+        "createdAt": "2026-07-19T06:52:37.677Z",
+        "updatedAt": "2026-07-19T06:52:52.977Z",
+        "useOriginalRaster": false
+      },
+      {
+        "id": "group-4",
+        "type": "group",
+        "name": "图层组",
+        "childLayerIds": [
+          "object",
+          "title"
+        ],
+        "visible": true,
+        "locked": false,
+        "opacity": 1,
+        "transform": {
+          "x": 0,
+          "y": 0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0
+        },
+        "createdAt": "2026-07-19T06:52:56.459Z",
+        "updatedAt": "2026-07-19T06:52:56.459Z"
+      }
+    ],
+    "previewAssetId": "smart-layer-source",
+    "analysis": {
+      "providerLabel": "Smoke",
+      "model": "vision",
+      "textCandidateCount": 1,
+      "objectCandidates": [],
+      "warnings": [],
+      "createdAt": "2026-07-19T06:52:37.677Z"
+    },
+    "createdAt": "2026-07-19T06:52:37.677Z",
+    "updatedAt": "2026-07-19T06:52:56.459Z",
+    "selectedLayerIds": [
+      "group-4"
+    ]
+  },
+  "assets": [
+    {
+      "id": "smart-layer-source",
+      "name": "source.svg",
+      "mimeType": "image/svg+xml",
+      "dataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22400%22%20viewBox%3D%220%200%20640%20400%22%3E%0A%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23243140%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310171f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22640%22%20height%3D%22400%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22520%22%20cy%3D%2280%22%20r%3D%22120%22%20fill%3D%22%233e6272%22%20opacity%3D%22.28%22%2F%3E%0A%20%20%20%20%3Cg%20transform%3D%22translate(76%20118)%22%3E%3Crect%20x%3D%2242%22%20y%3D%2220%22%20width%3D%22156%22%20height%3D%22206%22%20rx%3D%2234%22%20fill%3D%22%23e1aa5c%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2256%22%20width%3D%22112%22%20height%3D%22126%22%20rx%3D%2220%22%20fill%3D%22%23fff4dc%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22119%22%20r%3D%2234%22%20fill%3D%22%23ef6b58%22%2F%3E%3Cpath%20d%3D%22M95%20210h50%22%20stroke%3D%22%236f3f24%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3Ctext%20x%3D%22350%22%20y%3D%22172%22%20fill%3D%22%23f6f0df%22%20font-family%3D%22Arial%22%20font-size%3D%2244%22%20font-weight%3D%22700%22%3ESMART%20LAYER%3C%2Ftext%3E%0A%20%20%20%20%3Ctext%20x%3D%22352%22%20y%3D%22214%22%20fill%3D%22%238de0be%22%20font-family%3D%22Arial%22%20font-size%3D%2221%22%3EEditable%20canvas%20text%3C%2Ftext%3E%0A%20%20%3C%2Fsvg%3E",
+      "width": 640,
+      "height": 400,
+      "createdAt": "2026-07-19T06:52:37.677Z",
+      "previewDataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22400%22%20viewBox%3D%220%200%20640%20400%22%3E%0A%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23243140%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310171f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22640%22%20height%3D%22400%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22520%22%20cy%3D%2280%22%20r%3D%22120%22%20fill%3D%22%233e6272%22%20opacity%3D%22.28%22%2F%3E%0A%20%20%20%20%3Cg%20transform%3D%22translate(76%20118)%22%3E%3Crect%20x%3D%2242%22%20y%3D%2220%22%20width%3D%22156%22%20height%3D%22206%22%20rx%3D%2234%22%20fill%3D%22%23e1aa5c%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2256%22%20width%3D%22112%22%20height%3D%22126%22%20rx%3D%2220%22%20fill%3D%22%23fff4dc%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22119%22%20r%3D%2234%22%20fill%3D%22%23ef6b58%22%2F%3E%3Cpath%20d%3D%22M95%20210h50%22%20stroke%3D%22%236f3f24%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3Ctext%20x%3D%22350%22%20y%3D%22172%22%20fill%3D%22%23f6f0df%22%20font-family%3D%22Arial%22%20font-size%3D%2244%22%20font-weight%3D%22700%22%3ESMART%20LAYER%3C%2Ftext%3E%0A%20%20%20%20%3Ctext%20x%3D%22352%22%20y%3D%22214%22%20fill%3D%22%238de0be%22%20font-family%3D%22Arial%22%20font-size%3D%2221%22%3EEditable%20canvas%20text%3C%2Ftext%3E%0A%20%20%3C%2Fsvg%3E",
+      "previewWidth": 640,
+      "previewHeight": 400,
+      "previewGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailDataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22400%22%20viewBox%3D%220%200%20640%20400%22%3E%0A%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23243140%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310171f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22640%22%20height%3D%22400%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22520%22%20cy%3D%2280%22%20r%3D%22120%22%20fill%3D%22%233e6272%22%20opacity%3D%22.28%22%2F%3E%0A%20%20%20%20%3Cg%20transform%3D%22translate(76%20118)%22%3E%3Crect%20x%3D%2242%22%20y%3D%2220%22%20width%3D%22156%22%20height%3D%22206%22%20rx%3D%2234%22%20fill%3D%22%23e1aa5c%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2256%22%20width%3D%22112%22%20height%3D%22126%22%20rx%3D%2220%22%20fill%3D%22%23fff4dc%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22119%22%20r%3D%2234%22%20fill%3D%22%23ef6b58%22%2F%3E%3Cpath%20d%3D%22M95%20210h50%22%20stroke%3D%22%236f3f24%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3Ctext%20x%3D%22350%22%20y%3D%22172%22%20fill%3D%22%23f6f0df%22%20font-family%3D%22Arial%22%20font-size%3D%2244%22%20font-weight%3D%22700%22%3ESMART%20LAYER%3C%2Ftext%3E%0A%20%20%20%20%3Ctext%20x%3D%22352%22%20y%3D%22214%22%20fill%3D%22%238de0be%22%20font-family%3D%22Arial%22%20font-size%3D%2221%22%3EEditable%20canvas%20text%3C%2Ftext%3E%0A%20%20%3C%2Fsvg%3E",
+      "thumbnailWidth": 320,
+      "thumbnailHeight": 320,
+      "thumbnailGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailMimeType": "image/svg+xml"
+    },
+    {
+      "id": "smart-layer-background",
+      "name": "clean-background.svg",
+      "mimeType": "image/svg+xml",
+      "dataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22400%22%20viewBox%3D%220%200%20640%20400%22%3E%0A%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23243140%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310171f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22640%22%20height%3D%22400%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22520%22%20cy%3D%2280%22%20r%3D%22120%22%20fill%3D%22%233e6272%22%20opacity%3D%22.28%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+      "width": 640,
+      "height": 400,
+      "createdAt": "2026-07-19T06:52:37.677Z",
+      "previewDataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22400%22%20viewBox%3D%220%200%20640%20400%22%3E%0A%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23243140%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310171f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22640%22%20height%3D%22400%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22520%22%20cy%3D%2280%22%20r%3D%22120%22%20fill%3D%22%233e6272%22%20opacity%3D%22.28%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+      "previewWidth": 640,
+      "previewHeight": 400,
+      "previewGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailDataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22400%22%20viewBox%3D%220%200%20640%20400%22%3E%0A%20%20%20%20%3Cdefs%3E%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23243140%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310171f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%20%20%20%20%3Crect%20width%3D%22640%22%20height%3D%22400%22%20fill%3D%22url(%23bg)%22%2F%3E%3Ccircle%20cx%3D%22520%22%20cy%3D%2280%22%20r%3D%22120%22%20fill%3D%22%233e6272%22%20opacity%3D%22.28%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+      "thumbnailWidth": 320,
+      "thumbnailHeight": 320,
+      "thumbnailGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailMimeType": "image/svg+xml"
+    },
+    {
+      "id": "smart-layer-object",
+      "name": "object.svg",
+      "mimeType": "image/svg+xml",
+      "dataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22250%22%20viewBox%3D%220%200%20240%20250%22%3E%0A%20%20%20%20%3Crect%20x%3D%2242%22%20y%3D%2220%22%20width%3D%22156%22%20height%3D%22206%22%20rx%3D%2234%22%20fill%3D%22%23e1aa5c%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2256%22%20width%3D%22112%22%20height%3D%22126%22%20rx%3D%2220%22%20fill%3D%22%23fff4dc%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22120%22%20cy%3D%22119%22%20r%3D%2234%22%20fill%3D%22%23ef6b58%22%2F%3E%3Cpath%20d%3D%22M95%20210h50%22%20stroke%3D%22%236f3f24%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+      "width": 240,
+      "height": 250,
+      "createdAt": "2026-07-19T06:52:37.677Z",
+      "previewDataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22250%22%20viewBox%3D%220%200%20240%20250%22%3E%0A%20%20%20%20%3Crect%20x%3D%2242%22%20y%3D%2220%22%20width%3D%22156%22%20height%3D%22206%22%20rx%3D%2234%22%20fill%3D%22%23e1aa5c%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2256%22%20width%3D%22112%22%20height%3D%22126%22%20rx%3D%2220%22%20fill%3D%22%23fff4dc%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22120%22%20cy%3D%22119%22%20r%3D%2234%22%20fill%3D%22%23ef6b58%22%2F%3E%3Cpath%20d%3D%22M95%20210h50%22%20stroke%3D%22%236f3f24%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+      "previewWidth": 240,
+      "previewHeight": 250,
+      "previewGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailDataUrl": "data:image/svg+xml;charset=utf-8,%0A%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22250%22%20viewBox%3D%220%200%20240%20250%22%3E%0A%20%20%20%20%3Crect%20x%3D%2242%22%20y%3D%2220%22%20width%3D%22156%22%20height%3D%22206%22%20rx%3D%2234%22%20fill%3D%22%23e1aa5c%22%2F%3E%3Crect%20x%3D%2264%22%20y%3D%2256%22%20width%3D%22112%22%20height%3D%22126%22%20rx%3D%2220%22%20fill%3D%22%23fff4dc%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22120%22%20cy%3D%22119%22%20r%3D%2234%22%20fill%3D%22%23ef6b58%22%2F%3E%3Cpath%20d%3D%22M95%20210h50%22%20stroke%3D%22%236f3f24%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%2Fsvg%3E",
+      "thumbnailWidth": 240,
+      "thumbnailHeight": 250,
+      "thumbnailGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailMimeType": "image/svg+xml"
+    },
+    {
+      "id": "smart-layer-mask",
+      "name": "mask.svg",
+      "mimeType": "image/svg+xml",
+      "dataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22250%22%3E%3Crect%20width%3D%22240%22%20height%3D%22250%22%20rx%3D%2224%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E",
+      "width": 240,
+      "height": 250,
+      "createdAt": "2026-07-19T06:52:37.677Z",
+      "previewDataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22250%22%3E%3Crect%20width%3D%22240%22%20height%3D%22250%22%20rx%3D%2224%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E",
+      "previewWidth": 240,
+      "previewHeight": 250,
+      "previewGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailDataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22250%22%3E%3Crect%20width%3D%22240%22%20height%3D%22250%22%20rx%3D%2224%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E",
+      "thumbnailWidth": 240,
+      "thumbnailHeight": 250,
+      "thumbnailGeneratedAt": "2026-07-19T06:52:37.677Z",
+      "thumbnailMimeType": "image/svg+xml"
+    }
+  ]
+}

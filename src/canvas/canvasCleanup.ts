@@ -2,6 +2,8 @@ import type { CanvasGenerationHistoryItem, CanvasImageEditState, CanvasNodeData 
 import { deleteImageAssets, listImageAssets } from '../utils/assetRepository';
 import { canvasProjectRepository } from '../utils/projectRepository';
 import { readRawStorage } from '../utils/storage';
+import { smartLayerDocumentAssetIds } from './features/smart-layer/domain/smartLayerDocument';
+import { smartLayerDocumentRepository } from '../utils/smartLayerDocumentRepository';
 
 interface StoredWorkflowAssetNode {
   assetId?: string;
@@ -12,6 +14,11 @@ interface StoredWorkflowAssetNode {
     layers?: Array<{ assetId?: string }>;
     resultAssetIds?: string[];
     revisions?: Array<{ beforeAssetId?: string; afterAssetId?: string }>;
+  };
+  smartLayerState?: {
+    sourceAssetId?: string;
+    previewAssetId?: string;
+    documentId?: string;
   };
 }
 
@@ -29,6 +36,7 @@ export interface CanvasCleanupResult {
   removedHistoryItems: number;
   removedInvalidAssetRefs: number;
   deletedOrphanAssets: number;
+  deletedOrphanSmartLayerDocuments: number;
   totalIndexedAssets: number;
   retainedAssetRefs: number;
 }
@@ -56,7 +64,13 @@ function assetIdsFromNodes(nodes: StoredWorkflowAssetNode[]) {
       revision.beforeAssetId,
       revision.afterAssetId,
     ]),
+    node.smartLayerState?.sourceAssetId,
+    node.smartLayerState?.previewAssetId,
   ]));
+}
+
+function smartLayerDocumentIdsFromNodes(nodes: StoredWorkflowAssetNode[]) {
+  return uniqueIds(nodes.map((node) => node.smartLayerState?.documentId));
 }
 
 function readWorkflowAssetIds(projectId: string) {
@@ -68,6 +82,17 @@ function readWorkflowAssetIds(projectId: string) {
   try {
     const state = JSON.parse(raw) as StoredWorkflowAssetState;
     return assetIdsFromNodes(Array.isArray(state.canvasNodes) ? state.canvasNodes : []);
+  } catch {
+    return [];
+  }
+}
+
+function readWorkflowSmartLayerDocumentIds(projectId: string) {
+  const raw = canvasProjectRepository.readProjectWorkflowRaw(projectId);
+  if (!raw) return [];
+  try {
+    const state = JSON.parse(raw) as StoredWorkflowAssetState;
+    return smartLayerDocumentIdsFromNodes(Array.isArray(state.canvasNodes) ? state.canvasNodes : []);
   } catch {
     return [];
   }
@@ -166,6 +191,15 @@ function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>)
     .filter((item, index, items) => items.findIndex((candidate) => candidate.assetId === item.assetId) === index);
   const assetId = node.assetId && existingAssetIds.has(node.assetId) ? node.assetId : undefined;
   const imageEditState = pruneImageEditState(node.imageEditState, existingAssetIds);
+  const smartLayerState = node.smartLayerState ? {
+    ...node.smartLayerState,
+    sourceAssetId: node.smartLayerState.sourceAssetId && existingAssetIds.has(node.smartLayerState.sourceAssetId)
+      ? node.smartLayerState.sourceAssetId
+      : undefined,
+    previewAssetId: node.smartLayerState.previewAssetId && existingAssetIds.has(node.smartLayerState.previewAssetId)
+      ? node.smartLayerState.previewAssetId
+      : undefined,
+  } : undefined;
 
   const removedReferenceRefs = (node.referencedAssetIds ?? []).length - referencedAssetIds.length;
   const removedOutputRefs = (node.outputAssetIds ?? []).length - outputAssetIds.length;
@@ -181,6 +215,7 @@ function pruneNodeAssetRefs(node: CanvasNodeData, existingAssetIds: Set<string>)
       outputAssetIds,
       generationHistory: generationHistory.length ? generationHistory : undefined,
       imageEditState,
+      smartLayerState,
     },
     removedHistoryItems,
     removedInvalidAssetRefs: removedReferenceRefs + removedOutputRefs + removedDirectRefs + removedImageEditRefs,
@@ -192,7 +227,8 @@ function sameNodeAssetRefs(left: CanvasNodeData, right: CanvasNodeData) {
     JSON.stringify(left.referencedAssetIds ?? []) === JSON.stringify(right.referencedAssetIds ?? []) &&
     JSON.stringify(left.outputAssetIds ?? []) === JSON.stringify(right.outputAssetIds ?? []) &&
     JSON.stringify(left.generationHistory ?? []) === JSON.stringify(right.generationHistory ?? []) &&
-    JSON.stringify(left.imageEditState ?? {}) === JSON.stringify(right.imageEditState ?? {});
+    JSON.stringify(left.imageEditState ?? {}) === JSON.stringify(right.imageEditState ?? {}) &&
+    JSON.stringify(left.smartLayerState ?? {}) === JSON.stringify(right.smartLayerState ?? {});
 }
 
 export async function cleanupCanvasStorage({
@@ -218,7 +254,8 @@ export async function cleanupCanvasStorage({
     .map((node) => node.id);
 
   const retainedAssetIds = new Set<string>();
-  canvasProjectRepository.readProjects().forEach((project) => {
+  const projects = canvasProjectRepository.readProjects();
+  projects.forEach((project) => {
     const ids = project.id === currentProjectId
       ? assetIdsFromNodes(cleanedNodes)
       : readWorkflowAssetIds(project.id);
@@ -228,6 +265,27 @@ export async function cleanupCanvasStorage({
       }
     });
   });
+
+  let deletedOrphanSmartLayerDocuments = 0;
+  const smartLayerDocumentsByProject = await Promise.all(projects.map(async (project) => ({
+    project,
+    documents: await smartLayerDocumentRepository.listForProject(project.id).catch(() => []),
+  })));
+  for (const { project, documents } of smartLayerDocumentsByProject) {
+    const referencedDocumentIds = new Set(project.id === currentProjectId
+      ? smartLayerDocumentIdsFromNodes(cleanedNodes)
+      : readWorkflowSmartLayerDocumentIds(project.id));
+    for (const document of documents) {
+      if (!referencedDocumentIds.has(document.id)) {
+        await smartLayerDocumentRepository.delete(document.id).catch(() => undefined);
+        deletedOrphanSmartLayerDocuments += 1;
+        continue;
+      }
+      smartLayerDocumentAssetIds(document).forEach((assetId) => {
+        if (existingAssetIds.has(assetId)) retainedAssetIds.add(assetId);
+      });
+    }
+  }
 
   assetIdsFromNodes(cleanedNodes).forEach((assetId) => {
     if (existingAssetIds.has(assetId)) {
@@ -254,6 +312,7 @@ export async function cleanupCanvasStorage({
     removedHistoryItems,
     removedInvalidAssetRefs,
     deletedOrphanAssets: orphanAssetIds.length,
+    deletedOrphanSmartLayerDocuments,
     totalIndexedAssets: indexedAssets.length,
     retainedAssetRefs: retainedAssetIds.size,
   };

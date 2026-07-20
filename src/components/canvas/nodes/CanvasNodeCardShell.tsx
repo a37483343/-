@@ -77,6 +77,8 @@ export function CanvasNodeCardShell({
 }: CanvasNodeCardShellProps) {
   const showNodeChrome = !compactImageSurface && !annotationFocus;
   const showResizeHandles = node.type === 'text' && !imagePreviewCollapsed && !annotationFocus;
+  const showGenerationActivity = node.type === 'model-call' &&
+    (node.status === 'running' || node.status === 'generating');
 
   return (
     <div
@@ -111,6 +113,7 @@ export function CanvasNodeCardShell({
       {showResizeHandles ? <NodeResizeHandles node={node} onResizeStart={onResizeStart} /> : null}
       {floatingToolbar}
       {annotationFocus ? null : connectionHandles}
+      {showGenerationActivity ? <span className="canvas-node-generation-activity" aria-hidden="true" /> : null}
 
       {showNodeChrome ? (
         <CanvasNodeHeader

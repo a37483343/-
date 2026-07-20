@@ -67,6 +67,7 @@ export function useWorkflowCanvasViewportRenderState({
   } = useWorkflowCanvasMinimap({
     showMinimap: canvasPrefsShowMinimap,
     nodes,
+    selectedNodeIds: selectedCanvasNodeIds,
     edges: canvasEdges,
     canvasSize,
     viewport: liveViewport,

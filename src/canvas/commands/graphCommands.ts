@@ -69,6 +69,17 @@ export function addEdgeCommand(
   };
 }
 
+export function addEdgesCommand(
+  edges: CanvasEdgeInput[],
+  options?: CanvasMutationOptions,
+): CanvasCommand<CanvasEdgeData[]> {
+  return {
+    type: 'graph.addEdges',
+    label: 'Add canvas edges',
+    execute: ({ workflow }) => workflow.addCanvasEdgesBatch(edges, options),
+  };
+}
+
 export function deleteEdgeCommand(id: string, options?: CanvasMutationOptions): CanvasCommand<void> {
   return {
     type: 'graph.deleteEdge',

@@ -8,7 +8,14 @@ const expectedVersion = 'canvas-node-plugins-v2';
 const allowedFamilies = new Set(['agent', 'generator', 'image', 'media', 'meta', 'result', 'system', 'text', 'tool']);
 const allowedViewStatuses = new Set(['registered', 'card-fallback']);
 const allowedExecutions = new Set(['none', 'planned-placeholder', 'provider-backed', 'ui-inline']);
-const allowedExecutorKeys = new Set(['agent', 'generator', 'material', 'meta-instruction', 'video']);
+const allowedExecutorKeys = new Set([
+  'agent',
+  'generator',
+  'material',
+  'meta-instruction',
+  'smart-layer',
+  'video',
+]);
 const expectedCapabilityKeys = [
   'graphExecutor',
   'providerBacked',

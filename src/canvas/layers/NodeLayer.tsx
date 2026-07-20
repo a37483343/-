@@ -2,7 +2,14 @@ import { Component, memo, useCallback, useRef, type CSSProperties, type ErrorInf
 import type { ProviderConfig } from '../../services/llm';
 import type { KnowledgeVectorIndexStatus } from '../runtime';
 import type { CodexImageWorkflowResult } from '../codexImageWorkflow';
-import type { CanvasEdgeHandle, CanvasImagePreviewSourceState, CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../types';
+import type {
+  CanvasEdgeHandle,
+  CanvasGenerationHistoryItem,
+  CanvasImagePreviewSourceState,
+  CanvasNodeData,
+  ImageProviderConfig,
+  VideoProviderConfig,
+} from '../../types';
 import {
   selectCanvasNodeById,
   selectCanvasNodeRenderSnapshotById,
@@ -22,6 +29,7 @@ import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSpli
 import { CanvasNodeHeader, NodeConnectionHandles } from '../../components/canvas/nodes/shared';
 import { canvasNodeTypeMeta, canvasStatusLabel } from '../../components/canvas/nodes/shared/canvasNodeCardMeta';
 import { useCanvasRenderDiagnostics } from '../hooks/useCanvasRenderDiagnostics';
+import { isCompactGeneratorConfigPresentation } from '../render/canvasNodeGeometry';
 import { recordCanvasDiagnosticEvent } from '../../utils/canvasPerf';
 import type { ReferenceInputSlot } from '../referenceInputSlots';
 import type { GeneratorTextInputSource } from '../generatorInputSources';
@@ -50,6 +58,7 @@ interface NodeLayerProps {
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
+  resultReviewNodeId?: string;
   isModelCallNode: (node: CanvasNodeData) => boolean;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
@@ -64,6 +73,7 @@ interface NodeLayerProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onOpenMultiAngle: (node: CanvasNodeData) => void;
+  onOpenSmartLayer: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -71,6 +81,10 @@ interface NodeLayerProps {
   onResizeStart: (event: PointerEvent<HTMLButtonElement>, node: CanvasNodeData, handle: ResizeHandle) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
   onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
+  onResultReviewOpenChange: (nodeId: string, open: boolean) => void;
+  onUseHistoryAsReference: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
+  onCreateBranchFromHistory: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
+  onSetHistoryOutput: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
 }
 
 interface NodeFrameProps extends Omit<NodeLayerProps, 'nodeIds' | 'inputSummaryByNodeId' | 'inputTextSourcesByNodeId' | 'inputReferenceAssetIdsByNodeId' | 'inputPreviewAssetIdsByNodeId' | 'inputPreviewSourceStateByNodeId' | 'inputReferenceSlotsByNodeId'> {
@@ -246,6 +260,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   previewAssetIds,
   previewSourceState,
   referenceInputSlots,
+  resultReviewNodeId,
   isModelCallNode,
   selected,
   isDragging,
@@ -262,6 +277,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onDownloadImage,
   onOpenImageEdit,
   onOpenMultiAngle,
+  onOpenSmartLayer,
   onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
@@ -269,6 +285,10 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onResizeStart,
   onClearReferenceInputs,
   onReorderReferenceInputSlots,
+  onResultReviewOpenChange,
+  onUseHistoryAsReference,
+  onCreateBranchFromHistory,
+  onSetHistoryOutput,
 }: FullNodeFrameContentProps) {
   const node = useCanvasDataStore(selectCanvasNodeById(nodeId));
   useCanvasRenderDiagnostics('FullNodeFrameContent', {
@@ -310,6 +330,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         inputPreviewAssetIds={supportsMediaInputPreview ? previewAssetIds : undefined}
         inputPreviewSourceState={supportsMediaInputPreview ? previewSourceState : undefined}
         referenceInputSlots={supportsGeneratorInputs ? referenceInputSlots : undefined}
+        resultReviewOpen={resultReviewNodeId === nodeId}
         onPointerDown={onPointerDown}
         onSelect={onSelect}
         onDelete={onDelete}
@@ -322,6 +343,7 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onDownloadImage={onDownloadImage}
         onOpenImageEdit={onOpenImageEdit}
         onOpenMultiAngle={onOpenMultiAngle}
+        onOpenSmartLayer={onOpenSmartLayer}
         onSplitImageGrid={onSplitImageGrid}
         onStartAnnotation={onStartAnnotation}
         onStartMoveScale={onStartMoveScale}
@@ -329,6 +351,10 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onResizeStart={onResizeStart}
         onClearReferenceInputs={onClearReferenceInputs}
         onReorderReferenceInputSlots={onReorderReferenceInputSlots}
+        onResultReviewOpenChange={onResultReviewOpenChange}
+        onUseHistoryAsReference={onUseHistoryAsReference}
+        onCreateBranchFromHistory={onCreateBranchFromHistory}
+        onSetHistoryOutput={onSetHistoryOutput}
       />
     </NodeRenderBoundary>
   );
@@ -372,14 +398,9 @@ const NodeFrame = memo(function NodeFrame({
   const useCompactImageSurface = snapshot.compactEligible &&
     (!selected || snapshot.type === 'result') &&
     !hasLivePreviewSourceState;
-  const useCompactGeneratorConfig = snapshot.isImageGenerator &&
-    !selected &&
-    !hasLivePreviewSourceState &&
-    (
-      !snapshot.primaryAssetId ||
-      snapshot.imagePreviewMode === 'hidden' ||
-      snapshot.imagePreviewMode === 'collapsed'
-  );
+  const useCompactGeneratorConfig = compactNode
+    ? isCompactGeneratorConfigPresentation(compactNode, selected) && !hasLivePreviewSourceState
+    : false;
   const useCompactPromptCard = !selected && (snapshot.type === 'prompt' || snapshot.type === 'text');
   const hasNodeAffordances = selected || (!useCompactImageSurface && Boolean(fullNodeFrameProps.referenceInputSlots?.length));
   const useLightweightAgentDragFrame = isDragging && snapshot.type === 'agent' && !annotationFocus;

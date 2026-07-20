@@ -14,8 +14,20 @@ import type {
 } from '../../types';
 import type { CanvasInteractionDragState } from '../features/interaction/canvasInteractionSession';
 import { compatibleInputPortForTarget } from './workflowCanvasGeometry';
+import {
+  canConnectMultiSelectionToTarget,
+  resolveMultiSelectionImageSources,
+} from '../features/connection/multiSelectionConnection';
 
 type ConnectionDragState = Extract<CanvasInteractionDragState, { kind: 'connect' }>;
+
+interface MultiSelectionBatchResult {
+  target?: CanvasNodeData;
+  created: CanvasEdgeData[];
+  compatibleCount: number;
+  duplicateCount: number;
+  incompatibleCount: number;
+}
 
 interface WorkflowConnectionActionMenuState {
   x: number;
@@ -52,6 +64,10 @@ interface UseWorkflowCanvasConnectionControllerOptions {
     toNode: CanvasNodeData,
     requestedToHandle?: CanvasEdgeHandle,
   ) => CanvasEdgeData | undefined;
+  connectCanvasNodeBatch: (
+    sourceNodeIds: string[],
+    targetOrId: CanvasNodeData | string,
+  ) => MultiSelectionBatchResult;
   pushToast: (toast: WorkflowToast) => void;
 }
 
@@ -69,13 +85,38 @@ export function useWorkflowCanvasConnectionController({
   selectCanvasNode,
   capturePointer,
   connectCanvasNodes,
+  connectCanvasNodeBatch,
   pushToast,
 }: UseWorkflowCanvasConnectionControllerOptions) {
   const connectionTargetElementRef = useRef<HTMLElement | null>(null);
+  const batchTargetIndicatorRef = useRef<HTMLElement | null>(null);
 
   const clearConnectTargetPreview = useCallback(() => {
-    connectionTargetElementRef.current?.classList.remove('is-connect-target', 'is-connect-invalid-target');
+    connectionTargetElementRef.current?.classList.remove(
+      'is-connect-target',
+      'is-connect-invalid-target',
+      'is-batch-connect-target',
+    );
+    batchTargetIndicatorRef.current?.remove();
+    batchTargetIndicatorRef.current = null;
     connectionTargetElementRef.current = null;
+  }, []);
+
+  const showBatchTargetIndicator = useCallback((card: HTMLElement, count: number) => {
+    const label = `将添加 ${count} 张参考图`;
+    if (
+      batchTargetIndicatorRef.current?.parentElement === card &&
+      batchTargetIndicatorRef.current.textContent === label
+    ) {
+      return;
+    }
+    batchTargetIndicatorRef.current?.remove();
+    const indicator = document.createElement('div');
+    indicator.className = 'multi-selection-connect-target-indicator';
+    indicator.textContent = label;
+    indicator.setAttribute('aria-hidden', 'true');
+    card.appendChild(indicator);
+    batchTargetIndicatorRef.current = indicator;
   }, []);
 
   const updateConnectTargetPreview = useCallback((clientX: number, clientY: number, drag: ConnectionDragState) => {
@@ -84,30 +125,43 @@ export function useWorkflowCanvasConnectionController({
       clearConnectTargetPreview();
       return;
     }
-    if (nodeId === drag.fromNodeId) {
+    const groupSourceNodeIds = drag.groupSourceNodeIds ?? [];
+    if (nodeId === drag.fromNodeId || groupSourceNodeIds.includes(nodeId)) {
       clearConnectTargetPreview();
       return;
     }
 
     const targetNode = nodesRef.current.find((node) => node.id === nodeId);
     const fromNode = nodesRef.current.find((node) => node.id === drag.fromNodeId);
-    const valid = Boolean(
-      fromNode &&
-      targetNode &&
-      targetNode.id !== drag.fromNodeId &&
-      (
-        slotTarget
-          ? canConnectPorts(fromNode, drag.fromPortId, targetNode, PORTS.generatorReferencesIn)
-          : compatibleInputPortForTarget(fromNode, drag.fromPortId, targetNode)
-      ),
-    );
+    const groupSources = groupSourceNodeIds.length
+      ? resolveMultiSelectionImageSources(nodesRef.current, groupSourceNodeIds)
+      : [];
+    const valid = groupSources.length
+      ? Boolean(targetNode && canConnectMultiSelectionToTarget(groupSources, targetNode))
+      : Boolean(
+          fromNode &&
+          targetNode &&
+          targetNode.id !== drag.fromNodeId &&
+          (
+            slotTarget
+              ? canConnectPorts(fromNode, drag.fromPortId, targetNode, PORTS.generatorReferencesIn)
+              : compatibleInputPortForTarget(fromNode, drag.fromPortId, targetNode)
+          ),
+        );
     if (connectionTargetElementRef.current !== card) {
       clearConnectTargetPreview();
       connectionTargetElementRef.current = card;
     }
     card.classList.toggle('is-connect-target', valid);
     card.classList.toggle('is-connect-invalid-target', !valid);
-  }, [clearConnectTargetPreview, nodesRef]);
+    card.classList.toggle('is-batch-connect-target', valid && groupSources.length > 0);
+    if (valid && groupSources.length) {
+      showBatchTargetIndicator(card, groupSources.length);
+    } else {
+      batchTargetIndicatorRef.current?.remove();
+      batchTargetIndicatorRef.current = null;
+    }
+  }, [clearConnectTargetPreview, nodesRef, showBatchTargetIndicator]);
 
   const applyConnectionDraftAtClientPoint = useCallback((clientX: number, clientY: number) => {
     const drag = dragRef.current;
@@ -160,6 +214,84 @@ export function useWorkflowCanvasConnectionController({
     toWorld,
   ]);
 
+  const startMultiSelectionConnect = useCallback((
+    event: PointerEvent<HTMLButtonElement>,
+    sourceNodeIds: string[],
+    startWorld: CanvasPoint,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const sources = resolveMultiSelectionImageSources(nodesRef.current, sourceNodeIds);
+    const firstSource = sources[0];
+    if (!firstSource || sources.length < 2) {
+      pushToast({
+        tone: 'info',
+        title: '无法批量连接',
+        detail: '请至少选择两个具有图片输出的节点。',
+      });
+      return;
+    }
+    beginInteraction();
+    setConnectionActionMenu(null);
+    setMenu(null);
+    dragRef.current = {
+      kind: 'connect',
+      pointerId: event.pointerId,
+      fromNodeId: firstSource.node.id,
+      fromHandle: 'right',
+      fromPortId: firstSource.fromPortId,
+      groupSourceNodeIds: sources.map((source) => source.node.id),
+      startWorld,
+      currentWorld: startWorld,
+    };
+    applyConnectionDraftPreview(startWorld, startWorld);
+    capturePointer(event.pointerId);
+  }, [
+    applyConnectionDraftPreview,
+    beginInteraction,
+    capturePointer,
+    dragRef,
+    nodesRef,
+    pushToast,
+    setConnectionActionMenu,
+    setMenu,
+  ]);
+
+  const connectMultiSelectionToTarget = useCallback((
+    sourceNodeIds: string[],
+    targetOrId: CanvasNodeData | string,
+  ) => {
+    const result = connectCanvasNodeBatch(sourceNodeIds, targetOrId);
+    if (!result.target) {
+      pushToast({ tone: 'error', title: '批量连接失败', detail: '目标节点不存在。' });
+      return result;
+    }
+    if (result.created.length) {
+      if (isNodeRunning(result.target.status)) {
+        pendingReferenceRerunNodeIdsRef.current.add(result.target.id);
+      }
+      const skipped = result.duplicateCount + result.incompatibleCount;
+      pushToast({
+        tone: 'success',
+        title: `已连接 ${result.created.length} 个节点`,
+        detail: skipped
+          ? `已跳过 ${skipped} 个重复或不兼容节点。`
+          : isNodeRunning(result.target.status)
+            ? '当前任务结束后会使用新增参考图自动再生成一次。'
+            : '已分别添加到图片生成节点的参考图输入。',
+      });
+      return result;
+    }
+    pushToast({
+      tone: result.duplicateCount ? 'info' : 'error',
+      title: result.duplicateCount ? '连接已经存在' : '没有可连接的节点',
+      detail: result.duplicateCount
+        ? '所选图片已经连接到这个图片生成节点。'
+        : '目标必须是图片生成节点，并且来源需要具有图片输出。',
+    });
+    return result;
+  }, [connectCanvasNodeBatch, pendingReferenceRerunNodeIdsRef, pushToast]);
+
   const completeConnection = useCallback((event: PointerEvent<HTMLDivElement>, drag: ConnectionDragState) => {
     const { slotTarget, hoveredNodeId, targetNodeId } = connectionCompletionTargetFromClientPoint(
       event.clientX,
@@ -173,6 +305,22 @@ export function useWorkflowCanvasConnectionController({
     }
 
     const toNode = nodes.find((node) => node.id === targetNodeId);
+    const movedDistance = Math.hypot(drag.currentWorld.x - drag.startWorld.x, drag.currentWorld.y - drag.startWorld.y);
+    if (drag.groupSourceNodeIds?.length) {
+      if (!toNode && movedDistance < 24) {
+        return;
+      }
+      if (!toNode || drag.groupSourceNodeIds.includes(toNode.id)) {
+        pushToast({
+          tone: 'error',
+          title: '批量连接未完成',
+          detail: '请拖到图片生成节点，或点击聚合加号选择目标。',
+        });
+        return;
+      }
+      connectMultiSelectionToTarget(drag.groupSourceNodeIds, toNode);
+      return;
+    }
     if (slotTarget && toNode) {
       const canUseReferenceSlot = canConnectPorts(fromNode, drag.fromPortId, toNode, PORTS.generatorReferencesIn);
       if (!canUseReferenceSlot) {
@@ -192,7 +340,6 @@ export function useWorkflowCanvasConnectionController({
       return;
     }
 
-    const movedDistance = Math.hypot(drag.currentWorld.x - drag.startWorld.x, drag.currentWorld.y - drag.startWorld.y);
     if (!toNode && (hoveredNodeId === fromNode.id || movedDistance < 24)) {
       pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到兼容节点，或拖到空白画布选择下一步操作。' });
       return;
@@ -233,6 +380,7 @@ export function useWorkflowCanvasConnectionController({
     }
   }, [
     connectCanvasNodes,
+    connectMultiSelectionToTarget,
     nodes,
     pendingReferenceRerunNodeIdsRef,
     pushToast,
@@ -244,7 +392,9 @@ export function useWorkflowCanvasConnectionController({
     applyConnectionDraftAtClientPoint,
     clearConnectTargetPreview,
     completeConnection,
+    connectMultiSelectionToTarget,
     startConnect,
+    startMultiSelectionConnect,
     updateConnectTargetPreview,
   };
 }

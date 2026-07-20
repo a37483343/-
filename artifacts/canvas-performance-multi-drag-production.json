@@ -1,0 +1,489 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:5186/",
+  "browser": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "nodeCounts": [
+    100
+  ],
+  "profile": {
+    "runtime": "production",
+    "showMinimap": true,
+    "reduceTransparency": false,
+    "gpuEnabled": true,
+    "imageNodeCount": 24,
+    "frameCount": 60,
+    "scenarios": [
+      "multiSelectedDrag"
+    ]
+  },
+  "generatedAt": "2026-07-19T09:01:09.539Z",
+  "results": [
+    {
+      "nodeCount": 100,
+      "canvas": {
+        "hasCanvas": true,
+        "hasDragNode": true,
+        "hasPerfBenchmarkApi": true,
+        "visibleNodeCount": 48,
+        "visibleEdgeCount": 20,
+        "statusText": "100 nodes37 edges减少透明",
+        "statusNodeCount": 100,
+        "hasViteOverlay": false
+      },
+      "idle": {
+        "frames": {
+          "count": 59,
+          "average": 22.176271186440673,
+          "p50": 24.19999999999891,
+          "p95": 30.30000000000109,
+          "p99": 30.399999999999636,
+          "max": 30.399999999999636,
+          "overBudgetCount": 58,
+          "overBudgetRate": 0.9830508474576272,
+          "droppedFrameCount": 0,
+          "droppedFrameRate": 0
+        },
+        "longTasks": {
+          "count": 0,
+          "total": 0,
+          "max": 0,
+          "entries": []
+        },
+        "longAnimationFrames": [],
+        "active": {
+          "startedAt": 0,
+          "frames": {
+            "count": 59,
+            "average": 22.176271186440673,
+            "p50": 24.19999999999891,
+            "p95": 30.30000000000109,
+            "p99": 30.399999999999636,
+            "max": 30.399999999999636,
+            "overBudgetCount": 58,
+            "overBudgetRate": 0.9830508474576272,
+            "droppedFrameCount": 0,
+            "droppedFrameRate": 0
+          },
+          "longTasks": {
+            "count": 0,
+            "total": 0,
+            "max": 0,
+            "entries": []
+          },
+          "longAnimationFrames": []
+        },
+        "phases": {},
+        "measureSnapshots": {},
+        "dom": {
+          "elementCount": 2708,
+          "canvasNodeCount": 48,
+          "minimapNodeCount": 100
+        },
+        "memory": {
+          "usedJSHeapSize": 10817297
+        }
+      },
+      "multiSelectedDrag": {
+        "measures": {
+          "nodeDragFrame": {
+            "count": 60,
+            "total": 57,
+            "average": 0.95,
+            "last": 0.7000000476837158,
+            "max": 7.100000023841858,
+            "slowCount": 0
+          },
+          "inputToFirstFrame": {
+            "count": 1,
+            "total": 32.69999998807907,
+            "average": 32.69999998807907,
+            "last": 32.69999998807907,
+            "max": 32.69999998807907,
+            "slowCount": 1
+          },
+          "edgeSync": {
+            "count": 35,
+            "total": 9.20000022649765,
+            "average": 0.2628571493285043,
+            "last": 0.30000001192092896,
+            "max": 0.9000000357627869,
+            "slowCount": 0
+          },
+          "visibleNodes": {
+            "count": 1,
+            "total": 0.10000002384185791,
+            "average": 0.10000002384185791,
+            "last": 0.10000002384185791,
+            "max": 0.10000002384185791,
+            "slowCount": 0
+          },
+          "rasterDraw": {
+            "count": 1,
+            "total": 1,
+            "average": 1,
+            "last": 1,
+            "max": 1,
+            "slowCount": 0
+          }
+        },
+        "activeMeasures": {
+          "nodeDragFrame": {
+            "count": 60,
+            "total": 57,
+            "average": 0.95,
+            "last": 0.7000000476837158,
+            "max": 7.100000023841858,
+            "slowCount": 0
+          },
+          "inputToFirstFrame": {
+            "count": 1,
+            "total": 32.69999998807907,
+            "average": 32.69999998807907,
+            "last": 32.69999998807907,
+            "max": 32.69999998807907,
+            "slowCount": 1
+          },
+          "edgeSync": {
+            "count": 31,
+            "total": 7.70000022649765,
+            "average": 0.24838710408056935,
+            "last": 0.10000002384185791,
+            "max": 0.6000000238418579,
+            "slowCount": 0
+          }
+        },
+        "events": {
+          "nodeDragFrame": 60,
+          "edgeSync": 35,
+          "panCullingBegin": 0,
+          "panCullingRefresh": 0,
+          "panCullingEnd": 1,
+          "nodeLayerPropsChanged": 0
+        },
+        "topRenders": [
+          {
+            "name": "NodeFrame",
+            "count": 4
+          },
+          {
+            "name": "FullNodeFrameContent",
+            "count": 4
+          },
+          {
+            "name": "CanvasNodeCard",
+            "count": 4
+          },
+          {
+            "name": "WorkflowCanvas",
+            "count": 2
+          },
+          {
+            "name": "EdgeLayer",
+            "count": 1
+          },
+          {
+            "name": "EdgeItem",
+            "count": 1
+          },
+          {
+            "name": "CanvasMinimap",
+            "count": 1
+          }
+        ],
+        "topCommits": [
+          {
+            "name": "CanvasNodeCard",
+            "count": 4
+          },
+          {
+            "name": "FullNodeFrameContent",
+            "count": 4
+          },
+          {
+            "name": "NodeFrame",
+            "count": 4
+          },
+          {
+            "name": "EdgeItem",
+            "count": 1
+          },
+          {
+            "name": "EdgeLayer",
+            "count": 1
+          },
+          {
+            "name": "CanvasMinimap",
+            "count": 1
+          },
+          {
+            "name": "WorkflowCanvas",
+            "count": 1
+          }
+        ],
+        "topRenderDetails": [
+          {
+            "name": "WorkflowCanvas|edges=37|knowledgePanelOpen=false|logsOpen=false|nodes=100|selectedEdge=false|selectedNodes=4",
+            "count": 2
+          },
+          {
+            "name": "EdgeLayer|edgeCount=19",
+            "count": 1
+          },
+          {
+            "name": "EdgeItem|edgeId=smoke-edge-generated-image|edgeType=result|hovered=false|selected=false",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-prompt|nodeType=prompt|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-prompt|nodeType=prompt|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-prompt|nodeType=prompt|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-model|nodeType=model-call|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-model|nodeType=model-call|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-model|nodeType=model-call|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-image|nodeType=image|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-image|nodeType=image|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-image|nodeType=image|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-result|nodeType=result|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-result|nodeType=result|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-result|nodeType=result|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasMinimap|minimapEdges=37|minimapNodes=100|selectedNodes=4",
+            "count": 1
+          }
+        ],
+        "topCommitDetails": [
+          {
+            "name": "EdgeItem|edgeId=smoke-edge-generated-image|edgeType=result|hovered=false|selected=false",
+            "count": 1
+          },
+          {
+            "name": "EdgeLayer|edgeCount=19",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-prompt|nodeType=prompt|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-prompt|nodeType=prompt|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-prompt|nodeType=prompt|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-model|nodeType=model-call|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-model|nodeType=model-call|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-model|nodeType=model-call|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-image|nodeType=image|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-image|nodeType=image|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-image|nodeType=image|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasNodeCard|isDragging=false|nodeId=smoke-result|nodeType=result|selected=true",
+            "count": 1
+          },
+          {
+            "name": "FullNodeFrameContent|isDragging=false|nodeId=smoke-result|nodeType=result|selected=true",
+            "count": 1
+          },
+          {
+            "name": "NodeFrame|isDragging=false|nodeId=smoke-result|nodeType=result|selected=true",
+            "count": 1
+          },
+          {
+            "name": "CanvasMinimap|minimapEdges=37|minimapNodes=100|selectedNodes=4",
+            "count": 1
+          },
+          {
+            "name": "WorkflowCanvas|edges=37|knowledgePanelOpen=false|logsOpen=false|nodes=100|selectedEdge=false|selectedNodes=4",
+            "count": 1
+          }
+        ],
+        "interaction": {
+          "frames": {
+            "count": 61,
+            "average": 36.14754098360656,
+            "p50": 30.399999999999636,
+            "p95": 48.5,
+            "p99": 199.89999999999964,
+            "max": 199.89999999999964,
+            "overBudgetCount": 60,
+            "overBudgetRate": 0.9836065573770492,
+            "droppedFrameCount": 29,
+            "droppedFrameRate": 0.47540983606557374
+          },
+          "longTasks": {
+            "count": 1,
+            "total": 154,
+            "max": 154,
+            "entries": [
+              {
+                "startTime": 2019.0999999642372,
+                "duration": 154
+              }
+            ]
+          },
+          "longAnimationFrames": [
+            {
+              "startTime": 422.5,
+              "duration": 54,
+              "blockingDuration": 0,
+              "renderStart": 467,
+              "styleAndLayoutStart": 468,
+              "scripts": []
+            },
+            {
+              "startTime": 748.5,
+              "duration": 54.59999996423721,
+              "blockingDuration": 0,
+              "renderStart": 794.0999999642372,
+              "styleAndLayoutStart": 795.8000000119209,
+              "scripts": []
+            }
+          ],
+          "active": {
+            "startedAt": 15.800000011920929,
+            "endedAt": 2020.800000011921,
+            "frames": {
+              "count": 59,
+              "average": 33.46949152542373,
+              "p50": 30.399999999999636,
+              "p95": 48.5,
+              "p99": 60.600000000000364,
+              "max": 60.600000000000364,
+              "overBudgetCount": 58,
+              "overBudgetRate": 0.9830508474576272,
+              "droppedFrameCount": 28,
+              "droppedFrameRate": 0.4745762711864407
+            },
+            "longTasks": {
+              "count": 0,
+              "total": 0,
+              "max": 0,
+              "entries": []
+            },
+            "longAnimationFrames": [
+              {
+                "startTime": 422.5,
+                "duration": 54,
+                "blockingDuration": 0,
+                "renderStart": 467,
+                "styleAndLayoutStart": 468,
+                "scripts": []
+              },
+              {
+                "startTime": 748.5,
+                "duration": 54.59999996423721,
+                "blockingDuration": 0,
+                "renderStart": 794.0999999642372,
+                "styleAndLayoutStart": 795.8000000119209,
+                "scripts": []
+              }
+            ]
+          },
+          "phases": {
+            "activeStart": 15.800000011920929,
+            "activeEnd": 2020.800000011921
+          },
+          "measureSnapshots": {
+            "activeStart": {},
+            "activeEnd": {
+              "nodeDrag.pointerdownToFirstFrame": {
+                "count": 1,
+                "total": 32.69999998807907,
+                "average": 32.69999998807907,
+                "last": 32.69999998807907,
+                "max": 32.69999998807907,
+                "slowCount": 1
+              },
+              "edgeRender.syncConnectedEdges": {
+                "count": 31,
+                "total": 7.70000022649765,
+                "average": 0.24838710408056935,
+                "last": 0.10000002384185791,
+                "max": 0.6000000238418579,
+                "slowCount": 0
+              },
+              "nodeDrag.frame": {
+                "count": 60,
+                "total": 57,
+                "average": 0.95,
+                "last": 0.7000000476837158,
+                "max": 7.100000023841858,
+                "slowCount": 0
+              }
+            }
+          },
+          "dom": {
+            "elementCount": 3123,
+            "canvasNodeCount": 48,
+            "minimapNodeCount": 100
+          },
+          "memory": {
+            "usedJSHeapSize": 17164426
+          }
+        },
+        "lastDetails": {}
+      },
+      "runtimeIssues": {
+        "consoleErrorCount": 0,
+        "exceptionCount": 0,
+        "logErrorCount": 0
+      },
+      "browserWarningCount": 2
+    }
+  ]
+}

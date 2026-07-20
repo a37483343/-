@@ -44,6 +44,7 @@ export type CanvasInteractionDragState =
       fromNodeId: string;
       fromHandle: CanvasEdgeHandle;
       fromPortId: string;
+      groupSourceNodeIds?: string[];
       startWorld: CanvasPoint;
       currentWorld: CanvasPoint;
     };

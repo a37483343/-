@@ -7,17 +7,10 @@ import type { CanvasNodeData, CanvasPanMode, CanvasPoint } from '../../types';
 import { markCanvasPerf } from '../../utils/canvasPerf';
 import { deferWorkflowPersistence } from '../../store/workflowStore';
 import { boundsForDraggedNodes } from './workflowCanvasSnap';
+import type { CanvasNodePieMenuState } from '../features/create-menu/canvasNodePieMenu';
 
 interface NodeDragStarter {
   start: (session: NodeDragSession) => void;
-}
-
-interface CanvasMenuState {
-  x: number;
-  y: number;
-  world: CanvasPoint;
-  nodeId?: string;
-  edgeId?: string;
 }
 
 interface UseWorkflowCanvasDragStartControllerOptions {
@@ -29,7 +22,7 @@ interface UseWorkflowCanvasDragStartControllerOptions {
   spacePanActiveRef: RefObject<boolean>;
   generatedHistoryPanelOpen: boolean;
   setGeneratedHistoryPanelOpen: (open: boolean) => void;
-  setMenu: Dispatch<SetStateAction<CanvasMenuState | null>>;
+  setMenu: Dispatch<SetStateAction<CanvasNodePieMenuState | null>>;
   setConnectionActionMenu: (value: null) => void;
   nodeDragController: NodeDragStarter;
   beginInteraction: () => void;

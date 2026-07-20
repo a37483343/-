@@ -1,7 +1,14 @@
 import { canConnectPorts, getNodeDefinition, getPortDefinition, PORTS } from '../nodeRegistry';
 import { isModelCallNode } from '../features/execution/nodeRunState';
 import { screenToWorld } from '../features/viewport/viewportGeometry';
-import { nodeConnectionFrame, sourcePortForNode } from '../render/canvasNodeGeometry';
+import {
+  COMPACT_GENERATOR_OUTPUT_PORT_RATIO,
+  COMPACT_GENERATOR_PROMPT_PORT_RATIO,
+  COMPACT_GENERATOR_REFERENCE_PORT_RATIO,
+  IMAGE_GENERATOR_OUTPUT_PORT_RATIO,
+  nodeConnectionFrame,
+  sourcePortForNode,
+} from '../render/canvasNodeGeometry';
 import { referenceInputSlotPoint } from '../referenceInputSlots';
 import type {
   CanvasEdgeHandle,
@@ -58,23 +65,29 @@ export function nodeHandlePoint(
   node: CanvasNodeData,
   handle: CanvasEdgeHandle,
   referenceSlotCount?: number,
+  options: { compactGeneratorConfig?: boolean } = {},
 ): CanvasPoint {
-  const frame = nodeConnectionFrame(node);
+  const compactGeneratorConfig = Boolean(options.compactGeneratorConfig);
+  const frame = nodeConnectionFrame(node, { compactGeneratorConfig });
   const referencePoint = referenceInputSlotPoint(handle, frame, referenceSlotCount);
   if (referencePoint) {
     const isImageGeneratorReference = isModelCallNode(node) && node.generationConfig?.mode === 'image';
     return {
       ...referencePoint,
       x: referencePoint.x - (isImageGeneratorReference ? 1 : 0),
-      y: isImageGeneratorReference && node.size.height < 280
-        ? referencePoint.y - frame.height * 0.045
-        : referencePoint.y,
+      y: compactGeneratorConfig
+        ? referencePoint.y + frame.height * (COMPACT_GENERATOR_REFERENCE_PORT_RATIO - 0.5)
+        : isImageGeneratorReference && node.size.height < 280
+          ? referencePoint.y - frame.height * 0.045
+          : referencePoint.y,
     };
   }
   const centerY = frame.y + frame.height / 2;
   const isImageGenerator = isModelCallNode(node) && node.generationConfig?.mode === 'image';
   const outputRatio = isImageGenerator
-    ? node.size.height < 280 ? 0.455 : 0.88
+    ? compactGeneratorConfig
+      ? COMPACT_GENERATOR_OUTPUT_PORT_RATIO
+      : IMAGE_GENERATOR_OUTPUT_PORT_RATIO
     : node.type === 'prompt' || node.type === 'text'
       ? 0.63
       : node.type === 'image'
@@ -83,7 +96,7 @@ export function nodeHandlePoint(
           ? 0.475
           : 0.5;
   const inputRatio = isImageGenerator
-    ? 0.9
+    ? compactGeneratorConfig ? COMPACT_GENERATOR_PROMPT_PORT_RATIO : 0.9
     : node.type === 'image' || node.type === 'result'
       ? 0.475
       : 0.5;
@@ -96,7 +109,9 @@ export function nodeHandlePoint(
   if (handle === 'left') {
     return {
       x: frame.x - SOURCE_HANDLE_OFFSET,
-      y: node.type === 'image' || node.type === 'result'
+      y: compactGeneratorConfig
+        ? frame.y + frame.height * COMPACT_GENERATOR_REFERENCE_PORT_RATIO
+        : node.type === 'image' || node.type === 'result'
         ? frame.y + frame.height * inputRatio
         : centerY,
     };
@@ -104,7 +119,7 @@ export function nodeHandlePoint(
   if (handle === 'right' || handle === 'output') {
     return {
       x: frame.x + frame.width + SOURCE_HANDLE_OFFSET - (
-        node.type === 'result' ? 3 : isImageGenerator && node.size.height < 280 ? 1 : 0
+        node.type === 'result' ? 3 : isImageGenerator && !compactGeneratorConfig && node.size.height < 280 ? 1 : 0
       ),
       y: frame.y + frame.height * outputRatio,
     };

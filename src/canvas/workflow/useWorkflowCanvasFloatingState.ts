@@ -1,21 +1,16 @@
 import { useCallback, useState } from 'react';
-import type { CanvasPoint } from '../../types';
 import type { ConnectionActionMenuState } from '../../components/canvas/CanvasContextMenus';
 import type { ImagePreviewSelection } from '../../components/canvas/nodes/image-preview/ImagePreviewModal';
+import type { CanvasNodePieMenuState } from '../features/create-menu/canvasNodePieMenu';
 
-export interface WorkflowCanvasCreateMenuState {
-  x: number;
-  y: number;
-  world: CanvasPoint;
-  nodeId?: string;
-  edgeId?: string;
-}
+export type WorkflowCanvasCreateMenuState = CanvasNodePieMenuState;
 
 export function useWorkflowCanvasFloatingState() {
   const [menu, setMenu] = useState<WorkflowCanvasCreateMenuState | null>(null);
   const [connectionActionMenu, setConnectionActionMenu] = useState<ConnectionActionMenuState | null>(null);
   const [logsOpen, setLogsOpen] = useState(false);
   const [expandedHistoryNodeIds, setExpandedHistoryNodeIds] = useState<Set<string>>(() => new Set());
+  const [resultReviewNodeId, setResultReviewNodeId] = useState<string>();
   const [previewImage, setPreviewImage] = useState<ImagePreviewSelection | null>(null);
   const [apiSettingsOpen, setApiSettingsOpen] = useState(false);
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
@@ -24,6 +19,10 @@ export function useWorkflowCanvasFloatingState() {
   const closeCreateMenu = useCallback(() => setMenu(null), []);
   const closeConnectionActionMenu = useCallback(() => setConnectionActionMenu(null), []);
   const closePreviewImage = useCallback(() => setPreviewImage(null), []);
+  const setResultReviewOpen = useCallback((nodeId: string, open: boolean) => {
+    setResultReviewNodeId(open ? nodeId : undefined);
+  }, []);
+  const closeResultReview = useCallback(() => setResultReviewNodeId(undefined), []);
 
   return {
     menu,
@@ -36,6 +35,9 @@ export function useWorkflowCanvasFloatingState() {
     setLogsOpen,
     expandedHistoryNodeIds,
     setExpandedHistoryNodeIds,
+    resultReviewNodeId,
+    setResultReviewOpen,
+    closeResultReview,
     previewImage,
     setPreviewImage,
     closePreviewImage,

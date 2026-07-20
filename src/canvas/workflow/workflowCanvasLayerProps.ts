@@ -12,6 +12,7 @@ import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
 import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
 import type {
   CanvasEdgeHandle,
+  CanvasGenerationHistoryItem,
   CanvasImageAnnotation,
   CanvasImageMoveScaleOperation,
   CanvasImageMoveScaleState,
@@ -75,6 +76,7 @@ export interface WorkflowCanvasNodeLayerProps {
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
+  resultReviewNodeId?: string;
   isModelCallNode: (node: CanvasNodeData) => boolean;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
   onPointerDown: (event: PointerEvent<HTMLDivElement>, nodeId: string) => void;
@@ -89,6 +91,7 @@ export interface WorkflowCanvasNodeLayerProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onOpenMultiAngle: (node: CanvasNodeData) => void;
+  onOpenSmartLayer: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -100,6 +103,10 @@ export interface WorkflowCanvasNodeLayerProps {
   ) => void;
   onClearReferenceInputs?: (nodeId: string) => number;
   onReorderReferenceInputSlots?: (nodeId: string, edgeIds: string[]) => void;
+  onResultReviewOpenChange: (nodeId: string, open: boolean) => void;
+  onUseHistoryAsReference: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
+  onCreateBranchFromHistory: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
+  onSetHistoryOutput: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void | Promise<void>;
 }
 
 export interface WorkflowCanvasSelectionLayerProps {

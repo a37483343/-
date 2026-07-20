@@ -247,7 +247,15 @@ export function MultiAngleWorkspace({
         </div>
 
         <main className="multi-angle-workspace__body">
-          <MultiAngleCameraStage imageUrl={sourceAsset?.dataUrl} imageAlt={`${node.title} 原图参考`} camera={camera} loading={assetLoading} error={assetError} />
+          <MultiAngleCameraStage
+            imageUrl={sourceAsset?.dataUrl}
+            imageAlt={`${node.title} 原图参考`}
+            settings={settings}
+            loading={assetLoading}
+            disabled={running}
+            error={assetError}
+            onChange={patchSettings}
+          />
           <MultiAngleParameterPanel settings={settings} disabled={running} onChange={patchSettings} />
         </main>
 

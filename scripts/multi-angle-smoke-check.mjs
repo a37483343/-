@@ -5,8 +5,9 @@ import { chromium } from 'playwright-core';
 const url = process.env.MULTI_ANGLE_SMOKE_URL || 'http://127.0.0.1:5175/';
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const artifactsDir = resolve(process.cwd(), 'artifacts');
-const desktopScreenshot = resolve(artifactsDir, 'multi-angle-workspace-desktop.png');
-const narrowScreenshot = resolve(artifactsDir, 'multi-angle-workspace-narrow.png');
+const desktopScreenshot = resolve(artifactsDir, 'multi-angle-3d-desktop.png');
+const narrowScreenshot = resolve(artifactsDir, 'multi-angle-3d-narrow.png');
+const compactScreenshot = resolve(artifactsDir, 'multi-angle-3d-compact.png');
 const toolbarScreenshot = resolve(artifactsDir, 'multi-angle-toolbar-entry.png');
 const projectId = 'multi-angle-smoke-project';
 const assetId = 'multi-angle-smoke-asset';
@@ -132,21 +133,48 @@ await page.screenshot({ path: toolbarScreenshot, fullPage: true });
 await openButton.click();
 await page.locator('[data-testid="multi-angle-workspace"]').waitFor({ state: 'visible', timeout: 10_000 });
 await page.locator('.multi-angle-stage__image').waitFor({ state: 'visible', timeout: 10_000 });
+const stage = page.locator('[data-testid="multi-angle-3d-stage"]');
+const rigCanvas = stage.locator('canvas');
+await rigCanvas.waitFor({ state: 'visible', timeout: 10_000 });
+await page.getByText('3D 机位', { exact: true }).waitFor({ state: 'visible', timeout: 5_000 });
+await page.locator('.multi-angle-lens-monitor').waitFor({ state: 'visible', timeout: 5_000 });
 
 await page.getByRole('button', { name: '角度组' }).click();
 await page.getByRole('button', { name: /八视图/ }).click();
 await page.waitForTimeout(400);
 
+const initialYaw = Number(await stage.getAttribute('data-camera-yaw'));
+const stageBox = await stage.boundingBox();
+if (!stageBox) throw new Error('3D camera stage has no measurable bounds.');
+await page.mouse.move(stageBox.x + stageBox.width * 0.42, stageBox.y + stageBox.height * 0.44);
+await page.mouse.down();
+await page.mouse.move(stageBox.x + stageBox.width * 0.62, stageBox.y + stageBox.height * 0.38, { steps: 8 });
+await page.mouse.up();
+await page.waitForFunction((before) => {
+  const element = document.querySelector('[data-testid="multi-angle-3d-stage"]');
+  return element instanceof HTMLElement && Number(element.dataset.cameraYaw) !== before;
+}, initialYaw);
+const draggedYaw = Number(await stage.getAttribute('data-camera-yaw'));
+const syncedYaw = Number(await page.locator('.multi-angle-range-row input[type="range"]').first().inputValue());
+if (!Number.isFinite(draggedYaw) || draggedYaw === initialYaw || Math.abs(draggedYaw - syncedYaw) > 1) {
+  throw new Error(`3D stage drag did not synchronize camera yaw: ${JSON.stringify({ initialYaw, draggedYaw, syncedYaw })}`);
+}
+await page.getByText('模型推断', { exact: true }).waitFor({ state: 'visible', timeout: 5_000 });
+
 const readLayout = () => page.evaluate(() => {
   const chrome = document.querySelector('.multi-angle-workspace__chrome');
   const stage = document.querySelector('.multi-angle-stage');
+  const canvas = stage?.querySelector('canvas');
+  const lensMonitor = stage?.querySelector('.multi-angle-lens-monitor');
   const stagePanel = document.querySelector('.multi-angle-stage-panel');
   const parameterPanel = document.querySelector('.multi-angle-parameter-panel');
   const promptArea = document.querySelector('.multi-angle-prompt-area');
   const footer = document.querySelector('.multi-angle-workspace__footer');
-  if (!(chrome instanceof HTMLElement) || !(stage instanceof HTMLElement) || !(stagePanel instanceof HTMLElement) || !(parameterPanel instanceof HTMLElement) || !(promptArea instanceof HTMLElement) || !(footer instanceof HTMLElement)) return undefined;
+  if (!(chrome instanceof HTMLElement) || !(stage instanceof HTMLElement) || !(canvas instanceof HTMLCanvasElement) || !(lensMonitor instanceof HTMLElement) || !(stagePanel instanceof HTMLElement) || !(parameterPanel instanceof HTMLElement) || !(promptArea instanceof HTMLElement) || !(footer instanceof HTMLElement)) return undefined;
   const chromeRect = chrome.getBoundingClientRect();
   const stageRect = stage.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  const lensRect = lensMonitor.getBoundingClientRect();
   const stagePanelRect = stagePanel.getBoundingClientRect();
   const parameterPanelRect = parameterPanel.getBoundingClientRect();
   const promptAreaRect = promptArea.getBoundingClientRect();
@@ -154,18 +182,22 @@ const readLayout = () => page.evaluate(() => {
   return {
     viewport: { width: innerWidth, height: innerHeight },
     chrome: { left: chromeRect.left, top: chromeRect.top, right: chromeRect.right, bottom: chromeRect.bottom, width: chromeRect.width, height: chromeRect.height },
-    stage: { width: stageRect.width, height: stageRect.height },
+    stage: { left: stageRect.left, top: stageRect.top, right: stageRect.right, bottom: stageRect.bottom, width: stageRect.width, height: stageRect.height },
+    canvas: { width: canvasRect.width, height: canvasRect.height, pixelsWide: canvas.width, pixelsHigh: canvas.height },
+    lensMonitor: { left: lensRect.left, top: lensRect.top, right: lensRect.right, bottom: lensRect.bottom },
     footer: { top: footerRect.top, bottom: footerRect.bottom },
     sectionOverlap: innerWidth <= 940 && (stagePanelRect.bottom > parameterPanelRect.top + 1 || parameterPanelRect.bottom > promptAreaRect.top + 1 || promptAreaRect.bottom > footerRect.top + 1),
     outputText: document.querySelector('.multi-angle-output-summary')?.textContent?.replace(/\s+/g, ' ').trim(),
     horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
     hasViteOverlay: Boolean(document.querySelector('vite-error-overlay')),
     controlCount: document.querySelectorAll('.multi-angle-workspace button, .multi-angle-workspace select, .multi-angle-workspace textarea, .multi-angle-workspace input').length,
+    has3dLabel: Array.from(document.querySelectorAll('.multi-angle-stage-badge')).some((element) => element.textContent?.trim() === '3D 机位'),
+    hasLensMonitor: Boolean(document.querySelector('.multi-angle-lens-monitor__viewport')),
   };
 });
 
 const desktopMetrics = await readLayout();
-if (!desktopMetrics || desktopMetrics.outputText !== '8 张输出' || desktopMetrics.horizontalOverflow || desktopMetrics.hasViteOverlay || desktopMetrics.sectionOverlap || desktopMetrics.controlCount < 24) {
+if (!desktopMetrics || desktopMetrics.outputText !== '8 张输出' || desktopMetrics.horizontalOverflow || desktopMetrics.hasViteOverlay || desktopMetrics.sectionOverlap || desktopMetrics.controlCount < 24 || !desktopMetrics.has3dLabel || !desktopMetrics.hasLensMonitor || desktopMetrics.canvas.width < 200 || desktopMetrics.canvas.height < 200 || desktopMetrics.canvas.pixelsWide < 200 || desktopMetrics.canvas.pixelsHigh < 200) {
   throw new Error(`Desktop multi-angle layout failed: ${JSON.stringify(desktopMetrics)}`);
 }
 if (desktopMetrics.chrome.left < 0 || desktopMetrics.chrome.right > desktopMetrics.viewport.width || desktopMetrics.chrome.top < 0 || desktopMetrics.chrome.bottom > desktopMetrics.viewport.height) {
@@ -176,10 +208,18 @@ await page.screenshot({ path: desktopScreenshot, fullPage: true });
 await page.setViewportSize({ width: 760, height: 860 });
 await page.waitForTimeout(500);
 const narrowMetrics = await readLayout();
-if (!narrowMetrics || narrowMetrics.horizontalOverflow || narrowMetrics.hasViteOverlay || narrowMetrics.sectionOverlap || narrowMetrics.chrome.right > narrowMetrics.viewport.width + 1) {
+if (!narrowMetrics || narrowMetrics.horizontalOverflow || narrowMetrics.hasViteOverlay || narrowMetrics.sectionOverlap || narrowMetrics.chrome.right > narrowMetrics.viewport.width + 1 || narrowMetrics.canvas.width < 200 || narrowMetrics.canvas.height < 200 || narrowMetrics.lensMonitor.right > narrowMetrics.stage.right + 1 || narrowMetrics.lensMonitor.bottom > narrowMetrics.stage.bottom + 1) {
   throw new Error(`Narrow multi-angle layout failed: ${JSON.stringify(narrowMetrics)}`);
 }
 await page.screenshot({ path: narrowScreenshot, fullPage: false });
+
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(500);
+const compactMetrics = await readLayout();
+if (!compactMetrics || compactMetrics.horizontalOverflow || compactMetrics.hasViteOverlay || compactMetrics.sectionOverlap || compactMetrics.chrome.left < -1 || compactMetrics.chrome.right > compactMetrics.viewport.width + 1 || compactMetrics.canvas.width < 300 || compactMetrics.canvas.height < 280 || compactMetrics.lensMonitor.right > compactMetrics.stage.right + 1 || compactMetrics.lensMonitor.bottom > compactMetrics.stage.bottom + 1) {
+  throw new Error(`Compact multi-angle layout failed: ${JSON.stringify(compactMetrics)}`);
+}
+await page.screenshot({ path: compactScreenshot, fullPage: false });
 
 await page.keyboard.press('Escape');
 await page.locator('[data-testid="multi-angle-workspace"]').waitFor({ state: 'detached', timeout: 5_000 });
@@ -197,5 +237,5 @@ if (pageErrors.length || consoleErrors.some((message) => !message.includes('favi
   throw new Error(`Runtime errors detected: ${JSON.stringify({ pageErrors, consoleErrors })}`);
 }
 
-console.log(JSON.stringify({ ok: true, desktopMetrics, narrowMetrics, toolbarScreenshot, desktopScreenshot, narrowScreenshot }, null, 2));
+console.log(JSON.stringify({ ok: true, drag: { initialYaw, draggedYaw, syncedYaw }, desktopMetrics, narrowMetrics, compactMetrics, toolbarScreenshot, desktopScreenshot, narrowScreenshot, compactScreenshot }, null, 2));
 await browser.close();

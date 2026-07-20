@@ -161,6 +161,7 @@ export function useWorkflowCanvasNodeCommands({
     });
     selectCanvasNodes([node.id]);
     closeCreateMenu();
+    return node;
   }, [addCanvasNode, closeCreateMenu, defaultImageProviderForNewNode, defaultPosition, selectCanvasNodes]);
 
   const addImagePreviewNode = useCallback((position = defaultPosition()) => {

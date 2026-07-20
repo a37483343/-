@@ -3,6 +3,7 @@ import type { CSSProperties, MouseEvent } from 'react';
 import type { CanvasMinimapEdgeItem, CanvasMinimapNodeItem } from '../../components/canvas/CanvasHud';
 import type { CanvasEdgeData, CanvasNodeData, CanvasSize, CanvasViewport } from '../../types';
 import { timeCanvasPerf } from '../../utils/canvasPerf';
+import { canvasNodePresentationFrame } from '../render/canvasNodeGeometry';
 import {
   EMPTY_MINIMAP_BOUNDS,
   minimapBoundsForCanvas,
@@ -16,6 +17,7 @@ const EMPTY_MINIMAP_STYLE: CSSProperties = {};
 interface UseWorkflowCanvasMinimapOptions {
   showMinimap: boolean;
   nodes: CanvasNodeData[];
+  selectedNodeIds: string[];
   edges: CanvasEdgeData[];
   canvasSize: CanvasSize;
   viewport: CanvasViewport;
@@ -25,18 +27,33 @@ interface UseWorkflowCanvasMinimapOptions {
 export function useWorkflowCanvasMinimap({
   showMinimap,
   nodes,
+  selectedNodeIds,
   edges,
   canvasSize,
   viewport,
   focusViewportAtWorldPoint,
 }: UseWorkflowCanvasMinimapOptions) {
+  const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+  const presentationNodes = useMemo(
+    () => nodes.map((node) => {
+      const frame = canvasNodePresentationFrame(node, selectedNodeIdSet.has(node.id));
+      if (frame.width === node.size.width && frame.height === node.size.height) {
+        return node;
+      }
+      return {
+        ...node,
+        size: { width: frame.width, height: frame.height },
+      };
+    }),
+    [nodes, selectedNodeIdSet],
+  );
   const minimapBounds = useMemo(
     () => (
       showMinimap
-        ? minimapBoundsForCanvas(nodes, canvasSize)
+        ? minimapBoundsForCanvas(presentationNodes, canvasSize)
         : EMPTY_MINIMAP_BOUNDS
     ),
-    [canvasSize, nodes, showMinimap],
+    [canvasSize, presentationNodes, showMinimap],
   );
 
   const minimapNodes = useMemo<CanvasMinimapNodeItem[]>(
@@ -44,7 +61,7 @@ export function useWorkflowCanvasMinimap({
       if (!showMinimap) {
         return EMPTY_MINIMAP_NODES;
       }
-      return timeCanvasPerf('WorkflowCanvas.minimapNodes', () => nodes.map((node) => {
+      return timeCanvasPerf('WorkflowCanvas.minimapNodes', () => presentationNodes.map((node) => {
         const centerX = node.position.x + node.size.width / 2;
         const centerY = node.position.y + node.size.height / 2;
         return {
@@ -56,7 +73,7 @@ export function useWorkflowCanvasMinimap({
         };
       }));
     },
-    [minimapBounds, nodes, showMinimap],
+    [minimapBounds, presentationNodes, showMinimap],
   );
 
   const minimapEdges = useMemo<CanvasMinimapEdgeItem[]>(() => {

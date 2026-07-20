@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { CanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
-import type { CanvasSnapGuide } from './useCanvasInteractionLayer';
+import type { CanvasSnapFeedback, CanvasSnapGuide } from './useCanvasInteractionLayer';
 import type { CanvasNodeData, CanvasPoint, CanvasViewport } from '../types';
 import { markCanvasPerf, measureCanvasPerf, recordCanvasDiagnosticEvent } from '../utils/canvasPerf';
 
@@ -58,6 +58,7 @@ export interface NodeDragSnapResult {
   dx: number;
   dy: number;
   guides: CanvasSnapGuide[];
+  feedback?: CanvasSnapFeedback;
 }
 
 interface UseNodeDragControllerOptions {
@@ -69,13 +70,14 @@ interface UseNodeDragControllerOptions {
   nodeSnapMaxNodes: number;
   nodeSnapMaxImages: number;
   edgeSyncInterval: number;
+  multiNodeEdgeSyncInterval: number;
   snapDrag: (input: NodeDragSnapInput) => NodeDragSnapResult;
   applyNodePreviewPositions: (
     previewPositions: Map<string, CanvasPoint>,
     changedIds?: Set<string>,
     options?: { syncEdges?: boolean; syncRaster?: boolean; syncEdgeHitPath?: boolean },
   ) => void;
-  applySnapGuidePreview: (guides: CanvasSnapGuide[]) => void;
+  applySnapGuidePreview: (guides: CanvasSnapGuide[], feedback?: CanvasSnapFeedback) => void;
   onFirstMove: (session: NodeDragSession) => void;
 }
 
@@ -88,6 +90,7 @@ export function useNodeDragController({
   nodeSnapMaxNodes,
   nodeSnapMaxImages,
   edgeSyncInterval,
+  multiNodeEdgeSyncInterval,
   snapDrag,
   applyNodePreviewPositions,
   applySnapGuidePreview,
@@ -153,8 +156,11 @@ export function useNodeDragController({
     });
 
     frameTickRef.current += 1;
-    const shouldSyncEdges = edgeSyncInterval > 0 &&
-      (frameTickRef.current === 1 || frameTickRef.current % edgeSyncInterval === 0);
+    const activeEdgeSyncInterval = session.nodeOrigins.length > 1
+      ? multiNodeEdgeSyncInterval
+      : edgeSyncInterval;
+    const shouldSyncEdges = activeEdgeSyncInterval > 0 &&
+      (frameTickRef.current === 1 || frameTickRef.current % activeEdgeSyncInterval === 0);
     recordCanvasDiagnosticEvent('nodeDrag.frame', {
       frameTick: frameTickRef.current,
       draggedNodes: session.nodeOrigins.length,
@@ -166,7 +172,7 @@ export function useNodeDragController({
       syncRaster: false,
       syncEdgeHitPath: false,
     });
-    applySnapGuidePreview(snapped.guides);
+    applySnapGuidePreview(snapped.guides, snapped.feedback);
     measureCanvasPerf('nodeDrag.frame', 'nodeDrag.frame.start');
   }, [
     applyNodePreviewPositions,
@@ -176,6 +182,7 @@ export function useNodeDragController({
     imageNodeCountRef,
     nodeSnapMaxImages,
     nodeSnapMaxNodes,
+    multiNodeEdgeSyncInterval,
     nodesRef,
     onFirstMove,
     snapDrag,

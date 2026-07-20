@@ -95,6 +95,7 @@ export function useWorkflowCanvasRenderState({
     cullingRect,
     cullingViewport,
     visibleCanvasNodeIds,
+    selectedCanvasNodeIds,
     selectedCanvasEdgeId,
     edgeCutActionEdgeId,
   });

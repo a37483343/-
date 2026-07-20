@@ -62,6 +62,8 @@ interface UseWorkflowCanvasWorldLayerPropsParams {
   inputPreviewAssetIdsByNodeId: Map<string, string[]>;
   inputPreviewSourceStateByNodeId: Map<string, CanvasImagePreviewSourceState>;
   inputReferenceSlotsByNodeId: Map<string, ReferenceInputSlot[]>;
+  resultReviewNodeId?: string;
+  onResultReviewOpenChange: (nodeId: string, open: boolean) => void;
   registerNodeElement: (nodeId: string, element: HTMLDivElement | null) => void;
   registerAnnotationFrameElement: WorkflowCanvasWorldLayerProps['annotationLayer']['registerAnnotationFrameElement'];
   handleCanvasNodePointerDown: (event: ReactPointerEvent<HTMLDivElement>, nodeId: string) => void;
@@ -108,6 +110,8 @@ export function useWorkflowCanvasWorldLayerProps({
   inputPreviewAssetIdsByNodeId,
   inputPreviewSourceStateByNodeId,
   inputReferenceSlotsByNodeId,
+  resultReviewNodeId,
+  onResultReviewOpenChange,
   registerNodeElement,
   registerAnnotationFrameElement,
   handleCanvasNodePointerDown,
@@ -187,6 +191,7 @@ export function useWorkflowCanvasWorldLayerProps({
     inputPreviewAssetIdsByNodeId,
     inputPreviewSourceStateByNodeId,
     inputReferenceSlotsByNodeId,
+    resultReviewNodeId,
     isModelCallNode,
     registerNodeElement,
     onPointerDown: handleCanvasNodePointerDown,
@@ -201,6 +206,7 @@ export function useWorkflowCanvasWorldLayerProps({
     onDownloadImage: stableActions.stableDownloadImage,
     onOpenImageEdit: stableActions.stableOpenImageEdit,
     onOpenMultiAngle: stableActions.stableOpenMultiAngle,
+    onOpenSmartLayer: stableActions.stableOpenSmartLayer,
     onSplitImageGrid: stableActions.stableSplitImageGrid,
     onStartAnnotation: handleStartAnnotation,
     onStartMoveScale: handleStartMoveScale,
@@ -208,6 +214,10 @@ export function useWorkflowCanvasWorldLayerProps({
     onResizeStart: stableActions.stableStartNodeResize,
     onClearReferenceInputs: stableActions.stableClearReferenceInputs,
     onReorderReferenceInputSlots: stableActions.stableReorderReferenceInputSlots,
+    onResultReviewOpenChange,
+    onUseHistoryAsReference: stableActions.stableCreateNodeFromHistory,
+    onCreateBranchFromHistory: stableActions.stableCreateBranchFromHistory,
+    onSetHistoryOutput: stableActions.stableSetHistoryOutput,
   }), [
     activeImageProviderId,
     activeImageTool,
@@ -223,11 +233,13 @@ export function useWorkflowCanvasWorldLayerProps({
     inputReferenceAssetIdsByNodeId,
     referenceMentionCandidates,
     inputReferenceSlotsByNodeId,
+    onResultReviewOpenChange,
     inputSummaryByNodeId,
     inputTextSourcesByNodeId,
     knowledgeRecordCount,
     knowledgeVectorStatus,
     registerNodeElement,
+    resultReviewNodeId,
     stableActions,
     textProviders,
     updateCanvasNode,

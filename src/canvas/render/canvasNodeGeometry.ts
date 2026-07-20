@@ -2,6 +2,11 @@ import {
   isAutoImageAspectRatio,
 } from '../../services/imageAspectRatios';
 import {
+  isImagePreviewCollapsed,
+  isImagePreviewHidden,
+  previewAssetIdsForNode,
+} from '../features/image-preview/imagePreviewState';
+import {
   isMetaInstructionNodeType,
 } from '../metaInstructionKinds';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../nodeRegistry';
@@ -9,6 +14,54 @@ import { isModelCallNode } from '../features/execution/nodeRunState';
 import type { CanvasEdgeHandle, CanvasNodeData, CanvasSize } from '../../types';
 
 export const AGENT_COMPACT_NODE_SIZE: CanvasSize = { width: 240, height: 44 };
+export const COMPACT_GENERATOR_CONFIG_MAX_WIDTH = 420;
+export const COMPACT_GENERATOR_CONFIG_MIN_WIDTH = 260;
+export const COMPACT_GENERATOR_CONFIG_HEIGHT = 286;
+export const COMPACT_GENERATOR_PROMPT_PORT_RATIO = 0.61;
+export const COMPACT_GENERATOR_REFERENCE_PORT_RATIO = 0.79;
+export const IMAGE_GENERATOR_OUTPUT_PORT_RATIO = 0.5;
+export const COMPACT_GENERATOR_OUTPUT_PORT_RATIO = IMAGE_GENERATOR_OUTPUT_PORT_RATIO;
+
+export function compactGeneratorConfigSize(node: Pick<CanvasNodeData, 'size'>): CanvasSize {
+  return {
+    width: Math.min(
+      COMPACT_GENERATOR_CONFIG_MAX_WIDTH,
+      Math.max(COMPACT_GENERATOR_CONFIG_MIN_WIDTH, Math.round(node.size.width)),
+    ),
+    height: COMPACT_GENERATOR_CONFIG_HEIGHT,
+  };
+}
+
+export function isCompactGeneratorConfigPresentation(
+  node: CanvasNodeData,
+  selected = false,
+) {
+  return Boolean(
+    !selected &&
+      isModelCallNode(node) &&
+      node.generationConfig?.mode === 'image' &&
+      (
+        previewAssetIdsForNode(node).length === 0 ||
+        isImagePreviewHidden(node) ||
+        isImagePreviewCollapsed(node)
+      ),
+  );
+}
+
+export function canvasNodePresentationFrame(
+  node: CanvasNodeData,
+  selected = false,
+): { x: number; y: number; width: number; height: number } {
+  const size = isCompactGeneratorConfigPresentation(node, selected)
+    ? compactGeneratorConfigSize(node)
+    : node.size;
+  return {
+    x: node.position.x,
+    y: node.position.y,
+    width: size.width,
+    height: size.height,
+  };
+}
 
 export function aspectRatioCssValue(ratio?: string) {
   if (!ratio || isAutoImageAspectRatio(ratio)) {
@@ -96,13 +149,26 @@ export function nodePreviewAspectRatio(node: CanvasNodeData, isGenerator: boolea
   return undefined;
 }
 
-export function nodeConnectionFrame(node: CanvasNodeData): { x: number; y: number; width: number; height: number } {
+export function nodeConnectionFrame(
+  node: CanvasNodeData,
+  options: { compactGeneratorConfig?: boolean } = {},
+): { x: number; y: number; width: number; height: number } {
   if (node.type === 'agent') {
     return {
       x: node.position.x,
       y: node.position.y,
       width: AGENT_COMPACT_NODE_SIZE.width,
       height: AGENT_COMPACT_NODE_SIZE.height,
+    };
+  }
+
+  if (options.compactGeneratorConfig && isModelCallNode(node) && node.generationConfig?.mode === 'image') {
+    const size = compactGeneratorConfigSize(node);
+    return {
+      x: node.position.x,
+      y: node.position.y,
+      width: size.width,
+      height: size.height,
     };
   }
 

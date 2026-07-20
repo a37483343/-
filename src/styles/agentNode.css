@@ -192,7 +192,9 @@
 }
 
 .workflow-canvas .node-position.is-dragging .canvas-node.free-node--agent .node-control-dock {
-  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .workflow-canvas .agent-node-panel {

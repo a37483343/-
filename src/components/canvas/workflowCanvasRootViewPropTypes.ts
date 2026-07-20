@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { PointerEvent, RefObject } from 'react';
 import type { AssistantImageAttachment } from '../../assistant/assistantTypes';
 import type { WorkflowCanvasAnnotationCommands } from '../../canvas/workflow/useWorkflowCanvasAnnotationCommands';
 import type { WorkflowCanvasStableActions } from '../../canvas/workflow/useWorkflowCanvasStableActions';
@@ -17,6 +17,8 @@ import type {
   ImageProviderConfig,
   VideoProviderConfig,
 } from '../../types';
+import type { CanvasNodePieMenuState } from '../../canvas/features/create-menu/canvasNodePieMenu';
+import type { CanvasRect } from '../../canvas/features/viewport/viewportGeometry';
 import type { CodexAspectRatioDialogState } from './CanvasDialogs';
 import type { CanvasConnectionActionType, ConnectionActionMenuState } from './CanvasContextMenus';
 import type { CanvasMinimapEdgeItem, CanvasMinimapNodeItem, CanvasSelectedNodeSummary } from './CanvasHud';
@@ -107,10 +109,12 @@ export interface RootViewDialogParams {
   setPreviewImage: (image: ImagePreviewSelection | null) => void;
   editingImageNode: CanvasNodeData | undefined;
   multiAngleImageNode: CanvasNodeData | undefined;
+  smartLayerNode: CanvasNodeData | undefined;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
   closeImageEditWorkspace: () => void;
   closeMultiAngleWorkspace: () => void;
+  closeSmartLayerWorkspace: () => void;
   generateMultiAngleImages: (
     node: CanvasNodeData,
     settings: NonNullable<CanvasNodeData['multiAngleState']>,
@@ -148,6 +152,9 @@ export interface RootViewOverlayParams {
   minimapViewportOverlayStyle: WorkflowCanvasRootViewProps['overlayLayerProps']['minimapProps']['minimapViewportStyle'];
   liveViewport: CanvasViewport;
   nodes: CanvasNodeData[];
+  canvasEdges: CanvasEdgeData[];
+  selectedBounds?: CanvasRect;
+  selectedCanvasNodeIds: string[];
   renderableCanvasEdges: CanvasEdgeData[];
   deferredSelectedNodeSummaries: CanvasSelectedNodeSummary[];
   deferredSelectedNodeIds: string[];
@@ -172,11 +179,11 @@ export interface RootViewOverlayParams {
   connectionActionMenu: ConnectionActionMenuState | null;
   createNodeFromConnectionAction: (type: CanvasConnectionActionType, state: ConnectionActionMenuState) => void;
   closeConnectionActionMenu: () => void;
-  menu: { x: number; y: number; world: CanvasPoint; nodeId?: string; edgeId?: string } | null;
+  menu: CanvasNodePieMenuState | null;
   openImageFilePicker: () => void;
   addNode: (type: CanvasNodeType, position?: CanvasPoint) => void;
   addImagePreviewNode: (position?: CanvasPoint) => void;
-  addImageGenerationNode: (position?: CanvasPoint) => void;
+  addImageGenerationNode: (position?: CanvasPoint) => CanvasNodeData;
   addVideoReferenceTemplate: (position?: CanvasPoint) => void;
   closeCreateMenu: () => void;
   pasteImageAt: () => Promise<void> | void;
@@ -186,8 +193,16 @@ export interface RootViewOverlayParams {
   deferredInspectorNode?: CanvasNodeData;
   clearNodeSelection: () => void;
   expandedHistoryNodeIds: ReadonlySet<string>;
+  resultReviewNodeId?: string;
+  setResultReviewOpen: (nodeId: string, open: boolean) => void;
   updateCanvasNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
   onFocusWorkflowTemplateNode: (nodeId: string) => void;
+  startMultiSelectionConnect: (
+    event: PointerEvent<HTMLButtonElement>,
+    sourceNodeIds: string[],
+    startWorld: CanvasPoint,
+  ) => void;
+  connectMultiSelectionToTarget: (sourceNodeIds: string[], target: CanvasNodeData | string) => unknown;
 }
 
 export interface RootViewAnnotationToolbarParams {

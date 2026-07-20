@@ -210,7 +210,7 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
     return { ok: false, error: 'This runner only supports image generation mode.' };
   }
 
-  const { prompt, referenceImages } = await resolveCanvasGeneratorInputs(node, context);
+  const { prompt, referenceImages, effectiveReferenceAssetIds } = await resolveCanvasGeneratorInputs(node, context);
   context.throwIfCancelled?.();
   const promptError = canvasGeneratorPromptError(
     prompt,
@@ -331,6 +331,7 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
       prompt,
       aspectRatio: config.aspectRatio,
       imageSize: config.imageSize ?? '2K',
+      referenceAssetIds: effectiveReferenceAssetIds,
       createdAt: asset.createdAt,
       startedAt,
       endedAt,
@@ -389,7 +390,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     return runCodexImageGenerator(node, context);
   }
 
-  const { prompt, referenceImages } = await resolveCanvasGeneratorInputs(node, context);
+  const { prompt, referenceImages, effectiveReferenceAssetIds } = await resolveCanvasGeneratorInputs(node, context);
 
   const provider = useCodexOpenAIImageApi
     ? resolveCanvasCodexOpenAIImageProvider(context, config)
@@ -557,6 +558,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       prompt,
       aspectRatio: storedAspectRatio,
       imageSize,
+      referenceAssetIds: effectiveReferenceAssetIds,
       sourceWidth: image?.sourceWidth,
       sourceHeight: image?.sourceHeight,
       finalWidth: image?.finalWidth ?? asset.width,

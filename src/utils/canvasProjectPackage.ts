@@ -7,9 +7,12 @@ import type {
 import type { PersistedWorkflowState } from '../store/workflow/workflowStoreTypes';
 import { imageAssetRepository, type ImageAssetRecord } from './assetRepository';
 import { canvasProjectRepository } from './projectRepository';
+import { smartLayerDocumentAssetIds } from '../canvas/features/smart-layer/domain/smartLayerDocument';
+import type { SmartLayerDocument, SmartLayerDocumentLayer } from '../canvas/features/smart-layer/domain/smartLayerTypes';
+import { smartLayerDocumentRepository } from './smartLayerDocumentRepository';
 
 export const CANVAS_PROJECT_PACKAGE_FORMAT = 'dark-ai-canvas-project-package';
-export const CANVAS_PROJECT_PACKAGE_SCHEMA_VERSION = 1;
+export const CANVAS_PROJECT_PACKAGE_SCHEMA_VERSION = 2;
 export const CANVAS_PROJECT_PACKAGE_EXTENSION = '.canvas-project.json';
 
 interface CanvasProjectPackageAssetManifest {
@@ -32,6 +35,7 @@ interface CanvasProjectPackageManifest {
     edges: number;
     assets: number;
     missingAssets: number;
+    smartLayerDocuments: number;
   };
   assets: CanvasProjectPackageAssetManifest[];
   missingAssetIds: string[];
@@ -44,6 +48,7 @@ export interface CanvasProjectPackagePayload {
   project: Project;
   workflow: Partial<PersistedWorkflowState>;
   assets: ImageAssetRecord[];
+  smartLayerDocuments: SmartLayerDocument[];
 }
 
 export interface CanvasProjectPackageExportResult {
@@ -113,6 +118,8 @@ function assetIdsFromNode(node: CanvasNodeData) {
     ...(node.generationConfig?.referenceAssetOrder ?? []),
     ...(node.generationHistory ?? []).map((item) => item.assetId),
     ...assetIdsFromImageEditState(node.imageEditState),
+    node.smartLayerState?.sourceAssetId,
+    node.smartLayerState?.previewAssetId,
   ];
 }
 
@@ -140,7 +147,11 @@ export async function createCanvasProjectPackage(projectId: string): Promise<Can
   }
 
   const workflow = normalizeExportedWorkflow(rawWorkflow);
-  const assetIds = collectWorkflowAssetIds(workflow);
+  const smartLayerDocuments = await smartLayerDocumentRepository.listForProject(projectId);
+  const assetIds = uniqueStrings([
+    ...collectWorkflowAssetIds(workflow),
+    ...smartLayerDocuments.flatMap(smartLayerDocumentAssetIds),
+  ]);
   const loadedAssets = await Promise.all(assetIds.map((assetId) => imageAssetRepository.getImageAsset(assetId)));
   const assets = loadedAssets.filter((asset): asset is ImageAssetRecord => Boolean(asset?.dataUrl));
   const exportedAssetIds = new Set(assets.map((asset) => asset.id));
@@ -159,6 +170,7 @@ export async function createCanvasProjectPackage(projectId: string): Promise<Can
         edges: workflow.canvasEdges?.length ?? 0,
         assets: assets.length,
         missingAssets: missingAssetIds.length,
+        smartLayerDocuments: smartLayerDocuments.length,
       },
       assets: assets.map(assetManifestFromRecord),
       missingAssetIds,
@@ -166,6 +178,7 @@ export async function createCanvasProjectPackage(projectId: string): Promise<Can
     project,
     workflow,
     assets,
+    smartLayerDocuments,
   };
 
   return {
@@ -190,10 +203,10 @@ export async function downloadCanvasProjectPackage(projectId: string) {
   return result;
 }
 
-function normalizePackagePayload(value: unknown): CanvasProjectPackagePayload {
+export function normalizeCanvasProjectPackagePayload(value: unknown): CanvasProjectPackagePayload {
   if (!isRecord(value) ||
     value.format !== CANVAS_PROJECT_PACKAGE_FORMAT ||
-    value.schemaVersion !== CANVAS_PROJECT_PACKAGE_SCHEMA_VERSION) {
+    (value.schemaVersion !== 1 && value.schemaVersion !== CANVAS_PROJECT_PACKAGE_SCHEMA_VERSION)) {
     throw new Error('不是支持的画布项目包。');
   }
   if (!isRecord(value.project) || typeof value.project.name !== 'string') {
@@ -207,7 +220,11 @@ function normalizePackagePayload(value: unknown): CanvasProjectPackagePayload {
   if (!Array.isArray(value.assets)) {
     throw new Error('项目包缺少 assets 列表。');
   }
-  return value as unknown as CanvasProjectPackagePayload;
+  return {
+    ...value,
+    schemaVersion: CANVAS_PROJECT_PACKAGE_SCHEMA_VERSION,
+    smartLayerDocuments: Array.isArray(value.smartLayerDocuments) ? value.smartLayerDocuments : [],
+  } as unknown as CanvasProjectPackagePayload;
 }
 
 function normalizeImportedAsset(value: unknown) {
@@ -293,7 +310,11 @@ function rewriteImageEditStateAssets(
   } satisfies CanvasImageEditState;
 }
 
-function rewriteNodeAssets(node: CanvasNodeData, assetIdMap: Map<string, string>): CanvasNodeData {
+function rewriteNodeAssets(
+  node: CanvasNodeData,
+  assetIdMap: Map<string, string>,
+  documentIdMap: Map<string, string>,
+): CanvasNodeData {
   const generationHistory = (node.generationHistory ?? []).flatMap((item) => {
     const assetId = rewriteOptionalAssetId(item.assetId, assetIdMap);
     return assetId ? [{ ...item, assetId }] : [];
@@ -307,16 +328,91 @@ function rewriteNodeAssets(node: CanvasNodeData, assetIdMap: Map<string, string>
     generationConfig: rewriteGenerationConfigAssets(node.generationConfig, assetIdMap),
     generationHistory: generationHistory.length ? generationHistory : undefined,
     imageEditState: rewriteImageEditStateAssets(node.imageEditState, assetIdMap),
+    smartLayerState: node.smartLayerState ? {
+      ...node.smartLayerState,
+      sourceAssetId: rewriteOptionalAssetId(node.smartLayerState.sourceAssetId, assetIdMap),
+      previewAssetId: rewriteOptionalAssetId(node.smartLayerState.previewAssetId, assetIdMap),
+      documentId: node.smartLayerState.documentId
+        ? documentIdMap.get(node.smartLayerState.documentId)
+        : undefined,
+      status: node.smartLayerState.documentId && !documentIdMap.has(node.smartLayerState.documentId)
+        ? 'needs-review'
+        : node.smartLayerState.status,
+    } : undefined,
   };
 }
 
 function rewriteWorkflowAssets(
   workflow: Partial<PersistedWorkflowState>,
   assetIdMap: Map<string, string>,
+  documentIdMap: Map<string, string>,
 ): Partial<PersistedWorkflowState> {
   const next = JSON.parse(JSON.stringify(workflow)) as Partial<PersistedWorkflowState>;
-  next.canvasNodes = (next.canvasNodes ?? []).map((node) => rewriteNodeAssets(node, assetIdMap));
+  next.canvasNodes = (next.canvasNodes ?? []).map((node) => rewriteNodeAssets(node, assetIdMap, documentIdMap));
   return next;
+}
+
+function normalizeImportedSmartLayerDocument(value: unknown): SmartLayerDocument | undefined {
+  if (!isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.projectId !== 'string' ||
+    typeof value.sourceAssetId !== 'string' ||
+    !Array.isArray(value.layers) ||
+    typeof value.width !== 'number' ||
+    typeof value.height !== 'number') {
+    return undefined;
+  }
+  return value as unknown as SmartLayerDocument;
+}
+
+function rewriteSmartLayerDocumentLayer(
+  layer: SmartLayerDocumentLayer,
+  assetIdMap: Map<string, string>,
+): SmartLayerDocumentLayer | undefined {
+  if (layer.type === 'background') {
+    const assetId = rewriteOptionalAssetId(layer.assetId, assetIdMap);
+    return assetId ? { ...layer, assetId } : undefined;
+  }
+  if (layer.type === 'object') {
+    const assetId = rewriteOptionalAssetId(layer.assetId, assetIdMap);
+    return assetId ? {
+      ...layer,
+      assetId,
+      maskAssetId: rewriteOptionalAssetId(layer.maskAssetId, assetIdMap),
+    } : undefined;
+  }
+  if (layer.type === 'text') {
+    return {
+      ...layer,
+      originalRasterAssetId: rewriteOptionalAssetId(layer.originalRasterAssetId, assetIdMap),
+    };
+  }
+  return layer;
+}
+
+export function rewriteSmartLayerDocument(
+  document: SmartLayerDocument,
+  projectId: string,
+  nextDocumentId: string,
+  assetIdMap: Map<string, string>,
+): SmartLayerDocument | undefined {
+  const sourceAssetId = rewriteOptionalAssetId(document.sourceAssetId, assetIdMap);
+  if (!sourceAssetId) return undefined;
+  const layers = document.layers
+    .map((layer) => rewriteSmartLayerDocumentLayer(layer, assetIdMap))
+    .filter((layer): layer is SmartLayerDocumentLayer => Boolean(layer));
+  if (!layers.some((layer) => layer.type === 'background')) return undefined;
+  const retainedLayerIds = new Set(layers.map((layer) => layer.id));
+  return {
+    ...document,
+    id: nextDocumentId,
+    projectId,
+    sourceAssetId,
+    previewAssetId: rewriteOptionalAssetId(document.previewAssetId, assetIdMap),
+    layers,
+    selectedLayerIds: document.selectedLayerIds?.filter((layerId) => retainedLayerIds.has(layerId)),
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 function uniqueImportedProjectName(sourceName: string) {
@@ -339,7 +435,7 @@ function uniqueImportedProjectName(sourceName: string) {
 }
 
 export async function importCanvasProjectPackage(file: File): Promise<CanvasProjectPackageImportResult> {
-  const payload = normalizePackagePayload(JSON.parse(await file.text()));
+  const payload = normalizeCanvasProjectPackagePayload(JSON.parse(await file.text()));
   const seenImportedAssetIds = new Set<string>();
   const importedAssets = payload.assets.flatMap((asset) => {
     const normalized = normalizeImportedAsset(asset);
@@ -361,19 +457,48 @@ export async function importCanvasProjectPackage(file: File): Promise<CanvasProj
     };
   });
 
-  await Promise.all(assetsToSave.map((asset) => imageAssetRepository.saveImageAsset(asset)));
+  let project: Project | undefined;
+  const savedDocumentIds: string[] = [];
+  try {
+    await Promise.all(assetsToSave.map((asset) => imageAssetRepository.saveImageAsset(asset)));
 
-  const project = canvasProjectRepository.createProject(uniqueImportedProjectName(payload.project.name));
-  const workflow = rewriteWorkflowAssets(payload.workflow, assetIdMap);
-  canvasProjectRepository.writeProjectWorkflowState(project.id, workflow);
-  canvasProjectRepository.markProjectSaved(project.id);
+    project = canvasProjectRepository.createProject(uniqueImportedProjectName(payload.project.name));
+    const importedDocuments = payload.smartLayerDocuments
+      .map(normalizeImportedSmartLayerDocument)
+      .filter((document): document is SmartLayerDocument => Boolean(document));
+    const documentIdMap = new Map<string, string>();
+    const documentsToSave = importedDocuments.flatMap((document) => {
+      const nextId = `smart-layer-document-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const rewritten = rewriteSmartLayerDocument(document, project!.id, nextId, assetIdMap);
+      if (rewritten) documentIdMap.set(document.id, nextId);
+      return rewritten ? [rewritten] : [];
+    });
+    for (const document of documentsToSave) {
+      await smartLayerDocumentRepository.save(document);
+      savedDocumentIds.push(document.id);
+    }
+    const workflow = rewriteWorkflowAssets(payload.workflow, assetIdMap, documentIdMap);
+    canvasProjectRepository.writeProjectWorkflowState(project.id, workflow);
+    canvasProjectRepository.markProjectSaved(project.id);
 
-  const referencedAssetIds = collectWorkflowAssetIds(payload.workflow);
-  return {
-    project,
-    assetCount: assetsToSave.length,
-    missingAssetCount: referencedAssetIds.filter((assetId) => !assetIdMap.has(assetId)).length,
-    nodeCount: workflow.canvasNodes?.length ?? 0,
-    edgeCount: workflow.canvasEdges?.length ?? 0,
-  };
+    const referencedAssetIds = uniqueStrings([
+      ...collectWorkflowAssetIds(payload.workflow),
+      ...importedDocuments.flatMap(smartLayerDocumentAssetIds),
+    ]);
+    return {
+      project,
+      assetCount: assetsToSave.length,
+      missingAssetCount: referencedAssetIds.filter((assetId) => !assetIdMap.has(assetId)).length,
+      nodeCount: workflow.canvasNodes?.length ?? 0,
+      edgeCount: workflow.canvasEdges?.length ?? 0,
+    };
+  } catch (error) {
+    await Promise.allSettled(savedDocumentIds.map((documentId) => smartLayerDocumentRepository.delete(documentId)));
+    await imageAssetRepository.deleteImageAssets(assetsToSave.map((asset) => asset.id)).catch(() => undefined);
+    if (project) {
+      canvasProjectRepository.removeProjectWorkflowState(project.id);
+      canvasProjectRepository.removeProject(project.id);
+    }
+    throw error;
+  }
 }

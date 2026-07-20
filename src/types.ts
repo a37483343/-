@@ -1,4 +1,5 @@
 import type { ConnectionStatus, DiscoveredModel, ImageGenerationSize, ProviderConfig } from './services/llm';
+import type { CanvasSmartLayerState } from './canvas/features/smart-layer/domain/smartLayerTypes';
 
 export interface Project {
   id: string;
@@ -19,6 +20,7 @@ export type CanvasNodeType =
   | 'api'
   | 'text'
   | 'image'
+  | 'smart-layer'
   | 'shotblock'
   | 'video'
   | 'audio'
@@ -196,6 +198,7 @@ export interface CanvasGenerationHistoryItem {
   id: string;
   assetId: string;
   mediaType?: 'image' | 'video' | 'audio';
+  referenceAssetIds?: string[];
   providerLabel: string;
   model: string;
   requestedModel?: string;
@@ -456,6 +459,7 @@ export interface CanvasNodeData {
   outputAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
   imageEditState?: CanvasImageEditState;
+  smartLayerState?: CanvasSmartLayerState;
   multiAngleState?: CanvasMultiAngleState;
   shotblockState?: CanvasShotblockState;
   workflowTemplate?: CanvasNodeWorkflowTemplateMeta;

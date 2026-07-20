@@ -1,0 +1,200 @@
+.workflow-canvas .canvas-snap-guide {
+  --snap-guide-color: rgba(116, 239, 195, 0.98);
+  --snap-guide-glow: rgba(91, 232, 178, 0.42);
+  z-index: 118 !important;
+  opacity: 1;
+  filter: drop-shadow(0 0 7px var(--snap-guide-glow)) !important;
+}
+
+.workflow-canvas .canvas-snap-guide[data-snap-kind="grid"] {
+  --snap-guide-color: rgba(116, 165, 255, 0.96);
+  --snap-guide-glow: rgba(73, 128, 255, 0.32);
+}
+
+.workflow-canvas .canvas-snap-guide--vertical[data-snap-kind="node"] {
+  border-left: 2px solid var(--snap-guide-color) !important;
+}
+
+.workflow-canvas .canvas-snap-guide--horizontal[data-snap-kind="node"] {
+  border-top: 2px solid var(--snap-guide-color) !important;
+}
+
+.workflow-canvas .canvas-snap-guide--vertical[data-snap-kind="grid"] {
+  border-left: 2px dashed var(--snap-guide-color) !important;
+  transform: translateX(-4px) !important;
+}
+
+.workflow-canvas .canvas-snap-guide--horizontal[data-snap-kind="grid"] {
+  border-top: 2px dashed var(--snap-guide-color) !important;
+  transform: translateY(-4px) !important;
+}
+
+.workflow-canvas .canvas-snap-guide::before {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border: 1px solid rgba(226, 255, 245, 0.86);
+  border-radius: 50%;
+  background: var(--snap-guide-color);
+  box-shadow: 0 0 8px var(--snap-guide-glow);
+  content: "";
+}
+
+.workflow-canvas .canvas-snap-guide[data-snap-kind="grid"]::before {
+  width: 4px;
+  height: 4px;
+  border-color: rgba(224, 235, 255, 0.88);
+  border-radius: 1px;
+}
+
+.workflow-canvas .canvas-snap-guide--vertical::before {
+  top: -3px;
+  left: -3.5px;
+}
+
+.workflow-canvas .canvas-snap-guide--horizontal::before {
+  top: -3.5px;
+  left: -3px;
+}
+
+.workflow-canvas .canvas-snap-guide::after {
+  position: absolute;
+  display: block;
+  min-width: 26px;
+  height: 17px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--snap-guide-color) 58%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--snap-guide-color) 17%, rgba(17, 23, 21, 0.96));
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
+  color: color-mix(in srgb, var(--snap-guide-color) 78%, white);
+  content: attr(data-snap-label);
+  font: 700 9px/15px Inter, "Microsoft YaHei", sans-serif;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.workflow-canvas .canvas-snap-guide--vertical::after {
+  top: 7px;
+  left: 8px;
+}
+
+.workflow-canvas .canvas-snap-guide--horizontal::after {
+  right: 0;
+  top: -23px;
+}
+
+.workflow-canvas.theme-light .canvas-snap-guide[data-snap-kind="node"],
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide[data-snap-kind="node"] {
+  --snap-guide-color: rgba(12, 137, 96, 0.96);
+  --snap-guide-glow: rgba(12, 137, 96, 0.25);
+}
+
+.workflow-canvas.theme-light .canvas-snap-guide[data-snap-kind="grid"],
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide[data-snap-kind="grid"] {
+  --snap-guide-color: rgba(37, 99, 235, 0.92);
+  --snap-guide-glow: rgba(37, 99, 235, 0.22);
+}
+
+.workflow-canvas .canvas-snap-feedback {
+  position: absolute;
+  z-index: 32;
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px 5px 7px;
+  border: 1px solid rgba(137, 238, 202, 0.3);
+  border-radius: 999px;
+  background: rgba(18, 24, 22, 0.94);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: rgba(226, 255, 244, 0.94);
+  font: 650 10px/1 Inter, "Microsoft YaHei", sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform-origin: center bottom;
+  transition: opacity 120ms ease-out, visibility 120ms ease-out;
+  contain: layout paint style;
+  will-change: transform, opacity;
+}
+
+.workflow-canvas .canvas-snap-feedback__chip {
+  display: inline-flex;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.workflow-canvas .canvas-snap-feedback__chip.is-node {
+  border-color: rgba(116, 239, 195, 0.28);
+  background: rgba(79, 211, 162, 0.14);
+  color: #a9f5d8;
+}
+
+.workflow-canvas .canvas-snap-feedback__chip.is-grid {
+  border-color: rgba(116, 165, 255, 0.3);
+  background: rgba(83, 132, 235, 0.16);
+  color: #b7d0ff;
+}
+
+.workflow-canvas .canvas-snap-feedback__detail {
+  margin-left: 1px;
+  color: inherit;
+}
+
+.workflow-canvas .canvas-snap-feedback.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.workflow-canvas.theme-light .canvas-snap-feedback,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback {
+  border-color: rgba(17, 133, 96, 0.24);
+  background: rgba(252, 254, 253, 0.97);
+  box-shadow: 0 7px 18px rgba(35, 74, 60, 0.15), inset 0 1px 0 #ffffff;
+  color: #0c6f50;
+}
+
+.workflow-canvas.theme-light .canvas-snap-feedback[data-snap-kind="grid"],
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback[data-snap-kind="grid"] {
+  border-color: rgba(37, 99, 235, 0.22);
+  color: #2557b7;
+}
+
+.workflow-canvas.theme-light .canvas-snap-feedback__chip.is-node,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback__chip.is-node {
+  border-color: rgba(12, 137, 96, 0.22);
+  background: rgba(12, 137, 96, 0.09);
+  color: #08724f;
+}
+
+.workflow-canvas.theme-light .canvas-snap-feedback__chip.is-grid,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback__chip.is-grid {
+  border-color: rgba(37, 99, 235, 0.2);
+  background: rgba(37, 99, 235, 0.08);
+  color: #2458bc;
+}
+
+.workflow-canvas.theme-light .canvas-snap-guide::after,
+html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide::after {
+  background: color-mix(in srgb, var(--snap-guide-color) 10%, rgba(255, 255, 255, 0.98));
+  box-shadow: 0 4px 9px rgba(37, 68, 57, 0.13);
+  color: color-mix(in srgb, var(--snap-guide-color) 82%, #10231d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-canvas .canvas-snap-feedback {
+    transition-duration: 1ms !important;
+  }
+}

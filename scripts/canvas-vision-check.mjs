@@ -4,16 +4,22 @@ import { chromium } from 'playwright-core';
 
 const url = process.env.CANVAS_VISION_URL || 'http://127.0.0.1:5175/';
 const screenshotPath = resolve(process.cwd(), process.env.CANVAS_VISION_SCREENSHOT || 'artifacts/canvas-vision-check.png');
+const minimizedQueueScreenshotPath = resolve(process.cwd(), process.env.CANVAS_VISION_MINIMIZED_SCREENSHOT || 'artifacts/canvas-run-queue-minimized.png');
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const projectId = 'canvas-vision-project';
 const now = new Date().toISOString();
 const viewportWidth = Number(process.env.CANVAS_VISION_WIDTH || 1584);
 const viewportHeight = Number(process.env.CANVAS_VISION_HEIGHT || 998);
+const themeMode = process.env.CANVAS_VISION_THEME === 'light' ? 'light' : 'dark';
 const codexExpanded = process.env.CANVAS_VISION_CODEX_EXPANDED === '1';
 const transitionCheck = process.env.CANVAS_VISION_TRANSITION_CHECK === '1';
 const releaseProbe = process.env.CANVAS_VISION_RELEASE_PROBE === '1';
 const transitionScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-node-morph-mid.png');
 const transitionCollapseScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-node-morph-collapse-mid.png');
+const generatorSelectedScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-generator-selected.png');
+const generatorCompactScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-generator-compact-ui.png');
+const generatorWideScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-generator-wide-content.png');
+const generatorRunningScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-generator-running-progress.png');
 const canvasClickPersistScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-node-expanded-after-canvas-click.png');
 const dragFollowScreenshotPath = resolve(process.cwd(), 'artifacts/canvas-node-drag-follow.png');
 
@@ -87,9 +93,9 @@ const nodes = [
   },
   {
     id: 'vision-generator-2', type: 'model-call', title: '图像生成 2', position: { x: 475, y: 634 }, size: { width: 223, height: 269 },
-    prompt: '香水产品摄影备选方案', referencedAssetIds: ['vision-reference-asset'], outputAssetIds: ['vision-result-asset'], imagePreviewMode: 'hidden',
-    generationConfig: { mode: 'image', providerId: 'Midjourney', model: 'MJ v6.1', aspectRatio: '4:5', imageSize: '1K', count: 1, strength: 40, targetDimensions: { width: 1024, height: 1280 } },
-    generationHistory: [{ id: 'vision-waiting-history', assetId: 'vision-result-asset', mediaType: 'image', providerLabel: 'Midjourney', model: 'MJ v6.1', prompt: '香水产品摄影备选方案', aspectRatio: '4:5', imageSize: '1K', createdAt: now, status: 'success' }],
+    prompt: '香水产品摄影备选方案', referencedAssetIds: [], outputAssetIds: ['vision-result-asset'], imagePreviewMode: 'hidden',
+    generationConfig: { mode: 'image', providerId: 'Gemini', model: 'gemini-3.1-flash-image-preview', aspectRatio: '4:5', imageSize: '1K', count: 1, strength: 40, targetDimensions: { width: 1024, height: 1280 } },
+    generationHistory: [{ id: 'vision-waiting-history', assetId: 'vision-result-asset', mediaType: 'image', providerLabel: 'Gemini', model: 'gemini-3.1-flash-image-preview', prompt: '香水产品摄影备选方案', aspectRatio: '4:5', imageSize: '1K', createdAt: now, status: 'success' }],
     status: 'idle', createdAt: now, updatedAt: now,
   },
 ];
@@ -106,11 +112,12 @@ mkdirSync(resolve(process.cwd(), 'artifacts'), { recursive: true });
 const browser = await chromium.launch({ executablePath: chromePath, headless: true });
 const page = await browser.newPage({ viewport: { width: viewportWidth, height: viewportHeight }, deviceScaleFactor: 1 });
 await page.goto(url, { waitUntil: 'domcontentloaded' });
-await page.evaluate(async ({ projectIdValue, nodesValue, edgesValue, nowValue, referenceDataUrl, resultDataUrl, codexExpandedValue }) => {
+await page.evaluate(async ({ projectIdValue, nodesValue, edgesValue, nowValue, referenceDataUrl, resultDataUrl, codexExpandedValue, themeModeValue }) => {
   localStorage.setItem('dark-ai-projects-v1', JSON.stringify([{ id: projectIdValue, name: 'Canvas Smoke Project', createdAt: Date.now(), updatedAt: Date.now() }]));
   localStorage.setItem('dark-ai-current-project-id-v1', JSON.stringify(projectIdValue));
   localStorage.setItem('dark-ai-current-view-v1', JSON.stringify('canvas'));
   localStorage.setItem('dark-ai-current-screen-v1', JSON.stringify('canvas'));
+  localStorage.setItem('dark-ai-canvas-theme-mode-v1', JSON.stringify(themeModeValue));
   if (codexExpandedValue) {
     localStorage.setItem('dark-ai-assistant-sidebar-collapsed-v2', JSON.stringify(false));
     localStorage.setItem('ai-canvas-agent-engine-v1', JSON.stringify({
@@ -164,6 +171,7 @@ await page.evaluate(async ({ projectIdValue, nodesValue, edgesValue, nowValue, r
   referenceDataUrl: referenceUrl,
   resultDataUrl: resultUrl,
   codexExpandedValue: codexExpanded,
+  themeModeValue: themeMode,
 });
 
 await page.reload({ waitUntil: 'networkidle' });
@@ -177,6 +185,278 @@ if (codexExpanded) {
   await page.waitForSelector('.workflow-canvas.codex-sidecar-expanded .ai-assistant-sidebar:not(.is-collapsed)', { timeout: 20_000 });
 }
 await page.waitForTimeout(1_500);
+const readWorldTransform = () => page.locator('.canvas-world').evaluate((element) => element.style.transform);
+const readQueueScroll = () => page.locator('.canvas-run-queue-list').evaluate((element) => ({
+  scrollTop: element.scrollTop,
+  scrollHeight: element.scrollHeight,
+  clientHeight: element.clientHeight,
+}));
+const queueBeforeWheel = await readWorldTransform();
+const queueScrollBefore = await readQueueScroll();
+const queueBox = await page.locator('[data-testid="canvas-run-queue"]').boundingBox();
+if (!queueBox) {
+  throw new Error('Unable to resolve run queue bounds for wheel isolation check.');
+}
+await page.mouse.move(queueBox.x + queueBox.width / 2, queueBox.y + queueBox.height / 2);
+await page.mouse.wheel(0, 360);
+await page.waitForTimeout(260);
+const queueAfterWheel = await readWorldTransform();
+const queueScrollAfter = await readQueueScroll();
+if (queueAfterWheel !== queueBeforeWheel) {
+  throw new Error(`Run queue wheel leaked into canvas zoom: ${JSON.stringify({ queueBeforeWheel, queueAfterWheel })}`);
+}
+if (queueScrollBefore.scrollHeight > queueScrollBefore.clientHeight && queueScrollAfter.scrollTop <= queueScrollBefore.scrollTop) {
+  throw new Error(`Run queue did not consume wheel scrolling: ${JSON.stringify({ queueScrollBefore, queueScrollAfter })}`);
+}
+
+await page.getByRole('button', { name: '最小化运行队列' }).click();
+await page.locator('.canvas-run-queue-trigger').waitFor({ state: 'visible', timeout: 5_000 });
+if (await page.locator('[data-testid="canvas-run-queue"]').count()) {
+  throw new Error('Run queue remained expanded after minimizing.');
+}
+await page.locator('.canvas-run-queue-trigger').click();
+await page.locator('[data-testid="canvas-run-queue"]').waitFor({ state: 'visible', timeout: 5_000 });
+
+await page.mouse.click(Math.min(800, viewportWidth * 0.5), 180);
+await page.getByRole('button', { name: '最小化运行队列' }).click();
+await page.locator('.canvas-run-queue-trigger').waitFor({ state: 'visible', timeout: 5_000 });
+const minimizedDockMetrics = await page.evaluate(() => {
+  const queueTrigger = document.querySelector('.canvas-run-queue-trigger');
+  const assistant = document.querySelector('.ai-assistant-sidebar.is-collapsed');
+  if (!(queueTrigger instanceof HTMLElement) || !(assistant instanceof HTMLElement)) return undefined;
+  const queueRect = queueTrigger.getBoundingClientRect();
+  const assistantRect = assistant.getBoundingClientRect();
+  return {
+    queue: { left: queueRect.left, top: queueRect.top, right: queueRect.right, bottom: queueRect.bottom },
+    assistant: { left: assistantRect.left, top: assistantRect.top, right: assistantRect.right, bottom: assistantRect.bottom },
+    hasInspector: Boolean(document.querySelector('.canvas-inspector')),
+    rightAligned: Math.abs(queueRect.right - assistantRect.right) <= 1,
+    overlaps: !(queueRect.right <= assistantRect.left || queueRect.left >= assistantRect.right || queueRect.bottom <= assistantRect.top || queueRect.top >= assistantRect.bottom),
+  };
+});
+if ((!codexExpanded && (!minimizedDockMetrics || minimizedDockMetrics.hasInspector || !minimizedDockMetrics.rightAligned)) || minimizedDockMetrics?.overlaps) {
+  throw new Error(`Minimized queue overlapped the collapsed assistant: ${JSON.stringify(minimizedDockMetrics)}`);
+}
+await page.screenshot({ path: minimizedQueueScreenshotPath, fullPage: true });
+await page.locator('.canvas-run-queue-trigger').click();
+await page.locator('[data-testid="canvas-run-queue"]').waitFor({ state: 'visible', timeout: 5_000 });
+const compactGeneratorCard = page.locator('[data-node-id="vision-generator"] > [data-testid="canvas-node-card"]');
+const compactGeneratorBefore = await compactGeneratorCard.getAttribute('class');
+const compactGeneratorBeforeBox = await compactGeneratorCard.boundingBox();
+if (!compactGeneratorBefore?.includes('is-compact-generator-config') || !compactGeneratorBeforeBox) {
+  throw new Error(`Generator did not render its compact summary state: ${JSON.stringify({ className: compactGeneratorBefore, box: compactGeneratorBeforeBox })}`);
+}
+const readCompactGeneratorUi = (locator) => locator.evaluate((card) => {
+  const rectFor = (selector) => {
+    const target = card.querySelector(selector);
+    if (!(target instanceof HTMLElement)) return null;
+    const rect = target.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  };
+  const progressFill = card.querySelector('.compact-generator-progress-track > i');
+  const progressTrack = card.querySelector('.compact-generator-progress-track');
+  const model = card.querySelector('.compact-generator-model-copy > strong');
+  const cardRect = card.getBoundingClientRect();
+  return {
+    card: { x: cardRect.x, y: cardRect.y, width: cardRect.width, height: cardRect.height },
+    header: rectFor('.compact-generator-card-header'),
+    body: rectFor('.compact-generator-card-body'),
+    footer: rectFor('.compact-generator-card-footer'),
+    overview: rectFor('.compact-generator-overview'),
+    preview: rectFor('.compact-generator-output-preview'),
+    previewFrame: rectFor('.compact-generator-output-frame'),
+    previewImageCount: card.querySelectorAll('.compact-generator-output-frame .free-image').length,
+    previewCaption: card.querySelector('.compact-generator-output-caption')?.textContent?.trim(),
+    progressLabel: card.querySelector('.compact-generator-progress-label')?.textContent?.trim(),
+    progressText: card.querySelector('.compact-generator-card-footer')?.textContent?.trim(),
+    progressAnimationName: progressFill instanceof HTMLElement ? getComputedStyle(progressFill).animationName : null,
+    progressAnimationDuration: progressFill instanceof HTMLElement ? getComputedStyle(progressFill).animationDuration : null,
+    progressTransform: progressFill instanceof HTMLElement ? getComputedStyle(progressFill).transform : null,
+    progressTrackBoxShadow: progressTrack instanceof HTMLElement ? getComputedStyle(progressTrack).boxShadow : null,
+    progressHeadAnimationName: progressFill instanceof HTMLElement ? getComputedStyle(progressFill, '::after').animationName : null,
+    progressHeadContent: progressFill instanceof HTMLElement ? getComputedStyle(progressFill, '::after').content : null,
+    actionLabel: card.querySelector('.compact-generator-progress-action')?.textContent?.trim(),
+    modelText: model?.textContent?.trim(),
+    modelFullyVisible: model instanceof HTMLElement
+      ? model.scrollHeight <= model.clientHeight + 1 && model.scrollWidth <= model.clientWidth + 1
+      : false,
+    referenceAddVisible: Boolean(card.querySelector('.compact-generator-reference-add')),
+  };
+});
+const readEdgeAnchorAlignment = (nodeId, edgeId, handle = 'right') => page.evaluate(({ nodeIdValue, edgeIdValue, handleValue }) => {
+  const handleElement = document.querySelector(
+    `[data-node-id="${nodeIdValue}"] .connection-handle[data-connect-handle="${handleValue}"]`,
+  );
+  const edgeElement = document.querySelector(`.canvas-edge[data-edge-id="${edgeIdValue}"]`);
+  if (!(handleElement instanceof HTMLElement) || !(edgeElement instanceof SVGPathElement)) {
+    return null;
+  }
+  const handleRect = handleElement.getBoundingClientRect();
+  const edgePoint = edgeElement.getPointAtLength(0);
+  const edgeMatrix = edgeElement.getScreenCTM();
+  if (!edgeMatrix) {
+    return null;
+  }
+  const edgeStart = new DOMPoint(edgePoint.x, edgePoint.y).matrixTransform(edgeMatrix);
+  const handleCenter = {
+    x: handleRect.left + handleRect.width / 2,
+    y: handleRect.top + handleRect.height / 2,
+  };
+  return {
+    handleCenter,
+    edgeStart: { x: edgeStart.x, y: edgeStart.y },
+    delta: {
+      x: edgeStart.x - handleCenter.x,
+      y: edgeStart.y - handleCenter.y,
+      distance: Math.hypot(edgeStart.x - handleCenter.x, edgeStart.y - handleCenter.y),
+    },
+  };
+}, { nodeIdValue: nodeId, edgeIdValue: edgeId, handleValue: handle });
+const compactGeneratorUiBefore = await readCompactGeneratorUi(compactGeneratorCard);
+if (
+  !compactGeneratorUiBefore.overview ||
+  !compactGeneratorUiBefore.preview ||
+  !compactGeneratorUiBefore.previewFrame ||
+  compactGeneratorUiBefore.previewImageCount !== 1 ||
+  compactGeneratorUiBefore.progressLabel !== '生成完成' ||
+  compactGeneratorUiBefore.actionLabel !== '查看结果' ||
+  /\d+%/.test(compactGeneratorUiBefore.progressText ?? '')
+) {
+  throw new Error(`Compact generator professional UI is incomplete: ${JSON.stringify(compactGeneratorUiBefore)}`);
+}
+await compactGeneratorCard.locator('.compact-generator-progress-action').click();
+await page.waitForTimeout(320);
+const expandedGeneratorClass = await compactGeneratorCard.getAttribute('class');
+const expandedGeneratorBox = await compactGeneratorCard.boundingBox();
+const expandedGeneratorEdgeAlignment = await readEdgeAnchorAlignment('vision-generator', 'vision-edge-result');
+await page.screenshot({ path: generatorSelectedScreenshotPath, fullPage: true });
+if (expandedGeneratorClass?.includes('is-compact-generator-config') || !expandedGeneratorBox || Math.abs(expandedGeneratorBox.height - compactGeneratorBeforeBox.height) <= 20) {
+  throw new Error(`Generator did not expand into its selected workbench state: ${JSON.stringify({ compactGeneratorBefore, compactGeneratorBeforeBox, expandedGeneratorClass, expandedGeneratorBox })}`);
+}
+if (!expandedGeneratorEdgeAlignment || expandedGeneratorEdgeAlignment.delta.distance > 2) {
+  throw new Error(`Expanded generator edge missed its output handle: ${JSON.stringify(expandedGeneratorEdgeAlignment)}`);
+}
+await page.mouse.click(Math.min(800, viewportWidth * 0.5), 180);
+await page.waitForTimeout(320);
+const restoredCompactGeneratorCard = page.locator('[data-node-id="vision-generator"] > [data-testid="canvas-node-card"]');
+const restoredGeneratorClass = await restoredCompactGeneratorCard.getAttribute('class');
+const restoredGeneratorBox = await restoredCompactGeneratorCard.boundingBox();
+const compactGeneratorEdgeAlignment = await readEdgeAnchorAlignment('vision-generator', 'vision-edge-result');
+if (!restoredGeneratorClass?.includes('is-compact-generator-config') || !restoredGeneratorBox || Math.abs(restoredGeneratorBox.height - expandedGeneratorBox.height) <= 20) {
+  throw new Error(`Generator did not restore its compact summary state: ${JSON.stringify({ restoredGeneratorClass, restoredGeneratorBox, expandedGeneratorBox })}`);
+}
+if (!compactGeneratorEdgeAlignment || compactGeneratorEdgeAlignment.delta.distance > 2) {
+  throw new Error(`Compact generator edge missed its output handle: ${JSON.stringify(compactGeneratorEdgeAlignment)}`);
+}
+await restoredCompactGeneratorCard.screenshot({ path: generatorCompactScreenshotPath });
+const originalCompactWidth = await restoredCompactGeneratorCard.evaluate((card) => {
+  const previousWidth = card.style.width;
+  card.style.width = '420px';
+  return previousWidth;
+});
+await page.waitForTimeout(80);
+const wideCompactGeneratorUi = await readCompactGeneratorUi(restoredCompactGeneratorCard);
+await restoredCompactGeneratorCard.screenshot({ path: generatorWideScreenshotPath });
+const wideSectionRatios = {
+  header: (wideCompactGeneratorUi.header?.width ?? 0) / wideCompactGeneratorUi.card.width,
+  body: (wideCompactGeneratorUi.body?.width ?? 0) / wideCompactGeneratorUi.card.width,
+  footer: (wideCompactGeneratorUi.footer?.width ?? 0) / wideCompactGeneratorUi.card.width,
+};
+if (Object.values(wideSectionRatios).some((ratio) => ratio < 0.95)) {
+  throw new Error(`Wide compact generator left excessive side gutters: ${JSON.stringify({ wideCompactGeneratorUi, wideSectionRatios })}`);
+}
+await restoredCompactGeneratorCard.evaluate((card, width) => {
+  card.style.width = width;
+}, originalCompactWidth);
+await page.waitForTimeout(50);
+const runningCompactGeneratorCard = page.locator('[data-node-id="vision-queue-running"] > [data-testid="canvas-node-card"]');
+const runningCompactGeneratorUi = await readCompactGeneratorUi(runningCompactGeneratorCard);
+if (
+  runningCompactGeneratorUi.progressLabel !== '模型生成中' ||
+  runningCompactGeneratorUi.actionLabel !== '查看进度' ||
+  runningCompactGeneratorUi.progressAnimationName !== 'compactGeneratorProgressSweep' ||
+  runningCompactGeneratorUi.progressAnimationDuration !== '1.35s' ||
+  runningCompactGeneratorUi.progressHeadAnimationName !== 'compactGeneratorProgressHeadPulse' ||
+  runningCompactGeneratorUi.progressHeadContent === 'none' ||
+  /\d+%/.test(runningCompactGeneratorUi.progressText ?? '')
+) {
+  throw new Error(`Running generator UI exposed fake or incomplete progress: ${JSON.stringify(runningCompactGeneratorUi)}`);
+}
+const runningFrameZIndex = await runningCompactGeneratorCard.evaluate((card) => {
+  const frame = card.parentElement;
+  if (!(frame instanceof HTMLElement)) return { value: '', priority: '' };
+  const previous = {
+    value: frame.style.getPropertyValue('z-index'),
+    priority: frame.style.getPropertyPriority('z-index'),
+  };
+  frame.style.setProperty('z-index', '90', 'important');
+  return previous;
+});
+const runningBlockerFrames = page.locator([
+  '[data-testid="canvas-node"][data-node-id="vision-queue-partial"]',
+  '[data-testid="canvas-node"][data-node-id="vision-generator-2"]',
+].join(', '));
+const runningBlockerVisibility = await runningBlockerFrames.evaluateAll((frames) => frames.map((frame) => {
+  if (!(frame instanceof HTMLElement)) return '';
+  const previous = frame.style.visibility;
+  frame.style.visibility = 'hidden';
+  return previous;
+}));
+await page.waitForTimeout(50);
+await runningCompactGeneratorCard.locator('.compact-generator-card-footer').hover();
+const runningCompactGeneratorHoverUi = await readCompactGeneratorUi(runningCompactGeneratorCard);
+if (
+  runningCompactGeneratorHoverUi.progressAnimationDuration !== '0.92s' ||
+  runningCompactGeneratorHoverUi.progressTrackBoxShadow === runningCompactGeneratorUi.progressTrackBoxShadow
+) {
+  throw new Error(`Running progress did not respond to hover: ${JSON.stringify({ rest: runningCompactGeneratorUi, hover: runningCompactGeneratorHoverUi })}`);
+}
+await runningCompactGeneratorCard.screenshot({ path: generatorRunningScreenshotPath });
+await page.mouse.move(800, 180);
+await runningCompactGeneratorCard.evaluate((card, zIndex) => {
+  const frame = card.parentElement;
+  if (frame instanceof HTMLElement) {
+    if (zIndex.value) frame.style.setProperty('z-index', zIndex.value, zIndex.priority);
+    else frame.style.removeProperty('z-index');
+  }
+}, runningFrameZIndex);
+await runningBlockerFrames.evaluateAll((frames, visibility) => {
+  frames.forEach((frame, index) => {
+    if (!(frame instanceof HTMLElement)) return;
+    frame.style.visibility = visibility[index] ?? '';
+  });
+}, runningBlockerVisibility);
+const longModelCompactGeneratorUi = await readCompactGeneratorUi(
+  page.locator('[data-node-id="vision-generator-2"] > [data-testid="canvas-node-card"]'),
+);
+if (
+  longModelCompactGeneratorUi.modelText !== 'gemini-3.1-flash-image-preview' ||
+  !longModelCompactGeneratorUi.modelFullyVisible ||
+  !longModelCompactGeneratorUi.referenceAddVisible
+) {
+  throw new Error(`Compact generator clipped its model or optional reference action: ${JSON.stringify(longModelCompactGeneratorUi)}`);
+}
+const compactGeneratorUi = {
+  success: compactGeneratorUiBefore,
+  wide: { ...wideCompactGeneratorUi, sectionRatios: wideSectionRatios },
+  running: runningCompactGeneratorUi,
+  runningHover: runningCompactGeneratorHoverUi,
+  longModel: longModelCompactGeneratorUi,
+};
+const compactGeneratorState = {
+  compactHeight: Math.round(compactGeneratorBeforeBox.height),
+  expandedHeight: Math.round(expandedGeneratorBox.height),
+  restoredHeight: Math.round(restoredGeneratorBox.height),
+  expandedEdgeAlignment: expandedGeneratorEdgeAlignment,
+  compactEdgeAlignment: compactGeneratorEdgeAlignment,
+};
+const queueInteractionMetrics = {
+  wheelTransformStable: queueAfterWheel === queueBeforeWheel,
+  listScrollable: queueScrollBefore.scrollHeight > queueScrollBefore.clientHeight,
+  listScrollDelta: queueScrollAfter.scrollTop - queueScrollBefore.scrollTop,
+  restoredAfterMinimize: true,
+  minimizedDockMetrics,
+};
 let releaseProbeMetrics;
 if (releaseProbe) {
   const probeNode = page.locator('[data-node-id="vision-prompt"] [data-testid="canvas-node-card"]').first();
@@ -407,6 +687,63 @@ if (transitionCheck) {
     throw new Error(`Node position continued animating after drag release: ${JSON.stringify(transitionMetrics)}`);
   }
 }
+const readGenerationMotion = () => page.evaluate(() => {
+  const node = document.querySelector('[data-node-id="vision-queue-running"][data-canvas-node-status="running"]');
+  const activity = node?.querySelector('.canvas-node-generation-activity');
+  const statusDot = node?.querySelector('.compact-generator-card-status.is-running > i, .canvas-node-status-dot--running');
+  const progressFill = node?.querySelector('.compact-generator-progress-track.is-running > i');
+  if (!(activity instanceof HTMLElement) || !(statusDot instanceof HTMLElement) || !(progressFill instanceof HTMLElement)) {
+    return null;
+  }
+  const frameStyle = getComputedStyle(activity, '::before');
+  const trackStyle = getComputedStyle(activity, '::after');
+  const dotStyle = getComputedStyle(statusDot);
+  return {
+    frameAnimationName: frameStyle.animationName,
+    framePosition: frameStyle.backgroundPosition,
+    trackAnimationName: trackStyle.animationName,
+    trackPosition: trackStyle.backgroundPosition,
+    dotAnimationName: dotStyle.animationName,
+    progressAnimationName: getComputedStyle(progressFill).animationName,
+    progressTransform: getComputedStyle(progressFill).transform,
+    progressHeadAnimationName: getComputedStyle(progressFill, '::after').animationName,
+    pointerEvents: getComputedStyle(activity).pointerEvents,
+  };
+});
+const generationMotionStart = await readGenerationMotion();
+await page.waitForTimeout(240);
+const generationMotionEnd = await readGenerationMotion();
+const generationMotion = {
+  start: generationMotionStart,
+  end: generationMotionEnd,
+  frameMoved: generationMotionStart?.framePosition !== generationMotionEnd?.framePosition,
+  trackMoved: generationMotionStart?.trackPosition !== generationMotionEnd?.trackPosition,
+  progressMoved: generationMotionStart?.progressTransform !== generationMotionEnd?.progressTransform,
+};
+if (
+  !generationMotionStart ||
+  !generationMotionEnd ||
+  generationMotionStart.frameAnimationName !== 'canvasNodeGenerationFrameSweep' ||
+  generationMotionStart.trackAnimationName !== 'canvasNodeGenerationTrack' ||
+  generationMotionStart.dotAnimationName !== 'canvasNodeGenerationPulse' ||
+  generationMotionStart.progressAnimationName !== 'compactGeneratorProgressSweep' ||
+  generationMotionStart.progressHeadAnimationName !== 'compactGeneratorProgressHeadPulse' ||
+  generationMotionStart.pointerEvents !== 'none' ||
+  (!generationMotion.frameMoved && !generationMotion.trackMoved) ||
+  !generationMotion.progressMoved
+) {
+  throw new Error(`Running generator motion is unavailable: ${JSON.stringify(generationMotion)}`);
+}
+
+const longQueueModelProbe = '图像生成 · gemini-3.1-flash-image-preview';
+const queueModelProbe = page.locator('.canvas-run-queue-item.is-success .canvas-run-queue-item-model').first();
+if (await queueModelProbe.count()) {
+  await queueModelProbe.evaluate((element, value) => {
+    element.textContent = value;
+  }, longQueueModelProbe);
+  await page.waitForTimeout(50);
+}
+
 const metrics = await page.evaluate(() => ({
   queueItems: document.querySelectorAll('[data-testid="canvas-run-queue-item"]').length,
   hasComparison: Boolean(document.querySelector('[data-testid="canvas-task-comparison"]')),
@@ -442,12 +779,38 @@ const metrics = await page.evaluate(() => ({
   queueCards: Array.from(document.querySelectorAll('[data-testid="canvas-run-queue-item"]')).map((element) => {
     const rect = element.getBoundingClientRect();
     const thumbnail = element.querySelector('.canvas-run-queue-thumbnail')?.getBoundingClientRect();
-    const actions = element.querySelector('.canvas-run-queue-item-actions')?.getBoundingClientRect();
+    const bodyElement = element.querySelector('.canvas-run-queue-item-body');
+    const body = bodyElement?.getBoundingClientRect();
+    const title = element.querySelector('.canvas-run-queue-item-title > strong')?.getBoundingClientRect();
+    const modelElement = element.querySelector('.canvas-run-queue-item-model');
+    const model = modelElement?.getBoundingClientRect();
+    const actionsElement = element.querySelector('.canvas-run-queue-item-actions');
+    const actions = actionsElement?.getBoundingClientRect();
     const progress = element.querySelector('.canvas-run-queue-progress-row')?.getBoundingClientRect();
     const roundRect = (value) => value ? {
       x: Math.round(value.x), y: Math.round(value.y), width: Math.round(value.width), height: Math.round(value.height),
     } : null;
-    return { rect: roundRect(rect), thumbnail: roundRect(thumbnail), actions: roundRect(actions), progress: roundRect(progress) };
+    return {
+      rect: roundRect(rect),
+      thumbnail: roundRect(thumbnail),
+      body: roundRect(body),
+      title: roundRect(title),
+      model: roundRect(model),
+      actions: roundRect(actions),
+      progress: roundRect(progress),
+      gridTemplateColumns: getComputedStyle(element).gridTemplateColumns,
+      bodyWidth: bodyElement ? getComputedStyle(bodyElement).width : null,
+      actionsPosition: actionsElement ? getComputedStyle(actionsElement).position : null,
+      actionsCenterDelta: actions && model
+        ? Math.round(((actions.y + actions.height / 2) - (model.y + model.height / 2)) * 10) / 10
+        : null,
+      modelText: modelElement?.textContent ?? null,
+      modelFullyVisible: modelElement
+        ? modelElement.scrollWidth <= modelElement.clientWidth + 1 && modelElement.scrollHeight <= modelElement.clientHeight + 1
+        : null,
+      modelWhiteSpace: modelElement ? getComputedStyle(modelElement).whiteSpace : null,
+      modelTextOverflow: modelElement ? getComputedStyle(modelElement).textOverflow : null,
+    };
   }),
   resultCard: (() => {
     const rect = document.querySelector('[data-node-id="vision-result"] [data-testid="canvas-node-card"]')?.getBoundingClientRect();
@@ -499,11 +862,21 @@ const metrics = await page.evaluate(() => ({
     }));
   })(),
   topbar: (() => {
-    const toolstrip = document.querySelector('.canvas-topbar-toolstrip')?.getBoundingClientRect();
+    const centerElement = document.querySelector('.canvas-topbar-center');
+    const toolstripElement = document.querySelector('.canvas-topbar-toolstrip');
+    const center = centerElement?.getBoundingClientRect();
+    const toolstrip = toolstripElement?.getBoundingClientRect();
     const actions = document.querySelector('.canvas-topbar-actions')?.getBoundingClientRect();
+    const centerDelta = center && toolstrip
+      ? Math.round((toolstrip.x + toolstrip.width / 2) - (center.x + center.width / 2))
+      : null;
     return {
+      center: center ? { x: Math.round(center.x), width: Math.round(center.width) } : null,
       toolstrip: toolstrip ? { x: Math.round(toolstrip.x), width: Math.round(toolstrip.width) } : null,
       actions: actions ? { x: Math.round(actions.x), width: Math.round(actions.width) } : null,
+      centerDelta,
+      centerJustify: centerElement ? getComputedStyle(centerElement).justifyContent : null,
+      toolstripJustify: toolstripElement ? getComputedStyle(toolstripElement).justifyContent : null,
     };
   })(),
   resultTopPoint: document.elementsFromPoint(652, 309).slice(0, 8).map((element) => ({
@@ -525,6 +898,55 @@ const metrics = await page.evaluate(() => ({
     })(),
   },
 }));
+const overlappingQueueCard = metrics.queueCards.find((card) => (
+  card.actions &&
+  card.model &&
+  card.model.x + card.model.width > card.actions.x - 6
+));
+if (overlappingQueueCard) {
+  throw new Error(`Queue item text overlaps its actions: ${JSON.stringify(overlappingQueueCard)}`);
+}
+const hiddenQueueModel = metrics.queueCards.find((card) => (
+  card.modelText === longQueueModelProbe &&
+  (
+    !card.modelFullyVisible ||
+    card.modelWhiteSpace !== 'normal' ||
+    card.modelTextOverflow === 'ellipsis'
+  )
+));
+if (hiddenQueueModel) {
+  throw new Error(`Queue item model name is truncated: ${JSON.stringify(hiddenQueueModel)}`);
+}
+const offCenterQueueActions = metrics.queueCards.find((card) => (
+  card.actionsCenterDelta !== null && Math.abs(card.actionsCenterDelta) > 1
+));
+if (offCenterQueueActions) {
+  throw new Error(`Queue item actions are not vertically centered: ${JSON.stringify(offCenterQueueActions)}`);
+}
+const shouldCenterDesktopToolstrip = (
+  (viewportWidth > 1280 && !codexExpanded) ||
+  (viewportWidth > 1600 && codexExpanded)
+);
+if (shouldCenterDesktopToolstrip && (
+  Math.abs(metrics.topbar.centerDelta ?? Number.POSITIVE_INFINITY) > 2 ||
+  metrics.topbar.centerJustify !== 'center' ||
+  metrics.topbar.toolstripJustify !== 'center'
+)) {
+  throw new Error(`Desktop topbar toolstrip is not centered: ${JSON.stringify(metrics.topbar)}`);
+}
 await page.screenshot({ path: screenshotPath, fullPage: true });
+await page.emulateMedia({ reducedMotion: 'reduce' });
+await page.waitForTimeout(50);
+const reducedGenerationMotion = await readGenerationMotion();
+if (
+  !reducedGenerationMotion ||
+  reducedGenerationMotion.frameAnimationName !== 'none' ||
+  reducedGenerationMotion.trackAnimationName !== 'none' ||
+  reducedGenerationMotion.dotAnimationName !== 'none' ||
+  reducedGenerationMotion.progressAnimationName !== 'none' ||
+  reducedGenerationMotion.progressHeadAnimationName !== 'none'
+) {
+  throw new Error(`Running generator motion ignores reduced-motion: ${JSON.stringify(reducedGenerationMotion)}`);
+}
 await browser.close();
-console.log(JSON.stringify({ ok: true, screenshotPath, releaseProbeMetrics, transitionMetrics, metrics }, null, 2));
+console.log(JSON.stringify({ ok: true, screenshotPath, minimizedQueueScreenshotPath, generatorSelectedScreenshotPath, generatorCompactScreenshotPath, generatorWideScreenshotPath, generatorRunningScreenshotPath, queueInteractionMetrics, compactGeneratorState, compactGeneratorUi, generationMotion, reducedGenerationMotion, releaseProbeMetrics, transitionMetrics, metrics }, null, 2));

@@ -6,6 +6,7 @@ import {
 } from '../core/CanvasCommandBus';
 import {
   addEdgeCommand,
+  addEdgesCommand,
   addNodeCommand,
   clearGraphCommand,
   deleteEdgeCommand,
@@ -51,6 +52,10 @@ export function useCanvasCommands() {
 
   const addEdge = useCallback((edge: CanvasEdgeInput, options?: CanvasMutationOptions) => (
     canvasCommandBus.dispatch(addEdgeCommand(edge, options))
+  ), []);
+
+  const addEdges = useCallback((edges: CanvasEdgeInput[], options?: CanvasMutationOptions) => (
+    canvasCommandBus.dispatch(addEdgesCommand(edges, options))
   ), []);
 
   const deleteEdge = useCallback((id: string, options?: CanvasMutationOptions) => (
@@ -112,6 +117,7 @@ export function useCanvasCommands() {
     patchNodes,
     deleteNodes,
     addEdge,
+    addEdges,
     deleteEdge,
     setGraph,
     clearGraph,

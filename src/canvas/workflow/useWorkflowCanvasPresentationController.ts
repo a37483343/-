@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useWorkflowCanvasRootViewProps } from '../../components/canvas/useWorkflowCanvasRootViewProps';
 import { effectiveImageAssetIdsForNode } from '../features/image-preview/imagePreviewState';
 import { useAnnotationToolbarPlacement } from './useAnnotationToolbarPlacement';
@@ -62,6 +62,8 @@ export function useWorkflowCanvasPresentationController({
     imageEdit,
     multiAngle,
     multiAngleCommands,
+    smartLayer,
+    smartLayerCommands,
     inputs,
     imagePreview,
     imageGrid,
@@ -85,7 +87,7 @@ export function useWorkflowCanvasPresentationController({
   });
   const selectedImagePreviewToolbarNode = derived.selectedNodes.length === 1 &&
     Boolean(derived.selectedNodes[0]) &&
-    (derived.selectedNodes[0]?.type === 'image' || derived.selectedNodes[0]?.type === 'result') &&
+    (derived.selectedNodes[0]?.type === 'image' || derived.selectedNodes[0]?.type === 'result' || derived.selectedNodes[0]?.type === 'smart-layer') &&
     effectiveImageAssetIdsForNode(
       derived.selectedNodes[0],
       inputs.inputPreviewAssetIdsByNodeId.get(derived.selectedNodes[0].id),
@@ -126,6 +128,7 @@ export function useWorkflowCanvasPresentationController({
     openImagePreview: imagePreview.openImagePreview,
     openImageEdit: imagePreview.openImageEdit,
     openMultiAngle: imagePreview.openMultiAngle,
+    openSmartLayer: smartLayerCommands.openSmartLayer,
     setSelectedImagePreviewMode: selectedImages.setSelectedImagePreviewMode,
     restoreSelectedImagePreviews: selectedImages.restoreSelectedImagePreviews,
     navigateImagePreview: imagePreview.navigateImagePreview,
@@ -173,6 +176,7 @@ export function useWorkflowCanvasPresentationController({
     toggleGenerationHistory: execution.toggleGenerationHistory,
     setHistoryItemAsOutput: execution.setHistoryItemAsOutput,
     createNodeFromHistoryItem: execution.createNodeFromHistoryItem,
+    createBranchFromHistoryItem: execution.createBranchFromHistoryItem,
     copyCanvasSelection: execution.copyCanvasSelection,
     pasteCanvasClipboard: execution.pasteCanvasClipboard,
     pasteImageFromClipboard: execution.pasteImageFromClipboard,
@@ -180,6 +184,21 @@ export function useWorkflowCanvasPresentationController({
     deleteCanvasEdge: mutations.deleteCanvasEdge,
     deleteNodesWithAssets: execution.deleteNodesWithAssets,
   });
+  useEffect(() => {
+    const reviewNodeId = floating.resultReviewNodeId;
+    if (!reviewNodeId) {
+      return;
+    }
+    const reviewNodeExists = graph.nodes.some((node) => node.id === reviewNodeId);
+    if (!reviewNodeExists || !selection.selectedCanvasNodeIds.includes(reviewNodeId)) {
+      floating.closeResultReview();
+    }
+  }, [
+    floating.closeResultReview,
+    floating.resultReviewNodeId,
+    graph.nodes,
+    selection.selectedCanvasNodeIds,
+  ]);
   const knowledge = useWorkflowCanvasKnowledgeBridge({
     nodesRef: graph.nodesRef,
     canvasEdgesRef: graph.canvasEdgesRef,
@@ -187,6 +206,7 @@ export function useWorkflowCanvasPresentationController({
   });
   const annotationEvents = useWorkflowCanvasAnnotationEventBridge({
     annotationCommands,
+    startCreateMenuGesture: interaction.startCreateMenuGesture,
     startCanvasPointer: interaction.startCanvasPointer,
     moveDrag: interaction.moveDrag,
     stopDrag: interaction.stopDrag,
@@ -224,6 +244,8 @@ export function useWorkflowCanvasPresentationController({
     inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
     inputPreviewSourceStateByNodeId: inputs.inputPreviewSourceStateByNodeId,
     inputReferenceSlotsByNodeId: inputs.inputReferenceSlotsByNodeId,
+    resultReviewNodeId: floating.resultReviewNodeId,
+    onResultReviewOpenChange: floating.setResultReviewOpen,
     registerNodeElement: interaction.registerNodeElement,
     registerAnnotationFrameElement: interaction.registerAnnotationFrameElement,
     handleCanvasNodePointerDown: annotationEvents.handleCanvasNodePointerDown,
@@ -315,10 +337,12 @@ export function useWorkflowCanvasPresentationController({
       setPreviewImage: floating.setPreviewImage,
       editingImageNode: imageEdit.editingImageNode,
       multiAngleImageNode: multiAngle.multiAngleNode,
+      smartLayerNode: smartLayer.smartLayerNode,
       imageProviders: providers.imageProviders,
       activeImageProviderId: providers.activeImageProviderId,
       closeImageEditWorkspace: imageEdit.closeImageEditWorkspace,
       closeMultiAngleWorkspace: multiAngle.closeMultiAngleWorkspace,
+      closeSmartLayerWorkspace: smartLayer.closeSmartLayerWorkspace,
       generateMultiAngleImages: multiAngleCommands.generateMultiAngleImages,
       updateCanvasNode: mutations.updateCanvasNode,
       logsOpen: floating.logsOpen,
@@ -349,6 +373,9 @@ export function useWorkflowCanvasPresentationController({
       minimapViewportOverlayStyle: viewport.minimapViewportOverlayStyle,
       liveViewport: viewport.liveViewport,
       nodes: graph.nodes,
+      canvasEdges: graph.canvasEdges,
+      selectedBounds: derived.selectedBounds,
+      selectedCanvasNodeIds: selection.selectedCanvasNodeIds,
       renderableCanvasEdges: viewport.renderableCanvasEdges,
       deferredSelectedNodeSummaries: derived.deferredSelectedNodeSummaries,
       deferredSelectedNodeIds: selection.deferredSelectedNodeIds,
@@ -387,8 +414,12 @@ export function useWorkflowCanvasPresentationController({
       deferredInspectorNode: derived.deferredInspectorNode,
       clearNodeSelection: selection.clearCanvasNodeSelection,
       expandedHistoryNodeIds: floating.expandedHistoryNodeIds,
+      resultReviewNodeId: floating.resultReviewNodeId,
+      setResultReviewOpen: floating.setResultReviewOpen,
       updateCanvasNode: mutations.updateCanvasNode,
       onFocusWorkflowTemplateNode: interaction.focusWorkflowTemplateNode,
+      startMultiSelectionConnect: interaction.startMultiSelectionConnect,
+      connectMultiSelectionToTarget: interaction.connectMultiSelectionToTarget,
     },
     annotationToolbar: {
       annotationToolbarVisible,

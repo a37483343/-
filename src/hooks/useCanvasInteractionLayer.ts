@@ -5,9 +5,20 @@ import { useCanvasViewport } from '../canvas/hooks/useCanvasViewport';
 import { requestCanvasRasterImageLayerDraw } from '../canvas/image-layer/rasterImageEvents';
 import type { CanvasEdgeData, CanvasNodeData, CanvasPoint, CanvasSize } from '../types';
 
+export type CanvasSnapKind = 'node' | 'grid';
+export type CanvasSnapAlignment = 'start' | 'center' | 'end';
+
+export interface CanvasSnapFeedback {
+  x: number;
+  y: number;
+  scale: number;
+  kind: CanvasSnapKind | 'mixed';
+  label: string;
+}
+
 export type CanvasSnapGuide =
-  | { axis: 'vertical'; x: number; from: number; to: number }
-  | { axis: 'horizontal'; y: number; from: number; to: number };
+  | { axis: 'vertical'; x: number; from: number; to: number; kind: CanvasSnapKind; alignment: CanvasSnapAlignment }
+  | { axis: 'horizontal'; y: number; from: number; to: number; kind: CanvasSnapKind; alignment: CanvasSnapAlignment };
 
 interface CanvasInteractionLayerOptions {
   worldRef: RefObject<HTMLDivElement | null>;
@@ -31,6 +42,12 @@ export function useCanvasInteractionLayer({
   const selectionBoxElementRef = useRef<HTMLDivElement | null>(null);
   const connectionDraftElementRef = useRef<SVGPathElement | null>(null);
   const snapGuideElementByAxisRef = useRef<{ vertical?: HTMLDivElement | null; horizontal?: HTMLDivElement | null }>({});
+  const snapFeedbackElementRef = useRef<HTMLDivElement | null>(null);
+  const snapFeedbackPartsRef = useRef<{
+    nodeChip?: HTMLSpanElement;
+    gridChip?: HTMLSpanElement;
+    detail?: HTMLSpanElement;
+  }>({});
   const previewPositionsRef = useRef<Map<string, CanvasPoint> | null>(null);
   const previewSizesRef = useRef<Map<string, CanvasSize> | null>(null);
   const dragGhostLayerRef = useRef<HTMLDivElement | null>(null);
@@ -76,6 +93,38 @@ export function useCanvasInteractionLayer({
     dragGhostLayerRef.current = null;
     dragGhostNodeIdsRef.current.clear();
   }, []);
+
+  useLayoutEffect(() => {
+    const world = worldRef.current;
+    if (!world) {
+      return undefined;
+    }
+    const element = document.createElement('div');
+    element.className = 'canvas-snap-feedback';
+    element.dataset.snapKind = 'node';
+    element.setAttribute('role', 'status');
+    element.setAttribute('aria-live', 'polite');
+    element.setAttribute('aria-hidden', 'true');
+    const nodeChip = document.createElement('span');
+    nodeChip.className = 'canvas-snap-feedback__chip is-node';
+    nodeChip.textContent = '节点';
+    const gridChip = document.createElement('span');
+    gridChip.className = 'canvas-snap-feedback__chip is-grid';
+    gridChip.textContent = '网格';
+    const detail = document.createElement('span');
+    detail.className = 'canvas-snap-feedback__detail';
+    element.append(nodeChip, gridChip, detail);
+    world.appendChild(element);
+    snapFeedbackElementRef.current = element;
+    snapFeedbackPartsRef.current = { nodeChip, gridChip, detail };
+    return () => {
+      if (snapFeedbackElementRef.current === element) {
+        snapFeedbackElementRef.current = null;
+      }
+      snapFeedbackPartsRef.current = {};
+      element.remove();
+    };
+  }, [worldRef]);
 
   const syncConnectedEdgeDomPositions = useCallback((
     changedIds: Set<string>,
@@ -211,7 +260,7 @@ export function useCanvasInteractionLayer({
     }
   }, []);
 
-  const applySnapGuidePreview = useCallback((guides: CanvasSnapGuide[]) => {
+  const applySnapGuidePreview = useCallback((guides: CanvasSnapGuide[], feedback?: CanvasSnapFeedback) => {
     const vertical = guides.find((guide) => guide.axis === 'vertical');
     const horizontal = guides.find((guide) => guide.axis === 'horizontal');
     const verticalElement = snapGuideElementByAxisRef.current.vertical;
@@ -219,6 +268,8 @@ export function useCanvasInteractionLayer({
 
     if (verticalElement) {
       if (vertical) {
+        verticalElement.dataset.snapKind = vertical.kind;
+        verticalElement.dataset.snapLabel = vertical.kind === 'node' ? '节点' : '网格';
         verticalElement.style.display = 'block';
         verticalElement.style.left = `${vertical.x}px`;
         verticalElement.style.top = `${vertical.from}px`;
@@ -230,12 +281,41 @@ export function useCanvasInteractionLayer({
 
     if (horizontalElement) {
       if (horizontal) {
+        horizontalElement.dataset.snapKind = horizontal.kind;
+        horizontalElement.dataset.snapLabel = horizontal.kind === 'node' ? '节点' : '网格';
         horizontalElement.style.display = 'block';
         horizontalElement.style.left = `${horizontal.from}px`;
         horizontalElement.style.top = `${horizontal.y}px`;
         horizontalElement.style.width = `${Math.max(1, horizontal.to - horizontal.from)}px`;
       } else {
         horizontalElement.style.display = 'none';
+      }
+    }
+    const feedbackElement = snapFeedbackElementRef.current;
+    if (feedbackElement) {
+      if (feedback) {
+        const parts = snapFeedbackPartsRef.current;
+        const detailLabel = feedback.label.split(' · ').slice(1).join(' · ');
+        if (parts.nodeChip) {
+          parts.nodeChip.hidden = feedback.kind === 'grid';
+        }
+        if (parts.gridChip) {
+          parts.gridChip.hidden = feedback.kind === 'node';
+        }
+        if (parts.detail && parts.detail.textContent !== detailLabel) {
+          parts.detail.textContent = detailLabel;
+        }
+        feedbackElement.dataset.snapKind = feedback.kind;
+        feedbackElement.setAttribute('aria-label', feedback.label);
+        feedbackElement.style.left = `${feedback.x}px`;
+        feedbackElement.style.top = `${feedback.y}px`;
+        feedbackElement.style.transform = `translate(-50%, -100%) scale(${feedback.scale})`;
+        feedbackElement.classList.add('is-visible');
+        feedbackElement.setAttribute('aria-hidden', 'false');
+      } else {
+        feedbackElement.classList.remove('is-visible');
+        feedbackElement.setAttribute('aria-hidden', 'true');
+        feedbackElement.removeAttribute('aria-label');
       }
     }
   }, []);
@@ -248,6 +328,8 @@ export function useCanvasInteractionLayer({
     if (elements.horizontal) {
       elements.horizontal.style.display = 'none';
     }
+    snapFeedbackElementRef.current?.classList.remove('is-visible');
+    snapFeedbackElementRef.current?.setAttribute('aria-hidden', 'true');
   }, []);
 
   const applyNodePreviewPositions = useCallback((
@@ -280,22 +362,24 @@ export function useCanvasInteractionLayer({
       if (!element) {
         return;
       }
-      element.classList.add('is-dragging');
-      nodeCardElement(element)?.classList.add('is-dragging-node');
+      element.style.willChange = 'transform';
+      element.classList.add('is-live-dragging');
     });
   }, []);
 
   const markMovingNodes = useCallback((nodeIds: Iterable<string>) => {
+    const movingNodeIds = Array.from(nodeIds);
     dragGhostLayerRef.current?.remove();
     dragGhostLayerRef.current = null;
     dragGhostNodeIdsRef.current.clear();
-    markDraggingNodes(nodeIds);
+    markDraggingNodes(movingNodeIds);
   }, [markDraggingNodes]);
 
   const clearDraggingNodes = useCallback(() => {
     nodeElementByIdRef.current.forEach((element) => {
       element.classList.remove('is-live-dragging', 'is-dragging');
-      nodeCardElement(element)?.classList.remove('is-dragging-node');
+      element.style.removeProperty('will-change');
+      nodeCardElement(element)?.classList.remove('is-dragging-node', 'is-lightweight-drag-node');
     });
     dragGhostLayerRef.current?.remove();
     dragGhostLayerRef.current = null;

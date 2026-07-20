@@ -1,0 +1,368 @@
+.canvas-multi-selection-connector {
+  --multi-connect-accent: #78e2bd;
+  --multi-connect-accent-strong: #a0f0d3;
+  --multi-connect-accent-soft: rgba(120, 226, 189, 0.12);
+  --multi-connect-surface: rgba(21, 24, 25, 0.97);
+  --multi-connect-surface-raised: rgba(31, 35, 36, 0.98);
+  --multi-connect-border: rgba(255, 255, 255, 0.12);
+  --multi-connect-text: rgba(248, 251, 250, 0.96);
+  --multi-connect-muted: rgba(217, 226, 222, 0.58);
+  position: absolute;
+  z-index: 128;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.canvas-multi-selection-connector__handle-shell {
+  position: absolute;
+  top: 50%;
+  right: -62px;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.canvas-multi-selection-connector__handle {
+  position: relative;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(151, 238, 205, 0.34);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.16), transparent 38%),
+    linear-gradient(145deg, rgba(36, 44, 41, 0.96), rgba(17, 22, 20, 0.98));
+  box-shadow:
+    0 9px 24px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--multi-connect-accent-strong);
+  font: 700 9px/1 Inter, "Microsoft YaHei", sans-serif;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.canvas-multi-selection-connector__handle::before {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
+.canvas-multi-selection-connector__handle-core {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--multi-connect-accent-strong);
+}
+
+.canvas-multi-selection-connector__count {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  display: inline-flex;
+  min-width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border: 1px solid rgba(120, 226, 189, 0.42);
+  border-radius: 999px;
+  background: rgba(15, 21, 19, 0.96);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--multi-connect-accent-strong);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.canvas-multi-selection-connector__tether {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(120, 226, 189, 0.08), rgba(120, 226, 189, 0.4));
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.canvas-multi-selection-connector__tether::before {
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(120, 226, 189, 0.52);
+  box-shadow: 0 0 6px rgba(120, 226, 189, 0.2);
+  content: "";
+  transform: translateY(-50%);
+}
+
+.canvas-multi-selection-connector__handle:hover,
+.canvas-multi-selection-connector__handle[aria-expanded="true"] {
+  border-color: var(--multi-connect-accent);
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.2), transparent 38%),
+    linear-gradient(145deg, rgba(43, 58, 52, 0.99), rgba(21, 31, 27, 0.99));
+  color: #d7ffef;
+  box-shadow:
+    0 11px 28px rgba(0, 0, 0, 0.38),
+    0 0 0 3px rgba(120, 226, 189, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transform: translateX(1px) scale(1.035);
+}
+
+.canvas-multi-selection-connector__handle:active {
+  cursor: grabbing;
+  transform: scale(0.965);
+}
+
+.canvas-multi-selection-connector__handle:focus-visible,
+.canvas-multi-selection-connector__menu button:focus-visible {
+  outline: 2px solid rgba(120, 226, 189, 0.82);
+  outline-offset: 2px;
+}
+
+.canvas-multi-selection-connector__menu {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  display: flex;
+  width: 286px;
+  max-height: min(430px, calc(100vh - 32px));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--multi-connect-border);
+  border-radius: 16px;
+  background: var(--multi-connect-surface);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  color: var(--multi-connect-text);
+  pointer-events: auto;
+  transform: translateY(-50%);
+  animation: canvas-multi-connect-menu-in 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.canvas-multi-selection-connector__menu.is-right {
+  left: 58px;
+}
+
+.canvas-multi-selection-connector__menu.is-left {
+  right: 58px;
+}
+
+.canvas-multi-selection-connector__menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px 11px;
+  border-bottom: 1px solid var(--multi-connect-border);
+}
+
+.canvas-multi-selection-connector__menu-header > span:last-child,
+.canvas-multi-selection-connector__create > span:nth-child(2),
+.canvas-multi-selection-connector__target-list button > span:nth-child(2) {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.canvas-multi-selection-connector__menu-header strong,
+.canvas-multi-selection-connector__create strong,
+.canvas-multi-selection-connector__target-list strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 680;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-multi-selection-connector__menu-header small,
+.canvas-multi-selection-connector__create small,
+.canvas-multi-selection-connector__target-list small {
+  color: var(--multi-connect-muted);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.canvas-multi-selection-connector__menu-icon,
+.canvas-multi-selection-connector__target-icon,
+.canvas-multi-selection-connector__create > span:first-child {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--multi-connect-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--multi-connect-accent-strong);
+}
+
+.canvas-multi-selection-connector__create,
+.canvas-multi-selection-connector__target-list button {
+  display: flex;
+  width: auto;
+  min-height: 52px;
+  align-items: center;
+  gap: 10px;
+  margin: 7px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--multi-connect-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.canvas-multi-selection-connector__create {
+  border-color: rgba(120, 226, 189, 0.2);
+  background: var(--multi-connect-accent-soft);
+}
+
+.canvas-multi-selection-connector__create:hover,
+.canvas-multi-selection-connector__target-list button:hover {
+  border-color: rgba(120, 226, 189, 0.42);
+  background: rgba(120, 226, 189, 0.1);
+}
+
+.canvas-multi-selection-connector__create > svg,
+.canvas-multi-selection-connector__target-list button > svg {
+  flex: 0 0 auto;
+  color: var(--multi-connect-muted);
+}
+
+.canvas-multi-selection-connector__section-label {
+  padding: 5px 14px 2px;
+  color: var(--multi-connect-muted);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.canvas-multi-selection-connector__target-list {
+  overflow-y: auto;
+  padding-bottom: 5px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.canvas-multi-selection-connector__target-list button {
+  width: calc(100% - 14px);
+  margin-top: 3px;
+  margin-bottom: 3px;
+}
+
+.canvas-multi-selection-connector__empty {
+  padding: 12px 14px 15px;
+  color: var(--multi-connect-muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.multi-selection-connect-target-indicator {
+  position: absolute;
+  z-index: 120;
+  top: 12px;
+  left: 50%;
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid rgba(120, 226, 189, 0.48);
+  border-radius: 999px;
+  background: rgba(18, 30, 26, 0.92);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  color: #bdf5df;
+  font: 650 10px/1 Inter, "Microsoft YaHei", sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: canvas-multi-connect-indicator-in 150ms ease-out both;
+}
+
+.canvas-node.is-batch-connect-target {
+  box-shadow: 0 0 0 2px rgba(120, 226, 189, 0.62), 0 18px 46px rgba(0, 0, 0, 0.3) !important;
+}
+
+.workflow-canvas.theme-light .canvas-multi-selection-connector,
+html[data-canvas-theme="light"] .canvas-multi-selection-connector {
+  --multi-connect-accent: #158765;
+  --multi-connect-accent-strong: #0e6e52;
+  --multi-connect-accent-soft: rgba(21, 135, 101, 0.1);
+  --multi-connect-surface: rgba(252, 254, 253, 0.99);
+  --multi-connect-surface-raised: rgba(255, 255, 255, 0.99);
+  --multi-connect-border: rgba(18, 43, 34, 0.13);
+  --multi-connect-text: rgba(16, 31, 25, 0.95);
+  --multi-connect-muted: rgba(35, 59, 49, 0.58);
+  background: transparent;
+}
+
+.workflow-canvas.theme-light .canvas-multi-selection-connector__handle,
+html[data-canvas-theme="light"] .canvas-multi-selection-connector__handle {
+  border-color: rgba(16, 116, 85, 0.25);
+  background:
+    radial-gradient(circle at 32% 24%, #ffffff, transparent 40%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.99), rgba(237, 246, 242, 0.99));
+  box-shadow: 0 9px 24px rgba(32, 71, 57, 0.16), inset 0 1px 0 #ffffff;
+  color: var(--multi-connect-accent-strong);
+}
+
+.workflow-canvas.theme-light .canvas-multi-selection-connector__count,
+html[data-canvas-theme="light"] .canvas-multi-selection-connector__count {
+  border-color: rgba(21, 135, 101, 0.28);
+  background: rgba(252, 254, 253, 0.98);
+  box-shadow: 0 3px 8px rgba(32, 71, 57, 0.14), inset 0 1px 0 #ffffff;
+  color: var(--multi-connect-accent-strong);
+}
+
+.workflow-canvas.theme-light .multi-selection-connect-target-indicator,
+html[data-canvas-theme="light"] .multi-selection-connect-target-indicator {
+  background: rgba(244, 252, 249, 0.97);
+  color: #0e6e52;
+}
+
+.workflow-canvas .canvas-multi-selection-connector:is(.is-node-dragging, .is-node-drag-settling),
+.workflow-canvas:is(.is-selecting, .is-panning) .canvas-multi-selection-connector {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes canvas-multi-connect-menu-in {
+  from { opacity: 0; transform: translateY(-50%) scale(0.97); }
+  to { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+@keyframes canvas-multi-connect-indicator-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-4px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-multi-selection-connector *,
+  .multi-selection-connect-target-indicator {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

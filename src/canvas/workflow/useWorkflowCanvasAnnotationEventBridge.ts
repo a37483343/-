@@ -6,6 +6,7 @@ import type { WorkflowCanvasWorldLayerProps } from './workflowCanvasLayerProps';
 
 interface UseWorkflowCanvasAnnotationEventBridgeOptions {
   annotationCommands: WorkflowCanvasAnnotationCommands;
+  startCreateMenuGesture: (event: PointerEvent<HTMLDivElement>) => boolean;
   startCanvasPointer: (event: PointerEvent<HTMLDivElement>) => void;
   moveDrag: (event: PointerEvent<HTMLDivElement>) => void;
   stopDrag: (event: PointerEvent<HTMLDivElement>) => void;
@@ -15,6 +16,7 @@ interface UseWorkflowCanvasAnnotationEventBridgeOptions {
 
 export function useWorkflowCanvasAnnotationEventBridge({
   annotationCommands,
+  startCreateMenuGesture,
   startCanvasPointer,
   moveDrag,
   stopDrag,
@@ -23,6 +25,9 @@ export function useWorkflowCanvasAnnotationEventBridge({
 }: UseWorkflowCanvasAnnotationEventBridgeOptions) {
   const handleCanvasPointerDown = useStableEvent((event: PointerEvent<HTMLDivElement>) => {
     if (annotationCommands.handleCanvasPointerDown(event)) {
+      return;
+    }
+    if (startCreateMenuGesture(event)) {
       return;
     }
     startCanvasPointer(event);

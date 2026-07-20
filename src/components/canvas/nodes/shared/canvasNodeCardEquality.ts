@@ -38,6 +38,8 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     previous.onOpenImagePreview === next.onOpenImagePreview &&
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onOpenImageEdit === next.onOpenImageEdit &&
+    previous.onOpenMultiAngle === next.onOpenMultiAngle &&
+    previous.onOpenSmartLayer === next.onOpenSmartLayer &&
     previous.onSplitImageGrid === next.onSplitImageGrid &&
     previous.onStartAnnotation === next.onStartAnnotation &&
     previous.onStartMoveScale === next.onStartMoveScale &&
@@ -49,6 +51,11 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     sameInputSummary(previous.inputSummary, next.inputSummary) &&
     sameGeneratorTextInputSources(previous.inputTextSources, next.inputTextSources) &&
     sameStringList(previous.referenceAssetIds, next.referenceAssetIds) &&
+    previous.resultReviewOpen === next.resultReviewOpen &&
+    previous.onResultReviewOpenChange === next.onResultReviewOpenChange &&
+    previous.onUseHistoryAsReference === next.onUseHistoryAsReference &&
+    previous.onCreateBranchFromHistory === next.onCreateBranchFromHistory &&
+    previous.onSetHistoryOutput === next.onSetHistoryOutput &&
     previous.referenceMentionCandidates === next.referenceMentionCandidates &&
     sameStringList(previous.inputPreviewAssetIds, next.inputPreviewAssetIds) &&
     sameImagePreviewSourceState(previous.inputPreviewSourceState, next.inputPreviewSourceState) &&

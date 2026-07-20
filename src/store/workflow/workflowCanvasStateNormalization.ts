@@ -12,6 +12,7 @@ import { createCanvasNode, normalizeCanvasNodeType } from './workflowCanvasNodeF
 import { normalizeAgentConfig, normalizeGenerationConfig } from './workflowNodeConfigNormalization';
 import { normalizeCanvasImageEditState, normalizeMetaInstructionState } from './workflowImageEditStateNormalization';
 import { normalizeMultiAngleState } from '../../canvas/features/multi-angle';
+import { normalizeCanvasSmartLayerState } from './workflowSmartLayerStateNormalization';
 import { normalizeCanvasPoint, normalizeCanvasSize } from './workflowViewportNormalization';
 import { createWorkflowId } from './workflowIds';
 import {
@@ -98,6 +99,7 @@ export function normalizeCanvasNodes(nodes: unknown, fallback: CanvasNodeData[])
       expandedImagePreviewSize,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
       imageEditState: normalizeCanvasImageEditState(node.imageEditState),
+      smartLayerState: normalizeCanvasSmartLayerState(node.smartLayerState),
       multiAngleState: normalizeMultiAngleState(node.multiAngleState),
       metaInstructionState: isMetaInstructionNodeType(type)
         ? normalizeMetaInstructionState(node.metaInstructionState)

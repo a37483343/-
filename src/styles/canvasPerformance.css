@@ -137,11 +137,11 @@
    during gestures while the static marker layer resumes after release. */
 .workflow-canvas:is(
   .is-interacting,
-  .is-node-dragging,
   .is-viewport-panning,
   .is-viewport-zooming,
   .is-selecting
-) .canvas-minimap-node-layer {
+) .canvas-minimap-node-layer,
+.workflow-canvas .canvas-minimap-node-layer.is-node-dragging {
   display: none !important;
 }
 
@@ -235,16 +235,16 @@
   pointer-events: none !important;
 }
 
-.workflow-canvas.is-node-dragging .canvas-edge-hit-path {
+.workflow-canvas .canvas-edge-layer.is-node-dragging .canvas-edge-hit-path {
   display: none !important;
   pointer-events: none !important;
 }
 
-.workflow-canvas.is-node-dragging .canvas-edge-layer {
+.workflow-canvas .canvas-edge-layer.is-node-dragging {
   pointer-events: none !important;
 }
 
-.workflow-canvas.is-node-dragging :is(
+.workflow-canvas .canvas-edge-layer.is-node-dragging :is(
   .connection-path,
   .connection-path.active,
   .connection-path.is-selected,
@@ -444,7 +444,8 @@
   .meta-instruction-branch-list,
   .meta-branch-gallery
 ) {
-  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
   pointer-events: none !important;
   transition: none !important;
   animation: none !important;

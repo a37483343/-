@@ -4,6 +4,8 @@ import type {
   CanvasNodeData,
   CanvasNodeType,
   CanvasPortDefinition,
+  CanvasRunContext,
+  CanvasRunResult,
 } from '../types';
 import { PORTS } from './nodes/ports';
 import { createCanvasNodeDefinitions } from './nodes/registry';
@@ -11,12 +13,21 @@ import { runAgent } from './nodes/agent';
 import { runGenerator } from './nodes/generator';
 import { runVideoNode } from './nodes/video';
 
+async function runSmartLayerNodeLazy(
+  node: CanvasNodeData,
+  context: CanvasRunContext,
+): Promise<CanvasRunResult> {
+  const { runSmartLayerNode } = await import('./nodes/image/runSmartLayerNode');
+  return runSmartLayerNode(node, context);
+}
+
 export { PORTS } from './nodes/ports';
 
 const nodeDefinitions = createCanvasNodeDefinitions({
   runAgent,
   runGenerator,
   runMetaInstruction: runMetaInstructionNode,
+  runSmartLayer: runSmartLayerNodeLazy,
   runVideo: runVideoNode,
 });
 

@@ -74,6 +74,7 @@ export function buildImageRefineRunResult(input: BuildImageRefineRunResultInput)
     prompt: input.prompt,
     aspectRatio: input.aspectRatio,
     imageSize: input.imageSize,
+    referenceAssetIds: [input.beforeAsset.id],
     createdAt: asset.createdAt || input.createdAt,
     status: 'success' as const,
   }));

@@ -5,6 +5,7 @@ import { CanvasHud, CanvasMinimap } from './CanvasHud';
 import { CanvasInspector } from './CanvasInspector';
 import { CanvasRunQueuePanel } from './CanvasRunQueuePanel';
 import { CanvasWorkflowTemplateRail } from './CanvasWorkflowTemplateRail';
+import { CanvasMultiSelectionConnector } from './CanvasMultiSelectionConnector';
 
 export interface WorkflowCanvasOverlayLayerProps {
   registerSelectionBoxElement: (element: HTMLDivElement | null) => void;
@@ -15,6 +16,7 @@ export interface WorkflowCanvasOverlayLayerProps {
   onCreateConnectionAction: (type: CanvasConnectionActionType, state: ConnectionActionMenuState) => void;
   onCloseConnectionActionMenu: () => void;
   createMenuProps: ComponentProps<typeof CanvasCreateMenu> | null;
+  multiSelectionConnectorProps: ComponentProps<typeof CanvasMultiSelectionConnector> | null;
   inspectorProps: ComponentProps<typeof CanvasInspector> | null;
   runQueueProps: ComponentProps<typeof CanvasRunQueuePanel>;
   workflowTemplateRailProps: ComponentProps<typeof CanvasWorkflowTemplateRail> | null;
@@ -29,6 +31,7 @@ export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLay
   onCreateConnectionAction,
   onCloseConnectionActionMenu,
   createMenuProps,
+  multiSelectionConnectorProps,
   inspectorProps,
   runQueueProps,
   workflowTemplateRailProps,
@@ -57,6 +60,10 @@ export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLay
 
       {createMenuProps ? (
         <CanvasCreateMenu {...createMenuProps} />
+      ) : null}
+
+      {multiSelectionConnectorProps ? (
+        <CanvasMultiSelectionConnector {...multiSelectionConnectorProps} />
       ) : null}
 
       {inspectorProps ? (

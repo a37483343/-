@@ -299,12 +299,14 @@ async function startInteractionProbe(client) {
     window.__canvasPerfInteractionProbe?.cancel?.();
     const frameSamples = [];
     const longTasks = [];
+    const longAnimationFrames = [];
     const phaseMarks = {};
     const measureSnapshots = {};
     const startedAt = performance.now();
     let animationFrameId = 0;
     let previousFrameAt;
     let observer;
+    let longAnimationFrameObserver;
     const onFrame = (timestamp) => {
       if (previousFrameAt !== undefined) {
         frameSamples.push({
@@ -328,12 +330,34 @@ async function startInteractionProbe(client) {
       } catch {
         observer = undefined;
       }
+      try {
+        longAnimationFrameObserver = new PerformanceObserver((list) => {
+          list.getEntries().forEach((entry) => longAnimationFrames.push({
+            startTime: entry.startTime - startedAt,
+            duration: entry.duration,
+            blockingDuration: entry.blockingDuration,
+            renderStart: entry.renderStart - startedAt,
+            styleAndLayoutStart: entry.styleAndLayoutStart - startedAt,
+            scripts: Array.from(entry.scripts ?? []).slice(0, 12).map((script) => ({
+              duration: script.duration,
+              forcedStyleAndLayoutDuration: script.forcedStyleAndLayoutDuration,
+              invoker: script.invoker,
+              sourceFunctionName: script.sourceFunctionName,
+              sourceURL: script.sourceURL,
+            })),
+          }));
+        });
+        longAnimationFrameObserver.observe({ type: 'long-animation-frame' });
+      } catch {
+        longAnimationFrameObserver = undefined;
+      }
     }
     animationFrameId = requestAnimationFrame(onFrame);
     window.__canvasPerfInteractionProbe = {
       cancel: () => {
         cancelAnimationFrame(animationFrameId);
         observer?.disconnect();
+        longAnimationFrameObserver?.disconnect();
       },
       markPhase: (name) => {
         phaseMarks[name] = performance.now() - startedAt;
@@ -345,7 +369,22 @@ async function startInteractionProbe(client) {
           startTime: entry.startTime - startedAt,
           duration: entry.duration,
         }));
+        longAnimationFrameObserver?.takeRecords?.().forEach((entry) => longAnimationFrames.push({
+          startTime: entry.startTime - startedAt,
+          duration: entry.duration,
+          blockingDuration: entry.blockingDuration,
+          renderStart: entry.renderStart - startedAt,
+          styleAndLayoutStart: entry.styleAndLayoutStart - startedAt,
+          scripts: Array.from(entry.scripts ?? []).slice(0, 12).map((script) => ({
+            duration: script.duration,
+            forcedStyleAndLayoutDuration: script.forcedStyleAndLayoutDuration,
+            invoker: script.invoker,
+            sourceFunctionName: script.sourceFunctionName,
+            sourceURL: script.sourceURL,
+          })),
+        }));
         observer?.disconnect();
+        longAnimationFrameObserver?.disconnect();
         const summarizeFrames = (samples) => {
           const intervals = samples.map((sample) => sample.duration);
           const sorted = [...intervals].sort((left, right) => left - right);
@@ -387,14 +426,19 @@ async function startInteractionProbe(client) {
         const activeLongTasks = typeof activeEnd === 'number'
           ? longTasks.filter((entry) => entry.startTime >= activeStart && entry.startTime + entry.duration <= activeEnd)
           : longTasks;
+        const activeLongAnimationFrames = typeof activeEnd === 'number'
+          ? longAnimationFrames.filter((entry) => entry.startTime >= activeStart && entry.startTime + entry.duration <= activeEnd)
+          : longAnimationFrames;
         const result = {
           frames: summarizeFrames(frameSamples),
           longTasks: summarizeLongTasks(longTasks),
+          longAnimationFrames: longAnimationFrames.slice(0, 8),
           active: {
             startedAt: activeStart,
             endedAt: activeEnd,
             frames: summarizeFrames(activeFrameSamples),
             longTasks: summarizeLongTasks(activeLongTasks),
+            longAnimationFrames: activeLongAnimationFrames.slice(0, 8),
           },
           phases: phaseMarks,
           measureSnapshots,

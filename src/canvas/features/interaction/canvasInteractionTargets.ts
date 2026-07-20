@@ -25,6 +25,7 @@ export function isInteractiveCanvasTarget(target: EventTarget) {
       '[contenteditable="true"]',
       '[contenteditable="plaintext-only"]',
       '[role="textbox"]',
+      '[data-canvas-interactive="true"]',
       '.node-prompt-field',
       '.node-rich-prompt-field',
       '.image-preview-modal',

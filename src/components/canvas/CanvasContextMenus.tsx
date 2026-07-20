@@ -1,21 +1,16 @@
 import {
   Bot,
-  Clapperboard,
-  Clipboard,
   FileVideo,
   Image as ImageIcon,
-  Maximize2,
-  Send,
-  Sparkles,
-  ShoppingBag,
   Type,
-  Upload,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PORTS } from '../../canvas/nodeRegistry';
 import type { CanvasEdgeHandle, CanvasPoint } from '../../types';
-import { CanvasIconButton, CanvasMenu, CanvasMenuItemButton } from './ui';
+import { CanvasIconButton, CanvasMenu } from './ui';
+
+export { CanvasNodePieMenu as CanvasCreateMenu } from './CanvasNodePieMenu';
 
 export type CanvasConnectionActionType = 'text' | 'image-preview' | 'image' | 'video' | 'agent';
 
@@ -27,40 +22,10 @@ export interface ConnectionActionMenuState {
   fromHandle: CanvasEdgeHandle;
   fromPortId: string;
 }
-
-interface MenuPosition {
-  x: number;
-  y: number;
-}
-
-interface CanvasCreateMenuProps {
-  state: MenuPosition;
-  onUpload: () => void;
-  onAddText: () => void;
-  onAddEcommercePoster: () => void;
-  onAddImagePreview: () => void;
-  onAddShotblock: () => void;
-  onAddImageGeneration: () => void;
-  onAddVideoReferenceTemplate: () => void;
-  onAddVideo: () => void;
-  onAddAgent: () => void;
-  onFitScreen: () => void;
-  onPaste: () => void;
-}
-
 interface ConnectionActionMenuProps {
   state: ConnectionActionMenuState;
   onSelect: (type: CanvasConnectionActionType) => void;
   onClose: () => void;
-}
-
-function MenuItem({ children, icon, onClick }: { children: ReactNode; icon: ReactNode; onClick: () => void }) {
-  return (
-    <CanvasMenuItemButton onClick={onClick}>
-      {icon}
-      <span>{children}</span>
-    </CanvasMenuItemButton>
-  );
 }
 
 const connectionActionItems: Array<{
@@ -108,60 +73,6 @@ export function ConnectionActionMenu({ state, onSelect, onClose }: ConnectionAct
           </button>
         ))}
       </div>
-    </CanvasMenu>
-  );
-}
-
-export function CanvasCreateMenu({
-  state,
-  onUpload,
-  onAddText,
-  onAddEcommercePoster,
-  onAddImagePreview,
-  onAddShotblock,
-  onAddImageGeneration,
-  onAddVideoReferenceTemplate,
-  onAddVideo,
-  onAddAgent,
-  onFitScreen,
-  onPaste,
-}: CanvasCreateMenuProps) {
-  return (
-    <CanvasMenu style={{ left: state.x, top: state.y }}>
-      <MenuItem icon={<Upload size={16} />} onClick={onUpload}>
-        上传
-      </MenuItem>
-      <MenuItem icon={<Type size={16} />} onClick={onAddText}>
-        添加文本节点
-      </MenuItem>
-      <MenuItem icon={<ShoppingBag size={16} />} onClick={onAddEcommercePoster}>
-        添加电商海报通用节点
-      </MenuItem>
-      <MenuItem icon={<ImageIcon size={16} />} onClick={onAddImagePreview}>
-        添加图片预览节点
-      </MenuItem>
-      <MenuItem icon={<Clapperboard size={16} />} onClick={onAddShotblock}>
-        添加 Shotblock 3D 分镜节点
-      </MenuItem>
-      <MenuItem icon={<Send size={16} />} onClick={onAddImageGeneration}>
-        添加图片生成节点
-      </MenuItem>
-      <MenuItem icon={<Sparkles size={16} />} onClick={onAddVideoReferenceTemplate}>
-        视频同款链路
-      </MenuItem>
-      <MenuItem icon={<FileVideo size={16} />} onClick={onAddVideo}>
-        添加视频节点
-      </MenuItem>
-      <MenuItem icon={<Bot size={16} />} onClick={onAddAgent}>
-        添加Agent节点
-      </MenuItem>
-      <MenuItem icon={<Maximize2 size={16} />} onClick={onFitScreen}>
-        适应屏幕
-      </MenuItem>
-      <div className="canvas-menu-separator" role="separator" />
-      <MenuItem icon={<Clipboard size={16} />} onClick={onPaste}>
-        粘贴
-      </MenuItem>
     </CanvasMenu>
   );
 }

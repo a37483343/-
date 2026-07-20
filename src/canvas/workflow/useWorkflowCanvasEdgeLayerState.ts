@@ -9,6 +9,7 @@ import type {
   CanvasViewport,
 } from '../../types';
 import { CANVAS_EDGE_CULLING_PADDING } from './workflowCanvasConstants';
+import { isCompactGeneratorConfigPresentation } from '../render/canvasNodeGeometry';
 import { nodeHandlePoint } from './workflowCanvasGeometry';
 
 interface UseWorkflowCanvasEdgeLayerStateOptions {
@@ -19,6 +20,7 @@ interface UseWorkflowCanvasEdgeLayerStateOptions {
   cullingRect: CanvasRect;
   cullingViewport: CanvasViewport;
   visibleCanvasNodeIds: Set<string>;
+  selectedCanvasNodeIds: string[];
   selectedCanvasEdgeId?: string;
   edgeCutActionEdgeId?: string;
 }
@@ -31,6 +33,7 @@ export function useWorkflowCanvasEdgeLayerState({
   cullingRect,
   cullingViewport,
   visibleCanvasNodeIds,
+  selectedCanvasNodeIds,
   selectedCanvasEdgeId,
   edgeCutActionEdgeId,
 }: UseWorkflowCanvasEdgeLayerStateOptions) {
@@ -42,9 +45,19 @@ export function useWorkflowCanvasEdgeLayerState({
     return counts;
   }, [inputReferenceSlotsByNodeId]);
 
+  const selectedCanvasNodeIdSet = useMemo(
+    () => new Set(selectedCanvasNodeIds),
+    [selectedCanvasNodeIds],
+  );
+
   const nodeHandlePointForEdge = useCallback((node: CanvasNodeData, handle: CanvasEdgeHandle) => (
-    nodeHandlePoint(node, handle, referenceInputSlotCountByNodeId.get(node.id))
-  ), [referenceInputSlotCountByNodeId]);
+    nodeHandlePoint(node, handle, referenceInputSlotCountByNodeId.get(node.id), {
+      compactGeneratorConfig: isCompactGeneratorConfigPresentation(
+        node,
+        selectedCanvasNodeIdSet.has(node.id),
+      ),
+    })
+  ), [referenceInputSlotCountByNodeId, selectedCanvasNodeIdSet]);
 
   const renderableCanvasEdges = useMemo(
     () => canvasEdges.filter((edge) => nodeById.has(edge.fromNodeId) && nodeById.has(edge.toNodeId)),

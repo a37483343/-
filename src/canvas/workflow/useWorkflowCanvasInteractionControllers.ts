@@ -1,7 +1,6 @@
 import { useStableEvent } from '../hooks/useStableCanvasValues';
 import { useNodeDragController, type NodeDragSnapInput } from '../hooks/useNodeDragController';
-import type { CanvasSnapGuide } from '../../hooks/useCanvasInteractionLayer';
-import { useCanvasDataStore } from '../../stores/canvasDataStore';
+import type { CanvasSnapFeedback, CanvasSnapGuide } from '../../hooks/useCanvasInteractionLayer';
 import { updateSelectionBox, type CanvasInteractionDragState } from '../features/interaction/canvasInteractionSession';
 import type { CanvasSpatialIndex } from '../canvasSpatialIndex';
 import type { NodeDragSession } from '../hooks/useNodeDragController';
@@ -9,7 +8,6 @@ import type { SelectionBox } from '../features/selection/selectionBox';
 import type { ProviderConfig } from '../../services/llm';
 import type {
   CanvasEdgeData,
-  CanvasEdgeHandle,
   CanvasNodeData,
   CanvasNodeType,
   CanvasPanMode,
@@ -19,8 +17,10 @@ import type {
   ImageProviderConfig,
 } from '../../types';
 import type { ToastMessage } from '../../store/toastStore';
+import type { CanvasEdgeInput } from '../commands/graphCommands';
 import type { ConnectionActionMenuState } from '../../components/canvas/CanvasContextMenus';
 import { useWorkflowCanvasConnectNodes } from './useWorkflowCanvasConnectNodes';
+import { useWorkflowCanvasBatchConnectNodes } from './useWorkflowCanvasBatchConnectNodes';
 import { useWorkflowCanvasConnectionController } from './useWorkflowCanvasConnectionController';
 import { useWorkflowCanvasContextMenuCommands } from './useWorkflowCanvasContextMenuCommands';
 import { useWorkflowCanvasDragFrameController } from './useWorkflowCanvasDragFrameController';
@@ -31,6 +31,7 @@ import { useWorkflowCanvasWindowPointerEvents } from './useWorkflowCanvasWindowP
 import { boundsForDraggedNodes, snapDragToNodes } from './workflowCanvasSnap';
 import {
   ENABLE_NODE_ALIGNMENT_SNAP_DURING_DRAG,
+  MULTI_NODE_DRAG_EDGE_SYNC_INTERVAL,
   NODE_DRAG_EDGE_SYNC_INTERVAL,
   NODE_SNAP_MAX_IMAGES,
   NODE_SNAP_MAX_NODES,
@@ -38,32 +39,18 @@ import {
 import { useEffect, type MutableRefObject, type RefObject, type Dispatch, type SetStateAction } from 'react';
 import { CANVAS_PERF_ENABLED, markCanvasPerf } from '../../utils/canvasPerf';
 import { deferWorkflowPersistence } from '../../store/workflowStore';
+import type { CanvasNodePieMenuState } from '../features/create-menu/canvasNodePieMenu';
 
 type DragState = CanvasInteractionDragState;
 
 interface CanvasCommandsLike {
-  addEdge: (edge: {
-    fromNodeId: string;
-    fromHandle: CanvasEdgeHandle;
-    fromPortId: string;
-    toNodeId: string;
-    toHandle: CanvasEdgeHandle;
-    toPortId: string;
-    type: CanvasEdgeData['type'];
-  }) => CanvasEdgeData | undefined;
+  addEdge: (edge: CanvasEdgeInput) => CanvasEdgeData | undefined;
+  addEdges: (edges: CanvasEdgeInput[]) => CanvasEdgeData[];
   beginTransaction: (kind: string, meta?: Record<string, unknown>) => void;
   commitMoveNodes: (positions: Array<{ id: string; position: CanvasPoint }>) => void;
   commitPatchNode: (id: string, patch: { size: CanvasSize }) => void;
   commitTransaction: () => void;
   cancelTransaction: () => void;
-}
-
-interface CanvasMenuState {
-  x: number;
-  y: number;
-  world: CanvasPoint;
-  nodeId?: string;
-  edgeId?: string;
 }
 
 interface CanvasPerfBenchmarkApi {
@@ -111,7 +98,7 @@ interface UseWorkflowCanvasInteractionControllersOptions {
   menus: {
     generatedHistoryPanelOpen: boolean;
     setGeneratedHistoryPanelOpen: (open: boolean) => void;
-    setMenu: Dispatch<SetStateAction<CanvasMenuState | null>>;
+    setMenu: Dispatch<SetStateAction<CanvasNodePieMenuState | null>>;
     setConnectionActionMenu: Dispatch<SetStateAction<ConnectionActionMenuState | null>>;
   };
   panMode: {
@@ -190,7 +177,7 @@ interface UseWorkflowCanvasInteractionControllersOptions {
       changedIds?: Set<string>,
       options?: { syncEdges?: boolean; syncRaster?: boolean; syncEdgeHitPath?: boolean },
     ) => void;
-    applySnapGuidePreview: (guides: CanvasSnapGuide[]) => void;
+    applySnapGuidePreview: (guides: CanvasSnapGuide[], feedback?: CanvasSnapFeedback) => void;
     setDraggingNodeIds: (nodeIds: Iterable<string>) => void;
     clearDraggingNodeIds: () => void;
   };
@@ -231,7 +218,6 @@ export function useWorkflowCanvasInteractionControllers({
   ));
   const handleNodeDragFirstMove = useStableEvent((session: NodeDragSession) => {
     interactionDom.beginNodeDragInteraction();
-    interactionDom.setNodeDraggingDomState(true);
     previews.markMovingNodes(session.draggedIdSet);
   });
   const nodeDragController = useNodeDragController({
@@ -243,6 +229,7 @@ export function useWorkflowCanvasInteractionControllers({
     nodeSnapMaxNodes: NODE_SNAP_MAX_NODES,
     nodeSnapMaxImages: NODE_SNAP_MAX_IMAGES,
     edgeSyncInterval: NODE_DRAG_EDGE_SYNC_INTERVAL,
+    multiNodeEdgeSyncInterval: MULTI_NODE_DRAG_EDGE_SYNC_INTERVAL,
     snapDrag: resolveNodeDragSnap,
     applyNodePreviewPositions: dragNodes.applyNodePreviewPositions,
     applySnapGuidePreview: dragNodes.applySnapGuidePreview,
@@ -252,6 +239,11 @@ export function useWorkflowCanvasInteractionControllers({
   const connectCanvasNodes = useWorkflowCanvasConnectNodes({
     canvasEdges: graph.canvasEdges,
     addCanvasEdge: commands.canvasCommands.addEdge,
+  });
+  const connectCanvasNodeBatch = useWorkflowCanvasBatchConnectNodes({
+    nodesRef: refs.nodesRef,
+    canvasEdges: graph.canvasEdges,
+    addCanvasEdges: commands.canvasCommands.addEdges,
   });
   const connection = useWorkflowCanvasConnectionController({
     dragRef: refs.dragRef,
@@ -267,6 +259,7 @@ export function useWorkflowCanvasInteractionControllers({
     selectCanvasNode: selection.selectCanvasNode,
     capturePointer: interactionDom.capturePointer,
     connectCanvasNodes,
+    connectCanvasNodeBatch,
     pushToast: commands.pushToast,
   });
   const dragFrame = useWorkflowCanvasDragFrameController({
@@ -369,7 +362,6 @@ export function useWorkflowCanvasInteractionControllers({
     scheduleDeferredSelectionSync: selection.scheduleDeferredSelectionSync,
     clearNodePreviewPositions: previews.clearNodePreviewPositions,
     clearNodePreviewSizes: previews.clearNodePreviewSizes,
-    applyNodePositions: useCanvasDataStore.getState().applyNodePositions,
     syncConnectedEdgeDomPositions: previews.syncConnectedEdgeDomPositions,
   });
   const stableFinalizeCapturedPointerInteraction = useStableEvent(finalizer.finalizeCapturedPointerInteraction);
@@ -506,8 +498,11 @@ export function useWorkflowCanvasInteractionControllers({
     cancelDrag: finalizer.cancelDrag,
     handleLostPointerCapture,
     createNodeFromConnectionAction: contextMenu.createNodeFromConnectionAction,
+    connectMultiSelectionToTarget: connection.connectMultiSelectionToTarget,
     openContextMenu: contextMenu.openContextMenu,
     openMenuOnCanvasDoubleClick: contextMenu.openMenuOnCanvasDoubleClick,
+    startCreateMenuGesture: contextMenu.startCreateMenuGesture,
+    startMultiSelectionConnect: connection.startMultiSelectionConnect,
     zoomCanvas,
   };
 }

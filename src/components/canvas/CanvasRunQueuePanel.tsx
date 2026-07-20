@@ -1,10 +1,8 @@
 import {
-  Check,
   ChevronLeft,
-  ChevronRight,
   FolderOpen,
-  GitBranch,
-  ImagePlus,
+  ListTodo,
+  Minus,
   MoreHorizontal,
   Pause,
   Play,
@@ -12,9 +10,8 @@ import {
   Sparkles,
   Square,
   Trash2,
-  X,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState, type PointerEvent } from 'react';
+import { memo, useMemo, useState, type PointerEvent, type WheelEvent } from 'react';
 import { isNodeError, isNodeRunning } from '../../canvas/features/execution/nodeRunState';
 import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../../types';
 import { CanvasAssetPreview } from './nodes/image-preview/CanvasAssetPreview';
@@ -28,18 +25,16 @@ interface QueueTask {
   statusLabel: string;
   progress: number;
   assetId?: string;
-  referenceAssetId?: string;
   historyItem?: CanvasGenerationHistoryItem;
 }
 
 export interface CanvasRunQueuePanelProps {
   nodes: CanvasNodeData[];
-  referenceAssetIdsByNodeId: Map<string, string[]>;
+  activeResultReviewNodeId?: string;
   onFocusNode: (nodeId: string) => void;
+  onOpenResultReview: (nodeId: string) => void;
   onRunNode: (nodeId: string) => void;
   onStopRunningNodes: () => void;
-  onSetHistoryOutput: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void;
-  onCreateNodeFromHistory: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void;
 }
 
 function taskStatusForNode(node: CanvasNodeData): Pick<QueueTask, 'status' | 'statusLabel' | 'progress'> {
@@ -94,24 +89,24 @@ function stopOverlayPointer(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+function stopOverlayWheel(event: WheelEvent<HTMLElement>) {
+  event.stopPropagation();
+}
+
 function QueueStatusIcon({ status }: { status: QueueTaskStatus }) {
   return <span className={`canvas-queue-status-dot is-${status}`} aria-hidden="true" />;
 }
 
 export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
   nodes,
-  referenceAssetIdsByNodeId,
+  activeResultReviewNodeId,
   onFocusNode,
+  onOpenResultReview,
   onRunNode,
   onStopRunningNodes,
-  onSetHistoryOutput,
-  onCreateNodeFromHistory,
 }: CanvasRunQueuePanelProps) {
   const [queueOpen, setQueueOpen] = useState(true);
   const [queuePaused, setQueuePaused] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string>();
-  const [comparisonOpen, setComparisonOpen] = useState(true);
-  const [comparisonSplit, setComparisonSplit] = useState(50);
   const [completedHidden, setCompletedHidden] = useState(false);
 
   const tasks = useMemo<QueueTask[]>(() => nodes
@@ -124,13 +119,11 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
       const history = node.generationHistory ?? [];
       const latestHistory = history[0] ?? history.at(-1);
       const assetId = node.outputAssetIds?.[0] ?? latestHistory?.assetId ?? node.assetId;
-      const referenceAssetId = referenceAssetIdsByNodeId.get(node.id)?.[0] ?? node.referencedAssetIds?.[0];
       return {
         node,
         displayTitle: '',
         ...taskStatusForNode(node),
         assetId,
-        referenceAssetId,
         historyItem: latestHistory ?? (assetId ? fallbackHistoryItem(node, assetId) : undefined),
       };
     })
@@ -140,7 +133,7 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
       if (statusDelta !== 0) return statusDelta;
       return new Date(right.node.updatedAt).getTime() - new Date(left.node.updatedAt).getTime();
     })
-    .map((task, index) => ({ ...task, displayTitle: queueResultTitle(task.assetId, index) })), [nodes, referenceAssetIdsByNodeId]);
+    .map((task, index) => ({ ...task, displayTitle: queueResultTitle(task.assetId, index) })), [nodes]);
 
   const visibleTasks = useMemo(
     () => completedHidden
@@ -149,151 +142,52 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
     [completedHidden, tasks],
   );
 
-  useEffect(() => {
-    if (visibleTasks.some((task) => task.node.id === selectedTaskId)) {
-      return;
-    }
-    const preferred = visibleTasks.find((task) => task.assetId && task.referenceAssetId)
-      ?? visibleTasks.find((task) => task.assetId)
-      ?? visibleTasks[0];
-    setSelectedTaskId(preferred?.node.id);
-  }, [selectedTaskId, visibleTasks]);
-
-  const selectedTask = visibleTasks.find((task) => task.node.id === selectedTaskId);
   const runningCount = visibleTasks.filter((task) => task.status === 'running').length;
-  const canCompare = Boolean(selectedTask?.assetId && selectedTask.referenceAssetId);
 
   function selectTask(task: QueueTask) {
-    setSelectedTaskId(task.node.id);
-    setComparisonOpen(Boolean(task.assetId && task.referenceAssetId));
     onFocusNode(task.node.id);
-  }
-
-  function withHistory(task: QueueTask | undefined, action: (node: CanvasNodeData, item: CanvasGenerationHistoryItem) => void) {
-    if (!task?.assetId) return;
-    action(task.node, task.historyItem ?? fallbackHistoryItem(task.node, task.assetId));
+    if (task.assetId) {
+      onOpenResultReview(task.node.id);
+    }
   }
 
   if (!queueOpen) {
     return (
       <button
-        className="canvas-run-queue-trigger"
+        className={`canvas-run-queue-trigger ${runningCount > 0 ? 'has-running-tasks' : ''}`}
         type="button"
-        title="打开运行队列"
-        aria-label={`打开运行队列，${runningCount} 个任务运行中`}
+        title="展开运行队列"
+        aria-label={`展开运行队列，共 ${tasks.length} 个任务，${runningCount} 个运行中`}
+        aria-controls="canvas-run-queue-panel"
+        aria-expanded={false}
         onPointerDown={stopOverlayPointer}
         onClick={() => setQueueOpen(true)}
       >
-        <Sparkles size={16} />
-        <span>队列</span>
-        {runningCount > 0 ? <strong>{runningCount}</strong> : null}
-        <ChevronLeft size={14} />
+        <span className="canvas-run-queue-trigger__icon" aria-hidden="true">
+          <ListTodo size={17} />
+        </span>
+        <span className="canvas-run-queue-trigger__copy">
+          <small>{runningCount > 0 ? `${runningCount} 个运行中` : '任务中心'}</small>
+          <strong>运行队列</strong>
+        </span>
+        <span className="canvas-run-queue-trigger__trailing" aria-hidden="true">
+          <span>{tasks.length}</span>
+          <ChevronLeft size={14} />
+        </span>
       </button>
     );
   }
 
   return (
     <>
-      {tasks.length ? (
-        <div className="canvas-task-snapshot-toast" role="status">
-          <Check size={13} />
-          <span>任务快照已保存</span>
-        </div>
-      ) : null}
-
-      {comparisonOpen && canCompare && selectedTask ? (
-        <section
-          className="canvas-task-comparison"
-          data-testid="canvas-task-comparison"
-          aria-label="任务详情与图片对比"
-          onPointerDown={stopOverlayPointer}
-        >
-          <header className="canvas-task-comparison-header">
-            <div className="canvas-task-comparison-title">
-              <span>任务详情</span>
-              <i>·</i>
-              <strong>{selectedTask.displayTitle}</strong>
-            </div>
-            <button type="button" title="关闭对比" aria-label="关闭对比" onClick={() => setComparisonOpen(false)}>
-              <X size={15} />
-            </button>
-          </header>
-
-          <div className="canvas-task-comparison-stage">
-            <div className="canvas-task-comparison-labels" aria-hidden="true">
-              <span>参考图</span>
-              <span>生成结果</span>
-            </div>
-            <div className="canvas-task-comparison-image is-before">
-              <CanvasAssetPreview
-                assetId={selectedTask.referenceAssetId}
-                alt={`${selectedTask.node.title} 参考图`}
-                renderMode="preview"
-                imageStyle={{ objectFit: 'cover' }}
-              />
-            </div>
-            <div
-              className="canvas-task-comparison-image is-after"
-              style={{ clipPath: `inset(0 0 0 ${comparisonSplit}%)` }}
-            >
-              <CanvasAssetPreview
-                assetId={selectedTask.assetId}
-                alt={`${selectedTask.node.title} 生成结果`}
-                renderMode="preview"
-                imageStyle={{ objectFit: 'cover' }}
-              />
-            </div>
-            <div className="canvas-task-comparison-divider" style={{ left: `${comparisonSplit}%` }}>
-              <span><ChevronLeft size={13} /><ChevronRight size={13} /></span>
-            </div>
-            <input
-              type="range"
-              min="8"
-              max="92"
-              value={comparisonSplit}
-              aria-label="拖动查看生成前后对比"
-              onChange={(event) => setComparisonSplit(Number(event.target.value))}
-            />
-          </div>
-
-          <div className="canvas-task-comparison-meta">
-            <span>{selectedTask.node.generationConfig?.model ?? '默认模型'}</span>
-            <span>{selectedTask.node.generationConfig?.aspectRatio ?? '自动比例'}</span>
-            <span>{selectedTask.node.generationConfig?.imageSize ?? '原始尺寸'}</span>
-          </div>
-
-          <footer className="canvas-task-comparison-actions">
-            <button
-              type="button"
-              onClick={() => withHistory(selectedTask, onCreateNodeFromHistory)}
-            >
-              <ImagePlus size={14} />
-              作为参考
-            </button>
-            <button
-              type="button"
-              onClick={() => withHistory(selectedTask, onCreateNodeFromHistory)}
-            >
-              <GitBranch size={14} />
-              创建分支
-            </button>
-            <button
-              className="is-primary"
-              type="button"
-              onClick={() => withHistory(selectedTask, onSetHistoryOutput)}
-            >
-              <Check size={14} />
-              设为输出
-            </button>
-          </footer>
-        </section>
-      ) : null}
-
       <aside
+        id="canvas-run-queue-panel"
         className="canvas-run-queue"
         data-testid="canvas-run-queue"
+        data-canvas-interactive="true"
         aria-label="运行队列"
         onPointerDown={stopOverlayPointer}
+        onWheel={stopOverlayWheel}
       >
         <header className="canvas-run-queue-header">
           <div className="canvas-run-queue-heading">
@@ -301,8 +195,16 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
             <span>{visibleTasks.length}</span>
           </div>
           <div className="canvas-run-queue-header-actions">
-            <button type="button" title="收起运行队列" aria-label="收起运行队列" onClick={() => setQueueOpen(false)}>
-              <X size={15} />
+            <button
+              type="button"
+              data-testid="canvas-run-queue-minimize"
+              title="最小化运行队列"
+              aria-label="最小化运行队列"
+              aria-controls="canvas-run-queue-panel"
+              aria-expanded={true}
+              onClick={() => setQueueOpen(false)}
+            >
+              <Minus size={15} />
             </button>
           </div>
         </header>
@@ -323,7 +225,7 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
           {visibleTasks.length ? visibleTasks.map((task) => (
             <article
               key={task.node.id}
-              className={`canvas-run-queue-item is-${task.status} ${selectedTaskId === task.node.id ? 'is-selected' : ''}`}
+              className={`canvas-run-queue-item is-${task.status} ${activeResultReviewNodeId === task.node.id ? 'is-selected' : ''}`}
               data-testid="canvas-run-queue-item"
               onClick={() => selectTask(task)}
             >
@@ -350,10 +252,69 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
                     {task.statusLabel}
                   </span>
                 </div>
-                <span className="canvas-run-queue-item-model">
-                  {task.node.generationConfig?.mode === 'video' ? '视频生成' : '图像生成'} · {' '}
-                  {task.historyItem?.model ?? task.node.generationConfig?.model ?? task.node.generationConfig?.providerId ?? '默认生成模型'}
-                </span>
+                <div className="canvas-run-queue-item-detail-row">
+                  <span className="canvas-run-queue-item-model">
+                    {task.node.generationConfig?.mode === 'video' ? '视频生成' : '图像生成'} · {' '}
+                    {task.historyItem?.model ?? task.node.generationConfig?.model ?? task.node.generationConfig?.providerId ?? '默认生成模型'}
+                  </span>
+                  <div className="canvas-run-queue-item-actions">
+                    {task.status === 'running' ? (
+                      <button
+                        type="button"
+                        title="停止任务"
+                        aria-label={`停止 ${task.node.title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onStopRunningNodes();
+                        }}
+                      >
+                        <Square size={12} />
+                      </button>
+                    ) : task.status === 'waiting' ? (
+                      <button
+                        type="button"
+                        title="运行任务"
+                        aria-label={`运行 ${task.node.title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onRunNode(task.node.id);
+                        }}
+                      >
+                        <Play size={13} />
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          title="重新运行"
+                          aria-label={`重新运行 ${task.node.title}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onRunNode(task.node.id);
+                          }}
+                        >
+                          <RefreshCw size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="定位节点"
+                          aria-label={`定位 ${task.node.title}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onFocusNode(task.node.id);
+                          }}
+                        >
+                          <FolderOpen size={13} />
+                        </button>
+                      </>
+                    )}
+                    {task.status === 'running' ? null : (
+                      <button type="button" title="更多操作" aria-label={`${task.node.title} 更多操作`}>
+                        <MoreHorizontal size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
                 {task.status === 'running' || task.status === 'partial' ? (
                   <div className="canvas-run-queue-progress-row" aria-label={`任务进度 ${task.progress}%`}>
                     <div className="canvas-run-queue-progress">
@@ -362,63 +323,6 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
                     {task.status === 'running' ? <strong>{task.progress}%</strong> : null}
                   </div>
                 ) : null}
-              </div>
-              <div className="canvas-run-queue-item-actions">
-                {task.status === 'running' ? (
-                  <button
-                    type="button"
-                    title="停止任务"
-                    aria-label={`停止 ${task.node.title}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onStopRunningNodes();
-                    }}
-                  >
-                    <Square size={12} />
-                  </button>
-                ) : task.status === 'waiting' ? (
-                  <button
-                    type="button"
-                    title="运行任务"
-                    aria-label={`运行 ${task.node.title}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onRunNode(task.node.id);
-                    }}
-                  >
-                    <Play size={13} />
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      title="重新运行"
-                      aria-label={`重新运行 ${task.node.title}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onRunNode(task.node.id);
-                      }}
-                    >
-                      <RefreshCw size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      title="定位节点"
-                      aria-label={`定位 ${task.node.title}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onFocusNode(task.node.id);
-                      }}
-                    >
-                      <FolderOpen size={13} />
-                    </button>
-                  </>
-                )}
-                {task.status === 'running' ? null : (
-                  <button type="button" title="更多操作" aria-label={`${task.node.title} 更多操作`}>
-                    <MoreHorizontal size={14} />
-                  </button>
-                )}
               </div>
             </article>
           )) : (
