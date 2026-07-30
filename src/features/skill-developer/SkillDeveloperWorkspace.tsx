@@ -1,0 +1,483 @@
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Eye,
+  FileJson,
+  FlaskConical,
+  Layers3,
+  PackageCheck,
+  Plus,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  IMAGE_SKILLS,
+  IMAGE_SKILL_PLATFORMS,
+  IMAGE_SKILL_STYLES,
+  type ImageSkillCategory,
+  type ImageSkillDefinition,
+} from '../../canvas/imageSkills/imageSkillRegistry';
+import {
+  createLocalImageSkill,
+  createPublishedImageSkillPackage,
+  deleteLocalImageSkill,
+  getLocalImageSkillRecords,
+  hasUnpublishedImageSkillChanges,
+  importPublishedImageSkillPackage,
+  publishLocalImageSkill,
+  saveLocalImageSkillDraft,
+  unpublishLocalImageSkill,
+  useLocalImageSkillRecords,
+} from '../../canvas/imageSkills/imageSkillAuthoringStore';
+import { ImageSkillIcon } from '../../components/canvas/image-skill/ImageSkillLauncher';
+import { ToastViewport } from '../../components/ToastViewport';
+import { useToastStore } from '../../store/toastStore';
+import '../../styles/theme/05b-skill-developer.css';
+
+type SkillSelection =
+  | { kind: 'local'; id: string }
+  | { kind: 'bundled'; id: string };
+type SkillFilter = 'all' | 'draft' | 'published';
+type SaveState = 'idle' | 'saving' | 'saved';
+
+interface SkillDeveloperWorkspaceProps {
+  canOpenOperations: boolean;
+  onBack: () => void;
+  onOpenOperations: () => void;
+}
+
+const categoryOptions: Array<{
+  value: ImageSkillCategory;
+  label: string;
+}> = [
+  { value: 'ecommerce', label: '电商' },
+  { value: 'social', label: '社媒' },
+  { value: 'brand', label: '品牌' },
+  { value: 'creative', label: '创意与处理' },
+];
+
+const iconOptions: Array<{
+  value: ImageSkillDefinition['icon'];
+  label: string;
+}> = [
+  { value: 'scene', label: '商品场景' },
+  { value: 'square', label: '规范主图' },
+  { value: 'cover', label: '社媒封面' },
+  { value: 'variants', label: '系列变体' },
+  { value: 'resize', label: '尺寸适配' },
+  { value: 'detail', label: '详情页' },
+  { value: 'brand', label: '品牌视觉' },
+  { value: 'creative', label: '创意生成' },
+];
+
+const aspectRatioOptions: ImageSkillDefinition['defaultAspectRatio'][] = [
+  '1:1',
+  '3:4',
+  '4:3',
+  '16:9',
+  '9:16',
+];
+
+const imageSizeOptions: ImageSkillDefinition['defaultImageSize'][] = ['1K', '2K', '4K'];
+
+function formatSkillTime(timestamp?: number) {
+  if (!timestamp) return '尚未发布';
+  return new Date(timestamp).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function definitionMatchesSearch(definition: ImageSkillDefinition, query: string) {
+  if (!query) return true;
+  return `${definition.title} ${definition.description} ${definition.categoryLabel}`
+    .toLocaleLowerCase()
+    .includes(query);
+}
+
+function downloadJson(value: unknown, fileName: string) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+export function SkillDeveloperWorkspace({
+  canOpenOperations,
+  onBack,
+  onOpenOperations,
+}: SkillDeveloperWorkspaceProps) {
+  const records = useLocalImageSkillRecords();
+  const pushToast = useToastStore((state) => state.pushToast);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const [selection, setSelection] = useState<SkillSelection>(() => (
+    records[0]
+      ? { kind: 'local', id: records[0].id }
+      : { kind: 'bundled', id: IMAGE_SKILLS[0].id }
+  ));
+  const [draft, setDraft] = useState<ImageSkillDefinition>();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<SkillFilter>('all');
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+
+  const selectedRecord = selection.kind === 'local'
+    ? records.find((record) => record.id === selection.id)
+    : undefined;
+  const selectedBundledSkill = selection.kind === 'bundled'
+    ? IMAGE_SKILLS.find((skill) => skill.id === selection.id)
+    : undefined;
+  const readOnly = selection.kind === 'bundled';
+  const query = search.trim().toLocaleLowerCase();
+
+  const filteredLocalRecords = useMemo(() => records.filter((record) => (
+    definitionMatchesSearch(record.draft, query) &&
+    (filter === 'all' ||
+      (filter === 'published' && Boolean(record.published)) ||
+      (filter === 'draft' && (!record.published || hasUnpublishedImageSkillChanges(record))))
+  )), [filter, query, records]);
+
+  const filteredBundledSkills = useMemo(() => IMAGE_SKILLS.filter((skill) => (
+    definitionMatchesSearch(skill, query)
+  )), [query]);
+
+  useEffect(() => {
+    const definition = selection.kind === 'local'
+      ? getLocalImageSkillRecords().find((record) => record.id === selection.id)?.draft
+      : IMAGE_SKILLS.find((skill) => skill.id === selection.id);
+    setDraft(definition ? { ...definition } : undefined);
+    setSaveState('idle');
+  }, [selection.id, selection.kind]);
+
+  useEffect(() => {
+    if (selection.kind !== 'local' || !draft) return;
+    const record = getLocalImageSkillRecords().find((item) => item.id === selection.id);
+    if (!record || JSON.stringify(record.draft) === JSON.stringify(draft)) return;
+
+    setSaveState('saving');
+    const handle = window.setTimeout(() => {
+      saveLocalImageSkillDraft(selection.id, draft);
+      setSaveState('saved');
+    }, 450);
+    return () => window.clearTimeout(handle);
+  }, [draft, selection.id, selection.kind]);
+
+  function patchDraft(patch: Partial<ImageSkillDefinition>) {
+    if (readOnly) return;
+    setDraft((current) => current ? { ...current, ...patch } : current);
+  }
+
+  function createNewSkill(seed: Partial<ImageSkillDefinition> = {}) {
+    const record = createLocalImageSkill(seed);
+    setSelection({ kind: 'local', id: record.id });
+    pushToast({ tone: 'success', title: '已创建 Skill 草稿', detail: '内容会自动保存在当前浏览器。' });
+  }
+
+  function duplicateSelectedSkill() {
+    const source = draft ?? selectedBundledSkill;
+    if (!source) return;
+    createNewSkill({
+      ...source,
+      title: `${source.title} 副本`,
+      shortTitle: source.shortTitle.slice(0, 12),
+      version: 1,
+      badge: undefined,
+    });
+  }
+
+  function saveNow() {
+    if (selection.kind !== 'local' || !draft) return;
+    saveLocalImageSkillDraft(selection.id, draft);
+    setSaveState('saved');
+    pushToast({ tone: 'success', title: '草稿已保存' });
+  }
+
+  function publishNow() {
+    if (selection.kind !== 'local' || !draft) return;
+    saveLocalImageSkillDraft(selection.id, draft);
+    const record = publishLocalImageSkill(selection.id);
+    if (!record) return;
+    setDraft({ ...record.draft });
+    setSaveState('saved');
+    pushToast({
+      tone: 'success',
+      title: record.published?.version === 1 ? 'Skill 已发布' : `Skill v${record.published?.version} 已发布`,
+      detail: '运营生图工作台现在可以直接使用这个版本。',
+    });
+  }
+
+  function unpublishNow() {
+    if (selection.kind !== 'local' || !selectedRecord?.published) return;
+    if (!window.confirm(`确认下架“${selectedRecord.draft.title}”吗？运营工作台将不再展示这个 Skill。`)) return;
+    unpublishLocalImageSkill(selection.id);
+    pushToast({ tone: 'info', title: 'Skill 已下架', detail: '草稿仍保留在开发台。' });
+  }
+
+  function deleteNow() {
+    if (selection.kind !== 'local' || !selectedRecord) return;
+    if (!window.confirm(`确认删除“${selectedRecord.draft.title}”吗？这个操作无法撤销。`)) return;
+    const remaining = records.filter((record) => record.id !== selection.id);
+    deleteLocalImageSkill(selection.id);
+    setSelection(remaining[0]
+      ? { kind: 'local', id: remaining[0].id }
+      : { kind: 'bundled', id: IMAGE_SKILLS[0].id });
+    pushToast({ tone: 'success', title: 'Skill 草稿已删除' });
+  }
+
+  function exportPublishedSkills() {
+    const skillPackage = createPublishedImageSkillPackage();
+    if (!skillPackage.skills.length) {
+      pushToast({ tone: 'info', title: '还没有本地已发布 Skill', detail: '发布后即可导出 Skill 包。' });
+      return;
+    }
+    downloadJson(skillPackage, `canvas-image-skills-${new Date().toISOString().slice(0, 10)}.json`);
+    pushToast({ tone: 'success', title: 'Skill 包已导出', detail: `${skillPackage.skills.length} 个已发布 Skill` });
+  }
+
+  async function importSkillPackage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    try {
+      const imported = importPublishedImageSkillPackage(
+        JSON.parse(await file.text()),
+        new Set(IMAGE_SKILLS.map((skill) => skill.id)),
+      );
+      setSelection({ kind: 'local', id: imported[0].id });
+      pushToast({ tone: 'success', title: 'Skill 包已导入', detail: `${imported.length} 个 Skill 已发布` });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: 'Skill 包导入失败',
+        detail: error instanceof Error ? error.message : '无法读取这个文件。',
+      });
+    }
+  }
+
+  const checklist = draft ? [
+    { label: '名称和用途清晰', ready: draft.title.trim().length >= 2 && draft.description.trim().length >= 8 },
+    { label: '生成规则已填写', ready: draft.instruction.trim().length >= 20 },
+    { label: '运营输入提示完整', ready: draft.briefLabel.trim().length >= 2 && draft.briefPlaceholder.trim().length >= 6 },
+    { label: '默认输出参数有效', ready: draft.defaultCount >= 1 },
+  ] : [];
+  const publishReady = checklist.every((item) => item.ready);
+  const draftDiffersFromPublished = Boolean(
+    draft && selectedRecord?.published &&
+    JSON.stringify(draft) !== JSON.stringify(selectedRecord.published),
+  );
+  const publishDisabled = !publishReady || Boolean(selectedRecord?.published && !draftDiffersFromPublished);
+
+  return (
+    <main className="skill-dev-shell" data-testid="skill-developer-workspace">
+      <input ref={importInputRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importSkillPackage(event)} />
+      <header className="skill-dev-header">
+        <div className="skill-dev-header__identity">
+          <button type="button" className="skill-dev-icon-button" aria-label="返回项目工作台" title="返回项目工作台" onClick={onBack}>
+            <ArrowLeft size={19} />
+          </button>
+          <span className="skill-dev-header__mark" aria-hidden="true"><FlaskConical size={21} /></span>
+          <div>
+            <h1>Skill 开发台</h1>
+            <p>创建、测试并发布运营可直接使用的生图 Skill</p>
+          </div>
+          <span className="skill-dev-local-badge"><ShieldCheck size={13} />仅本地开发环境</span>
+        </div>
+        <div className="skill-dev-header__actions">
+          <button type="button" onClick={() => importInputRef.current?.click()}><Upload size={15} />导入 Skill 包</button>
+          <button type="button" onClick={exportPublishedSkills}><Download size={15} />导出已发布</button>
+          <button type="button" className="skill-dev-test-button" disabled={!canOpenOperations} title={canOpenOperations ? '进入运营生图验证已发布 Skill' : '请先创建或选择一个项目'} onClick={onOpenOperations}>
+            <Eye size={15} />进入运营测试
+          </button>
+        </div>
+      </header>
+
+      <div className="skill-dev-layout">
+        <aside className="skill-dev-library" aria-label="Skill 列表">
+          <div className="skill-dev-library__heading">
+            <div><strong>本地 Skill</strong><small>{records.length} 个草稿 · {records.filter((record) => record.published).length} 个已发布</small></div>
+            <button type="button" aria-label="新建 Skill" title="新建 Skill" onClick={() => createNewSkill()}><Plus size={18} /></button>
+          </div>
+          <label className="skill-dev-search">
+            <Search size={15} />
+            <input aria-label="搜索 Skill" value={search} placeholder="搜索名称或用途" onChange={(event) => setSearch(event.target.value)} />
+          </label>
+          <div className="skill-dev-filters" role="group" aria-label="Skill 状态筛选">
+            {([
+              ['all', '全部'],
+              ['draft', '待发布'],
+              ['published', '已发布'],
+            ] as Array<[SkillFilter, string]>).map(([value, label]) => (
+              <button key={value} type="button" className={filter === value ? 'is-active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+            ))}
+          </div>
+
+          <div className="skill-dev-list" data-testid="local-skill-list">
+            {filteredLocalRecords.map((record) => {
+              const selected = selection.kind === 'local' && selection.id === record.id;
+              const changed = hasUnpublishedImageSkillChanges(record);
+              return (
+                <button key={record.id} type="button" className={selected ? 'is-selected' : ''} onClick={() => setSelection({ kind: 'local', id: record.id })}>
+                  <span className="skill-dev-list__icon"><ImageSkillIcon skill={record.draft} size={17} /></span>
+                  <span className="skill-dev-list__copy"><strong>{record.draft.title}</strong><small>{record.draft.description}</small></span>
+                  <span className={`skill-dev-status ${record.published && !changed ? 'is-published' : 'is-draft'}`}>
+                    {record.published ? changed ? '有修改' : '已发布' : '草稿'}
+                  </span>
+                </button>
+              );
+            })}
+            {!filteredLocalRecords.length ? (
+              <div className="skill-dev-list__empty">
+                <FileJson size={22} />
+                <strong>没有匹配的本地 Skill</strong>
+                <button type="button" onClick={() => createNewSkill()}>新建第一个 Skill</button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="skill-dev-library__subheading"><span>系统内置</span><em>只读 · 可复制</em></div>
+          <div className="skill-dev-list skill-dev-list--bundled">
+            {filteredBundledSkills.map((skill) => (
+              <button key={skill.id} type="button" className={selection.kind === 'bundled' && selection.id === skill.id ? 'is-selected' : ''} onClick={() => setSelection({ kind: 'bundled', id: skill.id })}>
+                <span className="skill-dev-list__icon"><ImageSkillIcon skill={skill} size={17} /></span>
+                <span className="skill-dev-list__copy"><strong>{skill.title}</strong><small>{skill.description}</small></span>
+                <span className="skill-dev-status is-system">系统</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <section className="skill-dev-editor" aria-label="Skill 编辑器">
+          {draft ? (
+            <>
+              <header className="skill-dev-editor__header">
+                <div>
+                  <span className="skill-dev-editor__eyebrow">{readOnly ? '系统内置 Skill' : `本地 Skill · ${draft.id}`}</span>
+                  <h2>{draft.title}</h2>
+                  <p>{readOnly ? '系统内置配置保持只读，复制后可以作为新的本地 Skill 编辑。' : '修改会自动保存为草稿，发布前不会影响运营使用中的版本。'}</p>
+                </div>
+                <div className="skill-dev-editor__meta">
+                  {readOnly ? <span><ShieldCheck size={13} />只读</span> : (
+                    <span aria-live="polite">
+                      {saveState === 'saving' ? <Sparkles size={13} /> : <Check size={13} />}
+                      {saveState === 'saving' ? '保存中' : saveState === 'saved' ? '草稿已保存' : '自动保存'}
+                    </span>
+                  )}
+                  <button type="button" onClick={duplicateSelectedSkill}><Copy size={14} />复制为草稿</button>
+                </div>
+              </header>
+
+              <div className="skill-dev-form">
+                <section className="skill-dev-form-section">
+                  <div className="skill-dev-form-section__title"><span>1</span><div><h3>基础信息</h3><p>这些内容会直接展示给运营人员。</p></div></div>
+                  <div className="skill-dev-fields skill-dev-fields--two">
+                    <label><span>Skill 名称</span><input disabled={readOnly} maxLength={48} value={draft.title} onChange={(event) => patchDraft({ title: event.target.value })} /></label>
+                    <label><span>短名称</span><input disabled={readOnly} maxLength={12} value={draft.shortTitle} onChange={(event) => patchDraft({ shortTitle: event.target.value })} /></label>
+                    <label className="skill-dev-field--wide"><span>用途说明</span><input disabled={readOnly} maxLength={120} value={draft.description} onChange={(event) => patchDraft({ description: event.target.value })} /></label>
+                    <label><span>分类</span><select disabled={readOnly} value={draft.category} onChange={(event) => {
+                      const category = event.target.value as ImageSkillCategory;
+                      patchDraft({ category, categoryLabel: categoryOptions.find((option) => option.value === category)?.label ?? '创意' });
+                    }}>{categoryOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+                    <label><span>图标</span><select disabled={readOnly} value={draft.icon} onChange={(event) => patchDraft({ icon: event.target.value as ImageSkillDefinition['icon'] })}>{iconOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+                    <label className="skill-dev-field--wide"><span>角标（可选）</span><input disabled={readOnly} maxLength={12} value={draft.badge ?? ''} placeholder="例如：推荐、高频、新" onChange={(event) => patchDraft({ badge: event.target.value || undefined })} /></label>
+                  </div>
+                </section>
+
+                <section className="skill-dev-form-section">
+                  <div className="skill-dev-form-section__title"><span>2</span><div><h3>生成规则</h3><p>定义模型必须执行的目标、保留项与禁止项。</p></div></div>
+                  <label className="skill-dev-rule-field">
+                    <span>系统生成指令</span>
+                    <textarea disabled={readOnly} rows={9} value={draft.instruction} onChange={(event) => patchDraft({ instruction: event.target.value })} />
+                    <small>{draft.instruction.length} / 6000 字 · 建议明确主体一致性、构图目标和禁止内容</small>
+                  </label>
+                </section>
+
+                <section className="skill-dev-form-section">
+                  <div className="skill-dev-form-section__title"><span>3</span><div><h3>运营输入</h3><p>控制工作台中运营人员看到的任务填写区域。</p></div></div>
+                  <div className="skill-dev-fields skill-dev-fields--two">
+                    <label><span>输入项名称</span><input disabled={readOnly} maxLength={24} value={draft.briefLabel} onChange={(event) => patchDraft({ briefLabel: event.target.value })} /></label>
+                    <label><span>是否推荐参考图</span><select disabled={readOnly} value={draft.referenceRecommended ? 'yes' : 'no'} onChange={(event) => patchDraft({ referenceRecommended: event.target.value === 'yes' })}><option value="yes">推荐上传</option><option value="no">无需强制</option></select></label>
+                    <label className="skill-dev-field--wide"><span>填写提示</span><textarea disabled={readOnly} rows={3} maxLength={180} value={draft.briefPlaceholder} onChange={(event) => patchDraft({ briefPlaceholder: event.target.value })} /></label>
+                  </div>
+                </section>
+
+                <section className="skill-dev-form-section">
+                  <div className="skill-dev-form-section__title"><span>4</span><div><h3>默认输出</h3><p>运营进入 Skill 后自动带出的推荐参数，仍可在工作台内调整。</p></div></div>
+                  <div className="skill-dev-fields skill-dev-fields--three">
+                    <label><span>投放平台</span><select disabled={readOnly} value={draft.defaultPlatform} onChange={(event) => patchDraft({ defaultPlatform: event.target.value })}>{IMAGE_SKILL_PLATFORMS.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
+                    <label><span>场景风格</span><select disabled={readOnly} value={draft.defaultStylePreset} onChange={(event) => patchDraft({ defaultStylePreset: event.target.value })}>{IMAGE_SKILL_STYLES.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
+                    <label><span>画面比例</span><select disabled={readOnly} value={draft.defaultAspectRatio} onChange={(event) => patchDraft({ defaultAspectRatio: event.target.value as ImageSkillDefinition['defaultAspectRatio'] })}>{aspectRatioOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
+                    <label><span>清晰度</span><select disabled={readOnly} value={draft.defaultImageSize} onChange={(event) => patchDraft({ defaultImageSize: event.target.value as ImageSkillDefinition['defaultImageSize'] })}>{imageSizeOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
+                    <label><span>生成数量</span><select disabled={readOnly} value={draft.defaultCount} onChange={(event) => patchDraft({ defaultCount: Number(event.target.value) })}>{[1, 2, 3, 4].map((count) => <option value={count} key={count}>{count} 张</option>)}</select></label>
+                  </div>
+                </section>
+              </div>
+            </>
+          ) : (
+            <div className="skill-dev-editor__empty"><Layers3 size={28} /><h2>选择或创建一个 Skill</h2></div>
+          )}
+        </section>
+
+        <aside className="skill-dev-publish" aria-label="预览与发布">
+          {draft ? (
+            <>
+              <div className="skill-dev-publish__heading"><div><strong>运营侧预览</strong><small>用户只会看到发布版本</small></div><Eye size={17} /></div>
+              <article className="skill-dev-preview-card">
+                <span><ImageSkillIcon skill={draft} size={22} /></span>
+                <div><strong>{draft.title || '未命名技能'}</strong><p>{draft.description || '填写 Skill 用途说明'}</p><small>{draft.categoryLabel}{draft.badge ? ` · ${draft.badge}` : ''}</small></div>
+              </article>
+
+              <div className="skill-dev-preview-config">
+                <span><PackageCheck size={15} />默认任务配置</span>
+                <dl>
+                  <div><dt>平台</dt><dd>{IMAGE_SKILL_PLATFORMS.find((option) => option.id === draft.defaultPlatform)?.label ?? draft.defaultPlatform}</dd></div>
+                  <div><dt>风格</dt><dd>{IMAGE_SKILL_STYLES.find((option) => option.id === draft.defaultStylePreset)?.label ?? draft.defaultStylePreset}</dd></div>
+                  <div><dt>输出</dt><dd>{draft.defaultAspectRatio} · {draft.defaultImageSize} · {draft.defaultCount} 张</dd></div>
+                </dl>
+              </div>
+
+              <div className="skill-dev-checklist">
+                <strong><BadgeCheck size={15} />发布检查</strong>
+                {checklist.map((item) => (
+                  <p className={item.ready ? 'is-ready' : ''} key={item.label}>
+                    {item.ready ? <CheckCircle2 size={14} /> : <span />}{item.label}
+                  </p>
+                ))}
+              </div>
+
+              <div className="skill-dev-version">
+                <div><span>当前发布版本</span><strong>{selectedRecord?.published ? `v${selectedRecord.published.version}` : readOnly ? `系统 v${draft.version}` : '未发布'}</strong></div>
+                <div><span>最近发布时间</span><strong>{readOnly ? '随应用提供' : formatSkillTime(selectedRecord?.publishedAt)}</strong></div>
+              </div>
+
+              {readOnly ? (
+                <button className="skill-dev-primary-action" type="button" onClick={duplicateSelectedSkill}><Copy size={16} />复制为本地草稿</button>
+              ) : (
+                <>
+                  <button className="skill-dev-primary-action" data-testid="publish-local-skill" type="button" disabled={publishDisabled} onClick={publishNow}><PackageCheck size={16} />{selectedRecord?.published ? draftDiffersFromPublished ? '发布新版本' : '已发布最新版本' : '发布到运营工作台'}</button>
+                  <button className="skill-dev-secondary-action" type="button" onClick={saveNow}><Check size={15} />保存草稿</button>
+                  {selectedRecord?.published ? <button className="skill-dev-secondary-action" type="button" onClick={unpublishNow}>下架当前版本</button> : null}
+                  <button className="skill-dev-delete-action" type="button" onClick={deleteNow}><Trash2 size={14} />删除本地 Skill</button>
+                </>
+              )}
+
+              <p className="skill-dev-publish__note"><ShieldCheck size={14} />发布只更新运营侧快照，后续编辑仍保存在草稿中。</p>
+            </>
+          ) : null}
+        </aside>
+      </div>
+      <ToastViewport />
+    </main>
+  );
+}

@@ -1,4 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -6,6 +8,158 @@ import react from '@vitejs/plugin-react';
 
 const normalizeModuleId = (id: string) => id.replace(/\\/g, '/');
 const CODEX_SIDECAR_DEV_START_PATH = '/__canvas/codex-sidecar/start';
+const SYSTEM_ANNOUNCEMENT_BUILD_INFO_PATH = '/__canvas/system-announcement-build-info';
+const SYSTEM_ANNOUNCEMENT_SOURCE_PATHS = [
+  'src',
+  'scripts',
+  'index.html',
+  'package.json',
+  'vite.config.ts',
+];
+
+interface SystemAnnouncementBuildInfo {
+  commit: string;
+  revision: string;
+  shortRevision: string;
+  committedAt: string;
+  subject: string;
+  dirty: boolean;
+}
+
+function gitOutput(args: string[]) {
+  return execFileSync('git', args, {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+  }).trim();
+}
+
+function readHeadCommit() {
+  try {
+    return gitOutput(['rev-parse', 'HEAD']);
+  } catch {
+    return undefined;
+  }
+}
+
+function readSystemAnnouncementBuildInfo(): SystemAnnouncementBuildInfo | null {
+  try {
+    const commit = gitOutput(['rev-parse', 'HEAD']);
+    const [committedAt = '', subject = '本地代码更新'] = gitOutput([
+      'show',
+      '-s',
+      '--format=%cs%x1f%s',
+      commit,
+    ]).split('\x1f');
+    const status = gitOutput([
+      'status',
+      '--porcelain=v1',
+      '-z',
+      '--untracked-files=all',
+      '--',
+      ...SYSTEM_ANNOUNCEMENT_SOURCE_PATHS,
+    ]);
+    const dirty = status.length > 0;
+    let workspaceFingerprint = '';
+
+    if (dirty) {
+      const fingerprint = createHash('sha256');
+      fingerprint.update(status);
+      fingerprint.update(gitOutput([
+        'diff',
+        '--no-ext-diff',
+        '--no-renames',
+        '--binary',
+        '--',
+        ...SYSTEM_ANNOUNCEMENT_SOURCE_PATHS,
+      ]));
+      fingerprint.update(gitOutput([
+        'diff',
+        '--cached',
+        '--no-ext-diff',
+        '--no-renames',
+        '--binary',
+        '--',
+        ...SYSTEM_ANNOUNCEMENT_SOURCE_PATHS,
+      ]));
+
+      for (const entry of status.split('\0')) {
+        if (!entry.startsWith('?? ')) {
+          continue;
+        }
+        const relativePath = entry.slice(3);
+        const absolutePath = path.resolve(process.cwd(), relativePath);
+        try {
+          fingerprint.update(relativePath);
+          fingerprint.update(readFileSync(absolutePath));
+        } catch {
+          // The file may have changed between git status and this read.
+        }
+      }
+      workspaceFingerprint = fingerprint.digest('hex').slice(0, 10);
+    }
+
+    return {
+      commit,
+      revision: dirty ? `${commit}-dirty-${workspaceFingerprint}` : commit,
+      shortRevision: dirty ? `${commit.slice(0, 7)}+${workspaceFingerprint.slice(0, 6)}` : commit.slice(0, 7),
+      committedAt,
+      subject,
+      dirty,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function systemAnnouncementBuildInfoPlugin(): Plugin {
+  let lastCommit = readHeadCommit();
+  let commitPoll: ReturnType<typeof setInterval> | undefined;
+
+  return {
+    name: 'ai-canvas-system-announcement-build-info',
+    transformIndexHtml() {
+      const serializedBuildInfo = JSON.stringify(readSystemAnnouncementBuildInfo()).replace(/</g, '\\u003c');
+      return [{
+        tag: 'script',
+        children: `window.__AI_CANVAS_BUILD_INFO__=${serializedBuildInfo};`,
+        injectTo: 'head-prepend',
+      }];
+    },
+    configureServer(server) {
+      server.middlewares.use(SYSTEM_ANNOUNCEMENT_BUILD_INFO_PATH, (req, res) => {
+        if (req.method !== 'GET') {
+          res.statusCode = 405;
+          res.end();
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify(readSystemAnnouncementBuildInfo()));
+      });
+
+      commitPoll = setInterval(() => {
+        const currentCommit = readHeadCommit();
+        if (currentCommit && lastCommit && currentCommit !== lastCommit) {
+          lastCommit = currentCommit;
+          server.ws.send({ type: 'full-reload' });
+        } else if (currentCommit) {
+          lastCommit = currentCommit;
+        }
+      }, 1500);
+      commitPoll.unref();
+
+      server.httpServer?.once('close', () => {
+        if (commitPoll) {
+          clearInterval(commitPoll);
+          commitPoll = undefined;
+        }
+      });
+    },
+  };
+}
 
 function codexSidecarDevStarter(): Plugin {
   const host = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
@@ -138,7 +292,7 @@ function codexSidecarDevStarter(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), codexSidecarDevStarter()],
+  plugins: [react(), codexSidecarDevStarter(), systemAnnouncementBuildInfoPlugin()],
   resolve: {
     alias: [
       {

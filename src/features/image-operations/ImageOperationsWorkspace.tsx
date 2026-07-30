@@ -159,8 +159,9 @@ export function ImageOperationsWorkspace({
         referenceAssetIds={[]}
         onClose={returnToCanvas}
         closeLabel="返回无限画布"
+        onOpenWorkspace={navigation.onOpenProjects}
         onPatchNode={updateCanvasNode}
-        onRunNode={(nodeId) => { void runCanvasNode(nodeId); }}
+        onRunNode={(nodeId) => runCanvasNode(nodeId)}
         onSetHistoryOutput={(item) => {
           updateCanvasNode(operationsNode.id, { outputAssetIds: [item.assetId] });
           pushToast({ tone: 'success', title: '已设为当前输出' });

@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="zh-CN" data-canvas-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flow AI Canvas Daylight Concept</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8fb;
+      --board: #ffffff;
+      --board-grid: rgba(100, 116, 139, 0.13);
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --surface-blue: #eff6ff;
+      --surface-yellow: #fff7c2;
+      --surface-amber: #fff1d6;
+      --surface-purple: #f4f1ff;
+      --surface-green: #ecfdf5;
+      --line: #d9e2ef;
+      --line-strong: #c4d1e3;
+      --text: #162033;
+      --text-strong: #0f172a;
+      --muted: #64748b;
+      --soft-muted: #8a97a8;
+      --blue: #2563eb;
+      --blue-deep: #1d4ed8;
+      --blue-soft: rgba(37, 99, 235, 0.12);
+      --amber: #b7791f;
+      --red: #dc2626;
+      --green: #15803d;
+      --shadow-sm: 0 8px 22px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 18px 48px rgba(15, 23, 42, 0.12);
+      --shadow-lg: 0 28px 74px rgba(15, 23, 42, 0.16);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+      font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #eef3f9;
+      color: var(--text);
+    }
+
+    .mockup {
+      position: relative;
+      width: 1600px;
+      height: 1000px;
+      overflow: hidden;
+      border: 1px solid #d4deec;
+      border-radius: 28px;
+      background: var(--board);
+      box-shadow: 0 36px 90px rgba(15, 23, 42, 0.22);
+    }
+
+    .canvas-board {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 28px 28px, rgba(37, 99, 235, 0.16) 1.1px, transparent 1.4px),
+        linear-gradient(var(--board-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--board-grid) 1px, transparent 1px),
+        linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      background-size: 32px 32px, 192px 192px, 192px 192px, auto;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 22px;
+      left: 92px;
+      right: 380px;
+      height: 58px;
+      display: grid;
+      grid-template-columns: 276px 1fr auto;
+      align-items: center;
+      gap: 18px;
+      padding: 8px 10px 8px 16px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow-md);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(37, 99, 235, 0.28);
+      border-radius: 12px;
+      background: linear-gradient(180deg, #dbeafe, #bfdbfe);
+      color: var(--blue-deep);
+      font-weight: 900;
+    }
+
+    .brand strong,
+    .panel-title strong,
+    .node-title strong {
+      display: block;
+      color: var(--text-strong);
+      font-size: 14px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .brand small,
+    .panel-title small,
+    .node-title small,
+    .meta {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .toolstrip,
+    .top-actions,
+    .rail,
+    .node-actions,
+    .chip-row,
+    .assistant-actions,
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-right: 8px;
+      border-right: 1px solid var(--line);
+    }
+
+    .tool-group:last-child {
+      padding-right: 0;
+      border-right: 0;
+    }
+
+    .button,
+    .icon-button,
+    .chip,
+    .menu-button {
+      height: 36px;
+      min-width: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: none;
+    }
+
+    .button svg,
+    .icon-button svg,
+    .chip svg,
+    .rail-button svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    .button.primary {
+      border-color: var(--blue-deep);
+      background: linear-gradient(180deg, #2f6df6, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 12px 24px rgba(37, 99, 235, 0.18);
+    }
+
+    .button.warning {
+      border-color: rgba(183, 121, 31, 0.28);
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .button.danger {
+      border-color: rgba(220, 38, 38, 0.28);
+      background: #fff1f2;
+      color: var(--red);
+    }
+
+    .chip.active,
+    .icon-button.active,
+    .menu-button.active {
+      border-color: rgba(37, 99, 235, 0.36);
+      background: var(--surface-blue);
+      color: var(--blue-deep);
+    }
+
+    .rail {
+      position: absolute;
+      top: 22px;
+      left: 22px;
+      bottom: 22px;
+      width: 54px;
+      flex-direction: column;
+      padding: 10px 8px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow-md);
+    }
+
+    .rail-spacer {
+      flex: 1;
+    }
+
+    .rail-button {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .rail-button.active {
+      border-color: rgba(37, 99, 235, 0.28);
+      background: var(--surface-blue);
+      color: var(--blue-deep);
+    }
+
+    .assistant {
+      position: absolute;
+      top: 22px;
+      right: 22px;
+      bottom: 22px;
+      width: 336px;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .assistant header,
+    .inspector header,
+    .run-panel header {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+    }
+
+    .assistant-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .message {
+      max-width: 90%;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      border-color: rgba(37, 99, 235, 0.24);
+      background: var(--surface-blue);
+      color: var(--blue-deep);
+    }
+
+    .assistant-composer {
+      margin-top: auto;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #ffffff;
+    }
+
+    .composer-input {
+      height: 76px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .workspace {
+      position: absolute;
+      top: 102px;
+      left: 92px;
+      right: 380px;
+      bottom: 34px;
+    }
+
+    .edges {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .edge {
+      fill: none;
+      stroke: rgba(100, 116, 139, 0.58);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+    }
+
+    .edge.active {
+      stroke: var(--blue);
+      stroke-width: 2.8;
+    }
+
+    .node {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .node.selected {
+      border-color: rgba(37, 99, 235, 0.52);
+      outline: 2px solid rgba(37, 99, 235, 0.16);
+      outline-offset: 2px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .node-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 14px 10px;
+    }
+
+    .node-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .node-icon {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(37, 99, 235, 0.25);
+      border-radius: 10px;
+      background: var(--surface-blue);
+      color: var(--blue-deep);
+      font-size: 13px;
+      font-weight: 900;
+      flex: 0 0 auto;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid rgba(37, 99, 235, 0.28);
+      border-radius: 999px;
+      background: var(--surface-blue);
+      color: var(--blue-deep);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .status::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+
+    .node-body {
+      padding: 0 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .field,
+    .preview,
+    .mini-list,
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .field {
+      padding: 12px;
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .prompt-node {
+      left: 76px;
+      top: 84px;
+      width: 270px;
+      height: 230px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 60px), var(--surface-yellow);
+    }
+
+    .model-node {
+      left: 438px;
+      top: 68px;
+      width: 292px;
+      height: 244px;
+      background: linear-gradient(180deg, #ffffff, #f8fbff);
+    }
+
+    .generator-node {
+      left: 820px;
+      top: 50px;
+      width: 330px;
+      height: 420px;
+      background: #ffffff;
+    }
+
+    .result-node {
+      left: 862px;
+      top: 540px;
+      width: 288px;
+      height: 244px;
+      background: var(--surface-purple);
+    }
+
+    .agent-node {
+      left: 236px;
+      top: 422px;
+      width: 356px;
+      height: 290px;
+      background: linear-gradient(180deg, #ffffff, #f5f8ff);
+    }
+
+    .note-node {
+      left: 650px;
+      top: 390px;
+      width: 210px;
+      height: 152px;
+      background: var(--surface-amber);
+    }
+
+    .code-node {
+      left: 54px;
+      top: 574px;
+      width: 196px;
+      height: 146px;
+      background: #f8fafc;
+    }
+
+    .preview {
+      position: relative;
+      min-height: 190px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 62% 28%, rgba(37, 99, 235, 0.24), transparent 24%),
+        radial-gradient(circle at 38% 58%, rgba(167, 139, 250, 0.28), transparent 28%),
+        linear-gradient(135deg, #f8fafc, #eef2ff);
+    }
+
+    .preview::before {
+      content: "";
+      position: absolute;
+      left: 44px;
+      bottom: 20px;
+      width: 210px;
+      height: 76px;
+      border-radius: 50% 50% 8px 8px;
+      background: linear-gradient(180deg, #c7d2fe, #93c5fd);
+      opacity: 0.9;
+    }
+
+    .preview::after {
+      content: "";
+      position: absolute;
+      right: 48px;
+      top: 38px;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fef3c7, #fbbf24);
+      box-shadow: 0 10px 30px rgba(251, 191, 36, 0.22);
+    }
+
+    .image-card {
+      height: 126px;
+      border-radius: 12px;
+      border: 1px solid #d9e2ef;
+      background:
+        linear-gradient(135deg, rgba(37, 99, 235, 0.18), transparent 44%),
+        linear-gradient(180deg, #ffffff, #eef2ff);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .image-card::before {
+      content: "";
+      position: absolute;
+      width: 118px;
+      height: 76px;
+      left: 28px;
+      bottom: 14px;
+      border-radius: 18px 18px 8px 8px;
+      background: #bfdbfe;
+    }
+
+    .image-card::after {
+      content: "";
+      position: absolute;
+      width: 52px;
+      height: 52px;
+      right: 34px;
+      top: 24px;
+      border-radius: 50%;
+      background: #fde68a;
+    }
+
+    .mini-list {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+    }
+
+    .mini-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .mini-row strong {
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .progress {
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .progress span {
+      display: block;
+      width: 72%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #60a5fa, #2563eb);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .metric {
+      padding: 10px;
+      background: #ffffff;
+    }
+
+    .metric strong {
+      display: block;
+      color: var(--text-strong);
+      font-size: 13px;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .port {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--blue);
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .port.out {
+      right: -7px;
+      top: 50%;
+    }
+
+    .port.in {
+      left: -7px;
+      top: 50%;
+    }
+
+    .inspector {
+      position: absolute;
+      left: 604px;
+      bottom: 28px;
+      width: 238px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .inspector-body {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .run-panel {
+      position: absolute;
+      left: 28px;
+      bottom: 34px;
+      width: 224px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .run-panel .mini-list {
+      border: 0;
+      border-radius: 0;
+    }
+
+    .hud {
+      position: absolute;
+      right: 24px;
+      bottom: 28px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: var(--shadow-md);
+    }
+
+    .zoom {
+      min-width: 62px;
+      padding: 0 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .minimap {
+      position: absolute;
+      left: 270px;
+      right: auto;
+      bottom: 28px;
+      width: 170px;
+      height: 112px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .minimap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(100, 116, 139, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(100, 116, 139, 0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .mini-node {
+      position: absolute;
+      border-radius: 3px;
+      background: #bfdbfe;
+      border: 1px solid rgba(37, 99, 235, 0.28);
+    }
+
+    .mini-node.a { left: 20px; top: 22px; width: 34px; height: 20px; background: #fff7c2; }
+    .mini-node.b { left: 68px; top: 18px; width: 42px; height: 24px; }
+    .mini-node.c { left: 116px; top: 34px; width: 32px; height: 44px; background: #f4f1ff; }
+    .mini-node.d { left: 46px; top: 66px; width: 44px; height: 26px; background: #ecfdf5; }
+
+    .viewport-box {
+      position: absolute;
+      left: 12px;
+      top: 14px;
+      width: 130px;
+      height: 76px;
+      border: 2px solid rgba(37, 99, 235, 0.7);
+      border-radius: 6px;
+      background: rgba(37, 99, 235, 0.06);
+    }
+
+    .floating-menu {
+      position: absolute;
+      left: 374px;
+      top: 326px;
+      display: flex;
+      gap: 6px;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #ffffff;
+      box-shadow: var(--shadow-md);
+    }
+
+    .tiny {
+      color: var(--soft-muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <main class="mockup" aria-label="Flow AI Canvas 日间模式效果图">
+    <div class="canvas-board"></div>
+
+    <aside class="rail" aria-label="workspace rail">
+      <div class="rail-button active" title="画布">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h4M8 13h8"/></svg>
+      </div>
+      <div class="rail-button" title="素材">
+        <svg viewBox="0 0 24 24"><path d="M5 7h14v10H5z"/><path d="m8 15 3-3 2 2 3-4 2 5"/></svg>
+      </div>
+      <div class="rail-button" title="知识库">
+        <svg viewBox="0 0 24 24"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg>
+      </div>
+      <div class="rail-button" title="设置">
+        <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M4 12h2M18 12h2M12 4v2M12 18v2"/></svg>
+      </div>
+      <div class="rail-spacer"></div>
+      <div class="rail-button" title="帮助">
+        <svg viewBox="0 0 24 24"><path d="M12 18h.01"/><path d="M9.5 9a2.7 2.7 0 0 1 5 1.4c0 2-2.5 2.2-2.5 4.1"/><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
+      </div>
+    </aside>
+
+    <section class="topbar">
+      <div class="brand">
+        <div class="brand-mark">AI</div>
+        <div>
+          <strong>Flow AI 画布</strong>
+          <small>产品海报项目 · 7 节点 · 6 连接</small>
+        </div>
+      </div>
+      <div class="toolstrip">
+        <div class="tool-group">
+          <button class="button">
+            <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+            导入
+          </button>
+          <button class="button">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 14h10l1-14"/></svg>
+            清理
+          </button>
+        </div>
+        <div class="tool-group">
+          <button class="button active">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M9 5v14M15 5v14M4 11h16"/></svg>
+            小地图
+          </button>
+          <button class="button">
+            <svg viewBox="0 0 24 24"><path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M9 8h6M9 12h6"/></svg>
+            知识库
+          </button>
+        </div>
+        <div class="tool-group">
+          <button class="button active">
+            <svg viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2"/><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+            日间
+          </button>
+          <button class="button">日志 3</button>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="button danger">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 14h10l1-14"/></svg>
+          清空
+        </button>
+        <button class="button warning">
+          <svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>
+          停止
+        </button>
+        <button class="button primary">
+          <svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg>
+          运行
+        </button>
+      </div>
+    </section>
+
+    <aside class="assistant">
+      <header>
+        <div class="panel-title">
+          <strong>Codex 助手</strong>
+          <small>读取当前画布上下文，输出可写回节点的结果</small>
+        </div>
+      </header>
+      <div class="assistant-body">
+        <div class="message user">把当前产品图生成 3 个日间风格海报方向。</div>
+        <div class="message">已读取 4 个上游节点：风格提示、参考图、卖点整理、生成配置。</div>
+        <div class="message">建议分支：清爽科技、白底电商、轻奢材质。可直接创建为 3 个生成器节点。</div>
+        <div class="mini-list">
+          <div class="mini-row"><strong>上下文</strong><span>4 节点</span></div>
+          <div class="mini-row"><strong>知识库</strong><span>项目范围</span></div>
+          <div class="mini-row"><strong>状态</strong><span style="color: var(--green);">可执行</span></div>
+        </div>
+        <div class="assistant-composer">
+          <div class="composer-input">继续输入任务，或拖入图片作为引用...</div>
+          <div class="assistant-actions" style="margin-top: 10px;">
+            <button class="chip active">画布上下文</button>
+            <button class="chip">技能</button>
+            <button class="button primary" style="margin-left: auto;">发送</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <svg class="edges" viewBox="0 0 1128 864" aria-hidden="true">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8" fill="#2563eb"></path>
+          </marker>
+          <marker id="arrow-muted" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8" fill="rgba(100,116,139,0.58)"></path>
+          </marker>
+        </defs>
+        <path class="edge active" marker-end="url(#arrow)" d="M346 199 C390 199 392 190 438 190"></path>
+        <path class="edge active" marker-end="url(#arrow)" d="M730 190 C768 190 776 186 820 186"></path>
+        <path class="edge" marker-end="url(#arrow-muted)" d="M592 552 C628 552 632 570 676 570"></path>
+        <path class="edge" marker-end="url(#arrow-muted)" d="M886 570 C932 570 934 540 974 540"></path>
+        <path class="edge active" marker-end="url(#arrow)" d="M986 470 C986 504 1000 506 1000 540"></path>
+        <path class="edge" marker-end="url(#arrow-muted)" d="M250 646 C284 646 286 566 236 566"></path>
+        <path class="edge" marker-end="url(#arrow-muted)" d="M346 238 C430 326 220 366 414 422"></path>
+      </svg>
+
+      <article class="node prompt-node">
+        <span class="port out"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">P</span>
+            <div>
+              <strong>画面风格提示</strong>
+              <small>Prompt Node</small>
+            </div>
+          </div>
+          <span class="status">完成</span>
+        </div>
+        <div class="node-body">
+          <div class="field">明亮日间、白底产品、清晰结构、浅蓝科技感、保留产品真实材质和边缘。</div>
+          <div class="chip-row">
+            <span class="chip active">主提示</span>
+            <span class="chip">引用图</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="node model-node">
+        <span class="port in"></span>
+        <span class="port out"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">M</span>
+            <div>
+              <strong>模型调用</strong>
+              <small>Text Provider · gpt</small>
+            </div>
+          </div>
+          <span class="status">就绪</span>
+        </div>
+        <div class="node-body">
+          <div class="metric-grid">
+            <div class="metric"><strong>品牌语气</strong><span>精简专业</span></div>
+            <div class="metric"><strong>输出</strong><span>3 分支</span></div>
+          </div>
+          <div class="mini-list">
+            <div class="mini-row"><strong>卖点重写</strong><span>已同步</span></div>
+            <div class="mini-row"><strong>负面词</strong><span>已检查</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="node generator-node selected">
+        <span class="port in"></span>
+        <span class="port out"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">G</span>
+            <div>
+              <strong>图像生成器</strong>
+              <small>Image Provider · Daylight</small>
+            </div>
+          </div>
+          <span class="status">运行中</span>
+        </div>
+        <div class="node-body">
+          <div class="preview"></div>
+          <div class="mini-list">
+            <div class="mini-row"><strong>生成进度</strong><span>72%</span></div>
+            <div class="progress"><span></span></div>
+          </div>
+          <div class="chip-row">
+            <span class="chip active">1:1</span>
+            <span class="chip">高清</span>
+            <span class="chip">保留参考</span>
+          </div>
+          <button class="button primary">重新运行</button>
+        </div>
+      </article>
+
+      <article class="node result-node">
+        <span class="port in"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">R</span>
+            <div>
+              <strong>结果预览</strong>
+              <small>Image Result</small>
+            </div>
+          </div>
+          <span class="status">新图</span>
+        </div>
+        <div class="node-body">
+          <div class="image-card"></div>
+          <div class="chip-row">
+            <span class="chip active">下载</span>
+            <span class="chip">放大</span>
+            <span class="chip">入库</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="node agent-node">
+        <span class="port in"></span>
+        <span class="port out"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">A</span>
+            <div>
+              <strong>Agent 整理</strong>
+              <small>Canvas Agent</small>
+            </div>
+          </div>
+          <span class="status">可执行</span>
+        </div>
+        <div class="node-body">
+          <div class="field">归纳上游提示和产品卖点，创建 3 条图像提示分支，并写回当前画布。</div>
+          <div class="metric-grid">
+            <div class="metric"><strong>上下文</strong><span>4 sources</span></div>
+            <div class="metric"><strong>知识</strong><span>项目范围</span></div>
+          </div>
+          <div class="node-actions">
+            <button class="button primary">运行</button>
+            <button class="button">设置</button>
+            <button class="button">结果</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="node note-node">
+        <span class="port in"></span>
+        <span class="port out"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">N</span>
+            <div>
+              <strong>卖点备注</strong>
+              <small>Text Note</small>
+            </div>
+          </div>
+        </div>
+        <div class="node-body">
+          <div class="field">高亮材质、真实阴影、白底留白、主视觉居中。</div>
+        </div>
+      </article>
+
+      <article class="node code-node">
+        <span class="port out"></span>
+        <div class="node-header">
+          <div class="node-title">
+            <span class="node-icon">K</span>
+            <div>
+              <strong>知识片段</strong>
+              <small>Project Memory</small>
+            </div>
+          </div>
+        </div>
+        <div class="node-body">
+          <div class="mini-list">
+            <div class="mini-row"><strong>电商规则</strong><span>12</span></div>
+            <div class="mini-row"><strong>品牌词</strong><span>8</span></div>
+          </div>
+        </div>
+      </article>
+
+      <div class="floating-menu">
+        <button class="icon-button active"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="icon-button"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h8"/></svg></button>
+        <button class="icon-button"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg></button>
+      </div>
+
+      <section class="run-panel">
+        <header>
+          <div class="panel-title">
+            <strong>运行队列</strong>
+            <small>3 个节点正在处理</small>
+          </div>
+        </header>
+        <div class="mini-list">
+          <div class="mini-row"><strong>图像生成器</strong><span style="color: var(--amber);">72%</span></div>
+          <div class="mini-row"><strong>Agent 整理</strong><span>排队</span></div>
+          <div class="mini-row"><strong>结果写回</strong><span>等待</span></div>
+        </div>
+      </section>
+
+      <section class="inspector">
+        <header>
+          <div class="panel-title">
+            <strong>选中节点</strong>
+            <small>图像生成器 · 日间模式</small>
+          </div>
+        </header>
+        <div class="inspector-body">
+          <div class="metric"><strong>尺寸</strong><span>1024 × 1024</span></div>
+          <div class="metric"><strong>Provider</strong><span>项目默认图像模型</span></div>
+          <button class="button primary">运行选中节点</button>
+        </div>
+      </section>
+
+      <div class="minimap">
+        <div class="mini-node a"></div>
+        <div class="mini-node b"></div>
+        <div class="mini-node c"></div>
+        <div class="mini-node d"></div>
+        <div class="viewport-box"></div>
+      </div>
+
+      <div class="hud">
+        <button class="icon-button"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <div class="zoom">92%</div>
+        <button class="icon-button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="menu-button active">适配</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

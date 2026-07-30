@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getLatestSystemAnnouncement,
   SYSTEM_ANNOUNCEMENT_SEEN_KEY,
+  type SystemAnnouncementBuildInfo,
 } from '../../system-announcements/announcements';
 import { readStorage, writeStorage } from '../../utils/storage';
 
@@ -20,8 +21,34 @@ export function useWorkflowCanvasSystemAnnouncements() {
   }, [systemAnnouncement.version]);
 
   useEffect(() => {
-    function syncSystemAnnouncement() {
-      const nextAnnouncement = getLatestSystemAnnouncement();
+    let disposed = false;
+    let syncSequence = 0;
+
+    async function readCurrentBuildInfo() {
+      if (!import.meta.env.DEV) {
+        return undefined;
+      }
+      try {
+        const response = await fetch('/__canvas/system-announcement-build-info', {
+          cache: 'no-store',
+        });
+        if (!response.ok) {
+          return undefined;
+        }
+        const buildInfo = await response.json() as SystemAnnouncementBuildInfo | null;
+        return buildInfo ?? undefined;
+      } catch {
+        return undefined;
+      }
+    }
+
+    async function syncSystemAnnouncement() {
+      const sequence = ++syncSequence;
+      const buildInfo = await readCurrentBuildInfo();
+      if (disposed || sequence !== syncSequence) {
+        return;
+      }
+      const nextAnnouncement = getLatestSystemAnnouncement(buildInfo);
       const seenVersion = readStorage<string | undefined>(SYSTEM_ANNOUNCEMENT_SEEN_KEY, undefined);
       const versionChanged = systemAnnouncementVersionRef.current !== nextAnnouncement.version;
 
@@ -35,12 +62,17 @@ export function useWorkflowCanvasSystemAnnouncements() {
       }
     }
 
-    import.meta.hot?.on('vite:afterUpdate', syncSystemAnnouncement);
+    const handleAfterUpdate = () => {
+      void syncSystemAnnouncement();
+    };
 
-    syncSystemAnnouncement();
+    import.meta.hot?.on('vite:afterUpdate', handleAfterUpdate);
+
+    void syncSystemAnnouncement();
 
     return () => {
-      import.meta.hot?.off('vite:afterUpdate', syncSystemAnnouncement);
+      disposed = true;
+      import.meta.hot?.off('vite:afterUpdate', handleAfterUpdate);
     };
   }, []);
 

@@ -1,7 +1,12 @@
+import { useMemo } from 'react';
 import type {
   CanvasGenerationConfig,
   CanvasImageSkillConfig,
 } from '../../types';
+import {
+  getPublishedLocalImageSkills,
+  usePublishedLocalImageSkills,
+} from './imageSkillAuthoringStore';
 
 export type ImageSkillCategory = 'ecommerce' | 'social' | 'brand' | 'creative';
 
@@ -240,12 +245,29 @@ export const DEFAULT_PINNED_IMAGE_SKILL_IDS = [
   'size-adapt',
 ];
 
+export function mergeImageSkillDefinitions(
+  localSkills: ImageSkillDefinition[] = getPublishedLocalImageSkills(),
+) {
+  const merged = new Map(IMAGE_SKILLS.map((skill) => [skill.id, skill]));
+  localSkills.forEach((skill) => merged.set(skill.id, skill));
+  return Array.from(merged.values());
+}
+
+export function getAvailableImageSkills() {
+  return mergeImageSkillDefinitions();
+}
+
+export function useAvailableImageSkills() {
+  const localSkills = usePublishedLocalImageSkills();
+  return useMemo(() => mergeImageSkillDefinitions(localSkills), [localSkills]);
+}
+
 export function findImageSkill(skillId?: string) {
-  return IMAGE_SKILLS.find((skill) => skill.id === skillId);
+  return getAvailableImageSkills().find((skill) => skill.id === skillId);
 }
 
 export function resolveImageSkill(skillId?: string) {
-  return findImageSkill(skillId) ?? IMAGE_SKILLS[0];
+  return findImageSkill(skillId) ?? getAvailableImageSkills()[0];
 }
 
 export function createDefaultImageSkillConfig(
@@ -344,7 +366,7 @@ export function normalizePinnedImageSkillIds(value: unknown) {
   if (!Array.isArray(value)) {
     return [...DEFAULT_PINNED_IMAGE_SKILL_IDS];
   }
-  const knownIds = new Set(IMAGE_SKILLS.map((skill) => skill.id));
+  const knownIds = new Set(getAvailableImageSkills().map((skill) => skill.id));
   const normalized = Array.from(new Set(value.filter((item): item is string => (
     typeof item === 'string' && knownIds.has(item)
   )))).slice(0, 5);

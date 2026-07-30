@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AssetLibraryDialog } from './features/assets/AssetLibraryDialog';
 import { ProjectDeleteDialog, ProjectWorkspace } from './features/projects/ProjectWorkspace';
 import { CanvasPage, WorkspaceUtilityPage } from './app/WorkspaceRoutes';
@@ -14,7 +14,13 @@ const LazyImageOperationsWorkspace = lazy(async () => {
   return { default: module.ImageOperationsWorkspace };
 });
 
+const LazySkillDeveloperWorkspace = import.meta.env.DEV ? lazy(async () => {
+  const module = await import('./features/skill-developer/SkillDeveloperWorkspace');
+  return { default: module.SkillDeveloperWorkspace };
+}) : null;
+
 export default function App() {
+  const [skillDeveloperOpen, setSkillDeveloperOpen] = useState(false);
   const {
     appState,
     assetLibraryOpen,
@@ -40,6 +46,21 @@ export default function App() {
     requestDeleteProject,
     returnToCurrentCanvas,
   } = useAppController();
+
+  if (skillDeveloperOpen && LazySkillDeveloperWorkspace) {
+    return (
+      <Suspense fallback={<main className="skill-dev-shell" aria-busy="true" />}>
+        <LazySkillDeveloperWorkspace
+          canOpenOperations={Boolean(appState.currentProjectId)}
+          onBack={() => setSkillDeveloperOpen(false)}
+          onOpenOperations={() => {
+            setSkillDeveloperOpen(false);
+            workspaceNavigation.onOpenImageStudio();
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (appState.currentProjectId && appState.screen === 'image') {
     return (
@@ -101,6 +122,7 @@ export default function App() {
           onOpenImageStudio={openImageStudioForProject}
           onOpenVideoStudio={openVideoStudioForProject}
           onOpenSettings={openSettingsForProject}
+          onOpenSkillDeveloper={import.meta.env.DEV ? () => setSkillDeveloperOpen(true) : undefined}
           onEnterProject={enterProject}
           onReturnCurrent={returnToCurrentCanvas}
           onRenameProject={renameExistingProject}

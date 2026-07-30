@@ -106,6 +106,8 @@ if (!release) {
     updates: [],
   };
   manifest.releases.unshift(release);
+} else {
+  release.publishedAt = publishedAt;
 }
 
 const id = options.id ?? `${releaseId}-${options.kind}-${hashString(`${options.area}:${options.title}:${options.summary}`)}`;

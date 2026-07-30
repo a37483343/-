@@ -5,6 +5,7 @@ import {
   getBundledSystemAnnouncementReleases,
   getLatestSystemAnnouncement,
   SYSTEM_ANNOUNCEMENT_SEEN_KEY,
+  type SystemAnnouncementBuildInfo,
   type SystemAnnouncementRelease,
 } from './announcements';
 
@@ -56,6 +57,28 @@ describe('offline system announcements', () => {
 
     expect(changed.releaseId).toBe(original.releaseId);
     expect(changed.version).not.toBe(original.version);
+  });
+
+  it('adds an automatic sync card and fingerprints the current local build', () => {
+    const buildInfo: SystemAnnouncementBuildInfo = {
+      commit: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      revision: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-dirty-c0ffee1234',
+      shortRevision: 'bbbbbbb+c0ffee',
+      committedAt: '2026-07-30',
+      subject: 'Update local canvas workflows',
+      dirty: true,
+    };
+    const bundled = createSystemAnnouncementFromRelease(release);
+    const synchronized = createSystemAnnouncementFromRelease(release, buildInfo);
+
+    expect(synchronized.version).not.toBe(bundled.version);
+    expect(synchronized.publishedAt).toBe('2026-07-30');
+    expect(synchronized.displayVersion).toBe('版本 1.2.3 / 2 项更新');
+    expect(synchronized.cards[0]).toMatchObject({
+      badge: '重点',
+      title: '版本同步: 公告已同步到当前构建',
+      tags: ['自动同步', '离线构建', 'bbbbbbb+c0ffee'],
+    });
   });
 
   it('ships a manifest release matching the current application version', () => {

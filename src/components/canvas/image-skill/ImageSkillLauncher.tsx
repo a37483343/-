@@ -6,7 +6,7 @@ import {
   PackageOpen,
   PanelsTopLeft,
   ScanLine,
-  Settings2,
+  Search,
   Sparkles,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -50,7 +50,7 @@ export function ImageSkillLauncher({
           <small>选择技能后，任务表单会自动切换</small>
         </div>
         <button className="image-skill-launcher__manage" type="button" onClick={onOpenLibrary}>
-          <Settings2 size={13} /> 管理常用技能
+          <Search size={13} /> 查看全部技能
         </button>
       </div>
 
@@ -86,7 +86,7 @@ export function ImageSkillLauncher({
           <span className="image-skill-launcher-card__icon"><Sparkles size={18} /></span>
           <span className="image-skill-launcher-card__copy">
             <strong>全部技能</strong>
-            <small>搜索、分类、固定与管理</small>
+            <small>搜索、分类与固定常用项</small>
           </span>
         </button>
       </div>

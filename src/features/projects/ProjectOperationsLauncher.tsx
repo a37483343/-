@@ -7,14 +7,11 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_PINNED_IMAGE_SKILL_IDS,
-  IMAGE_SKILLS,
-  resolveImageSkill,
+  useAvailableImageSkills,
 } from '../../canvas/imageSkills/imageSkillRegistry';
 import { ImageSkillIcon } from '../../components/canvas/image-skill/ImageSkillLauncher';
 import type { Project } from '../../types';
 import type { ProjectPreviewResult } from '../../utils/projectPreview';
-
-const launcherSkills = DEFAULT_PINNED_IMAGE_SKILL_IDS.map(resolveImageSkill);
 
 interface ProjectOperationsLauncherProps {
   project?: Project;
@@ -31,6 +28,11 @@ export function ProjectOperationsLauncher({
   onOpen,
   onCreateAndOpen,
 }: ProjectOperationsLauncherProps) {
+  const availableSkills = useAvailableImageSkills();
+  const launcherSkills = DEFAULT_PINNED_IMAGE_SKILL_IDS
+    .map((skillId) => availableSkills.find((skill) => skill.id === skillId))
+    .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
+
   return (
     <section className="project-ops-launcher" aria-labelledby="project-ops-launcher-title">
       <div className="project-ops-launcher-main">
@@ -41,7 +43,7 @@ export function ProjectOperationsLauncher({
             <p>从常用 Skill 开始，上传商品素材、填写画面要求，直接批量生成并加入项目画布。</p>
           </div>
           <div className="project-ops-launcher-badges" aria-label="工作台状态">
-            <span>{IMAGE_SKILLS.length} 个 Skill 已安装</span>
+            <span>{availableSkills.length} 个 Skill 已发布</span>
             <span>任务自动保存</span>
           </div>
         </header>

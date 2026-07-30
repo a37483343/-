@@ -18,6 +18,27 @@ function assert(condition, message, details) {
 function seededState() {
   const now = Date.now();
   const isoNow = new Date(now).toISOString();
+  const previousBatchStartedAt = new Date(now - 60_000).toISOString();
+  const imageGenerationHistory = Array.from({ length: 8 }, (_, index) => {
+    const startedAt = index < 4 ? isoNow : previousBatchStartedAt;
+    return {
+      id: `workspace-smoke-image-history-${index + 1}`,
+      assetId: imageAssetId,
+      mediaType: 'image',
+      providerLabel: 'Smoke image provider',
+      model: 'gpt-image-1',
+      prompt: 'Workspace smoke image result',
+      aspectRatio: '1:1',
+      imageSize: '2K',
+      finalWidth: 1024,
+      finalHeight: 1024,
+      createdAt: new Date(Date.parse(startedAt) + (index % 4)).toISOString(),
+      startedAt,
+      endedAt: new Date(Date.parse(startedAt) + 10_000).toISOString(),
+      durationMs: 10_000,
+      status: 'success',
+    };
+  });
   return {
     project: {
       id: projectId,
@@ -72,21 +93,8 @@ function seededState() {
               brief: '工作台导航验收',
             },
           },
-          generationHistory: [{
-            id: 'workspace-smoke-image-history',
-            assetId: imageAssetId,
-            mediaType: 'image',
-            providerLabel: 'Smoke image provider',
-            model: 'gpt-image-1',
-            prompt: 'Workspace smoke image result',
-            aspectRatio: '1:1',
-            imageSize: '2K',
-            finalWidth: 1024,
-            finalHeight: 1024,
-            createdAt: isoNow,
-            status: 'success',
-          }],
-          status: 'success',
+          generationHistory: imageGenerationHistory,
+          status: 'running',
           createdAt: isoNow,
           updatedAt: isoNow,
         },
@@ -360,6 +368,54 @@ try {
   await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
   const imageDesktop = await imageSkillLayoutMetrics(page);
   assertImageSkillLayout(imageDesktop, 'Desktop image Skill workspace');
+  const nativeHeaderModelSelectCount = await page.locator('.image-skill-header-model select').count();
+  assert(nativeHeaderModelSelectCount === 0, 'Image Skill header must not fall back to the native system model menu');
+  const headerModelTrigger = page.locator('.image-skill-header-model .generator-model-trigger');
+  await headerModelTrigger.waitFor({ state: 'visible', timeout: 30_000 });
+  await headerModelTrigger.click();
+  const headerModelMenu = page.locator('.image-skill-header-model .generator-model-menu');
+  await headerModelMenu.waitFor({ state: 'visible', timeout: 30_000 });
+  const headerModelMenuMetrics = await headerModelMenu.evaluate((menu) => {
+    const menuRect = menu.getBoundingClientRect();
+    const menuStyle = getComputedStyle(menu);
+    const firstOption = menu.querySelector('button');
+    const firstOptionRect = firstOption?.getBoundingClientRect();
+    const primary = firstOption?.querySelector('strong');
+    const secondary = firstOption?.querySelector('small');
+    const rgb = menuStyle.backgroundColor.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number) ?? [];
+    return {
+      optionCount: menu.querySelectorAll('button').length,
+      selectedCount: menu.querySelectorAll('button.is-selected').length,
+      backgroundColor: menuStyle.backgroundColor,
+      darkSurface: rgb.length === 3 && rgb.reduce((sum, value) => sum + value, 0) < 180,
+      primaryColor: primary ? getComputedStyle(primary).color : undefined,
+      secondaryColor: secondary ? getComputedStyle(secondary).color : undefined,
+      optionHeight: firstOptionRect?.height ?? 0,
+      insideViewport: menuRect.left >= 0 && menuRect.right <= window.innerWidth + 1,
+    };
+  });
+  assert(headerModelMenuMetrics.optionCount >= 2, 'Image Skill model menu should expose the configured models', headerModelMenuMetrics);
+  assert(headerModelMenuMetrics.selectedCount === 1, 'Image Skill model menu should expose one selected model', headerModelMenuMetrics);
+  assert(headerModelMenuMetrics.darkSurface, 'Image Skill model menu must use a dark workbench surface', headerModelMenuMetrics);
+  assert(headerModelMenuMetrics.optionHeight >= 48, 'Image Skill model options are too cramped', headerModelMenuMetrics);
+  assert(headerModelMenuMetrics.insideViewport, 'Image Skill model menu escapes the viewport', headerModelMenuMetrics);
+  await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-model-menu-desktop.png') });
+  await headerModelTrigger.click();
+  const imageResultCardCount = await page.locator('.image-skill-result-card').count();
+  const imageResultBatchCount = await page.locator('.image-skill-result-batch:not(.is-compare)').count();
+  const resultScrollMetrics = await page.locator('.image-skill-results__scroll').evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  assert(imageResultCardCount === 8, 'Image Skill workspace must render all results beyond the first four', { imageResultCardCount });
+  assert(imageResultBatchCount === 2, 'Image Skill workspace must group result history by generation batch', { imageResultBatchCount });
+  assert(resultScrollMetrics.scrollHeight > resultScrollMetrics.clientHeight, 'Image Skill result archive should scroll when results exceed the viewport', resultScrollMetrics);
+  const generateWhileRunning = await page.locator('[data-testid="run-image-skill"]').evaluate((button) => ({
+    disabled: button.disabled,
+    text: button.textContent?.trim(),
+  }));
+  assert(!generateWhileRunning.disabled, 'Image generation submit action must remain enabled while another batch is running', generateWhileRunning);
+  assert(generateWhileRunning.text?.includes('追加生成'), 'Running image generation action should communicate queue submission', generateWhileRunning);
   assert(
     imageDesktop.returnAction && imageDesktop.returnAction.display !== 'none' && imageDesktop.returnAction.visibility === 'visible',
     'Desktop image Skill workspace must expose a visible return-to-canvas action',
@@ -417,8 +473,14 @@ try {
   await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
+  await page.locator('.image-skill-workbench__mobile-tabs button').filter({ hasText: '生成结果' }).click();
+  await page.waitForTimeout(200);
   const imageMobile = await imageSkillLayoutMetrics(page);
   assertImageSkillLayout(imageMobile, 'Mobile image Skill workspace');
+  const imageMobileResultCardCount = await page.locator('.image-skill-result-card').count();
+  assert(imageMobileResultCardCount === 8, 'Mobile image Skill workspace must expose the complete result archive', {
+    imageMobileResultCardCount,
+  });
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-mobile.png') });
 
   await page.locator('.image-skill-workbench__header-actions .is-icon').click();
@@ -462,11 +524,17 @@ try {
   console.log(JSON.stringify({
     ok: true,
     imageDesktop,
+    headerModelMenuMetrics,
+    imageResultCardCount,
+    imageResultBatchCount,
+    resultScrollMetrics,
+    generateWhileRunning,
     videoDesktop,
     imageTransferNodeCount,
     videoTransferNodeCount,
     settingsDesktop,
     imageMobile,
+    imageMobileResultCardCount,
     videoMobile,
     assetsMobile,
     knowledgeMobile,
@@ -474,6 +542,7 @@ try {
     canvasReturn,
     screenshots: [
       'artifacts/workspace-image-desktop.png',
+      'artifacts/workspace-image-model-menu-desktop.png',
       'artifacts/workspace-settings-desktop.png',
       'artifacts/workspace-image-mobile.png',
       'artifacts/workspace-settings-mobile.png',

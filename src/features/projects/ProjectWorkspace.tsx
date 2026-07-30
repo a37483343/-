@@ -239,6 +239,7 @@ interface ProjectWorkspaceProps {
   onOpenImageStudio: (projectId: string) => void;
   onOpenVideoStudio: (projectId: string) => void;
   onOpenSettings: (projectId: string) => void;
+  onOpenSkillDeveloper?: () => void;
   onEnterProject: (projectId: string) => void;
   onReturnCurrent: () => void;
   onRenameProject: (projectId: string, name: string) => void;
@@ -256,6 +257,7 @@ export function ProjectWorkspace({
   onOpenImageStudio,
   onOpenVideoStudio,
   onOpenSettings,
+  onOpenSkillDeveloper,
   onEnterProject,
   onReturnCurrent,
   onRenameProject,
@@ -351,6 +353,7 @@ export function ProjectWorkspace({
           onOpenVideoStudio={() => workspaceProject && onOpenVideoStudio(workspaceProject.id)}
           onOpenAssetLibrary={onOpenAssetLibrary}
           onOpenSettings={() => workspaceProject && onOpenSettings(workspaceProject.id)}
+          onOpenSkillDeveloper={onOpenSkillDeveloper}
         />
 
         <div className="project-hub-workspace">

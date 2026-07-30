@@ -1,6 +1,7 @@
 import {
   Blocks,
   Clapperboard,
+  FlaskConical,
   FolderKanban,
   Images,
   Settings2,
@@ -17,6 +18,7 @@ interface ProjectWorkspaceNavigationProps {
   onOpenVideoStudio: () => void;
   onOpenAssetLibrary: () => void;
   onOpenSettings: () => void;
+  onOpenSkillDeveloper?: () => void;
 }
 
 interface NavigationItemProps {
@@ -68,6 +70,7 @@ export function ProjectWorkspaceNavigation({
   onOpenVideoStudio,
   onOpenAssetLibrary,
   onOpenSettings,
+  onOpenSkillDeveloper,
 }: ProjectWorkspaceNavigationProps) {
   return (
     <aside className="project-hub-nav" aria-label="项目工作区导航">
@@ -85,6 +88,12 @@ export function ProjectWorkspaceNavigation({
         <NavigationItem label="资产库" icon={Images} onClick={onOpenAssetLibrary} />
       </div>
       <div className="project-hub-nav-footer">
+        {onOpenSkillDeveloper ? (
+          <>
+            <p className="project-hub-nav-group">开发者</p>
+            <NavigationItem label="Skill 开发台" icon={FlaskConical} badge="本地" testId="nav-skill-developer" onClick={onOpenSkillDeveloper} />
+          </>
+        ) : null}
         <NavigationItem label="API 设置" icon={Settings2} disabled={!hasProject} onClick={onOpenSettings} />
         {projectName ? <small title={projectName}>{projectName}</small> : null}
       </div>

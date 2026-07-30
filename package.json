@@ -24,6 +24,7 @@
     "smoke:multi-angle": "node scripts/multi-angle-smoke-check.mjs",
     "smoke:smart-layer": "node scripts/smart-layer-smoke-check.mjs",
     "smoke:workspace": "node scripts/workspace-navigation-smoke-check.mjs",
+    "smoke:skill-developer": "node scripts/skill-developer-smoke-check.mjs",
     "smoke:lazy-features": "node scripts/lazy-feature-smoke-check.mjs",
     "smoke:shotblock": "node scripts/shotblock-smoke-check.mjs",
     "smoke:css-visual": "node scripts/css-visual-regression.mjs",
