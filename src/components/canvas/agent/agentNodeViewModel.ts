@@ -25,6 +25,7 @@ export function agentReasoningText(value: CanvasCodexReasoningEffort) {
   if (value === 'low') return '低推理';
   if (value === 'medium') return '中推理';
   if (value === 'xhigh') return '超高推理';
+  if (value === 'max') return '最大推理';
   return '高推理';
 }
 

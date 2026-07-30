@@ -28,8 +28,8 @@ export function createCanvasNodeCompletionPatch(
   latestNode: CanvasNodeData,
   options: { ok: boolean; error?: string },
 ): Partial<CanvasNodeData> {
-  const outputAssetIds = result.outputs?.imageAssetIds ??
-    result.outputs?.videoAssetIds ??
+  const outputAssetIds = result.outputs?.videoAssetIds ??
+    result.outputs?.imageAssetIds ??
     result.outputs?.audioAssetIds ??
     latestNode.outputAssetIds;
   return {
@@ -37,6 +37,7 @@ export function createCanvasNodeCompletionPatch(
     error: options.ok ? undefined : options.error ?? result.error,
     textOutput: result.outputs?.textOutput ?? latestNode.textOutput,
     outputAssetIds,
+    lastFrameAssetIds: result.outputs?.lastFrameAssetIds ?? latestNode.lastFrameAssetIds,
     generationHistory: mergeCanvasGenerationHistory(result, latestNode),
   };
 }

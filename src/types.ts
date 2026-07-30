@@ -34,9 +34,42 @@ export type ImageProviderType = 'gemini' | 'openai';
 export type VideoProviderProtocol =
   | 'ark-content-generation'
   | 'seedance-relay'
-  | 'openai-compatible-video';
+  | 'openai-compatible-video'
+  | 'google-genai-video'
+  | 'kling-official-video'
+  | 'xai-grpc-video'
+  | 'grok-relay-video';
 
-export type VideoGenerationResolution = '480p' | '720p' | '1080p';
+export type VideoModelFamily = 'veo3' | 'seedance2' | 'kling' | 'grok';
+
+export interface VideoMediaUploadConfig {
+  mode: 'none' | 's3-compatible';
+  endpoint?: string;
+  bucket?: string;
+  region?: string;
+  prefix?: string;
+  forcePathStyle?: boolean;
+  delivery?: 'presigned-url' | 'public-url';
+  publicBaseUrl?: string;
+  urlExpiresSeconds?: number;
+  cacheTtlHours?: number;
+  accessKey?: string;
+  secretKey?: string;
+  sessionToken?: string;
+}
+
+export type VideoGenerationOperation =
+  | 'text-to-video'
+  | 'image-to-video'
+  | 'first-last-frame'
+  | 'reference-to-video'
+  | 'video-edit'
+  | 'video-extend'
+  | 'motion-control'
+  | 'lip-sync'
+  | 'video-effect';
+
+export type VideoGenerationResolution = '480p' | '720p' | '1080p' | '4k';
 
 export type VideoGenerationAspectRatio =
   | 'adaptive'
@@ -45,6 +78,8 @@ export type VideoGenerationAspectRatio =
   | '1:1'
   | '4:3'
   | '3:4'
+  | '3:2'
+  | '2:3'
   | '21:9';
 
 export type VideoReferenceMode = 'text' | 'first-last' | 'omni-reference';
@@ -55,8 +90,29 @@ export type VideoReferenceRole =
   | 'first_frame'
   | 'last_frame'
   | 'reference_image'
+  | 'source_video'
   | 'reference_video'
+  | 'source_audio'
   | 'reference_audio';
+
+export interface VideoGenerationConfigV2 {
+  version: 2;
+  family: VideoModelFamily;
+  variant: string;
+  operation: VideoGenerationOperation;
+  durationSeconds: number;
+  aspectRatio: VideoGenerationAspectRatio;
+  resolution?: VideoGenerationResolution;
+  generateAudio?: boolean;
+  watermark?: boolean;
+  seed?: number;
+  negativePrompt?: string;
+  enhancePrompt?: boolean;
+  cameraFixed?: boolean;
+  webSearch?: boolean;
+  qualityMode?: 'standard' | 'pro' | 'fast' | '4k';
+  modelOptions?: Record<string, boolean | number | string | string[] | undefined>;
+}
 
 export type CanvasGenerationMode = 'image' | 'video' | 'audio' | 'text' | 'agent';
 
@@ -64,7 +120,7 @@ export type CanvasAgentEngine = 'native' | 'codex-sidecar';
 
 export type CanvasCodexAuthMode = 'default' | 'independent';
 
-export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
+export type CanvasCodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export type CanvasCodexSpeed = 'balanced' | 'fast' | 'thorough';
 
@@ -142,6 +198,20 @@ export interface CanvasPortDefinition {
   multiple?: boolean;
 }
 
+export interface CanvasImageSkillConfig {
+  skillId: string;
+  skillVersion: number;
+  platform: string;
+  stylePreset: string;
+  brief: string;
+  referenceSlots?: {
+    product?: string;
+    style?: string;
+    scene?: string;
+  };
+  quickRequirements?: string[];
+}
+
 export interface CanvasGenerationConfig {
   mode: CanvasGenerationMode;
   providerId: string;
@@ -157,6 +227,7 @@ export interface CanvasGenerationConfig {
     height: number;
   };
   referenceAssetOrder?: string[];
+  imageSkill?: CanvasImageSkillConfig;
   videoDurationSeconds?: number;
   videoAspectRatio?: VideoGenerationAspectRatio;
   videoResolution?: VideoGenerationResolution;
@@ -166,6 +237,7 @@ export interface CanvasGenerationConfig {
   videoEnhancePrompt?: boolean;
   videoUpsample?: boolean;
   videoReferenceMode?: VideoReferenceMode;
+  video?: VideoGenerationConfigV2;
 }
 
 export interface CanvasCodexImageWorkflowSettings {
@@ -457,6 +529,7 @@ export interface CanvasNodeData {
   agentConfig?: CanvasAgentConfig;
   referencedAssetIds?: string[];
   outputAssetIds?: string[];
+  lastFrameAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
   imageEditState?: CanvasImageEditState;
   smartLayerState?: CanvasSmartLayerState;
@@ -488,6 +561,14 @@ export interface VideoProviderConfig {
   id: string;
   label: string;
   protocol: VideoProviderProtocol;
+  family?: VideoModelFamily;
+  /** Persisted for backwards compatibility but excluded from new-model pickers. */
+  legacy?: boolean;
+  authMode?: 'api-key' | 'vertex-ai' | 'kling-jwt' | 'xai-grpc';
+  projectId?: string;
+  location?: string;
+  secretKey?: string;
+  mediaUpload?: VideoMediaUploadConfig;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -552,6 +633,7 @@ export interface CanvasRunOutputs {
   imageAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
   videoAssetIds?: string[];
+  lastFrameAssetIds?: string[];
   audioAssetIds?: string[];
   json?: unknown[];
 }

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "releases": [
+    {
+      "releaseId": "0.1.0",
+      "publishedAt": "2026-07-20",
+      "title": "AI 牛肉丸画布 0.1.0 更新",
+      "summary": "本版本集中更新了画布创建、批量连接、结果筛选、多角度工作区、智能分层及完全离线的版本公告机制。",
+      "updates": [
+        {
+          "id": "offline-release-announcements-0.1.0",
+          "kind": "major",
+          "area": "系统公告",
+          "title": "公告随离线安装包发布",
+          "summary": "公告内容现在直接编译进 EXE，不依赖网络或单台电脑的运行时记录；安装新版本后会自动识别未读公告。",
+          "tags": ["离线公告", "版本发布", "本地软件"],
+          "important": true
+        },
+        {
+          "id": "smart-layer-workspace-0.1.0",
+          "kind": "feature",
+          "area": "智能分层",
+          "title": "新增智能分层工作区",
+          "summary": "加入图像分析、分割、背景修复、图层合成和项目导出流程，并提供独立工作区操作体验。",
+          "tags": ["智能分层", "图像处理", "图层导出"],
+          "important": true
+        },
+        {
+          "id": "canvas-node-pie-menu-0.1.0",
+          "kind": "feature",
+          "area": "画布创建",
+          "title": "新增节点环形创建菜单",
+          "summary": "优化自由画布中的节点创建入口，让常用节点能够更快添加到目标位置。",
+          "tags": ["节点创建", "环形菜单", "画布交互"]
+        },
+        {
+          "id": "multi-selection-connection-0.1.0",
+          "kind": "feature",
+          "area": "节点连接",
+          "title": "支持多选节点批量连接",
+          "summary": "新增多选连接器和批量连接命令，减少复杂工作流中的重复连线操作。",
+          "tags": ["多选节点", "批量连接", "工作流"]
+        },
+        {
+          "id": "generation-result-review-0.1.0",
+          "kind": "feature",
+          "area": "生成结果",
+          "title": "新增生成结果筛选与复核",
+          "summary": "图像生成结果可以在节点内进行选择和复核，便于保留有效结果并继续后续处理。",
+          "tags": ["结果筛选", "图像生成", "节点工具栏"]
+        },
+        {
+          "id": "multi-angle-workspace-polish-0.1.0",
+          "kind": "optimization",
+          "area": "多角度工作区",
+          "title": "完善相机机位与响应式布局",
+          "summary": "优化多角度相机舞台、机位控制和窄屏布局，提高不同窗口尺寸下的操作稳定性。",
+          "tags": ["多角度", "相机机位", "响应式布局"]
+        }
+      ]
+    }
+  ]
+}

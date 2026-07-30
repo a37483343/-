@@ -25,7 +25,6 @@ import {
   type CodexSkillCreateInput,
   type CodexSkillCreatePreview,
   type CodexSkillCreateResult,
-  type CodexSkillImportFile,
   type CodexSkillImportInput,
   type CodexSkillImportPreview,
   type CodexSkillImportResult,

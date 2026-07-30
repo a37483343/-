@@ -1,4 +1,5 @@
 import { defineCanvasNodeModule } from '../types';
+import { PORTS } from '../ports';
 
 export const audioNodeModule = defineCanvasNodeModule({
   type: 'audio',
@@ -6,7 +7,7 @@ export const audioNodeModule = defineCanvasNodeModule({
     type: 'audio',
     title: 'Audio',
     ports: [
-      { id: 'audio', name: 'Audio', type: 'audio', direction: 'output' },
+      { id: PORTS.audioOut, name: 'Audio', type: 'audio', direction: 'output' },
     ],
   },
   ui: {

@@ -28,7 +28,7 @@ import {
   saveImageAsset,
   type ImageAssetRecord,
 } from '../../../utils/assetRepository';
-import { withImageFileExtension, withVideoFileExtension } from '../../../utils/imageAssetNaming';
+import { withImageFileExtension } from '../../../utils/imageAssetNaming';
 import { saveGeneratedImageHistoryFromAssets } from '../../../utils/generatedHistoryStorage';
 import { resolveCodexAuthConfig, useAgentEngineStore } from '../../../store/agentEngineStore';
 import {

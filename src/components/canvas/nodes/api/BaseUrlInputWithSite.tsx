@@ -1,6 +1,7 @@
 import type { ChangeEvent, PointerEvent } from 'react';
 
 const baseUrlSiteNames: Array<{ domain: string; label: string }> = [
+  { domain: 'aii.zhcn-vip-aoke.com', label: 'ZHCN Aoke' },
   { domain: 'ai.zhcn-vip-aoke.com', label: 'ZHCN Aoke' },
   { domain: 'thinkai.tv', label: 'ThinkAI' },
   { domain: 'geeknow.top', label: 'GeekNow' },

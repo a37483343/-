@@ -249,8 +249,8 @@ export function VideoModelPicker({
 }) {
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const selectedOption = options.find((option) => (
-    option.providerId === selectedProviderId && option.model === selectedModel
-  )) ?? options.find((option) => option.model === selectedModel);
+    option.providerId === selectedProviderId && option.variantModels.includes(selectedModel)
+  )) ?? options.find((option) => option.variantModels.includes(selectedModel));
 
   useEffect(() => {
     if (!open) {

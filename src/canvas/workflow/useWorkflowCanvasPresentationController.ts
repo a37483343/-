@@ -320,6 +320,7 @@ export function useWorkflowCanvasPresentationController({
       apiSettingsOpen: floating.apiSettingsOpen,
       themeMode: preferences.themeMode,
       canvasPrefs: stores.canvasPrefs,
+      setAiAssistantCollapsed: assistantWorkspace.setAiAssistantCollapsed,
     },
     dialog: {
       apiSettingsRef: workspace.apiSettingsRef,

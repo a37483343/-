@@ -15,7 +15,7 @@ import { GeneratedOutputSummary } from './GeneratedOutputSummary';
 import { GeneratorReferencePreview } from './GeneratorInputPreviews';
 import { ImageModelPicker, TextModelPicker, VideoModelPicker } from './GeneratorModelPickers';
 import { GeneratorPromptMentionEditor } from './GeneratorPromptMentionEditor';
-import { CanvasSeedanceVideoControls } from '../video/CanvasSeedanceVideoControls';
+import { CanvasVideoModelControls } from '../video/CanvasVideoModelControls';
 import {
   GeneratorAspectRatioSelect,
   GeneratorCompactParameterStrip,
@@ -357,7 +357,7 @@ export function GeneratorControls({
           </>
         ) : null}
         {config.mode === 'video' ? (
-          <CanvasSeedanceVideoControls
+          <CanvasVideoModelControls
             compact
             config={config}
             onPatchConfig={patchGenerationConfig}

@@ -6,6 +6,8 @@ import { findBrowser } from './canvas-smoke/smokeBrowser.mjs';
 const targetUrl = process.env.WORKSPACE_SMOKE_URL || 'http://127.0.0.1:5175/';
 const projectId = 'workspace-navigation-smoke-project';
 const artifactsDir = resolve('artifacts');
+const imageAssetId = 'workspace-smoke-image-asset';
+const videoAssetId = 'workspace-smoke-video-asset';
 
 function assert(condition, message, details) {
   if (!condition) {
@@ -33,18 +35,62 @@ function seededState() {
         reduceTransparency: false,
         showMinimap: true,
       },
-      canvasNodes: [{
-        id: 'workspace-smoke-prompt',
-        type: 'prompt',
-        title: '工作台验收提示词',
-        position: { x: 80, y: 100 },
-        size: { width: 480, height: 260 },
-        prompt: '验证固定工作台与无限画布之间的项目级导航。',
-        outputAssetIds: [],
-        status: 'idle',
-        createdAt: isoNow,
-        updatedAt: isoNow,
-      }],
+      canvasNodes: [
+        {
+          id: 'workspace-smoke-prompt',
+          type: 'prompt',
+          title: '工作台验收提示词',
+          position: { x: 80, y: 100 },
+          size: { width: 480, height: 260 },
+          prompt: '验证固定工作台与无限画布之间的项目级导航。',
+          outputAssetIds: [],
+          status: 'idle',
+          createdAt: isoNow,
+          updatedAt: isoNow,
+        },
+        {
+          id: 'workspace-smoke-image-operations',
+          type: 'model-call',
+          title: '运营生图任务',
+          position: { x: 660, y: 100 },
+          size: { width: 620, height: 430 },
+          prompt: 'Workspace smoke image result',
+          outputAssetIds: [imageAssetId],
+          generationConfig: {
+            mode: 'image',
+            providerId: 'codex-sidecar',
+            model: 'gpt-image-1',
+            aspectRatio: '1:1',
+            imageSize: '2K',
+            count: 1,
+            strength: 85,
+            imageSkill: {
+              skillId: 'product-scene',
+              skillVersion: 1,
+              platform: 'xiaohongshu',
+              stylePreset: 'forest-fresh',
+              brief: '工作台导航验收',
+            },
+          },
+          generationHistory: [{
+            id: 'workspace-smoke-image-history',
+            assetId: imageAssetId,
+            mediaType: 'image',
+            providerLabel: 'Smoke image provider',
+            model: 'gpt-image-1',
+            prompt: 'Workspace smoke image result',
+            aspectRatio: '1:1',
+            imageSize: '2K',
+            finalWidth: 1024,
+            finalHeight: 1024,
+            createdAt: isoNow,
+            status: 'success',
+          }],
+          status: 'success',
+          createdAt: isoNow,
+          updatedAt: isoNow,
+        },
+      ],
     },
   };
 }
@@ -61,8 +107,6 @@ async function installSeed(page) {
 }
 
 async function seedStudioResults(page) {
-  const imageAssetId = 'workspace-smoke-image-asset';
-  const videoAssetId = 'workspace-smoke-video-asset';
   const imageDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   await page.evaluate(async ({ id, imageId, videoId, imageUrl }) => {
     const now = new Date().toISOString();
@@ -232,6 +276,64 @@ function assertMobileLayout(metrics, label) {
   assert(!metrics.hasViteOverlay, `${label} shows a Vite error overlay`, metrics);
 }
 
+async function imageSkillLayoutMetrics(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('[data-testid="image-skill-workbench"]');
+    const chrome = root?.querySelector('.image-skill-workbench__chrome');
+    const returnAction = root?.querySelector('.image-skill-return-canvas');
+    const closeAction = root?.querySelector('.image-skill-workbench__header-actions .is-icon');
+    const chromeRect = chrome?.getBoundingClientRect();
+    const returnRect = returnAction?.getBoundingClientRect();
+    const closeRect = closeAction?.getBoundingClientRect();
+    const returnStyle = returnAction ? getComputedStyle(returnAction) : undefined;
+    const closeStyle = closeAction ? getComputedStyle(closeAction) : undefined;
+    return {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      documentWidth: document.documentElement.scrollWidth,
+      rootPresent: Boolean(root),
+      chrome: chromeRect ? {
+        left: chromeRect.left,
+        top: chromeRect.top,
+        right: chromeRect.right,
+        bottom: chromeRect.bottom,
+        width: chromeRect.width,
+        height: chromeRect.height,
+      } : undefined,
+      returnAction: returnRect ? {
+        width: returnRect.width,
+        height: returnRect.height,
+        display: returnStyle?.display,
+        visibility: returnStyle?.visibility,
+      } : undefined,
+      closeAction: closeRect ? {
+        width: closeRect.width,
+        height: closeRect.height,
+        display: closeStyle?.display,
+        visibility: closeStyle?.visibility,
+      } : undefined,
+      canvasNodeCount: document.querySelectorAll('[data-testid="canvas-node"]').length,
+      legacyStudioCount: document.querySelectorAll('.studio-shell--image').length,
+      hasViteOverlay: Boolean(document.querySelector('vite-error-overlay')),
+    };
+  });
+}
+
+function assertImageSkillLayout(metrics, label) {
+  assert(metrics.rootPresent, `${label} did not render the Skill workbench`, metrics);
+  assert(metrics.documentWidth <= metrics.viewport.width + 1, `${label} has horizontal overflow`, metrics);
+  assert(metrics.chrome, `${label} workbench chrome is missing`, metrics);
+  assert(
+    metrics.chrome.left >= 0 && metrics.chrome.top >= 0 &&
+      metrics.chrome.right <= metrics.viewport.width + 1 && metrics.chrome.bottom <= metrics.viewport.height + 1,
+    `${label} workbench is clipped outside the viewport`,
+    metrics,
+  );
+  assert(metrics.canvasNodeCount === 0, `${label} must not render canvas nodes behind the top-level workspace`, metrics);
+  assert(metrics.legacyStudioCount === 0, `${label} unexpectedly rendered the legacy image studio`, metrics);
+  assert(metrics.closeAction && metrics.closeAction.width >= 40 && metrics.closeAction.height >= 40, `${label} close action is not reachable`, metrics);
+  assert(!metrics.hasViteOverlay, `${label} shows a Vite error overlay`, metrics);
+}
+
 mkdirSync(artifactsDir, { recursive: true });
 const browserPath = findBrowser();
 assert(browserPath, 'Chrome or Edge was not found for workspace smoke testing');
@@ -255,17 +357,21 @@ try {
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
   await seedStudioResults(page);
 
-  await clickNav(page, 'canvas-workspace-open-image', '.studio-shell--image');
-  const imageDesktop = await layoutMetrics(page, '.studio-shell--image');
-  assert(imageDesktop.activeNavCount === 1, 'Image workspace should expose one active navigation item', imageDesktop);
-  assert(imageDesktop.canvasNodeCount === 0, 'Fixed image workspace must not render canvas nodes', imageDesktop);
-  assert(imageDesktop.rail && imageDesktop.topbar && imageDesktop.topbar.left >= imageDesktop.rail.right, 'Image topbar overlaps the navigation rail', imageDesktop);
+  await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
+  const imageDesktop = await imageSkillLayoutMetrics(page);
+  assertImageSkillLayout(imageDesktop, 'Desktop image Skill workspace');
+  assert(
+    imageDesktop.returnAction && imageDesktop.returnAction.display !== 'none' && imageDesktop.returnAction.visibility === 'visible',
+    'Desktop image Skill workspace must expose a visible return-to-canvas action',
+    imageDesktop,
+  );
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-desktop.png') });
-  const imageTransferAction = page.locator('.studio-result-actions .studio-result-retry').filter({ hasText: '加入画布' }).first();
+  const imageTransferAction = page.locator('.image-skill-result-card__actions button').filter({ hasText: '画布' }).first();
   await imageTransferAction.waitFor({ state: 'visible', timeout: 30_000 });
   await imageTransferAction.click();
+  await page.locator('.image-skill-return-canvas').click();
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
-  const imageTransferNode = page.locator('[data-testid="canvas-node-card"][data-node-type="image"]').filter({ hasText: 'workspace-smoke-image' });
+  const imageTransferNode = page.locator('[data-testid="canvas-node-card"][data-node-type="image"]').filter({ hasText: '运营生图任务 结果' });
   await imageTransferNode.waitFor({ state: 'visible', timeout: 30_000 });
   const imageTransferNodeCount = await imageTransferNode.count();
   assert(imageTransferNodeCount === 1, 'Image result was not added to the current canvas');
@@ -308,12 +414,15 @@ try {
   );
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-settings-desktop.png') });
 
-  await clickNav(page, 'canvas-workspace-open-image', '.studio-shell--image');
+  await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
-  const imageMobile = await layoutMetrics(page, '.studio-shell--image');
-  assertMobileLayout(imageMobile, 'Mobile image workspace');
+  const imageMobile = await imageSkillLayoutMetrics(page);
+  assertImageSkillLayout(imageMobile, 'Mobile image Skill workspace');
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-mobile.png') });
+
+  await page.locator('.image-skill-workbench__header-actions .is-icon').click();
+  await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
 
   await clickNav(page, 'canvas-workspace-open-video', '.studio-shell--video');
   const videoMobile = await layoutMetrics(page, '.studio-shell--video');

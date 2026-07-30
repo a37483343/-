@@ -99,8 +99,8 @@ export function useAppController() {
     setAssetLibraryOpen(false);
   }
 
-  function openWorkspaceScreen(screen: WorkspaceView) {
-    const projectId = appState.currentProjectId ?? projectRepository.readCurrentProjectId();
+  function openWorkspaceScreenForProject(screen: WorkspaceView, preferredProjectId?: string) {
+    const projectId = preferredProjectId ?? appState.currentProjectId ?? projectRepository.readCurrentProjectId();
     if (!projectId || !projectRepository.getProject(projectId)) {
       openProjectWorkspace();
       return;
@@ -111,6 +111,22 @@ export function useAppController() {
     projectRepository.writeCurrentView('canvas');
     writeCurrentScreen(screen);
     setAppState((state) => ({ ...state, currentProjectId: projectId, screen }));
+  }
+
+  function openWorkspaceScreen(screen: WorkspaceView) {
+    openWorkspaceScreenForProject(screen);
+  }
+
+  function openImageStudioForProject(projectId: string) {
+    openWorkspaceScreenForProject('image', projectId);
+  }
+
+  function openVideoStudioForProject(projectId: string) {
+    openWorkspaceScreenForProject('video', projectId);
+  }
+
+  function openSettingsForProject(projectId: string) {
+    openWorkspaceScreenForProject('settings', projectId);
   }
 
   function openStudio(mode: StudioMode) {
@@ -130,17 +146,25 @@ export function useAppController() {
     setAppState((state) => ({ ...state, screen: 'canvas', currentProjectId: projectId }));
   }
 
-  function createAndEnterProject() {
+  function createAndOpenProject(screen: WorkspaceView) {
     const project = projectRepository.createProject();
     useWorkflowStore.getState().resetForProject(project.id);
     broadcastProjectsChanged();
     setAppState({
       projects: projectRepository.readProjects(),
       currentProjectId: project.id,
-      screen: 'canvas',
+      screen,
     });
     projectRepository.writeCurrentView('canvas');
-    writeCurrentScreen('canvas');
+    writeCurrentScreen(screen);
+  }
+
+  function createAndEnterProject() {
+    createAndOpenProject('canvas');
+  }
+
+  function createAndOpenImageProject() {
+    createAndOpenProject('image');
   }
 
   async function exportExistingProject(projectId: string) {
@@ -303,12 +327,16 @@ export function useAppController() {
     cancelDeleteProject,
     closeAssetLibraryDialog,
     confirmDeleteProject,
+    createAndOpenImageProject,
     createAndEnterProject,
     enterProject,
     exportExistingProject,
     importProjectPackageFile,
     openAssetLibraryDialog,
+    openImageStudioForProject,
     openStudio,
+    openSettingsForProject,
+    openVideoStudioForProject,
     renameExistingProject,
     requestDeleteProject,
     returnToCurrentCanvas,

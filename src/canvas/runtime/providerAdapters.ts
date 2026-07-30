@@ -2,6 +2,7 @@ import type { CanvasNodeData, CanvasRunContext, ImageProviderConfig, VideoProvid
 import { resolveTextProviderAndModel } from '../../services/llm/textModels';
 import { canonicalOpenAIImageModel } from '../../services/llm/openaiImageModels';
 import {
+  imageProviderHasCredentials,
   normalizeGeminiImageModel,
   normalizeProviderImageModel,
 } from '../../store/workflow/workflowImageProviders';
@@ -54,22 +55,50 @@ export function resolveCanvasImageProvider(
 ) {
   const configuredProvider = context.imageProviders.find((item) => item.id === config?.providerId);
   const modelProvider = context.imageProviders.find((item) => canvasImageProviderSupportsModel(item, config?.model));
+  const readyModelProvider = context.imageProviders.find((item) => (
+    canvasImageProviderSupportsModel(item, config?.model) && imageProviderHasCredentials(item)
+  ));
   return configuredProvider &&
-    (canvasImageProviderSupportsModel(configuredProvider, config?.model) || !modelProvider)
+    (canvasImageProviderSupportsModel(configuredProvider, config?.model) &&
+      (imageProviderHasCredentials(configuredProvider) || !readyModelProvider))
     ? configuredProvider
-    : modelProvider ?? configuredProvider;
+    : readyModelProvider ?? modelProvider ?? configuredProvider;
 }
 
 export function resolveCanvasCodexOpenAIImageProvider(
   context: CanvasRunContext,
   config: NonNullable<CanvasNodeData['generationConfig']>,
 ) {
-  const configuredProvider = config.openAIImageProviderId
-    ? context.imageProviders.find((item) => item.id === config.openAIImageProviderId && item.type === 'openai')
+  return selectCodexOpenAIImageProvider(
+    context.imageProviders,
+    config.openAIImageProviderId,
+    config.model,
+  );
+}
+
+export function selectCodexOpenAIImageProvider(
+  providers: ImageProviderConfig[],
+  configuredProviderId?: string,
+  model = 'gpt-image-2',
+) {
+  const openAIProviders = providers.filter((provider) => provider.type === 'openai');
+  const configuredProvider = configuredProviderId
+    ? openAIProviders.find((provider) => provider.id === configuredProviderId)
     : undefined;
-  return configuredProvider ??
-    context.imageProviders.find((item) => item.id === 'openai-image' && item.type === 'openai') ??
-    context.imageProviders.find((item) => item.type === 'openai');
+  const readyConfiguredProvider = configuredProvider &&
+    imageProviderHasCredentials(configuredProvider) &&
+    canvasImageProviderSupportsModel(configuredProvider, model)
+    ? configuredProvider
+    : undefined;
+  const readyModelProvider = openAIProviders.find((provider) => (
+    imageProviderHasCredentials(provider) && canvasImageProviderSupportsModel(provider, model)
+  ));
+
+  return readyConfiguredProvider ??
+    readyModelProvider ??
+    configuredProvider ??
+    openAIProviders.find((provider) => provider.id === 'openai-image') ??
+    openAIProviders[0];
 }
 
 export function resolveCanvasImageProviderFromSettings(
@@ -78,10 +107,14 @@ export function resolveCanvasImageProviderFromSettings(
 ) {
   const configuredProvider = context.imageProviders.find((item) => item.id === settings?.imageProviderId);
   const modelProvider = context.imageProviders.find((item) => canvasImageProviderSupportsModel(item, settings?.model));
+  const readyModelProvider = context.imageProviders.find((item) => (
+    canvasImageProviderSupportsModel(item, settings?.model) && imageProviderHasCredentials(item)
+  ));
   return configuredProvider &&
-    (canvasImageProviderSupportsModel(configuredProvider, settings?.model) || !modelProvider)
+    (canvasImageProviderSupportsModel(configuredProvider, settings?.model) &&
+      (imageProviderHasCredentials(configuredProvider) || !readyModelProvider))
     ? configuredProvider
-    : modelProvider ?? configuredProvider ?? context.imageProviders[0];
+    : readyModelProvider ?? modelProvider ?? configuredProvider ?? context.imageProviders[0];
 }
 
 export function canvasVideoProviderModels(provider: VideoProviderConfig) {

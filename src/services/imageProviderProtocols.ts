@@ -3,6 +3,7 @@ import {
   isZhcnAokeGatewayUrl,
   normalizeZhcnAokeImageModelForRequest,
   resolveZhcnAokeProxyUrl,
+  zhcnAokeProxyPrefixForUrl,
 } from './llm/zhcnAokeGateway';
 
 export type ImageProviderProtocolId =
@@ -136,7 +137,7 @@ export function imageProviderProtocolSummary(provider: ImageProviderConfig): Ima
   return {
     siteLabel: siteLabel(provider),
     usesLocalProxy: isZhcnAoke,
-    localProxyPrefix: isZhcnAoke ? '/__zhcn-aoke' : undefined,
+    localProxyPrefix: zhcnAokeProxyPrefixForUrl(provider.baseUrl),
     requestModel,
     protocols: [
       {

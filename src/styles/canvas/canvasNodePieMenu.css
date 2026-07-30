@@ -16,7 +16,7 @@
   width: 400px;
   height: 420px;
   color: var(--pie-text);
-  font-family: Inter, "SF Pro Display", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-ui-sans);
   transform: translate(-50%, -50%);
   pointer-events: auto;
   isolation: isolate;

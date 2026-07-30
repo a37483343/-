@@ -3,6 +3,11 @@ export interface ImageAssetRecord {
   name: string;
   mimeType: string;
   dataUrl: string;
+  /** Original provider URL when the generated media must be reused by that provider (for example VEO extension). */
+  sourceUrl?: string;
+  sourceProviderId?: string;
+  sourceModel?: string;
+  sourceTaskId?: string;
   createdAt: string;
   width?: number;
   height?: number;

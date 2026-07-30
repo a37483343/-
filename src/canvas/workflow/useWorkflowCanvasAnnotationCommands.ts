@@ -41,7 +41,6 @@ import type {
   CanvasImageAnnotationType,
   CanvasImageMoveScaleState,
   CanvasNodeData,
-  CanvasPoint,
 } from '../../types';
 
 export function useWorkflowCanvasAnnotationCommands({

@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营生图工作台 - 最终效果图</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --bg: #070a08;
+      --surface: #0d120f;
+      --surface-2: #121914;
+      --surface-3: #172019;
+      --line: #273129;
+      --line-strong: #39463a;
+      --text: #f2f6f2;
+      --muted: #94a097;
+      --muted-2: #657068;
+      --lime: #b7f34b;
+      --lime-soft: #d9ff8a;
+      --green: #59dba1;
+      --cyan: #65d6d1;
+      --amber: #f0c766;
+      --red: #f06e78;
+      --shadow: 0 28px 80px rgba(0, 0, 0, .58);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #07100b;
+    }
+
+    .canvas-background {
+      position: absolute;
+      inset: 0;
+      background: url("canvas-generator-wide-final.png") center / cover no-repeat;
+      opacity: .46;
+      filter: saturate(.72) brightness(.58);
+    }
+
+    .canvas-scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(3, 7, 5, .55);
+    }
+
+    .workspace {
+      position: absolute;
+      inset: 58px 76px 50px 112px;
+      display: grid;
+      grid-template-rows: 78px 148px minmax(0, 1fr);
+      border: 1px solid #354238;
+      border-radius: 8px;
+      background: rgba(10, 14, 11, .985);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .workspace-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--line);
+      background: #0b100d;
+    }
+
+    .header-title,
+    .header-actions,
+    .title-line,
+    .service-state,
+    .step,
+    .skill-tabs,
+    .section-title,
+    .field-label,
+    .result-toolbar,
+    .result-actions,
+    .preflight,
+    .advanced-row,
+    .spec-row,
+    .reference-meta,
+    .result-title-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .header-title { gap: 14px; }
+
+    .app-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #3b513f;
+      border-radius: 7px;
+      background: #152019;
+      color: var(--lime);
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .title-copy { display: grid; gap: 4px; }
+    .title-line { gap: 10px; }
+    .title-line strong { font-size: 19px; font-weight: 700; }
+    .title-line span { color: var(--muted-2); }
+    .title-copy small { color: var(--muted); font-size: 12px; }
+
+    .service-state {
+      gap: 7px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid #2a4635;
+      border-radius: 6px;
+      background: #112018;
+      color: #a5eabe;
+      font-size: 12px;
+    }
+
+    .service-dot,
+    .ready-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(89, 219, 161, .65);
+    }
+
+    .header-actions { gap: 10px; }
+    .ghost-button,
+    .icon-button,
+    .compact-button,
+    .result-action,
+    .skill-chip,
+    .choice,
+    .spec,
+    .add-reference,
+    .advanced-row {
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: #151b17;
+      cursor: default;
+    }
+
+    .ghost-button {
+      height: 38px;
+      padding: 0 14px;
+      color: #d6ddd7;
+    }
+
+    .icon-button {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      color: var(--muted);
+    }
+
+    .workflow-strip {
+      display: grid;
+      grid-template-rows: 40px 82px;
+      gap: 8px;
+      padding: 8px 18px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #0e1410;
+    }
+
+    .workflow-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .skill-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .skill-heading strong { font-size: 14px; }
+    .skill-heading small { color: var(--muted-2); font-size: 11px; }
+
+    .skill-heading-badge {
+      height: 23px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 8px;
+      border: 1px solid #3d5532;
+      border-radius: 5px;
+      background: #152015;
+      color: #9bd377;
+      font-size: 10px;
+    }
+
+    .steps { display: flex; align-items: center; gap: 0; }
+    .step {
+      position: relative;
+      gap: 9px;
+      height: 40px;
+      padding-right: 42px;
+      color: #77827a;
+      font-size: 13px;
+    }
+    .step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: 12px;
+      width: 18px;
+      height: 1px;
+      background: #344037;
+    }
+    .step-index {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #39463c;
+      border-radius: 50%;
+      font-size: 11px;
+    }
+    .step.is-done { color: #98cda8; }
+    .step.is-done .step-index { background: #173121; color: var(--green); border-color: #2f6948; }
+    .step.is-active { color: var(--text); font-weight: 600; }
+    .step.is-active .step-index { color: #10150f; background: var(--lime); border-color: var(--lime); }
+
+    .skill-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 9px;
+      min-width: 0;
+    }
+    .skill-chip {
+      position: relative;
+      min-width: 0;
+      height: 72px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      color: #a6b0a8;
+      text-align: left;
+    }
+    .skill-chip.is-selected {
+      border-color: #668f2c;
+      background: #1a2814;
+      color: var(--lime-soft);
+      box-shadow: inset 3px 0 0 var(--lime), 0 0 18px rgba(183, 243, 75, .06);
+    }
+    .skill-chip.more { border-color: #315b56; background: #111f1d; color: var(--cyan); }
+
+    .skill-icon {
+      flex: 0 0 auto;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #3a483e;
+      border-radius: 6px;
+      background: #1b241d;
+      color: #b8c2ba;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .is-selected .skill-icon { border-color: #739c37; background: #263618; color: var(--lime); }
+    .more .skill-icon { border-color: #386b65; background: #16302c; color: var(--cyan); font-size: 20px; font-weight: 400; }
+
+    .skill-copy {
+      min-width: 0;
+      display: grid;
+      gap: 5px;
+    }
+    .skill-copy strong {
+      overflow: hidden;
+      color: #e5ebe6;
+      font-size: 12px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .skill-copy small {
+      overflow: hidden;
+      color: #6f7b72;
+      font-size: 9px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .is-selected .skill-copy strong { color: var(--lime-soft); }
+    .is-selected .skill-copy small { color: #9eb785; }
+
+    .skill-current {
+      position: absolute;
+      right: 7px;
+      top: 6px;
+      color: var(--lime);
+      font-size: 8px;
+    }
+
+    .workspace-body {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 438px minmax(0, 1fr);
+    }
+
+    .task-panel {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--line);
+      background: #0d120f;
+    }
+
+    .task-scroll {
+      flex: 1;
+      padding: 22px 22px 12px;
+      overflow: hidden;
+    }
+
+    .section { margin-bottom: 21px; }
+    .section-title {
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .section-title strong { font-size: 14px; }
+    .section-title small { color: var(--muted-2); font-size: 11px; }
+    .section-number {
+      display: inline-grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      margin-right: 7px;
+      border-radius: 5px;
+      background: #1e2b20;
+      color: var(--green);
+      font-size: 11px;
+    }
+
+    .reference-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .reference-card {
+      min-height: 116px;
+      padding: 10px;
+      border: 1px solid #334038;
+      border-radius: 7px;
+      background: #131a15;
+    }
+
+    .reference-card.primary {
+      border-color: #5d7834;
+      background: #172017;
+    }
+
+    .reference-preview {
+      position: relative;
+      height: 70px;
+      border-radius: 5px;
+      overflow: hidden;
+      background: #09130e;
+    }
+    .reference-preview.scene { background: #17231a; }
+
+    .reference-preview .mini-bottle {
+      position: absolute;
+      left: 50%;
+      bottom: 7px;
+      width: 34px;
+      height: 47px;
+      transform: translateX(-50%);
+      border: 1px solid #85998d;
+      border-radius: 6px 6px 9px 9px;
+      background: linear-gradient(145deg, #63766d 0%, #1a2821 40%, #09110d 100%);
+    }
+    .reference-preview .mini-bottle::before {
+      content: "";
+      position: absolute;
+      left: 9px;
+      top: -13px;
+      width: 15px;
+      height: 14px;
+      border-radius: 3px 3px 1px 1px;
+      background: #88938c;
+    }
+    .reference-preview .mini-bottle::after {
+      content: "FOREST";
+      position: absolute;
+      left: 5px;
+      right: 5px;
+      top: 19px;
+      padding: 4px 0;
+      background: #10150e;
+      color: #d8ed85;
+      text-align: center;
+      font: 5px Georgia, serif;
+      letter-spacing: 1px;
+    }
+    .leaf {
+      position: absolute;
+      width: 52px;
+      height: 18px;
+      border-radius: 100% 0 100% 0;
+      background: #284f36;
+      opacity: .9;
+    }
+    .leaf.one { left: -10px; bottom: 10px; transform: rotate(20deg); }
+    .leaf.two { right: -10px; bottom: 18px; transform: rotate(155deg); }
+
+    .reference-meta {
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 11px;
+    }
+    .reference-meta span:first-child { color: #d9e0da; }
+    .reference-meta span:last-child { color: var(--green); }
+    .add-reference {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      border-style: dashed;
+      color: var(--muted);
+      line-height: 1.8;
+      font-size: 12px;
+    }
+    .add-reference b { display: block; color: #d8dfd9; font-size: 22px; font-weight: 400; }
+
+    .field { margin-bottom: 13px; }
+    .field-label { justify-content: space-between; margin-bottom: 7px; font-size: 12px; color: #cbd3cc; }
+    .field-label small { color: var(--muted-2); }
+    .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .choice {
+      min-width: 0;
+      height: 38px;
+      padding: 0 8px;
+      color: #9ca79f;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .choice.is-selected {
+      border-color: #6b8b38;
+      background: #1a2516;
+      color: var(--lime-soft);
+    }
+
+    textarea {
+      width: 100%;
+      height: 68px;
+      padding: 10px 11px;
+      resize: none;
+      border: 1px solid #334039;
+      border-radius: 6px;
+      outline: none;
+      background: #121815;
+      color: #dbe3dc;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .spec-row { gap: 7px; }
+    .spec {
+      height: 34px;
+      padding: 0 11px;
+      color: #9aa69d;
+      font-size: 11px;
+    }
+    .spec.is-selected { border-color: #536746; color: #e6ece7; background: #1a211c; }
+    .spec strong { margin-left: 4px; color: var(--lime-soft); font-weight: 600; }
+
+    .advanced-row {
+      justify-content: space-between;
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      color: #9ba69e;
+      font-size: 12px;
+    }
+    .advanced-row small { color: #5f6a62; }
+
+    .task-footer {
+      padding: 14px 18px 18px;
+      border-top: 1px solid var(--line);
+      background: #0b100d;
+    }
+    .preflight {
+      justify-content: space-between;
+      margin-bottom: 11px;
+      color: #8ccda4;
+      font-size: 11px;
+    }
+    .preflight span { display: flex; align-items: center; gap: 7px; }
+    .preflight small { color: #647068; }
+    .generate-button {
+      width: 100%;
+      height: 48px;
+      border: 1px solid #c9ff67;
+      border-radius: 7px;
+      background: var(--lime);
+      color: #11160e;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: 0 0 24px rgba(183, 243, 75, .12);
+    }
+
+    .results-panel {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 64px minmax(0, 1fr) 54px;
+      background: #0a0f0c;
+    }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .results-title strong { font-size: 15px; }
+    .results-title span { margin-left: 9px; color: var(--muted-2); font-size: 11px; }
+    .result-toolbar { gap: 8px; }
+    .compact-button {
+      height: 34px;
+      padding: 0 11px;
+      color: #a8b2aa;
+      font-size: 11px;
+    }
+    .compact-button.is-active { color: var(--cyan); border-color: #3e6762; background: #13211f; }
+
+    .results-grid {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 16px 18px;
+    }
+
+    .result-card {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 152px;
+      overflow: hidden;
+      border: 1px solid #2b372f;
+      border-radius: 7px;
+      background: #111713;
+    }
+    .result-card.is-selected {
+      border-color: #8dbf3d;
+      box-shadow: inset 0 0 0 1px rgba(183, 243, 75, .12);
+    }
+
+    .product-scene {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      background: linear-gradient(145deg, #193627, #07120c 65%);
+    }
+    .scene-2 { background: linear-gradient(145deg, #253029, #0a110d 68%); }
+    .scene-3 { background: linear-gradient(145deg, #0b302d, #071011 70%); }
+    .scene-4 { background: linear-gradient(145deg, #392b25, #100d0b 70%); }
+    .product-scene::after {
+      content: "";
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      bottom: 8%;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .42);
+      filter: blur(8px);
+    }
+    .product-scene .glow {
+      position: absolute;
+      left: 50%;
+      top: 8%;
+      width: 180px;
+      height: 180px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: rgba(92, 183, 119, .16);
+      filter: blur(26px);
+    }
+    .scene-2 .glow { background: rgba(210, 220, 199, .13); }
+    .scene-3 .glow { background: rgba(75, 202, 187, .16); }
+    .scene-4 .glow { background: rgba(220, 158, 102, .16); }
+
+    .bottle {
+      position: absolute;
+      left: 50%;
+      bottom: 10%;
+      z-index: 3;
+      width: 104px;
+      height: 142px;
+      transform: translateX(-50%);
+      border: 2px solid rgba(207, 227, 215, .68);
+      border-radius: 14px 14px 20px 20px;
+      background: linear-gradient(110deg, rgba(125, 153, 139, .78), rgba(22, 48, 36, .94) 42%, rgba(5, 15, 10, .98));
+      box-shadow: inset 14px 0 18px rgba(197, 231, 211, .12), 0 20px 36px rgba(0, 0, 0, .38);
+    }
+    .bottle::before {
+      content: "";
+      position: absolute;
+      left: 27px;
+      top: -39px;
+      width: 47px;
+      height: 40px;
+      border-radius: 7px 7px 2px 2px;
+      background: linear-gradient(90deg, #6b756f, #b0bbb4 45%, #59655e);
+      box-shadow: inset 0 8px 0 #303a34;
+    }
+    .label {
+      position: absolute;
+      left: 13px;
+      right: 13px;
+      top: 58px;
+      padding: 13px 2px 10px;
+      border: 1px solid #4c5939;
+      background: #10160d;
+      color: #e4f397;
+      text-align: center;
+      font: 9px Georgia, serif;
+      letter-spacing: 2px;
+    }
+    .label small {
+      display: block;
+      margin-top: 5px;
+      color: #aab58b;
+      font-size: 4px;
+      letter-spacing: 1px;
+    }
+
+    .scene-leaf {
+      position: absolute;
+      z-index: 2;
+      width: 150px;
+      height: 46px;
+      border-radius: 100% 0 100% 0;
+      background: rgba(36, 91, 56, .82);
+    }
+    .scene-leaf.a { left: -44px; bottom: 22%; transform: rotate(15deg); }
+    .scene-leaf.b { right: -48px; bottom: 34%; transform: rotate(158deg); }
+    .scene-leaf.c { left: 6%; top: 10%; width: 108px; height: 34px; transform: rotate(53deg); opacity: .48; }
+    .scene-2 .scene-leaf { background: rgba(91, 111, 95, .5); }
+    .scene-3 .scene-leaf { background: rgba(28, 100, 91, .6); }
+    .scene-4 .scene-leaf { background: rgba(112, 74, 48, .55); }
+
+    .selected-badge {
+      position: absolute;
+      z-index: 5;
+      left: 10px;
+      top: 10px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      background: var(--lime);
+      color: #11160e;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .result-info {
+      min-width: 0;
+      padding: 14px 12px;
+      border-left: 1px solid #28332c;
+      background: #131a15;
+    }
+    .result-title-row { justify-content: space-between; }
+    .result-title-row strong { font-size: 12px; }
+    .result-title-row span { color: var(--green); font-size: 10px; }
+    .result-info p {
+      margin: 10px 0 6px;
+      color: #9da79f;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+    .result-info small { color: #5f6b62; font-size: 9px; }
+    .result-actions {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 13px;
+    }
+    .result-action {
+      height: 28px;
+      color: #aeb8b0;
+      font-size: 9px;
+    }
+    .result-action.primary { color: var(--lime-soft); border-color: #536e34; background: #182316; }
+
+    .results-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      border-top: 1px solid var(--line);
+      background: #0c120e;
+      color: #77837a;
+      font-size: 11px;
+    }
+    .results-footer strong { color: #b9c2bb; font-weight: 500; }
+    .results-footer-actions { display: flex; gap: 8px; }
+    .footer-action {
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid #354239;
+      border-radius: 6px;
+      background: #151c17;
+      color: #aab4ac;
+      font-size: 10px;
+    }
+    .footer-action.primary { border-color: #739838; color: var(--lime-soft); background: #192415; }
+
+    .canvas-label {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      z-index: 5;
+      transform: translateY(-50%) rotate(-90deg);
+      transform-origin: center;
+      color: rgba(210, 225, 214, .62);
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="canvas-background"></div>
+    <div class="canvas-scrim"></div>
+    <div class="canvas-label">画布内任务工作台</div>
+
+    <section class="workspace" aria-label="运营生图工作台">
+      <header class="workspace-header">
+        <div class="header-title">
+          <div class="app-mark">图</div>
+          <div class="title-copy">
+            <div class="title-line">
+              <strong>生图工作台</strong>
+              <span>/</span>
+              <strong>商品场景主图</strong>
+            </div>
+            <small>项目：森林香氛夏季上新 · 任务自动保存</small>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="service-state"><i class="service-dot"></i> 图片服务可用 · 自动选模</div>
+          <button class="ghost-button">任务历史</button>
+          <button class="icon-button" aria-label="关闭">×</button>
+        </div>
+      </header>
+
+      <div class="workflow-strip">
+        <div class="workflow-top">
+          <div class="skill-heading">
+            <strong>常用技能</strong>
+            <span class="skill-heading-badge">已固定 5 个</span>
+            <small>选择一个技能，表单会自动切换为对应任务</small>
+          </div>
+          <div class="steps">
+            <div class="step is-done"><span class="step-index">✓</span><span>选择技能</span></div>
+            <div class="step is-active"><span class="step-index">2</span><span>素材与要求</span></div>
+            <div class="step"><span class="step-index">3</span><span>生成与挑选</span></div>
+          </div>
+        </div>
+        <div class="skill-tabs">
+          <button class="skill-chip is-selected">
+            <span class="skill-icon">景</span><span class="skill-copy"><strong>商品场景图</strong><small>商品融入指定氛围</small></span><span class="skill-current">当前</span>
+          </button>
+          <button class="skill-chip">
+            <span class="skill-icon">白</span><span class="skill-copy"><strong>白底主图</strong><small>平台规范商品主图</small></span>
+          </button>
+          <button class="skill-chip">
+            <span class="skill-icon">封</span><span class="skill-copy"><strong>社媒封面</strong><small>小红书与短视频封面</small></span>
+          </button>
+          <button class="skill-chip">
+            <span class="skill-icon">变</span><span class="skill-copy"><strong>同款延展</strong><small>保持主体批量变体</small></span>
+          </button>
+          <button class="skill-chip">
+            <span class="skill-icon">寸</span><span class="skill-copy"><strong>尺寸适配</strong><small>扩图并适配平台比例</small></span>
+          </button>
+          <button class="skill-chip more">
+            <span class="skill-icon">+</span><span class="skill-copy"><strong>全部技能</strong><small>搜索、收藏与管理</small></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="workspace-body">
+        <aside class="task-panel">
+          <div class="task-scroll">
+            <section class="section">
+              <div class="section-title">
+                <strong><span class="section-number">1</span>上传商品素材</strong>
+                <small>支持拖拽和画布连线</small>
+              </div>
+              <div class="reference-grid">
+                <div class="reference-card primary">
+                  <div class="reference-preview">
+                    <i class="leaf one"></i><i class="leaf two"></i><i class="mini-bottle"></i>
+                  </div>
+                  <div class="reference-meta"><span>商品主体</span><span>已就绪</span></div>
+                </div>
+                <div class="reference-card">
+                  <button class="add-reference"><span><b>+</b>添加品牌或场景参考</span></button>
+                </div>
+              </div>
+            </section>
+
+            <section class="section">
+              <div class="section-title"><strong><span class="section-number">2</span>填写画面要求</strong><small>无需写专业 Prompt</small></div>
+              <div class="field">
+                <div class="field-label"><span>投放平台</span><small>自动匹配安全区</small></div>
+                <div class="choices">
+                  <button class="choice is-selected">小红书</button>
+                  <button class="choice">淘宝主图</button>
+                  <button class="choice">抖音商城</button>
+                </div>
+              </div>
+              <div class="field">
+                <div class="field-label"><span>场景风格</span><small>单选</small></div>
+                <div class="choices">
+                  <button class="choice is-selected">森林清新</button>
+                  <button class="choice">极简棚拍</button>
+                  <button class="choice">浴室晨光</button>
+                </div>
+              </div>
+              <div class="field">
+                <div class="field-label"><span>补充要求</span><small>可选</small></div>
+                <textarea readonly>深绿色森林氛围，保留瓶身与标签结构，画面自然高级，产品主体清晰，不添加多余文字。</textarea>
+              </div>
+            </section>
+
+            <section class="section">
+              <div class="section-title"><strong><span class="section-number">3</span>输出规格</strong><small>已按平台推荐</small></div>
+              <div class="spec-row">
+                <button class="spec is-selected">比例 <strong>3:4</strong></button>
+                <button class="spec is-selected">清晰度 <strong>2K</strong></button>
+                <button class="spec is-selected">数量 <strong>4 张</strong></button>
+              </div>
+            </section>
+
+            <button class="advanced-row"><span>高级设置</span><small>模型、Prompt、尺寸细节　›</small></button>
+          </div>
+
+          <footer class="task-footer">
+            <div class="preflight"><span><i class="ready-dot"></i> 生成检查通过</span><small>预计 1–2 分钟</small></div>
+            <button class="generate-button">开始生成 4 张</button>
+          </footer>
+        </aside>
+
+        <section class="results-panel">
+          <header class="results-header">
+            <div class="results-title"><strong>生成结果</strong><span>第 2 轮 · 4 张全部完成</span></div>
+            <div class="result-toolbar">
+              <button class="compact-button is-active">网格查看</button>
+              <button class="compact-button">双图对比</button>
+              <button class="compact-button">筛选已采用</button>
+            </div>
+          </header>
+
+          <div class="results-grid">
+            <article class="result-card is-selected">
+              <div class="product-scene scene-1">
+                <span class="selected-badge">已采用</span><i class="glow"></i><i class="scene-leaf a"></i><i class="scene-leaf b"></i><i class="scene-leaf c"></i>
+                <div class="bottle"><div class="label">FOREST<small>EAU DE PARFUM</small></div></div>
+              </div>
+              <div class="result-info">
+                <div class="result-title-row"><strong>方案 01</strong><span>✓ 完成</span></div>
+                <p>产品识别清晰<br/>森林氛围自然<br/>构图适合小红书</p>
+                <small>1536 × 2048 · 38 秒</small>
+                <div class="result-actions"><button class="result-action primary">设为最终结果</button><button class="result-action">基于此图生成变体</button><button class="result-action">下载</button></div>
+              </div>
+            </article>
+
+            <article class="result-card">
+              <div class="product-scene scene-2"><i class="glow"></i><i class="scene-leaf a"></i><i class="scene-leaf b"></i><div class="bottle"><div class="label">FOREST<small>EAU DE PARFUM</small></div></div></div>
+              <div class="result-info">
+                <div class="result-title-row"><strong>方案 02</strong><span>✓ 完成</span></div>
+                <p>中性棚拍质感<br/>留白更充分<br/>适合后续加文案</p>
+                <small>1536 × 2048 · 41 秒</small>
+                <div class="result-actions"><button class="result-action primary">采用此方案</button><button class="result-action">基于此图生成变体</button><button class="result-action">下载</button></div>
+              </div>
+            </article>
+
+            <article class="result-card">
+              <div class="product-scene scene-3"><i class="glow"></i><i class="scene-leaf a"></i><i class="scene-leaf b"></i><i class="scene-leaf c"></i><div class="bottle"><div class="label">FOREST<small>EAU DE PARFUM</small></div></div></div>
+              <div class="result-info">
+                <div class="result-title-row"><strong>方案 03</strong><span>✓ 完成</span></div>
+                <p>冷调水汽氛围<br/>产品对比突出<br/>适合夏季主题</p>
+                <small>1536 × 2048 · 39 秒</small>
+                <div class="result-actions"><button class="result-action primary">采用此方案</button><button class="result-action">基于此图生成变体</button><button class="result-action">下载</button></div>
+              </div>
+            </article>
+
+            <article class="result-card">
+              <div class="product-scene scene-4"><i class="glow"></i><i class="scene-leaf a"></i><i class="scene-leaf b"></i><div class="bottle"><div class="label">FOREST<small>EAU DE PARFUM</small></div></div></div>
+              <div class="result-info">
+                <div class="result-title-row"><strong>方案 04</strong><span>✓ 完成</span></div>
+                <p>暖调自然光线<br/>更偏生活方式<br/>适合品牌种草</p>
+                <small>1536 × 2048 · 45 秒</small>
+                <div class="result-actions"><button class="result-action primary">采用此方案</button><button class="result-action">基于此图生成变体</button><button class="result-action">下载</button></div>
+              </div>
+            </article>
+          </div>
+
+          <footer class="results-footer">
+            <span><strong>已选择方案 01</strong>　可继续创建变体或作为节点输出</span>
+            <div class="results-footer-actions"><button class="footer-action">加入画布</button><button class="footer-action">批量下载</button><button class="footer-action primary">设为节点输出</button></div>
+          </footer>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

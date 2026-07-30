@@ -113,6 +113,7 @@ const reasoningOptions: Array<{ value: CanvasCodexReasoningEffort; label: string
   { value: 'medium', label: '中' },
   { value: 'high', label: '高' },
   { value: 'xhigh', label: '超高' },
+  { value: 'max', label: '最大' },
 ];
 
 const speedOptions: Array<{ value: CanvasCodexSpeed; label: string; description: string }> = [

@@ -1,0 +1,99 @@
+/* Codex image backend is a native select, not a custom model-menu container. */
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: 18px minmax(0, 1fr) 32px !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0 4px 0 12px !important;
+  border: 1px solid var(--miro-border) !important;
+  overflow: hidden !important;
+  background: color-mix(in srgb, var(--miro-surface) 88%, transparent) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--miro-ink) 5%, transparent) !important;
+  color: var(--miro-ink) !important;
+  cursor: pointer !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend > svg:first-child {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  align-self: center !important;
+  justify-self: center !important;
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  color: color-mix(in srgb, var(--miro-green) 76%, var(--miro-ink)) !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend .generator-select-value {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  align-self: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  color: var(--miro-ink) !important;
+  line-height: 1.2 !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend .generator-select-chevron {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  display: grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 4px 0 !important;
+  border-left: 1px solid color-mix(in srgb, var(--miro-border) 80%, transparent) !important;
+  border-radius: 0 7px 7px 0 !important;
+  background: color-mix(in srgb, var(--miro-soft) 72%, transparent) !important;
+  color: var(--miro-muted) !important;
+  pointer-events: none !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend .generator-select-chevron svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend select {
+  position: absolute !important;
+  z-index: 2 !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend:hover,
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend:focus-within {
+  border-color: color-mix(in srgb, var(--miro-green) 42%, var(--miro-border)) !important;
+  background: color-mix(in srgb, var(--miro-green) 8%, var(--miro-surface)) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--miro-green) 13%, transparent) !important;
+}
+
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend:hover .generator-select-chevron,
+.workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  .generator-toolbar .generator-select-shell.generator-select-shell--custom.generator-select-shell--backend:focus-within .generator-select-chevron {
+  color: var(--miro-ink) !important;
+  background: color-mix(in srgb, var(--miro-green) 11%, var(--miro-soft)) !important;
+}

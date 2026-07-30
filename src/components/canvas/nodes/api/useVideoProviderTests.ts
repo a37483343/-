@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { testVideoProvider } from '../../../../services/videoGeneration';
+import { testVideoProvider, videoProviderConfigurationIssue } from '../../../../services/videoGeneration';
 import { createWorkflowId } from '../../../../store/workflowStore';
 import type { RunLog, VideoProviderConfig } from '../../../../types';
 import type { ApiSettingsPanelToast } from './apiSettingsPanelTestTypes';
@@ -13,7 +13,7 @@ interface UseVideoProviderTestsOptions {
 }
 
 function isVideoProviderTestable(provider?: VideoProviderConfig) {
-  return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim());
+  return !videoProviderConfigurationIssue(provider);
 }
 
 function videoProviderTestError(error: unknown) {
@@ -50,7 +50,7 @@ export function useVideoProviderTests({
   async function testOneVideoProvider(provider: VideoProviderConfig) {
     const startedAt = new Date().toISOString();
     if (!isVideoProviderTestable(provider)) {
-      const error = '请先填写视频 API 的 Base URL 和 API Key。';
+      const error = videoProviderConfigurationIssue(provider) ?? '请先完成视频 API 配置。';
       updateVideoProvider(provider.id, { status: 'error', error, lastCheckedAt: startedAt });
       return {
         provider,
@@ -124,7 +124,7 @@ export function useVideoProviderTests({
       pushToast({
         tone: 'info',
         title: '视频 API 测试暂不可用',
-        detail: videoTestInFlightIds.size > 0 ? '请等待当前测试完成。' : '请先填写至少一个视频 API 的 Base URL 和 API Key。',
+        detail: videoTestInFlightIds.size > 0 ? '请等待当前测试完成。' : '请先完成至少一个视频 API 的凭据配置。',
       });
       return;
     }

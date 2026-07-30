@@ -1,5 +1,9 @@
 import type { ImageProviderConfig, VideoProviderConfig } from '../../types';
-import { setProviderSecret } from '../../utils/localProviderSecrets';
+import {
+  setProviderSecret,
+  setVideoProviderSecondarySecret,
+  setVideoProviderUploadSecrets,
+} from '../../utils/localProviderSecrets';
 import { createWorkflowId } from './workflowIds';
 import { persistWorkflowState } from './workflowPersistence';
 import {
@@ -11,8 +15,12 @@ import {
   defaultImageProviders,
 } from './workflowImageProviders';
 import {
+  defaultVideoBaseUrlForProtocol,
+  defaultVideoProviderForProtocol,
   defaultVideoProviders,
   normalizeVideoProviderProtocol,
+  videoAuthModeForProtocol,
+  videoModelFamilyForProtocol,
 } from './workflowVideoProviders';
 
 type WorkflowProviderAction =
@@ -99,6 +107,12 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
     if ('apiKey' in patch) {
       setProviderSecret('video', id, patch.apiKey);
     }
+    if ('secretKey' in patch) {
+      setVideoProviderSecondarySecret(id, patch.secretKey);
+    }
+    if ('mediaUpload' in patch) {
+      setVideoProviderUploadSecrets(id, patch.mediaUpload);
+    }
     set((state) => {
       const videoProviders = state.videoProviders.map((provider) => (
         provider.id === id
@@ -119,14 +133,17 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
   },
   addVideoProvider: (protocol = 'seedance-relay') => {
     const normalizedProtocol = normalizeVideoProviderProtocol(protocol);
-    const fallback = defaultVideoProviders.find((provider) => provider.protocol === normalizedProtocol) ?? defaultVideoProviders[1];
+    const fallback = defaultVideoProviderForProtocol(normalizedProtocol);
     const id = createWorkflowId('video-provider');
     set((state) => {
       const provider: VideoProviderConfig = {
         ...fallback,
         id,
+        protocol: normalizedProtocol,
+        family: videoModelFamilyForProtocol(normalizedProtocol) ?? fallback.family,
+        authMode: videoAuthModeForProtocol(normalizedProtocol),
         label: `${fallback.label} ${state.videoProviders.filter((item) => item.protocol === normalizedProtocol).length + 1}`,
-        baseUrl: normalizedProtocol === 'ark-content-generation' ? fallback.baseUrl : '',
+        baseUrl: defaultVideoBaseUrlForProtocol(normalizedProtocol, fallback.baseUrl),
         apiKey: '',
         status: 'idle',
         error: undefined,
@@ -153,6 +170,8 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
         return state;
       }
       setProviderSecret('video', id, '');
+      setVideoProviderSecondarySecret(id, '');
+      setVideoProviderUploadSecrets(id, undefined);
       const next = {
         ...state,
         videoProviders,

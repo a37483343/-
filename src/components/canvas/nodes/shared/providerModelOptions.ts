@@ -9,7 +9,19 @@ import {
   textProviderSupportsModel,
   type TextModelOption,
 } from '../../../../services/llm/textModels';
-import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
+import type {
+  ImageProviderConfig,
+  VideoModelFamily,
+  VideoProviderConfig,
+  VideoProviderProtocol,
+} from '../../../../types';
+import { isSelectableVideoProvider } from '../../../../store/workflow/workflowVideoProviders';
+import {
+  getVideoModelVariantByModel,
+  getVideoModelFamilyDefinition,
+  inferVideoModelFamily,
+  SUPPORTED_VIDEO_MODEL_FAMILIES,
+} from '../../../../video/models/videoModelRegistry';
 
 const imageModelLabels: Record<string, string> = {
   nanobanana2: 'Nano Banana 2 / Gemini',
@@ -43,6 +55,9 @@ export interface VideoModelOption {
   key: string;
   providerId: string;
   model: string;
+  family: VideoModelFamily;
+  protocol: VideoProviderProtocol;
+  variantModels: string[];
   shortLabel: string;
   detailLabel: string;
 }
@@ -249,33 +264,53 @@ export function videoModelDisplayLabel(model?: string) {
   if (!clean) {
     return 'Video';
   }
+  const variant = getVideoModelVariantByModel(clean);
+  if (variant) {
+    return variant.label;
+  }
   if (compact.includes('seedance-2-0-fast') || compact.includes('seedance2-0-fast')) {
     return 'Seedance 2.0 Fast';
   }
   if (compact.includes('seedance-2-0') || compact.includes('seedance2-0')) {
     return 'Seedance 2.0';
   }
-  if (compact.includes('sora-2-pro')) {
-    return 'Sora 2 Pro';
-  }
-  if (compact.includes('sora-2')) {
-    return 'Sora 2';
-  }
   return clean;
 }
 
 export function videoModelOptionsForProviders(providers: VideoProviderConfig[]): VideoModelOption[] {
-  return providers.flatMap((provider) => {
+  return providers.filter(isSelectableVideoProvider).flatMap((provider) => {
     const models = Array.from(new Set([
       provider.model,
       ...(provider.modelList ?? []),
-    ].map((model) => model.trim()).filter(Boolean)));
-    return models.map((model) => ({
-      key: `${provider.id}:${model}`,
-      providerId: provider.id,
-      model,
-      shortLabel: videoModelDisplayLabel(model),
-      detailLabel: `${model} / ${provider.label}`,
-    }));
+    ].map((model) => model.trim()).filter((model) => Boolean(model) && Boolean(inferVideoModelFamily(model)))));
+    const familyOrder = new Map(SUPPORTED_VIDEO_MODEL_FAMILIES.map((family, index) => [family, index]));
+    models.sort((left, right) => (
+      (familyOrder.get(inferVideoModelFamily(left) ?? 'grok') ?? Number.MAX_SAFE_INTEGER) -
+      (familyOrder.get(inferVideoModelFamily(right) ?? 'grok') ?? Number.MAX_SAFE_INTEGER)
+    ));
+    const grouped = new Map<VideoModelFamily, string[]>();
+    models.forEach((model) => {
+      const family = inferVideoModelFamily(model);
+      if (!family) return;
+      grouped.set(family, [...(grouped.get(family) ?? []), model]);
+    });
+    return SUPPORTED_VIDEO_MODEL_FAMILIES.flatMap((family) => {
+      const variantModels = grouped.get(family);
+      if (!variantModels?.length) return [];
+      const familyDefinition = getVideoModelFamilyDefinition(family);
+      const currentModel = inferVideoModelFamily(provider.model) === family ? provider.model : undefined;
+      const model = currentModel && variantModels.includes(currentModel) ? currentModel : variantModels[0];
+      const familyLabel = familyDefinition?.label ?? videoModelDisplayLabel(model);
+      return [{
+        key: `${provider.id}:${family}`,
+        providerId: provider.id,
+        model,
+        family,
+        protocol: provider.protocol,
+        variantModels,
+        shortLabel: familyLabel,
+        detailLabel: `${familyLabel} / ${provider.label}`,
+      }];
+    });
   });
 }

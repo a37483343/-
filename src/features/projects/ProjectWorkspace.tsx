@@ -13,10 +13,12 @@ import {
   Plus,
   Trash2,
   Upload,
+  Workflow,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ToastViewport } from '../../components/ToastViewport';
+import { useWorkflowStore } from '../../store/workflowStore';
 import type { Project } from '../../types';
 import { CANVAS_PROJECT_PACKAGE_EXTENSION } from '../../utils/canvasProjectPackage';
 import {
@@ -25,6 +27,9 @@ import {
   refreshProjectPreview,
   type ProjectPreviewResult,
 } from '../../utils/projectPreview';
+import { ProjectCanvasLauncher } from './ProjectCanvasLauncher';
+import { ProjectOperationsLauncher } from './ProjectOperationsLauncher';
+import { ProjectWorkspaceNavigation } from './ProjectWorkspaceNavigation';
 
 function scheduleProjectIdle(callback: () => void, timeout = 1000) {
   if (typeof window === 'undefined') {
@@ -228,8 +233,12 @@ interface ProjectWorkspaceProps {
   projects: Project[];
   currentProjectId?: string;
   onCreateProject: () => void;
+  onCreateImageProject: () => void;
   onImportProjectPackage: (file: File) => void;
   onOpenAssetLibrary: () => void;
+  onOpenImageStudio: (projectId: string) => void;
+  onOpenVideoStudio: (projectId: string) => void;
+  onOpenSettings: (projectId: string) => void;
   onEnterProject: (projectId: string) => void;
   onReturnCurrent: () => void;
   onRenameProject: (projectId: string, name: string) => void;
@@ -241,8 +250,12 @@ export function ProjectWorkspace({
   projects,
   currentProjectId,
   onCreateProject,
+  onCreateImageProject,
   onImportProjectPackage,
   onOpenAssetLibrary,
+  onOpenImageStudio,
+  onOpenVideoStudio,
+  onOpenSettings,
   onEnterProject,
   onReturnCurrent,
   onRenameProject,
@@ -250,7 +263,13 @@ export function ProjectWorkspace({
   onDeleteProject,
 }: ProjectWorkspaceProps) {
   const importInputRef = useRef<HTMLInputElement>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(() => projects[0]?.id);
+  const imageProviders = useWorkflowStore((state) => state.imageProviders);
+  const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(() => (
+    currentProjectId && projects.some((project) => project.id === currentProjectId)
+      ? currentProjectId
+      : projects[0]?.id
+  ));
   const [projectPreviews, setProjectPreviews] = useState<Record<string, ProjectPreviewResult>>(
     () => cachedPreviewsForProjects(projects),
   );
@@ -258,12 +277,25 @@ export function ProjectWorkspace({
     () => projects.find((project) => project.id === currentProjectId),
     [currentProjectId, projects],
   );
+  const selectedProject = useMemo(
+    () => projects.find((project) => project.id === selectedProjectId),
+    [projects, selectedProjectId],
+  );
+  const workspaceProject = selectedProject ?? currentProject;
+  const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId);
+  const providerReady = activeImageProviderId === 'codex-sidecar' || Boolean(
+    activeImageProvider?.baseUrl.trim() && activeImageProvider?.apiKey.trim(),
+  );
 
   useEffect(() => {
     setSelectedProjectId((current) => (
-      current && projects.some((project) => project.id === current) ? current : projects[0]?.id
+      current && projects.some((project) => project.id === current)
+        ? current
+        : currentProjectId && projects.some((project) => project.id === currentProjectId)
+          ? currentProjectId
+          : projects[0]?.id
     ));
-  }, [projects]);
+  }, [currentProjectId, projects]);
 
   useEffect(() => {
     setProjectPreviews((previous) => ({ ...previous, ...cachedPreviewsForProjects(projects) }));
@@ -302,8 +334,8 @@ export function ProjectWorkspace({
   }
 
   return (
-    <main className="project-workspace-shell">
-      <section className="project-workspace-panel">
+    <main className="project-workspace-shell project-hub-shell">
+      <section className="project-workspace-panel project-hub-frame">
         <input
           ref={importInputRef}
           type="file"
@@ -311,51 +343,100 @@ export function ProjectWorkspace({
           hidden
           onChange={handleProjectPackageInput}
         />
-        <header className="project-workspace-header">
-          <div className="project-workspace-title">
-            <span className="project-workspace-title-icon" aria-hidden="true"><LayoutDashboard size={22} /></span>
-            <div><h1>项目工作台</h1><p>每个项目都有独立画布、历史记录和节点状态</p></div>
-          </div>
-          <div className="project-workspace-actions">
-            <button className="ghost-button" type="button" onClick={onReturnCurrent}><FolderOpen size={16} />返回当前画布</button>
-            <button className="ghost-button" type="button" onClick={onOpenAssetLibrary}><Images size={16} />资产库</button>
-            <button className="ghost-button" type="button" onClick={() => importInputRef.current?.click()}><Upload size={16} />导入项目包</button>
-            <button className="primary-button" type="button" onClick={onCreateProject}><Plus size={16} />新建项目</button>
-          </div>
-        </header>
-        <div className="project-workspace-grid">
-          <aside className="project-stat-card">
-            <div className="project-stat-card-icon" aria-hidden="true"><FolderPlus size={20} /></div>
-            <span><LayoutDashboard size={14} />启动页面</span>
-            <strong>{projects.length}</strong>
-            <small><Folders size={14} />本地项目</small>
-            {currentProject ? (
-              <em><FolderOpen size={14} />当前项目：{currentProject.name}</em>
-            ) : (
-              <em><FolderPlus size={14} />请选择或新建项目</em>
-            )}
-          </aside>
-          <div className="project-list">
-            {projects.length ? projects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                selected={project.id === selectedProjectId}
-                preview={projectPreviews[project.id]}
-                onSelect={setSelectedProjectId}
-                onEnter={onEnterProject}
-                onRename={onRenameProject}
-                onExport={onExportProject}
-                onDelete={onDeleteProject}
-              />
-            )) : (
-              <div className="project-empty-state">
-                <span className="project-empty-icon" aria-hidden="true"><FolderPlus size={28} /></span>
-                <h2>还没有本地项目</h2>
-                <p>新建项目后会直接进入独立画布，之后可以从这里继续打开。</p>
-                <button className="primary-button" type="button" onClick={onCreateProject}><Plus size={16} />新建项目</button>
+        <ProjectWorkspaceNavigation
+          hasProject={Boolean(workspaceProject)}
+          projectName={workspaceProject?.name}
+          onOpenCanvas={() => workspaceProject ? onEnterProject(workspaceProject.id) : onReturnCurrent()}
+          onOpenImageStudio={() => workspaceProject && onOpenImageStudio(workspaceProject.id)}
+          onOpenVideoStudio={() => workspaceProject && onOpenVideoStudio(workspaceProject.id)}
+          onOpenAssetLibrary={onOpenAssetLibrary}
+          onOpenSettings={() => workspaceProject && onOpenSettings(workspaceProject.id)}
+        />
+
+        <div className="project-hub-workspace">
+          <header className="project-workspace-header project-hub-header">
+            <div className="project-workspace-title">
+              <span className="project-workspace-title-icon" aria-hidden="true"><LayoutDashboard size={20} /></span>
+              <div><h1>项目工作台</h1><p>管理项目，随时进入无限画布或运营工具</p></div>
+            </div>
+            <div className="project-workspace-actions">
+              <button
+                className="ghost-button project-canvas-return"
+                type="button"
+                onClick={() => workspaceProject ? onEnterProject(workspaceProject.id) : onCreateProject()}
+              >
+                <Workflow size={16} />打开无限画布
+              </button>
+              <button className="ghost-button" type="button" onClick={onOpenAssetLibrary}><Images size={16} />资产库</button>
+              <button className="ghost-button" type="button" onClick={() => importInputRef.current?.click()}><Upload size={16} />导入项目包</button>
+              <button className="primary-button" type="button" onClick={onCreateProject}><Plus size={16} />新建项目</button>
+            </div>
+          </header>
+
+          <div className="project-hub-content">
+            <div className="project-hub-section-heading project-hub-core-heading">
+              <div><h2>核心工作区</h2><span>项目的自由创作空间，节点、素材和生成结果都在这里沉淀</span></div>
+            </div>
+
+            <ProjectCanvasLauncher
+              project={workspaceProject}
+              preview={workspaceProject ? projectPreviews[workspaceProject.id] : undefined}
+              onOpen={() => workspaceProject && onEnterProject(workspaceProject.id)}
+              onCreateAndOpen={onCreateProject}
+            />
+
+            <div className="project-hub-section-heading">
+              <div><h2>运营工具</h2><span>选择工具后直接进入对应任务，无需先打开画布节点</span></div>
+              <button type="button" onClick={() => workspaceProject && onOpenImageStudio(workspaceProject.id)}>管理全部工具</button>
+            </div>
+
+            <ProjectOperationsLauncher
+              project={workspaceProject}
+              preview={workspaceProject ? projectPreviews[workspaceProject.id] : undefined}
+              providerReady={providerReady}
+              onOpen={() => workspaceProject && onOpenImageStudio(workspaceProject.id)}
+              onCreateAndOpen={onCreateImageProject}
+            />
+
+            <div className="project-hub-section-heading project-hub-project-heading">
+              <div><h2>最近项目</h2><span>{projects.length} 个本地项目</span></div>
+            </div>
+
+            <div className="project-workspace-grid project-hub-project-grid">
+              <aside className="project-stat-card">
+                <div className="project-stat-card-icon" aria-hidden="true"><FolderPlus size={19} /></div>
+                <span><LayoutDashboard size={14} />项目概览</span>
+                <strong>{projects.length}</strong>
+                <small><Folders size={14} />本地项目</small>
+                {workspaceProject ? (
+                  <em><FolderOpen size={14} />当前选择：{workspaceProject.name}</em>
+                ) : (
+                  <em><FolderPlus size={14} />请选择或新建项目</em>
+                )}
+              </aside>
+              <div className="project-list">
+                {projects.length ? projects.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    selected={project.id === selectedProjectId}
+                    preview={projectPreviews[project.id]}
+                    onSelect={setSelectedProjectId}
+                    onEnter={onEnterProject}
+                    onRename={onRenameProject}
+                    onExport={onExportProject}
+                    onDelete={onDeleteProject}
+                  />
+                )) : (
+                  <div className="project-empty-state">
+                    <span className="project-empty-icon" aria-hidden="true"><FolderPlus size={28} /></span>
+                    <h2>还没有本地项目</h2>
+                    <p>新建项目后可直接进入无限画布，也可以从运营生图工作台开始任务。</p>
+                    <button className="primary-button" type="button" onClick={onCreateProject}><Plus size={16} />新建项目</button>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       </section>

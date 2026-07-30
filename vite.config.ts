@@ -237,6 +237,13 @@ export default defineConfig({
             return 'codex-image-workflow';
           }
 
+          if (
+            moduleId.endsWith('/src/components/CodexSidecarPanel.tsx') ||
+            moduleId.includes('/src/components/codex/')
+          ) {
+            return 'codex-sidecar-ui';
+          }
+
           if (moduleId.includes('/src/canvas/layers/NodeLayer')) {
             return 'canvas-node-layer';
           }
@@ -281,6 +288,11 @@ export default defineConfig({
         target: 'https://www.geeknow.top',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/__geeknow/, ''),
+      },
+      '/__zhcn-aoke-vip': {
+        target: 'https://aii.zhcn-vip-aoke.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__zhcn-aoke-vip/, ''),
       },
       '/__zhcn-aoke': {
         target: 'https://ai.zhcn-vip-aoke.com',

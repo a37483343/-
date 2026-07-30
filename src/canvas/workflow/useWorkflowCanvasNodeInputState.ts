@@ -21,7 +21,6 @@ import {
 import { previewAssetIdsForNode } from '../features/image-preview/imagePreviewState';
 import {
   imagePreviewSourceStateForNode,
-  isModelCallNode,
   isGeneratorInputNode,
   isNodeError,
   mergeImagePreviewSourceStates,

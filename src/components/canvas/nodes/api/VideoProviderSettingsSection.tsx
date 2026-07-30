@@ -22,13 +22,19 @@ interface VideoProviderSettingsSectionProps {
   onTestAllProviders: () => void;
 }
 
-const VIDEO_PROTOCOL_LABELS: Record<VideoProviderProtocol, string> = {
+const VIDEO_PROTOCOL_LABELS: Partial<Record<VideoProviderProtocol, string>> = {
   'ark-content-generation': '火山方舟 Content Generation',
   'seedance-relay': 'Seedance 中转站',
   'openai-compatible-video': 'OpenAI 兼容视频',
+  'google-genai-video': 'Google GenAI / VEO3',
+  'kling-official-video': '可灵官方 API',
+  'xai-grpc-video': 'xAI 官方 gRPC',
+  'grok-relay-video': 'Grok 中转',
 };
 
 const VIDEO_PROTOCOLS = Object.keys(VIDEO_PROTOCOL_LABELS) as VideoProviderProtocol[];
+const KLING_API2_MODELS = ['kling-3.0', 'kling-3.0-turbo'];
+const KLING_LEGACY_MODELS = ['kling-v2-1', 'kling-v1-6'];
 
 export function providerTypeForVideoProtocol(_protocol: VideoProviderProtocol): ProviderType {
   return 'openai-compatible';
@@ -108,14 +114,42 @@ export function VideoProviderSettingsSection({
           <span>Base URL</span>
           <BaseUrlInputWithSite
             value={activeProvider.baseUrl}
-            placeholder={activeProvider.protocol === 'ark-content-generation' ? 'https://ark.cn-beijing.volces.com' : 'https://api.example.com'}
+            placeholder={activeProvider.protocol === 'ark-content-generation'
+              ? 'https://ark.cn-beijing.volces.com'
+              : activeProvider.protocol === 'kling-official-video'
+                ? activeProvider.authMode === 'kling-jwt'
+                  ? 'https://api.klingai.com'
+                  : 'https://api-singapore.klingai.com'
+                : 'https://api.example.com'}
             fallbackSiteName={activeProvider.label}
             onPointerDown={onStopPointerDown}
             onChange={(event) => onUpdateProvider(activeProvider.id, { baseUrl: event.target.value })}
           />
         </label>
+        {activeProvider.protocol === 'kling-official-video' ? (
+          <label className="span-2">
+            <span>可灵鉴权版本</span>
+            <select
+              value={activeProvider.authMode === 'kling-jwt' ? 'kling-jwt' : 'api-key'}
+              onPointerDown={onStopPointerDown}
+              onChange={(event) => {
+                const authMode = event.target.value as 'api-key' | 'kling-jwt';
+                const legacy = authMode === 'kling-jwt';
+                onUpdateProvider(activeProvider.id, {
+                  authMode,
+                  baseUrl: legacy ? 'https://api.klingai.com' : 'https://api-singapore.klingai.com',
+                  model: legacy ? KLING_LEGACY_MODELS[0] : KLING_API2_MODELS[0],
+                  modelList: legacy ? KLING_LEGACY_MODELS : KLING_API2_MODELS,
+                });
+              }}
+            >
+              <option value="api-key">API 2.0 / API Key</option>
+              <option value="kling-jwt">旧版 / Access + Secret</option>
+            </select>
+          </label>
+        ) : null}
         <label className="span-2">
-          <span>API Key</span>
+          <span>{activeProvider.protocol === 'kling-official-video' && activeProvider.authMode === 'kling-jwt' ? 'Access Key' : 'API Key'}</span>
           <div className="inline-input-button">
             <input
               type={showKey ? 'text' : 'password'}
@@ -135,6 +169,18 @@ export function VideoProviderSettingsSection({
             </button>
           </div>
         </label>
+        {activeProvider.protocol === 'kling-official-video' && activeProvider.authMode === 'kling-jwt' ? (
+          <label className="span-2">
+            <span>Secret Key</span>
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={activeProvider.secretKey ?? ''}
+              placeholder="可灵旧版 Secret Key"
+              onPointerDown={onStopPointerDown}
+              onChange={(event) => onUpdateProvider(activeProvider.id, { secretKey: event.target.value })}
+            />
+          </label>
+        ) : null}
         <label className="span-2">
           <span>当前模型</span>
           <input

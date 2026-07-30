@@ -7,6 +7,7 @@ import {
   normalizeCanvasNodes,
   normalizeCanvasPrefs,
 } from './workflowCanvasStateNormalization';
+import { normalizeGenerationConfig } from './workflowNodeConfigNormalization';
 
 function history(count: number): CanvasGenerationHistoryItem[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -132,6 +133,23 @@ describe('workflow canvas state normalization', () => {
       variantCount: 2,
       providerId: 'provider-a',
       aspectRatio: '4:3',
+    });
+  });
+
+  it('preserves custom image provider bindings during node normalization', () => {
+    const normalized = normalizeGenerationConfig({
+      mode: 'image',
+      providerId: 'image-provider-custom',
+      model: 'gpt-image-2',
+      aspectRatio: '16:9',
+      imageSize: '2K',
+      count: 1,
+      strength: 0,
+    }, 'image');
+
+    expect(normalized).toMatchObject({
+      providerId: 'image-provider-custom',
+      model: 'gpt-image-2',
     });
   });
 });

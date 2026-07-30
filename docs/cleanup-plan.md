@@ -100,9 +100,6 @@ Do not remove these without product confirmation:
 - `src/knowledge-base/knowledgeStore.ts` exports such as `setKnowledgeStoreAdapter`, `getKnowledge`, `importKnowledge`
   - Some are unused today but useful for testing, importing, or future adapters.
 
-- `src/system-announcements/announcements.ts` functions such as `recordSystemAnnouncementUpdate`
-  - Current UI mainly reads/subscribes, but write helpers may support future runtime updates.
-
 - `src/canvas/canvasCommands.ts` function `createTextNodeFromAssistantOutput`
   - Currently unused, but likely intended for assistant-to-canvas insertion.
 

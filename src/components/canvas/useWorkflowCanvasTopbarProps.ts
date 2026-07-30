@@ -12,6 +12,7 @@ export function useWorkflowCanvasTopbarProps({
   seenAnnouncementVersion,
   systemAnnouncement,
   themeMode,
+  setAiAssistantCollapsed,
 }: RootViewTopbarParams, stableActions: WorkflowCanvasStableActions): WorkflowCanvasRootViewProps['topbarProps'] {
   return useMemo(() => ({
     projectName,
@@ -33,6 +34,7 @@ export function useWorkflowCanvasTopbarProps({
     onToggleTheme: stableActions.stableToggleThemeMode,
     onToggleLogs: stableActions.stableToggleLogs,
     onToggleTopbarCompact: stableActions.stableToggleTopbarCompact,
+    onOpenCodexAssistant: () => setAiAssistantCollapsed(false),
   }), [
     canvasPrefs.compactTopbar,
     canvasPrefs.showMinimap,
@@ -41,6 +43,7 @@ export function useWorkflowCanvasTopbarProps({
     projectName,
     renderableCanvasEdges.length,
     seenAnnouncementVersion,
+    setAiAssistantCollapsed,
     stableActions,
     systemAnnouncement.version,
     themeMode,

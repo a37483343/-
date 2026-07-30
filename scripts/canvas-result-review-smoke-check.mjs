@@ -210,6 +210,12 @@ const nodePreview = page.locator('[data-node-id="review-generator"] .node-previe
 await nodePreview.click({ position: { x: 80, y: 80 } });
 const reviewTrigger = page.locator('[data-node-id="review-generator"] .node-result-review-trigger');
 await reviewTrigger.waitFor({ state: 'visible', timeout: 5_000 });
+const closedResultImage = nodePreview.locator('.free-image').first();
+await closedResultImage.dblclick();
+const imagePreviewModal = page.locator('.image-preview-modal');
+await imagePreviewModal.waitFor({ state: 'visible', timeout: 5_000 });
+await imagePreviewModal.locator('.image-preview-modal__actions button').last().click();
+await imagePreviewModal.waitFor({ state: 'hidden', timeout: 5_000 });
 const readPreviewLayoutSize = () => nodePreview.evaluate((element) => ({
   width: element.clientWidth,
   height: element.clientHeight,

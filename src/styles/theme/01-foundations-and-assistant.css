@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  --font-ui-sans: "Noto Sans SC Variable", "Noto Sans SC", system-ui, sans-serif;
   --bg-main: #070b08;
   --bg-panel: #0d1410;
   --bg-card: #111a15;
@@ -31,9 +32,17 @@
   --radius-control: 10px;
   --control-h: 42px;
   --gap: 14px;
-  font-family: "Microsoft YaHei UI", "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-family: var(--font-ui-sans);
   background: var(--bg);
   color: var(--text);
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-ui-sans);
 }
 
 .ai-assistant-sidebar {

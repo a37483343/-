@@ -188,6 +188,36 @@
   min-width: 0;
 }
 
+.workflow-canvas .canvas-node.free-node--video .generator-video-model-controls {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-model-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  gap: 10px;
+  padding: 2px 2px 0;
+  color: var(--video-node-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-model-summary strong {
+  color: var(--video-node-text);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-model-summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .workflow-canvas .canvas-node.free-node--video .generator-video-field,
 .workflow-canvas .canvas-node.free-node--video .generator-video-toggle {
   box-sizing: border-box;
@@ -211,6 +241,16 @@
 .workflow-canvas .canvas-node.free-node--video .generator-video-field--duration {
   grid-column: 1 / -1;
   min-height: 58px;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-field--wide {
+  grid-column: 1 / -1;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-camera-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
 }
 
 .workflow-canvas .canvas-node.free-node--video .generator-video-field__header {
@@ -255,6 +295,33 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-field input[type='text'] {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  color: rgba(242, 246, 244, 0.94);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-field__hint {
+  color: var(--video-node-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.workflow-canvas .canvas-node.free-node--video .generator-video-capability-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--video-node-muted);
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .workflow-canvas .canvas-node.free-node--video .generator-video-field input[type='range'] {
@@ -400,6 +467,10 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video .
 
   .workflow-canvas .canvas-node.free-node--video .generator-video-toggle-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workflow-canvas .canvas-node.free-node--video .generator-video-camera-control {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

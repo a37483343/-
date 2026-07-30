@@ -43,6 +43,10 @@ interface ProviderModelDiscoveryProps {
   title: string;
   description: string;
   emptyText: string;
+  compact?: boolean;
+  hideHeader?: boolean;
+  pickerOpen?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
   onPatch: (patch: ProviderModelDiscoveryPatch) => void;
 }
 
@@ -220,11 +224,15 @@ export function ProviderModelDiscovery({
   title,
   description,
   emptyText,
+  compact = false,
+  hideHeader = false,
+  pickerOpen: controlledPickerOpen,
+  onPickerOpenChange,
   onPatch,
 }: ProviderModelDiscoveryProps) {
   const pushToast = useToastStore((state) => state.pushToast);
   const [loading, setLoading] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [internalPickerOpen, setInternalPickerOpen] = useState(false);
   const [listExpanded, setListExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ tone: 'info' | 'success' | 'error'; text: string }>();
@@ -240,7 +248,9 @@ export function ProviderModelDiscovery({
     () => defaultVisibleModelList(modelList, preferredCapability),
     [modelList, preferredCapability],
   );
-  const visibleModelList = listExpanded ? modelList : compactModelList;
+  const visibleModelList = compact
+    ? compactModelList.slice(0, 3)
+    : listExpanded ? modelList : compactModelList;
   const hiddenModelCount = Math.max(0, modelList.length - compactModelList.length);
   const groupedModels = useMemo(
     () => groupedDiscoveredModels(discoveredModels, query, preferredCapability),
@@ -248,6 +258,14 @@ export function ProviderModelDiscovery({
   );
   const updatedAt = formatModelTime(provider.modelListUpdatedAt);
   const currentModelMissing = Boolean(provider.model && !modelInList(modelList, provider.model));
+  const pickerOpen = controlledPickerOpen ?? internalPickerOpen;
+
+  function setPickerOpen(open: boolean) {
+    if (controlledPickerOpen === undefined) {
+      setInternalPickerOpen(open);
+    }
+    onPickerOpenChange?.(open);
+  }
 
   async function pullModels() {
     if (!provider.baseUrl.trim()) {
@@ -430,37 +448,39 @@ export function ProviderModelDiscovery({
   ) : null;
 
   return (
-    <section className="provider-model-discovery" aria-label={title}>
-      <div className="provider-model-discovery__header">
-        <div>
-          <strong>{title}</strong>
-          <small>{description}</small>
+    <section className={`provider-model-discovery ${compact ? 'is-compact' : ''}`} aria-label={title}>
+      {!hideHeader ? (
+        <div className="provider-model-discovery__header">
+          <div>
+            <strong>{title}</strong>
+            <small>{description}</small>
+          </div>
+          <div className="provider-model-discovery__actions">
+            <button
+              type="button"
+              className="ghost-button compact-button"
+              disabled={loading}
+              title="从 API 中转站真实拉取模型列表"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => void pullModels()}
+            >
+              {loading ? <Loader2 className="is-spinning" size={14} /> : <CloudDownload size={14} />}
+              同步模型
+            </button>
+            <button
+              type="button"
+              className="ghost-button compact-button"
+              disabled={!discoveredModels.length}
+              title={discoveredModels.length ? '搜索并选择已拉取的模型' : '请先同步模型'}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => setPickerOpen(true)}
+            >
+              <ListChecks size={14} />
+              选择模型
+            </button>
+          </div>
         </div>
-        <div className="provider-model-discovery__actions">
-          <button
-            type="button"
-            className="ghost-button compact-button"
-            disabled={loading}
-            title="从 API 中转站真实拉取模型列表"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => void pullModels()}
-          >
-            {loading ? <Loader2 className="is-spinning" size={14} /> : <CloudDownload size={14} />}
-            拉取模型
-          </button>
-          <button
-            type="button"
-            className="ghost-button compact-button"
-            disabled={!discoveredModels.length}
-            title={discoveredModels.length ? '搜索并选择已拉取的模型' : '请先拉取模型'}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => setPickerOpen(true)}
-          >
-            <ListChecks size={14} />
-            选择模型
-          </button>
-        </div>
-      </div>
+      ) : null}
 
       {notice ? (
         <p className={`provider-model-discovery__notice provider-model-discovery__notice--${notice.tone}`}>
@@ -469,12 +489,19 @@ export function ProviderModelDiscovery({
       ) : null}
 
       {modelList.length ? (
-        <div className="provider-model-discovery__list-summary">
-          <span>
-            已启用 {modelList.length} 个模型
-            {hiddenModelCount ? `，默认显示 ${compactModelList.length} 个推荐` : ''}
-          </span>
-          {hiddenModelCount ? (
+        <div className={`provider-model-discovery__list-summary ${compact ? 'is-compact' : ''}`}>
+          {compact ? (
+            <>
+              <strong>常用模型</strong>
+              <span>{modelList.length} 个</span>
+            </>
+          ) : (
+            <span>
+              已启用 {modelList.length} 个模型
+              {hiddenModelCount ? `，默认显示 ${compactModelList.length} 个推荐` : ''}
+            </span>
+          )}
+          {!compact && hiddenModelCount ? (
             <button
               type="button"
               className={`provider-model-discovery__list-toggle ${listExpanded ? 'is-expanded' : ''}`}
@@ -501,10 +528,22 @@ export function ProviderModelDiscovery({
               key={model}
               role="listitem"
             >
-              <span className="provider-model-discovery__row-text" title={model}>
-                <strong>{displayLabel}</strong>
-                <small>{model}</small>
-              </span>
+              <button
+                type="button"
+                className="provider-model-discovery__row-select"
+                aria-pressed={modelKey(model) === modelKey(provider.model)}
+                title={`使用 ${model}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => useModel(model)}
+              >
+                <span className="provider-model-discovery__radio" aria-hidden="true">
+                  {modelKey(model) === modelKey(provider.model) ? <Check size={9} /> : null}
+                </span>
+                <span className="provider-model-discovery__row-text">
+                  <strong>{displayLabel}</strong>
+                  <small>{model}</small>
+                </span>
+              </button>
               <button
                 type="button"
                 className="icon-button"

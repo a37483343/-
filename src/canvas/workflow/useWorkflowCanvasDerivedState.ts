@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ProviderConfig } from '../../services/llm';
-import type { CanvasEdgeData, CanvasNodeData } from '../../types';
+import type { CanvasNodeData } from '../../types';
 import { useCanvasImageThumbnailBackfill } from '../hooks/useCanvasImageThumbnailBackfill';
 import {
   useStableInspectorNode,

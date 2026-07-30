@@ -4,6 +4,8 @@ export const PORTS = {
   imageOut: 'image',
   videoIn: 'sourceVideo',
   videoOut: 'video',
+  audioIn: 'sourceAudio',
+  audioOut: 'audio',
   generatorPromptIn: 'prompt',
   generatorReferencesIn: 'references',
   generatorImagesOut: 'generatedImages',

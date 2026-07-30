@@ -9,7 +9,6 @@ import {
   EyeOff,
   ExternalLink,
   FolderOpen,
-  Gauge,
   ImageIcon,
   Download,
   KeyRound,
@@ -50,16 +49,11 @@ import { searchKnowledge } from '../knowledge/retrieval/knowledgeRetrieval';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
 import {
-  SEEDANCE_VIDEO_ASPECT_RATIOS,
-  SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS,
-  SEEDANCE_VIDEO_DURATION_MAX_SECONDS,
-  SEEDANCE_VIDEO_DURATION_MIN_SECONDS,
-  SEEDANCE_VIDEO_REFERENCE_LIMITS,
-  SEEDANCE_VIDEO_RESOLUTIONS,
-  normalizeSeedanceDurationSeconds,
-  normalizeSeedanceVideoAspectRatio,
-} from '../services/seedanceVideoSpec';
-import { generateVideo, testVideoProvider, type CanvasVideoMediaInput } from '../services/videoGeneration';
+  generateVideo,
+  testVideoProvider,
+  videoProviderConfigurationIssue,
+  type CanvasVideoMediaInput,
+} from '../services/videoGeneration';
 import { callLLM, type CallLLMInput, type CallLLMResult, type GenerateImageInput, type ImageGenerationSize, type LLMImageAttachment, type ProviderConfig } from '../services/llm';
 import { OPENAI_IMAGE_MODELS, canonicalOpenAIImageModel } from '../services/llm/openaiImageModels';
 import { useProviderWorkspace } from '../providers';
@@ -67,7 +61,19 @@ import { providerTypeLabel } from '../store/apiStore';
 import { useToastStore } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
 import { selectWorkflowGenerationStudioState } from '../store/workflow/workflowSelectors';
-import type { CanvasGenerationConfig, ImageProviderConfig, VideoGenerationAspectRatio, VideoGenerationResolution, VideoProviderConfig, VideoReferenceMode, VideoReferenceRole } from '../types';
+import { createDefaultVideoGenerationConfig } from '../store/workflow/workflowDefaults';
+import { isSelectableVideoProvider } from '../store/workflow/workflowVideoProviders';
+import type {
+  CanvasGenerationConfig,
+  ImageProviderConfig,
+  VideoGenerationAspectRatio,
+  VideoGenerationConfigV2,
+  VideoGenerationOperation,
+  VideoGenerationResolution,
+  VideoProviderConfig,
+  VideoReferenceMode,
+  VideoReferenceRole,
+} from '../types';
 import {
   createAssetId,
   createImageThumbnailFromBlob,
@@ -94,8 +100,22 @@ import {
 import { AgentResultStage } from './studio/AgentResultStage';
 import { CanvasWorkspaceRail } from './canvas/CanvasWorkspaceRail';
 import { imageModelDisplayLabel } from './canvas/nodes/shared/providerModelOptions';
+import { CanvasVideoModelControls } from './canvas/nodes/views/video/CanvasVideoModelControls';
 import { ToastViewport } from './ToastViewport';
 import { withVideoFileExtension } from '../utils/imageAssetNaming';
+import {
+  createDefaultVideoGenerationConfigV2,
+  legacyReferenceModeFromVideoOperation,
+  normalizeVideoGenerationConfigV2,
+  videoOperationFromLegacyReferenceMode,
+} from '../video/domain/videoGenerationConfig';
+import { validateVideoGenerationInputs } from '../video/domain/videoInputValidation';
+import {
+  getVideoModelFamilyDefinition,
+  getVideoModelVariantDefinition,
+  inferVideoModelFamily,
+  videoCapabilitiesForOperation,
+} from '../video/models/videoModelRegistry';
 
 export type StudioMode = 'image' | 'video' | 'agent';
 
@@ -151,6 +171,7 @@ interface VideoResult {
   aspect: VideoGenerationAspectRatio;
   resolution: VideoGenerationResolution;
   referenceMode?: VideoReferenceMode;
+  operation?: VideoGenerationOperation;
   providerLabel: string;
   model: string;
   createdAt?: string;
@@ -169,6 +190,7 @@ interface PersistedVideoResult {
   aspect: VideoGenerationAspectRatio;
   resolution: VideoGenerationResolution;
   referenceMode?: VideoReferenceMode;
+  operation?: VideoGenerationOperation;
   providerLabel: string;
   model: string;
   createdAt?: string;
@@ -242,6 +264,7 @@ interface VideoDraft {
   duration: string;
   aspect: VideoGenerationAspectRatio;
   referenceMode?: VideoReferenceMode;
+  operation?: VideoGenerationOperation;
   resolution: VideoGenerationResolution;
 }
 
@@ -278,17 +301,17 @@ type StudioAspectRatio = NonNullable<GenerateImageInput['aspectRatio']> | 'auto'
 
 const ratioOptions: StudioAspectRatio[] = ['1:1', '2:3', '3:4', '9:16', '16:9', '3:2', '4:3', 'auto'];
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
-const videoModelOptions = [
-  { value: 'seedance2.0', label: 'Seedance 2.0' },
-  { value: 'seedance2.0-fast', label: 'Seedance 2.0 Fast' },
-];
-const videoResolutionOptions = SEEDANCE_VIDEO_RESOLUTIONS;
-const videoAspectOptions = SEEDANCE_VIDEO_ASPECT_RATIOS;
-const videoReferenceModeOptions: Array<{ value: VideoReferenceMode; label: string }> = [
-  { value: 'text', label: '文生视频' },
-  { value: 'first-last', label: '首尾帧' },
-  { value: 'omni-reference', label: '全能参考' },
-];
+const videoOperationLabels: Record<VideoGenerationOperation, string> = {
+  'text-to-video': '文生视频',
+  'image-to-video': '图生视频',
+  'first-last-frame': '首尾帧',
+  'reference-to-video': '多参考生成',
+  'video-edit': '视频编辑',
+  'video-extend': '视频续写',
+  'motion-control': '动作控制',
+  'lip-sync': '视频对口型',
+  'video-effect': '视频特效',
+};
 
 const agentTaskTypeOptions: Array<{ value: AgentTaskType; label: string; description: string }> = [
   { value: 'ecommerce-image', label: '电商图方案', description: '卖点、画面、Prompt、检查标准' },
@@ -319,6 +342,7 @@ interface StudioUndoSnapshot {
   mentionedReferenceKeys: string[];
   imageResults: ImageResult[];
   videoModel: string;
+  videoConfigV2: VideoGenerationConfigV2;
   videoPrompt: string;
   videoDuration: string;
   videoResolution: VideoGenerationResolution;
@@ -368,17 +392,8 @@ const IMAGE_LOADING_MESSAGES = [
 const STUDIO_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
 
 function videoModelLabel(value: string) {
-  return videoModelOptions.find((option) => option.value === value)?.label ?? value;
-}
-
-function fileSummary(files: File[]) {
-  if (!files.length) {
-    return '';
-  }
-  if (files.length === 1) {
-    return files[0].name;
-  }
-  return `${files[0].name} 等 ${files.length} 个文件`;
+  const family = inferVideoModelFamily(value);
+  return (family ? getVideoModelVariantDefinition(family, value)?.label : undefined) ?? value;
 }
 
 function isImageFile(file: File) {
@@ -527,6 +542,7 @@ function serializeVideoResult(result: VideoResult): PersistedVideoResult {
     aspect: result.aspect,
     resolution: result.resolution,
     referenceMode: result.referenceMode,
+    operation: result.operation,
     providerLabel: result.providerLabel,
     model: result.model,
     createdAt: result.createdAt,
@@ -539,10 +555,12 @@ function serializeVideoResult(result: VideoResult): PersistedVideoResult {
 }
 
 function hydrateVideoResult(result: PersistedVideoResult): VideoResult {
+  const operation = result.operation ?? videoOperationFromLegacyReferenceMode(result.referenceMode ?? 'text');
   return {
     ...result,
-    aspect: normalizeSeedanceVideoAspectRatio(result.aspect),
-    referenceMode: result.referenceMode ?? 'text',
+    aspect: normalizeStudioVideoAspect(result.aspect),
+    referenceMode: result.referenceMode ?? legacyReferenceModeFromVideoOperation(operation),
+    operation,
   };
 }
 
@@ -784,37 +802,46 @@ function imageAssetName(createdAt: string, index: number, mimeType?: string) {
 
 function videoAssetName(createdAt: string, index: number, mimeType?: string) {
   const stamp = createdAt.replace(/[:.]/g, '-');
-  return withVideoFileExtension(undefined, mimeType, `studio-seedance-${stamp}-${index + 1}`);
+  return withVideoFileExtension(undefined, mimeType, `studio-video-${stamp}-${index + 1}`);
 }
 
 function videoProviderLabel(provider?: VideoProviderConfig) {
   if (!provider) {
     return '未配置视频 Provider';
   }
-  return provider.label || 'Seedance 2.0';
-}
-
-function seedanceVideoProviders(providers: VideoProviderConfig[]) {
-  return providers.filter((provider) => (
-    provider.protocol === 'seedance-relay' ||
-    provider.model.toLowerCase().includes('seedance') ||
-    provider.modelList.some((model) => model.toLowerCase().includes('seedance'))
-  ));
+  return provider.label || '视频模型';
 }
 
 function videoModelSelectOptions(provider?: VideoProviderConfig) {
   const models = provider?.modelList?.length
     ? provider.modelList
-    : videoModelOptions.map((option) => option.value);
-  return Array.from(new Set([...models, provider?.model, 'seedance2.0'].filter((item): item is string => Boolean(item?.trim()))));
+    : [];
+  return Array.from(new Set([...models, provider?.model].filter((item): item is string => Boolean(item?.trim()))));
 }
 
 function videoDurationLabel(seconds: number) {
-  return `${normalizeSeedanceDurationSeconds(seconds)}s`;
+  const normalized = Number.isFinite(seconds) ? Math.max(1, Math.min(15, Math.round(seconds))) : 5;
+  return `${normalized}s`;
 }
 
 function parseVideoDurationSeconds(value: string) {
-  return normalizeSeedanceDurationSeconds(Number.parseInt(value, 10));
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? Math.max(1, Math.min(15, parsed)) : 5;
+}
+
+function normalizeStudioVideoAspect(value: unknown): VideoGenerationAspectRatio {
+  const normalized = String(value || '').trim() as VideoGenerationAspectRatio;
+  return [
+    'adaptive',
+    '16:9',
+    '9:16',
+    '1:1',
+    '4:3',
+    '3:4',
+    '3:2',
+    '2:3',
+    '21:9',
+  ].includes(normalized) ? normalized : '16:9';
 }
 
 function studioVideoNodeSize(aspect: VideoGenerationAspectRatio) {
@@ -849,6 +876,53 @@ function videoReferenceRoleLabel(role: VideoReferenceFile['role']) {
 
 function videoReferenceFilesByRole(files: VideoReferenceFile[], role: VideoReferenceFile['role']) {
   return files.filter((item) => item.role === role);
+}
+
+function videoReferenceFilesForOperation(files: VideoReferenceFile[], operation: VideoGenerationOperation) {
+  if (operation === 'reference-to-video') return files;
+  if (operation === 'video-edit' || operation === 'video-extend') {
+    return files.filter((item) => item.role === 'reference_video');
+  }
+  if (operation === 'motion-control') {
+    return files.filter((item) => item.role === 'reference_image' || item.role === 'reference_video');
+  }
+  if (operation === 'lip-sync') {
+    return files.filter((item) => item.role === 'reference_video' || item.role === 'reference_audio');
+  }
+  if (operation === 'video-effect') {
+    return files.filter((item) => item.role === 'reference_image' || item.role === 'reference_video');
+  }
+  return [];
+}
+
+function videoReferenceFilesWithinLimits(
+  files: VideoReferenceFile[],
+  operation: VideoGenerationOperation,
+  limits: { images?: number; videos?: number; audios?: number; total?: number },
+) {
+  const relevant = videoReferenceFilesForOperation(files, operation);
+  const selected = [
+    ...videoReferenceFilesByRole(relevant, 'reference_image').slice(0, limits.images ?? 0),
+    ...videoReferenceFilesByRole(relevant, 'reference_video').slice(0, limits.videos ?? 0),
+    ...videoReferenceFilesByRole(relevant, 'reference_audio').slice(0, limits.audios ?? 0),
+  ];
+  const total = limits.total ?? (
+    (limits.images ?? 0) +
+    (limits.videos ?? 0) +
+    (limits.audios ?? 0)
+  );
+  return selected.slice(0, total);
+}
+
+function videoApiKeyPlaceholder(provider: VideoProviderConfig) {
+  if (provider.protocol === 'kling-official-video') {
+    return provider.authMode === 'kling-jwt' ? '输入可灵 Access Key' : '输入可灵 API Key';
+  }
+  if (provider.protocol === 'xai-grpc-video') return '输入 xAI API Key';
+  if (provider.protocol === 'google-genai-video') return '输入 Google GenAI API Key';
+  if (provider.family === 'seedance2') return '输入火山方舟或中转 API Key';
+  if (provider.family === 'grok') return '输入 Grok 中转 API Key';
+  return '输入视频服务 API Key';
 }
 
 function imageProviderLabel(provider?: ImageProviderConfig) {
@@ -1852,11 +1926,8 @@ export function GenerationStudio({
   const imagePromptRef = useRef<HTMLTextAreaElement>(null);
 
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
-  const seedanceProviders = seedanceVideoProviders(videoProviders);
-  const activeVideoProvider = seedanceProviders.find((provider) => provider.id === activeVideoProviderId) ??
-    seedanceProviders[0] ??
-    videoProviders.find((provider) => provider.id === activeVideoProviderId) ??
-    videoProviders[0];
+  const selectableVideoProviders = videoProviders.filter(isSelectableVideoProvider);
+  const activeVideoProvider = selectableVideoProviders.find((provider) => provider.id === activeVideoProviderId) ?? selectableVideoProviders[0];
   const activeTextProvider = textProviders.find((provider) => provider.id === activeTextProviderId) ?? textProviders[0];
   const activeTextProviderIssue = textProviderConnectionIssue(activeTextProvider);
   const activeTextProviderReady = isTextProviderUsable(activeTextProvider);
@@ -1920,11 +1991,14 @@ export function GenerationStudio({
   const [knowledgeProductContextEditing, setKnowledgeProductContextEditing] = useState(false);
   const knowledgePromptAbortRef = useRef<AbortController | null>(null);
 
-  const [videoModel, setVideoModel] = useState('seedance2.0');
+  const initialVideoFamily = activeVideoProvider?.family ?? inferVideoModelFamily(activeVideoProvider?.model) ?? 'seedance2';
+  const initialVideoConfigV2 = createDefaultVideoGenerationConfigV2(initialVideoFamily, activeVideoProvider?.model);
+  const [videoConfigV2, setVideoConfigV2] = useState<VideoGenerationConfigV2>(initialVideoConfigV2);
+  const [videoModel, setVideoModel] = useState(initialVideoConfigV2.variant);
   const [videoPrompt, setVideoPrompt] = useState('产品缓慢旋转，柔和棚拍光，背景保持干净');
-  const [videoDuration, setVideoDuration] = useState(videoDurationLabel(SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS));
-  const [videoResolution, setVideoResolution] = useState<VideoGenerationResolution>('720p');
-  const [videoAspect, setVideoAspect] = useState<VideoGenerationAspectRatio>('16:9');
+  const [videoDuration, setVideoDuration] = useState(videoDurationLabel(initialVideoConfigV2.durationSeconds));
+  const [videoResolution, setVideoResolution] = useState<VideoGenerationResolution>(initialVideoConfigV2.resolution ?? '720p');
+  const [videoAspect, setVideoAspect] = useState<VideoGenerationAspectRatio>(initialVideoConfigV2.aspectRatio);
   const [videoReferenceMode, setVideoReferenceMode] = useState<VideoReferenceMode>('text');
   const [videoFirstFrame, setVideoFirstFrame] = useState<File | null>(null);
   const [videoLastFrame, setVideoLastFrame] = useState<File | null>(null);
@@ -1936,7 +2010,13 @@ export function GenerationStudio({
   const [videoResults, setVideoResults] = useState<VideoResult[]>([]);
   const [videoSubmitting, setVideoSubmitting] = useState(false);
   const [showVideoKey, setShowVideoKey] = useState(false);
-  const videoDurationDragUndoRef = useRef(false);
+  const activeVideoFamily = activeVideoProvider?.family ?? inferVideoModelFamily(videoModel) ?? videoConfigV2.family;
+  const activeVideoFamilyDefinition = getVideoModelFamilyDefinition(activeVideoFamily);
+  const activeVideoVariant = getVideoModelVariantDefinition(activeVideoFamily, videoModel) ??
+    getVideoModelVariantDefinition(videoConfigV2.family, videoConfigV2.variant);
+  const activeVideoMediaLimits = activeVideoVariant
+    ? videoCapabilitiesForOperation(activeVideoVariant, videoConfigV2.operation).mediaLimits
+    : { images: 0, videos: 0, audios: 0, total: 0 };
 
   const [agentTask, setAgentTask] = useState('你是一个专业的绘图助手，请基于当前任务给出可执行方案。');
   const [agentTaskType, setAgentTaskType] = useState<AgentTaskType>('ecommerce-image');
@@ -1967,6 +2047,7 @@ export function GenerationStudio({
       mentionedReferenceKeys: [...mentionedReferenceKeys],
       imageResults: imageResults.map((result) => ({ ...result })),
       videoModel,
+      videoConfigV2: { ...videoConfigV2, modelOptions: { ...videoConfigV2.modelOptions } },
       videoPrompt,
       videoDuration,
       videoResolution,
@@ -2002,6 +2083,72 @@ export function GenerationStudio({
     ].slice(-STUDIO_UNDO_LIMIT);
   }
 
+  function buildStudioVideoGenerationConfig(): CanvasGenerationConfig {
+    const providerId = activeVideoProvider?.id ?? 'volcengine-seedance';
+    const base = createDefaultVideoGenerationConfig(providerId);
+    const family = activeVideoProvider?.family ?? inferVideoModelFamily(videoModel) ?? videoConfigV2.family;
+    const normalizedVideo = normalizeVideoGenerationConfigV2({
+      ...videoConfigV2,
+      family,
+      variant: videoModel,
+      durationSeconds: parseVideoDurationSeconds(videoDuration),
+      aspectRatio: videoAspect,
+      resolution: videoResolution,
+      generateAudio: videoGenerateAudio,
+      enhancePrompt: videoEnhancePrompt,
+      cameraFixed: videoCameraFixed,
+      modelOptions: {
+        ...videoConfigV2.modelOptions,
+        available_variants: videoModelSelectOptions(activeVideoProvider),
+      },
+    }, {
+      ...base,
+      providerId,
+      model: videoModel,
+      videoDurationSeconds: parseVideoDurationSeconds(videoDuration),
+      videoAspectRatio: videoAspect,
+      videoResolution,
+      videoGenerateAudio,
+      videoEnhancePrompt,
+      videoCameraFixed,
+    }) ?? createDefaultVideoGenerationConfigV2(family, videoModel);
+    return {
+      ...base,
+      providerId,
+      model: normalizedVideo.variant,
+      aspectRatio: normalizedVideo.aspectRatio === 'adaptive' ? base.aspectRatio : normalizedVideo.aspectRatio,
+      videoDurationSeconds: normalizedVideo.durationSeconds,
+      videoAspectRatio: normalizedVideo.aspectRatio,
+      videoResolution: normalizedVideo.resolution,
+      videoGenerateAudio: normalizedVideo.generateAudio,
+      videoWatermark: normalizedVideo.watermark,
+      videoEnhancePrompt: normalizedVideo.enhancePrompt,
+      videoCameraFixed: normalizedVideo.cameraFixed,
+      videoReferenceMode: legacyReferenceModeFromVideoOperation(normalizedVideo.operation),
+      video: normalizedVideo,
+    };
+  }
+
+  function applyStudioVideoGenerationPatch(patch: Partial<CanvasGenerationConfig>, recordUndo = true) {
+    const current = buildStudioVideoGenerationConfig();
+    const merged = { ...current, ...patch };
+    const nextVideo = normalizeVideoGenerationConfigV2(patch.video ?? current.video, merged);
+    if (!nextVideo) return;
+    if (recordUndo) pushStudioUndo();
+    setVideoConfigV2({ ...nextVideo, modelOptions: { ...nextVideo.modelOptions } });
+    setVideoModel(nextVideo.variant);
+    setVideoDuration(videoDurationLabel(nextVideo.durationSeconds));
+    setVideoAspect(nextVideo.aspectRatio);
+    if (nextVideo.resolution) setVideoResolution(nextVideo.resolution);
+    setVideoReferenceMode(legacyReferenceModeFromVideoOperation(nextVideo.operation));
+    setVideoGenerateAudio(Boolean(nextVideo.generateAudio));
+    setVideoEnhancePrompt(Boolean(nextVideo.enhancePrompt));
+    setVideoCameraFixed(Boolean(nextVideo.cameraFixed));
+    if (activeVideoProvider && activeVideoProvider.model !== nextVideo.variant) {
+      updateVideoProvider(activeVideoProvider.id, { model: nextVideo.variant });
+    }
+  }
+
   function restoreStudioUndoSnapshot(snapshot: StudioUndoSnapshot) {
     restoringUndoRef.current = true;
     setImagePrompt(snapshot.imagePrompt);
@@ -2019,6 +2166,7 @@ export function GenerationStudio({
     setPromptMentionQuery('');
     setMentionedReferenceKeys([...snapshot.mentionedReferenceKeys]);
     setVideoModel(snapshot.videoModel);
+    setVideoConfigV2({ ...snapshot.videoConfigV2, modelOptions: { ...snapshot.videoConfigV2.modelOptions } });
     setVideoPrompt(snapshot.videoPrompt);
     setVideoDuration(snapshot.videoDuration);
     setVideoResolution(snapshot.videoResolution);
@@ -2183,11 +2331,36 @@ export function GenerationStudio({
   }, [activeTextProvider?.id, activeTextProvider?.model, referenceImageTestKey]);
 
   useEffect(() => {
+    if (!activeVideoProvider) return;
+    const family = activeVideoProvider.family ?? inferVideoModelFamily(activeVideoProvider.model) ?? 'seedance2';
     const options = videoModelSelectOptions(activeVideoProvider);
-    if (!options.includes(videoModel)) {
-      setVideoModel(activeVideoProvider?.model || options[0] || 'seedance2.0');
-    }
-  }, [activeVideoProvider, videoModel]);
+    const requestedModel = options.includes(activeVideoProvider.model)
+      ? activeVideoProvider.model
+      : options[0] ?? activeVideoProvider.model;
+    const next = normalizeVideoGenerationConfigV2({
+      ...videoConfigV2,
+      family,
+      variant: requestedModel,
+      modelOptions: {
+        ...videoConfigV2.modelOptions,
+        available_variants: options,
+      },
+    }, {
+      ...createDefaultVideoGenerationConfig(activeVideoProvider.id),
+      model: requestedModel,
+    }) ?? createDefaultVideoGenerationConfigV2(family, requestedModel);
+    setVideoConfigV2(next);
+    setVideoModel(next.variant);
+    setVideoDuration(videoDurationLabel(next.durationSeconds));
+    setVideoAspect(next.aspectRatio);
+    if (next.resolution) setVideoResolution(next.resolution);
+    setVideoReferenceMode(legacyReferenceModeFromVideoOperation(next.operation));
+    setVideoGenerateAudio(Boolean(next.generateAudio));
+    setVideoEnhancePrompt(Boolean(next.enhancePrompt));
+    setVideoCameraFixed(Boolean(next.cameraFixed));
+  // Provider changes intentionally rebase the studio controls onto that provider's capability family.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeVideoProvider?.id, activeVideoProvider?.family, activeVideoProvider?.model]);
 
   useEffect(() => {
     if (!knowledgePromptLoading || !knowledgePromptStartedAt) {
@@ -2601,12 +2774,18 @@ export function GenerationStudio({
     setVideoReferenceFiles((current) => {
       const currentByRole = videoReferenceFilesByRole(current, role);
       const roleLimit = role === 'reference_image'
-        ? SEEDANCE_VIDEO_REFERENCE_LIMITS.images
+        ? activeVideoMediaLimits.images ?? 0
         : role === 'reference_video'
-          ? SEEDANCE_VIDEO_REFERENCE_LIMITS.videos
-          : SEEDANCE_VIDEO_REFERENCE_LIMITS.audios;
+          ? activeVideoMediaLimits.videos ?? 0
+          : activeVideoMediaLimits.audios ?? 0;
       const roleRemaining = Math.max(0, roleLimit - currentByRole.length);
-      const totalRemaining = Math.max(0, SEEDANCE_VIDEO_REFERENCE_LIMITS.total - current.length);
+      const totalLimit = activeVideoMediaLimits.total ?? (
+        (activeVideoMediaLimits.images ?? 0) +
+        (activeVideoMediaLimits.videos ?? 0) +
+        (activeVideoMediaLimits.audios ?? 0)
+      );
+      const relevantCurrent = videoReferenceFilesWithinLimits(current, videoConfigV2.operation, activeVideoMediaLimits);
+      const totalRemaining = Math.max(0, totalLimit - relevantCurrent.length);
       const accepted = filtered
         .slice(0, Math.min(roleRemaining, totalRemaining))
         .map((file) => createVideoReferenceFile(file, role));
@@ -2636,16 +2815,19 @@ export function GenerationStudio({
   }
 
   function validateVideoProvider(provider?: VideoProviderConfig) {
-    if (!provider) {
-      return '请先在 API 设置中配置 Seedance2.0 视频 Provider。';
-    }
-    if (!provider.baseUrl.trim() || !provider.apiKey.trim()) {
-      return '请先填写 Seedance2.0 的 Base URL 和 API Key。';
-    }
-    if (!provider.model.trim() && !videoModel.trim()) {
-      return '请先填写 Seedance2.0 模型名。';
-    }
-    return undefined;
+    const issue = videoProviderConfigurationIssue(provider);
+    if (!issue && provider && (provider.model.trim() || videoModel.trim())) return undefined;
+    if (!provider) return '请先在 API 设置中配置 VEO3、Seedance 2.0、可灵或 Grok 视频服务。';
+    if (!provider.model.trim() && !videoModel.trim()) return `请先填写${activeVideoFamilyDefinition?.label ?? '视频'}模型名。`;
+    if (issue === 'Google Vertex AI project ID is required.') return 'Google Vertex AI 模式需要填写 Project ID。';
+    if (issue === 'Google GenAI API Key is required.') return 'Google GenAI 模式需要填写 API Key。';
+    if (issue === 'Kling API Key is required.') return '可灵 API 2.0 需要填写 API Key。';
+    if (issue === 'Kling Access Key is required.') return '可灵官方接口需要填写 Access Key。';
+    if (issue === 'Kling Secret Key is required.') return '可灵官方接口需要在 API 设置中填写 Secret Key。';
+    if (issue === 'xAI API Key is required.') return 'xAI 官方接口需要填写 API Key。';
+    if (issue === 'Video provider Base URL is required.') return '当前视频服务需要填写 Base URL。';
+    if (issue === 'Video provider API Key is required.') return '当前视频服务需要填写 API Key。';
+    return issue;
   }
 
   function validateTextProvider(provider?: ProviderConfig) {
@@ -3138,11 +3320,21 @@ export function GenerationStudio({
     })();
   }
 
-  async function videoMediaFromCurrentReferences(mode: VideoReferenceMode): Promise<CanvasVideoMediaInput[]> {
-    if (mode === 'text') {
+  async function videoMediaFromCurrentReferences(operation: VideoGenerationOperation): Promise<CanvasVideoMediaInput[]> {
+    if (operation === 'text-to-video') {
       return [];
     }
-    if (mode === 'first-last') {
+    if (operation === 'image-to-video') {
+      if (!videoFirstFrame || !isImageFile(videoFirstFrame)) return [];
+      return [{
+        kind: 'image',
+        url: await fileToDataUrl(videoFirstFrame),
+        role: 'first_frame',
+        name: videoFirstFrame.name,
+        mimeType: videoFirstFrame.type || 'image/png',
+      }];
+    }
+    if (operation === 'first-last-frame') {
       const frameFiles = [
         { file: videoFirstFrame, role: 'first_frame' as const },
         { file: videoLastFrame, role: 'last_frame' as const },
@@ -3157,19 +3349,31 @@ export function GenerationStudio({
         mimeType: file.type || 'image/png',
       })));
     }
-    const selected = videoReferenceFiles.slice(0, SEEDANCE_VIDEO_REFERENCE_LIMITS.total);
-    return Promise.all(selected.map(async ({ file, role }) => ({
-      kind: role === 'reference_video' ? 'video' as const : role === 'reference_audio' ? 'audio' as const : 'image' as const,
-      url: await fileToDataUrl(file),
-      role,
-      name: file.name,
-      mimeType: file.type || (
-        role === 'reference_video' ? 'video/mp4' : role === 'reference_audio' ? 'audio/mpeg' : 'image/png'
-      ),
-    })));
+    const totalLimit = activeVideoMediaLimits.total ?? (
+      (activeVideoMediaLimits.images ?? 0) +
+      (activeVideoMediaLimits.videos ?? 0) +
+      (activeVideoMediaLimits.audios ?? 0)
+    );
+    const selected = videoReferenceFilesWithinLimits(videoReferenceFiles, operation, activeVideoMediaLimits)
+      .slice(0, totalLimit || undefined);
+    return Promise.all(selected.map(async ({ file, role }) => {
+      const kind = role === 'reference_video' ? 'video' as const : role === 'reference_audio' ? 'audio' as const : 'image' as const;
+      const requestRole: VideoReferenceRole = kind === 'video' && ['video-edit', 'video-extend', 'motion-control', 'lip-sync'].includes(operation)
+        ? 'source_video'
+        : kind === 'audio' && operation === 'lip-sync'
+          ? 'source_audio'
+          : role;
+      return {
+        kind,
+        url: await fileToDataUrl(file),
+        role: requestRole,
+        name: file.name,
+        mimeType: file.type || (kind === 'video' ? 'video/mp4' : kind === 'audio' ? 'audio/mpeg' : 'image/png'),
+      };
+    }));
   }
 
-  async function runVideoGeneration(options: Partial<Pick<VideoResult, 'prompt' | 'duration' | 'aspect' | 'resolution' | 'model' | 'referenceMode'>> = {}) {
+  async function runVideoGeneration(options: Partial<Pick<VideoResult, 'prompt' | 'duration' | 'aspect' | 'resolution' | 'model' | 'referenceMode' | 'operation'>> = {}) {
     if (videoSubmitting) {
       return;
     }
@@ -3177,20 +3381,51 @@ export function GenerationStudio({
     const provider = activeVideoProvider;
     const validation = validateVideoProvider(provider);
     const prompt = (options.prompt ?? videoPrompt).trim();
-    if (!prompt) {
-      pushToast({ tone: 'info', title: '请输入视频提示词' });
-      return;
-    }
     if (validation || !provider) {
-      pushToast({ tone: 'error', title: '无法开始 Seedance2.0 生成', detail: validation });
+      pushToast({ tone: 'error', title: '无法开始视频生成', detail: validation });
       return;
     }
 
-    const requestReferenceMode = options.referenceMode ?? videoReferenceMode;
-    const requestDuration = videoDurationLabel(parseVideoDurationSeconds(options.duration ?? videoDuration));
-    const requestAspect = normalizeSeedanceVideoAspectRatio(options.aspect ?? videoAspect);
-    const requestResolution = options.resolution ?? videoResolution;
-    const model = (options.model ?? videoModel).trim() || provider.model || 'seedance2.0';
+    const currentConfig = buildStudioVideoGenerationConfig();
+    const currentVideo = currentConfig.video ?? videoConfigV2;
+    const requestedOperation = options.operation ?? (
+      options.referenceMode ? videoOperationFromLegacyReferenceMode(options.referenceMode) : currentVideo.operation
+    );
+    const requestedModel = (options.model ?? videoModel).trim() || provider.model;
+    const requestVideo = normalizeVideoGenerationConfigV2({
+      ...currentVideo,
+      variant: requestedModel,
+      operation: requestedOperation,
+      durationSeconds: parseVideoDurationSeconds(options.duration ?? videoDuration),
+      aspectRatio: normalizeStudioVideoAspect(options.aspect ?? videoAspect),
+      resolution: options.resolution ?? videoResolution,
+    }, {
+      ...currentConfig,
+      model: requestedModel,
+    });
+    if (!requestVideo) {
+      pushToast({ tone: 'error', title: '无法开始视频生成', detail: `当前模型不受支持：${requestedModel}` });
+      return;
+    }
+    const media = await videoMediaFromCurrentReferences(requestVideo.operation);
+    const inputValidation = validateVideoGenerationInputs(requestVideo, {
+      images: media.filter((item) => item.kind === 'image').length,
+      videos: media.filter((item) => item.kind === 'video').length,
+      audios: media.filter((item) => item.kind === 'audio').length,
+    });
+    if (!inputValidation.ok) {
+      pushToast({ tone: 'error', title: '视频输入不完整', detail: inputValidation.errors.join(' ') });
+      return;
+    }
+    if (!prompt && requestVideo.operation === 'text-to-video') {
+      pushToast({ tone: 'info', title: '文生视频需要提示词' });
+      return;
+    }
+    const requestReferenceMode = legacyReferenceModeFromVideoOperation(requestVideo.operation);
+    const requestDuration = videoDurationLabel(requestVideo.durationSeconds);
+    const requestAspect = requestVideo.aspectRatio;
+    const requestResolution = requestVideo.resolution ?? videoResolution;
+    const model = requestVideo.variant;
     const providerLabel = videoProviderLabel(provider);
     const requestStartedAt = new Date().toISOString();
 
@@ -3203,6 +3438,7 @@ export function GenerationStudio({
       aspect: requestAspect,
       resolution: requestResolution,
       referenceMode: requestReferenceMode,
+      operation: requestVideo.operation,
     });
     updateVideoProvider(provider.id, { status: 'loading', error: undefined, model });
 
@@ -3210,22 +3446,31 @@ export function GenerationStudio({
       const result = await generateVideo(provider, {
         prompt,
         model,
-        durationSeconds: parseVideoDurationSeconds(requestDuration),
+        seed: requestVideo.seed,
+        operation: requestVideo.operation,
+        durationSeconds: requestVideo.durationSeconds,
         aspectRatio: requestAspect,
         resolution: requestResolution,
+        qualityMode: requestVideo.qualityMode,
         referenceMode: requestReferenceMode,
-        media: await videoMediaFromCurrentReferences(requestReferenceMode),
+        media,
         options: {
-          watermark: false,
-          generateAudio: videoGenerateAudio,
-          cameraFixed: videoCameraFixed,
-          enhancePrompt: videoEnhancePrompt,
+          watermark: requestVideo.watermark,
+          generateAudio: requestVideo.generateAudio,
+          cameraFixed: requestVideo.cameraFixed,
+          enhancePrompt: requestVideo.enhancePrompt,
           upsample: false,
+          webSearch: requestVideo.webSearch,
+          negativePrompt: requestVideo.negativePrompt,
+          modelOptions: requestVideo.modelOptions,
         },
+      }, {
+        projectId: currentProjectId,
+        nodeId: 'generation-studio-video',
       });
       const createdAt = new Date().toISOString();
       if (!result.ok || !result.videos?.length) {
-        throw new Error(result.error || 'Seedance2.0 没有返回可播放的视频。');
+        throw new Error(result.error || `${activeVideoFamilyDefinition?.label ?? '视频模型'} 没有返回可播放的视频。`);
       }
 
       const storedResults = await Promise.all(result.videos.map(async (video, index) => {
@@ -3235,6 +3480,10 @@ export function GenerationStudio({
           name: withVideoFileExtension(video.name, video.mimeType, fallbackName),
           mimeType: video.mimeType || 'video/mp4',
           dataUrl: video.dataUrl,
+          sourceUrl: video.url,
+          sourceProviderId: provider.id,
+          sourceModel: model,
+          sourceTaskId: result.taskId,
           createdAt,
         };
         await saveImageAsset(asset);
@@ -3245,6 +3494,7 @@ export function GenerationStudio({
           aspect: requestAspect,
           resolution: requestResolution,
           referenceMode: requestReferenceMode,
+          operation: requestVideo.operation,
           providerLabel,
           model,
           createdAt,
@@ -3265,10 +3515,10 @@ export function GenerationStudio({
       });
       pushToast({
         tone: 'success',
-        title: 'Seedance2.0 视频已生成',
+        title: `${activeVideoFamilyDefinition?.label ?? '视频'} 已生成`,
         detail: `${providerLabel} · ${model} · 返回 ${storedResults.length} 条视频`,
       });
-      addAssistantMessage('assistant', `Seedance2.0 视频生成完成：${requestDuration}，${requestAspect}，${requestResolution}，返回 ${storedResults.length} 条。`);
+      addAssistantMessage('assistant', `${activeVideoFamilyDefinition?.label ?? '视频'} 生成完成：${requestDuration}，${requestAspect}，${requestResolution}，返回 ${storedResults.length} 条。`);
     } catch (error) {
       const message = errorMessage(error);
       updateVideoProvider(provider.id, {
@@ -3284,6 +3534,7 @@ export function GenerationStudio({
         aspect: requestAspect,
         resolution: requestResolution,
         referenceMode: requestReferenceMode,
+        operation: requestVideo.operation,
         providerLabel,
         model,
         createdAt: new Date().toISOString(),
@@ -3291,7 +3542,7 @@ export function GenerationStudio({
         durationMs: Date.now() - Date.parse(requestStartedAt),
         error: message,
       }, ...current]);
-      pushToast({ tone: 'error', title: 'Seedance2.0 视频生成失败', detail: message });
+      pushToast({ tone: 'error', title: `${activeVideoFamilyDefinition?.label ?? '视频'} 生成失败`, detail: message });
     } finally {
       setVideoSubmitting(false);
     }
@@ -3301,7 +3552,7 @@ export function GenerationStudio({
     const provider = activeVideoProvider;
     const validation = validateVideoProvider(provider);
     if (validation || !provider) {
-      pushToast({ tone: 'error', title: 'Seedance2.0 配置不完整', detail: validation });
+      pushToast({ tone: 'error', title: '视频模型配置不完整', detail: validation });
       return;
     }
 
@@ -3314,7 +3565,7 @@ export function GenerationStudio({
     });
     pushToast({
       tone: result.ok ? 'success' : 'error',
-      title: result.ok ? 'Seedance2.0 API 可达' : 'Seedance2.0 连接失败',
+      title: result.ok ? `${activeVideoFamilyDefinition?.label ?? '视频'} API 可达` : `${activeVideoFamilyDefinition?.label ?? '视频'} 连接失败`,
       detail: result.message,
     });
   }
@@ -3619,8 +3870,10 @@ export function GenerationStudio({
     const right = canvasNodes.length
       ? Math.max(...canvasNodes.map((node) => node.position.x + node.size.width))
       : 0;
+    const resultFamilyId = inferVideoModelFamily(result.model);
+    const resultFamily = resultFamilyId ? getVideoModelFamilyDefinition(resultFamilyId) : undefined;
     const node = addCanvasNode('video', { x: right + 100, y: 180 }, {
-      title: 'Seedance2.0 视频',
+      title: `${resultFamily?.label ?? result.providerLabel ?? 'AI'} 视频`,
       assetId: result.assetId,
       outputAssetIds: [result.assetId],
       displayAspectRatio: result.aspect === 'adaptive' ? '16:9' : result.aspect as CanvasGenerationConfig['aspectRatio'],
@@ -3751,19 +4004,37 @@ export function GenerationStudio({
 
   function videoContext() {
     const latest = videoResults.find((result) => result.assetId) ?? videoResults[0];
-    const referenceSummary = videoReferenceMode === 'first-last'
-      ? [videoFirstFrame ? `首帧：${videoFirstFrame.name}` : '首帧：未上传', videoLastFrame ? `尾帧：${videoLastFrame.name}` : '尾帧：未上传'].join('；')
-      : videoReferenceMode === 'omni-reference'
-        ? `全能参考：图片 ${videoReferenceFilesByRole(videoReferenceFiles, 'reference_image').length}/${SEEDANCE_VIDEO_REFERENCE_LIMITS.images}，视频 ${videoReferenceFilesByRole(videoReferenceFiles, 'reference_video').length}/${SEEDANCE_VIDEO_REFERENCE_LIMITS.videos}，音频 ${videoReferenceFilesByRole(videoReferenceFiles, 'reference_audio').length}/${SEEDANCE_VIDEO_REFERENCE_LIMITS.audios}`
-        : '文生视频';
+    const currentVideo = buildStudioVideoGenerationConfig().video ?? videoConfigV2;
+    const operation = currentVideo.operation;
+    const imageFiles = videoReferenceFilesByRole(videoReferenceFiles, 'reference_image');
+    const videoFiles = videoReferenceFilesByRole(videoReferenceFiles, 'reference_video');
+    const audioFiles = videoReferenceFilesByRole(videoReferenceFiles, 'reference_audio');
+    let referenceSummary = '无需输入素材';
+    if (operation === 'image-to-video') {
+      referenceSummary = videoFirstFrame ? `首帧：${videoFirstFrame.name}` : '首帧：未上传';
+    } else if (operation === 'first-last-frame') {
+      referenceSummary = [
+        videoFirstFrame ? `首帧：${videoFirstFrame.name}` : '首帧：未上传',
+        videoLastFrame ? `尾帧：${videoLastFrame.name}` : '尾帧：未上传',
+      ].join('；');
+    } else if (operation === 'reference-to-video' || operation === 'video-effect') {
+      referenceSummary = `参考素材：图片 ${imageFiles.length}/${activeVideoMediaLimits.images ?? 0}，视频 ${videoFiles.length}/${activeVideoMediaLimits.videos ?? 0}，音频 ${audioFiles.length}/${activeVideoMediaLimits.audios ?? 0}`;
+    } else if (operation === 'video-edit' || operation === 'video-extend') {
+      referenceSummary = videoFiles[0] ? `源视频：${videoFiles[0].file.name}` : '源视频：未上传';
+    } else if (operation === 'motion-control') {
+      referenceSummary = `${imageFiles[0] ? `人物外观图：${imageFiles[0].file.name}` : '人物外观图：未上传'}；${videoFiles[0] ? `动作视频：${videoFiles[0].file.name}` : '动作视频：未上传'}`;
+    } else if (operation === 'lip-sync') {
+      referenceSummary = `${videoFiles[0] ? `源视频：${videoFiles[0].file.name}` : '源视频：未上传'}；${audioFiles[0] ? `驱动音频：${audioFiles[0].file.name}` : '驱动音频：未上传'}`;
+    }
     return [
       `视频供应商：${videoProviderLabel(activeVideoProvider)}`,
-      `视频模型：${videoModelLabel(videoModel)}`,
+      `模型家族：${activeVideoFamilyDefinition?.label ?? currentVideo.family}`,
+      `视频模型：${activeVideoVariant?.label ?? videoModelLabel(currentVideo.variant)}`,
       `镜头描述：${videoPrompt || '未填写'}`,
-      `规格：${videoDuration} / ${videoAspect} / ${videoResolution}`,
-      `参考模式：${videoReferenceModeOptions.find((option) => option.value === videoReferenceMode)?.label ?? videoReferenceMode}`,
+      `规格：${currentVideo.durationSeconds}s / ${currentVideo.aspectRatio} / ${currentVideo.resolution ?? '模型默认'}`,
+      `生成方式：${videoOperationLabels[operation]}`,
       referenceSummary,
-      `最近视频：${latest ? `${latest.providerLabel} / ${latest.model} / ${latest.duration} / ${latest.aspect}` : '暂无'}`,
+      `最近视频：${latest ? `${latest.providerLabel} / ${latest.model} / ${videoOperationLabels[latest.operation ?? videoOperationFromLegacyReferenceMode(latest.referenceMode ?? 'text')]} / ${latest.duration} / ${latest.aspect}` : '暂无'}`,
     ].join('\n');
   }
 
@@ -4227,13 +4498,21 @@ export function GenerationStudio({
     inputRef: RefObject<HTMLInputElement | null>,
     accept: string,
     limit: number,
+    options?: { label?: string; multiple?: boolean },
   ) {
     const files = videoReferenceFilesByRole(videoReferenceFiles, role);
-    const disabled = files.length >= limit || videoReferenceFiles.length >= SEEDANCE_VIDEO_REFERENCE_LIMITS.total;
+    const operationFiles = videoReferenceFilesWithinLimits(videoReferenceFiles, videoConfigV2.operation, activeVideoMediaLimits);
+    const totalLimit = activeVideoMediaLimits.total ?? (
+      (activeVideoMediaLimits.images ?? 0) +
+      (activeVideoMediaLimits.videos ?? 0) +
+      (activeVideoMediaLimits.audios ?? 0)
+    );
+    const label = options?.label ?? videoReferenceRoleLabel(role);
+    const disabled = limit <= 0 || files.length >= limit || operationFiles.length >= totalLimit;
     return (
       <div className="studio-video-reference-group">
         <div className="studio-video-reference-group__header">
-          <span>{videoReferenceRoleLabel(role)}</span>
+          <span>{label}</span>
           <small>{files.length}/{limit}</small>
         </div>
         <button
@@ -4243,7 +4522,7 @@ export function GenerationStudio({
           onClick={() => inputRef.current?.click()}
         >
           <Upload size={16} />
-          <span>{disabled ? '已满' : `上传${videoReferenceRoleLabel(role)}`}</span>
+          <span>{disabled ? '已满' : `上传${label}`}</span>
         </button>
         {files.length ? (
           <div className="studio-video-reference-list">
@@ -4262,7 +4541,7 @@ export function GenerationStudio({
           className="studio-hidden-input"
           type="file"
           accept={accept}
-          multiple
+          multiple={options?.multiple ?? limit > 1}
           onChange={(event) => updateVideoReferenceFiles(role, event)}
         />
       </div>
@@ -4271,17 +4550,24 @@ export function GenerationStudio({
 
   function renderVideoControls() {
     if (!activeVideoProvider) {
-      return <p className="studio-empty-note">请先在 API 设置中配置 Seedance2.0 视频 Provider。</p>;
+      return <p className="studio-empty-note">请先在 API 设置中配置 VEO3、Seedance 2.0、可灵或 Grok 视频服务。</p>;
     }
-    const providerOptions = seedanceProviders.length ? seedanceProviders : videoProviders;
-    const modelOptions = videoModelSelectOptions(activeVideoProvider);
+    const providerOptions = selectableVideoProviders;
+    const operation = videoConfigV2.operation;
+    const operationFiles = videoReferenceFilesWithinLimits(videoReferenceFiles, operation, activeVideoMediaLimits);
+    const totalLimit = activeVideoMediaLimits.total ?? (
+      (activeVideoMediaLimits.images ?? 0) +
+      (activeVideoMediaLimits.videos ?? 0) +
+      (activeVideoMediaLimits.audios ?? 0)
+    );
+    const isMultiReference = operation === 'reference-to-video' || operation === 'video-effect';
 
     return (
       <>
         <label className="studio-field">
           <span>
             <Sparkles size={13} />
-            Seedance Provider
+            视频模型服务
           </span>
           <select
             value={activeVideoProvider.id}
@@ -4313,35 +4599,13 @@ export function GenerationStudio({
             <input
               type={showVideoKey ? 'text' : 'password'}
               value={activeVideoProvider.apiKey}
-              placeholder="输入 Seedance2.0 API Key"
+              placeholder={videoApiKeyPlaceholder(activeVideoProvider)}
               onChange={(event) => updateVideoProvider(activeVideoProvider.id, { apiKey: event.target.value })}
             />
             <button type="button" title={showVideoKey ? '隐藏密钥' : '显示密钥'} onClick={() => setShowVideoKey((value) => !value)}>
               {showVideoKey ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </div>
-        </label>
-
-        <label className="studio-field">
-          <span>
-            <SlidersHorizontal size={13} />
-            视频模型
-          </span>
-          <select
-            value={videoModel}
-            onChange={(event) => {
-              const model = event.target.value;
-              if (model !== videoModel) {
-                pushStudioUndo();
-                setVideoModel(model);
-                updateVideoProvider(activeVideoProvider.id, { model });
-              }
-            }}
-          >
-            {modelOptions.map((model) => (
-              <option key={model} value={model}>{videoModelLabel(model)}</option>
-            ))}
-          </select>
         </label>
 
         <div className={`studio-status-line studio-status-line--${activeVideoProvider.status ?? 'idle'}`}>
@@ -4355,7 +4619,7 @@ export function GenerationStudio({
           onClick={() => void testActiveVideoProvider()}
         >
           {(activeVideoProvider.status ?? 'idle') === 'loading' ? <Loader2 className="is-spinning" size={15} /> : <Wifi size={15} />}
-          测试 Seedance 连接
+          测试 {activeVideoFamilyDefinition?.label ?? '视频模型'} 连接
         </button>
 
         <label className="studio-field studio-field--prompt">
@@ -4366,147 +4630,18 @@ export function GenerationStudio({
           <textarea value={videoPrompt} onChange={(event) => setVideoPrompt(event.target.value)} />
         </label>
 
-        <div className="studio-field">
-          <span>
-            <Clapperboard size={13} />
-            生成模式
-          </span>
-          <div className="choice-grid choice-grid--video-mode">
-            {videoReferenceModeOptions.map((option) => (
-              <button
-                key={option.value}
-                className={option.value === videoReferenceMode ? 'is-selected' : ''}
-                type="button"
-                onClick={() => {
-                  if (option.value !== videoReferenceMode) {
-                    pushStudioUndo();
-                    setVideoReferenceMode(option.value);
-                  }
-                }}
-              >
-                {option.label}
-              </button>
-            ))}
+        <CanvasVideoModelControls
+          config={buildStudioVideoGenerationConfig()}
+          onPatchConfig={applyStudioVideoGenerationPatch}
+        />
+
+        {operation === 'image-to-video' ? (
+          <div className="studio-video-reference-panel">
+            {renderVideoFrameSlot('first', videoFirstFrame, videoFirstFrameInputRef)}
           </div>
-        </div>
+        ) : null}
 
-        <div className="studio-two-col studio-two-col--video-primary">
-          <label className="studio-field studio-video-duration-field">
-            <span className="studio-video-field-heading">
-              <span>
-                <Gauge size={13} />
-                时长
-              </span>
-              <strong>{parseVideoDurationSeconds(videoDuration)}s</strong>
-            </span>
-            <span className="studio-video-range-shell">
-              <input
-                className="studio-video-range"
-                type="range"
-                min={SEEDANCE_VIDEO_DURATION_MIN_SECONDS}
-                max={SEEDANCE_VIDEO_DURATION_MAX_SECONDS}
-                step={1}
-                value={parseVideoDurationSeconds(videoDuration)}
-                onChange={(event) => {
-                  const duration = videoDurationLabel(Number(event.target.value));
-                  if (duration !== videoDuration) {
-                    if (!videoDurationDragUndoRef.current) {
-                      pushStudioUndo();
-                      videoDurationDragUndoRef.current = true;
-                    }
-                    setVideoDuration(duration);
-                  }
-                }}
-                onPointerUp={() => {
-                  videoDurationDragUndoRef.current = false;
-                }}
-                onBlur={() => {
-                  videoDurationDragUndoRef.current = false;
-                }}
-              />
-            </span>
-            <small className="studio-field-note studio-video-range-note">
-              <span>{SEEDANCE_VIDEO_DURATION_MIN_SECONDS}s</span>
-              <span>{SEEDANCE_VIDEO_DURATION_MAX_SECONDS}s</span>
-            </small>
-          </label>
-          <label className="studio-field">
-            <span className="studio-video-field-heading">
-              <span>清晰度</span>
-            </span>
-            <select
-              value={videoResolution}
-              onChange={(event) => {
-                const resolution = event.target.value as VideoGenerationResolution;
-                if (resolution !== videoResolution) {
-                  pushStudioUndo();
-                  setVideoResolution(resolution);
-                }
-              }}
-            >
-              {videoResolutionOptions.map((resolution) => (
-                <option key={resolution} value={resolution}>{resolution}</option>
-              ))}
-            </select>
-            <small className="studio-field-note studio-video-field-spacer" aria-hidden="true">0</small>
-          </label>
-        </div>
-
-        <label className="studio-field">
-          <span>画幅</span>
-          <select
-            value={videoAspect}
-            onChange={(event) => {
-              const aspect = normalizeSeedanceVideoAspectRatio(event.target.value);
-              if (aspect !== videoAspect) {
-                pushStudioUndo();
-                setVideoAspect(aspect);
-              }
-            }}
-          >
-            {videoAspectOptions.map((aspect) => (
-              <option key={aspect} value={aspect}>{aspect === 'adaptive' ? 'adaptive（自适应）' : aspect}</option>
-            ))}
-          </select>
-        </label>
-
-        <div className="studio-video-toggle-row">
-          <label className="generator-video-toggle">
-            <input
-              type="checkbox"
-              checked={videoGenerateAudio}
-              onChange={(event) => {
-                pushStudioUndo();
-                setVideoGenerateAudio(event.target.checked);
-              }}
-            />
-            <span>生成音频</span>
-          </label>
-          <label className="generator-video-toggle">
-            <input
-              type="checkbox"
-              checked={videoEnhancePrompt}
-              onChange={(event) => {
-                pushStudioUndo();
-                setVideoEnhancePrompt(event.target.checked);
-              }}
-            />
-            <span>提示词增强</span>
-          </label>
-          <label className="generator-video-toggle">
-            <input
-              type="checkbox"
-              checked={videoCameraFixed}
-              onChange={(event) => {
-                pushStudioUndo();
-                setVideoCameraFixed(event.target.checked);
-              }}
-            />
-            <span>固定镜头</span>
-          </label>
-        </div>
-
-        {videoReferenceMode === 'first-last' ? (
+        {operation === 'first-last-frame' ? (
           <div className="studio-video-reference-panel">
             <div className="studio-two-col">
               {renderVideoFrameSlot('first', videoFirstFrame, videoFirstFrameInputRef)}
@@ -4515,15 +4650,71 @@ export function GenerationStudio({
           </div>
         ) : null}
 
-        {videoReferenceMode === 'omni-reference' ? (
+        {isMultiReference ? (
           <div className="studio-video-reference-panel">
             <div className="studio-video-reference-panel__header">
-              <span>全能参考</span>
-              <small>{videoReferenceFiles.length}/{SEEDANCE_VIDEO_REFERENCE_LIMITS.total}</small>
+              <span>{operation === 'video-effect' ? '特效输入素材' : '多参考素材'}</span>
+              <small>{operationFiles.length}/{totalLimit}</small>
             </div>
-            {renderVideoReferenceGroup('reference_image', videoReferenceImagesInputRef, 'image/*', SEEDANCE_VIDEO_REFERENCE_LIMITS.images)}
-            {renderVideoReferenceGroup('reference_video', videoReferenceVideosInputRef, 'video/*', SEEDANCE_VIDEO_REFERENCE_LIMITS.videos)}
-            {renderVideoReferenceGroup('reference_audio', videoReferenceAudiosInputRef, 'audio/*', SEEDANCE_VIDEO_REFERENCE_LIMITS.audios)}
+            {(activeVideoMediaLimits.images ?? 0) > 0
+              ? renderVideoReferenceGroup('reference_image', videoReferenceImagesInputRef, 'image/*', activeVideoMediaLimits.images ?? 0)
+              : null}
+            {(activeVideoMediaLimits.videos ?? 0) > 0
+              ? renderVideoReferenceGroup('reference_video', videoReferenceVideosInputRef, 'video/*', activeVideoMediaLimits.videos ?? 0)
+              : null}
+            {operation === 'reference-to-video' && (activeVideoMediaLimits.audios ?? 0) > 0
+              ? renderVideoReferenceGroup('reference_audio', videoReferenceAudiosInputRef, 'audio/*', activeVideoMediaLimits.audios ?? 0)
+              : null}
+          </div>
+        ) : null}
+
+        {operation === 'video-edit' || operation === 'video-extend' ? (
+          <div className="studio-video-reference-panel">
+            {renderVideoReferenceGroup(
+              'reference_video',
+              videoReferenceVideosInputRef,
+              'video/*',
+              activeVideoMediaLimits.videos ?? 1,
+              { label: '源视频', multiple: false },
+            )}
+          </div>
+        ) : null}
+
+        {operation === 'motion-control' ? (
+          <div className="studio-video-reference-panel">
+            {renderVideoReferenceGroup(
+              'reference_image',
+              videoReferenceImagesInputRef,
+              'image/jpeg,image/png',
+              activeVideoMediaLimits.images ?? 1,
+              { label: '人物外观图', multiple: false },
+            )}
+            {renderVideoReferenceGroup(
+              'reference_video',
+              videoReferenceVideosInputRef,
+              'video/mp4,video/quicktime',
+              activeVideoMediaLimits.videos ?? 1,
+              { label: '动作参考视频', multiple: false },
+            )}
+          </div>
+        ) : null}
+
+        {operation === 'lip-sync' ? (
+          <div className="studio-video-reference-panel">
+            {renderVideoReferenceGroup(
+              'reference_video',
+              videoReferenceVideosInputRef,
+              'video/*',
+              activeVideoMediaLimits.videos ?? 1,
+              { label: '人物源视频', multiple: false },
+            )}
+            {renderVideoReferenceGroup(
+              'reference_audio',
+              videoReferenceAudiosInputRef,
+              'audio/*',
+              activeVideoMediaLimits.audios ?? 1,
+              { label: '驱动音频', multiple: false },
+            )}
           </div>
         ) : null}
 
@@ -4903,6 +5094,7 @@ export function GenerationStudio({
             aspect: videoAspect,
             resolution: videoResolution,
             referenceMode: videoReferenceMode,
+            operation: videoConfigV2.operation,
             providerLabel: videoProviderLabel(activeVideoProvider),
             model: videoModel,
           } satisfies VideoResult];
@@ -4910,7 +5102,7 @@ export function GenerationStudio({
         <>
           <div className="studio-stage-hint">
             <Sparkles size={16} />
-            <span>{videoSubmitting ? '正在调用 Seedance2.0 生成视频...' : activeMode.placeholder}</span>
+            <span>{videoSubmitting ? `正在调用${activeVideoFamilyDefinition?.label ?? '视频模型'}生成视频...` : activeMode.placeholder}</span>
           </div>
           <div className="studio-output-strip studio-output-strip--single studio-output-strip--video">
             {videoSubmitting ? (
@@ -4923,10 +5115,10 @@ export function GenerationStudio({
                 <div className="studio-result-meta">
                   <div>
                     <strong>正在生成视频</strong>
-                    <em>Seedance2.0 长任务会在 sidecar 中轮询</em>
+                    <em>异步任务会在本地 sidecar 中轮询，可在重启后恢复</em>
                   </div>
                   <span>{videoProviderLabel(activeVideoProvider)} · {videoModel}</span>
-                  <span>{videoDuration} · {videoAspect} · {videoResolution}</span>
+                  <span>{videoOperationLabels[videoConfigV2.operation]} · {videoDuration} · {videoAspect} · {videoResolution}</span>
                 </div>
               </article>
             ) : null}
@@ -4964,7 +5156,7 @@ export function GenerationStudio({
                       {playable ? <em>可直接播放，也可以加入无限画布</em> : null}
                     </div>
                     <span>{result.providerLabel} · {videoModelLabel(result.model)}</span>
-                    <span>{result.duration} · {result.aspect} · {result.resolution}</span>
+                    <span>{videoOperationLabels[result.operation ?? videoOperationFromLegacyReferenceMode(result.referenceMode ?? 'text')]} · {result.duration} · {result.aspect} · {result.resolution}</span>
                     {result.error ? <small>{result.error}</small> : null}
                   </div>
                   {!isPlaceholder ? (

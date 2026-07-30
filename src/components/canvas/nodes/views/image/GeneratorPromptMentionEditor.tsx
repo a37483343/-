@@ -7,7 +7,7 @@ import type {
   WheelEvent as ReactWheelEvent,
 } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 import type { GeneratorTextInputSource } from '../../../../../canvas/generatorInputSources';
 import type { CanvasReferenceMentionCandidate } from '../../../../../canvas/referenceMentions';
 import type { CanvasNodeData } from '../../../../../types';
@@ -457,6 +457,7 @@ export function GeneratorPromptMentionEditor({
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionRange, setMentionRange] = useState<PromptMentionRange | undefined>();
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
+  const [promptFocusMode, setPromptFocusMode] = useState(false);
   const uniqueReferenceAssetIds = useMemo(() => (
     referenceCandidates?.length
       ? Array.from(new Set(referenceCandidates.map((candidate) => candidate.assetId)))
@@ -548,6 +549,10 @@ export function GeneratorPromptMentionEditor({
   useEffect(() => {
     setActiveMentionIndex((index) => Math.min(index, Math.max(0, filteredMentionOptions.length - 1)));
   }, [filteredMentionOptions.length]);
+
+  useEffect(() => {
+    setPromptFocusMode(false);
+  }, [node.id]);
 
   useLayoutEffect(() => {
     const target = promptEditorRef.current;
@@ -692,6 +697,7 @@ export function GeneratorPromptMentionEditor({
     if (mentionOpen) {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         setMentionOpen(false);
         return;
       }
@@ -711,10 +717,32 @@ export function GeneratorPromptMentionEditor({
         return;
       }
     }
+    if (event.key === 'Escape' && promptFocusMode) {
+      event.preventDefault();
+      event.stopPropagation();
+      setPromptFocusMode(false);
+      return;
+    }
     if (event.key === 'Enter') {
       event.preventDefault();
       insertTextAtSelection('\n');
     }
+  }
+
+  function togglePromptFocusMode() {
+    const target = promptEditorRef.current;
+    const selectionOffset = target && document.activeElement === target
+      ? getPromptEditorSelectionOffset(target)
+      : undefined;
+    setMentionOpen(false);
+    setPromptFocusMode((expanded) => !expanded);
+
+    window.requestAnimationFrame(() => {
+      target?.focus();
+      if (target && selectionOffset !== undefined) {
+        setPromptEditorSelectionOffset(target, selectionOffset);
+      }
+    });
   }
 
   function handlePromptPaste(event: ReactClipboardEvent<HTMLDivElement>) {
@@ -736,7 +764,27 @@ export function GeneratorPromptMentionEditor({
   }
 
   return (
-    <div className={`node-mention-editor ${mentionOpen ? 'is-mention-open' : ''}`.trim()} onPointerDown={onStopPointerDown}>
+    <>
+      {promptFocusMode ? (
+        <div className="node-prompt-focus-preview" aria-hidden="true">
+          {promptDisplaySegments.map((segment, index) => (
+            segment.type === 'mention' ? (
+              <span className="node-prompt-inline-mention" key={`${segment.option.assetId}-${index}`}>
+                <span className="node-prompt-inline-mention__thumb">
+                  {renderAssetPreview(segment.option.assetId, segment.option.name)}
+                </span>
+                <span className="node-prompt-inline-mention__label">{segment.text}</span>
+              </span>
+            ) : (
+              <span key={`prompt-text-${index}`}>{segment.text}</span>
+            )
+          ))}
+        </div>
+      ) : null}
+      <div
+        className={`node-mention-editor ${mentionOpen ? 'is-mention-open' : ''} ${promptFocusMode ? 'is-prompt-focus-mode' : ''}`.trim()}
+        onPointerDown={onStopPointerDown}
+      >
       {selectedOptions.length ? (
         <div className="node-mentioned-images" aria-label={selectedReferencesLabel}>
           {selectedOptions.map((option) => (
@@ -759,6 +807,24 @@ export function GeneratorPromptMentionEditor({
       ) : null}
       <GeneratorTextInputPreview sources={textInputSources} />
       <div className={`node-mention-input-shell ${mentionOpen ? 'is-mention-open' : ''}`.trim()}>
+        <button
+          className="node-prompt-focus-toggle"
+          type="button"
+          aria-label={promptFocusMode ? '收起提示词编辑器' : '展开提示词编辑器'}
+          aria-expanded={promptFocusMode}
+          title={promptFocusMode ? '收起提示词编辑器' : '展开提示词编辑器'}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            onStopPointerDown(event);
+          }}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            togglePromptFocusMode();
+          }}
+        >
+          {promptFocusMode ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+        </button>
         <div
           ref={promptEditorRef}
           className={`node-prompt-field node-prompt-field--generator node-rich-prompt-field ${promptValue ? '' : 'is-empty'}`.trim()}
@@ -829,8 +895,9 @@ export function GeneratorPromptMentionEditor({
             )}
           </div>
         ) : null}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

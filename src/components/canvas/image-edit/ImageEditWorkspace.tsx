@@ -67,13 +67,6 @@ interface ImageEditWorkspaceProps {
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>, options?: { persist?: boolean; undo?: boolean }) => void;
 }
 
-function createLayerName(index: number, assetId: string, node: CanvasNodeData) {
-  if (index === 0) {
-    return node.title?.trim() ? '当前图片图层' : '原始图层';
-  }
-  return assetId === node.assetId ? '当前图片图层' : `输出图层 ${index + 1}`;
-}
-
 function createLayer(assetId: string, name: string, locked = false): CanvasImageEditLayer {
   return createImageRefineLayer(assetId, name, locked, createWorkflowId);
 }

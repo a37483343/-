@@ -48,6 +48,8 @@ import {
 import {
   normalizeImageGenerationCount,
 } from '../shared/canvasNodeCardGeneration';
+import { inferVideoModelFamily } from '../../../../video/models/videoModelRegistry';
+import { normalizeVideoGenerationConfigV2 } from '../../../../video/domain/videoGenerationConfig';
 
 const NEXT_PHASE_DETAIL = '将在下一阶段接入。';
 const AGENT_NEXT_PHASE_MESSAGE = 'Agent 节点功能将在下一阶段接入。';
@@ -216,7 +218,24 @@ export function useCanvasNodeActionHandlers({
   }
 
   function selectVideoModel(option: VideoModelOption) {
-    patchConfig({ providerId: option.providerId, model: option.model });
+    const family = option.family ?? inferVideoModelFamily(option.model);
+    const video = family
+      ? normalizeVideoGenerationConfigV2({
+          ...config?.video,
+          version: 2,
+          family,
+          variant: option.model,
+          modelOptions: {
+            ...config?.video?.modelOptions,
+            transport: option.protocol,
+            available_variants: option.variantModels,
+          },
+        }, {
+          ...config,
+          model: option.model,
+        })
+      : undefined;
+    patchConfig({ providerId: option.providerId, model: option.model, video });
     setVideoModelMenuOpen(false);
   }
 

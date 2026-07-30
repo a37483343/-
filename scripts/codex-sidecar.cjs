@@ -6,6 +6,20 @@ const os = require('node:os');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { spawn, execFile, execFileSync } = require('node:child_process');
+const {
+  buildArkSeedanceVideoBody,
+  buildGrokRelayVideoBody,
+  buildSeedanceRelayVideoBody,
+  generateGoogleVeoVideo,
+  generateKlingVideo,
+  generateXaiGrpcVideo,
+  testGoogleVeoProvider,
+  testKlingProvider,
+  testXaiGrpcProvider,
+} = require('./video-adapters.cjs');
+const { cleanVideoBaseUrl, joinVideoUrl } = require('./video-url-utils.cjs');
+const { createVideoJobManager } = require('./video-job-manager.cjs');
+const { createVideoMediaUploader } = require('./video-media-upload.cjs');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
@@ -67,6 +81,10 @@ const SKILL_IMPORT_TEXT_EXTENSIONS = new Set([
 const sessions = new Map();
 
 const CODEX_MODEL_ALIASES = new Map([
+  ['gpt-5.6', 'gpt-5.6-sol'],
+  ['gpt-5.6-sol', 'gpt-5.6-sol'],
+  ['gpt-5.6-terra', 'gpt-5.6-terra'],
+  ['gpt-5.6-luna', 'gpt-5.6-luna'],
   ['gpt-5.5', 'gpt-5.5'],
   ['gpt-5.4', 'gpt-5.4'],
   ['gpt-5.4-mini', 'gpt-5.4-mini'],
@@ -76,13 +94,13 @@ const CODEX_MODEL_ALIASES = new Map([
 
 function normalizeCodexModel(model) {
   const clean = String(model || '').trim();
-  if (!clean) return 'gpt-5.5';
+  if (!clean) return 'gpt-5.6-sol';
   return CODEX_MODEL_ALIASES.get(clean.toLowerCase()) || clean;
 }
 
 function codexModelSupportsFastMode(model) {
   const normalized = normalizeCodexModel(model).toLowerCase();
-  return normalized === 'gpt-5.5' || normalized === 'gpt-5.4';
+  return normalized.startsWith('gpt-5.6-') || normalized === 'gpt-5.5' || normalized === 'gpt-5.4';
 }
 
 function normalizeCodexSpeed(speed) {
@@ -90,7 +108,7 @@ function normalizeCodexSpeed(speed) {
 }
 
 function normalizeCodexReasoningEffort(reasoningEffort) {
-  return ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(reasoningEffort)
+  return ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(reasoningEffort)
     ? reasoningEffort
     : 'high';
 }
@@ -1815,20 +1833,21 @@ function readBodyWithLimit(req, maxBytes) {
   });
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function cleanVideoBaseUrl(value) {
-  return String(value || '').trim().replace(/\/+$/, '');
-}
-
-function joinVideoUrl(baseUrl, suffix) {
-  const base = cleanVideoBaseUrl(baseUrl);
-  const tail = String(suffix || '').trim();
-  if (!base) return tail;
-  if (!tail) return base;
-  return `${base.replace(/\/+$/, '')}/${tail.replace(/^\/+/, '')}`;
+function sleep(ms, signal) {
+  if (signal?.aborted) {
+    return Promise.reject(Object.assign(new Error('Operation aborted.'), { name: 'AbortError' }));
+  }
+  return new Promise((resolve, reject) => {
+    const timeoutId = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timeoutId);
+      reject(Object.assign(new Error('Operation aborted.'), { name: 'AbortError' }));
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 function videoBearerHeaders(provider, jsonBody = true) {
@@ -1847,10 +1866,10 @@ function videoBearerHeaders(provider, jsonBody = true) {
 
 function videoProtocol(provider) {
   const protocol = String(provider?.protocol || '').trim();
-  if (protocol === 'ark-content-generation' || protocol === 'seedance-relay' || protocol === 'openai-compatible-video') {
+  if (protocol === 'ark-content-generation' || protocol === 'seedance-relay' || protocol === 'openai-compatible-video' || protocol === 'google-genai-video' || protocol === 'kling-official-video' || protocol === 'xai-grpc-video' || protocol === 'grok-relay-video') {
     return protocol;
   }
-  return 'seedance-relay';
+  return '';
 }
 
 function clampVideoDuration(value) {
@@ -1869,7 +1888,7 @@ function normalizeVideoAspectRatio(value) {
 
 function normalizeVideoResolution(value) {
   const text = String(value || '').trim().toLowerCase();
-  return text === '480p' || text === '720p' || text === '1080p' ? text : '720p';
+  return text === '480p' || text === '720p' || text === '1080p' || text === '4k' ? text : '720p';
 }
 
 function normalizeVideoMediaList(request) {
@@ -1933,7 +1952,7 @@ function isRetryableVideoRouteError(error) {
   return error?.status === 404 || error?.status === 405 || error?.status === 400;
 }
 
-async function postFirstVideoJson(urls, body, provider) {
+async function postFirstVideoJson(urls, body, provider, signal) {
   let lastError;
   for (const url of urls) {
     try {
@@ -1943,6 +1962,7 @@ async function postFirstVideoJson(urls, body, provider) {
           method: 'POST',
           headers: videoBearerHeaders(provider),
           body: JSON.stringify(body),
+          signal,
         }),
       };
     } catch (error) {
@@ -1955,13 +1975,14 @@ async function postFirstVideoJson(urls, body, provider) {
   throw lastError || new Error('No video submit endpoint is configured.');
 }
 
-async function getFirstVideoJson(urls, provider) {
+async function getFirstVideoJson(urls, provider, signal) {
   let lastError;
   for (const url of urls) {
     try {
       return await fetchVideoJson(url, {
         method: 'GET',
         headers: videoBearerHeaders(provider, false),
+        signal,
       });
     } catch (error) {
       lastError = error;
@@ -2022,6 +2043,27 @@ function openAICompatibleVideoTaskUrls(baseUrl, taskId) {
   ];
 }
 
+function grokRelayVideoSubmitUrls(baseUrl) {
+  const base = cleanVideoBaseUrl(baseUrl);
+  if (!base) return [];
+  return [
+    joinVideoUrl(base, '/videos/generations'),
+    joinVideoUrl(base, '/v1/videos/generations'),
+    joinVideoUrl(base, '/v1/videos'),
+  ];
+}
+
+function grokRelayVideoTaskUrls(baseUrl, taskId) {
+  const id = encodeURIComponent(String(taskId || ''));
+  const base = cleanVideoBaseUrl(baseUrl);
+  return [
+    joinVideoUrl(base, `/videos/generations/${id}`),
+    joinVideoUrl(base, `/v1/videos/generations/${id}`),
+    joinVideoUrl(base, `/v1/videos/${id}`),
+    joinVideoUrl(base, `/v1/tasks/${id}`),
+  ];
+}
+
 function isVideoUrlString(value) {
   const text = String(value || '').trim();
   if (!text) return false;
@@ -2066,7 +2108,13 @@ function collectVideoUrls(value, urls = []) {
         lowerKey === 'data' ||
         lowerKey === 'content'
       ) {
-        if (typeof item === 'string' && /^(https?:\/\/|data:video\/)/i.test(item.trim())) {
+        const imageLikeField = /image|last[_-]?frame|thumbnail|poster/.test(lowerKey);
+        if (
+          typeof item === 'string' &&
+          /^(https?:\/\/|data:video\/)/i.test(item.trim()) &&
+          !imageLikeField &&
+          (lowerKey.includes('video') || lowerKey.includes('url') || isVideoUrlString(item))
+        ) {
           const text = item.trim();
           if (!urls.includes(text)) {
             urls.push(text);
@@ -2133,19 +2181,21 @@ function videoFailureReason(value) {
   return '';
 }
 
-async function waitForVideoTask({ provider, taskId, submitUrl }) {
+async function waitForVideoTask({ provider, taskId, submitUrl, signal }) {
   const protocol = videoProtocol(provider);
   const baseUrl = cleanVideoBaseUrl(provider.baseUrl);
   const deadline = Date.now() + VIDEO_POLL_TIMEOUT_MS;
   let lastPayload;
   while (Date.now() < deadline) {
-    await sleep(VIDEO_POLL_INTERVAL_MS);
+    await sleep(VIDEO_POLL_INTERVAL_MS, signal);
     const urls = protocol === 'ark-content-generation'
       ? [`${submitUrl || arkVideoSubmitUrl(baseUrl)}/${encodeURIComponent(taskId)}`]
       : protocol === 'openai-compatible-video'
         ? openAICompatibleVideoTaskUrls(baseUrl, taskId)
-        : seedanceRelayTaskUrls(baseUrl, taskId);
-    const payload = await getFirstVideoJson(urls, provider);
+        : protocol === 'grok-relay-video'
+          ? grokRelayVideoTaskUrls(baseUrl, taskId)
+          : seedanceRelayTaskUrls(baseUrl, taskId);
+    const payload = await getFirstVideoJson(urls, provider, signal);
     lastPayload = payload;
     const videoUrls = collectVideoUrls(payload);
     if (videoUrls.length) {
@@ -2163,81 +2213,11 @@ async function waitForVideoTask({ provider, taskId, submitUrl }) {
 }
 
 function arkVideoBody(provider, request) {
-  const model = String(request?.model || provider?.model || '').trim();
-  const content = [{
-    type: 'text',
-    text: String(request?.prompt || '').trim(),
-  }];
-  const media = splitVideoMediaByRole(request);
-  assertVideoReferenceUrls(media.videos, 'Ark Seedance2.0 reference video');
-  assertVideoReferenceUrls(media.audios, 'Ark Seedance2.0 reference audio');
-  media.images.slice(0, 9).forEach((item) => {
-    content.push({
-      type: 'image_url',
-      image_url: { url: item.url },
-      role: item.role || 'reference_image',
-    });
-  });
-  const body = {
-    model,
-    content,
-    duration: clampVideoDuration(request?.durationSeconds),
-    ratio: normalizeVideoAspectRatio(request?.aspectRatio),
-    resolution: normalizeVideoResolution(request?.resolution),
-  };
-  const options = request?.options || {};
-  if (options.watermark) body.watermark = true;
-  if (options.generateAudio) body.generate_audio = true;
-  if (options.cameraFixed) {
-    body.camera_fixed = true;
-    body.camerafixed = true;
-  }
-  if (request?.seed !== undefined && request?.seed !== null) body.seed = request.seed;
-  return body;
+  return buildArkSeedanceVideoBody(provider, request);
 }
 
 function seedanceRelayVideoBody(provider, request) {
-  const media = splitVideoMediaByRole(request);
-  const images = media.images.slice(0, 9);
-  const referenceVideos = media.videos.slice(0, 3);
-  const referenceAudios = media.audios.slice(0, 3);
-  assertVideoReferenceUrls(referenceVideos, 'Seedance2.0 reference video');
-  assertVideoReferenceUrls(referenceAudios, 'Seedance2.0 reference audio');
-  const imageWithRoles = images
-    .filter((item) => item.role === 'first_frame' || item.role === 'last_frame')
-    .map((item) => ({ image_url: item.url, role: item.role, name: item.name || undefined }));
-  const referenceImages = images
-    .filter((item) => item.role !== 'first_frame' && item.role !== 'last_frame')
-    .map((item) => item.url);
-  const body = {
-    model: String(request?.model || provider?.model || '').trim(),
-    prompt: String(request?.prompt || '').trim(),
-    duration: clampVideoDuration(request?.durationSeconds),
-    size: normalizeVideoAspectRatio(request?.aspectRatio),
-    resolution: normalizeVideoResolution(request?.resolution),
-  };
-  if (imageWithRoles.length) {
-    body.image_with_roles = imageWithRoles;
-  } else if (referenceImages.length) {
-    body.image_urls = referenceImages;
-    body.reference_images = referenceImages;
-  } else if (images.length) {
-    body.image_urls = images.map((item) => item.url);
-  }
-  if (referenceVideos.length) {
-    body.reference_videos = referenceVideos.map((item) => item.url);
-  }
-  if (referenceAudios.length) {
-    body.reference_audios = referenceAudios.map((item) => item.url);
-  }
-  const options = request?.options || {};
-  if (options.watermark) body.watermark = true;
-  if (options.generateAudio) body.generate_audio = true;
-  if (options.cameraFixed) body.camera_fixed = true;
-  if (options.enhancePrompt) body.enhance_prompt = true;
-  if (options.upsample) body.enable_upsample = true;
-  if (request?.seed !== undefined && request?.seed !== null) body.seed = request.seed;
-  return body;
+  return buildSeedanceRelayVideoBody(provider, request);
 }
 
 function openAICompatibleVideoBody(provider, request) {
@@ -2263,7 +2243,7 @@ function openAICompatibleVideoBody(provider, request) {
   return body;
 }
 
-async function downloadVideoAsDataUrl(url, provider) {
+async function downloadVideoAsDataUrl(url, provider, signal) {
   const absoluteUrl = absolutizeVideoUrl(url, provider?.baseUrl);
   if (absoluteUrl.startsWith('data:video/')) {
     const mimeType = absoluteUrl.slice(5, absoluteUrl.indexOf(';')) || 'video/mp4';
@@ -2272,6 +2252,7 @@ async function downloadVideoAsDataUrl(url, provider) {
   const response = await fetch(absoluteUrl, {
     method: 'GET',
     headers: { Accept: 'video/*,*/*' },
+    signal,
   });
   if (!response.ok) {
     throw new Error(`Unable to download generated video (${response.status}): ${absoluteUrl}`);
@@ -2292,7 +2273,7 @@ async function downloadVideoAsDataUrl(url, provider) {
   };
 }
 
-async function generatedVideoPayload(provider, raw, submitUrl) {
+async function generatedVideoPayload(provider, raw, submitUrl, signal) {
   const urls = collectVideoUrls(raw).map((url) => absolutizeVideoUrl(url, provider.baseUrl));
   if (!urls.length) {
     return [];
@@ -2300,7 +2281,7 @@ async function generatedVideoPayload(provider, raw, submitUrl) {
   const uniqueUrls = Array.from(new Set(urls));
   const videos = [];
   for (const url of uniqueUrls) {
-    videos.push(await downloadVideoAsDataUrl(url, provider));
+    videos.push(await downloadVideoAsDataUrl(url, provider, signal));
   }
   return videos.map((video, index) => ({
     ...video,
@@ -2309,10 +2290,72 @@ async function generatedVideoPayload(provider, raw, submitUrl) {
   }));
 }
 
-async function generateCanvasVideo(payload) {
+function collectLastFrameUrls(value, urls = [], insideLastFrame = false) {
+  if (!value) return urls;
+  if (typeof value === 'string') {
+    if (insideLastFrame && /^https?:\/\//i.test(value) && !urls.includes(value)) urls.push(value);
+    return urls;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectLastFrameUrls(item, urls, insideLastFrame));
+    return urls;
+  }
+  if (typeof value === 'object') {
+    Object.entries(value).forEach(([key, item]) => {
+      collectLastFrameUrls(item, urls, insideLastFrame || /last[_-]?frame/i.test(key));
+    });
+  }
+  return urls;
+}
+
+async function generatedLastFramePayload(provider, raw, signal) {
+  const urls = Array.from(new Set(collectLastFrameUrls(raw)
+    .map((url) => absolutizeVideoUrl(url, provider.baseUrl))));
+  const frames = [];
+  for (const [index, url] of urls.entries()) {
+    const response = await fetch(url, { method: 'GET', headers: { Accept: 'image/*,*/*' }, signal });
+    if (!response.ok) throw new Error(`Unable to download generated last frame (${response.status}): ${url}`);
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > MAX_VIDEO_DOWNLOAD_BYTES) throw new Error(`Generated last frame is too large (${buffer.length} bytes).`);
+    const mimeType = (response.headers.get('content-type') || 'image/png').split(';')[0].trim() || 'image/png';
+    frames.push({
+      url,
+      dataUrl: `data:${mimeType};base64,${buffer.toString('base64')}`,
+      mimeType,
+      name: `generated-last-frame-${index + 1}.${mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/webp' ? 'webp' : 'png'}`,
+    });
+  }
+  return frames;
+}
+
+async function generateCanvasVideo(payload, options = {}) {
   const provider = payload?.provider || {};
   const request = payload?.request || {};
   const protocol = videoProtocol(provider);
+  if (!protocol) {
+    return { ok: false, status: 'failed', error: 'Unsupported video provider protocol.' };
+  }
+  if (protocol === 'google-genai-video') {
+    return generateGoogleVeoVideo(provider, request, {
+      pollIntervalMs: VIDEO_POLL_INTERVAL_MS,
+      timeoutMs: VIDEO_POLL_TIMEOUT_MS,
+      signal: options.signal,
+    });
+  }
+  if (protocol === 'kling-official-video') {
+    return generateKlingVideo(provider, request, {
+      pollIntervalMs: VIDEO_POLL_INTERVAL_MS,
+      timeoutMs: VIDEO_POLL_TIMEOUT_MS,
+      signal: options.signal,
+    });
+  }
+  if (protocol === 'xai-grpc-video') {
+    return generateXaiGrpcVideo(provider, request, {
+      pollIntervalMs: VIDEO_POLL_INTERVAL_MS,
+      timeoutMs: VIDEO_POLL_TIMEOUT_MS,
+      signal: options.signal,
+    });
+  }
   const baseUrl = cleanVideoBaseUrl(provider.baseUrl);
   if (!baseUrl) {
     return { ok: false, status: 'failed', error: 'Video provider Base URL is required.' };
@@ -2320,29 +2363,37 @@ async function generateCanvasVideo(payload) {
   if (!String(provider.apiKey || '').trim()) {
     return { ok: false, status: 'failed', error: 'Video provider API Key is required.' };
   }
-  if (!String(request.prompt || '').trim()) {
+  const requestMedia = Array.isArray(request.media) ? request.media.filter((item) => item?.url) : [];
+  if (!String(request.prompt || '').trim() && (
+    String(request.operation || 'text-to-video') === 'text-to-video' ||
+    requestMedia.length === 0
+  )) {
     return { ok: false, status: 'failed', error: 'Video prompt is required.' };
   }
   const submitUrls = protocol === 'ark-content-generation'
     ? [arkVideoSubmitUrl(baseUrl)]
     : protocol === 'openai-compatible-video'
       ? openAICompatibleVideoSubmitUrls(baseUrl)
-      : seedanceRelaySubmitUrls(baseUrl);
+      : protocol === 'grok-relay-video'
+        ? grokRelayVideoSubmitUrls(baseUrl)
+        : seedanceRelaySubmitUrls(baseUrl);
   const body = protocol === 'ark-content-generation'
     ? arkVideoBody(provider, request)
     : protocol === 'openai-compatible-video'
       ? openAICompatibleVideoBody(provider, request)
-      : seedanceRelayVideoBody(provider, request);
-  const submitted = await postFirstVideoJson(submitUrls, body, provider);
+      : protocol === 'grok-relay-video'
+        ? buildGrokRelayVideoBody(provider, request)
+        : seedanceRelayVideoBody(provider, request);
+  const submitted = await postFirstVideoJson(submitUrls, body, provider, options.signal);
   let raw = submitted.payload;
   let taskId = extractVideoTaskId(raw);
   if (!collectVideoUrls(raw).length && taskId) {
-    raw = await waitForVideoTask({ provider, taskId, submitUrl: submitted.url });
+    raw = await waitForVideoTask({ provider, taskId, submitUrl: submitted.url, signal: options.signal });
   }
   if (!taskId) {
     taskId = extractVideoTaskId(raw);
   }
-  const videos = await generatedVideoPayload(provider, raw, submitted.url);
+  const videos = await generatedVideoPayload(provider, raw, submitted.url, options.signal);
   if (!videos.length) {
     return {
       ok: false,
@@ -2352,11 +2403,15 @@ async function generateCanvasVideo(payload) {
       error: `Video generation completed but no video URL was returned: ${JSON.stringify(raw).slice(0, 600)}`,
     };
   }
+  const lastFrames = request?.options?.modelOptions?.return_last_frame
+    ? await generatedLastFramePayload(provider, raw, options.signal)
+    : [];
   return {
     ok: true,
     status: 'succeeded',
     taskId,
     videos,
+    lastFrames,
     raw,
   };
 }
@@ -2372,8 +2427,64 @@ function videoModelsProbeUrl(provider) {
   return `${baseUrl}/v1/models`;
 }
 
+async function probeVideoSubmitRoute(provider) {
+  const protocol = videoProtocol(provider);
+  const baseUrl = cleanVideoBaseUrl(provider?.baseUrl);
+  const urls = protocol === 'grok-relay-video'
+    ? grokRelayVideoSubmitUrls(baseUrl)
+    : protocol === 'seedance-relay'
+      ? seedanceRelaySubmitUrls(baseUrl)
+      : [];
+  let lastResponse;
+  for (const url of urls) {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: videoBearerHeaders(provider, false),
+    });
+    const text = await response.text();
+    lastResponse = { url, status: response.status, text };
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        status: 'error',
+        message: 'Video provider API Key is invalid or unauthorized.',
+        raw: text.slice(0, 600),
+      };
+    }
+    if (response.status !== 404 && response.status < 500) {
+      return {
+        ok: true,
+        status: 'success',
+        message: `Video generation endpoint is reachable at ${url}; this provider does not expose a usable model catalog.`,
+        raw: text.slice(0, 600),
+      };
+    }
+  }
+  return {
+    ok: false,
+    status: 'error',
+    message: lastResponse
+      ? `Video generation endpoint is not available at ${lastResponse.url} (HTTP ${lastResponse.status}). Check the Base URL and provider protocol.`
+      : 'No non-generation video endpoint is available for this provider protocol.',
+    raw: lastResponse?.text?.slice(0, 600),
+  };
+}
+
 async function testCanvasVideoProvider(payload) {
   const provider = payload?.provider || {};
+  const protocol = videoProtocol(provider);
+  if (!protocol) {
+    return { ok: false, status: 'error', message: 'Unsupported video provider protocol.' };
+  }
+  if (protocol === 'google-genai-video') {
+    return testGoogleVeoProvider(provider);
+  }
+  if (protocol === 'kling-official-video') {
+    return testKlingProvider(provider);
+  }
+  if (protocol === 'xai-grpc-video') {
+    return testXaiGrpcProvider(provider);
+  }
   if (!cleanVideoBaseUrl(provider.baseUrl)) {
     return { ok: false, status: 'error', message: 'Video provider Base URL is required.' };
   }
@@ -2393,10 +2504,29 @@ async function testCanvasVideoProvider(payload) {
     if (response.status >= 500) {
       return { ok: false, status: 'error', message: `Video provider returned ${response.status}.`, raw: text.slice(0, 600) };
     }
+    if (response.status === 404 || response.status === 405) {
+      if (protocol === 'grok-relay-video' || protocol === 'seedance-relay') {
+        return probeVideoSubmitRoute(provider);
+      }
+      return {
+        ok: false,
+        status: 'error',
+        message: `Video model endpoint is not available at ${url} (HTTP ${response.status}). Check the Base URL and provider protocol.`,
+        raw: text.slice(0, 600),
+      };
+    }
+    if (response.status < 200 || response.status >= 300) {
+      return {
+        ok: false,
+        status: 'error',
+        message: `Video provider returned HTTP ${response.status}.`,
+        raw: text.slice(0, 600),
+      };
+    }
     return {
       ok: true,
       status: 'success',
-      message: response.ok ? 'Video provider model endpoint is reachable.' : 'Video provider is reachable; model list endpoint was not available.',
+      message: 'Video provider model endpoint is reachable.',
       raw: text.slice(0, 600),
     };
   } catch (error) {
@@ -3826,6 +3956,25 @@ function routeProject(url) {
   };
 }
 
+const videoMediaUploader = createVideoMediaUploader({ appDir: APP_DIR });
+
+const videoJobManager = createVideoJobManager({
+  appDir: APP_DIR,
+  maxInputBytes: MAX_VIDEO_BODY_BYTES,
+  maxResultBytes: MAX_VIDEO_DOWNLOAD_BYTES,
+  preparePayload: (payload, options) => videoMediaUploader.preparePayload(payload, options),
+  generateVideo: (payload, options) => generateCanvasVideo(payload, options),
+});
+
+function routeVideoJob(url) {
+  const match = url.pathname.match(/^\/video\/jobs\/([^/]+)(?:\/(cancel|retry))?$/);
+  if (!match) return undefined;
+  return {
+    jobId: decodeURIComponent(match[1]),
+    action: match[2],
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -3956,6 +4105,67 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/video/generate') {
       const body = await readBody(req, MAX_VIDEO_BODY_BYTES);
       jsonResponse(res, 200, await generateCanvasVideo(body));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/video/jobs') {
+      const body = await readBody(req, MAX_VIDEO_BODY_BYTES);
+      jsonResponse(res, 202, { ok: true, job: videoJobManager.submit(body) });
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/video/jobs') {
+      jsonResponse(res, 200, {
+        ok: true,
+        jobs: videoJobManager.list({
+          projectId: url.searchParams.get('projectId') || undefined,
+          nodeId: url.searchParams.get('nodeId') || undefined,
+          limit: url.searchParams.get('limit') || undefined,
+        }),
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/video/jobs/cleanup') {
+      const body = await readBody(req, MAX_BODY_BYTES);
+      jsonResponse(res, 200, {
+        ok: true,
+        ...videoJobManager.cleanup({ olderThanMs: body.olderThanMs }),
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/video/media/cleanup') {
+      const body = await readBody(req, MAX_BODY_BYTES);
+      jsonResponse(res, 200, {
+        ok: true,
+        ...(await videoMediaUploader.cleanup({
+          provider: body.provider,
+          olderThanMs: body.olderThanMs,
+        })),
+      });
+      return;
+    }
+
+    const videoJobRoute = routeVideoJob(url);
+    if (videoJobRoute && req.method === 'GET' && !videoJobRoute.action) {
+      const job = videoJobManager.get(videoJobRoute.jobId, {
+        includeResult: url.searchParams.get('includeResult') === '1',
+      });
+      jsonResponse(res, job ? 200 : 404, job ? { ok: true, job } : { ok: false, error: 'Video job not found.' });
+      return;
+    }
+
+    if (videoJobRoute && req.method === 'POST' && videoJobRoute.action === 'cancel') {
+      const job = videoJobManager.cancel(videoJobRoute.jobId);
+      jsonResponse(res, job ? 200 : 404, job ? { ok: true, job } : { ok: false, error: 'Video job not found.' });
+      return;
+    }
+
+    if (videoJobRoute && req.method === 'POST' && videoJobRoute.action === 'retry') {
+      const body = await readBody(req, MAX_VIDEO_BODY_BYTES);
+      const job = videoJobManager.retry(videoJobRoute.jobId, body);
+      jsonResponse(res, job ? 202 : 404, job ? { ok: true, job } : { ok: false, error: 'Video job not found.' });
       return;
     }
 

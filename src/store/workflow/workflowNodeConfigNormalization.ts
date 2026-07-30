@@ -18,14 +18,17 @@ import {
   createDefaultVideoGenerationConfig,
 } from './workflowDefaults';
 import {
-  defaultImageProvider,
-  defaultImageProviderIds,
   defaultImageProviders,
   normalizeProviderImageModel,
 } from './workflowImageProviders';
 import {
   normalizeVideoModel,
 } from './workflowVideoProviders';
+import {
+  legacyReferenceModeFromVideoOperation,
+  normalizeVideoGenerationConfigV2,
+} from '../../video/domain/videoGenerationConfig';
+import { normalizeCanvasImageSkillConfig } from '../../canvas/imageSkills/imageSkillRegistry';
 import {
   finiteNumber,
   isRecord,
@@ -57,7 +60,7 @@ export function normalizeGenerationConfig(
     : fallback.providerId;
   const rawModel = typeof config.model === 'string' ? config.model : fallback.model;
   const imageProviderForModel = mode === 'image'
-    ? defaultImageProviders.find((provider) => provider.id === providerId) ?? defaultImageProvider
+    ? defaultImageProviders.find((provider) => provider.id === providerId)
     : undefined;
   const aspectRatio = ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '2:1', '1:2', '3:1', '1:3'].includes(config.aspectRatio ?? '')
     ? config.aspectRatio as CanvasGenerationConfig['aspectRatio']
@@ -85,7 +88,9 @@ export function normalizeGenerationConfig(
     mode,
     providerId,
     model: mode === 'image'
-      ? normalizeProviderImageModel(imageProviderForModel ?? defaultImageProvider, rawModel, fallback.model)
+      ? imageProviderForModel
+        ? normalizeProviderImageModel(imageProviderForModel, rawModel, fallback.model)
+        : rawModel.trim() || fallback.model
       : mode === 'video'
         ? normalizeVideoModel(rawModel, fallback.model)
         : rawModel,
@@ -105,6 +110,19 @@ export function normalizeGenerationConfig(
     normalized.videoEnhancePrompt = Boolean(config.videoEnhancePrompt ?? fallback.videoEnhancePrompt ?? false);
     normalized.videoUpsample = Boolean(config.videoUpsample ?? fallback.videoUpsample ?? false);
     normalized.videoReferenceMode = videoReferenceMode;
+    const video = normalizeVideoGenerationConfigV2(config.video, config);
+    if (video) {
+      normalized.video = video;
+      normalized.model = video.variant;
+      normalized.videoDurationSeconds = video.durationSeconds;
+      normalized.videoAspectRatio = video.aspectRatio;
+      normalized.videoResolution = video.resolution ?? normalized.videoResolution;
+      normalized.videoWatermark = Boolean(video.watermark);
+      normalized.videoGenerateAudio = Boolean(video.generateAudio);
+      normalized.videoCameraFixed = Boolean(video.cameraFixed);
+      normalized.videoEnhancePrompt = Boolean(video.enhancePrompt);
+      normalized.videoReferenceMode = legacyReferenceModeFromVideoOperation(video.operation);
+    }
   }
 
   if (codexImageBackend) {
@@ -113,6 +131,13 @@ export function normalizeGenerationConfig(
 
   if (openAIImageProviderId) {
     normalized.openAIImageProviderId = openAIImageProviderId;
+  }
+
+  if (mode === 'image') {
+    const imageSkill = normalizeCanvasImageSkillConfig(config.imageSkill);
+    if (imageSkill) {
+      normalized.imageSkill = imageSkill;
+    }
   }
 
   if (targetWidth > 0 && targetHeight > 0) {
@@ -129,11 +154,6 @@ export function normalizeGenerationConfig(
     if (referenceAssetOrder.length) {
       normalized.referenceAssetOrder = referenceAssetOrder;
     }
-  }
-
-  if (normalized.mode === 'image' && normalized.providerId !== 'codex-sidecar' && !defaultImageProviderIds.has(normalized.providerId)) {
-    normalized.providerId = defaultImageProvider.id;
-    normalized.model = defaultImageProvider.model;
   }
 
   return normalized;
@@ -159,7 +179,7 @@ export function normalizeAgentConfig(config: Partial<CanvasAgentConfig> | undefi
   const codexQuotaLabel = typeof config.codexQuotaLabel === 'string' && config.codexQuotaLabel.trim()
     ? config.codexQuotaLabel.trim()
     : undefined;
-  const reasoningEffort = ['low', 'medium', 'high', 'xhigh'].includes(config.reasoningEffort ?? '')
+  const reasoningEffort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(config.reasoningEffort ?? '')
     ? config.reasoningEffort as CanvasAgentConfig['reasoningEffort']
     : undefined;
   const speed = ['balanced', 'fast', 'thorough'].includes(config.speed ?? '')

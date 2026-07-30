@@ -118,6 +118,12 @@ export const defaultImageProviders: ImageProviderConfig[] = [
 export const defaultImageProvider = defaultImageProviders[0];
 export const defaultImageProviderIds = new Set(defaultImageProviders.map((provider) => provider.id));
 
+export function imageProviderHasCredentials(
+  provider?: Pick<ImageProviderConfig, 'baseUrl' | 'apiKey'>,
+) {
+  return Boolean(provider?.baseUrl.trim() && provider.apiKey.trim());
+}
+
 const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
 
 function defaultImageModelList(providerId: string) {
@@ -179,7 +185,7 @@ export function normalizeImageProviders(providers?: ImageProviderConfig[]) {
       lastCheckedAt: shouldClearStatus ? undefined : persisted?.lastCheckedAt,
     };
   });
-  const customProviders = supportedProviders
+  const customProviders = providersWithSecrets
     .filter((provider) => !defaultImageProviderIds.has(provider.id))
     .map((provider) => {
       const model = normalizeProviderImageModel(provider, provider.model);

@@ -17,6 +17,7 @@ import { memo, type ReactNode } from 'react';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { useWorkflowStore } from '../../store/workflowStore';
 import { selectWorkflowLogCount } from '../../store/workflow/workflowSelectors';
+import { AgentEngineControl } from './AgentEngineControl';
 import { CanvasButton, CanvasPanel, type CanvasButtonProps } from './ui';
 
 type CanvasThemeMode = 'dark' | 'light';
@@ -41,6 +42,7 @@ interface CanvasTopbarProps {
   onToggleTheme: () => void;
   onToggleLogs: () => void;
   onToggleTopbarCompact: () => void;
+  onOpenCodexAssistant: () => void;
 }
 
 function CanvasToolButton({
@@ -83,6 +85,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleTheme,
   onToggleLogs,
   onToggleTopbarCompact,
+  onOpenCodexAssistant,
 }: CanvasTopbarProps) {
   const logCount = useWorkflowStore(selectWorkflowLogCount);
   useCanvasRenderDiagnostics('CanvasTopbar', {
@@ -155,6 +158,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
             </CanvasToolButton>
           </div>
         </div>
+        <AgentEngineControl onCodexSelected={onOpenCodexAssistant} />
       </div>
 
       <div className="canvas-topbar-actions" aria-label="画布工具栏">

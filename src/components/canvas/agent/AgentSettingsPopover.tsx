@@ -119,6 +119,7 @@ export const AgentSettingsPopover = memo(function AgentSettingsPopover({
                 <option value="medium">中</option>
                 <option value="high">高</option>
                 <option value="xhigh">超高</option>
+                <option value="max">最大</option>
               </select>
             </label>
           </div>

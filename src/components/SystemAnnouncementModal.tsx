@@ -45,6 +45,7 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
   return (
     <div
       className="system-announcement-modal"
+      data-canvas-interactive="true"
       role="dialog"
       aria-modal="true"
       aria-labelledby="system-announcement-title"
@@ -72,7 +73,13 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
             <h2 id="system-announcement-title">{announcement.title}</h2>
             <p className="system-announcement-summary">{announcement.summary}</p>
           </div>
-          <button className="system-announcement-close" type="button" title="关闭更新公告" onClick={onDismiss}>
+          <button
+            className="system-announcement-close"
+            type="button"
+            title="关闭更新公告"
+            aria-label="关闭更新公告"
+            onClick={onDismiss}
+          >
             <X size={18} />
           </button>
         </header>
@@ -106,7 +113,7 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
         </div>
 
         <footer className="system-announcement-footer">
-          <span>确认已读后，本次更新不再自动弹出；下一次画布新增、优化或修复登记为更新事件时会再次提醒。</span>
+          <span>确认已读后，本版本不再自动弹出；安装包含新公告的下一版本时会再次提醒。</span>
           <button className="primary-button" type="button" onClick={onDismiss}>知道了</button>
         </footer>
       </GlassPanel>

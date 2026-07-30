@@ -91,6 +91,7 @@ export interface RootViewTopbarParams {
   systemAnnouncement: SystemAnnouncement;
   apiSettingsOpen: boolean;
   themeMode: 'light' | 'dark';
+  setAiAssistantCollapsed: (collapsed: boolean) => void;
 }
 
 export interface RootViewDialogParams {

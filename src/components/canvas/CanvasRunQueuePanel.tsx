@@ -11,7 +11,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import { memo, useMemo, useState, type PointerEvent, type WheelEvent } from 'react';
+import { memo, useEffect, useMemo, useState, type PointerEvent, type WheelEvent } from 'react';
 import { isNodeError, isNodeRunning } from '../../canvas/features/execution/nodeRunState';
 import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../../types';
 import { CanvasAssetPreview } from './nodes/image-preview/CanvasAssetPreview';
@@ -35,6 +35,12 @@ export interface CanvasRunQueuePanelProps {
   onOpenResultReview: (nodeId: string) => void;
   onRunNode: (nodeId: string) => void;
   onStopRunningNodes: () => void;
+}
+
+const COMPACT_RUN_QUEUE_MAX_WIDTH = 900;
+
+export function shouldOpenRunQueueByDefault(viewportWidth: number) {
+  return viewportWidth > COMPACT_RUN_QUEUE_MAX_WIDTH;
 }
 
 function taskStatusForNode(node: CanvasNodeData): Pick<QueueTask, 'status' | 'statusLabel' | 'progress'> {
@@ -105,9 +111,20 @@ export const CanvasRunQueuePanel = memo(function CanvasRunQueuePanel({
   onRunNode,
   onStopRunningNodes,
 }: CanvasRunQueuePanelProps) {
-  const [queueOpen, setQueueOpen] = useState(true);
+  const [queueOpen, setQueueOpen] = useState(() => (
+    typeof window === 'undefined' || shouldOpenRunQueueByDefault(window.innerWidth)
+  ));
   const [queuePaused, setQueuePaused] = useState(false);
   const [completedHidden, setCompletedHidden] = useState(false);
+
+  useEffect(() => {
+    const compactViewport = window.matchMedia(`(max-width: ${COMPACT_RUN_QUEUE_MAX_WIDTH}px)`);
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setQueueOpen(false);
+    };
+    compactViewport.addEventListener('change', handleViewportChange);
+    return () => compactViewport.removeEventListener('change', handleViewportChange);
+  }, []);
 
   const tasks = useMemo<QueueTask[]>(() => nodes
     .filter((node) => (

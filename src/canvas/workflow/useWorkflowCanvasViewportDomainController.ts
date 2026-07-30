@@ -1,13 +1,11 @@
 import { useEffect } from 'react';
 import { useCanvasEdgeCutAction } from '../features/connection/useCanvasEdgeCutAction';
-import type { CanvasNodeData } from '../../types';
 import type { useWorkflowCanvasModelController } from './useWorkflowCanvasModelController';
 import { useWorkflowCanvasViewportController } from './useWorkflowCanvasViewportController';
 import { useWorkflowCanvasViewportRenderState } from './useWorkflowCanvasViewportRenderState';
 import type { useWorkflowCanvasWorkspaceController } from './useWorkflowCanvasWorkspaceController';
 
 type ViewportOptions = Parameters<typeof useWorkflowCanvasViewportController>[0];
-type EdgeCutOptions = Parameters<typeof useCanvasEdgeCutAction>[0];
 type ModelController = ReturnType<typeof useWorkflowCanvasModelController>;
 type WorkspaceController = ReturnType<typeof useWorkflowCanvasWorkspaceController>;
 

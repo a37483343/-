@@ -23,3 +23,8 @@
 @import "./canvas/canvasSnapFeedback.css";
 @import "./canvas/canvasRunQueue.css";
 @import "./canvas/canvasNodeResultReview.css";
+@import "./canvas/canvasAgentEngineControl.css";
+@import "./canvas/canvasGeneratorCodexBackend.css";
+@import "./canvas/canvasVideoInspector.css";
+@import "./canvas/canvasImageSkillWorkbench.css";
+@import "./canvas/canvasGeneratorTypographyFix.css";

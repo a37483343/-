@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  compileImageSkillPrompt,
+  createDefaultImageSkillConfig,
+  normalizeCanvasImageSkillConfig,
+  normalizePinnedImageSkillIds,
+  suggestImageSkillBrief,
+} from './imageSkillRegistry';
+
+describe('imageSkillRegistry', () => {
+  it('creates task defaults from the selected skill', () => {
+    const config = createDefaultImageSkillConfig('white-background', '保留瓶身标签');
+
+    expect(config).toMatchObject({
+      skillId: 'white-background',
+      platform: 'taobao',
+      stylePreset: 'minimal-studio',
+      brief: '保留瓶身标签',
+    });
+  });
+
+  it('compiles business fields into a runnable prompt', () => {
+    const prompt = compileImageSkillPrompt({
+      skillId: 'social-cover',
+      skillVersion: 1,
+      platform: 'xiaohongshu',
+      stylePreset: 'morning-light',
+      brief: '夏季新品发布，右上留白',
+      quickRequirements: ['保持包装文字', '预留文案区'],
+    });
+
+    expect(prompt).toContain('社媒封面');
+    expect(prompt).toContain('小红书');
+    expect(prompt).toContain('夏季新品发布，右上留白');
+    expect(prompt).toContain('保持包装文字；预留文案区');
+    expect(prompt).toContain('无水印');
+  });
+
+  it('normalizes optional workbench inputs without breaking older configs', () => {
+    expect(normalizeCanvasImageSkillConfig({
+      skillId: 'product-scene',
+      skillVersion: 1,
+      platform: 'xiaohongshu',
+      stylePreset: 'forest-fresh',
+      brief: '',
+      referenceSlots: { product: ' asset-1 ', unknown: 'ignored' },
+      quickRequirements: ['保持包装文字', '保持包装文字', '', 42],
+    })).toMatchObject({
+      referenceSlots: { product: 'asset-1' },
+      quickRequirements: ['保持包装文字'],
+    });
+  });
+
+  it('creates an editable business brief from the current skill defaults', () => {
+    expect(suggestImageSkillBrief(createDefaultImageSkillConfig('product-scene')))
+      .toContain('适配小红书');
+  });
+
+  it('keeps unknown skill ids loadable for forward compatibility', () => {
+    expect(normalizeCanvasImageSkillConfig({
+      skillId: 'future-local-skill',
+      skillVersion: 3,
+      platform: 'custom-platform',
+      stylePreset: 'custom-style',
+      brief: '未来技能输入',
+    })).toEqual({
+      skillId: 'future-local-skill',
+      skillVersion: 3,
+      platform: 'custom-platform',
+      stylePreset: 'custom-style',
+      brief: '未来技能输入',
+    });
+  });
+
+  it('limits pinned skills to known entries', () => {
+    expect(normalizePinnedImageSkillIds([
+      'product-scene',
+      'unknown',
+      'product-scene',
+      'social-cover',
+    ])).toEqual(['product-scene', 'social-cover']);
+  });
+});

@@ -1,4 +1,5 @@
 import type { EmbedTextsInput, EmbedTextsResult } from './types';
+import { resolveZhcnAokeProxyUrl } from './zhcnAokeGateway';
 
 interface OpenAIEmbeddingPayload {
   data?: Array<{
@@ -31,9 +32,9 @@ function normalizeBaseUrl(baseUrl: string) {
 function resolveEmbeddingsUrl(baseUrl: string) {
   const normalized = normalizeBaseUrl(baseUrl);
   if (normalized.endsWith('/embeddings')) {
-    return normalized;
+    return resolveZhcnAokeProxyUrl(normalized);
   }
-  return `${normalized}/embeddings`;
+  return resolveZhcnAokeProxyUrl(`${normalized}/embeddings`);
 }
 
 function extractErrorMessage(payload: unknown, fallback: string) {

@@ -8,6 +8,7 @@ import {
 } from '../../utils/projectStorage';
 import { createDefaultWorkflowState, loadWorkflowState } from './workflowInitialState';
 import { persistWorkflowState } from './workflowPersistence';
+import { setProviderSecret } from '../../utils/localProviderSecrets';
 import { buildCanvasEdge } from './workflowCanvasEdgeNormalization';
 import {
   decodeWorkflowState,
@@ -142,6 +143,15 @@ describe('workflow state schema compatibility', () => {
       videoProviders: state.videoProviders.map((provider, index) => ({
         ...provider,
         apiKey: index === 0 ? 'video-secret' : provider.apiKey,
+        secretKey: index === 0 ? 'video-secondary-secret' : provider.secretKey,
+        mediaUpload: index === 0 ? {
+          mode: 's3-compatible' as const,
+          endpoint: 'https://storage.example.com',
+          bucket: 'video-bucket',
+          accessKey: 'upload-access-secret',
+          secretKey: 'upload-secret-secret',
+          sessionToken: 'upload-session-secret',
+        } : provider.mediaUpload,
       })),
       activeVideoProviderId: state.videoProviders[1].id,
     }, { immediate: true });
@@ -149,6 +159,11 @@ describe('workflow state schema compatibility', () => {
     const persistedRaw = readProjectWorkflowRaw(projectId);
     expect(persistedRaw).not.toContain('image-secret');
     expect(persistedRaw).not.toContain('video-secret');
+    expect(persistedRaw).not.toContain('video-secondary-secret');
+    expect(persistedRaw).not.toContain('upload-access-secret');
+    expect(persistedRaw).not.toContain('upload-secret-secret');
+    expect(persistedRaw).not.toContain('upload-session-secret');
+    expect(persistedRaw).toContain('video-bucket');
 
     const loaded = loadWorkflowState(projectId);
     expect(loaded.viewport).toEqual({ x: 180, y: -75, zoom: 1.25 });
@@ -159,6 +174,38 @@ describe('workflow state schema compatibility', () => {
     expect(loaded.canvasPrefs).toMatchObject({ compactTopbar: true, showMinimap: false });
     expect(loaded.activeImageProviderId).toBe(state.imageProviders[1].id);
     expect(loaded.activeVideoProviderId).toBe(state.videoProviders[1].id);
+  });
+
+  it('restores a custom image provider secret and validation state after project reload', () => {
+    const projectId = 'custom-image-provider-round-trip';
+    const state = createDefaultWorkflowState(projectId);
+    const customProvider = {
+      id: 'image-provider-custom',
+      label: '号池免费GPT生图',
+      type: 'openai' as const,
+      baseUrl: 'http://127.0.0.1:8000/v1',
+      apiKey: '',
+      model: 'gpt-image-2',
+      modelList: ['gpt-image-2'],
+      status: 'success' as const,
+      lastCheckedAt: '2026-07-30T06:57:54.000Z',
+    };
+    setProviderSecret('image', customProvider.id, 'custom-image-secret');
+    writeProjectWorkflowState(projectId, {
+      ...state,
+      imageProviders: [...state.imageProviders, customProvider],
+      activeImageProviderId: customProvider.id,
+    });
+
+    const loaded = loadWorkflowState(projectId);
+    const restored = loaded.imageProviders.find((provider) => provider.id === customProvider.id);
+
+    expect(restored).toMatchObject({
+      apiKey: 'custom-image-secret',
+      status: 'success',
+      lastCheckedAt: customProvider.lastCheckedAt,
+    });
+    expect(loaded.activeImageProviderId).toBe(customProvider.id);
   });
 
   it('refuses to downgrade a future workflow schema', () => {

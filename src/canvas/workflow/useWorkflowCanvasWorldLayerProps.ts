@@ -14,7 +14,6 @@ import type {
 import type { CanvasReferenceMentionCandidate } from '../referenceMentions';
 import type {
   WorkflowCanvasWorldLayerProps,
-  WorkflowCanvasResizeHandle,
   WorkflowCanvasImageToolMode,
 } from './workflowCanvasLayerProps';
 import type {

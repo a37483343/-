@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营生图工作台 V3 效果图</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d0a;
+      --surface: #0d1410;
+      --surface-2: #121b15;
+      --surface-3: #172219;
+      --line: #26352b;
+      --line-strong: #3b5040;
+      --text: #f2f7f3;
+      --muted: #9baa9f;
+      --muted-2: #718076;
+      --lime: #b8f34a;
+      --lime-soft: #d8ff88;
+      --cyan: #66d6ce;
+      --amber: #f1ba70;
+      --danger: #ef8b7f;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 64px 108px 48px minmax(0, 1fr);
+      background:
+        radial-gradient(circle at 74% -20%, rgba(110, 177, 87, .08), transparent 34%),
+        var(--bg);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: #090f0b;
+    }
+    .brand, .brand-copy, .top-actions, .provider, .button, .step, .section-title,
+    .skill-heading, .skill-card, .result-heading, .result-tools, .tag-row,
+    .checkline, .result-actions, .spec-label, .upload-head { display: flex; align-items: center; }
+    .brand { gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto;
+      border: 1px solid #58763b; border-radius: 9px; color: var(--lime);
+      background: linear-gradient(145deg, #203018, #121d12);
+      box-shadow: inset 0 0 18px rgba(184, 243, 74, .06);
+    }
+    .brand-mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .brand-copy { min-width: 0; align-items: flex-start; flex-direction: column; gap: 3px; }
+    .brand-copy strong { font-size: 15px; letter-spacing: .1px; }
+    .brand-copy small { color: var(--muted); font-size: 11px; }
+    .autosave { margin-left: 8px; padding: 2px 6px; border: 1px solid #2e513d; border-radius: 4px; color: #85c59d; background: #102016; }
+    .top-actions { gap: 8px; flex: 0 0 auto; }
+    .button, .provider {
+      min-height: 40px; justify-content: center; gap: 7px; padding: 0 12px;
+      border: 1px solid var(--line-strong); border-radius: 8px;
+      background: var(--surface-2); color: #dbe4dd;
+    }
+    .button svg, .provider svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .provider { border-color: #3e694c; color: #9bd0aa; background: #102017; }
+    .button.back { border-color: #607d39; color: var(--lime-soft); background: #192317; }
+    .button.icon { width: 40px; padding: 0; }
+
+    .skills {
+      padding: 12px 18px 13px;
+      border-bottom: 1px solid var(--line);
+      background: #0d1410;
+    }
+    .skill-heading { height: 24px; justify-content: space-between; margin-bottom: 8px; }
+    .skill-heading > div { display: flex; align-items: center; gap: 9px; }
+    .skill-heading strong { font-size: 13px; }
+    .skill-heading small { color: var(--muted-2); font-size: 11px; }
+    .count-pill { padding: 2px 7px; border: 1px solid #456039; border-radius: 5px; color: #9ed26d; background: #152014; font-size: 10px; }
+    .skill-manage { color: var(--cyan); font-size: 11px; }
+    .skill-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 168px; gap: 9px; }
+    .skill-card {
+      position: relative; height: 59px; min-width: 0; gap: 10px; padding: 8px 11px;
+      border: 1px solid #324139; border-radius: 8px; background: #121a15; text-align: left;
+    }
+    .skill-card.active { border-color: #78a93e; background: #192517; box-shadow: inset 3px 0 var(--lime); }
+    .skill-card.library { border-color: #356760; background: #10211e; }
+    .skill-icon {
+      width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto;
+      border: 1px solid #405147; border-radius: 7px; color: #a9bbb0; background: #1a241e;
+    }
+    .skill-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .active .skill-icon { border-color: #6d9739; color: var(--lime); background: #243719; }
+    .library .skill-icon { border-color: #38746c; color: var(--cyan); background: #17312c; }
+    .skill-copy { min-width: 0; }
+    .skill-copy strong, .skill-copy small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .skill-copy strong { margin-bottom: 4px; font-size: 12px; }
+    .skill-copy small { color: var(--muted-2); font-size: 10px; }
+    .badge { position: absolute; top: 5px; right: 6px; color: var(--lime); font-size: 9px; }
+
+    .progress {
+      display: flex; align-items: center; justify-content: center; gap: 15px;
+      border-bottom: 1px solid var(--line); background: #0a110d;
+    }
+    .step { gap: 7px; color: var(--muted-2); font-size: 11px; }
+    .step + .step::before { width: 54px; height: 1px; margin-right: 8px; background: #34433a; content: ""; }
+    .step i { width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid #3c4a41; border-radius: 50%; font-style: normal; }
+    .step.done { color: #8acba1; }
+    .step.done i { border-color: #47765a; background: #13251a; }
+    .step.active { color: var(--text); font-weight: 700; }
+    .step.active i { border-color: var(--lime); color: #12170e; background: var(--lime); }
+
+    .workspace { min-height: 0; display: grid; grid-template-columns: 430px minmax(0, 1fr); }
+    .task-panel {
+      min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 92px;
+      border-right: 1px solid var(--line); background: #0d1410;
+    }
+    .task-scroll { min-height: 0; overflow: hidden; }
+    .form-section { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .section-title { justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+    .section-title strong { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .section-title strong i { width: 21px; height: 21px; display: grid; place-items: center; border-radius: 6px; color: #9bd6ae; background: #173224; font-style: normal; font-size: 11px; }
+    .section-title small { color: var(--muted-2); font-size: 10px; }
+    .upload-grid { display: grid; grid-template-columns: 132px 1fr; gap: 10px; }
+    .product-upload {
+      height: 118px; display: grid; grid-template-rows: 1fr 27px; overflow: hidden;
+      border: 1px solid #45604d; border-radius: 8px; background: #111b15;
+    }
+    .product-preview { position: relative; display: grid; place-items: center; background: radial-gradient(circle at 50% 70%, #566c50, #1c2b20 45%, #101812 78%); }
+    .product-preview::after { position: absolute; left: 24px; right: 24px; bottom: 12px; height: 9px; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(5px); content: ""; }
+    .mini-bottle { position: relative; z-index: 1; width: 38px; height: 67px; border-radius: 8px 8px 11px 11px; background: linear-gradient(90deg,#dce9ce,#f8fff0 38%,#c3d1b7); box-shadow: 0 8px 18px rgba(0,0,0,.36); }
+    .mini-bottle::before { position: absolute; top: -14px; left: 10px; width: 18px; height: 16px; border-radius: 3px 3px 1px 1px; background: linear-gradient(90deg,#283429,#52604f); content: ""; }
+    .mini-bottle::after { position: absolute; left: 7px; right: 7px; top: 26px; height: 18px; border-top: 2px solid #6f8660; border-bottom: 2px solid #6f8660; content: ""; }
+    .upload-head { justify-content: space-between; padding: 0 8px; color: #dfe9e1; background: #121d16; font-size: 10px; }
+    .upload-head span:last-child { color: #82c49a; }
+    .extra-uploads { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .extra-card {
+      height: 55px; display: grid; place-items: center; border: 1px dashed #405047; border-radius: 8px;
+      color: var(--muted); background: #101712; font-size: 10px; text-align: center;
+    }
+    .extra-card b { display: block; color: #bdc8c0; font-size: 11px; font-weight: 600; }
+    .canvas-ref { grid-column: 1 / -1; height: 55px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border: 1px solid #33564b; border-radius: 8px; background: #10201a; }
+    .canvas-ref strong { font-size: 11px; }
+    .canvas-ref small { color: #70b6a4; font-size: 9px; }
+
+    fieldset { margin: 0 0 11px; padding: 0; border: 0; }
+    legend { margin-bottom: 7px; color: #bcc7bf; font-size: 11px; }
+    .segments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .segments button { min-height: 34px; border: 1px solid #33423a; border-radius: 7px; background: #121a15; color: #aebbb2; font-size: 10px; }
+    .segments button.selected { border-color: #719c3d; color: var(--lime-soft); background: #1b2917; }
+    .brief-wrap { position: relative; }
+    textarea { width: 100%; height: 66px; resize: none; padding: 10px 86px 10px 11px; border: 1px solid #35483c; border-radius: 8px; outline: 0; color: #dbe5dd; background: #101812; font-size: 11px; line-height: 1.5; }
+    .ai-write { position: absolute; right: 8px; bottom: 8px; min-height: 28px; padding: 0 8px; border: 1px solid #55793f; border-radius: 6px; color: var(--lime-soft); background: #192519; font-size: 10px; }
+    .tag-row { gap: 6px; margin-top: 7px; overflow: hidden; }
+    .tag { padding: 4px 7px; border: 1px solid #34463a; border-radius: 999px; color: #8fa095; background: #111a14; font-size: 9px; white-space: nowrap; }
+
+    .specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .spec { min-width: 0; }
+    .spec-label { justify-content: space-between; margin-bottom: 6px; color: #a9b6ad; font-size: 10px; }
+    .recommended { color: #78be90; font-size: 8px; }
+    select { width: 100%; height: 36px; padding: 0 9px; border: 1px solid #35463b; border-radius: 7px; color: #dbe6de; background: #111a14; outline: 0; font-size: 11px; }
+    .advanced { margin: 12px 18px; }
+    .advanced button { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 11px; border: 1px solid #34443a; border-radius: 8px; color: #bdc8c0; background: #101812; font-size: 10px; }
+    .advanced button span:last-child { color: var(--muted-2); }
+
+    .task-footer { padding: 10px 16px 14px; border-top: 1px solid var(--line); background: #090f0b; }
+    .checkline { justify-content: space-between; margin-bottom: 8px; color: #83c99c; font-size: 10px; }
+    .checkline small { color: var(--muted-2); }
+    .generate { width: 100%; min-height: 48px; border: 1px solid #d9ff89; border-radius: 8px; color: #12180e; background: linear-gradient(180deg, #c2f65a, #a7db3f); font-size: 13px; font-weight: 800; box-shadow: 0 8px 24px rgba(148, 201, 54, .12); }
+
+    .results { min-width: 0; min-height: 0; display: grid; grid-template-rows: 58px minmax(0, 1fr) 45px; background: #080d0a; }
+    .result-heading { justify-content: space-between; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+    .result-title { display: flex; align-items: center; gap: 9px; }
+    .result-title strong { font-size: 13px; }
+    .result-title span { color: #8bcaa1; font-size: 10px; }
+    .result-tools { gap: 7px; }
+    .result-tools button { min-height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #34443a; border-radius: 7px; color: #aeb9b1; background: #111914; font-size: 10px; }
+    .result-tools button.active { border-color: #3b756f; color: var(--cyan); background: #11221f; }
+    .result-grid { min-width: 0; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; }
+    .result-card { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 68px; overflow: hidden; border: 1px solid #314039; border-radius: 9px; background: #101712; }
+    .result-card.selected { border-color: #8bb84c; box-shadow: 0 0 0 1px rgba(184,243,74,.14), inset 0 0 40px rgba(184,243,74,.025); }
+    .shot { position: relative; min-height: 0; overflow: hidden; isolation: isolate; }
+    .shot::after { position: absolute; inset: auto 0 0; height: 34%; background: linear-gradient(transparent, rgba(5,9,6,.55)); content: ""; }
+    .shot.forest { background: radial-gradient(circle at 72% 19%,rgba(213,255,177,.42),transparent 23%),linear-gradient(155deg,#5f805f 0%,#223d2e 43%,#101b15 100%); }
+    .shot.aqua { background: radial-gradient(circle at 30% 18%,rgba(233,255,247,.62),transparent 19%),linear-gradient(145deg,#9fc8b7,#426d65 47%,#15302b); }
+    .shot.sand { background: radial-gradient(circle at 74% 22%,rgba(255,248,213,.72),transparent 18%),linear-gradient(145deg,#c9b88c,#887b5a 48%,#393d2d); }
+    .shot.studio { background: radial-gradient(circle at 50% 28%,#f4f0e2,#b8c1aa 45%,#556354 100%); }
+    .leaf { position: absolute; width: 140px; height: 54px; border-radius: 100% 0 100% 0; background: linear-gradient(140deg,rgba(114,163,94,.15),rgba(30,82,49,.78)); transform: rotate(-20deg); filter: blur(.2px); }
+    .leaf.one { left: -22px; bottom: 15px; }
+    .leaf.two { right: -28px; top: 32px; transform: rotate(152deg) scale(.8); }
+    .rock { position: absolute; left: 50%; bottom: 9%; width: 190px; height: 52px; transform: translateX(-50%); border-radius: 50% 50% 38% 42%; background: linear-gradient(165deg,rgba(224,230,210,.75),rgba(78,91,72,.7)); box-shadow: 0 12px 24px rgba(0,0,0,.28); }
+    .hero-bottle { position: absolute; z-index: 2; left: 50%; bottom: 18%; width: 72px; height: 128px; transform: translateX(-50%); border-radius: 14px 14px 18px 18px; background: linear-gradient(90deg,#c7d7bd 0%,#f6fff0 35%,#d8e4cf 68%,#a9bba3); box-shadow: 0 19px 32px rgba(0,0,0,.36), inset -9px 0 14px rgba(80,96,77,.14); }
+    .hero-bottle::before { position: absolute; top: -27px; left: 18px; width: 37px; height: 30px; border-radius: 6px 6px 2px 2px; background: linear-gradient(90deg,#222c24,#667164 52%,#273329); box-shadow: inset 0 5px 5px rgba(255,255,255,.12); content: ""; }
+    .hero-bottle::after { position: absolute; left: 12px; right: 12px; top: 50px; height: 39px; border-top: 2px solid #708566; border-bottom: 2px solid #708566; background: linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent); content: ""; }
+    .shot.aqua .hero-bottle { transform: translateX(-50%) rotate(-5deg); }
+    .shot.sand .hero-bottle { transform: translateX(-50%) rotate(4deg); }
+    .shot.studio .hero-bottle { bottom: 16%; }
+    .shot-label { position: absolute; z-index: 3; left: 12px; top: 11px; padding: 4px 7px; border: 1px solid rgba(255,255,255,.18); border-radius: 5px; color: rgba(255,255,255,.9); background: rgba(9,15,11,.48); backdrop-filter: blur(8px); font-size: 9px; }
+    .adopted { position: absolute; z-index: 3; right: 10px; top: 10px; padding: 4px 7px; border-radius: 5px; color: #17200f; background: var(--lime); font-size: 9px; font-weight: 700; }
+    .result-meta { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 9px 11px; border-top: 1px solid #2b3931; background: #101813; }
+    .result-meta strong { display: block; margin-bottom: 4px; font-size: 11px; }
+    .result-meta small { color: var(--muted-2); font-size: 9px; }
+    .result-actions { gap: 6px; }
+    .result-actions button { min-height: 31px; padding: 0 8px; border: 1px solid #35463b; border-radius: 6px; color: #aebbb2; background: #141d17; font-size: 9px; }
+    .result-actions button.primary { border-color: #6f973e; color: var(--lime-soft); background: #1a2818; }
+    .results-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 18px; border-top: 1px solid var(--line); color: var(--muted-2); font-size: 10px; }
+    .results-footer strong { color: #aebbb2; font-size: 10px; font-weight: 500; }
+
+    @media (max-width: 1400px) {
+      .app { grid-template-rows: 62px 102px 44px minmax(0, 1fr); }
+      .workspace { grid-template-columns: 380px minmax(0, 1fr); }
+      .skill-card:nth-child(5) { display: none; }
+      .skill-row { grid-template-columns: repeat(4, minmax(0, 1fr)) 158px; }
+      .result-actions button:nth-child(3) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5L9 20H4v-5L15 4Z"/><path d="m13 6 5 5M5 6h3M6.5 4.5v3M17 17h3M18.5 15.5v3"/></svg>
+        </span>
+        <div class="brand-copy">
+          <strong>运营生图工作台 / 商品场景图</strong>
+          <small>夏季新品推广 · 任务自动保存 <span class="autosave">已保存</span></small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="provider">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>
+          图片服务可用 · OpenAI
+        </button>
+        <button class="button">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          任务历史
+        </button>
+        <button class="button back">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/><path d="M10 7h3a4 4 0 0 1 4 4v3"/></svg>
+          返回无限画布
+        </button>
+        <button class="button icon" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="skills">
+      <div class="skill-heading">
+        <div><strong>常用 Skill</strong><span class="count-pill">5 个已固定</span><small>选择任务类型，表单会自动切换</small></div>
+        <span class="skill-manage">管理常用技能</span>
+      </div>
+      <div class="skill-row">
+        <button class="skill-card active">
+          <span class="skill-icon"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></span>
+          <span class="skill-copy"><strong>商品场景图</strong><small>商品融入指定氛围</small></span><em class="badge">当前</em>
+        </button>
+        <button class="skill-card">
+          <span class="skill-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 16h8M8 8h8"/></svg></span>
+          <span class="skill-copy"><strong>白底主图</strong><small>平台规范商品主图</small></span>
+        </button>
+        <button class="skill-card">
+          <span class="skill-icon"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h6"/></svg></span>
+          <span class="skill-copy"><strong>社媒封面</strong><small>小红书与短视频封面</small></span><em class="badge" style="color:var(--amber)">高频</em>
+        </button>
+        <button class="skill-card">
+          <span class="skill-icon"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/><path d="m4 10 3-3M17 17l3-3M14 4l3 3M7 17l-3 3"/></svg></span>
+          <span class="skill-copy"><strong>同款延展</strong><small>保持主体批量变体</small></span>
+        </button>
+        <button class="skill-card">
+          <span class="skill-icon"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
+          <span class="skill-copy"><strong>尺寸适配</strong><small>扩图并适配平台比例</small></span>
+        </button>
+        <button class="skill-card library">
+          <span class="skill-icon"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8"/></svg></span>
+          <span class="skill-copy"><strong>全部技能</strong><small>搜索、分类与固定</small></span>
+        </button>
+      </div>
+    </section>
+
+    <nav class="progress" aria-label="任务进度">
+      <span class="step done"><i>✓</i>准备素材</span>
+      <span class="step active"><i>2</i>确认需求</span>
+      <span class="step"><i>3</i>AI 生成</span>
+      <span class="step"><i>4</i>处理结果</span>
+    </nav>
+
+    <section class="workspace">
+      <aside class="task-panel">
+        <div class="task-scroll">
+          <section class="form-section">
+            <div class="section-title"><strong><i>1</i>商品与参考素材</strong><small>商品图必填 · 最多 6 张</small></div>
+            <div class="upload-grid">
+              <article class="product-upload">
+                <div class="product-preview"><span class="mini-bottle"></span></div>
+                <div class="upload-head"><span>商品主体图</span><span>已上传</span></div>
+              </article>
+              <div class="extra-uploads">
+                <button class="extra-card"><span><b>＋ 风格参考</b>可选</span></button>
+                <button class="extra-card"><span><b>＋ 场景参考</b>可选</span></button>
+                <div class="canvas-ref"><span><strong>画布连接素材</strong><br><small>已连接 1 张产品图</small></span><span style="color:var(--cyan);font-size:10px">查看</span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-title"><strong><i>2</i>画面要求</strong><small>无需编写专业 Prompt</small></div>
+            <fieldset>
+              <legend>投放平台</legend>
+              <div class="segments"><button class="selected">小红书</button><button>淘宝主图</button><button>抖音商城</button></div>
+            </fieldset>
+            <fieldset>
+              <legend>场景风格</legend>
+              <div class="segments"><button class="selected">森林清新</button><button>极简棚拍</button><button>浴室晨光</button></div>
+            </fieldset>
+            <div class="brief-wrap">
+              <textarea>深绿色森林氛围，突出产品清透质感，主体清晰，右上方保留活动文案区域。</textarea>
+              <button class="ai-write">AI 帮我写</button>
+            </div>
+            <div class="tag-row"><span class="tag">保持包装文字</span><span class="tag">不要多余道具</span><span class="tag">预留文案区</span></div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-title"><strong><i>3</i>输出规格</strong><small>已按 Skill 推荐</small></div>
+            <div class="specs">
+              <label class="spec"><span class="spec-label">比例 <em class="recommended">推荐</em></span><select><option>3:4 竖版</option></select></label>
+              <label class="spec"><span class="spec-label">清晰度 <em class="recommended">推荐</em></span><select><option>2K 高清</option></select></label>
+              <label class="spec"><span class="spec-label">数量</span><select><option>4 张</option></select></label>
+            </div>
+          </section>
+
+          <div class="advanced"><button><span>高级设置</span><span>OpenAI · 一致性优先　›</span></button></div>
+        </div>
+        <footer class="task-footer">
+          <div class="checkline"><span>✓ 生成检查通过</span><small>预计 1–2 分钟</small></div>
+          <button class="generate">开始生成 4 张</button>
+        </footer>
+      </aside>
+
+      <section class="results">
+        <header class="result-heading">
+          <div class="result-title"><strong>生成结果</strong><span>4 张 · 已全部完成</span></div>
+          <div class="result-tools"><button class="active">网格查看</button><button>双图对比</button><button>筛选：本次任务</button></div>
+        </header>
+        <div class="result-grid">
+          <article class="result-card selected">
+            <div class="shot forest"><span class="shot-label">方案 01</span><span class="adopted">当前采用</span><i class="leaf one"></i><i class="leaf two"></i><i class="rock"></i><i class="hero-bottle"></i></div>
+            <div class="result-meta"><div><strong>森林柔光 · 主视觉</strong><small>3:4 · 2K · 38 秒</small></div><div class="result-actions"><button class="primary">已采用</button><button>生成变体</button><button>加入画布</button><button>下载</button></div></div>
+          </article>
+          <article class="result-card">
+            <div class="shot aqua"><span class="shot-label">方案 02</span><i class="leaf one" style="opacity:.35"></i><i class="rock"></i><i class="hero-bottle"></i></div>
+            <div class="result-meta"><div><strong>清透水感 · 近景</strong><small>3:4 · 2K · 41 秒</small></div><div class="result-actions"><button class="primary">采用</button><button>生成变体</button><button>加入画布</button><button>下载</button></div></div>
+          </article>
+          <article class="result-card">
+            <div class="shot sand"><span class="shot-label">方案 03</span><i class="leaf two" style="opacity:.45"></i><i class="rock"></i><i class="hero-bottle"></i></div>
+            <div class="result-meta"><div><strong>自然暖调 · 生活方式</strong><small>3:4 · 2K · 36 秒</small></div><div class="result-actions"><button class="primary">采用</button><button>生成变体</button><button>加入画布</button><button>下载</button></div></div>
+          </article>
+          <article class="result-card">
+            <div class="shot studio"><span class="shot-label">方案 04</span><i class="rock"></i><i class="hero-bottle"></i></div>
+            <div class="result-meta"><div><strong>高级棚拍 · 产品特写</strong><small>3:4 · 2K · 34 秒</small></div><div class="result-actions"><button class="primary">采用</button><button>生成变体</button><button>加入画布</button><button>下载</button></div></div>
+          </article>
+        </div>
+        <footer class="results-footer"><span>已选择方案 01，可继续生成变体或加入无限画布。</span><strong>结果已自动保存到当前项目</strong></footer>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

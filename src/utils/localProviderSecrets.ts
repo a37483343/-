@@ -8,11 +8,21 @@ interface LocalProviderSecrets {
   text: Record<string, string>;
   image: Record<string, string>;
   video: Record<string, string>;
+  videoSecondary: Record<string, string>;
+  videoUploadAccess: Record<string, string>;
+  videoUploadSecret: Record<string, string>;
+  videoUploadSession: Record<string, string>;
 }
 
 type ProviderWithSecret = {
   id: string;
   apiKey?: string;
+  secretKey?: string;
+  mediaUpload?: {
+    accessKey?: string;
+    secretKey?: string;
+    sessionToken?: string;
+  };
 };
 
 function emptySecrets(): LocalProviderSecrets {
@@ -20,6 +30,10 @@ function emptySecrets(): LocalProviderSecrets {
     text: {},
     image: {},
     video: {},
+    videoSecondary: {},
+    videoUploadAccess: {},
+    videoUploadSecret: {},
+    videoUploadSession: {},
   };
 }
 
@@ -28,6 +42,10 @@ function normalizeSecrets(value: Partial<LocalProviderSecrets> | undefined): Loc
     text: value?.text && typeof value.text === 'object' ? value.text : {},
     image: value?.image && typeof value.image === 'object' ? value.image : {},
     video: value?.video && typeof value.video === 'object' ? value.video : {},
+    videoSecondary: value?.videoSecondary && typeof value.videoSecondary === 'object' ? value.videoSecondary : {},
+    videoUploadAccess: value?.videoUploadAccess && typeof value.videoUploadAccess === 'object' ? value.videoUploadAccess : {},
+    videoUploadSecret: value?.videoUploadSecret && typeof value.videoUploadSecret === 'object' ? value.videoUploadSecret : {},
+    videoUploadSession: value?.videoUploadSession && typeof value.videoUploadSession === 'object' ? value.videoUploadSession : {},
   };
 }
 
@@ -62,6 +80,47 @@ export function removeProviderSecret(scope: ProviderSecretScope, providerId: str
   setProviderSecret(scope, providerId, '');
 }
 
+export function setVideoProviderSecondarySecret(providerId: string, secretKey?: string) {
+  const secrets = readSecrets();
+  const cleanKey = secretKey ?? '';
+  if (cleanKey.trim()) {
+    secrets.videoSecondary = {
+      ...secrets.videoSecondary,
+      [providerId]: cleanKey,
+    };
+  } else {
+    const { [providerId]: _removed, ...remaining } = secrets.videoSecondary;
+    secrets.videoSecondary = remaining;
+  }
+  writeSecrets(secrets);
+}
+
+function setSecretMapValue(
+  secrets: LocalProviderSecrets,
+  mapName: 'videoUploadAccess' | 'videoUploadSecret' | 'videoUploadSession',
+  providerId: string,
+  value?: string,
+) {
+  const cleanValue = value ?? '';
+  if (cleanValue.trim()) {
+    secrets[mapName] = { ...secrets[mapName], [providerId]: cleanValue };
+  } else {
+    const { [providerId]: _removed, ...remaining } = secrets[mapName];
+    secrets[mapName] = remaining;
+  }
+}
+
+export function setVideoProviderUploadSecrets(
+  providerId: string,
+  mediaUpload?: ProviderWithSecret['mediaUpload'],
+) {
+  const secrets = readSecrets();
+  setSecretMapValue(secrets, 'videoUploadAccess', providerId, mediaUpload?.accessKey);
+  setSecretMapValue(secrets, 'videoUploadSecret', providerId, mediaUpload?.secretKey);
+  setSecretMapValue(secrets, 'videoUploadSession', providerId, mediaUpload?.sessionToken);
+  writeSecrets(secrets);
+}
+
 export function migrateProviderSecrets(scope: ProviderSecretScope, providers: ProviderWithSecret[]) {
   const secrets = readSecrets();
   let changed = false;
@@ -70,13 +129,34 @@ export function migrateProviderSecrets(scope: ProviderSecretScope, providers: Pr
       return;
     }
     if (!provider.apiKey?.trim() || secrets[scope][provider.id]?.trim()) {
-      return;
+      // The primary secret may already be migrated while a Kling secondary secret is still pending.
+    } else {
+      secrets[scope] = {
+        ...secrets[scope],
+        [provider.id]: provider.apiKey,
+      };
+      changed = true;
     }
-    secrets[scope] = {
-      ...secrets[scope],
-      [provider.id]: provider.apiKey,
-    };
-    changed = true;
+    if (scope === 'video' && provider.secretKey?.trim() && !secrets.videoSecondary[provider.id]?.trim()) {
+      secrets.videoSecondary = {
+        ...secrets.videoSecondary,
+        [provider.id]: provider.secretKey,
+      };
+      changed = true;
+    }
+    if (scope === 'video' && provider.mediaUpload) {
+      const uploadSecrets = [
+        ['videoUploadAccess', provider.mediaUpload.accessKey],
+        ['videoUploadSecret', provider.mediaUpload.secretKey],
+        ['videoUploadSession', provider.mediaUpload.sessionToken],
+      ] as const;
+      uploadSecrets.forEach(([mapName, value]) => {
+        if (value?.trim() && !secrets[mapName][provider.id]?.trim()) {
+          secrets[mapName] = { ...secrets[mapName], [provider.id]: value };
+          changed = true;
+        }
+      });
+    }
   });
   if (changed) {
     writeSecrets(secrets);
@@ -87,10 +167,20 @@ export function applyProviderSecrets<T extends ProviderWithSecret>(
   scope: ProviderSecretScope,
   providers: T[],
 ): T[] {
-  const secrets = readSecrets()[scope];
+  const allSecrets = readSecrets();
+  const secrets = allSecrets[scope];
   return providers.map((provider) => ({
     ...provider,
     apiKey: secrets[provider.id] ?? '',
+    ...(scope === 'video' ? { secretKey: allSecrets.videoSecondary[provider.id] ?? '' } : {}),
+    ...(scope === 'video' && provider.mediaUpload ? {
+      mediaUpload: {
+        ...provider.mediaUpload,
+        accessKey: allSecrets.videoUploadAccess[provider.id] ?? '',
+        secretKey: allSecrets.videoUploadSecret[provider.id] ?? '',
+        sessionToken: allSecrets.videoUploadSession[provider.id] ?? '',
+      },
+    } : {}),
   }));
 }
 
@@ -98,5 +188,14 @@ export function stripProviderSecrets<T extends ProviderWithSecret>(providers: T[
   return providers.map((provider) => ({
     ...provider,
     apiKey: '',
+    ...('secretKey' in provider ? { secretKey: '' } : {}),
+    ...(provider.mediaUpload ? {
+      mediaUpload: {
+        ...provider.mediaUpload,
+        accessKey: '',
+        secretKey: '',
+        sessionToken: '',
+      },
+    } : {}),
   }));
 }

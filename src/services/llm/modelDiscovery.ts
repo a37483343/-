@@ -14,6 +14,7 @@ export interface FetchProviderModelsResult {
   models: DiscoveredModel[];
   attemptedUrls: string[];
   sourceUrl?: string;
+  httpStatus?: number;
   error?: string;
   raw?: unknown;
 }
@@ -359,7 +360,7 @@ function capabilitiesFromModelId(id: string) {
   if (/(gpt-image|image-preview|image|imagen|dall[-_ ]?e|dalle|nano[-_ ]?banana|flux|sdxl|stable-diffusion|_imagine|imagine|upscale|inpaint|seedream|ideogram|recraft|kolors|jimeng|dreamina)/i.test(compact)) {
     caps.add('image');
   }
-  if (/(video|sora|veo|kling|runway|hailuo|seedance|pika|wan\d|wan[-_ ]?\d)/i.test(compact)) {
+  if (/(video|sora|veo|kling|runway|hailuo|seedance|pika|wan\d|wan[-_ ]?\d|grok[-_.].*video)/i.test(compact)) {
     caps.add('video');
   }
   if (/(embedding|embed|text-embedding)/i.test(compact)) {
@@ -463,6 +464,7 @@ export async function fetchProviderModels(input: FetchProviderModelsInput): Prom
   }
 
   let lastError = '';
+  let lastStatus: number | undefined;
   for (const url of attemptedUrls) {
     let cleanupTimeout: (() => void) | undefined;
     try {
@@ -473,6 +475,7 @@ export async function fetchProviderModels(input: FetchProviderModelsInput): Prom
         signal,
         headers: requestHeaders(input, url),
       });
+      lastStatus = response.status;
       cleanupTimeout();
       cleanupTimeout = undefined;
 
@@ -499,6 +502,7 @@ export async function fetchProviderModels(input: FetchProviderModelsInput): Prom
         models,
         attemptedUrls,
         sourceUrl: url,
+        httpStatus: response.status,
         raw: payload,
       };
     } catch (error) {
@@ -517,6 +521,7 @@ export async function fetchProviderModels(input: FetchProviderModelsInput): Prom
     ok: false,
     models: [],
     attemptedUrls,
+    httpStatus: lastStatus,
     error: lastError || '没有可用的模型列表接口。',
   };
 }

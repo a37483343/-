@@ -18,6 +18,11 @@ import {
   defaultVideoProviders,
 } from './workflowVideoProviders';
 import { SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS } from '../../services/seedanceVideoSpec';
+import {
+  createDefaultVideoGenerationConfigV2,
+  legacyReferenceModeFromVideoOperation,
+} from '../../video/domain/videoGenerationConfig';
+import { inferVideoModelFamily } from '../../video/models/videoModelRegistry';
 
 export const MAX_PERSISTED_CANVAS_COORDINATE = 1_000_000_000;
 export const MIN_PERSISTED_CANVAS_ZOOM = 0.01;
@@ -79,23 +84,26 @@ export function createDefaultTextGenerationConfig(providerId = 'openai-main'): C
 
 export function createDefaultVideoGenerationConfig(providerId = defaultVideoProviders[0].id): CanvasGenerationConfig {
   const provider = defaultVideoProviders.find((item) => item.id === providerId) ?? defaultVideoProvider;
+  const family = provider.family ?? inferVideoModelFamily(provider.model) ?? 'seedance2';
+  const video = createDefaultVideoGenerationConfigV2(family, provider.model);
   return {
     mode: 'video',
     providerId,
     model: provider.model,
     aspectRatio: '16:9',
-    videoAspectRatio: '16:9',
+    videoAspectRatio: video.aspectRatio,
     imageSize: '2K',
     count: 1,
     strength: 85,
-    videoDurationSeconds: SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS,
-    videoResolution: '720p',
-    videoWatermark: false,
-    videoGenerateAudio: true,
-    videoCameraFixed: false,
-    videoEnhancePrompt: true,
+    videoDurationSeconds: video.durationSeconds ?? SEEDANCE_VIDEO_DEFAULT_DURATION_SECONDS,
+    videoResolution: video.resolution ?? '720p',
+    videoWatermark: video.watermark ?? false,
+    videoGenerateAudio: video.generateAudio ?? false,
+    videoCameraFixed: video.cameraFixed ?? false,
+    videoEnhancePrompt: video.enhancePrompt ?? false,
     videoUpsample: false,
-    videoReferenceMode: 'text',
+    videoReferenceMode: legacyReferenceModeFromVideoOperation(video.operation),
+    video,
   };
 }
 

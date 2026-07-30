@@ -4,7 +4,6 @@ import {
   summarizeCanvasKnowledgeRetrievalModes,
   toCanvasRunLogKnowledgeSources,
   type AgentContextBuildResult,
-  type AgentContextSource,
   type AgentTaskType,
   type CanvasRuntimeKnowledgeSearchStatus,
 } from '../runtime';

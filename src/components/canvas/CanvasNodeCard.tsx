@@ -290,7 +290,6 @@ function CanvasNodeCard({
     !annotationFocus;
   const {
     textConfig,
-    activeImageProvider,
     selectedProvider,
     selectedVideoProvider,
     isCodexImageNode,
@@ -862,7 +861,13 @@ function CanvasNodeCard({
       imagePreviewCollapsed={imagePreviewCollapsed}
       compactImageSurface={compactImageSurface}
       annotationFocus={annotationFocus}
-      showSelectedControls={selected && !annotationFocus && !isImagePreview && !lightweightImageDragRendering}
+      showSelectedControls={
+        selected &&
+        node.type !== 'video' &&
+        !annotationFocus &&
+        !isImagePreview &&
+        !lightweightImageDragRendering
+      }
       mediaShellStyle={mediaShellStyle}
       mediaShellClassName={mediaShellClassName}
       headerClassName={isMetaInstruction ? 'ecommerce-poster-header' : undefined}

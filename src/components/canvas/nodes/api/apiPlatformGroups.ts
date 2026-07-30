@@ -1,7 +1,18 @@
-import type { ProviderConfig } from '../../../../services/llm';
+import type { DiscoveredModel, ModelCapability, ProviderConfig } from '../../../../services/llm';
 import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
+import { discoveredModelIdsForCapability } from '../../../../services/llm/modelDiscovery';
+import { isSelectableVideoProvider } from '../../../../store/workflow/workflowVideoProviders';
 
 export type ApiPlatformCapability = 'text' | 'image' | 'video';
+
+export interface ApiPlatformCapabilityVerification {
+  capability: ApiPlatformCapability;
+  providerId: string;
+  model: string;
+  ok: boolean;
+  modelMatched?: boolean;
+  message: string;
+}
 
 export interface ApiPlatformGroup {
   id: string;
@@ -82,7 +93,7 @@ export function buildApiPlatformGroups(
   const groups: ApiPlatformGroup[] = [];
   textProviders.forEach((provider) => appendProvider(groups, 'text', provider));
   imageProviders.forEach((provider) => appendProvider(groups, 'image', provider));
-  videoProviders.forEach((provider) => appendProvider(groups, 'video', provider));
+  videoProviders.filter(isSelectableVideoProvider).forEach((provider) => appendProvider(groups, 'video', provider));
   return groups;
 }
 
@@ -108,4 +119,33 @@ export function platformContainsProvider(
   providerId: string,
 ) {
   return platform[capability]?.id === providerId;
+}
+
+function discoveryCapability(capability: ApiPlatformCapability): ModelCapability {
+  if (capability === 'text') return 'chat';
+  return capability;
+}
+
+export function verifyPlatformCapabilities(
+  platform: ApiPlatformGroup,
+  models: DiscoveredModel[],
+): ApiPlatformCapabilityVerification[] {
+  return platformCapabilities(platform).map((capability) => {
+    const provider = platform[capability];
+    const discoveredIds = discoveredModelIdsForCapability(models, discoveryCapability(capability));
+    const requestedModel = provider?.model.trim() || discoveredIds[0] || '';
+    const matched = discoveredIds.some((id) => id.toLowerCase() === requestedModel.toLowerCase());
+    return {
+      capability,
+      providerId: provider?.id ?? '',
+      model: requestedModel,
+      ok: true,
+      modelMatched: matched,
+      message: requestedModel && matched
+        ? `连接与鉴权正常，当前模型已在目录中找到：${requestedModel}`
+        : discoveredIds.length
+          ? `连接与鉴权正常；目录未匹配到当前模型名或别名：${requestedModel || '未选择模型'}。已保留当前配置，可在模型列表中重新选择。`
+          : '连接与鉴权正常；模型目录已返回，但暂未识别出该能力的模型，可继续手动配置。',
+    };
+  });
 }

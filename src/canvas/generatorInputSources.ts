@@ -1,4 +1,5 @@
 import type { CanvasEdgeData, CanvasNodeData } from '../types';
+import { PORTS } from './nodes/ports';
 
 export interface GeneratorTextInputSource {
   edgeId: string;
@@ -11,15 +12,20 @@ export interface GeneratorInputPortIds {
   generatorPromptIn: string;
   generatorReferencesIn: string;
   imageIn: string;
+  videoIn?: string;
+  audioIn?: string;
 }
 
 export function textOutputForGeneratorSource(node?: CanvasNodeData) {
   return node?.textOutput?.trim() || node?.prompt?.trim() || '';
 }
 
-export function previewAssetIdsForGeneratorSource(node?: CanvasNodeData) {
+export function previewAssetIdsForGeneratorSource(node?: CanvasNodeData, fromPortId?: string) {
   if (!node) {
     return [];
+  }
+  if (fromPortId === PORTS.generatorImagesOut && node.lastFrameAssetIds?.length) {
+    return Array.from(new Set(node.lastFrameAssetIds));
   }
   return Array.from(new Set([
     node.assetId,
@@ -66,10 +72,16 @@ export function collectGeneratorReferenceAssetIds(
     if (edge.toNodeId !== targetNodeId) {
       return;
     }
-    if (edge.toPortId !== ports.generatorReferencesIn && edge.toPortId !== ports.generatorPromptIn) {
+    const acceptedPorts = [
+      ports.generatorReferencesIn,
+      ports.generatorPromptIn,
+      ports.videoIn,
+      ports.audioIn,
+    ].filter(Boolean);
+    if (!acceptedPorts.includes(edge.toPortId)) {
       return;
     }
-    addAssetIds(previewAssetIdsForGeneratorSource(nodeById.get(edge.fromNodeId)));
+    addAssetIds(previewAssetIdsForGeneratorSource(nodeById.get(edge.fromNodeId), edge.fromPortId));
   });
 
   return assetIds;

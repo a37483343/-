@@ -15,6 +15,8 @@ import {
 } from '../../../../services/imageResolutionPresets';
 import type { ImageGenerationSize, ProviderConfig } from '../../../../services/llm';
 import { isOpenAIImageModel } from '../../../../services/llm/openaiImageModels';
+import { selectCodexOpenAIImageProvider } from '../../../../canvas/runtime/providerAdapters';
+import { imageProviderHasCredentials } from '../../../../store/workflow/workflowImageProviders';
 import {
   modelForTextProvider,
   textProviderSupportsModel,
@@ -23,7 +25,7 @@ import {
   createTextGenerationConfig,
   defaultTextModel,
 } from '../../../../canvas/workflow/workflowCanvasGenerationConfig';
-import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../types';
+import type { CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 import {
   imageModelOptionsForProviders,
   imageProviderSupportsModel,
@@ -83,10 +85,19 @@ export function useCanvasNodeProviderModel({
     const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId);
     const configuredImageProvider = imageProviders.find((provider) => provider.id === config?.providerId);
     const modelMatchedImageProvider = imageProviders.find((provider) => imageProviderSupportsModel(provider, config?.model));
+    const readyActiveImageProvider = activeImageProvider &&
+      imageProviderSupportsModel(activeImageProvider, config?.model) &&
+      imageProviderHasCredentials(activeImageProvider)
+      ? activeImageProvider
+      : undefined;
+    const readyModelMatchedImageProvider = imageProviders.find((provider) => (
+      imageProviderSupportsModel(provider, config?.model) && imageProviderHasCredentials(provider)
+    ));
     const selectedProvider = configuredImageProvider &&
-      (imageProviderSupportsModel(configuredImageProvider, config?.model) || !modelMatchedImageProvider)
+      (imageProviderSupportsModel(configuredImageProvider, config?.model) &&
+        (imageProviderHasCredentials(configuredImageProvider) || (!readyActiveImageProvider && !readyModelMatchedImageProvider)))
       ? configuredImageProvider
-      : modelMatchedImageProvider ?? activeImageProvider ?? configuredImageProvider ?? imageProviders[0];
+      : readyActiveImageProvider ?? readyModelMatchedImageProvider ?? modelMatchedImageProvider ?? activeImageProvider ?? configuredImageProvider ?? imageProviders[0];
     const activeVideoProvider = videoProviders.find((provider) => provider.id === activeVideoProviderId);
     const configuredVideoProvider = videoProviders.find((provider) => provider.id === config?.providerId);
     const modelMatchedVideoProvider = videoProviders.find((provider) => (
@@ -98,10 +109,11 @@ export function useCanvasNodeProviderModel({
       : modelMatchedVideoProvider ?? activeVideoProvider ?? configuredVideoProvider ?? videoProviders[0];
     const isCodexImageNode = isGenerator && config?.mode === 'image' && config.providerId === 'codex-sidecar';
     const codexImageBackend = config?.codexImageBackend ?? 'codex-native';
-    const openAIImageProviders = imageProviders.filter((provider) => provider.type === 'openai');
-    const selectedCodexOpenAIProvider = openAIImageProviders.find((provider) => provider.id === config?.openAIImageProviderId) ??
-      openAIImageProviders.find((provider) => provider.id === 'openai-image') ??
-      openAIImageProviders[0];
+    const selectedCodexOpenAIProvider = selectCodexOpenAIImageProvider(
+      imageProviders,
+      config?.openAIImageProviderId,
+      config?.model,
+    );
     const configuredTextProvider = textProviders.find((provider) => provider.id === textConfig.providerId);
     const selectedTextOption = textModelOptionForSelection(textConfig.model, configuredTextProvider?.providerType);
     const optionMatchedTextProvider = selectedTextOption ? textProviderForOption(textProviders, selectedTextOption) : undefined;

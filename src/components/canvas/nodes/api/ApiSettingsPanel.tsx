@@ -1,5 +1,7 @@
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   Image as ImageIcon,
   KeyRound,
@@ -25,7 +27,13 @@ import {
 } from '../../../../services/llm';
 import { useWorkflowStore } from '../../../../store/workflowStore';
 import { useToastStore } from '../../../../store/toastStore';
-import type { ImageProviderConfig, VideoProviderConfig } from '../../../../types';
+import type { VideoProviderConfig } from '../../../../types';
+import { inferVideoModelFamily } from '../../../../video/models/videoModelRegistry';
+import { isSelectableVideoProvider } from '../../../../store/workflow/workflowVideoProviders';
+import {
+  testVideoProvider,
+  videoProviderConfigurationIssue,
+} from '../../../../services/videoGeneration';
 import {
   officialUrlForImageProvider,
   officialUrlForProvider,
@@ -43,7 +51,9 @@ import {
   groupApiPlatformsByCapability,
   platformCapabilities,
   platformContainsProvider,
+  verifyPlatformCapabilities,
   type ApiPlatformCapability,
+  type ApiPlatformCapabilityVerification,
   type ApiPlatformGroup,
 } from './apiPlatformGroups';
 
@@ -73,15 +83,7 @@ const CAPABILITY_LABELS: Record<ApiPlatformCapability, string> = {
   video: '生视频',
 };
 
-const PLATFORM_CAPABILITY_SECTIONS: Array<{
-  capability: ApiPlatformCapability;
-  label: string;
-  emptyLabel: string;
-}> = [
-  { capability: 'text', label: 'LLM', emptyLabel: '暂无 LLM 平台' },
-  { capability: 'image', label: '生图', emptyLabel: '暂无生图平台' },
-  { capability: 'video', label: '生视频', emptyLabel: '暂无生视频平台' },
-];
+const SIDEBAR_CAPABILITY_ORDER: ApiPlatformCapability[] = ['text', 'image', 'video'];
 
 function stopNodeInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
@@ -97,14 +99,16 @@ function providerStatusLabel(status?: ProviderConfig['status']) {
 
 function platformReady(platform: ApiPlatformGroup) {
   const hasModel = Boolean(platform.text?.model.trim() || platform.image?.model.trim() || platform.video?.model.trim());
-  return Boolean(platform.baseUrl.trim() && platform.apiKey.trim() && hasModel);
+  const textAndImageReady = !(platform.text || platform.image) || Boolean(platform.baseUrl.trim() && platform.apiKey.trim());
+  const videoReady = !platform.video || !videoProviderConfigurationIssue(platform.video);
+  return Boolean(hasModel && textAndImageReady && videoReady);
 }
 
 function platformStatus(platform: ApiPlatformGroup): ProviderConfig['status'] {
   const statuses = [platform.text?.status, platform.image?.status, platform.video?.status];
   if (statuses.includes('loading')) return 'loading';
-  if (statuses.includes('success')) return 'success';
   if (statuses.includes('error')) return 'error';
+  if (statuses.includes('success')) return 'success';
   return 'idle';
 }
 
@@ -113,6 +117,20 @@ function platformCapabilityModelCount(
   capability: ApiPlatformCapability,
 ) {
   return platform[capability]?.modelList.length ?? 0;
+}
+
+function platformVerificationDetail(reports: ApiPlatformCapabilityVerification[]) {
+  const grouped = new Map<string, ApiPlatformCapability[]>();
+  reports.forEach((report) => {
+    const capabilities = grouped.get(report.message) ?? [];
+    if (!capabilities.includes(report.capability)) capabilities.push(report.capability);
+    grouped.set(report.message, capabilities);
+  });
+  return [...grouped.entries()]
+    .map(([message, capabilities]) => (
+      `${capabilities.map((capability) => CAPABILITY_LABELS[capability]).join(' / ')}：${message}`
+    ))
+    .join('；');
 }
 
 function PlatformCapabilityIcon({ capability, size = 14 }: { capability: ApiPlatformCapability; size?: number }) {
@@ -132,8 +150,10 @@ function ApiPlatformSidebarCard({
   selected: boolean;
   onSelect: (platform: ApiPlatformGroup, capability: ApiPlatformCapability) => void;
 }) {
-  const status = platformStatus(platform);
+  const provider = platform[capability];
+  const status = provider?.status ?? 'idle';
   const modelCount = platformCapabilityModelCount(platform, capability);
+  const displayName = platform.name || '未命名平台';
 
   return (
     <button
@@ -145,7 +165,7 @@ function ApiPlatformSidebarCard({
         platformReady(platform) ? 'is-configured' : 'is-missing',
         status === 'success' ? 'is-connected' : '',
       ].filter(Boolean).join(' ')}
-      aria-label={`${platform.name || '未命名平台'}，${CAPABILITY_LABELS[capability]}，${modelCount} 个模型`}
+      aria-label={`${displayName}，${CAPABILITY_LABELS[capability]}，${modelCount} 个模型`}
       onPointerDown={stopNodeInput}
       onClick={() => onSelect(platform, capability)}
     >
@@ -153,15 +173,8 @@ function ApiPlatformSidebarCard({
         <PlatformCapabilityIcon capability={capability} />
       </span>
       <span className="api-provider-card__copy">
-        <strong>{platform.name || '未命名平台'}</strong>
+        <strong>{displayName}</strong>
         <small>{platform.baseUrl || '未配置请求地址'}</small>
-        <span className="api-platform-sidebar-card__capabilities">
-          <span className={`api-platform-sidebar-card__kind api-platform-sidebar-card__kind--${capability}`}>
-            <PlatformCapabilityIcon capability={capability} size={11} />
-            {CAPABILITY_LABELS[capability]}
-          </span>
-          <em>{modelCount} 模型</em>
-        </span>
       </span>
       <span className={`api-status-dot api-status-dot--${status}`} title={providerStatusLabel(status)} />
     </button>
@@ -169,7 +182,11 @@ function ApiPlatformSidebarCard({
 }
 
 function discoveryProviderType(platform: ApiPlatformGroup): ProviderType {
-  if (platform.text?.providerType === 'gemini' || platform.image?.type === 'gemini') {
+  if (
+    platform.text?.providerType === 'gemini' ||
+    platform.image?.type === 'gemini' ||
+    (!platform.text && !platform.image && platform.video?.protocol === 'google-genai-video')
+  ) {
     return 'gemini';
   }
   return platform.text?.providerType ?? 'openai-compatible';
@@ -185,6 +202,18 @@ function officialUrlForVideoProvider(provider?: VideoProviderConfig) {
   }
   if (provider.protocol === 'ark-content-generation') {
     return 'https://console.volcengine.com/ark';
+  }
+  if (provider.protocol === 'google-genai-video') {
+    return 'https://aistudio.google.com/app/apikey';
+  }
+  if (provider.protocol === 'kling-official-video') {
+    return 'https://kling.ai/document-api';
+  }
+  if (provider.protocol === 'xai-grpc-video') {
+    return 'https://console.x.ai/';
+  }
+  if (provider.protocol === 'grok-relay-video') {
+    return provider.baseUrl || 'https://apihost.cn/';
   }
   if (provider.protocol === 'openai-compatible-video') {
     return 'https://platform.openai.com/api-keys';
@@ -217,13 +246,17 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
   const addLog = useWorkflowStore((state) => state.addLog);
   const pushToast = useToastStore((state) => state.pushToast);
   const [showKey, setShowKey] = useState(false);
-  const [view, setView] = useState<ApiSettingsView>('presets');
+  const [view, setView] = useState<ApiSettingsView>('providers');
   const [presetKeys, setPresetKeys] = useState<Record<string, string>>({});
   const [platformTask, setPlatformTask] = useState<PlatformTask>();
 
   const activeProvider = providers.find((provider) => provider.id === activeProviderId) ?? providers[0];
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
-  const activeVideoProvider = videoProviders.find((provider) => provider.id === activeVideoProviderId) ?? videoProviders[0];
+  const visibleVideoProviders = useMemo(
+    () => videoProviders.filter(isSelectableVideoProvider),
+    [videoProviders],
+  );
+  const activeVideoProvider = visibleVideoProviders.find((provider) => provider.id === activeVideoProviderId) ?? visibleVideoProviders[0] ?? videoProviders[0];
   const {
     testConnection,
     testImageConnection,
@@ -233,7 +266,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     activeImageProvider,
     activeVideoProvider,
     imageProviders,
-    videoProviders,
+    videoProviders: visibleVideoProviders,
     setProviderStatus,
     updateImageProvider,
     updateVideoProvider,
@@ -241,6 +274,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     pushToast,
   });
   const [target, setTarget] = useState<ApiPanelTarget>(() => ({ kind: 'text', id: activeProviderId }));
+  const [expandedCapability, setExpandedCapability] = useState<ApiPlatformCapability>('text');
 
   useEffect(() => {
     if (target.kind === 'text' && providers.some((provider) => provider.id === target.id)) {
@@ -249,7 +283,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     if (target.kind === 'image' && imageProviders.some((provider) => provider.id === target.id)) {
       return;
     }
-    if (target.kind === 'video' && videoProviders.some((provider) => provider.id === target.id)) {
+    if (target.kind === 'video' && visibleVideoProviders.some((provider) => provider.id === target.id)) {
       return;
     }
 
@@ -265,13 +299,13 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     if (activeProvider?.id) {
       setTarget({ kind: 'text', id: activeProvider.id });
     }
-  }, [activeImageProvider?.id, activeProvider?.id, activeVideoProvider?.id, imageProviders, providers, target, videoProviders]);
+  }, [activeImageProvider?.id, activeProvider?.id, activeVideoProvider?.id, imageProviders, providers, target, videoProviders, visibleVideoProviders]);
 
   const platforms = useMemo(
-    () => buildApiPlatformGroups(providers, imageProviders, videoProviders),
-    [imageProviders, providers, videoProviders],
+    () => buildApiPlatformGroups(providers, imageProviders, visibleVideoProviders),
+    [imageProviders, providers, visibleVideoProviders],
   );
-  const groupedPlatforms = useMemo(
+  const platformsByCapability = useMemo(
     () => groupApiPlatformsByCapability(platforms),
     [platforms],
   );
@@ -300,6 +334,32 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     setActiveVideoProvider,
   ]);
 
+  useEffect(() => {
+    if (!selectedPlatform) return;
+    const sharedPatch = {
+      baseUrl: selectedPlatform.baseUrl,
+      apiKey: selectedPlatform.apiKey,
+    };
+    if (selectedPlatform.text && (
+      (!selectedPlatform.text.baseUrl.trim() && sharedPatch.baseUrl.trim()) ||
+      (!selectedPlatform.text.apiKey.trim() && sharedPatch.apiKey.trim())
+    )) {
+      updateProvider(selectedPlatform.text.id, {
+        baseUrl: selectedPlatform.text.baseUrl.trim() ? selectedPlatform.text.baseUrl : sharedPatch.baseUrl,
+        apiKey: selectedPlatform.text.apiKey.trim() ? selectedPlatform.text.apiKey : sharedPatch.apiKey,
+      });
+    }
+    if (selectedPlatform.image && (
+      (!selectedPlatform.image.baseUrl.trim() && sharedPatch.baseUrl.trim()) ||
+      (!selectedPlatform.image.apiKey.trim() && sharedPatch.apiKey.trim())
+    )) {
+      updateImageProvider(selectedPlatform.image.id, {
+        baseUrl: selectedPlatform.image.baseUrl.trim() ? selectedPlatform.image.baseUrl : sharedPatch.baseUrl,
+        apiKey: selectedPlatform.image.apiKey.trim() ? selectedPlatform.image.apiKey : sharedPatch.apiKey,
+      });
+    }
+  }, [selectedPlatform, updateImageProvider, updateProvider]);
+
   const connectedCount = useMemo(
     () => platforms.filter((platform) => platformStatus(platform) === 'success').length,
     [platforms],
@@ -309,31 +369,22 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     [platforms],
   );
 
-  function selectPlatform(platform: ApiPlatformGroup, preferredCapability?: ApiPlatformCapability) {
+  function selectPlatform(
+    platform: ApiPlatformGroup,
+    preferredCapability?: ApiPlatformCapability,
+  ) {
     setView('providers');
     if (platform.text) setActiveProvider(platform.text.id);
     if (platform.image) setActiveImageProvider(platform.image.id);
     if (platform.video) setActiveVideoProvider(platform.video.id);
 
-    if (preferredCapability === 'text' && platform.text) {
-      setTarget({ kind: 'text', id: platform.text.id });
-      return;
-    }
-    if (preferredCapability === 'image' && platform.image) {
-      setTarget({ kind: 'image', id: platform.image.id });
-      return;
-    }
-    if (preferredCapability === 'video' && platform.video) {
-      setTarget({ kind: 'video', id: platform.video.id });
-      return;
-    }
-
-    if (platform.text) {
-      setTarget({ kind: 'text', id: platform.text.id });
-    } else if (platform.image) {
-      setTarget({ kind: 'image', id: platform.image.id });
-    } else if (platform.video) {
-      setTarget({ kind: 'video', id: platform.video.id });
+    const nextCapability = preferredCapability && platform[preferredCapability]
+      ? preferredCapability
+      : platformCapabilities(platform)[0];
+    const nextProvider = nextCapability ? platform[nextCapability] : undefined;
+    if (nextCapability && nextProvider) {
+      setExpandedCapability(nextCapability);
+      setTarget({ kind: nextCapability, id: nextProvider.id });
     }
   }
 
@@ -348,6 +399,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
       officialUrl: '',
     });
     setView('providers');
+    setExpandedCapability('text');
     setTarget({ kind: 'text', id: nextId });
     setActiveProvider(nextId);
     pushToast({ tone: 'success', title: '已新增平台', detail: '请填写名称、请求地址、API Key 和模型。' });
@@ -393,14 +445,20 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
       });
     }
     if (selectedPlatform.video) {
-      updateVideoProvider(selectedPlatform.video.id, {
-        protocol: protocol === 'volcengine' ? 'ark-content-generation' : 'openai-compatible-video',
-      });
+      if (protocol === 'volcengine') {
+        updateVideoProvider(selectedPlatform.video.id, { protocol: 'ark-content-generation' });
+      } else if (
+        selectedPlatform.video.protocol === 'ark-content-generation' ||
+        selectedPlatform.video.protocol === 'openai-compatible-video'
+      ) {
+        updateVideoProvider(selectedPlatform.video.id, { protocol: 'openai-compatible-video' });
+      }
     }
   }
 
   function addPlatformCapability(capability: ApiPlatformCapability) {
     if (!selectedPlatform) return;
+    setExpandedCapability(capability);
 
     if (capability === 'text' && !selectedPlatform.text) {
       const id = addProfile(selectedPlatform.image?.type === 'gemini' ? 'gemini' : 'custom');
@@ -426,7 +484,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     }
 
     if (capability === 'video' && !selectedPlatform.video) {
-      const id = addVideoProvider('openai-compatible-video');
+      const id = addVideoProvider('grok-relay-video');
       updateVideoProvider(id, {
         label: selectedPlatform.name,
         baseUrl: selectedPlatform.baseUrl,
@@ -437,19 +495,9 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     }
   }
 
-  function saveSelectedPlatform() {
-    if (!selectedPlatform) return;
-    pushToast({
-      tone: platformReady(selectedPlatform) ? 'success' : 'info',
-      title: platformReady(selectedPlatform) ? `${selectedPlatform.name} 已保存` : '配置已保存在本机',
-      detail: platformReady(selectedPlatform)
-        ? `已启用 ${platformCapabilities(selectedPlatform).map((item) => CAPABILITY_LABELS[item]).join('、')}。`
-        : '仍需补充请求地址、API Key 或至少一个当前模型。',
-    });
-  }
-
   function deleteSelectedPlatform() {
     if (!selectedPlatform) return;
+    if (!window.confirm(`确认删除平台“${selectedPlatform.name}”及其全部能力配置吗？`)) return;
     const nextPlatform = platforms.find((platform) => platform.id !== selectedPlatform.id);
     let removed = 0;
     if (selectedPlatform.text && deleteProfile(selectedPlatform.text.id)) removed += 1;
@@ -466,14 +514,134 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     });
   }
 
-  function testSelectedPlatform() {
-    if (!selectedPlatform) return;
+  async function testSelectedPlatform() {
+    if (!selectedPlatform || platformTask) return;
+    const checkedAt = new Date().toISOString();
+    // A platform groups capabilities that share one endpoint. Keep the concrete
+    // provider records in sync so canvas nodes read the same credentials shown here.
     if (selectedPlatform.text) {
-      void testConnection();
-    } else if (selectedPlatform.image) {
-      void testImageConnection();
-    } else if (selectedPlatform.video) {
-      void testVideoConnection();
+      updateProvider(selectedPlatform.text.id, {
+        baseUrl: selectedPlatform.baseUrl,
+        apiKey: selectedPlatform.apiKey,
+      });
+    }
+    if (selectedPlatform.image) {
+      updateImageProvider(selectedPlatform.image.id, {
+        baseUrl: selectedPlatform.baseUrl,
+        apiKey: selectedPlatform.apiKey,
+      });
+    }
+    const setCapabilityStatus = (
+      capability: ApiPlatformCapability,
+      status: ProviderConfig['status'],
+      error?: string,
+    ) => {
+      if (capability === 'text' && selectedPlatform.text) {
+        setProviderStatus(selectedPlatform.text.id, status, error);
+      }
+      if (capability === 'image' && selectedPlatform.image) {
+        updateImageProvider(selectedPlatform.image.id, { status, error, lastCheckedAt: checkedAt });
+      }
+      if (capability === 'video' && selectedPlatform.video) {
+        updateVideoProvider(selectedPlatform.video.id, { status, error, lastCheckedAt: checkedAt });
+      }
+    };
+    const capabilities = platformCapabilities(selectedPlatform);
+    const videoUsesDedicatedProbe = Boolean(selectedPlatform.video && [
+      'ark-content-generation',
+      'google-genai-video',
+      'kling-official-video',
+      'xai-grpc-video',
+      'grok-relay-video',
+    ].includes(selectedPlatform.video.protocol));
+    const catalogCapabilities = capabilities.filter((capability) => capability !== 'video' || !videoUsesDedicatedProbe);
+    const reports: ApiPlatformCapabilityVerification[] = [];
+    const preflightErrors: Array<{ capability: ApiPlatformCapability; message: string }> = [];
+    if (catalogCapabilities.length && (!selectedPlatform.baseUrl.trim() || !selectedPlatform.apiKey.trim())) {
+      const error = '聊天 / 生图能力需要请求地址 / Base URL 和 API Key。';
+      catalogCapabilities.forEach((capability) => preflightErrors.push({ capability, message: error }));
+    }
+    if (videoUsesDedicatedProbe && selectedPlatform.video) {
+      const error = videoProviderConfigurationIssue(selectedPlatform.video);
+      if (error) preflightErrors.push({ capability: 'video', message: error });
+    }
+    preflightErrors.forEach((item) => setCapabilityStatus(item.capability, 'error', item.message));
+    const readyCapabilities = capabilities.filter((capability) => !preflightErrors.some((item) => item.capability === capability));
+    if (!readyCapabilities.length) {
+      pushToast({ tone: 'error', title: '平台配置不完整', detail: preflightErrors.map((item) => `${CAPABILITY_LABELS[item.capability]}：${item.message}`).join('；') });
+      return;
+    }
+
+    readyCapabilities.forEach((capability) => setCapabilityStatus(capability, 'loading'));
+    setPlatformTask('fetch-models');
+    try {
+      if (catalogCapabilities.length && !preflightErrors.some((item) => catalogCapabilities.includes(item.capability))) {
+        const result = await fetchProviderModels({
+          providerType: discoveryProviderType(selectedPlatform),
+          baseUrl: selectedPlatform.baseUrl,
+          apiKey: selectedPlatform.apiKey,
+        });
+        if (!result.ok) {
+          const error = result.error ?? '模型目录请求失败，无法确认鉴权和模型可用性。';
+          catalogCapabilities.forEach((capability) => setCapabilityStatus(capability, 'error', error));
+          catalogCapabilities.forEach((capability) => reports.push({
+            capability,
+            providerId: selectedPlatform[capability]?.id ?? '',
+            model: selectedPlatform[capability]?.model ?? '',
+            ok: false,
+            message: error,
+          }));
+        } else {
+          applyDiscoveredPlatformModels(selectedPlatform, result.models);
+          verifyPlatformCapabilities(selectedPlatform, result.models)
+            .filter((item) => catalogCapabilities.includes(item.capability))
+            .forEach((item) => {
+              reports.push(item);
+              setCapabilityStatus(item.capability, item.ok ? 'success' : 'error', item.ok ? undefined : item.message);
+            });
+        }
+      }
+
+      if (videoUsesDedicatedProbe && selectedPlatform.video && !preflightErrors.some((item) => item.capability === 'video')) {
+        let result: Awaited<ReturnType<typeof testVideoProvider>>;
+        try {
+          result = await testVideoProvider(selectedPlatform.video);
+        } catch (error) {
+          result = { ok: false, status: 'error', message: error instanceof Error ? error.message : String(error) };
+        }
+        reports.push({
+          capability: 'video',
+          providerId: selectedPlatform.video.id,
+          model: selectedPlatform.video.model,
+          ok: result.ok,
+          message: result.message,
+        });
+        setCapabilityStatus('video', result.ok ? 'success' : 'error', result.ok ? undefined : result.message);
+      }
+
+      preflightErrors.forEach((item) => reports.push({
+        capability: item.capability,
+        providerId: selectedPlatform[item.capability]?.id ?? '',
+        model: selectedPlatform[item.capability]?.model ?? '',
+        ok: false,
+        message: item.message,
+      }));
+      const successCount = reports.filter((item) => item.ok).length;
+      const failures = reports.filter((item) => !item.ok);
+      const catalogNotices = reports.filter((item) => item.ok && item.modelMatched === false);
+      pushToast({
+        tone: failures.length ? 'error' : 'success',
+        title: failures.length
+          ? `地址验证完成：${successCount}/${reports.length}`
+          : `地址验证通过：${successCount}/${reports.length}`,
+        detail: failures.length
+          ? platformVerificationDetail(failures)
+          : catalogNotices.length
+            ? platformVerificationDetail(catalogNotices)
+            : '地址、鉴权和模型目录响应正常；本次未提交真实生成任务。',
+      });
+    } finally {
+      setPlatformTask(undefined);
     }
   }
 
@@ -487,7 +655,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     const discoveredImageModels = discoveredModelIdsForCapability(models, 'image');
     const imageModels = primaryImageModelIds(models);
     const usableImageModels = imageModels.length ? imageModels : discoveredImageModels;
-    const videoModels = discoveredModelIdsForCapability(models, 'video');
+    const videoModels = discoveredModelIdsForCapability(models, 'video').filter((model) => Boolean(inferVideoModelFamily(model)));
 
     if (chatModels.length) {
       const providerId = platform.text?.id ?? addProfile(providerType === 'gemini' ? 'gemini' : 'custom');
@@ -522,7 +690,14 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     }
 
     if (videoModels.length) {
-      const protocol = platform.video?.protocol ?? 'openai-compatible-video';
+      const discoveredFamily = inferVideoModelFamily(videoModels[0]);
+      const protocol = platform.video?.protocol ?? (
+        discoveredFamily === 'seedance2'
+          ? 'seedance-relay'
+          : discoveredFamily === 'grok'
+            ? 'grok-relay-video'
+            : 'openai-compatible-video'
+      );
       const providerId = platform.video?.id ?? addVideoProvider(protocol);
       const modelList = mergeModelLists(platform.video?.modelList ?? [], videoModels);
       updateVideoProvider(providerId, {
@@ -715,20 +890,12 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             <small>平台</small>
           </span>
           <span>
-            <strong>{providers.length}</strong>
-            <small>LLM</small>
-          </span>
-          <span>
-            <strong>{imageProviders.length}</strong>
-            <small>生图</small>
-          </span>
-          <span>
-            <strong>{videoProviders.length}</strong>
-            <small>生视频</small>
+            <strong>{configuredCount}</strong>
+            <small>已配置</small>
           </span>
           <span>
             <strong>{connectedCount}</strong>
-            <small>已连</small>
+            <small>已连接</small>
           </span>
         </div>
       </div>
@@ -761,36 +928,48 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
               <span>平台列表</span>
               <small>{configuredCount}/{platforms.length} 已配置</small>
             </div>
-            <div className="api-provider-sidebar__list api-platform-sidebar-list">
-              {PLATFORM_CAPABILITY_SECTIONS.map((section) => {
-                const sectionPlatforms = groupedPlatforms[section.capability];
+            <div
+              className="api-provider-sidebar__list api-platform-sidebar-list api-platform-sidebar-groups"
+              data-testid="api-platform-list"
+            >
+              {SIDEBAR_CAPABILITY_ORDER.map((capability) => {
+                const expanded = expandedCapability === capability;
+                const capabilityPlatforms = platformsByCapability[capability];
                 return (
                   <section
-                    key={section.capability}
-                    className={`api-platform-sidebar-group api-platform-sidebar-group--${section.capability}`}
-                    data-testid={`api-platform-group-${section.capability}`}
-                    aria-labelledby={`api-platform-sidebar-group-${section.capability}`}
+                    className={`api-platform-sidebar-group api-platform-sidebar-group--${capability} ${expanded ? 'is-expanded' : ''}`}
+                    key={capability}
                   >
-                    <div className="api-platform-sidebar-group__head" id={`api-platform-sidebar-group-${section.capability}`}>
-                      <span className="api-platform-sidebar-group__icon" aria-hidden="true">
-                        <PlatformCapabilityIcon capability={section.capability} size={13} />
+                    <button
+                      type="button"
+                      className="api-platform-sidebar-group__head"
+                      aria-expanded={expanded}
+                      aria-controls={`api-platform-sidebar-group-${capability}`}
+                      onPointerDown={stopNodeInput}
+                      onClick={() => setExpandedCapability(capability)}
+                    >
+                      {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      <span className="api-platform-sidebar-group__label">
+                        <PlatformCapabilityIcon capability={capability} size={13} />
+                        <strong>{CAPABILITY_LABELS[capability]}</strong>
                       </span>
-                      <strong>{section.label}</strong>
-                      <small>{sectionPlatforms.length}</small>
-                    </div>
-                    <div className="api-platform-sidebar-group__list">
-                      {sectionPlatforms.length ? sectionPlatforms.map((platform) => (
-                        <ApiPlatformSidebarCard
-                          key={`${section.capability}:${platform.id}`}
-                          platform={platform}
-                          capability={section.capability}
-                          selected={selectedPlatform?.id === platform.id && target.kind === section.capability}
-                          onSelect={selectPlatform}
-                        />
-                      )) : (
-                        <p className="api-platform-sidebar-group__empty">{section.emptyLabel}</p>
-                      )}
-                    </div>
+                      <small>{capabilityPlatforms.length}</small>
+                    </button>
+                    {expanded ? (
+                      <div className="api-platform-sidebar-group__list" id={`api-platform-sidebar-group-${capability}`}>
+                        {capabilityPlatforms.length ? capabilityPlatforms.map((platform) => (
+                          <ApiPlatformSidebarCard
+                            key={`${capability}-${platform.id}`}
+                            platform={platform}
+                            capability={capability}
+                            selected={selectedPlatform?.id === platform.id && target.kind === capability}
+                            onSelect={selectPlatform}
+                          />
+                        )) : (
+                          <p className="api-platform-sidebar-group__empty">还没有{CAPABILITY_LABELS[capability]}平台</p>
+                        )}
+                      </div>
+                    ) : null}
                   </section>
                 );
               })}
@@ -803,18 +982,6 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             >
               <Plus size={14} />
               新增平台
-            </button>
-            <button
-              type="button"
-              className="api-platform-preset-entry"
-              onPointerDown={stopNodeInput}
-              onClick={() => setView('presets')}
-            >
-              <Sparkles size={15} />
-              <span>
-                <strong>API 预设</strong>
-                <small>一键写入地址、Key 与三类模型</small>
-              </span>
             </button>
           </div>
         </aside>
@@ -902,7 +1069,9 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
           </main>
         ) : selectedPlatform ? (
           <ApiPlatformWorkspace
+            key={selectedPlatform.id}
             platform={selectedPlatform}
+            initialCapability={target.kind}
             showKey={showKey}
             officialUrl={selectedOfficialUrl}
             onStopPointerDown={stopNodeInput}
@@ -929,7 +1098,6 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             platformTask={platformTask}
             onFetchAllModels={() => void fetchAllPlatformModels()}
             onProbeProtocol={() => void probePlatformProtocol()}
-            onSave={saveSelectedPlatform}
             onDelete={deleteSelectedPlatform}
           />
         ) : (

@@ -1,0 +1,352 @@
+import type {
+  CanvasGenerationConfig,
+  CanvasImageSkillConfig,
+} from '../../types';
+
+export type ImageSkillCategory = 'ecommerce' | 'social' | 'brand' | 'creative';
+
+export interface ImageSkillOption {
+  id: string;
+  label: string;
+  prompt: string;
+}
+
+export interface ImageSkillDefinition {
+  id: string;
+  version: number;
+  title: string;
+  shortTitle: string;
+  description: string;
+  category: ImageSkillCategory;
+  categoryLabel: string;
+  icon: 'scene' | 'square' | 'cover' | 'variants' | 'resize' | 'detail' | 'brand' | 'creative';
+  instruction: string;
+  briefLabel: string;
+  briefPlaceholder: string;
+  defaultPlatform: string;
+  defaultStylePreset: string;
+  defaultAspectRatio: CanvasGenerationConfig['aspectRatio'];
+  defaultImageSize: CanvasGenerationConfig['imageSize'];
+  defaultCount: number;
+  referenceRecommended: boolean;
+  badge?: string;
+}
+
+export const IMAGE_SKILL_PLATFORMS: ImageSkillOption[] = [
+  {
+    id: 'xiaohongshu',
+    label: '小红书',
+    prompt: '适配小红书内容流，主体清晰，移动端缩略图中仍然具有辨识度，并保留自然呼吸感。',
+  },
+  {
+    id: 'taobao',
+    label: '淘宝主图',
+    prompt: '适配电商主图，商品占据明确视觉中心，轮廓清晰，背景不干扰商品识别。',
+  },
+  {
+    id: 'douyin',
+    label: '抖音商城',
+    prompt: '适配短视频商城封面，第一眼可识别商品，构图直接，避免重要内容贴近边缘。',
+  },
+];
+
+export const IMAGE_SKILL_STYLES: ImageSkillOption[] = [
+  {
+    id: 'forest-fresh',
+    label: '森林清新',
+    prompt: '自然森林色调，清新湿润的空气感，克制的植物元素和高级商业摄影光线。',
+  },
+  {
+    id: 'minimal-studio',
+    label: '极简棚拍',
+    prompt: '极简商业棚拍，干净背景，受控柔光，材质与边缘准确，留白充足。',
+  },
+  {
+    id: 'morning-light',
+    label: '浴室晨光',
+    prompt: '自然晨光从侧面进入，轻微水汽与生活方式氛围，画面干净而真实。',
+  },
+];
+
+export const IMAGE_SKILLS: ImageSkillDefinition[] = [
+  {
+    id: 'product-scene',
+    version: 1,
+    title: '商品场景图',
+    shortTitle: '场景',
+    description: '商品融入指定氛围',
+    category: 'ecommerce',
+    categoryLabel: '电商',
+    icon: 'scene',
+    instruction: '生成一张可直接用于运营投放的商品场景主图。优先保持参考商品的外形、材质、包装结构、颜色、Logo 与标签位置，不得擅自重设计商品。',
+    briefLabel: '补充要求',
+    briefPlaceholder: '例如：深绿色森林氛围，产品主体清晰，不添加多余文字。',
+    defaultPlatform: 'xiaohongshu',
+    defaultStylePreset: 'forest-fresh',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 4,
+    referenceRecommended: true,
+    badge: '推荐',
+  },
+  {
+    id: 'white-background',
+    version: 1,
+    title: '白底主图',
+    shortTitle: '白底',
+    description: '平台规范商品主图',
+    category: 'ecommerce',
+    categoryLabel: '电商',
+    icon: 'square',
+    instruction: '生成规范商品主图。使用纯净白色或非常浅的中性背景，保持商品轮廓、包装文字和真实比例，使用克制自然的接触阴影，不添加无关道具。',
+    briefLabel: '商品展示要求',
+    briefPlaceholder: '例如：瓶身正面朝向镜头，完整保留标签，阴影轻微。',
+    defaultPlatform: 'taobao',
+    defaultStylePreset: 'minimal-studio',
+    defaultAspectRatio: '1:1',
+    defaultImageSize: '2K',
+    defaultCount: 4,
+    referenceRecommended: true,
+  },
+  {
+    id: 'social-cover',
+    version: 1,
+    title: '社媒封面',
+    shortTitle: '封面',
+    description: '小红书与短视频封面',
+    category: 'social',
+    categoryLabel: '社媒',
+    icon: 'cover',
+    instruction: '生成高点击率但不过度营销的社交媒体封面。主体在移动端清晰可见，构图有明确焦点，并为后续叠加标题预留安全留白；除非业务要求明确，否则不要直接生成文字。',
+    briefLabel: '封面主题',
+    briefPlaceholder: '例如：夏季清新上新，画面有轻盈水汽与自然留白。',
+    defaultPlatform: 'xiaohongshu',
+    defaultStylePreset: 'morning-light',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 4,
+    referenceRecommended: false,
+    badge: '高频',
+  },
+  {
+    id: 'reference-variants',
+    version: 1,
+    title: '同款延展',
+    shortTitle: '延展',
+    description: '保持主体批量变体',
+    category: 'brand',
+    categoryLabel: '品牌',
+    icon: 'variants',
+    instruction: '基于参考图生成同一主体的系列化变体。严格保持主体身份、包装、比例、材质和品牌识别，只改变环境、镜头或氛围，不增加新的商品版本。',
+    briefLabel: '延展方向',
+    briefPlaceholder: '例如：保持商品不变，生成三种适合夏季推广的自然场景。',
+    defaultPlatform: 'xiaohongshu',
+    defaultStylePreset: 'forest-fresh',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 4,
+    referenceRecommended: true,
+  },
+  {
+    id: 'size-adapt',
+    version: 1,
+    title: '尺寸适配',
+    shortTitle: '尺寸',
+    description: '扩图并适配平台比例',
+    category: 'creative',
+    categoryLabel: '图像处理',
+    icon: 'resize',
+    instruction: '将参考画面自然扩展到目标比例。保持原主体、透视、光线和关键视觉不变，只补全画面边缘，禁止拉伸、重复主体或添加无关元素。',
+    briefLabel: '扩图要求',
+    briefPlaceholder: '例如：向上下自然扩展背景，主体位置保持不变。',
+    defaultPlatform: 'douyin',
+    defaultStylePreset: 'minimal-studio',
+    defaultAspectRatio: '9:16',
+    defaultImageSize: '2K',
+    defaultCount: 2,
+    referenceRecommended: true,
+  },
+  {
+    id: 'product-detail',
+    version: 1,
+    title: '详情页卖点图',
+    shortTitle: '详情',
+    description: '突出材质与核心卖点',
+    category: 'ecommerce',
+    categoryLabel: '电商',
+    icon: 'detail',
+    instruction: '生成电商详情页中的单屏卖点视觉。使用局部特写、材质细节和明确的产品层级表达一个核心卖点，并预留文案区域，不直接生成不可靠的小字。',
+    briefLabel: '本屏卖点',
+    briefPlaceholder: '例如：突出磨砂玻璃材质和细腻喷头结构。',
+    defaultPlatform: 'taobao',
+    defaultStylePreset: 'minimal-studio',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 2,
+    referenceRecommended: true,
+    badge: '新',
+  },
+  {
+    id: 'brand-series',
+    version: 1,
+    title: '品牌系列图',
+    shortTitle: '系列',
+    description: '统一风格生成整组素材',
+    category: 'brand',
+    categoryLabel: '品牌',
+    icon: 'brand',
+    instruction: '生成具有统一品牌视觉语言的一组图片。保持色彩、光线、镜头语言和构图节奏一致，同时让每张图具有可区分的场景重点。',
+    briefLabel: '品牌视觉要求',
+    briefPlaceholder: '例如：克制、自然、高级，统一深绿与银灰色调。',
+    defaultPlatform: 'xiaohongshu',
+    defaultStylePreset: 'forest-fresh',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 4,
+    referenceRecommended: true,
+  },
+  {
+    id: 'creative-poster',
+    version: 1,
+    title: '创意海报底图',
+    shortTitle: '海报',
+    description: '生成可排版的视觉底图',
+    category: 'creative',
+    categoryLabel: '创意',
+    icon: 'creative',
+    instruction: '生成适合继续排版的商业海报底图。画面具有明确焦点和空间层级，保留可用文字留白，不直接生成标题、Logo 或无关装饰文字。',
+    briefLabel: '海报主题',
+    briefPlaceholder: '例如：夏季新品发布，冷调水面反光，右上方留标题区。',
+    defaultPlatform: 'douyin',
+    defaultStylePreset: 'morning-light',
+    defaultAspectRatio: '9:16',
+    defaultImageSize: '2K',
+    defaultCount: 4,
+    referenceRecommended: false,
+  },
+];
+
+export const DEFAULT_IMAGE_SKILL_ID = 'product-scene';
+export const IMAGE_SKILL_QUICK_REQUIREMENTS = [
+  '保持包装文字',
+  '不要多余道具',
+  '预留文案区',
+] as const;
+export const DEFAULT_PINNED_IMAGE_SKILL_IDS = [
+  'product-scene',
+  'white-background',
+  'social-cover',
+  'reference-variants',
+  'size-adapt',
+];
+
+export function findImageSkill(skillId?: string) {
+  return IMAGE_SKILLS.find((skill) => skill.id === skillId);
+}
+
+export function resolveImageSkill(skillId?: string) {
+  return findImageSkill(skillId) ?? IMAGE_SKILLS[0];
+}
+
+export function createDefaultImageSkillConfig(
+  skillId = DEFAULT_IMAGE_SKILL_ID,
+  brief = '',
+): CanvasImageSkillConfig {
+  const skill = resolveImageSkill(skillId);
+  return {
+    skillId: skill.id,
+    skillVersion: skill.version,
+    platform: skill.defaultPlatform,
+    stylePreset: skill.defaultStylePreset,
+    brief,
+  };
+}
+
+export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkillConfig | undefined {
+  if (!value || typeof value !== 'object') {
+    return undefined;
+  }
+  const source = value as Partial<CanvasImageSkillConfig>;
+  const skillId = typeof source.skillId === 'string' && source.skillId.trim()
+    ? source.skillId.trim()
+    : DEFAULT_IMAGE_SKILL_ID;
+  const skill = resolveImageSkill(skillId);
+  const referenceSlots: NonNullable<CanvasImageSkillConfig['referenceSlots']> = {};
+  if (source.referenceSlots && typeof source.referenceSlots === 'object') {
+    (['product', 'style', 'scene'] as const).forEach((role) => {
+      const assetId = source.referenceSlots?.[role];
+      if (typeof assetId === 'string' && assetId.trim()) {
+        referenceSlots[role] = assetId.trim();
+      }
+    });
+  }
+  const quickRequirements = Array.isArray(source.quickRequirements)
+    ? Array.from(new Set(source.quickRequirements.filter((item): item is string => (
+      typeof item === 'string' && Boolean(item.trim())
+    )).map((item) => item.trim()))).slice(0, 8)
+    : undefined;
+
+  return {
+    skillId,
+    skillVersion: Number.isFinite(source.skillVersion)
+      ? Math.max(1, Math.round(source.skillVersion as number))
+      : skill.version,
+    platform: typeof source.platform === 'string' && source.platform.trim()
+      ? source.platform.trim()
+      : skill.defaultPlatform,
+    stylePreset: typeof source.stylePreset === 'string' && source.stylePreset.trim()
+      ? source.stylePreset.trim()
+      : skill.defaultStylePreset,
+    brief: typeof source.brief === 'string' ? source.brief : '',
+    ...(Object.keys(referenceSlots).length ? { referenceSlots } : {}),
+    ...(quickRequirements?.length ? { quickRequirements } : {}),
+  };
+}
+
+export function compileImageSkillPrompt(
+  config: CanvasImageSkillConfig,
+  fallbackPrompt = '',
+) {
+  const skill = resolveImageSkill(config.skillId);
+  const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform);
+  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset);
+  const brief = config.brief.trim() || fallbackPrompt.trim();
+  const quickRequirements = config.quickRequirements
+    ?.map((item) => item.trim())
+    .filter(Boolean);
+
+  return [
+    `[运营生图技能：${skill.title} v${config.skillVersion}]`,
+    skill.instruction,
+    platform ? `投放要求：${platform.prompt}` : '',
+    style ? `视觉风格：${style.prompt}` : '',
+    brief ? `本次业务要求：${brief}` : '',
+    quickRequirements?.length ? `补充约束：${quickRequirements.join('；')}。` : '',
+    '输出要求：画面完整、主体清晰、无水印、无无关文字，不展示操作界面或生成参数。',
+  ].filter(Boolean).join('\n');
+}
+
+export function suggestImageSkillBrief(config: CanvasImageSkillConfig) {
+  const skill = resolveImageSkill(config.skillId);
+  const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform);
+  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset);
+
+  return [
+    `制作${skill.title}`,
+    platform ? `适配${platform.label}` : '',
+    style ? `采用${style.label}风格` : '',
+    skill.referenceRecommended ? '保持商品外形、材质、包装结构和标签位置一致' : '主体清晰、构图重点明确',
+    '画面简洁，可直接用于运营投放',
+  ].filter(Boolean).join('，') + '。';
+}
+
+export function normalizePinnedImageSkillIds(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [...DEFAULT_PINNED_IMAGE_SKILL_IDS];
+  }
+  const knownIds = new Set(IMAGE_SKILLS.map((skill) => skill.id));
+  const normalized = Array.from(new Set(value.filter((item): item is string => (
+    typeof item === 'string' && knownIds.has(item)
+  )))).slice(0, 5);
+  return normalized.length ? normalized : [...DEFAULT_PINNED_IMAGE_SKILL_IDS];
+}

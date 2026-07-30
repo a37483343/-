@@ -1,5 +1,6 @@
 import type { CallLLMInput, CallLLMResult } from './types';
 import { extractChatResponseContent } from './chatResponseContent';
+import { resolveZhcnAokeProxyUrl } from './zhcnAokeGateway';
 
 interface OpenAIChatCompletionPayload {
   error?: {
@@ -28,9 +29,9 @@ function normalizeBaseUrl(baseUrl: string) {
 function resolveChatCompletionsUrl(baseUrl: string) {
   const normalized = normalizeBaseUrl(baseUrl);
   if (normalized.endsWith('/chat/completions')) {
-    return normalized;
+    return resolveZhcnAokeProxyUrl(normalized);
   }
-  return `${normalized}/chat/completions`;
+  return resolveZhcnAokeProxyUrl(`${normalized}/chat/completions`);
 }
 
 function extractErrorMessage(payload: unknown, fallback: string) {

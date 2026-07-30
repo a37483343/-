@@ -1,6 +1,5 @@
 import type {
   CanvasEdgeData,
-  CanvasEdgeHandle,
   CanvasGenerationHistoryItem,
   CanvasNodeData,
   CanvasNodeType,

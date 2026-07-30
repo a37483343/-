@@ -1,0 +1,28 @@
+/* Prevent variable-font glyphs from being clipped in the selected image generator model picker. */
+.workflow-canvas.workflow-canvas
+  .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  > .node-control-dock.node-control-dock
+  .generator-toolbar
+  .generator-select-shell--custom
+  > .generator-model-trigger {
+  align-items: center !important;
+  line-height: 1.35 !important;
+}
+
+.workflow-canvas.workflow-canvas
+  .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected)
+  > .node-control-dock.node-control-dock
+  .generator-toolbar
+  .generator-select-shell--custom
+  > .generator-model-trigger
+  .generator-select-value {
+  align-self: center !important;
+  display: block !important;
+  min-height: 1.35em !important;
+  padding-block: 1px !important;
+  line-height: 1.35 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+

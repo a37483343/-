@@ -1,5 +1,7 @@
 const ZHCN_AOKE_HOST = 'ai.zhcn-vip-aoke.com';
+const ZHCN_AOKE_VIP_HOST = 'aii.zhcn-vip-aoke.com';
 export const ZHCN_AOKE_PROXY_PREFIX = '/__zhcn-aoke';
+export const ZHCN_AOKE_VIP_PROXY_PREFIX = '/__zhcn-aoke-vip';
 const ZHCN_AOKE_GPT_IMAGE_MODEL = 'gpt-image-2';
 const ZHCN_AOKE_GPT_IMAGE_ALIASES = new Set([
   ZHCN_AOKE_GPT_IMAGE_MODEL,
@@ -30,7 +32,15 @@ function parseHttpUrl(value: string) {
 }
 
 export function isZhcnAokeGatewayUrl(value: string) {
-  return parseHttpUrl(value)?.hostname.toLowerCase() === ZHCN_AOKE_HOST;
+  const hostname = parseHttpUrl(value)?.hostname.toLowerCase();
+  return hostname === ZHCN_AOKE_HOST || hostname === ZHCN_AOKE_VIP_HOST;
+}
+
+export function zhcnAokeProxyPrefixForUrl(value: string) {
+  const hostname = parseHttpUrl(value)?.hostname.toLowerCase();
+  if (hostname === ZHCN_AOKE_HOST) return ZHCN_AOKE_PROXY_PREFIX;
+  if (hostname === ZHCN_AOKE_VIP_HOST) return ZHCN_AOKE_VIP_PROXY_PREFIX;
+  return undefined;
 }
 
 export function resolveZhcnAokeProxyUrl(value: string) {
@@ -39,12 +49,13 @@ export function resolveZhcnAokeProxyUrl(value: string) {
   }
 
   const url = parseHttpUrl(value);
-  if (url?.hostname.toLowerCase() !== ZHCN_AOKE_HOST) {
+  const proxyPrefix = zhcnAokeProxyPrefixForUrl(value);
+  if (!url || !proxyPrefix) {
     return value;
   }
 
   const pathname = url.pathname === '/' ? '' : url.pathname;
-  return `${ZHCN_AOKE_PROXY_PREFIX}${pathname}${url.search}`;
+  return `${proxyPrefix}${pathname}${url.search}`;
 }
 
 export function normalizeZhcnAokeImageModelForRequest(baseUrl: string, model?: string) {

@@ -15,13 +15,14 @@ import {
 } from './workflowImageProviders';
 import {
   defaultVideoProviders,
+  isSelectableVideoProvider,
   normalizeVideoProviders,
 } from './workflowVideoProviders';
 import { canvasProjectRepository } from '../../utils/projectRepository';
 import type { PersistedWorkflowState } from './workflowStoreTypes';
 import { decodeWorkflowState, WORKFLOW_STATE_SCHEMA_VERSION } from './workflowStateSchema';
 
-export function createDefaultWorkflowState(projectId?: string): PersistedWorkflowState {
+export function createDefaultWorkflowState(_projectId?: string): PersistedWorkflowState {
   return {
     schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
     viewport: { x: 0, y: 0, zoom: 1 },
@@ -66,6 +67,10 @@ export function loadWorkflowState(projectId?: string): PersistedWorkflowState {
       ? [persisted.selectedCanvasNodeId]
       : [];
   const canvasEdges = normalizeCanvasEdges(persisted.canvasEdges, canvasNodes);
+  const selectableVideoProviders = videoProviders.filter(isSelectableVideoProvider);
+  const activeVideoProviderId = selectableVideoProviders.some((provider) => provider.id === persisted.activeVideoProviderId)
+    ? persisted.activeVideoProviderId!
+    : (selectableVideoProviders[0]?.id ?? videoProviders[0].id);
 
   return {
     schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
@@ -84,8 +89,6 @@ export function loadWorkflowState(projectId?: string): PersistedWorkflowState {
       ? persisted.activeImageProviderId!
       : imageProviders[0].id,
     videoProviders,
-    activeVideoProviderId: videoProviders.some((provider) => provider.id === persisted.activeVideoProviderId)
-      ? persisted.activeVideoProviderId!
-      : videoProviders[0].id,
+    activeVideoProviderId,
   };
 }

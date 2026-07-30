@@ -273,26 +273,6 @@ function shouldPreventGeminiOutputUpscale(input: GenerateImageInput) {
   return input.providerType === 'gemini' || isGeminiLikeImageModel(input.model);
 }
 
-function geminiUpscalePreventionWarning(
-  images: NormalizedImage[],
-  target: { width: number; height: number; imageSize?: string },
-) {
-  const image = images.find((item) => (
-    item.sourceWidth &&
-    item.sourceHeight &&
-    !item.postProcessed &&
-    (target.width > item.sourceWidth || target.height > item.sourceHeight)
-  ));
-  if (!image?.sourceWidth || !image.sourceHeight) {
-    return undefined;
-  }
-
-  return [
-    `Gemini 通道返回 ${image.sourceWidth} x ${image.sourceHeight}，低于请求的 ${target.imageSize ?? '目标尺寸'} ${target.width} x ${target.height}。`,
-    '已保留原始像素，避免本地拉伸成伪 4K；请检查该通道是否真正转发 Gemini imageSize=4K / responseFormat.image.imageSize 参数。',
-  ].join('');
-}
-
 function geminiOutputSpecError(
   images: NormalizedImage[],
   target: { width: number; height: number; imageSize?: string; aspectRatio?: string },

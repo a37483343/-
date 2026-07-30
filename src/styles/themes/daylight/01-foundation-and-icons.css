@@ -700,14 +700,7 @@ html[data-canvas-theme="light"] .workflow-canvas.canvas-root::after {
 
 html[data-canvas-theme="light"] .workflow-canvas,
 html[data-canvas-theme="light"] .workflow-canvas :where(button, input, select, textarea) {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif !important;
+  font-family: var(--font-ui-sans) !important;
   letter-spacing: 0 !important;
   text-shadow: none !important;
 }

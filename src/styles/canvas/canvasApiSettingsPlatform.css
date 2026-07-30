@@ -13,15 +13,69 @@
   font-weight: 760;
 }
 
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 0 6px 0 10px;
+  color: rgba(190, 201, 194, 0.62);
+  background: #0e1011;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search:focus-within {
+  border-color: rgba(215, 255, 91, 0.62);
+  box-shadow: 0 0 0 3px rgba(215, 255, 91, 0.09);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  color: #f4f7f5;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  outline: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  color: rgba(216, 226, 220, 0.72);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-list {
   display: grid !important;
   align-content: start;
-  gap: 12px !important;
+  gap: 6px !important;
   min-height: 0;
   max-height: calc(100dvh - 360px);
   overflow: auto;
   overscroll-behavior: contain;
   padding-right: 2px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-empty {
+  margin: 0;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 16px 10px;
+  color: rgba(190, 201, 194, 0.62);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 10.5px;
+  text-align: center;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group {
@@ -168,8 +222,27 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__capabilities {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__kind--text {
+  border-color: rgba(155, 184, 255, 0.28) !important;
+  color: #9bb8ff !important;
+  background: rgba(155, 184, 255, 0.1) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__kind--image {
+  border-color: rgba(245, 197, 66, 0.28) !important;
+  color: #f5c542 !important;
+  background: rgba(245, 197, 66, 0.1) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__kind--video {
+  border-color: rgba(92, 219, 214, 0.28) !important;
+  color: #75dfda !important;
+  background: rgba(92, 219, 214, 0.1) !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__capabilities > span {
@@ -281,7 +354,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
   padding: 14px !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  border-radius: 12px !important;
+  border-radius: 8px !important;
   background: #17191b !important;
 }
 
@@ -312,8 +385,8 @@
   gap: 14px;
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: 8px;
+  padding: 14px;
   background: #17191b;
 }
 
@@ -336,7 +409,7 @@
   color: #f4f7f5;
   font-size: 13px;
   font-weight: 900;
-  letter-spacing: 0.045em;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
@@ -377,9 +450,22 @@
   line-height: 1.4;
 }
 
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model > small {
+  color: rgba(172, 185, 177, 0.62);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-video-auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input {
   box-sizing: border-box;
   width: 100%;
@@ -398,6 +484,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input:focus,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select:focus,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input:focus,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select:focus,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input:focus {
   border-color: #d7ff5b;
   box-shadow: 0 0 0 3px rgba(215, 255, 91, 0.12);
@@ -498,8 +585,125 @@
   line-height: 1.45;
 }
 
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.34);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.16);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error > svg {
+  margin-top: 1px;
+  color: #fca5a5;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error strong {
+  font-size: 10.5px;
+  font-weight: 850;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error span {
+  overflow-wrap: anywhere;
+  color: rgba(254, 202, 202, 0.82);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-models__head {
   align-items: center;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  padding: 4px;
+  background: #0e1011;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab {
+  --api-model-tab-accent: #9bb8ff;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto 8px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0 9px;
+  color: rgba(207, 218, 211, 0.68);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab--image {
+  --api-model-tab-accent: #f5c542;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab--video {
+  --api-model-tab-accent: #75dfda;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab:hover,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab:focus-visible {
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #f4f7f5;
+  background: rgba(255, 255, 255, 0.045);
+  outline: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab.is-active {
+  border-color: color-mix(in srgb, var(--api-model-tab-accent) 42%, transparent);
+  color: #f4f7f5;
+  background: color-mix(in srgb, var(--api-model-tab-accent) 10%, #151719);
+  box-shadow: inset 0 -2px 0 var(--api-model-tab-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab.is-unconfigured {
+  color: rgba(177, 190, 182, 0.5);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab > svg {
+  color: var(--api-model-tab-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab > span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 820;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab > em {
+  color: rgba(190, 201, 194, 0.62);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tab > .api-status-dot {
+  width: 7px;
+  height: 7px;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-fetch-all {
@@ -535,7 +739,7 @@
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-left: 3px solid #78a7ff;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 13px;
   background: #101213;
 }
@@ -719,6 +923,149 @@
   color: #d7ff5b;
 }
 
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 8px 10px;
+  color: rgba(225, 234, 228, 0.86);
+  cursor: pointer;
+  list-style: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary:hover,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary:focus-visible {
+  background: rgba(215, 255, 91, 0.045);
+  outline: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(91, 226, 205, 0.2);
+  border-radius: 9px;
+  color: #69dfcd;
+  background: rgba(91, 226, 205, 0.06);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary strong {
+  color: #f4f7f5;
+  font-size: 11px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__note,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__footer p {
+  margin: 0;
+  color: rgba(180, 193, 185, 0.62);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary > span:last-child {
+  border-radius: 999px;
+  padding: 4px 7px;
+  color: rgba(205, 216, 209, 0.62);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary > span:last-child.is-ready {
+  color: #d7ff5b;
+  background: rgba(215, 255, 91, 0.09);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__body {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 11px;
+  background: #111315;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload .span-2 {
+  grid-column: 1 / -1;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: rgba(219, 229, 223, 0.75);
+  background: #0e1011;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #d7ff5b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__footer button {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__status {
+  grid-column: 1 / -1;
+  margin: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: rgba(222, 232, 226, 0.78);
+  background: rgba(105, 223, 205, 0.07);
+  font-size: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__status.is-error {
+  color: #ffb9b2;
+  background: rgba(255, 105, 91, 0.08);
+}
+
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-empty {
   min-height: 320px;
   place-content: center;
@@ -756,6 +1103,34 @@
   background: #d7ff5b !important;
 }
 
+@media (min-width: 1440px) {
+  .workspace-settings-panel .api-platform-workspace {
+    grid-template-columns: minmax(390px, 0.82fr) minmax(560px, 1.18fr);
+    align-items: start;
+  }
+
+  .workspace-settings-panel .api-platform-workspace__head,
+  .workspace-settings-panel .api-platform-security-note {
+    grid-column: 1 / -1;
+  }
+
+  .workspace-settings-panel .api-platform-basic {
+    grid-column: 1;
+  }
+
+  .workspace-settings-panel .api-platform-models {
+    grid-column: 2;
+  }
+
+  .workspace-settings-panel .api-platform-model-grid {
+    gap: 10px;
+  }
+
+  .workspace-settings-panel .api-platform-model-card--video {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 920px) {
   :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-list {
     max-height: 340px;
@@ -765,12 +1140,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-video-auth-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload .span-2 {
+    grid-column: auto;
+  }
+
   :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form > label.span-2 {
     grid-column: auto;
   }
 }
 
 @media (max-width: 620px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head,
   :is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row,
   :is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-actions,
@@ -787,5 +1178,2588 @@
   :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row .api-platform-key-clear {
     grid-column: 1 / -1;
     width: 100% !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary > span:last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+/* Final aligned accordion workspace. */
+@media (min-width: 901px) {
+  .workspace-settings-panel .api-settings-center-layout {
+    grid-template-columns: 278px minmax(0, 1180px) !important;
+    justify-content: center;
+    align-items: stretch !important;
+    height: calc(100dvh - 187px);
+    min-height: 640px;
+  }
+
+  .workspace-settings-panel .api-provider-sidebar,
+  .workspace-settings-panel .api-platform-workspace {
+    height: 100%;
+    max-height: none !important;
+  }
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout {
+  gap: 16px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+  overflow: hidden !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-section {
+  min-height: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-groups {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+  display: flex !important;
+  flex-direction: column;
+  justify-self: start;
+  width: 100%;
+  min-height: 0;
+  gap: 0 !important;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  background: #101311 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
+  min-height: 82px;
+  flex: 0 0 auto;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0 !important;
+  padding: 14px 20px !important;
+  background: #151916 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection {
+  flex: 0 0 auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: #101311;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__summary {
+  display: grid;
+  grid-template-columns: 150px 130px minmax(150px, 1fr) 154px auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  padding: 0 20px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  color: rgba(202, 211, 205, 0.62);
+  background: #202521;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > span.is-success {
+  color: #72dc9b;
+  background: #17261c;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > span.is-error {
+  color: #f3a1a1;
+  background: #271919;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > div,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity strong,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value strong {
+  overflow: hidden;
+  color: #e6ebe7;
+  font-size: 10.5px;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value small {
+  overflow: hidden;
+  color: rgba(177, 188, 180, 0.58);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > div small {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__url strong {
+  color: #f1f4f2;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__actions .compact-button {
+  min-height: 38px !important;
+  border-radius: 6px !important;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0e110f;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor .api-platform-form {
+  padding: 16px 20px 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 0 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor-footer .api-platform-connection-summary {
+  display: block;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection > .api-platform-inline-error {
+  margin: 0 20px 16px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+  display: flex !important;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #101311;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-models > .api-platform-block__head {
+  order: 0;
+  min-height: 52px;
+  flex: 0 0 52px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 20px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+  display: contents;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  grid-template-columns: 224px minmax(190px, 1fr) 108px 92px auto;
+  flex: 0 0 72px;
+  min-height: 72px;
+  gap: 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0;
+  padding: 0 20px;
+  background: #101311;
+  box-shadow: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--image { order: 1; }
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--text { order: 3; }
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--video { order: 5; }
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--api-capability-accent) 5%, #151915);
+  box-shadow: inset 3px 0 0 var(--api-capability-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions .compact-button {
+  min-height: 36px !important;
+  border-radius: 6px !important;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+  justify-self: end;
+  min-width: 38px;
+  width: 38px;
+  min-height: 38px !important;
+  padding: 0 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-unconfigured .api-platform-capability-row__manage {
+  width: auto;
+  min-width: 64px;
+  padding: 0 10px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+  flex: 1 1 auto;
+  min-height: 230px;
+  overflow: auto;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0;
+  background: #0e110f;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail--image { order: 2; }
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail--text { order: 4; }
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail--video { order: 6; }
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  min-height: 100%;
+  height: 100%;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
+  padding: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+  gap: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  min-height: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 20px 22px !important;
+  background: transparent !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current {
+  display: flex;
+  flex-direction: column;
+  align-content: initial;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__list {
+  align-content: start;
+  grid-auto-rows: minmax(34px, max-content);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(188, 199, 191, 0.66);
+  font-size: 9.5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation svg {
+  flex: 0 0 auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation strong {
+  flex: 0 0 auto;
+  color: #cfd6d1;
+  font-size: 9.5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation.is-success svg,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation.is-success strong {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation.is-error svg,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation.is-error strong {
+  color: #f3a1a1;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card--video {
+  height: auto;
+  min-height: 100%;
+  padding: 18px 20px;
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__summary {
+    grid-template-columns: 138px 112px minmax(120px, 1fr) auto;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__summary > .api-platform-connection__value:nth-of-type(4) {
+    display: none;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    grid-template-columns: 190px minmax(150px, 1fr) 88px 76px auto;
+  }
+}
+
+@media (max-width: 900px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+    height: auto;
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+    height: auto;
+    overflow: visible !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+    flex: 0 0 auto;
+    min-height: 300px;
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 620px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__actions {
+    grid-column: auto;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__actions .compact-button {
+    min-height: 44px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor-footer {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 12px 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 92px;
+    padding: 10px 14px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model {
+    grid-column: 1;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+    grid-column: 2;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions .compact-button {
+    min-height: 40px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-left: 0 !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+/* Approved API settings layout: compact connection, capability overview, one active editor. */
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-head {
+  min-height: 58px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-overview {
+  grid-template-columns: repeat(3, minmax(70px, auto)) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout {
+  grid-template-columns: 278px minmax(0, 1fr) !important;
+  gap: 18px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+  align-self: stretch;
+  grid-template-rows: 46px minmax(0, 1fr);
+  align-content: stretch;
+  border-radius: 8px !important;
+  padding: 14px !important;
+  background: #0d100e !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__nav {
+  height: 46px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-section {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-groups {
+  display: flex !important;
+  flex-direction: column;
+  align-content: initial;
+  gap: 8px !important;
+  max-height: calc(100dvh - 316px);
+  padding-right: 2px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group {
+  display: block;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: #111412;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group + .api-platform-sidebar-group {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding-top: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head {
+  position: static;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-radius: 0;
+  padding: 0 10px;
+  color: #dfe3df;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head:hover,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head:focus-visible {
+  background: rgba(255, 255, 255, 0.045);
+  outline: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(215, 255, 91, 0.5);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head > svg {
+  color: rgba(215, 224, 218, 0.58);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__label > svg {
+  color: var(--api-platform-group-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head strong {
+  color: #e8ece9;
+  font-size: 11.5px;
+  font-weight: 850;
+  letter-spacing: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head small {
+  border: 0;
+  color: rgba(220, 228, 223, 0.74);
+  background: #252a26;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__list {
+  gap: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 6px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card {
+  min-height: 58px !important;
+  border-color: transparent !important;
+  border-radius: 6px !important;
+  padding: 8px 9px !important;
+  background: transparent !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card:hover {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card.is-active {
+  border-color: transparent !important;
+  background: #22281c !important;
+  box-shadow: inset 3px 0 0 #d7ff5b !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__mark {
+  width: 30px !important;
+  height: 30px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy {
+  gap: 3px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy strong {
+  font-size: 11.5px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy > small {
+  font-size: 9px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-add-button {
+  margin-top: auto;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #e4e8e5 !important;
+  background: #1a1f1b !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+  width: min(1180px, 100%);
+  grid-template-columns: minmax(0, 1fr) !important;
+  justify-self: center;
+  gap: 14px !important;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
+  min-height: 76px;
+  padding: 14px 18px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head h3 {
+  font-size: 20px !important;
+  line-height: 1.05 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head p {
+  font-size: 10px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-workspace-actions {
+  align-items: center !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-autosave {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+  color: rgba(214, 224, 217, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-autosave svg {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block {
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+  background: #111412;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head {
+  min-height: 48px;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 16px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head strong {
+  font-size: 12.5px;
+  text-transform: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head small {
+  font-size: 9.5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  padding: 14px 16px 13px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form > label.span-2 {
+  grid-column: auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input {
+  min-height: 40px;
+  border-radius: 6px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form .base-url-input-shell {
+  min-height: 40px;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row {
+  grid-template-columns: minmax(0, 1fr) 40px 40px;
+  gap: 7px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row .icon-button {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row {
+  min-height: 58px;
+  margin: 0 16px;
+  padding: 10px 0 12px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row .primary-button,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-probe-button {
+  min-height: 36px !important;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: rgba(192, 202, 195, 0.66);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary > svg {
+  flex: 0 0 auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary > strong {
+  flex: 0 0 auto;
+  color: #cfd5d0;
+  font-size: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary.is-success > svg,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary.is-success > strong {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary.is-error > svg,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary.is-error > strong {
+  color: #f5a0a0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error {
+  margin: 0 16px 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  --api-capability-accent: #9bb8ff;
+  display: grid;
+  grid-template-columns: 196px minmax(220px, 1fr) 110px 100px 72px;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  padding: 0 12px;
+  background: #141715;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--image {
+  --api-capability-accent: #f2d05d;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--video {
+  --api-capability-accent: #7bd4ca;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+  border-color: color-mix(in srgb, var(--api-capability-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--api-capability-accent) 5%, #171b15);
+  box-shadow: inset 3px 0 0 var(--api-capability-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  margin-right: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  color: var(--api-capability-accent);
+  background: #292e2a;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label > div,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label strong,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model strong {
+  overflow: hidden;
+  color: #eef2ef;
+  font-size: 11px;
+  font-weight: 820;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model small {
+  overflow: hidden;
+  color: rgba(181, 192, 184, 0.64);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+  color: rgba(220, 226, 222, 0.8);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(210, 219, 213, 0.7);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status .api-status-dot {
+  border-radius: 50%;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status.is-success {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status.is-error {
+  color: #f5a0a0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+  min-width: 68px;
+  min-height: 34px !important;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 8px;
+  background: #111412;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 16px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head strong {
+  color: #f0f3f1;
+  font-size: 12.5px;
+  font-weight: 850;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head small {
+  overflow: hidden;
+  color: rgba(185, 196, 188, 0.62);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button {
+  min-height: 34px !important;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
+  padding: 14px 16px 16px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+  gap: 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 7px !important;
+  padding: 12px !important;
+  background: #0e110f !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  align-items: end;
+  gap: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current > small {
+  color: rgba(181, 192, 184, 0.6);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-test {
+  min-height: 40px !important;
+  border-radius: 6px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin: 0 0 4px;
+  color: rgba(213, 221, 215, 0.72);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact strong {
+  color: #e8ece9;
+  font-size: 10.5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact span {
+  font-size: 9px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__list {
+  gap: 0;
+  margin-top: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row {
+  grid-template-columns: minmax(0, 1fr) 32px;
+  min-height: 34px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 0;
+  padding: 0 2px;
+  background: transparent;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__row-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__row-select:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid rgba(215, 255, 91, 0.55);
+  outline-offset: -2px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__radio {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(210, 220, 213, 0.42);
+  border-radius: 50%;
+  color: #10140b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__row.is-active .provider-model-discovery__radio {
+  border-color: #d7ff5b;
+  background: #d7ff5b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row-text {
+  display: block;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row-text strong {
+  display: block;
+  font-size: 9.5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row-text small {
+  display: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row > .icon-button {
+  width: 30px !important;
+  height: 30px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-video-test-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(189, 199, 192, 0.65);
+  font-size: 9.5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-security-note {
+  border: 0;
+  padding: 4px 2px;
+  color: rgba(190, 200, 193, 0.54);
+  background: transparent;
+}
+
+@media (min-width: 1440px) {
+  .workspace-settings-panel .api-platform-workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .workspace-settings-panel .api-platform-workspace__head,
+  .workspace-settings-panel .api-platform-security-note,
+  .workspace-settings-panel .api-platform-basic,
+  .workspace-settings-panel .api-platform-models {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+    max-height: none !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-groups {
+    max-height: 320px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    grid-template-columns: minmax(180px, 0.8fr) minmax(220px, 1fr) 92px 72px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+    display: none;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-settings-overview {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+    align-items: stretch !important;
+    flex-direction: column !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-settings-workspace-actions,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-autosave {
+    width: 100%;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 8px 10px;
+    padding: 10px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model {
+    grid-column: 1;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+    grid-column: 2;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status {
+    grid-row: 2;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+    grid-row: 1;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-test {
+    min-height: 44px !important;
+  }
+}
+
+/* Keep the approved accordion layout authoritative over legacy platform rules. */
+@media (min-width: 901px) {
+  .workspace-settings-panel .api-settings-center-layout {
+    grid-template-columns: clamp(248px, 15vw, 288px) minmax(0, 1fr) !important;
+    justify-content: center;
+    align-items: stretch !important;
+    gap: 16px !important;
+    width: 100%;
+    max-width: 1920px;
+    height: auto;
+    min-height: 0;
+    margin-inline: auto;
+  }
+
+  .workspace-settings-panel .api-provider-sidebar,
+  .workspace-settings-panel .api-platform-workspace {
+    height: auto;
+    max-height: none !important;
+  }
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+  align-items: stretch;
+  justify-self: start;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 0 !important;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  background: #101311 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form__field,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
+  min-height: 82px;
+  flex: 0 0 auto;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0 !important;
+  padding: 14px 20px !important;
+  background: #151916 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+  display: flex !important;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: #101311;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-models > .api-platform-block__head {
+  order: 0;
+  min-height: 52px;
+  flex: 0 0 52px;
+  padding: 0 20px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+  display: contents;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 0 0 64px;
+  min-height: 64px;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0;
+  padding: 0 20px;
+  background: #101311;
+  box-shadow: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select {
+  display: grid;
+  grid-template-columns: 224px minmax(190px, 1fr) 108px 92px;
+  align-items: center;
+  align-self: stretch;
+  gap: 14px;
+  min-width: 0;
+  min-height: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid rgba(215, 255, 91, 0.58);
+  outline-offset: -2px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--api-capability-accent) 5%, #151915);
+  box-shadow: inset 3px 0 0 var(--api-capability-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+  align-self: stretch;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 196px;
+  overflow: visible;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0;
+  background: #0e110f;
+  box-sizing: border-box;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  min-height: 0;
+  height: auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
+  padding: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  gap: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  min-height: 196px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 16px 20px !important;
+  background: transparent !important;
+  box-sizing: border-box;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current {
+  display: flex;
+  flex-direction: column;
+  align-content: initial;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation {
+  min-height: 40px;
+  margin-top: 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__list {
+  align-content: start;
+  grid-auto-rows: minmax(34px, max-content);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card--video {
+  height: auto;
+  min-height: 0;
+  max-height: 420px;
+  overflow: auto;
+  padding: 18px 20px;
+}
+
+@media (min-width: 1600px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor .api-platform-form {
+    grid-template-columns:
+      minmax(170px, 0.85fr)
+      minmax(170px, 0.8fr)
+      minmax(320px, 1.5fr)
+      minmax(280px, 1.25fr);
+    align-items: end;
+  }
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select {
+    grid-template-columns: minmax(150px, 0.9fr) minmax(120px, 1fr) 76px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+    height: auto;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+    overflow: visible !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-models,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+    height: auto;
+    min-height: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+    min-height: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select {
+    grid-template-columns: minmax(140px, 0.8fr) minmax(120px, 1fr) 72px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-settings-workspace-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-autosave {
+    grid-column: 1 / -1;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-settings-workspace-actions .compact-button {
+    min-height: 44px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    grid-template-columns: minmax(0, 1fr);
+    flex: 0 0 auto;
+    min-height: 0;
+    gap: 0;
+    padding: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select {
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    min-height: 92px;
+    padding: 10px 14px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+    display: none;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+    min-height: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active .api-platform-capability-row__status {
+    grid-row: 1;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions {
+    grid-column: 1;
+    grid-row: 2;
+    align-items: stretch;
+    width: auto;
+    margin: 0 14px 10px;
+    flex-direction: row;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions .compact-button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-left: 0 !important;
+  }
+}
+
+/* Approved three-pane API workbench. This block is the final layout authority. */
+@media (min-width: 901px) {
+  .workspace-settings-panel .api-settings-center-layout {
+    grid-template-columns: clamp(260px, 14vw, 320px) minmax(0, 1fr) !important;
+    justify-content: stretch;
+    align-items: stretch !important;
+    gap: 16px !important;
+    width: 100%;
+    max-width: none;
+    height: calc(100dvh - 187px);
+    min-height: 640px;
+    margin-inline: 0;
+  }
+
+  .workspace-settings-panel .api-provider-sidebar,
+  .workspace-settings-panel .api-platform-workspace {
+    height: 100%;
+    max-height: none !important;
+  }
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+  container-type: inline-size;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-items: stretch;
+  align-content: stretch;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  gap: 0 !important;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  background: #101311 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
+  min-height: 78px;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0 !important;
+  padding: 12px 18px !important;
+  background: #151916 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection {
+  flex: 0 0 auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+  display: grid !important;
+  grid-template-columns: clamp(340px, 25%, 410px) minmax(0, 1fr);
+  align-items: stretch;
+  align-content: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #101311;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) 48px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  background: #111412;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane > .api-platform-models__head {
+  min-height: 54px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 16px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  --api-capability-accent: #9bb8ff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: stretch;
+  flex: 0 0 88px;
+  min-width: 0;
+  min-height: 88px;
+  gap: 6px;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0;
+  padding: 10px 14px;
+  background: #101411;
+  box-shadow: none;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--image {
+  --api-capability-accent: #f2d05d;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--video {
+  --api-capability-accent: #7bd4ca;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row:hover {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: #171c18;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--api-capability-accent) 8%, #1d231d);
+  box-shadow: inset 3px 0 0 var(--api-capability-accent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(38px, 1fr) auto;
+  grid-template-areas:
+    "label count"
+    "model status";
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  min-height: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid rgba(215, 255, 91, 0.62);
+  outline-offset: 2px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label {
+  grid-area: label;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  margin-right: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  color: var(--api-capability-accent);
+  background: #292e2a;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label > div,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label strong,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model strong {
+  overflow: hidden;
+  color: #eef2ef;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model small {
+  overflow: hidden;
+  color: rgba(190, 201, 193, 0.64);
+  font-size: 9px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model {
+  grid-area: model;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model small {
+  display: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+  grid-area: count;
+  align-self: start;
+  color: rgba(220, 226, 222, 0.72);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status {
+  grid-area: status;
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 5px;
+  color: rgba(210, 219, 213, 0.7);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status.is-success {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status.is-error {
+  color: #f5a0a0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+  align-self: center;
+  justify-self: end;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px !important;
+  border-radius: 6px !important;
+  padding: 0 !important;
+  touch-action: manipulation;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-unconfigured .api-platform-capability-row__manage {
+  width: auto;
+  min-width: 48px;
+  padding-inline: 8px !important;
+  font-size: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 16px;
+  color: rgba(190, 201, 193, 0.68);
+  font-size: 9px;
+  background: #0f1210;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane__footer.is-success {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane__footer.is-error {
+  color: #f5a0a0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) auto;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #0e110f;
+  box-sizing: border-box;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  min-height: 54px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 16px;
+  background: #121613;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid rgba(215, 255, 91, 0.2);
+  border-radius: 6px;
+  color: #d7ff5b;
+  background: rgba(215, 255, 91, 0.07);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity strong {
+  overflow: hidden;
+  color: #f0f3f1;
+  font-size: 12.5px;
+  font-weight: 820;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity small {
+  overflow: hidden;
+  color: rgba(190, 201, 193, 0.62);
+  font-size: 9px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button {
+  min-height: 34px !important;
+  border-radius: 6px !important;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  height: 100%;
+  min-height: 100%;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.15fr) minmax(260px, 0.85fr);
+  gap: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  min-height: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 20px !important;
+  background: transparent !important;
+  box-sizing: border-box;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card--video {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__footer {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 16px;
+  background: #101411;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__footer .api-platform-model-validation {
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation__autosave {
+  margin-left: auto;
+  color: rgba(190, 201, 193, 0.58);
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 70px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 11px;
+  background: #111512;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(190, 201, 193, 0.7);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-grid.is-success .api-platform-validation-item > span {
+  color: #72dc9b;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-grid.is-error .api-platform-validation-item > span {
+  color: #f5a0a0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item > strong {
+  overflow: hidden;
+  color: #eef2ef;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item > small {
+  overflow: hidden;
+  color: rgba(190, 201, 193, 0.58);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Readability pass: a dense desktop workbench still needs a legible type floor. */
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout {
+  --api-readable-secondary: rgba(210, 220, 213, 0.88);
+  --api-readable-muted: rgba(190, 201, 193, 0.86);
+  --api-readable-tertiary: rgba(177, 188, 180, 0.82);
+  font-family: var(--font-ui-sans);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout button,
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout select {
+  font-family: inherit;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__tabs button {
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__title strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-section .api-provider-sidebar__title small {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search input {
+  min-height: 42px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-empty,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__empty {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head small {
+  color: var(--api-readable-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card {
+  min-height: 58px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy strong {
+  font-size: 14px !important;
+  line-height: 1.42 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy > small {
+  color: var(--api-readable-muted) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.45 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__capabilities > .api-platform-sidebar-card__kind,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card__capabilities em {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-preset-entry strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-preset-entry small {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-kind-pill {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head h3 {
+  font-size: 22px !important;
+  line-height: 1.32 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head p {
+  color: var(--api-readable-secondary) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.48 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-autosave {
+  color: var(--api-readable-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary > span {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary > strong {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity strong,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value strong {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value small {
+  color: var(--api-readable-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form label > span,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model > span {
+  color: var(--api-readable-secondary);
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form label > small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model > small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current > small {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input {
+  min-height: 42px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-form .base-url-site-name {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row > span,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error span,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-security-note,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-video-test-row {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-inline-error strong {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout .compact-button,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-enable-capability {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  flex-basis: 96px;
+  min-height: 96px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label strong,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model strong {
+  font-size: 14px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model small {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane__footer {
+  color: var(--api-readable-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-unconfigured .api-platform-capability-row__manage {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+  grid-template-rows: 62px minmax(0, 1fr) auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+  min-height: 62px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity strong,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card__head strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card__head small {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__header strong {
+  font-size: 14px !important;
+  line-height: 1.42 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__header small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__note,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__empty {
+  color: var(--api-readable-muted) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.48 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__row-text strong,
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact strong {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__row-text small,
+:is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact span {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary strong {
+  font-size: 14px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary small,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__note,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__footer p,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary > span:last-child,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__check,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__status {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation strong {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation__autosave {
+  color: var(--api-readable-tertiary);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__footer {
+  min-height: 54px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item {
+  min-height: 92px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item > span {
+  color: var(--api-readable-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item > strong {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-item > small {
+  color: var(--api-readable-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-section .api-provider-sidebar__tabs button {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__tabs button {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__nav button {
+  min-height: 44px !important;
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-section .api-provider-sidebar__title > span {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-settings-kind-pill {
+  font-size: 12px !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery__list-summary span,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery small {
+  color: var(--api-readable-muted) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.48 !important;
+}
+
+@container (max-width: 760px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(360px, 1fr);
+    height: auto;
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-pane {
+    grid-template-rows: 50px auto 44px;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+    padding: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    flex: initial;
+    min-height: 102px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label small,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+    display: none;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+    height: auto;
+    min-height: 360px;
+  }
+}
+
+@container (max-width: 680px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current {
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-settings-center-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    height: auto;
+    min-height: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+    height: auto;
+    max-height: none !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-models,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+    overflow: visible;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+    grid-template-rows: auto;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 620px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
+    min-height: 0;
+    padding: 14px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    min-height: 90px;
+    padding: 8px 10px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+    display: inline-flex;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+    align-items: stretch !important;
+    flex-direction: column !important;
+    min-height: 0;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button {
+    min-width: 0;
+    min-height: 44px !important;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
+    padding: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__footer {
+    align-items: flex-start;
+    min-height: 0;
+    padding: 10px 12px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__footer .api-platform-model-validation {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-validation__autosave {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-validation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select,
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    transition: none;
   }
 }

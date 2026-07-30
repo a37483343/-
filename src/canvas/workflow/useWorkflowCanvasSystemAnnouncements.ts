@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getLatestSystemAnnouncement,
   SYSTEM_ANNOUNCEMENT_SEEN_KEY,
-  subscribeSystemAnnouncementUpdates,
 } from '../../system-announcements/announcements';
 import { readStorage, writeStorage } from '../../utils/storage';
 
@@ -36,23 +35,12 @@ export function useWorkflowCanvasSystemAnnouncements() {
       }
     }
 
-    const unsubscribe = subscribeSystemAnnouncementUpdates(syncSystemAnnouncement);
-    const syncWhenVisible = () => {
-      if (document.visibilityState === 'visible') {
-        syncSystemAnnouncement();
-      }
-    };
     import.meta.hot?.on('vite:afterUpdate', syncSystemAnnouncement);
 
     syncSystemAnnouncement();
-    window.addEventListener('focus', syncSystemAnnouncement);
-    document.addEventListener('visibilitychange', syncWhenVisible);
 
     return () => {
-      unsubscribe();
       import.meta.hot?.off('vite:afterUpdate', syncSystemAnnouncement);
-      window.removeEventListener('focus', syncSystemAnnouncement);
-      document.removeEventListener('visibilitychange', syncWhenVisible);
     };
   }, []);
 

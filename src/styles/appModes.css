@@ -1242,6 +1242,171 @@ body.studio-mode-active::before {
   gap: 8px;
 }
 
+.studio-control-panel .generator-video-model-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid rgba(232, 255, 241, 0.1);
+  border-radius: 12px;
+  padding: 11px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.studio-control-panel .generator-video-model-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  gap: 10px;
+  min-width: 0;
+  padding: 1px 1px 3px;
+  color: rgba(230, 244, 235, 0.6);
+  font-size: 11px;
+}
+
+.studio-control-panel .generator-video-model-summary strong {
+  color: rgba(247, 255, 249, 0.94);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.studio-control-panel .generator-video-model-summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-control-panel .generator-video-field,
+.studio-control-panel .generator-video-toggle {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid rgba(232, 255, 241, 0.11);
+  border-radius: 10px;
+  color: rgba(247, 255, 249, 0.92);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.studio-control-panel .generator-video-field {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-height: 68px;
+  padding: 9px 10px;
+}
+
+.studio-control-panel .generator-video-field--duration,
+.studio-control-panel .generator-video-field--wide,
+.studio-control-panel .generator-video-camera-control,
+.studio-control-panel .generator-video-toggle-grid,
+.studio-control-panel .generator-video-capability-note {
+  grid-column: 1 / -1;
+}
+
+.studio-control-panel .generator-video-model-summary + .generator-video-field,
+.studio-control-panel .generator-video-model-summary + .generator-video-field + .generator-video-field {
+  grid-column: 1 / -1;
+}
+
+.studio-control-panel .generator-video-field__header,
+.studio-control-panel .generator-video-model-summary {
+  width: 100%;
+}
+
+.studio-control-panel .generator-video-field__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-control-panel .generator-video-field__label,
+.studio-control-panel .generator-video-field__hint,
+.studio-control-panel .generator-video-capability-note {
+  color: rgba(230, 244, 235, 0.62);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.studio-control-panel .generator-video-field__label {
+  font-weight: 800;
+}
+
+.studio-control-panel .generator-video-field__value {
+  color: rgba(247, 255, 249, 0.94);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-control-panel .generator-video-field select,
+.studio-control-panel .generator-video-field input[type='text'],
+.studio-control-panel .generator-video-field input[type='number'] {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid rgba(232, 255, 241, 0.12);
+  border-radius: 8px;
+  padding: 0 9px;
+  color: rgba(247, 255, 249, 0.94);
+  background: rgba(0, 0, 0, 0.16);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  color-scheme: dark;
+}
+
+.studio-control-panel .generator-video-field select:focus,
+.studio-control-panel .generator-video-field input[type='text']:focus,
+.studio-control-panel .generator-video-field input[type='number']:focus {
+  border-color: rgba(203, 255, 36, 0.68);
+  box-shadow: 0 0 0 3px rgba(203, 255, 36, 0.08);
+}
+
+.studio-control-panel .generator-video-field input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: #cbff24;
+}
+
+.studio-control-panel .generator-video-camera-control {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.studio-control-panel .generator-video-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.studio-control-panel .generator-video-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.studio-control-panel .generator-video-toggle input {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #cbff24;
+}
+
+.studio-control-panel .generator-video-capability-note {
+  margin: 0;
+  padding: 1px 2px 0;
+}
+
 .studio-video-reference-panel {
   display: grid;
   gap: 10px;
@@ -2942,6 +3107,12 @@ body.studio-mode-active::before {
 
   .studio-layout,
   .studio-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-control-panel .generator-video-model-controls,
+  .studio-control-panel .generator-video-camera-control,
+  .studio-control-panel .generator-video-toggle-grid {
     grid-template-columns: 1fr;
   }
 

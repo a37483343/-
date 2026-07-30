@@ -1,6 +1,7 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
 const net = require('node:net');
 const path = require('node:path');
 
@@ -26,6 +27,10 @@ const mimeTypes = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
+const fixedApiProxies = [
+  { prefix: '/__zhcn-aoke-vip', target: 'https://aii.zhcn-vip-aoke.com' },
+  { prefix: '/__zhcn-aoke', target: 'https://ai.zhcn-vip-aoke.com' },
+];
 
 let sidecarChild = null;
 let staticServer = null;
@@ -114,12 +119,44 @@ function safeFilePath(urlPath) {
   return filePath;
 }
 
+function proxyApiRequest(req, res, proxy) {
+  const upstreamUrl = new URL((req.url || '/').replace(proxy.prefix, '') || '/', proxy.target);
+  const headers = { ...req.headers, host: upstreamUrl.host };
+  delete headers.connection;
+  delete headers.origin;
+  delete headers.referer;
+
+  const upstreamRequest = https.request(upstreamUrl, {
+    method: req.method,
+    headers,
+  }, (upstreamResponse) => {
+    res.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
+    upstreamResponse.pipe(res);
+  });
+  upstreamRequest.on('error', (error) => {
+    if (!res.headersSent) {
+      res.statusCode = 502;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+    res.end(JSON.stringify({ error: `Local API proxy failed: ${error.message}` }));
+  });
+  req.pipe(upstreamRequest);
+}
+
 function startStaticServer(port) {
   if (!fs.existsSync(path.join(distDir, 'index.html'))) {
     throw new Error('dist/index.html not found. Run npm run build before sending this canvas package.');
   }
 
   staticServer = http.createServer((req, res) => {
+    const proxy = fixedApiProxies.find(({ prefix }) => (
+      req.url === prefix || req.url?.startsWith(`${prefix}/`) || req.url?.startsWith(`${prefix}?`)
+    ));
+    if (proxy) {
+      proxyApiRequest(req, res, proxy);
+      return;
+    }
+
     const filePath = safeFilePath(req.url || '/');
     const fallbackPath = path.join(distDir, 'index.html');
     const resolvedPath = fs.existsSync(filePath) && fs.statSync(filePath).isFile()

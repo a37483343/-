@@ -1770,6 +1770,33 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.s
 }
 
 /* Final selected generator header alignment. Keep source controls out of the mode-chip row. */
+
+.workflow-canvas .canvas-node.free-node--video .node-preview-stage--video {
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.workflow-canvas .node-position[data-node-type='video'].is-selected > .canvas-node.free-node--video .node-preview-stage--video,
+.workflow-canvas .canvas-node.free-node--video:is(.is-selected, .selected) .node-preview-stage--video {
+  border-color: rgba(148, 239, 191, 0.78) !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(148, 239, 191, 0.14), transparent 44%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018)),
+    rgba(24, 28, 27, 0.98) !important;
+  box-shadow:
+    0 0 0 2px rgba(148, 239, 191, 0.2),
+    0 22px 58px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-canvas .canvas-node.free-node--video .node-preview-stage--video {
+    transition: none;
+  }
+}
 .workflow-canvas .canvas-node.generator-node.is-selected .node-control-dock,
 .workflow-canvas .canvas-node.generator-node.selected .node-control-dock {
   position: absolute !important;

@@ -16,12 +16,16 @@ const GENERATOR_INPUT_PORTS = {
   generatorPromptIn: PORTS.generatorPromptIn,
   generatorReferencesIn: PORTS.generatorReferencesIn,
   imageIn: PORTS.imageIn,
+  videoIn: PORTS.videoIn,
+  audioIn: PORTS.audioIn,
 } as const;
 
 export interface CanvasResolvedGeneratorInputs {
   prompt: string;
   promptParts: string[];
   referenceImages: ImageAssetRecord[];
+  referenceVideos: ImageAssetRecord[];
+  referenceAudios: ImageAssetRecord[];
   connectedReferenceAssetIds: string[];
   selectedReferenceAssetIds: string[];
   effectiveReferenceAssetIds: string[];
@@ -78,6 +82,8 @@ export async function resolveCanvasGeneratorInputs(
 ): Promise<CanvasResolvedGeneratorInputs> {
   const promptParts = [node.prompt?.trim()].filter(Boolean) as string[];
   const referenceImages: ImageAssetRecord[] = [];
+  const referenceVideos: ImageAssetRecord[] = [];
+  const referenceAudios: ImageAssetRecord[] = [];
   const incomingEdges = context.edges
     .filter((edge) => edge.toNodeId === node.id)
     .sort((left, right) => {
@@ -96,7 +102,7 @@ export async function resolveCanvasGeneratorInputs(
     }
 
     const sourceText = textOutputForGeneratorSource(source);
-    if (edge.toPortId === PORTS.generatorPromptIn && sourceText) {
+      if (edge.toPortId === PORTS.generatorPromptIn && sourceText) {
       promptParts.push(`${source.title}: ${sourceText}`);
     }
   }
@@ -130,6 +136,10 @@ export async function resolveCanvasGeneratorInputs(
     const asset = await getImageAsset(assetId);
     if (asset?.mimeType?.startsWith('image/')) {
       referenceImages.push(asset.width && asset.height ? asset : await withImageDimensions(asset));
+    } else if (asset?.mimeType?.startsWith('video/')) {
+      referenceVideos.push(asset);
+    } else if (asset?.mimeType?.startsWith('audio/')) {
+      referenceAudios.push(asset);
     }
   }
 
@@ -137,6 +147,8 @@ export async function resolveCanvasGeneratorInputs(
     prompt: promptParts.join('\n\n'),
     promptParts,
     referenceImages: sortReferenceImages(referenceImages, node.generationConfig?.referenceAssetOrder),
+    referenceVideos,
+    referenceAudios,
     connectedReferenceAssetIds,
     selectedReferenceAssetIds,
     effectiveReferenceAssetIds,

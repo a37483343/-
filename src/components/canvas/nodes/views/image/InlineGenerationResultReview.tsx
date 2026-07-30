@@ -28,6 +28,7 @@ export interface InlineGenerationResultReviewProps {
   currentReferenceAssetIds?: string[];
   reviewSelection: GenerationReviewSelection;
   onOpenChange: (open: boolean) => void;
+  onOpenImagePreview: (assetId: string, title: string) => void;
   onAssetReady?: (asset: ImageAssetRecord) => void;
 }
 
@@ -39,6 +40,7 @@ export const InlineGenerationResultReview = memo(function InlineGenerationResult
   currentReferenceAssetIds,
   reviewSelection,
   onOpenChange,
+  onOpenImagePreview,
   onAssetReady,
 }: InlineGenerationResultReviewProps) {
   const currentOutputAssetId = node.outputAssetIds?.[0];
@@ -60,6 +62,7 @@ export const InlineGenerationResultReview = memo(function InlineGenerationResult
         <CanvasAssetPreview
           assetId={closedPreviewAssetId}
           alt={node.title}
+          onOpen={onOpenImagePreview}
           onAssetReady={onAssetReady}
           preferRaster={false}
         />
@@ -98,6 +101,7 @@ export const InlineGenerationResultReview = memo(function InlineGenerationResult
               alt={`${node.title} 参考图`}
               renderMode="preview"
               imageStyle={{ objectFit: 'cover' }}
+              onOpen={onOpenImagePreview}
               preferRaster={false}
             />
           </div>
@@ -111,6 +115,7 @@ export const InlineGenerationResultReview = memo(function InlineGenerationResult
             alt={`${node.title} 生成结果`}
             renderMode="preview"
             imageStyle={{ objectFit: 'cover' }}
+            onOpen={onOpenImagePreview}
             onAssetReady={onAssetReady}
             preferRaster={false}
           />

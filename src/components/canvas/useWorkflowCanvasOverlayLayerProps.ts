@@ -176,6 +176,10 @@ export function useWorkflowCanvasOverlayLayerProps({
       textProviders,
       imageProviders,
       videoProviders,
+      inputSummary: inputSummaryByNodeId.get(deferredInspectorNode.id),
+      referenceAssetCount:
+        inputReferenceAssetIdsByNodeId.get(deferredInspectorNode.id)?.length ?? 0,
+      referenceAssetIds: inputReferenceAssetIdsByNodeId.get(deferredInspectorNode.id) ?? [],
       historyExpanded: expandedHistoryNodeIds.has(deferredInspectorNode.id),
       getNodeTypeLabel: getWorkflowCanvasNodeTypeLabel,
       getStatusClass: canvasStatusClass,
@@ -187,7 +191,10 @@ export function useWorkflowCanvasOverlayLayerProps({
       onSetHistoryOutput: stableActions.stableSetHistoryOutput,
       onCreateNodeFromHistory: stableActions.stableCreateNodeFromHistory,
       onDeleteHistoryItem: stableActions.stableDeleteHistoryItem,
+      onCreateBranchFromHistory: stableActions.stableCreateBranchFromHistory,
       onOpenImagePreview: stableActions.stableOpenImagePreview,
+      onDownloadImage: stableActions.stableDownloadImage,
+      onOpenApiSettings: stableActions.stableToggleApiSettings,
     } : null,
     runQueueProps: {
       nodes,

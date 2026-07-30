@@ -1,5 +1,5 @@
 import { Clipboard, Images, Loader2, RefreshCcw, RulerDimensionLine, Send, Sparkles } from 'lucide-react';
-import type { PointerEvent, ReactNode } from 'react';
+import type { PointerEvent } from 'react';
 import { isNodeRunning } from '../../../../../canvas/features/execution/nodeRunState';
 import { aspectRatioCssValue } from '../../../../../canvas/render/canvasNodeGeometry';
 import type { ImageGenerationSize } from '../../../../../services/llm';

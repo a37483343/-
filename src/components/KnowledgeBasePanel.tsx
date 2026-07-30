@@ -22,7 +22,6 @@ import {
   categoryOption,
   createEmptyDraft,
   domainFromRecord,
-  parseTags,
   tagsWithBusinessMeta,
   type KnowledgeSectionId,
 } from '../knowledge/panel/knowledgePanelModel';

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasEdgeData, CanvasNodeData, CanvasNodeType } from '../../types';
+import type { CanvasEdgeData, CanvasNodeType } from '../../types';
 import { createCanvasNode } from '../../store/workflow/workflowCanvasNodeFactory';
 import { compileCanvasRun } from './graphCompiler';
 import { getNodeDefinition, PORTS } from '../nodeRegistry';

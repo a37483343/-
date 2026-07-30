@@ -9,6 +9,11 @@ const LazyGenerationStudio = lazy(async () => {
   return { default: module.GenerationStudio };
 });
 
+const LazyImageOperationsWorkspace = lazy(async () => {
+  const module = await import('./features/image-operations/ImageOperationsWorkspace');
+  return { default: module.ImageOperationsWorkspace };
+});
+
 export default function App() {
   const {
     appState,
@@ -21,20 +26,36 @@ export default function App() {
     cancelDeleteProject,
     closeAssetLibraryDialog,
     confirmDeleteProject,
+    createAndOpenImageProject,
     createAndEnterProject,
     enterProject,
     exportExistingProject,
     importProjectPackageFile,
     openAssetLibraryDialog,
+    openImageStudioForProject,
     openStudio,
+    openSettingsForProject,
+    openVideoStudioForProject,
     renameExistingProject,
     requestDeleteProject,
     returnToCurrentCanvas,
   } = useAppController();
 
+  if (appState.currentProjectId && appState.screen === 'image') {
+    return (
+      <Suspense fallback={<main className="image-ops-page-loading" aria-busy="true" />}>
+        <LazyImageOperationsWorkspace
+          projectId={appState.currentProjectId}
+          projectName={currentProjectName}
+          navigation={workspaceNavigation}
+        />
+      </Suspense>
+    );
+  }
+
   if (
     appState.currentProjectId &&
-    (appState.screen === 'image' || appState.screen === 'video' || appState.screen === 'agent')
+    (appState.screen === 'video' || appState.screen === 'agent')
   ) {
     return (
       <Suspense fallback={<main className="app-shell app-shell--canvas-first" aria-busy="true" />}>
@@ -74,8 +95,12 @@ export default function App() {
           projects={appState.projects}
           currentProjectId={appState.currentProjectId}
           onCreateProject={createAndEnterProject}
+          onCreateImageProject={createAndOpenImageProject}
           onImportProjectPackage={(file) => void importProjectPackageFile(file)}
           onOpenAssetLibrary={openAssetLibraryDialog}
+          onOpenImageStudio={openImageStudioForProject}
+          onOpenVideoStudio={openVideoStudioForProject}
+          onOpenSettings={openSettingsForProject}
           onEnterProject={enterProject}
           onReturnCurrent={returnToCurrentCanvas}
           onRenameProject={renameExistingProject}

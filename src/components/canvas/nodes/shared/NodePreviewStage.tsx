@@ -29,6 +29,7 @@ import {
 import { ResultImagePreview } from '../image-preview/ResultImagePreview';
 import { MetaInstructionOutputStage } from '../meta-instruction/MetaInstructionOutput';
 import { InlineGenerationResultReview } from '../views/image/InlineGenerationResultReview';
+import { videoModelDisplayLabel } from './providerModelOptions';
 
 function stopNodeInput(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
@@ -309,6 +310,7 @@ export const NodePreviewStage = memo(function NodePreviewStage({
             currentReferenceAssetIds={referenceAssetIds}
             reviewSelection={resultReviewSelection!}
             onOpenChange={onResultReviewOpenChange!}
+            onOpenImagePreview={onOpenImagePreview}
             onAssetReady={handleAssetReady}
           />
         ) : (
@@ -338,15 +340,51 @@ export const NodePreviewStage = memo(function NodePreviewStage({
           onAssetReady={handleAssetReady}
           preferRaster={false}
         />
+        {renderVideoSummary(true)}
+      </div>
+    );
+  }
+
+  function renderVideoSummary(overlay = false) {
+    if (node.type !== 'video') return null;
+    const config = node.generationConfig?.mode === 'video' ? node.generationConfig : undefined;
+    const duration = config?.video?.durationSeconds ?? config?.videoDurationSeconds ?? 5;
+    const resolution = config?.video?.resolution ?? config?.videoResolution ?? '720p';
+    const aspectRatio = config?.video?.aspectRatio ?? config?.videoAspectRatio ?? '16:9';
+    const prompt = node.prompt?.trim() || '还没有提示词，连接文本节点或在参数面板中输入。';
+
+    return (
+      <div className={`video-node-preview-summary ${overlay ? 'is-overlay' : ''}`.trim()}>
+        <div className="video-node-preview-summary__copy">
+          <strong>{prompt}</strong>
+          <span>{videoModelDisplayLabel(config?.model)}</span>
+        </div>
+        <div className="video-node-preview-summary__chips" aria-label="视频输出规格">
+          <span>{duration} 秒</span>
+          <span>{resolution}</span>
+          <span>{aspectRatio === 'adaptive' ? '自适应' : aspectRatio}</span>
+        </div>
+        {!overlay ? (
+          <small>{selected ? '参数面板已打开' : '点击节点设置参数'}</small>
+        ) : null}
       </div>
     );
   }
 
   function renderEmptyPreview() {
+    if (node.type === 'video') {
+      return (
+        <div className={previewClassName} style={previewStyle}>
+          <span className="node-preview-stage__icon">{fallbackIcon}</span>
+          {renderVideoSummary()}
+        </div>
+      );
+    }
+    const emptyLabel = isGenerator ? '生成预览区域' : meta.label;
     return (
       <div className={previewClassName} style={previewStyle}>
         <span className="node-preview-stage__icon">{fallbackIcon}</span>
-        <span>{isGenerator ? '生成预览区域' : meta.label}</span>
+        <span>{emptyLabel}</span>
         {showGenerationProgress ? <GenerationProgressOverlay count={node.generationConfig?.count} /> : null}
       </div>
     );
