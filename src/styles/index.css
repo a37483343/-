@@ -3,6 +3,7 @@
 @import "./glass.css";
 @import "./theme.css";
 @import "./appModes.css";
+@import "./videoStudioPro.css";
 @import "./canvasMiro.css";
 @import "./canvasPerformance.css";
 @import "./imageEditWorkspace.css";
@@ -27,4 +28,11 @@
 @import "./canvas/canvasGeneratorCodexBackend.css";
 @import "./canvas/canvasVideoInspector.css";
 @import "./canvas/canvasImageSkillWorkbench.css";
+@import "./canvas/imageSkillPromptFlow.css";
+@import "./canvas/promptDiagnosticWorkspace.css";
 @import "./canvas/canvasGeneratorTypographyFix.css";
+@import "./canvas/imageSkillWorkbenchReferenceA.css";
+@import "./canvas/imageSkillCommandPalette.css";
+@import "./canvas/imageSkillReferenceADemo.css";
+@import "./canvas/imageSkillOperationsFusion.css";
+@import "./canvas/imageSkillOperationsWorkspace.css";

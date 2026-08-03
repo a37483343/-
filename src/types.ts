@@ -210,6 +210,40 @@ export interface CanvasImageSkillConfig {
     scene?: string;
   };
   quickRequirements?: string[];
+  promptVariants?: CanvasImageSkillPromptVariant[];
+}
+
+export interface CanvasImageSkillPromptVariant {
+  id: string;
+  title: string;
+  description?: string;
+  prompt: string;
+  selected: boolean;
+}
+
+export type CanvasPromptDiagnosticSeverity = 'high' | 'medium' | 'low';
+
+export interface CanvasPromptDiagnosticIssue {
+  id: string;
+  severity: CanvasPromptDiagnosticSeverity;
+  title: string;
+  detail: string;
+  suggestion: string;
+}
+
+export interface CanvasPromptDiagnosticState {
+  status: 'idle' | 'running' | 'success' | 'error';
+  inputPrompt: string;
+  selectedChecks: string[];
+  platform: string;
+  nextTask: string;
+  includeOptimizedPrompt: boolean;
+  score?: number;
+  issues?: CanvasPromptDiagnosticIssue[];
+  optimizedPrompt?: string;
+  rawResponse?: string;
+  updatedAt: string;
+  error?: string;
 }
 
 export interface CanvasGenerationConfig {
@@ -531,6 +565,7 @@ export interface CanvasNodeData {
   outputAssetIds?: string[];
   lastFrameAssetIds?: string[];
   generationHistory?: CanvasGenerationHistoryItem[];
+  promptDiagnostic?: CanvasPromptDiagnosticState;
   imageEditState?: CanvasImageEditState;
   smartLayerState?: CanvasSmartLayerState;
   multiAngleState?: CanvasMultiAngleState;

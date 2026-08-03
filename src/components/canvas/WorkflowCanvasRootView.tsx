@@ -96,7 +96,14 @@ export function WorkflowCanvasRootView({
 }: WorkflowCanvasRootViewProps) {
   return (
     <section className="canvas-stage">
-      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onImageFileChange} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
+        multiple
+        hidden
+        onChange={onImageFileChange}
+      />
       <input ref={canvasImportRef} type="file" accept="application/json,.json" hidden onChange={onCanvasImportChange} />
       <div
         className={workflowCanvasRootClassName({

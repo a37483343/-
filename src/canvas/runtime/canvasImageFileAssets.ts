@@ -6,6 +6,10 @@ import {
   type ImageAssetRecord,
 } from '../../utils/assetRepository';
 
+const SUPPORTED_IMAGE_EXTENSION_PATTERN = /\.(png|jpe?g|webp|heic|heif)$/i;
+const HEIC_IMAGE_EXTENSION_PATTERN = /\.(heic|heif)$/i;
+const HEIC_IMAGE_MIME_PATTERN = /^image\/(heic|heif)(?:-sequence)?$/i;
+
 export function blobToDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -16,7 +20,37 @@ export function blobToDataUrl(blob: Blob) {
 }
 
 export function isSupportedImageFile(file: File) {
-  return file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+  return file.type.startsWith('image/') || SUPPORTED_IMAGE_EXTENSION_PATTERN.test(file.name);
+}
+
+export function isHeicImageFile(file: Pick<File, 'name' | 'type'>) {
+  return HEIC_IMAGE_MIME_PATTERN.test(file.type) || HEIC_IMAGE_EXTENSION_PATTERN.test(file.name);
+}
+
+export function heicImageJpegName(name: string) {
+  const baseName = name.replace(HEIC_IMAGE_EXTENSION_PATTERN, '').trim() || 'uploaded-image';
+  return `${baseName}.jpg`;
+}
+
+async function normalizeCanvasImageFile(file: File) {
+  if (!isHeicImageFile(file)) {
+    return file;
+  }
+
+  try {
+    const { heicTo } = await import('heic-to/csp');
+    const jpegBlob = await heicTo({
+      blob: file,
+      type: 'image/jpeg',
+      quality: 0.92,
+    });
+    return new File([jpegBlob], heicImageJpegName(file.name), {
+      type: 'image/jpeg',
+      lastModified: file.lastModified,
+    });
+  } catch (error) {
+    throw new Error(`无法读取 ${file.name || 'HEIC 图片'}，请确认文件未损坏。`, { cause: error });
+  }
 }
 
 export function isLikelyCodexSkillTransfer(dataTransfer: DataTransfer | null | undefined) {
@@ -34,17 +68,18 @@ export function isLikelyCodexSkillTransfer(dataTransfer: DataTransfer | null | u
 }
 
 export async function fileToAsset(file: File): Promise<ImageAssetRecord> {
+  const normalizedFile = await normalizeCanvasImageFile(file);
   const [dataUrl, thumbnail] = await Promise.all([
-    fileToDataUrl(file),
-    createImageThumbnailFromBlob(file).catch(() => undefined),
+    fileToDataUrl(normalizedFile),
+    createImageThumbnailFromBlob(normalizedFile).catch(() => undefined),
   ]);
   const dimensions = thumbnail?.originalWidth && thumbnail.originalHeight
     ? {}
     : await readImageDimensions(dataUrl).catch(() => ({}));
   return {
     id: createAssetId('asset'),
-    name: file.name || 'uploaded-image',
-    mimeType: file.type || 'image/png',
+    name: normalizedFile.name || 'uploaded-image',
+    mimeType: normalizedFile.type || 'image/png',
     dataUrl,
     createdAt: new Date().toISOString(),
     width: thumbnail?.originalWidth ?? dimensions.width,

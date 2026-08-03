@@ -3,8 +3,11 @@ import {
   BrainCircuit,
   ChevronDown,
   Check,
+  CircleCheck,
+  CircleX,
   Clapperboard,
   Copy,
+  Clock3,
   Eye,
   EyeOff,
   ExternalLink,
@@ -13,16 +16,23 @@ import {
   Download,
   KeyRound,
   Loader2,
+  ListTodo,
+  Maximize2,
   MessageSquare,
   Monitor,
+  Pause,
   Play,
+  Plus,
+  RefreshCw,
   Send,
+  Settings2,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
   Video,
+  Volume2,
   Wifi,
   Workflow,
   X,
@@ -49,6 +59,7 @@ import { searchKnowledge } from '../knowledge/retrieval/knowledgeRetrieval';
 import { imageGenerationDimensionsLabel, resolveImageGenerationDimensions } from '../services/imageDimensions';
 import { generateImagesByCount, testImageProvider } from '../services/imageGeneration';
 import {
+  cancelVideoJob,
   generateVideo,
   testVideoProvider,
   videoProviderConfigurationIssue,
@@ -166,6 +177,7 @@ interface PendingImageResult extends ImageResult {
 
 interface VideoResult {
   id: string;
+  taskId?: string;
   prompt: string;
   duration: string;
   aspect: VideoGenerationAspectRatio;
@@ -179,12 +191,14 @@ interface VideoResult {
   durationMs?: number;
   assetId?: string;
   dataUrl?: string;
+  posterDataUrl?: string;
   mimeType?: string;
   error?: string;
 }
 
 interface PersistedVideoResult {
   id: string;
+  taskId?: string;
   prompt: string;
   duration: string;
   aspect: VideoGenerationAspectRatio;
@@ -201,10 +215,43 @@ interface PersistedVideoResult {
   error?: string;
 }
 
+type VideoGenerationTaskStatus = 'running' | 'completed' | 'failed' | 'cancelling' | 'cancelled';
+
+interface VideoGenerationTask {
+  id: string;
+  sidecarJobId?: string;
+  status: VideoGenerationTaskStatus;
+  prompt: string;
+  duration: string;
+  aspect: VideoGenerationAspectRatio;
+  resolution: VideoGenerationResolution;
+  referenceMode?: VideoReferenceMode;
+  operation?: VideoGenerationOperation;
+  providerLabel: string;
+  model: string;
+  createdAt: string;
+  finishedAt?: string;
+  durationMs?: number;
+  resultIds?: string[];
+  error?: string;
+}
+
 interface VideoReferenceFile {
   id: string;
   file: File;
   role: Extract<VideoReferenceRole, 'reference_image' | 'reference_video' | 'reference_audio'>;
+}
+
+type StudioVideoReferencePersistedRole = 'first_frame' | 'last_frame' | VideoReferenceFile['role'];
+
+interface PersistedVideoReferenceAsset {
+  id: string;
+  role: StudioVideoReferencePersistedRole;
+  assetId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  lastModified: number;
 }
 
 interface ImageGenerationRunOptions {
@@ -243,6 +290,19 @@ interface PersistedReferenceImage {
 
 interface PersistedStudioImageDraft {
   imagePrompt?: string;
+}
+
+interface PersistedStudioVideoDraft {
+  videoPrompt?: string;
+  videoStylePresetId?: string;
+  videoModel?: string;
+  videoConfigV2?: Partial<VideoGenerationConfigV2>;
+  videoDuration?: string;
+  videoResolution?: VideoGenerationResolution;
+  videoAspect?: VideoGenerationAspectRatio;
+  videoGenerateAudio?: boolean;
+  videoEnhancePrompt?: boolean;
+  videoCameraFixed?: boolean;
 }
 
 interface ReferenceImagePreview {
@@ -313,6 +373,49 @@ const videoOperationLabels: Record<VideoGenerationOperation, string> = {
   'video-effect': '视频特效',
 };
 
+type VideoStudioBottomTab = 'versions' | 'queue';
+type VideoStudioResultFilter = 'all' | 'ready' | 'error';
+
+const videoStylePresets = [
+  { id: 'none', label: '无风格', prompt: '' },
+  { id: 'tech', label: '科技素材', prompt: '未来科技质感，冷调电影光，金属材质清晰，镜头节奏克制' },
+  { id: 'minimal', label: '极简产品', prompt: '极简产品广告，干净背景，柔和棚拍光，构图高级' },
+  { id: 'cinematic', label: '电影质感', prompt: '电影级光影与景深，自然运动模糊，镜头语言沉稳' },
+  { id: 'cyber', label: '赛博朋克', prompt: '赛博朋克霓虹环境，雨夜反射，高对比氛围光' },
+  { id: 'sport', label: '时尚运动', prompt: '时尚运动广告，动态跟拍，充满能量的节奏和光影' },
+] as const;
+
+type VideoStylePresetId = (typeof videoStylePresets)[number]['id'];
+
+const DEFAULT_STUDIO_VIDEO_PROMPT = '产品缓慢旋转，柔和棚拍光，背景保持干净';
+const DEFAULT_STUDIO_VIDEO_STYLE_PRESET_ID: VideoStylePresetId = 'none';
+
+function normalizeVideoStylePresetId(value: unknown): VideoStylePresetId {
+  return videoStylePresets.some((preset) => preset.id === value)
+    ? value as VideoStylePresetId
+    : DEFAULT_STUDIO_VIDEO_STYLE_PRESET_ID;
+}
+
+function composeStudioVideoPrompt(source: string, stylePresetId: string): string {
+  const prompt = source.trim();
+  const preset = videoStylePresets.find((item) => item.id === stylePresetId);
+  return [prompt, preset?.prompt].filter(Boolean).join('，');
+}
+
+function isPlayableVideoResult(result: VideoResult): boolean {
+  return Boolean(!result.error && result.dataUrl && result.mimeType?.startsWith('video/'));
+}
+
+function matchesVideoResultFilter(result: VideoResult, filter: VideoStudioResultFilter): boolean {
+  if (filter === 'error') return Boolean(result.error);
+  if (filter === 'ready') return isPlayableVideoResult(result);
+  return true;
+}
+
+function shouldUseVideoStudioPro(mode: StudioMode): boolean {
+  return mode === 'video';
+}
+
 const agentTaskTypeOptions: Array<{ value: AgentTaskType; label: string; description: string }> = [
   { value: 'ecommerce-image', label: '电商图方案', description: '卖点、画面、Prompt、检查标准' },
   { value: 'aigc-video', label: 'AIGC 视频分镜', description: '导演意图、镜头、连续性、节奏' },
@@ -351,9 +454,11 @@ interface StudioUndoSnapshot {
   videoFirstFrame: File | null;
   videoLastFrame: File | null;
   videoReferenceFiles: VideoReferenceFile[];
+  videoReferenceRecords: PersistedVideoReferenceAsset[];
   videoGenerateAudio: boolean;
   videoEnhancePrompt: boolean;
   videoCameraFixed: boolean;
+  videoStylePresetId: VideoStylePresetId;
   videoDraft?: VideoDraft;
   videoResults: VideoResult[];
   agentTask: string;
@@ -370,7 +475,10 @@ interface StudioUndoSnapshot {
 const textImageModelPattern = /(gpt-image|dall|imagen|image-preview|nano-banana|stable-diffusion|flux)/i;
 const STUDIO_IMAGE_DRAFT_STORAGE_PREFIX = 'dark-ai-studio-image-draft-v1';
 const STUDIO_IMAGE_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-image-results-v1';
+const STUDIO_VIDEO_DRAFT_STORAGE_PREFIX = 'dark-ai-studio-video-draft-v1';
 const STUDIO_VIDEO_RESULTS_STORAGE_PREFIX = 'dark-ai-studio-video-results-v1';
+const STUDIO_VIDEO_TASKS_STORAGE_PREFIX = 'dark-ai-studio-video-tasks-v1';
+const STUDIO_VIDEO_REFERENCES_STORAGE_PREFIX = 'dark-ai-studio-video-references-v1';
 const STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX = 'dark-ai-studio-reference-images-v1';
 const STUDIO_UNDO_LIMIT = 40;
 const STUDIO_ASSISTANT_LLM_IMAGE_MAX_EDGE = 768;
@@ -390,6 +498,8 @@ const IMAGE_LOADING_MESSAGES = [
   '正在保存到本地素材库...',
 ];
 const STUDIO_IMAGE_ASSET_SAVE_TIMEOUT_MS = 60000;
+const STUDIO_VIDEO_TASK_LIMIT = 30;
+const STUDIO_VIDEO_POSTER_TIMEOUT_MS = 10000;
 
 function videoModelLabel(value: string) {
   const family = inferVideoModelFamily(value);
@@ -488,6 +598,18 @@ function studioVideoResultsStorageKey(projectId?: string | null) {
   return `${STUDIO_VIDEO_RESULTS_STORAGE_PREFIX}:${projectId ?? 'default'}`;
 }
 
+function studioVideoDraftStorageKey(projectId?: string | null) {
+  return `${STUDIO_VIDEO_DRAFT_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
+function studioVideoTasksStorageKey(projectId?: string | null) {
+  return `${STUDIO_VIDEO_TASKS_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
+function studioVideoReferencesStorageKey(projectId?: string | null) {
+  return `${STUDIO_VIDEO_REFERENCES_STORAGE_PREFIX}:${projectId ?? 'default'}`;
+}
+
 function studioReferenceImagesStorageKey(projectId?: string | null) {
   return `${STUDIO_REFERENCE_IMAGES_STORAGE_PREFIX}:${projectId ?? 'default'}`;
 }
@@ -507,6 +629,53 @@ function writeStudioImageDraft(projectId: string | null | undefined, draft: Pers
   writeStorage(studioImageDraftStorageKey(projectId), {
     imagePrompt: draft.imagePrompt ?? '',
   });
+}
+
+function readStudioVideoDraft(projectId?: string | null): PersistedStudioVideoDraft {
+  const draft = readStorage<Partial<PersistedStudioVideoDraft>>(studioVideoDraftStorageKey(projectId), {});
+  return {
+    videoPrompt: typeof draft.videoPrompt === 'string' ? draft.videoPrompt : undefined,
+    videoStylePresetId: normalizeVideoStylePresetId(draft.videoStylePresetId),
+    videoModel: typeof draft.videoModel === 'string' ? draft.videoModel : undefined,
+    videoConfigV2: draft.videoConfigV2 && typeof draft.videoConfigV2 === 'object'
+      ? draft.videoConfigV2
+      : undefined,
+    videoDuration: typeof draft.videoDuration === 'string' ? draft.videoDuration : undefined,
+    videoResolution: draft.videoResolution,
+    videoAspect: draft.videoAspect,
+    videoGenerateAudio: typeof draft.videoGenerateAudio === 'boolean' ? draft.videoGenerateAudio : undefined,
+    videoEnhancePrompt: typeof draft.videoEnhancePrompt === 'boolean' ? draft.videoEnhancePrompt : undefined,
+    videoCameraFixed: typeof draft.videoCameraFixed === 'boolean' ? draft.videoCameraFixed : undefined,
+  };
+}
+
+function writeStudioVideoDraft(projectId: string | null | undefined, draft: PersistedStudioVideoDraft) {
+  writeStorage(studioVideoDraftStorageKey(projectId), {
+    ...draft,
+    videoPrompt: draft.videoPrompt ?? '',
+    videoStylePresetId: normalizeVideoStylePresetId(draft.videoStylePresetId),
+    videoConfigV2: draft.videoConfigV2
+      ? { ...draft.videoConfigV2, modelOptions: { ...draft.videoConfigV2.modelOptions } }
+      : undefined,
+  });
+}
+
+function readStudioVideoTasks(projectId?: string | null): VideoGenerationTask[] {
+  const tasks = readStorage<VideoGenerationTask[]>(studioVideoTasksStorageKey(projectId), []);
+  return tasks
+    .filter((task) => Boolean(task?.id && task.prompt && task.model))
+    .map((task) => ({
+      ...task,
+      status: task.status === 'running' || task.status === 'cancelling'
+        ? 'cancelled'
+        : task.status,
+      aspect: normalizeStudioVideoAspect(task.aspect),
+    }))
+    .slice(0, STUDIO_VIDEO_TASK_LIMIT);
+}
+
+function writeStudioVideoTasks(projectId: string | null | undefined, tasks: VideoGenerationTask[]) {
+  writeStorage(studioVideoTasksStorageKey(projectId), tasks.slice(0, STUDIO_VIDEO_TASK_LIMIT));
 }
 
 function serializeImageResult(result: ImageResult): PersistedImageResult {
@@ -537,6 +706,7 @@ function hydrateImageResult(result: PersistedImageResult): ImageResult {
 function serializeVideoResult(result: VideoResult): PersistedVideoResult {
   return {
     id: result.id,
+    taskId: result.taskId,
     prompt: result.prompt,
     duration: result.duration,
     aspect: result.aspect,
@@ -570,6 +740,22 @@ function serializeReferenceImage(file: File, assetId: string): PersistedReferenc
     assetId,
     name: file.name,
     mimeType: file.type || 'image/png',
+    size: file.size,
+    lastModified: file.lastModified,
+  };
+}
+
+function serializeVideoReferenceAsset(
+  file: File,
+  role: StudioVideoReferencePersistedRole,
+  assetId: string,
+): PersistedVideoReferenceAsset {
+  return {
+    id: role === 'first_frame' || role === 'last_frame' ? role : `${role}-${fileKey(file)}`,
+    role,
+    assetId,
+    name: file.name,
+    mimeType: file.type || (role === 'reference_video' ? 'video/mp4' : role === 'reference_audio' ? 'audio/mpeg' : 'image/png'),
     size: file.size,
     lastModified: file.lastModified,
   };
@@ -844,6 +1030,53 @@ function normalizeStudioVideoAspect(value: unknown): VideoGenerationAspectRatio 
   ].includes(normalized) ? normalized : '16:9';
 }
 
+function resolveStudioVideoDraftConfig(
+  provider: VideoProviderConfig | undefined,
+  draft?: PersistedStudioVideoDraft,
+): VideoGenerationConfigV2 {
+  const family = provider?.family ?? inferVideoModelFamily(provider?.model) ?? 'seedance2';
+  const defaults = createDefaultVideoGenerationConfigV2(family, provider?.model);
+  const providerModels = videoModelSelectOptions(provider);
+  const storedVariant = draft?.videoModel ?? draft?.videoConfigV2?.variant;
+  const variant = storedVariant && providerModels.includes(storedVariant)
+    ? storedVariant
+    : providerModels.includes(provider?.model ?? '')
+      ? provider!.model
+      : providerModels[0] ?? defaults.variant;
+  const durationSeconds = draft?.videoDuration
+    ? parseVideoDurationSeconds(draft.videoDuration)
+    : draft?.videoConfigV2?.durationSeconds ?? defaults.durationSeconds;
+  const aspectRatio = normalizeStudioVideoAspect(
+    draft?.videoAspect ?? draft?.videoConfigV2?.aspectRatio ?? defaults.aspectRatio,
+  );
+  const resolution = draft?.videoResolution ?? draft?.videoConfigV2?.resolution ?? defaults.resolution;
+
+  return normalizeVideoGenerationConfigV2({
+    ...defaults,
+    ...draft?.videoConfigV2,
+    family,
+    variant,
+    durationSeconds,
+    aspectRatio,
+    resolution,
+    generateAudio: draft?.videoGenerateAudio ?? draft?.videoConfigV2?.generateAudio ?? defaults.generateAudio,
+    enhancePrompt: draft?.videoEnhancePrompt ?? draft?.videoConfigV2?.enhancePrompt ?? defaults.enhancePrompt,
+    cameraFixed: draft?.videoCameraFixed ?? draft?.videoConfigV2?.cameraFixed ?? defaults.cameraFixed,
+    modelOptions: {
+      ...defaults.modelOptions,
+      ...draft?.videoConfigV2?.modelOptions,
+      available_variants: providerModels,
+    },
+  }, {
+    ...createDefaultVideoGenerationConfig(provider?.id ?? 'volcengine-seedance'),
+    providerId: provider?.id ?? 'volcengine-seedance',
+    model: variant,
+    videoDurationSeconds: durationSeconds,
+    videoAspectRatio: aspectRatio,
+    videoResolution: resolution,
+  }) ?? defaults;
+}
+
 function studioVideoNodeSize(aspect: VideoGenerationAspectRatio) {
   if (aspect === 'adaptive') {
     return { width: 560, height: 315 };
@@ -854,6 +1087,82 @@ function studioVideoNodeSize(aspect: VideoGenerationAspectRatio) {
     return { width: 560, height: Math.max(220, Math.round(560 / ratio)) };
   }
   return { width: Math.max(260, Math.round(520 * ratio)), height: 520 };
+}
+
+function studioVideoAspectPresentation(aspect: VideoGenerationAspectRatio) {
+  const normalized = aspect === 'adaptive' ? '16:9' : aspect;
+  const [width = 16, height = 9] = normalized.split(':').map((part) => Number(part) || 1);
+  return {
+    cssAspectRatio: `${width} / ${height}`,
+    orientation: width === height ? 'square' : width < height ? 'portrait' : 'landscape',
+  } as const;
+}
+
+async function createStudioVideoPoster(dataUrl: string): Promise<{
+  dataUrl: string;
+  width: number;
+  height: number;
+  mimeType: string;
+} | undefined> {
+  if (!dataUrl || typeof document === 'undefined') return undefined;
+  return new Promise((resolve) => {
+    const video = document.createElement('video');
+    let settled = false;
+    const timeoutId = window.setTimeout(() => finish(undefined), STUDIO_VIDEO_POSTER_TIMEOUT_MS);
+
+    function finish(value: { dataUrl: string; width: number; height: number; mimeType: string } | undefined) {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      video.onloadeddata = null;
+      video.onseeked = null;
+      video.onerror = null;
+      video.removeAttribute('src');
+      video.load();
+      resolve(value);
+    }
+
+    function capture() {
+      try {
+        const sourceWidth = video.videoWidth;
+        const sourceHeight = video.videoHeight;
+        if (!sourceWidth || !sourceHeight) {
+          finish(undefined);
+          return;
+        }
+        const scale = Math.min(1, 360 / Math.max(sourceWidth, sourceHeight));
+        const width = Math.max(1, Math.round(sourceWidth * scale));
+        const height = Math.max(1, Math.round(sourceHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        if (!context) {
+          finish(undefined);
+          return;
+        }
+        context.drawImage(video, 0, 0, width, height);
+        finish({ dataUrl: canvas.toDataURL('image/jpeg', 0.76), width, height, mimeType: 'image/jpeg' });
+      } catch {
+        finish(undefined);
+      }
+    }
+
+    video.muted = true;
+    video.preload = 'auto';
+    video.playsInline = true;
+    video.onseeked = capture;
+    video.onloadeddata = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0.2) {
+        video.currentTime = Math.min(0.15, video.duration / 3);
+      } else {
+        capture();
+      }
+    };
+    video.onerror = () => finish(undefined);
+    video.src = dataUrl;
+    video.load();
+  });
 }
 
 function createVideoReferenceFile(file: File, role: VideoReferenceFile['role']): VideoReferenceFile {
@@ -1307,6 +1616,19 @@ async function saveReferenceImageAsset(file: File) {
   return serializeReferenceImage(file, asset.id);
 }
 
+async function saveVideoReferenceAsset(file: File, role: StudioVideoReferencePersistedRole) {
+  const dataUrl = await fileToDataUrl(file);
+  const asset: ImageAssetRecord = {
+    id: createAssetId('studio-video-reference'),
+    name: file.name,
+    mimeType: file.type || (role === 'reference_video' ? 'video/mp4' : role === 'reference_audio' ? 'audio/mpeg' : 'image/png'),
+    dataUrl,
+    createdAt: new Date().toISOString(),
+  };
+  await saveImageAsset(asset);
+  return serializeVideoReferenceAsset(file, role, asset.id);
+}
+
 function errorMessage(error: unknown) {
   if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
     return `${error.name}: ${error.message || '浏览器本地存储操作失败'}`;
@@ -1315,6 +1637,12 @@ function errorMessage(error: unknown) {
     return error.message || error.name;
   }
   return '未知错误';
+}
+
+function isAbortError(error: unknown) {
+  return typeof DOMException !== 'undefined' && error instanceof DOMException
+    ? error.name === 'AbortError'
+    : error instanceof Error && error.name === 'AbortError';
 }
 
 function normalizeAgentRequestError(error: string | undefined, withReferenceImages: boolean) {
@@ -1885,6 +2213,33 @@ function StudioImageDetailModal({
   );
 }
 
+function StudioVideoLocalPreview({
+  file,
+  kind = 'image',
+  alt,
+}: {
+  file: File;
+  kind?: 'image' | 'video' | 'audio';
+  alt: string;
+}) {
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    const nextUrl = URL.createObjectURL(file);
+    setPreviewUrl(nextUrl);
+    return () => URL.revokeObjectURL(nextUrl);
+  }, [file]);
+
+  if (!previewUrl) return <span className="video-pro-media-placeholder"><Loader2 className="is-spinning" size={16} /></span>;
+  if (kind === 'video') {
+    return <video src={previewUrl} muted playsInline preload="metadata" aria-label={alt} />;
+  }
+  if (kind === 'audio') {
+    return <span className="video-pro-audio-preview" role="img" aria-label={alt}><Volume2 size={20} /></span>;
+  }
+  return <img src={previewUrl} alt={alt} />;
+}
+
 export function GenerationStudio({
   mode,
   projectName,
@@ -1923,6 +2278,7 @@ export function GenerationStudio({
   const videoReferenceImagesInputRef = useRef<HTMLInputElement>(null);
   const videoReferenceVideosInputRef = useRef<HTMLInputElement>(null);
   const videoReferenceAudiosInputRef = useRef<HTMLInputElement>(null);
+  const videoAdvancedSettingsRef = useRef<HTMLDetailsElement>(null);
   const imagePromptRef = useRef<HTMLTextAreaElement>(null);
 
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId) ?? imageProviders[0];
@@ -1940,6 +2296,18 @@ export function GenerationStudio({
     () => studioVideoResultsStorageKey(currentProjectId),
     [currentProjectId],
   );
+  const videoDraftStorageKey = useMemo(
+    () => studioVideoDraftStorageKey(currentProjectId),
+    [currentProjectId],
+  );
+  const videoTasksStorageKey = useMemo(
+    () => studioVideoTasksStorageKey(currentProjectId),
+    [currentProjectId],
+  );
+  const videoReferencesStorageKey = useMemo(
+    () => studioVideoReferencesStorageKey(currentProjectId),
+    [currentProjectId],
+  );
   const referenceImagesStorageKey = useMemo(
     () => studioReferenceImagesStorageKey(currentProjectId),
     [currentProjectId],
@@ -1951,6 +2319,14 @@ export function GenerationStudio({
   const initialImageDraftRef = useRef<PersistedStudioImageDraft | undefined>(undefined);
   if (!initialImageDraftRef.current) {
     initialImageDraftRef.current = readStudioImageDraft(currentProjectId);
+  }
+  const initialVideoDraftRef = useRef<PersistedStudioVideoDraft | undefined>(undefined);
+  if (!initialVideoDraftRef.current) {
+    initialVideoDraftRef.current = readStudioVideoDraft(currentProjectId);
+  }
+  const initialVideoTasksRef = useRef<VideoGenerationTask[] | undefined>(undefined);
+  if (!initialVideoTasksRef.current) {
+    initialVideoTasksRef.current = readStudioVideoTasks(currentProjectId);
   }
   const initialAgentStateRef = useRef<{ draft?: ReturnType<typeof readStudioAgentDraft>; runs: StudioAgentRun[] } | undefined>(undefined);
   if (!initialAgentStateRef.current) {
@@ -1991,11 +2367,12 @@ export function GenerationStudio({
   const [knowledgeProductContextEditing, setKnowledgeProductContextEditing] = useState(false);
   const knowledgePromptAbortRef = useRef<AbortController | null>(null);
 
-  const initialVideoFamily = activeVideoProvider?.family ?? inferVideoModelFamily(activeVideoProvider?.model) ?? 'seedance2';
-  const initialVideoConfigV2 = createDefaultVideoGenerationConfigV2(initialVideoFamily, activeVideoProvider?.model);
+  const initialVideoConfigV2 = resolveStudioVideoDraftConfig(activeVideoProvider, initialVideoDraftRef.current);
   const [videoConfigV2, setVideoConfigV2] = useState<VideoGenerationConfigV2>(initialVideoConfigV2);
   const [videoModel, setVideoModel] = useState(initialVideoConfigV2.variant);
-  const [videoPrompt, setVideoPrompt] = useState('产品缓慢旋转，柔和棚拍光，背景保持干净');
+  const [videoPrompt, setVideoPrompt] = useState(
+    initialVideoDraftRef.current?.videoPrompt ?? DEFAULT_STUDIO_VIDEO_PROMPT,
+  );
   const [videoDuration, setVideoDuration] = useState(videoDurationLabel(initialVideoConfigV2.durationSeconds));
   const [videoResolution, setVideoResolution] = useState<VideoGenerationResolution>(initialVideoConfigV2.resolution ?? '720p');
   const [videoAspect, setVideoAspect] = useState<VideoGenerationAspectRatio>(initialVideoConfigV2.aspectRatio);
@@ -2003,20 +2380,33 @@ export function GenerationStudio({
   const [videoFirstFrame, setVideoFirstFrame] = useState<File | null>(null);
   const [videoLastFrame, setVideoLastFrame] = useState<File | null>(null);
   const [videoReferenceFiles, setVideoReferenceFiles] = useState<VideoReferenceFile[]>([]);
+  const [videoReferenceRecords, setVideoReferenceRecords] = useState<PersistedVideoReferenceAsset[]>([]);
   const [videoGenerateAudio, setVideoGenerateAudio] = useState(true);
   const [videoEnhancePrompt, setVideoEnhancePrompt] = useState(true);
   const [videoCameraFixed, setVideoCameraFixed] = useState(false);
   const [videoDraft, setVideoDraft] = useState<VideoDraft | undefined>();
   const [videoResults, setVideoResults] = useState<VideoResult[]>([]);
+  const [videoTasks, setVideoTasks] = useState<VideoGenerationTask[]>(initialVideoTasksRef.current ?? []);
   const [videoSubmitting, setVideoSubmitting] = useState(false);
   const [showVideoKey, setShowVideoKey] = useState(false);
+  const [showVideoModelSettings, setShowVideoModelSettings] = useState(false);
+  const [selectedVideoResultId, setSelectedVideoResultId] = useState<string | undefined>();
+  const [videoBottomTab, setVideoBottomTab] = useState<VideoStudioBottomTab>('versions');
+  const [videoDockCollapsed, setVideoDockCollapsed] = useState(false);
+  const [videoResultFilter, setVideoResultFilter] = useState<VideoStudioResultFilter>('all');
+  const [videoStylePresetId, setVideoStylePresetId] = useState<VideoStylePresetId>(
+    normalizeVideoStylePresetId(initialVideoDraftRef.current?.videoStylePresetId),
+  );
+  const videoGenerationAbortRef = useRef<AbortController | null>(null);
+  const activeVideoTaskIdRef = useRef<string | null>(null);
   const activeVideoFamily = activeVideoProvider?.family ?? inferVideoModelFamily(videoModel) ?? videoConfigV2.family;
   const activeVideoFamilyDefinition = getVideoModelFamilyDefinition(activeVideoFamily);
   const activeVideoVariant = getVideoModelVariantDefinition(activeVideoFamily, videoModel) ??
     getVideoModelVariantDefinition(videoConfigV2.family, videoConfigV2.variant);
-  const activeVideoMediaLimits = activeVideoVariant
-    ? videoCapabilitiesForOperation(activeVideoVariant, videoConfigV2.operation).mediaLimits
-    : { images: 0, videos: 0, audios: 0, total: 0 };
+  const activeVideoCapabilities = activeVideoVariant
+    ? videoCapabilitiesForOperation(activeVideoVariant, videoConfigV2.operation)
+    : undefined;
+  const activeVideoMediaLimits = activeVideoCapabilities?.mediaLimits ?? { images: 0, videos: 0, audios: 0, total: 0 };
 
   const [agentTask, setAgentTask] = useState('你是一个专业的绘图助手，请基于当前任务给出可执行方案。');
   const [agentTaskType, setAgentTaskType] = useState<AgentTaskType>('ecommerce-image');
@@ -2033,6 +2423,7 @@ export function GenerationStudio({
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>(() => defaultAssistantMessages());
   const undoStackRef = useRef<StudioUndoSnapshot[]>([]);
   const hydratingImageDraftRef = useRef(true);
+  const hydratingVideoDraftRef = useRef(true);
   const hydratingAgentStateRef = useRef(true);
   const restoringUndoRef = useRef(false);
 
@@ -2056,9 +2447,11 @@ export function GenerationStudio({
       videoFirstFrame,
       videoLastFrame,
       videoReferenceFiles: videoReferenceFiles.map((item) => ({ ...item })),
+      videoReferenceRecords: videoReferenceRecords.map((item) => ({ ...item })),
       videoGenerateAudio,
       videoEnhancePrompt,
       videoCameraFixed,
+      videoStylePresetId,
       videoDraft: videoDraft ? { ...videoDraft } : undefined,
       videoResults: videoResults.map((result) => ({ ...result })),
       agentTask,
@@ -2149,6 +2542,33 @@ export function GenerationStudio({
     }
   }
 
+  function patchVideoConfig(patch: Partial<VideoGenerationConfigV2>) {
+    applyStudioVideoGenerationPatch({
+      video: {
+        ...videoConfigV2,
+        ...patch,
+        modelOptions: {
+          ...videoConfigV2.modelOptions,
+          ...patch.modelOptions,
+        },
+      },
+    });
+  }
+
+  function switchPrimaryVideoOperation(operation: Extract<VideoGenerationOperation, 'text-to-video' | 'image-to-video'>) {
+    if (videoConfigV2.operation === operation) return;
+    patchVideoConfig({ operation });
+  }
+
+  function availableVideoDurationOptions() {
+    const duration = activeVideoCapabilities?.durations;
+    if (!duration) return [5, 8, 10, 15];
+    if (duration.values?.length) return [...duration.values];
+    const preferred = [5, 8, 10, 15].filter((value) => value >= duration.min && value <= duration.max);
+    const current = parseVideoDurationSeconds(videoDuration);
+    return [...new Set([...preferred, current])].sort((a, b) => a - b);
+  }
+
   function restoreStudioUndoSnapshot(snapshot: StudioUndoSnapshot) {
     restoringUndoRef.current = true;
     setImagePrompt(snapshot.imagePrompt);
@@ -2175,12 +2595,27 @@ export function GenerationStudio({
     setVideoFirstFrame(snapshot.videoFirstFrame);
     setVideoLastFrame(snapshot.videoLastFrame);
     setVideoReferenceFiles(snapshot.videoReferenceFiles.map((item) => ({ ...item })));
+    setVideoReferenceRecords(snapshot.videoReferenceRecords.map((item) => ({ ...item })));
+    writeStorage(videoReferencesStorageKey, snapshot.videoReferenceRecords);
     setVideoGenerateAudio(snapshot.videoGenerateAudio);
     setVideoEnhancePrompt(snapshot.videoEnhancePrompt);
     setVideoCameraFixed(snapshot.videoCameraFixed);
+    setVideoStylePresetId(snapshot.videoStylePresetId);
     setVideoDraft(snapshot.videoDraft ? { ...snapshot.videoDraft } : undefined);
     setVideoResults(snapshot.videoResults.map((result) => ({ ...result })));
     writeStorage(videoResultsStorageKey, snapshot.videoResults.filter((result) => result.assetId).map(serializeVideoResult));
+    writeStudioVideoDraft(currentProjectId, {
+      videoPrompt: snapshot.videoPrompt,
+      videoStylePresetId: snapshot.videoStylePresetId,
+      videoModel: snapshot.videoModel,
+      videoConfigV2: snapshot.videoConfigV2,
+      videoDuration: snapshot.videoDuration,
+      videoResolution: snapshot.videoResolution,
+      videoAspect: snapshot.videoAspect,
+      videoGenerateAudio: snapshot.videoGenerateAudio,
+      videoEnhancePrompt: snapshot.videoEnhancePrompt,
+      videoCameraFixed: snapshot.videoCameraFixed,
+    });
     setAgentTask(snapshot.agentTask);
     setAgentTaskType(snapshot.agentTaskType);
     setAgentReferenceSource(snapshot.agentReferenceSource);
@@ -2223,6 +2658,30 @@ export function GenerationStudio({
         : nextResults;
       writeStorage(videoResultsStorageKey, resolvedResults.filter((result) => result.assetId).map(serializeVideoResult));
       return resolvedResults;
+    });
+  }
+
+  function commitVideoTasks(nextTasks: VideoGenerationTask[] | ((current: VideoGenerationTask[]) => VideoGenerationTask[])) {
+    setVideoTasks((current) => {
+      const resolvedTasks = typeof nextTasks === 'function'
+        ? nextTasks(current)
+        : nextTasks;
+      if (resolvedTasks === current) {
+        return current;
+      }
+      const visibleTasks = resolvedTasks.slice(0, STUDIO_VIDEO_TASK_LIMIT);
+      writeStudioVideoTasks(currentProjectId, visibleTasks);
+      return visibleTasks;
+    });
+  }
+
+  function commitVideoReferenceRecords(
+    nextRecords: PersistedVideoReferenceAsset[] | ((current: PersistedVideoReferenceAsset[]) => PersistedVideoReferenceAsset[]),
+  ) {
+    setVideoReferenceRecords((current) => {
+      const resolvedRecords = typeof nextRecords === 'function' ? nextRecords(current) : nextRecords;
+      writeStorage(videoReferencesStorageKey, resolvedRecords);
+      return resolvedRecords;
     });
   }
 
@@ -2285,7 +2744,7 @@ export function GenerationStudio({
 
   useEffect(() => {
     undoStackRef.current = [];
-  }, [imageDraftStorageKey, imageResultsStorageKey, referenceImagesStorageKey, videoResultsStorageKey]);
+  }, [imageDraftStorageKey, imageResultsStorageKey, referenceImagesStorageKey, videoDraftStorageKey, videoReferencesStorageKey, videoResultsStorageKey, videoTasksStorageKey]);
 
   useEffect(() => {
     hydratingImageDraftRef.current = true;
@@ -2306,6 +2765,62 @@ export function GenerationStudio({
     }
     writeStudioImageDraft(currentProjectId, { imagePrompt });
   }, [currentProjectId, imagePrompt]);
+
+  useEffect(() => {
+    hydratingVideoDraftRef.current = true;
+    const draft = readStudioVideoDraft(currentProjectId);
+    const nextConfig = resolveStudioVideoDraftConfig(activeVideoProvider, draft);
+    setVideoConfigV2(nextConfig);
+    setVideoModel(nextConfig.variant);
+    setVideoPrompt(draft.videoPrompt ?? DEFAULT_STUDIO_VIDEO_PROMPT);
+    setVideoDuration(videoDurationLabel(nextConfig.durationSeconds));
+    setVideoResolution(nextConfig.resolution ?? '720p');
+    setVideoAspect(nextConfig.aspectRatio);
+    setVideoReferenceMode(legacyReferenceModeFromVideoOperation(nextConfig.operation));
+    setVideoGenerateAudio(Boolean(nextConfig.generateAudio));
+    setVideoEnhancePrompt(Boolean(nextConfig.enhancePrompt));
+    setVideoCameraFixed(Boolean(nextConfig.cameraFixed));
+    setVideoStylePresetId(normalizeVideoStylePresetId(draft.videoStylePresetId));
+    setVideoDraft(undefined);
+    setSelectedVideoResultId(undefined);
+
+    const timer = window.setTimeout(() => {
+      hydratingVideoDraftRef.current = false;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  // The provider is intentionally read as the current compatibility boundary when the project changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProjectId]);
+
+  useEffect(() => {
+    if (hydratingVideoDraftRef.current || restoringUndoRef.current) {
+      return;
+    }
+    writeStudioVideoDraft(currentProjectId, {
+      videoPrompt,
+      videoStylePresetId,
+      videoModel,
+      videoConfigV2,
+      videoDuration,
+      videoResolution,
+      videoAspect,
+      videoGenerateAudio,
+      videoEnhancePrompt,
+      videoCameraFixed,
+    });
+  }, [
+    currentProjectId,
+    videoAspect,
+    videoCameraFixed,
+    videoConfigV2,
+    videoDuration,
+    videoEnhancePrompt,
+    videoGenerateAudio,
+    videoModel,
+    videoPrompt,
+    videoResolution,
+    videoStylePresetId,
+  ]);
 
   useEffect(() => {
     hydratingAgentStateRef.current = true;
@@ -2334,9 +2849,11 @@ export function GenerationStudio({
     if (!activeVideoProvider) return;
     const family = activeVideoProvider.family ?? inferVideoModelFamily(activeVideoProvider.model) ?? 'seedance2';
     const options = videoModelSelectOptions(activeVideoProvider);
-    const requestedModel = options.includes(activeVideoProvider.model)
-      ? activeVideoProvider.model
-      : options[0] ?? activeVideoProvider.model;
+    const requestedModel = options.includes(videoModel)
+      ? videoModel
+      : options.includes(activeVideoProvider.model)
+        ? activeVideoProvider.model
+        : options[0] ?? activeVideoProvider.model;
     const next = normalizeVideoGenerationConfigV2({
       ...videoConfigV2,
       family,
@@ -2456,6 +2973,7 @@ export function GenerationStudio({
         return {
           ...result,
           dataUrl: asset.dataUrl,
+          posterDataUrl: asset.thumbnailDataUrl ?? asset.previewDataUrl,
           mimeType: asset.mimeType,
         };
       } catch {
@@ -2471,6 +2989,64 @@ export function GenerationStudio({
       cancelled = true;
     };
   }, [videoResultsStorageKey]);
+
+  useEffect(() => {
+    setVideoTasks(readStudioVideoTasks(currentProjectId));
+  }, [currentProjectId, videoTasksStorageKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const records = readStorage<PersistedVideoReferenceAsset[]>(videoReferencesStorageKey, []);
+    setVideoReferenceRecords(records);
+    setVideoFirstFrame(null);
+    setVideoLastFrame(null);
+    setVideoReferenceFiles([]);
+
+    void Promise.all(records.map(async (record) => {
+      try {
+        const asset = await getImageAsset(record.assetId);
+        if (!asset?.dataUrl) return undefined;
+        const file = await dataUrlToFile(
+          asset.dataUrl,
+          record.name || asset.name,
+          record.mimeType || asset.mimeType,
+          record.lastModified || Date.parse(asset.createdAt),
+        );
+        return { record, file };
+      } catch {
+        return undefined;
+      }
+    })).then((items) => {
+      if (cancelled) return;
+      const resolved = items.filter((item): item is { record: PersistedVideoReferenceAsset; file: File } => Boolean(item));
+      setVideoFirstFrame(resolved.find((item) => item.record.role === 'first_frame')?.file ?? null);
+      setVideoLastFrame(resolved.find((item) => item.record.role === 'last_frame')?.file ?? null);
+      setVideoReferenceFiles(resolved
+        .filter((item): item is { record: PersistedVideoReferenceAsset & { role: VideoReferenceFile['role'] }; file: File } => (
+          item.record.role === 'reference_image' || item.record.role === 'reference_video' || item.record.role === 'reference_audio'
+        ))
+        .map(({ record, file }) => ({ id: record.id, role: record.role, file })));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [videoReferencesStorageKey]);
+
+  useEffect(() => () => {
+    videoGenerationAbortRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    const visibleResults = videoResults.filter((result) => matchesVideoResultFilter(result, videoResultFilter));
+    const currentIsVisible = Boolean(
+      selectedVideoResultId && visibleResults.some((result) => result.id === selectedVideoResultId),
+    );
+    const nextSelectedId = currentIsVisible ? selectedVideoResultId : visibleResults[0]?.id;
+    if (nextSelectedId !== selectedVideoResultId) {
+      setSelectedVideoResultId(nextSelectedId);
+    }
+  }, [selectedVideoResultId, videoResultFilter, videoResults]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2617,6 +3193,17 @@ export function GenerationStudio({
     setMentionedReferenceKeys((keys) => keys.filter((item) => item !== key));
   }
 
+  function clearReferenceImages() {
+    if (!referenceImages.length && !referenceImageRecords.length) return;
+    pushStudioUndo();
+    setReferenceImages([]);
+    setReferenceImageRecords([]);
+    setMentionedReferenceKeys([]);
+    setSelectedReferencePreviewKey(undefined);
+    writeStorage(referenceImagesStorageKey, []);
+    pushToast({ tone: 'success', title: '参考图已清空' });
+  }
+
   function updateFolder(event: ChangeEvent<HTMLInputElement>) {
     void addReferenceImages(Array.from(event.target.files ?? []));
     event.target.value = '';
@@ -2733,19 +3320,32 @@ export function GenerationStudio({
     }, 0);
   }
 
-  function updateVideoFrameSlot(slot: 'first' | 'last', event: ChangeEvent<HTMLInputElement>) {
+  async function updateVideoFrameSlot(slot: 'first' | 'last', event: ChangeEvent<HTMLInputElement>) {
     const file = Array.from(event.target.files ?? []).find(isImageFile) ?? null;
     event.target.value = '';
+    if (!file) {
+      pushToast({ tone: 'info', title: `未选择${slot === 'first' ? '首帧' : '尾帧'}` });
+      return;
+    }
+    const role = slot === 'first' ? 'first_frame' : 'last_frame';
+    let record: PersistedVideoReferenceAsset;
+    try {
+      record = await saveVideoReferenceAsset(file, role);
+    } catch (error) {
+      pushToast({ tone: 'error', title: `${slot === 'first' ? '首帧' : '尾帧'}保存失败`, detail: errorMessage(error) });
+      return;
+    }
     pushStudioUndo();
     if (slot === 'first') {
       setVideoFirstFrame(file);
     } else {
       setVideoLastFrame(file);
     }
+    commitVideoReferenceRecords((current) => [record, ...current.filter((item) => item.role !== role)]);
     pushToast({
-      tone: file ? 'success' : 'info',
-      title: file ? `${slot === 'first' ? '首帧' : '尾帧'}已记录` : `未选择${slot === 'first' ? '首帧' : '尾帧'}`,
-      detail: file?.name,
+      tone: 'success',
+      title: `${slot === 'first' ? '首帧' : '尾帧'}已记录`,
+      detail: file.name,
     });
   }
 
@@ -2756,9 +3356,11 @@ export function GenerationStudio({
     } else {
       setVideoLastFrame(null);
     }
+    const role = slot === 'first' ? 'first_frame' : 'last_frame';
+    commitVideoReferenceRecords((current) => current.filter((item) => item.role !== role));
   }
 
-  function addVideoReferenceFiles(role: VideoReferenceFile['role'], files: File[]) {
+  async function addVideoReferenceFiles(role: VideoReferenceFile['role'], files: File[]) {
     const filtered = files.filter((file) => (
       role === 'reference_image'
         ? isImageFile(file)
@@ -2770,38 +3372,49 @@ export function GenerationStudio({
       pushToast({ tone: 'info', title: `未选择${videoReferenceRoleLabel(role)}` });
       return;
     }
-    pushStudioUndo();
-    setVideoReferenceFiles((current) => {
-      const currentByRole = videoReferenceFilesByRole(current, role);
-      const roleLimit = role === 'reference_image'
-        ? activeVideoMediaLimits.images ?? 0
-        : role === 'reference_video'
-          ? activeVideoMediaLimits.videos ?? 0
-          : activeVideoMediaLimits.audios ?? 0;
-      const roleRemaining = Math.max(0, roleLimit - currentByRole.length);
-      const totalLimit = activeVideoMediaLimits.total ?? (
-        (activeVideoMediaLimits.images ?? 0) +
-        (activeVideoMediaLimits.videos ?? 0) +
-        (activeVideoMediaLimits.audios ?? 0)
-      );
-      const relevantCurrent = videoReferenceFilesWithinLimits(current, videoConfigV2.operation, activeVideoMediaLimits);
-      const totalRemaining = Math.max(0, totalLimit - relevantCurrent.length);
-      const accepted = filtered
-        .slice(0, Math.min(roleRemaining, totalRemaining))
-        .map((file) => createVideoReferenceFile(file, role));
-      return [...current, ...accepted];
-    });
+    const currentByRole = videoReferenceFilesByRole(videoReferenceFiles, role);
+    const roleLimit = role === 'reference_image'
+      ? activeVideoMediaLimits.images ?? 0
+      : role === 'reference_video'
+        ? activeVideoMediaLimits.videos ?? 0
+        : activeVideoMediaLimits.audios ?? 0;
+    const roleRemaining = Math.max(0, roleLimit - currentByRole.length);
+    const totalLimit = activeVideoMediaLimits.total ?? (
+      (activeVideoMediaLimits.images ?? 0) +
+      (activeVideoMediaLimits.videos ?? 0) +
+      (activeVideoMediaLimits.audios ?? 0)
+    );
+    const relevantCurrent = videoReferenceFilesWithinLimits(videoReferenceFiles, videoConfigV2.operation, activeVideoMediaLimits);
+    const totalRemaining = Math.max(0, totalLimit - relevantCurrent.length);
+    const currentIds = new Set(videoReferenceFiles.map((item) => item.id));
+    const acceptedFiles = filtered
+      .filter((file) => !currentIds.has(`${role}-${fileKey(file)}`))
+      .slice(0, Math.min(roleRemaining, totalRemaining));
+    if (!acceptedFiles.length) {
+      pushToast({ tone: 'info', title: `${videoReferenceRoleLabel(role)}已达到当前模型上限` });
+      return;
+    }
+    try {
+      const records = await Promise.all(acceptedFiles.map((file) => saveVideoReferenceAsset(file, role)));
+      const accepted = acceptedFiles.map((file) => createVideoReferenceFile(file, role));
+      pushStudioUndo();
+      setVideoReferenceFiles((current) => [...current, ...accepted.filter((item) => !current.some((existing) => existing.id === item.id))]);
+      commitVideoReferenceRecords((current) => [...current, ...records.filter((record) => !current.some((existing) => existing.id === record.id))]);
+    } catch (error) {
+      pushToast({ tone: 'error', title: `${videoReferenceRoleLabel(role)}保存失败`, detail: errorMessage(error) });
+    }
   }
 
   function updateVideoReferenceFiles(role: VideoReferenceFile['role'], event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    addVideoReferenceFiles(role, files);
+    void addVideoReferenceFiles(role, files);
   }
 
   function removeVideoReferenceFile(id: string) {
     pushStudioUndo();
     setVideoReferenceFiles((files) => files.filter((file) => file.id !== id));
+    commitVideoReferenceRecords((records) => records.filter((record) => record.id !== id));
   }
 
   function validateImageProvider(provider?: ImageProviderConfig) {
@@ -3380,7 +3993,10 @@ export function GenerationStudio({
 
     const provider = activeVideoProvider;
     const validation = validateVideoProvider(provider);
-    const prompt = (options.prompt ?? videoPrompt).trim();
+    const promptSource = (options.prompt ?? videoPrompt).trim();
+    const prompt = options.prompt === undefined
+      ? composeStudioVideoPrompt(promptSource, videoStylePresetId)
+      : promptSource;
     if (validation || !provider) {
       pushToast({ tone: 'error', title: '无法开始视频生成', detail: validation });
       return;
@@ -3428,11 +4044,30 @@ export function GenerationStudio({
     const model = requestVideo.variant;
     const providerLabel = videoProviderLabel(provider);
     const requestStartedAt = new Date().toISOString();
+    const studioTaskId = createId('video-task');
+    const abortController = new AbortController();
 
     pushStudioUndo();
+    activeVideoTaskIdRef.current = studioTaskId;
+    videoGenerationAbortRef.current = abortController;
     setVideoSubmitting(true);
+    setVideoBottomTab('queue');
+    setVideoDockCollapsed(false);
+    commitVideoTasks((current) => [{
+      id: studioTaskId,
+      status: 'running',
+      prompt,
+      duration: requestDuration,
+      aspect: requestAspect,
+      resolution: requestResolution,
+      referenceMode: requestReferenceMode,
+      operation: requestVideo.operation,
+      providerLabel,
+      model,
+      createdAt: requestStartedAt,
+    }, ...current]);
     setVideoDraft({
-      id: createId('video'),
+      id: studioTaskId,
       prompt,
       duration: requestDuration,
       aspect: requestAspect,
@@ -3465,8 +4100,18 @@ export function GenerationStudio({
           modelOptions: requestVideo.modelOptions,
         },
       }, {
+        signal: abortController.signal,
         projectId: currentProjectId,
         nodeId: 'generation-studio-video',
+        onJobUpdate: (job) => {
+          commitVideoTasks((current) => {
+            const task = current.find((item) => item.id === studioTaskId);
+            if (!task || task.sidecarJobId === job.id) return current;
+            return current.map((item) => item.id === studioTaskId
+              ? { ...item, sidecarJobId: job.id }
+              : item);
+          });
+        },
       });
       const createdAt = new Date().toISOString();
       if (!result.ok || !result.videos?.length) {
@@ -3475,6 +4120,7 @@ export function GenerationStudio({
 
       const storedResults = await Promise.all(result.videos.map(async (video, index) => {
         const fallbackName = videoAssetName(createdAt, index, video.mimeType);
+        const poster = await createStudioVideoPoster(video.dataUrl);
         const asset: ImageAssetRecord = {
           id: createAssetId('studio-video'),
           name: withVideoFileExtension(video.name, video.mimeType, fallbackName),
@@ -3485,10 +4131,20 @@ export function GenerationStudio({
           sourceModel: model,
           sourceTaskId: result.taskId,
           createdAt,
+          thumbnailDataUrl: poster?.dataUrl,
+          thumbnailWidth: poster?.width,
+          thumbnailHeight: poster?.height,
+          thumbnailMimeType: poster?.mimeType,
+          thumbnailGeneratedAt: poster ? createdAt : undefined,
+          previewDataUrl: poster?.dataUrl,
+          previewWidth: poster?.width,
+          previewHeight: poster?.height,
+          previewGeneratedAt: poster ? createdAt : undefined,
         };
         await saveImageAsset(asset);
         return {
           id: createId(`video-${index}`),
+          taskId: studioTaskId,
           prompt,
           duration: requestDuration,
           aspect: requestAspect,
@@ -3502,11 +4158,22 @@ export function GenerationStudio({
           durationMs: Date.parse(createdAt) - Date.parse(requestStartedAt),
           assetId: asset.id,
           dataUrl: asset.dataUrl,
+          posterDataUrl: poster?.dataUrl,
           mimeType: asset.mimeType,
         } satisfies VideoResult;
       }));
 
       commitVideoResults((current) => [...storedResults, ...current.filter((item) => !item.error)]);
+      commitVideoTasks((current) => current.map((task) => task.id === studioTaskId
+        ? {
+          ...task,
+          status: 'completed',
+          finishedAt: createdAt,
+          durationMs: Date.parse(createdAt) - Date.parse(requestStartedAt),
+          resultIds: storedResults.map((item) => item.id),
+          error: undefined,
+        }
+        : task));
       updateVideoProvider(provider.id, {
         status: 'success',
         error: undefined,
@@ -3520,32 +4187,60 @@ export function GenerationStudio({
       });
       addAssistantMessage('assistant', `${activeVideoFamilyDefinition?.label ?? '视频'} 生成完成：${requestDuration}，${requestAspect}，${requestResolution}，返回 ${storedResults.length} 条。`);
     } catch (error) {
+      if (isAbortError(error)) {
+        const cancelledAt = new Date().toISOString();
+        commitVideoTasks((current) => current.map((task) => task.id === studioTaskId
+          ? {
+            ...task,
+            status: 'cancelled',
+            finishedAt: cancelledAt,
+            durationMs: Date.parse(cancelledAt) - Date.parse(requestStartedAt),
+            error: undefined,
+          }
+          : task));
+        updateVideoProvider(provider.id, { status: 'idle', error: undefined, model });
+        pushToast({ tone: 'info', title: '视频生成已取消' });
+        return;
+      }
       const message = errorMessage(error);
+      const failedAt = new Date().toISOString();
       updateVideoProvider(provider.id, {
         status: 'error',
         error: message,
         lastCheckedAt: new Date().toISOString(),
         model,
       });
-      commitVideoResults((current) => [{
-        id: createId('video-error'),
-        prompt,
-        duration: requestDuration,
-        aspect: requestAspect,
-        resolution: requestResolution,
-        referenceMode: requestReferenceMode,
-        operation: requestVideo.operation,
-        providerLabel,
-        model,
-        createdAt: new Date().toISOString(),
-        startedAt: requestStartedAt,
-        durationMs: Date.now() - Date.parse(requestStartedAt),
-        error: message,
-      }, ...current]);
+      commitVideoTasks((current) => current.map((task) => task.id === studioTaskId
+        ? {
+          ...task,
+          status: 'failed',
+          finishedAt: failedAt,
+          durationMs: Date.parse(failedAt) - Date.parse(requestStartedAt),
+          error: message,
+        }
+        : task));
       pushToast({ tone: 'error', title: `${activeVideoFamilyDefinition?.label ?? '视频'} 生成失败`, detail: message });
     } finally {
+      if (activeVideoTaskIdRef.current === studioTaskId) {
+        activeVideoTaskIdRef.current = null;
+        videoGenerationAbortRef.current = null;
+      }
+      setVideoDraft(undefined);
       setVideoSubmitting(false);
     }
+  }
+
+  function cancelActiveVideoGeneration() {
+    const activeTaskId = activeVideoTaskIdRef.current;
+    if (!activeTaskId || !videoGenerationAbortRef.current) return;
+    const activeTask = videoTasks.find((task) => task.id === activeTaskId);
+    commitVideoTasks((current) => current.map((task) => task.id === activeTaskId
+      ? { ...task, status: 'cancelling' }
+      : task));
+    if (activeTask?.sidecarJobId) {
+      void cancelVideoJob(activeTask.sidecarJobId).catch(() => undefined);
+    }
+    videoGenerationAbortRef.current.abort();
   }
 
   async function testActiveVideoProvider() {
@@ -4552,7 +5247,6 @@ export function GenerationStudio({
     if (!activeVideoProvider) {
       return <p className="studio-empty-note">请先在 API 设置中配置 VEO3、Seedance 2.0、可灵或 Grok 视频服务。</p>;
     }
-    const providerOptions = selectableVideoProviders;
     const operation = videoConfigV2.operation;
     const operationFiles = videoReferenceFilesWithinLimits(videoReferenceFiles, operation, activeVideoMediaLimits);
     const totalLimit = activeVideoMediaLimits.total ?? (
@@ -4564,70 +5258,42 @@ export function GenerationStudio({
 
     return (
       <>
-        <label className="studio-field">
-          <span>
-            <Sparkles size={13} />
-            视频模型服务
-          </span>
-          <select
-            value={activeVideoProvider.id}
-            onChange={(event) => {
-              setActiveVideoProvider(event.target.value);
-            }}
-          >
-            {providerOptions.map((provider) => (
-              <option key={provider.id} value={provider.id}>{videoProviderLabel(provider)}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="studio-field">
-          <span>Base URL</span>
-          <input
-            value={activeVideoProvider.baseUrl}
-            placeholder="https://api.example.com"
-            onChange={(event) => updateVideoProvider(activeVideoProvider.id, { baseUrl: event.target.value })}
-          />
-        </label>
-
-        <label className="studio-field">
-          <span>
-            <KeyRound size={13} />
-            API 密钥
-          </span>
-          <div className="studio-secret-field">
-            <input
-              type={showVideoKey ? 'text' : 'password'}
-              value={activeVideoProvider.apiKey}
-              placeholder={videoApiKeyPlaceholder(activeVideoProvider)}
-              onChange={(event) => updateVideoProvider(activeVideoProvider.id, { apiKey: event.target.value })}
-            />
-            <button type="button" title={showVideoKey ? '隐藏密钥' : '显示密钥'} onClick={() => setShowVideoKey((value) => !value)}>
-              {showVideoKey ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
+        <section className="studio-video-provider-summary" aria-label="当前视频模型">
+          <div className="studio-video-provider-summary__main">
+            <span className="studio-video-provider-summary__icon" aria-hidden="true"><Video size={16} /></span>
+            <div>
+              <strong>{videoProviderLabel(activeVideoProvider)}</strong>
+              <small>{videoModelLabel(videoModel)} · {videoAspect} · {videoResolution}</small>
+            </div>
           </div>
-        </label>
+          <button
+            type="button"
+            className="studio-video-provider-summary__settings"
+            onClick={() => setShowVideoModelSettings(true)}
+            aria-label="打开模型设置"
+          >
+            <Settings2 size={15} />
+            <span>模型设置</span>
+          </button>
+        </section>
 
-        <div className={`studio-status-line studio-status-line--${activeVideoProvider.status ?? 'idle'}`}>
-          <span>{statusText(activeVideoProvider.status)}</span>
-          {activeVideoProvider.error ? <small>{activeVideoProvider.error}</small> : null}
-        </div>
-        <button
-          className="studio-secondary-button"
-          type="button"
-          disabled={(activeVideoProvider.status ?? 'idle') === 'loading' || videoSubmitting}
-          onClick={() => void testActiveVideoProvider()}
-        >
-          {(activeVideoProvider.status ?? 'idle') === 'loading' ? <Loader2 className="is-spinning" size={15} /> : <Wifi size={15} />}
-          测试 {activeVideoFamilyDefinition?.label ?? '视频模型'} 连接
-        </button>
+        <p className="studio-field-note studio-video-provider-note">
+          {activeVideoProvider.status === 'success'
+            ? '模型已连接，调整提示词和参数后即可生成。'
+            : '模型尚未测试连接，仍可先编辑提示词和参数。'}
+        </p>
 
         <label className="studio-field studio-field--prompt">
           <span>
             <MessageSquare size={13} />
-            镜头描述
+            提示词
           </span>
-          <textarea value={videoPrompt} onChange={(event) => setVideoPrompt(event.target.value)} />
+          <textarea
+            value={videoPrompt}
+            onChange={(event) => setVideoPrompt(event.target.value)}
+            placeholder="描述主体、动作、镜头和氛围，例如：产品缓慢旋转，柔和棚拍光，背景保持干净。"
+            rows={6}
+          />
         </label>
 
         <CanvasVideoModelControls
@@ -4733,6 +5399,189 @@ export function GenerationStudio({
           onChange={(event) => updateVideoFrameSlot('last', event)}
         />
       </>
+    );
+  }
+
+  function renderVideoModelSettings() {
+    if (!showVideoModelSettings || mode !== 'video') {
+      return null;
+    }
+
+    return (
+      <div
+        className="studio-model-settings-backdrop"
+        role="presentation"
+        onClick={() => setShowVideoModelSettings(false)}
+      >
+        <section
+          className="studio-model-settings-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="视频模型设置"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <header className="studio-model-settings-drawer__header">
+            <div>
+              <span className="studio-eyebrow"><Settings2 size={14} /> 模型设置</span>
+              <h2>视频服务与连接</h2>
+              <p>模型设置会保存到当前工作区，不会打断正在编辑的提示词。</p>
+            </div>
+            <button type="button" aria-label="关闭模型设置" onClick={() => setShowVideoModelSettings(false)}>
+              <X size={18} />
+            </button>
+          </header>
+
+          {activeVideoProvider ? (
+            <div className="studio-model-settings-drawer__body">
+              <label className="studio-field">
+                <span>视频模型服务</span>
+                <select value={activeVideoProvider.id} onChange={(event) => setActiveVideoProvider(event.target.value)}>
+                  {selectableVideoProviders.map((provider) => (
+                    <option key={provider.id} value={provider.id}>{videoProviderLabel(provider)}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="studio-field">
+                <span>Base URL</span>
+                <input
+                  value={activeVideoProvider.baseUrl}
+                  placeholder="https://api.example.com"
+                  onChange={(event) => updateVideoProvider(activeVideoProvider.id, { baseUrl: event.target.value })}
+                />
+              </label>
+
+              <label className="studio-field">
+                <span><KeyRound size={13} /> API 密钥</span>
+                <div className="studio-secret-field">
+                  <input
+                    type={showVideoKey ? 'text' : 'password'}
+                    value={activeVideoProvider.apiKey}
+                    placeholder={videoApiKeyPlaceholder(activeVideoProvider)}
+                    onChange={(event) => updateVideoProvider(activeVideoProvider.id, { apiKey: event.target.value })}
+                  />
+                  <button type="button" title={showVideoKey ? '隐藏密钥' : '显示密钥'} onClick={() => setShowVideoKey((value) => !value)}>
+                    {showVideoKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </label>
+
+              <div className={`studio-status-line studio-status-line--${activeVideoProvider.status ?? 'idle'}`}>
+                <span>{statusText(activeVideoProvider.status)}</span>
+                {activeVideoProvider.error ? <small>{activeVideoProvider.error}</small> : null}
+              </div>
+
+              <button
+                className="studio-secondary-button"
+                type="button"
+                disabled={(activeVideoProvider.status ?? 'idle') === 'loading' || videoSubmitting}
+                onClick={() => void testActiveVideoProvider()}
+              >
+                {(activeVideoProvider.status ?? 'idle') === 'loading' ? <Loader2 className="is-spinning" size={15} /> : <Wifi size={15} />}
+                测试 {activeVideoFamilyDefinition?.label ?? '视频模型'} 连接
+              </button>
+
+              <div className="studio-model-settings-tip">
+                <ShieldCheck size={15} />
+                <span>密钥只用于当前本地工作区的请求，不会写入视频结果。</span>
+              </div>
+            </div>
+          ) : (
+            <div className="studio-model-settings-empty">
+              <Video size={22} />
+              <strong>还没有可用的视频服务</strong>
+              <p>请先在 API 设置中添加一个视频供应商。</p>
+              <button type="button" className="studio-secondary-button" onClick={onOpenSettings}>
+                打开 API 设置
+              </button>
+            </div>
+          )}
+
+          <footer className="studio-model-settings-drawer__footer">
+            <button type="button" className="studio-secondary-button" onClick={() => setShowVideoModelSettings(false)}>完成</button>
+          </footer>
+        </section>
+      </div>
+    );
+  }
+
+  function renderVideoResultRail() {
+    const selectedResult = videoResults.find((result) => result.id === selectedVideoResultId) ?? videoResults[0];
+
+    return (
+      <section className="studio-video-result-rail" aria-label="视频结果">
+        <div className="studio-video-result-rail__header">
+          <div>
+            <span className="studio-eyebrow"><Clock3 size={13} /> 结果</span>
+            <strong>{videoResults.length ? `${videoResults.length} 个版本` : '还没有版本'}</strong>
+          </div>
+          <button
+            type="button"
+            className="studio-video-result-rail__more"
+            onClick={() => setSelectedVideoResultId(videoResults[0]?.id)}
+            aria-label="查看全部视频结果"
+          >
+            查看全部
+          </button>
+        </div>
+
+        {videoSubmitting ? (
+          <div className="studio-video-result-item is-pending">
+            <span className="studio-video-result-item__media"><Loader2 className="is-spinning" size={16} /></span>
+            <div>
+              <strong>正在生成新版本</strong>
+              <small>{videoOperationLabels[videoConfigV2.operation]} · {videoDuration} · {videoAspect}</small>
+            </div>
+            <span className="studio-video-result-item__status">排队中</span>
+          </div>
+        ) : null}
+
+        {videoResults.length ? (
+          <div className="studio-video-result-list">
+            {videoResults.slice(0, 4).map((result, index) => {
+              const playable = Boolean(result.dataUrl && result.mimeType?.startsWith('video/'));
+              const selected = selectedResult?.id === result.id;
+              return (
+                <button
+                  type="button"
+                  key={result.id}
+                  className={`studio-video-result-item ${selected ? 'is-selected' : ''} ${result.error ? 'is-error' : ''}`}
+                  onClick={() => setSelectedVideoResultId(result.id)}
+                  aria-label={`选择视频版本 ${index + 1}`}
+                >
+                  <span className="studio-video-result-item__media">
+                    {playable ? <video src={result.dataUrl} muted playsInline preload="metadata" /> : <Video size={16} />}
+                  </span>
+                  <span className="studio-video-result-item__copy">
+                    <strong>{result.error ? '生成失败' : `视频版本 ${videoResults.length - index}`}</strong>
+                    <small>{videoOperationLabels[result.operation ?? videoOperationFromLegacyReferenceMode(result.referenceMode ?? 'text')]} · {result.duration} · {result.aspect}</small>
+                  </span>
+                  <span className={`studio-video-result-item__status ${result.error ? 'is-error' : 'is-ready'}`}>
+                    {result.error ? '失败' : result.dataUrl ? '已完成' : '待处理'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="studio-video-result-empty">
+            <Video size={18} />
+            <p>生成后，视频版本会出现在这里。</p>
+            <small>你可以保留多个版本，再挑选最适合的一条。</small>
+          </div>
+        )}
+
+        {selectedResult ? (
+          <div className="studio-video-result-rail__actions">
+            <button type="button" disabled={!selectedResult.dataUrl || Boolean(selectedResult.error)} onClick={() => void addVideoResultToCanvas(selectedResult)}>
+              <Workflow size={14} /> 加入画布
+            </button>
+            <button type="button" disabled={!selectedResult.dataUrl || Boolean(selectedResult.error)} onClick={() => void downloadVideoResult(selectedResult)}>
+              <Download size={14} /> 下载
+            </button>
+          </div>
+        ) : null}
+      </section>
     );
   }
 
@@ -5085,121 +5934,107 @@ export function GenerationStudio({
 
   function renderStage() {
     if (mode === 'video') {
-      const previewItems = videoResults.length
-        ? videoResults
-        : [{
-            id: 'video-empty',
-            prompt: videoPrompt,
-            duration: videoDuration,
-            aspect: videoAspect,
-            resolution: videoResolution,
-            referenceMode: videoReferenceMode,
-            operation: videoConfigV2.operation,
-            providerLabel: videoProviderLabel(activeVideoProvider),
-            model: videoModel,
-          } satisfies VideoResult];
+      const selectedResult = videoResults.find((result) => result.id === selectedVideoResultId) ?? videoResults[0];
+      const selectedPlayable = Boolean(selectedResult?.dataUrl && selectedResult.mimeType?.startsWith('video/'));
       return (
-        <>
+        <div className="studio-video-stage">
           <div className="studio-stage-hint">
             <Sparkles size={16} />
-            <span>{videoSubmitting ? `正在调用${activeVideoFamilyDefinition?.label ?? '视频模型'}生成视频...` : activeMode.placeholder}</span>
+            <span>{videoSubmitting ? `正在调用${activeVideoFamilyDefinition?.label ?? '视频模型'}生成视频...` : '预览与版本会显示在这里'}</span>
           </div>
-          <div className="studio-output-strip studio-output-strip--single studio-output-strip--video">
-            {videoSubmitting ? (
-              <article className="studio-result-card is-pending">
-                <span className="studio-result-media">
-                  <span className="studio-result-loader">
-                    <Loader2 className="is-spinning" size={24} />
-                  </span>
-                </span>
-                <div className="studio-result-meta">
-                  <div>
-                    <strong>正在生成视频</strong>
-                    <em>异步任务会在本地 sidecar 中轮询，可在重启后恢复</em>
-                  </div>
-                  <span>{videoProviderLabel(activeVideoProvider)} · {videoModel}</span>
-                  <span>{videoOperationLabels[videoConfigV2.operation]} · {videoDuration} · {videoAspect} · {videoResolution}</span>
+
+          <section className={`studio-video-preview ${videoSubmitting ? 'is-generating' : ''} ${selectedResult?.error ? 'is-error' : ''}`} aria-label="视频预览">
+            <div className="studio-video-preview__media">
+              {selectedPlayable ? (
+                <video src={selectedResult?.dataUrl} controls playsInline preload="metadata" />
+              ) : (
+                <div className="studio-video-preview__empty">
+                  {videoSubmitting ? <Loader2 className="is-spinning" size={30} /> : selectedResult?.error ? <Video size={30} /> : <Play size={34} />}
+                  <strong>{videoSubmitting ? '正在生成视频' : selectedResult?.error ? '这次生成没有成功' : videoResults.length ? '选择右侧版本预览' : '准备开始生成'}</strong>
+                  <span>{videoSubmitting ? '生成完成后会自动出现在版本列表' : selectedResult?.error ? selectedResult.error : '先填写提示词，再点击“生成视频”'}</span>
                 </div>
-              </article>
-            ) : null}
-            {previewItems.map((result, index) => {
-              const playable = Boolean(result.dataUrl && result.mimeType?.startsWith('video/'));
-              const isPlaceholder = result.id === 'video-empty';
-              return (
-                <article
-                  key={result.id}
-                  className={[
-                    'studio-result-card',
-                    'studio-result-card--video',
-                    playable ? 'is-ready' : '',
-                    result.error ? 'is-error' : '',
-                  ].filter(Boolean).join(' ')}
-                >
-                  <span className="studio-result-media">
-                    {playable ? (
-                      <video src={result.dataUrl} controls playsInline preload="metadata" />
-                    ) : result.error ? (
-                      <Video size={24} />
-                    ) : (
-                      <Play size={28} />
-                    )}
-                  </span>
-                  <div className="studio-result-meta">
-                    <div>
-                      <strong>
-                        {result.error
-                          ? '生成失败'
-                          : isPlaceholder
-                            ? '等待生成'
-                            : `视频 ${index + 1}`}
-                      </strong>
-                      {playable ? <em>可直接播放，也可以加入无限画布</em> : null}
-                    </div>
-                    <span>{result.providerLabel} · {videoModelLabel(result.model)}</span>
-                    <span>{videoOperationLabels[result.operation ?? videoOperationFromLegacyReferenceMode(result.referenceMode ?? 'text')]} · {result.duration} · {result.aspect} · {result.resolution}</span>
-                    {result.error ? <small>{result.error}</small> : null}
+              )}
+              <span className="studio-video-preview__status">
+                {videoSubmitting ? '生成中' : selectedResult?.error ? '生成失败' : selectedPlayable ? '已完成' : '等待生成'}
+              </span>
+            </div>
+
+            <div className="studio-video-preview__meta">
+              <div>
+                <strong>{selectedResult ? `视频版本 ${videoResults.indexOf(selectedResult) + 1}` : '新建视频任务'}</strong>
+                <span>{selectedResult?.prompt || videoPrompt || '描述你的下一个视频镜头'}</span>
+              </div>
+              <div className="studio-video-preview__specs">
+                <span>{videoProviderLabel(activeVideoProvider)}</span>
+                <span>{videoModelLabel(selectedResult?.model ?? videoModel)}</span>
+                <span>{selectedResult?.duration ?? videoDuration}</span>
+                <span>{selectedResult?.aspect ?? videoAspect}</span>
+                <span>{selectedResult?.resolution ?? videoResolution}</span>
+              </div>
+            </div>
+          </section>
+
+          {!videoResults.length && !videoSubmitting ? (
+            <section className="studio-video-quick-start" aria-label="快速开始">
+              <div>
+                <span className="studio-eyebrow">快速开始</span>
+                <strong>从一个方向开始，不必先配置所有高级选项</strong>
+              </div>
+              <div className="studio-video-quick-start__actions">
+                {[
+                  ['产品广告', '产品在柔和棚拍光下缓慢旋转，镜头稳定推进，背景保持干净。'],
+                  ['氛围片段', '黄昏城市街道，微风吹动衣角，电影感光影，镜头缓慢向前。'],
+                  ['图生视频', '保持参考图中的主体外观，加入自然的轻微运动和真实景深。'],
+                ].map(([label, prompt]) => (
+                  <button key={label} type="button" onClick={() => setVideoPrompt(prompt)}>
+                    <Sparkles size={14} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="studio-video-version-strip" aria-label="视频版本">
+            <div className="studio-video-version-strip__header">
+              <div>
+                <span className="studio-eyebrow"><Clock3 size={13} /> 版本</span>
+                <strong>{videoResults.length ? `${videoResults.length} 个生成结果` : '暂无历史版本'}</strong>
+              </div>
+              {videoDraft ? <span>最近提交：{videoDraft.duration} / {videoDraft.aspect} / {videoDraft.resolution}</span> : null}
+            </div>
+            <div className="studio-video-version-strip__list">
+              {videoSubmitting ? <div className="studio-video-version-card is-pending"><Loader2 className="is-spinning" size={18} /><span>正在生成</span></div> : null}
+              {videoResults.map((result, index) => {
+                const playable = Boolean(result.dataUrl && result.mimeType?.startsWith('video/'));
+                return (
+                  <div
+                    key={result.id}
+                    className={`studio-video-version-card ${selectedResult?.id === result.id ? 'is-selected' : ''} ${result.error ? 'is-error' : ''}`}
+                  >
+                    <button type="button" className="studio-video-version-card__select" onClick={() => setSelectedVideoResultId(result.id)}>
+                      <span className="studio-video-version-card__media">
+                        {playable ? <video src={result.dataUrl} muted playsInline preload="metadata" /> : result.error ? <Video size={18} /> : <Play size={18} />}
+                      </span>
+                      <span className="studio-video-version-card__copy">
+                        <strong>版本 {videoResults.length - index}</strong>
+                        <small>{result.error ? '失败' : playable ? '已完成' : '待处理'} · {result.duration}</small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-video-version-card__delete"
+                      aria-label={`删除视频版本 ${videoResults.length - index}`}
+                      onClick={() => void deleteVideoResult(result)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
-                  {!isPlaceholder ? (
-                    <div className="studio-result-actions">
-                      {result.error ? (
-                        <button
-                          className="studio-result-retry"
-                          type="button"
-                          disabled={videoSubmitting}
-                          onClick={() => void retryVideoResult(result)}
-                        >
-                          {videoSubmitting ? <Loader2 className="is-spinning" size={14} /> : <Sparkles size={14} />}
-                          重试
-                        </button>
-                      ) : (
-                        <>
-                          <button type="button" className="studio-result-retry" onClick={() => void addVideoResultToCanvas(result)}>
-                            <Workflow size={14} />
-                            加入画布
-                          </button>
-                          <button type="button" className="studio-result-retry" onClick={() => void downloadVideoResult(result)}>
-                            <Download size={14} />
-                            下载
-                          </button>
-                        </>
-                      )}
-                      <button
-                        className="studio-result-delete"
-                        type="button"
-                        title="删除视频记录"
-                        aria-label="删除视频记录"
-                        onClick={() => void deleteVideoResult(result)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-          {videoDraft ? <div className="studio-stage-status">最近提交：{videoDraft.duration} / {videoDraft.aspect} / {videoDraft.resolution}</div> : null}
-        </>
+                );
+              })}
+            </div>
+          </section>
+        </div>
       );
     }
 
@@ -5382,6 +6217,796 @@ export function GenerationStudio({
     );
   }
 
+  function renderVideoReferenceGridPro() {
+    const operation = videoConfigV2.operation;
+    const operationFiles = videoReferenceFilesWithinLimits(videoReferenceFiles, operation, activeVideoMediaLimits);
+    const referenceFiles = operationFiles.slice(0, 3);
+    const supportsReferenceImages = (activeVideoMediaLimits.images ?? 0) > 0;
+    const supportsReferenceVideos = (activeVideoMediaLimits.videos ?? 0) > 0;
+    const supportsReferenceAudios = (activeVideoMediaLimits.audios ?? 0) > 0;
+    const genericReferenceLabels = [
+      supportsReferenceImages ? '图片' : '',
+      supportsReferenceVideos ? '视频' : '',
+      supportsReferenceAudios ? '音频' : '',
+    ].filter(Boolean);
+    const isFrameOperation = operation === 'image-to-video' || operation === 'first-last-frame';
+    const materialSummary = operation === 'text-to-video'
+      ? '可添加图片并切换为图生视频'
+      : operation === 'image-to-video'
+        ? '需要一张首帧图片'
+        : operation === 'first-last-frame'
+          ? '需要首帧和尾帧图片'
+          : genericReferenceLabels.length
+            ? `支持${genericReferenceLabels.join('、')}`
+            : '当前模式不需要参考素材';
+    const openPrimaryReferencePicker = () => {
+      if (operation === 'text-to-video') {
+        switchPrimaryVideoOperation('image-to-video');
+        window.requestAnimationFrame(() => videoFirstFrameInputRef.current?.click());
+        return;
+      }
+      if (operation === 'image-to-video') {
+        videoFirstFrameInputRef.current?.click();
+        return;
+      }
+      if (operation === 'first-last-frame') {
+        (videoFirstFrame ? videoLastFrameInputRef : videoFirstFrameInputRef).current?.click();
+        return;
+      }
+      if ((operation === 'video-edit' || operation === 'video-extend' || operation === 'lip-sync') && supportsReferenceVideos) {
+        videoReferenceVideosInputRef.current?.click();
+        return;
+      }
+      if (supportsReferenceImages) {
+        videoReferenceImagesInputRef.current?.click();
+      } else if (supportsReferenceVideos) {
+        videoReferenceVideosInputRef.current?.click();
+      } else if (supportsReferenceAudios) {
+        videoReferenceAudiosInputRef.current?.click();
+      }
+    };
+
+    return (
+      <section className="video-pro-input-section video-pro-reference-section">
+          <header className="video-pro-section-heading">
+            <div>
+              <span>参考素材</span>
+              <small>{materialSummary}</small>
+            </div>
+            <span className="video-pro-count-badge">{(videoFirstFrame ? 1 : 0) + (videoLastFrame ? 1 : 0) + operationFiles.length}</span>
+          </header>
+        <div className="video-pro-reference-grid">
+          {videoFirstFrame ? (
+            <figure className="video-pro-reference-card">
+              <StudioVideoLocalPreview file={videoFirstFrame} alt="首帧参考图" />
+              <figcaption>首帧</figcaption>
+              <button type="button" aria-label="移除首帧" onClick={() => clearVideoFrameSlot('first')}><X size={13} /></button>
+            </figure>
+          ) : null}
+          {videoLastFrame ? (
+            <figure className="video-pro-reference-card">
+              <StudioVideoLocalPreview file={videoLastFrame} alt="尾帧参考图" />
+              <figcaption>尾帧</figcaption>
+              <button type="button" aria-label="移除尾帧" onClick={() => clearVideoFrameSlot('last')}><X size={13} /></button>
+            </figure>
+          ) : null}
+          {referenceFiles.map((item) => (
+            <figure className="video-pro-reference-card" key={item.id}>
+              <StudioVideoLocalPreview
+                file={item.file}
+                kind={item.role === 'reference_video' ? 'video' : item.role === 'reference_audio' ? 'audio' : 'image'}
+                alt={item.file.name}
+              />
+              <figcaption>{videoReferenceRoleLabel(item.role)}</figcaption>
+              <button type="button" aria-label={`移除${item.file.name}`} onClick={() => removeVideoReferenceFile(item.id)}><X size={13} /></button>
+            </figure>
+          ))}
+          <button type="button" className="video-pro-reference-add" onClick={openPrimaryReferencePicker}>
+            <Plus size={18} />
+            <span>{isFrameOperation ? (videoFirstFrame ? '添加尾帧' : '添加首帧') : '添加素材'}</span>
+            <small>{isFrameOperation || operation === 'text-to-video' ? '图片' : genericReferenceLabels.join(' / ') || '无需素材'}</small>
+          </button>
+        </div>
+        {operation === 'text-to-video' ? (
+          <p className="video-pro-reference-note">添加首帧后将自动切换到图生视频。</p>
+        ) : null}
+        {operation === 'first-last-frame' || genericReferenceLabels.length > 1 ? (
+          <div className="video-pro-reference-type-actions" aria-label="选择参考素材类型">
+            {operation === 'first-last-frame' ? (
+              <>
+                <button type="button" onClick={() => videoFirstFrameInputRef.current?.click()}><ImageIcon size={13} />首帧</button>
+                <button type="button" onClick={() => videoLastFrameInputRef.current?.click()}><ImageIcon size={13} />尾帧</button>
+              </>
+            ) : null}
+            {operation !== 'first-last-frame' && supportsReferenceImages ? <button type="button" onClick={() => videoReferenceImagesInputRef.current?.click()}><ImageIcon size={13} />图片</button> : null}
+            {operation !== 'first-last-frame' && supportsReferenceVideos ? <button type="button" onClick={() => videoReferenceVideosInputRef.current?.click()}><Video size={13} />视频</button> : null}
+            {operation !== 'first-last-frame' && supportsReferenceAudios ? <button type="button" onClick={() => videoReferenceAudiosInputRef.current?.click()}><Volume2 size={13} />音频</button> : null}
+          </div>
+        ) : null}
+        <input
+          ref={videoFirstFrameInputRef}
+          className="studio-hidden-input"
+          type="file"
+          accept="image/*"
+          onChange={(event) => updateVideoFrameSlot('first', event)}
+        />
+        <input
+          ref={videoLastFrameInputRef}
+          className="studio-hidden-input"
+          type="file"
+          accept="image/*"
+          onChange={(event) => updateVideoFrameSlot('last', event)}
+        />
+        <input
+          ref={videoReferenceImagesInputRef}
+          className="studio-hidden-input"
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={(event) => updateVideoReferenceFiles('reference_image', event)}
+        />
+        <input
+          ref={videoReferenceVideosInputRef}
+          className="studio-hidden-input"
+          type="file"
+          accept="video/*"
+          multiple
+          onChange={(event) => updateVideoReferenceFiles('reference_video', event)}
+        />
+        <input
+          ref={videoReferenceAudiosInputRef}
+          className="studio-hidden-input"
+          type="file"
+          accept="audio/*"
+          multiple
+          onChange={(event) => updateVideoReferenceFiles('reference_audio', event)}
+        />
+      </section>
+    );
+  }
+
+  function renderVideoInputPanelPro() {
+    const durationOptions = availableVideoDurationOptions();
+    const aspectOptions = activeVideoCapabilities?.aspectRatios ?? ['16:9', '9:16', '1:1'];
+    const currentSeconds = parseVideoDurationSeconds(videoDuration);
+    const activeStylePreset = videoStylePresets.find((preset) => preset.id === videoStylePresetId);
+    const finalPrompt = composeStudioVideoPrompt(videoPrompt, videoStylePresetId);
+
+    return (
+      <aside className="video-pro-input-panel" aria-label="视频生成输入">
+        <section className="video-pro-input-section video-pro-prompt-section">
+          <header className="video-pro-section-heading">
+            <div><MessageSquare size={15} /><span>提示词</span></div>
+            <button type="button" aria-label="清空提示词" title="清空提示词" onClick={() => setVideoPrompt('')}><Trash2 size={14} /></button>
+          </header>
+          <textarea
+            value={videoPrompt}
+            maxLength={1000}
+            placeholder="描述主体、动作、镜头运动、光线与氛围……"
+            onChange={(event) => setVideoPrompt(event.target.value)}
+          />
+          <span className="video-pro-prompt-count">{videoPrompt.length}/1000</span>
+        </section>
+
+        {renderVideoReferenceGridPro()}
+
+        <section className="video-pro-input-section">
+          <header className="video-pro-section-heading"><span>风格</span></header>
+          <div className="video-pro-style-chips">
+            {videoStylePresets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={videoStylePresetId === preset.id ? 'is-selected' : ''}
+                onClick={() => setVideoStylePresetId(preset.id)}
+              >
+                {videoStylePresetId === preset.id ? <Check size={12} /> : null}
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <details className="video-pro-final-prompt">
+            <summary>
+              <span><Eye size={14} />实际提交提示词</span>
+              <small>{activeStylePreset?.prompt ? `已叠加 · ${activeStylePreset.label}` : '与输入一致'}</small>
+              <ChevronDown size={14} />
+            </summary>
+            <p>{finalPrompt || '填写提示词后，这里会显示模型实际收到的完整内容。'}</p>
+          </details>
+        </section>
+
+        <section className="video-pro-input-section video-pro-quick-config">
+          <div className="video-pro-option-group">
+            <header className="video-pro-section-heading"><span>时长</span><strong>{currentSeconds}s</strong></header>
+            <div className="video-pro-segmented-options">
+              {durationOptions.slice(0, 5).map((seconds) => (
+                <button
+                  key={seconds}
+                  type="button"
+                  className={currentSeconds === seconds ? 'is-selected' : ''}
+                  onClick={() => patchVideoConfig({ durationSeconds: seconds })}
+                >
+                  {seconds}s
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="video-pro-option-group">
+            <header className="video-pro-section-heading"><span>画面比例</span><strong>{videoAspect}</strong></header>
+            <div className="video-pro-segmented-options video-pro-segmented-options--ratio">
+              {aspectOptions.slice(0, 6).map((ratio) => (
+                <button
+                  key={ratio}
+                  type="button"
+                  className={videoAspect === ratio ? 'is-selected' : ''}
+                  onClick={() => patchVideoConfig({ aspectRatio: ratio })}
+                >
+                  {ratio === 'adaptive' ? '自适应' : ratio}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <details ref={videoAdvancedSettingsRef} id="video-pro-advanced-settings" className="video-pro-advanced-settings">
+          <summary><span>高级设置</span><ChevronDown size={15} /></summary>
+          <div className="video-pro-advanced-settings__body">
+            <CanvasVideoModelControls
+              config={buildStudioVideoGenerationConfig()}
+              onPatchConfig={applyStudioVideoGenerationPatch}
+            />
+          </div>
+        </details>
+
+        <footer className="video-pro-input-footer">
+          <button
+            type="button"
+            className={`video-pro-generate-button ${videoSubmitting ? 'is-cancel' : ''}`}
+            disabled={!activeVideoProvider}
+            onClick={() => videoSubmitting ? cancelActiveVideoGeneration() : void handlePrimaryAction()}
+          >
+            {videoSubmitting ? <X size={17} /> : <Sparkles size={17} />}
+            {videoSubmitting ? '取消生成' : '生成视频'}
+          </button>
+          <small>{videoModelLabel(videoModel)} · {videoResolution} · {videoAspect} · {currentSeconds}s</small>
+        </footer>
+      </aside>
+    );
+  }
+
+  function renderVideoPreviewPro() {
+    const visibleResults = videoResults.filter((result) => matchesVideoResultFilter(result, videoResultFilter));
+    const selectedResult = visibleResults.find((result) => result.id === selectedVideoResultId) ?? visibleResults[0];
+    const playable = Boolean(selectedResult && isPlayableVideoResult(selectedResult));
+    const statusLabel = videoSubmitting ? '生成中' : selectedResult?.error ? '生成失败' : playable ? '已完成' : '等待生成';
+    const currentFinalPrompt = composeStudioVideoPrompt(videoPrompt, videoStylePresetId);
+    const previewAspect = selectedResult?.aspect ?? videoAspect;
+    const aspectPresentation = studioVideoAspectPresentation(previewAspect);
+    const previewConfig = buildStudioVideoGenerationConfig().video ?? videoConfigV2;
+    const previewReferenceFiles = videoReferenceFilesWithinLimits(videoReferenceFiles, previewConfig.operation, activeVideoMediaLimits);
+    const previewMediaCounts = previewConfig.operation === 'image-to-video'
+      ? { images: videoFirstFrame ? 1 : 0, videos: 0, audios: 0 }
+      : previewConfig.operation === 'first-last-frame'
+        ? { images: Number(Boolean(videoFirstFrame)) + Number(Boolean(videoLastFrame)), videos: 0, audios: 0 }
+        : {
+          images: previewReferenceFiles.filter((item) => item.role === 'reference_image').length,
+          videos: previewReferenceFiles.filter((item) => item.role === 'reference_video').length,
+          audios: previewReferenceFiles.filter((item) => item.role === 'reference_audio').length,
+        };
+    const previewInputValidation = validateVideoGenerationInputs(previewConfig, previewMediaCounts);
+    const providerReady = !validateVideoProvider(activeVideoProvider);
+    const promptReady = previewConfig.operation !== 'text-to-video' || Boolean(currentFinalPrompt);
+    const playerStyle = {
+      '--video-pro-player-aspect': aspectPresentation.cssAspectRatio,
+    } as CSSProperties;
+
+    return (
+      <section className="video-pro-stage" aria-label="视频预览">
+        <div
+          className={`video-pro-player is-${aspectPresentation.orientation} ${videoSubmitting ? 'is-generating' : ''} ${selectedResult?.error ? 'is-error' : ''}`}
+          data-aspect={previewAspect}
+          style={playerStyle}
+        >
+          {playable ? (
+            <video src={selectedResult?.dataUrl} controls playsInline preload="metadata" />
+          ) : (
+            <div className="video-pro-player__empty">
+              <span className="video-pro-player__hero-icon">
+                {videoSubmitting ? <Loader2 className="is-spinning" size={27} /> : selectedResult?.error ? <CircleX size={29} /> : <Play size={30} />}
+              </span>
+              <strong>{videoSubmitting ? '正在生成视频' : selectedResult?.error ? '生成没有完成' : '准备开始生成'}</strong>
+              <p>{videoSubmitting ? '任务正在提交并轮询真实模型状态' : selectedResult?.error ? selectedResult.error : '完成左侧输入后，从配置栏底部开始生成'}</p>
+              {!videoSubmitting && !selectedResult?.error ? (
+                <div className="video-pro-player__preflight" aria-label="生成前检查">
+                  <span className={providerReady ? 'is-ready' : ''}>{providerReady ? <CircleCheck size={12} /> : <Clock3 size={12} />}{providerReady ? '模型已配置' : '待配置模型'}</span>
+                  <span className={promptReady ? 'is-ready' : ''}>{promptReady ? <CircleCheck size={12} /> : <Clock3 size={12} />}{previewConfig.operation === 'text-to-video' ? (promptReady ? '提示词已填写' : '待填写提示词') : '提示词可选'}</span>
+                  <span className={previewInputValidation.ok ? 'is-ready' : ''}>{previewInputValidation.ok ? <CircleCheck size={12} /> : <Clock3 size={12} />}{previewInputValidation.ok ? '素材已就绪' : '待补充素材'}</span>
+                </div>
+              ) : null}
+              {videoSubmitting ? <span className="video-pro-indeterminate-progress"><i /></span> : null}
+            </div>
+          )}
+          <span className={`video-pro-player__status ${selectedResult?.error ? 'is-error' : ''}`}>{statusLabel}</span>
+          {!playable ? (
+            <div className="video-pro-player__controls" aria-hidden="true">
+              <Pause size={17} />
+              <span>00:00 / {selectedResult?.duration ?? videoDuration}</span>
+              <i><b /></i>
+              <Volume2 size={17} />
+              <Maximize2 size={17} />
+            </div>
+          ) : null}
+        </div>
+        <footer className="video-pro-stage-meta">
+          <div>
+            <strong>{selectedResult ? `视频版本 ${Math.max(1, videoResults.length - videoResults.indexOf(selectedResult))}` : '新建视频任务'}</strong>
+            <span>{selectedResult?.prompt || currentFinalPrompt || '等待输入提示词'}</span>
+          </div>
+          <div className="video-pro-stage-specs">
+            <span>{videoProviderLabel(activeVideoProvider)}</span>
+            <span>{videoModelLabel(selectedResult?.model ?? videoModel)}</span>
+            <span>{selectedResult?.resolution ?? videoResolution}</span>
+            <span>{selectedResult?.aspect ?? videoAspect}</span>
+            <span>{selectedResult?.duration ?? videoDuration}</span>
+          </div>
+          {selectedResult && !selectedResult.error ? (
+            <div className="video-pro-stage-actions">
+              <button type="button" disabled={!selectedResult.dataUrl} onClick={() => void addVideoResultToCanvas(selectedResult)}><Workflow size={14} /> 加入画布</button>
+              <button type="button" disabled={!selectedResult.dataUrl} onClick={() => void downloadVideoResult(selectedResult)}><Download size={14} /> 下载</button>
+            </div>
+          ) : selectedResult?.error ? (
+            <button type="button" className="video-pro-stage-retry" disabled={videoSubmitting} onClick={() => void retryVideoResult(selectedResult)}><RefreshCw size={14} /> 重试</button>
+          ) : null}
+        </footer>
+      </section>
+    );
+  }
+
+  function renderVideoResultsPanelPro() {
+    const filteredResults = videoResults.filter((result) => matchesVideoResultFilter(result, videoResultFilter));
+    const selectedResult = filteredResults.find((result) => result.id === selectedVideoResultId) ?? filteredResults[0];
+
+    return (
+      <div className="video-pro-results-panel">
+        <div className="video-pro-result-filter">
+          <select value={videoResultFilter} aria-label="筛选视频版本" onChange={(event) => setVideoResultFilter(event.target.value as VideoStudioResultFilter)}>
+            <option value="all">全部版本</option>
+            <option value="ready">已完成</option>
+            <option value="error">生成失败</option>
+          </select>
+          <span>{videoResults.length}</span>
+        </div>
+
+        <div className="video-pro-result-list">
+          {videoSubmitting ? (
+            <article className="video-pro-result-card is-generating">
+              <span className="video-pro-result-card__media"><Loader2 className="is-spinning" size={18} /></span>
+              <div><strong>新版本</strong><small>{videoDuration} · {videoAspect} · {videoResolution}</small></div>
+              <em>生成中</em>
+            </article>
+          ) : null}
+          {filteredResults.map((result, index) => {
+            const playable = isPlayableVideoResult(result);
+            const selected = selectedResult?.id === result.id;
+            const versionNumber = videoResults.length - videoResults.indexOf(result);
+            return (
+              <article key={result.id} className={`video-pro-result-card ${selected ? 'is-selected' : ''} ${result.error ? 'is-error' : ''}`}>
+                <button type="button" className="video-pro-result-card__select" onClick={() => setSelectedVideoResultId(result.id)}>
+                  <span className="video-pro-result-card__media">
+                    {result.posterDataUrl ? <img src={result.posterDataUrl} alt="" /> : playable ? <video src={result.dataUrl} muted playsInline preload="metadata" /> : result.error ? <CircleX size={18} /> : <Video size={18} />}
+                    <small>{result.duration}</small>
+                  </span>
+                  <span className="video-pro-result-card__copy">
+                    <strong>版本 {versionNumber}</strong>
+                    <span>{result.resolution} · {result.aspect} · {videoModelLabel(result.model)}</span>
+                    <small>{result.createdAt ? new Date(result.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : `结果 ${index + 1}`}</small>
+                  </span>
+                </button>
+                <span className={`video-pro-result-card__status ${result.error ? 'is-error' : playable ? 'is-ready' : ''}`}>
+                  {result.error ? '失败' : playable ? '已完成' : '待处理'}
+                </span>
+                <div className="video-pro-result-card__actions">
+                  <button type="button" disabled={!result.dataUrl || Boolean(result.error)} aria-label={`下载版本 ${versionNumber}`} onClick={() => void downloadVideoResult(result)}><Download size={14} /></button>
+                  <button type="button" aria-label={`删除版本 ${versionNumber}`} onClick={() => void deleteVideoResult(result)}><Trash2 size={14} /></button>
+                </div>
+              </article>
+            );
+          })}
+          {!videoSubmitting && !filteredResults.length ? (
+            <div className="video-pro-results-empty">
+              <Video size={22} />
+              <strong>{videoResults.length ? '当前筛选没有结果' : '还没有生成结果'}</strong>
+              <p>完成一次真实生成后，版本缩略图会出现在这里。</p>
+            </div>
+          ) : null}
+        </div>
+        <button type="button" className="video-pro-results-more" onClick={() => setVideoBottomTab('versions')}>查看全部版本 <ChevronDown size={14} /></button>
+      </div>
+    );
+  }
+
+  function renderVideoAssistantPanelPro() {
+    const actions = getAssistantActions();
+    return (
+      <div className="video-pro-assistant-panel">
+        <div className="video-pro-assistant-messages">
+          {assistantMessages.map((message) => (
+            <p key={message.id} className={`studio-assistant-message studio-assistant-message--${message.role} ${message.tone === 'error' ? 'is-error' : ''}`}>
+              {message.text}
+            </p>
+          ))}
+          {agentLoading ? <p className="studio-assistant-message studio-assistant-message--assistant">正在请求 {activeTextProvider?.model ?? '模型'}...</p> : null}
+        </div>
+        {referenceImagePreviews.length ? (
+          <section className="studio-assistant-reference-tray video-pro-assistant-reference-tray" aria-label="已载入参考图">
+            <div className="studio-assistant-reference-tray__header">
+              <span><ImageIcon size={13} />参考图</span>
+              <span className="video-pro-assistant-reference-actions">
+                <strong>{referenceImagePreviews.length}/10</strong>
+                <button type="button" onClick={clearReferenceImages}>清空</button>
+              </span>
+            </div>
+            <div className="studio-assistant-reference-tray__list">
+              {referenceImagePreviews.map((image, index) => (
+                <figure className="studio-assistant-reference-card" key={image.key} title={image.name}>
+                  <button
+                    className="studio-assistant-reference-card__preview"
+                    type="button"
+                    aria-label={`预览参考图 ${index + 1}`}
+                    onClick={() => setSelectedReferencePreviewKey(image.key)}
+                  >
+                    <img src={image.url} alt="" />
+                    <span>{index + 1}</span>
+                  </button>
+                  <figcaption>{compactFileLabel(image.name)}</figcaption>
+                  <button
+                    className="studio-assistant-reference-card__remove"
+                    type="button"
+                    aria-label={`删除参考图 ${image.name}`}
+                    title="删除参考图"
+                    onClick={() => removeReferenceImage(image.key)}
+                  >
+                    <X size={12} />
+                  </button>
+                </figure>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        {actions.length ? (
+          <div className="studio-assistant-context video-pro-assistant-actions">
+            {actions.map((action) => {
+              const ActionIcon = action.icon;
+              return (
+                <button
+                  key={action.id}
+                  className={action.selected ? 'is-selected' : ''}
+                  type="button"
+                  disabled={agentLoading || Boolean(activeTextProviderIssue)}
+                  title={activeTextProviderIssue ?? action.label}
+                  onClick={() => void action.run()}
+                >
+                  {action.selected ? <Check size={13} /> : <ActionIcon size={13} />}
+                  {action.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <select
+          className={activeTextProviderReady ? 'video-pro-assistant-model' : 'video-pro-assistant-model is-provider-unavailable'}
+          value={activeTextProvider?.id ?? ''}
+          title={activeTextProviderIssue ?? '选择已连接的文本模型'}
+          onChange={(event) => selectUsableTextProvider(event.target.value)}
+        >
+          {textProviders.map((provider) => (
+            <option key={provider.id} value={provider.id} disabled={!isTextProviderUsable(provider)}>{textProviderDropdownLabel(provider)}</option>
+          ))}
+        </select>
+        <div
+          className={`studio-assistant-composer video-pro-assistant-composer ${assistantComposerDragActive ? 'is-image-dragging' : ''}`.trim()}
+          onDragEnter={handleAssistantComposerDragEnter}
+          onDragOver={handleAssistantComposerDragOver}
+          onDragLeave={handleAssistantComposerDragLeave}
+          onDrop={handleAssistantComposerDrop}
+        >
+          <textarea
+            value={assistantInput}
+            placeholder="输入消息，拖拽或粘贴参考图"
+            onPaste={handleAssistantComposerPaste}
+            onChange={(event) => setAssistantInput(event.target.value)}
+          />
+          <button type="button" disabled={agentLoading || Boolean(activeTextProviderIssue)} title={activeTextProviderIssue ?? '发送'} onClick={() => void handleAssistantSend()}>
+            {agentLoading ? <Loader2 className="is-spinning" size={15} /> : <Send size={15} />} 发送
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  function renderVideoRightPanelPro() {
+    const selectedResult = videoResults.find((result) => result.id === selectedVideoResultId) ?? videoResults[0];
+    const playable = Boolean(selectedResult && isPlayableVideoResult(selectedResult));
+    const versionNumber = selectedResult
+      ? Math.max(1, videoResults.length - videoResults.indexOf(selectedResult))
+      : videoResults.length + 1;
+    const statusLabel = videoSubmitting
+      ? '生成中'
+      : selectedResult?.error
+        ? '失败'
+        : playable
+          ? '已完成'
+          : '待生成';
+    const detailPrompt = selectedResult?.prompt || composeStudioVideoPrompt(videoPrompt, videoStylePresetId);
+
+    return (
+      <aside className="video-pro-side-panel video-pro-version-panel" aria-label="当前版本详情">
+        <header className="video-pro-version-panel__header">
+          <div>
+            <strong>版本详情</strong>
+            <small>版本 {versionNumber}</small>
+          </div>
+          <span className={`video-pro-connection video-pro-connection--${activeVideoProvider?.status ?? 'idle'}`}>
+            {statusText(activeVideoProvider?.status)}
+          </span>
+        </header>
+
+        <div className="video-pro-version-detail">
+          <section className="video-pro-version-summary">
+            <div className={`video-pro-version-summary__media ${selectedResult?.error ? 'is-error' : ''}`}>
+              {selectedResult?.posterDataUrl ? (
+                <img src={selectedResult.posterDataUrl} alt="当前视频版本封面" />
+              ) : playable ? (
+                <video src={selectedResult?.dataUrl} muted playsInline preload="metadata" />
+              ) : videoSubmitting ? (
+                <Loader2 className="is-spinning" size={22} />
+              ) : selectedResult?.error ? (
+                <CircleX size={22} />
+              ) : (
+                <Video size={22} />
+              )}
+            </div>
+            <div>
+              <strong>{selectedResult ? `视频版本 ${versionNumber}` : '新建视频任务'}</strong>
+              <span className={selectedResult?.error ? 'is-error' : playable ? 'is-ready' : ''}>{statusLabel}</span>
+              <small>{selectedResult?.createdAt
+                ? new Date(selectedResult.createdAt).toLocaleString('zh-CN', { hour12: false })
+                : '尚未提交'}</small>
+            </div>
+          </section>
+
+          <section className="video-pro-version-section">
+            <header><strong>生成参数</strong></header>
+            <dl className="video-pro-version-specs">
+              <div><dt>模型</dt><dd>{videoModelLabel(selectedResult?.model ?? videoModel)}</dd></div>
+              <div><dt>服务</dt><dd>{videoProviderLabel(activeVideoProvider)}</dd></div>
+              <div><dt>分辨率</dt><dd>{selectedResult?.resolution ?? videoResolution}</dd></div>
+              <div><dt>画面比例</dt><dd>{selectedResult?.aspect ?? videoAspect}</dd></div>
+              <div><dt>时长</dt><dd>{selectedResult?.duration ?? videoDuration}</dd></div>
+              <div><dt>模式</dt><dd>{videoOperationLabels[videoConfigV2.operation]}</dd></div>
+            </dl>
+          </section>
+
+          <section className="video-pro-version-section">
+            <header><strong>提交 Prompt</strong></header>
+            <p>{detailPrompt || '等待填写提示词'}</p>
+          </section>
+
+          {selectedResult?.error ? <p className="video-pro-version-error">{selectedResult.error}</p> : null}
+
+          {selectedResult ? (
+            <div className="video-pro-version-actions">
+              {selectedResult.error ? (
+                <button type="button" disabled={videoSubmitting} onClick={() => void retryVideoResult(selectedResult)}><RefreshCw size={14} /> 重试</button>
+              ) : (
+                <>
+                  <button type="button" disabled={!selectedResult.dataUrl} onClick={() => void addVideoResultToCanvas(selectedResult)}><Workflow size={14} /> 加入画布</button>
+                  <button type="button" disabled={!selectedResult.dataUrl} onClick={() => void downloadVideoResult(selectedResult)}><Download size={14} /> 下载</button>
+                </>
+              )}
+              <button type="button" className="is-danger" aria-label={`删除版本 ${versionNumber}`} onClick={() => void deleteVideoResult(selectedResult)}><Trash2 size={14} /></button>
+            </div>
+          ) : null}
+        </div>
+      </aside>
+    );
+  }
+
+  function renderVideoBottomDockPro() {
+    const selectedResult = videoResults.find((result) => result.id === selectedVideoResultId) ?? videoResults[0];
+    const hasDockContent = videoTasks.length > 0 || videoResults.length > 0;
+    if (!hasDockContent) {
+      return (
+        <section className="video-pro-bottom-dock is-empty" aria-label="版本和生成队列">
+          <div className="video-pro-bottom-empty-state">
+            <span><Video size={17} /></span>
+            <div><strong>版本与生成队列</strong><small>完成首次生成后，真实任务状态和版本会显示在这里。</small></div>
+          </div>
+        </section>
+      );
+    }
+    return (
+      <section className={`video-pro-bottom-dock ${videoDockCollapsed ? 'is-collapsed' : ''}`} aria-label="版本和生成队列">
+        <header className="video-pro-bottom-tabs">
+          <div role="tablist" aria-label="版本与队列">
+            <button type="button" role="tab" aria-selected={videoBottomTab === 'versions'} className={videoBottomTab === 'versions' ? 'is-selected' : ''} onClick={() => setVideoBottomTab('versions')}>版本</button>
+            <button type="button" role="tab" aria-selected={videoBottomTab === 'queue'} className={videoBottomTab === 'queue' ? 'is-selected' : ''} onClick={() => setVideoBottomTab('queue')}>生成队列</button>
+          </div>
+          <div className="video-pro-bottom-tabs__meta">
+            <span>{videoSubmitting ? '1 个任务运行中' : `${videoTasks.length} 个任务 · ${videoResults.length} 个版本`}</span>
+            <button
+              type="button"
+              className="video-pro-bottom-collapse"
+              aria-label={videoDockCollapsed ? '展开底部栏' : '折叠底部栏'}
+              title={videoDockCollapsed ? '展开底部栏' : '折叠底部栏'}
+              onClick={() => setVideoDockCollapsed((current) => !current)}
+            >
+              <ChevronDown size={14} />
+            </button>
+          </div>
+        </header>
+
+        {!videoDockCollapsed && videoBottomTab === 'versions' ? (
+          <div className="video-pro-bottom-versions">
+            {videoResults.map((result, index) => {
+              const playable = isPlayableVideoResult(result);
+              const versionNumber = videoResults.length - index;
+              return (
+                <article key={result.id} className={`video-pro-bottom-version ${selectedResult?.id === result.id ? 'is-selected' : ''} ${result.error ? 'is-error' : ''}`}>
+                  <button type="button" onClick={() => setSelectedVideoResultId(result.id)}>
+                    <span>{result.posterDataUrl ? <img src={result.posterDataUrl} alt="" /> : playable ? <video src={result.dataUrl} muted playsInline preload="metadata" /> : result.error ? <CircleX size={18} /> : <Video size={18} />}</span>
+                    <strong>版本 {versionNumber}</strong>
+                    <small>{result.error ? '失败' : playable ? '已完成' : '待处理'} · {result.duration}</small>
+                  </button>
+                  <button type="button" className="video-pro-bottom-version__delete" aria-label={`删除版本 ${versionNumber}`} onClick={() => void deleteVideoResult(result)}><Trash2 size={13} /></button>
+                </article>
+              );
+            })}
+            {!videoResults.length ? <div className="video-pro-bottom-versions-empty"><Video size={18} /><span>任务完成后，视频版本会显示在这里。</span></div> : null}
+            <button type="button" className="video-pro-bottom-regenerate" disabled={videoSubmitting} onClick={() => void handlePrimaryAction()}><Plus size={18} /><span>{videoResults.length ? '重新生成' : '开始生成'}</span></button>
+          </div>
+        ) : !videoDockCollapsed ? (
+          <div className="video-pro-queue-list">
+            {videoTasks.map((task) => {
+              const isActive = task.status === 'running' || task.status === 'cancelling';
+              const statusLabel = task.status === 'running'
+                ? '生成中'
+                : task.status === 'cancelling'
+                  ? '取消中'
+                  : task.status === 'completed'
+                    ? '已完成'
+                    : task.status === 'failed'
+                      ? '失败'
+                      : '已取消';
+              return (
+                <article key={task.id} className={`video-pro-queue-row ${isActive ? 'is-active' : task.status === 'failed' ? 'is-error' : task.status === 'completed' ? 'is-ready' : 'is-cancelled'}`}>
+                  <span className="video-pro-queue-thumb">{isActive ? <Loader2 className="is-spinning" size={17} /> : task.status === 'completed' ? <CircleCheck size={17} /> : <CircleX size={17} />}</span>
+                  <div title={task.error || task.prompt}><strong>{task.prompt || '视频生成任务'}</strong><small>{task.providerLabel} · {videoModelLabel(task.model)} · {task.duration}{task.resultIds?.length ? ` · ${task.resultIds.length} 个结果` : ''}</small></div>
+                  <span>{statusLabel}</span><i><b /></i>
+                  <em>
+                    {task.status === 'running' ? <button type="button" onClick={cancelActiveVideoGeneration}><X size={12} />取消</button> : null}
+                    {task.status === 'cancelling' ? '取消中' : null}
+                    {!isActive ? (task.durationMs ? `${Math.max(1, Math.round(task.durationMs / 1000))}s` : '—') : null}
+                  </em>
+                </article>
+              );
+            })}
+            {!videoTasks.length ? <div className="video-pro-queue-empty">还没有任务记录。开始生成后，真实状态会显示在这里。</div> : null}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
+  function renderVideoStudioPro() {
+    const modelOptions = videoModelSelectOptions(activeVideoProvider);
+    const supportsImageToVideo = activeVideoVariant?.operations.includes('image-to-video') ?? true;
+    const advancedOperationActive = videoConfigV2.operation !== 'text-to-video' && videoConfigV2.operation !== 'image-to-video';
+    const revealAdvancedVideoModes = () => {
+      if (!videoAdvancedSettingsRef.current) return;
+      videoAdvancedSettingsRef.current.open = true;
+      videoAdvancedSettingsRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+    return (
+      <main className="video-pro-shell studio-shell--video">
+        <CanvasWorkspaceRail
+          projectName={projectName}
+          activeView="video"
+          quickCreateMode="workspace"
+          onOpenProjects={onOpenProjects}
+          onOpenCanvas={onOpenCanvas}
+          onOpenImageStudio={() => onModeChange('image')}
+          onOpenVideoStudio={() => onModeChange('video')}
+          onOpenAssetLibrary={onOpenAssetLibrary}
+          onOpenKnowledge={onOpenKnowledge}
+          onOpenSettings={onOpenSettings}
+        />
+
+        <header className="video-pro-topbar">
+          <div className="video-pro-brand">
+            <span><Video size={18} /></span>
+            <strong>视频工作台</strong>
+          </div>
+          <button type="button" className="video-pro-project-selector" onClick={onOpenProjects}>
+            <span>项目：{projectName ?? '当前项目'}</span><ChevronDown size={15} />
+          </button>
+          <div className="video-pro-mode-switch" role="tablist" aria-label="视频生成模式">
+            <button type="button" role="tab" aria-selected={videoConfigV2.operation === 'text-to-video'} className={videoConfigV2.operation === 'text-to-video' ? 'is-selected' : ''} onClick={() => switchPrimaryVideoOperation('text-to-video')}>文生视频</button>
+            <button type="button" role="tab" aria-selected={videoConfigV2.operation === 'image-to-video'} disabled={!supportsImageToVideo} className={videoConfigV2.operation === 'image-to-video' ? 'is-selected' : ''} onClick={() => switchPrimaryVideoOperation('image-to-video')}>图生视频</button>
+            <button
+              type="button"
+              role="tab"
+              aria-controls="video-pro-advanced-settings"
+              aria-selected={advancedOperationActive}
+              className={advancedOperationActive ? 'is-selected' : ''}
+              title={advancedOperationActive ? videoOperationLabels[videoConfigV2.operation] : '打开更多生成模式'}
+              onClick={revealAdvancedVideoModes}
+            >
+              {advancedOperationActive ? videoOperationLabels[videoConfigV2.operation] : '更多模式'}
+            </button>
+          </div>
+          <div className="video-pro-topbar-actions">
+            <label className="video-pro-model-picker">
+              <Video size={15} />
+              <span>模型</span>
+              <select value={videoModel} disabled={!activeVideoProvider} aria-label="视频模型" onChange={(event) => patchVideoConfig({ variant: event.target.value })}>
+                {modelOptions.map((model) => <option key={model} value={model}>{videoModelLabel(model)}</option>)}
+              </select>
+            </label>
+            <button type="button" className="video-pro-settings-button" aria-label="模型设置" title="模型设置" onClick={() => setShowVideoModelSettings(true)}><SlidersHorizontal size={16} /></button>
+            <button
+              type="button"
+              className="video-pro-utility-button"
+              onClick={() => {
+                setVideoBottomTab('queue');
+                setVideoDockCollapsed(false);
+              }}
+            >
+              <ListTodo size={15} /> 任务队列 <b>{videoTasks.length + (videoSubmitting ? 1 : 0)}</b>
+            </button>
+            <button
+              type="button"
+              className="video-pro-utility-button"
+              onClick={() => {
+                setVideoBottomTab('versions');
+                setVideoDockCollapsed(false);
+              }}
+            >
+              <Clock3 size={15} /> 历史版本 <b>{videoResults.length}</b>
+            </button>
+            <button type="button" className="video-pro-settings-button" aria-label="返回无限画布" title="返回无限画布" onClick={onOpenCanvas}><Workflow size={16} /></button>
+          </div>
+        </header>
+
+        <section className={`video-pro-workspace ${
+          videoTasks.length || videoResults.length
+            ? videoDockCollapsed ? 'is-dock-collapsed' : ''
+            : 'is-dock-empty'
+        }`.trim()}>
+          {renderVideoInputPanelPro()}
+          {renderVideoPreviewPro()}
+          {renderVideoRightPanelPro()}
+          {renderVideoBottomDockPro()}
+        </section>
+
+        {renderVideoModelSettings()}
+        {selectedReferencePreview ? (
+          <div className="studio-reference-preview-backdrop" role="presentation" onClick={() => setSelectedReferencePreviewKey(undefined)}>
+            <section className="studio-reference-preview-dialog" role="dialog" aria-modal="true" aria-label={`参考图预览：${selectedReferencePreview.name}`} onClick={(event) => event.stopPropagation()}>
+              <header><span>{selectedReferencePreview.name}</span><button type="button" aria-label="关闭参考图预览" onClick={() => setSelectedReferencePreviewKey(undefined)}><X size={16} /></button></header>
+              <img src={selectedReferencePreview.url} alt={selectedReferencePreview.name} />
+            </section>
+          </div>
+        ) : null}
+        <ToastViewport />
+      </main>
+    );
+  }
+
+  if (shouldUseVideoStudioPro(mode)) {
+    return renderVideoStudioPro();
+  }
+
   const ActiveIcon = activeMode.icon;
   const primaryBusy = agentLoading || knowledgePromptLoading || (mode === 'image' && imageSubmitting) || (mode === 'video' && videoSubmitting);
   const assistantActions = getAssistantActions();
@@ -5421,7 +7046,7 @@ export function GenerationStudio({
           </div>
         </div>
         <div className="studio-topbar-actions">
-          <button className="ghost-button" type="button" onClick={onOpenSettings}>
+          <button className="ghost-button" type="button" onClick={() => (mode === 'video' ? setShowVideoModelSettings(true) : onOpenSettings())}>
             <SlidersHorizontal size={16} />
             模型设置
           </button>
@@ -5453,7 +7078,7 @@ export function GenerationStudio({
           <header>
             <span>
               <Bot size={17} />
-              {mode === 'agent' ? '追问与参考' : 'AI助手'}
+              {mode === 'agent' ? '追问与参考' : mode === 'video' ? '结果与助手' : 'AI助手'}
             </span>
             <div className="studio-assistant-header-actions">
               <strong>{textProviderConnectionLabel(activeTextProvider)}</strong>
@@ -5470,6 +7095,7 @@ export function GenerationStudio({
             </div>
           </header>
           <div className="studio-assistant-canvas">
+            {mode === 'video' ? renderVideoResultRail() : null}
             {assistantMessages.map((message) => (
               <p
                 key={message.id}
@@ -5583,6 +7209,7 @@ export function GenerationStudio({
           </div>
         </aside>
       </section>
+      {renderVideoModelSettings()}
       {selectedImageResult ? (
         <StudioImageDetailModal
           result={selectedImageResult}

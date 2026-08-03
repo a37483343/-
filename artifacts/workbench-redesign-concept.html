@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Canvas Workbench Redesign</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070908;
+      --rail: #0a0d0b;
+      --surface: #0e1210;
+      --surface-2: #141916;
+      --surface-3: #1a201c;
+      --line: rgba(235, 244, 238, 0.09);
+      --line-strong: rgba(235, 244, 238, 0.16);
+      --text: #eef3ef;
+      --muted: #9ca69f;
+      --subtle: #6f7972;
+      --accent: #b9e968;
+      --accent-soft: rgba(185, 233, 104, 0.12);
+      --green: #72c891;
+      --cyan: #64c8bf;
+      --amber: #e8b36c;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    button, textarea, select { font: inherit; }
+    button { color: inherit; }
+
+    .screen {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      grid-template-columns: 76px minmax(0, 1fr);
+      grid-template-rows: 64px minmax(0, 1fr);
+      background: var(--bg);
+    }
+
+    body[data-view="operations"] .screen--operations,
+    body[data-view="video"] .screen--video { display: grid; }
+
+    .rail {
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 8px 12px;
+      border-right: 1px solid var(--line);
+      background: var(--rail);
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      margin-bottom: 16px;
+      place-items: center;
+      border: 1px solid rgba(185, 233, 104, 0.28);
+      border-radius: 8px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .rail-item {
+      position: relative;
+      display: grid;
+      width: 58px;
+      min-height: 54px;
+      place-items: center;
+      gap: 2px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--subtle);
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .rail-item .glyph {
+      display: grid;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .rail-item.is-active {
+      color: var(--text);
+      background: var(--surface-3);
+    }
+
+    .rail-item.is-active::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: -8px;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .rail-item.is-active .glyph { color: var(--accent); }
+    .rail-spacer { flex: 1; }
+
+    .topbar {
+      grid-column: 2;
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 16px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: #090c0a;
+    }
+
+    .page-title {
+      display: grid;
+      min-width: 230px;
+      gap: 2px;
+    }
+
+    .page-title strong {
+      overflow: hidden;
+      font-size: 17px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .page-title small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .topbar-spacer { flex: 1; }
+
+    .top-control,
+    .icon-button,
+    .ghost-button,
+    .primary-button,
+    .segmented button,
+    .chip {
+      min-height: 38px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+
+    .top-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .top-control strong { color: var(--text); font-weight: 600; }
+    .top-control .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .top-control.is-warning { color: var(--amber); border-color: rgba(232, 179, 108, 0.34); }
+
+    .icon-button {
+      display: grid;
+      width: 38px;
+      min-width: 38px;
+      place-items: center;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .primary-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 18px;
+      border-color: var(--accent);
+      color: #10150c;
+      background: var(--accent);
+      font-weight: 700;
+    }
+
+    .workspace {
+      grid-column: 2;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .section-title small {
+      color: var(--subtle);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .step {
+      display: inline-grid;
+      width: 22px;
+      height: 22px;
+      margin-right: 8px;
+      place-items: center;
+      border-radius: 6px;
+      color: #12170e;
+      background: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .divider-section {
+      padding: 0 0 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .divider-section + .divider-section { padding-top: 16px; }
+
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      outline: 0;
+      padding: 12px;
+      color: var(--text);
+      background: #0a0e0c;
+      line-height: 1.6;
+      resize: none;
+    }
+
+    .helper {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      color: var(--subtle);
+      font-size: 12px;
+    }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .upload {
+      display: grid;
+      min-height: 80px;
+      place-items: center;
+      align-content: center;
+      gap: 5px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 7px;
+      color: var(--muted);
+      background: #0a0e0c;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .upload b { color: var(--text); font-size: 13px; }
+
+    .choice-row,
+    .parameter-row,
+    .tool-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .choice-row { flex-wrap: wrap; }
+
+    .chip {
+      display: inline-flex;
+      min-height: 34px;
+      align-items: center;
+      gap: 6px;
+      padding: 0 11px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .chip.is-selected {
+      border-color: rgba(185, 233, 104, 0.45);
+      color: var(--text);
+      background: var(--accent-soft);
+    }
+
+    .chip.is-selected::before { content: "\2713"; color: var(--accent); }
+
+    .field-label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .select-row {
+      display: flex;
+      min-height: 40px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: 0 12px;
+      background: #0a0e0c;
+    }
+
+    .select-row strong { font-size: 13px; }
+    .select-row span { color: var(--subtle); font-size: 12px; }
+
+    .compact-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .compact-field {
+      display: grid;
+      min-height: 58px;
+      gap: 4px;
+      align-content: center;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 0 10px;
+      background: #0a0e0c;
+    }
+
+    .compact-field small { color: var(--subtle); font-size: 11px; }
+    .compact-field strong { font-size: 13px; }
+
+    .crop-image {
+      background-image: url('../public/demo/reference-a-source.png');
+      background-repeat: no-repeat;
+      background-color: #0a0d0b;
+    }
+
+    .crop-a { background-size: 700% auto; background-position: 45.8% 28.5%; }
+    .crop-b { background-size: 700% auto; background-position: 61.8% 28.5%; }
+    .crop-c { background-size: 700% auto; background-position: 77.6% 28.5%; }
+    .crop-d { background-size: 700% auto; background-position: 93.3% 28.5%; }
+    .crop-e { background-size: 700% auto; background-position: 45.8% 48.5%; }
+
+    /* Operations workbench */
+    .ops-layout {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      grid-template-columns: clamp(370px, 24vw, 430px) minmax(0, 1fr);
+    }
+
+    .ops-form {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .ops-form-scroll {
+      min-height: 0;
+      overflow: hidden;
+      padding: 18px 18px 10px;
+    }
+
+    .prompt-choice {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 54px;
+      border-left: 2px solid var(--accent);
+      padding: 0 12px;
+      background: var(--accent-soft);
+    }
+
+    .prompt-choice .radio {
+      width: 16px;
+      height: 16px;
+      border: 4px solid var(--accent);
+      border-radius: 50%;
+      background: var(--surface);
+    }
+
+    .prompt-choice div { display: grid; gap: 3px; }
+    .prompt-choice small { color: var(--muted); font-size: 12px; }
+
+    .ops-form-action {
+      margin-top: auto;
+      padding: 12px 18px 16px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .ops-form-action .primary-button { width: 100%; min-height: 44px; }
+    .cost-note { margin-top: 8px; color: var(--subtle); font-size: 12px; text-align: center; }
+
+    .results-area {
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      padding: 18px 20px;
+      background: var(--bg);
+    }
+
+    .results-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      margin-bottom: 14px;
+    }
+
+    .results-head h2 { margin: 0; font-size: 16px; }
+    .results-head h2 span { margin-left: 8px; color: var(--green); font-size: 12px; font-weight: 500; }
+
+    .ghost-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 11px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .result-card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+
+    .result-card.is-selected { border-color: rgba(185, 233, 104, 0.52); }
+
+    .result-thumb {
+      position: relative;
+      height: 250px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .result-thumb::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 9, 7, 0.08);
+    }
+
+    .selected-label {
+      position: absolute;
+      z-index: 2;
+      top: 10px;
+      left: 10px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      color: #12170e;
+      background: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .result-copy { padding: 12px; }
+    .result-copy > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
+    .result-copy strong { font-size: 13px; }
+    .result-copy span { color: var(--green); font-size: 12px; }
+    .result-copy p { margin: 6px 0 10px; color: var(--muted); font-size: 12px; }
+    .result-actions { display: flex; gap: 6px; }
+    .result-actions button { flex: 1; min-height: 32px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); background: var(--surface-2); font-size: 11px; }
+
+    .batch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 54px;
+      margin-top: 14px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .batch-bar strong { color: var(--text); }
+    .progress-line { width: 220px; height: 4px; border-radius: 4px; background: var(--surface-3); }
+    .progress-line span { display: block; width: 68%; height: 100%; border-radius: inherit; background: var(--accent); }
+
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 0 10px;
+    }
+
+    .history-head strong { font-size: 14px; }
+    .history-head span { color: var(--cyan); font-size: 12px; }
+
+    .history-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .history-item { display: grid; grid-template-columns: 92px 1fr auto; min-height: 76px; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 7px; padding: 8px; background: var(--surface); }
+    .history-thumb { width: 92px; height: 58px; border-radius: 5px; }
+    .history-item div { display: grid; gap: 4px; }
+    .history-item small { color: var(--muted); font-size: 11px; }
+    .history-item em { color: var(--green); font-size: 11px; font-style: normal; }
+
+    /* Video workbench */
+    .segmented {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: 3px;
+      background: var(--surface);
+    }
+
+    .segmented button {
+      min-height: 32px;
+      border: 0;
+      padding: 0 14px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .segmented button.is-selected { color: var(--text); background: var(--surface-3); }
+
+    .video-layout {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      grid-template-columns: 370px minmax(0, 1fr) 310px;
+      background: var(--bg);
+    }
+
+    .video-composer {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .video-composer-scroll { padding: 18px; }
+    .video-composer textarea { min-height: 128px; }
+
+    .reference-inline {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 10px;
+    }
+
+    .reference-thumb { height: 92px; border: 1px solid var(--line); border-radius: 7px; }
+    .reference-details { display: grid; align-content: center; gap: 8px; }
+    .reference-details strong { font-size: 13px; }
+    .reference-details small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+    .video-action {
+      margin-top: auto;
+      padding: 12px 18px 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .video-action .primary-button { width: 100%; min-height: 44px; }
+
+    .video-stage {
+      display: grid;
+      min-width: 0;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr) 142px;
+      overflow: hidden;
+      background: #080a09;
+    }
+
+    .player-wrap {
+      display: grid;
+      min-height: 0;
+      place-items: center;
+      padding: 18px 22px 14px;
+    }
+
+    .player {
+      position: relative;
+      width: min(100%, 1060px);
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      background-color: #030504;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    .player-image {
+      position: absolute;
+      inset: 0;
+      background-size: 700% auto;
+      background-position: 45.8% 28.5%;
+      filter: brightness(0.74) contrast(1.06);
+    }
+
+    .player-shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 58%, rgba(3, 5, 4, 0.78)); }
+
+    .play-button {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      display: grid;
+      width: 56px;
+      height: 56px;
+      place-items: center;
+      border: 1px solid rgba(238, 243, 239, 0.62);
+      border-radius: 50%;
+      color: var(--text);
+      background: rgba(8, 12, 9, 0.66);
+      font-size: 21px;
+      transform: translate(-50%, -50%);
+    }
+
+    .player-status {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 5px;
+      color: #dff0e4;
+      background: rgba(9, 14, 10, 0.76);
+      font-size: 11px;
+    }
+
+    .player-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+    .controls {
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      left: 14px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      color: #dfe6e1;
+      font-size: 11px;
+    }
+
+    .scrub { height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+    .scrub span { display: block; width: 32%; height: 100%; border-radius: inherit; background: var(--accent); }
+
+    .versions {
+      min-width: 0;
+      border-top: 1px solid var(--line);
+      padding: 12px 16px;
+      background: var(--surface);
+    }
+
+    .versions-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .versions-head strong { font-size: 13px; }
+    .versions-head span { color: var(--muted); font-size: 11px; }
+    .version-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .version-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); min-height: 78px; gap: 9px; align-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; padding: 7px; background: #0a0e0c; }
+    .version-card.is-selected { border-color: rgba(185, 233, 104, 0.52); background: var(--accent-soft); }
+    .version-thumb { width: 88px; height: 60px; border-radius: 5px; }
+    .version-card div { display: grid; gap: 4px; }
+    .version-card strong { font-size: 12px; }
+    .version-card small { color: var(--muted); font-size: 11px; }
+
+    .video-inspector {
+      min-height: 0;
+      overflow: hidden;
+      border-left: 1px solid var(--line);
+      padding: 18px 16px;
+      background: var(--surface);
+    }
+
+    .inspector-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .inspector-head strong { font-size: 15px; }
+    .inspector-head span { color: var(--green); font-size: 12px; }
+    .inspector-preview { height: 158px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 7px; }
+
+    .detail-list { display: grid; gap: 0; }
+    .detail-row { display: flex; min-height: 42px; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); }
+    .detail-row span { color: var(--muted); font-size: 12px; }
+    .detail-row strong { font-size: 12px; font-weight: 600; }
+
+    .inspector-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .inspector-actions button { min-height: 36px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--muted); background: var(--surface-2); font-size: 12px; }
+
+    .collapsed-row {
+      display: flex;
+      min-height: 46px;
+      margin-top: 18px;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1500px) {
+      .result-thumb { height: 210px; }
+      .video-layout { grid-template-columns: 340px minmax(0, 1fr) 280px; }
+      .top-control.is-optional { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <section class="screen screen--operations">
+    <nav class="rail" aria-label="全局导航">
+      <div class="brand-mark">AI</div>
+      <button class="rail-item"><span class="glyph">&#9635;</span><span>项目</span></button>
+      <button class="rail-item"><span class="glyph">＋</span><span>新建</span></button>
+      <button class="rail-item"><span class="glyph">&#9671;</span><span>画布</span></button>
+      <button class="rail-item is-active"><span class="glyph">&#9639;</span><span>图片</span></button>
+      <button class="rail-item"><span class="glyph">&#9655;</span><span>视频</span></button>
+      <button class="rail-item"><span class="glyph">&#8801;</span><span>素材</span></button>
+      <button class="rail-item"><span class="glyph">&#9633;</span><span>知识</span></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-item"><span class="glyph">&#9783;</span><span>设置</span></button>
+    </nav>
+
+    <header class="topbar">
+      <div class="page-title"><strong>运营工作台 · 商品场景图</strong><small>秋季新品发布 · 自动保存</small></div>
+      <div class="topbar-spacer"></div>
+      <div class="top-control"><span>Skill</span><strong>商品场景图</strong><span>⌄</span></div>
+      <div class="top-control"><span class="dot"></span><strong>Nano Banana Pro</strong><span>⌄</span></div>
+      <button class="ghost-button">任务队列 <strong>1</strong></button>
+      <button class="icon-button" aria-label="更多">⋯</button>
+    </header>
+
+    <main class="workspace ops-layout">
+      <aside class="ops-form">
+        <div class="ops-form-scroll">
+          <section class="divider-section">
+            <h2 class="section-title"><span><span class="step">1</span>输入需求</span><small>57 / 1000</small></h2>
+            <textarea>深绿色森林产品场景，主体包装文字清晰，阳光从树叶间穿过，整体自然、克制、有高级质感。</textarea>
+            <div class="helper"><span>推荐标签：主体 · 场景 · 光线 · 风格</span><span>需求完整</span></div>
+          </section>
+
+          <section class="divider-section">
+            <h2 class="section-title"><span><span class="step">2</span>参考素材</span><small>最多 6 张</small></h2>
+            <div class="upload-grid">
+              <div class="upload"><span>＋</span><b>商品主体图</b><small>必填</small></div>
+              <div class="upload"><span>＋</span><b>风格参考</b><small>可选</small></div>
+              <div class="upload"><span>＋</span><b>场景参考</b><small>可选</small></div>
+            </div>
+          </section>
+
+          <section class="divider-section">
+            <h2 class="section-title"><span><span class="step">3</span>Prompt 方案</span><small>已智能匹配</small></h2>
+            <div class="prompt-choice"><span class="radio"></span><div><strong>氛围质感</strong><small>加强自然光、材质与场景氛围</small></div></div>
+            <div class="helper"><span>还有 2 个方向可切换</span><span>查看方案 ⌄</span></div>
+          </section>
+
+          <section class="divider-section">
+            <h2 class="section-title"><span><span class="step">4</span>生成设置</span><small>基础参数</small></h2>
+            <span class="field-label">图片生成模型</span>
+            <div class="select-row"><strong>Nano Banana Pro</strong><span>Gemini Image　⌄</span></div>
+            <div class="compact-grid">
+              <div class="compact-field"><small>画面比例</small><strong>3 : 4　⌄</strong></div>
+              <div class="compact-field"><small>分辨率</small><strong>2K　⌄</strong></div>
+              <div class="compact-field"><small>生成数量</small><strong>4 张　− ＋</strong></div>
+            </div>
+          </section>
+        </div>
+        <div class="ops-form-action"><button class="primary-button">&#10022; 生成 4 张图片</button><div class="cost-note">3:4 · 2K · 预计消耗 32 积分</div></div>
+      </aside>
+
+      <section class="results-area">
+        <header class="results-head"><h2>当前批次 <span>4 张 · 已完成</span></h2><div class="tool-row"><button class="ghost-button">网格查看</button><button class="icon-button">⋯</button></div></header>
+        <div class="result-grid">
+          <article class="result-card is-selected"><div class="result-thumb crop-image crop-a"><span class="selected-label">当前采用</span></div><div class="result-copy"><div><strong>方案 01</strong><span>✓ 完成</span></div><p>自然光 · 森林场景 · 主体清晰</p><div class="result-actions"><button>已采用</button><button>生成变体</button><button>下载</button></div></div></article>
+          <article class="result-card"><div class="result-thumb crop-image crop-b"></div><div class="result-copy"><div><strong>方案 02</strong><span>✓ 完成</span></div><p>逆光 · 电影质感 · 环境纵深</p><div class="result-actions"><button>采用</button><button>生成变体</button><button>下载</button></div></div></article>
+          <article class="result-card"><div class="result-thumb crop-image crop-c"></div><div class="result-copy"><div><strong>方案 03</strong><span>✓ 完成</span></div><p>柔光 · 近景构图 · 包装突出</p><div class="result-actions"><button>采用</button><button>生成变体</button><button>下载</button></div></div></article>
+          <article class="result-card"><div class="result-thumb crop-image crop-d"></div><div class="result-copy"><div><strong>方案 04</strong><span>✓ 完成</span></div><p>清晨薄雾 · 高级自然 · 留白</p><div class="result-actions"><button>采用</button><button>生成变体</button><button>下载</button></div></div></article>
+        </div>
+
+        <div class="batch-bar"><span><strong>下一批次</strong>　已加入队列，预计 01:42 后开始</span><div class="progress-line"><span></span></div><button class="ghost-button">查看队列</button></div>
+        <div class="history-head"><strong>最近批次</strong><span>查看全部历史 ›</span></div>
+        <div class="history-row">
+          <article class="history-item"><div class="history-thumb crop-image crop-e"></div><div><strong>批次 02</strong><small>今天 15:17 · 4 张</small></div><em>已完成</em></article>
+          <article class="history-item"><div class="history-thumb crop-image crop-b"></div><div><strong>批次 01</strong><small>今天 14:32 · 4 张</small></div><em>已完成</em></article>
+          <article class="history-item"><div class="history-thumb crop-image crop-c"></div><div><strong>商品主图测试</strong><small>昨天 18:05 · 3 张</small></div><em>已归档</em></article>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <section class="screen screen--video">
+    <nav class="rail" aria-label="全局导航">
+      <div class="brand-mark">AI</div>
+      <button class="rail-item"><span class="glyph">&#9635;</span><span>项目</span></button>
+      <button class="rail-item"><span class="glyph">＋</span><span>新建</span></button>
+      <button class="rail-item"><span class="glyph">&#9671;</span><span>画布</span></button>
+      <button class="rail-item"><span class="glyph">&#9639;</span><span>图片</span></button>
+      <button class="rail-item is-active"><span class="glyph">&#9655;</span><span>视频</span></button>
+      <button class="rail-item"><span class="glyph">&#8801;</span><span>素材</span></button>
+      <button class="rail-item"><span class="glyph">&#9633;</span><span>知识</span></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-item"><span class="glyph">&#9783;</span><span>设置</span></button>
+    </nav>
+
+    <header class="topbar">
+      <div class="page-title"><strong>视频工作台</strong><small>视频工作台验收项目 · 自动保存</small></div>
+      <div class="segmented"><button class="is-selected">文生视频</button><button>图生视频</button><button>更多模式</button></div>
+      <div class="topbar-spacer"></div>
+      <div class="top-control"><span class="dot"></span><strong>Seedance 2.0 Fast</strong><span>⌄</span></div>
+      <button class="ghost-button">生成队列 <strong>1</strong></button>
+      <button class="icon-button" aria-label="更多">⋯</button>
+    </header>
+
+    <main class="workspace video-layout">
+      <aside class="video-composer">
+        <div class="video-composer-scroll">
+          <section class="divider-section">
+            <h2 class="section-title"><span>创作提示</span><small>42 / 1000</small></h2>
+            <textarea>一位宇航员缓慢走过月球表面，远处地球升起。镜头平稳推进，冷色电影光影，画面写实。</textarea>
+            <div class="helper"><span>已启用提示词增强</span><span>AI 优化</span></div>
+          </section>
+
+          <section class="divider-section">
+            <h2 class="section-title"><span>参考素材</span><small>首帧 · 可选</small></h2>
+            <div class="reference-inline"><div class="reference-thumb crop-image crop-a"></div><div class="reference-details"><strong>月球场景参考</strong><small>将作为画面构图与光线参考，不改变主体描述。</small><button class="ghost-button">更换素材</button></div></div>
+          </section>
+
+          <section class="divider-section">
+            <h2 class="section-title"><span>视觉风格</span><small>单选</small></h2>
+            <div class="choice-row"><span class="chip">无风格</span><span class="chip is-selected">电影质感</span><span class="chip">科技纪实</span><span class="chip">冷峻写实</span></div>
+          </section>
+
+          <section class="divider-section">
+            <h2 class="section-title"><span>基础参数</span><small>高级设置 ›</small></h2>
+            <div class="compact-grid"><div class="compact-field"><small>时长</small><strong>8 秒　⌄</strong></div><div class="compact-field"><small>画面比例</small><strong>16 : 9　⌄</strong></div><div class="compact-field"><small>清晰度</small><strong>1080P　⌄</strong></div></div>
+          </section>
+        </div>
+        <div class="video-action"><button class="primary-button">&#10022; 生成视频</button><div class="cost-note">Seedance 2.0 Fast · 8 秒 · 预计 2–4 分钟</div></div>
+      </aside>
+
+      <section class="video-stage">
+        <div class="player-wrap">
+          <div class="player">
+            <div class="player-image crop-image"></div>
+            <div class="player-shade"></div>
+            <span class="player-status">版本 03 · 已完成</span>
+            <button class="play-button" aria-label="播放">▶</button>
+            <div class="controls"><span>00:03 / 00:08</span><div class="scrub"><span></span></div><span>音量　全屏</span></div>
+          </div>
+        </div>
+        <div class="versions"><div class="versions-head"><strong>版本</strong><span>3 个结果 · 自动保存</span></div><div class="version-list">
+          <article class="version-card is-selected"><div class="version-thumb crop-image crop-a"></div><div><strong>版本 03</strong><small>刚刚 · 8 秒</small></div></article>
+          <article class="version-card"><div class="version-thumb crop-image crop-b"></div><div><strong>版本 02</strong><small>15:42 · 8 秒</small></div></article>
+          <article class="version-card"><div class="version-thumb crop-image crop-c"></div><div><strong>版本 01</strong><small>15:31 · 5 秒</small></div></article>
+          <article class="version-card"><div class="version-thumb crop-image crop-d"></div><div><strong>生成中</strong><small>预计剩余 01:18</small></div></article>
+        </div></div>
+      </section>
+
+      <aside class="video-inspector">
+        <div class="inspector-head"><strong>版本详情</strong><span>已完成</span></div>
+        <div class="inspector-preview crop-image crop-a"></div>
+        <div class="detail-list">
+          <div class="detail-row"><span>模型</span><strong>Seedance 2.0 Fast</strong></div>
+          <div class="detail-row"><span>生成模式</span><strong>文生视频</strong></div>
+          <div class="detail-row"><span>时长</span><strong>8 秒</strong></div>
+          <div class="detail-row"><span>画面比例</span><strong>16 : 9</strong></div>
+          <div class="detail-row"><span>清晰度</span><strong>1080P</strong></div>
+          <div class="detail-row"><span>生成时间</span><strong>2 分 18 秒</strong></div>
+        </div>
+        <div class="inspector-actions"><button>下载视频</button><button>加入画布</button></div>
+        <div class="collapsed-row"><span>AI 助手</span><span>展开 ›</span></div>
+        <div class="collapsed-row"><span>生成参数与日志</span><span>展开 ›</span></div>
+      </aside>
+    </main>
+  </section>
+
+  <script>
+    const view = new URLSearchParams(window.location.search).get('view');
+    document.body.dataset.view = view === 'video' ? 'video' : 'operations';
+  </script>
+</body>
+</html>

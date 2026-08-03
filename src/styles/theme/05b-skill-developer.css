@@ -164,6 +164,21 @@
   background: #19221c;
 }
 
+.skill-dev-header__actions button:disabled {
+  opacity: 0.58;
+  cursor: wait;
+}
+
+.skill-dev-spin {
+  animation: skill-dev-spin 0.8s linear infinite;
+}
+
+@keyframes skill-dev-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .skill-dev-header__actions .skill-dev-test-button {
   border-color: #a6d84a;
   color: #17200f;
@@ -402,6 +417,12 @@
   background: #141a16;
 }
 
+.skill-dev-status.is-override {
+  border-color: rgba(91, 203, 190, 0.42);
+  color: #8fddd3;
+  background: rgba(91, 203, 190, 0.08);
+}
+
 .skill-dev-list__empty {
   min-height: 116px;
   display: grid;
@@ -593,6 +614,41 @@
 
 .skill-dev-field--wide {
   grid-column: 1 / -1;
+}
+
+.skill-dev-output-mode {
+  max-width: 360px;
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.skill-dev-output-mode > span {
+  color: #c8d1cb;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.skill-dev-output-mode select {
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--skill-dev-border-strong);
+  border-radius: 6px;
+  color: var(--skill-dev-text);
+  background: var(--skill-dev-surface-2);
+  font-size: 11px;
+}
+
+.skill-dev-output-none-hint,
+.skill-dev-preview-config__none {
+  margin: 12px 0 0;
+  padding: 10px 11px;
+  border: 1px dashed rgba(184, 243, 76, 0.32);
+  border-radius: 6px;
+  color: #c6e988;
+  background: rgba(184, 243, 76, 0.05);
+  font-size: 10px;
+  line-height: 1.55;
 }
 
 .skill-dev-fields input,
@@ -836,6 +892,12 @@
   background: transparent;
 }
 
+.skill-dev-delete-action.is-restore {
+  border-color: rgba(184, 243, 76, 0.3);
+  color: #c8ee82;
+  background: rgba(184, 243, 76, 0.04);
+}
+
 .skill-dev-publish__note {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
@@ -969,5 +1031,9 @@
   .skill-dev-shell *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .skill-dev-spin {
+    animation: none;
   }
 }

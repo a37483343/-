@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Director Workbench Concept</title>
+  <style>
+    :root {
+      --paper: #e9e3ce;
+      --paper-deep: #ddd5bb;
+      --ink: #1c1d1b;
+      --muted: #777363;
+      --line: #b5aa89;
+      --line-dark: #403c30;
+      --stage: #292b2d;
+      --stage-2: #343637;
+      --red: #b5362b;
+      --blue: #2f638c;
+      --gold: #bd8a2d;
+      --green: #53725a;
+      --white: #f6f0dd;
+      --serif: "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+      --sans: "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif;
+      --mono: "Roboto Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { background: var(--paper); color: var(--ink); font-family: var(--sans); }
+    .app { width: 1920px; height: 1200px; display: flex; flex-direction: column; }
+    .topbar { height: 78px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 28px; gap: 26px; }
+    .back { width: 80px; height: 34px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 14px; }
+    .brand { display: flex; align-items: baseline; gap: 18px; min-width: 410px; }
+    .brand h1 { font: 600 26px/1 var(--serif); margin: 0; letter-spacing: .02em; }
+    .brand span { font: 12px/1 var(--mono); color: var(--muted); letter-spacing: .14em; text-transform: uppercase; }
+    .project { margin-left: auto; height: 40px; border: 1px solid var(--line); padding: 0 18px; display: flex; align-items: center; gap: 14px; font-size: 14px; }
+    .project b { font: 11px var(--mono); color: var(--muted); letter-spacing: .12em; }
+    .top-select { height: 40px; border: 1px solid var(--line); padding: 0 12px; background: transparent; font: 12px var(--mono); }
+    .ai-chip { height: 40px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 0 14px; font: 12px var(--mono); letter-spacing: .08em; }
+    .body { flex: 1; min-height: 0; display: flex; }
+    .rail { width: 236px; border-right: 1px solid var(--line); padding: 24px 18px 18px; display: flex; flex-direction: column; }
+    .rail-label, .section-label { font: 11px var(--mono); color: var(--muted); letter-spacing: .22em; text-transform: uppercase; }
+    .rail-label { margin: 0 0 20px 4px; }
+    .steps { display: grid; gap: 8px; }
+    .step { border: 1px solid transparent; height: 52px; padding: 0 11px; display: flex; align-items: center; gap: 11px; }
+    .step.active { border-color: var(--line-dark); background: rgba(246,240,221,.46); }
+    .step-index { font: 12px var(--mono); color: var(--muted); width: 24px; }
+    .step.active .step-index { color: var(--red); }
+    .step-text { font-size: 15px; font-weight: 600; }
+    .step-en { margin-left: auto; font: 10px var(--mono); color: var(--muted); letter-spacing: .08em; }
+    .rail-rule { border-top: 1px solid var(--line); margin: 26px 2px 17px; }
+    .shot-count { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 10px; }
+    .shot-count strong { font: 12px var(--mono); color: var(--muted); letter-spacing: .14em; }
+    .shot-count span { font: 12px var(--mono); color: var(--red); }
+    .shots { overflow: hidden; display: grid; gap: 3px; }
+    .shot-item { height: 37px; display: flex; align-items: center; padding: 0 7px; gap: 9px; border-left: 2px solid transparent; font-size: 13px; }
+    .shot-item.active { border-left-color: var(--red); background: rgba(246,240,221,.62); }
+    .shot-code { font: 11px var(--mono); color: var(--muted); width: 26px; }
+    .shot-item.active .shot-code { color: var(--red); }
+    .shot-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); margin-left: auto; }
+    .shot-dot.done { background: var(--green); }
+    .rail-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 16px 4px 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .main { flex: 1; min-width: 0; padding: 27px 30px 18px; display: flex; flex-direction: column; gap: 18px; }
+    .heading { display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+    .heading .section-label { margin-bottom: 11px; }
+    .heading h2 { font: 600 36px/1 var(--serif); margin: 0; }
+    .heading p { margin: 8px 0 0; font: 12px var(--mono); color: var(--muted); letter-spacing: .1em; }
+    .heading-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .status { display: flex; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--muted); }
+    .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); display: inline-block; }
+    .action { height: 34px; border: 1px solid var(--line-dark); background: transparent; padding: 0 13px; font-size: 12px; }
+    .action.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .stat { border: 1px solid var(--line); padding: 13px 15px 11px; background: rgba(246,240,221,.27); }
+    .stat small { display: block; font: 10px var(--mono); color: var(--muted); letter-spacing: .15em; }
+    .stat strong { display: block; margin-top: 7px; font: 28px/1 var(--serif); }
+    .stat em { display: block; margin-top: 5px; font: 11px var(--mono); color: var(--muted); font-style: normal; }
+    .workspace { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(620px, 1fr) 360px; gap: 18px; }
+    .left-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; }
+    .panel { border: 1px solid var(--line); background: rgba(246,240,221,.32); }
+    .panel-head { height: 47px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 15px; }
+    .panel-head h3 { font: 600 18px var(--serif); margin: 0; }
+    .panel-head span { margin-left: auto; font: 10px var(--mono); color: var(--muted); letter-spacing: .12em; }
+    .stage-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .stage-tools { display: flex; align-items: center; gap: 7px; margin-left: auto; }
+    .tool { height: 29px; padding: 0 11px; border: 1px solid var(--line); background: transparent; font: 11px var(--mono); }
+    .tool.active { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+    .stage { flex: 1; min-height: 0; margin: 14px; position: relative; overflow: hidden; background: var(--stage); border: 1px solid #1d1f20; }
+    .stage::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(228,218,187,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(228,218,187,.12) 1px, transparent 1px); background-size: 56px 56px; transform: perspective(800px) rotateX(54deg) scale(1.6) translateY(96px); transform-origin: center bottom; }
+    .stage::after { content: "NORTH ↑"; position: absolute; right: 16px; top: 12px; color: rgba(239,229,198,.7); font: 10px var(--mono); letter-spacing: .18em; }
+    .stage-meta { position: absolute; left: 14px; top: 12px; color: rgba(239,229,198,.72); font: 10px var(--mono); letter-spacing: .11em; }
+    .stage-bound { position: absolute; inset: 65px 72px 48px 58px; border: 1px dashed rgba(239,229,198,.65); }
+    .stage-bound span { position: absolute; color: rgba(239,229,198,.62); font: 10px var(--mono); }
+    .stage-bound .x { left: 50%; bottom: -25px; transform: translateX(-50%); }
+    .stage-bound .y { top: 50%; left: -40px; transform: rotate(-90deg); }
+    .table { position: absolute; width: 280px; height: 132px; left: 43%; top: 46%; transform: translate(-50%, -50%) rotate(-5deg); background: #bda37d; box-shadow: 0 18px 0 #75654e; }
+    .table::before, .table::after { content: ""; position: absolute; width: 18px; height: 115px; background: #9e8663; bottom: -112px; }
+    .table::before { left: 20px; transform: skewY(12deg); } .table::after { right: 20px; transform: skewY(-12deg); }
+    .paper { position: absolute; width: 42px; height: 27px; background: #eee7d3; border: 1px solid #cfc3a4; top: 42px; }
+    .paper.a { left: 72px; transform: rotate(8deg); } .paper.b { right: 70px; transform: rotate(-4deg); }
+    .actor { position: absolute; width: 60px; height: 60px; border-radius: 50%; box-shadow: 0 11px 0 rgba(0,0,0,.36); z-index: 3; }
+    .actor::after { content: ""; position: absolute; width: 48px; height: 68px; border-radius: 46% 46% 20% 20%; left: 6px; top: 43px; background: inherit; filter: brightness(.85); }
+    .actor span { position: absolute; z-index: 5; white-space: nowrap; top: -24px; left: 50%; transform: translateX(-50%); padding: 4px 7px; background: rgba(18,19,20,.88); border: 1px solid rgba(239,229,198,.76); color: #f1e8ce; font-size: 11px; }
+    .actor.red { background: #b43732; left: 25%; top: 45%; } .actor.blue { background: #34709c; left: 59%; top: 57%; } .actor.gold { background: #bd8a2d; left: 46%; top: 37%; }
+    .camera { position: absolute; left: 17%; top: 54%; z-index: 4; width: 34px; height: 24px; background: #22282c; border: 2px solid #d4c79e; }
+    .camera::after { content: ""; position: absolute; right: -15px; top: 5px; border-left: 15px solid #d4c79e; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+    .camera-label { position: absolute; left: 13%; top: 47%; color: #d4c79e; font: 10px var(--mono); }
+    .frustum { position: absolute; left: 18.5%; top: 55%; width: 49%; height: 1px; background: rgba(202,225,218,.62); transform: rotate(-14deg); transform-origin: left center; z-index: 2; box-shadow: 0 63px 0 rgba(202,225,218,.28); }
+    .frustum::before { content: ""; position: absolute; left: 0; top: -68px; width: 100%; height: 136px; border-top: 1px dashed rgba(202,225,218,.45); border-bottom: 1px dashed rgba(202,225,218,.45); clip-path: polygon(0 50%,100% 0,100% 100%); }
+    .stage-footer { height: 40px; margin: 0 14px 13px; border-top: 1px solid rgba(239,229,198,.22); display: flex; align-items: center; color: rgba(239,229,198,.72); font: 10px var(--mono); letter-spacing: .1em; gap: 22px; }
+    .stage-footer b { color: #e1c06d; font-weight: normal; }
+    .shot-detail { flex: 0 0 94px; min-height: 94px; padding: 11px 16px; display: grid; grid-template-columns: 190px 1fr 280px; gap: 18px; overflow: hidden; }
+    .shot-title { font: 600 20px var(--serif); } .shot-title small { display: block; margin-top: 5px; font: 10px var(--mono); color: var(--red); letter-spacing: .12em; }
+    .shot-copy { font-size: 13px; line-height: 1.65; color: #3d3a32; padding-right: 10px; }
+    .tags { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+    .tag { padding: 4px 7px; border: 1px solid var(--line); font: 10px var(--mono); color: #4d493d; background: rgba(246,240,221,.4); }
+    .tag.red { border-color: #c27a71; color: var(--red); } .tag.blue { border-color: #83a5bc; color: var(--blue); }
+    .inspector { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; }
+    .inspector-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .tabs { display: flex; gap: 6px; margin-left: auto; } .tab { border: 0; background: transparent; color: var(--muted); font: 11px var(--mono); padding: 6px 8px; } .tab.active { border-bottom: 2px solid var(--red); color: var(--ink); }
+    .object-list { padding: 13px 15px 0; display: grid; gap: 8px; overflow: auto; }
+    .object-row { height: 40px; display: flex; align-items: center; gap: 10px; border-bottom: 1px dotted var(--line); font-size: 13px; }
+    .object-row .swatch { width: 14px; height: 14px; border-radius: 50%; } .object-row .square { border-radius: 2px; background: #9f896b; }
+    .object-row small { margin-left: auto; color: var(--muted); font: 10px var(--mono); }
+    .inspect-section { padding: 15px; border-top: 1px solid var(--line); }
+    .inspect-heading { display: flex; justify-content: space-between; font: 11px var(--mono); letter-spacing: .13em; color: var(--muted); text-transform: uppercase; }
+    .inspect-heading b { color: var(--red); font-weight: normal; }
+    .range { margin-top: 15px; } .range label { display: flex; justify-content: space-between; font-size: 13px; } .range label span { font: 11px var(--mono); color: var(--red); }
+    .track { height: 5px; background: #c0b696; margin-top: 8px; position: relative; } .track i { display: block; height: 5px; background: #37362f; } .track em { position: absolute; width: 17px; height: 17px; top: -6px; border-radius: 50%; background: var(--red); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--red); }
+    .select-line { height: 34px; border: 1px solid var(--line); margin-top: 13px; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+    .bottom { flex: 0 0 207px; min-height: 207px; border-top: 1px solid var(--line); padding-top: 11px; display: flex; flex-direction: column; gap: 8px; }
+    .bottom-head { display: flex; align-items: baseline; } .bottom-head h3 { margin: 0; font: 600 18px var(--serif); } .bottom-head span { margin-left: 12px; font: 10px var(--mono); color: var(--muted); letter-spacing: .12em; }
+    .bottom-actions { margin-left: auto; display: flex; gap: 7px; }
+    .strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; min-height: 0; }
+    .card { border: 1px solid var(--line); background: rgba(246,240,221,.3); min-width: 0; } .card.active { border-color: var(--red); box-shadow: inset 0 3px 0 var(--red); }
+    .thumb { height: 88px; background: #232629; position: relative; overflow: hidden; } .thumb::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, #31393b, #17191a); opacity: .9; } .thumb::after { content: ""; position: absolute; width: 70%; height: 34%; left: 15%; top: 43%; background: #a88d67; transform: skewY(-4deg); box-shadow: 0 18px 0 #5c4c39; }
+    .thumb-label { position: absolute; left: 8px; top: 8px; z-index: 2; color: #e9e1c7; font: 10px var(--mono); } .thumb-actor { position: absolute; z-index: 3; width: 24px; height: 24px; border-radius: 50%; bottom: 31px; } .thumb-actor.a { left: 25%; background: #b43732; } .thumb-actor.b { right: 25%; background: #34709c; }
+    .card-body { padding: 7px 9px 8px; } .card-title { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .card-meta { margin-top: 5px; display: flex; gap: 5px; font: 9px var(--mono); color: var(--muted); } .card-meta b { color: var(--red); font-weight: normal; }
+    .card-status { margin-top: 7px; display: flex; justify-content: space-between; font: 9px var(--mono); color: var(--muted); } .card-status strong { color: var(--gold); font-weight: normal; } .card-status .done { color: var(--green); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="back">← 项目</button>
+      <div class="brand"><h1>导演分镜执行台</h1><span>Director's Storyboard Workbench</span></div>
+      <div class="project"><b>PROJ</b><span>昨天天我，今天求我签字</span><span style="color:var(--muted)">/ Fired Yesterday, Begged Today</span></div>
+      <select class="top-select"><option>RATIO · 9:16</option></select>
+      <button class="ai-chip">◉ AI 助手</button>
+    </header>
+    <div class="body">
+      <aside class="rail">
+        <div class="rail-label">Workflow</div>
+        <nav class="steps">
+          <div class="step"><span class="step-index">01</span><span class="step-text">分镜结构</span><span class="step-en">STRUCTURE</span></div>
+          <div class="step active"><span class="step-index">02</span><span class="step-text">空间调度</span><span class="step-en">BLOCKING</span></div>
+          <div class="step"><span class="step-index">03</span><span class="step-text">草图生成</span><span class="step-en">SKETCH</span></div>
+          <div class="step"><span class="step-index">04</span><span class="step-text">执行表</span><span class="step-en">EXEC SHEET</span></div>
+        </nav>
+        <div class="rail-rule"></div>
+        <div class="shot-count"><strong>SHOT LIST</strong><span>38</span></div>
+        <div class="shots">
+          <div class="shot-item active"><span class="shot-code">S01</span><span>冷光下的裁员现场</span><i class="shot-dot"></i></div>
+          <div class="shot-item"><span class="shot-code">S02</span><span>林悦推笔施压</span><i class="shot-dot"></i></div>
+          <div class="shot-item"><span class="shot-code">S03</span><span>周启明抬头质问</span><i class="shot-dot done"></i></div>
+          <div class="shot-item"><span class="shot-code">S04</span><span>赵凯推门进入</span><i class="shot-dot done"></i></div>
+          <div class="shot-item"><span class="shot-code">S05</span><span>名片落桌特写</span><i class="shot-dot"></i></div>
+          <div class="shot-item"><span class="shot-code">S06</span><span>赵凯翻阅文件</span><i class="shot-dot"></i></div>
+          <div class="shot-item"><span class="shot-code">S07</span><span>周启明沉默</span><i class="shot-dot"></i></div>
+          <div class="shot-item"><span class="shot-code">S08</span><span>会议室全景</span><i class="shot-dot"></i></div>
+          <div class="shot-item"><span class="shot-code">S09</span><span>林悦侧脸反应</span><i class="shot-dot"></i></div>
+        </div>
+        <div class="rail-foot">当前版本 V1 · 2026.07.31<br>自动保存 · 14:32:08</div>
+      </aside>
+      <main class="main">
+        <section class="heading">
+          <div><div class="section-label">WORKFLOW · 02 / BLOCKING</div><h2>空间调度</h2><p>TOP-DOWN BLOCKING · CAMERA RIG · CONTINUITY</p></div>
+          <div class="heading-right"><div class="status"><i></i>草稿未锁定</div><button class="action">复制上一镜头</button><button class="action primary">锁定 Blocking</button></div>
+        </section>
+        <section class="stats">
+          <div class="stat"><small>SCENE</small><strong>3</strong><em>公司小会议室</em></div>
+          <div class="stat"><small>SHOT</small><strong>38</strong><em>当前 S01 / 4s</em></div>
+          <div class="stat"><small>LOCKED</small><strong>7</strong><em>已锁定参考图</em></div>
+          <div class="stat"><small>AXIS</small><strong>180°</strong><em>周启明 ↔ 林悦</em></div>
+        </section>
+        <section class="workspace">
+          <div class="left-col">
+            <section class="panel stage-panel">
+              <div class="panel-head"><h3>3D 空间调度 · S01</h3><div class="stage-tools"><button class="tool active">TOP VIEW</button><button class="tool">POV</button><button class="tool">GOD</button><button class="tool">MOVE</button><button class="tool">ROTATE</button></div></div>
+              <div class="stage">
+                <div class="stage-meta">TOP-DOWN · 1:50 · 14M × 10M</div>
+                <div class="stage-bound"><span class="x">14m</span><span class="y">10m</span></div>
+                <div class="table"><i class="paper a"></i><i class="paper b"></i></div>
+                <div class="actor red"><span>林悦</span></div><div class="actor gold"><span>赵总</span></div><div class="actor blue"><span>周启明</span></div>
+                <div class="camera"><div class="camera-label">CAM A</div></div><div class="frustum"></div>
+              </div>
+              <div class="stage-footer"><span>SCALE <b>1:50</b></span><span>CAM A <b>(4.7, 4.8)</b></span><span>YAW <b>89°</b></span><span>FOV <b>54.4°</b></span><span>LENS <b>35mm</b></span></div>
+            </section>
+            <section class="panel shot-detail">
+              <div class="shot-title"><small>S01 · 4s · PENDING</small>冷光下的裁员现场</div>
+              <div class="shot-copy">俯拍桌面中央，解除劳动合同通知书与晨星项目交接确认书并排摆放。周启明坐在左侧，手指微微蜷缩；林悦站在右侧前景，身体微微前倾。</div>
+              <div class="tags"><span class="tag red">MS</span><span class="tag">STATIC</span><span class="tag blue">35MM</span><span class="tag">4S</span><span class="tag">冷光</span><span class="tag">轴线锁定</span></div>
+            </section>
+          </div>
+          <aside class="inspector">
+            <section class="panel inspector-panel">
+              <div class="panel-head"><h3>对象 · OBJECTS</h3><div class="tabs"><button class="tab active">角色</button><button class="tab">道具</button><button class="tab">相机</button></div></div>
+              <div class="object-list">
+                <div class="object-row"><i class="swatch" style="background:#b43732"></i><span>林悦</span><small>(6.9, 5.8)</small></div>
+                <div class="object-row"><i class="swatch" style="background:#34709c"></i><span>周启明</span><small>(7.2, 4.0)</small></div>
+                <div class="object-row"><i class="swatch" style="background:#bd8a2d"></i><span>赵总</span><small>(8.3, 5.2)</small></div>
+                <div class="object-row"><i class="swatch square"></i><span>会议桌</span><small>(7.0, 5.0)</small></div>
+                <div class="object-row"><i class="swatch square" style="background:#e5decb;border:1px solid #a99f82"></i><span>解除劳动合同通知书</span><small>(6.9, 4.7)</small></div>
+              </div>
+              <div class="inspect-section"><div class="inspect-heading"><span>CHARACTER · 角色属性</span><b>林悦</b></div>
+                <div class="range"><label>朝向 <span>355°</span></label><div class="track"><i style="width:82%"></i><em style="left:80%"></em></div></div>
+                <div class="range"><label>整体缩放 <span>1.00×</span></label><div class="track"><i style="width:34%"></i><em style="left:32%"></em></div></div>
+                <div class="select-line"><span>姿态 · STANDING</span><span>⌄</span></div>
+                <div class="select-line"><span>关注对象 · 周启明</span><span>⌄</span></div>
+              </div>
+              <div class="inspect-section"><div class="inspect-heading"><span>CAMERA RIG · 相机参数</span><b>CAM A</b></div>
+                <div class="range"><label>焦距 <span>35mm</span></label><div class="track"><i style="width:28%"></i><em style="left:26%"></em></div></div>
+                <div class="range"><label>高度 <span>1.45m</span></label><div class="track"><i style="width:45%"></i><em style="left:43%"></em></div></div>
+                <div class="range"><label>俯仰角 <span>7°</span></label><div class="track"><i style="width:55%"></i><em style="left:53%"></em></div></div>
+              </div>
+            </section>
+          </aside>
+        </section>
+        <section class="bottom">
+          <div class="bottom-head"><h3>镜头条 · STORYBOARD STRIP</h3><span>38 SHOTS · 07 LOCKED · 02 GENERATED</span><div class="bottom-actions"><button class="action">按场景</button><button class="action">按段落</button><button class="action primary">打开执行表</button></div></div>
+          <div class="strip">
+            <article class="card active"><div class="thumb"><span class="thumb-label">S01 · 35MM · 4S</span><i class="thumb-actor a"></i><i class="thumb-actor b"></i></div><div class="card-body"><div class="card-title">冷光下的裁员现场</div><div class="card-meta"><b>MS</b><span>STATIC</span><span>4S</span></div><div class="card-status"><strong>BLOCKING DRAFT</strong><span>草图待生成</span></div></div></article>
+            <article class="card"><div class="thumb"><span class="thumb-label">S02 · 35MM · 4S</span><i class="thumb-actor a"></i><i class="thumb-actor b"></i></div><div class="card-body"><div class="card-title">林悦推笔施压</div><div class="card-meta"><b>MS</b><span>STATIC</span><span>4S</span></div><div class="card-status"><strong>LOCKED</strong><span class="done">草图完成</span></div></div></article>
+            <article class="card"><div class="thumb"><span class="thumb-label">S03 · 24MM · 4S</span><i class="thumb-actor a"></i><i class="thumb-actor b"></i></div><div class="card-body"><div class="card-title">周启明抬头质问</div><div class="card-meta"><b>MCU</b><span>STATIC</span><span>4S</span></div><div class="card-status"><strong>LOCKED</strong><span class="done">草图完成</span></div></div></article>
+            <article class="card"><div class="thumb"><span class="thumb-label">S04 · 67MM · 4S</span><i class="thumb-actor a"></i><i class="thumb-actor b"></i></div><div class="card-body"><div class="card-title">赵凯推门进入</div><div class="card-meta"><b>MS</b><span>TRACK</span><span>4S</span></div><div class="card-status"><strong>BLOCKING DRAFT</strong><span>草图待生成</span></div></div></article>
+            <article class="card"><div class="thumb"><span class="thumb-label">S05 · 37MM · 5S</span><i class="thumb-actor a"></i><i class="thumb-actor b"></i></div><div class="card-body"><div class="card-title">名片落桌特写</div><div class="card-meta"><b>CU</b><span>DOLLY</span><span>5S</span></div><div class="card-status"><strong>READY</strong><span>未锁定</span></div></div></article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

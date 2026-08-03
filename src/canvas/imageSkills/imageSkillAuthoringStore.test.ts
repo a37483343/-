@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   createLocalImageSkill,
+  createLocalImageSkillOverride,
   deleteLocalImageSkill,
   publishLocalImageSkill,
   saveLocalImageSkillDraft,
   unpublishLocalImageSkill,
 } from './imageSkillAuthoringStore';
-import { findImageSkill } from './imageSkillRegistry';
+import { findImageSkill, IMAGE_SKILLS } from './imageSkillRegistry';
 
 describe('imageSkillAuthoringStore', () => {
   it('keeps draft changes isolated until a new version is published', () => {
@@ -34,6 +35,52 @@ describe('imageSkillAuthoringStore', () => {
 
     expect(unpublishLocalImageSkill(record.id)).toBe(true);
     expect(findImageSkill(record.id)).toBeUndefined();
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
+  it('publishes a bundled override and restores the bundled default', () => {
+    const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'product-scene');
+    expect(bundled).toBeDefined();
+    if (!bundled) return;
+
+    const originalTitle = bundled.title;
+    const overrideTitle = `${originalTitle} 本地覆盖`;
+    const record = createLocalImageSkillOverride(bundled);
+
+    expect(record.id).toBe(bundled.id);
+    expect(record.overridesBundled).toBe(true);
+
+    saveLocalImageSkillDraft(record.id, {
+      ...record.draft,
+      title: overrideTitle,
+    });
+    expect(findImageSkill(record.id)?.title).toBe(originalTitle);
+
+    const publication = publishLocalImageSkill(record.id);
+    expect(publication?.published?.version).toBeGreaterThan(bundled.version);
+    expect(findImageSkill(record.id)?.title).toBe(overrideTitle);
+
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+    expect(findImageSkill(record.id)?.title).toBe(originalTitle);
+  });
+
+  it('preserves a packaged Skill plan-selection policy across publishing', () => {
+    const record = createLocalImageSkill({
+      title: '多方案投放 Skill',
+      planPolicy: {
+        selectionMode: 'multiple',
+        defaultSelection: 'all',
+        maxSelections: 3,
+      },
+    });
+
+    const publication = publishLocalImageSkill(record.id);
+    expect(publication?.published?.planPolicy).toEqual({
+      selectionMode: 'multiple',
+      defaultSelection: 'all',
+      maxSelections: 3,
+    });
+
     expect(deleteLocalImageSkill(record.id)).toBe(true);
   });
 });

@@ -9,8 +9,11 @@ import {
   FileJson,
   FlaskConical,
   Layers3,
+  LoaderCircle,
   PackageCheck,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -27,6 +30,7 @@ import {
 } from '../../canvas/imageSkills/imageSkillRegistry';
 import {
   createLocalImageSkill,
+  createLocalImageSkillOverride,
   createPublishedImageSkillPackage,
   deleteLocalImageSkill,
   getLocalImageSkillRecords,
@@ -37,6 +41,10 @@ import {
   unpublishLocalImageSkill,
   useLocalImageSkillRecords,
 } from '../../canvas/imageSkills/imageSkillAuthoringStore';
+import {
+  extractMarkdownImageSkillsFromZip,
+  parseMarkdownImageSkill,
+} from '../../canvas/imageSkills/imageSkillMarkdownImport';
 import { ImageSkillIcon } from '../../components/canvas/image-skill/ImageSkillLauncher';
 import { ToastViewport } from '../../components/ToastViewport';
 import { useToastStore } from '../../store/toastStore';
@@ -62,6 +70,7 @@ const categoryOptions: Array<{
   { value: 'social', label: '社媒' },
   { value: 'brand', label: '品牌' },
   { value: 'creative', label: '创意与处理' },
+  { value: 'general', label: '通用 Skill' },
 ];
 
 const iconOptions: Array<{
@@ -76,6 +85,9 @@ const iconOptions: Array<{
   { value: 'detail', label: '详情页' },
   { value: 'brand', label: '品牌视觉' },
   { value: 'creative', label: '创意生成' },
+  { value: 'conversation', label: '对话改图' },
+  { value: 'diagnosis', label: 'Prompt 诊断' },
+  { value: 'skill', label: '通用 Skill' },
 ];
 
 const aspectRatioOptions: ImageSkillDefinition['defaultAspectRatio'][] = [
@@ -132,12 +144,16 @@ export function SkillDeveloperWorkspace({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<SkillFilter>('all');
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [isImporting, setIsImporting] = useState(false);
 
   const selectedRecord = selection.kind === 'local'
     ? records.find((record) => record.id === selection.id)
     : undefined;
   const selectedBundledSkill = selection.kind === 'bundled'
     ? IMAGE_SKILLS.find((skill) => skill.id === selection.id)
+    : undefined;
+  const selectedBundledOverride = selectedBundledSkill
+    ? records.find((record) => record.id === selectedBundledSkill.id && record.overridesBundled)
     : undefined;
   const readOnly = selection.kind === 'bundled';
   const query = search.trim().toLocaleLowerCase();
@@ -197,6 +213,25 @@ export function SkillDeveloperWorkspace({
     });
   }
 
+  function editBundledSkill() {
+    if (!selectedBundledSkill) return;
+    const existing = records.find((record) => (
+      record.id === selectedBundledSkill.id && record.overridesBundled
+    ));
+    if (existing) {
+      setSelection({ kind: 'local', id: existing.id });
+      return;
+    }
+
+    const record = createLocalImageSkillOverride(selectedBundledSkill);
+    setSelection({ kind: 'local', id: record.id });
+    pushToast({
+      tone: 'success',
+      title: '已创建系统 Skill 的本地覆盖',
+      detail: '修改会保存为草稿，发布后才会替换运营端版本。',
+    });
+  }
+
   function saveNow() {
     if (selection.kind !== 'local' || !draft) return;
     saveLocalImageSkillDraft(selection.id, draft);
@@ -227,13 +262,22 @@ export function SkillDeveloperWorkspace({
 
   function deleteNow() {
     if (selection.kind !== 'local' || !selectedRecord) return;
-    if (!window.confirm(`确认删除“${selectedRecord.draft.title}”吗？这个操作无法撤销。`)) return;
+    const restoringBundled = Boolean(selectedRecord.overridesBundled);
+    const confirmation = restoringBundled
+      ? `确认恢复“${selectedRecord.draft.title}”的系统默认版本吗？本地草稿和已发布覆盖都会删除。`
+      : `确认删除“${selectedRecord.draft.title}”吗？这个操作无法撤销。`;
+    if (!window.confirm(confirmation)) return;
     const remaining = records.filter((record) => record.id !== selection.id);
     deleteLocalImageSkill(selection.id);
-    setSelection(remaining[0]
-      ? { kind: 'local', id: remaining[0].id }
-      : { kind: 'bundled', id: IMAGE_SKILLS[0].id });
-    pushToast({ tone: 'success', title: 'Skill 草稿已删除' });
+    setSelection(restoringBundled
+      ? { kind: 'bundled', id: selectedRecord.id }
+      : remaining[0]
+        ? { kind: 'local', id: remaining[0].id }
+        : { kind: 'bundled', id: IMAGE_SKILLS[0].id });
+    pushToast({
+      tone: 'success',
+      title: restoringBundled ? '已恢复系统默认版本' : 'Skill 草稿已删除',
+    });
   }
 
   function exportPublishedSkills() {
@@ -250,11 +294,49 @@ export function SkillDeveloperWorkspace({
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!file) return;
+    setIsImporting(true);
     try {
+      const lowerName = file.name.toLocaleLowerCase();
+      if (lowerName.endsWith('.zip')) {
+        const result = await extractMarkdownImageSkillsFromZip(await file.arrayBuffer());
+        const importedRecords = result.skills.map((skill) => createLocalImageSkill(skill.definition));
+        setSearch('');
+        setFilter('all');
+        setSelection({ kind: 'local', id: importedRecords[0].id });
+        pushToast({
+          tone: 'success',
+          title: 'ZIP Skill 包已识别',
+          detail: `${importedRecords.length} 个 Skill 已作为草稿导入${result.skippedMarkdownFiles ? `，跳过 ${result.skippedMarkdownFiles} 个说明文件` : ''}。`,
+        });
+        return;
+      }
+
+      if (lowerName.endsWith('.md') || file.type === 'text/markdown') {
+        if (file.size > 2 * 1024 * 1024) {
+          throw new Error('Markdown 文件超过 2MB，请精简后再导入。');
+        }
+        const skill = parseMarkdownImageSkill(await file.text(), file.name);
+        if (!skill) {
+          throw new Error('没有识别到有效 Skill。请使用 SKILL.md，或添加 name 和 description 元数据。');
+        }
+        const importedRecord = createLocalImageSkill(skill.definition);
+        setSearch('');
+        setFilter('all');
+        setSelection({ kind: 'local', id: importedRecord.id });
+        pushToast({
+          tone: 'success',
+          title: 'Markdown Skill 已导入',
+          detail: '已保存为待发布草稿，请检查默认参数后再发布。',
+        });
+        return;
+      }
+
       const imported = importPublishedImageSkillPackage(
         JSON.parse(await file.text()),
         new Set(IMAGE_SKILLS.map((skill) => skill.id)),
       );
+      setSearch('');
+      setFilter('all');
       setSelection({ kind: 'local', id: imported[0].id });
       pushToast({ tone: 'success', title: 'Skill 包已导入', detail: `${imported.length} 个 Skill 已发布` });
     } catch (error) {
@@ -263,6 +345,8 @@ export function SkillDeveloperWorkspace({
         title: 'Skill 包导入失败',
         detail: error instanceof Error ? error.message : '无法读取这个文件。',
       });
+    } finally {
+      setIsImporting(false);
     }
   }
 
@@ -270,7 +354,7 @@ export function SkillDeveloperWorkspace({
     { label: '名称和用途清晰', ready: draft.title.trim().length >= 2 && draft.description.trim().length >= 8 },
     { label: '生成规则已填写', ready: draft.instruction.trim().length >= 20 },
     { label: '运营输入提示完整', ready: draft.briefLabel.trim().length >= 2 && draft.briefPlaceholder.trim().length >= 6 },
-    { label: '默认输出参数有效', ready: draft.defaultCount >= 1 },
+    { label: '默认输出参数有效', ready: draft.defaultOutput === 'none' || draft.defaultCount >= 1 },
   ] : [];
   const publishReady = checklist.every((item) => item.ready);
   const draftDiffersFromPublished = Boolean(
@@ -281,7 +365,14 @@ export function SkillDeveloperWorkspace({
 
   return (
     <main className="skill-dev-shell" data-testid="skill-developer-workspace">
-      <input ref={importInputRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importSkillPackage(event)} />
+      <input
+        ref={importInputRef}
+        data-testid="import-skill-package-input"
+        type="file"
+        accept="application/zip,application/x-zip-compressed,application/json,text/markdown,.zip,.json,.md"
+        hidden
+        onChange={(event) => void importSkillPackage(event)}
+      />
       <header className="skill-dev-header">
         <div className="skill-dev-header__identity">
           <button type="button" className="skill-dev-icon-button" aria-label="返回项目工作台" title="返回项目工作台" onClick={onBack}>
@@ -295,7 +386,17 @@ export function SkillDeveloperWorkspace({
           <span className="skill-dev-local-badge"><ShieldCheck size={13} />仅本地开发环境</span>
         </div>
         <div className="skill-dev-header__actions">
-          <button type="button" onClick={() => importInputRef.current?.click()}><Upload size={15} />导入 Skill 包</button>
+          <button
+            data-testid="import-skill-package"
+            type="button"
+            disabled={isImporting}
+            aria-busy={isImporting}
+            title="支持 ZIP（自动识别 Markdown）、SKILL.md 和 JSON"
+            onClick={() => importInputRef.current?.click()}
+          >
+            {isImporting ? <LoaderCircle className="skill-dev-spin" size={15} /> : <Upload size={15} />}
+            {isImporting ? '正在识别' : '导入 Skill 包'}
+          </button>
           <button type="button" onClick={exportPublishedSkills}><Download size={15} />导出已发布</button>
           <button type="button" className="skill-dev-test-button" disabled={!canOpenOperations} title={canOpenOperations ? '进入运营生图验证已发布 Skill' : '请先创建或选择一个项目'} onClick={onOpenOperations}>
             <Eye size={15} />进入运营测试
@@ -331,8 +432,12 @@ export function SkillDeveloperWorkspace({
                 <button key={record.id} type="button" className={selected ? 'is-selected' : ''} onClick={() => setSelection({ kind: 'local', id: record.id })}>
                   <span className="skill-dev-list__icon"><ImageSkillIcon skill={record.draft} size={17} /></span>
                   <span className="skill-dev-list__copy"><strong>{record.draft.title}</strong><small>{record.draft.description}</small></span>
-                  <span className={`skill-dev-status ${record.published && !changed ? 'is-published' : 'is-draft'}`}>
-                    {record.published ? changed ? '有修改' : '已发布' : '草稿'}
+                  <span className={`skill-dev-status ${record.overridesBundled ? 'is-override' : record.published && !changed ? 'is-published' : 'is-draft'}`}>
+                    {record.overridesBundled
+                      ? record.published
+                        ? changed ? '覆盖有修改' : '已覆盖'
+                        : '覆盖草稿'
+                      : record.published ? changed ? '有修改' : '已发布' : '草稿'}
                   </span>
                 </button>
               );
@@ -346,15 +451,22 @@ export function SkillDeveloperWorkspace({
             ) : null}
           </div>
 
-          <div className="skill-dev-library__subheading"><span>系统内置</span><em>只读 · 可复制</em></div>
+          <div className="skill-dev-library__subheading"><span>系统内置</span><em>原版只读 · 可本地覆盖</em></div>
           <div className="skill-dev-list skill-dev-list--bundled">
-            {filteredBundledSkills.map((skill) => (
-              <button key={skill.id} type="button" className={selection.kind === 'bundled' && selection.id === skill.id ? 'is-selected' : ''} onClick={() => setSelection({ kind: 'bundled', id: skill.id })}>
-                <span className="skill-dev-list__icon"><ImageSkillIcon skill={skill} size={17} /></span>
-                <span className="skill-dev-list__copy"><strong>{skill.title}</strong><small>{skill.description}</small></span>
-                <span className="skill-dev-status is-system">系统</span>
-              </button>
-            ))}
+            {filteredBundledSkills.map((skill) => {
+              const override = records.find((record) => (
+                record.id === skill.id && record.overridesBundled
+              ));
+              return (
+                <button key={skill.id} type="button" className={selection.kind === 'bundled' && selection.id === skill.id ? 'is-selected' : ''} onClick={() => setSelection({ kind: 'bundled', id: skill.id })}>
+                  <span className="skill-dev-list__icon"><ImageSkillIcon skill={skill} size={17} /></span>
+                  <span className="skill-dev-list__copy"><strong>{skill.title}</strong><small>{skill.description}</small></span>
+                  <span className={`skill-dev-status ${override ? 'is-override' : 'is-system'}`}>
+                    {override ? override.published ? '已覆盖' : '覆盖草稿' : '系统'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </aside>
 
@@ -363,18 +475,33 @@ export function SkillDeveloperWorkspace({
             <>
               <header className="skill-dev-editor__header">
                 <div>
-                  <span className="skill-dev-editor__eyebrow">{readOnly ? '系统内置 Skill' : `本地 Skill · ${draft.id}`}</span>
+                  <span className="skill-dev-editor__eyebrow">
+                    {readOnly
+                      ? '系统内置 Skill'
+                      : selectedRecord?.overridesBundled
+                        ? `系统覆盖 · ${draft.id}`
+                        : `本地 Skill · ${draft.id}`}
+                  </span>
                   <h2>{draft.title}</h2>
-                  <p>{readOnly ? '系统内置配置保持只读，复制后可以作为新的本地 Skill 编辑。' : '修改会自动保存为草稿，发布前不会影响运营使用中的版本。'}</p>
+                  <p>{readOnly
+                    ? '系统原版保持只读。创建本地覆盖后可以修改，发布后替换运营端版本。'
+                    : selectedRecord?.overridesBundled
+                      ? '这是可编辑的本地覆盖。发布后替换运营端版本，恢复系统默认会删除该覆盖。'
+                      : '修改会自动保存为草稿，发布前不会影响运营使用中的版本。'}</p>
                 </div>
                 <div className="skill-dev-editor__meta">
-                  {readOnly ? <span><ShieldCheck size={13} />只读</span> : (
+                  {readOnly ? <span><ShieldCheck size={13} />系统原版</span> : (
                     <span aria-live="polite">
                       {saveState === 'saving' ? <Sparkles size={13} /> : <Check size={13} />}
                       {saveState === 'saving' ? '保存中' : saveState === 'saved' ? '草稿已保存' : '自动保存'}
                     </span>
                   )}
-                  <button type="button" onClick={duplicateSelectedSkill}><Copy size={14} />复制为草稿</button>
+                  {readOnly ? (
+                    <button data-testid="edit-bundled-skill" type="button" onClick={editBundledSkill}>
+                      <Pencil size={14} />{selectedBundledOverride ? '编辑本地覆盖' : '创建本地覆盖'}
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={duplicateSelectedSkill}><Copy size={14} />复制为新 Skill</button>
                 </div>
               </header>
 
@@ -390,6 +517,7 @@ export function SkillDeveloperWorkspace({
                       patchDraft({ category, categoryLabel: categoryOptions.find((option) => option.value === category)?.label ?? '创意' });
                     }}>{categoryOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
                     <label><span>图标</span><select disabled={readOnly} value={draft.icon} onChange={(event) => patchDraft({ icon: event.target.value as ImageSkillDefinition['icon'] })}>{iconOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+                    <label className="skill-dev-field--wide"><span>分类显示名</span><input disabled={readOnly} maxLength={16} value={draft.categoryLabel} onChange={(event) => patchDraft({ categoryLabel: event.target.value })} /></label>
                     <label className="skill-dev-field--wide"><span>角标（可选）</span><input disabled={readOnly} maxLength={12} value={draft.badge ?? ''} placeholder="例如：推荐、高频、新" onChange={(event) => patchDraft({ badge: event.target.value || undefined })} /></label>
                   </div>
                 </section>
@@ -414,13 +542,18 @@ export function SkillDeveloperWorkspace({
 
                 <section className="skill-dev-form-section">
                   <div className="skill-dev-form-section__title"><span>4</span><div><h3>默认输出</h3><p>运营进入 Skill 后自动带出的推荐参数，仍可在工作台内调整。</p></div></div>
-                  <div className="skill-dev-fields skill-dev-fields--three">
-                    <label><span>投放平台</span><select disabled={readOnly} value={draft.defaultPlatform} onChange={(event) => patchDraft({ defaultPlatform: event.target.value })}>{IMAGE_SKILL_PLATFORMS.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
-                    <label><span>场景风格</span><select disabled={readOnly} value={draft.defaultStylePreset} onChange={(event) => patchDraft({ defaultStylePreset: event.target.value })}>{IMAGE_SKILL_STYLES.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
-                    <label><span>画面比例</span><select disabled={readOnly} value={draft.defaultAspectRatio} onChange={(event) => patchDraft({ defaultAspectRatio: event.target.value as ImageSkillDefinition['defaultAspectRatio'] })}>{aspectRatioOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
-                    <label><span>清晰度</span><select disabled={readOnly} value={draft.defaultImageSize} onChange={(event) => patchDraft({ defaultImageSize: event.target.value as ImageSkillDefinition['defaultImageSize'] })}>{imageSizeOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
-                    <label><span>生成数量</span><select disabled={readOnly} value={draft.defaultCount} onChange={(event) => patchDraft({ defaultCount: Number(event.target.value) })}>{[1, 2, 3, 4].map((count) => <option value={count} key={count}>{count} 张</option>)}</select></label>
-                  </div>
+                  <label className="skill-dev-output-mode"><span>默认输出模式</span><select disabled={readOnly} value={draft.defaultOutput ?? 'image'} onChange={(event) => patchDraft({ defaultOutput: event.target.value as ImageSkillDefinition['defaultOutput'] })}><option value="image">生成图片</option><option value="none">无（不绑定默认参数）</option></select></label>
+                  {draft.defaultOutput === 'none' ? (
+                    <p className="skill-dev-output-none-hint">这个 Skill 不预设投放平台、场景风格或生图规格，运营端会沿用当前任务设置。</p>
+                  ) : (
+                    <div className="skill-dev-fields skill-dev-fields--three">
+                      <label><span>投放平台</span><select disabled={readOnly} value={draft.defaultPlatform} onChange={(event) => patchDraft({ defaultPlatform: event.target.value })}>{IMAGE_SKILL_PLATFORMS.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
+                      <label><span>场景风格</span><select disabled={readOnly} value={draft.defaultStylePreset} onChange={(event) => patchDraft({ defaultStylePreset: event.target.value })}>{IMAGE_SKILL_STYLES.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
+                      <label><span>画面比例</span><select disabled={readOnly} value={draft.defaultAspectRatio} onChange={(event) => patchDraft({ defaultAspectRatio: event.target.value as ImageSkillDefinition['defaultAspectRatio'] })}>{aspectRatioOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
+                      <label><span>清晰度</span><select disabled={readOnly} value={draft.defaultImageSize} onChange={(event) => patchDraft({ defaultImageSize: event.target.value as ImageSkillDefinition['defaultImageSize'] })}>{imageSizeOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
+                      <label><span>生成数量</span><select disabled={readOnly} value={draft.defaultCount} onChange={(event) => patchDraft({ defaultCount: Number(event.target.value) })}>{[1, 2, 3, 4].map((count) => <option value={count} key={count}>{count} 张</option>)}</select></label>
+                    </div>
+                  )}
                 </section>
               </div>
             </>
@@ -440,11 +573,15 @@ export function SkillDeveloperWorkspace({
 
               <div className="skill-dev-preview-config">
                 <span><PackageCheck size={15} />默认任务配置</span>
-                <dl>
-                  <div><dt>平台</dt><dd>{IMAGE_SKILL_PLATFORMS.find((option) => option.id === draft.defaultPlatform)?.label ?? draft.defaultPlatform}</dd></div>
-                  <div><dt>风格</dt><dd>{IMAGE_SKILL_STYLES.find((option) => option.id === draft.defaultStylePreset)?.label ?? draft.defaultStylePreset}</dd></div>
-                  <div><dt>输出</dt><dd>{draft.defaultAspectRatio} · {draft.defaultImageSize} · {draft.defaultCount} 张</dd></div>
-                </dl>
+                {draft.defaultOutput === 'none' ? (
+                  <p className="skill-dev-preview-config__none">无默认输出 · 运营端沿用当前任务设置</p>
+                ) : (
+                  <dl>
+                    <div><dt>平台</dt><dd>{IMAGE_SKILL_PLATFORMS.find((option) => option.id === draft.defaultPlatform)?.label ?? draft.defaultPlatform}</dd></div>
+                    <div><dt>风格</dt><dd>{IMAGE_SKILL_STYLES.find((option) => option.id === draft.defaultStylePreset)?.label ?? draft.defaultStylePreset}</dd></div>
+                    <div><dt>输出</dt><dd>{draft.defaultAspectRatio} · {draft.defaultImageSize} · {draft.defaultCount} 张</dd></div>
+                  </dl>
+                )}
               </div>
 
               <div className="skill-dev-checklist">
@@ -462,13 +599,23 @@ export function SkillDeveloperWorkspace({
               </div>
 
               {readOnly ? (
-                <button className="skill-dev-primary-action" type="button" onClick={duplicateSelectedSkill}><Copy size={16} />复制为本地草稿</button>
+                <>
+                  <button className="skill-dev-primary-action" data-testid="create-bundled-override" type="button" onClick={editBundledSkill}>
+                    <Pencil size={16} />{selectedBundledOverride ? '编辑本地覆盖' : '创建本地覆盖'}
+                  </button>
+                  <button className="skill-dev-secondary-action" type="button" onClick={duplicateSelectedSkill}>
+                    <Copy size={15} />复制为独立 Skill
+                  </button>
+                </>
               ) : (
                 <>
                   <button className="skill-dev-primary-action" data-testid="publish-local-skill" type="button" disabled={publishDisabled} onClick={publishNow}><PackageCheck size={16} />{selectedRecord?.published ? draftDiffersFromPublished ? '发布新版本' : '已发布最新版本' : '发布到运营工作台'}</button>
                   <button className="skill-dev-secondary-action" type="button" onClick={saveNow}><Check size={15} />保存草稿</button>
                   {selectedRecord?.published ? <button className="skill-dev-secondary-action" type="button" onClick={unpublishNow}>下架当前版本</button> : null}
-                  <button className="skill-dev-delete-action" type="button" onClick={deleteNow}><Trash2 size={14} />删除本地 Skill</button>
+                  <button className={`skill-dev-delete-action ${selectedRecord?.overridesBundled ? 'is-restore' : ''}`} type="button" onClick={deleteNow}>
+                    {selectedRecord?.overridesBundled ? <RotateCcw size={14} /> : <Trash2 size={14} />}
+                    {selectedRecord?.overridesBundled ? '恢复系统默认' : '删除本地 Skill'}
+                  </button>
                 </>
               )}
 

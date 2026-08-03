@@ -8,7 +8,15 @@ import {
   usePublishedLocalImageSkills,
 } from './imageSkillAuthoringStore';
 
-export type ImageSkillCategory = 'ecommerce' | 'social' | 'brand' | 'creative';
+export type ImageSkillCategory = 'ecommerce' | 'social' | 'brand' | 'creative' | 'general';
+
+export type ImageSkillPlanSelectionMode = 'single' | 'multiple' | 'all-required';
+
+export interface ImageSkillPlanPolicy {
+  selectionMode: ImageSkillPlanSelectionMode;
+  defaultSelection?: 'first' | 'all';
+  maxSelections?: number;
+}
 
 export interface ImageSkillOption {
   id: string;
@@ -18,13 +26,14 @@ export interface ImageSkillOption {
 
 export interface ImageSkillDefinition {
   id: string;
+  kind?: 'image-generate' | 'prompt-diagnosis';
   version: number;
   title: string;
   shortTitle: string;
   description: string;
   category: ImageSkillCategory;
   categoryLabel: string;
-  icon: 'scene' | 'square' | 'cover' | 'variants' | 'resize' | 'detail' | 'brand' | 'creative';
+  icon: 'scene' | 'square' | 'cover' | 'variants' | 'resize' | 'detail' | 'brand' | 'creative' | 'conversation' | 'diagnosis' | 'skill';
   instruction: string;
   briefLabel: string;
   briefPlaceholder: string;
@@ -33,7 +42,9 @@ export interface ImageSkillDefinition {
   defaultAspectRatio: CanvasGenerationConfig['aspectRatio'];
   defaultImageSize: CanvasGenerationConfig['imageSize'];
   defaultCount: number;
+  defaultOutput?: 'image' | 'none';
   referenceRecommended: boolean;
+  planPolicy?: ImageSkillPlanPolicy;
   badge?: string;
 }
 
@@ -53,6 +64,11 @@ export const IMAGE_SKILL_PLATFORMS: ImageSkillOption[] = [
     label: '抖音商城',
     prompt: '适配短视频商城封面，第一眼可识别商品，构图直接，避免重要内容贴近边缘。',
   },
+  {
+    id: 'none',
+    label: '无',
+    prompt: '',
+  },
 ];
 
 export const IMAGE_SKILL_STYLES: ImageSkillOption[] = [
@@ -71,11 +87,59 @@ export const IMAGE_SKILL_STYLES: ImageSkillOption[] = [
     label: '浴室晨光',
     prompt: '自然晨光从侧面进入，轻微水汽与生活方式氛围，画面干净而真实。',
   },
+  {
+    id: 'none',
+    label: '无',
+    prompt: '',
+  },
 ];
 
 export const IMAGE_SKILLS: ImageSkillDefinition[] = [
   {
+    id: 'conversation-edit',
+    kind: 'image-generate',
+    version: 1,
+    title: '对话改图',
+    shortTitle: '改图',
+    description: '基于上一版结果继续修改',
+    category: 'creative',
+    categoryLabel: '图片处理',
+    icon: 'conversation',
+    instruction: '基于当前选中的上一版结果继续修改图片。严格保留产品主体、包装结构、品牌标识、材质和构图关系，只按照本轮要求调整场景、光线、颜色或局部细节。',
+    briefLabel: '这次想怎么改',
+    briefPlaceholder: '例如：保留产品和构图，只把背景换成浅灰工作室，并让光线更柔和。',
+    defaultPlatform: 'xiaohongshu',
+    defaultStylePreset: 'minimal-studio',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 1,
+    referenceRecommended: true,
+    badge: '新增',
+  },
+  {
+    id: 'prompt-diagnosis',
+    kind: 'prompt-diagnosis',
+    version: 1,
+    title: 'Prompt 诊断',
+    shortTitle: '诊断',
+    description: '检查问题并给出可执行优化',
+    category: 'creative',
+    categoryLabel: '提示词',
+    icon: 'diagnosis',
+    instruction: '分析运营图片 Prompt 的任务目标、主体约束、构图、平台适配、文案安全区和模型可执行性，并输出带问题位置和修改动作的优化版本。',
+    briefLabel: '待诊断 Prompt',
+    briefPlaceholder: '粘贴现有 Prompt，或从当前生图任务自动带入。',
+    defaultPlatform: 'xiaohongshu',
+    defaultStylePreset: 'minimal-studio',
+    defaultAspectRatio: '3:4',
+    defaultImageSize: '2K',
+    defaultCount: 1,
+    referenceRecommended: false,
+    badge: '分析型',
+  },
+  {
     id: 'product-scene',
+    kind: 'image-generate',
     version: 1,
     title: '商品场景图',
     shortTitle: '场景',
@@ -92,6 +156,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 4,
     referenceRecommended: true,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
     badge: '推荐',
   },
   {
@@ -112,6 +177,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 4,
     referenceRecommended: true,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
   },
   {
     id: 'social-cover',
@@ -131,6 +197,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 4,
     referenceRecommended: false,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
     badge: '高频',
   },
   {
@@ -151,6 +218,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 4,
     referenceRecommended: true,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'all', maxSelections: 4 },
   },
   {
     id: 'size-adapt',
@@ -189,6 +257,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 2,
     referenceRecommended: true,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
     badge: '新',
   },
   {
@@ -209,6 +278,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 4,
     referenceRecommended: true,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'all', maxSelections: 4 },
   },
   {
     id: 'creative-poster',
@@ -228,6 +298,7 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultImageSize: '2K',
     defaultCount: 4,
     referenceRecommended: false,
+    planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
   },
 ];
 
@@ -239,10 +310,8 @@ export const IMAGE_SKILL_QUICK_REQUIREMENTS = [
 ] as const;
 export const DEFAULT_PINNED_IMAGE_SKILL_IDS = [
   'product-scene',
-  'white-background',
-  'social-cover',
-  'reference-variants',
-  'size-adapt',
+  'conversation-edit',
+  'prompt-diagnosis',
 ];
 
 export function mergeImageSkillDefinitions(
@@ -278,8 +347,8 @@ export function createDefaultImageSkillConfig(
   return {
     skillId: skill.id,
     skillVersion: skill.version,
-    platform: skill.defaultPlatform,
-    stylePreset: skill.defaultStylePreset,
+    platform: skill.defaultOutput === 'none' ? 'none' : skill.defaultPlatform,
+    stylePreset: skill.defaultOutput === 'none' ? 'none' : skill.defaultStylePreset,
     brief,
   };
 }
@@ -307,6 +376,27 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
       typeof item === 'string' && Boolean(item.trim())
     )).map((item) => item.trim()))).slice(0, 8)
     : undefined;
+  const promptVariants = Array.isArray(source.promptVariants)
+    ? source.promptVariants.flatMap((item, index) => {
+      if (!item || typeof item !== 'object') return [];
+      const variant = item as unknown as Record<string, unknown>;
+      const prompt = typeof variant.prompt === 'string' ? variant.prompt.trim() : '';
+      if (!prompt) return [];
+      return [{
+        id: typeof variant.id === 'string' && variant.id.trim()
+          ? variant.id.trim()
+          : `prompt-variant-${index + 1}`,
+        title: typeof variant.title === 'string' && variant.title.trim()
+          ? variant.title.trim()
+          : `方案 ${index + 1}`,
+        ...(typeof variant.description === 'string' && variant.description.trim()
+          ? { description: variant.description.trim() }
+          : {}),
+        prompt,
+        selected: variant.selected !== false,
+      }];
+    }).slice(0, 4)
+    : undefined;
 
   return {
     skillId,
@@ -322,6 +412,7 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
     brief: typeof source.brief === 'string' ? source.brief : '',
     ...(Object.keys(referenceSlots).length ? { referenceSlots } : {}),
     ...(quickRequirements?.length ? { quickRequirements } : {}),
+    ...(promptVariants?.length ? { promptVariants } : {}),
   };
 }
 
@@ -330,8 +421,8 @@ export function compileImageSkillPrompt(
   fallbackPrompt = '',
 ) {
   const skill = resolveImageSkill(config.skillId);
-  const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform);
-  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset);
+  const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform && option.prompt.trim());
+  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset && option.prompt.trim());
   const brief = config.brief.trim() || fallbackPrompt.trim();
   const quickRequirements = config.quickRequirements
     ?.map((item) => item.trim())
@@ -350,8 +441,8 @@ export function compileImageSkillPrompt(
 
 export function suggestImageSkillBrief(config: CanvasImageSkillConfig) {
   const skill = resolveImageSkill(config.skillId);
-  const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform);
-  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset);
+  const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform && option.prompt.trim());
+  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset && option.prompt.trim());
 
   return [
     `制作${skill.title}`,

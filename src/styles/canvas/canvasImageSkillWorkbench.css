@@ -1923,6 +1923,14 @@
   padding: 8px 18px 10px;
 }
 
+.image-skill-launcher__cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.image-skill-workbench__chrome.is-idle {
+  grid-template-rows: 64px auto minmax(0, 1fr);
+}
+
 .image-skill-launcher__manage {
   min-height: 28px;
   display: inline-flex;
@@ -2460,6 +2468,10 @@
 @media (max-width: 900px) {
   .image-skill-workbench__chrome {
     grid-template-rows: 60px auto 44px 44px minmax(0, 1fr);
+  }
+
+  .image-skill-workbench__chrome.is-idle {
+    grid-template-rows: 60px auto 44px minmax(0, 1fr);
   }
 
   .image-skill-launcher {
@@ -3853,4 +3865,214 @@
   .image-skill-model-picker .generator-select-value {
     font-size: 16px;
   }
+}
+
+/* Scheme A / round two: task-led hierarchy with results kept in view. */
+.image-skill-workbench__chrome.has-progress {
+  grid-template-rows: 64px auto 56px minmax(0, 1fr);
+}
+
+.image-skill-launcher {
+  grid-template-rows: auto 56px;
+  gap: 8px;
+  padding: 9px 18px 10px;
+}
+
+.image-skill-launcher__topline {
+  min-height: 26px;
+}
+
+.image-skill-launcher__topline > div {
+  gap: 8px;
+}
+
+.image-skill-launcher__topline > div > small {
+  color: #819087;
+}
+
+.image-skill-launcher__cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow: hidden;
+}
+
+.image-skill-launcher-card {
+  min-width: 0;
+  height: 56px;
+  padding: 8px 10px;
+  border-radius: 7px;
+}
+
+.image-skill-launcher-card__copy strong {
+  font-size: 12px;
+}
+
+.image-skill-launcher-card__copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.image-skill-launcher-card em {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid #344b37;
+  border-radius: 4px;
+  color: #98b875;
+  background: #101a12;
+  font-size: 9px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.image-skill-launcher-card.is-selected em {
+  border-color: #7a9f39;
+  color: #0d160b;
+  background: var(--skill-lime);
+}
+
+.image-skill-task-progress {
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 20px;
+  background: #0a110d;
+}
+
+.image-skill-task-progress > ol {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.image-skill-task-progress > ol > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--skill-muted-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.image-skill-task-progress > ol > li + li::before {
+  width: clamp(22px, 4vw, 56px);
+  height: 1px;
+  margin-right: 5px;
+  background: #34433a;
+  content: "";
+}
+
+.image-skill-task-progress > ol > li > span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.image-skill-task-progress__status {
+  min-width: 0;
+  overflow: hidden;
+  color: #8b9a90;
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-header-queue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #3a553d;
+  border-radius: 6px;
+  color: #b7db86;
+  background: #111b13;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.image-skill-results__header {
+  min-height: 56px;
+  padding: 0 16px;
+}
+
+.image-skill-results__view-toggle button {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 6px;
+}
+
+.image-skill-result-card__actions button.is-primary {
+  min-width: 72px;
+}
+
+@media (max-width: 900px) {
+  .image-skill-workbench__chrome.has-progress {
+    grid-template-rows: 60px auto 52px 36px minmax(0, 1fr);
+  }
+
+  .image-skill-launcher {
+    grid-template-rows: 30px 68px;
+    padding: 7px 10px 10px;
+  }
+
+  .image-skill-launcher__cards {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(158px, 43vw, 190px);
+    overflow-x: auto;
+  }
+
+  .image-skill-task-progress {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .image-skill-task-progress__status {
+    max-width: 42%;
+  }
+
+  .image-skill-header-queue {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .image-skill-workbench__chrome.has-progress {
+    grid-template-rows: 60px auto 52px 36px minmax(0, 1fr);
+  }
+
+  .image-skill-task-progress > ol {
+    gap: 6px;
+  }
+
+  .image-skill-task-progress > ol > li {
+    font-size: 10px;
+  }
+
+  .image-skill-task-progress > ol > li + li::before {
+    width: 12px;
+    margin-right: 1px;
+  }
+
+  .image-skill-task-progress__status {
+    max-width: 38%;
+    font-size: 10px;
+  }
+}
+
+/* Let a batch use the full results column instead of pinning a lone result
+   card to the left edge and leaving an empty canvas beside it. */
+.image-skill-result-batch .image-skill-results__grid {
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.image-skill-result-batch .image-skill-result-card {
+  width: 100%;
 }

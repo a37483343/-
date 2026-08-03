@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skill-first 运营工作台 · 分类版</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070908;
+      --rail: #090c0a;
+      --surface: #0d110f;
+      --surface-2: #111713;
+      --surface-3: #171e19;
+      --surface-4: #1c241e;
+      --line: rgba(233, 241, 235, 0.09);
+      --line-strong: rgba(233, 241, 235, 0.16);
+      --text: #f2f6f3;
+      --muted: #a2ada5;
+      --subtle: #747f77;
+      --accent: #b7eb63;
+      --accent-deep: #7fa936;
+      --accent-soft: rgba(183, 235, 99, 0.11);
+      --cyan: #63cec3;
+      --amber: #e4b56f;
+      --green: #65d28d;
+      --danger: #f17f7f;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    button, textarea, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    svg { display: block; }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .app {
+      display: grid;
+      width: 100vw;
+      height: 100vh;
+      grid-template-columns: 72px minmax(0, 1fr);
+      grid-template-rows: 64px minmax(0, 1fr);
+      background: var(--bg);
+    }
+
+    .global-rail {
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 14px 7px 12px;
+      border-right: 1px solid var(--line);
+      background: var(--rail);
+    }
+
+    .brand {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      margin-bottom: 14px;
+      place-items: center;
+      border: 1px solid rgba(183, 235, 99, 0.3);
+      border-radius: 7px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .global-item {
+      position: relative;
+      display: grid;
+      width: 58px;
+      min-height: 54px;
+      place-items: center;
+      align-content: center;
+      gap: 4px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--subtle);
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .global-item.is-active {
+      color: var(--text);
+      background: var(--surface-3);
+    }
+
+    .global-item.is-active::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: -7px;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .global-item.is-active .icon { color: var(--accent); }
+    .global-spacer { flex: 1; }
+
+    .topbar {
+      grid-column: 2;
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: #080b09;
+    }
+
+    .topbar-title {
+      display: grid;
+      min-width: 260px;
+      gap: 2px;
+    }
+
+    .topbar-title strong { font-size: 17px; font-weight: 700; }
+    .topbar-title small { color: var(--muted); font-size: 12px; }
+    .topbar-spacer { flex: 1; }
+
+    .status-control,
+    .icon-button,
+    .outline-button {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+
+    .status-control { padding: 0 12px; color: var(--muted); }
+    .status-control strong { color: var(--text); font-size: 13px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .icon-button { width: 38px; color: var(--muted); }
+    .outline-button { padding: 0 13px; color: var(--muted); }
+
+    .workspace {
+      grid-column: 2;
+      display: grid;
+      min-width: 0;
+      min-height: 0;
+      grid-template-columns: 254px 392px minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    .skill-nav,
+    .task-panel,
+    .results-panel { min-width: 0; min-height: 0; }
+
+    .skill-nav {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--line);
+      background: #0b0f0c;
+    }
+
+    .skill-nav-head {
+      padding: 19px 16px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .nav-heading strong { font-size: 15px; }
+    .nav-heading span { color: var(--subtle); font-size: 12px; }
+
+    .search {
+      display: flex;
+      height: 40px;
+      align-items: center;
+      gap: 9px;
+      padding: 0 11px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      color: var(--subtle);
+      background: #090c0a;
+    }
+
+    .search input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      color: var(--text);
+      background: transparent;
+    }
+
+    .search input::placeholder { color: var(--subtle); }
+
+    .view-switch {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3px;
+      margin-top: 9px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #090c0a;
+    }
+
+    .view-option {
+      min-height: 32px;
+      border: 0;
+      border-radius: 5px;
+      color: var(--subtle);
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .view-option.is-active {
+      color: var(--text);
+      background: var(--surface-3);
+    }
+
+    .skill-list {
+      flex: 1;
+      overflow: hidden;
+      padding: 13px 10px 16px;
+    }
+
+    .skill-group + .skill-group { margin-top: 16px; }
+    .group-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 8px 7px;
+      color: var(--subtle);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .category-list { display: grid; gap: 2px; }
+
+    .category-item {
+      display: grid;
+      width: 100%;
+      min-height: 34px;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 8px;
+      color: var(--muted);
+      background: transparent;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .category-item .icon { width: 15px; height: 15px; color: var(--subtle); }
+    .category-item span:last-child { color: var(--subtle); font-variant-numeric: tabular-nums; }
+
+    .category-item.is-active {
+      color: var(--text);
+      background: var(--surface-3);
+    }
+
+    .category-item.is-active .icon { color: var(--accent); }
+
+    .skill-results {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .skill-item {
+      position: relative;
+      display: grid;
+      width: 100%;
+      min-height: 54px;
+      grid-template-columns: 34px minmax(0, 1fr) 20px;
+      align-items: center;
+      gap: 9px;
+      border: 0;
+      border-radius: 7px;
+      padding: 7px 8px;
+      text-align: left;
+      background: transparent;
+    }
+
+    .skill-item + .skill-item { margin-top: 3px; }
+    .skill-item:hover { background: var(--surface-2); }
+
+    .skill-item.is-active {
+      background: var(--accent-soft);
+    }
+
+    .skill-item.is-active::before {
+      content: "";
+      position: absolute;
+      top: 9px;
+      bottom: 9px;
+      left: 0;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .skill-icon {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
+      background: var(--surface-3);
+    }
+
+    .skill-item.is-active .skill-icon {
+      border-color: rgba(183, 235, 99, 0.28);
+      color: var(--accent);
+      background: rgba(183, 235, 99, 0.09);
+    }
+
+    .skill-copy { display: grid; min-width: 0; gap: 3px; }
+    .skill-copy strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .skill-copy small { overflow: hidden; color: var(--subtle); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .pin { color: var(--subtle); }
+    .skill-item.is-active .pin { color: var(--accent); }
+
+    .skill-nav-foot {
+      padding: 12px 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .skill-health { display: flex; align-items: center; justify-content: space-between; }
+    .skill-health span:last-child { color: var(--green); }
+
+    .task-panel {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .task-scroll {
+      flex: 1;
+      overflow: hidden;
+      padding: 19px 18px 12px;
+    }
+
+    .skill-context {
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .context-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 7px;
+    }
+
+    .context-meta span:first-child { color: var(--accent); font-size: 12px; font-weight: 700; }
+    .publish-badge {
+      display: inline-flex;
+      min-height: 24px;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(101, 210, 141, 0.24);
+      border-radius: 6px;
+      padding: 0 8px;
+      color: var(--green);
+      background: rgba(101, 210, 141, 0.07);
+      font-size: 12px;
+    }
+
+    .skill-context h1 { margin: 0; font-size: 22px; line-height: 1.35; }
+    .skill-context p { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+
+    .form-section { padding: 15px 0; border-bottom: 1px solid var(--line); }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+    .section-heading strong { font-size: 13px; }
+    .section-heading small { color: var(--subtle); font-size: 12px; }
+
+    textarea {
+      width: 100%;
+      height: 90px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      outline: 0;
+      padding: 11px 12px;
+      color: var(--text);
+      background: #090d0a;
+      font-size: 13px;
+      line-height: 1.6;
+      resize: none;
+    }
+
+    .helper-row { display: flex; justify-content: space-between; margin-top: 7px; color: var(--subtle); font-size: 12px; }
+
+    .upload-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .upload-slot {
+      display: grid;
+      height: 76px;
+      place-items: center;
+      align-content: center;
+      gap: 5px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 7px;
+      color: var(--subtle);
+      background: #090c0a;
+      font-size: 12px;
+    }
+
+    .upload-slot.is-filled {
+      position: relative;
+      overflow: hidden;
+      border-style: solid;
+      color: var(--text);
+      background-image: url('./design-options/operations-workbench-fusion-reference-v1.png');
+      background-size: 520% auto;
+      background-position: 37% 53%;
+    }
+
+    .upload-slot.is-filled::after {
+      content: "商品主体";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      padding: 5px 7px;
+      background: rgba(4, 6, 5, 0.76);
+      font-size: 12px;
+    }
+
+    .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .segment {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
+      background: #090c0a;
+      font-size: 12px;
+    }
+
+    .segment.is-active { border-color: rgba(183, 235, 99, 0.38); color: var(--text); background: var(--accent-soft); }
+
+    .style-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .style-option {
+      min-height: 54px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 8px;
+      color: var(--muted);
+      background: #090c0a;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .style-option.is-active { border-color: rgba(183, 235, 99, 0.42); color: var(--text); background: var(--accent-soft); }
+    .swatch { display: block; width: 24px; height: 5px; margin-bottom: 7px; border-radius: 3px; background: var(--accent); }
+    .swatch.is-cyan { background: var(--cyan); }
+    .swatch.is-amber { background: var(--amber); }
+
+    .execution-row {
+      display: grid;
+      min-height: 48px;
+      grid-template-columns: 30px minmax(0, 1fr) 20px;
+      align-items: center;
+      gap: 9px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #090c0a;
+    }
+
+    .execution-row .icon { color: var(--muted); }
+    .execution-copy { display: grid; gap: 2px; }
+    .execution-copy strong { font-size: 12px; }
+    .execution-copy small { color: var(--subtle); font-size: 12px; }
+
+    .run-area {
+      padding: 12px 18px 15px;
+      border-top: 1px solid var(--line);
+      background: #0d120e;
+    }
+
+    .primary-button {
+      display: flex;
+      width: 100%;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      border: 1px solid var(--accent);
+      border-radius: 7px;
+      color: #12170e;
+      background: var(--accent);
+      font-weight: 800;
+    }
+
+    .run-summary { margin-top: 8px; color: var(--subtle); font-size: 12px; text-align: center; }
+
+    .results-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #070a08;
+    }
+
+    .results-scroll { flex: 1; overflow: hidden; padding: 21px 24px; }
+    .result-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .result-title { display: grid; gap: 5px; }
+    .result-title-row { display: flex; align-items: center; gap: 9px; }
+    .result-title h2 { margin: 0; font-size: 18px; }
+    .result-title p { margin: 0; color: var(--muted); font-size: 12px; }
+    .complete-badge { display: inline-flex; min-height: 24px; align-items: center; gap: 5px; border-radius: 6px; padding: 0 8px; color: var(--green); background: rgba(101, 210, 141, 0.09); font-size: 12px; }
+
+    .result-actions { display: flex; gap: 8px; }
+    .result-actions button { min-height: 36px; border: 1px solid var(--line-strong); border-radius: 7px; padding: 0 12px; color: var(--muted); background: var(--surface); }
+
+    .result-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .result-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+
+    .result-card.is-selected { border-color: rgba(183, 235, 99, 0.72); box-shadow: inset 0 0 0 1px rgba(183, 235, 99, 0.14); }
+    .result-image {
+      position: relative;
+      height: 226px;
+      background-image: url('./design-options/operations-workbench-fusion-reference-v1.png');
+      background-repeat: no-repeat;
+      background-color: #0a0d0b;
+      background-size: 665% auto;
+    }
+
+    .crop-1 { background-position: 42.5% 30%; }
+    .crop-2 { background-position: 60.5% 30%; }
+    .crop-3 { background-position: 78.5% 30%; }
+    .crop-4 { background-position: 96.5% 30%; }
+
+    .selected-label {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      display: inline-flex;
+      min-height: 26px;
+      align-items: center;
+      gap: 5px;
+      border-radius: 6px;
+      padding: 0 8px;
+      color: #11160e;
+      background: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .result-card-body { padding: 11px 12px 12px; }
+    .result-card-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .result-card-title strong { font-size: 13px; }
+    .result-card-title span { color: var(--green); font-size: 12px; }
+    .result-card p { margin: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+    .section-band { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 17px; }
+    .band-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .band-head strong { font-size: 14px; }
+    .band-head small { color: var(--subtle); font-size: 12px; }
+
+    .next-skill-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .next-skill {
+      display: grid;
+      min-height: 70px;
+      grid-template-columns: 36px minmax(0, 1fr) 20px;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 0 11px;
+      color: var(--text);
+      background: var(--surface);
+      text-align: left;
+    }
+
+    .next-skill:hover { border-color: var(--line-strong); background: var(--surface-2); }
+    .next-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 7px; color: var(--cyan); background: rgba(99, 206, 195, 0.09); }
+    .next-copy { display: grid; gap: 3px; }
+    .next-copy strong { font-size: 13px; }
+    .next-copy small { color: var(--muted); font-size: 12px; }
+    .arrow { color: var(--subtle); }
+
+    .history-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .history-item {
+      display: grid;
+      min-height: 64px;
+      grid-template-columns: 56px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px;
+      background: var(--surface);
+    }
+
+    .history-thumb {
+      width: 56px;
+      height: 48px;
+      border-radius: 5px;
+      background-image: url('./design-options/operations-workbench-fusion-reference-v1.png');
+      background-repeat: no-repeat;
+      background-size: 850% auto;
+      background-position: 47% 82%;
+    }
+
+    .history-copy { display: grid; gap: 3px; }
+    .history-copy strong { font-size: 12px; }
+    .history-copy small { color: var(--subtle); font-size: 12px; }
+    .history-item > span { color: var(--green); font-size: 12px; }
+
+    .provenance-bar {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 18px;
+      padding: 0 24px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      background: #090c0a;
+      font-size: 12px;
+    }
+
+    .provenance-bar strong { color: var(--text); font-weight: 600; }
+    .provenance-item { display: inline-flex; align-items: center; gap: 7px; }
+    .provenance-item .icon { width: 15px; height: 15px; color: var(--subtle); }
+    .provenance-spacer { flex: 1; }
+    .cost { color: var(--amber); }
+
+    @media (max-width: 1500px) {
+      .workspace { grid-template-columns: 226px 370px minmax(0, 1fr); }
+      .result-image { height: 204px; }
+      .crop-1 { background-position: 42.5% 36%; }
+      .crop-2 { background-position: 60.5% 36%; }
+      .crop-3 { background-position: 78.5% 36%; }
+      .crop-4 { background-position: 96.5% 36%; }
+      .skill-copy small { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-canvas" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="m8 16 3-3 2 2 3-4 3 5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5 3V8l-5 3"/><rect x="3" y="5" width="13" height="14" rx="2"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m21 8-9 5-9-5 9-5 9 5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5-5l2.1 2.1-2.4 2.4-2.1-2.1a4 4 0 0 0 5 5l-7.9 7.9a2.1 2.1 0 0 0 3 3l7.9-7.9a4 4 0 0 0 5-5l-2.1 2.1-2.4-2.4 2.1-2.1Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.6 4.4L6 9l4.4 1.6L12 15l1.6-4.4L18 9l-4.4-1.6L12 3Z"/><path d="m19 15-.8 2.2L16 18l2.2.8L19 21l.8-2.2L22 18l-2.2-.8L19 15Z"/><path d="M5 2v4M3 4h4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M5 8l4-4h6l4 4-4 4v3H9v-3L5 8Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-model" viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v1a4 4 0 0 0-2 7.5A5 5 0 0 0 10 22h2V2ZM12 7h3a3 3 0 0 1 3 3v.5a3.5 3.5 0 0 1 0 7H15"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  </svg>
+
+  <main class="app">
+    <nav class="global-rail" aria-label="全局导航">
+      <div class="brand">AI</div>
+      <button class="global-item"><svg class="icon"><use href="#i-grid"/></svg><span>项目</span></button>
+      <button class="global-item"><svg class="icon"><use href="#i-plus"/></svg><span>新建</span></button>
+      <button class="global-item"><svg class="icon"><use href="#i-canvas"/></svg><span>画布</span></button>
+      <button class="global-item is-active"><svg class="icon"><use href="#i-image"/></svg><span>运营</span></button>
+      <button class="global-item"><svg class="icon"><use href="#i-video"/></svg><span>视频</span></button>
+      <button class="global-item"><svg class="icon"><use href="#i-box"/></svg><span>素材</span></button>
+      <button class="global-item"><svg class="icon"><use href="#i-book"/></svg><span>知识</span></button>
+      <button class="global-item"><svg class="icon"><use href="#i-wrench"/></svg><span>Skill开发</span></button>
+      <div class="global-spacer"></div>
+      <button class="global-item"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></button>
+    </nav>
+
+    <header class="topbar">
+      <div class="topbar-title">
+        <strong>运营工作台</strong>
+        <small>秋季新品发布 · 草稿已自动保存</small>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="status-control"><span class="status-dot"></span><strong>Nano Banana Pro</strong><svg class="icon"><use href="#i-chevron-down"/></svg></div>
+      <button class="outline-button"><svg class="icon"><use href="#i-queue"/></svg>任务队列 <strong>1</strong></button>
+      <button class="outline-button"><svg class="icon"><use href="#i-history"/></svg>历史记录</button>
+      <button class="outline-button"><svg class="icon"><use href="#i-arrow-left"/></svg>返回画布</button>
+      <button class="icon-button" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+    </header>
+
+    <section class="workspace">
+      <aside class="skill-nav">
+        <div class="skill-nav-head">
+          <div class="nav-heading"><strong>运营 Skills</strong><span>12 个可用</span></div>
+          <label class="search">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input aria-label="搜索 Skill" placeholder="搜索 Skill" />
+          </label>
+          <div class="view-switch" role="group" aria-label="Skill 视图">
+            <button class="view-option is-active">全部</button>
+            <button class="view-option">常用</button>
+            <button class="view-option">最近</button>
+          </div>
+        </div>
+
+        <div class="skill-list">
+          <section class="skill-group">
+            <div class="group-label"><span>业务分类</span><span>6 类</span></div>
+            <div class="category-list">
+              <button class="category-item is-active"><svg class="icon"><use href="#i-grid"/></svg><span>全部分类</span><span>12</span></button>
+              <button class="category-item"><svg class="icon"><use href="#i-box"/></svg><span>电商营销</span><span>3</span></button>
+              <button class="category-item"><svg class="icon"><use href="#i-message"/></svg><span>社媒内容</span><span>2</span></button>
+              <button class="category-item"><svg class="icon"><use href="#i-sparkles"/></svg><span>品牌创意</span><span>2</span></button>
+              <button class="category-item"><svg class="icon"><use href="#i-image"/></svg><span>图片处理</span><span>3</span></button>
+              <button class="category-item"><svg class="icon"><use href="#i-crop"/></svg><span>发布适配</span><span>2</span></button>
+            </div>
+          </section>
+
+          <section class="skill-group skill-results">
+            <div class="group-label"><span>全部 Skills</span><span>按最近使用</span></div>
+            <button class="skill-item is-active">
+              <span class="skill-icon"><svg class="icon"><use href="#i-sparkles"/></svg></span>
+              <span class="skill-copy"><strong>电影级场景图</strong><small>概念素材转商业画面</small></span>
+              <svg class="icon pin"><use href="#i-pin"/></svg>
+            </button>
+            <button class="skill-item">
+              <span class="skill-icon"><svg class="icon"><use href="#i-message"/></svg></span>
+              <span class="skill-copy"><strong>对话改图</strong><small>基于结果继续修改</small></span>
+              <svg class="icon pin"><use href="#i-pin"/></svg>
+            </button>
+            <button class="skill-item">
+              <span class="skill-icon"><svg class="icon"><use href="#i-crop"/></svg></span>
+              <span class="skill-copy"><strong>多平台尺寸适配</strong><small>一键生成投放规格</small></span>
+              <svg class="icon pin"><use href="#i-pin"/></svg>
+            </button>
+            <button class="skill-item">
+              <span class="skill-icon"><svg class="icon"><use href="#i-type"/></svg></span>
+              <span class="skill-copy"><strong>营销文案排版</strong><small>匹配平台内容规范</small></span>
+              <span></span>
+            </button>
+            <button class="skill-item">
+              <span class="skill-icon"><svg class="icon"><use href="#i-image"/></svg></span>
+              <span class="skill-copy"><strong>商品主图精修</strong><small>保留主体精准优化</small></span>
+              <span></span>
+            </button>
+            <button class="skill-item">
+              <span class="skill-icon"><svg class="icon"><use href="#i-grid"/></svg></span>
+              <span class="skill-copy"><strong>电商详情页</strong><small>生成九屏详情内容</small></span>
+              <span></span>
+            </button>
+          </section>
+        </div>
+
+        <div class="skill-nav-foot">
+          <div class="skill-health"><span>Skill 服务</span><span>全部正常</span></div>
+        </div>
+      </aside>
+
+      <section class="task-panel">
+        <div class="task-scroll">
+          <header class="skill-context">
+            <div class="context-meta">
+              <span>当前 Skill</span>
+              <span class="publish-badge"><svg class="icon"><use href="#i-check"/></svg>已发布 · v3</span>
+            </div>
+            <h1>电影级场景图</h1>
+            <p>把产品或概念素材转化为可投放的电影级商业画面，并保持主体结构准确。</p>
+          </header>
+
+          <section class="form-section">
+            <div class="section-heading"><strong>业务需求</strong><small>必填</small></div>
+            <textarea>R-17 履带维修车，位于低温工业维修区。强调机械结构、寒冷湿润环境和真实电影光影，画面用于秋季新品发布。</textarea>
+            <div class="helper-row"><span>主体 · 场景 · 光线 · 用途</span><span>68 / 1000</span></div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading"><strong>参考素材</strong><small>最多 6 张</small></div>
+            <div class="upload-grid">
+              <button class="upload-slot is-filled" aria-label="商品主体"></button>
+              <button class="upload-slot"><svg class="icon"><use href="#i-upload"/></svg><span>品牌参考</span></button>
+              <button class="upload-slot"><svg class="icon"><use href="#i-upload"/></svg><span>场景参考</span></button>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading"><strong>投放平台</strong><small>Skill 推荐</small></div>
+            <div class="segmented">
+              <button class="segment is-active">新品发布</button>
+              <button class="segment">小红书</button>
+              <button class="segment">电商详情</button>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading"><strong>视觉方向</strong><small>选择 1 项</small></div>
+            <div class="style-row">
+              <button class="style-option is-active"><span class="swatch"></span>冷峻工业</button>
+              <button class="style-option"><span class="swatch is-cyan"></span>纪实自然</button>
+              <button class="style-option"><span class="swatch is-amber"></span>暖调电影</button>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading"><strong>执行设置</strong><small>由 Skill 管理</small></div>
+            <button class="execution-row">
+              <svg class="icon"><use href="#i-sliders"/></svg>
+              <span class="execution-copy"><strong>4 张 · 2:3 · 2K</strong><small>Nano Banana Pro · 模型不可覆盖</small></span>
+              <svg class="icon"><use href="#i-chevron"/></svg>
+            </button>
+          </section>
+        </div>
+
+        <footer class="run-area">
+          <button class="primary-button"><svg class="icon"><use href="#i-sparkles"/></svg>运行「电影级场景图」</button>
+          <div class="run-summary">预计生成 4 张 · 消耗 32 积分</div>
+        </footer>
+      </section>
+
+      <section class="results-panel">
+        <div class="results-scroll">
+          <header class="result-header">
+            <div class="result-title">
+              <div class="result-title-row"><h2>当前批次</h2><span class="complete-badge"><svg class="icon"><use href="#i-check"/></svg>已完成</span></div>
+              <p>电影级场景图 · v3 · 今天 15:09 · 共 4 张</p>
+            </div>
+            <div class="result-actions">
+              <button>网格视图</button>
+              <button>批量操作</button>
+            </div>
+          </header>
+
+          <div class="result-grid">
+            <article class="result-card is-selected">
+              <div class="result-image crop-1"><span class="selected-label"><svg class="icon"><use href="#i-check"/></svg>当前采用</span></div>
+              <div class="result-card-body"><div class="result-card-title"><strong>方案 01</strong><span>完成</span></div><p>冷峻工业 · 主体结构清晰</p></div>
+            </article>
+            <article class="result-card">
+              <div class="result-image crop-2"></div>
+              <div class="result-card-body"><div class="result-card-title"><strong>方案 02</strong><span>完成</span></div><p>近景构图 · 机械质感强化</p></div>
+            </article>
+            <article class="result-card">
+              <div class="result-image crop-3"></div>
+              <div class="result-card-body"><div class="result-card-title"><strong>方案 03</strong><span>完成</span></div><p>环境叙事 · 空间层次完整</p></div>
+            </article>
+            <article class="result-card">
+              <div class="result-image crop-4"></div>
+              <div class="result-card-body"><div class="result-card-title"><strong>方案 04</strong><span>完成</span></div><p>广角视野 · 留出发布文案区</p></div>
+            </article>
+          </div>
+
+          <section class="section-band">
+            <div class="band-head"><strong>继续处理当前结果</strong><small>推荐下一步 Skill</small></div>
+            <div class="next-skill-row">
+              <button class="next-skill">
+                <span class="next-icon"><svg class="icon"><use href="#i-message"/></svg></span>
+                <span class="next-copy"><strong>对话改图</strong><small>局部调整光线与细节</small></span>
+                <svg class="icon arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+              <button class="next-skill">
+                <span class="next-icon"><svg class="icon"><use href="#i-crop"/></svg></span>
+                <span class="next-copy"><strong>多平台尺寸适配</strong><small>生成 6 种投放规格</small></span>
+                <svg class="icon arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+              <button class="next-skill">
+                <span class="next-icon"><svg class="icon"><use href="#i-type"/></svg></span>
+                <span class="next-copy"><strong>营销文案排版</strong><small>加入卖点和活动信息</small></span>
+                <svg class="icon arrow"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+          </section>
+
+          <section class="section-band">
+            <div class="band-head"><strong>最近批次</strong><small>查看全部历史</small></div>
+            <div class="history-list">
+              <article class="history-item"><div class="history-thumb"></div><span class="history-copy"><strong>新品主视觉 02</strong><small>电影级场景图 · v3</small></span><span>已完成</span></article>
+              <article class="history-item"><div class="history-thumb"></div><span class="history-copy"><strong>商品主图测试</strong><small>商品主图精修 · v2</small></span><span>已采用</span></article>
+              <article class="history-item"><div class="history-thumb"></div><span class="history-copy"><strong>发布尺寸适配</strong><small>多平台尺寸适配 · v4</small></span><span>已完成</span></article>
+            </div>
+          </section>
+        </div>
+
+        <footer class="provenance-bar">
+          <span class="provenance-item"><svg class="icon"><use href="#i-sparkles"/></svg>Skill <strong>电影级场景图 · v3</strong></span>
+          <span class="provenance-item"><svg class="icon"><use href="#i-model"/></svg>模型 <strong>Nano Banana Pro</strong></span>
+          <span class="provenance-item"><svg class="icon"><use href="#i-image"/></svg>输出 <strong>2:3 · 2K · 4 张</strong></span>
+          <span class="provenance-spacer"></span>
+          <span class="cost">本批次消耗 32 积分</span>
+        </footer>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

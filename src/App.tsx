@@ -21,6 +21,8 @@ const LazySkillDeveloperWorkspace = import.meta.env.DEV ? lazy(async () => {
 
 export default function App() {
   const [skillDeveloperOpen, setSkillDeveloperOpen] = useState(false);
+  const referenceADemoRequested = typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).get('imageSkillDemo') === 'reference-a';
   const {
     appState,
     assetLibraryOpen,
@@ -62,11 +64,11 @@ export default function App() {
     );
   }
 
-  if (appState.currentProjectId && appState.screen === 'image') {
+  if (referenceADemoRequested || (appState.currentProjectId && appState.screen === 'image')) {
     return (
       <Suspense fallback={<main className="image-ops-page-loading" aria-busy="true" />}>
         <LazyImageOperationsWorkspace
-          projectId={appState.currentProjectId}
+          projectId={appState.currentProjectId ?? 'reference-a-demo'}
           projectName={currentProjectName}
           navigation={workspaceNavigation}
         />

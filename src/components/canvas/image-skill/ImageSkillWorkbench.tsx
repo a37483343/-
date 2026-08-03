@@ -1,22 +1,4 @@
 import {
-  Check,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  Clock3,
-  ListPlus,
-  LayoutDashboard,
-  LoaderCircle,
-  Pin,
-  RotateCcw,
-  Search,
-  Settings2,
-  SlidersHorizontal,
-  WandSparkles,
-  Workflow,
-  X,
-} from 'lucide-react';
-import {
   useEffect,
   useMemo,
   useRef,
@@ -25,20 +7,26 @@ import {
 } from 'react';
 import {
   DEFAULT_PINNED_IMAGE_SKILL_IDS,
-  IMAGE_SKILL_PLATFORMS,
-  IMAGE_SKILL_QUICK_REQUIREMENTS,
-  IMAGE_SKILL_STYLES,
-  compileImageSkillPrompt,
   createDefaultImageSkillConfig,
   normalizeCanvasImageSkillConfig,
   normalizePinnedImageSkillIds,
   resolveImageSkill,
   suggestImageSkillBrief,
   useAvailableImageSkills,
-  type ImageSkillCategory,
   type ImageSkillDefinition,
 } from '../../../canvas/imageSkills/imageSkillRegistry';
+import {
+  buildPromptVariantRequest,
+  createFallbackPromptVariants,
+  parsePromptVariants,
+} from '../../../canvas/imageSkills/imageSkillPromptVariants';
+import {
+  imageSkillBriefMigrationNotice,
+  migrateLegacyImageSkillBrief,
+} from '../../../canvas/imageSkills/imageSkillLegacyMigration';
 import { isNodeRunning } from '../../../canvas/features/execution/nodeRunState';
+import { useTextProviderRuntime } from '../../../providers';
+import { callLLM } from '../../../services/llm';
 import type {
   CanvasGenerationHistoryItem,
   CanvasImageSkillConfig,
@@ -52,7 +40,6 @@ import {
   saveImageAsset,
 } from '../../../utils/assetRepository';
 import { readStorage, writeStorage } from '../../../utils/storage';
-import { ImageSkillIcon, ImageSkillLauncher } from './ImageSkillLauncher';
 import { ImageSkillHistoryDrawer } from './ImageSkillHistoryDrawer';
 import {
   ImageSkillReferenceSlots,
@@ -60,22 +47,29 @@ import {
 } from './ImageSkillReferenceSlots';
 import {
   ImageSkillResultBoard,
-  type ImageSkillResultView,
 } from './ImageSkillResultBoard';
-import { ImageSkillTaskProgress } from './ImageSkillTaskProgress';
-import { ImageModelPicker } from '../nodes/views/image/GeneratorModelPickers';
 import {
-  canonicalImageModel,
-  imageModelDisplayLabel,
-  imageModelOptionsForProviders,
-  type ImageModelOption,
-} from '../nodes/shared/providerModelOptions';
+  ImageSkillPromptComposer,
+  type ImageSkillPlanMode,
+} from './ImageSkillPromptComposer';
+import { ImageSkillNavigation } from './ImageSkillNavigation';
+import { ImageSkillGenerationSettings } from './ImageSkillGenerationSettings';
+import { ImageSkillImageModelPicker } from './ImageSkillImageModelPicker';
+import {
+  ImageSkillCommandPalette,
+  type ImageSkillDraftImpact,
+} from './ImageSkillCommandPalette';
+import {
+  ImageSkillOperationsFooter,
+  ImageSkillOperationsHeader,
+} from './ImageSkillOperationsChrome';
 
 const PINNED_SKILLS_STORAGE_KEY = 'canvas-image-skill-pins-v1';
+const RECENT_SKILLS_STORAGE_KEY = 'canvas-image-skill-recent-v1';
 const MAX_PINNED_SKILLS = 5;
+const MAX_RECENT_SKILLS = 8;
 
 type MobilePane = 'task' | 'results';
-type SkillLibraryCategory = 'all' | ImageSkillCategory;
 
 interface ImageSkillWorkbenchProps {
   node: CanvasNodeData;
@@ -84,6 +78,7 @@ interface ImageSkillWorkbenchProps {
   onClose: () => void;
   closeLabel?: string;
   onOpenWorkspace?: () => void;
+  onOpenPromptDiagnostic?: (seedPrompt?: string) => void;
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>) => void;
   onRunNode: (id: string) => void | Promise<unknown>;
   onSetHistoryOutput: (item: CanvasGenerationHistoryItem) => void;
@@ -102,35 +97,43 @@ interface ImageSkillQueuedTask {
   count: number;
 }
 
-const categoryOptions: Array<{ id: SkillLibraryCategory; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'ecommerce', label: '电商' },
-  { id: 'social', label: '社媒' },
-  { id: 'brand', label: '品牌' },
-  { id: 'creative', label: '创意与处理' },
-];
-
 function uniqueAssetIds(...groups: Array<Array<string | undefined>>) {
   return Array.from(new Set(groups.flat().filter(Boolean) as string[]));
 }
 
-function initialSkillConfig(node: CanvasNodeData) {
-  return normalizeCanvasImageSkillConfig(node.generationConfig?.imageSkill)
-    ?? createDefaultImageSkillConfig(undefined, node.prompt ?? '');
+function selectGeneratedPromptVariants(
+  variants: CanvasImageSkillConfig['promptVariants'],
+  skill: ImageSkillDefinition,
+  planMode: ImageSkillPlanMode,
+) {
+  const selectAll = skill.planPolicy?.selectionMode === 'all-required'
+    || (planMode === 'batch' && skill.planPolicy?.defaultSelection === 'all');
+  return variants?.map((variant, index) => ({ ...variant, selected: selectAll || index === 0 }));
 }
 
-function pinnedSkillsForLauncher(
-  pinnedIds: string[],
-  selectedSkill: ImageSkillDefinition,
-  availableSkills: ImageSkillDefinition[],
-) {
-  const pinned = pinnedIds
-    .map((skillId) => availableSkills.find((skill) => skill.id === skillId))
-    .filter(Boolean) as ImageSkillDefinition[];
-  if (pinned.some((skill) => skill.id === selectedSkill.id)) {
-    return pinned.slice(0, MAX_PINNED_SKILLS);
-  }
-  return [selectedSkill, ...pinned].slice(0, MAX_PINNED_SKILLS);
+function resolvePlanModeForDraft(
+  skill: ImageSkillDefinition,
+  draft: CanvasImageSkillConfig,
+): ImageSkillPlanMode {
+  const selectedCount = draft.promptVariants?.filter((variant) => variant.selected).length ?? 0;
+  return skill.planPolicy?.selectionMode === 'all-required'
+    || skill.planPolicy?.defaultSelection === 'all'
+    || selectedCount > 1
+    ? 'batch'
+    : 'single';
+}
+
+function initialSkillConfig(node: CanvasNodeData) {
+  const config = normalizeCanvasImageSkillConfig(node.generationConfig?.imageSkill)
+    ?? createDefaultImageSkillConfig(undefined, node.prompt ?? '');
+  const migration = migrateLegacyImageSkillBrief(config.brief);
+  return migration.changed ? { ...config, brief: migration.brief } : config;
+}
+
+function initialBriefMigrationNotice(node: CanvasNodeData) {
+  const config = normalizeCanvasImageSkillConfig(node.generationConfig?.imageSkill)
+    ?? createDefaultImageSkillConfig(undefined, node.prompt ?? '');
+  return imageSkillBriefMigrationNotice(migrateLegacyImageSkillBrief(config.brief));
 }
 
 export function ImageSkillWorkbench({
@@ -140,6 +143,7 @@ export function ImageSkillWorkbench({
   onClose,
   closeLabel,
   onOpenWorkspace,
+  onOpenPromptDiagnostic,
   onPatchNode,
   onRunNode,
   onSetHistoryOutput,
@@ -149,25 +153,41 @@ export function ImageSkillWorkbench({
   onOpenImagePreview,
   onOpenApiSettings,
 }: ImageSkillWorkbenchProps) {
-  const availableSkills = useAvailableImageSkills();
+  const { textProviders, activeTextProviderId } = useTextProviderRuntime();
+  const allAvailableSkills = useAvailableImageSkills();
+  const availableSkills = useMemo(
+    () => onOpenPromptDiagnostic
+      ? allAvailableSkills
+      : allAvailableSkills.filter((skill) => skill.kind !== 'prompt-diagnosis'),
+    [allAvailableSkills, onOpenPromptDiagnostic],
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingUploadSlotRef = useRef<ImageSkillReferenceSlot>('product');
   const [draft, setDraft] = useState<CanvasImageSkillConfig>(() => initialSkillConfig(node));
+  const [briefMigrationNotice, setBriefMigrationNotice] = useState<string | undefined>(
+    () => initialBriefMigrationNotice(node),
+  );
   const [pinnedSkillIds, setPinnedSkillIds] = useState(() => normalizePinnedImageSkillIds(
     readStorage(PINNED_SKILLS_STORAGE_KEY, DEFAULT_PINNED_IMAGE_SKILL_IDS),
   ));
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [recentSkillIds, setRecentSkillIds] = useState<string[]>(() => {
+    const stored = readStorage<unknown>(RECENT_SKILLS_STORAGE_KEY, []);
+    return Array.isArray(stored)
+      ? stored.filter((item): item is string => typeof item === 'string').slice(0, MAX_RECENT_SKILLS)
+      : [];
+  });
+  const [planMode, setPlanMode] = useState<ImageSkillPlanMode>('single');
+  const [generationSettingsOpen, setGenerationSettingsOpen] = useState(false);
+  const [skillPaletteOpen, setSkillPaletteOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [librarySearch, setLibrarySearch] = useState('');
-  const [libraryCategory, setLibraryCategory] = useState<SkillLibraryCategory>('all');
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [resultView, setResultView] = useState<ImageSkillResultView>('grid');
   const [selectedHistoryId, setSelectedHistoryId] = useState<string>();
   const [mobilePane, setMobilePane] = useState<MobilePane>('task');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
-  const [headerModelOpen, setHeaderModelOpen] = useState(false);
-  const [formModelOpen, setFormModelOpen] = useState(false);
+  const [promptStatus, setPromptStatus] = useState<'idle' | 'running' | 'success' | 'error'>(
+    () => initialSkillConfig(node).promptVariants?.length ? 'success' : 'idle',
+  );
+  const [promptError, setPromptError] = useState<string>();
   const [activeTask, setActiveTask] = useState<ImageSkillQueuedTask>();
   const [queuedTasks, setQueuedTasks] = useState<ImageSkillQueuedTask[]>([]);
   const activeTaskRef = useRef<ImageSkillQueuedTask | undefined>(undefined);
@@ -175,9 +195,18 @@ export function ImageSkillWorkbench({
   const activeRunObservedRef = useRef(false);
   const wasRunningRef = useRef(false);
   const taskSequenceRef = useRef(0);
+  const skillDraftsRef = useRef<Record<string, CanvasImageSkillConfig>>({});
 
   const generationConfig = node.generationConfig;
   const selectedSkill = resolveImageSkill(draft.skillId);
+  const allPlansRequired = selectedSkill.planPolicy?.selectionMode === 'all-required';
+  const supportsBatchPlans = selectedSkill.planPolicy?.selectionMode === 'multiple' || allPlansRequired;
+  const promptProvider = useMemo(() => (
+    textProviders.find((item) => item.id === activeTextProviderId)
+      ?? textProviders.find((item) => item.baseUrl.trim() && item.apiKey.trim())
+      ?? textProviders[0]
+  ), [activeTextProviderId, textProviders]);
+  const promptProviderReady = Boolean(promptProvider?.baseUrl.trim() && promptProvider.apiKey.trim());
   const directReferenceAssetIds = node.referencedAssetIds ?? [];
   const allReferenceAssetIds = uniqueAssetIds(referenceAssetIds, directReferenceAssetIds);
   const referenceSlots = draft.referenceSlots ?? {};
@@ -187,69 +216,42 @@ export function ImageSkillWorkbench({
   const productAssetId = validSlotAsset(referenceSlots.product) ?? allReferenceAssetIds[0];
   const styleAssetId = validSlotAsset(referenceSlots.style);
   const sceneAssetId = validSlotAsset(referenceSlots.scene);
-  const pinnedSkills = pinnedSkillsForLauncher(pinnedSkillIds, selectedSkill, availableSkills);
   const activeProvider = imageProviders.find((provider) => provider.id === generationConfig?.providerId);
-  const imageModelOptions = useMemo<ImageModelOption[]>(() => {
-    const options = imageModelOptionsForProviders(imageProviders);
-    if (!generationConfig?.model?.trim()) {
-      return options;
-    }
-
-    const selectedModel = generationConfig.model.trim();
-    const selectedProviderId = generationConfig.providerId;
-    const hasSelectedOption = options.some((option) => (
-      option.providerId === selectedProviderId &&
-      canonicalImageModel(option.model) === canonicalImageModel(selectedModel)
-    ));
-    if (hasSelectedOption) {
-      return options;
-    }
-
-    const providerLabel = activeProvider?.label ?? selectedProviderId ?? '当前服务商';
-    return [
-      {
-        key: `current:${selectedProviderId}:${selectedModel}`,
-        providerId: selectedProviderId,
-        providerLabel,
-        providerStatus: activeProvider?.status,
-        model: selectedModel,
-        label: `${imageModelDisplayLabel(selectedModel)} / ${providerLabel}`,
-        shortLabel: imageModelDisplayLabel(selectedModel),
-        familyLabel: imageModelDisplayLabel(selectedModel),
-        modelIdLabel: selectedModel,
-        detailLabel: `${selectedModel} / ${providerLabel}`,
-      },
-      ...options,
-    ];
-  }, [activeProvider?.label, activeProvider?.status, generationConfig?.model, generationConfig?.providerId, imageProviders]);
   const providerReady = generationConfig?.providerId === 'codex-sidecar' || Boolean(
     activeProvider?.baseUrl.trim() && activeProvider?.apiKey.trim(),
   );
   const running = isNodeRunning(node.status);
-  const resultCount = (node.generationHistory ?? []).filter((item) => item.status === 'success' && item.assetId).length;
   const inputReady = Boolean(draft.brief.trim() || node.prompt?.trim() || allReferenceAssetIds.length);
-  const canGenerate = Boolean(generationConfig?.mode === 'image' && providerReady && inputReady);
-  const taskInFlight = running || Boolean(activeTask);
-  const queuedImageCount = queuedTasks.reduce((total, task) => total + task.count, 0);
-  const compiledPrompt = useMemo(
-    () => compileImageSkillPrompt(draft, node.prompt ?? ''),
-    [draft, node.prompt],
+  const selectedPromptVariants = (draft.promptVariants ?? []).filter((variant) => (
+    (allPlansRequired || variant.selected) && variant.prompt.trim()
+  )).slice(0, planMode === 'single' && !allPlansRequired
+    ? 1
+    : selectedSkill.planPolicy?.maxSelections ?? 4);
+  const canGeneratePrompts = Boolean(draft.brief.trim());
+  const canGenerate = Boolean(
+    selectedSkill.defaultOutput !== 'none'
+      && generationConfig?.mode === 'image'
+      && providerReady
+      && selectedPromptVariants.length,
   );
-
-  const filteredSkills = useMemo(() => {
-    const query = librarySearch.trim().toLocaleLowerCase();
-    return availableSkills.filter((skill) => (
-      (libraryCategory === 'all' || skill.category === libraryCategory) &&
-      (!query || `${skill.title} ${skill.description} ${skill.categoryLabel}`.toLocaleLowerCase().includes(query))
-    ));
-  }, [availableSkills, libraryCategory, librarySearch]);
-
+  const taskInFlight = running || Boolean(activeTask);
+  const taskQueueCount = (taskInFlight ? 1 : 0) + queuedTasks.length;
+  const queuedImageCount = queuedTasks.reduce((total, task) => total + task.count, 0);
+  const imagesPerPlan = Math.max(1, generationConfig?.count ?? selectedSkill.defaultCount);
+  const selectedPlanCount = selectedPromptVariants.length;
+  const totalSelectedImageCount = imagesPerPlan * Math.max(1, selectedPlanCount);
   useEffect(() => {
-    setDraft(initialSkillConfig(node));
+    const nextDraft = initialSkillConfig(node);
+    skillDraftsRef.current = { [nextDraft.skillId]: nextDraft };
+    setDraft(nextDraft);
+    setBriefMigrationNotice(initialBriefMigrationNotice(node));
+    setPromptStatus(nextDraft.promptVariants?.length ? 'success' : 'idle');
+    const nextSkill = resolveImageSkill(nextDraft.skillId);
+    setPlanMode(resolvePlanModeForDraft(nextSkill, nextDraft));
+    setGenerationSettingsOpen(false);
+    setPromptError(undefined);
     setSelectedHistoryId(node.generationHistory?.find((item) => item.status === 'success' && item.assetId)?.id);
     setMobilePane('task');
-    setHeaderModelOpen(false);
-    setFormModelOpen(false);
     activeTaskRef.current = undefined;
     queuedTasksRef.current = [];
     activeRunObservedRef.current = false;
@@ -279,21 +281,30 @@ export function ImageSkillWorkbench({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'k') {
+        event.preventDefault();
+        setSkillPaletteOpen(true);
+        return;
+      }
       if (event.key !== 'Escape') return;
       event.preventDefault();
-      if (libraryOpen) {
-        setLibraryOpen(false);
+      if (skillPaletteOpen) {
+        setSkillPaletteOpen(false);
         return;
       }
       if (historyOpen) {
         setHistoryOpen(false);
         return;
       }
+      if (generationSettingsOpen) {
+        setGenerationSettingsOpen(false);
+        return;
+      }
       onClose();
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [historyOpen, libraryOpen, onClose]);
+  }, [generationSettingsOpen, historyOpen, onClose, skillPaletteOpen]);
 
   function persistDraft(
     nextDraft: CanvasImageSkillConfig,
@@ -301,6 +312,7 @@ export function ImageSkillWorkbench({
     nodePatch: Partial<CanvasNodeData> = {},
   ) {
     if (!generationConfig) return;
+    skillDraftsRef.current[nextDraft.skillId] = nextDraft;
     setDraft(nextDraft);
     onPatchNode(node.id, {
       ...nodePatch,
@@ -312,37 +324,99 @@ export function ImageSkillWorkbench({
     });
   }
 
-  function selectImageModel(optionKey: string) {
-    const option = imageModelOptions.find((item) => item.key === optionKey);
-    if (!option) return;
-    persistDraft(draft, {
-      providerId: option.providerId,
-      model: option.model,
-    });
-  }
-
-  function selectImageModelOption(option: ImageModelOption) {
-    selectImageModel(option.key);
-    setHeaderModelOpen(false);
-    setFormModelOpen(false);
-  }
-
   function selectSkill(skill: ImageSkillDefinition) {
+    if (skill.kind === 'prompt-diagnosis' && onOpenPromptDiagnostic) {
+      onOpenPromptDiagnostic(draft.brief.trim() || node.prompt?.trim());
+      return;
+    }
+    const nextRecentSkillIds = [skill.id, ...recentSkillIds.filter((id) => id !== skill.id)]
+      .slice(0, MAX_RECENT_SKILLS);
+    setRecentSkillIds(nextRecentSkillIds);
+    writeStorage(RECENT_SKILLS_STORAGE_KEY, nextRecentSkillIds);
+    if (skill.id === draft.skillId) return;
+
+    // Keep a local draft per Skill so switching context never destroys an
+    // unfinished brief, selected Prompt variants, or its advanced options.
+    skillDraftsRef.current[draft.skillId] = draft;
+    const savedDraft = skillDraftsRef.current[skill.id];
     const currentBriefIsSuggested = draft.brief.trim() === suggestImageSkillBrief(draft);
-    const nextDraft = createDefaultImageSkillConfig(
-      skill.id,
-      currentBriefIsSuggested ? '' : draft.brief || node.prompt || '',
-    );
-    if (currentBriefIsSuggested) {
+    const nextDraft = savedDraft
+      ? {
+        ...savedDraft,
+        referenceSlots: savedDraft.referenceSlots ? { ...savedDraft.referenceSlots } : undefined,
+        quickRequirements: savedDraft.quickRequirements ? [...savedDraft.quickRequirements] : undefined,
+        promptVariants: savedDraft.promptVariants?.map((variant) => ({ ...variant })),
+      }
+      : createDefaultImageSkillConfig(
+        skill.id,
+        currentBriefIsSuggested ? '' : draft.brief || node.prompt || '',
+      );
+    if (!savedDraft && currentBriefIsSuggested) {
       nextDraft.brief = suggestImageSkillBrief(nextDraft);
     }
-    nextDraft.referenceSlots = draft.referenceSlots;
-    nextDraft.quickRequirements = draft.quickRequirements;
-    persistDraft(nextDraft, {
+    if (!savedDraft) {
+      nextDraft.referenceSlots = draft.referenceSlots;
+      nextDraft.quickRequirements = draft.quickRequirements;
+    }
+    setPlanMode(resolvePlanModeForDraft(skill, nextDraft));
+    setGenerationSettingsOpen(false);
+    const generationDefaults = skill.defaultOutput === 'none' ? {} : {
       aspectRatio: skill.defaultAspectRatio,
       imageSize: skill.defaultImageSize,
       count: skill.defaultCount,
-    });
+    };
+    if (skill.id === 'conversation-edit') {
+      const latestResultAssetId = node.generationHistory?.find((item) => item.status === 'success' && item.assetId)?.assetId;
+      if (latestResultAssetId) {
+        nextDraft.referenceSlots = {
+          ...nextDraft.referenceSlots,
+          product: latestResultAssetId,
+        };
+        persistDraft(nextDraft, generationDefaults, {
+          referencedAssetIds: uniqueAssetIds(directReferenceAssetIds, [latestResultAssetId]),
+        });
+        return;
+      }
+    }
+    persistDraft(nextDraft, generationDefaults);
+  }
+
+  function getSkillDraftImpact(skill: ImageSkillDefinition): ImageSkillDraftImpact {
+    if (skill.id === draft.skillId) {
+      return {
+        brief: '保留当前需求文本',
+        prompt: draft.promptVariants?.length ? '保留当前 Prompt 方案' : '尚未生成 Prompt 方案',
+        references: allReferenceAssetIds.length ? '保留当前关联的参考图' : '当前没有参考图',
+      };
+    }
+    if (skill.kind === 'prompt-diagnosis') {
+      return {
+        brief: '将当前需求作为待诊断内容',
+        prompt: '进入诊断工作区，不改写现有 Prompt',
+        references: allReferenceAssetIds.length ? '参考图保留在当前任务中' : '无需参考图',
+      };
+    }
+    const savedDraft = skillDraftsRef.current[skill.id];
+    const currentBriefIsSuggested = draft.brief.trim() === suggestImageSkillBrief(draft);
+    return {
+      brief: savedDraft
+        ? '恢复该 Skill 上次编辑的需求草稿'
+        : currentBriefIsSuggested
+          ? '换成新 Skill 的建议需求'
+          : '保留当前手动输入的需求',
+      prompt: savedDraft?.promptVariants?.length
+        ? '恢复该 Skill 上次生成的 Prompt'
+        : draft.promptVariants?.length
+          ? '现有方案不迁移，需按新 Skill 重新生成'
+          : '应用后按新 Skill 生成 Prompt',
+      references: savedDraft?.referenceSlots
+        ? '恢复该 Skill 上次使用的参考设置'
+        : allReferenceAssetIds.length
+          ? '现有参考图继续保留'
+          : skill.referenceRecommended
+            ? '建议应用后补充参考图'
+            : '参考图为可选项',
+    };
   }
 
   function updatePinnedSkills(nextPinnedIds: string[]) {
@@ -428,14 +502,109 @@ export function ImageSkillWorkbench({
     });
   }
 
-  function toggleQuickRequirement(requirement: string) {
-    const selected = draft.quickRequirements ?? [];
-    const nextRequirements = selected.includes(requirement)
-      ? selected.filter((item) => item !== requirement)
-      : [...selected, requirement];
+  function updatePromptInputs(nextDraft: CanvasImageSkillConfig) {
+    setPromptStatus('idle');
+    setPromptError(undefined);
+    persistDraft({ ...nextDraft, promptVariants: undefined });
+  }
+
+  function updateBrief(brief: string) {
+    setBriefMigrationNotice(undefined);
+    updatePromptInputs({
+      ...draft,
+      brief,
+    });
+  }
+
+  async function generatePromptVariants() {
+    if (!canGeneratePrompts || promptStatus === 'running') return;
+    const fallbackVariants = createFallbackPromptVariants(draft, node.prompt ?? '');
+    setPromptStatus('running');
+    setPromptError(undefined);
+
+    if (!promptProviderReady || !promptProvider) {
+      persistDraft({
+        ...draft,
+        promptVariants: selectGeneratedPromptVariants(fallbackVariants, selectedSkill, planMode),
+      });
+      setPromptStatus('success');
+      setPromptError('文本模型尚未连接，已使用当前 Skill 规则生成可执行方案。');
+      return;
+    }
+
+    try {
+      const response = await callLLM({
+        provider: promptProvider.providerType,
+        baseUrl: promptProvider.baseUrl,
+        apiKey: promptProvider.apiKey,
+        model: promptProvider.model,
+        messages: [
+          {
+            role: 'system',
+            content: '你是运营视觉 Prompt 策划专家。输出必须具体、可执行，并严格返回用户指定的 JSON。',
+          },
+          { role: 'user', content: buildPromptVariantRequest(selectedSkill, draft) },
+        ],
+        temperature: 0.55,
+        maxTokens: 3600,
+        timeoutMs: 120000,
+      });
+      if (!response.ok || !response.content?.trim()) {
+        throw new Error(response.error || '文本模型没有返回 Prompt 方案。');
+      }
+      const variants = selectGeneratedPromptVariants(
+        parsePromptVariants(response.content, fallbackVariants),
+        selectedSkill,
+        planMode,
+      );
+      persistDraft({ ...draft, promptVariants: variants });
+      setPromptStatus('success');
+    } catch (error) {
+      persistDraft({
+        ...draft,
+        promptVariants: selectGeneratedPromptVariants(fallbackVariants, selectedSkill, planMode),
+      });
+      setPromptStatus('error');
+      setPromptError(`${error instanceof Error ? error.message : 'Prompt 生成失败'} 已切换为 Skill 模板方案。`);
+    }
+  }
+
+  function togglePromptVariant(id: string) {
+    if (allPlansRequired) return;
+    const selectedCount = (draft.promptVariants ?? []).filter((variant) => variant.selected).length;
+    const maxSelections = selectedSkill.planPolicy?.maxSelections ?? 4;
+    const promptVariants = (draft.promptVariants ?? []).map((variant) => {
+      if (planMode === 'single') return { ...variant, selected: variant.id === id };
+      if (variant.id !== id) return variant;
+      if (!variant.selected && selectedCount >= maxSelections) return variant;
+      return { ...variant, selected: !variant.selected };
+    });
+    persistDraft({ ...draft, promptVariants });
+  }
+
+  function changePlanMode(mode: ImageSkillPlanMode) {
+    if (allPlansRequired) return;
+    setPlanMode(mode);
+    if (mode !== 'single') return;
+    const firstSelectedId = draft.promptVariants?.find((variant) => variant.selected)?.id
+      ?? draft.promptVariants?.[0]?.id;
     persistDraft({
       ...draft,
-      quickRequirements: nextRequirements.length ? nextRequirements : undefined,
+      promptVariants: draft.promptVariants?.map((variant) => ({
+        ...variant,
+        selected: variant.id === firstSelectedId,
+      })),
+    });
+  }
+
+  function selectAllPromptVariants() {
+    const maxSelections = selectedSkill.planPolicy?.maxSelections ?? 4;
+    persistDraft({
+      ...draft,
+      promptVariants: draft.promptVariants?.map((variant, index) => ({
+        ...variant,
+        selected: index < maxSelections,
+      })),
     });
   }
 
@@ -484,31 +653,36 @@ export function ImageSkillWorkbench({
 
   function runGeneration() {
     if (!generationConfig || !canGenerate) return;
-    taskSequenceRef.current += 1;
-    const task: ImageSkillQueuedTask = {
-      id: `image-skill-task-${Date.now()}-${taskSequenceRef.current}`,
-      prompt: compiledPrompt,
-      draft: {
+    const generationCount = Math.max(1, generationConfig.count ?? selectedSkill.defaultCount);
+    const tasks = selectedPromptVariants.map((variant) => {
+      taskSequenceRef.current += 1;
+      const taskDraft: CanvasImageSkillConfig = {
         ...draft,
         referenceSlots: draft.referenceSlots ? { ...draft.referenceSlots } : undefined,
         quickRequirements: draft.quickRequirements ? [...draft.quickRequirements] : undefined,
-      },
-      generationConfig: {
-        ...generationConfig,
-        imageSkill: {
-          ...draft,
-          referenceSlots: draft.referenceSlots ? { ...draft.referenceSlots } : undefined,
-          quickRequirements: draft.quickRequirements ? [...draft.quickRequirements] : undefined,
+        promptVariants: draft.promptVariants?.map((item) => ({ ...item })),
+      };
+      return {
+        id: `image-skill-task-${Date.now()}-${taskSequenceRef.current}`,
+        prompt: variant.prompt.trim(),
+        draft: taskDraft,
+        generationConfig: {
+          ...generationConfig,
+          count: generationCount,
+          imageSkill: taskDraft,
         },
-      },
-      count: Math.max(1, generationConfig.count ?? 1),
-    };
+        count: generationCount,
+      } satisfies ImageSkillQueuedTask;
+    });
+    if (!tasks.length) return;
     setMobilePane('results');
     if (running || activeTaskRef.current) {
-      replaceQueuedTasks([...queuedTasksRef.current, task]);
+      replaceQueuedTasks([...queuedTasksRef.current, ...tasks]);
       return;
     }
-    launchTask(task);
+    const [firstTask, ...remainingTasks] = tasks;
+    replaceQueuedTasks([...queuedTasksRef.current, ...remainingTasks]);
+    launchTask(firstTask);
   }
 
   function openApiSettings() {
@@ -537,93 +711,34 @@ export function ImageSkillWorkbench({
         onChange={(event) => void handleReferenceUpload(event)}
       />
       <section
-        className="image-skill-workbench__chrome"
+        className="image-skill-workbench__chrome image-skill-workbench__chrome--reference-a image-skill-workbench__chrome--operations-fusion has-progress"
         role="dialog"
         aria-modal="true"
         aria-labelledby="image-skill-workbench-title"
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <header className="image-skill-workbench__header">
-          <div className="image-skill-workbench__title">
-            <span><WandSparkles size={19} /></span>
-            <div>
-              <strong id="image-skill-workbench-title">运营生图工作台 / {selectedSkill.title}</strong>
-              <small>{node.title} · 任务自动保存 <span className="image-skill-autosave">已保存</span></small>
-            </div>
-          </div>
-          <div className="image-skill-workbench__header-actions">
-            {generationConfig ? (
-              <div className="image-skill-header-model">
-                <span>模型</span>
-                <ImageModelPicker
-                  selectedModel={generationConfig.model}
-                  selectedProviderId={generationConfig.providerId}
-                  options={imageModelOptions}
-                  open={headerModelOpen}
-                  onOpenChange={(open) => {
-                    setHeaderModelOpen(open);
-                    if (open) setFormModelOpen(false);
-                  }}
-                  onSelect={selectImageModelOption}
-                  className="image-skill-header-model__picker"
-                />
-              </div>
-            ) : null}
-            <button
-              className={`image-skill-provider-state ${providerReady ? 'is-ready' : 'is-blocked'}`}
-              type="button"
-              aria-label={providerReady
-                ? `图片服务可用：${activeProvider?.label ?? 'Codex'}`
-                : '图片服务未连接，打开设置'}
-              onClick={openApiSettings}
-            >
-              {providerReady
-                ? <CircleCheck size={15} aria-hidden="true" />
-                : <CircleAlert size={15} aria-hidden="true" />}
-              <span className="image-skill-provider-state__label">
-                {providerReady ? `图片服务可用 · ${activeProvider?.label ?? 'Codex'}` : '图片服务未连接 · 去设置'}
-              </span>
-            </button>
-            <button type="button" data-testid="open-image-skill-history" onClick={() => setHistoryOpen(true)}>
-              <Clock3 size={15} /> 任务历史
-            </button>
-            {onOpenWorkspace ? (
-              <button
-                className="image-skill-return-workspace"
-                data-testid="return-project-workspace"
-                type="button"
-                onClick={onOpenWorkspace}
-              >
-                <LayoutDashboard size={15} /> 返回工作台
-              </button>
-            ) : null}
-            {closeLabel ? (
-              <button className="image-skill-return-canvas" type="button" onClick={onClose}>
-                <Workflow size={15} /> {closeLabel}
-              </button>
-            ) : null}
-            <button className="is-icon" type="button" title="关闭" aria-label="关闭生图工作台" onClick={onClose}>
-              <X size={17} />
-            </button>
-          </div>
-        </header>
-
-        <ImageSkillLauncher
-          skills={pinnedSkills}
-          selectedSkillId={selectedSkill.id}
-          onSelectSkill={selectSkill}
-          onOpenLibrary={() => setLibraryOpen(true)}
-        />
-
-        <ImageSkillTaskProgress
-          inputReady={inputReady}
-          running={taskInFlight}
-          resultCount={resultCount}
+        <ImageSkillOperationsHeader
+          taskQueueCount={taskQueueCount}
+          modelControl={generationConfig ? (
+            <ImageSkillImageModelPicker
+              config={generationConfig}
+              imageProviders={imageProviders}
+              placement="header"
+              providerReady={providerReady}
+              onChange={(patch) => persistDraft(draft, patch)}
+              onOpenApiSettings={openApiSettings}
+            />
+          ) : undefined}
+          onOpenQueue={() => setMobilePane('results')}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onReturnWorkspace={onOpenWorkspace}
+          closeLabel={closeLabel}
+          onClose={onClose}
         />
 
         <div className="image-skill-workbench__mobile-tabs" role="tablist" aria-label="工作台视图">
           <button type="button" role="tab" aria-selected={mobilePane === 'task'} className={mobilePane === 'task' ? 'is-active' : ''} onClick={() => setMobilePane('task')}>
-            素材与要求
+            需求与 Prompt
           </button>
           <button type="button" role="tab" aria-selected={mobilePane === 'results'} className={mobilePane === 'results' ? 'is-active' : ''} onClick={() => setMobilePane('results')}>
             生成结果
@@ -631,13 +746,30 @@ export function ImageSkillWorkbench({
         </div>
 
         <div className={`image-skill-workbench__body mobile-pane-${mobilePane}`}>
-          <aside className="image-skill-task-panel">
-            <div className="image-skill-task-panel__scroll">
-              <section className="image-skill-form-section">
-                <header>
-                  <strong><span>1</span>商品与参考素材</strong>
-                  <small>商品图必填 · 最多 6 张</small>
-                </header>
+          <ImageSkillNavigation
+            skills={availableSkills}
+            selectedSkill={selectedSkill}
+            pinnedSkillIds={pinnedSkillIds}
+            recentSkillIds={recentSkillIds}
+            maxPinnedSkills={MAX_PINNED_SKILLS}
+            onSelectSkill={selectSkill}
+            onTogglePinned={togglePinnedSkill}
+          />
+
+          <ImageSkillPromptComposer
+            skill={selectedSkill}
+            brief={draft.brief}
+            briefMigrationNotice={briefMigrationNotice}
+            variants={(draft.promptVariants ?? []).map((variant) => (
+              allPlansRequired ? { ...variant, selected: true } : variant
+            ))}
+            promptStatus={promptStatus}
+            promptError={promptError}
+            promptProviderLabel={promptProviderReady
+              ? `AI Prompt · ${promptProvider?.profileName ?? promptProvider?.model ?? '文本模型'}`
+              : '未连接文本模型时使用 Skill 模板'}
+            references={(
+              <>
                 <ImageSkillReferenceSlots
                   productAssetId={productAssetId}
                   styleAssetId={styleAssetId}
@@ -651,160 +783,45 @@ export function ImageSkillWorkbench({
                   onPreviewConnected={(assetId) => onOpenImagePreview(assetId, '画布连接素材')}
                 />
                 {uploadError ? <p className="image-skill-inline-error">{uploadError}</p> : null}
-                {!allReferenceAssetIds.length && selectedSkill.referenceRecommended ? (
-                  <p className="image-skill-inline-hint">建议添加商品参考图，以便稳定保持产品外观和包装文字。</p>
-                ) : null}
-              </section>
-
-              <section className="image-skill-form-section">
-                <header>
-                  <strong><span>2</span>画面要求</strong>
-                  <small>无需编写专业 Prompt</small>
-                </header>
-                <fieldset>
-                  <legend>投放平台</legend>
-                  <div className="image-skill-segmented">
-                    {IMAGE_SKILL_PLATFORMS.map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={draft.platform === option.id ? 'is-selected' : ''}
-                        onClick={() => persistDraft({ ...draft, platform: option.id })}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset>
-                  <legend>场景风格</legend>
-                  <div className="image-skill-segmented">
-                    {IMAGE_SKILL_STYLES.map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={draft.stylePreset === option.id ? 'is-selected' : ''}
-                        onClick={() => persistDraft({ ...draft, stylePreset: option.id })}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                <div className="image-skill-brief-field__heading">
-                  <span>{selectedSkill.briefLabel}<small>可选</small></span>
-                  <button type="button" onClick={() => persistDraft({ ...draft, brief: suggestImageSkillBrief(draft) })}>
-                    <WandSparkles size={13} /> AI 帮我写
-                  </button>
-                </div>
-                <label className="image-skill-brief-field">
-                  <textarea
-                    value={draft.brief}
-                    placeholder={selectedSkill.briefPlaceholder}
-                    onChange={(event) => persistDraft({ ...draft, brief: event.target.value })}
-                  />
-                </label>
-                <div className="image-skill-quick-requirements" aria-label="常用补充要求">
-                  {IMAGE_SKILL_QUICK_REQUIREMENTS.map((requirement) => {
-                    const selected = draft.quickRequirements?.includes(requirement) ?? false;
-                    return (
-                      <button
-                        key={requirement}
-                        type="button"
-                        className={selected ? 'is-selected' : ''}
-                        aria-pressed={selected}
-                        onClick={() => toggleQuickRequirement(requirement)}
-                      >
-                        {selected ? <Check size={11} /> : null}{requirement}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {generationConfig ? (
-                <section className="image-skill-form-section">
-                  <header>
-                    <strong><span>3</span>输出规格</strong>
-                    <small>已按技能推荐</small>
-                  </header>
-                  <div className="image-skill-model-picker">
-                    <span className="image-skill-model-picker__label">生图模型</span>
-                    {imageModelOptions.length ? (
-                      <ImageModelPicker
-                        selectedModel={generationConfig.model}
-                        selectedProviderId={generationConfig.providerId}
-                        options={imageModelOptions}
-                        open={formModelOpen}
-                        onOpenChange={(open) => {
-                          setFormModelOpen(open);
-                          if (open) setHeaderModelOpen(false);
-                        }}
-                        onSelect={selectImageModelOption}
-                        className="image-skill-form-model__picker"
-                      />
-                    ) : (
-                      <div className="image-skill-model-picker__empty">暂无可用生图模型</div>
-                    )}
-                  </div>
-                  <div className="image-skill-specs">
-                    <label>
-                      <span>比例{generationConfig.aspectRatio === selectedSkill.defaultAspectRatio ? <em>推荐</em> : null}</span>
-                      <select value={generationConfig.aspectRatio} onChange={(event) => persistDraft(draft, { aspectRatio: event.target.value as typeof generationConfig.aspectRatio })}>
-                        <option value="1:1">1:1</option>
-                        <option value="3:4">3:4</option>
-                        <option value="4:3">4:3</option>
-                        <option value="9:16">9:16</option>
-                        <option value="16:9">16:9</option>
-                      </select>
-                    </label>
-                    <label>
-                      <span>清晰度{generationConfig.imageSize === selectedSkill.defaultImageSize ? <em>推荐</em> : null}</span>
-                      <select value={generationConfig.imageSize} onChange={(event) => persistDraft(draft, { imageSize: event.target.value as typeof generationConfig.imageSize })}>
-                        <option value="1K">1K</option>
-                        <option value="2K">2K</option>
-                        <option value="4K">4K</option>
-                      </select>
-                    </label>
-                    <label>
-                      <span>数量</span>
-                      <select value={generationConfig.count} onChange={(event) => persistDraft(draft, { count: Number(event.target.value) })}>
-                        <option value={1}>1 张</option>
-                        <option value={2}>2 张</option>
-                        <option value={4}>4 张</option>
-                      </select>
-                    </label>
-                  </div>
-                </section>
-              ) : null}
-
-              <section className={`image-skill-advanced ${advancedOpen ? 'is-open' : ''}`}>
-                <button type="button" onClick={() => setAdvancedOpen((open) => !open)}>
-                  <span><SlidersHorizontal size={14} /> 高级设置</span>
-                  <span>{activeProvider?.label ?? generationConfig?.providerId ?? '未配置'} · 一致性优先 <ChevronRight size={14} /></span>
-                </button>
-                {advancedOpen ? (
-                  <div>
-                    <label><span>执行模型</span><input value={`${activeProvider?.label ?? generationConfig?.providerId ?? '未配置'} / ${generationConfig?.model ?? ''}`} readOnly /></label>
-                    <label><span>最终 Prompt 预览</span><textarea value={compiledPrompt} readOnly /></label>
-                  </div>
-                ) : null}
-              </section>
-            </div>
-
-            <footer className="image-skill-task-panel__footer">
-              <div className={`image-skill-readiness ${canGenerate ? 'is-ready' : 'is-blocked'}`}>
-                <span>{canGenerate ? <Check size={13} /> : <Settings2 size={13} />}{canGenerate
-                  ? taskInFlight ? '生成进行中，可继续提交' : '生成检查通过'
-                  : !providerReady ? '图片服务尚未连接' : '请添加素材或填写画面要求'}</span>
-                <small>{queuedTasks.length ? `${queuedTasks.length} 个批次排队 · ${queuedImageCount} 张` : '预计 1–2 分钟'}</small>
-              </div>
-              <button className="image-skill-generate" data-testid="run-image-skill" type="button" disabled={!canGenerate} onClick={runGeneration}>
-                {taskInFlight ? <ListPlus size={18} /> : <WandSparkles size={18} />}
-                {taskInFlight ? `追加生成 ${generationConfig?.count ?? 1} 张` : `开始生成 ${generationConfig?.count ?? 1} 张`}
-              </button>
-            </footer>
-          </aside>
+              </>
+            )}
+            generationSettings={generationConfig ? (
+              <ImageSkillGenerationSettings
+                config={generationConfig}
+                imageProviders={imageProviders}
+                embedded
+                running={taskInFlight}
+                providerReady={providerReady}
+                onChange={(patch) => persistDraft(draft, patch)}
+                onOpenApiSettings={openApiSettings}
+              />
+            ) : null}
+            generationSettingsOpen={generationSettingsOpen}
+            generationSettingsSummary={generationConfig
+              ? `${generationConfig.aspectRatio} · ${generationConfig.imageSize} · 每方案 ${imagesPerPlan} 张 · 强度 ${Math.round(Math.min(100, Math.max(0, (generationConfig.strength ?? 0.8) <= 1 ? (generationConfig.strength ?? 0.8) * 100 : generationConfig.strength ?? 80)))}%`
+              : undefined}
+            imageGenerationLabel={selectedPlanCount > 1
+              ? `生成 ${totalSelectedImageCount} 张图片 · ${selectedPlanCount} 个方案`
+              : `生成 ${imagesPerPlan} 张图片`}
+            generationSummary={generationConfig
+              ? `${selectedPlanCount ? `已选 ${selectedPlanCount} 个方案 · ` : ''}预计消耗 ${totalSelectedImageCount * 8} 积分`
+              : undefined}
+            generationCount={totalSelectedImageCount}
+            selectedPlanCount={selectedPlanCount}
+            planMode={planMode}
+            supportsBatchPlans={supportsBatchPlans}
+            allPlansRequired={allPlansRequired}
+            generatingImages={taskInFlight}
+            canGeneratePrompts={canGeneratePrompts}
+            canGenerateImages={canGenerate}
+            onBriefChange={updateBrief}
+            onGeneratePrompts={() => void generatePromptVariants()}
+            onToggleVariant={togglePromptVariant}
+            onPlanModeChange={changePlanMode}
+            onSelectAllVariants={selectAllPromptVariants}
+            onGenerationSettingsOpenChange={setGenerationSettingsOpen}
+            onGenerateImages={runGeneration}
+          />
 
           <ImageSkillResultBoard
             node={node}
@@ -814,9 +831,7 @@ export function ImageSkillWorkbench({
             queuedImageCount={queuedImageCount}
             inputReady={inputReady}
             providerReady={providerReady}
-            resultView={resultView}
             selectedHistoryId={selectedHistoryId}
-            onResultViewChange={setResultView}
             onSelectHistory={(item) => setSelectedHistoryId(item.id)}
             onSetOutput={onSetHistoryOutput}
             onCreateBranch={onCreateBranchFromHistory}
@@ -825,59 +840,43 @@ export function ImageSkillWorkbench({
             onOpenPreview={(item) => onOpenImagePreview(item.assetId, `${selectedSkill.title} / ${item.model}`)}
             onRetry={runGeneration}
             onOpenSettings={openApiSettings}
+            onOpenHistory={() => setHistoryOpen(true)}
+            onClearQueue={() => replaceQueuedTasks([])}
           />
         </div>
 
-        {libraryOpen ? (
-          <div className="image-skill-library-backdrop" role="presentation" onPointerDown={(event) => { if (event.target === event.currentTarget) setLibraryOpen(false); }}>
-            <aside className="image-skill-library" role="dialog" aria-modal="true" aria-labelledby="image-skill-library-title" data-testid="image-skill-library">
-              <header>
-                <div><strong id="image-skill-library-title">生图技能库</strong><small>{availableSkills.length} 个已发布 Skill</small></div>
-                <button type="button" title="关闭" aria-label="关闭技能库" onClick={() => setLibraryOpen(false)}><X size={17} /></button>
-              </header>
-              <label className="image-skill-library-search">
-                <Search size={15} />
-                <input value={librarySearch} placeholder="搜索技能名称或用途" onChange={(event) => setLibrarySearch(event.target.value)} />
-              </label>
-              <div className="image-skill-library-categories" role="tablist" aria-label="技能分类">
-                {categoryOptions.map((category) => (
-                  <button key={category.id} type="button" className={libraryCategory === category.id ? 'is-active' : ''} onClick={() => setLibraryCategory(category.id)}>{category.label}</button>
-                ))}
-              </div>
-              <div className="image-skill-library-grid">
-                {filteredSkills.map((skill) => {
-                  const pinned = pinnedSkillIds.includes(skill.id);
-                  const pinDisabled = !pinned && pinnedSkillIds.length >= MAX_PINNED_SKILLS;
-                  return (
-                    <article className={skill.id === selectedSkill.id ? 'is-selected' : ''} key={skill.id}>
-                      <button className="image-skill-library-card-main" data-skill-id={skill.id} type="button" onClick={() => { selectSkill(skill); setLibraryOpen(false); }}>
-                        <span><ImageSkillIcon skill={skill} size={19} /></span>
-                        <div><strong>{skill.title}</strong><small>{skill.description}</small><em>{skill.categoryLabel}{skill.badge ? ` · ${skill.badge}` : ''}</em></div>
-                      </button>
-                      <button
-                        className={`image-skill-library-pin ${pinned ? 'is-pinned' : ''}`}
-                        type="button"
-                        disabled={pinDisabled}
-                        title={pinDisabled ? '最多固定 5 个技能，请先取消一个常用技能' : pinned ? '取消固定' : '固定到常用技能'}
-                        aria-label={pinned ? `取消固定 ${skill.title}` : `固定 ${skill.title}`}
-                        onClick={() => togglePinnedSkill(skill.id)}
-                      >
-                        <Pin size={14} fill={pinned ? 'currentColor' : 'none'} />
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
-              {!filteredSkills.length ? <p className="image-skill-library-empty">没有找到匹配的技能。</p> : null}
-              <footer>
-                <span>最多固定 {MAX_PINNED_SKILLS} 个常用技能</span>
-                <button type="button" onClick={() => updatePinnedSkills([...DEFAULT_PINNED_IMAGE_SKILL_IDS])}>
-                  <RotateCcw size={13} /> 恢复默认
-                </button>
-              </footer>
-            </aside>
-          </div>
-        ) : null}
+        <ImageSkillOperationsFooter
+          skillTitle={selectedSkill.title}
+          imageSize={generationConfig?.imageSize}
+          aspectRatio={generationConfig?.aspectRatio}
+          model={generationConfig?.model}
+          strength={generationConfig?.strength}
+          count={totalSelectedImageCount}
+          onOpenSkill={() => setSkillPaletteOpen(true)}
+          onOpenSettings={() => {
+            setMobilePane('task');
+            setGenerationSettingsOpen(true);
+          }}
+        />
+
+        <ImageSkillCommandPalette
+          open={skillPaletteOpen}
+          skills={availableSkills}
+          currentSkill={selectedSkill}
+          currentCount={Math.max(1, generationConfig?.count ?? selectedSkill.defaultCount)}
+          currentAspectRatio={generationConfig?.aspectRatio}
+          currentImageSize={generationConfig?.imageSize}
+          pinnedSkillIds={pinnedSkillIds}
+          maxPinnedSkills={MAX_PINNED_SKILLS}
+          getDraftImpact={getSkillDraftImpact}
+          onTogglePinned={togglePinnedSkill}
+          onRestoreDefaultPins={() => updatePinnedSkills([...DEFAULT_PINNED_IMAGE_SKILL_IDS])}
+          onApply={(skill) => {
+            selectSkill(skill);
+            setSkillPaletteOpen(false);
+          }}
+          onClose={() => setSkillPaletteOpen(false)}
+        />
 
         {historyOpen ? (
           <ImageSkillHistoryDrawer
@@ -886,7 +885,6 @@ export function ImageSkillWorkbench({
             onClose={() => setHistoryOpen(false)}
             onSelect={(item) => {
               setSelectedHistoryId(item.id);
-              setResultView('grid');
               setMobilePane('results');
             }}
             onSetOutput={onSetHistoryOutput}

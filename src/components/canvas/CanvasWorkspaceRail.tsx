@@ -21,6 +21,7 @@ interface CanvasWorkspaceRailProps {
   knowledgePanelOpen?: boolean;
   apiSettingsOpen?: boolean;
   quickCreateMode?: 'canvas' | 'workspace';
+  keyboardShortcutsEnabled?: boolean;
   onOpenProjects: () => void;
   onOpenCanvas: () => void;
   onOpenImageStudio: () => void;
@@ -83,6 +84,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
   knowledgePanelOpen = false,
   apiSettingsOpen = false,
   quickCreateMode = 'canvas',
+  keyboardShortcutsEnabled = true,
   onOpenProjects,
   onOpenCanvas,
   onOpenImageStudio,
@@ -215,7 +217,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (keyboardShortcutsEnabled && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         openQuickCreate();
         return;
@@ -231,7 +233,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onBeforeQuickCreateOpen]);
+  }, [keyboardShortcutsEnabled, onBeforeQuickCreateOpen]);
 
   useEffect(() => {
     if (quickCreateOpen) {

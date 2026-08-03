@@ -10,6 +10,7 @@ export interface LocalImageSkillRecord {
   id: string;
   draft: ImageSkillDefinition;
   published?: ImageSkillDefinition;
+  overridesBundled?: boolean;
   createdAt: number;
   updatedAt: number;
   publishedAt?: number;
@@ -27,7 +28,7 @@ export interface ImageSkillPackage {
   skills: ImageSkillDefinition[];
 }
 
-const IMAGE_SKILL_CATEGORIES = new Set(['ecommerce', 'social', 'brand', 'creative']);
+const IMAGE_SKILL_CATEGORIES = new Set(['ecommerce', 'social', 'brand', 'creative', 'general']);
 const IMAGE_SKILL_ICONS = new Set([
   'scene',
   'square',
@@ -37,12 +38,18 @@ const IMAGE_SKILL_ICONS = new Set([
   'detail',
   'brand',
   'creative',
+  'conversation',
+  'diagnosis',
+  'skill',
 ]);
 const IMAGE_SKILL_ASPECT_RATIOS = new Set(['1:1', '3:4', '4:3', '16:9', '9:16']);
 const IMAGE_SKILL_SIZES = new Set(['1K', '2K', '4K']);
 
 function cloneDefinition(definition: ImageSkillDefinition): ImageSkillDefinition {
-  return { ...definition };
+  return {
+    ...definition,
+    planPolicy: definition.planPolicy ? { ...definition.planPolicy } : undefined,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -80,9 +87,19 @@ export function normalizeLocalImageSkillDefinition(
   const defaultImageSize = IMAGE_SKILL_SIZES.has(String(value.defaultImageSize))
     ? value.defaultImageSize as ImageSkillDefinition['defaultImageSize']
     : '2K';
+  const kind = value.kind === 'prompt-diagnosis' ? 'prompt-diagnosis' as const : undefined;
+  const planPolicySource = isRecord(value.planPolicy) ? value.planPolicy : undefined;
+  const selectionMode = planPolicySource
+    && ['single', 'multiple', 'all-required'].includes(String(planPolicySource.selectionMode))
+    ? planPolicySource.selectionMode as NonNullable<ImageSkillDefinition['planPolicy']>['selectionMode']
+    : undefined;
+  const maxSelections = planPolicySource && Number.isFinite(planPolicySource.maxSelections)
+    ? Math.min(4, Math.max(1, Math.round(planPolicySource.maxSelections as number)))
+    : undefined;
 
   return {
     id,
+    ...(kind ? { kind } : {}),
     version: Number.isFinite(value.version)
       ? Math.max(1, Math.round(value.version as number))
       : 1,
@@ -102,7 +119,15 @@ export function normalizeLocalImageSkillDefinition(
     defaultCount: Number.isFinite(value.defaultCount)
       ? Math.min(4, Math.max(1, Math.round(value.defaultCount as number)))
       : 1,
+    defaultOutput: value.defaultOutput === 'none' ? 'none' : 'image',
     referenceRecommended: value.referenceRecommended !== false,
+    ...(selectionMode ? {
+      planPolicy: {
+        selectionMode,
+        defaultSelection: planPolicySource?.defaultSelection === 'all' ? 'all' : 'first',
+        ...(maxSelections ? { maxSelections } : {}),
+      },
+    } : {}),
     ...(optionalTextValue(value.badge, 12) ? { badge: optionalTextValue(value.badge, 12) } : {}),
   };
 }
@@ -119,6 +144,7 @@ function normalizeRecord(value: unknown): LocalImageSkillRecord | undefined {
     id: draft.id,
     draft,
     ...(published ? { published } : {}),
+    ...(value.overridesBundled === true ? { overridesBundled: true } : {}),
     createdAt,
     updatedAt,
     ...(publishedAt ? { publishedAt } : {}),
@@ -200,6 +226,7 @@ export function createLocalImageSkill(
     defaultAspectRatio: '1:1',
     defaultImageSize: '2K',
     defaultCount: 1,
+    defaultOutput: 'image',
     referenceRecommended: true,
     ...seed,
     id,
@@ -212,6 +239,24 @@ export function createLocalImageSkill(
     updatedAt: now,
   };
   persistState([record, ...recordsSnapshot]);
+  return record;
+}
+
+export function createLocalImageSkillOverride(definition: ImageSkillDefinition) {
+  const now = Date.now();
+  const id = definition.id;
+  const draft = normalizeLocalImageSkillDefinition({ ...definition, id }, id) as ImageSkillDefinition;
+  const record: LocalImageSkillRecord = {
+    id,
+    draft,
+    overridesBundled: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+  persistState([
+    record,
+    ...recordsSnapshot.filter((item) => item.id !== id),
+  ]);
   return record;
 }
 
@@ -233,7 +278,11 @@ export function publishLocalImageSkill(id: string) {
   const now = Date.now();
   persistState(recordsSnapshot.map((record) => {
     if (record.id !== id) return record;
-    const version = record.published ? record.published.version + 1 : 1;
+    const version = record.published
+      ? record.published.version + 1
+      : record.overridesBundled
+        ? Math.max(2, record.draft.version + 1)
+        : 1;
     const published = cloneDefinition({ ...record.draft, id, version });
     publishedRecord = {
       ...record,

@@ -1,7 +1,11 @@
 import { useCallback, type ChangeEvent } from 'react';
 import { createImageNodeFromAsset } from '../canvasCommands';
 import { PORTS } from '../nodeRegistry';
-import { fileToAsset, isSupportedImageFile } from '../runtime/canvasImageFileAssets';
+import {
+  fileToAsset,
+  isHeicImageFile,
+  isSupportedImageFile,
+} from '../runtime/canvasImageFileAssets';
 import { parseCanvasProjectImportFile } from '../features/import-export/canvasProjectImport';
 import type { CanvasRect } from '../features/viewport/viewportGeometry';
 import { OPENAI_IMAGE_DEFAULT_MODEL } from '../../services/llm/openaiImageModels';
@@ -267,29 +271,38 @@ export function useWorkflowCanvasNodeCommands({
   const addImageFile = useCallback(async (file: File, position: CanvasPoint, options?: { quiet?: boolean }) => {
     if (!isSupportedImageFile(file)) {
       if (!options?.quiet) {
-        pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
+        pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG、WebP、HEIC 或 HEIF 图片。' });
       }
       return undefined;
     }
-    const asset = await fileToAsset(file);
-    const node = await createImageNodeFromAsset({
-      asset,
-      position,
-      deps: { addNode: addCanvasNode, saveImageAsset },
-      titleFallback: '图片',
-      prompt: '',
-    });
-    if (!options?.quiet) {
-      pushToast({ tone: 'success', title: '图片已加入画布' });
+    try {
+      const asset = await fileToAsset(file);
+      const node = await createImageNodeFromAsset({
+        asset,
+        position,
+        deps: { addNode: addCanvasNode, saveImageAsset },
+        titleFallback: '图片',
+        prompt: '',
+      });
+      if (!options?.quiet) {
+        pushToast({ tone: 'success', title: '图片已加入画布' });
+      }
+      return node;
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: isHeicImageFile(file) ? 'HEIC 图片导入失败' : '图片导入失败',
+        detail: error instanceof Error ? error.message : '无法读取该图片。',
+      });
+      return undefined;
     }
-    return node;
   }, [addCanvasNode, pushToast]);
 
   const addImageFiles = useCallback(async (files: File[], position: CanvasPoint) => {
     const imageFiles = files.filter(isSupportedImageFile);
     if (!imageFiles.length) {
       if (files.length) {
-        pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG 或 WebP 图片。' });
+        pushToast({ tone: 'error', title: '不支持的文件', detail: '请拖入 PNG、JPG、WebP、HEIC 或 HEIF 图片。' });
       }
       return;
     }
@@ -329,11 +342,11 @@ export function useWorkflowCanvasNodeCommands({
     }
 
     selectCanvasNodes(createdNodes.map((node) => node.id));
-    const skippedCount = files.length - imageFiles.length;
+    const skippedCount = files.length - createdNodes.length;
     pushToast({
       tone: 'success',
       title: createdNodes.length === 1 ? '图片已加入画布' : `已加入 ${createdNodes.length} 张图片`,
-      detail: skippedCount ? `已跳过 ${skippedCount} 个非图片文件。` : undefined,
+      detail: skippedCount ? `有 ${skippedCount} 个文件未能导入。` : undefined,
     });
   }, [addImageFile, pushToast, selectCanvasNodes]);
 

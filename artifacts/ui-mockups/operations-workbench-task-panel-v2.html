@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>运营工作台任务栏优化效果稿</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #060907;
+      --surface-0: #080c09;
+      --surface-1: #0b100d;
+      --surface-2: #101712;
+      --surface-3: #151e17;
+      --line: #222c25;
+      --line-strong: #344239;
+      --text: #edf2ee;
+      --text-2: #a4afa7;
+      --text-3: #6f7b73;
+      --lime: #c6ef63;
+      --lime-soft: #a9d65a;
+      --green: #5ecb7a;
+      --cyan: #73c9c2;
+      --amber: #dfbd70;
+      --danger: #ef6a67;
+      --shadow: 0 18px 48px rgba(0, 0, 0, .55);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+      color: var(--text);
+      letter-spacing: 0;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 48px 216px 384px minmax(0, 1fr);
+      grid-template-rows: 58px minmax(0, 1fr) 40px;
+      background: var(--bg);
+    }
+
+    .rail {
+      grid-row: 1 / 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 10px 5px 8px;
+      border-right: 1px solid #1b231e;
+      background: #070a08;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 9px;
+      color: #17200e;
+      background: var(--lime);
+      border-radius: 6px;
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    .rail-btn {
+      width: 38px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      gap: 2px;
+      border: 0;
+      border-radius: 5px;
+      color: #727d75;
+      background: transparent;
+      font-size: 9px;
+    }
+
+    .rail-btn i {
+      width: 16px;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      font-style: normal;
+      font-size: 10px;
+    }
+
+    .rail-btn.active {
+      color: var(--lime);
+      background: #182017;
+    }
+
+    .rail-spacer { flex: 1; }
+
+    .topbar {
+      grid-column: 2 / 5;
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) 330px auto;
+      align-items: center;
+      gap: 16px;
+      padding: 0 15px 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: #090d0a;
+    }
+
+    .title-wrap {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-icon {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--lime);
+      border: 1px solid #3a4a34;
+      border-radius: 6px;
+      background: #10170f;
+      font-size: 16px;
+    }
+
+    .title-wrap > div { display: grid; gap: 1px; }
+    .title-wrap strong { font-size: 15px; }
+    .title-wrap small { color: var(--text-3); font-size: 10px; }
+
+    .model-select {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      border: 1px solid #2b362f;
+      border-radius: 5px;
+      color: #dbe2dc;
+      background: #0d130f;
+      font-size: 12px;
+    }
+
+    .top-actions { display: flex; gap: 7px; }
+    .top-actions button {
+      height: 34px;
+      padding: 0 11px;
+      border: 1px solid #2b362f;
+      border-radius: 5px;
+      color: #9ea9a1;
+      background: #0d120f;
+      font-size: 11px;
+    }
+
+    .skill-nav {
+      grid-column: 2;
+      grid-row: 2;
+      min-height: 0;
+      padding: 15px 11px;
+      border-right: 1px solid var(--line);
+      background: #090d0b;
+      overflow: hidden;
+    }
+
+    .nav-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .nav-heading strong { font-size: 13px; }
+    .nav-heading span { color: var(--text-3); font-size: 10px; }
+
+    .search {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid #273129;
+      border-radius: 5px;
+      color: #68736c;
+      background: #0c110e;
+      font-size: 11px;
+    }
+
+    .tabs {
+      height: 32px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      margin: 8px 0 15px;
+      padding: 3px;
+      border: 1px solid #222b25;
+      border-radius: 5px;
+    }
+
+    .tabs span {
+      display: grid;
+      place-items: center;
+      color: #737e76;
+      border-radius: 3px;
+      font-size: 10px;
+    }
+
+    .tabs span.active { color: #dce4de; background: #172019; }
+
+    .section-label {
+      display: flex;
+      justify-content: space-between;
+      margin: 0 5px 6px;
+      color: #69746d;
+      font-size: 10px;
+    }
+
+    .nav-row {
+      height: 34px;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px;
+      color: #7f8a82;
+      border-radius: 4px;
+      font-size: 10px;
+    }
+
+    .nav-row.active { color: #dfe8df; background: #141d16; }
+    .nav-row b { color: #657068; font-size: 9px; font-weight: 500; }
+    .nav-divider { height: 1px; margin: 10px 0 12px; background: #1d251f; }
+
+    .skill-item {
+      min-height: 48px;
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr) 18px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      padding: 6px 7px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      color: #879289;
+    }
+
+    .skill-item > i {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 5px;
+      background: #141c17;
+      font-style: normal;
+    }
+
+    .skill-item > div { min-width: 0; display: grid; gap: 2px; }
+    .skill-item strong { color: #c9d1cb; font-size: 10px; }
+    .skill-item small { color: #647068; font-size: 8px; }
+    .skill-item.active {
+      border-color: #536a35;
+      box-shadow: inset 3px 0 0 var(--lime);
+      background: #182116;
+    }
+
+    .skill-item.active > i { color: var(--lime); background: #23301d; }
+
+    .task-panel {
+      grid-column: 3;
+      grid-row: 2;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      border-right: 1px solid var(--line);
+      background: #0a0f0c;
+      overflow: hidden;
+    }
+
+    .task-scroll {
+      min-height: 0;
+      overflow: hidden;
+      padding: 14px 15px 12px;
+    }
+
+    .current-skill {
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow, .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .eyebrow span { color: #7b867e; font-size: 10px; }
+    .published {
+      padding: 3px 6px;
+      border-radius: 3px;
+      color: #9dd267 !important;
+      background: #172116;
+    }
+
+    .current-skill h2 { margin: 7px 0 3px; font-size: 17px; }
+    .current-skill p { margin: 0; color: #7e8a81; font-size: 10px; line-height: 1.5; }
+
+    .task-section {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section-head { min-height: 24px; margin-bottom: 7px; }
+    .section-head strong { font-size: 12px; }
+    .section-head span { color: #6c776f; font-size: 9px; }
+
+    .brief-box {
+      height: 82px;
+      position: relative;
+      padding: 9px 10px 20px;
+      border: 1px solid #303a33;
+      border-radius: 5px;
+      color: #b8c2ba;
+      background: #080c0a;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+
+    .brief-box small { position: absolute; right: 8px; bottom: 5px; color: #5e6961; font-size: 8px; }
+
+    .hints { display: flex; gap: 4px; margin-top: 6px; }
+    .hints span {
+      padding: 3px 6px;
+      border: 1px solid #29332c;
+      border-radius: 3px;
+      color: #737f76;
+      font-size: 8px;
+    }
+
+    .references {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr);
+      gap: 7px;
+    }
+
+    .reference {
+      height: 70px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      border: 1px dashed #354139;
+      border-radius: 5px;
+      color: #778279;
+      background: #0d130f;
+      overflow: hidden;
+    }
+
+    .reference.primary {
+      border-style: solid;
+      border-color: #4d6234;
+      background:
+        radial-gradient(ellipse at center, #2b352e 0 21%, transparent 22%),
+        linear-gradient(145deg, #1b231e, #0e1410);
+    }
+
+    .reference.primary::after {
+      content: "";
+      width: 64px;
+      height: 20px;
+      position: absolute;
+      top: 22px;
+      border: 2px solid #78857b;
+      border-radius: 65% 38% 30% 50%;
+      transform: rotate(-8deg);
+      opacity: .72;
+    }
+
+    .reference span {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 5px 4px;
+      color: #aeb8b0;
+      background: rgba(7, 10, 8, .82);
+      font-size: 8px;
+      text-align: center;
+    }
+
+    .plans { display: grid; gap: 6px; }
+    .plan {
+      height: 44px;
+      display: grid;
+      grid-template-columns: 23px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border: 1px solid #2c3730;
+      border-radius: 5px;
+      background: #0e1410;
+    }
+
+    .plan.selected { border-color: #718f3f; box-shadow: inset 3px 0 0 var(--lime); background: #151e14; }
+    .plan-index {
+      width: 21px;
+      height: 21px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #3d4941;
+      border-radius: 4px;
+      color: #77837a;
+      font-size: 8px;
+    }
+
+    .plan.selected .plan-index { color: #12180e; border-color: var(--lime); background: var(--lime); }
+    .plan-copy { min-width: 0; display: grid; gap: 1px; }
+    .plan-copy strong { font-size: 10px; }
+    .plan-copy small { overflow: hidden; color: #707c73; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .recommend { padding: 2px 5px; border-radius: 3px; color: #a9d961; background: #22301a; font-size: 8px; }
+
+    .action-dock {
+      position: relative;
+      z-index: 20;
+      display: grid;
+      gap: 7px;
+      padding: 10px 15px 11px;
+      border-top: 1px solid #2b372f;
+      background: #0b110d;
+      box-shadow: 0 -12px 28px rgba(0, 0, 0, .25);
+    }
+
+    .settings-summary {
+      height: 42px;
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 0 9px;
+      border: 1px solid #2d3931;
+      border-radius: 5px;
+      color: #aab5ac;
+      background: #0e1510;
+      font-size: 10px;
+    }
+
+    .settings-summary > i {
+      width: 23px;
+      height: 23px;
+      display: grid;
+      place-items: center;
+      border-radius: 4px;
+      color: var(--lime);
+      background: #1b2619;
+      font-style: normal;
+    }
+
+    .settings-summary > div { min-width: 0; display: grid; gap: 1px; }
+    .settings-summary strong { color: #dbe3dc; font-size: 10px; }
+    .settings-summary small { color: #718077; font-size: 8px; white-space: nowrap; }
+    .settings-summary button {
+      min-width: 46px;
+      height: 28px;
+      border: 1px solid #46553e;
+      border-radius: 4px;
+      color: #c8d6bb;
+      background: #141d15;
+      font-size: 9px;
+    }
+
+    .primary-action {
+      height: 44px;
+      border: 1px solid var(--lime);
+      border-radius: 5px;
+      color: #10160d;
+      background: var(--lime);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .cost { color: #727e75; font-size: 8px; text-align: center; }
+
+    .settings-sheet {
+      display: none;
+      position: absolute;
+      z-index: 40;
+      left: 11px;
+      right: 11px;
+      bottom: 122px;
+      padding: 12px;
+      border: 1px solid #4b5a4f;
+      border-radius: 7px;
+      background: #101712;
+      box-shadow: var(--shadow);
+    }
+
+    body.expanded .settings-sheet { display: block; }
+    body.expanded .settings-summary { border-color: #718e45; background: #162016; }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 9px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #2a342d;
+    }
+
+    .sheet-head > div { display: grid; gap: 2px; }
+    .sheet-head strong { font-size: 12px; }
+    .sheet-head small { color: #707b73; font-size: 8px; }
+    .sheet-head button { width: 28px; height: 28px; border: 0; border-radius: 4px; color: #929e95; background: #182019; }
+
+    .field { min-width: 0; display: grid; gap: 5px; }
+    .field-label { display: flex; justify-content: space-between; color: #8e9a91; font-size: 9px; }
+    .field-label b { color: var(--lime-soft); font-weight: 600; }
+
+    .model-field {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 9px;
+      border: 1px solid #344038;
+      border-radius: 5px;
+      color: #d2dbd3;
+      background: #0b100d;
+      font-size: 10px;
+    }
+
+    .ratio-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .segment {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1px solid #344038;
+      border-radius: 5px;
+      color: #a9b4ac;
+      background: #0b100d;
+      font-size: 9px;
+    }
+
+    .segment.selected { color: #151b10; border-color: var(--lime); background: var(--lime); font-weight: 700; }
+    .ratio-shape { width: 12px; height: 8px; border: 1px solid currentColor; border-radius: 1px; }
+    .ratio-shape.square { width: 9px; height: 9px; }
+    .ratio-shape.portrait { width: 7px; height: 10px; }
+
+    .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 9px; }
+    .resolution, .stepper { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #344038; border-radius: 5px; overflow: hidden; }
+    .resolution span, .stepper span { height: 34px; display: grid; place-items: center; color: #8d998f; border-right: 1px solid #29332c; font-size: 9px; }
+    .resolution span:last-child, .stepper span:last-child { border-right: 0; }
+    .resolution span.selected { color: #15200e; background: var(--lime); font-weight: 700; }
+    .stepper span:nth-child(2) { color: #e5ebe6; font-weight: 700; }
+
+    .strength { margin-top: 9px; }
+    .slider { height: 20px; position: relative; }
+    .slider::before { content: ""; position: absolute; top: 8px; left: 0; right: 0; height: 3px; border-radius: 2px; background: #2c3730; }
+    .slider::after { content: ""; position: absolute; top: 8px; left: 0; width: 85%; height: 3px; border-radius: 2px; background: var(--lime); }
+    .thumb { width: 12px; height: 12px; position: absolute; z-index: 2; top: 3px; left: calc(85% - 6px); border: 2px solid #11170e; border-radius: 50%; background: var(--lime); }
+
+    .results {
+      grid-column: 4;
+      grid-row: 2;
+      min-width: 0;
+      min-height: 0;
+      padding: 14px;
+      background: #080c09;
+      overflow: hidden;
+    }
+
+    .results-head {
+      height: 34px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .results-head > div { display: grid; gap: 3px; }
+    .results-head strong { font-size: 13px; }
+    .results-head small { color: #6e7a71; font-size: 9px; }
+    .results-head button { height: 28px; padding: 0 10px; border: 1px solid #2e3931; border-radius: 4px; color: #89958c; background: #0e1410; font-size: 9px; }
+
+    .batch-area {
+      height: 260px;
+      display: grid;
+      place-items: center;
+      border: 1px dashed #2b362f;
+      border-radius: 5px;
+      background: #0b100d;
+    }
+
+    .empty-state { display: grid; justify-items: center; gap: 7px; color: #6a766d; text-align: center; }
+    .empty-icon { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #354139; border-radius: 6px; font-size: 18px; }
+    .empty-state strong { color: #9eaaa1; font-size: 11px; }
+    .empty-state small { font-size: 9px; }
+
+    .queue-row {
+      height: 42px;
+      display: grid;
+      grid-template-columns: 130px minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+      padding: 0 12px;
+      border: 1px solid #263029;
+      border-radius: 5px;
+      color: #7d8980;
+      background: #0b100d;
+      font-size: 9px;
+    }
+
+    .queue-row strong { color: #c1cbc3; font-size: 10px; }
+
+    .history { margin-top: 9px; }
+    .history-head { height: 32px; display: flex; align-items: center; justify-content: space-between; }
+    .history-head strong { font-size: 11px; }
+    .history-head span { color: #6c786f; font-size: 9px; }
+    .history-empty {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      border: 1px solid #252f28;
+      border-radius: 5px;
+      color: #637067;
+      background: #0a0f0c;
+      font-size: 9px;
+    }
+
+    .footer {
+      grid-column: 2 / 5;
+      grid-row: 3;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      border-top: 1px solid var(--line);
+      background: #090d0a;
+    }
+
+    .status-chip {
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 9px;
+      border: 1px solid #273129;
+      border-radius: 4px;
+      color: #7f8a82;
+      background: #0c110e;
+      font-size: 9px;
+    }
+
+    .status-chip strong { color: #d5ddd7; }
+    .footer-spacer { flex: 1; }
+    .healthy { color: #85cf73; font-size: 9px; }
+
+    .state-label {
+      position: fixed;
+      z-index: 100;
+      top: 72px;
+      right: 18px;
+      padding: 6px 9px;
+      border: 1px solid #314039;
+      border-radius: 4px;
+      color: #8f9b92;
+      background: rgba(10, 15, 12, .92);
+      font-size: 9px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <nav class="rail">
+      <div class="brand-mark">AI</div>
+      <button class="rail-btn"><i>□</i><span>项目</span></button>
+      <button class="rail-btn"><i>＋</i><span>新建</span></button>
+      <button class="rail-btn"><i>⌁</i><span>画布</span></button>
+      <button class="rail-btn active"><i>▧</i><span>图片</span></button>
+      <button class="rail-btn"><i>▷</i><span>视频</span></button>
+      <button class="rail-btn"><i>◇</i><span>素材</span></button>
+      <button class="rail-btn"><i>▤</i><span>知识</span></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn"><i>⚙</i><span>设置</span></button>
+    </nav>
+
+    <header class="topbar">
+      <div class="title-wrap">
+        <span class="title-icon">✣</span>
+        <div><strong>运营工作台</strong><small>Skill 驱动的批量内容生产</small></div>
+      </div>
+      <div class="model-select"><span>模型　▧ GPT Image 2</span><span>⌄</span></div>
+      <div class="top-actions">
+        <button>任务队列　0</button>
+        <button>历史记录</button>
+        <button>运营同学</button>
+        <button>▦</button>
+      </div>
+    </header>
+
+    <aside class="skill-nav">
+      <div class="nav-heading"><strong>✣ 运营 Skills</strong><span>11 个可用</span></div>
+      <div class="search">⌕　搜索 Skill</div>
+      <div class="tabs"><span class="active">全部</span><span>常用</span><span>最近</span></div>
+      <div class="section-label"><span>业务分类</span><span>6 类</span></div>
+      <div class="nav-row active"><span>▦</span><span>电商营销</span><b>3</b></div>
+      <div class="nav-row"><span>▤</span><span>社媒内容</span><b>2</b></div>
+      <div class="nav-row"><span>◇</span><span>品牌创意</span><b>2</b></div>
+      <div class="nav-row"><span>▧</span><span>图片处理</span><b>3</b></div>
+      <div class="nav-row"><span>◌</span><span>通用创作</span><b>1</b></div>
+      <div class="nav-divider"></div>
+      <div class="section-label"><span>全部 Skills</span><span>按最近使用</span></div>
+      <div class="skill-item active"><i>◉</i><div><strong>商品场景图</strong><small>商品融入指定氛围</small></div><span>●</span></div>
+      <div class="skill-item"><i>⌗</i><div><strong>白底主图</strong><small>平台规范商品主图</small></div><span>○</span></div>
+      <div class="skill-item"><i>▤</i><div><strong>详情页卖点图</strong><small>突出材质与核心卖点</small></div><span>○</span></div>
+      <div class="skill-item"><i>◇</i><div><strong>节日营销海报</strong><small>多平台活动物料</small></div><span>○</span></div>
+    </aside>
+
+    <aside class="task-panel">
+      <div class="task-scroll">
+        <section class="current-skill">
+          <div class="eyebrow"><span>当前 Skill</span><span class="published">已发布 · v2</span></div>
+          <h2>商品场景图</h2>
+          <p>把商品自然融入指定氛围，并保持主体结构准确。</p>
+        </section>
+
+        <section class="task-section">
+          <div class="section-head"><strong>业务需求</strong><span>必填</span></div>
+          <div class="brief-box">秋季新品跑鞋，城市通勤场景。画面冷静克制，突出鞋面透气材质与轻量鞋底，适配小红书首图。<small>48/1000</small></div>
+          <div class="hints"><span>主体</span><span>场景</span><span>光线</span><span>用途</span></div>
+        </section>
+
+        <section class="task-section">
+          <div class="section-head"><strong>参考素材</strong><span>已上传 1/6</span></div>
+          <div class="references">
+            <div class="reference primary"><span>商品主体图</span></div>
+            <div class="reference"><b>＋</b><span>风格参考</span></div>
+            <div class="reference"><b>＋</b><span>场景参考</span></div>
+          </div>
+        </section>
+
+        <section class="task-section">
+          <div class="section-head"><strong>Skill 方案</strong><span>2/3 已选　更新</span></div>
+          <div class="plans">
+            <div class="plan selected"><span class="plan-index">✓</span><span class="plan-copy"><strong>通勤冷调街景</strong><small>清晨硬光 · 灰色建筑 · 商品居中</small></span><span class="recommend">推荐</span></div>
+            <div class="plan selected"><span class="plan-index">✓</span><span class="plan-copy"><strong>材质微距棚拍</strong><small>侧逆光 · 网布细节 · 高级留白</small></span><span></span></div>
+            <div class="plan"><span class="plan-index">03</span><span class="plan-copy"><strong>城市运动瞬间</strong><small>低机位动态 · 夜景反光 · 强节奏</small></span><span></span></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="settings-sheet">
+        <div class="sheet-head"><div><strong>生成设置</strong><small>参数自动保存到当前节点</small></div><button id="close-settings" aria-label="关闭生成设置">×</button></div>
+        <div class="field"><span class="field-label">图片生成模型</span><div class="model-field"><span>▧　GPT Image 2</span><span>⌄</span></div></div>
+        <div class="field" style="margin-top: 9px"><span class="field-label">画面比例 <b>16:9</b></span><div class="ratio-grid">
+          <span class="segment"><i class="ratio-shape square"></i>1:1</span>
+          <span class="segment"><i class="ratio-shape portrait"></i>3:4</span>
+          <span class="segment"><i class="ratio-shape"></i>4:3</span>
+          <span class="segment selected"><i class="ratio-shape"></i>16:9</span>
+          <span class="segment"><i class="ratio-shape portrait"></i>9:16</span>
+          <span class="segment">更多　···</span>
+        </div></div>
+        <div class="field-row">
+          <div class="field"><span class="field-label">分辨率</span><div class="resolution"><span>1K</span><span class="selected">2K</span><span>4K</span></div></div>
+          <div class="field"><span class="field-label">生成数量</span><div class="stepper"><span>−</span><span>1 张</span><span>＋</span></div></div>
+        </div>
+        <div class="field strength"><span class="field-label">风格强度 <b>85%</b></span><div class="slider"><span class="thumb"></span></div></div>
+      </div>
+
+      <footer class="action-dock">
+        <div class="settings-summary"><i>⌘</i><div><strong>生成设置</strong><small>16:9 · 2K · 1张 · 强度 85%</small></div><button id="open-settings" aria-expanded="false">调整</button></div>
+        <button class="primary-action">✣　生成 2 张图片</button>
+        <small class="cost">已选择 2 个方案 · 预计消耗 16 积分</small>
+      </footer>
+    </aside>
+
+    <section class="results">
+      <div class="results-head"><div><strong>当前批次</strong><small>已选择 2 个方案 · 每个方案生成 1 张</small></div><button>网格视图</button></div>
+      <div class="batch-area"><div class="empty-state"><span class="empty-icon">▧</span><strong>准备生成 2 张图片</strong><small>确认参数后，结果会自动进入当前批次</small></div></div>
+      <div class="queue-row"><strong>生成队列（0）</strong><span>队列空闲，新任务将在这里排队。</span></div>
+      <div class="history"><div class="history-head"><strong>最近批次</strong><span>查看全部历史 ›</span></div><div class="history-empty">完成首个批次后，历史记录会保存在这里。</div></div>
+    </section>
+
+    <footer class="footer">
+      <span class="status-chip">✣ 当前 Skill：<strong>商品场景图</strong></span>
+      <span class="status-chip">任务队列：<strong>0</strong></span>
+      <span class="status-chip">本批次：<strong>2 张 · 16 积分</strong></span>
+      <span class="footer-spacer"></span>
+      <span class="healthy">● Skill 服务正常</span>
+    </footer>
+  </main>
+  <div class="state-label">默认状态 · 参数收起</div>
+  <script>
+    const stateLabel = document.querySelector('.state-label');
+    const openButton = document.querySelector('#open-settings');
+    const closeButton = document.querySelector('#close-settings');
+
+    function setExpanded(expanded) {
+      document.body.classList.toggle('expanded', expanded);
+      openButton.setAttribute('aria-expanded', String(expanded));
+      stateLabel.textContent = expanded ? '交互状态 · 参数展开' : '默认状态 · 参数收起';
+    }
+
+    setExpanded(location.hash === '#expanded');
+    openButton.addEventListener('click', () => setExpanded(!document.body.classList.contains('expanded')));
+    closeButton.addEventListener('click', () => setExpanded(false));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setExpanded(false);
+    });
+  </script>
+</body>
+</html>

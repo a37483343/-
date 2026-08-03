@@ -1,4 +1,4 @@
-import { Eye, ImagePlus, Link2, LoaderCircle, Trash2 } from 'lucide-react';
+import { Eye, ImagePlus, Link2, LoaderCircle, X } from 'lucide-react';
 import { CanvasAssetPreview } from '../nodes/image-preview/CanvasAssetPreview';
 
 export type ImageSkillReferenceSlot = 'product' | 'style' | 'scene';
@@ -68,7 +68,7 @@ export function ImageSkillReferenceSlots({
         </button>
         <span><strong>{label}</strong><small>已上传</small></span>
         <button className="image-skill-reference-slot__remove" type="button" title={`移除${label}`} aria-label={`移除${label}`} onClick={() => onRemoveSlot(slot, assetId)}>
-          <Trash2 size={12} />
+          <X size={14} aria-hidden="true" />
         </button>
       </article>
     );
@@ -81,13 +81,19 @@ export function ImageSkillReferenceSlots({
           <button type="button" className="image-skill-reference-primary__preview" onClick={() => onUploadSlot('product')} aria-label="替换商品主体图">
             <SlotPreview assetId={productAssetId} alt="商品主体图" />
           </button>
+          {directAssetIds.includes(productAssetId) ? (
+            <button
+              type="button"
+              className="image-skill-reference-primary__remove"
+              title="删除商品主体图"
+              aria-label="删除商品主体图"
+              onClick={() => onRemoveSlot('product', productAssetId)}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          ) : null}
           <footer>
             <span><strong>商品主体图</strong><small>{directAssetIds.includes(productAssetId) ? '已上传' : '来自画布'}</small></span>
-            {directAssetIds.includes(productAssetId) ? (
-              <button type="button" title="移除商品主体图" aria-label="移除商品主体图" onClick={() => onRemoveSlot('product', productAssetId)}>
-                <Trash2 size={13} />
-              </button>
-            ) : null}
           </footer>
         </article>
       ) : (

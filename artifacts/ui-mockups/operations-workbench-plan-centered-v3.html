@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>运营工作台方案中心化效果稿</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #060907;
+      --surface-0: #080c09;
+      --surface-1: #0b100d;
+      --surface-2: #101712;
+      --surface-3: #151e17;
+      --line: #222c25;
+      --line-strong: #344239;
+      --text: #edf2ee;
+      --text-2: #a4afa7;
+      --text-3: #6f7b73;
+      --lime: #c6ef63;
+      --lime-soft: #a9d65a;
+      --green: #5ecb7a;
+      --cyan: #73c9c2;
+      --amber: #dfbd70;
+      --shadow: 0 16px 42px rgba(0, 0, 0, .42);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button { font: inherit; color: inherit; cursor: pointer; }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 48px 216px 340px minmax(0, 1fr);
+      grid-template-rows: 58px minmax(0, 1fr) 40px;
+      background: var(--bg);
+    }
+
+    .rail {
+      grid-row: 1 / 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 10px 5px 8px;
+      border-right: 1px solid #1b231e;
+      background: #070a08;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 9px;
+      border-radius: 6px;
+      color: #151d0f;
+      background: var(--lime);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .rail-btn {
+      width: 38px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      gap: 2px;
+      border: 0;
+      border-radius: 5px;
+      color: #727d75;
+      background: transparent;
+      font-size: 9px;
+    }
+
+    .rail-btn i {
+      width: 16px;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      font-style: normal;
+      font-size: 10px;
+    }
+
+    .rail-btn.active { color: var(--lime); background: #182017; }
+    .rail-spacer { flex: 1; }
+
+    .topbar {
+      grid-column: 2 / 5;
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) 330px auto;
+      align-items: center;
+      gap: 16px;
+      padding: 0 15px 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: #090d0a;
+    }
+
+    .title-wrap { min-width: 0; display: flex; align-items: center; gap: 10px; }
+    .title-icon {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #3a4a34;
+      border-radius: 6px;
+      color: var(--lime);
+      background: #10170f;
+      font-size: 15px;
+    }
+
+    .title-wrap > div { display: grid; gap: 1px; }
+    .title-wrap strong { font-size: 15px; }
+    .title-wrap small { color: var(--text-3); font-size: 10px; }
+
+    .model-select {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      border: 1px solid #2b362f;
+      border-radius: 5px;
+      color: #dbe2dc;
+      background: #0d130f;
+      font-size: 12px;
+    }
+
+    .top-actions { display: flex; gap: 7px; }
+    .top-actions button {
+      height: 34px;
+      padding: 0 11px;
+      border: 1px solid #2b362f;
+      border-radius: 5px;
+      color: #9ea9a1;
+      background: #0d120f;
+      font-size: 11px;
+    }
+
+    .skill-nav {
+      grid-column: 2;
+      grid-row: 2;
+      min-height: 0;
+      padding: 15px 11px;
+      border-right: 1px solid var(--line);
+      background: #090d0b;
+      overflow: hidden;
+    }
+
+    .nav-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .nav-heading strong { font-size: 13px; }
+    .nav-heading span { color: var(--text-3); font-size: 10px; }
+
+    .search {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid #273129;
+      border-radius: 5px;
+      color: #68736c;
+      background: #0c110e;
+      font-size: 11px;
+    }
+
+    .tabs {
+      height: 32px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      margin: 8px 0 15px;
+      padding: 3px;
+      border: 1px solid #222b25;
+      border-radius: 5px;
+    }
+
+    .tabs span { display: grid; place-items: center; border-radius: 3px; color: #737e76; font-size: 10px; }
+    .tabs span.active { color: #dce4de; background: #172019; }
+
+    .section-label { display: flex; justify-content: space-between; margin: 0 5px 6px; color: #69746d; font-size: 10px; }
+    .nav-row {
+      height: 34px;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px;
+      border-radius: 4px;
+      color: #7f8a82;
+      font-size: 10px;
+    }
+
+    .nav-row.active { color: #dfe8df; background: #141d16; }
+    .nav-row b { color: #657068; font-size: 9px; font-weight: 500; }
+    .nav-divider { height: 1px; margin: 10px 0 12px; background: #1d251f; }
+
+    .skill-item {
+      min-height: 48px;
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr) 18px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      padding: 6px 7px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      color: #879289;
+    }
+
+    .skill-item > i {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 5px;
+      background: #141c17;
+      font-style: normal;
+    }
+
+    .skill-item > div { min-width: 0; display: grid; gap: 2px; }
+    .skill-item strong { color: #c9d1cb; font-size: 10px; }
+    .skill-item small { color: #647068; font-size: 8px; }
+    .skill-item.active { border-color: #536a35; box-shadow: inset 3px 0 0 var(--lime); background: #182116; }
+    .skill-item.active > i { color: var(--lime); background: #23301d; }
+
+    .config-panel {
+      grid-column: 3;
+      grid-row: 2;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      border-right: 1px solid var(--line);
+      background: #0a0f0c;
+      overflow: hidden;
+    }
+
+    .config-scroll { min-height: 0; padding: 15px; overflow-y: auto; overflow-x: hidden; }
+    .current-skill { padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+    .eyebrow, .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .eyebrow span { color: #7b867e; font-size: 10px; }
+    .published { padding: 3px 6px; border-radius: 3px; color: #9dd267 !important; background: #172116; }
+    .current-skill h2 { margin: 7px 0 3px; font-size: 17px; }
+    .current-skill p { margin: 0; color: #7e8a81; font-size: 10px; line-height: 1.5; }
+
+    .config-section { padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .section-head { min-height: 24px; margin-bottom: 8px; }
+    .section-head strong { font-size: 12px; }
+    .section-head span { color: #6c776f; font-size: 9px; }
+
+    .brief-box {
+      height: 102px;
+      position: relative;
+      padding: 10px 10px 22px;
+      border: 1px solid #303a33;
+      border-radius: 5px;
+      color: #b8c2ba;
+      background: #080c0a;
+      font-size: 10px;
+      line-height: 1.6;
+    }
+
+    .brief-box small { position: absolute; right: 8px; bottom: 5px; color: #5e6961; font-size: 8px; }
+    .hints { display: flex; gap: 4px; margin-top: 6px; }
+    .hints span { padding: 3px 6px; border: 1px solid #29332c; border-radius: 3px; color: #737f76; font-size: 8px; }
+
+    .references { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr); gap: 7px; }
+    .reference {
+      height: 72px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      border: 1px dashed #354139;
+      border-radius: 5px;
+      color: #778279;
+      background: #0d130f;
+      overflow: hidden;
+    }
+
+    .reference.primary { border-style: solid; border-color: #4d6234; background: #151d18; }
+    .reference.primary::after {
+      content: "";
+      width: 62px;
+      height: 20px;
+      position: absolute;
+      top: 21px;
+      border: 2px solid #78857b;
+      border-radius: 65% 38% 30% 50%;
+      transform: rotate(-8deg);
+      opacity: .72;
+    }
+
+    .reference span { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 3px; color: #aeb8b0; background: rgba(7, 10, 8, .88); font-size: 8px; text-align: center; }
+    .summary-row {
+      min-height: 46px;
+      display: grid;
+      grid-template-columns: 25px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 0 9px;
+      border: 1px solid #2f3a32;
+      border-radius: 5px;
+      background: #0d140f;
+    }
+
+    .summary-row i { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--lime); background: #1a2418; font-style: normal; }
+    .summary-row div { min-width: 0; display: grid; gap: 2px; }
+    .summary-row strong { font-size: 10px; }
+    .summary-row small { overflow: hidden; color: #758078; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .summary-row button { height: 28px; padding: 0 8px; border: 1px solid #42513d; border-radius: 4px; color: #aebca8; background: #141c15; font-size: 9px; }
+
+    .config-footer { display: grid; gap: 6px; padding: 10px 15px 11px; border-top: 1px solid #29342c; background: #0b110d; }
+    .config-footer button { height: 42px; border: 1px solid #536242; border-radius: 5px; color: #d9e7c4; background: #151e15; font-size: 11px; font-weight: 700; }
+    .config-footer small { color: #707b73; font-size: 8px; text-align: center; }
+
+    .workspace {
+      grid-column: 4;
+      grid-row: 2;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      background: #080c09;
+      overflow: hidden;
+    }
+
+    .workspace-header {
+      min-height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #090e0b;
+    }
+
+    .workspace-title { display: grid; gap: 5px; }
+    .workspace-title > div { display: flex; align-items: center; gap: 8px; }
+    .workspace-title h1 { margin: 0; font-size: 16px; }
+    .workspace-title p { margin: 0; color: #748077; font-size: 10px; }
+    .status-badge { padding: 3px 7px; border-radius: 4px; color: #91cf67; background: #172216; font-size: 9px; font-weight: 600; }
+
+    .workspace-actions { display: flex; align-items: center; gap: 7px; }
+    .mode-switch { height: 34px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border: 1px solid #29342c; border-radius: 5px; background: #0b100d; }
+    .mode-switch span { min-width: 72px; display: grid; place-items: center; border-radius: 3px; color: #758178; font-size: 10px; }
+    .mode-switch span.active { color: #e5ebe6; background: #1a241b; }
+    .ghost-btn { height: 34px; padding: 0 10px; border: 1px solid #303c33; border-radius: 5px; color: #98a49b; background: #0d130f; font-size: 10px; }
+
+    .plan-state, .result-state { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+    .result-state { display: none; }
+    body.results-mode .plan-state { display: none; }
+    body.results-mode .result-state { display: block; }
+    body.results-mode .plans-header { display: none; }
+    body.results-mode .results-header { display: flex; }
+    .results-header { display: none; }
+
+    .plan-state { padding: 14px 18px; }
+    .plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .plan-card {
+      min-width: 0;
+      position: relative;
+      display: grid;
+      grid-template-rows: 182px auto;
+      border: 1px solid #2a352e;
+      border-radius: 6px;
+      background: #0d130f;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    .plan-card.selected { border-color: #789640; box-shadow: inset 0 0 0 1px rgba(198, 239, 99, .18), 0 8px 24px rgba(0, 0, 0, .2); }
+    .plan-visual { position: relative; min-width: 0; overflow: hidden; background: #111613; }
+    .plan-visual img { width: 100%; height: 100%; display: block; object-fit: cover; filter: saturate(.82) contrast(1.04); }
+    .plan-card.selected .plan-visual img { filter: saturate(.92) contrast(1.06); }
+    .select-box {
+      width: 28px;
+      height: 28px;
+      position: absolute;
+      z-index: 2;
+      top: 9px;
+      left: 9px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #617067;
+      border-radius: 5px;
+      color: #cad4cc;
+      background: rgba(8, 12, 9, .88);
+      font-size: 11px;
+    }
+
+    .plan-card.selected .select-box { border-color: var(--lime); color: #10160d; background: var(--lime); font-weight: 900; }
+    .rank { position: absolute; z-index: 2; top: 10px; right: 9px; padding: 4px 7px; border-radius: 4px; color: #dce5dd; background: rgba(8, 12, 9, .86); font-size: 9px; }
+    .rank.recommended { color: #bce36e; }
+    .plan-body { min-width: 0; display: grid; gap: 8px; padding: 12px; }
+    .plan-copy { min-width: 0; display: grid; gap: 4px; }
+    .plan-copy strong { font-size: 13px; }
+    .plan-copy p { min-height: 34px; margin: 0; color: #87938a; font-size: 10px; line-height: 1.6; }
+    .plan-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .plan-tags span { padding: 3px 6px; border: 1px solid #2e3a31; border-radius: 4px; color: #7f8b82; background: #101712; font-size: 8px; }
+    .plan-tags span.cyan { color: #87ccc7; border-color: #31504b; }
+    .plan-tags span.amber { color: #d7ba76; border-color: #50452f; }
+    .plan-meta { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; border-top: 1px solid #232d26; color: #69756d; font-size: 9px; }
+    .plan-meta b { color: #a5b0a7; font-weight: 600; }
+
+    .compare-strip {
+      min-height: 86px;
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 11px 12px;
+      border: 1px solid #27322b;
+      border-radius: 6px;
+      background: #0b110d;
+    }
+
+    .compare-strip > div:first-child { display: grid; gap: 4px; }
+    .compare-strip strong { font-size: 11px; }
+    .compare-strip small { color: #6f7b72; font-size: 9px; }
+    .selected-plans { min-width: 0; display: flex; gap: 7px; }
+    .selected-chip { min-width: 190px; height: 50px; display: grid; grid-template-columns: 34px minmax(0, 1fr) 18px; align-items: center; gap: 8px; padding: 0 8px; border: 1px solid #3b493a; border-radius: 5px; background: #121a13; }
+    .selected-chip i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 4px; color: #141b10; background: var(--lime); font-style: normal; font-size: 9px; font-weight: 800; }
+    .selected-chip span { min-width: 0; display: grid; gap: 2px; }
+    .selected-chip b { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+    .selected-chip small { overflow: hidden; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .selected-chip em { color: #7d8980; font-size: 11px; font-style: normal; }
+    .compare-strip > button { height: 34px; padding: 0 10px; border: 1px solid #303b33; border-radius: 5px; color: #99a59c; background: #111713; font-size: 9px; }
+
+    .result-state { padding: 14px 18px; }
+    .result-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .result-group { min-width: 0; padding: 12px; border: 1px solid #29342c; border-radius: 6px; background: #0b110d; }
+    .result-group > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .result-group > header > div { display: grid; gap: 3px; }
+    .result-group strong { font-size: 12px; }
+    .result-group small { color: #758078; font-size: 9px; }
+    .done { display: inline-flex; align-items: center; gap: 5px; color: #71d18c; font-size: 9px; }
+    .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .result-card { min-width: 0; position: relative; border: 1px solid #303b33; border-radius: 5px; background: #101612; overflow: hidden; }
+    .result-card img { width: 100%; aspect-ratio: 16 / 10; display: block; object-fit: cover; }
+    .result-card footer { height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 9px; }
+    .result-card footer span { min-width: 0; display: grid; gap: 1px; }
+    .result-card footer b { font-size: 9px; }
+    .result-card footer small { overflow: hidden; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .result-card footer button { width: 28px; height: 28px; border: 1px solid #344138; border-radius: 4px; color: #9ba79e; background: #151d17; }
+    .current-result { position: absolute; top: 8px; left: 8px; padding: 4px 7px; border-radius: 4px; color: #14200d; background: var(--lime); font-size: 8px; font-weight: 800; }
+
+    .continuation {
+      display: grid;
+      grid-template-columns: 140px repeat(3, minmax(0, 1fr));
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #202922;
+    }
+
+    .continuation > div:first-child { display: grid; gap: 3px; }
+    .continuation strong { font-size: 10px; }
+    .continuation small { color: #6b776e; font-size: 8px; }
+    .next-skill { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border: 1px solid #29352d; border-radius: 5px; color: #8d998f; background: #0d130f; font-size: 9px; }
+    .next-skill b { color: #c8d0ca; font-size: 10px; }
+
+    .workspace-footer {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      border-top: 1px solid #2b362e;
+      background: #0b110d;
+      box-shadow: 0 -12px 30px rgba(0, 0, 0, .24);
+    }
+
+    .selection-summary { min-width: 0; display: grid; gap: 4px; }
+    .selection-summary strong { font-size: 11px; }
+    .selection-summary small { color: #707c73; font-size: 9px; }
+    .selection-summary b { color: var(--lime-soft); }
+    .footer-spacer { flex: 1; }
+    .secondary-action { height: 40px; padding: 0 13px; border: 1px solid #344138; border-radius: 5px; color: #a4b0a7; background: #111713; font-size: 10px; }
+    .primary-action { min-width: 230px; height: 42px; border: 1px solid var(--lime); border-radius: 5px; color: #10160d; background: var(--lime); font-size: 11px; font-weight: 800; }
+
+    .global-footer {
+      grid-column: 2 / 5;
+      grid-row: 3;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      border-top: 1px solid var(--line);
+      background: #090d0a;
+    }
+
+    .status-chip { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid #273129; border-radius: 4px; color: #7f8a82; background: #0c110e; font-size: 9px; }
+    .status-chip strong { color: #d5ddd7; }
+    .healthy { color: #85cf73; font-size: 9px; }
+
+    @media (max-width: 1500px) {
+      .app { grid-template-columns: 48px 200px 320px minmax(0, 1fr); }
+      .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .plan-card { grid-template-rows: 150px auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <nav class="rail">
+      <div class="brand-mark">AI</div>
+      <button class="rail-btn"><i>□</i><span>项目</span></button>
+      <button class="rail-btn"><i>＋</i><span>新建</span></button>
+      <button class="rail-btn"><i>⌁</i><span>画布</span></button>
+      <button class="rail-btn active"><i>▧</i><span>图片</span></button>
+      <button class="rail-btn"><i>▷</i><span>视频</span></button>
+      <button class="rail-btn"><i>◇</i><span>素材</span></button>
+      <button class="rail-btn"><i>▤</i><span>知识</span></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn"><i>⚙</i><span>设置</span></button>
+    </nav>
+
+    <header class="topbar">
+      <div class="title-wrap"><span class="title-icon">✣</span><div><strong>运营工作台</strong><small>Skill 驱动的批量内容生产</small></div></div>
+      <div class="model-select"><span>模型　▧ GPT Image 2</span><span>⌄</span></div>
+      <div class="top-actions"><button>任务队列　0</button><button>历史记录</button><button>运营同学</button><button>▦</button></div>
+    </header>
+
+    <aside class="skill-nav">
+      <div class="nav-heading"><strong>✣ 运营 Skills</strong><span>11 个可用</span></div>
+      <div class="search">⌕　搜索 Skill</div>
+      <div class="tabs"><span class="active">全部</span><span>常用</span><span>最近</span></div>
+      <div class="section-label"><span>业务分类</span><span>6 类</span></div>
+      <div class="nav-row active"><span>▦</span><span>电商营销</span><b>3</b></div>
+      <div class="nav-row"><span>▤</span><span>社媒内容</span><b>2</b></div>
+      <div class="nav-row"><span>◇</span><span>品牌创意</span><b>2</b></div>
+      <div class="nav-row"><span>▧</span><span>图片处理</span><b>3</b></div>
+      <div class="nav-row"><span>◌</span><span>通用创作</span><b>1</b></div>
+      <div class="nav-divider"></div>
+      <div class="section-label"><span>全部 Skills</span><span>按最近使用</span></div>
+      <div class="skill-item active"><i>◉</i><div><strong>电影级场景图</strong><small>概念素材转商业画面</small></div><span>●</span></div>
+      <div class="skill-item"><i>⌗</i><div><strong>对话改图</strong><small>基于结果继续修改</small></div><span>○</span></div>
+      <div class="skill-item"><i>▤</i><div><strong>多平台尺寸适配</strong><small>生成发布规格</small></div><span>○</span></div>
+      <div class="skill-item"><i>◇</i><div><strong>营销文案排版</strong><small>加入卖点和活动信息</small></div><span>○</span></div>
+    </aside>
+
+    <aside class="config-panel">
+      <div class="config-scroll">
+        <section class="current-skill">
+          <div class="eyebrow"><span>当前 Skill</span><span class="published">已发布 · v3</span></div>
+          <h2>电影级场景图</h2>
+          <p>把产品或概念素材转化为可投放的电影级商业画面。</p>
+        </section>
+        <section class="config-section">
+          <div class="section-head"><strong>业务需求</strong><span>已完成</span></div>
+          <div class="brief-box">R-17 履带维修车，位于低温工业维修区。强调机械结构、寒冷湿润环境和真实电影光影，画面用于秋季新品发布。<small>68/1000</small></div>
+          <div class="hints"><span>主体</span><span>场景</span><span>光线</span><span>用途</span></div>
+        </section>
+        <section class="config-section">
+          <div class="section-head"><strong>参考素材</strong><span>已上传 1/6</span></div>
+          <div class="references"><div class="reference primary"><span>商品主体图</span></div><div class="reference"><b>＋</b><span>风格参考</span></div><div class="reference"><b>＋</b><span>场景参考</span></div></div>
+        </section>
+        <section class="config-section">
+          <div class="section-head"><strong>生成设置</strong><span>自动保存</span></div>
+          <div class="summary-row"><i>⌘</i><div><strong>16:9 · 2K · 每方案 2 张</strong><small>GPT Image 2 · 风格强度 85%</small></div><button>调整</button></div>
+        </section>
+      </div>
+      <footer class="config-footer"><button>更新 Skill 方案</button><small>上次生成：今天 15:09 · 共 4 个方案</small></footer>
+    </aside>
+
+    <section class="workspace">
+      <header class="workspace-header plans-header">
+        <div class="workspace-title"><div><h1>Skill 方案</h1><span class="status-badge">已生成 4 个</span></div><p>选择其中一个方向，或批量选择后一起生成图片。</p></div>
+        <div class="workspace-actions"><div class="mode-switch"><span>选择一个</span><span class="active">批量选择</span></div><button class="ghost-btn">重新生成方案</button></div>
+      </header>
+      <header class="workspace-header results-header">
+        <div class="workspace-title"><div><h1>当前批次</h1><span class="status-badge">已完成 · 4 张</span></div><p>电影级场景图 · 2 个方案 · 今天 15:18</p></div>
+        <div class="workspace-actions"><button class="ghost-btn" id="back-plans">‹ 返回方案</button><button class="ghost-btn">批量操作</button></div>
+      </header>
+
+      <div class="plan-state">
+        <div class="plan-grid">
+          <article class="plan-card selected">
+            <div class="plan-visual"><img src="plan-centered-visual-1.png" alt="冷峻工业正面构图预览" /><span class="select-box">✓</span><span class="rank recommended">首选推荐</span></div>
+            <div class="plan-body"><div class="plan-copy"><strong>方案 01 · 冷峻工业</strong><p>主体正面居中，强调装甲结构和维修空间的压迫感，适合作为新品主视觉。</p></div><div class="plan-tags"><span class="cyan">主体清晰</span><span>冷色硬光</span><span class="amber">新品发布</span></div><div class="plan-meta"><span>构图：正面中心</span><b>匹配度 94%</b></div></div>
+          </article>
+          <article class="plan-card selected">
+            <div class="plan-visual"><img src="plan-centered-visual-2.png" alt="机械质感近景构图预览" /><span class="select-box">✓</span><span class="rank">方案 02</span></div>
+            <div class="plan-body"><div class="plan-copy"><strong>方案 02 · 机械质感</strong><p>拉近镜头突出履带、铆钉与旧化材质，更适合表现产品工艺与耐用性。</p></div><div class="plan-tags"><span class="cyan">结构细节</span><span>近景构图</span><span class="amber">工艺卖点</span></div><div class="plan-meta"><span>构图：三分侧前</span><b>匹配度 91%</b></div></div>
+          </article>
+          <article class="plan-card">
+            <div class="plan-visual"><img src="plan-centered-visual-3.png" alt="环境叙事空间构图预览" /><span class="select-box">03</span><span class="rank">方案 03</span></div>
+            <div class="plan-body"><div class="plan-copy"><strong>方案 03 · 环境叙事</strong><p>保留更多维修区信息，通过人物尺度与空间层次构建完整的工业故事感。</p></div><div class="plan-tags"><span class="cyan">空间完整</span><span>环境氛围</span><span class="amber">品牌故事</span></div><div class="plan-meta"><span>构图：环境广角</span><b>匹配度 87%</b></div></div>
+          </article>
+          <article class="plan-card">
+            <div class="plan-visual"><img src="plan-centered-visual-4.png" alt="广角远景发布构图预览" /><span class="select-box">04</span><span class="rank">方案 04</span></div>
+            <div class="plan-body"><div class="plan-copy"><strong>方案 04 · 发布会宽景</strong><p>使用大量空间留白，便于后续添加新品标题、发布时间和活动信息。</p></div><div class="plan-tags"><span class="cyan">留白充足</span><span>广角远景</span><span class="amber">活动物料</span></div><div class="plan-meta"><span>构图：宽景留白</span><b>匹配度 84%</b></div></div>
+          </article>
+        </div>
+        <div class="compare-strip"><div><strong>已选方案</strong><small>每个方案创建独立生成任务</small></div><div class="selected-plans"><div class="selected-chip"><i>01</i><span><b>冷峻工业</b><small>主视觉 · 2 张</small></span><em>×</em></div><div class="selected-chip"><i>02</i><span><b>机械质感</b><small>卖点图 · 2 张</small></span><em>×</em></div></div><button>进入对比视图</button></div>
+      </div>
+
+      <div class="result-state">
+        <div class="result-groups">
+          <section class="result-group"><header><div><strong>方案 01 · 冷峻工业</strong><small>新品主视觉 · 2 张结果</small></div><span class="done">● 已完成</span></header><div class="result-grid"><article class="result-card"><span class="current-result">当前采用</span><img src="plan-centered-visual-1.png" alt="冷峻工业生成结果一" /><footer><span><b>冷调正面主视觉</b><small>2K · 16:9 · GPT Image 2</small></span><button>↗</button></footer></article><article class="result-card"><img src="plan-centered-visual-2.png" alt="冷峻工业生成结果二" /><footer><span><b>维修区侧前构图</b><small>2K · 16:9 · GPT Image 2</small></span><button>↗</button></footer></article></div></section>
+          <section class="result-group"><header><div><strong>方案 02 · 机械质感</strong><small>工艺卖点图 · 2 张结果</small></div><span class="done">● 已完成</span></header><div class="result-grid"><article class="result-card"><img src="plan-centered-visual-3.png" alt="机械质感生成结果一" /><footer><span><b>结构细节强化</b><small>2K · 16:9 · GPT Image 2</small></span><button>↗</button></footer></article><article class="result-card"><img src="plan-centered-visual-4.png" alt="机械质感生成结果二" /><footer><span><b>低温车间宽景</b><small>2K · 16:9 · GPT Image 2</small></span><button>↗</button></footer></article></div></section>
+        </div>
+        <div class="continuation"><div><strong>继续处理当前结果</strong><small>推荐下一步 Skill</small></div><div class="next-skill"><b>对话改图</b><span>局部调整 ›</span></div><div class="next-skill"><b>多平台尺寸适配</b><span>生成规格 ›</span></div><div class="next-skill"><b>营销文案排版</b><span>加入卖点 ›</span></div></div>
+      </div>
+
+      <footer class="workspace-footer">
+        <div class="selection-summary plan-footer-copy"><strong>已选择 <b>2 / 4</b> 个方案</strong><small>每个方案 2 张 · 共生成 4 张 · 预计消耗 32 积分</small></div>
+        <div class="selection-summary result-footer-copy" style="display:none"><strong>本批次已完成 <b>4 张</b></strong><small>已自动保存到当前项目，可继续编辑或发布适配</small></div>
+        <span class="footer-spacer"></span>
+        <button class="secondary-action plan-secondary">保存为方案集</button>
+        <button class="secondary-action result-secondary" style="display:none">下载全部</button>
+        <button class="primary-action" id="primary-action">生成 2 个方案 · 共 4 张</button>
+      </footer>
+    </section>
+
+    <footer class="global-footer"><span class="status-chip">当前 Skill：<strong>电影级场景图</strong></span><span class="status-chip">任务队列：<strong>0</strong></span><span class="status-chip">本批次预计：<strong>32 积分</strong></span><span class="footer-spacer"></span><span class="healthy">● Skill 服务正常</span></footer>
+  </main>
+  <script>
+    const primary = document.querySelector('#primary-action');
+    const back = document.querySelector('#back-plans');
+    const planCopy = document.querySelector('.plan-footer-copy');
+    const resultCopy = document.querySelector('.result-footer-copy');
+    const planSecondary = document.querySelector('.plan-secondary');
+    const resultSecondary = document.querySelector('.result-secondary');
+
+    function setResultsMode(enabled) {
+      document.body.classList.toggle('results-mode', enabled);
+      primary.textContent = enabled ? '继续生成新批次' : '生成 2 个方案 · 共 4 张';
+      planCopy.style.display = enabled ? 'none' : 'grid';
+      resultCopy.style.display = enabled ? 'grid' : 'none';
+      planSecondary.style.display = enabled ? 'none' : 'block';
+      resultSecondary.style.display = enabled ? 'block' : 'none';
+    }
+
+    setResultsMode(location.hash === '#results');
+    primary.addEventListener('click', () => setResultsMode(true));
+    back.addEventListener('click', () => setResultsMode(false));
+  </script>
+</body>
+</html>

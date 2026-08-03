@@ -36,6 +36,20 @@ describe('imageSkillRegistry', () => {
     expect(prompt).toContain('无水印');
   });
 
+  it('omits platform and style prompt sections when a skill has no defaults', () => {
+    const prompt = compileImageSkillPrompt({
+      skillId: 'product-scene',
+      skillVersion: 1,
+      platform: 'none',
+      stylePreset: 'none',
+      brief: '只执行技能规则，不绑定平台或视觉风格。',
+    });
+
+    expect(prompt).not.toContain('投放要求：');
+    expect(prompt).not.toContain('视觉风格：');
+    expect(prompt).toContain('只执行技能规则');
+  });
+
   it('normalizes optional workbench inputs without breaking older configs', () => {
     expect(normalizeCanvasImageSkillConfig({
       skillId: 'product-scene',
@@ -49,6 +63,24 @@ describe('imageSkillRegistry', () => {
       referenceSlots: { product: 'asset-1' },
       quickRequirements: ['保持包装文字'],
     });
+  });
+
+  it('keeps valid Prompt variants and drops empty ones', () => {
+    expect(normalizeCanvasImageSkillConfig({
+      skillId: 'product-scene',
+      skillVersion: 1,
+      platform: 'xiaohongshu',
+      stylePreset: 'forest-fresh',
+      brief: '森林场景',
+      promptVariants: [
+        { id: 'a', title: '稳妥转化', prompt: '  完整 Prompt A  ', selected: true },
+        { id: 'b', title: '空方案', prompt: '   ', selected: true },
+        { id: 'c', title: '创意突破', prompt: '完整 Prompt C', selected: false },
+      ],
+    })?.promptVariants).toEqual([
+      { id: 'a', title: '稳妥转化', prompt: '完整 Prompt A', selected: true },
+      { id: 'c', title: '创意突破', prompt: '完整 Prompt C', selected: false },
+    ]);
   });
 
   it('creates an editable business brief from the current skill defaults', () => {

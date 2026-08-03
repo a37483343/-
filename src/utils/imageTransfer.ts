@@ -15,7 +15,7 @@ export function imageFilesFromDataTransfer(dataTransfer: DataTransfer | null | u
 
   const files = imageFilesFromList(dataTransfer.files);
   for (const item of Array.from(dataTransfer.items ?? [])) {
-    if (item.kind !== 'file' || (item.type && !item.type.startsWith('image/'))) {
+    if (item.kind !== 'file') {
       continue;
     }
     const file = item.getAsFile();
@@ -43,7 +43,13 @@ export function hasImageTransfer(dataTransfer: DataTransfer | null | undefined) 
     return true;
   }
   const items = Array.from(dataTransfer.items ?? []);
-  if (items.some((item) => item.kind === 'file' && item.type.startsWith('image/'))) {
+  if (items.some((item) => {
+    if (item.kind !== 'file') {
+      return false;
+    }
+    const file = item.getAsFile();
+    return item.type.startsWith('image/') || Boolean(file && isImageTransferFile(file));
+  })) {
     return true;
   }
   return Array.from(dataTransfer.types ?? []).includes('Files');

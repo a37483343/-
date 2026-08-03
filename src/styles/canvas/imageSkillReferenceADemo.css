@@ -1,0 +1,208 @@
+.image-skill-reference-a-demo {
+  background: #050906;
+}
+
+.image-skill-reference-a-demo .image-skill-workbench__chrome--reference-a {
+  width: min(1672px, 100vw);
+  height: min(941px, 100dvh);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.image-skill-reference-a-demo__crop {
+  position: relative;
+  width: 100%;
+  display: block;
+  overflow: hidden;
+  background: #090e0b;
+}
+
+.image-skill-reference-a-demo__crop > img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+
+.image-skill-reference-a-demo__references {
+  padding-bottom: 16px;
+}
+
+.image-skill-reference-a-demo__reference-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 204px) repeat(3, minmax(72px, 100px));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.image-skill-reference-a-demo__upload,
+.image-skill-reference-a-demo__reference {
+  position: relative;
+  min-width: 0;
+  height: 98px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px dashed #405047;
+  border-radius: 6px;
+  color: #a6b4a9;
+  background: #101812;
+}
+
+.image-skill-reference-a-demo__upload {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.image-skill-reference-a-demo__reference {
+  border-style: solid;
+}
+
+.image-skill-reference-a-demo__reference .image-skill-reference-a-demo__crop {
+  height: 100%;
+}
+
+.image-skill-reference-a-demo__reference > span:last-child {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #d9e3dc;
+  background: rgba(10, 15, 12, 0.85);
+}
+
+.image-skill-reference-a-demo .image-skill-reference-a-current-batch__meta > div:last-child > button {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid #35453a;
+  border-radius: 6px;
+  color: #b8c7ba;
+  background: #111a14;
+  font-size: 10px;
+}
+
+.image-skill-reference-a-demo .image-skill-reference-a-result > button:first-child {
+  aspect-ratio: 235 / 148;
+}
+
+.image-skill-reference-a-demo .image-skill-reference-a-result .image-skill-reference-a-demo__crop {
+  height: 100%;
+}
+
+.image-skill-reference-a-demo__queue-empty {
+  margin: 0;
+  padding: 12px 0 2px;
+  color: #7f8d83;
+  font-size: 10px;
+}
+
+.image-skill-reference-a-demo__qa-chip {
+  min-width: 108px !important;
+  border-color: #1c8b9e !important;
+  color: #61e7f4 !important;
+  background: #0b2024 !important;
+}
+
+.image-skill-reference-a-demo__qa-overlay {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: inset 16px 0 0 rgba(32, 209, 233, 0.04), inset -16px 0 0 rgba(32, 209, 233, 0.04);
+}
+
+.image-skill-reference-a-demo__qa-overlay::before,
+.image-skill-reference-a-demo__qa-overlay::after {
+  content: '';
+  position: absolute;
+  top: 116px;
+  bottom: 16px;
+  border-left: 1px dashed rgba(35, 212, 236, 0.75);
+}
+
+.image-skill-reference-a-demo__qa-overlay::before {
+  left: 36%;
+}
+
+.image-skill-reference-a-demo__qa-overlay::after {
+  right: 16px;
+}
+
+.image-skill-reference-a-demo__qa-overlay > span {
+  position: absolute;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.image-skill-reference-a-demo__qa-overlay .qa-gutter,
+.image-skill-reference-a-demo__qa-overlay .qa-columns {
+  color: #59e7f6;
+  background: #072327;
+}
+
+.image-skill-reference-a-demo__qa-overlay .qa-gutter {
+  left: 16px;
+  bottom: 6px;
+}
+
+.image-skill-reference-a-demo__qa-overlay .qa-columns {
+  left: calc(36% + 8px);
+  top: 72px;
+}
+
+.image-skill-reference-a-demo__qa-overlay .qa-grid,
+.image-skill-reference-a-demo__qa-overlay .qa-rhythm {
+  color: #ffc445;
+  background: #2a1b05;
+}
+
+.image-skill-reference-a-demo__qa-overlay .qa-grid {
+  right: 18px;
+  top: 48%;
+}
+
+.image-skill-reference-a-demo__qa-overlay .qa-rhythm {
+  right: 18px;
+  top: 146px;
+}
+
+@media (max-width: 900px) {
+  .image-skill-reference-a-demo .image-skill-workbench__chrome--reference-a {
+    width: 100vw;
+    height: 100dvh;
+  }
+
+  .image-skill-reference-a-demo__reference-grid {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 72px);
+  }
+
+  .image-skill-reference-a-demo__qa-overlay {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .image-skill-reference-a-demo__reference-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .image-skill-reference-a-demo__upload,
+  .image-skill-reference-a-demo__reference {
+    height: 112px;
+  }
+}

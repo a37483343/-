@@ -64,6 +64,7 @@
     "@react-three/fiber": "^9.6.1",
     "@vitejs/plugin-react": "^5.1.1",
     "ag-psd": "^31.0.2",
+    "heic-to": "^1.5.2",
     "jszip": "^3.10.1",
     "lucide-react": "^0.561.0",
     "react": "^19.2.1",

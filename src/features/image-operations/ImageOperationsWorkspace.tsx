@@ -5,8 +5,11 @@ import { runCanvasNode } from '../../canvas/execution/canvasRunner';
 import { createDefaultImageSkillConfig } from '../../canvas/imageSkills/imageSkillRegistry';
 import { imageDownloadName } from '../../canvas/runtime/canvasImageFileAssets';
 import { ImageSkillWorkbench } from '../../components/canvas/image-skill/ImageSkillWorkbench';
+import { CanvasWorkspaceRail } from '../../components/canvas/CanvasWorkspaceRail';
 import { CanvasAssetPreview } from '../../components/canvas/nodes/image-preview/CanvasAssetPreview';
 import { ToastViewport } from '../../components/ToastViewport';
+import { PromptDiagnosticWorkspace } from './PromptDiagnosticWorkspace';
+import { ImageSkillReferenceADemo } from './ImageSkillReferenceADemo';
 import { useToastStore } from '../../store/toastStore';
 import { createDefaultGenerationConfig } from '../../store/workflow/workflowDefaults';
 import { useWorkflowStore } from '../../store/workflowStore';
@@ -44,18 +47,30 @@ export function ImageOperationsWorkspace({
   const pushToast = useToastStore((state) => state.pushToast);
   const initializedProjectRef = useRef<string | undefined>(undefined);
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget>();
+  const [operationMode, setOperationMode] = useState<'image' | 'prompt-diagnosis'>('image');
+  const [diagnosticSeedPrompt, setDiagnosticSeedPrompt] = useState('');
+  const demoOptions = useMemo(() => {
+    if (typeof window === 'undefined') return { referenceA: false, visualQA: false };
+    const params = new URLSearchParams(window.location.search);
+    return {
+      referenceA: params.get('imageSkillDemo') === 'reference-a',
+      visualQA: params.get('imageSkillQA') === '1',
+    };
+  }, []);
 
   const operationsNode = useMemo(() => (
     canvasNodes.find(isImageOperationsNode)
   ), [canvasNodes]);
 
   useEffect(() => {
+    if (demoOptions.referenceA) return;
     if (currentProjectId !== projectId) {
       loadProject(projectId);
     }
-  }, [currentProjectId, loadProject, projectId]);
+  }, [currentProjectId, demoOptions.referenceA, loadProject, projectId]);
 
   useEffect(() => {
+    if (demoOptions.referenceA) return;
     if (currentProjectId !== projectId || operationsNode || initializedProjectRef.current === projectId) {
       return;
     }
@@ -76,6 +91,7 @@ export function ImageOperationsWorkspace({
     activeImageProviderId,
     addCanvasNode,
     currentProjectId,
+    demoOptions.referenceA,
     imageProviders,
     operationsNode,
     projectId,
@@ -141,6 +157,73 @@ export function ImageOperationsWorkspace({
     navigation.onOpenCanvas();
   }
 
+  function openImageSkill(skillId?: string, prompt?: string) {
+    setOperationMode('image');
+    setDiagnosticSeedPrompt('');
+    if (!operationsNode || !skillId) return;
+    const currentConfig = operationsNode.generationConfig;
+    const currentSkill = currentConfig?.imageSkill;
+    if (!currentConfig || !currentSkill) return;
+    const nextSkill = createDefaultImageSkillConfig(skillId, prompt ?? currentSkill.brief);
+    const latestResultAssetId = operationsNode.generationHistory?.find((item) => item.status === 'success' && item.assetId)?.assetId;
+    const referenceSlots = skillId === 'conversation-edit' && latestResultAssetId
+      ? { ...currentSkill.referenceSlots, product: latestResultAssetId }
+      : currentSkill.referenceSlots;
+    updateCanvasNode(operationsNode.id, {
+      prompt: prompt ?? operationsNode.prompt,
+      ...(skillId === 'conversation-edit' && latestResultAssetId
+        ? { referencedAssetIds: Array.from(new Set([...(operationsNode.referencedAssetIds ?? []), latestResultAssetId])) }
+        : {}),
+      generationConfig: {
+        ...currentConfig,
+        imageSkill: {
+          ...nextSkill,
+          referenceSlots,
+          quickRequirements: currentSkill.quickRequirements,
+        },
+      },
+    });
+  }
+
+  function openPromptDiagnostic(seedPrompt?: string) {
+    setDiagnosticSeedPrompt(
+      seedPrompt?.trim()
+        || operationsNode?.prompt?.trim()
+        || operationsNode?.generationConfig?.imageSkill?.brief?.trim()
+        || '',
+    );
+    setOperationMode('prompt-diagnosis');
+  }
+
+  function applyDiagnosticPrompt(prompt: string, skillId: string) {
+    if (!operationsNode?.generationConfig) return;
+    const imageSkill = operationsNode.generationConfig.imageSkill;
+    updateCanvasNode(operationsNode.id, {
+      prompt,
+      textOutput: prompt,
+      generationConfig: imageSkill
+        ? {
+            ...operationsNode.generationConfig,
+            imageSkill: { ...imageSkill, brief: prompt },
+          }
+        : operationsNode.generationConfig,
+    });
+    pushToast({ tone: 'success', title: '优化 Prompt 已应用', detail: `下一步任务：${skillId}` });
+  }
+
+  if (demoOptions.referenceA) {
+    return (
+      <main className="image-ops-page">
+        <ImageSkillReferenceADemo
+          qaMode={demoOptions.visualQA}
+          onClose={returnToCanvas}
+          onOpenWorkspace={navigation.onOpenProjects}
+        />
+        <ToastViewport />
+      </main>
+    );
+  }
+
   if (!operationsNode) {
     return (
       <main className="image-ops-page-loading" aria-busy="true">
@@ -151,8 +234,40 @@ export function ImageOperationsWorkspace({
     );
   }
 
+  if (operationMode === 'prompt-diagnosis') {
+    return (
+      <main className="image-ops-page">
+        <PromptDiagnosticWorkspace
+          node={operationsNode}
+          projectName={projectName}
+          initialPrompt={diagnosticSeedPrompt}
+          onOpenImageSkill={openImageSkill}
+          onOpenWorkspace={navigation.onOpenProjects}
+          onOpenCanvas={returnToCanvas}
+          onOpenApiSettings={navigation.onOpenSettings}
+          onPatchNode={updateCanvasNode}
+          onApplyPrompt={applyDiagnosticPrompt}
+        />
+        <ToastViewport />
+      </main>
+    );
+  }
+
   return (
-    <main className="image-ops-page">
+    <main className="image-ops-page image-ops-page--with-workspace-rail">
+      <CanvasWorkspaceRail
+        projectName={projectName}
+        activeView="image"
+        quickCreateMode="workspace"
+        keyboardShortcutsEnabled={false}
+        onOpenProjects={navigation.onOpenProjects}
+        onOpenCanvas={navigation.onOpenCanvas}
+        onOpenImageStudio={navigation.onOpenImageStudio}
+        onOpenVideoStudio={navigation.onOpenVideoStudio}
+        onOpenAssetLibrary={navigation.onOpenAssetLibrary}
+        onOpenKnowledge={navigation.onOpenKnowledge}
+        onOpenSettings={navigation.onOpenSettings}
+      />
       <ImageSkillWorkbench
         node={operationsNode}
         imageProviders={imageProviders}
@@ -160,6 +275,7 @@ export function ImageOperationsWorkspace({
         onClose={returnToCanvas}
         closeLabel="返回无限画布"
         onOpenWorkspace={navigation.onOpenProjects}
+        onOpenPromptDiagnostic={openPromptDiagnostic}
         onPatchNode={updateCanvasNode}
         onRunNode={(nodeId) => runCanvasNode(nodeId)}
         onSetHistoryOutput={(item) => {

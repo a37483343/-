@@ -1,0 +1,544 @@
+.image-skill-workbench__body {
+  grid-template-columns: minmax(650px, 760px) minmax(0, 1fr);
+}
+
+.image-skill-prompt-flow {
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.image-skill-prompt-flow__columns {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.84fr) minmax(340px, 1.16fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.image-skill-input-pane,
+.image-skill-variants-pane {
+  min-width: 0;
+  min-height: 0;
+  padding: 18px;
+}
+
+.image-skill-input-pane {
+  overflow-y: auto;
+  border-right: 1px solid var(--skill-border);
+  background: #0b110d;
+}
+
+.image-skill-variants-pane {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 12px;
+  background: #0a0f0c;
+}
+
+.image-skill-flow-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.image-skill-flow-heading > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 5px;
+  background: #b9f542;
+  color: #081008;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Scheme A keeps section labels descriptive instead of duplicating the top
+   progress indicator with a second numeric stepper. */
+.image-skill-flow-heading__step {
+  width: auto !important;
+  min-width: 46px;
+  height: 24px !important;
+  padding: 0 7px;
+  border: 1px solid #536b39;
+  border-radius: 5px;
+  color: #d9ff8a !important;
+  background: #172318 !important;
+  font-size: 10px !important;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.image-skill-flow-heading > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.image-skill-flow-heading strong {
+  color: #f1f6f2;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.image-skill-flow-heading small {
+  color: #718078;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.image-skill-selected-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 11px 12px;
+  border: 1px solid #334438;
+  border-radius: 6px;
+  background: #111a14;
+}
+
+.image-skill-selected-task > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 5px;
+  color: #b9f542;
+  background: #17251b;
+}
+
+.image-skill-selected-task > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.image-skill-selected-task strong {
+  color: #e9f1eb;
+  font-size: 13px;
+}
+
+.image-skill-selected-task small {
+  overflow: hidden;
+  color: #86948c;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-brief-field--primary textarea {
+  min-height: 150px;
+  padding: 13px;
+  font-size: 13px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.image-skill-compact-references {
+  margin-top: 16px;
+}
+
+.image-skill-compact-references__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.image-skill-compact-references__title strong {
+  color: #ced8d1;
+  font-size: 12px;
+}
+
+.image-skill-compact-references__title small {
+  color: #718078;
+  font-size: 10px;
+}
+
+.image-skill-compact-references .image-skill-reference-primary {
+  min-height: 76px;
+}
+
+.image-skill-compact-references .image-skill-reference-inputs {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.image-skill-compact-references .image-skill-reference-slot {
+  min-height: 44px;
+}
+
+.image-skill-compact-references .image-skill-canvas-reference {
+  min-height: 42px;
+}
+
+.image-skill-build-prompts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 16px;
+  border: 1px solid #8fbc39;
+  border-radius: 6px;
+  color: #dffca5;
+  background: #182617;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.image-skill-build-prompts.is-secondary {
+  border-color: #3b4b40;
+  color: #abb9ae;
+  background: #121a15;
+}
+
+.image-skill-build-prompts.is-secondary:hover:not(:disabled) {
+  border-color: #6d8b48;
+  color: #dbf8a7;
+  background: #18231a;
+}
+
+.image-skill-build-prompts:hover:not(:disabled) {
+  background: #20331d;
+}
+
+.image-skill-build-prompts:disabled {
+  border-color: #2d3931;
+  color: #657168;
+  background: #111713;
+  cursor: not-allowed;
+}
+
+.image-skill-build-prompts__meta {
+  display: block;
+  margin-top: 7px;
+  color: #657269;
+  font-size: 10px;
+  text-align: center;
+}
+
+.image-skill-prompt-variants {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: #3f4b43 transparent;
+}
+
+.image-skill-prompt-variants.has-variants {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+}
+
+.image-skill-prompt-variants article {
+  overflow: hidden;
+  border: 1px solid #2a352e;
+  border-radius: 6px;
+  background: #101612;
+}
+
+.image-skill-prompt-variants article.is-selected {
+  border-color: #7ca632;
+  box-shadow: inset 3px 0 0 #b9f542;
+}
+
+.image-skill-prompt-variant__select {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.image-skill-prompt-variant__select > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 1px solid #435047;
+  border-radius: 4px;
+  color: #87958c;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.image-skill-prompt-variants article.is-selected .image-skill-prompt-variant__select > span {
+  border-color: #9acb3c;
+  color: #0b110c;
+  background: #b9f542;
+}
+
+.image-skill-prompt-variant__select > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.image-skill-prompt-variant__select strong {
+  color: #e5ece7;
+  font-size: 12px;
+}
+
+.image-skill-prompt-variant__select small {
+  overflow: hidden;
+  color: #78867d;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-prompt-variants article textarea {
+  display: block;
+  width: calc(100% - 20px);
+  min-height: 74px;
+  margin: 0 10px 10px;
+  padding: 9px 10px;
+  border: 1px solid #29352d;
+  border-radius: 5px;
+  outline: none;
+  color: #cbd5ce;
+  background: #0b100d;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.image-skill-prompt-variants article textarea:focus {
+  border-color: #7ca632;
+}
+
+.image-skill-prompt-variants.is-empty {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #2e3b33;
+  border-radius: 6px;
+  background: #0d130f;
+}
+
+.image-skill-prompt-variants__empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 24px;
+  text-align: center;
+}
+
+.image-skill-prompt-variants__empty > span {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 6px;
+  color: #6e7c73;
+  background: #151c17;
+}
+
+.image-skill-prompt-variants__empty strong {
+  color: #aebbb2;
+  font-size: 13px;
+}
+
+.image-skill-prompt-variants__empty small {
+  color: #69766e;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.image-skill-prompt-error {
+  margin: 0;
+  color: #e3b567;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.image-skill-advanced--compact {
+  position: relative;
+  z-index: 1;
+  border: 1px solid #27332c;
+  border-radius: 6px;
+  overflow: visible;
+}
+
+.image-skill-advanced--compact > button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 38px;
+  padding: 0 10px;
+}
+
+.image-skill-advanced--compact.is-open {
+  z-index: 40;
+}
+
+.image-skill-advanced--compact > button > span:first-child {
+  white-space: nowrap;
+}
+
+.image-skill-advanced--compact > button > .image-skill-advanced__summary {
+  min-width: 0;
+  overflow: hidden;
+  color: #92a197 !important;
+  font-size: 10px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-advanced--compact .image-skill-model-picker {
+  z-index: 50;
+}
+
+.image-skill-advanced--compact .image-skill-model-picker .generator-model-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.image-skill-prompt-advanced-grid {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+
+.image-skill-prompt-advanced-grid fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.image-skill-prompt-advanced-grid legend,
+.image-skill-prompt-advanced-grid .image-skill-model-picker__label {
+  margin-bottom: 7px;
+  color: #8e9c93;
+  font-size: 10px;
+}
+
+.image-skill-prompt-advanced-grid .image-skill-segmented {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.image-skill-prompt-advanced-grid .image-skill-quick-requirements {
+  margin: 0;
+}
+
+.image-skill-specs--prompt-flow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.image-skill-prompt-flow__footer {
+  display: grid;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.image-skill-prompt-flow__footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.image-skill-prompt-flow__footer strong {
+  color: #b9c5bc;
+  font-size: 11px;
+}
+
+.image-skill-prompt-flow__footer small {
+  color: #67746c;
+  font-size: 10px;
+}
+
+.image-skill-generate--variants {
+  min-height: 44px;
+}
+
+@media (max-width: 1500px) {
+  .image-skill-workbench__body {
+    grid-template-columns: minmax(610px, 690px) minmax(0, 1fr);
+  }
+
+  .image-skill-prompt-flow__columns {
+    grid-template-columns: minmax(250px, 0.82fr) minmax(330px, 1.18fr);
+  }
+
+  .image-skill-input-pane,
+  .image-skill-variants-pane {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 900px) {
+  .image-skill-prompt-flow {
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .image-skill-prompt-flow__columns {
+    display: block;
+    height: auto;
+  }
+
+  .image-skill-input-pane {
+    overflow-y: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--skill-border);
+  }
+
+  .image-skill-variants-pane {
+    display: grid;
+    min-height: 620px;
+  }
+}
+
+@media (max-width: 620px) {
+  .image-skill-input-pane,
+  .image-skill-variants-pane {
+    padding: 12px;
+  }
+
+  .image-skill-prompt-advanced-grid .image-skill-segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .image-skill-prompt-flow__footer > div {
+    display: grid;
+  }
+}
+
+/* Scheme A desktop composition: one task column, one persistent results
+   column. Input and Prompt choices are sequential sections in the task pane,
+   not a second horizontal navigation layer. */
+@media (min-width: 901px) {
+  .image-skill-workbench__body {
+    grid-template-columns: minmax(520px, 640px) minmax(0, 1fr);
+  }
+
+  .image-skill-prompt-flow__columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(720px, auto) minmax(340px, 1fr);
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .image-skill-input-pane {
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--skill-border);
+  }
+
+  .image-skill-variants-pane {
+    min-height: 340px;
+  }
+}

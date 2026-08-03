@@ -3,8 +3,10 @@ import {
   Expand,
   Images,
   LayoutTemplate,
+  MessageSquareText,
   PackageOpen,
   PanelsTopLeft,
+  ScanSearch,
   ScanLine,
   Search,
   Sparkles,
@@ -21,6 +23,9 @@ const skillIcons: Record<ImageSkillDefinition['icon'], ComponentType<{ size?: nu
   detail: PanelsTopLeft,
   brand: BookImage,
   creative: Sparkles,
+  conversation: MessageSquareText,
+  diagnosis: ScanSearch,
+  skill: Sparkles,
 };
 
 interface ImageSkillLauncherProps {
@@ -47,10 +52,10 @@ export function ImageSkillLauncher({
         <div>
           <strong>常用 Skill</strong>
           <span>{skills.length} 个已固定</span>
-          <small>选择技能后，任务表单会自动切换</small>
+          <small>可随时切换，当前 Skill 的草稿会自动保留</small>
         </div>
         <button className="image-skill-launcher__manage" type="button" onClick={onOpenLibrary}>
-          <Search size={13} /> 查看全部技能
+          <Search size={13} /> 切换 Skill
         </button>
       </div>
 
@@ -77,18 +82,6 @@ export function ImageSkillLauncher({
             </button>
           );
         })}
-        <button
-          className="image-skill-launcher-card image-skill-launcher-card--library"
-          type="button"
-          data-testid="open-image-skill-library"
-          onClick={onOpenLibrary}
-        >
-          <span className="image-skill-launcher-card__icon"><Sparkles size={18} /></span>
-          <span className="image-skill-launcher-card__copy">
-            <strong>全部技能</strong>
-            <small>搜索、分类与固定常用项</small>
-          </span>
-        </button>
       </div>
     </section>
   );
