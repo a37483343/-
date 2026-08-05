@@ -1,287 +1,274 @@
 import {
-  Check,
+  Bot,
   ChevronDown,
-  Info,
-  Layers3,
-  ListChecks,
+  Image as ImageIcon,
+  Eraser,
+  MessageCircle,
+  Paperclip,
   RefreshCw,
-  SlidersHorizontal,
+  Ratio,
+  Send,
   Sparkles,
-  WandSparkles,
-  X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import type { ImageSkillDefinition } from '../../../canvas/imageSkills/imageSkillRegistry';
-import type { CanvasImageSkillPromptVariant } from '../../../types';
+import type {
+  CanvasImageSkillConversationMessage,
+  CanvasImageSkillOutputSpec,
+} from '../../../types';
+import { ImageSkillRecognitionCard } from './ImageSkillRecognitionCard';
 
 export type ImageSkillPlanMode = 'single' | 'batch';
 
 interface ImageSkillPromptComposerProps {
   skill: ImageSkillDefinition;
-  brief: string;
   briefMigrationNotice?: string;
-  variants: CanvasImageSkillPromptVariant[];
   promptStatus: 'idle' | 'running' | 'success' | 'error';
   promptError?: string;
   promptProviderLabel: string;
   references: ReactNode;
-  generationSettings?: ReactNode;
-  generationSettingsOpen: boolean;
-  generationSettingsSummary?: string;
-  imageGenerationLabel?: string;
-  generationSummary?: string;
-  generationCount: number;
-  selectedPlanCount: number;
-  planMode: ImageSkillPlanMode;
-  supportsBatchPlans: boolean;
-  allPlansRequired: boolean;
-  generatingImages: boolean;
-  canGeneratePrompts: boolean;
-  canGenerateImages: boolean;
-  onBriefChange: (value: string) => void;
-  onGeneratePrompts: () => void;
-  onToggleVariant: (id: string) => void;
-  onPlanModeChange: (mode: ImageSkillPlanMode) => void;
-  onSelectAllVariants: () => void;
-  onGenerationSettingsOpenChange: (open: boolean) => void;
-  onGenerateImages: () => void;
+  conversationMessages: CanvasImageSkillConversationMessage[];
+  desiredPromptCount: number;
+  desiredPromptCountMode: 'auto' | 'manual';
+  outputSpec: CanvasImageSkillOutputSpec;
+  referenceCount: number;
+  aspectRatio?: string;
+  estimatedCredits: number;
+  insufficientCredits?: boolean;
+  assistantBusy: boolean;
+  onSendAssistantMessage: (content: string) => void;
+  onDesiredPromptCountChange: (value: 'auto' | number) => void;
+  onOpenReferenceUpload: () => void;
+  onOpenGenerationSettings?: () => void;
+  onClearConversation: () => void;
 }
 
-const requirementHints = ['主体', '场景', '光线', '用途'];
+function assistantStatusLabel(message: CanvasImageSkillConversationMessage) {
+  if (message.status === 'needs-input') return '\u8fd8\u9700\u8981\u786e\u8ba4\u4fe1\u606f';
+  if (message.status === 'ready') return '\u65b9\u6848\u5df2\u51c6\u5907';
+  if (message.status === 'error') return '\u672c\u8f6e\u672a\u5b8c\u6210';
+  if (message.status === 'analyzing') return '\u6b63\u5728\u8bc6\u522b\u56fe\u7247';
+  return undefined;
+}
 
 export function ImageSkillPromptComposer({
   skill,
-  brief,
   briefMigrationNotice,
-  variants,
   promptStatus,
   promptError,
   promptProviderLabel,
   references,
-  generationSettings,
-  generationSettingsOpen,
-  generationSettingsSummary,
-  imageGenerationLabel = '生成图片',
-  generationSummary,
-  generationCount,
-  selectedPlanCount,
-  planMode,
-  supportsBatchPlans,
-  allPlansRequired,
-  generatingImages,
-  canGeneratePrompts,
-  canGenerateImages,
-  onBriefChange,
-  onGeneratePrompts,
-  onToggleVariant,
-  onPlanModeChange,
-  onSelectAllVariants,
-  onGenerationSettingsOpenChange,
-  onGenerateImages,
+  conversationMessages,
+  desiredPromptCount,
+  desiredPromptCountMode,
+  outputSpec,
+  referenceCount,
+  aspectRatio,
+  estimatedCredits,
+  insufficientCredits = false,
+  assistantBusy,
+  onSendAssistantMessage,
+  onDesiredPromptCountChange,
+  onOpenReferenceUpload,
+  onOpenGenerationSettings,
+  onClearConversation,
 }: ImageSkillPromptComposerProps) {
-  const promptOnly = skill.defaultOutput === 'none';
-  const hasVariants = variants.some((variant) => variant.prompt.trim());
-  const primaryAction = promptOnly || !hasVariants ? onGeneratePrompts : onGenerateImages;
-  const primaryActionDisabled = promptOnly || !hasVariants
-    ? !canGeneratePrompts || promptStatus === 'running'
-    : !canGenerateImages;
-  const primaryActionLabel = promptStatus === 'running'
-    ? 'Skill 正在生成方案'
-    : generatingImages && hasVariants
-      ? `加入队列 · ${selectedPlanCount} 个方案`
-      : hasVariants && !promptOnly
-        ? imageGenerationLabel
-        : canGeneratePrompts
-          ? `运行「${skill.title}」`
-          : '填写需求后继续';
+  const [assistantInput, setAssistantInput] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const lastMessage = conversationMessages[conversationMessages.length - 1];
+  const activeAssistantMessageId = lastMessage?.role === 'assistant' ? lastMessage.id : undefined;
+  const displayedAspectRatio = aspectRatio ?? skill.defaultAspectRatio ?? '1:1';
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [assistantBusy, conversationMessages.length]);
+
+  function submitAssistantMessage() {
+    const value = assistantInput.trim();
+    if (!value || assistantBusy || insufficientCredits) return;
+    onSendAssistantMessage(value);
+    setAssistantInput('');
+  }
+
+  function handleAssistantKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      submitAssistantMessage();
+    }
+  }
 
   return (
-    <aside className="image-skill-task-panel image-skill-prompt-flow image-skill-operations-task" aria-label="Skill 任务配置">
-      <div className="image-skill-operations-task__scroll">
-        <section className="image-skill-current-summary">
-          <header>
-            <span>当前 Skill</span>
-            <em>已发布 · v{skill.version}</em>
-          </header>
-          <strong>{skill.title}</strong>
-          <p>{skill.description}</p>
-        </section>
-
-        <section className="image-skill-operations-section">
-          <header>
-            <strong>业务需求</strong>
-            <span>必填</span>
-          </header>
-          <label className="image-skill-operations-brief">
-            <textarea
-              value={brief}
-              maxLength={1000}
-              placeholder={skill.briefPlaceholder}
-              onChange={(event) => onBriefChange(event.target.value)}
-            />
-            <small>{brief.length}/1000</small>
-          </label>
-          {briefMigrationNotice ? (
-            <p className="image-skill-reference-a-legacy-notice" role="status">{briefMigrationNotice}</p>
-          ) : null}
-          <div className="image-skill-operations-hints" aria-label="需求描述维度">
-            {requirementHints.map((hint) => <span key={hint}>{hint}</span>)}
+    <aside className="image-skill-task-panel image-skill-prompt-flow image-skill-operations-task image-skill-conversation-panel" aria-label={'AI \u4efb\u52a1\u52a9\u624b'}>
+      <header className="image-skill-conversation-panel__header">
+        <div>
+          <span><MessageCircle size={17} /></span>
+          <div>
+            <strong>{'AI \u4efb\u52a1\u52a9\u624b'}</strong>
+            <small>{skill.title + ' \u00b7 \u5bf9\u8bdd\u5df2\u81ea\u52a8\u4fdd\u5b58'}</small>
           </div>
-        </section>
+        </div>
+        <button
+          type="button"
+          className="image-skill-conversation-panel__clear"
+          aria-label={'\u6e05\u9664\u5f53\u524d\u5bf9\u8bdd'}
+          title={'\u6e05\u9664\u5f53\u524d\u5bf9\u8bdd'}
+          disabled={!conversationMessages.length || assistantBusy}
+          onClick={onClearConversation}
+        >
+          <Eraser size={17} />
+        </button>
+        <label>
+          <span>{outputSpec.mode === 'sequence' ? '\u9875\u9762\u6570' : '\u65b9\u6848\u6570'}</span>
+          <select
+            value={desiredPromptCountMode === 'auto' ? 'auto' : String(desiredPromptCount)}
+            aria-label={outputSpec.mode === 'sequence' ? '\u9875\u9762\u65b9\u6848\u6570\u91cf' : '\u65b9\u6848\u6570\u91cf'}
+            onChange={(event) => onDesiredPromptCountChange(
+              event.target.value === 'auto' ? 'auto' : Number(event.target.value),
+            )}
+          >
+            <option value="auto">{'\u81ea\u52a8 \u00b7 ' + outputSpec.count + outputSpec.unitLabel}</option>
+            {Array.from(new Set([1, 3, 5, 10, 20, 30, desiredPromptCount]))
+              .sort((a, b) => a - b)
+              .map((count) => <option key={count} value={count}>{'\u624b\u52a8 ' + count}</option>)}
+          </select>
+        </label>
+      </header>
 
-        <section className="image-skill-operations-section">
-          <header>
-            <strong>参考素材</strong>
-            <Info size={14} aria-label="上传主体图可提高生成一致性" />
-          </header>
-          <div className="image-skill-reference-a-references">{references}</div>
-          <details className="image-skill-reference-a-material-advice">
-            <summary>素材建议 <ChevronDown size={14} /></summary>
-            <p>主体图锁定商品，风格图和场景图补充画面方向。</p>
-          </details>
-        </section>
-
-        <section className="image-skill-operations-section image-skill-plan-section">
-          <header>
+      <div className="image-skill-conversation-panel__messages" aria-live="polite">
+        {!conversationMessages.length ? (
+          <article className="image-skill-conversation-message is-assistant">
+            <span className="image-skill-conversation-message__avatar"><Bot size={18} /></span>
             <div>
-              <strong>Skill 方案</strong>
-              <span>{variants.length ? `${selectedPlanCount}/${variants.length} 已选` : '等待生成'}</span>
+              <small>{'Skill \u52a9\u624b'}</small>
+              <p>{skill.referenceRecommended
+                ? '\u4e0a\u4f20\u5546\u54c1\u56fe\u5e76\u544a\u8bc9\u6211\u7528\u9014\uff0c\u6211\u4f1a\u5148\u8bc6\u522b\u56fe\u7247\uff0c\u518d\u6309\u8fd9\u4e2a Skill \u8865\u5145\u8be2\u95ee\u3002'
+                : '\u544a\u8bc9\u6211\u8fd9\u6b21\u8981\u5b8c\u6210\u7684\u4efb\u52a1\uff0c\u6211\u4f1a\u6309\u5f53\u524d Skill \u7406\u89e3\u9700\u6c42\u5e76\u6574\u7406\u65b9\u6848\u3002'}</p>
             </div>
-            {hasVariants ? (
-              <div className="image-skill-plan-section__actions">
-                {supportsBatchPlans ? (
-                  allPlansRequired ? (
-                    <span className="image-skill-plan-required"><ListChecks size={13} /> 全部必选</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className={planMode === 'batch' ? 'image-skill-plan-multi is-active' : 'image-skill-plan-multi'}
-                      aria-pressed={planMode === 'batch'}
-                      onClick={() => onPlanModeChange(planMode === 'batch' ? 'single' : 'batch')}
-                    >
-                      <ListChecks size={13} /> {planMode === 'batch' ? '退出多选' : '多选'}
-                    </button>
-                  )
-                ) : null}
-                <button type="button" disabled={promptStatus === 'running'} onClick={onGeneratePrompts}>
-                  <RefreshCw size={13} className={promptStatus === 'running' ? 'is-spinning' : ''} /> 更新
-                </button>
-              </div>
-            ) : null}
-          </header>
-
-          {supportsBatchPlans && hasVariants && (planMode === 'batch' || allPlansRequired) ? (
-            <div className="image-skill-plan-batch-toolbar" role="group" aria-label="多选方案操作">
-              <span><Layers3 size={13} /> 已选 {selectedPlanCount} 个方案</span>
-              {!allPlansRequired ? (
-                <button type="button" onClick={onSelectAllVariants}>全选</button>
-              ) : null}
-            </div>
-          ) : null}
-
-          {hasVariants ? (
-            <div className="image-skill-plan-list">
-              {variants.map((variant, index) => (
-                <button
-                  key={variant.id}
-                  type="button"
-                  className={variant.selected ? 'is-selected' : ''}
-                  aria-pressed={variant.selected}
-                  onClick={() => onToggleVariant(variant.id)}
-                >
-                  <span className="image-skill-plan-list__check">
-                    {variant.selected ? <Check size={13} /> : String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span className="image-skill-plan-list__copy">
-                    <strong>{variant.title}</strong>
-                    <small>{variant.description || '根据当前业务需求生成的画面方向'}</small>
-                  </span>
-                  {index === 0 ? <em>推荐</em> : null}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="image-skill-plan-empty"
-              disabled={!canGeneratePrompts || promptStatus === 'running'}
-              onClick={onGeneratePrompts}
+          </article>
+        ) : conversationMessages.map((message, messageIndex) => {
+          const statusLabel = assistantStatusLabel(message);
+          const isRecognitionMessage = message.role === 'assistant' && Boolean(message.findings?.length);
+          const isActiveAssistantMessage = message.id === activeAssistantMessageId;
+          const previewAssetId = isRecognitionMessage
+            ? [...conversationMessages.slice(0, messageIndex)]
+              .reverse()
+              .find((item) => item.role === 'user' && item.assetIds?.length)
+              ?.assetIds?.[0]
+            : undefined;
+          return (
+            <article
+              className={'image-skill-conversation-message is-' + message.role + (isRecognitionMessage ? ' has-recognition' : '')}
+              key={message.id}
             >
-              {promptStatus === 'running' ? <RefreshCw className="is-spinning" size={18} /> : <Sparkles size={18} />}
-              <span>
-                <strong>{promptStatus === 'running' ? '正在生成方案' : '生成可选方案'}</strong>
-                <small>{promptProviderLabel}</small>
+              <span className="image-skill-conversation-message__avatar">
+                {message.role === 'assistant' ? <Bot size={18} /> : '\u4f60'}
               </span>
-            </button>
-          )}
+              <div>
+                <small>{message.role === 'assistant' ? 'Skill \u52a9\u624b' : '\u4f60'}</small>
+                {message.assetIds?.length ? (
+                  <div className="image-skill-conversation-message__assets">
+                    <ImageIcon size={14} /> {message.assetIds.length + ' \u5f20\u53c2\u8003\u56fe'}
+                  </div>
+                ) : null}
+                {statusLabel && !isRecognitionMessage ? (
+                  <div className={'image-skill-conversation-message__status is-' + message.status}>
+                    {message.status === 'analyzing' ? <RefreshCw className="is-spinning" size={13} /> : <Sparkles size={13} />}
+                    {statusLabel}
+                  </div>
+                ) : null}
+                {isRecognitionMessage ? (
+                  <ImageSkillRecognitionCard
+                    message={message}
+                    previewAssetId={previewAssetId}
+                    active={isActiveAssistantMessage}
+                    disabled={assistantBusy || insufficientCredits}
+                    onQuickReply={onSendAssistantMessage}
+                  />
+                ) : (
+                  <>
+                    <p>{message.content}</p>
+                    {isActiveAssistantMessage && message.quickReplies?.length ? (
+                      <div className="image-skill-conversation-message__inline-replies" role="group" aria-label={'\u5feb\u6377\u56de\u7b54'}>
+                        {message.quickReplies.map((reply) => (
+                          <button type="button" key={reply} disabled={assistantBusy || insufficientCredits} onClick={() => onSendAssistantMessage(reply)}>{reply}</button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
 
-          {hasVariants ? (
-            <p className="image-skill-plan-section__meta"><Layers3 size={13} /> 每个选中方案创建独立生成任务</p>
-          ) : null}
-        </section>
-
-        {promptError ? <p className="image-skill-prompt-error" role="status">{promptError}</p> : null}
+        {assistantBusy ? (
+          <article className="image-skill-conversation-message is-assistant is-typing">
+            <span className="image-skill-conversation-message__avatar">{assistantBusy ? <RefreshCw className="is-spinning" size={16} /> : <Bot size={18} />}</span>
+            <div>
+              <small>{'Skill \u52a9\u624b'}</small>
+              <p>{referenceCount ? '\u6b63\u5728\u8bc6\u522b\u56fe\u7247\u5e76\u68c0\u67e5\u4efb\u52a1\u4fe1\u606f\u2026' : '\u6b63\u5728\u7406\u89e3\u9700\u6c42\u5e76\u6574\u7406\u65b9\u6848\u2026'}</p>
+            </div>
+          </article>
+        ) : null}
+        <div ref={messagesEndRef} />
       </div>
 
-      <footer className="image-skill-operations-task__footer">
-        {generationSettings ? (
-          <div className="image-skill-generation-dock">
-            {generationSettingsOpen ? (
-              <div
-                id="image-skill-generation-settings-sheet"
-                className="image-skill-generation-sheet"
-                role="region"
-                aria-labelledby="image-skill-generation-sheet-title"
-              >
-                <header>
-                  <div>
-                    <strong id="image-skill-generation-sheet-title">生成设置</strong>
-                    <small>{generatingImages ? '当前任务参数不变，修改将用于下一批' : '参数会自动保存到当前节点'}</small>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="关闭生成设置"
-                    onClick={() => onGenerationSettingsOpenChange(false)}
-                  >
-                    <X size={15} />
-                  </button>
-                </header>
-                {generationSettings}
-              </div>
-            ) : null}
+      <div className="image-skill-conversation-panel__input-shell">
+        <section className="image-skill-conversation-panel__references">
+          <header>
+            <div><strong>{'\u672c\u8f6e\u53c2\u8003\u7d20\u6750'}</strong><span>{referenceCount + '/6'}</span></div>
+            <button type="button" onClick={onOpenReferenceUpload}><Paperclip size={14} /> {'\u6dfb\u52a0\u56fe\u7247'}</button>
+          </header>
+          {references}
+        </section>
+
+        <div className="image-skill-conversation-panel__composer">
+          {briefMigrationNotice ? <p role="status">{briefMigrationNotice}</p> : null}
+          {promptError ? <p className="image-skill-prompt-error" role="status">{promptError}</p> : null}
+          <div>
+            <textarea
+              value={assistantInput}
+              placeholder={'\u7ee7\u7eed\u8865\u5145\u8981\u6c42\uff0c\u6216\u62d6\u5165\u66f4\u591a\u53c2\u8003\u56fe\u7247\u2026'}
+              aria-label={'\u7ee7\u7eed\u4e0e Skill AI \u52a9\u624b\u5bf9\u8bdd'}
+              onChange={(event) => setAssistantInput(event.target.value)}
+              onKeyDown={handleAssistantKeyDown}
+            />
+            <div className="image-skill-conversation-panel__composer-tools">
+              <button type="button" className="image-skill-conversation-panel__ratio" onClick={onOpenGenerationSettings}>
+                <Ratio size={15} /> <span>{displayedAspectRatio}</span> <ChevronDown size={13} />
+              </button>
+              <button type="button" className="image-skill-conversation-panel__attach" aria-label={'\u4e0a\u4f20\u53c2\u8003\u56fe'} onClick={onOpenReferenceUpload}>
+                <ImageIcon size={15} /> <span>{'\u53c2\u8003\u56fe'}</span>
+              </button>
+            </div>
+            <span
+              className={'image-skill-conversation-panel__cost' + (insufficientCredits ? ' is-insufficient' : '')}
+              aria-live="polite"
+            >
+              {insufficientCredits ? '\u7b97\u529b\u4e0d\u8db3 \u00b7 \u672c\u6b21\u9700\u8981 ' : '\u672c\u6b21\u6d88\u8017 '}
+              <strong>{estimatedCredits}</strong>
+              {insufficientCredits ? null : ' \u7b97\u529b'}
+            </span>
             <button
               type="button"
-              className={generationSettingsOpen ? 'image-skill-generation-summary is-open' : 'image-skill-generation-summary'}
-              aria-expanded={generationSettingsOpen}
-              aria-controls="image-skill-generation-settings-sheet"
-              onClick={() => onGenerationSettingsOpenChange(!generationSettingsOpen)}
+              className="image-skill-conversation-panel__send"
+              aria-label={insufficientCredits ? '\u7b97\u529b\u4e0d\u8db3，\u65e0\u6cd5\u53d1\u9001' : '\u53d1\u9001\u6d88\u606f'}
+              title={insufficientCredits ? '\u7b97\u529b\u4e0d\u8db3，\u672c\u6b21\u9700\u8981 ' + estimatedCredits + ' \u7b97\u529b' : undefined}
+              disabled={!assistantInput.trim() || assistantBusy || insufficientCredits}
+              onClick={submitAssistantMessage}
             >
-              <span className="image-skill-generation-summary__icon"><SlidersHorizontal size={15} /></span>
-              <span className="image-skill-generation-summary__copy">
-                <strong>生成设置</strong>
-                <small>{generationSettingsSummary ?? '使用当前 Skill 推荐参数'}</small>
-              </span>
-              <span className="image-skill-generation-summary__action">
-                {generationSettingsOpen ? '收起' : '调整'}
-                <ChevronDown size={13} aria-hidden="true" />
-              </span>
+              {assistantBusy ? <RefreshCw className="is-spinning" size={17} /> : <><span>{'\u53d1\u9001'}</span><Send size={16} /></>}
             </button>
           </div>
-        ) : null}
-        <button
-          className="image-skill-generate image-skill-generate--operations"
-          data-testid={hasVariants && !promptOnly ? 'run-image-skill' : 'generate-image-skill-prompts'}
-          type="button"
-          disabled={primaryActionDisabled}
-          onClick={primaryAction}
-        >
-          {promptStatus === 'running' || generatingImages
-            ? <RefreshCw className="is-spinning" size={17} />
-            : <WandSparkles size={18} />}
-          {primaryActionLabel}
-        </button>
-        <small>{generationSummary ?? `预计生成 ${generationCount} 张 · 自动保存`}</small>
-      </footer>
+          <small>{promptProviderLabel + ' \u00b7 Enter \u53d1\u9001\uff0cShift + Enter \u6362\u884c'}</small>
+        </div>
+      </div>
     </aside>
   );
 }

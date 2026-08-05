@@ -20,7 +20,7 @@
   gap: 8px !important;
   min-height: 40px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 0 10px !important;
   background: var(--miro-surface) !important;
 }
@@ -71,7 +71,7 @@
   gap: 10px !important;
   min-height: 54px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 8px !important;
   background: rgba(255, 255, 255, 0.34) !important;
 }
@@ -121,7 +121,7 @@
 .workflow-canvas .provider-model-picker__empty {
   margin: 0 !important;
   border: 1px dashed var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 14px !important;
   color: var(--miro-muted) !important;
   font-size: 12px !important;
@@ -137,8 +137,8 @@
   --miro-border-strong: rgba(235, 242, 239, 0.23);
   --miro-blue: #6ea0ff;
   --miro-blue-soft: rgba(110, 160, 255, 0.16);
-  --canvas-radius-control: 8px;
-  --canvas-radius-node: 12px;
+  --canvas-radius-control: 16px;
+  --canvas-radius-node: 16px;
   position: fixed !important;
   inset: 0 !important;
   z-index: 9200 !important;
@@ -171,7 +171,7 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop {
   width: min(680px, calc(100vw - 36px)) !important;
   max-height: min(640px, calc(100vh - 44px)) !important;
   border: 1px solid var(--miro-border-strong) !important;
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
   padding: 14px !important;
   overflow: hidden !important;
   background: var(--miro-surface-strong) !important;
@@ -218,7 +218,7 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-
   gap: 8px !important;
   min-height: 40px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 0 10px !important;
   background: var(--miro-surface) !important;
 }
@@ -269,7 +269,7 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-
   gap: 10px !important;
   min-height: 54px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 8px !important;
   background: rgba(12, 15, 18, 0.34) !important;
 }
@@ -326,7 +326,7 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-
   gap: 6px !important;
   min-height: 32px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 0 10px !important;
   color: var(--miro-ink) !important;
   background: var(--miro-surface) !important;
@@ -360,7 +360,7 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-
 .provider-model-picker-backdrop .provider-model-picker__empty {
   margin: 0 !important;
   border: 1px dashed var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   padding: 14px !important;
   color: var(--miro-muted) !important;
   font-size: 12px !important;

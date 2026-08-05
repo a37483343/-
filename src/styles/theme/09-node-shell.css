@@ -40,7 +40,7 @@
 
 .canvas-node.generator-node {
   border-color: rgba(96, 247, 165, 0.56);
-  border-radius: 26px;
+  border-radius: 16px;
   background:
     linear-gradient(155deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.018) 42%, rgba(88, 255, 154, 0.026)),
     rgba(9, 18, 13, 0.88);
@@ -176,7 +176,7 @@
   flex-basis: 214px;
   min-height: 214px;
   border-color: rgba(225, 238, 232, 0.14);
-  border-radius: 18px;
+  border-radius: 16px;
   background:
     radial-gradient(circle at 50% 10%, rgba(255, 255, 255, 0.08), transparent 36%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.034), rgba(255, 255, 255, 0.012)),
@@ -196,7 +196,7 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: 16px;
   object-fit: contain;
 }
 
@@ -221,7 +221,7 @@
   width: 52px;
   height: 52px;
   border: 1px solid rgba(225, 238, 232, 0.12);
-  border-radius: 14px;
+  border-radius: 16px;
   color: rgba(225, 238, 232, 0.54);
   background: rgba(255, 255, 255, 0.035);
 }
@@ -230,7 +230,7 @@
   width: 60px;
   height: 60px;
   border-color: rgba(225, 238, 232, 0.14);
-  border-radius: 15px;
+  border-radius: 16px;
   color: rgba(225, 238, 232, 0.62);
   background: rgba(255, 255, 255, 0.045);
 }
@@ -248,7 +248,7 @@
   flex: 0 0 auto;
   min-width: 0;
   border: 1px solid rgba(225, 238, 232, 0.12);
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 12px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.016)),
@@ -265,7 +265,7 @@
 .free-node--result.selected .node-control-dock,
 .free-node--image.selected .node-control-dock {
   margin-top: 8px;
-  border-radius: 14px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.024)),
     rgba(28, 30, 30, 0.92);
@@ -334,7 +334,7 @@
   min-height: 84px;
   margin: 0;
   border: 1px solid rgba(225, 238, 232, 0.1);
-  border-radius: 13px;
+  border-radius: 16px;
   padding: 11px 12px;
   color: rgba(244, 252, 248, 0.92);
   background: rgba(0, 0, 0, 0.22);
@@ -372,7 +372,7 @@
   gap: 6px;
   min-width: 0;
   border: 1px solid rgba(126, 255, 181, 0.16);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(92, 255, 161, 0.055);
 }
@@ -416,7 +416,7 @@
   min-width: 0;
   min-height: 26px;
   border: 1px solid rgba(126, 255, 181, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 5px 7px;
   color: rgba(232, 250, 241, 0.86);
   background: rgba(255, 255, 255, 0.045);
@@ -462,7 +462,7 @@
   max-width: 100%;
   gap: 6px;
   border: 1px solid rgba(126, 255, 181, 0.18);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 3px 6px 3px 3px;
   color: rgba(224, 255, 237, 0.92);
   background: rgba(92, 255, 161, 0.08);
@@ -477,7 +477,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.06);
 }
 
@@ -517,7 +517,7 @@
   width: 20px;
   height: 20px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(224, 255, 237, 0.78);
   background: rgba(255, 255, 255, 0.08);
@@ -540,7 +540,7 @@
   max-height: 230px;
   overflow: auto;
   border: 1px solid rgba(225, 238, 232, 0.16);
-  border-radius: 13px;
+  border-radius: 16px;
   padding: 6px;
   background: #101412;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
@@ -555,7 +555,7 @@
   gap: 9px;
   width: 100%;
   border: 0;
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 7px;
   color: rgba(241, 250, 246, 0.9);
   background: transparent;
@@ -607,7 +607,7 @@
 .generator-input-summary {
   min-width: 0;
   min-height: 38px;
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 13px;
   font-size: 14px;
   font-weight: 850;
@@ -643,7 +643,7 @@
 .generator-select-shell,
 .generator-model-trigger {
   min-height: 36px;
-  border-radius: 10px;
+  border-radius: 16px;
 }
 
 .generator-toolbar .generator-select-shell--custom {
@@ -746,7 +746,7 @@
   gap: 9px;
   min-height: 54px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 8px;
   color: rgba(244, 252, 248, 0.9);
   background: transparent;
@@ -762,7 +762,7 @@
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(244, 252, 248, 0.9);
   background: rgba(255, 255, 255, 0.12);
 }
@@ -927,7 +927,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid rgba(210, 255, 230, 0.14);
-  border-radius: 8px;
+  border-radius: 16px;
   color: rgba(245, 255, 250, 0.9);
   background: rgba(5, 10, 8, 0.58);
 }
@@ -940,7 +940,7 @@
 
 .knowledge-panel-tools select {
   height: 38px;
-  border-radius: 11px;
+  border-radius: 16px;
   padding: 0 32px 0 12px;
   font-size: 12px;
   font-weight: 800;
@@ -969,7 +969,7 @@
   position: relative;
   height: 38px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 11px;
+  border-radius: 16px;
   padding: 0 12px;
   color: rgba(208, 231, 220, 0.58);
   background:
@@ -1031,7 +1031,7 @@
   display: grid;
   gap: 8px;
   border: 1px solid rgba(210, 255, 230, 0.1);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012)),
@@ -1064,7 +1064,7 @@
   justify-content: space-between;
   gap: 12px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 9px 10px;
   background: rgba(5, 10, 8, 0.4);
 }
@@ -1150,7 +1150,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   gap: 8px;
   min-height: 64px;
   border: 1px solid rgba(210, 255, 230, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 10px;
   color: rgba(245, 255, 250, 0.82);
   text-align: left;
@@ -1193,7 +1193,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   min-width: 21px;
   height: 21px;
   place-items: center;
-  border-radius: 999px;
+  border-radius: 16px;
   color: rgba(7, 16, 12, 0.94);
   font-size: 11px;
   font-style: normal;
@@ -1207,7 +1207,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   min-width: 0;
   min-height: 0;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 10px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.016)),
     rgba(6, 13, 10, 0.56);
@@ -1279,7 +1279,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   justify-content: space-between;
   gap: 10px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 9px 10px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.014)),
@@ -1340,7 +1340,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   justify-content: space-between;
   gap: 10px;
   border: 1px solid rgba(164, 247, 202, 0.14);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 8px 10px;
   background:
     linear-gradient(180deg, rgba(164, 247, 202, 0.055), rgba(164, 247, 202, 0.014)),
@@ -1387,7 +1387,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
 .knowledge-obsidian-interval select {
   min-height: 28px;
   border: 1px solid rgba(164, 247, 202, 0.16);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 8px;
   background: rgba(0, 0, 0, 0.18);
   color: rgba(245, 255, 250, 0.9);
@@ -1420,7 +1420,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 9px;
   border: 1px solid rgba(164, 247, 202, 0.16);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   background:
     linear-gradient(180deg, rgba(164, 247, 202, 0.07), rgba(164, 247, 202, 0.018)),
@@ -1495,7 +1495,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   position: relative;
   height: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 16px;
   background:
     linear-gradient(90deg, rgba(164, 247, 202, 0.07), rgba(215, 255, 95, 0.1), rgba(164, 247, 202, 0.07)),
     rgba(255, 255, 255, 0.08);
@@ -1694,7 +1694,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   gap: 10px;
   align-items: start;
   border: 1px solid rgba(210, 255, 230, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(0, 0, 0, 0.16);
 }
@@ -1715,7 +1715,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
 .knowledge-classification-item button {
   min-height: 28px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(238, 255, 247, 0.86);
   background: rgba(255, 255, 255, 0.05);
@@ -1732,7 +1732,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 9px;
   border: 1px solid rgba(255, 211, 105, 0.18);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   background:
     linear-gradient(180deg, rgba(255, 211, 105, 0.07), rgba(255, 211, 105, 0.018)),
@@ -1743,7 +1743,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 9px;
   border: 1px solid rgba(164, 211, 247, 0.16);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   background:
     linear-gradient(180deg, rgba(164, 211, 247, 0.06), rgba(164, 211, 247, 0.016)),
@@ -1759,7 +1759,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 4px;
   border: 1px solid rgba(164, 211, 247, 0.12);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(0, 0, 0, 0.14);
 }
@@ -1831,7 +1831,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
 .knowledge-duplicate-group button {
   min-height: 28px;
   border: 1px solid rgba(255, 211, 105, 0.16);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(255, 246, 220, 0.88);
   background: rgba(255, 211, 105, 0.06);
@@ -1854,7 +1854,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 9px;
   border: 1px solid rgba(255, 211, 105, 0.12);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 9px;
   background: rgba(0, 0, 0, 0.16);
 }
@@ -1875,7 +1875,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 3px;
   border: 1px solid rgba(210, 255, 230, 0.08);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(255, 255, 255, 0.035);
 }
@@ -1889,7 +1889,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 8px;
   border: 1px solid rgba(210, 255, 230, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(5, 10, 8, 0.32);
 }
@@ -1905,7 +1905,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
 .knowledge-ingestion-actions button {
   min-height: 28px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(245, 255, 250, 0.8);
   background: rgba(255, 255, 255, 0.045);
@@ -1921,7 +1921,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   display: grid;
   gap: 7px;
   border: 1px solid rgba(210, 255, 230, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 9px;
   background: rgba(255, 255, 255, 0.035);
 }
@@ -1934,7 +1934,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
 .knowledge-ingestion-item span {
   width: fit-content;
   border: 1px solid rgba(126, 231, 180, 0.2);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 2px 7px;
   color: rgba(164, 247, 202, 0.86);
   font-size: 10px;
@@ -2023,7 +2023,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   align-items: start;
   gap: 12px 14px;
   border: 1px solid rgba(210, 255, 230, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 13px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
@@ -2039,7 +2039,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
 .knowledge-list-item span {
   width: fit-content;
   border: 1px solid rgba(126, 231, 180, 0.2);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 2px 7px;
   color: rgba(164, 247, 202, 0.82);
   font-size: 10px;
@@ -2065,7 +2065,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   max-height: 220px;
   overflow: hidden;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 13px 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2084,7 +2084,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   gap: 5px;
   min-height: 28px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0 9px;
   color: rgba(245, 255, 250, 0.78);
   background: rgba(255, 255, 255, 0.045);
@@ -2107,7 +2107,7 @@ html[data-canvas-theme="light"] .knowledge-vector-status span {
   gap: 5px;
   min-height: 34px;
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 10px;
   color: rgba(245, 255, 250, 0.82);
   background: rgba(255, 255, 255, 0.05);

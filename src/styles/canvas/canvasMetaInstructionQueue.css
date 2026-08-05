@@ -4,7 +4,7 @@
   gap: 10px !important;
   min-width: 0 !important;
   border: 1px solid rgba(226, 235, 230, 0.13) !important;
-  border-radius: 14px !important;
+  border-radius: 16px !important;
   padding: 12px !important;
   background: rgba(13, 17, 18, 0.58) !important;
 }
@@ -40,7 +40,7 @@
   height: 36px !important;
   min-height: 36px !important;
   border: 1px solid rgba(226, 235, 230, 0.14) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   color: rgba(239, 246, 242, 0.9) !important;
   background: rgba(255, 255, 255, 0.055) !important;
 }
@@ -62,7 +62,7 @@
   min-width: 42px !important;
   height: 36px !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   color: rgba(10, 15, 16, 0.96) !important;
   background: rgba(246, 248, 247, 0.96) !important;
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18) !important;
@@ -104,7 +104,7 @@
   align-items: center !important;
   min-height: 22px !important;
   border: 1px solid rgba(226, 235, 230, 0.12) !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 8px !important;
   background: rgba(255, 255, 255, 0.045) !important;
   white-space: nowrap !important;
@@ -130,7 +130,7 @@
   gap: 4px !important;
   height: 26px !important;
   border: 1px solid rgba(226, 235, 230, 0.14) !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 9px !important;
   color: rgba(235, 244, 239, 0.78) !important;
   background: rgba(255, 255, 255, 0.05) !important;
@@ -159,7 +159,7 @@
   align-items: center !important;
   min-height: 62px !important;
   border: 1px solid rgba(226, 235, 230, 0.13) !important;
-  border-radius: 11px !important;
+  border-radius: 16px !important;
   padding: 8px 10px !important;
   background: rgba(255, 255, 255, 0.035) !important;
 }
@@ -169,7 +169,7 @@
   place-items: center !important;
   width: 26px !important;
   height: 26px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   color: rgba(9, 14, 15, 0.95) !important;
   background: rgba(248, 250, 249, 0.96) !important;
   font-size: 13px !important;
@@ -221,7 +221,7 @@
   display: block !important;
   width: 8px !important;
   height: 8px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   background: rgba(210, 218, 214, 0.58) !important;
 }
 
@@ -245,7 +245,7 @@
   width: min(160px, 70%) !important;
   height: 5px !important;
   overflow: hidden !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   background: rgba(255, 255, 255, 0.1) !important;
 }
 
@@ -265,7 +265,7 @@
   min-width: 32px !important;
   height: 32px !important;
   border: 1px solid rgba(226, 235, 230, 0.14) !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
   padding: 0 !important;
   color: rgba(230, 238, 234, 0.76) !important;
   background: rgba(255, 255, 255, 0.04) !important;
@@ -288,7 +288,7 @@
   aspect-ratio: var(--meta-branch-preview-ratio, 9 / 16) !important;
   overflow: hidden !important;
   border: 1px solid rgba(226, 235, 230, 0.13) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   color: rgba(224, 232, 228, 0.62) !important;
   background: rgba(255, 255, 255, 0.045) !important;
 }

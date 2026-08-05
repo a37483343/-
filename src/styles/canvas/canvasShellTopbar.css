@@ -33,7 +33,7 @@
   width: 28px;
   height: 28px;
   align-self: center;
-  border-radius: 8px;
+  border-radius: 16px;
   object-fit: cover;
   box-shadow:
     0 6px 16px rgba(20, 68, 84, 0.14),
@@ -99,7 +99,7 @@
   right: 5px;
   width: 7px;
   height: 7px;
-  border-radius: var(--canvas-radius-pill);
+  border-radius: 16px;
   background: var(--miro-red);
 }
 

@@ -7,23 +7,61 @@ import {
   persistWorkflowState,
 } from './workflowPersistence';
 import type { WorkflowStoreSlice } from './workflowSliceTypes';
+import {
+  ensureProjectCanvases,
+  readActiveProjectCanvasId,
+  writeActiveProjectCanvasId,
+} from '../../utils/projectCanvasStorage';
 
-type WorkflowProjectAction = 'loadProject' | 'resetForProject' | 'clearProject';
+type WorkflowProjectAction = 'loadProject' | 'loadCanvas' | 'resetForProject' | 'resetForCanvas' | 'clearProject';
 
-export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectAction> = (set) => ({
+export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectAction> = (set, get) => ({
   loadProject: (projectId) => {
     flushWorkflowPersistence();
+    const canvasId = readActiveProjectCanvasId(projectId);
     set({
-      ...loadWorkflowState(projectId),
+      ...loadWorkflowState(projectId, canvasId),
       currentProjectId: projectId,
+      currentCanvasId: canvasId,
+      canvasUndoStack: [],
+    });
+  },
+  loadCanvas: (projectId, canvasId) => {
+    flushWorkflowPersistence();
+    writeActiveProjectCanvasId(projectId, canvasId);
+    set({
+      ...loadWorkflowState(projectId, canvasId),
+      currentProjectId: projectId,
+      currentCanvasId: canvasId,
       canvasUndoStack: [],
     });
   },
   resetForProject: (projectId) => {
     flushWorkflowPersistence();
+    const [primaryCanvas] = ensureProjectCanvases(projectId);
+    writeActiveProjectCanvasId(projectId, primaryCanvas.id);
     const next = {
       ...createDefaultWorkflowState(projectId),
       currentProjectId: projectId,
+      currentCanvasId: primaryCanvas.id,
+      canvasUndoStack: [],
+    };
+    persistWorkflowState(next, { immediate: true });
+    set(next);
+  },
+  resetForCanvas: (projectId, canvasId) => {
+    flushWorkflowPersistence();
+    writeActiveProjectCanvasId(projectId, canvasId);
+    const current = get();
+    const next = {
+      ...createDefaultWorkflowState(projectId),
+      canvasPrefs: current.canvasPrefs,
+      imageProviders: current.imageProviders,
+      activeImageProviderId: current.activeImageProviderId,
+      videoProviders: current.videoProviders,
+      activeVideoProviderId: current.activeVideoProviderId,
+      currentProjectId: projectId,
+      currentCanvasId: canvasId,
       canvasUndoStack: [],
     };
     persistWorkflowState(next, { immediate: true });
@@ -34,6 +72,7 @@ export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectActio
     set({
       ...createDefaultWorkflowState(),
       currentProjectId: undefined,
+      currentCanvasId: undefined,
       canvasUndoStack: [],
     });
   },

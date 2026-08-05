@@ -48,7 +48,7 @@
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
-  border-radius: 5px;
+  border-radius: 16px;
   background: #b9f542;
   color: #081008;
   font-size: 12px;
@@ -63,7 +63,7 @@
   height: 24px !important;
   padding: 0 7px;
   border: 1px solid #536b39;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #d9ff8a !important;
   background: #172318 !important;
   font-size: 10px !important;
@@ -96,7 +96,7 @@
   margin-bottom: 16px;
   padding: 11px 12px;
   border: 1px solid #334438;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #111a14;
 }
 
@@ -106,7 +106,7 @@
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #b9f542;
   background: #17251b;
 }
@@ -184,7 +184,7 @@
   min-height: 42px;
   margin-top: 16px;
   border: 1px solid #8fbc39;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #dffca5;
   background: #182617;
   font-weight: 700;
@@ -237,7 +237,7 @@
 .image-skill-prompt-variants article {
   overflow: hidden;
   border: 1px solid #2a352e;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #101612;
 }
 
@@ -266,7 +266,7 @@
   height: 22px;
   flex: 0 0 22px;
   border: 1px solid #435047;
-  border-radius: 4px;
+  border-radius: 16px;
   color: #87958c;
   font-size: 10px;
   font-weight: 700;
@@ -304,7 +304,7 @@
   margin: 0 10px 10px;
   padding: 9px 10px;
   border: 1px solid #29352d;
-  border-radius: 5px;
+  border-radius: 16px;
   outline: none;
   color: #cbd5ce;
   background: #0b100d;
@@ -322,7 +322,7 @@
   display: grid;
   place-items: center;
   border: 1px dashed #2e3b33;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #0d130f;
 }
 
@@ -340,7 +340,7 @@
   place-items: center;
   width: 46px;
   height: 46px;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #6e7c73;
   background: #151c17;
 }
@@ -367,7 +367,7 @@
   position: relative;
   z-index: 1;
   border: 1px solid #27332c;
-  border-radius: 6px;
+  border-radius: 16px;
   overflow: visible;
 }
 

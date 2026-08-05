@@ -86,7 +86,7 @@ body.studio-mode-active::before {
   display: grid;
   place-items: center;
   border: 1px solid rgba(216, 255, 95, 0.18);
-  border-radius: 8px;
+  border-radius: 16px;
   color: #d8ff5f;
   background: rgba(216, 255, 95, 0.06);
 }
@@ -134,7 +134,7 @@ body.studio-mode-active::before {
   min-width: 0;
   min-height: 0;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgba(16, 21, 18, 0.94);
   box-shadow:
     0 28px 90px rgba(0, 0, 0, 0.36),
@@ -192,7 +192,7 @@ body.studio-mode-active::before {
   max-height: 126px;
   overflow-y: auto;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(255, 255, 255, 0.035);
   overscroll-behavior: contain;
@@ -207,7 +207,7 @@ body.studio-mode-active::before {
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0;
   background: rgba(255, 255, 255, 0.055);
 }
@@ -234,7 +234,7 @@ body.studio-mode-active::before {
   width: 20px;
   height: 20px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(255, 255, 255, 0.94);
   background: rgba(7, 10, 8, 0.72);
@@ -268,7 +268,7 @@ body.studio-mode-active::before {
   min-width: 0;
   min-height: 66px;
   border: 1px dashed rgba(232, 255, 241, 0.18);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 8px 6px;
   color: rgba(247, 255, 249, 0.9);
   background: rgba(255, 255, 255, 0.055);
@@ -296,7 +296,7 @@ body.studio-mode-active::before {
   width: 100%;
   min-height: 42px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0 12px;
   color: rgba(247, 255, 249, 0.94);
   background: rgba(255, 255, 255, 0.065);
@@ -348,7 +348,7 @@ body.studio-mode-active::before {
   width: 100%;
   min-height: 42px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0 10px 0 12px;
   color: rgba(247, 255, 249, 0.94);
   background:
@@ -404,7 +404,7 @@ body.studio-mode-active::before {
   max-height: 188px;
   overflow-y: auto;
   border: 1px solid rgba(203, 255, 36, 0.24);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 6px;
   background:
     linear-gradient(180deg, rgba(38, 46, 42, 0.98), rgba(18, 24, 21, 0.98)),
@@ -427,7 +427,7 @@ body.studio-mode-active::before {
   width: 100%;
   min-height: 34px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(230, 244, 235, 0.78);
   background: transparent;
@@ -478,7 +478,7 @@ body.studio-mode-active::before {
   display: grid;
   gap: 10px;
   border: 1px solid rgba(232, 255, 241, 0.11);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 10px;
   background:
     linear-gradient(135deg, rgba(203, 255, 36, 0.075), rgba(255, 255, 255, 0.018) 58%),
@@ -501,7 +501,7 @@ body.studio-mode-active::before {
   min-width: 0;
   min-height: 48px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 7px 10px;
   color: rgba(247, 255, 249, 0.9);
   background: rgba(0, 0, 0, 0.14);
@@ -531,7 +531,7 @@ body.studio-mode-active::before {
   width: 30px;
   height: 30px;
   border: 1px solid rgba(232, 255, 241, 0.18);
-  border-radius: 9px;
+  border-radius: 16px;
   color: transparent;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
@@ -582,7 +582,7 @@ body.studio-mode-active::before {
   width: 100%;
   min-height: 36px;
   border: 1px solid rgba(203, 255, 36, 0.22);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 0 10px;
   color: rgba(238, 255, 203, 0.94);
   background:
@@ -623,7 +623,7 @@ body.studio-mode-active::before {
   gap: 8px;
   min-height: 32px;
   border: 1px solid rgba(232, 255, 241, 0.09);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 6px 8px;
   color: rgba(230, 244, 235, 0.58);
   background: rgba(0, 0, 0, 0.13);
@@ -653,7 +653,7 @@ body.studio-mode-active::before {
   gap: 4px;
   min-height: 24px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 7px;
   color: rgba(247, 255, 249, 0.84);
   background: rgba(255, 255, 255, 0.055);
@@ -680,7 +680,7 @@ body.studio-mode-active::before {
   display: grid;
   gap: 9px;
   border: 1px solid rgba(203, 255, 36, 0.2);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 9px;
   background:
     linear-gradient(135deg, rgba(203, 255, 36, 0.095), rgba(255, 255, 255, 0.022)),
@@ -726,7 +726,7 @@ body.studio-mode-active::before {
   gap: 5px;
   min-height: 30px;
   border: 1px solid rgba(203, 255, 36, 0.24);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(238, 255, 203, 0.92);
   background: rgba(203, 255, 36, 0.07);
@@ -764,7 +764,7 @@ body.studio-mode-active::before {
   max-height: 180px;
   overflow-y: auto;
   border: 1px solid rgba(203, 255, 36, 0.34);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 8px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)),
@@ -780,7 +780,7 @@ body.studio-mode-active::before {
   height: 52px;
   min-height: 52px;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 6px 9px;
   color: rgba(247, 255, 249, 0.9);
   background: rgba(255, 255, 255, 0.055);
@@ -790,7 +790,7 @@ body.studio-mode-active::before {
 .studio-mention-menu button > img {
   width: 40px;
   height: 40px;
-  border-radius: 7px;
+  border-radius: 16px;
 }
 
 .studio-mention-menu button:hover,
@@ -818,7 +818,7 @@ body.studio-mode-active::before {
 .studio-mention-empty {
   margin: 0;
   border: 1px solid rgba(232, 255, 241, 0.08);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 8px;
   color: rgba(230, 244, 235, 0.58);
   font-size: 12px;
@@ -843,7 +843,7 @@ body.studio-mode-active::before {
   height: 42px;
   min-width: 0;
   border: 1px solid rgba(203, 255, 36, 0.22);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 4px 9px 4px 4px;
   color: rgba(247, 255, 249, 0.9);
   background: rgba(203, 255, 36, 0.075);
@@ -855,7 +855,7 @@ body.studio-mode-active::before {
   width: 30px;
   height: 30px;
   aspect-ratio: 1;
-  border-radius: 999px;
+  border-radius: 16px;
 }
 
 .studio-mentioned-image span {
@@ -877,7 +877,7 @@ body.studio-mode-active::before {
   gap: 8px;
   min-height: 40px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 12px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.92);
   background: rgba(255, 255, 255, 0.055);
   font-weight: 900;
@@ -933,7 +933,7 @@ body.studio-mode-active::before {
   margin-top: auto;
   color: #06120b;
   border-color: rgba(203, 255, 36, 0.86);
-  border-radius: 999px;
+  border-radius: 16px;
   background: linear-gradient(180deg, #edffd8, #cbff24);
 }
 
@@ -947,7 +947,7 @@ body.studio-mode-active::before {
   display: grid;
   place-items: center;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.86);
   background: rgba(255, 255, 255, 0.055);
 }
@@ -955,7 +955,7 @@ body.studio-mode-active::before {
 .studio-status-line,
 .studio-empty-note {
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 9px 11px;
   color: rgba(230, 244, 235, 0.68);
   background: rgba(255, 255, 255, 0.04);
@@ -1011,7 +1011,7 @@ body.studio-mode-active::before {
   display: grid;
   min-height: 56px;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(230, 244, 235, 0.78);
   background: rgba(255, 255, 255, 0.045);
   font-weight: 900;
@@ -1039,7 +1039,7 @@ body.studio-mode-active::before {
   width: var(--ratio-icon-width, 15px);
   height: var(--ratio-icon-height, 22px);
   border: 1.5px solid currentColor;
-  border-radius: 4px;
+  border-radius: 16px;
   color: rgba(230, 244, 235, 0.58);
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.2), transparent 45%),
@@ -1061,7 +1061,7 @@ body.studio-mode-active::before {
   position: absolute;
   inset: 3px;
   border: 1px solid currentColor;
-  border-radius: 2px;
+  border-radius: 16px;
   opacity: 0.22;
 }
 
@@ -1072,7 +1072,7 @@ body.studio-mode-active::before {
   left: 3px;
   right: 3px;
   height: 1px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: currentColor;
   opacity: 0.38;
 }
@@ -1090,7 +1090,7 @@ body.studio-mode-active::before {
   width: 68%;
   height: 72%;
   border: 1.5px solid currentColor;
-  border-radius: 4px;
+  border-radius: 16px;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 48%),
     rgba(255, 255, 255, 0.03);
@@ -1189,7 +1189,7 @@ body.studio-mode-active::before {
   align-items: center;
   min-height: 42px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0 11px;
   background: rgba(255, 255, 255, 0.065);
 }
@@ -1249,7 +1249,7 @@ body.studio-mode-active::before {
   min-inline-size: 0;
   margin: 0;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 11px;
   background: rgba(255, 255, 255, 0.025);
 }
@@ -1284,7 +1284,7 @@ body.studio-mode-active::before {
   box-sizing: border-box;
   min-width: 0;
   border: 1px solid rgba(232, 255, 241, 0.11);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.92);
   background: rgba(255, 255, 255, 0.045);
 }
@@ -1348,7 +1348,7 @@ body.studio-mode-active::before {
   min-width: 0;
   min-height: 34px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 9px;
   color: rgba(247, 255, 249, 0.94);
   background: rgba(0, 0, 0, 0.16);
@@ -1412,7 +1412,7 @@ body.studio-mode-active::before {
   gap: 10px;
   padding: 10px;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 12px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.035);
 }
 
@@ -1453,7 +1453,7 @@ body.studio-mode-active::before {
   min-height: 34px;
   padding: 7px 8px;
   border: 1px solid rgba(232, 255, 241, 0.09);
-  border-radius: 10px;
+  border-radius: 16px;
   background: rgba(0, 0, 0, 0.14);
 }
 
@@ -1475,7 +1475,7 @@ body.studio-mode-active::before {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.74);
   background: rgba(255, 255, 255, 0.06);
 }
@@ -1637,7 +1637,7 @@ body.studio-mode-active::before {
   width: 44px;
   height: 44px;
   border: 1px solid rgba(255, 110, 110, 0.38);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(255, 184, 184, 0.96);
   background: rgba(8, 10, 10, 0.86);
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.24);
@@ -1682,7 +1682,7 @@ body.studio-mode-active::before {
   min-width: 76px;
   height: 44px;
   border: 1px solid rgba(203, 255, 36, 0.34);
-  border-radius: 10px;
+  border-radius: 16px;
   color: #eaffb7;
   background: rgba(8, 10, 10, 0.86);
   font-size: 12px;
@@ -1752,7 +1752,7 @@ body.studio-mode-active::before {
   aspect-ratio: var(--studio-result-aspect, 1);
   place-items: center;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 14px;
+  border-radius: 16px;
   background:
     radial-gradient(circle at 48% 36%, rgba(203, 255, 36, 0.06), transparent 42%),
     rgba(0, 0, 0, 0.24);
@@ -1880,7 +1880,7 @@ body.studio-mode-active::before {
   width: 34px;
   height: 34px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.9);
   background: rgba(255, 255, 255, 0.06);
   cursor: pointer;
@@ -1897,7 +1897,7 @@ body.studio-mode-active::before {
   gap: 10px;
   min-width: 0;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 12px;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018)),
@@ -1954,7 +1954,7 @@ body.studio-mode-active::before {
   gap: 5px;
   min-height: 30px;
   border: 1px solid rgba(203, 255, 36, 0.22);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 9px;
   color: rgba(238, 255, 203, 0.92);
   background: rgba(203, 255, 36, 0.07);
@@ -2005,7 +2005,7 @@ body.studio-mode-active::before {
   width: 100%;
   min-width: 0;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 8px 9px;
   color: rgba(247, 255, 249, 0.9);
   background: rgba(0, 0, 0, 0.24);
@@ -2033,7 +2033,7 @@ body.studio-mode-active::before {
   min-width: 0;
   min-height: 0;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 12px;
   background: rgba(0, 0, 0, 0.18);
 }
@@ -2055,7 +2055,7 @@ body.studio-mode-active::before {
   width: 100%;
   min-height: 0;
   resize: none;
-  border-radius: 10px;
+  border-radius: 16px;
   line-height: 1.6;
 }
 
@@ -2089,7 +2089,7 @@ body.studio-mode-active::before {
   max-width: 100%;
   overflow: hidden;
   border: 1px solid rgba(203, 255, 36, 0.22);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 4px 9px;
   color: rgba(235, 255, 204, 0.88);
   background: rgba(203, 255, 36, 0.075);
@@ -2163,7 +2163,7 @@ body.studio-mode-active::before {
   width: min(1280px, calc(100vw - 56px));
   max-height: calc(100vh - 56px);
   border: 1px solid rgba(232, 255, 241, 0.16);
-  border-radius: 20px;
+  border-radius: 16px;
   padding: 18px;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.026)),
@@ -2219,7 +2219,7 @@ body.studio-mode-active::before {
   z-index: 1;
   min-width: 56px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 6px 10px;
   color: rgba(247, 255, 249, 0.84);
   background: rgba(0, 0, 0, 0.42);
@@ -2252,7 +2252,7 @@ body.studio-mode-active::before {
 
 .studio-image-detail dl div {
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 10px 12px;
   background: rgba(255, 255, 255, 0.045);
 }
@@ -2290,7 +2290,7 @@ body.studio-mode-active::before {
   min-height: 220px;
   resize: none;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 12px;
   color: rgba(247, 255, 249, 0.92);
   background: rgba(0, 0, 0, 0.2);
@@ -2307,7 +2307,7 @@ body.studio-mode-active::before {
   gap: 6px;
   min-height: 34px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 12px;
   color: rgba(247, 255, 249, 0.88);
   background: rgba(255, 255, 255, 0.06);
@@ -2330,7 +2330,7 @@ body.studio-mode-active::before {
   gap: 6px;
   min-height: 34px;
   border: 1px solid rgba(203, 255, 36, 0.38);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 12px;
   color: #06120b;
   background: linear-gradient(180deg, #edffd8, #cbff24);
@@ -2356,7 +2356,7 @@ body.studio-mode-active::before {
   bottom: 26px;
   left: 26px;
   border: 1px solid rgba(203, 255, 36, 0.26);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 13px 15px;
   color: #eaffb7;
   background: rgba(203, 255, 36, 0.08);
@@ -2409,7 +2409,7 @@ body.studio-mode-active::before {
   flex: 0 0 auto;
   min-height: 34px;
   border: 1px solid rgba(203, 255, 36, 0.32);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 12px;
   color: #eaffb7;
   background: rgba(203, 255, 36, 0.1);
@@ -2487,7 +2487,7 @@ body.studio-mode-active::before {
   gap: 6px;
   min-height: 32px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 11px;
   color: rgba(247, 255, 249, 0.88);
   background: rgba(255, 255, 255, 0.055);
@@ -2561,7 +2561,7 @@ body.studio-mode-active::before {
   gap: 5px;
   min-width: 0;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 11px 12px;
   background: rgba(255, 255, 255, 0.035);
 }
@@ -2621,7 +2621,7 @@ body.studio-mode-active::before {
   gap: 9px;
   min-height: 58px;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 9px 10px;
   color: rgba(247, 255, 249, 0.84);
   background: rgba(255, 255, 255, 0.045);
@@ -2704,7 +2704,7 @@ body.studio-mode-active::before {
   gap: 4px;
   min-height: 26px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(247, 255, 249, 0.76);
   background: rgba(255, 255, 255, 0.055);
@@ -2731,7 +2731,7 @@ body.studio-mode-active::before {
   gap: 10px;
   overflow-y: auto;
   border: 1px solid rgba(232, 255, 241, 0.08);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 12px;
   background: rgba(0, 0, 0, 0.18);
 }
@@ -2741,7 +2741,7 @@ body.studio-mode-active::before {
   max-width: 92%;
   margin: 0;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 13px;
+  border-radius: 16px;
   padding: 9px 11px;
   color: rgba(247, 255, 249, 0.88);
   background: rgba(255, 255, 255, 0.055);
@@ -2772,7 +2772,7 @@ body.studio-mode-active::before {
   display: grid;
   gap: 8px;
   border: 1px solid rgba(203, 255, 36, 0.22);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 9px;
   background:
     linear-gradient(180deg, rgba(203, 255, 36, 0.075), rgba(255, 255, 255, 0.025)),
@@ -2827,7 +2827,7 @@ body.studio-mode-active::before {
   height: 56px;
   overflow: hidden;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0;
   background: rgba(255, 255, 255, 0.06);
   cursor: zoom-in;
@@ -2855,7 +2855,7 @@ body.studio-mode-active::before {
   place-items: center;
   width: 18px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: 16px;
   color: #06120b;
   background: #edffd8;
   font-size: 11px;
@@ -2881,7 +2881,7 @@ body.studio-mode-active::before {
   width: 21px;
   height: 21px;
   border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(255, 255, 255, 0.94);
   background: rgba(7, 10, 8, 0.82);
@@ -2951,7 +2951,7 @@ body.studio-mode-active::before {
   z-index: 1;
   padding: 5px 8px;
   border: 1px solid rgba(203, 255, 36, 0.52);
-  border-radius: 999px;
+  border-radius: 16px;
   color: #e6ff97;
   background: rgba(12, 19, 14, 0.9);
   font-size: 12px;
@@ -2970,7 +2970,7 @@ body.studio-mode-active::before {
   height: 34px;
   min-height: 34px;
   padding: 0 13px;
-  border-radius: 999px;
+  border-radius: 16px;
   color: #06120b;
   border-color: rgba(203, 255, 36, 0.86);
   background: linear-gradient(180deg, #edffd8, #cbff24);
@@ -3004,7 +3004,7 @@ body.studio-mode-active::before {
   width: min(860px, calc(100vw - 56px));
   max-height: calc(100vh - 56px);
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 12px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)),
@@ -3036,7 +3036,7 @@ body.studio-mode-active::before {
   width: 34px;
   height: 34px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(247, 255, 249, 0.92);
   background: rgba(255, 255, 255, 0.06);
@@ -3052,7 +3052,7 @@ body.studio-mode-active::before {
   display: block;
   width: 100%;
   max-height: calc(100vh - 150px);
-  border-radius: 12px;
+  border-radius: 16px;
   object-fit: contain;
   background: rgba(0, 0, 0, 0.32);
 }
@@ -3325,7 +3325,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   display: grid;
   gap: 10px;
   border: 1px solid rgba(203, 255, 36, 0.22);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 12px;
   background:
     linear-gradient(135deg, rgba(203, 255, 36, 0.1), rgba(255, 255, 255, 0.025)),
@@ -3346,7 +3346,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   height: 32px;
   flex: 0 0 auto;
   border: 1px solid rgba(203, 255, 36, 0.38);
-  border-radius: 10px;
+  border-radius: 16px;
   color: #dfff79;
   background: rgba(203, 255, 36, 0.1);
 }
@@ -3379,7 +3379,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   gap: 7px;
   min-height: 38px;
   border: 1px solid rgba(232, 255, 241, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.86);
   background: rgba(255, 255, 255, 0.05);
   font-size: 12px;
@@ -3461,7 +3461,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   align-items: center;
   min-height: 28px;
   border: 1px solid rgba(203, 255, 36, 0.32);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 10px;
   color: #ecffbf;
   background: rgba(8, 12, 9, 0.7);
@@ -3516,7 +3516,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   align-items: center;
   min-height: 24px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(230, 244, 235, 0.66);
   background: rgba(255, 255, 255, 0.035);
@@ -3529,7 +3529,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   width: min(980px, 100%);
   margin: 0 auto;
   border: 1px solid rgba(232, 255, 241, 0.11);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 14px;
   background: rgba(255, 255, 255, 0.025);
 }
@@ -3577,7 +3577,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   gap: 6px;
   min-height: 64px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   color: rgba(247, 255, 249, 0.82);
   background: rgba(255, 255, 255, 0.045);
@@ -3622,7 +3622,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   min-width: 0;
   min-height: 66px;
   border: 1px solid rgba(232, 255, 241, 0.11);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 7px;
   width: 100%;
   color: rgba(247, 255, 249, 0.84);
@@ -3677,7 +3677,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   place-items: center;
   overflow: hidden;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   color: rgba(223, 255, 121, 0.8);
   background: rgba(0, 0, 0, 0.26);
 }
@@ -3720,7 +3720,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   height: 24px;
   place-items: center;
   border: 0;
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(255, 192, 192, 0.78);
   background: rgba(0, 0, 0, 0.26);
@@ -3768,7 +3768,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
 .studio-video-result-rail__more {
   min-height: 30px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 9px;
   color: rgba(230, 244, 235, 0.64);
   background: rgba(255, 255, 255, 0.04);
@@ -3796,7 +3796,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   min-width: 0;
   min-height: 52px;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 6px;
   color: rgba(247, 255, 249, 0.82);
   background: rgba(255, 255, 255, 0.035);
@@ -3826,7 +3826,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   place-items: center;
   overflow: hidden;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 7px;
+  border-radius: 16px;
   color: #dfff79;
   background: rgba(0, 0, 0, 0.26);
 }
@@ -3876,7 +3876,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   gap: 6px;
   padding: 17px 12px;
   border: 1px dashed rgba(232, 255, 241, 0.13);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(230, 244, 235, 0.58);
   text-align: center;
 }
@@ -3914,7 +3914,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   gap: 6px;
   min-height: 36px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 9px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.8);
   background: rgba(255, 255, 255, 0.045);
   font-size: 11px;
@@ -3993,7 +3993,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(247, 255, 249, 0.76);
   background: rgba(255, 255, 255, 0.045);
 }
@@ -4017,7 +4017,7 @@ html[data-canvas-theme="light"] .studio-shell :where(.studio-field select option
   gap: 8px;
   align-items: flex-start;
   border: 1px solid rgba(203, 255, 36, 0.18);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   color: rgba(230, 244, 235, 0.6);
   background: rgba(203, 255, 36, 0.055);

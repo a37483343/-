@@ -112,7 +112,7 @@
   flex: none;
   overflow: hidden;
   border: 1px solid rgba(231, 235, 233, 0.14);
-  border-radius: 12px;
+  border-radius: 16px;
   color: rgba(213, 218, 216, 0.52);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.008)),
@@ -159,7 +159,7 @@
   width: 58px;
   height: 58px;
   border: 1px solid rgba(221, 227, 224, 0.12);
-  border-radius: 13px;
+  border-radius: 16px;
   color: rgba(219, 224, 222, 0.45);
   background: rgba(255, 255, 255, 0.035);
 }
@@ -301,7 +301,7 @@
   inset: 12px;
   z-index: 0;
   border: 1px solid rgba(133, 246, 174, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   opacity: 0.8;
   animation: generation-frame-pulse 1.55s ease-in-out infinite;
 }
@@ -319,7 +319,7 @@
   width: 52px;
   height: 52px;
   border: 1px solid rgba(130, 246, 174, 0.38);
-  border-radius: 14px;
+  border-radius: 16px;
   color: #96f5b8;
   background: rgba(9, 16, 12, 0.56);
   box-shadow:
@@ -337,7 +337,7 @@
 
 .workflow-canvas .node-generation-progress__mark::before {
   inset: -34px;
-  border-radius: 999px;
+  border-radius: 16px;
   background:
     radial-gradient(circle, rgba(210, 255, 224, 0.24) 0 18%, rgba(143, 255, 181, 0.18) 34%, rgba(143, 255, 181, 0.08) 52%, transparent 72%);
   filter: blur(10px);
@@ -348,7 +348,7 @@
 .workflow-canvas .node-generation-progress__mark::after {
   inset: -13px;
   border: 1px solid rgba(185, 255, 209, 0.44);
-  border-radius: 999px;
+  border-radius: 16px;
   box-shadow:
     0 0 18px rgba(128, 244, 166, 0.2),
     inset 0 0 18px rgba(128, 244, 166, 0.12);
@@ -387,7 +387,7 @@
   height: 9px;
   overflow: hidden;
   border: 1px solid rgba(135, 236, 171, 0.2);
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(4, 9, 7, 0.52);
 }
 
@@ -531,7 +531,7 @@
   padding: 12px 12px 14px;
   overflow: visible;
   border: 1px solid rgba(229, 236, 232, 0.13);
-  border-radius: 12px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.014)),
     rgba(20, 22, 21, 0.94);
@@ -553,7 +553,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 16px;
   color: rgba(232, 238, 234, 0.68);
   background: transparent;
   cursor: pointer;
@@ -579,7 +579,7 @@
   min-height: 28px;
   max-width: 112px;
   border: 1px solid rgba(223, 231, 227, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 10px;
   overflow: hidden;
   color: rgba(229, 236, 232, 0.66);
@@ -620,7 +620,7 @@
   align-items: center;
   min-height: 22px;
   border: 1px solid rgba(255, 209, 102, 0.28);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 8px;
   color: rgba(255, 225, 142, 0.92);
   background: rgba(255, 209, 102, 0.08);
@@ -633,7 +633,7 @@
   display: grid;
   gap: 6px;
   border: 1px solid rgba(255, 209, 102, 0.2);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 10px 12px;
   color: rgba(241, 247, 244, 0.82);
   background:
@@ -668,7 +668,7 @@
   min-width: 0;
   max-width: 100%;
   min-height: 34px;
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 12px;
   color: rgba(220, 236, 226, 0.78);
   background: rgba(255, 255, 255, 0.035);
@@ -691,7 +691,7 @@
   min-height: 78px;
   margin: 0;
   border: 1px solid rgba(229, 236, 232, 0.1);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 11px 12px;
   overflow: auto;
   color: rgba(239, 245, 242, 0.9);
@@ -724,7 +724,7 @@
   min-width: 0;
   min-height: 36px;
   max-width: 100%;
-  border-radius: 10px;
+  border-radius: 16px;
   font-size: 12px;
   line-height: 1.2;
 }
@@ -790,7 +790,7 @@
   box-sizing: border-box !important;
   min-height: 40px !important;
   height: 40px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   line-height: 1 !important;
 }
 
@@ -1059,7 +1059,7 @@
   width: 18px;
   height: 18px;
   border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(255, 255, 255, 0.88);
   background: rgba(8, 10, 10, 0.82);
@@ -1199,7 +1199,7 @@
 .workflow-canvas .connection-action-menu {
   z-index: 70;
   width: 244px;
-  border-radius: 13px;
+  border-radius: 16px;
   padding: 10px;
   background: rgba(30, 31, 31, 0.96);
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.52);
@@ -1209,7 +1209,7 @@
 
 .workflow-canvas .connection-action-item {
   min-height: 48px;
-  border-radius: 10px;
+  border-radius: 16px;
 }
 
 @keyframes draft-line-flow {
@@ -1394,7 +1394,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-ti
 .workflow-canvas .canvas-node.generator-node.is-selected .node-prompt-field,
 .workflow-canvas .canvas-node.generator-node.selected .node-prompt-field {
   border-color: rgba(236, 244, 240, 0.18) !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   color: rgba(246, 250, 248, 0.94) !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.012)),
@@ -1446,7 +1446,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-ti
 .workflow-canvas .canvas-node.generator-node.selected .generator-select-shell,
 .workflow-canvas .canvas-node.generator-node.selected .generator-model-trigger {
   border-color: rgba(236, 244, 240, 0.16) !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   color: rgba(241, 247, 244, 0.9) !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.022)),
@@ -1463,7 +1463,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-ti
 
 .workflow-canvas .canvas-node.generator-node.is-selected .generate-submit,
 .workflow-canvas .canvas-node.generator-node.selected .generate-submit {
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   color: rgba(5, 18, 11, 0.96) !important;
   background: linear-gradient(180deg, #d4ffe5, #91efb8) !important;
   box-shadow:
@@ -1544,7 +1544,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.s
 
 .workflow-canvas .canvas-node.generator-node.is-selected .generator-input-summary,
 .workflow-canvas .canvas-node.generator-node.selected .generator-input-summary {
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 11px !important;
 }
 
@@ -1998,7 +1998,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.s
   min-height: 36px !important;
   min-width: 36px !important;
   margin: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 11px !important;
   gap: 6px !important;
   white-space: nowrap !important;
@@ -2147,7 +2147,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.s
   height: 36px !important;
   min-height: 36px !important;
   margin: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 !important;
 }
 

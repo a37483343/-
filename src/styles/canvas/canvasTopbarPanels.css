@@ -7,7 +7,7 @@
   overflow: auto !important;
   overscroll-behavior: contain !important;
   border-color: rgba(125, 245, 167, 0.38) !important;
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-api-settings-popover-shell {
@@ -45,7 +45,7 @@
   min-width: 54px !important;
   gap: 2px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   padding: 7px 9px !important;
   background: rgba(255, 255, 255, 0.055) !important;
   text-align: center !important;
@@ -77,7 +77,7 @@
 .workflow-canvas .api-settings-workspace {
   min-width: 0 !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
   background: rgba(255, 255, 255, 0.045) !important;
 }
 
@@ -136,7 +136,7 @@
   width: 100% !important;
   min-height: 54px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   padding: 7px 8px !important;
   color: var(--miro-muted) !important;
   background: rgba(255, 255, 255, 0.045) !important;
@@ -175,7 +175,7 @@
   width: 30px !important;
   height: 30px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   color: var(--miro-ink) !important;
   background: rgba(255, 255, 255, 0.06) !important;
 }
@@ -269,7 +269,7 @@
   width: fit-content !important;
   min-height: 22px !important;
   border: 1px solid rgba(112, 173, 255, 0.42) !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 8px !important;
   color: #9fc5ff !important;
   background: rgba(112, 173, 255, 0.12) !important;
@@ -305,7 +305,7 @@
   gap: 6px !important;
   min-height: 32px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   padding: 0 10px !important;
   color: var(--miro-muted) !important;
   background: rgba(255, 255, 255, 0.045) !important;
@@ -532,7 +532,7 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
 .workflow-canvas .selected-node-mini,
 .workflow-canvas .ai-assistant-sidebar,
 .workflow-canvas .knowledge-panel {
-  border-radius: var(--canvas-radius-panel) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-menu,
@@ -548,44 +548,44 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
 .workflow-canvas .knowledge-feedback-box,
 .workflow-canvas .knowledge-panel-tools label,
 .workflow-canvas .knowledge-editor-row {
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .node-preview-stage,
 .workflow-canvas .result-image-preview,
 .workflow-canvas .free-image-placeholder,
 .workflow-canvas .node-generation-progress {
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .node-generation-progress__bar,
 .workflow-canvas .node-generation-progress__mark {
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .connection-handle,
 .workflow-canvas .canvas-node-status-dot,
 .workflow-canvas .api-status-dot {
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .system-announcement-panel {
-  border-radius: var(--canvas-radius-dialog) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .system-announcement-card {
-  border-radius: var(--canvas-radius-panel) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .system-announcement-badge,
 .workflow-canvas .system-announcement-tags span,
 .workflow-canvas .system-announcement-card-icon,
 .workflow-canvas .system-announcement-footer .primary-button {
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .system-announcement-close {
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-cleanup-dialog-backdrop {
@@ -607,7 +607,7 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
 .workflow-canvas .canvas-cleanup-dialog {
   width: min(520px, calc(100vw - 36px));
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--canvas-radius-panel) !important;
+  border-radius: 16px !important;
   padding: 30px 28px 28px;
   color: rgba(246, 255, 249, 0.94);
   background:
@@ -652,7 +652,7 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
 .workflow-canvas .canvas-cleanup-dialog-actions .glass-button {
   min-width: 106px !important;
   min-height: 38px !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   color: rgba(246, 255, 249, 0.82) !important;
   background: rgba(255, 255, 255, 0.055) !important;
 }
@@ -692,7 +692,7 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
   gap: 5px;
   min-height: 86px;
   border: 1px solid rgba(235, 244, 239, 0.12);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 10px 8px;
   color: rgba(247, 255, 250, 0.9);
   background:

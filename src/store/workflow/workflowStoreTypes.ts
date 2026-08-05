@@ -56,9 +56,12 @@ export interface PersistedWorkflowState {
 
 export interface WorkflowStore extends PersistedWorkflowState {
   currentProjectId?: string;
+  currentCanvasId?: string;
   canvasUndoStack: CanvasUndoSnapshot[];
   loadProject: (projectId: string) => void;
+  loadCanvas: (projectId: string, canvasId: string) => void;
   resetForProject: (projectId: string) => void;
+  resetForCanvas: (projectId: string, canvasId: string) => void;
   clearProject: () => void;
   setViewport: (viewport: CanvasViewport, options?: { persist?: boolean }) => void;
   commitViewport: (viewport: CanvasViewport) => void;
@@ -94,7 +97,10 @@ export interface WorkflowStore extends PersistedWorkflowState {
   deleteVideoProvider: (id: string) => boolean;
 }
 
-export type PersistableWorkflowState = PersistedWorkflowState & { currentProjectId?: string };
+export type PersistableWorkflowState = PersistedWorkflowState & {
+  currentProjectId?: string;
+  currentCanvasId?: string;
+};
 
 export interface PersistOptions {
   immediate?: boolean;

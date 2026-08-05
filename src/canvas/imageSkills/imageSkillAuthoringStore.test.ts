@@ -38,6 +38,18 @@ describe('imageSkillAuthoringStore', () => {
     expect(deleteLocalImageSkill(record.id)).toBe(true);
   });
 
+  it('preserves system instructions beyond the previous editor limit', () => {
+    const longInstruction = `${'instruction-section\n'.repeat(700)}END`;
+    const record = createLocalImageSkill({
+      title: 'Long instruction Skill',
+      instruction: longInstruction,
+    });
+
+    expect(record.draft.instruction).toBe(longInstruction);
+    expect(publishLocalImageSkill(record.id)?.published?.instruction).toBe(longInstruction);
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
   it('publishes a bundled override and restores the bundled default', () => {
     const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'product-scene');
     expect(bundled).toBeDefined();

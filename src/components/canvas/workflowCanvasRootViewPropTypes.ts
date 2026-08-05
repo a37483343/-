@@ -67,11 +67,13 @@ export interface RootViewShellProps {
 
 export interface RootViewWorkspaceParams {
   projectName?: string;
+  canvasName?: string;
   apiSettingsOpen: boolean;
   knowledgePanelOpen: boolean;
   openImageFilePicker: () => void;
   onOpenProjects: () => void;
   onOpenCanvas: () => void;
+  onOpenCanvasSwitcher?: () => void;
   onOpenImageStudio: () => void;
   onOpenVideoStudio: () => void;
   onOpenAssetLibrary: () => void;
@@ -83,6 +85,8 @@ export interface RootViewWorkspaceParams {
 
 export interface RootViewTopbarParams {
   projectName?: string;
+  canvasName?: string;
+  onOpenCanvasWorkspace?: () => void;
   canvasPrefs: CanvasPrefs;
   nodes: CanvasNodeData[];
   renderableCanvasEdges: CanvasEdgeData[];

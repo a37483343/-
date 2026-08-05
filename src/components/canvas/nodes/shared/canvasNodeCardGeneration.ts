@@ -1,9 +1,14 @@
 import { isNodeRunning } from '../../../../canvas/features/execution/nodeRunState';
+import { estimateImageGenerationCredits } from '../../../../canvas/imageGenerationCredits';
 import { MAX_IMAGE_GENERATION_COUNT } from '../../../../services/imageGeneration';
 import type { CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 
 export function estimateImageCredits(config: NonNullable<CanvasNodeData['generationConfig']>) {
-  return Math.max(1, Number(config.count) || 1);
+  return estimateImageGenerationCredits({
+    count: config.count,
+    imageSize: config.imageSize,
+    model: config.model,
+  }).totalCredits;
 }
 
 export function normalizeImageGenerationCount(count: number) {

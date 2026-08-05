@@ -7,6 +7,11 @@ import { stripProviderSecrets } from '../../utils/localProviderSecrets';
 import { canvasProjectRepository } from '../../utils/projectRepository';
 import { broadcastProjectSaved } from '../../utils/projectSync';
 import { WORKFLOW_STATE_SCHEMA_VERSION } from './workflowStateSchema';
+import {
+  markProjectCanvasSaved,
+  PRIMARY_PROJECT_CANVAS_ID,
+  writeProjectCanvasWorkflowState,
+} from '../../utils/projectCanvasStorage';
 
 const PERSIST_DEBOUNCE_MS = 420;
 
@@ -15,6 +20,7 @@ export type WorkflowPersistencePhase = 'idle' | 'dirty' | 'saving' | 'saved' | '
 export interface WorkflowPersistenceStatus {
   phase: WorkflowPersistencePhase;
   projectId?: string;
+  canvasId?: string;
   pending: boolean;
   saveAgain: boolean;
   revision?: number;
@@ -25,6 +31,7 @@ export interface WorkflowPersistenceStatus {
 let pendingPersist:
   | {
       projectId: string;
+      canvasId: string;
       payload: PersistedWorkflowState;
     }
   | undefined;
@@ -79,8 +86,9 @@ function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState
   };
 }
 
-function writePersistedProjectState(projectId: string, payload: PersistedWorkflowState) {
-  canvasProjectRepository.writeProjectWorkflowState(projectId, payload);
+function writePersistedProjectState(projectId: string, canvasId: string, payload: PersistedWorkflowState) {
+  writeProjectCanvasWorkflowState(projectId, canvasId, payload);
+  markProjectCanvasSaved(projectId, canvasId, payload);
   return canvasProjectRepository.markProjectSaved(projectId);
 }
 
@@ -95,18 +103,20 @@ function flushPendingPersistence() {
     setPersistenceStatus({
       phase: 'saving',
       projectId: pending.projectId,
+      canvasId: pending.canvasId,
       pending: false,
       saveAgain: false,
       error: undefined,
     });
     try {
-      const savedProject = writePersistedProjectState(pending.projectId, pending.payload);
+      const savedProject = writePersistedProjectState(pending.projectId, pending.canvasId, pending.payload);
       if (savedProject) {
         broadcastProjectSaved(savedProject);
       }
       setPersistenceStatus({
         phase: 'saved',
         projectId: pending.projectId,
+        canvasId: pending.canvasId,
         pending: false,
         saveAgain: false,
         revision: savedProject?.revision,
@@ -118,6 +128,7 @@ function flushPendingPersistence() {
       setPersistenceStatus({
         phase: 'error',
         projectId: pending.projectId,
+        canvasId: pending.canvasId,
         pending: false,
         saveAgain: false,
         error: message,
@@ -142,14 +153,21 @@ export function persistWorkflowState(state: PersistableWorkflowState, options?: 
     return;
   }
 
-  const saveAgain = Boolean(pendingPersist && pendingPersist.projectId === state.currentProjectId);
+  const canvasId = state.currentCanvasId ?? PRIMARY_PROJECT_CANVAS_ID;
+  const saveAgain = Boolean(
+    pendingPersist &&
+      pendingPersist.projectId === state.currentProjectId &&
+      pendingPersist.canvasId === canvasId,
+  );
   pendingPersist = {
     projectId: state.currentProjectId,
+    canvasId,
     payload: persistPayload(state),
   };
   setPersistenceStatus({
     phase: 'dirty',
     projectId: state.currentProjectId,
+    canvasId,
     pending: true,
     saveAgain,
     error: undefined,

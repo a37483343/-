@@ -1,4 +1,4 @@
-import { CirclePlus, Megaphone, Sparkles, Star, Wrench, X, type LucideIcon } from 'lucide-react';
+import { Check, CirclePlus, Megaphone, Sparkles, Star, Wrench, X, type LucideIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import type { SystemAnnouncement } from '../system-announcements/announcements';
 import { GlassPanel } from './ui/GlassPanel';
@@ -76,8 +76,8 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
           <button
             className="system-announcement-close"
             type="button"
-            title="关闭更新公告"
-            aria-label="关闭更新公告"
+            title="关闭并标记为已读"
+            aria-label="关闭并标记公告为已读"
             onClick={onDismiss}
           >
             <X size={18} />
@@ -113,8 +113,16 @@ export function SystemAnnouncementModal({ announcement, onDismiss }: SystemAnnou
         </div>
 
         <footer className="system-announcement-footer">
-          <span>确认已读后，本版本不再自动弹出；安装包含新公告的下一版本时会再次提醒。</span>
-          <button className="primary-button" type="button" onClick={onDismiss}>知道了</button>
+          <span>标记已读后，本版本不再自动弹出；仍可从顶部公告入口再次查看。</span>
+          <button
+            className="primary-button system-announcement-read-button"
+            type="button"
+            autoFocus
+            onClick={onDismiss}
+          >
+            <Check size={17} strokeWidth={2.4} />
+            标记已读
+          </button>
         </footer>
       </GlassPanel>
     </div>

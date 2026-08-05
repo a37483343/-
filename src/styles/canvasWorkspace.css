@@ -30,7 +30,7 @@
 
 .canvas-recovery-card small {
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 9px 10px;
   color: rgba(255, 183, 183, 0.88);
   background: rgba(255, 70, 70, 0.08);
@@ -84,7 +84,7 @@
   place-items: center;
   gap: 3px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 5px 4px;
   color: rgba(190, 210, 198, 0.64);
   background: transparent;
@@ -120,7 +120,7 @@
   top: 17px;
   width: 3px;
   height: 24px;
-  border-radius: 0 3px 3px 0;
+  border-radius: 0 16px 16px 0;
   background: var(--accent);
   box-shadow: 0 0 14px rgba(216, 255, 95, 0.35);
 }
@@ -130,7 +130,7 @@
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 16px;
   color: rgba(197, 218, 204, 0.78);
 }
 
@@ -147,7 +147,7 @@
 .canvas-quick-create-popover kbd {
   margin-left: auto;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 3px 6px;
   color: rgba(199, 216, 205, 0.72);
   background: rgba(255, 255, 255, 0.035);
@@ -164,7 +164,7 @@
   display: grid;
   gap: 3px;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 8px;
   background: rgba(12, 19, 15, 0.96);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.045);
@@ -205,7 +205,7 @@
   align-items: center;
   gap: 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 7px 9px;
   color: rgba(211, 225, 216, 0.82);
   background: transparent;
@@ -222,7 +222,7 @@
 .canvas-quick-create-popover button > svg {
   box-sizing: content-box;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: 16px;
   color: #b9d96a;
   background: rgba(216, 255, 95, 0.06);
 }
@@ -452,7 +452,7 @@
   margin: 0 !important;
   padding: 0 !important;
   transform: none !important;
-  border-radius: 8px;
+  border-radius: 16px;
   object-fit: cover;
 }
 
@@ -569,7 +569,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 9px;
+  border-radius: 16px;
   color: rgba(179, 199, 186, 0.68);
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
@@ -607,7 +607,7 @@
   width: 100%;
   min-height: 44px;
   border: 1px solid rgba(232, 255, 241, 0.09);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0 11px;
   color: rgba(227, 239, 231, 0.9);
   background: rgba(255, 255, 255, 0.026);
@@ -647,7 +647,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid rgba(232, 255, 241, 0.07);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 10px;
   color: rgba(179, 200, 187, 0.72);
   background: rgba(255, 255, 255, 0.02);
@@ -658,7 +658,7 @@
   display: grid;
   gap: 10px;
   border: 1px solid rgba(232, 255, 241, 0.08);
-  border-radius: 11px;
+  border-radius: 16px;
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
 }
@@ -717,13 +717,13 @@
 }
 
 .workflow-canvas .canvas-minimap {
-  left: 94px !important;
+  left: calc(var(--canvas-rail-left, 8px) + var(--canvas-rail-width, 64px) + var(--canvas-rail-overlay-gap, 22px)) !important;
   right: auto !important;
   bottom: 84px !important;
 }
 
 .workflow-canvas .canvas-zoom {
-  left: 94px !important;
+  left: calc(var(--canvas-rail-left, 8px) + var(--canvas-rail-width, 64px) + var(--canvas-rail-overlay-gap, 22px)) !important;
   right: auto !important;
 }
 
@@ -739,7 +739,7 @@
 }
 
 .workflow-canvas .canvas-status-bar {
-  left: 94px !important;
+  left: calc(var(--canvas-rail-left, 8px) + var(--canvas-rail-width, 64px) + var(--canvas-rail-overlay-gap, 22px)) !important;
 }
 
 .workflow-canvas.has-selection .selected-node-mini {
@@ -888,7 +888,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-su
 
   .workflow-canvas .canvas-minimap,
   .workflow-canvas .canvas-zoom {
-    left: 70px !important;
+    left: calc(var(--canvas-rail-left, 5px) + var(--canvas-rail-width, 58px) + var(--canvas-rail-overlay-gap, 7px)) !important;
   }
 
   .workflow-canvas.workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {

@@ -1,5 +1,5 @@
 import { BookOpen, Images, Settings2, Workflow } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { CanvasWorkspaceRail, type WorkspaceView } from '../components/canvas/CanvasWorkspaceRail';
 import { ToastViewport } from '../components/ToastViewport';
 import { WorkflowCanvas } from '../components/WorkflowCanvas';
@@ -9,6 +9,11 @@ import { useWorkflowStore } from '../store/workflowStore';
 import { refreshProjectPreview } from '../utils/projectPreview';
 import { projectRepository, scheduleAppIdle, writeCurrentScreen } from './appState';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
+import {
+  ProjectCanvasSwitcher,
+  ProjectCanvasWorkspace,
+} from '../features/project-canvases/ProjectCanvasWorkspace';
+import { useProjectCanvasDocuments } from '../features/project-canvases/useProjectCanvasDocuments';
 
 const LazyKnowledgeBasePanel = lazy(async () => {
   const module = await import('../components/KnowledgeBasePanel');
@@ -33,11 +38,13 @@ export interface WorkspaceNavigationCallbacks {
 type CanvasPageProps = Omit<WorkspaceNavigationCallbacks, 'onOpenProjects'> & {
   projectId: string;
   onBackToProjects: () => void;
+  initialCanvasWorkspaceOpen?: boolean;
 };
 
 export function CanvasPage({
   projectId,
   onBackToProjects,
+  initialCanvasWorkspaceOpen = false,
   onOpenCanvas,
   onOpenImageStudio,
   onOpenVideoStudio,
@@ -47,13 +54,25 @@ export function CanvasPage({
 }: CanvasPageProps) {
   const loadProject = useWorkflowStore((state) => state.loadProject);
   const project = projectRepository.getProject(projectId);
+  const [canvasWorkspaceOpen, setCanvasWorkspaceOpen] = useState(initialCanvasWorkspaceOpen);
+  const [canvasSwitcherOpen, setCanvasSwitcherOpen] = useState(false);
+  const canvasDocuments = useProjectCanvasDocuments(projectId);
+  const activeCanvas = useMemo(
+    () => canvasDocuments.documents.find((document) => document.id === canvasDocuments.activeCanvasId)
+      ?? canvasDocuments.documents[0],
+    [canvasDocuments.activeCanvasId, canvasDocuments.documents],
+  );
 
   useEffect(() => {
     loadProject(projectId);
     projectRepository.writeCurrentProjectId(projectId);
     projectRepository.writeCurrentView('canvas');
-    writeCurrentScreen('canvas');
-  }, [loadProject, projectId]);
+    writeCurrentScreen(initialCanvasWorkspaceOpen ? 'canvas-workspace' : 'canvas');
+  }, [initialCanvasWorkspaceOpen, loadProject, projectId]);
+
+  useEffect(() => {
+    if (initialCanvasWorkspaceOpen) setCanvasWorkspaceOpen(true);
+  }, [initialCanvasWorkspaceOpen]);
 
   function handleBackToProjects() {
     const workflow = useWorkflowStore.getState();
@@ -75,19 +94,54 @@ export function CanvasPage({
     window.location.reload();
   }
 
+  function openCanvasWorkspace() {
+    setCanvasSwitcherOpen(false);
+    setCanvasWorkspaceOpen(true);
+    writeCurrentScreen('canvas-workspace');
+  }
+
+  function closeCanvasWorkspace() {
+    setCanvasWorkspaceOpen(false);
+    writeCurrentScreen('canvas');
+  }
+
   return (
     <main className="app-shell app-shell--canvas-first">
       <CanvasErrorBoundary onBackToProjects={handleBackToProjects} onResetViewport={handleResetCanvasViewport}>
-        <WorkflowCanvas
-          projectName={project?.name}
-          onOpenProjects={handleBackToProjects}
-          onOpenCanvas={onOpenCanvas}
-          onOpenImageStudio={onOpenImageStudio}
-          onOpenVideoStudio={onOpenVideoStudio}
-          onOpenAssetLibrary={onOpenAssetLibrary}
-          onOpenKnowledge={onOpenKnowledge}
-          onOpenSettings={onOpenSettings}
-        />
+        {canvasWorkspaceOpen ? (
+          <ProjectCanvasWorkspace
+            projectName={project?.name ?? '当前项目'}
+            controller={canvasDocuments}
+            onClose={closeCanvasWorkspace}
+            onBackToProjects={handleBackToProjects}
+            onOpenImageStudio={onOpenImageStudio}
+            onOpenVideoStudio={onOpenVideoStudio}
+            onOpenAssetLibrary={onOpenAssetLibrary}
+            onOpenSettings={onOpenSettings}
+          />
+        ) : (
+          <>
+            <WorkflowCanvas
+              projectName={project?.name}
+              canvasName={activeCanvas?.title}
+              onOpenProjects={handleBackToProjects}
+              onOpenCanvas={onOpenCanvas}
+              onOpenCanvasWorkspace={openCanvasWorkspace}
+              onOpenCanvasSwitcher={() => setCanvasSwitcherOpen(true)}
+              onOpenImageStudio={onOpenImageStudio}
+              onOpenVideoStudio={onOpenVideoStudio}
+              onOpenAssetLibrary={onOpenAssetLibrary}
+              onOpenKnowledge={onOpenKnowledge}
+              onOpenSettings={onOpenSettings}
+            />
+            <ProjectCanvasSwitcher
+              open={canvasSwitcherOpen}
+              controller={canvasDocuments}
+              onClose={() => setCanvasSwitcherOpen(false)}
+              onOpenWorkspace={openCanvasWorkspace}
+            />
+          </>
+        )}
       </CanvasErrorBoundary>
       <ToastViewport />
     </main>
@@ -166,7 +220,7 @@ export function WorkspaceUtilityPage({
         ) : null}
         {screen === 'settings' ? (
           <Suspense fallback={<div className="workspace-utility-loading" aria-busy="true">正在加载模型设置...</div>}>
-            <div className="workspace-settings-panel workflow-canvas theme-dark">
+            <div className="workspace-settings-panel workflow-canvas">
               <LazyApiSettingsPanel />
             </div>
           </Suspense>

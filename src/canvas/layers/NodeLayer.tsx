@@ -395,7 +395,11 @@ const NodeFrame = memo(function NodeFrame({
     fullNodeFrameProps.previewSourceState?.isRunning ||
       fullNodeFrameProps.previewSourceState?.hasError,
   );
-  const useCompactImageSurface = snapshot.compactEligible &&
+  // Image generators keep the full card after deselection. Switching their
+  // generated preview to the compact surface can leave the card blank while
+  // its edge remains visible.
+  const useCompactImageSurface = !snapshot.isImageGenerator &&
+    snapshot.compactEligible &&
     (!selected || snapshot.type === 'result') &&
     !hasLivePreviewSourceState;
   const useCompactGeneratorConfig = compactNode

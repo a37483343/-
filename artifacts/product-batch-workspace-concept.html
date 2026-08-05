@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>产品批次方案区效果图</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 1440px; color: #edf3ed; background: #030504; font-family: "Microsoft YaHei UI", "Microsoft YaHei", Arial, sans-serif; }
+    .topbar { height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; border-bottom: 1px solid #202822; background: #050706; }
+    .brand { display: flex; gap: 13px; align-items: center; }
+    .brandmark { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 11px; color: #0d1608; background: #baf64e; font-size: 23px; font-weight: 900; font-style: italic; }
+    .brand strong { display: block; font-size: 17px; }
+    .brand small, .muted { color: #839087; font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .balance { color: #dff8b1; font-size: 15px; font-weight: 800; padding-right: 14px; border-right: 1px solid #263028; }
+    .top-btn { min-height: 36px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 1px solid #2c3730; border-radius: 7px; color: #cbd4cd; background: #0d110f; font-size: 13px; }
+    .top-btn.primary { border-color: #6c9727; color: #e6ffb5; background: #17210d; }
+    .shell { height: calc(100vh - 70px); min-height: 920px; display: grid; grid-template-columns: 310px minmax(0, 1fr); }
+    .assistant { padding: 18px 15px; border-right: 1px solid #202821; background: #070a08; }
+    .assistant-title { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 800; }
+    .assistant-title span { color: #a9dd56; font-size: 12px; font-weight: 600; }
+    .note { margin-top: 20px; padding: 14px; border: 1px solid #2d3930; border-radius: 8px; color: #c9d3cc; background: #0d120f; font-size: 13px; line-height: 1.6; }
+    .recognition { margin-top: 16px; padding: 14px; border: 1px solid #2a352d; border-radius: 10px; background: #0a0e0c; }
+    .recognition-head { display: flex; justify-content: space-between; color: #c9ef7d; font-size: 13px; font-weight: 700; }
+    .asset { display: flex; gap: 11px; align-items: center; margin-top: 13px; padding: 10px; border: 1px solid #27332c; border-radius: 7px; background: #101610; }
+    .mini-product { position: relative; width: 62px; height: 62px; overflow: hidden; flex: 0 0 auto; border-radius: 5px; background: #e9e8e4; }
+    .mini-product:before { content: ""; position: absolute; left: 21px; top: 7px; width: 22px; height: 46px; border: 4px solid #3c5663; border-radius: 10px 10px 8px 8px; background: linear-gradient(90deg,#9aaab0,#4f6b77); box-shadow: 0 0 0 2px #dfe8e7 inset; }
+    .mini-product:after { content: ""; position: absolute; left: 40px; top: 20px; width: 14px; height: 20px; border: 4px solid #3c5663; border-left: 0; border-radius: 0 10px 10px 0; }
+    .asset strong { display:block; font-size: 13px; }
+    .asset small { display:block; margin-top: 4px; color:#879489; font-size: 11px; }
+    .bullets { margin: 13px 0 0; padding-left: 17px; color: #aeb9b1; font-size: 12px; line-height: 1.85; }
+    .composer { position: absolute; left: 15px; right: 15px; bottom: 18px; padding: 11px; border: 1px solid #334037; border-radius: 9px; background: #0e140f; }
+    .composer p { margin: 0 0 10px; color: #829087; font-size: 12px; }
+    .composer-foot { display:flex; align-items:center; justify-content:space-between; color:#d2dccc; font-size:12px; }
+    .work { min-width: 0; padding: 17px 22px 24px; overflow: hidden; background: #050706; }
+    .section-head { height: 45px; display:flex; align-items:center; justify-content:space-between; padding-bottom: 12px; border-bottom: 1px solid #263028; }
+    .section-head h1 { margin:0; font-size:18px; }
+    .section-head h1 small { margin-left:9px; color:#819184; font-size:12px; font-weight:500; }
+    .toolbar { display:flex; gap:8px; }
+    .toolbar button { height:32px; padding:0 10px; border:1px solid #2d3730; border-radius:6px; color:#b8c3bb; background:#0d110f; font-size:12px; }
+    .toolbar .new { border-color:#78a82c; color:#ecffbd; background:#1a260d; }
+    .batch-list { height: calc(100% - 50px); overflow: auto; padding: 15px 2px 40px; }
+    .batch { overflow:hidden; margin-bottom:14px; border:1px solid #2b3630; border-radius:10px; background:#090c0a; }
+    .batch.current { border-color: #6d9928; box-shadow: 0 0 0 1px rgba(186,246,78,.10); }
+    .batch-line { min-height:74px; display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid #202821; background:#101510; }
+    .batch:not(.current) .batch-line { border-bottom:0; }
+    .chevron { width:26px; color:#c1ef75; font-size:19px; text-align:center; }
+    .batch-cover { width:50px; height:50px; flex:0 0 auto; overflow:hidden; border:1px solid #43523d; border-radius:6px; background:#e7e6e1; }
+    .batch-cover .mini-product { width:100%; height:100%; border-radius:0; transform:scale(.83); }
+    .batch-copy { min-width:260px; }
+    .batch-copy strong { display:flex; align-items:center; gap:8px; font-size:15px; }
+    .current-tag { padding:3px 7px; border-radius:4px; color:#112006; background:#baf64e; font-size:11px; font-weight:800; }
+    .batch-copy small { display:block; margin-top:6px; color:#91a096; font-size:12px; }
+    .facts { flex:1; display:flex; justify-content:flex-end; gap:8px; align-items:center; }
+    .fact { padding:6px 9px; border:1px solid #2e3a31; border-radius:5px; color:#b4c0b7; background:#0b0f0c; font-size:12px; white-space:nowrap; }
+    .fact.ok { border-color:rgba(186,246,78,.38); color:#d4f88d; background:rgba(92,133,31,.14); }
+    .more { width:32px; color:#abb6ae; font-size:20px; text-align:center; }
+    .cards { display:grid; grid-template-columns:repeat(5,minmax(190px,1fr)); gap:12px; padding:14px; }
+    .page { min-width:0; overflow:hidden; border:1px solid #3c5420; border-radius:8px; background:#0b0e0b; }
+    .page-top { display:flex; align-items:center; justify-content:space-between; padding:10px 11px 8px; }
+    .page-num { color:#c5f67b; font-size:11px; }
+    .page-title { padding:0 11px 9px; color:#f0f4ee; font-size:14px; font-weight:750; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .preview { position:relative; aspect-ratio:3 / 4; margin:0 10px 10px; overflow:hidden; border:1px solid #273128; border-radius:6px; background:#e8e7e2; }
+    .tumbler { position:absolute; left:34%; top:16%; width:30%; height:62%; border:7px solid #405866; border-radius:18px 18px 15px 15px; background:linear-gradient(90deg,#a4b5ba 0%,#52717c 40%,#a6b9bc 100%); box-shadow:0 7px 10px rgba(28,42,45,.25); }
+    .tumbler:before { content:""; position:absolute; left:15%; top:-12px; width:70%; height:13px; border-radius:9px; background:#243942; }
+    .tumbler:after { content:""; position:absolute; right:-34px; top:25%; width:30px; height:35%; border:7px solid #405866; border-left:0; border-radius:0 18px 18px 0; }
+    .preview .label { position:absolute; left:12px; top:11px; color:#4b5a59; font-size:9px; font-weight:800; letter-spacing:1px; }
+    .preview .lines { position:absolute; left:9px; bottom:12px; width:28%; border-top:1px solid #9aa39c; border-bottom:1px solid #9aa39c; height:24px; }
+    .variant:nth-child(2) .tumbler { left:46%; transform:scale(.9); }
+    .variant:nth-child(3) .tumbler { left:28%; transform:scale(1.08); }
+    .variant:nth-child(4) .tumbler { left:52%; transform:scale(.78); }
+    .variant:nth-child(5) .tumbler { left:23%; transform:scale(.9); }
+    .page-foot { display:flex; align-items:center; justify-content:space-between; padding:0 10px 10px; }
+    .edit { padding:6px 9px; border:1px solid #719b2d; border-radius:5px; color:#d9f89c; background:#15200d; font-size:12px; font-weight:700; }
+    .ratio { color:#a0aea3; font-size:11px; }
+    .collapsed .batch-line { cursor:default; }
+    .collapsed .batch-cover { opacity:.86; }
+    .batch-actions { display:flex; gap:7px; }
+    .batch-actions button { height:29px; padding:0 9px; border:1px solid #334037; border-radius:5px; color:#b5c1b8; background:#0b100c; font-size:11px; }
+    .batch-actions .open { color:#d9f99f; border-color:#5d8225; background:#17220e; }
+    .caption { position:fixed; right:28px; bottom:18px; padding:8px 11px; border-radius:5px; color:#9ba99f; background:rgba(10,13,11,.85); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brandmark">M</div><div><strong>运营创作工作台 / 跨境电商视觉策划师</strong><small>AI 看图 · 主动追问 · 自动形成方案</small></div></div>
+    <div class="top-actions"><div class="balance">算力余额 ⚡ 99,767</div><button class="top-btn">▧ 视觉模型　GPT Image 2⌄</button><button class="top-btn">● 多模态服务可用</button><button class="top-btn">◷ 任务历史</button><button class="top-btn primary">⌂ 返回无限画布</button></div>
+  </header>
+  <main class="shell">
+    <aside class="assistant">
+      <div class="assistant-title">AI 任务助手 <span>● 对话已自动保存</span></div>
+      <div class="note">已上传新的参考图片，请先确认产品身份，再根据当前 Skill 判断是否需要补充哪些信息。</div>
+      <section class="recognition"><div class="recognition-head"><span>✓ 图片识别完成</span><span>收起⌃</span></div><div class="asset"><div class="mini-product"></div><div><strong>AURORA 随行保温杯参考图</strong><small>带手柄 · 大容量杯体 · 多视图电商素材</small></div></div><ul class="bullets"><li>主体为带吸管与手柄的保温杯，蓝灰色金属质感。</li><li>识别到产品主图、功能细节与尺寸信息。</li><li>当前目标平台：Amazon US；拟生成 10 屏详情页。</li></ul></section>
+      <section class="recognition"><div class="recognition-head"><span>✓ 新产品已识别</span><span>待确认</span></div><div class="asset"><div class="mini-product"></div><div><strong>VERA 便携清洁机</strong><small>尚未生成，准备建立新的产品批次</small></div></div></section>
+      <div class="composer"><p>继续补充要求，或拖入更多参考图片…</p><div class="composer-foot"><span>▣ 3:4⌄　▧ 参考图</span><strong>本次消耗 8 算力　➤</strong></div></div>
+    </aside>
+    <section class="work">
+      <div class="section-head"><h1>页面方案 <small>产品批次 3 · 当前产品 10 屏</small></h1><div class="toolbar"><button>筛选</button><button>整理批次</button><button class="new">＋ 新建产品</button></div></div>
+      <div class="batch-list">
+        <section class="batch current"><div class="batch-line"><div class="chevron">⌄</div><div class="batch-cover"><div class="mini-product"></div></div><div class="batch-copy"><strong>AURORA 随行保温杯 <span class="current-tag">当前</span></strong><small>主图已确认 · Amazon US · 最近生成于 今天 14:32</small></div><div class="facts"><span class="fact">3:4</span><span class="fact">10 屏</span><span class="fact ok">✓ 已完成 10</span><span class="fact">80 算力</span></div><div class="more">⋯</div></div>
+          <div class="cards">
+            <article class="page variant"><div class="page-top"><span class="page-num">✓　01</span><span class="ratio">已完成</span></div><div class="page-title">第1屏｜Amazon 纯白主图</div><div class="preview"><span class="label">AURORA · PRODUCT HERO</span><div class="tumbler"></div><div class="lines"></div></div><div class="page-foot"><span class="edit">✎ 编辑页面</span><span class="ratio">3:4　↗</span></div></article>
+            <article class="page variant"><div class="page-top"><span class="page-num">✓　02</span><span class="ratio">已完成</span></div><div class="page-title">第2屏｜核心价值主视觉</div><div class="preview"><span class="label">NEXT GEN HYDRATION</span><div class="tumbler"></div><div class="lines"></div></div><div class="page-foot"><span class="edit">✎ 编辑页面</span><span class="ratio">3:4　↗</span></div></article>
+            <article class="page variant"><div class="page-top"><span class="page-num">✓　03</span><span class="ratio">已完成</span></div><div class="page-title">第3屏｜杯盖与饮用结构</div><div class="preview"><span class="label">DETAILS THAT MATTER</span><div class="tumbler"></div><div class="lines"></div></div><div class="page-foot"><span class="edit">✎ 编辑页面</span><span class="ratio">3:4　↗</span></div></article>
+            <article class="page variant"><div class="page-top"><span class="page-num">✓　04</span><span class="ratio">已完成</span></div><div class="page-title">第4屏｜手柄握持设计</div><div class="preview"><span class="label">ERGONOMIC HANDLE</span><div class="tumbler"></div><div class="lines"></div></div><div class="page-foot"><span class="edit">✎ 编辑页面</span><span class="ratio">3:4　↗</span></div></article>
+            <article class="page variant"><div class="page-top"><span class="page-num">✓　05</span><span class="ratio">已完成</span></div><div class="page-title">第5屏｜杯身纹理与细节</div><div class="preview"><span class="label">MATTE FINISH</span><div class="tumbler"></div><div class="lines"></div></div><div class="page-foot"><span class="edit">✎ 编辑页面</span><span class="ratio">3:4　↗</span></div></article>
+          </div>
+        </section>
+        <section class="batch collapsed"><div class="batch-line"><div class="chevron">›</div><div class="batch-cover"><div class="mini-product"></div></div><div class="batch-copy"><strong>VERA 便携清洁机</strong><small>产品主图已确认 · Amazon US · 昨天 16:08</small></div><div class="facts"><span class="fact">1:1</span><span class="fact">10 屏</span><span class="fact ok">✓ 已完成 10</span></div><div class="batch-actions"><button class="open">展开方案</button><button>⋯</button></div></div></section>
+        <section class="batch collapsed"><div class="batch-line"><div class="chevron">›</div><div class="batch-cover"><div class="mini-product"></div></div><div class="batch-copy"><strong>未命名产品草稿</strong><small>刚刚上传 · 等待确认产品信息</small></div><div class="facts"><span class="fact">3:4</span><span class="fact">待生成</span></div><div class="batch-actions"><button class="open">继续配置</button><button>⋯</button></div></div></section>
+      </div>
+    </section>
+  </main>
+  <div class="caption">产品批次方案区 · 效果稿</div>
+</body>
+</html>

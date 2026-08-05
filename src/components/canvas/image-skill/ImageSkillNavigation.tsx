@@ -2,6 +2,7 @@ import {
   Clock3,
   Grid2X2,
   Image as ImageIcon,
+  Info,
   MessageSquareText,
   Palette,
   Pin,
@@ -184,6 +185,10 @@ export function ImageSkillNavigation({
         {!filteredSkills.length ? (
           <div className="image-skill-navigation__empty">没有符合条件的 Skill</div>
         ) : null}
+      </div>
+      <div className="image-skill-navigation__tip">
+        <Info size={16} />
+        <p>{'\u4e0a\u4f20\u5546\u54c1\u56fe\u540e\uff0cAI \u4f1a\u8bc6\u522b\u4e3b\u4f53\u3001\u5305\u88c5\u4e0e\u98ce\u683c\uff0c\u5e76\u4e3b\u52a8\u8be2\u95ee\u7f3a\u5931\u4fe1\u606f\u3002'}</p>
       </div>
     </aside>
   );

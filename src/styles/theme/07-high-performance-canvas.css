@@ -84,7 +84,7 @@
 .canvas-topbar-actions .glass-button {
   --control-h: 38px;
   gap: 7px;
-  border-radius: 999px;
+  border-radius: 16px;
   border-color: rgba(245, 255, 252, 0.13);
   padding: 0 13px;
   color: rgba(240, 255, 248, 0.9);
@@ -139,7 +139,7 @@
   width: 7px;
   height: 7px;
   border: 1px solid rgba(16, 20, 18, 0.72);
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--canvas-vision-lime, #b9ff55);
   box-shadow: 0 0 14px rgba(185, 255, 85, 0.34);
 }
@@ -173,7 +173,7 @@
   padding: 18px;
   overflow: hidden;
   border-color: var(--miro-border-strong, rgba(218, 230, 224, 0.22)) !important;
-  border-radius: var(--canvas-radius-dialog, 24px);
+  border-radius: 16px;
   color: var(--miro-ink, #eef6f0);
   background:
     radial-gradient(circle at 16% 0%, rgba(126, 238, 168, 0.055), transparent 24rem),
@@ -228,7 +228,7 @@
   display: grid;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 16px;
   color: var(--miro-muted, #8d9b92);
   background: transparent;
 }
@@ -259,13 +259,13 @@
 }
 
 .system-announcement-list::-webkit-scrollbar-track {
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.035);
 }
 
 .system-announcement-list::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(185, 255, 85, 0.42);
   background-clip: padding-box;
 }
@@ -279,7 +279,7 @@
   gap: 11px;
   padding: clamp(17px, 2.2vw, 22px);
   border: 1px solid var(--announcement-card-line);
-  border-radius: var(--canvas-radius-panel, 16px);
+  border-radius: 16px;
   color: var(--miro-ink, #eef6f0);
   background:
     linear-gradient(135deg, var(--announcement-card-accent-soft), transparent 58%),
@@ -317,7 +317,7 @@
   align-items: center;
   min-height: 28px;
   border: 1px solid var(--announcement-card-line);
-  border-radius: var(--canvas-radius-control, 8px);
+  border-radius: 16px;
   padding: 0 11px;
   color: var(--announcement-card-accent);
   background: var(--announcement-card-accent-soft);
@@ -348,7 +348,7 @@
   flex: 0 0 28px;
   place-items: center;
   border: 1px solid var(--announcement-card-line);
-  border-radius: var(--canvas-radius-control, 8px);
+  border-radius: 16px;
   color: var(--announcement-card-accent);
   background: var(--announcement-card-accent-soft);
 }
@@ -375,7 +375,7 @@
   align-items: center;
   min-height: 30px;
   border: 1px solid var(--miro-border, rgba(218, 230, 224, 0.13));
-  border-radius: var(--canvas-radius-control, 8px);
+  border-radius: 16px;
   padding: 0 11px;
   color: color-mix(in srgb, var(--miro-ink, #eef6f0) 74%, transparent);
   background: rgba(255, 255, 255, 0.025);
@@ -391,10 +391,18 @@
 }
 
 .system-announcement-footer .primary-button {
-  min-width: 88px;
-  min-height: 38px;
-  border-radius: 6px;
+  min-width: 118px;
+  min-height: 44px;
+  border-radius: 16px;
   font-weight: 850;
+}
+
+.system-announcement-read-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
 }
 
 html[data-canvas-theme="light"] .system-announcement-modal {
@@ -502,7 +510,7 @@ html[data-canvas-theme="light"] .system-announcement-card--improved {
 .canvas-zoom .glass-button.icon-button,
 .selected-node-mini .icon-button,
 .selected-node-align-tools .icon-button {
-  border-radius: 999px;
+  border-radius: 16px;
   color: rgba(238, 255, 247, 0.92);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)),
@@ -525,7 +533,7 @@ html[data-canvas-theme="light"] .system-announcement-card--improved {
 
 .node-card-icon {
   border: 1px solid rgba(245, 255, 252, 0.14);
-  border-radius: 14px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)),
     rgba(20, 28, 26, 0.62);

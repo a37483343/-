@@ -26,7 +26,7 @@
 .workflow-canvas [data-canvas-ui="menu-item"],
 .workflow-canvas [data-canvas-ui="select-shell"] {
   min-height: var(--canvas-ui-control-height);
-  border-radius: var(--canvas-ui-control-radius);
+  border-radius: 16px;
 }
 
 .workflow-canvas [data-canvas-ui="panel"],
@@ -35,7 +35,7 @@
 .workflow-canvas [data-canvas-surface="knowledge-panel"],
 .workflow-canvas [data-canvas-surface="pan-settings-popover"] {
   border-color: var(--canvas-ui-border) !important;
-  border-radius: var(--canvas-ui-panel-radius) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas [data-canvas-ui="menu"] {

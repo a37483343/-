@@ -48,7 +48,6 @@ export const DROPPED_IMAGE_NODE_COLUMNS = 3;
 export const SOURCE_HANDLE_OFFSET = 0;
 export const TARGET_INPUT_OFFSET = 0;
 export const KNOWLEDGE_PANEL_OPEN_KEY = 'dark-ai-knowledge-panel-open-v1';
-export const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 export const CANVAS_PAN_MODE_KEY = 'dark-ai-canvas-pan-mode-v1';
 
 export const GENERATOR_INPUT_PORTS = {

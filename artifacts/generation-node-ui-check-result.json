@@ -1,0 +1,4 @@
+{
+  "ok": false,
+  "error": "Error: generation nodes timed out: {\"nodes\":0,\"overlay\":false}\n    at waitFor (file:///H:/%E7%94%BB%E5%B8%83%E8%84%9A%E6%9C%AC%E5%BC%80%E5%8F%91/artifacts/generation-node-ui-check.mjs:119:9)\n    at async run (file:///H:/%E7%94%BB%E5%B8%83%E8%84%9A%E6%9C%AC%E5%BC%80%E5%8F%91/artifacts/generation-node-ui-check.mjs:275:5)"
+}

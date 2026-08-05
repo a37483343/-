@@ -123,20 +123,28 @@ function sizeForNumericAspectRatio(value: number) {
   };
 }
 
+function imageGeneratorFrameHeight(width: number, ratio?: string) {
+  const mediaWidth = Math.max(1, width - 18);
+  return Math.round(mediaWidth / numericAspectRatio(ratio)) + 58;
+}
+
 function sizeForDisplayAspectRatio(ratio?: string) {
   if (isAutoImageAspectRatio(ratio)) {
-    return { width: 520, height: 520 };
+    const width = 520;
+    return { width, height: imageGeneratorFrameHeight(width, ratio) };
   }
 
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
-  return sizeForNumericAspectRatio(width / height);
+  const displaySize = sizeForNumericAspectRatio(width / height);
+  return { width: displaySize.width, height: imageGeneratorFrameHeight(displaySize.width, ratio) };
 }
 
 function nodeConnectionFrame(node: CanvasNodeData): CanvasNodeRenderFrame {
   if (isModelCallNode(node) && node.generationConfig?.mode === 'image') {
-    const displaySize = sizeForDisplayAspectRatio(node.generationConfig.aspectRatio);
+    const displayAspectRatio = node.displayAspectRatio ?? node.generationConfig.aspectRatio;
+    const displaySize = sizeForDisplayAspectRatio(displayAspectRatio);
     const width = Math.min(node.size.width, displaySize.width);
-    const height = Math.round(width / numericAspectRatio(node.generationConfig.aspectRatio));
+    const height = imageGeneratorFrameHeight(width, displayAspectRatio);
     return {
       x: node.position.x + Math.round((node.size.width - width) / 2),
       y: node.position.y,

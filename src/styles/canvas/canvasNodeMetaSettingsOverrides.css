@@ -106,7 +106,7 @@
   box-sizing: border-box !important;
   height: 40px !important;
   min-height: 40px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .meta-instruction-control-row .generator-model-trigger {
@@ -256,7 +256,7 @@
   box-sizing: border-box !important;
   height: 42px !important;
   min-height: 42px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-control-row .generator-model-trigger,
@@ -366,7 +366,7 @@
   min-height: 22px !important;
   padding: 2px !important;
   border: 1px solid rgba(226, 235, 230, 0.12) !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   background: rgba(255, 255, 255, 0.035) !important;
 }
 
@@ -376,7 +376,7 @@
   min-width: 0 !important;
   height: 16px !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 8px !important;
   color: rgba(211, 224, 218, 0.68) !important;
   background: transparent !important;
@@ -430,7 +430,7 @@
 .workflow-canvas .meta-instruction-parameter-column .meta-instruction-run-button {
   height: 42px !important;
   min-height: 42px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .meta-instruction-parameter-column .meta-instruction-image-ratio,
@@ -550,7 +550,7 @@
   display: block !important;
   min-height: 68px !important;
   border: 1px solid rgba(226, 235, 230, 0.1) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.048), rgba(255, 255, 255, 0.014)),
     repeating-linear-gradient(135deg, rgba(216, 255, 93, 0.055) 0 6px, transparent 6px 14px),
@@ -733,7 +733,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-me
   height: 100% !important;
   min-width: 48px !important;
   min-height: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-output-metrics {

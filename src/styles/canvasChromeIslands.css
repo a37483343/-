@@ -5,10 +5,18 @@
   --canvas-chrome-island-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
 }
 
+.workflow-canvas {
+  --canvas-rail-left: 8px;
+  --canvas-rail-width: 64px;
+  --canvas-rail-popover-gap: 8px;
+  --canvas-rail-topbar-gap: 18px;
+  --canvas-rail-overlay-gap: 22px;
+}
+
 .canvas-workspace-rail {
-  inset: 86px auto 12px 8px !important;
+  inset: 86px auto 12px var(--canvas-rail-left, 8px) !important;
   box-sizing: border-box;
-  width: 64px !important;
+  width: var(--canvas-rail-width, 64px) !important;
   padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
@@ -29,10 +37,10 @@
 .canvas-workspace-rail-main,
 .canvas-workspace-rail-footer {
   box-sizing: border-box;
-  width: 64px;
+  width: var(--canvas-rail-width, 64px);
   gap: 4px;
   border: 1px solid var(--canvas-chrome-island-border);
-  border-radius: 17px;
+  border-radius: 16px;
   padding: 6px;
   background: var(--canvas-chrome-island-bg);
   box-shadow: var(--canvas-chrome-island-shadow);
@@ -57,18 +65,18 @@
 }
 
 .canvas-workspace-rail-button {
-  width: 52px !important;
+  width: 100% !important;
   min-height: 56px;
-  border-radius: 11px;
+  border-radius: 16px;
 }
 
 .canvas-workspace-rail-button.is-active::before {
   left: -7px;
-  border-radius: 3px;
+  border-radius: 16px;
 }
 
 .canvas-quick-create-popover {
-  left: 80px;
+  left: calc(var(--canvas-rail-left, 8px) + var(--canvas-rail-width, 64px) + var(--canvas-rail-popover-gap, 8px));
 }
 
 .workflow-canvas .canvas-topbar-toolgroup {
@@ -92,7 +100,7 @@
   #root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
     top: 12px !important;
     right: 14px !important;
-    left: 90px !important;
+    left: calc(var(--canvas-rail-left) + var(--canvas-rail-width) + var(--canvas-rail-topbar-gap)) !important;
     box-sizing: border-box !important;
     width: auto !important;
     max-width: none !important;
@@ -127,7 +135,7 @@
     max-width: 232px !important;
     height: 58px !important;
     border: 1px solid var(--canvas-chrome-island-border);
-    border-radius: 15px;
+    border-radius: 16px;
     padding: 7px 12px !important;
     background: var(--canvas-chrome-island-bg);
     box-shadow: var(--canvas-chrome-island-shadow);
@@ -138,6 +146,10 @@
   #root .workflow-canvas .canvas-topbar > .canvas-topbar-center {
     width: 100%;
     min-width: 0;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 12px !important;
     overflow: visible;
     pointer-events: none;
   }
@@ -147,9 +159,11 @@
     width: max-content !important;
     max-width: 100%;
     min-height: 58px;
-    justify-content: flex-start;
+    justify-self: center;
+    justify-content: center;
+    margin-inline: auto;
     border: 1px solid var(--canvas-chrome-island-border);
-    border-radius: 15px;
+    border-radius: 16px;
     padding: 6px;
     background: var(--canvas-chrome-island-bg);
     box-shadow: var(--canvas-chrome-island-shadow);
@@ -164,12 +178,28 @@
     height: 58px;
     margin: 0 !important;
     border: 1px solid var(--canvas-chrome-island-border);
-    border-radius: 15px;
+    border-radius: 16px;
     padding: 6px !important;
     background: var(--canvas-chrome-island-bg);
     box-shadow: var(--canvas-chrome-island-shadow);
     backdrop-filter: blur(18px) saturate(125%);
     -webkit-backdrop-filter: blur(18px) saturate(125%);
+  }
+
+  #root .workflow-canvas .canvas-topbar > .canvas-topbar-center > .agent-engine-control {
+    box-sizing: border-box;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    justify-self: end;
+    border: 1px solid var(--canvas-chrome-island-border);
+    border-radius: 16px;
+    padding: 6px;
+    background: var(--canvas-chrome-island-bg);
+    box-shadow: var(--canvas-chrome-island-shadow);
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+    pointer-events: auto;
   }
 
   #root .workflow-canvas .canvas-topbar .canvas-topbar-group--run {
@@ -194,7 +224,7 @@
   #root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
     top: 12px !important;
     right: 8px !important;
-    left: 80px !important;
+    left: calc(var(--canvas-rail-left) + var(--canvas-rail-width) + var(--canvas-rail-popover-gap)) !important;
     box-sizing: border-box !important;
     width: auto !important;
     max-width: none !important;
@@ -206,7 +236,7 @@
     align-items: center !important;
     gap: 7px !important;
     border: 1px solid var(--canvas-chrome-island-border) !important;
-    border-radius: 15px !important;
+    border-radius: 16px !important;
     padding: 5px 7px !important;
     background: var(--canvas-chrome-island-bg) !important;
     box-shadow: var(--canvas-chrome-island-shadow) !important;
@@ -283,9 +313,9 @@
 }
 
 html[data-canvas-theme="light"] {
-  --canvas-chrome-island-bg: rgba(248, 251, 249, 0.96);
-  --canvas-chrome-island-border: rgba(41, 69, 51, 0.15);
-  --canvas-chrome-island-shadow: 0 14px 34px rgba(27, 52, 36, 0.12);
+  --canvas-chrome-island-bg: rgba(255, 255, 255, 0.96);
+  --canvas-chrome-island-border: rgba(148, 163, 184, 0.3);
+  --canvas-chrome-island-shadow: 0 14px 34px rgba(15, 23, 42, 0.1);
 }
 
 @media (max-height: 720px) {
@@ -314,28 +344,36 @@ html[data-canvas-theme="light"] {
 }
 
 @media (max-width: 760px) {
+  .workflow-canvas {
+    --canvas-rail-left: 5px;
+    --canvas-rail-width: 58px;
+    --canvas-rail-popover-gap: 5px;
+    --canvas-rail-topbar-gap: 5px;
+    --canvas-rail-overlay-gap: 7px;
+  }
+
   .canvas-workspace-rail {
-    left: 5px !important;
-    width: 58px !important;
+    left: var(--canvas-rail-left, 5px) !important;
+    width: var(--canvas-rail-width, 58px) !important;
   }
 
   .canvas-workspace-rail-main,
   .canvas-workspace-rail-footer {
-    width: 58px;
-    border-radius: 15px;
+    width: var(--canvas-rail-width, 58px);
+    border-radius: 16px;
     padding-inline: 4px;
   }
 
   .canvas-workspace-rail-button {
-    width: 48px !important;
+    width: 100% !important;
   }
 
   .canvas-quick-create-popover {
-    left: 68px;
+    left: calc(var(--canvas-rail-left) + var(--canvas-rail-width) + var(--canvas-rail-popover-gap));
   }
 
   #root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
-    left: 68px !important;
+    left: calc(var(--canvas-rail-left) + var(--canvas-rail-width) + var(--canvas-rail-topbar-gap)) !important;
   }
 }
 

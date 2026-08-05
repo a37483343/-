@@ -12,14 +12,14 @@ body,
 .toast,
 .log-item {
   border-color: var(--border-soft);
-  border-radius: var(--radius-panel);
+  border-radius: 16px;
   background-color: var(--bg-panel);
 }
 
 .log-item,
 .image-preview {
   border-color: var(--border-soft);
-  border-radius: var(--radius-panel);
+  border-radius: 16px;
   background: var(--bg-card);
 }
 
@@ -36,7 +36,7 @@ textarea,
 .generator-select-shell,
 .node-chat-message {
   border-color: var(--border-soft);
-  border-radius: var(--radius-control);
+  border-radius: 16px;
 }
 
 input,
@@ -99,7 +99,7 @@ textarea:focus {
   width: 10px;
   height: 10px;
   margin-left: 2px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: #718075;
 }
 

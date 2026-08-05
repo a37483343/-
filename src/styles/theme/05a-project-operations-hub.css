@@ -42,7 +42,7 @@
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--project-hub-border-strong);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--project-hub-shell);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58);
   backdrop-filter: none;
@@ -78,7 +78,7 @@
   margin: 0 0 14px;
   padding: 6px;
   border: 1px solid #3e4c42;
-  border-radius: 8px;
+  border-radius: 16px;
   color: var(--project-hub-text);
   background: #111813;
   box-shadow: 0 9px 24px rgba(183, 243, 74, 0.14);
@@ -90,7 +90,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #d7ff86;
-  border-radius: 7px;
+  border-radius: 16px;
   color: #15200d;
   background: var(--project-hub-lime);
 }
@@ -145,7 +145,7 @@
   gap: 9px;
   padding: 6px 9px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 16px;
   color: #7e8a81;
   background: transparent;
   cursor: pointer;
@@ -157,7 +157,7 @@
   width: 30px;
   height: 30px;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.025);
 }
 
@@ -209,7 +209,7 @@
   overflow: hidden;
   padding: 3px 5px;
   border: 1px solid #526442;
-  border-radius: 4px;
+  border-radius: 16px;
   color: #a9c47e;
   font-size: 7px;
   font-style: normal;
@@ -283,7 +283,7 @@
   height: 40px;
   flex: 0 0 40px;
   border: 1px solid #536c3d;
-  border-radius: 8px;
+  border-radius: 16px;
   color: var(--project-hub-lime);
   background: #172216;
   box-shadow: none;
@@ -312,7 +312,7 @@
   min-height: 40px;
   gap: 7px;
   padding: 0 13px;
-  border-radius: 7px;
+  border-radius: 16px;
   font-size: 11px;
   font-weight: 680;
 }
@@ -404,7 +404,7 @@
   overflow: hidden;
   padding: 16px 20px 16px 16px;
   border: 1px solid #749d39;
-  border-radius: 8px;
+  border-radius: 16px;
   background:
     linear-gradient(90deg, rgba(183, 243, 74, 0.075), transparent 46%),
     #111a12;
@@ -428,7 +428,7 @@
   height: 104px;
   overflow: hidden;
   border: 1px solid #3c5131;
-  border-radius: 7px;
+  border-radius: 16px;
   background: #0b120c;
 }
 
@@ -468,7 +468,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #536543;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #a7b3a9;
   background: #182019;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.24);
@@ -577,7 +577,7 @@
   gap: 8px;
   padding: 0 15px;
   border: 1px solid #deff99;
-  border-radius: 7px;
+  border-radius: 16px;
   color: #11170d;
   background: var(--project-hub-lime);
   box-shadow: 0 9px 28px rgba(183, 243, 74, 0.14);
@@ -600,7 +600,7 @@
   grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.55fr);
   overflow: hidden;
   border: 1px solid #526e37;
-  border-radius: 8px;
+  border-radius: 16px;
   background: #101812;
   box-shadow: inset 4px 0 0 var(--project-hub-lime), 0 16px 44px rgba(0, 0, 0, 0.18);
 }
@@ -628,7 +628,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #719c39;
-  border-radius: 8px;
+  border-radius: 16px;
   color: var(--project-hub-lime);
   background: #203018;
 }
@@ -662,7 +662,7 @@
 .project-ops-launcher-badges span {
   padding: 5px 8px;
   border: 1px solid #496136;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #aedb83;
   background: #182316;
   font-size: 8px;
@@ -686,7 +686,7 @@
   gap: 9px;
   padding: 10px;
   border: 1px solid #344139;
-  border-radius: 7px;
+  border-radius: 16px;
   background: var(--project-hub-surface-2);
 }
 
@@ -701,7 +701,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #455348;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #a8b5ab;
   background: #1b251e;
 }
@@ -769,7 +769,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #3e4d42;
-  border-radius: 7px;
+  border-radius: 16px;
   color: var(--project-hub-green);
   background: #15231a;
 }
@@ -831,7 +831,7 @@
   gap: 9px;
   padding: 0 14px;
   border: 1px solid #d7ff89;
-  border-radius: 7px;
+  border-radius: 16px;
   color: #10150d;
   background: var(--project-hub-lime);
   font-size: 12px;
@@ -861,7 +861,7 @@
   min-width: 0;
   min-height: 350px;
   border: 1px solid var(--project-hub-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--project-hub-surface);
   box-shadow: none;
 }
@@ -874,7 +874,7 @@
   width: 38px;
   height: 38px;
   border: 1px solid #496136;
-  border-radius: 7px;
+  border-radius: 16px;
   color: var(--project-hub-lime);
   background: #172216;
   box-shadow: none;
@@ -925,7 +925,7 @@
   height: 31px;
   margin-bottom: 10px;
   border: 1px solid #536f38;
-  border-radius: 7px;
+  border-radius: 16px;
   color: var(--project-hub-lime);
   background: #182316;
   box-shadow: none;
@@ -944,7 +944,7 @@
 .project-hub-frame .project-preview {
   margin-top: 12px;
   border-color: var(--project-hub-border);
-  border-radius: 7px;
+  border-radius: 16px;
   background: #090e0b;
 }
 
@@ -959,7 +959,7 @@
 .project-hub-frame .project-card-actions > button {
   min-height: 34px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 16px;
   font-size: 8px;
 }
 

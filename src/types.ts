@@ -198,6 +198,16 @@ export interface CanvasPortDefinition {
   multiple?: boolean;
 }
 
+export type CanvasImageSkillOutputMode = 'alternatives' | 'sequence';
+export type CanvasImageSkillCountSource = 'user' | 'skill' | 'assistant' | 'manual' | 'default';
+
+export interface CanvasImageSkillOutputSpec {
+  mode: CanvasImageSkillOutputMode;
+  unitLabel: string;
+  count: number;
+  countSource: CanvasImageSkillCountSource;
+}
+
 export interface CanvasImageSkillConfig {
   skillId: string;
   skillVersion: number;
@@ -211,7 +221,67 @@ export interface CanvasImageSkillConfig {
   };
   quickRequirements?: string[];
   promptVariants?: CanvasImageSkillPromptVariant[];
+  conversation?: CanvasImageSkillConversation;
+  desiredPromptCount?: number;
+  desiredPromptCountMode?: 'auto' | 'manual';
+  outputSpec?: CanvasImageSkillOutputSpec;
+  generationConcurrency?: number;
+  /** Product-scoped workspaces used to keep references, prompts and results separate. */
+  productBatches?: CanvasImageSkillProductBatch[];
+  activeProductBatchId?: string;
 }
+
+export type CanvasImageSkillDraftSnapshot = Omit<
+  CanvasImageSkillConfig,
+  'productBatches' | 'activeProductBatchId'
+>;
+
+export interface CanvasImageSkillProductBatch {
+  id: string;
+  title: string;
+  productAssetId?: string;
+  referenceAssetIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  draft: CanvasImageSkillDraftSnapshot;
+  generation?: Pick<CanvasGenerationConfig, 'mode' | 'providerId' | 'model' | 'aspectRatio' | 'imageSize' | 'count' | 'strength'>;
+}
+
+export interface CanvasImageSkillConversationMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  /** Images attached to this turn. The binary data remains in the local asset repository. */
+  assetIds?: string[];
+  /** Assistant quick replies shown as operational shortcuts, not model reasoning. */
+  quickReplies?: string[];
+  /** Stable task state used to restore the conversational Skill workflow. */
+  status?: 'analyzing' | 'needs-input' | 'ready' | 'error';
+  /** Concise image findings that are safe to show to operators. */
+  findings?: string[];
+  /** Facts the assistant still needs from the operator before it can continue. */
+  missingFields?: string[];
+  /** Short operator-facing identity for the uploaded material. */
+  imageSummary?: {
+    title: string;
+    subtitle?: string;
+  };
+}
+
+export interface CanvasImageSkillConversation {
+  id: string;
+  messages: CanvasImageSkillConversationMessage[];
+  updatedAt: string;
+}
+
+export type CanvasImageSkillPromptStatus =
+  | 'idle'
+  | 'queued'
+  | 'running'
+  | 'success'
+  | 'error'
+  | 'cancelled';
 
 export interface CanvasImageSkillPromptVariant {
   id: string;
@@ -219,6 +289,10 @@ export interface CanvasImageSkillPromptVariant {
   description?: string;
   prompt: string;
   selected: boolean;
+  generationStatus?: CanvasImageSkillPromptStatus;
+  generationBatchId?: string;
+  generationAssetIds?: string[];
+  generationError?: string;
 }
 
 export type CanvasPromptDiagnosticSeverity = 'high' | 'medium' | 'low';
@@ -254,6 +328,7 @@ export interface CanvasGenerationConfig {
   imageSize: ImageGenerationSize;
   count: number;
   strength: number;
+  imageInputMode?: 'text' | 'reference';
   codexImageBackend?: CanvasCodexImageBackend;
   openAIImageProviderId?: string;
   targetDimensions?: {
@@ -323,6 +398,10 @@ export interface CanvasGenerationHistoryItem {
   durationMs?: number;
   status: 'success' | 'error';
   error?: string;
+  batchId?: string;
+  promptVariantId?: string;
+  promptVariantTitle?: string;
+  productBatchId?: string;
 }
 
 export interface CanvasImageEditLayerTransform {

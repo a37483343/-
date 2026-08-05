@@ -83,6 +83,41 @@ describe('imageSkillRegistry', () => {
     ]);
   });
 
+  it('preserves structured recognition details in saved conversations', () => {
+    const normalized = normalizeCanvasImageSkillConfig({
+      skillId: 'product-scene',
+      skillVersion: 1,
+      platform: 'xiaohongshu',
+      stylePreset: 'forest-fresh',
+      brief: '识别商品图',
+      conversation: {
+        id: 'conversation-1',
+        updatedAt: '2026-08-05T00:00:00.000Z',
+        messages: [{
+          id: 'message-1',
+          role: 'assistant',
+          content: '还需要确认目标平台。',
+          createdAt: '2026-08-05T00:00:00.000Z',
+          status: 'needs-input',
+          findings: ['浅色鞋类产品'],
+          missingFields: ['目标平台'],
+          imageSummary: {
+            title: '洞洞鞋三视尺寸图',
+            subtitle: '浅米色 · 产品结构图',
+          },
+        }],
+      },
+    });
+
+    expect(normalized?.conversation?.messages[0]).toMatchObject({
+      missingFields: ['目标平台'],
+      imageSummary: {
+        title: '洞洞鞋三视尺寸图',
+        subtitle: '浅米色 · 产品结构图',
+      },
+    });
+  });
+
   it('creates an editable business brief from the current skill defaults', () => {
     expect(suggestImageSkillBrief(createDefaultImageSkillConfig('product-scene')))
       .toContain('适配小红书');

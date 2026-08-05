@@ -1,7 +1,7 @@
 .workflow-canvas .canvas-node {
   overflow: visible !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
   background: var(--miro-node-action) !important;
   color: var(--miro-ink) !important;
   box-shadow: var(--miro-shadow) !important;
@@ -36,7 +36,7 @@
 .workflow-canvas .canvas-node.generator-node.is-selected .node-preview-stage,
 .workflow-canvas .canvas-node.generator-node.selected .node-preview-stage {
   border-color: var(--miro-border) !important;
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
   overflow: hidden !important;
   clip-path: inset(0 round var(--canvas-radius-node)) !important;
 }
@@ -107,7 +107,7 @@
   overflow: visible !important;
   overscroll-behavior-x: contain !important;
   border: 1px solid var(--miro-border-strong) !important;
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
   background-color: var(--miro-board) !important;
   background:
     radial-gradient(circle, color-mix(in srgb, var(--miro-ink) 12%, transparent) 1px, transparent 1.4px),
@@ -136,7 +136,7 @@
   min-width: 28px !important;
   padding: 0 9px !important;
   border: 1px solid transparent !important;
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
   background: transparent !important;
   color: var(--miro-ink) !important;
   font-size: 12px !important;
@@ -199,7 +199,7 @@
   width: 268px !important;
   padding: 10px !important;
   border: 1px solid var(--miro-border-strong) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
   color: var(--miro-ink) !important;
@@ -244,7 +244,7 @@
   min-width: 0 !important;
   padding: 0 6px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   background: var(--miro-surface) !important;
   color: var(--miro-ink) !important;
   font-size: 12px !important;
@@ -290,7 +290,7 @@
   min-width: 0 !important;
   padding: 0 8px !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   background: var(--miro-surface-strong) !important;
   color: var(--miro-ink) !important;
   font-size: 12px !important;
@@ -314,7 +314,7 @@
   min-width: 56px !important;
   padding: 0 12px !important;
   border: 1px solid var(--miro-primary) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   background: var(--miro-primary) !important;
   color: var(--miro-board-2) !important;
   font-size: 12px !important;
@@ -366,7 +366,7 @@
   min-height: 28px !important;
   max-width: var(--node-title-max-width, calc(100% - 16px)) !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   background: var(--miro-surface) !important;
   color: var(--miro-ink) !important;
   box-shadow: 0 7px 18px rgba(31, 39, 50, 0.11) !important;
@@ -401,7 +401,7 @@
 .workflow-canvas .knowledge-panel select,
 .workflow-canvas .knowledge-panel textarea {
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
   background: var(--miro-surface-strong) !important;
   color: var(--miro-ink) !important;
   box-shadow: none !important;
@@ -429,7 +429,7 @@
 .workflow-canvas .generation-history-panel,
 .workflow-canvas .generator-model-menu {
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
   background: rgba(255, 255, 255, 0.54) !important;
   color: var(--miro-ink) !important;
   box-shadow: none !important;
@@ -465,7 +465,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node:is(.free-node--imag
 .workflow-canvas .api-node-section,
 .workflow-canvas .generation-history-panel,
 .workflow-canvas .generator-model-menu {
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .free-node--prompt .node-preview-stage,
@@ -504,7 +504,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .inline-text-mode,
 .workflow-canvas .api-profile-pill,
 .workflow-canvas .canvas-node-footer {
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .node-mode-chips span,
@@ -526,7 +526,7 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 .workflow-canvas .inline-text-submit,
 .workflow-canvas .primary-button {
   border: 1px solid var(--miro-primary) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   background: var(--miro-primary) !important;
   color: var(--miro-board-2) !important;
   box-shadow: none !important;

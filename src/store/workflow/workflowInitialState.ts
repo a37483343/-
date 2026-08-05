@@ -18,9 +18,14 @@ import {
   isSelectableVideoProvider,
   normalizeVideoProviders,
 } from './workflowVideoProviders';
-import { canvasProjectRepository } from '../../utils/projectRepository';
 import type { PersistedWorkflowState } from './workflowStoreTypes';
 import { decodeWorkflowState, WORKFLOW_STATE_SCHEMA_VERSION } from './workflowStateSchema';
+import {
+  backupProjectCanvasWorkflowRaw,
+  PRIMARY_PROJECT_CANVAS_ID,
+  readProjectCanvasWorkflowRaw,
+  readProjectCanvasWorkflowState,
+} from '../../utils/projectCanvasStorage';
 
 export function createDefaultWorkflowState(_projectId?: string): PersistedWorkflowState {
   return {
@@ -47,15 +52,18 @@ export function createDefaultWorkflowState(_projectId?: string): PersistedWorkfl
   };
 }
 
-export function loadWorkflowState(projectId?: string): PersistedWorkflowState {
+export function loadWorkflowState(
+  projectId?: string,
+  canvasId = PRIMARY_PROJECT_CANVAS_ID,
+): PersistedWorkflowState {
   const fallback = createDefaultWorkflowState(projectId);
   const rawPersisted = projectId
-    ? canvasProjectRepository.readProjectWorkflowState<unknown>(projectId, fallback)
+    ? readProjectCanvasWorkflowState<unknown>(projectId, canvasId, fallback)
     : fallback;
   const decoded = decodeWorkflowState(rawPersisted);
   if (projectId && decoded.migrated) {
-    const raw = canvasProjectRepository.readProjectWorkflowRaw(projectId);
-    if (raw) canvasProjectRepository.backupProjectWorkflowRaw(projectId, raw);
+    const raw = readProjectCanvasWorkflowRaw(projectId, canvasId);
+    if (raw) backupProjectCanvasWorkflowRaw(projectId, canvasId, raw);
   }
   const persisted = decoded.state;
   const imageProviders = normalizeImageProviders(persisted.imageProviders);

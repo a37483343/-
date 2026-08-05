@@ -4,6 +4,11 @@ import { deleteImageAssets } from './imageAssets';
 import { smartLayerDocumentAssetIds } from '../canvas/features/smart-layer/domain/smartLayerDocument';
 import { deleteSmartLayerDocumentsForProject } from './smartLayerDocumentRepository';
 import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
+import {
+  deleteProjectCanvasData,
+  readProjectCanvases,
+  readProjectCanvasWorkflowRaw,
+} from './projectCanvasStorage';
 
 export const PROJECTS_KEY = 'dark-ai-projects-v1';
 export const CURRENT_PROJECT_KEY = 'dark-ai-current-project-id-v1';
@@ -222,10 +227,12 @@ export async function deleteProjectData(projectId: string) {
     // Smart-layer cleanup should not prevent deleting the project shell.
   }
   const assetIds = Array.from(new Set([
-    ...assetIdsFromWorkflow(readProjectWorkflowRaw(projectId)),
+    ...readProjectCanvases(projectId).flatMap((canvas) => (
+      assetIdsFromWorkflow(readProjectCanvasWorkflowRaw(projectId, canvas.id))
+    )),
     ...smartLayerAssetIds,
   ].filter(Boolean)));
-  removeProjectWorkflowState(projectId);
+  deleteProjectCanvasData(projectId);
   removeStorage(knowledgeStorageKey(projectId));
   try {
     await deleteImageAssets(assetIds);

@@ -10,7 +10,7 @@
   height: var(--figure2-settings-height) !important;
   min-height: var(--figure2-settings-height) !important;
   border-color: rgba(226, 235, 230, 0.14) !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   padding: 12px 14px !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.018)),
@@ -87,7 +87,7 @@
 .workflow-canvas .canvas-node.ecommerce-poster-node:is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-run-button {
   height: 44px !important;
   min-height: 44px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node:is(.is-selected, .selected) .meta-instruction-parameter-column .meta-instruction-status-row {
@@ -103,7 +103,7 @@
 .workflow-canvas .canvas-node.ecommerce-poster-node:is(.is-selected, .selected) .meta-instruction-queue-panel {
   height: 248px !important;
   max-height: 248px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node:is(.is-selected, .selected) .meta-instruction-queue-panel.is-empty {
@@ -298,7 +298,7 @@
   box-sizing: border-box !important;
   height: 42px !important;
   min-height: 42px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node:is(.free-node--ecommerce-poster.free-node--ecommerce-poster, .ecommerce-poster-node.ecommerce-poster-node):is(.is-selected, .selected) .meta-instruction-control-row .meta-instruction-image-ratio,

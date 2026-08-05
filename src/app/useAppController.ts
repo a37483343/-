@@ -14,6 +14,7 @@ import {
   scheduleAppIdle,
   syncCanvasThemeDataset,
   writeCurrentScreen,
+  type AppScreen,
 } from './appState';
 import type { WorkspaceNavigationCallbacks } from './WorkspaceRoutes';
 
@@ -99,7 +100,10 @@ export function useAppController() {
     setAssetLibraryOpen(false);
   }
 
-  function openWorkspaceScreenForProject(screen: WorkspaceView, preferredProjectId?: string) {
+  function openWorkspaceScreenForProject(
+    screen: WorkspaceView | Extract<AppScreen, 'canvas-workspace'>,
+    preferredProjectId?: string,
+  ) {
     const projectId = preferredProjectId ?? appState.currentProjectId ?? projectRepository.readCurrentProjectId();
     if (!projectId || !projectRepository.getProject(projectId)) {
       openProjectWorkspace();
@@ -129,6 +133,10 @@ export function useAppController() {
     openWorkspaceScreenForProject('settings', projectId);
   }
 
+  function openCanvasWorkspaceForProject(projectId: string) {
+    openWorkspaceScreenForProject('canvas-workspace', projectId);
+  }
+
   function openStudio(mode: StudioMode) {
     if (mode === 'image' || mode === 'video') openWorkspaceScreen(mode);
   }
@@ -146,7 +154,7 @@ export function useAppController() {
     setAppState((state) => ({ ...state, screen: 'canvas', currentProjectId: projectId }));
   }
 
-  function createAndOpenProject(screen: WorkspaceView) {
+  function createAndOpenProject(screen: WorkspaceView | Extract<AppScreen, 'canvas-workspace'>) {
     const project = projectRepository.createProject();
     useWorkflowStore.getState().resetForProject(project.id);
     broadcastProjectsChanged();
@@ -160,7 +168,7 @@ export function useAppController() {
   }
 
   function createAndEnterProject() {
-    createAndOpenProject('canvas');
+    createAndOpenProject('canvas-workspace');
   }
 
   function createAndOpenImageProject() {
@@ -333,6 +341,7 @@ export function useAppController() {
     exportExistingProject,
     importProjectPackageFile,
     openAssetLibraryDialog,
+    openCanvasWorkspaceForProject,
     openImageStudioForProject,
     openStudio,
     openSettingsForProject,

@@ -44,7 +44,7 @@
   overflow: hidden;
   padding: 0;
   border: 1px dashed #405047;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #a6b4a9;
   background: #101812;
 }
@@ -86,7 +86,7 @@
   gap: 5px;
   padding: 0 9px;
   border: 1px solid #35453a;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #b8c7ba;
   background: #111a14;
   font-size: 10px;
@@ -143,7 +143,7 @@
 .image-skill-reference-a-demo__qa-overlay > span {
   position: absolute;
   padding: 3px 6px;
-  border-radius: 4px;
+  border-radius: 16px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.01em;

@@ -67,6 +67,7 @@ export function createDefaultGenerationConfig(providerId = defaultImageProviders
     imageSize: '2K',
     count: 1,
     strength: 85,
+    imageInputMode: 'text',
   };
 }
 

@@ -1,4 +1,4 @@
-﻿/* Extracted from canvasMiro.css lines 1-1665. Keep import order stable. */
+/* Extracted from canvasMiro.css lines 1-1665. Keep import order stable. */
 /* Final Miro-inspired canvas layer. Keep this imported after the legacy canvas styles. */
 .workflow-canvas.canvas-root {
   --miro-board: #f8faf7;
@@ -27,19 +27,19 @@
   --miro-empty-preview-gloss-start: rgba(255, 255, 255, 0.62);
   --miro-empty-preview-gloss-end: rgba(255, 255, 255, 0.18);
   --miro-control-h: 34px;
-  --canvas-radius-control: 8px;
-  --canvas-radius-inner: 10px;
-  --canvas-radius-node: 12px;
+  --canvas-radius-control: 16px;
+  --canvas-radius-inner: 16px;
+  --canvas-radius-node: 16px;
   --canvas-radius-panel: 16px;
-  --canvas-radius-dialog: 24px;
-  --canvas-radius-pill: 999px;
+  --canvas-radius-dialog: 16px;
+  --canvas-radius-pill: 16px;
   --canvas-minimap-node-size: 12px;
-  --canvas-minimap-node-radius: 2px;
+  --canvas-minimap-node-radius: 16px;
   --canvas-ui-system-version: phase-8-ui-v1;
   --canvas-ui-control-height: var(--miro-control-h);
-  --canvas-ui-control-radius: var(--canvas-radius-control);
-  --canvas-ui-panel-radius: var(--canvas-radius-panel);
-  --canvas-ui-node-radius: var(--canvas-radius-node);
+  --canvas-ui-control-radius: 16px;
+  --canvas-ui-panel-radius: 16px;
+  --canvas-ui-node-radius: 16px;
   --canvas-ui-border: var(--miro-border);
   --canvas-ui-border-strong: var(--miro-border-strong);
   --canvas-ui-focus-ring: 0 0 0 3px rgba(47, 109, 246, 0.24);
@@ -157,7 +157,7 @@
 .workflow-canvas .ai-assistant-sidebar,
 .workflow-canvas .knowledge-panel {
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-panel) !important;
+  border-radius: 16px !important;
   background: var(--miro-surface) !important;
   color: var(--miro-ink) !important;
   box-shadow: var(--miro-shadow) !important;
@@ -190,7 +190,7 @@
 .workflow-canvas button.icon-button {
   min-height: var(--miro-control-h) !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   color: var(--miro-ink) !important;
   background: var(--miro-surface-strong) !important;
   box-shadow: none !important;

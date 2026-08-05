@@ -21,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { MAX_IMAGE_GENERATION_COUNT } from '../../canvas/imageGenerationLimits';
 import {
   IMAGE_SKILLS,
   IMAGE_SKILL_PLATFORMS,
@@ -46,6 +47,7 @@ import {
   parseMarkdownImageSkill,
 } from '../../canvas/imageSkills/imageSkillMarkdownImport';
 import { ImageSkillIcon } from '../../components/canvas/image-skill/ImageSkillLauncher';
+import { AppThemeToggle } from '../../components/theme/AppThemeToggle';
 import { ToastViewport } from '../../components/ToastViewport';
 import { useToastStore } from '../../store/toastStore';
 import '../../styles/theme/05b-skill-developer.css';
@@ -386,6 +388,7 @@ export function SkillDeveloperWorkspace({
           <span className="skill-dev-local-badge"><ShieldCheck size={13} />仅本地开发环境</span>
         </div>
         <div className="skill-dev-header__actions">
+          <AppThemeToggle className="skill-dev-theme-toggle" showLabel />
           <button
             data-testid="import-skill-package"
             type="button"
@@ -527,7 +530,7 @@ export function SkillDeveloperWorkspace({
                   <label className="skill-dev-rule-field">
                     <span>系统生成指令</span>
                     <textarea disabled={readOnly} rows={9} value={draft.instruction} onChange={(event) => patchDraft({ instruction: event.target.value })} />
-                    <small>{draft.instruction.length} / 6000 字 · 建议明确主体一致性、构图目标和禁止内容</small>
+                    <small>支持完整 Skill 指令 · 建议明确主体一致性、构图目标和禁止内容</small>
                   </label>
                 </section>
 
@@ -551,7 +554,7 @@ export function SkillDeveloperWorkspace({
                       <label><span>场景风格</span><select disabled={readOnly} value={draft.defaultStylePreset} onChange={(event) => patchDraft({ defaultStylePreset: event.target.value })}>{IMAGE_SKILL_STYLES.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
                       <label><span>画面比例</span><select disabled={readOnly} value={draft.defaultAspectRatio} onChange={(event) => patchDraft({ defaultAspectRatio: event.target.value as ImageSkillDefinition['defaultAspectRatio'] })}>{aspectRatioOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
                       <label><span>清晰度</span><select disabled={readOnly} value={draft.defaultImageSize} onChange={(event) => patchDraft({ defaultImageSize: event.target.value as ImageSkillDefinition['defaultImageSize'] })}>{imageSizeOptions.map((option) => <option value={option} key={option}>{option}</option>)}</select></label>
-                      <label><span>生成数量</span><select disabled={readOnly} value={draft.defaultCount} onChange={(event) => patchDraft({ defaultCount: Number(event.target.value) })}>{[1, 2, 3, 4].map((count) => <option value={count} key={count}>{count} 张</option>)}</select></label>
+                      <label><span>生成数量</span><select disabled={readOnly} value={draft.defaultCount} onChange={(event) => patchDraft({ defaultCount: Number(event.target.value) })}>{Array.from({ length: MAX_IMAGE_GENERATION_COUNT }, (_, index) => index + 1).map((count) => <option value={count} key={count}>{count} 张</option>)}</select></label>
                     </div>
                   )}
                 </section>

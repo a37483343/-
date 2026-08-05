@@ -21,8 +21,11 @@ type WorkspaceController = ReturnType<typeof useWorkflowCanvasWorkspaceControlle
 
 export interface WorkflowCanvasNavigationProps {
   projectName?: string;
+  canvasName?: string;
   onOpenProjects: () => void;
   onOpenCanvas: () => void;
+  onOpenCanvasWorkspace?: () => void;
+  onOpenCanvasSwitcher?: () => void;
   onOpenImageStudio: () => void;
   onOpenVideoStudio: () => void;
   onOpenAssetLibrary: () => void;
@@ -297,11 +300,13 @@ export function useWorkflowCanvasPresentationController({
     },
     workspace: {
       projectName: navigation.projectName,
+      canvasName: navigation.canvasName,
       apiSettingsOpen: floating.apiSettingsOpen,
       knowledgePanelOpen: preferences.knowledgePanelOpen,
       openImageFilePicker: execution.openImageFilePicker,
       onOpenProjects: navigation.onOpenProjects,
       onOpenCanvas: navigation.onOpenCanvas,
+      onOpenCanvasSwitcher: navigation.onOpenCanvasSwitcher,
       onOpenImageStudio: navigation.onOpenImageStudio,
       onOpenVideoStudio: navigation.onOpenVideoStudio,
       onOpenAssetLibrary: navigation.onOpenAssetLibrary,
@@ -312,6 +317,8 @@ export function useWorkflowCanvasPresentationController({
     },
     topbar: {
       projectName: navigation.projectName,
+      canvasName: navigation.canvasName,
+      onOpenCanvasWorkspace: navigation.onOpenCanvasWorkspace,
       nodes: graph.nodes,
       renderableCanvasEdges: viewport.renderableCanvasEdges,
       knowledgePanelOpen: preferences.knowledgePanelOpen,

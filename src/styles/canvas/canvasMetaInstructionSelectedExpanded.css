@@ -92,7 +92,7 @@
   height: 150px !important;
   grid-template-rows: minmax(0, 1fr) 24px !important;
   gap: 6px !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
   padding: 6px !important;
   background: rgba(8, 11, 12, 0.52) !important;
 }
@@ -115,7 +115,7 @@
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-queue-panel {
   gap: 7px !important;
   border: 1px solid rgba(226, 235, 230, 0.12) !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   padding: 9px !important;
   background: rgba(12, 15, 16, 0.54) !important;
 }
@@ -141,14 +141,14 @@
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-count {
   height: 30px !important;
   min-height: 30px !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
   color: rgba(240, 248, 244, 0.9) !important;
   background: rgba(255, 255, 255, 0.055) !important;
 }
 
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-run-button,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-run-button {
-  border-radius: 7px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .free-node-error,
@@ -176,7 +176,7 @@
   width: 7px !important;
   height: 7px !important;
   margin-right: 7px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   background: var(--canvas-accent-lime) !important;
   box-shadow: 0 0 0 3px var(--canvas-accent-soft) !important;
 }
@@ -215,7 +215,7 @@
   grid-template-columns: 22px minmax(0, 1fr) 36px 28px 28px !important;
   min-height: 46px !important;
   gap: 7px !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   padding: 6px 7px !important;
   background: rgba(255, 255, 255, 0.035) !important;
 }
@@ -270,7 +270,7 @@
   height: 36px !important;
   min-height: 36px !important;
   justify-self: center !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
   aspect-ratio: auto !important;
 }
 
@@ -292,7 +292,7 @@
   min-width: 28px !important;
   height: 28px !important;
   min-height: 28px !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
 }
 
 @media (max-width: 640px) {

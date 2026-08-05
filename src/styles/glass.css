@@ -14,9 +14,9 @@
   --liquid-green-soft: rgba(216, 255, 95, 0.18);
   --liquid-cyan-soft: rgba(118, 205, 255, 0.16);
 
-  --radius-liquid-lg: 26px;
-  --radius-liquid-md: 18px;
-  --radius-liquid-sm: 12px;
+  --radius-liquid-lg: 16px;
+  --radius-liquid-md: 16px;
+  --radius-liquid-sm: 16px;
 }
 
 .glass-panel,
@@ -34,7 +34,7 @@
 
 .glass-panel {
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-liquid-lg);
+  border-radius: 16px;
   background:
     linear-gradient(
       135deg,
@@ -117,7 +117,7 @@
   gap: 8px;
   min-height: var(--control-h, 42px);
   border: 1px solid rgba(210, 255, 230, 0.12);
-  border-radius: 999px;
+  border-radius: 16px;
   color: #eefbf5;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.035)),

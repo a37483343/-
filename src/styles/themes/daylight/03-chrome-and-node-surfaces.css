@@ -222,7 +222,7 @@ html[data-canvas-theme="light"] .workflow-canvas .connection-action-menu,
 .workflow-canvas.theme-light .canvas-menu,
 .workflow-canvas.theme-light .connection-action-menu {
   border: 1px solid #d9e2ef !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   background: #ffffff !important;
   background-color: #ffffff !important;
   background-image: none !important;

@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createDefaultVideoGenerationConfig } from '../../../../../store/workflow/workflowDefaults';
@@ -49,7 +49,35 @@ describe('VideoNodeInspector', () => {
     expect(markup).not.toContain('生成视频</button>');
   });
 
-  it('keeps selected controls out of the video node view', () => {
-    expect(videoPreviewNodeView.renderSelectedControls).toBeUndefined();
+  it('renders the compact attached controls in the video node view', () => {
+    const node = videoNode();
+    const controls = videoPreviewNodeView.renderSelectedControls?.({
+      node,
+      metaLabel: '视频',
+      config: node.generationConfig,
+      videoModelPicker: createElement('button', { type: 'button' }, 'Seedance 2.0'),
+      promptEditorRef: createRef<HTMLTextAreaElement>(),
+      textModelPicker: null,
+      inlineTextLoading: false,
+      nodeRunning: false,
+      canRunNode: true,
+      runNodeTitle: '生成视频',
+      canInlineGenerate: false,
+      onPatch: () => undefined,
+      onPatchConfig: () => undefined,
+      onStopPointerDown: () => undefined,
+      onRunNode: () => undefined,
+      onRunInlineText: () => undefined,
+      onNextPhase: () => undefined,
+      onOpenImagePreview: () => undefined,
+    });
+    const markup = renderToStaticMarkup(createElement('div', null, controls));
+
+    expect(markup).toContain('video-node-controls');
+    expect(markup).toContain('Seedance 2.0');
+    expect(markup).toContain('generator-video-field--compact-primary');
+    expect(markup).toContain('video-node-run-button');
+    expect(markup).toContain('aria-label="生成视频"');
+    expect(markup).not.toContain('Video Inspector');
   });
 });

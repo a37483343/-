@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   BellRing,
   BookOpen,
   ChevronsLeftRight,
@@ -24,6 +25,7 @@ type CanvasThemeMode = 'dark' | 'light';
 
 interface CanvasTopbarProps {
   projectName?: string;
+  canvasName?: string;
   nodeCount: number;
   edgeCount: number;
   showMinimap: boolean;
@@ -43,6 +45,7 @@ interface CanvasTopbarProps {
   onToggleLogs: () => void;
   onToggleTopbarCompact: () => void;
   onOpenCodexAssistant: () => void;
+  onOpenCanvasWorkspace?: () => void;
 }
 
 function CanvasToolButton({
@@ -67,6 +70,7 @@ function CanvasToolButton({
 
 export const CanvasTopbar = memo(function CanvasTopbar({
   projectName,
+  canvasName,
   nodeCount,
   edgeCount,
   showMinimap,
@@ -86,6 +90,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleLogs,
   onToggleTopbarCompact,
   onOpenCodexAssistant,
+  onOpenCanvasWorkspace,
 }: CanvasTopbarProps) {
   const logCount = useWorkflowStore(selectWorkflowLogCount);
   useCanvasRenderDiagnostics('CanvasTopbar', {
@@ -107,12 +112,23 @@ export const CanvasTopbar = memo(function CanvasTopbar({
         <img className="canvas-brand-icon" src="/app-icon.png" alt="丸仔" title="丸仔" draggable={false} />
         <span className="canvas-brand-copy">
           <strong>潮丸 Flow AI 画布</strong>
-          <small>{projectName ?? '当前画布'}</small>
+          <small><span className="canvas-brand-canvas-name">{canvasName ?? '主画布'}</span>{projectName ? ` · ${projectName}` : ''}</small>
         </span>
         <span className="canvas-brand-stats" aria-label={`AI 视觉工作台，${nodeCount} 个节点，${edgeCount} 条连线`}>
           <span>{nodeCount} 节点 · {edgeCount} 连线</span>
         </span>
       </div>
+
+      {onOpenCanvasWorkspace ? (
+        <CanvasButton
+          className="compact-button canvas-topbar-canvas-workspace-button"
+          title="返回项目画布工作台"
+          onClick={onOpenCanvasWorkspace}
+        >
+          <ArrowLeft size={14} />
+          <span className="canvas-action-label">返回画布工作台</span>
+        </CanvasButton>
+      ) : null}
 
       <div className="canvas-topbar-center" data-testid="canvas-topbar-center-tools">
         <div className="canvas-topbar-toolstrip" role="toolbar" aria-label="画布工具">

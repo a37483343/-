@@ -139,6 +139,7 @@ describe('workflow canvas state normalization', () => {
   it('preserves custom image provider bindings during node normalization', () => {
     const normalized = normalizeGenerationConfig({
       mode: 'image',
+      imageInputMode: 'reference',
       providerId: 'image-provider-custom',
       model: 'gpt-image-2',
       aspectRatio: '16:9',
@@ -148,8 +149,18 @@ describe('workflow canvas state normalization', () => {
     }, 'image');
 
     expect(normalized).toMatchObject({
+      imageInputMode: 'reference',
       providerId: 'image-provider-custom',
       model: 'gpt-image-2',
     });
+  });
+
+  it('caps image generation requests at ten images during state normalization', () => {
+    const normalized = normalizeGenerationConfig({
+      mode: 'image',
+      count: 18,
+    }, 'image');
+
+    expect(normalized?.count).toBe(10);
   });
 });

@@ -483,7 +483,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
-  border-radius: 12px;
+  border-radius: 16px;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .result-image-preview,
@@ -506,7 +506,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
 .workflow-canvas .canvas-minimap {
   z-index: 32 !important;
   box-sizing: border-box !important;
-  border-radius: 14px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-minimap-title {
@@ -524,7 +524,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   box-sizing: border-box !important;
   min-height: 36px !important;
   justify-content: center !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   font-size: 11px !important;
   white-space: nowrap !important;
 }
@@ -541,7 +541,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
 .workflow-canvas .canvas-zoom {
   z-index: 33 !important;
   min-height: 44px !important;
-  border-radius: 14px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-zoom .glass-button.icon-button {
@@ -558,7 +558,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   height: 34px !important;
   min-height: 34px !important;
   padding: 0 11px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   font-size: 12px !important;
 }
 
@@ -566,7 +566,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   z-index: 32 !important;
   min-height: 30px !important;
   box-sizing: border-box !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
@@ -720,7 +720,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   min-width: 34px !important;
   height: 34px !important;
   min-height: 34px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
 }
 
 @media (max-width: 720px) {
@@ -796,7 +796,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   min-width: 0;
   height: 38px;
   min-height: 38px;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   padding: 0 12px;
   white-space: nowrap;
 }
@@ -849,7 +849,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   width: 28px !important;
   height: 28px !important;
   align-self: center !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   object-fit: cover !important;
   box-shadow:
     0 6px 16px rgba(20, 68, 84, 0.14),
@@ -943,7 +943,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
 }
 
 .workflow-canvas .api-node .node-card-icon {
-  border-radius: 13px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.045)),
     rgba(255, 255, 255, 0.05);
@@ -951,7 +951,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
 
 .workflow-canvas .api-node .api-node-section {
   border-color: rgba(210, 255, 230, 0.13);
-  border-radius: 14px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
     rgba(7, 12, 10, 0.42);
@@ -973,7 +973,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node-status-dot--failed
   height: 34px;
   overflow: hidden;
   border: 1px solid rgba(210, 255, 230, 0.13);
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgba(2, 7, 5, 0.46);
 }
 
@@ -1065,7 +1065,7 @@ html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-
 .workflow-canvas .canvas-node.free-node.free-node--prompt .inline-text-submit {
   width: 40px !important;
   height: 40px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--text .canvas-node-footer,
@@ -1267,7 +1267,7 @@ html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-
   right: 12px !important;
   width: 28px !important;
   height: 28px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node .node-mode-chips button,
@@ -1276,7 +1276,7 @@ html[data-canvas-theme="light"] .workflow-canvas .api-node .api-form-grid .base-
 .workflow-canvas .canvas-node.free-node .generator-select-shell,
 .workflow-canvas .canvas-node.free-node .generator-input-summary,
 .workflow-canvas .canvas-node.free-node .inline-text-toolbar {
-  border-radius: 12px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node .node-mode-chips button {

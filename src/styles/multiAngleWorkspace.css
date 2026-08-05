@@ -20,7 +20,7 @@
   height: min(860px, calc(100dvh - 48px));
   overflow: hidden;
   border: 1px solid rgba(235, 242, 239, 0.14);
-  border-radius: 10px;
+  border-radius: 16px;
   background: #0d0f12;
   box-shadow: 0 28px 84px rgba(0, 0, 0, 0.56);
 }
@@ -70,7 +70,7 @@
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid rgba(91, 220, 202, 0.35);
-  border-radius: 8px;
+  border-radius: 16px;
   color: #63ddca;
   background: rgba(91, 220, 202, 0.11);
 }
@@ -101,7 +101,7 @@
 
 .multi-angle-title em {
   padding: 4px 8px;
-  border-radius: 999px;
+  border-radius: 16px;
   color: rgba(226, 232, 240, 0.62);
   background: rgba(226, 232, 240, 0.07);
   font-size: 10px;
@@ -116,7 +116,7 @@
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 16px;
   background: transparent;
   cursor: pointer;
 }
@@ -155,7 +155,7 @@
   flex: 0 0 auto;
   padding: 3px;
   border: 1px solid rgba(235, 242, 239, 0.11);
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.025);
 }
 
@@ -166,7 +166,7 @@
   min-height: 36px;
   padding: 0 11px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 16px;
   background: transparent;
   color: rgba(226, 232, 240, 0.68);
   cursor: pointer;
@@ -211,7 +211,7 @@
   gap: 2px;
   padding: 5px 10px;
   border: 1px solid rgba(235, 242, 239, 0.11);
-  border-radius: 7px;
+  border-radius: 16px;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -245,7 +245,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(235, 242, 239, 0.09);
-  border-radius: 8px;
+  border-radius: 16px;
   background: #111419;
 }
 
@@ -314,7 +314,7 @@
   overflow: hidden;
   place-items: center;
   border: 1px solid rgba(210, 224, 225, 0.3);
-  border-radius: 3px;
+  border-radius: 16px;
   color: rgba(226, 232, 240, 0.42);
   background:
     linear-gradient(135deg, rgba(91, 220, 202, 0.06), transparent 42%),
@@ -334,7 +334,7 @@
 .multi-angle-rig-camera-label {
   padding: 4px 7px;
   border: 1px solid rgba(116, 230, 212, 0.34);
-  border-radius: 999px;
+  border-radius: 16px;
   color: #9df1e4;
   background: rgba(8, 15, 17, 0.88);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
@@ -387,7 +387,7 @@
   gap: 8px;
   padding: 6px 8px;
   border: 1px solid rgba(235, 242, 239, 0.1);
-  border-radius: 6px;
+  border-radius: 16px;
   color: rgba(235, 242, 239, 0.7);
   background: rgba(8, 10, 13, 0.8);
   backdrop-filter: blur(8px);
@@ -421,7 +421,7 @@
   width: clamp(156px, 32%, 218px);
   overflow: hidden;
   border: 1px solid rgba(235, 242, 239, 0.15);
-  border-radius: 7px;
+  border-radius: 16px;
   background: rgba(7, 9, 12, 0.9);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
   backdrop-filter: blur(10px);
@@ -548,7 +548,7 @@
   display: grid;
   min-height: 28px;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 16px;
   color: rgba(242, 245, 243, 0.78);
   background: rgba(0, 0, 0, 0.24);
   font-variant-numeric: tabular-nums;
@@ -565,7 +565,7 @@
 
 .multi-angle-workspace input[type="range"]::-webkit-slider-runnable-track {
   height: 3px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: linear-gradient(90deg, #5bdcca 0 var(--multi-angle-range-progress), rgba(226, 232, 240, 0.22) var(--multi-angle-range-progress));
 }
 
@@ -617,7 +617,7 @@
   gap: 7px;
   padding: 0 9px;
   border: 1px solid rgba(235, 242, 239, 0.09);
-  border-radius: 6px;
+  border-radius: 16px;
   color: rgba(226, 232, 240, 0.62);
   font-size: 10px;
   cursor: pointer;
@@ -661,7 +661,7 @@
   min-height: 76px;
   resize: none;
   border: 1px solid rgba(235, 242, 239, 0.09);
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 9px 10px;
   color: rgba(242, 245, 243, 0.78);
   background: rgba(0, 0, 0, 0.2);
@@ -707,7 +707,7 @@
   gap: 7px;
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 16px;
   color: rgba(226, 232, 240, 0.58);
   background: transparent;
   font-size: 11px;
@@ -741,7 +741,7 @@
   max-width: 190px;
   height: 40px;
   border: 1px solid rgba(235, 242, 239, 0.12);
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0 28px 0 9px;
   color: rgba(242, 245, 243, 0.78);
   background: #171a20;
@@ -756,7 +756,7 @@
 .multi-angle-count-options {
   padding: 3px;
   border: 1px solid rgba(235, 242, 239, 0.1);
-  border-radius: 7px;
+  border-radius: 16px;
 }
 
 .multi-angle-count-options button {
@@ -774,7 +774,7 @@
   justify-content: center;
   gap: 8px;
   border: 1px solid rgba(91, 220, 202, 0.48);
-  border-radius: 7px;
+  border-radius: 16px;
   color: #07110f !important;
   background: #69dfcd;
   font-size: 12px;

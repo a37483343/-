@@ -13,7 +13,7 @@
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-branch-tile,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-branch-tile {
   flex-basis: 92px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected > .ecommerce-poster-control-dock,
@@ -41,7 +41,7 @@
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-run-button {
   height: 38px !important;
   min-height: 38px !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar .generator-model-trigger,
@@ -82,14 +82,14 @@
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-branch-row,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-branch-row {
-  border-radius: 9px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-branch-copy-button,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-branch-copy-button,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-branch-retry,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-branch-retry {
-  border-radius: 9px !important;
+  border-radius: 16px !important;
 }
 
 @media (max-width: 900px) {

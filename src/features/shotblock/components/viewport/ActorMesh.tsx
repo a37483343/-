@@ -179,7 +179,7 @@ export function ActorMesh({ actor, interactive }: Props) {
               color: selected ? '#e8b04b' : '#cfc8ba',
               background: 'rgba(10,11,16,0.72)',
               padding: '1px 7px',
-              borderRadius: 3,
+              borderRadius: 16,
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
               letterSpacing: '0.04em',

@@ -1,9 +1,10 @@
 import type { WorkspaceView } from '../components/canvas/CanvasWorkspaceRail';
 import type { Project } from '../types';
+import { syncAppThemeFromStorage } from '../theme/appTheme';
 import { canvasProjectRepository } from '../utils/projectRepository';
 import { readStorage, writeStorage } from '../utils/storage';
 
-export type AppScreen = 'projects' | WorkspaceView | 'agent';
+export type AppScreen = 'projects' | WorkspaceView | 'canvas-workspace' | 'agent';
 
 export interface AppState {
   projects: Project[];
@@ -12,7 +13,6 @@ export interface AppState {
 }
 
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';
-const CANVAS_THEME_MODE_KEY = 'dark-ai-canvas-theme-mode-v1';
 
 export const projectRepository = canvasProjectRepository;
 
@@ -42,6 +42,7 @@ export function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
 
   const screen = readStorage<unknown>(CURRENT_SCREEN_KEY, 'canvas');
   return screen === 'projects' ||
+    screen === 'canvas-workspace' ||
     screen === 'canvas' ||
     screen === 'image' ||
     screen === 'video' ||
@@ -54,9 +55,7 @@ export function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
 }
 
 export function syncCanvasThemeDataset() {
-  const themeMode = readStorage<'dark' | 'light'>(CANVAS_THEME_MODE_KEY, 'dark') === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.canvasTheme = themeMode;
-  document.body.dataset.canvasTheme = themeMode;
+  syncAppThemeFromStorage();
 }
 
 export function getInitialAppState(): AppState {

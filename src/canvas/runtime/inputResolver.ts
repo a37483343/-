@@ -51,6 +51,41 @@ export function canvasGeneratorPromptMissing(prompt: string) {
   return !prompt.trim();
 }
 
+function uniqueAssetIds(assetIds: Array<string | undefined>) {
+  return Array.from(new Set(assetIds.filter((assetId): assetId is string => Boolean(assetId?.trim()))));
+}
+
+export function resolveGeneratorReferenceAssetIds(
+  node: CanvasNodeData,
+  connectedReferenceAssetIds: string[],
+  promptMentionReferenceAssetIds: string[],
+) {
+  const explicitlySelectedConnectedAssetIds = (node.referencedAssetIds ?? [])
+    .filter((assetId, index, assetIds) => (
+      assetIds.indexOf(assetId) === index
+      && connectedReferenceAssetIds.includes(assetId)
+    ));
+  const imageSkillSlots = node.generationConfig?.imageSkill?.referenceSlots;
+  const directImageSkillAssetIds = imageSkillSlots
+    ? uniqueAssetIds([
+        imageSkillSlots.product,
+        imageSkillSlots.style,
+        imageSkillSlots.scene,
+        ...(node.referencedAssetIds ?? []),
+      ])
+    : [];
+  const directReferenceAssetIds = directImageSkillAssetIds.length
+    ? directImageSkillAssetIds
+    : explicitlySelectedConnectedAssetIds.length
+      ? explicitlySelectedConnectedAssetIds
+      : connectedReferenceAssetIds;
+
+  return uniqueReferenceMentionAssetIds([
+    ...directReferenceAssetIds,
+    ...promptMentionReferenceAssetIds,
+  ]);
+}
+
 export function canvasGeneratorPromptError(prompt: string, message: string) {
   return canvasGeneratorPromptMissing(prompt) ? message : undefined;
 }
@@ -124,13 +159,11 @@ export async function resolveCanvasGeneratorInputs(
       assetIds.indexOf(assetId) === index &&
       connectedReferenceAssetIds.includes(assetId)
     ));
-  const directReferenceAssetIds = selectedReferenceAssetIds.length
-    ? selectedReferenceAssetIds
-    : connectedReferenceAssetIds;
-  const effectiveReferenceAssetIds = uniqueReferenceMentionAssetIds([
-    ...directReferenceAssetIds,
-    ...promptMentionReferenceAssetIds,
-  ]);
+  const effectiveReferenceAssetIds = resolveGeneratorReferenceAssetIds(
+    node,
+    connectedReferenceAssetIds,
+    promptMentionReferenceAssetIds,
+  );
 
   for (const assetId of effectiveReferenceAssetIds) {
     const asset = await getImageAsset(assetId);

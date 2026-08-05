@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { MAX_IMAGE_GENERATION_COUNT } from '../imageGenerationLimits';
 import type { ImageSkillDefinition } from './imageSkillRegistry';
 import { readStorage, writeStorage } from '../../utils/storage';
 
@@ -49,6 +50,7 @@ function cloneDefinition(definition: ImageSkillDefinition): ImageSkillDefinition
   return {
     ...definition,
     planPolicy: definition.planPolicy ? { ...definition.planPolicy } : undefined,
+    outputPolicy: definition.outputPolicy ? { ...definition.outputPolicy } : undefined,
   };
 }
 
@@ -56,10 +58,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function textValue(value: unknown, fallback: string, maxLength = 4000) {
-  return typeof value === 'string' && value.trim()
-    ? value.trim().slice(0, maxLength)
-    : fallback;
+function textValue(value: unknown, fallback: string, maxLength: number | null = 4000) {
+  if (typeof value !== 'string' || !value.trim()) return fallback;
+  const normalized = value.trim();
+  return maxLength === null ? normalized : normalized.slice(0, maxLength);
 }
 
 function optionalTextValue(value: unknown, maxLength = 80) {
@@ -96,6 +98,17 @@ export function normalizeLocalImageSkillDefinition(
   const maxSelections = planPolicySource && Number.isFinite(planPolicySource.maxSelections)
     ? Math.min(4, Math.max(1, Math.round(planPolicySource.maxSelections as number)))
     : undefined;
+  const outputPolicySource = isRecord(value.outputPolicy) ? value.outputPolicy : undefined;
+  const outputMode = outputPolicySource
+    && ['auto', 'alternatives', 'sequence'].includes(String(outputPolicySource.mode))
+    ? outputPolicySource.mode as NonNullable<ImageSkillDefinition['outputPolicy']>['mode']
+    : undefined;
+  const outputDefaultCount = outputPolicySource && Number.isFinite(outputPolicySource.defaultCount)
+    ? Math.min(30, Math.max(1, Math.round(outputPolicySource.defaultCount as number)))
+    : undefined;
+  const outputMaxCount = outputPolicySource && Number.isFinite(outputPolicySource.maxCount)
+    ? Math.min(30, Math.max(1, Math.round(outputPolicySource.maxCount as number)))
+    : undefined;
 
   return {
     id,
@@ -109,7 +122,7 @@ export function normalizeLocalImageSkillDefinition(
     category,
     categoryLabel: textValue(value.categoryLabel, '创意', 16),
     icon,
-    instruction: textValue(value.instruction, '描述生成目标、必须保留的内容和禁止出现的内容。', 6000),
+    instruction: textValue(value.instruction, '描述生成目标、必须保留的内容和禁止出现的内容。', null),
     briefLabel: textValue(value.briefLabel, '画面要求', 24),
     briefPlaceholder: textValue(value.briefPlaceholder, '填写本次任务的具体要求。', 180),
     defaultPlatform: textValue(value.defaultPlatform, 'xiaohongshu', 48),
@@ -117,7 +130,7 @@ export function normalizeLocalImageSkillDefinition(
     defaultAspectRatio,
     defaultImageSize,
     defaultCount: Number.isFinite(value.defaultCount)
-      ? Math.min(4, Math.max(1, Math.round(value.defaultCount as number)))
+      ? Math.min(MAX_IMAGE_GENERATION_COUNT, Math.max(1, Math.round(value.defaultCount as number)))
       : 1,
     defaultOutput: value.defaultOutput === 'none' ? 'none' : 'image',
     referenceRecommended: value.referenceRecommended !== false,
@@ -126,6 +139,15 @@ export function normalizeLocalImageSkillDefinition(
         selectionMode,
         defaultSelection: planPolicySource?.defaultSelection === 'all' ? 'all' : 'first',
         ...(maxSelections ? { maxSelections } : {}),
+      },
+    } : {}),
+    ...(outputMode ? {
+      outputPolicy: {
+        mode: outputMode,
+        unitLabel: optionalTextValue(outputPolicySource?.unitLabel, 8),
+        countMode: outputPolicySource?.countMode === 'fixed' ? 'fixed' : 'auto',
+        ...(outputDefaultCount ? { defaultCount: outputDefaultCount } : {}),
+        ...(outputMaxCount ? { maxCount: outputMaxCount } : {}),
       },
     } : {}),
     ...(optionalTextValue(value.badge, 12) ? { badge: optionalTextValue(value.badge, 12) } : {}),

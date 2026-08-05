@@ -8,6 +8,8 @@ export function useWorkflowCanvasTopbarProps({
   knowledgePanelOpen,
   nodes,
   projectName,
+  canvasName,
+  onOpenCanvasWorkspace,
   renderableCanvasEdges,
   seenAnnouncementVersion,
   systemAnnouncement,
@@ -16,6 +18,8 @@ export function useWorkflowCanvasTopbarProps({
 }: RootViewTopbarParams, stableActions: WorkflowCanvasStableActions): WorkflowCanvasRootViewProps['topbarProps'] {
   return useMemo(() => ({
     projectName,
+    canvasName,
+    onOpenCanvasWorkspace,
     nodeCount: nodes.length,
     edgeCount: renderableCanvasEdges.length,
     showMinimap: canvasPrefs.showMinimap,
@@ -40,6 +44,8 @@ export function useWorkflowCanvasTopbarProps({
     canvasPrefs.showMinimap,
     knowledgePanelOpen,
     nodes.length,
+    canvasName,
+    onOpenCanvasWorkspace,
     projectName,
     renderableCanvasEdges.length,
     seenAnnouncementVersion,

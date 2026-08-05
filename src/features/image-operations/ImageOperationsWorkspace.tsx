@@ -1,11 +1,10 @@
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WorkspaceNavigationCallbacks } from '../../app/WorkspaceRoutes';
 import { runCanvasNode } from '../../canvas/execution/canvasRunner';
 import { createDefaultImageSkillConfig } from '../../canvas/imageSkills/imageSkillRegistry';
 import { imageDownloadName } from '../../canvas/runtime/canvasImageFileAssets';
 import { ImageSkillWorkbench } from '../../components/canvas/image-skill/ImageSkillWorkbench';
-import { CanvasWorkspaceRail } from '../../components/canvas/CanvasWorkspaceRail';
 import { CanvasAssetPreview } from '../../components/canvas/nodes/image-preview/CanvasAssetPreview';
 import { ToastViewport } from '../../components/ToastViewport';
 import { PromptDiagnosticWorkspace } from './PromptDiagnosticWorkspace';
@@ -61,6 +60,28 @@ export function ImageOperationsWorkspace({
   const operationsNode = useMemo(() => (
     canvasNodes.find(isImageOperationsNode)
   ), [canvasNodes]);
+  const previewItems = useMemo(() => {
+    const planOrder = new Map(
+      (operationsNode?.generationConfig?.imageSkill?.promptVariants ?? []).map((variant, index) => [variant.id, index]),
+    );
+    return (operationsNode?.generationHistory ?? [])
+      .filter((item) => item.status === 'success' && Boolean(item.assetId))
+      .slice()
+      .sort((left, right) => (
+        (planOrder.get(left.promptVariantId ?? '') ?? Number.MAX_SAFE_INTEGER)
+        - (planOrder.get(right.promptVariantId ?? '') ?? Number.MAX_SAFE_INTEGER)
+      ));
+  }, [operationsNode?.generationConfig?.imageSkill?.promptVariants, operationsNode?.generationHistory]);
+  const previewIndex = previewTarget
+    ? previewItems.findIndex((item) => item.assetId === previewTarget.assetId)
+    : -1;
+
+  function movePreview(direction: -1 | 1) {
+    if (previewIndex < 0) return;
+    const nextItem = previewItems[previewIndex + direction];
+    if (!nextItem) return;
+    setPreviewTarget({ assetId: nextItem.assetId, title: nextItem.prompt || nextItem.model });
+  }
 
   useEffect(() => {
     if (demoOptions.referenceA) return;
@@ -255,19 +276,6 @@ export function ImageOperationsWorkspace({
 
   return (
     <main className="image-ops-page image-ops-page--with-workspace-rail">
-      <CanvasWorkspaceRail
-        projectName={projectName}
-        activeView="image"
-        quickCreateMode="workspace"
-        keyboardShortcutsEnabled={false}
-        onOpenProjects={navigation.onOpenProjects}
-        onOpenCanvas={navigation.onOpenCanvas}
-        onOpenImageStudio={navigation.onOpenImageStudio}
-        onOpenVideoStudio={navigation.onOpenVideoStudio}
-        onOpenAssetLibrary={navigation.onOpenAssetLibrary}
-        onOpenKnowledge={navigation.onOpenKnowledge}
-        onOpenSettings={navigation.onOpenSettings}
-      />
       <ImageSkillWorkbench
         node={operationsNode}
         imageProviders={imageProviders}
@@ -298,6 +306,22 @@ export function ImageOperationsWorkspace({
             aria-label={previewTarget.title}
             onPointerDown={(event) => event.stopPropagation()}
           >
+            <header className="image-ops-preview-dialog__toolbar">
+              <div>
+                <strong>{previewIndex >= 0 ? '\u7b2c ' + (previewIndex + 1) + ' \u5f20' : '\u56fe\u7247\u9884\u89c8'}</strong>
+                {previewIndex >= 0 ? <span>{previewIndex + 1} / {previewItems.length}</span> : null}
+              </div>
+              {previewIndex >= 0 ? (
+                <div>
+                  <button type="button" title="\u4e0a\u4e00\u5f20" aria-label="\u4e0a\u4e00\u5f20" disabled={previewIndex === 0} onClick={() => movePreview(-1)}>
+                    <ChevronLeft size={18} />
+                  </button>
+                  <button type="button" title="\u4e0b\u4e00\u5f20" aria-label="\u4e0b\u4e00\u5f20" disabled={previewIndex === previewItems.length - 1} onClick={() => movePreview(1)}>
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              ) : null}
+            </header>
             <button type="button" title="关闭预览" aria-label="关闭预览" onClick={() => setPreviewTarget(undefined)}>
               <X size={18} />
             </button>

@@ -104,7 +104,7 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 16px;
 }
 
 .skill-dev-icon-button {
@@ -127,7 +127,7 @@
   margin-left: 4px;
   padding: 0 9px;
   border: 1px solid rgba(104, 220, 165, 0.34);
-  border-radius: 6px;
+  border-radius: 16px;
   color: #9ce4bc;
   background: rgba(104, 220, 165, 0.08);
   font-size: 10px;
@@ -149,7 +149,7 @@
   gap: 7px;
   padding: 0 12px;
   border: 1px solid var(--skill-dev-border-strong);
-  border-radius: 6px;
+  border-radius: 16px;
   color: #cbd4ce;
   background: var(--skill-dev-surface-2);
   font-size: 11px;
@@ -254,7 +254,7 @@
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid #96c743;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #16200d;
   background: var(--skill-dev-lime);
 }
@@ -267,7 +267,7 @@
   gap: 7px;
   padding: 0 10px;
   border: 1px solid var(--skill-dev-border);
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--skill-dev-muted-2);
   background: var(--skill-dev-surface);
 }
@@ -295,7 +295,7 @@
 .skill-dev-filters button {
   min-height: 32px;
   border: 1px solid var(--skill-dev-border);
-  border-radius: 5px;
+  border-radius: 16px;
   color: var(--skill-dev-muted);
   background: transparent;
   font-size: 10px;
@@ -334,7 +334,7 @@
   gap: 9px;
   padding: 7px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--skill-dev-text);
   text-align: left;
   background: transparent;
@@ -357,7 +357,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #39463c;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #a5b0a8;
   background: #111713;
 }
@@ -393,7 +393,7 @@
   justify-content: center;
   padding: 0 6px;
   border: 1px solid var(--skill-dev-border);
-  border-radius: 5px;
+  border-radius: 16px;
   color: var(--skill-dev-muted);
   font-size: 8px;
   font-style: normal;
@@ -431,7 +431,7 @@
   gap: 7px;
   padding: 14px;
   border: 1px dashed var(--skill-dev-border);
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--skill-dev-muted-2);
   text-align: center;
 }
@@ -561,7 +561,7 @@
   height: 24px;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #18210f;
   background: var(--skill-dev-lime);
   font-size: 10px;
@@ -633,7 +633,7 @@
   min-height: 42px;
   padding: 9px 11px;
   border: 1px solid var(--skill-dev-border-strong);
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--skill-dev-text);
   background: var(--skill-dev-surface-2);
   font-size: 11px;
@@ -644,7 +644,7 @@
   margin: 12px 0 0;
   padding: 10px 11px;
   border: 1px dashed rgba(184, 243, 76, 0.32);
-  border-radius: 6px;
+  border-radius: 16px;
   color: #c6e988;
   background: rgba(184, 243, 76, 0.05);
   font-size: 10px;
@@ -660,7 +660,7 @@
   min-height: 42px;
   padding: 9px 11px;
   border: 1px solid var(--skill-dev-border-strong);
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--skill-dev-text);
   background: var(--skill-dev-surface-2);
   font-size: 11px;
@@ -725,7 +725,7 @@
   margin-top: 12px;
   padding: 14px;
   border: 1px solid #617341;
-  border-radius: 7px;
+  border-radius: 16px;
   background: #162016;
 }
 
@@ -735,7 +735,7 @@
   display: grid;
   place-items: center;
   border: 1px solid #78983e;
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--skill-dev-lime);
   background: rgba(184, 243, 76, 0.07);
 }
@@ -771,7 +771,7 @@
   margin-top: 14px;
   padding: 13px;
   border: 1px solid var(--skill-dev-border);
-  border-radius: 7px;
+  border-radius: 16px;
   background: var(--skill-dev-surface);
 }
 
@@ -868,7 +868,7 @@
   justify-content: center;
   gap: 7px;
   margin-top: 10px;
-  border-radius: 6px;
+  border-radius: 16px;
   font-size: 11px;
   font-weight: 750;
 }

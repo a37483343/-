@@ -11,7 +11,6 @@
 @import "./multiAngleWorkspace.css";
 @import "./codexSidecar.css";
 @import "./agentNode.css";
-@import "./daylightBlue.css";
 @import "./canvasAnnotations.css";
 @import "./canvasWorkflowTemplate.css";
 @import "./canvasWorkspace.css";
@@ -24,6 +23,7 @@
 @import "./canvas/canvasSnapFeedback.css";
 @import "./canvas/canvasRunQueue.css";
 @import "./canvas/canvasNodeResultReview.css";
+@import "./canvas/imageSkillAssistant.css";
 @import "./canvas/canvasAgentEngineControl.css";
 @import "./canvas/canvasGeneratorCodexBackend.css";
 @import "./canvas/canvasVideoInspector.css";
@@ -36,3 +36,10 @@
 @import "./canvas/imageSkillReferenceADemo.css";
 @import "./canvas/imageSkillOperationsFusion.css";
 @import "./canvas/imageSkillOperationsWorkspace.css";
+@import "./daylightBlue.css";
+@import "./appTheme.css";
+@import "./canvas/canvasGenerationNodeConsole.css";
+@import "./canvas/imageSkillConversationalWorkbench.css";
+@import "./canvas/imageSkillRecognitionCard.css";
+@import "./projectCanvasWorkspace.css";
+@import "./canvas/imageSkillNeutralBlackTheme.css";

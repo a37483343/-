@@ -77,7 +77,7 @@
   min-height: 44px;
   padding: 8px 11px;
   border: 1px solid var(--pie-border);
-  border-radius: 13px;
+  border-radius: 16px;
   background: var(--pie-surface-raised);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.045);
   color: var(--pie-text);
@@ -117,7 +117,7 @@
   width: 30px;
   height: 30px;
   border: 1px solid var(--pie-border);
-  border-radius: 9px;
+  border-radius: 16px;
   background: var(--pie-surface-soft);
   color: currentColor;
 }
@@ -183,7 +183,7 @@
   min-height: 36px;
   padding: 3px 5px;
   border: 1px solid var(--pie-border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--pie-surface-raised);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
   transform: translateX(-50%);
@@ -196,7 +196,7 @@
   gap: 6px;
   padding: 0 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 16px;
   background: transparent;
   color: var(--pie-muted);
   font: inherit;
@@ -225,7 +225,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--pie-border-strong);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--pie-surface);
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.045);
   animation: canvas-node-pie-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -247,7 +247,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 16px;
   background: transparent;
   color: var(--pie-muted);
   cursor: pointer;
@@ -268,7 +268,7 @@
   gap: 8px;
   padding: 0 10px;
   border: 1px solid var(--pie-border);
-  border-radius: 11px;
+  border-radius: 16px;
   background: rgba(0, 0, 0, 0.18);
   color: var(--pie-muted);
 }
@@ -296,7 +296,7 @@
 .canvas-node-pie-menu__search-field kbd {
   padding: 2px 5px;
   border: 1px solid var(--pie-border);
-  border-radius: 5px;
+  border-radius: 16px;
   color: var(--pie-muted);
   font: 9px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -318,7 +318,7 @@
   gap: 10px;
   padding: 7px 9px;
   border: 1px solid transparent;
-  border-radius: 11px;
+  border-radius: 16px;
   background: transparent;
   color: var(--pie-text);
   text-align: left;
@@ -436,7 +436,7 @@ html[data-canvas-theme="light"] .canvas-node-pie-menu__search-field {
     overflow: hidden;
     border: 1px solid var(--pie-border-strong);
     border-bottom: 0;
-    border-radius: 22px 22px 0 0;
+    border-radius: 16px 16px 0 0;
     background: var(--pie-surface);
     box-shadow: 0 -20px 54px rgba(0, 0, 0, 0.32);
     animation: canvas-node-pie-mobile-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -446,7 +446,7 @@ html[data-canvas-theme="light"] .canvas-node-pie-menu__search-field {
     width: 34px;
     height: 4px;
     margin: 8px auto 4px;
-    border-radius: 99px;
+    border-radius: 16px;
     background: var(--pie-border-strong);
   }
 

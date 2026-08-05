@@ -57,6 +57,29 @@ description: 将文字需求整理成具有电影质感的画面提示词。
     });
   });
 
+  it('imports a sequence output policy for multi-screen skills', () => {
+    const candidate = parseMarkdownImageSkill(`---
+name: 跨境详情页策划
+description: 根据商品素材生成连续的电商详情页视觉方案。
+outputMode: sequence
+outputUnit: 屏
+outputCount: 10
+countMode: fixed
+maxOutputCount: 20
+---
+
+识别商品主体、卖点与品牌信息，为每一屏生成独立且可执行的画面方案。
+`);
+
+    expect(candidate?.definition.outputPolicy).toEqual({
+      mode: 'sequence',
+      unitLabel: '屏',
+      countMode: 'fixed',
+      defaultCount: 10,
+      maxCount: 20,
+    });
+  });
+
   it('recursively recognizes skills in a ZIP and skips documentation markdown', async () => {
     const archive = new JSZip();
     archive.file('README.md', '# 使用说明\n\n这个文件不是 Skill。');

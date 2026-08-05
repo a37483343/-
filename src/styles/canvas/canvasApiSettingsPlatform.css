@@ -20,7 +20,7 @@
   gap: 6px;
   min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 6px 0 10px;
   color: rgba(190, 201, 194, 0.62);
   background: #0e1011;
@@ -49,7 +49,7 @@
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 0;
   color: rgba(216, 226, 220, 0.72);
   background: rgba(255, 255, 255, 0.05);
@@ -70,7 +70,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-empty {
   margin: 0;
   border: 1px dashed rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 16px 10px;
   color: rgba(190, 201, 194, 0.62);
   background: rgba(255, 255, 255, 0.025);
@@ -110,7 +110,7 @@
   align-items: center;
   gap: 7px;
   min-height: 30px;
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 3px 5px;
   color: var(--api-platform-group-accent);
   background: #0e1011;
@@ -128,7 +128,7 @@
   min-width: 22px;
   height: 20px;
   border: 1px solid color-mix(in srgb, var(--api-platform-group-accent) 30%, transparent);
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 0 6px;
   color: var(--api-platform-group-accent);
   background: var(--api-platform-group-accent-soft);
@@ -142,7 +142,7 @@
   width: 24px;
   height: 24px;
   border: 1px solid color-mix(in srgb, var(--api-platform-group-accent) 28%, transparent);
-  border-radius: 6px;
+  border-radius: 16px;
   background: var(--api-platform-group-accent-soft);
 }
 
@@ -155,7 +155,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__empty {
   margin: 0;
   border: 1px dashed var(--miro-border);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 10px;
   color: var(--miro-muted);
   background: rgba(255, 255, 255, 0.025);
@@ -168,7 +168,7 @@
   grid-template-columns: 34px minmax(0, 1fr) auto !important;
   min-height: 72px !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
-  border-radius: 11px !important;
+  border-radius: 16px !important;
   padding: 9px !important;
   background: #151719 !important;
 }
@@ -251,7 +251,7 @@
   width: 20px;
   height: 20px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 5px;
+  border-radius: 16px;
   color: rgba(235, 242, 238, 0.78);
   background: rgba(255, 255, 255, 0.045);
 }
@@ -288,7 +288,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-add-button {
   min-height: 42px !important;
   border: 1px dashed rgba(215, 255, 91, 0.34) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   color: #d7ff5b !important;
   background: rgba(215, 255, 91, 0.045) !important;
 }
@@ -307,7 +307,7 @@
   width: 100%;
   min-height: 58px;
   border: 1px solid #d7ff5b;
-  border-radius: 11px;
+  border-radius: 16px;
   padding: 8px 10px;
   color: #0b0d0d;
   background: #d7ff5b;
@@ -319,7 +319,7 @@
   width: 30px;
   height: 30px;
   border: 1px solid rgba(10, 13, 13, 0.16);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 7px;
 }
 
@@ -354,7 +354,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
   padding: 14px !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   background: #17191b !important;
 }
 
@@ -385,7 +385,7 @@
   gap: 14px;
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 14px;
   background: #17191b;
 }
@@ -472,7 +472,7 @@
   min-width: 0;
   min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 11px;
   color: #f4f7f5;
   background: #0b0d0e;
@@ -497,7 +497,7 @@
   min-height: 44px;
   overflow: hidden;
   border-color: rgba(255, 255, 255, 0.13) !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
   background: #0b0d0e !important;
 }
 
@@ -533,7 +533,7 @@
   width: 44px !important;
   height: 44px !important;
   border: 1px solid rgba(255, 255, 255, 0.13) !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
   color: #f4f7f5 !important;
   background: #242729 !important;
 }
@@ -591,7 +591,7 @@
   align-items: start;
   gap: 8px;
   border: 1px solid rgba(248, 113, 113, 0.34);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 10px 12px;
   color: #fecaca;
   background: rgba(127, 29, 29, 0.16);
@@ -629,7 +629,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 4px;
   background: #0e1011;
 }
@@ -643,7 +643,7 @@
   min-width: 0;
   min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 0 9px;
   color: rgba(207, 218, 211, 0.68);
   background: transparent;
@@ -739,7 +739,7 @@
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-left: 3px solid #78a7ff;
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 13px;
   background: #101213;
 }
@@ -774,7 +774,7 @@
   height: 34px;
   flex: 0 0 auto;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 8px;
+  border-radius: 16px;
   color: #f4f7f5;
   background: #25282a;
 }
@@ -799,7 +799,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-enable-capability {
   min-height: 66px;
   border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 9px;
+  border-radius: 16px;
   color: rgba(219, 229, 223, 0.72);
   background: rgba(255, 255, 255, 0.025);
   font: inherit;
@@ -822,7 +822,7 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery {
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
   padding: 11px !important;
   background: #17191b !important;
 }
@@ -871,7 +871,7 @@
   gap: 7px;
   min-height: 42px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 5px 6px 5px 9px;
   background: #0e1011;
 }
@@ -910,7 +910,7 @@
   gap: 8px;
   min-height: 44px;
   border: 1px solid rgba(215, 255, 91, 0.18);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 9px 12px;
   color: rgba(222, 232, 226, 0.74);
   background: rgba(215, 255, 91, 0.045);
@@ -927,7 +927,7 @@
   grid-column: 1 / -1;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.025);
 }
 
@@ -959,7 +959,7 @@
   height: 34px;
   place-items: center;
   border: 1px solid rgba(91, 226, 205, 0.2);
-  border-radius: 9px;
+  border-radius: 16px;
   color: #69dfcd;
   background: rgba(91, 226, 205, 0.06);
 }
@@ -985,7 +985,7 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload > summary > span:last-child {
-  border-radius: 999px;
+  border-radius: 16px;
   padding: 4px 7px;
   color: rgba(205, 216, 209, 0.62);
   background: rgba(255, 255, 255, 0.05);
@@ -1022,7 +1022,7 @@
   gap: 9px;
   min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 7px 10px;
   color: rgba(219, 229, 223, 0.75);
   background: #0e1011;
@@ -1054,7 +1054,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-media-upload__status {
   grid-column: 1 / -1;
   margin: 0;
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 8px 10px;
   color: rgba(222, 232, 226, 0.78);
   background: rgba(105, 223, 205, 0.07);
@@ -1239,7 +1239,7 @@
   gap: 0 !important;
   overflow: auto;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   background: #101311 !important;
 }
 
@@ -1281,7 +1281,7 @@
   width: 32px;
   height: 32px;
   flex: 0 0 auto;
-  border-radius: 6px;
+  border-radius: 16px;
   color: rgba(202, 211, 205, 0.62);
   background: #202521;
 }
@@ -1339,7 +1339,7 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__actions .compact-button {
   min-height: 38px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
   white-space: nowrap;
 }
 
@@ -1424,7 +1424,7 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__actions .compact-button {
   min-height: 36px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
   white-space: nowrap;
 }
 
@@ -1669,7 +1669,7 @@
   align-self: stretch;
   grid-template-rows: 46px minmax(0, 1fr);
   align-content: stretch;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   padding: 14px !important;
   background: #0d100e !important;
 }
@@ -1695,7 +1695,7 @@
   display: block;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 8px;
+  border-radius: 16px;
   background: #111412;
 }
 
@@ -1768,7 +1768,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card {
   min-height: 58px !important;
   border-color: transparent !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
   padding: 8px 9px !important;
   background: transparent !important;
 }
@@ -1788,7 +1788,7 @@
   width: 30px !important;
   height: 30px !important;
   border: 0 !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy {
@@ -1898,12 +1898,12 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input {
   min-height: 40px;
-  border-radius: 6px;
+  border-radius: 16px;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form .base-url-input-shell {
   min-height: 40px;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row {
@@ -1914,7 +1914,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row .icon-button {
   width: 40px !important;
   height: 40px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row {
@@ -1926,7 +1926,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row .primary-button,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-probe-button {
   min-height: 36px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection-summary {
@@ -1976,7 +1976,7 @@
   gap: 12px;
   min-height: 62px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0 12px;
   background: #141715;
   transition: border-color 160ms ease, background-color 160ms ease;
@@ -2010,7 +2010,7 @@
   flex: 0 0 auto;
   margin-right: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--api-capability-accent);
   background: #292e2a;
 }
@@ -2072,13 +2072,13 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
   min-width: 68px;
   min-height: 34px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 8px;
+  border-radius: 16px;
   background: #111412;
 }
 
@@ -2122,7 +2122,7 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button {
   min-height: 34px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-grid {
@@ -2145,7 +2145,7 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
   padding: 12px !important;
   background: #0e110f !important;
 }
@@ -2171,7 +2171,7 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-test {
   min-height: 40px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact {
@@ -2222,7 +2222,7 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__row-select:focus-visible {
-  border-radius: 4px;
+  border-radius: 16px;
   outline: 2px solid rgba(215, 255, 91, 0.55);
   outline-offset: -2px;
 }
@@ -2413,7 +2413,7 @@
   gap: 0 !important;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   background: #101311 !important;
 }
 
@@ -2497,7 +2497,7 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select:focus-visible {
-  border-radius: 4px;
+  border-radius: 16px;
   outline: 2px solid rgba(215, 255, 91, 0.58);
   outline-offset: -2px;
 }
@@ -2764,7 +2764,7 @@
   gap: 0 !important;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   background: #101311 !important;
 }
 
@@ -2885,7 +2885,7 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__select:focus-visible {
-  border-radius: 4px;
+  border-radius: 16px;
   outline: 2px solid rgba(215, 255, 91, 0.62);
   outline-offset: 2px;
 }
@@ -2905,7 +2905,7 @@
   flex: 0 0 34px;
   margin-right: 10px;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 6px;
+  border-radius: 16px;
   color: var(--api-capability-accent);
   background: #292e2a;
 }
@@ -2981,7 +2981,7 @@
   min-width: 36px;
   height: 36px;
   min-height: 36px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
   padding: 0 !important;
   touch-action: manipulation;
 }
@@ -3055,7 +3055,7 @@
   height: 32px;
   flex: 0 0 32px;
   border: 1px solid rgba(215, 255, 91, 0.2);
-  border-radius: 6px;
+  border-radius: 16px;
   color: #d7ff5b;
   background: rgba(215, 255, 91, 0.07);
 }
@@ -3094,7 +3094,7 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button {
   min-height: 34px !important;
-  border-radius: 6px !important;
+  border-radius: 16px !important;
   white-space: nowrap;
 }
 
@@ -3191,7 +3191,7 @@
   min-width: 0;
   min-height: 70px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 11px;
   background: #111512;
 }

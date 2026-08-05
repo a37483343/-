@@ -1,0 +1,378 @@
+.image-skill-assistant {
+  display: grid;
+  gap: 10px;
+  margin: 0 12px 12px;
+  padding: 12px;
+  border: 1px solid #344139;
+  border-radius: 6px;
+  background: #0d1410;
+}
+
+.image-skill-assistant__header,
+.image-skill-assistant__header > div,
+.image-skill-assistant__count,
+.image-skill-plan-concurrency {
+  display: flex;
+  align-items: center;
+}
+
+.image-skill-assistant__header {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.image-skill-assistant__header > div {
+  min-width: 0;
+  gap: 8px;
+}
+
+.image-skill-assistant__header > div > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.image-skill-assistant__header strong {
+  color: var(--skill-text, #f1f5f2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.image-skill-assistant__header small {
+  overflow: hidden;
+  color: var(--skill-muted, #9aa59d);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-assistant__icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #516348;
+  border-radius: 6px;
+  color: var(--skill-lime, #c6f45a);
+  background: #182218;
+}
+
+.image-skill-assistant__count {
+  flex: 0 0 auto;
+  gap: 6px;
+  color: var(--skill-muted, #9aa59d);
+  font-size: 9px;
+}
+
+.image-skill-assistant__count select,
+.image-skill-plan-concurrency select {
+  min-height: 32px;
+  padding: 0 24px 0 8px;
+  border: 1px solid #3a473e;
+  border-radius: 5px;
+  outline: none;
+  color: #e9efe9;
+  background: #131a15;
+  font: inherit;
+  cursor: pointer;
+}
+
+.image-skill-assistant__count select:focus-visible,
+.image-skill-plan-concurrency select:focus-visible,
+.image-skill-assistant__composer textarea:focus-visible,
+.image-skill-plan-card__editor input:focus-visible,
+.image-skill-plan-card__editor textarea:focus-visible {
+  border-color: var(--skill-lime, #c6f45a);
+  outline: 2px solid color-mix(in srgb, var(--skill-lime, #c6f45a) 22%, transparent);
+  outline-offset: 1px;
+}
+
+.image-skill-assistant__messages {
+  min-height: 72px;
+  max-height: 176px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #27322b;
+  border-radius: 5px;
+  background: #090f0b;
+  scrollbar-color: #435047 transparent;
+}
+
+.image-skill-assistant__message {
+  display: grid;
+  gap: 3px;
+  max-width: 94%;
+}
+
+.image-skill-assistant__message.is-user {
+  justify-self: end;
+}
+
+.image-skill-assistant__message > span {
+  color: #738078;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.image-skill-assistant__message.is-user > span {
+  text-align: right;
+}
+
+.image-skill-assistant__message p {
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid #2c3730;
+  border-radius: 5px;
+  color: #cbd5ce;
+  background: #111813;
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.image-skill-assistant__message.is-user p {
+  border-color: #536742;
+  color: #e7f4d2;
+  background: #182218;
+}
+
+.image-skill-assistant__empty,
+.image-skill-assistant__typing {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #829087;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.image-skill-assistant__empty svg,
+.image-skill-assistant__typing svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--skill-lime, #c6f45a);
+}
+
+.image-skill-assistant__composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  gap: 7px;
+}
+
+.image-skill-assistant__composer textarea {
+  min-width: 0;
+  min-height: 66px;
+  max-height: 130px;
+  padding: 9px 10px;
+  border: 1px solid #364239;
+  border-radius: 5px;
+  outline: none;
+  color: #e7ede8;
+  background: #0b110d;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.image-skill-assistant__composer button {
+  width: 40px;
+  height: 40px;
+  align-self: end;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--skill-lime, #c6f45a);
+  border-radius: 6px;
+  color: #12180e;
+  background: var(--skill-lime, #c6f45a);
+  cursor: pointer;
+}
+
+.image-skill-assistant__composer button:disabled {
+  border-color: #313b34;
+  color: #68736c;
+  background: #171d19;
+  cursor: default;
+}
+
+.image-skill-plan-concurrency {
+  gap: 6px;
+  margin-left: auto;
+  color: #8f9a92;
+  font-size: 9px;
+}
+
+.image-skill-plan-concurrency select {
+  min-height: 28px;
+}
+
+.image-skill-plan-card {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: 1px solid #2c3730;
+  border-radius: 6px;
+  background: #111713;
+  overflow: hidden;
+}
+
+.image-skill-plan-card.is-selected {
+  border-color: #789b3d;
+  box-shadow: inset 3px 0 0 var(--skill-lime, #c6f45a);
+}
+
+.image-skill-plan-card > button:first-child {
+  min-width: 0;
+  min-height: 56px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 0;
+  color: #859087;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.image-skill-plan-card > button:first-child > em {
+  padding: 3px 5px;
+  border-radius: 4px;
+  color: #bce06b;
+  background: #22301a;
+  font-size: 8px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.image-skill-plan-card > button:first-child > em.is-error {
+  color: #ffb0aa;
+  background: #341b1a;
+}
+
+.image-skill-plan-card > button:first-child > em.is-running,
+.image-skill-plan-card > button:first-child > em.is-queued {
+  color: #d9f69e;
+  background: #25351b;
+}
+
+.image-skill-plan-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-right: 7px;
+}
+
+.image-skill-plan-card__actions button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #849087;
+  background: transparent;
+  cursor: pointer;
+}
+
+.image-skill-plan-card__actions button:hover:not(:disabled) {
+  border-color: #465447;
+  color: #e8eee9;
+  background: #19211b;
+}
+
+.image-skill-plan-card__actions button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+.image-skill-plan-card__editor {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 7px;
+  padding: 0 9px 9px;
+}
+
+.image-skill-plan-card__editor input,
+.image-skill-plan-card__editor textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #344139;
+  border-radius: 5px;
+  outline: none;
+  color: #dce5de;
+  background: #090f0b;
+  font: inherit;
+  font-size: 10px;
+}
+
+.image-skill-plan-card__editor input {
+  min-height: 34px;
+  padding: 0 9px;
+}
+
+.image-skill-plan-card__editor textarea {
+  min-height: 104px;
+  padding: 9px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+@media (max-width: 1180px) {
+  .image-skill-assistant {
+    margin-inline: 9px;
+  }
+
+  .image-skill-assistant__header small {
+    display: none;
+  }
+
+  .image-skill-plan-card > button:first-child {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .image-skill-assistant {
+    margin-inline: 8px;
+    padding: 10px;
+  }
+
+  .image-skill-assistant__header {
+    align-items: flex-start;
+  }
+
+  .image-skill-plan-batch-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .image-skill-plan-concurrency {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .image-skill-plan-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .image-skill-plan-card__actions {
+    justify-content: flex-end;
+    padding: 0 7px 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-skill-assistant *,
+  .image-skill-plan-card * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+

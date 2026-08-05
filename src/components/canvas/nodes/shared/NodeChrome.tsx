@@ -1,5 +1,5 @@
-import { Maximize2, Plus } from 'lucide-react';
-import type { PointerEvent, ReactNode } from 'react';
+import { Maximize2, Minimize2, Plus } from 'lucide-react';
+import { useState, type PointerEvent, type ReactNode } from 'react';
 import { sourcePortForNode } from '../../../../canvas/render/canvasNodeGeometry';
 import type { CanvasEdgeHandle, CanvasNodeData } from '../../../../types';
 
@@ -67,16 +67,23 @@ export function NodeConnectionHandles({
 }
 
 export function NodeControlDock({ children, className }: { children: ReactNode; className?: string }) {
+  const [expanded, setExpanded] = useState(false);
+
   return (
-    <div className={`node-control-dock ${className ?? ''}`.trim()}>
+    <div className={`node-control-dock ${className ?? ''} ${expanded ? 'is-expanded' : ''}`.trim()}>
       <button
         className="node-dock-expand"
         type="button"
-        title="展开面板"
+        title={expanded ? '收起面板' : '展开面板'}
+        aria-label={expanded ? '收起面板' : '展开面板'}
+        aria-expanded={expanded}
         onPointerDown={stopNodeChromeInput}
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          setExpanded((current) => !current);
+        }}
       >
-        <Maximize2 size={13} />
+        {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
       </button>
       {children}
     </div>

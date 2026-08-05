@@ -68,7 +68,7 @@ export function CanvasVideoModelControls({
     : family.variants;
 
   const controlClassName = compact
-    ? 'generator-seedance-controls generator-seedance-controls--compact generator-video-model-controls'
+    ? 'generator-seedance-controls generator-seedance-controls--compact generator-video-model-controls generator-video-model-controls--compact'
     : 'generator-seedance-controls generator-video-model-controls';
   const capabilities = videoCapabilitiesForOperation(variant, video.operation);
   const durationCapability = capabilities.durations;
@@ -148,7 +148,7 @@ export function CanvasVideoModelControls({
         </label>
       ) : null}
 
-      <label className="generator-video-field generator-video-select" onPointerDown={onStopPointerDown}>
+      <label className="generator-video-field generator-video-select generator-video-field--operation generator-video-field--compact-primary" onPointerDown={onStopPointerDown}>
         <span className="generator-video-field__label">生成方式</span>
         <select
           aria-label="视频生成方式"
@@ -164,7 +164,7 @@ export function CanvasVideoModelControls({
 
       {capabilities.showDuration ? (
         <label
-          className="generator-video-field generator-video-field--duration generator-video-select generator-video-select--duration"
+          className="generator-video-field generator-video-field--duration generator-video-select generator-video-select--duration generator-video-field--compact-primary"
           onPointerDown={onStopPointerDown}
         >
           <span className="generator-video-field__header">
@@ -186,7 +186,7 @@ export function CanvasVideoModelControls({
       ) : null}
 
       {capabilities.showAspectRatio ? (
-        <label className="generator-video-field generator-video-select" onPointerDown={onStopPointerDown}>
+        <label className="generator-video-field generator-video-select generator-video-field--aspect generator-video-field--compact-primary" onPointerDown={onStopPointerDown}>
           <span className="generator-video-field__label">画幅</span>
           <select
             aria-label="视频画幅"
@@ -201,7 +201,7 @@ export function CanvasVideoModelControls({
       ) : null}
 
       {capabilities.showResolution && capabilities.resolutions.length ? (
-        <label className="generator-video-field generator-video-select" onPointerDown={onStopPointerDown}>
+        <label className="generator-video-field generator-video-select generator-video-field--resolution generator-video-field--compact-primary" onPointerDown={onStopPointerDown}>
           <span className="generator-video-field__label">清晰度</span>
           <select
             aria-label="视频清晰度"

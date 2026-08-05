@@ -123,14 +123,14 @@
 }
 
 .workflow-canvas .canvas-log-drawer {
-  border-radius: var(--canvas-radius-panel) var(--canvas-radius-panel) 0 0 !important;
+  border-radius: 16px 16px 0 0 !important;
   background: var(--miro-surface) !important;
   color: var(--miro-ink) !important;
 }
 
 .workflow-canvas .canvas-log-item {
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
   background: var(--miro-surface-strong) !important;
   color: var(--miro-ink) !important;
 }
@@ -147,7 +147,7 @@
   min-width: 172px !important;
   min-height: 58px !important;
   padding: 9px 10px !important;
-  border-radius: var(--canvas-radius-panel) !important;
+  border-radius: 16px !important;
 }
 
 @media (min-width: 901px) {
@@ -576,7 +576,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 
 .workflow-canvas .canvas-node.generator-node .generator-toolbar .generator-select-shell--custom {
   overflow: visible !important;
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
   z-index: 30 !important;
 }
 
@@ -585,7 +585,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 }
 
 .workflow-canvas .canvas-node.generator-node .generator-model-trigger {
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.generator-node .generator-select-shell {
@@ -625,12 +625,12 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   width: min(420px, calc(100vw - 32px)) !important;
   max-width: min(420px, calc(100vw - 32px)) !important;
   overflow: hidden !important;
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
   padding: 4px !important;
 }
 
 .workflow-canvas .canvas-node.generator-node .generator-model-menu button {
-  border-radius: var(--canvas-radius-control) !important;
+  border-radius: 16px !important;
   min-height: 44px !important;
   padding-block: 6px !important;
 }
@@ -655,7 +655,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   padding: 0 10px !important;
   overflow: hidden !important;
   border: 1px solid var(--miro-border) !important;
-  border-radius: var(--canvas-radius-inner) !important;
+  border-radius: 16px !important;
   color: var(--miro-ink) !important;
   background: rgba(255, 255, 255, 0.04) !important;
   font-size: 12px !important;
@@ -708,7 +708,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 .workflow-canvas .canvas-node.free-node.free-node--image:hover,
 .workflow-canvas .canvas-node.free-node.free-node--image.is-selected,
 .workflow-canvas .canvas-node.free-node.free-node--image.selected {
-  border-radius: var(--canvas-radius-node) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--image .node-media-shell,
@@ -899,7 +899,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
 }
 
 .workflow-canvas .canvas-tool-icon {
-  border-radius: var(--canvas-radius-pill) !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-tool-icon svg {

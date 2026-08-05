@@ -97,7 +97,7 @@
   box-sizing: border-box !important;
   height: 42px !important;
   min-height: 42px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-control-row .generator-model-trigger,

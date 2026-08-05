@@ -1,6 +1,6 @@
-import { AlertCircle, ArrowRight, Bot, Link2 } from 'lucide-react';
-import { useCallback } from 'react';
-import type { MouseEvent, PointerEvent } from 'react';
+import { AlertCircle, ArrowRight, Bot, ImagePlus, Link2, Loader2 } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import type { ChangeEvent, MouseEvent, PointerEvent } from 'react';
 import type { GeneratorTextInputSource } from '../../../../../canvas/generatorInputSources';
 import type { ImageGenerationSize, ProviderConfig, ProviderType } from '../../../../../services/llm';
 import type { TextModelOption } from '../../../../../services/llm/textModels';
@@ -9,6 +9,12 @@ import {
   getCachedCanvasImageAsset,
   getCachedCanvasImageThumbnail,
 } from '../../../../../stores/canvasAssetStore';
+import {
+  createAssetId,
+  ensureImageAssetPreview,
+  fileToDataUrl,
+  saveImageAsset,
+} from '../../../../../utils/assetRepository';
 import { NodeModeChips } from '../../shared';
 import { CanvasAssetPreview } from '../../image-preview/CanvasAssetPreview';
 import { GeneratedOutputSummary } from './GeneratedOutputSummary';
@@ -175,6 +181,51 @@ export function GeneratorControls({
       },
     });
   }, [config, node.id, onPatch]);
+  const referenceFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [referenceUploading, setReferenceUploading] = useState(false);
+  const [referenceUploadError, setReferenceUploadError] = useState<string>();
+  const uniqueReferenceAssetIds = Array.from(new Set(referenceAssetIds ?? []));
+  const referenceCount = uniqueReferenceAssetIds.length;
+  const imageInputMode = config.imageInputMode === 'reference' || hasReferenceInput ? 'reference' : 'text';
+  const referenceModeActive = config.mode === 'image' && imageInputMode === 'reference';
+  const maxReferenceCount = 4;
+
+  async function handleReferenceUpload(event: ChangeEvent<HTMLInputElement>) {
+    const availableCount = Math.max(0, maxReferenceCount - referenceCount);
+    const files = Array.from(event.target.files ?? [])
+      .filter((file) => file.type.startsWith('image/'))
+      .slice(0, availableCount);
+    event.target.value = '';
+    if (!files.length) return;
+
+    setReferenceUploading(true);
+    setReferenceUploadError(undefined);
+    try {
+      const assets = await Promise.all(files.map(async (file) => {
+        const dataUrl = await fileToDataUrl(file);
+        const asset = await ensureImageAssetPreview({
+          id: createAssetId('node-reference'),
+          name: file.name,
+          mimeType: file.type || 'image/png',
+          dataUrl,
+          createdAt: new Date().toISOString(),
+        });
+        await saveImageAsset(asset);
+        return asset;
+      }));
+      onPatch(node.id, {
+        referencedAssetIds: Array.from(new Set([
+          ...(node.referencedAssetIds ?? []),
+          ...assets.map((asset) => asset.id),
+        ])),
+        generationConfig: { ...config, imageInputMode: 'reference' },
+      });
+    } catch (error) {
+      setReferenceUploadError(error instanceof Error ? error.message : '参考图上传失败，请重试。');
+    } finally {
+      setReferenceUploading(false);
+    }
+  }
   const isVideoReferenceGenerator = node.workflowTemplate?.kind === 'video-reference' && node.workflowTemplate.stepIndex === 2;
   const hasTemplateTextInput = (inputSummary?.texts ?? 0) > 0;
   const templateReadinessComplete = hasTemplateTextInput;
@@ -191,33 +242,76 @@ export function GeneratorControls({
 
   return (
     <>
-      <div className="generator-control-header">
+      <div className={`generator-control-header ${referenceModeActive ? 'is-reference-mode' : ''}`.trim()}>
+        <input
+          ref={referenceFileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          multiple
+          hidden
+          onChange={(event) => void handleReferenceUpload(event)}
+        />
         <div className="generator-mode-group">
           <NodeModeChips
             mode={config.mode}
             nodeType={node.type}
             hasReferenceInput={hasReferenceInput}
+            imageInputMode={config.mode === 'image' ? imageInputMode : undefined}
+            referenceCount={config.mode === 'image' ? referenceCount : undefined}
+            maxReferenceCount={maxReferenceCount}
             onTextToImage={onTextToImage}
             onReferenceMode={onReferenceMode}
             onNextPhase={onNextPhase}
             onStopPointerDown={onStopPointerDown}
           />
         </div>
-        <div className="node-source-row generator-source-tray" aria-label="节点输入来源">
-          <GeneratorReferencePreview
-            assetIds={referenceAssetIds}
-            renderAssetPreview={renderAssetPreview}
-          />
-          <div className="generator-input-summary" title="已连接输入来源">
-            <Link2 size={14} />
-            <span className="generator-input-summary__full">
-              输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本
-            </span>
-            <span className="generator-input-summary__compact">
-              {inputSummary?.images ?? 0} 图 / {inputSummary?.texts ?? 0} 文
-            </span>
+        {referenceModeActive ? (
+          <div className="node-source-row generator-source-tray" aria-label="参考图操作">
+            <button
+              className="generator-reference-add"
+              type="button"
+              disabled={referenceUploading || referenceCount >= maxReferenceCount}
+              title={referenceCount >= maxReferenceCount ? '最多添加 4 张参考图' : '从本地添加参考图'}
+              onPointerDown={onStopPointerDown}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                referenceFileInputRef.current?.click();
+              }}
+            >
+              {referenceUploading ? <Loader2 className="is-spinning" size={14} /> : <ImagePlus size={14} />}
+              <span>{referenceUploading ? '上传中' : '添加参考图'}</span>
+            </button>
+            <button
+              className="generator-reference-link"
+              type="button"
+              title={`连接图片节点作为参考图；当前 ${inputSummary?.images ?? 0} 张`}
+              aria-label="连接图片节点作为参考图"
+              onPointerDown={onStopPointerDown}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onReferenceMode();
+              }}
+            >
+              <Link2 size={14} />
+            </button>
+            {referenceUploadError ? <span className="generator-reference-error" role="status">上传失败</span> : null}
           </div>
-        </div>
+        ) : config.mode !== 'image' ? (
+          <div className="node-source-row generator-source-tray" aria-label="节点输入来源">
+            <GeneratorReferencePreview assetIds={referenceAssetIds} renderAssetPreview={renderAssetPreview} />
+            <div className="generator-input-summary" title="已连接输入来源">
+              <Link2 size={14} />
+              <span className="generator-input-summary__full">
+                输入来源：{inputSummary?.images ?? 0} 张参考图 / {inputSummary?.texts ?? 0} 段文本
+              </span>
+              <span className="generator-input-summary__compact">
+                {inputSummary?.images ?? 0} 图 / {inputSummary?.texts ?? 0} 文
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
       {config.mode === 'agent' ? (
         <div className="node-next-phase-banner">
@@ -351,8 +445,7 @@ export function GeneratorControls({
             />
             <GeneratorOutputMetrics
               creditEstimate={creditEstimate}
-              isOpenAIQuota={isOpenAIQuota}
-              targetDimensionsLabel={targetDimensionsLabel}
+              count={config.count}
             />
           </>
         ) : null}

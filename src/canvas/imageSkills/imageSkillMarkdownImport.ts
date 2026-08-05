@@ -2,6 +2,7 @@ import type {
   ImageSkillCategory,
   ImageSkillDefinition,
 } from './imageSkillRegistry';
+import { MAX_IMAGE_GENERATION_COUNT } from '../imageGenerationLimits';
 
 const MAX_ZIP_BYTES = 30 * 1024 * 1024;
 const MAX_MARKDOWN_FILES = 200;
@@ -211,8 +212,21 @@ export function parseMarkdownImageSkill(
     : '2K';
   const parsedCount = Number(readAttribute(parsed.attributes, 'defaultCount', 'count'));
   const defaultCount = Number.isFinite(parsedCount)
-    ? Math.min(4, Math.max(1, Math.round(parsedCount)))
+    ? Math.min(MAX_IMAGE_GENERATION_COUNT, Math.max(1, Math.round(parsedCount)))
     : 1;
+  const rawPlanOutputMode = readAttribute(parsed.attributes, 'outputMode', 'outputStructure', 'planMode');
+  const planOutputMode = rawPlanOutputMode
+    && ['auto', 'alternatives', 'sequence'].includes(rawPlanOutputMode)
+    ? rawPlanOutputMode as NonNullable<ImageSkillDefinition['outputPolicy']>['mode']
+    : undefined;
+  const parsedOutputCount = Number(readAttribute(parsed.attributes, 'outputCount', 'screenCount', 'planCount'));
+  const outputCount = Number.isFinite(parsedOutputCount)
+    ? Math.min(30, Math.max(1, Math.round(parsedOutputCount)))
+    : undefined;
+  const parsedMaxOutputCount = Number(readAttribute(parsed.attributes, 'maxOutputCount', 'maxPlanCount'));
+  const maxOutputCount = Number.isFinite(parsedMaxOutputCount)
+    ? Math.min(30, Math.max(1, Math.round(parsedMaxOutputCount)))
+    : undefined;
 
   return {
     sourcePath,
@@ -242,6 +256,16 @@ export function parseMarkdownImageSkill(
         readAttribute(parsed.attributes, 'referenceRecommended', 'recommendReference'),
         true,
       ),
+      ...(planOutputMode ? {
+        outputPolicy: {
+          mode: planOutputMode,
+          unitLabel: readAttribute(parsed.attributes, 'outputUnit', 'unitLabel')
+            ?? (planOutputMode === 'sequence' ? '\u5c4f' : '\u4e2a'),
+          countMode: readAttribute(parsed.attributes, 'countMode') === 'fixed' ? 'fixed' : 'auto',
+          ...(outputCount ? { defaultCount: outputCount } : {}),
+          ...(maxOutputCount ? { maxCount: maxOutputCount } : {}),
+        },
+      } : {}),
       ...(readAttribute(parsed.attributes, 'badge')
         ? { badge: readAttribute(parsed.attributes, 'badge') }
         : {}),

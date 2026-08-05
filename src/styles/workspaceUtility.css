@@ -48,7 +48,7 @@
   display: grid;
   place-items: center;
   border: 1px solid rgba(216, 255, 95, 0.18);
-  border-radius: 8px;
+  border-radius: 16px;
   color: #d8ff5f;
   background: rgba(216, 255, 95, 0.06);
 }
@@ -112,7 +112,7 @@
   max-width: none;
   min-height: 100%;
   max-height: none;
-  border-radius: 8px;
+  border-radius: 16px;
   box-shadow: none;
 }
 
@@ -122,7 +122,7 @@
   width: 100%;
   height: calc(100dvh - 102px);
   max-height: none;
-  border-radius: 8px;
+  border-radius: 16px;
   box-shadow: none;
 }
 
@@ -134,7 +134,7 @@
 .workspace-settings-panel {
   min-height: 100%;
   border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 14px;
   background: rgba(16, 21, 18, 0.94);
 }
@@ -163,7 +163,7 @@
 .workspace-settings-panel .api-settings-workspace {
   min-width: 0;
   border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.035);
 }
 

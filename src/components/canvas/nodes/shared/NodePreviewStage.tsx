@@ -1,4 +1,6 @@
 import { Loader2, Send } from 'lucide-react';
+import { MAX_IMAGE_GENERATION_COUNT } from '../../../../canvas/imageGenerationLimits';
+import { fixedAspectRatioFromDimensions } from '../../../../services/imageAspectRatios';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { isMetaInstructionNodeType } from '../../../../canvas/metaInstructionKinds';
@@ -36,7 +38,7 @@ function stopNodeInput(event: PointerEvent<HTMLElement>) {
 }
 
 function normalizeImageGenerationCount(count: number) {
-  return Math.max(1, Math.min(16, Math.round(count || 1)));
+  return Math.max(1, Math.min(MAX_IMAGE_GENERATION_COUNT, Math.round(count || 1)));
 }
 
 function estimatedGenerationProgress(elapsedMs: number) {
@@ -179,7 +181,7 @@ export const NodePreviewStage = memo(function NodePreviewStage({
   const configuredPreviewAspectRatio = nodePreviewAspectRatio(node, isGenerator, isResult);
   const previewAspectRatio = configuredPreviewAspectRatio ?? currentAssetRatio?.cssValue;
   const generatorPreviewSize = isGenerator && node.generationConfig?.mode === 'image'
-    ? sizeForDisplayAspectRatio(node.generationConfig.aspectRatio)
+    ? sizeForDisplayAspectRatio(node.displayAspectRatio ?? node.generationConfig.aspectRatio)
     : undefined;
   const previewStyle = previewAspectRatio
     ? ({
@@ -204,12 +206,16 @@ export const NodePreviewStage = memo(function NodePreviewStage({
     if (!ratio) {
       return;
     }
+    const displayAspectRatio = fixedAspectRatioFromDimensions(asset);
+    if (node.displayAspectRatio !== displayAspectRatio) {
+      onPatch(node.id, { displayAspectRatio });
+    }
     setResolvedAssetRatio((current) => (
       current?.assetId === previewAssetId && current?.value?.cssValue === ratio.cssValue
         ? current
         : { assetId: previewAssetId, value: ratio }
     ));
-  }, [previewAssetId]);
+  }, [node.displayAspectRatio, node.id, onPatch, previewAssetId]);
 
   function renderImagePreviewNode() {
     return (

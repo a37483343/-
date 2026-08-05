@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createCanvasNode } from '../../store/workflow/workflowCanvasNodeFactory';
 import {
+  IMAGE_GENERATOR_FRAME_BLOCK_CHROME,
+  IMAGE_GENERATOR_FRAME_INLINE_CHROME,
   IMAGE_GENERATOR_OUTPUT_PORT_RATIO,
   nodeConnectionFrame,
 } from '../render/canvasNodeGeometry';
@@ -46,5 +48,19 @@ describe('workflow canvas connection geometry', () => {
       x: compactFrame.x + compactFrame.width,
       y: compactFrame.y + compactFrame.height / 2,
     });
+  });
+  it('uses the generated image display ratio for the visible frame', () => {
+    const node = imageGenerator();
+    node.displayAspectRatio = '9:16';
+
+    const frame = nodeConnectionFrame(node);
+    expect(frame).toMatchObject({
+      width: 293,
+      height: 547,
+    });
+    expect(
+      (frame.width - IMAGE_GENERATOR_FRAME_INLINE_CHROME) /
+      (frame.height - IMAGE_GENERATOR_FRAME_BLOCK_CHROME),
+    ).toBeCloseTo(9 / 16, 2);
   });
 });

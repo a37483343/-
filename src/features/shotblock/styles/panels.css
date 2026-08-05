@@ -14,7 +14,7 @@
   min-width: 200px;
   background: var(--bg-2);
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: 16px;
   box-shadow: var(--shadow-2);
   padding: 4px;
   z-index: 30;
@@ -25,7 +25,7 @@
 .menu-pop button {
   text-align: left;
   padding: 7px 10px;
-  border-radius: var(--r-sm);
+  border-radius: 16px;
   font-size: var(--text-sm);
   color: var(--text-hi);
 }
@@ -43,7 +43,7 @@
 .seg {
   display: inline-flex;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -119,7 +119,7 @@
   gap: 1px;
   padding: 5px 2px;
   border: 1px solid var(--line-soft);
-  border-radius: var(--r-sm);
+  border-radius: 16px;
   background: var(--bg-0);
   font-size: 0.56rem;
   color: var(--text-low);
@@ -158,7 +158,7 @@
 .outliner-row {
   display: flex;
   align-items: center;
-  border-radius: var(--r-sm);
+  border-radius: 16px;
 }
 
 .outliner-row:hover {
@@ -306,7 +306,7 @@
   position: relative;
   aspect-ratio: 16 / 9;
   background: #000;
-  border-radius: var(--r-sm);
+  border-radius: 16px;
   overflow: hidden;
   margin-bottom: var(--sp-2);
 }
@@ -363,7 +363,7 @@
   font-weight: 700;
   color: var(--info);
   border: 1px solid oklch(71% 0.1 232 / 0.5);
-  border-radius: 3px;
+  border-radius: 16px;
   padding: 0 5px;
 }
 
@@ -396,7 +396,7 @@
   padding: 4px 13px;
   font-size: var(--text-sm);
   color: var(--text-low);
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  border-radius: 16px 16px 0 0;
   border-bottom: 2px solid transparent;
 }
 
@@ -436,7 +436,7 @@
   inset: auto;
   height: 100%;
   min-height: 0;
-  border-radius: var(--r-md);
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -487,7 +487,7 @@
   color: var(--text-mid);
   background: var(--bg-0);
   border: 1px solid var(--line-soft);
-  border-radius: var(--r-sm);
+  border-radius: 16px;
   padding: 5px 8px;
   white-space: nowrap;
   overflow: hidden;
@@ -543,7 +543,7 @@
 .joints {
   margin: 6px 0 10px;
   border: 1px solid var(--line, #262b36);
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 4px 8px;
 }
 
@@ -590,7 +590,7 @@
   background: var(--bg-deep, #0d0e13);
   color: var(--ink, #e8e4d8);
   border: 1px solid var(--accent, #e8b04b);
-  border-radius: 3px;
+  border-radius: 16px;
   padding: 2px 6px;
 }
 
@@ -647,7 +647,7 @@
 
 .builtin-lib {
   border: 1px solid var(--line, #262b36);
-  border-radius: 6px;
+  border-radius: 16px;
   padding: 2px 8px 6px;
   margin-bottom: 4px;
 }

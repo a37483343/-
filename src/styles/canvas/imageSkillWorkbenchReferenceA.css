@@ -4,7 +4,7 @@
   width: min(1720px, calc(100vw - 32px));
   height: min(940px, calc(100dvh - 32px));
   border-color: #28352d;
-  border-radius: 8px;
+  border-radius: 16px;
   background: #080d0a;
 }
 
@@ -47,7 +47,7 @@
   gap: 10px;
   padding: 0 12px;
   border: 1px solid #2d3b31;
-  border-radius: 7px;
+  border-radius: 16px;
   color: #dce7df;
   background: #101812;
   text-align: left;
@@ -89,7 +89,7 @@
   gap: 6px;
   padding: 0 11px;
   border: 1px solid #2b3930;
-  border-radius: 7px;
+  border-radius: 16px;
   color: #b8c5bb;
   background: #0f1711;
   font-size: 11px;
@@ -192,7 +192,7 @@
   min-width: 0;
   min-height: 0;
   border: 1px solid #2a372e;
-  border-radius: 7px;
+  border-radius: 16px;
   background: #0b120e;
 }
 
@@ -232,7 +232,7 @@
   height: 23px;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #0d160b;
   background: #b5f348;
   font-size: 11px;
@@ -253,7 +253,7 @@
   margin-left: 3px;
   padding: 3px 7px;
   border: 1px solid #536f39;
-  border-radius: 4px;
+  border-radius: 16px;
   color: #b5f348;
   background: #172318;
   font-size: 9px;
@@ -272,7 +272,7 @@
   display: block;
   padding: 13px 13px 27px;
   border: 1px solid #344238;
-  border-radius: 6px;
+  border-radius: 16px;
   outline: none;
   color: #dae5dd;
   background: #111913;
@@ -288,7 +288,7 @@
   margin: 8px 0 0;
   padding: 8px 10px;
   border: 1px solid #4a512d;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #c4cd9a;
   background: #171d11;
   font-size: 10px;
@@ -352,7 +352,7 @@
   height: 98px;
   min-height: 98px;
   border-color: #3a493e;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #111913 !important;
 }
 
@@ -367,7 +367,7 @@
 .image-skill-reference-a-references .image-skill-reference-slot {
   min-height: 98px;
   border-color: #3a493e;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #111913;
 }
 
@@ -392,7 +392,7 @@
   min-height: 40px;
   margin-top: 8px;
   border-color: #3a493e;
-  border-radius: 6px;
+  border-radius: 16px;
 }
 
 .image-skill-reference-a-references .image-skill-canvas-reference:not(.has-assets),
@@ -429,7 +429,7 @@
 .image-skill-reference-a-current-prompt {
   overflow: hidden;
   border: 1px solid #a2d747;
-  border-radius: 6px;
+  border-radius: 16px;
   box-shadow: inset 3px 0 0 #b5f348;
   background: #172417;
 }
@@ -495,7 +495,7 @@
   place-items: center;
   gap: 4px;
   border: 1px dashed #39483d;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #839187;
   text-align: center;
 }
@@ -514,7 +514,7 @@
   margin-top: 9px;
   padding: 0 10px;
   border: 1px dashed #38473c;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #adbcae;
   font-size: 11px;
 }
@@ -537,7 +537,7 @@
   gap: 7px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #aebcaf;
   background: transparent;
   text-align: left;
@@ -594,7 +594,7 @@
 
 .image-skill-generate--reference-a {
   min-height: 48px;
-  border-radius: 6px;
+  border-radius: 16px;
   font-size: 14px;
 }
 
@@ -619,7 +619,7 @@
 .image-skill-reference-a-queue,
 .image-skill-reference-a-history {
   border: 1px solid #2e3c32;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #0d1510;
 }
 
@@ -668,7 +668,7 @@
 .image-skill-reference-a-current-batch__meta span,
 .image-skill-reference-a-history__grid em {
   padding: 3px 7px;
-  border-radius: 4px;
+  border-radius: 16px;
   color: #b5f348;
   background: #1a2a17;
   font-size: 9px;
@@ -691,7 +691,7 @@
   gap: 5px;
   padding: 0 9px;
   border: 1px solid #35453a;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #b8c7ba;
   background: #121b15;
   cursor: pointer;
@@ -713,7 +713,7 @@
   gap: 3px;
   padding: 5px;
   border: 1px solid #425447;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #101812;
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
 }
@@ -725,7 +725,7 @@
   gap: 6px;
   padding: 0 7px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 16px;
   color: #b9c6bb;
   background: transparent;
   font-size: 10px;
@@ -750,7 +750,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid #324238;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #101812;
 }
 
@@ -779,7 +779,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 6px;
-  border-radius: 4px;
+  border-radius: 16px;
   color: #0c1409;
   background: #b5f348;
   font-size: 9px;
@@ -797,7 +797,7 @@
   place-items: center;
   padding: 0;
   border: 1px solid rgba(225, 238, 227, 0.25);
-  border-radius: 5px;
+  border-radius: 16px;
   color: #e5eee6;
   background: rgba(8, 13, 10, 0.72);
 }
@@ -809,7 +809,7 @@
   justify-items: center;
   gap: 10px;
   border: 1px dashed #334238;
-  border-radius: 6px;
+  border-radius: 16px;
   color: #7d8c82;
   text-align: center;
 }
@@ -835,7 +835,7 @@
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid #48613d;
-  border-radius: 5px;
+  border-radius: 16px;
   color: #d9efbd;
   background: #172418;
   font-size: 11px;
@@ -884,7 +884,7 @@
 .image-skill-reference-a-queue__progress {
   height: 4px;
   overflow: hidden;
-  border-radius: 99px;
+  border-radius: 16px;
   background: #2d3a31;
 }
 
@@ -921,7 +921,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid #2e3d32;
-  border-radius: 6px;
+  border-radius: 16px;
   background: #111a14;
 }
 

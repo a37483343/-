@@ -170,7 +170,7 @@ export function useWorkflowCanvasOverlayLayerProps({
           void connectMultiSelectionToTarget(sourceNodeIds, target);
         },
       } : null,
-    inspectorProps: deferredInspectorNode ? {
+    inspectorProps: deferredInspectorNode && deferredInspectorNode.type !== 'video' ? {
       selectedNode: deferredInspectorNode,
       onClose: clearNodeSelection,
       textProviders,

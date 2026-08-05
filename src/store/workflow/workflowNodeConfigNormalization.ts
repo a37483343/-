@@ -29,6 +29,7 @@ import {
   normalizeVideoGenerationConfigV2,
 } from '../../video/domain/videoGenerationConfig';
 import { normalizeCanvasImageSkillConfig } from '../../canvas/imageSkills/imageSkillRegistry';
+import { MAX_IMAGE_GENERATION_COUNT } from '../../canvas/imageGenerationLimits';
 import {
   finiteNumber,
   isRecord,
@@ -96,7 +97,7 @@ export function normalizeGenerationConfig(
         : rawModel,
     aspectRatio,
     imageSize,
-    count: Math.max(1, Math.min(16, Math.round(finiteNumber(config.count, fallback.count)))),
+    count: Math.max(1, Math.min(MAX_IMAGE_GENERATION_COUNT, Math.round(finiteNumber(config.count, fallback.count)))),
     strength: Math.max(0, Math.min(100, Math.round(finiteNumber(config.strength, fallback.strength)))),
   };
 
@@ -134,6 +135,9 @@ export function normalizeGenerationConfig(
   }
 
   if (mode === 'image') {
+    normalized.imageInputMode = config.imageInputMode === 'reference' || config.imageInputMode === 'text'
+      ? config.imageInputMode
+      : fallback.imageInputMode ?? 'text';
     const imageSkill = normalizeCanvasImageSkillConfig(config.imageSkill);
     if (imageSkill) {
       normalized.imageSkill = imageSkill;

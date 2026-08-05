@@ -389,7 +389,7 @@
   inset: 0 auto auto 0;
   box-sizing: border-box;
   border: 2px solid var(--canvas-accent, #7aa2ff);
-  border-radius: 14px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--canvas-accent, #7aa2ff) 12%, transparent);
   box-shadow: 0 6px 18px rgba(25, 41, 72, 0.16);
 }

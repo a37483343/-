@@ -1,4 +1,5 @@
 import { Check, Minus, Plus, Settings2 } from 'lucide-react';
+import { MAX_IMAGE_GENERATION_COUNT } from '../../../canvas/imageGenerationLimits';
 import type { CanvasGenerationConfig, ImageProviderConfig } from '../../../types';
 import { ImageSkillImageModelPicker } from './ImageSkillImageModelPicker';
 
@@ -25,7 +26,7 @@ const ASPECT_OPTIONS: ReadonlyArray<{
 
 const IMAGE_SIZE_OPTIONS: ReadonlyArray<CanvasGenerationConfig['imageSize']> = ['1K', '2K', '4K'];
 const COUNT_MIN = 1;
-const COUNT_MAX = 8;
+const COUNT_MAX = MAX_IMAGE_GENERATION_COUNT;
 
 function normalizedStrength(value: number | undefined) {
   if (!Number.isFinite(value)) return 80;
@@ -49,7 +50,7 @@ export function ImageSkillGenerationSettings({
   const selectedAspect = ASPECT_OPTIONS.some((option) => option.value === config.aspectRatio)
     ? config.aspectRatio
     : config.aspectRatio;
-  const count = Math.max(COUNT_MIN, Number(config.count) || COUNT_MIN);
+  const count = Math.min(COUNT_MAX, Math.max(COUNT_MIN, Number(config.count) || COUNT_MIN));
   const strength = normalizedStrength(config.strength);
 
   return (

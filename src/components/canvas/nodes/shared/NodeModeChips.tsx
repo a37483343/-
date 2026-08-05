@@ -14,6 +14,9 @@ export function NodeModeChips({
   mode,
   nodeType,
   hasReferenceInput = false,
+  imageInputMode,
+  referenceCount,
+  maxReferenceCount = 4,
   onTextToImage,
   onReferenceMode,
   onNextPhase,
@@ -22,6 +25,9 @@ export function NodeModeChips({
   mode?: string;
   nodeType: CanvasNodeType;
   hasReferenceInput?: boolean;
+  imageInputMode?: 'text' | 'reference';
+  referenceCount?: number;
+  maxReferenceCount?: number;
   onTextToImage?: () => void;
   onReferenceMode?: () => void;
   onNextPhase?: (label: string) => void;
@@ -56,8 +62,18 @@ export function NodeModeChips({
               { key: 'tools', label: '工具调用', nextPhase: true },
             ]
           : [
-              { key: 'text-image', label: '文生图', active: !hasReferenceInput, onClick: onTextToImage },
-              { key: 'reference-image', label: '参考图', active: hasReferenceInput, onClick: onReferenceMode },
+              {
+                key: 'text-image',
+                label: '文生图',
+                active: imageInputMode ? imageInputMode === 'text' : !hasReferenceInput,
+                onClick: onTextToImage,
+              },
+              {
+                key: 'reference-image',
+                label: referenceCount === undefined ? '参考图' : `参考图 ${referenceCount}/${maxReferenceCount}`,
+                active: imageInputMode ? imageInputMode === 'reference' : hasReferenceInput,
+                onClick: onReferenceMode,
+              },
             ];
 
   return (
@@ -67,6 +83,7 @@ export function NodeModeChips({
           key={chip.key}
           type="button"
           className={[
+            `node-mode-chip--${chip.key}`,
             chip.active ? 'is-active' : '',
             chip.nextPhase ? 'is-next-phase' : '',
           ].filter(Boolean).join(' ')}

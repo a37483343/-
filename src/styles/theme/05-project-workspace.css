@@ -15,7 +15,7 @@
   width: min(1160px, calc(100vw - 48px));
   min-height: min(492px, calc(100vh - 96px));
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 24px;
+  border-radius: 16px;
   padding: 26px;
   background: rgba(17, 19, 24, 0.82);
   box-shadow:
@@ -61,7 +61,7 @@
   width: 46px;
   height: 46px;
   flex: 0 0 46px;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 .project-workspace-header h1 {
@@ -95,7 +95,7 @@
   min-height: 38px;
   padding: 0 16px 0 11px;
   border-color: rgba(216, 255, 95, 0.58);
-  border-radius: 999px;
+  border-radius: 16px;
   color: rgba(232, 255, 241, 0.96);
   background:
     linear-gradient(180deg, rgba(216, 255, 95, 0.18), rgba(216, 255, 95, 0.075)),
@@ -114,7 +114,7 @@
   padding: 5px;
   margin-left: -5px;
   border: 1px solid rgba(216, 255, 95, 0.7);
-  border-radius: 999px;
+  border-radius: 16px;
   color: #022b16;
   background: linear-gradient(180deg, var(--accent-2), var(--accent));
   box-shadow:
@@ -147,7 +147,7 @@
 .project-card,
 .project-empty-state {
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.035);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
@@ -164,7 +164,7 @@
   width: 42px;
   height: 42px;
   margin-bottom: auto;
-  border-radius: 13px;
+  border-radius: 16px;
 }
 
 .project-stat-card span,
@@ -248,7 +248,7 @@
   margin-bottom: 12px;
   place-items: center;
   border: 1px solid rgba(216, 255, 95, 0.48);
-  border-radius: 9px;
+  border-radius: 16px;
   color: #022b16;
   background: linear-gradient(180deg, rgba(156, 246, 191, 0.96), rgba(216, 255, 95, 0.9));
   box-shadow: 0 10px 24px rgba(216, 255, 95, 0.12);
@@ -290,7 +290,7 @@
   width: 30px;
   height: 30px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   color: rgba(231, 245, 236, 0.72);
   background: rgba(255, 255, 255, 0.04);
 }
@@ -305,7 +305,7 @@
   min-width: 0;
   height: 34px;
   border: 1px solid rgba(216, 255, 95, 0.46);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 0 10px;
   color: #f2f7f4;
   background: rgba(6, 9, 12, 0.72);
@@ -327,7 +327,7 @@
   overflow: hidden;
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  border-radius: 16px;
   background:
     radial-gradient(circle at 18% 20%, rgba(216, 255, 95, 0.09), transparent 38%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.015));
@@ -488,7 +488,7 @@
 
 .project-delete-dialog-actions > button {
   min-width: 96px;
-  border-radius: 10px;
+  border-radius: 16px;
 }
 
 .project-delete-dialog-actions > .ghost-button {
@@ -555,7 +555,7 @@
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid rgba(216, 255, 95, 0.42);
-  border-radius: 11px;
+  border-radius: 16px;
   color: #022b16;
   background: linear-gradient(180deg, rgba(156, 246, 191, 0.96), rgba(216, 255, 95, 0.9));
 }
@@ -596,7 +596,7 @@
   height: 36px;
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 10px;
   color: #f2f7f4;
   background: rgba(6, 9, 12, 0.72);
@@ -613,7 +613,7 @@
 .asset-library-state {
   margin: 18px 22px 0;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 14px;
   color: rgba(231, 245, 236, 0.64);
   background: rgba(255, 255, 255, 0.035);
@@ -641,7 +641,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.035);
 }
 
@@ -695,7 +695,7 @@
 
 .asset-library-card-actions .compact-button {
   min-height: 36px;
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 0 10px;
 }
 
@@ -710,7 +710,7 @@
 .project-empty-icon {
   width: 58px;
   height: 58px;
-  border-radius: 18px;
+  border-radius: 16px;
 }
 
 .project-empty-state h2 {
@@ -735,7 +735,7 @@
     width: min(100%, calc(100vw - 24px));
     min-height: calc(100vh - 36px);
     padding: 18px;
-    border-radius: 20px;
+    border-radius: 16px;
   }
 
   .project-workspace-header,

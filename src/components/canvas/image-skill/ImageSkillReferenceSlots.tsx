@@ -92,9 +92,9 @@ export function ImageSkillReferenceSlots({
               <X size={15} aria-hidden="true" />
             </button>
           ) : null}
-          <footer>
+          <button type="button" className="image-skill-reference-primary__label" onClick={() => onUploadSlot('product')} aria-label={'\u66ff\u6362\u5546\u54c1\u4e3b\u4f53\u56fe'}>
             <span><strong>商品主体图</strong><small>{directAssetIds.includes(productAssetId) ? '已上传' : '来自画布'}</small></span>
-          </footer>
+          </button>
         </article>
       ) : (
         <button

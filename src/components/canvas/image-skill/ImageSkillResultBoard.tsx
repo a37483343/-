@@ -4,6 +4,7 @@ import {
   Download,
   GitBranch,
   Image as ImageIcon,
+  Info,
   Layers3,
   LoaderCircle,
   Maximize2,
@@ -47,6 +48,7 @@ function successfulHistory(node: CanvasNodeData) {
 }
 
 function historyBatchKey(item: CanvasGenerationHistoryItem) {
+  if (item.batchId?.trim()) return `batch:${item.batchId}`;
   if (item.startedAt?.trim()) return `started:${item.startedAt}`;
   if (item.endedAt?.trim()) return `ended:${item.endedAt}`;
   return `created:${item.createdAt.slice(0, 16)}`;
@@ -90,37 +92,58 @@ function resultBatchTime(value: string) {
 function CurrentResultCard({
   item,
   index,
+  title,
   selected,
   currentOutput,
   onSelect,
   onOpenPreview,
+  onSetOutput,
+  onCreateBranch,
+  onCreateNode,
+  onDownload,
 }: {
   item: CanvasGenerationHistoryItem;
   index: number;
+  title: string;
   selected: boolean;
   currentOutput: boolean;
   onSelect: () => void;
   onOpenPreview: () => void;
+  onSetOutput: () => void;
+  onCreateBranch: () => void;
+  onCreateNode: () => void;
+  onDownload: () => void;
 }) {
   return (
-    <article className={`image-skill-reference-a-result ${selected ? 'is-selected' : ''}`}>
+    <article className={'image-skill-reference-a-result ' + (selected ? 'is-selected' : '')}>
+      <header>
+        <span>{String(index + 1).padStart(2, '0') + '  ' + title}</span>
+        <em>{currentOutput ? '\u5f53\u524d\u91c7\u7528' : '\u751f\u6210\u5b8c\u6210'}</em>
+      </header>
       <button
         type="button"
-        aria-label={`选择结果 ${index + 1}`}
+        className="image-skill-reference-a-result__media"
+        aria-label={'\u9009\u62e9\u7ed3\u679c ' + (index + 1)}
         aria-pressed={selected}
-        style={{ aspectRatio: resultAspectRatio(item) }}
         onClick={onSelect}
       >
         <CanvasAssetPreview
           assetId={item.assetId}
-          alt={`生成结果 ${index + 1}`}
+          alt={'\u751f\u6210\u7ed3\u679c ' + (index + 1)}
           imageStyle={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
-        {currentOutput ? <span><Check size={12} /> 当前采用</span> : null}
       </button>
-      <button type="button" className="image-skill-reference-a-result__preview" aria-label={`预览结果 ${index + 1}`} onClick={onOpenPreview}>
+      <button type="button" className="image-skill-reference-a-result__preview" aria-label={'\u9884\u89c8\u7ed3\u679c ' + (index + 1)} onClick={onOpenPreview}>
         <Maximize2 size={13} />
       </button>
+      <footer>
+        <button type="button" className={currentOutput ? 'is-active' : ''} onClick={onSetOutput}>
+          <Check size={12} /> {currentOutput ? '\u5df2\u91c7\u7528' : '\u91c7\u7528'}
+        </button>
+        <button type="button" onClick={onCreateBranch}>{'\u7ee7\u7eed\u4fee\u6539'}</button>
+        <button type="button" onClick={onCreateNode}>{'\u52a0\u5165\u753b\u5e03'}</button>
+        <button type="button" onClick={onDownload}><Download size={12} /> {'\u4e0b\u8f7d'}</button>
+      </footer>
     </article>
   );
 }
@@ -156,6 +179,8 @@ export function ImageSkillResultBoard({
   const gridRows = currentBatch ? Math.ceil(currentBatch.items.length / gridColumns) : 0;
   const currentBatchNumber = Math.max(1, batches.length);
   const nextBatchNumber = currentBatch ? currentBatchNumber + 1 : 1;
+  const completedCount = currentBatch?.items.length ?? 0;
+  const totalCount = Math.max(completedCount, completedCount + activeImageCount + queuedImageCount);
 
   return (
     <section className="image-skill-results image-skill-reference-a-results" aria-label="生成结果">
@@ -193,10 +218,15 @@ export function ImageSkillResultBoard({
                     key={item.id}
                     item={item}
                     index={index}
+                    title={node.generationConfig?.imageSkill?.promptVariants?.[index]?.title ?? ('\u65b9\u6848 ' + String(index + 1).padStart(2, '0'))}
                     selected={item.id === selectedHistoryId}
                     currentOutput={item.assetId === currentOutputAssetId}
                     onSelect={() => onSelectHistory(item)}
                     onOpenPreview={() => onOpenPreview(item)}
+                    onSetOutput={() => onSetOutput(item)}
+                    onCreateBranch={() => onCreateBranch(item)}
+                    onCreateNode={() => onCreateNode(item)}
+                    onDownload={() => onDownload(item)}
                   />
                 ))}
               </div>
@@ -223,6 +253,7 @@ export function ImageSkillResultBoard({
         <section className={`image-skill-reference-a-queue ${taskActive || queuedTaskCount ? 'is-active' : 'is-idle'}`} aria-live="polite">
             <header>
               <strong>生成队列（{(taskActive ? 1 : 0) + queuedTaskCount}）</strong>
+              {taskActive && !queuedTaskCount ? <button type="button" onClick={onClearQueue}>{'\u505c\u6b62\u5f53\u524d\u6279\u6b21'}</button> : null}
               {queuedTaskCount ? <button type="button" onClick={onClearQueue}>清空队列</button> : null}
             </header>
             {taskActive || queuedTaskCount ? (
@@ -270,6 +301,10 @@ export function ImageSkillResultBoard({
           )}
         </section>
       </div>
+      <footer className="image-skill-reference-a-results__progress">
+        <span>{completedCount + '/' + Math.max(1, totalCount) + ' \u5b8c\u6210 \u00b7 \u53ef\u79bb\u5f00\u9875\u9762\uff0c\u4efb\u52a1\u5c06\u5728\u540e\u53f0\u7ee7\u7eed'}</span>
+        <Info size={13} aria-hidden="true" />
+      </footer>
     </section>
   );
 }

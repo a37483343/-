@@ -53,7 +53,7 @@
 .workflow-canvas .canvas-node.free-node--video.is-selected .node-preview-stage,
 .workflow-canvas .canvas-node.free-node--video.selected .node-preview-stage {
   border-color: rgba(157, 200, 255, 0.68) !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   background:
     radial-gradient(circle at 50% 0%, rgba(157, 200, 255, 0.13), transparent 42%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
@@ -76,7 +76,7 @@
   width: 44px !important;
   height: 44px !important;
   border: 1px solid rgba(221, 228, 225, 0.16) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   color: rgba(221, 228, 225, 0.58) !important;
   background: rgba(255, 255, 255, 0.035) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
@@ -88,7 +88,7 @@
   margin-top: 12px !important;
   padding: 12px !important;
   border-color: rgba(213, 222, 218, 0.14) !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.014)),
     var(--video-node-surface) !important;
@@ -129,7 +129,7 @@
 .workflow-canvas .canvas-node.free-node--video .video-node-prompt {
   min-height: 88px !important;
   border-color: rgba(213, 222, 218, 0.13) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   padding: 13px 36px 13px 14px !important;
   color: var(--video-node-text) !important;
   background:
@@ -156,7 +156,7 @@
 .workflow-canvas .canvas-node.free-node--video .video-node-model-row .generator-model-trigger {
   width: 100% !important;
   min-height: 42px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--video .video-node-model-row .generator-model-trigger {
@@ -178,7 +178,7 @@
   width: 34px !important;
   min-height: 30px !important;
   margin-left: auto !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--video .generator-seedance-controls {
@@ -223,7 +223,7 @@
   box-sizing: border-box;
   min-width: 0;
   border: 1px solid rgba(213, 222, 218, 0.12);
-  border-radius: 10px;
+  border-radius: 16px;
   color: var(--video-node-text);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.014)),
@@ -335,7 +335,7 @@
 
 .workflow-canvas .canvas-node.free-node--video .generator-video-field input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 999px;
+  border-radius: 16px;
   background:
     linear-gradient(
       90deg,
@@ -403,7 +403,7 @@
   gap: 8px;
   min-height: 42px;
   border: 1px solid rgba(148, 239, 191, 0.32);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(5, 18, 11, 0.96);
   background: linear-gradient(180deg, #c9f7dc, #86e7ae);
   font-size: 13px;
@@ -504,7 +504,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.is-image
   min-height: 96px !important;
   max-height: 96px !important;
   padding: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   background: rgba(28, 31, 29, 0.92) !important;
   box-shadow:
     0 0 0 1px rgba(235, 240, 237, 0.2),
@@ -549,7 +549,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.is-image
   margin: 0 !important;
   padding: 8px !important;
   overflow: hidden !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node.is-image-preview-collapsed .collapsed-image-preview,
@@ -566,7 +566,7 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.is-image
   height: 100% !important;
   min-height: 0 !important;
   padding: 10px 12px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage--text {
@@ -704,7 +704,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   width: 34px;
   height: 34px;
   border: 1px solid rgba(146, 255, 190, 0.24);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(146, 255, 190, 0.86);
   background: rgba(31, 44, 37, 0.72);
 }
@@ -763,7 +763,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(158, 185, 172, 0.28);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px 12px;
   color: rgba(232, 238, 235, 0.9);
   background:
@@ -782,7 +782,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   width: 36px;
   height: 36px;
   border: 1px solid rgba(146, 255, 190, 0.24);
-  border-radius: 10px;
+  border-radius: 16px;
   color: rgba(146, 255, 190, 0.9);
   background: rgba(31, 44, 37, 0.72);
 }
@@ -828,7 +828,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   min-height: 0 !important;
   padding: 12px !important;
   overflow: hidden !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.014)),
     #202321 !important;
@@ -888,7 +888,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   height: auto !important;
   min-height: 0 !important;
   border: 0 !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
   object-fit: contain !important;
   background: rgba(8, 10, 9, 0.42) !important;
 }
@@ -906,7 +906,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 16px;
   background: rgba(8, 10, 9, 0.42);
 }
 
@@ -918,7 +918,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   min-width: 0 !important;
   min-height: 0 !important;
   border: 0 !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
   object-fit: contain !important;
   background: transparent !important;
 }
@@ -945,7 +945,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
   height: 22px;
   padding: 0 7px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
+  border-radius: 16px;
   color: rgba(255, 255, 255, 0.92);
   background: rgba(5, 8, 6, 0.62);
   font-size: 11px;
@@ -980,7 +980,7 @@ html[data-canvas-theme="light"] .workflow-canvas .knowledge-panel .knowledge-pan
 
 .workflow-canvas .image-preview-node-empty {
   border: 1px solid rgba(240, 246, 242, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.035), transparent 46%),
     rgba(7, 10, 8, 0.32);

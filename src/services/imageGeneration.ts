@@ -8,6 +8,7 @@ import {
   resolveOpenAIImageGenerationInputDimensions,
 } from './llm';
 import { resolveImageGenerationInputDimensions } from './imageDimensions';
+import { MAX_IMAGE_GENERATION_COUNT } from '../canvas/imageGenerationLimits';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
 import {
@@ -29,7 +30,7 @@ type DimensionEnforcementOptions = {
 };
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
-export const MAX_IMAGE_GENERATION_COUNT = 20;
+export { MAX_IMAGE_GENERATION_COUNT } from '../canvas/imageGenerationLimits';
 const IMAGE_GENERATION_BATCH_CONCURRENCY = 2;
 const IMAGE_PROVIDER_REFERENCE_TEST_PROMPT = [
   'Connectivity test with reference image.',

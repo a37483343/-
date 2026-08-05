@@ -7,6 +7,6 @@
   --node-bg-glass: rgba(18, 32, 24, 0.72);
   --node-border: rgba(255, 255, 255, 0.1);
 
-  --radius-glass: 22px;
-  --radius-node: 18px;
+  --radius-glass: 16px;
+  --radius-node: 16px;
 }

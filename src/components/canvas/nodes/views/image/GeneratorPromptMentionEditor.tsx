@@ -765,22 +765,6 @@ export function GeneratorPromptMentionEditor({
 
   return (
     <>
-      {promptFocusMode ? (
-        <div className="node-prompt-focus-preview" aria-hidden="true">
-          {promptDisplaySegments.map((segment, index) => (
-            segment.type === 'mention' ? (
-              <span className="node-prompt-inline-mention" key={`${segment.option.assetId}-${index}`}>
-                <span className="node-prompt-inline-mention__thumb">
-                  {renderAssetPreview(segment.option.assetId, segment.option.name)}
-                </span>
-                <span className="node-prompt-inline-mention__label">{segment.text}</span>
-              </span>
-            ) : (
-              <span key={`prompt-text-${index}`}>{segment.text}</span>
-            )
-          ))}
-        </div>
-      ) : null}
       <div
         className={`node-mention-editor ${mentionOpen ? 'is-mention-open' : ''} ${promptFocusMode ? 'is-prompt-focus-mode' : ''}`.trim()}
         onPointerDown={onStopPointerDown}
@@ -824,6 +808,7 @@ export function GeneratorPromptMentionEditor({
           }}
         >
           {promptFocusMode ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          {promptFocusMode ? <span className="node-prompt-focus-toggle__label">收起</span> : null}
         </button>
         <div
           ref={promptEditorRef}

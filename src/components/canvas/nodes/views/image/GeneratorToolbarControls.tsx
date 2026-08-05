@@ -1,5 +1,5 @@
 import type { MouseEvent, PointerEvent } from 'react';
-import { Image as ImageIcon, Images, Loader2, RulerDimensionLine, Send, Sparkles } from 'lucide-react';
+import { Gem, Image as ImageIcon, Images, Loader2, Play, RulerDimensionLine, Sparkles } from 'lucide-react';
 import type { ImageGenerationSize } from '../../../../../services/llm';
 import type { CanvasGenerationConfig } from '../../../../../types';
 import { CanvasSelectShell } from '../../../ui';
@@ -243,25 +243,25 @@ export function GeneratorCompactParameterStrip({
 
 interface GeneratorOutputMetricsProps {
   creditEstimate: number;
-  isOpenAIQuota: boolean;
-  targetDimensionsLabel: string;
+  count: number;
 }
 
 export function GeneratorOutputMetrics({
   creditEstimate,
-  isOpenAIQuota,
-  targetDimensionsLabel,
+  count,
 }: GeneratorOutputMetricsProps) {
+  const normalizedCount = Math.max(1, Number(count) || 1);
+  const unitCredits = Math.max(1, Math.round(creditEstimate / normalizedCount));
+  const estimateLabel = `\u5355\u5f20 ${unitCredits} \u00d7 ${normalizedCount}\u5f20 = ${creditEstimate}\u79ef\u5206`;
+
   return (
-    <div className="generator-output-metrics">
-      <span className="generator-output-metric generator-output-metric--dimensions" title={`当前比例和分辨率对应 ${targetDimensionsLabel}`}>
-        <small>目标</small>
-        <strong>{targetDimensionsLabel}</strong>
-      </span>
-      <span className="generator-output-metric" title="当前设置的实时积分消耗">
-        <small>{isOpenAIQuota ? '额度' : '消耗'}</small>
-        <strong>{isOpenAIQuota ? 'OpenAI API' : `${creditEstimate} 积分`}</strong>
-      </span>
+    <div
+      className="generator-output-metrics generator-credit-estimate"
+      title={estimateLabel}
+      aria-label={estimateLabel}
+    >
+      <Gem size={14} aria-hidden="true" />
+      <strong>{creditEstimate}</strong>
     </div>
   );
 }
@@ -285,21 +285,22 @@ export function GeneratorSubmitButton({
   onStopPointerDown,
   running,
 }: GeneratorSubmitButtonProps) {
-  const fallbackLabel = mode === 'agent' ? '运行 Agent' : mode === 'text' ? '生成文本' : '生成图片';
+  const fallbackLabel = mode === 'agent' ? '运行 Agent' : mode === 'text' ? '生成' : '运行';
+  const visibleLabel = label ?? fallbackLabel;
 
   return (
     <button
       className={`generate-submit ${!canGenerate ? 'is-unavailable' : ''} ${running ? 'is-running' : ''}`}
       type="button"
-      disabled={running}
+      disabled={running || !canGenerate}
       aria-disabled={!canGenerate}
-      aria-label={label ?? fallbackLabel}
-      title={canGenerate ? (label ?? fallbackLabel) : generateTitle}
+      aria-label={visibleLabel}
+      title={canGenerate ? visibleLabel : generateTitle}
       onPointerDown={onStopPointerDown}
       onClick={onClick}
     >
-      {running ? <Loader2 className="is-spinning" size={20} /> : <Send size={20} />}
-      {label ? <span className="generate-submit__label">{label}</span> : null}
+      {running ? <Loader2 className="is-spinning" size={18} /> : <Play size={17} fill="currentColor" />}
+      <span className="generate-submit__label">{visibleLabel}</span>
     </button>
   );
 }

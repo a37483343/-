@@ -30,7 +30,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
-  border-radius: var(--canvas-radius-control, 8px) !important;
+  border-radius: 16px !important;
   overflow: hidden !important;
 }
 
@@ -53,7 +53,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   min-height: 44px !important;
   max-height: 44px !important;
   border: 0 !important;
-  border-radius: var(--canvas-radius-control, 8px) !important;
+  border-radius: 16px !important;
   overflow: visible !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -177,7 +177,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator {
-  border-radius: calc(var(--canvas-radius-node, 16px) - 3px) !important;
+  border-radius: 16px !important;
   padding: 12px 14px !important;
 }
 
@@ -290,7 +290,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   min-height: 28px !important;
   margin: 0 !important;
   border: 0 !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
   color: #64748b !important;
   background: rgba(15, 23, 42, 0.045) !important;
 }
@@ -341,7 +341,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   padding: 6px !important;
   overflow: auto !important;
   border: 1px solid #dbe7f5 !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, #ffffff, #f8fbff) !important;
   box-shadow:
@@ -357,7 +357,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   gap: 8px !important;
   min-height: 44px !important;
   border: 1px solid transparent !important;
-  border-radius: 9px !important;
+  border-radius: 16px !important;
   padding: 8px 10px !important;
   color: #172033 !important;
   background: transparent !important;

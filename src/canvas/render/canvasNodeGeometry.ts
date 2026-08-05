@@ -2,11 +2,6 @@ import {
   isAutoImageAspectRatio,
 } from '../../services/imageAspectRatios';
 import {
-  isImagePreviewCollapsed,
-  isImagePreviewHidden,
-  previewAssetIdsForNode,
-} from '../features/image-preview/imagePreviewState';
-import {
   isMetaInstructionNodeType,
 } from '../metaInstructionKinds';
 import { getNodeDefinition, getPortDefinition, PORTS } from '../nodeRegistry';
@@ -21,6 +16,11 @@ export const COMPACT_GENERATOR_PROMPT_PORT_RATIO = 0.61;
 export const COMPACT_GENERATOR_REFERENCE_PORT_RATIO = 0.79;
 export const IMAGE_GENERATOR_OUTPUT_PORT_RATIO = 0.5;
 export const COMPACT_GENERATOR_OUTPUT_PORT_RATIO = IMAGE_GENERATOR_OUTPUT_PORT_RATIO;
+// Keep these totals aligned with canvasGenerationNodeConsole.css:
+// 1px outer borders + 7px media insets + 1px preview borders.
+export const IMAGE_GENERATOR_FRAME_INLINE_CHROME = 18;
+// 1px outer borders + 47px top / 7px bottom media insets + 1px preview borders.
+export const IMAGE_GENERATOR_FRAME_BLOCK_CHROME = 58;
 
 export function compactGeneratorConfigSize(node: Pick<CanvasNodeData, 'size'>): CanvasSize {
   return {
@@ -33,19 +33,11 @@ export function compactGeneratorConfigSize(node: Pick<CanvasNodeData, 'size'>): 
 }
 
 export function isCompactGeneratorConfigPresentation(
-  node: CanvasNodeData,
-  selected = false,
+  _node: CanvasNodeData,
+  _selected = false,
 ) {
-  return Boolean(
-    !selected &&
-      isModelCallNode(node) &&
-      node.generationConfig?.mode === 'image' &&
-      (
-        previewAssetIdsForNode(node).length === 0 ||
-        isImagePreviewHidden(node) ||
-        isImagePreviewCollapsed(node)
-      ),
-  );
+  // Image generators now keep one stable preview shell in every interaction state.
+  return false;
 }
 
 export function canvasNodePresentationFrame(
@@ -95,11 +87,16 @@ export function sizeForDisplayAspectRatio(
   ratio?: string,
 ) {
   if (isAutoImageAspectRatio(ratio)) {
-    return { width: 520, height: 520 };
+    const width = 520;
+    return { width, height: imageGeneratorFrameHeight(width, ratio) };
   }
 
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
-  return sizeForNumericAspectRatio(width / height);
+  const displaySize = sizeForNumericAspectRatio(width / height);
+  return {
+    width: displaySize.width,
+    height: imageGeneratorFrameHeight(displaySize.width, ratio),
+  };
 }
 
 export function numericAspectRatio(
@@ -111,6 +108,11 @@ export function numericAspectRatio(
 
   const [width = 16, height = 9] = (ratio ?? '16:9').split(':').map((part) => Number(part) || 1);
   return width / height;
+}
+
+export function imageGeneratorFrameHeight(width: number, ratio?: string) {
+  const mediaWidth = Math.max(1, width - IMAGE_GENERATOR_FRAME_INLINE_CHROME);
+  return Math.round(mediaWidth / numericAspectRatio(ratio)) + IMAGE_GENERATOR_FRAME_BLOCK_CHROME;
 }
 
 export function assetAspectRatio(asset?: { width?: number; height?: number }) {
@@ -173,9 +175,10 @@ export function nodeConnectionFrame(
   }
 
   if (isModelCallNode(node) && node.generationConfig?.mode === 'image') {
-    const displaySize = sizeForDisplayAspectRatio(node.generationConfig.aspectRatio);
+    const displayAspectRatio = node.displayAspectRatio ?? node.generationConfig.aspectRatio;
+    const displaySize = sizeForDisplayAspectRatio(displayAspectRatio);
     const width = Math.min(node.size.width, displaySize.width);
-    const height = Math.round(width / numericAspectRatio(node.generationConfig.aspectRatio));
+    const height = imageGeneratorFrameHeight(width, displayAspectRatio);
     return {
       x: node.position.x + Math.round((node.size.width - width) / 2),
       y: node.position.y,

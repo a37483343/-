@@ -345,9 +345,10 @@ export function useCanvasNodeActionHandlers({
       return;
     }
     const removedCount = onClearReferenceInputs?.(node.id) ?? 0;
-    if (node.referencedAssetIds?.length) {
-      onPatch(node.id, { referencedAssetIds: undefined });
-    }
+    onPatch(node.id, {
+      referencedAssetIds: undefined,
+      generationConfig: { ...config, imageInputMode: 'text' },
+    });
     pushToast({
       tone: 'info',
       title: removedCount ? '已切换为文生图' : '当前已是文生图',
@@ -356,6 +357,14 @@ export function useCanvasNodeActionHandlers({
   }
 
   function switchToReferenceMode() {
+    if (!isGenerator || config?.mode !== 'image') {
+      return;
+    }
+    if (config.imageInputMode !== 'reference') {
+      onPatch(node.id, {
+        generationConfig: { ...config, imageInputMode: 'reference' },
+      });
+    }
     if (hasReferenceInput) {
       pushToast({ tone: 'info', title: '已切换为参考图', detail: '当前节点会使用已连接图片作为参考图。' });
       return;

@@ -66,7 +66,7 @@
   place-items: center;
   min-width: 22px;
   height: 22px;
-  border-radius: 999px;
+  border-radius: 16px;
   color: #cbd7cf;
   background: rgba(255, 255, 255, 0.07);
   font-size: 10px;
@@ -105,7 +105,7 @@
   min-height: 30px;
   padding: 0;
   border: 1px solid rgba(219, 255, 229, 0.09);
-  border-radius: 9px;
+  border-radius: 16px;
   color: #a6b4ab;
   background: rgba(255, 255, 255, 0.025);
   cursor: pointer;
@@ -129,7 +129,7 @@
   margin: 8px 14px 0;
   padding: 0 12px;
   border: 1px solid rgba(219, 255, 229, 0.11);
-  border-radius: 9px;
+  border-radius: 16px;
   color: #aebbb3;
   background: #222827;
   font-size: 10.5px;
@@ -169,7 +169,7 @@
   min-height: 105px;
   padding: 9px;
   border: 1px solid rgba(219, 255, 229, 0.09);
-  border-radius: 11px;
+  border-radius: 16px;
   background: #1b231f;
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
@@ -200,7 +200,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid rgba(219, 255, 229, 0.1);
-  border-radius: 8px;
+  border-radius: 16px;
   color: #66736b;
   background: #141918;
 }
@@ -211,7 +211,7 @@
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  border-radius: 7px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-run-queue-item-body {
@@ -322,7 +322,7 @@
   height: 3px;
   margin: 0;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.07);
 }
 
@@ -385,7 +385,7 @@
   width: 30px;
   height: 30px;
   min-height: 30px;
-  border-radius: 7px;
+  border-radius: 16px;
   background: #252c29;
 }
 
@@ -415,7 +415,7 @@
   height: 40px;
   min-height: 40px;
   border: 1px solid rgba(219, 255, 229, 0.1);
-  border-radius: 9px;
+  border-radius: 16px;
   color: #8b9990;
   background: #222827;
   cursor: pointer;
@@ -465,7 +465,7 @@
   min-height: 58px;
   padding: 8px;
   border: 1px solid rgba(219, 255, 229, 0.13);
-  border-radius: 14px;
+  border-radius: 16px;
   color: #dce7df;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 52%),
@@ -510,7 +510,7 @@
   width: 34px;
   height: 34px;
   border: 1px solid rgba(185, 255, 85, 0.13);
-  border-radius: 10px;
+  border-radius: 16px;
   color: #cbed9e;
   background: rgba(185, 255, 85, 0.055);
 }
@@ -570,7 +570,7 @@
   min-width: 20px;
   height: 20px;
   place-items: center;
-  border-radius: 999px;
+  border-radius: 16px;
   color: #d9e6dd;
   background: rgba(255, 255, 255, 0.07);
   font-size: 9px;

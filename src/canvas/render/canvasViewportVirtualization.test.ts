@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCanvasNode } from '../../store/workflow/workflowCanvasNodeFactory';
 import type { CanvasNodeData, CanvasNodeType } from '../../types';
-import { buildCanvasSpatialIndex } from '../canvasSpatialIndex';
+import { buildCanvasSpatialIndex, type CanvasSpatialIndex } from '../canvasSpatialIndex';
 import { resolveVisibleCanvasNodeIds } from './canvasViewportVirtualization';
 
 function node(
@@ -35,6 +35,7 @@ function resolve(
     imageHeavyCullingEnabled?: boolean;
     imageCullingRect?: typeof viewportRect;
     forcedVisibleNodeIds?: Set<string>;
+    spatialIndex?: CanvasSpatialIndex;
   } = {},
 ) {
   return resolveVisibleCanvasNodeIds({
@@ -42,7 +43,7 @@ function resolve(
     imageHeavyCullingEnabled: options.imageHeavyCullingEnabled ?? false,
     nodes,
     nodeById: new Map(nodes.map((item) => [item.id, item])),
-    spatialIndex: buildCanvasSpatialIndex(nodes, 128),
+    spatialIndex: options.spatialIndex ?? buildCanvasSpatialIndex(nodes, 128),
     cullingRect: viewportRect,
     imageCullingRect: options.imageCullingRect ?? viewportRect,
     forcedVisibleNodeIds: options.forcedVisibleNodeIds ?? new Set(),
@@ -66,6 +67,16 @@ describe('canvas viewport virtualization', () => {
     expect([...resolve(nodes, {
       forcedVisibleNodeIds: new Set(['selected-offscreen', 'missing']),
     })].sort()).toEqual(['inside', 'selected-offscreen']);
+  });
+
+  it('recovers visible nodes when a stale spatial index returns no matches', () => {
+    const nodes = [node('inside', 120, 100), node('outside', 900, 800)];
+    const staleIndex: CanvasSpatialIndex = {
+      queryRect: () => [],
+      queryNear: () => [],
+    };
+
+    expect([...resolve(nodes, { spatialIndex: staleIndex })]).toEqual(['inside']);
   });
 
   it('uses the tighter image rectangle only for image-like nodes', () => {

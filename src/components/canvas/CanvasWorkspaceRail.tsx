@@ -12,6 +12,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppThemeToggle } from '../theme/AppThemeToggle';
 
 export type WorkspaceView = 'canvas' | 'image' | 'video' | 'assets' | 'knowledge' | 'settings';
 
@@ -24,6 +25,7 @@ interface CanvasWorkspaceRailProps {
   keyboardShortcutsEnabled?: boolean;
   onOpenProjects: () => void;
   onOpenCanvas: () => void;
+  onOpenCanvasSwitcher?: () => void;
   onOpenImageStudio: () => void;
   onOpenVideoStudio: () => void;
   onOpenAssetLibrary: () => void;
@@ -87,6 +89,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
   keyboardShortcutsEnabled = true,
   onOpenProjects,
   onOpenCanvas,
+  onOpenCanvasSwitcher,
   onOpenImageStudio,
   onOpenVideoStudio,
   onOpenAssetLibrary,
@@ -272,7 +275,12 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
           >
             <Plus size={20} />
           </RailButton>
-          <RailButton label="画布" active={activeView === 'canvas'} testId="canvas-workspace-open-canvas" onClick={onOpenCanvas}>
+          <RailButton
+            label="画布"
+            active={activeView === 'canvas'}
+            testId="canvas-workspace-open-canvas"
+            onClick={activeView === 'canvas' && onOpenCanvasSwitcher ? onOpenCanvasSwitcher : onOpenCanvas}
+          >
             <Workflow size={19} />
           </RailButton>
           <RailButton label="图片" active={activeView === 'image'} testId="canvas-workspace-open-image" onClick={onOpenImageStudio}>
@@ -294,6 +302,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
           </RailButton>
         </div>
         <div className="canvas-workspace-rail-footer">
+          <AppThemeToggle className="canvas-workspace-theme-toggle" showLabel />
           <RailButton
             label="API设置"
             active={activeView === 'settings' || apiSettingsOpen}

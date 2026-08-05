@@ -107,50 +107,21 @@ function announcementCard(
   };
 }
 
-function getEmbeddedBuildInfo(): SystemAnnouncementBuildInfo | undefined {
-  if (typeof window === 'undefined') {
-    return undefined;
-  }
-  return window.__AI_CANVAS_BUILD_INFO__ ?? undefined;
-}
-
-function buildSyncUpdate(buildInfo: SystemAnnouncementBuildInfo): SystemAnnouncementReleaseUpdate {
-  const stateLabel = buildInfo.dirty ? '当前开发版本' : '当前安装包';
-  return {
-    id: `build-sync-${buildInfo.shortRevision}`,
-    kind: 'major',
-    area: '版本同步',
-    title: '公告已同步到当前构建',
-    summary: `${stateLabel}已同步至 ${buildInfo.shortRevision}。这条记录由离线构建自动生成，确保公告已读状态与实际安装包保持一致。`,
-    tags: ['自动同步', '离线构建', buildInfo.shortRevision],
-    important: true,
-  };
-}
-
 export function getBundledSystemAnnouncementReleases(): readonly SystemAnnouncementRelease[] {
   return systemAnnouncementManifest.releases;
 }
 
 export function createSystemAnnouncementFromRelease(
   release: SystemAnnouncementRelease,
-  buildInfo?: SystemAnnouncementBuildInfo,
 ): SystemAnnouncement {
-  const publishedAt = normalizeDate(
-    buildInfo && buildInfo.committedAt > release.publishedAt
-      ? buildInfo.committedAt
-      : release.publishedAt,
-  );
-  const releaseUpdates = buildInfo
-    ? [buildSyncUpdate(buildInfo), ...release.updates]
-    : release.updates;
-  const normalizedUpdates = releaseUpdates.map((update) => ({
+  const publishedAt = normalizeDate(release.publishedAt);
+  const normalizedUpdates = release.updates.map((update) => ({
     ...update,
     publishedTime: normalizeTime(update.publishedTime),
     tags: Array.from(new Set(update.tags.filter(Boolean))),
   }));
   const fingerprint = hashString(JSON.stringify({
     releaseId: release.releaseId,
-    buildRevision: buildInfo?.revision,
     publishedAt,
     title: release.title,
     summary: release.summary,
@@ -171,10 +142,10 @@ export function createSystemAnnouncementFromRelease(
   };
 }
 
-export function getLatestSystemAnnouncement(buildInfo = getEmbeddedBuildInfo()) {
+export function getLatestSystemAnnouncement() {
   const release = systemAnnouncementManifest.releases[0];
   if (!release) {
     throw new Error('System announcement release manifest is empty.');
   }
-  return createSystemAnnouncementFromRelease(release, buildInfo);
+  return createSystemAnnouncementFromRelease(release);
 }

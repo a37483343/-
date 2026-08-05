@@ -57,7 +57,7 @@
   min-height: 0 !important;
   margin: 4px 0 !important;
   border-left: 1px solid color-mix(in srgb, var(--miro-border) 80%, transparent) !important;
-  border-radius: 0 7px 7px 0 !important;
+  border-radius: 0 16px 16px 0 !important;
   background: color-mix(in srgb, var(--miro-soft) 72%, transparent) !important;
   color: var(--miro-muted) !important;
   pointer-events: none !important;

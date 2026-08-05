@@ -2,11 +2,16 @@ import { useMemo } from 'react';
 import type {
   CanvasGenerationConfig,
   CanvasImageSkillConfig,
+  CanvasImageSkillProductBatch,
 } from '../../types';
 import {
   getPublishedLocalImageSkills,
   usePublishedLocalImageSkills,
 } from './imageSkillAuthoringStore';
+import {
+  MAX_IMAGE_SKILL_PLAN_COUNT,
+  normalizeImageSkillOutputSpec,
+} from './imageSkillOutputSpec';
 
 export type ImageSkillCategory = 'ecommerce' | 'social' | 'brand' | 'creative' | 'general';
 
@@ -16,6 +21,24 @@ export interface ImageSkillPlanPolicy {
   selectionMode: ImageSkillPlanSelectionMode;
   defaultSelection?: 'first' | 'all';
   maxSelections?: number;
+}
+
+export interface ImageSkillAssistantPolicy {
+  visionRequired?: boolean;
+  acceptedImageRoles?: Array<'product' | 'style' | 'scene'>;
+  requiredFacts?: string[];
+  optionalFacts?: string[];
+  clarificationStrategy?: 'ask-if-missing' | 'confirm-before-run' | 'auto-run';
+  solutionCount?: number;
+  hidePromptFromOperator?: boolean;
+}
+
+export interface ImageSkillOutputPolicy {
+  mode: 'auto' | 'alternatives' | 'sequence';
+  unitLabel?: string;
+  countMode?: 'auto' | 'fixed';
+  defaultCount?: number;
+  maxCount?: number;
 }
 
 export interface ImageSkillOption {
@@ -46,6 +69,8 @@ export interface ImageSkillDefinition {
   referenceRecommended: boolean;
   planPolicy?: ImageSkillPlanPolicy;
   badge?: string;
+  assistantPolicy?: ImageSkillAssistantPolicy;
+  outputPolicy?: ImageSkillOutputPolicy;
 }
 
 export const IMAGE_SKILL_PLATFORMS: ImageSkillOption[] = [
@@ -157,6 +182,15 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
     defaultCount: 4,
     referenceRecommended: true,
     planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
+    assistantPolicy: {
+      visionRequired: true,
+      acceptedImageRoles: ['product', 'style', 'scene'],
+      requiredFacts: ['\u5546\u54c1\u4e3b\u4f53\u4e0e\u5fc5\u987b\u4fdd\u7559\u7684\u7279\u5f81', '\u6295\u653e\u5e73\u53f0\u6216\u4f7f\u7528\u573a\u666f', '\u671f\u671b\u7684\u89c6\u89c9\u6c1b\u56f4'],
+      optionalFacts: ['\u753b\u9762\u91cd\u70b9', '\u6587\u5b57\u8981\u6c42', '\u7981\u6b62\u51fa\u73b0\u7684\u5143\u7d20'],
+      clarificationStrategy: 'ask-if-missing',
+      solutionCount: 3,
+      hidePromptFromOperator: true,
+    },
     badge: '推荐',
   },
   {
@@ -350,6 +384,9 @@ export function createDefaultImageSkillConfig(
     platform: skill.defaultOutput === 'none' ? 'none' : skill.defaultPlatform,
     stylePreset: skill.defaultOutput === 'none' ? 'none' : skill.defaultStylePreset,
     brief,
+    desiredPromptCount: skill.assistantPolicy?.solutionCount ?? 3,
+    desiredPromptCountMode: 'auto',
+    generationConcurrency: 2,
   };
 }
 
@@ -395,8 +432,155 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
         prompt,
         selected: variant.selected !== false,
       }];
-    }).slice(0, 4)
+    }).slice(0, MAX_IMAGE_SKILL_PLAN_COUNT)
     : undefined;
+  const rawConversation = source.conversation && typeof source.conversation === 'object'
+    ? source.conversation as unknown as Record<string, unknown>
+    : undefined;
+  const conversationMessages = rawConversation && Array.isArray(rawConversation.messages)
+    ? rawConversation.messages.flatMap((message, index) => {
+      if (!message || typeof message !== 'object') return [];
+      const item = message as Record<string, unknown>;
+      const content = typeof item.content === 'string' ? item.content.trim() : '';
+      const role = item.role === 'assistant' ? 'assistant' : item.role === 'user' ? 'user' : undefined;
+      const assetIds = Array.isArray(item.assetIds)
+        ? item.assetIds.filter((assetId): assetId is string => typeof assetId === 'string' && Boolean(assetId.trim())).slice(0, 6)
+        : [];
+      const quickReplies = Array.isArray(item.quickReplies)
+        ? item.quickReplies.filter((reply): reply is string => typeof reply === 'string' && Boolean(reply.trim())).slice(0, 6)
+        : [];
+      const findings = Array.isArray(item.findings)
+        ? item.findings.filter((finding): finding is string => typeof finding === 'string' && Boolean(finding.trim())).slice(0, 8)
+        : [];
+      const missingFields = Array.isArray(item.missingFields)
+        ? item.missingFields.filter((field): field is string => typeof field === 'string' && Boolean(field.trim())).slice(0, 8)
+        : [];
+      const rawImageSummary = item.imageSummary && typeof item.imageSummary === 'object'
+        ? item.imageSummary as Record<string, unknown>
+        : undefined;
+      const imageSummaryTitle = typeof rawImageSummary?.title === 'string' ? rawImageSummary.title.trim() : '';
+      const imageSummarySubtitle = typeof rawImageSummary?.subtitle === 'string' ? rawImageSummary.subtitle.trim() : '';
+      const status = item.status === 'analyzing'
+        || item.status === 'needs-input'
+        || item.status === 'ready'
+        || item.status === 'error'
+        ? item.status
+        : undefined;
+      if (!content || !role) return [];
+      return [{
+        id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `skill-message-${index + 1}`,
+        role,
+        content: content.slice(0, 8000),
+        createdAt: typeof item.createdAt === 'string' && item.createdAt.trim()
+          ? item.createdAt
+          : new Date(0).toISOString(),
+        ...(assetIds.length ? { assetIds } : {}),
+        ...(quickReplies.length ? { quickReplies } : {}),
+        ...(status ? { status } : {}),
+        ...(findings.length ? { findings } : {}),
+        ...(missingFields.length ? { missingFields } : {}),
+        ...(imageSummaryTitle ? {
+          imageSummary: {
+            title: imageSummaryTitle.slice(0, 120),
+            ...(imageSummarySubtitle ? { subtitle: imageSummarySubtitle.slice(0, 180) } : {}),
+          },
+        } : {}),
+      }];
+    }).slice(-48) as NonNullable<CanvasImageSkillConfig['conversation']>['messages']
+    : [];
+  const conversation = rawConversation && conversationMessages.length
+    ? {
+        id: typeof rawConversation.id === 'string' && rawConversation.id.trim()
+          ? rawConversation.id.trim()
+          : `skill-conversation-${skillId}`,
+        messages: conversationMessages,
+        updatedAt: typeof rawConversation.updatedAt === 'string' && rawConversation.updatedAt.trim()
+          ? rawConversation.updatedAt
+          : conversationMessages[conversationMessages.length - 1].createdAt,
+      }
+    : undefined;
+  const desiredPromptCount = Number.isFinite(source.desiredPromptCount)
+    ? Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, Math.max(1, Math.round(source.desiredPromptCount as number)))
+    : undefined;
+  const desiredPromptCountMode = source.desiredPromptCountMode === 'manual'
+    ? 'manual'
+    : source.desiredPromptCountMode === 'auto'
+      ? 'auto'
+      : undefined;
+  const outputSpec = normalizeImageSkillOutputSpec(source.outputSpec);
+  const generationConcurrency = Number.isFinite(source.generationConcurrency)
+    ? Math.min(4, Math.max(1, Math.round(source.generationConcurrency as number)))
+    : undefined;
+  const productBatches = Array.isArray(source.productBatches)
+    ? source.productBatches.flatMap((rawBatch): CanvasImageSkillProductBatch[] => {
+      if (!rawBatch || typeof rawBatch !== 'object') return [];
+      const batch = rawBatch as unknown as Record<string, unknown>;
+      const rawDraft = batch.draft;
+      if (!rawDraft || typeof rawDraft !== 'object') return [];
+      const draftSource = { ...(rawDraft as Record<string, unknown>) };
+      delete draftSource.productBatches;
+      delete draftSource.activeProductBatchId;
+      const draft = normalizeCanvasImageSkillConfig(draftSource);
+      if (!draft) return [];
+      const id = typeof batch.id === 'string' && batch.id.trim()
+        ? batch.id.trim()
+        : `product-batch-${Math.random().toString(36).slice(2, 9)}`;
+      const title = typeof batch.title === 'string' && batch.title.trim()
+        ? batch.title.trim().slice(0, 120)
+        : '未命名产品草稿';
+      const referenceAssetIds = Array.isArray(batch.referenceAssetIds)
+        ? Array.from(new Set(batch.referenceAssetIds.filter((assetId): assetId is string => (
+          typeof assetId === 'string' && Boolean(assetId.trim())
+        )))).slice(0, 6)
+        : [];
+      const createdAt = typeof batch.createdAt === 'string' && batch.createdAt.trim()
+        ? batch.createdAt
+        : new Date(0).toISOString();
+      const updatedAt = typeof batch.updatedAt === 'string' && batch.updatedAt.trim()
+        ? batch.updatedAt
+        : createdAt;
+      const rawGeneration = batch.generation;
+      const generationRecord = rawGeneration && typeof rawGeneration === 'object'
+        ? rawGeneration as Record<string, unknown>
+        : undefined;
+      const validModes = ['image', 'video', 'audio', 'text', 'agent'] as const;
+      const mode = generationRecord && validModes.includes(generationRecord.mode as typeof validModes[number])
+        ? generationRecord.mode as CanvasGenerationConfig['mode']
+        : undefined;
+      const generation = generationRecord && mode && typeof generationRecord.providerId === 'string'
+        && typeof generationRecord.model === 'string'
+        && typeof generationRecord.aspectRatio === 'string'
+        && typeof generationRecord.imageSize === 'string'
+        && typeof generationRecord.count === 'number'
+        && typeof generationRecord.strength === 'number'
+        ? {
+          mode,
+          providerId: generationRecord.providerId,
+          model: generationRecord.model,
+          aspectRatio: generationRecord.aspectRatio as CanvasGenerationConfig['aspectRatio'],
+          imageSize: generationRecord.imageSize as CanvasGenerationConfig['imageSize'],
+          count: Math.max(1, Math.round(generationRecord.count)),
+          strength: Math.max(0, Math.min(100, Math.round(generationRecord.strength))),
+        }
+        : undefined;
+      return [{
+        id,
+        title,
+        ...(typeof batch.productAssetId === 'string' && batch.productAssetId.trim()
+          ? { productAssetId: batch.productAssetId.trim() }
+          : {}),
+        referenceAssetIds,
+        createdAt,
+        updatedAt,
+        draft,
+        ...(generation ? { generation } : {}),
+      }];
+    }).slice(0, 20)
+    : undefined;
+  const activeProductBatchId = typeof source.activeProductBatchId === 'string'
+    && productBatches?.some((batch) => batch.id === source.activeProductBatchId)
+    ? source.activeProductBatchId
+    : productBatches?.[0]?.id;
 
   return {
     skillId,
@@ -412,7 +596,14 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
     brief: typeof source.brief === 'string' ? source.brief : '',
     ...(Object.keys(referenceSlots).length ? { referenceSlots } : {}),
     ...(quickRequirements?.length ? { quickRequirements } : {}),
+    ...(conversation ? { conversation } : {}),
+    ...(desiredPromptCount ? { desiredPromptCount } : {}),
+    ...(desiredPromptCountMode ? { desiredPromptCountMode } : {}),
+    ...(outputSpec ? { outputSpec } : {}),
+    ...(generationConcurrency ? { generationConcurrency } : {}),
     ...(promptVariants?.length ? { promptVariants } : {}),
+    ...(productBatches?.length ? { productBatches } : {}),
+    ...(activeProductBatchId ? { activeProductBatchId } : {}),
   };
 }
 

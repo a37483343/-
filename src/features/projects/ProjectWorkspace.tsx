@@ -236,6 +236,7 @@ interface ProjectWorkspaceProps {
   onCreateImageProject: () => void;
   onImportProjectPackage: (file: File) => void;
   onOpenAssetLibrary: () => void;
+  onOpenCanvasWorkspace: (projectId: string) => void;
   onOpenImageStudio: (projectId: string) => void;
   onOpenVideoStudio: (projectId: string) => void;
   onOpenSettings: (projectId: string) => void;
@@ -254,6 +255,7 @@ export function ProjectWorkspace({
   onCreateImageProject,
   onImportProjectPackage,
   onOpenAssetLibrary,
+  onOpenCanvasWorkspace,
   onOpenImageStudio,
   onOpenVideoStudio,
   onOpenSettings,
@@ -348,7 +350,7 @@ export function ProjectWorkspace({
         <ProjectWorkspaceNavigation
           hasProject={Boolean(workspaceProject)}
           projectName={workspaceProject?.name}
-          onOpenCanvas={() => workspaceProject ? onEnterProject(workspaceProject.id) : onReturnCurrent()}
+          onOpenCanvas={() => workspaceProject ? onOpenCanvasWorkspace(workspaceProject.id) : onReturnCurrent()}
           onOpenImageStudio={() => workspaceProject && onOpenImageStudio(workspaceProject.id)}
           onOpenVideoStudio={() => workspaceProject && onOpenVideoStudio(workspaceProject.id)}
           onOpenAssetLibrary={onOpenAssetLibrary}
@@ -384,7 +386,7 @@ export function ProjectWorkspace({
             <ProjectCanvasLauncher
               project={workspaceProject}
               preview={workspaceProject ? projectPreviews[workspaceProject.id] : undefined}
-              onOpen={() => workspaceProject && onEnterProject(workspaceProject.id)}
+              onOpen={() => workspaceProject && onOpenCanvasWorkspace(workspaceProject.id)}
               onCreateAndOpen={onCreateProject}
             />
 

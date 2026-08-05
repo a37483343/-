@@ -77,7 +77,7 @@
   justify-content: center;
   padding: 0 3px;
   border: 1px solid rgba(120, 226, 189, 0.42);
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(15, 21, 19, 0.96);
   box-shadow: 0 3px 9px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color: var(--multi-connect-accent-strong);
@@ -210,7 +210,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--multi-connect-border);
-  border-radius: 10px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.045);
   color: var(--multi-connect-accent-strong);
 }
@@ -225,7 +225,7 @@
   margin: 7px;
   padding: 8px 9px;
   border: 1px solid transparent;
-  border-radius: 11px;
+  border-radius: 16px;
   background: transparent;
   color: var(--multi-connect-text);
   font: inherit;
@@ -291,7 +291,7 @@
   justify-content: center;
   padding: 0 10px;
   border: 1px solid rgba(120, 226, 189, 0.48);
-  border-radius: 999px;
+  border-radius: 16px;
   background: rgba(18, 30, 26, 0.92);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
   color: #bdf5df;

@@ -13,7 +13,7 @@
   align-items: center;
   gap: 7px;
   border: 1px solid var(--miro-border);
-  border-radius: 11px;
+  border-radius: 16px;
   padding: 0 10px;
   background: color-mix(in srgb, var(--miro-surface-strong) 90%, transparent);
   color: var(--miro-ink);
@@ -38,7 +38,7 @@
   place-items: center;
   flex: 0 0 28px;
   border: 1px solid var(--miro-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--miro-soft);
   color: var(--miro-blue);
 }
@@ -84,7 +84,7 @@
   height: 6px;
   flex: 0 0 6px;
   display: inline-block;
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--miro-muted);
 }
 
@@ -111,7 +111,7 @@
   justify-content: center;
   flex: 0 0 auto;
   border: 1px solid var(--miro-border);
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0 8px;
   background: var(--miro-soft);
   color: var(--miro-muted);
@@ -158,7 +158,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid color-mix(in srgb, var(--miro-green) 18%, var(--miro-border));
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 14px;
   background: color-mix(in srgb, var(--miro-surface-strong) 96%, transparent);
   color: var(--miro-ink);
@@ -216,7 +216,7 @@
 
 .workflow-canvas .agent-engine-segmented {
   border: 1px solid var(--miro-border);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 3px;
   background: var(--miro-soft);
 }
@@ -229,7 +229,7 @@
   justify-content: center;
   gap: 6px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 16px;
   padding: 0 7px;
   background: transparent;
   color: var(--miro-muted);
@@ -293,7 +293,7 @@
   width: 100%;
   height: 32px;
   border: 1px solid var(--miro-border);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 9px;
   background: var(--miro-surface);
   color: var(--miro-ink);
@@ -315,7 +315,7 @@
   align-items: center;
   gap: 9px;
   border: 1px solid var(--miro-border);
-  border-radius: 9px;
+  border-radius: 16px;
   padding: 7px 9px;
   background: var(--miro-soft);
 }
@@ -357,7 +357,7 @@
   display: inline-grid;
   place-items: center;
   border: 1px solid var(--miro-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--miro-surface);
   color: var(--miro-muted);
   cursor: pointer;
@@ -382,7 +382,7 @@
   align-items: center;
   gap: 7px;
   border: 1px solid var(--miro-border);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0 9px;
   background: var(--miro-surface);
   color: var(--miro-muted);
@@ -442,7 +442,7 @@
   justify-content: center;
   gap: 7px;
   border: 1px solid color-mix(in srgb, var(--miro-green) 42%, var(--miro-border));
-  border-radius: 8px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--miro-green) 14%, var(--miro-surface));
   color: color-mix(in srgb, var(--miro-green) 72%, var(--miro-ink));
   font-size: 11px;
@@ -465,7 +465,7 @@
 .workflow-canvas .agent-engine-error {
   margin: 0;
   border: 1px solid color-mix(in srgb, var(--miro-red) 35%, transparent);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 8px 10px;
   background: color-mix(in srgb, var(--miro-red) 11%, transparent);
   color: var(--miro-red);
@@ -487,23 +487,26 @@
   #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-topbar-center,
   #root .workflow-canvas.theme-light .canvas-topbar > .canvas-topbar-center {
     min-width: 0 !important;
-    display: flex !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 12px !important;
     overflow: visible !important;
   }
 
   #root .workflow-canvas .canvas-topbar > .canvas-topbar-center > .canvas-topbar-toolstrip {
-    width: auto !important;
+    width: max-content !important;
+    max-width: 100% !important;
     min-width: 0 !important;
-    flex: 1 1 auto !important;
-    justify-content: flex-start !important;
+    justify-self: center !important;
+    justify-content: center !important;
+    margin-inline: auto !important;
     overflow-x: auto !important;
     transform: none !important;
   }
 
   #root .workflow-canvas .canvas-topbar > .canvas-topbar-center > .agent-engine-control {
-    flex: 0 0 auto;
+    justify-self: end;
     pointer-events: auto;
   }
 

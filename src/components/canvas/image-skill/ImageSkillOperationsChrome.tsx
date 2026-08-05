@@ -1,21 +1,24 @@
 import {
+  ArrowLeft,
   Bot,
   CheckCircle2,
   Clock3,
   Coins,
   Gauge,
   Image as ImageIcon,
-  LayoutDashboard,
+  House,
   Layers3,
-  ListTodo,
   Ratio,
   Save,
   SlidersHorizontal,
-  UserRound,
+  Zap,
   WandSparkles,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { DEFAULT_COMPUTE_CREDIT_BALANCE } from '../../../canvas/computeCreditWallet';
+import { estimateImageGenerationCredits } from '../../../canvas/imageGenerationCredits';
+import type { ComputeCreditSpendFeedback } from './useComputeCreditWallet';
 
 interface ImageSkillOperationsHeaderProps {
   skillTitle?: string;
@@ -24,6 +27,8 @@ interface ImageSkillOperationsHeaderProps {
   generating?: boolean;
   canGenerate?: boolean;
   modelControl?: ReactNode;
+  creditBalance?: number;
+  creditSpend?: ComputeCreditSpendFeedback;
   onOpenSkill?: () => void;
   onOpenQueue: () => void;
   onOpenHistory: () => void;
@@ -34,56 +39,68 @@ interface ImageSkillOperationsHeaderProps {
 }
 
 export function ImageSkillOperationsHeader({
-  taskQueueCount,
+  skillTitle,
   modelControl,
-  onOpenQueue,
+  creditBalance = DEFAULT_COMPUTE_CREDIT_BALANCE,
+  creditSpend,
   onOpenHistory,
   onReturnWorkspace,
   closeLabel,
   onClose,
 }: ImageSkillOperationsHeaderProps) {
   return (
-    <header className={`image-skill-operations-header ${modelControl ? 'has-model' : ''}`}>
+    <header className={'image-skill-operations-header ' + (modelControl ? 'has-model' : '')}>
       <div className="image-skill-operations-header__brand">
-        <span><WandSparkles size={20} /></span>
+        <span className="image-skill-operations-header__brandmark" aria-hidden="true">A</span>
         <div>
-          <strong id="image-skill-workbench-title">运营工作台</strong>
-          <small>Skill 驱动的批量内容生产</small>
+          <div>
+            <strong id="image-skill-workbench-title">
+              {'\u8fd0\u8425\u521b\u4f5c\u5de5\u4f5c\u53f0 / ' + (skillTitle ?? '\u5546\u54c1\u573a\u666f\u56fe')}
+            </strong>
+          </div>
+          <small>{'AI \u770b\u56fe \u00b7 \u4e3b\u52a8\u8ffd\u95ee \u00b7 \u81ea\u52a8\u5f62\u6210\u65b9\u6848'}</small>
         </div>
+        <em>{'\u5df2\u4fdd\u5b58'}</em>
       </div>
 
-      {modelControl ? <div className="image-skill-operations-header__model">{modelControl}</div> : null}
+      <div className="image-skill-operations-header__model-stack">
+        <div
+          className="image-skill-operations-header__credits"
+          role="status"
+          aria-live="polite"
+          aria-label={'\u7b97\u529b\u4f59\u989d ' + creditBalance.toLocaleString('zh-CN')}
+        >
+          <span>{'\u7b97\u529b\u4f59\u989d'}</span>
+          <Zap size={18} fill="currentColor" aria-hidden="true" />
+          <strong data-testid="compute-credit-balance">{creditBalance.toLocaleString('zh-CN')}</strong>
+          <small
+            key={creditSpend?.id ?? 'compute-credit-spend-empty'}
+            className={'image-skill-operations-header__credit-spend' + (creditSpend ? ' is-visible' : '')}
+            data-testid={creditSpend ? 'compute-credit-spend' : undefined}
+            aria-hidden={creditSpend ? undefined : true}
+          >
+            {creditSpend ? '\u2212' + creditSpend.credits : ''}
+          </small>
+          <i aria-hidden="true" />
+        </div>
+        {modelControl ? <div className="image-skill-operations-header__model">{modelControl}</div> : null}
+      </div>
 
       <div className="image-skill-operations-header__actions">
-        <button type="button" aria-label={`任务队列，共 ${taskQueueCount} 个任务`} onClick={onOpenQueue}>
-          <ListTodo size={15} />
-          <span>任务队列</span>
-          <b>{taskQueueCount}</b>
-        </button>
         <button type="button" data-testid="open-image-skill-history" onClick={onOpenHistory}>
-          <Clock3 size={15} /> <span>历史记录</span>
+          <Clock3 size={15} /> <span>{'\u4efb\u52a1\u5386\u53f2'}</span>
         </button>
-        <span className="image-skill-operations-header__user"><UserRound size={15} /> 运营同学</span>
         {onReturnWorkspace ? (
-          <button
-            className="is-icon"
-            data-testid="return-project-workspace"
-            type="button"
-            title="返回工作台"
-            aria-label="返回工作台"
-            onClick={onReturnWorkspace}
-          >
-            <LayoutDashboard size={16} />
+          <button className="image-skill-return-workspace" data-testid="return-project-workspace" type="button" onClick={onReturnWorkspace}>
+            <ArrowLeft size={15} /> <span>{'\u8fd4\u56de\u5de5\u4f5c\u53f0'}</span>
           </button>
-        ) : closeLabel ? (
-          <button className="is-icon" type="button" title={closeLabel} aria-label={closeLabel} onClick={onClose}>
-            <LayoutDashboard size={16} />
-          </button>
-        ) : (
-          <button className="is-icon" type="button" title="关闭" aria-label="关闭生图工作台" onClick={onClose}>
-            <X size={17} />
-          </button>
-        )}
+        ) : null}
+        <button className="image-skill-return-canvas" type="button" onClick={onClose}>
+          <House size={15} /> <span>{closeLabel ?? '\u8fd4\u56de\u65e0\u9650\u753b\u5e03'}</span>
+        </button>
+        <button className="is-icon image-skill-close" type="button" title={'\u5173\u95ed'} aria-label={'\u5173\u95ed\u751f\u56fe\u5de5\u4f5c\u53f0'} onClick={onClose}>
+          <X size={19} />
+        </button>
       </div>
     </header>
   );
@@ -159,6 +176,12 @@ export function ImageSkillOperationsFooter({
   onOpenSkill,
   onOpenSettings = onOpenSkill,
 }: ImageSkillOperationsFooterProps) {
+  const creditEstimate = estimateImageGenerationCredits({
+    count,
+    imageSize: imageSize as '1K' | '2K' | '4K' | undefined,
+    model,
+  });
+
   return (
     <footer className="image-skill-operations-footer" aria-label="当前生成参数">
       <button type="button" onClick={onOpenSkill}>
@@ -173,7 +196,7 @@ export function ImageSkillOperationsFooter({
         <SlidersHorizontal size={14} aria-hidden="true" /> 编辑参数
       </button>
       <span className="image-skill-operations-footer__cost">
-        预计消耗：<Coins size={14} /> <strong>{Math.max(1, count) * 8} 积分</strong>
+        预计消耗：<Coins size={14} /> <strong>{creditEstimate.totalCredits} 算力</strong>
       </span>
     </footer>
   );

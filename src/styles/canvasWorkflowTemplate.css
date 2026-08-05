@@ -11,7 +11,7 @@
   min-height: 64px;
   padding: 10px;
   border: 1px solid color-mix(in srgb, #14b8a6 24%, var(--canvas-panel-border, rgba(148, 163, 184, 0.28)) 76%);
-  border-radius: 12px;
+  border-radius: 16px;
   background:
     linear-gradient(90deg, color-mix(in srgb, #14b8a6 12%, transparent), transparent 58%),
     color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.92)) 92%, transparent);
@@ -79,7 +79,7 @@
   min-height: 44px;
   padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--workflow-step-accent) 24%, var(--canvas-panel-border, rgba(148, 163, 184, 0.28)) 76%);
-  border-radius: 9px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.88)) 84%, transparent);
   color: var(--canvas-text-strong, #f8fafc);
   cursor: pointer;
@@ -132,7 +132,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--workflow-step-accent) 20%, transparent);
   color: color-mix(in srgb, var(--workflow-step-accent) 72%, #ffffff 28%);
   font-size: 12px;
@@ -208,7 +208,7 @@
   min-height: 24px;
   padding: 3px 8px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 45%, transparent);
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--workflow-accent) 15%, transparent);
   color: color-mix(in srgb, #ecfeff 86%, var(--workflow-accent) 14%);
   font-size: 12px;
@@ -238,7 +238,7 @@
   width: 100%;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent, #14b8a6) 30%, var(--canvas-panel-border) 70%);
-  border-radius: 8px;
+  border-radius: 16px;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--workflow-accent, #14b8a6) 18%, transparent), transparent 58%),
     color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.86)) 86%, transparent);
@@ -257,7 +257,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--workflow-accent, #14b8a6);
   color: #031712;
   font-weight: 800;
@@ -299,7 +299,7 @@
   gap: 5px;
   padding: 4px 9px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent, #14b8a6) 26%, var(--canvas-panel-border) 74%);
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.86)) 78%, transparent);
   color: var(--canvas-text-muted, #94a3b8);
   line-height: 1;
@@ -387,7 +387,7 @@
 .workflow-template-guide__action {
   justify-self: end;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--workflow-accent, #14b8a6) 18%, transparent);
   color: color-mix(in srgb, var(--workflow-accent, #14b8a6) 70%, #ffffff 30%);
   font-size: 12.5px;
@@ -461,7 +461,7 @@
   padding: 8px !important;
   overflow: visible !important;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 24%, var(--canvas-panel-border) 76%) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--workflow-accent) 12%, transparent), transparent),
     color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.86)) 86%, transparent) !important;
@@ -517,7 +517,7 @@
   height: 40px !important;
   min-height: 40px !important;
   margin: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node-card--workflow-step-2 .generator-toolbar--workflow-template .generate-submit__label {
@@ -544,7 +544,7 @@
   padding: 8px !important;
   overflow: visible !important;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 24%, var(--canvas-panel-border) 76%) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--workflow-accent) 12%, transparent), transparent),
     color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.86)) 86%, transparent) !important;
@@ -603,7 +603,7 @@
   height: 40px !important;
   min-height: 40px !important;
   margin: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.canvas-node-card--workflow-step-2.generator-node.generator-node--image:is(.is-selected, .selected) > .node-control-dock.node-control-dock .generator-toolbar.generator-toolbar--workflow-template,
@@ -652,7 +652,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   min-width: 0;
   padding: 9px 10px;
   border: 1px solid color-mix(in srgb, var(--workflow-warning) 38%, var(--canvas-panel-border) 62%);
-  border-radius: 8px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--workflow-warning) 10%, transparent);
 }
 
@@ -686,7 +686,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   min-height: 34px;
   padding: 0 9px;
   border: 1px solid color-mix(in srgb, var(--workflow-warning) 46%, var(--canvas-panel-border) 54%);
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--workflow-warning) 12%, transparent);
   color: color-mix(in srgb, var(--workflow-warning) 82%, #ffffff 18%);
   cursor: pointer;
@@ -741,7 +741,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   margin-top: 8px;
   padding: 10px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 34%, var(--canvas-panel-border) 66%);
-  border-radius: 8px;
+  border-radius: 16px;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--workflow-accent) 14%, transparent), transparent 62%),
     color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.9)) 90%, transparent);
@@ -796,7 +796,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   margin-top: 2px;
   padding: 0 8px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 34%, var(--canvas-panel-border) 66%);
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--workflow-accent) 10%, transparent);
   color: color-mix(in srgb, var(--workflow-accent) 74%, #ffffff 26%);
   font-size: 11.5px;
@@ -833,7 +833,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   min-height: 22px;
   padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 20%, var(--canvas-panel-border) 80%);
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.86)) 70%, transparent);
   color: var(--canvas-text-muted, #94a3b8);
   font-size: 11px;
@@ -866,7 +866,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   margin-top: 3px;
   padding: 7px 8px;
   border: 1px solid color-mix(in srgb, #f97373 38%, var(--canvas-panel-border) 62%);
-  border-radius: 7px;
+  border-radius: 16px;
   background: color-mix(in srgb, #f97373 10%, transparent);
   color: color-mix(in srgb, #fecaca 84%, #ffffff 16%);
   font-size: 11.5px;
@@ -901,7 +901,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ca
   min-height: 34px;
   padding: 0 10px;
   border: 1px solid color-mix(in srgb, var(--workflow-accent) 30%, var(--canvas-panel-border) 70%);
-  border-radius: 999px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--canvas-panel-bg, rgba(15, 23, 42, 0.86)) 84%, transparent);
   color: var(--canvas-text-strong, #f8fafc);
   cursor: pointer;
@@ -1075,7 +1075,7 @@ html[data-canvas-theme="light"] .workflow-canvas .workflow-template-rail__step.i
     width: auto;
     min-height: 0;
     padding: 8px;
-    border-radius: 10px;
+    border-radius: 16px;
     transform: none;
   }
 
@@ -1133,7 +1133,7 @@ html[data-canvas-theme="light"] .workflow-canvas .workflow-template-rail__step.i
     height: min(34vh, 286px) !important;
     min-height: 214px !important;
     padding: 12px !important;
-    border-radius: 14px !important;
+    border-radius: 16px !important;
   }
 
   .workflow-canvas.has-workflow-template.ai-assistant-expanded .ai-assistant-sidebar:not(.is-collapsed) .ai-assistant-header {

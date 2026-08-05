@@ -40,8 +40,8 @@ export function ProjectCanvasLauncher({
 
       <div className="project-canvas-launcher-copy">
         <span className="project-canvas-launcher-kicker"><i />核心工作区</span>
-        <h2 id="project-canvas-launcher-title">无限画布</h2>
-        <p>自由添加节点、连接提示词与素材，编排完整的 AI 创作流程。</p>
+        <h2 id="project-canvas-launcher-title">画布工作台</h2>
+        <p>管理项目内的独立画布，再进入节点画布编排完整的 AI 创作流程。</p>
         <small title={project?.name}>
           {project ? `当前项目：${project.name}` : '选择或新建项目后即可进入'}
         </small>
@@ -60,7 +60,7 @@ export function ProjectCanvasLauncher({
         onClick={project ? onOpen : onCreateAndOpen}
       >
         <Workflow size={17} />
-        {project ? '进入无限画布' : '新建项目并进入画布'}
+        {project ? '进入画布工作台' : '新建项目并进入工作台'}
         <ArrowRight size={16} />
       </button>
     </section>

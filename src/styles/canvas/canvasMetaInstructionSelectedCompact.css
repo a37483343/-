@@ -36,7 +36,7 @@
   content: "" !important;
   width: 8px !important;
   height: 8px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   background: var(--canvas-accent-lime) !important;
   box-shadow: 0 0 0 3px var(--canvas-accent-soft) !important;
 }
@@ -61,7 +61,7 @@
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .node-delete-button,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .node-delete-button {
   z-index: 9 !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-branch-tile,
@@ -79,7 +79,7 @@
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected .meta-instruction-run-button {
   height: 32px !important;
   min-height: 32px !important;
-  border-radius: 8px !important;
+  border-radius: 16px !important;
 }
 
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected .meta-instruction-queue-note > strong,

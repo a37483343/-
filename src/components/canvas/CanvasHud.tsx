@@ -561,6 +561,16 @@ export const CanvasMinimap = memo(function CanvasMinimap({
     return () => observer.disconnect();
   }, [drawMinimap]);
 
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(drawMinimap);
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-canvas-theme'],
+    });
+    return () => observer.disconnect();
+  }, [drawMinimap]);
+
   return (
     <CanvasPanel className="canvas-minimap canvas-float canvas-hud-panel" data-canvas-surface="minimap" onClick={onFocusMinimapPoint}>
       <div className="canvas-minimap-title">

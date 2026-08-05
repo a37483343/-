@@ -84,7 +84,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator,
 .workflow-canvas.theme-light.workflow-canvas .canvas-node.generator-node.generator-node--image.generator-node--compact-aspect:is(.is-selected, .selected) .node-prompt-field.node-prompt-field--generator {
   padding: 7px 9px !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   font-size: 11px !important;
   line-height: 1.35 !important;
 }
@@ -263,7 +263,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   min-height: 38px !important;
   justify-content: center !important;
   padding: 0 10px !important;
-  border-radius: 14px !important;
+  border-radius: 16px !important;
   font-size: 12px !important;
 }
 
@@ -277,7 +277,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   padding: 4px !important;
   overflow: hidden !important;
   border: 1px solid rgba(31, 39, 50, 0.12) !important;
-  border-radius: 14px !important;
+  border-radius: 16px !important;
   background: rgba(255, 255, 255, 0.22) !important;
 }
 
@@ -289,7 +289,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   box-sizing: border-box !important;
   padding: 0 8px !important;
   border: 0 !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   background: transparent !important;
   box-shadow: none !important;
   font-size: 12px !important;
@@ -310,7 +310,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   min-height: var(--generator-dock-prompt-height, 72px) !important;
   max-height: var(--generator-dock-prompt-height, 72px) !important;
   padding: 9px 11px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   font-size: 12px !important;
   line-height: 1.42 !important;
 }
@@ -409,7 +409,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   grid-template-columns: 12px minmax(0, 1fr) 12px !important;
   gap: 4px !important;
   padding: 0 6px !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   font-size: 12px !important;
 }
 
@@ -538,7 +538,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   height: 36px !important;
   min-height: 36px !important;
   max-height: 36px !important;
-  border-radius: 4px !important;
+  border-radius: 16px !important;
 }
 
 html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generate-submit > svg,
@@ -558,7 +558,7 @@ html[data-canvas-theme="light"] .workflow-canvas.workflow-canvas .canvas-node.ge
   height: 36px !important;
   min-height: 36px !important;
   max-height: 36px !important;
-  border-radius: 4px !important;
+  border-radius: 16px !important;
   transform: none !important;
 }
 

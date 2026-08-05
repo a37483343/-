@@ -75,6 +75,7 @@ import {
   hasInputPorts,
   isResultNode,
 } from './nodes/shared/canvasNodeCardMeta';
+import { GenerationNodeHeaderActions } from './nodes/shared';
 import { areCanvasNodePropsEqual } from './nodes/shared/canvasNodeCardEquality';
 import {
   META_INSTRUCTION_IMAGE_CONCURRENCY,
@@ -718,6 +719,14 @@ function CanvasNodeCard({
   });
   const nodeStatusClass = canvasStatusClass(node.status);
   const nodeStatusLabel = canvasStatusLabel(node.status);
+  const showGenerationNodeHeader = (isGenerator && config?.mode === 'image') || node.type === 'video';
+  const generationNodeHeaderActions = showGenerationNodeHeader ? (
+    <GenerationNodeHeaderActions
+      node={node}
+      statusClass={nodeStatusClass}
+      statusLabel={nodeStatusLabel}
+    />
+  ) : null;
   const workflowTemplateStageTag = workflowTemplate
     ? `${workflowTemplate.stepIndex}. ${workflowTemplate.stepLabel}`
     : undefined;
@@ -863,7 +872,6 @@ function CanvasNodeCard({
       annotationFocus={annotationFocus}
       showSelectedControls={
         selected &&
-        node.type !== 'video' &&
         !annotationFocus &&
         !isImagePreview &&
         !lightweightImageDragRendering
@@ -872,7 +880,14 @@ function CanvasNodeCard({
       mediaShellClassName={mediaShellClassName}
       headerClassName={isMetaInstruction ? 'ecommerce-poster-header' : undefined}
       meta={meta}
-      titleActions={nodeViewTitleActions}
+      titleActions={
+        nodeViewTitleActions || generationNodeHeaderActions ? (
+          <>
+            {nodeViewTitleActions}
+            {generationNodeHeaderActions}
+          </>
+        ) : undefined
+      }
       floatingToolbar={floatingToolbar}
       selectedControls={selectedControls}
       statusClass={nodeStatusClass}

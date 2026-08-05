@@ -10,6 +10,7 @@ export function useWorkflowCanvasWorkspaceRailProps({
   openImageFilePicker,
   onOpenProjects,
   onOpenCanvas,
+  onOpenCanvasSwitcher,
   onOpenImageStudio,
   onOpenVideoStudio,
   onOpenAssetLibrary,
@@ -32,6 +33,7 @@ export function useWorkflowCanvasWorkspaceRailProps({
       quickCreateMode: 'canvas' as const,
       onOpenProjects,
       onOpenCanvas,
+      onOpenCanvasSwitcher,
       onOpenImageStudio,
       onOpenVideoStudio,
       onBeforeQuickCreateOpen: () => {
@@ -55,6 +57,7 @@ export function useWorkflowCanvasWorkspaceRailProps({
     knowledgePanelOpen,
     onOpenAssetLibrary,
     onOpenCanvas,
+    onOpenCanvasSwitcher,
     onOpenImageStudio,
     onOpenKnowledge,
     onOpenProjects,

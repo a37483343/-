@@ -170,7 +170,7 @@
   content: "" !important;
   width: 8px !important;
   height: 8px !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   background: var(--canvas-accent-lime) !important;
   box-shadow: 0 0 0 4px var(--canvas-accent-soft) !important;
 }
@@ -210,7 +210,7 @@
   height: 24px !important;
   min-height: 24px !important;
   border: 1px solid rgba(226, 235, 230, 0.14) !important;
-  border-radius: 999px !important;
+  border-radius: 16px !important;
   color: rgba(236, 244, 240, 0.7) !important;
   background: rgba(2, 4, 5, 0.34) !important;
   box-shadow: none !important;
@@ -232,7 +232,7 @@
   display: grid !important;
   flex: 0 0 78px !important;
   border: 1px solid rgba(226, 235, 230, 0.13) !important;
-  border-radius: 10px !important;
+  border-radius: 16px !important;
   background: rgba(6, 9, 10, 0.46) !important;
 }
 

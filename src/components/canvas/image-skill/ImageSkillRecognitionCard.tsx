@@ -1,0 +1,147 @@
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CircleHelp,
+  Image as ImageIcon,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { CanvasImageSkillConversationMessage } from '../../../types';
+import { CanvasAssetPreview } from '../nodes/image-preview/CanvasAssetPreview';
+
+interface ImageSkillRecognitionCardProps {
+  message: CanvasImageSkillConversationMessage;
+  previewAssetId?: string;
+  active: boolean;
+  disabled: boolean;
+  onQuickReply: (reply: string) => void;
+}
+
+const DEFAULT_VISIBLE_FINDINGS = 3;
+
+function missingInformationLabel(message: CanvasImageSkillConversationMessage) {
+  if (message.missingFields?.length) {
+    return message.missingFields.join('、');
+  }
+  return message.content;
+}
+
+export function ImageSkillRecognitionCard({
+  message,
+  previewAssetId,
+  active,
+  disabled,
+  onQuickReply,
+}: ImageSkillRecognitionCardProps) {
+  const [collapsed, setCollapsed] = useState(!active);
+  const [showAllFindings, setShowAllFindings] = useState(false);
+  const findings = message.findings ?? [];
+  const quickReplies = active ? (message.quickReplies ?? []) : [];
+  const pending = message.status === 'needs-input';
+  const missingLabel = missingInformationLabel(message);
+  const title = message.imageSummary?.title || (previewAssetId ? '本轮参考素材' : '图片识别结果');
+  const subtitle = message.imageSummary?.subtitle || 'AI 已完成素材识别';
+  const visibleFindings = showAllFindings
+    ? findings
+    : findings.slice(0, DEFAULT_VISIBLE_FINDINGS);
+
+  useEffect(() => {
+    setCollapsed(!active);
+    if (!active) setShowAllFindings(false);
+  }, [active, message.id]);
+
+  return (
+    <section
+      className={'image-skill-recognition-card ' + (pending ? 'is-pending' : 'is-ready') + (collapsed ? ' is-collapsed' : '')}
+      aria-label="图片识别结果"
+    >
+      <header className="image-skill-recognition-card__header">
+        <div>
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <strong>图片识别完成</strong>
+          <span>{findings.length} 项信息</span>
+        </div>
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          {collapsed ? '展开' : '收起'}
+          {collapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+        </button>
+      </header>
+
+      {collapsed ? (
+        <p className="image-skill-recognition-card__collapsed-summary">
+          <strong>{title}</strong>
+          <span>{pending ? '仍有信息待确认' : subtitle}</span>
+        </p>
+      ) : (
+        <div className="image-skill-recognition-card__body">
+          <div className="image-skill-recognition-card__summary">
+            <div className="image-skill-recognition-card__thumbnail">
+              {previewAssetId ? (
+                <CanvasAssetPreview assetId={previewAssetId} alt={title} renderMode="preview" />
+              ) : (
+                <ImageIcon size={24} aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <strong>{title}</strong>
+              <span>{subtitle}</span>
+            </div>
+          </div>
+
+          <section className="image-skill-recognition-card__findings">
+            <h4>已识别</h4>
+            <ul>
+              {visibleFindings.map((finding) => <li key={finding}>{finding}</li>)}
+            </ul>
+          </section>
+
+          {pending ? (
+            <section className="image-skill-recognition-card__pending">
+              <header>
+                <CircleHelp size={16} aria-hidden="true" />
+                <strong>
+                  {'还需要确认'}
+                  {message.missingFields?.length ? ` ${message.missingFields.length} 项` : '信息'}
+                </strong>
+              </header>
+              <p>{missingLabel}</p>
+              {quickReplies.length ? (
+                <div className="image-skill-recognition-card__quick-replies" role="group" aria-label="快捷回答">
+                  {quickReplies.map((reply) => (
+                    <button type="button" key={reply} disabled={disabled} onClick={() => onQuickReply(reply)}>
+                      {reply}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : quickReplies.length ? (
+            <div className="image-skill-recognition-card__quick-replies" role="group" aria-label="快捷回答">
+              {quickReplies.map((reply) => (
+                <button type="button" key={reply} disabled={disabled} onClick={() => onQuickReply(reply)}>
+                  {reply}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {findings.length > DEFAULT_VISIBLE_FINDINGS ? (
+            <button
+              type="button"
+              className="image-skill-recognition-card__details-toggle"
+              aria-expanded={showAllFindings}
+              onClick={() => setShowAllFindings((value) => !value)}
+            >
+              {showAllFindings ? '收起识别详情' : '查看全部识别详情'}
+              {showAllFindings ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

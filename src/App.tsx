@@ -40,6 +40,7 @@ export default function App() {
     exportExistingProject,
     importProjectPackageFile,
     openAssetLibraryDialog,
+    openCanvasWorkspaceForProject,
     openImageStudioForProject,
     openStudio,
     openSettingsForProject,
@@ -121,6 +122,7 @@ export default function App() {
           onCreateImageProject={createAndOpenImageProject}
           onImportProjectPackage={(file) => void importProjectPackageFile(file)}
           onOpenAssetLibrary={openAssetLibraryDialog}
+          onOpenCanvasWorkspace={openCanvasWorkspaceForProject}
           onOpenImageStudio={openImageStudioForProject}
           onOpenVideoStudio={openVideoStudioForProject}
           onOpenSettings={openSettingsForProject}
@@ -149,6 +151,7 @@ export default function App() {
   return (
     <CanvasPage
       projectId={appState.currentProjectId}
+      initialCanvasWorkspaceOpen={appState.screen === 'canvas-workspace'}
       onBackToProjects={workspaceNavigation.onOpenProjects}
       onOpenCanvas={workspaceNavigation.onOpenCanvas}
       onOpenImageStudio={workspaceNavigation.onOpenImageStudio}

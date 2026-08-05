@@ -15,6 +15,7 @@ import { createWorkflowProviderSlice } from './workflow/workflowProviderSlice';
 import { createWorkflowSelectionSlice } from './workflow/workflowSelectionSlice';
 import type { WorkflowStore } from './workflow/workflowStoreTypes';
 import { createWorkflowViewportSlice } from './workflow/workflowViewportSlice';
+import { readActiveProjectCanvasId } from '../utils/projectCanvasStorage';
 
 export { createWorkflowId } from './workflow/workflowIds';
 export {
@@ -26,11 +27,13 @@ export {
 export { createCanvasNode } from './workflow/workflowCanvasNodeFactory';
 
 const initialProjectId = canvasProjectRepository.readCurrentProjectId();
-const initialState = loadWorkflowState(initialProjectId);
+const initialCanvasId = initialProjectId ? readActiveProjectCanvasId(initialProjectId) : undefined;
+const initialState = loadWorkflowState(initialProjectId, initialCanvasId);
 
 export const useWorkflowStore = create<WorkflowStore>((set, get, store) => ({
   ...initialState,
   currentProjectId: initialProjectId,
+  currentCanvasId: initialCanvasId,
   canvasUndoStack: [],
   ...createWorkflowProjectSlice(set, get, store),
   ...createWorkflowGraphSlice(set, get, store),

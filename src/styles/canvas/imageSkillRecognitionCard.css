@@ -1,0 +1,315 @@
+/* Structured image-recognition result. Kept separate from the legacy workbench experiments. */
+#root .image-skill-workbench .image-skill-conversation-panel {
+  grid-template-rows: 62px minmax(0, 1fr) auto !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message.has-recognition {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message.has-recognition > div {
+  width: 100% !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card {
+  width: 100% !important;
+  overflow: hidden !important;
+  border: 1px solid #304238 !important;
+  border-radius: 10px !important;
+  color: #dfe7e1 !important;
+  background: linear-gradient(145deg, rgba(15, 25, 19, .98), rgba(9, 17, 12, .98)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .018) !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header {
+  min-height: 50px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 0 14px !important;
+  border-bottom: 1px solid #26362d !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header > div {
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header > div > svg {
+  flex: 0 0 auto !important;
+  color: #b8f34a !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header strong {
+  color: #c8ef72 !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header span {
+  color: #829087 !important;
+  font-size: 10px !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header button,
+#root .image-skill-workbench .image-skill-recognition-card__details-toggle {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 0 4px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  color: #a9b5ad !important;
+  background: transparent !important;
+  font-size: 11px !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header button:hover,
+#root .image-skill-workbench .image-skill-recognition-card__details-toggle:hover {
+  color: #c8ef72 !important;
+  background: rgba(184, 243, 74, .07) !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__header button:focus-visible,
+#root .image-skill-workbench .image-skill-recognition-card__details-toggle:focus-visible,
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button:focus-visible,
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, .72) !important;
+  outline-offset: 1px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__body {
+  display: grid !important;
+  gap: 13px !important;
+  padding: 13px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__summary {
+  min-width: 0 !important;
+  display: grid !important;
+  grid-template-columns: 74px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 13px !important;
+  padding: 9px !important;
+  border: 1px solid #2b3e33 !important;
+  border-radius: 8px !important;
+  background: rgba(17, 27, 21, .72) !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__thumbnail {
+  width: 74px !important;
+  height: 64px !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  border: 1px solid #394a40 !important;
+  border-radius: 7px !important;
+  color: #748279 !important;
+  background: #111914 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__thumbnail :where(.free-image, .free-image-placeholder) {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  object-fit: cover !important;
+  background: #111914 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__summary > div:last-child {
+  min-width: 0 !important;
+  display: grid !important;
+  gap: 5px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__summary strong {
+  overflow: hidden !important;
+  color: #f0f4f1 !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__summary span {
+  overflow: hidden !important;
+  color: #87958c !important;
+  font-size: 11px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__findings {
+  display: grid !important;
+  gap: 7px !important;
+  padding: 0 4px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__findings h4 {
+  margin: 0 !important;
+  color: #b8f34a !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__findings ul {
+  display: grid !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__findings li {
+  position: relative !important;
+  padding-left: 14px !important;
+  color: #c9d2cc !important;
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+  overflow-wrap: anywhere !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__findings li::before {
+  content: "" !important;
+  position: absolute !important;
+  top: .62em !important;
+  left: 1px !important;
+  width: 4px !important;
+  height: 4px !important;
+  border-radius: 50% !important;
+  background: #9eaaa2 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__pending {
+  display: grid !important;
+  gap: 8px !important;
+  padding: 11px 12px !important;
+  border: 1px solid rgba(194, 143, 38, .45) !important;
+  border-radius: 8px !important;
+  background: rgba(92, 60, 8, .2) !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__pending > header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  color: #e9bf49 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__pending > header strong {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card p,
+#root .image-skill-workbench .image-skill-recognition-card__pending > p {
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: #d4d9d5 !important;
+  background: transparent !important;
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+  white-space: pre-wrap !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies,
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 7px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button,
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button {
+  min-height: 36px !important;
+  padding: 0 11px !important;
+  border: 1px solid #526b3b !important;
+  border-radius: 7px !important;
+  color: #c7e78b !important;
+  background: rgba(18, 28, 17, .9) !important;
+  font-size: 10px !important;
+  cursor: pointer !important;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button:hover:not(:disabled) {
+  border-color: rgba(184, 243, 74, .68) !important;
+  color: #d8f49b !important;
+  background: rgba(184, 243, 74, .1) !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button:disabled,
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button:disabled {
+  opacity: .45 !important;
+  cursor: not-allowed !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__details-toggle {
+  width: 100% !important;
+  border-top: 1px solid #26362d !important;
+  border-radius: 0 !important;
+  color: #a8d460 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__collapsed-summary {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 10px 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__collapsed-summary strong {
+  color: #e5ebe7 !important;
+  font-size: 11px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__collapsed-summary span {
+  color: #829087 !important;
+  font-size: 10px !important;
+}
+
+@media (max-width: 720px) {
+  #root .image-skill-workbench .image-skill-conversation-panel__messages {
+    padding-inline: 12px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-message.has-recognition {
+    grid-template-columns: 32px minmax(0, 1fr) !important;
+    gap: 7px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-recognition-card__body {
+    padding: 10px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-recognition-card__summary {
+    grid-template-columns: 58px minmax(0, 1fr) !important;
+    gap: 9px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-recognition-card__thumbnail {
+    width: 58px !important;
+    height: 54px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-recognition-card__quick-replies button,
+  #root .image-skill-workbench .image-skill-conversation-message__inline-replies button {
+    min-height: 40px !important;
+  }
+}
