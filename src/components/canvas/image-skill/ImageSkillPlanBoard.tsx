@@ -220,7 +220,6 @@ export function ImageSkillPlanBoard({
             <button
               type="button"
               className="image-skill-plan-board__retry-failed"
-              disabled={generatingImages}
               onClick={onRetryFailed}
             >
               <RefreshCw size={14} />
@@ -345,7 +344,6 @@ export function ImageSkillPlanBoard({
                       <button
                         type="button"
                         className="is-retry"
-                        disabled={generatingImages}
                         onClick={() => onRetryVariant(variant.id)}
                       >
                         <RefreshCw size={14} />

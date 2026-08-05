@@ -356,6 +356,7 @@ export function ImageSkillWorkbench({
   const [batchTaskStates, setBatchTaskStates] = useState<ImageSkillBatchTaskState[]>([]);
   const batchTaskStatesRef = useRef<ImageSkillBatchTaskState[]>([]);
   const batchAbortControllerRef = useRef<AbortController | undefined>(undefined);
+  const pendingBatchRunsRef = useRef<ImageSkillBatchTask[][]>([]);
   const generationHistoryRef = useRef<CanvasGenerationHistoryItem[]>(node.generationHistory ?? []);
   const activeTaskRef = useRef<ImageSkillQueuedTask | undefined>(undefined);
   const queuedTasksRef = useRef<ImageSkillQueuedTask[]>([]);
@@ -506,6 +507,7 @@ export function ImageSkillWorkbench({
     setQueuedTasks([]);
     batchAbortControllerRef.current?.abort();
     batchAbortControllerRef.current = undefined;
+    pendingBatchRunsRef.current = [];
     batchTaskStatesRef.current = [];
     generationHistoryRef.current = migratedHistory;
     setBatchTaskStates([]);
@@ -1439,6 +1441,7 @@ export function ImageSkillWorkbench({
 
   function stopPromptBatch() {
     batchAbortControllerRef.current?.abort();
+    pendingBatchRunsRef.current = [];
     batchTaskStatesRef.current
       .filter((task) => task.status === 'running')
       .forEach((task) => stopImageSkillPromptTask(task.id));
@@ -1450,6 +1453,50 @@ export function ImageSkillWorkbench({
     batchTaskStatesRef.current = stopped;
     setBatchTaskStates(stopped);
     replaceQueuedTasks([]);
+  }
+
+  function completePromptBatch(controller: AbortController, states: ImageSkillBatchTaskState[]) {
+    if (batchAbortControllerRef.current === controller) {
+      batchAbortControllerRef.current = undefined;
+    }
+    const nextTasks = pendingBatchRunsRef.current.shift();
+    if (nextTasks?.length) {
+      runDeferredPromptBatch(nextTasks);
+      return;
+    }
+    const latestByVariant = new Map<string, ImageSkillBatchTaskState>();
+    (batchTaskStatesRef.current.length ? batchTaskStatesRef.current : states)
+      .forEach((task) => latestByVariant.set(task.variantId, task));
+    const finalStates = Array.from(latestByVariant.values());
+    const succeeded = finalStates.filter((task) => task.status === 'success').length;
+    const failed = finalStates.filter((task) => task.status === 'error');
+    const cancelled = finalStates.filter((task) => task.status === 'cancelled').length;
+    onPatchNode(node.id, {
+      status: succeeded > 0 ? 'success' : failed.length ? 'error' : 'idle',
+      error: failed.length
+        ? `${failed.length} \u4e2a Prompt \u751f\u6210\u5931\u8d25\uff0c\u53ef\u4ee5\u5355\u72ec\u91cd\u8bd5\u3002`
+        : cancelled && !succeeded
+          ? '\u672c\u6279\u4efb\u52a1\u5df2\u505c\u6b62\u3002'
+          : undefined,
+      generationHistory: generationHistoryRef.current,
+    });
+  }
+
+  function runDeferredPromptBatch(tasks: ImageSkillBatchTask[]) {
+    const controller = new AbortController();
+    batchAbortControllerRef.current = controller;
+    onPatchNode(node.id, {
+      prompt: tasks[0].prompt,
+      status: 'running',
+      error: undefined,
+      generationConfig: tasks[0].generationConfig,
+    });
+    void runImageSkillPromptBatch({
+      tasks,
+      concurrency: draft.generationConcurrency ?? 2,
+      signal: controller.signal,
+      onTaskUpdate: updateBatchTaskState,
+    }).then((states) => completePromptBatch(controller, states));
   }
 
   function runPromptBatch(tasks: ImageSkillBatchTask[]) {
@@ -1484,24 +1531,36 @@ export function ImageSkillWorkbench({
       concurrency: draft.generationConcurrency ?? 2,
       signal: controller.signal,
       onTaskUpdate: updateBatchTaskState,
-    }).then((states) => {
-      batchTaskStatesRef.current = states;
-      setBatchTaskStates(states);
-      if (batchAbortControllerRef.current === controller) {
-        batchAbortControllerRef.current = undefined;
-      }
-      const succeeded = states.filter((task) => task.status === 'success').length;
-      const failed = states.filter((task) => task.status === 'error');
-      const cancelled = states.filter((task) => task.status === 'cancelled').length;
-      onPatchNode(node.id, {
-        status: succeeded > 0 ? 'success' : failed.length ? 'error' : 'idle',
-        error: failed.length
-          ? `${failed.length} \u4e2a Prompt \u751f\u6210\u5931\u8d25\uff0c\u53ef\u4ee5\u5355\u72ec\u91cd\u8bd5\u3002`
-          : cancelled && !succeeded
-            ? '\u672c\u6279\u4efb\u52a1\u5df2\u505c\u6b62\u3002'
-            : undefined,
-        generationHistory: generationHistoryRef.current,
-      });
+    }).then((states) => completePromptBatch(controller, states));
+  }
+
+  function enqueueRetryPromptBatch(tasks: ImageSkillBatchTask[]) {
+    if (!tasks.length) return;
+    if (!batchAbortControllerRef.current) {
+      runPromptBatch(tasks);
+      return;
+    }
+    const credits = tasks.reduce((total, task) => total + estimateImageGenerationCredits({
+      count: task.count,
+      imageSize: task.generationConfig.imageSize,
+      model: task.generationConfig.model,
+    }).totalCredits, 0);
+    const creditTransactionId = 'image-skill-retry-' + (tasks[0]?.batchId ?? Date.now());
+    if (!consumeCreditsForOperation(
+      credits,
+      'image-generation',
+      creditTransactionId,
+      selectedSkill.title + ' \u00b7 ' + tasks.length + ' \u4e2a\u91cd\u8bd5\u4efb\u52a1',
+    )) return;
+    pendingBatchRunsRef.current.push(tasks);
+    const queuedStates = tasks.map((task) => ({ ...task, status: 'queued' as const }));
+    batchTaskStatesRef.current = [...batchTaskStatesRef.current, ...queuedStates];
+    setBatchTaskStates(batchTaskStatesRef.current);
+    setMobilePane('results');
+    onPatchNode(node.id, {
+      status: 'running',
+      error: undefined,
+      generationConfig: tasks[0].generationConfig,
     });
   }
 
@@ -1541,14 +1600,15 @@ export function ImageSkillWorkbench({
   }
 
   function retryFailedPromptTasks() {
-    if (taskInFlight) return;
-    const retryable = batchTaskStatesRef.current.filter((task) => task.status === 'error');
+    const latestTasksByVariant = new Map<string, ImageSkillBatchTaskState>();
+    batchTaskStatesRef.current.forEach((task) => latestTasksByVariant.set(task.variantId, task));
+    const retryable = Array.from(latestTasksByVariant.values()).filter((task) => task.status === 'error');
     if (!retryable.length) {
-      runGeneration();
+      if (!taskInFlight) runGeneration();
       return;
     }
     const batchId = `image-skill-retry-${Date.now()}`;
-    runPromptBatch(retryable.map((task) => ({
+    enqueueRetryPromptBatch(retryable.map((task) => ({
       id: `${task.id}-retry-${Date.now()}`,
       batchId,
       productBatchId: task.productBatchId,
@@ -1562,13 +1622,10 @@ export function ImageSkillWorkbench({
   }
 
   function retryPromptVariant(variantId: string) {
-    if (taskInFlight) return;
-    const task = batchTaskStatesRef.current.find((item) => (
-      item.variantId === variantId && item.status === 'error'
-    ));
-    if (!task) return;
+    const task = [...batchTaskStatesRef.current].reverse().find((item) => item.variantId === variantId);
+    if (!task || task.status !== 'error') return;
     const retriedAt = Date.now();
-    runPromptBatch([{
+    enqueueRetryPromptBatch([{
       id: `${task.id}-retry-${retriedAt}`,
       batchId: `image-skill-retry-${retriedAt}`,
       productBatchId: task.productBatchId,
