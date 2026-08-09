@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>运营 Skills 封面预览方案</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+        background: #080d0a;
+        color: #eef4ee;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 1080px; background: #080d0a; }
+      .app { min-height: 768px; display: grid; grid-template-columns: 344px minmax(0, 1fr); }
+      .sidebar { padding: 20px 15px; border-right: 1px solid #27332a; background: #0b100d; }
+      .heading, .section-title, .skill-copy { display: flex; align-items: center; }
+      .heading { justify-content: space-between; margin-bottom: 14px; }
+      .heading strong { font-size: 17px; }
+      .heading small, .muted { color: #8e9c91; font-size: 11px; }
+      .search { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #354138; border-radius: 7px; color: #7e8d82; font-size: 12px; }
+      .idea { height: 72px; display: grid; grid-template-columns: 38px minmax(0, 1fr) 16px; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid #405335; border-radius: 7px; background: #10170e; }
+      .idea-icon, .icon { display: grid; place-items: center; border: 1px solid #6d813f; border-radius: 6px; color: #c8f96c; background: #17220f; }
+      .idea-icon { width: 38px; height: 38px; font-size: 20px; }
+      .idea strong, .idea small { display: block; }
+      .idea strong { margin-top: 2px; font-size: 13px; }
+      .idea small { color: #a6b89a; font-size: 10px; }
+      .group { margin-top: 15px; border-top: 1px solid #29342c; }
+      .section-title { gap: 7px; min-height: 31px; color: #d4ded5; font-size: 11px; font-weight: 700; }
+      .section-title .count { margin-left: auto; padding: 2px 6px; border-radius: 10px; color: #91a394; background: #172019; font-size: 10px; }
+      .featured { height: 96px; display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; overflow: hidden; border: 1px solid #a7df48; border-radius: 7px; background: linear-gradient(104deg, rgba(134,192,63,.18), rgba(14,23,15,.92) 62%), #101711; }
+      .cover { position: relative; overflow: hidden; border-right: 1px solid rgba(184,243,74,.24); background: #1a2d1c; cursor: zoom-in; }
+      .cover-art { position: absolute; inset: 0; background: linear-gradient(rgba(215,243,178,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(215,243,178,.18) 1px, transparent 1px), #1d3420; background-size: 14px 14px; }
+      .cover-art::before { content: ""; position: absolute; width: 48px; height: 62px; top: 17px; left: 24px; border-radius: 14px 14px 10px 10px; background: linear-gradient(90deg, #627a68, #dce9dc, #65816f); box-shadow: 0 0 0 2px rgba(220,255,180,.18); }
+      .cover-art::after { content: ""; position: absolute; width: 30px; height: 7px; top: 13px; left: 33px; border-radius: 6px; background: #d5f47b; }
+      .featured-copy { min-width: 0; padding: 17px 8px 10px 10px; }
+      .eyebrow { color: #c8f96c; font-size: 9px; font-weight: 800; }
+      .featured-copy strong { display: block; overflow: hidden; margin-top: 4px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+      .featured-copy small { display: block; overflow: hidden; margin-top: 5px; color: #a3b19f; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+      .star { display: grid; place-items: center; border-left: 1px solid rgba(184,243,74,.18); color: #c8f96c; font-size: 19px; }
+      .skill { height: 60px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 8px; margin-top: 7px; padding: 7px 10px; border: 1px solid #29382f; border-radius: 7px; background: #101711; }
+      .icon { width: 32px; height: 32px; color: #aab4ad; font-size: 15px; }
+      .skill-copy { min-width: 0; display: block; }
+      .skill-copy strong, .skill-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .skill-copy strong { font-size: 13px; }
+      .skill-copy small { margin-top: 4px; color: #8d9d90; font-size: 10px; }
+      .skill .outline { color: #839387; text-align: center; font-size: 18px; }
+      .workspace { padding: 26px 34px; background: radial-gradient(circle at 62% 4%, rgba(138,185,74,.08), transparent 28%), #080d0a; }
+      .workspace-header { display: flex; align-items: center; gap: 10px; height: 42px; border-bottom: 1px solid #28342c; color: #dce5dc; }
+      .workspace-header b { color: #c8f96c; }
+      .panel { width: min(740px, 82%); margin: 70px auto; padding: 24px; border: 1px solid #314034; border-radius: 8px; background: #101711; }
+      .panel strong { font-size: 17px; }
+      .panel p { color: #9dac9f; font-size: 13px; line-height: 1.65; }
+      .skeleton { height: 124px; margin-top: 20px; border: 1px solid #263329; border-radius: 7px; background: repeating-linear-gradient(90deg, #121b14 0 120px, #101611 120px 132px); }
+      .scrim { position: fixed; inset: 0; z-index: 20; background: rgba(2, 6, 3, .58); backdrop-filter: blur(2px); }
+      .dialog { position: fixed; z-index: 21; top: 50%; left: 50%; width: 448px; padding: 14px; border: 1px solid rgba(199,245,104,.78); border-radius: 9px; background: #10170f; box-shadow: 0 24px 68px rgba(0,0,0,.58); transform: translate(-50%, -50%); }
+      .dialog-header { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 11px; }
+      .dialog-header strong { font-size: 14px; }
+      .close { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid #435542; border-radius: 6px; color: #d4ded2; background: #172018; font-size: 19px; }
+      .large-cover { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 6px; background: #1a2d1c; }
+      .large-cover .cover-art { background-size: 32px 32px; }
+      .large-cover .cover-art::before { width: 170px; height: 228px; top: 98px; left: 128px; border-radius: 42px 42px 30px 30px; }
+      .large-cover .cover-art::after { width: 108px; height: 24px; top: 78px; left: 159px; border-radius: 18px; }
+      .dialog small { display: block; margin: 11px 3px 2px; color: #aab7a9; font-size: 11px; }
+      .hint { position: fixed; z-index: 22; bottom: 28px; left: 50%; padding: 8px 12px; border: 1px solid #40543b; border-radius: 6px; color: #cbd9be; background: rgba(17,25,16,.94); font-size: 11px; transform: translateX(-50%); }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <aside class="sidebar">
+        <div class="heading"><strong>运营 Skills</strong><small>12 个可用</small></div>
+        <div class="search">⌕　搜索 Skill</div>
+        <div class="idea"><span class="idea-icon">✧</span><span><small>只有想法？</small><strong>自由生图</strong><small>输入提示词，可选参考图并发生成</small></span><span>›</span></div>
+        <section class="group">
+          <div class="section-title">⌄　收藏 <span class="count">2</span></div>
+          <article class="featured">
+            <div class="cover"><div class="cover-art"></div></div>
+            <div class="featured-copy"><span class="eyebrow">收藏 SKILL</span><strong>跨境电商视觉策划师</strong><small>填写这个技能面向运营人员的用途。</small></div>
+            <div class="star">★</div>
+          </article>
+          <article class="skill"><span class="icon">⌕</span><span class="skill-copy"><strong>Prompt 诊断</strong><small>检查问题并给出可执行优化</small></span><span class="star">★</span></article>
+        </section>
+        <section class="group">
+          <div class="section-title">⌄　商品出图 <span class="count">8</span></div>
+          <article class="skill"><span class="icon">⌗</span><span class="skill-copy"><strong>自底主图</strong><small>平台规范商品主图</small></span><span class="outline">☆</span></article>
+          <article class="skill"><span class="icon">✧</span><span class="skill-copy"><strong>创意海报底图</strong><small>生成可排版的视觉底图</small></span><span class="outline">☆</span></article>
+        </section>
+      </aside>
+      <section class="workspace">
+        <div class="workspace-header"><b>AI 任务助手</b><span class="muted">· 跨境电商视觉策划师 · 对话已自动保存</span></div>
+        <div class="panel"><strong>先上传商品图或告诉我用途</strong><p>我会识别产品主体、包装、风格和画面限制，然后整理为可执行的运营任务。</p><div class="skeleton"></div></div>
+      </section>
+    </main>
+    <div class="scrim"></div>
+    <section class="dialog" role="dialog" aria-label="Skill 封面预览">
+      <header class="dialog-header"><strong>跨境电商视觉策划师 · 封面</strong><button class="close" aria-label="关闭预览">×</button></header>
+      <div class="large-cover"><div class="cover-art"></div></div>
+      <small>封面以 1:1 原位预览展示</small>
+    </section>
+    <div class="hint">点击封面查看 · 点击空白处关闭</div>
+  </body>
+</html>

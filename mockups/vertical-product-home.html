@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画布工作台 - 纵向产品首页</title>
+  <style>
+    :root { --bg:#080a08; --panel:#101410; --panel2:#151a14; --line:rgba(237,247,228,.15); --muted:#9da59a; --lime:#c5ff3d; --text:#f4f7ef; --amber:#f7b74a; --cyan:#70e3d2; --violet:#af8aff; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:320px; color:var(--text); background:var(--bg); font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif; }
+    button { font:inherit; cursor:pointer; }
+    .site-header { height:72px; display:flex; align-items:center; justify-content:space-between; padding:0 max(48px,calc((100vw - 1480px)/2)); border-bottom:1px solid var(--line); background:rgba(8,10,8,.92); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-mark { display:grid; place-items:center; width:40px; height:40px; color:#0b1208; border-radius:11px; background:var(--lime); font-size:21px; font-weight:900; }
+    .brand strong { display:block; font-size:16px; letter-spacing:0; }
+    .brand small { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+    .nav { display:flex; align-items:center; gap:33px; margin-left:125px; }
+    .nav a { position:relative; color:#acb3aa; font-size:13px; font-weight:700; text-decoration:none; }
+    .nav a.active { color:var(--lime); }
+    .nav a.active:after { position:absolute; right:0; bottom:-26px; left:0; height:2px; content:""; background:var(--lime); }
+    .header-actions { display:flex; gap:10px; }
+    .button { min-height:42px; padding:0 17px; border:1px solid var(--line); border-radius:9px; color:var(--text); background:transparent; font-size:13px; font-weight:750; }
+    .button.primary { min-width:132px; border-color:var(--lime); color:#0a1006; background:var(--lime); }
+    .page { width:min(1480px,calc(100% - 96px)); margin:0 auto; }
+    .hero { position:relative; min-height:515px; display:flex; align-items:center; padding:72px 0 62px; border-bottom:1px solid var(--line); overflow:hidden; }
+    .hero:after { position:absolute; top:74px; right:4%; width:410px; height:310px; border:1px solid rgba(197,255,61,.10); border-radius:50%; content:""; }
+    .hero-copy { position:relative; z-index:1; width:min(690px,100%); }
+    .eyebrow { display:flex; align-items:center; gap:9px; color:var(--lime); font-size:12px; font-weight:850; letter-spacing:.04em; }
+    .eyebrow i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+    h1,h2,h3,p { margin:0; }
+    h1 { margin-top:21px; font-size:clamp(48px,4.45vw,72px); font-weight:850; line-height:1.17; letter-spacing:0; }
+    h1 span { display:block; color:var(--lime); }
+    .hero p { max-width:660px; margin-top:19px; color:#bcc3b8; font-size:15px; font-weight:600; line-height:1.85; }
+    .hero-actions { display:flex; gap:12px; margin-top:28px; }
+    .hero-actions .button { min-width:158px; }
+    .stats { display:flex; gap:10px; margin-top:28px; }
+    .stat { width:150px; min-height:76px; padding:13px 16px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.025); }
+    .stat strong { display:block; font-size:26px; line-height:1; letter-spacing:.02em; }
+    .stat span { display:block; margin-top:7px; color:var(--muted); font-size:11px; font-weight:650; }
+    .workbench-section { padding:78px 0 54px; }
+    .section-head { display:flex; align-items:end; justify-content:space-between; gap:32px; margin-bottom:24px; }
+    .section-head h2 { margin-top:10px; font-size:38px; line-height:1.22; letter-spacing:0; }
+    .section-head p { max-width:410px; color:var(--muted); font-size:14px; line-height:1.7; }
+    .workbench { overflow:hidden; border:1px solid rgba(213,238,183,.20); border-radius:18px; background:var(--panel); box-shadow:0 24px 70px rgba(0,0,0,.28); }
+    .workbench-top { display:flex; align-items:center; justify-content:space-between; height:64px; padding:0 23px; border-bottom:1px solid var(--line); background:var(--panel2); }
+    .workbench-top strong { display:flex; align-items:center; gap:10px; font-size:19px; }
+    .workbench-top strong i { width:9px; height:9px; border-radius:50%; background:var(--lime); }
+    .ready { padding:8px 11px; border:1px solid rgba(197,255,61,.48); border-radius:99px; color:var(--lime); font-size:11px; font-weight:800; }
+    .workbench-main { display:grid; grid-template-columns:minmax(410px,.88fr) minmax(480px,1.12fr); gap:44px; padding:30px; }
+    .source { position:relative; min-height:268px; overflow:hidden; border:1px solid rgba(255,255,255,.12); border-radius:14px; background:#080b09; }
+    .source:after { position:absolute; top:0; right:0; bottom:0; left:0; background:linear-gradient(0deg,rgba(4,6,4,.38),transparent 45%); content:""; pointer-events:none; }
+    .source img { width:100%; height:100%; display:block; object-fit:cover; object-position:center; filter:saturate(.78) contrast(.94); }
+    .source-label { position:absolute; z-index:1; bottom:16px; left:16px; padding:8px 10px; border:1px solid rgba(255,255,255,.17); border-radius:99px; background:rgba(7,10,7,.75); font-size:11px; font-weight:750; }
+    .source-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:12px; }
+    .source-stats div { padding:10px 11px; border:1px solid var(--line); border-radius:10px; color:var(--muted); font-size:11px; }
+    .source-stats strong { display:block; margin-bottom:4px; color:var(--text); font-size:14px; }
+    .task { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; }
+    .task .eyebrow { font-size:11px; }
+    .task h3 { max-width:560px; margin-top:12px; font-size:38px; line-height:1.18; letter-spacing:0; }
+    .task p { max-width:560px; margin-top:12px; color:var(--muted); font-size:14px; line-height:1.7; }
+    .outputs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:10px; margin-top:20px; }
+    .output { min-height:68px; padding:11px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.02); }
+    .output b { display:block; color:var(--lime); font-size:11px; }
+    .output:nth-child(2) b { color:var(--amber); } .output:nth-child(3) b { color:var(--violet); }
+    .output span { display:block; margin-top:8px; color:var(--muted); font-size:11px; }
+    .run { display:flex; align-items:center; gap:14px; margin-top:20px; }
+    .run .button { min-width:184px; }
+    .run small { color:var(--muted); font-size:11px; }
+    .tools { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--line); }
+    .tool { min-height:66px; display:flex; align-items:center; gap:11px; padding:0 23px; border-right:1px solid var(--line); color:#d9dfd2; background:transparent; text-align:left; }
+    .tool:last-child { border-right:0; }
+    .tool i { display:grid; place-items:center; width:27px; height:27px; border:1px solid currentColor; border-radius:7px; color:#91baff; font-size:13px; font-style:normal; }
+    .tool:nth-child(2) i { color:var(--amber); } .tool:nth-child(3) i { color:var(--cyan); } .tool:nth-child(4) i { color:var(--violet); }
+    .tool strong { font-size:13px; }
+    .delivery { padding:36px 0 72px; border-top:1px solid var(--line); }
+    .delivery-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-top:22px; }
+    .delivery-card { min-height:142px; padding:21px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.02); }
+    .delivery-card b { display:block; color:var(--lime); font-size:12px; }
+    .delivery-card h3 { margin-top:12px; font-size:21px; }
+    .delivery-card p { margin-top:8px; color:var(--muted); font-size:13px; line-height:1.6; }
+    @media (max-width:900px) { .site-header { padding:0 20px; } .nav { display:none; } .page { width:min(100% - 36px,720px); } .hero { min-height:0; padding:70px 0 50px; } .hero:after { display:none; } .section-head { display:block; } .section-head p { margin-top:13px; } .workbench-main { grid-template-columns:1fr; gap:24px; } .task h3 { font-size:31px; } .tools { grid-template-columns:repeat(2,1fr); } .tool:nth-child(2) { border-right:0; } .tool:nth-child(-n+2) { border-bottom:1px solid var(--line); } }
+    @media (max-width:560px) { .site-header { height:64px; } .brand small,.header-actions .button:not(.primary) { display:none; } .header-actions .button.primary { min-width:112px; } .hero { padding-top:54px; } h1 { font-size:45px; } .hero p { font-size:14px; } .hero-actions { flex-wrap:wrap; } .stats { display:grid; grid-template-columns:repeat(3,1fr); width:100%; } .stat { width:auto; padding:12px 10px; } .stat strong { font-size:23px; } .stat span { font-size:10px; } .workbench-section { padding-top:54px; } .section-head h2 { font-size:31px; } .workbench-main { padding:18px; } .source { min-height:210px; } .source-stats { gap:6px; } .source-stats div { padding:8px; font-size:10px; } .outputs { grid-template-columns:1fr; } .output { min-height:54px; } .tools { grid-template-columns:1fr; } .tool,.tool:nth-child(2) { border-right:0; border-bottom:1px solid var(--line); } .tool:last-child { border-bottom:0; } .delivery-grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand"><span class="brand-mark">#</span><span><strong>画布工作台</strong><small>AI Canvas Operations</small></span></div>
+    <nav class="nav"><a class="active" href="#">首页</a><a href="#">无限画布</a><a href="#">运营工具</a><a href="#">项目案例</a><a href="#">资产库</a></nav>
+    <div class="header-actions"><button class="button">登录</button><button class="button primary">开始创作 -&gt;</button></div>
+  </header>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><i></i>CREATE ON CANVAS · DELIVER WITH OPERATIONS</div>
+        <h1>画布负责创作，<span>运营负责出结果。</span></h1>
+        <p>从主视觉到商品场景、投放素材与详情图，在一个任务里完成选择、生成和交付。每一步都有明确的下一步。</p>
+        <div class="hero-actions"><button class="button primary">进入创作空间 -&gt;</button><button class="button">查看运营能力</button></div>
+        <div class="stats"><div class="stat"><strong>12</strong><span>运营 Skill</span></div><div class="stat"><strong>56</strong><span>当前产出图片</span></div><div class="stat"><strong>01</strong><span>项目全链路</span></div></div>
+      </div>
+    </section>
+    <section class="workbench-section">
+      <div class="section-head"><div><div class="eyebrow"><i></i>OPERATIONS WORKBENCH</div><h2>把画布结果，直接接进运营生产。</h2></div><p>运营不是附属工具，而是从已完成的主视觉开始，生成可投放商品场景与可复用资产。</p></div>
+      <article class="workbench">
+        <header class="workbench-top"><strong><i></i>运营工作台</strong><span class="ready">12 Skill Ready</span></header>
+        <div class="workbench-main">
+          <div><div class="source"><img src="../public/demo/reference-a-source.png" alt="真实画布预览" /><span class="source-label">真实画布预览 · 已接收</span></div><div class="source-stats"><div><strong>01</strong>主视觉</div><div><strong>04</strong>卖点</div><div><strong>56</strong>参考素材</div></div></div>
+          <div class="task"><div class="eyebrow"><i></i>CURRENT OPERATION</div><h3>从一张主视觉，生成可投放商品场景。</h3><p>读取画布节点、卖点与参考素材，自动生成展示图、投放图与详情图，并归档到项目资产库。</p><div class="outputs"><div class="output"><b>展示图 02</b><span>商品主图与场景图</span></div><div class="output"><b>投放图 02</b><span>广告素材与变体</span></div><div class="output"><b>详情图 02</b><span>卖点排版与说明</span></div></div><div class="run"><button class="button primary">立即生成 6 组场景 -&gt;</button><small>预计 2 分钟 · 自动归档</small></div></div>
+        </div>
+        <div class="tools"><button class="tool"><i>Q</i><strong>Prompt 诊断</strong></button><button class="tool"><i>V</i><strong>视频制作</strong></button><button class="tool"><i>A</i><strong>资产整理</strong></button><button class="tool"><i>+</i><strong>批量变体</strong></button></div>
+      </article>
+    </section>
+    <section class="delivery"><div class="eyebrow"><i></i>DELIVERY FLOW</div><div class="delivery-grid"><article class="delivery-card"><b>01 · CANVAS</b><h3>画布创作</h3><p>编排卖点、Prompt、模型和图像节点。</p></article><article class="delivery-card"><b>02 · OPERATE</b><h3>运营生产</h3><p>将选中的主视觉转成可投放素材。</p></article><article class="delivery-card"><b>03 · ASSET</b><h3>资产沉淀</h3><p>自动归档结果、素材和上下文。</p></article></div></section>
+  </main>
+</body>
+</html>

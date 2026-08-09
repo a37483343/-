@@ -1,15 +1,11 @@
 import {
   ArrowRight,
-  CheckCircle2,
-  CircleAlert,
-  FolderKanban,
-  WandSparkles,
+  Box,
+  Image as ImageIcon,
+  Search,
+  Sparkles,
+  Video,
 } from 'lucide-react';
-import {
-  DEFAULT_PINNED_IMAGE_SKILL_IDS,
-  useAvailableImageSkills,
-} from '../../canvas/imageSkills/imageSkillRegistry';
-import { ImageSkillIcon } from '../../components/canvas/image-skill/ImageSkillLauncher';
 import type { Project } from '../../types';
 import type { ProjectPreviewResult } from '../../utils/projectPreview';
 
@@ -21,65 +17,82 @@ interface ProjectOperationsLauncherProps {
   onCreateAndOpen: () => void;
 }
 
+const operationCards = [
+  {
+    title: 'Prompt 诊断',
+    description: '描述检查 → 可控生成建议',
+    icon: Search,
+    tone: 'blue',
+  },
+  {
+    title: '视频制作',
+    description: '图片与素材 → 短片内容',
+    icon: Video,
+    tone: 'orange',
+  },
+  {
+    title: '资产整理',
+    description: '结果归档 → 项目素材库',
+    icon: Box,
+    tone: 'cyan',
+  },
+  {
+    title: '批量变体',
+    description: '单张主图 → 多套方向',
+    icon: ImageIcon,
+    tone: 'purple',
+  },
+] as const;
+
 export function ProjectOperationsLauncher({
   project,
-  preview,
-  providerReady,
   onOpen,
   onCreateAndOpen,
 }: ProjectOperationsLauncherProps) {
-  const availableSkills = useAvailableImageSkills();
-  const launcherSkills = DEFAULT_PINNED_IMAGE_SKILL_IDS
-    .map((skillId) => availableSkills.find((skill) => skill.id === skillId))
-    .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
-
   return (
     <section className="project-ops-launcher" aria-labelledby="project-ops-launcher-title">
-      <div className="project-ops-launcher-main">
-        <header className="project-ops-launcher-intro">
-          <span className="project-ops-launcher-icon" aria-hidden="true"><WandSparkles size={25} /></span>
-          <div>
-            <h2 id="project-ops-launcher-title">运营生图工作台</h2>
-            <p>从常用 Skill 开始，上传商品素材、填写画面要求，直接批量生成并加入项目画布。</p>
-          </div>
-          <div className="project-ops-launcher-badges" aria-label="工作台状态">
-            <span>{availableSkills.length} 个 Skill 已发布</span>
-            <span>任务自动保存</span>
-          </div>
-        </header>
-
-        <div className="project-ops-skill-grid" aria-label="常用生图技能">
-          {launcherSkills.map((skill, index) => (
-            <article className={`project-ops-skill ${index === 0 ? 'is-recommended' : ''}`} key={skill.id}>
-              <span aria-hidden="true"><ImageSkillIcon skill={skill} size={17} /></span>
-              <div><strong>{skill.title}</strong><small>{skill.description}</small></div>
-              {skill.badge ? <em>{skill.badge}</em> : null}
-            </article>
-          ))}
+      <header className="project-ops-launcher-intro">
+        <div>
+          <span className="project-ops-kicker"><i />OPERATIONS STUDIO</span>
+          <h2 id="project-ops-launcher-title">运营工作台</h2>
         </div>
+        <strong className="project-ops-ready-badge">12 Skill Ready</strong>
+      </header>
+
+      <section className="project-ops-feature-card" aria-label="主推运营能力">
+        <div className="project-ops-feature-visual" aria-hidden="true" />
+        <div className="project-ops-feature-copy">
+          <strong>主推能力：商品场景图</strong>
+          <p>接收画布里的主视觉，直接生成商品展示、投放图和详情页场景。</p>
+          <button type="button" onClick={project ? onOpen : onCreateAndOpen}>
+            开始生成 <ArrowRight size={13} />
+          </button>
+        </div>
+      </section>
+
+      <div className="project-ops-skill-grid" aria-label="运营能力">
+        {operationCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <article className={`project-ops-skill project-ops-skill--${card.tone}`} key={card.title}>
+              <span aria-hidden="true"><Icon size={18} /></span>
+              <div>
+                <strong>{card.title}</strong>
+                <small>{card.description}</small>
+              </div>
+              <ArrowRight size={15} />
+            </article>
+          );
+        })}
       </div>
 
       <aside className="project-ops-launcher-action">
-        <div className="project-ops-project-context">
-          <span aria-hidden="true"><FolderKanban size={17} /></span>
-          <div>
-            <strong>{project?.name ?? '尚未创建项目'}</strong>
-            <small>{project ? '当前选择 · 可在工作台内切换' : '新建项目后直接开始任务'}</small>
-          </div>
+        <div>
+          <strong>当前推荐任务：生成 6组商品场景</strong>
+          <small>已接收「主视觉」节点结果，可直接进入运营。</small>
         </div>
-
-        <div className="project-ops-readiness">
-          <p><CheckCircle2 size={13} />常用技能已就绪</p>
-          <p><CheckCircle2 size={13} />项目素材 {preview?.imageCount ?? 0} 张</p>
-          <p className={providerReady ? 'is-ready' : 'is-warning'}>
-            {providerReady ? <CheckCircle2 size={13} /> : <CircleAlert size={13} />}
-            {providerReady ? '图片服务可用' : '进入后配置图片服务'}
-          </p>
-        </div>
-
         <button className="project-ops-enter" data-testid="open-image-operations" type="button" onClick={project ? onOpen : onCreateAndOpen}>
-          {project ? '进入运营生图工作台' : '新建项目并开始'}
-          <ArrowRight size={16} />
+          进入运营
         </button>
       </aside>
     </section>

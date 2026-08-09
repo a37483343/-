@@ -1,0 +1,16 @@
+services:
+  canvas-business:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - canvas-business-data:/app/server/data
+      - ./deploy/secrets:/run/secrets/wechat:ro
+
+volumes:
+  canvas-business-data:

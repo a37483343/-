@@ -1,4 +1,4 @@
-import type { LLMMessage } from '../services/llm';
+import type { LLMMessage, ProviderConfig } from '../services/llm';
 import type { CanvasNodeData } from '../types';
 import type { AssistantImageAttachment, AssistantImageMention, AssistantMessage } from './assistantTypes';
 import { attachmentSummary, META_INSTRUCTION_INPUT_MARKER, nodeSummary } from './assistantComposerModel';
@@ -50,6 +50,85 @@ export function buildAssistantUserContent({
       ? `当前选中节点增强上下文：\n${selectedNodeContextText.trim()}`
       : `当前选中节点：\n${nodeSummary(selectedNodes)}`,
   ].join('\n\n');
+}
+
+const PLATFORM_MANAGED_MODEL_PLACEHOLDER = 'platform-text-default';
+
+type AssistantRuntimeProvider = Pick<ProviderConfig, 'model' | 'profileName'>;
+
+export function assistantRuntimeModelLabel(provider?: AssistantRuntimeProvider) {
+  const model = provider?.model.trim();
+  if (!model) {
+    return '未配置模型';
+  }
+  if (model === PLATFORM_MANAGED_MODEL_PLACEHOLDER) {
+    return '平台托管模型';
+  }
+  return model;
+}
+
+export function buildAssistantRuntimeSystemPrompt(
+  system: string,
+  provider?: AssistantRuntimeProvider,
+) {
+  const model = provider?.model.trim();
+  if (!model) {
+    return system;
+  }
+
+  const profileName = provider?.profileName.trim() || '当前文本 Provider';
+  const runtimeIdentity = model === PLATFORM_MANAGED_MODEL_PLACEHOLDER
+    ? [
+      `当前客户端运行信息（以此为准）：本次请求通过“${profileName}”的平台托管模型发送。`,
+      '客户端没有可验证的具体上游模型标识。用户询问当前模型时，应说明由平台托管和调度，不得猜测具体型号。',
+    ]
+    : [
+      `当前客户端运行信息（以此为准）：本次请求使用的 Provider 配置是“${profileName}”，请求 model 参数是“${model}”。`,
+      `用户询问当前模型时，应明确回答本次客户端配置的模型标识是“${model}”，不要根据训练知识或对话历史猜测其他型号。`,
+      '该标识是客户端发出的请求参数；如果上游网关做了别名映射，客户端无法仅凭回答内容验证映射后的实际模型。',
+    ];
+
+  return [system.trim(), ...runtimeIdentity].filter(Boolean).join('\n\n');
+}
+
+function responseModelFromRecord(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of ['model', 'modelVersion', 'model_name', 'model_id']) {
+    const candidate = record[key];
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return undefined;
+}
+
+export function extractAssistantResponseModel(raw: unknown) {
+  const direct = responseModelFromRecord(raw);
+  if (direct) {
+    return direct;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const record = raw as Record<string, unknown>;
+  const nested = responseModelFromRecord(record.data);
+  if (nested) {
+    return nested;
+  }
+  if (!Array.isArray(record.chunks)) {
+    return undefined;
+  }
+  for (let index = record.chunks.length - 1; index >= 0; index -= 1) {
+    const streamModel = responseModelFromRecord(record.chunks[index]);
+    if (streamModel) {
+      return streamModel;
+    }
+  }
+  return undefined;
 }
 
 export const assistantSystemPrompt = [

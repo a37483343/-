@@ -3763,3 +3763,211 @@
     transition: none;
   }
 }
+
+/* Capability navigation: distinct model families without turning the panel into a color grid. */
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+  gap: 8px;
+  padding: 8px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  position: relative;
+  flex-basis: 96px;
+  min-height: 96px;
+  border: 1px solid color-mix(in srgb, var(--api-capability-accent) 16%, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 11px 12px;
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--api-capability-accent) 5%, transparent), transparent 54%),
+    #111512;
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--api-capability-accent) 42%, transparent);
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--text {
+  --api-capability-accent: #78a8ff;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--image {
+  --api-capability-accent: #edc94f;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row--video {
+  --api-capability-accent: #68d3c8;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row:hover {
+  border-color: color-mix(in srgb, var(--api-capability-accent) 34%, rgba(255, 255, 255, 0.1));
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--api-capability-accent) 8%, transparent), transparent 58%),
+    #151a16;
+  transform: translateX(2px);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+  border-color: color-mix(in srgb, var(--api-capability-accent) 58%, rgba(255, 255, 255, 0.12));
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--api-capability-accent) 13%, transparent), transparent 64%),
+    #171c17;
+  box-shadow:
+    inset 3px 0 0 var(--api-capability-accent),
+    0 8px 24px color-mix(in srgb, var(--api-capability-accent) 7%, transparent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label > span {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+  border-color: color-mix(in srgb, var(--api-capability-accent) 48%, transparent);
+  border-radius: 8px;
+  color: var(--api-capability-accent);
+  background: color-mix(in srgb, var(--api-capability-accent) 9%, #101411);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--api-capability-accent) 7%, transparent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label strong {
+  color: #f3f6f2;
+  font-size: 13px;
+  font-weight: 720;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label small {
+  margin-top: 2px;
+  color: rgba(203, 212, 202, 0.64);
+  font-size: 10px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model strong {
+  color: color-mix(in srgb, var(--api-capability-accent) 68%, #f2f5f1);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+  align-self: start;
+  min-height: 22px;
+  border: 1px solid color-mix(in srgb, var(--api-capability-accent) 28%, transparent);
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: color-mix(in srgb, var(--api-capability-accent) 74%, #ffffff);
+  background: color-mix(in srgb, var(--api-capability-accent) 7%, transparent);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status {
+  min-height: 22px;
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: rgba(255, 255, 255, 0.035);
+  font-weight: 600;
+  line-height: 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__manage {
+  align-self: center;
+  min-width: 36px;
+  width: 36px;
+  min-height: 36px !important;
+  border-color: color-mix(in srgb, var(--api-capability-accent) 24%, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 8px !important;
+  color: var(--api-capability-accent) !important;
+  background: color-mix(in srgb, var(--api-capability-accent) 5%, transparent) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-unconfigured .api-platform-capability-row__manage {
+  width: auto;
+  min-width: 60px;
+  padding-inline: 10px !important;
+  white-space: nowrap;
+}
+
+@container (max-width: 760px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-list {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    min-height: 112px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row:hover {
+    transform: none;
+  }
+}
+
+@container (max-width: 620px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+    min-height: 92px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row:hover {
+    transform: none;
+  }
+}
+
+/* Carry the selected capability identity into its editor. */
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail--text {
+  --api-detail-accent: #78a8ff;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail--image {
+  --api-detail-accent: #edc94f;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail--video {
+  --api-detail-accent: #68d3c8;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--api-detail-accent) 6%, transparent), transparent 44%),
+    #101411;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity > span {
+  border-color: color-mix(in srgb, var(--api-detail-accent) 42%, transparent);
+  color: var(--api-detail-accent);
+  background: color-mix(in srgb, var(--api-detail-accent) 8%, #101411);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__identity strong {
+  color: #f2f5f1;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select {
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input:focus,
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select:focus {
+  border-color: color-mix(in srgb, var(--api-detail-accent) 68%, #ffffff) !important;
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--api-detail-accent) 16%, transparent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-test:hover:not(:disabled),
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__actions .compact-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--api-detail-accent) 44%, rgba(255, 255, 255, 0.12));
+  color: color-mix(in srgb, var(--api-detail-accent) 72%, #ffffff);
+  background: color-mix(in srgb, var(--api-detail-accent) 8%, transparent);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail .provider-model-discovery__row.is-active {
+  border-color: color-mix(in srgb, var(--api-detail-accent) 48%, transparent) !important;
+  background: color-mix(in srgb, var(--api-detail-accent) 7%, #121613) !important;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail .provider-model-discovery__row.is-active .provider-model-discovery__row-text strong {
+  color: color-mix(in srgb, var(--api-detail-accent) 70%, #ffffff) !important;
+}

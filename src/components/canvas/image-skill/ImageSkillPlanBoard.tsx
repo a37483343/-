@@ -29,6 +29,7 @@ import type { ImageSkillPlanMode } from './ImageSkillPromptComposer';
 
 interface ImageSkillPlanBoardProps {
   skill: ImageSkillDefinition;
+  freeGeneration?: boolean;
   variants: CanvasImageSkillPromptVariant[];
   previewAssetIds?: string[];
   previewAspectRatio?: string;
@@ -92,6 +93,7 @@ function cssAspectRatio(value?: string) {
 
 export function ImageSkillPlanBoard({
   skill,
+  freeGeneration = false,
   variants,
   previewAssetIds,
   previewAspectRatio,
@@ -138,6 +140,10 @@ export function ImageSkillPlanBoard({
   onDeleteVariant,
   onDuplicateVariant,
 }: ImageSkillPlanBoardProps) {
+  const concurrencyOptions = Array.from(
+    { length: Math.max(1, selectedPlanCount) },
+    (_, index) => index + 1,
+  );
   const [editingVariant, setEditingVariant] = useState<{
     id: string;
     title: string;
@@ -202,12 +208,17 @@ export function ImageSkillPlanBoard({
       : '\u8bf7\u5148\u9009\u62e9\u65b9\u6848';
 
   return (
-    <section className="image-skill-plan-board" aria-label={sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}>
+    <section className="image-skill-plan-board" aria-label={freeGeneration ? '\u81ea\u7531\u4efb\u52a1' : sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}>
       <header className="image-skill-plan-board__header">
         <div>
-          <strong>{sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}</strong>
+          <strong>{freeGeneration ? '\u81ea\u7531\u4efb\u52a1' : sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}</strong>
           <span>{hasVariants
-            ? sequenceOutput
+            ? freeGeneration
+              ? '\u5171 ' + variants.length + '\u7ec4\u4efb\u52a1'
+                + ' \u00b7 \u5df2\u5b8c\u6210 ' + completedPlanCount
+                + (runningPlanCount ? ' \u00b7 \u8fdb\u884c\u4e2d ' + runningPlanCount : '')
+                + (failedPlanCount ? ' \u00b7 \u5931\u8d25 ' + failedPlanCount : '')
+              : sequenceOutput
               ? '\u5171 ' + expectedPlanCount + outputUnitLabel
                 + ' \u00b7 \u5df2\u5b8c\u6210 ' + completedPlanCount
                 + (runningPlanCount ? ' \u00b7 \u8fdb\u884c\u4e2d ' + runningPlanCount : '')
@@ -415,7 +426,7 @@ export function ImageSkillPlanBoard({
             <label>
               <span>{'\u5e76\u53d1\u6570'}</span>
               <select value={generationConcurrency} aria-label={'\u5e76\u53d1\u751f\u6210\u4efb\u52a1\u6570'} onChange={(event) => onGenerationConcurrencyChange(Number(event.target.value))}>
-                {[1, 2, 3, 4].map((count) => <option key={count} value={count}>{count}</option>)}
+                {concurrencyOptions.map((count) => <option key={count} value={count}>{count}</option>)}
               </select>
             </label>
             {!allPlansRequired ? (

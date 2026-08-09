@@ -12,6 +12,7 @@ import {
 import {
   MAX_IMAGE_SKILL_PLAN_COUNT,
   normalizeImageSkillOutputSpec,
+  parseImageSkillPlanCount,
   resolveImageSkillOutputSpec,
 } from './imageSkillOutputSpec';
 
@@ -91,6 +92,114 @@ export function createFallbackPromptVariants(
   }));
 }
 
+const SKILL_SEQUENCE_HEADING_PATTERN = /^\s*(?:#{1,6}\s*|[-*+]\s*)?第\s*([零〇一二两三四五六七八九十\d]{1,4})\s*(屏|页面|页|镜头|分镜|帧|张|组|条|套)\s*(?:[|｜:：]\s*)?([^\r\n]*)/gm;
+
+function createNumberedSkillSequenceVariants(
+  skill: ImageSkillDefinition,
+  draft: CanvasImageSkillConfig,
+) {
+  const matches = Array.from(skill.instruction.matchAll(SKILL_SEQUENCE_HEADING_PATTERN));
+  if (matches.length < 2) return [];
+
+  const platform = IMAGE_SKILL_PLATFORMS.find((item) => item.id === draft.platform);
+  const style = IMAGE_SKILL_STYLES.find((item) => item.id === draft.stylePreset);
+  const timestamp = Date.now();
+
+  return matches.flatMap((match, index) => {
+    const itemNumber = parseImageSkillPlanCount(match[1]);
+    if (!itemNumber) return [];
+    const unit = match[2] || '屏';
+    const heading = (match[3] || '').trim().replace(/^[|｜:：]\s*/, '');
+    const bodyStart = (match.index ?? 0) + match[0].length;
+    const bodyEnd = matches[index + 1]?.index ?? skill.instruction.length;
+    const body = skill.instruction.slice(bodyStart, bodyEnd).trim();
+    const title = `第${itemNumber}${unit}${heading ? ` | ${heading}` : ''}`;
+    const prompt = [
+      `[运营生图技能：${skill.title} v${draft.skillVersion}]`,
+      `当前只执行：${title}`,
+      body,
+      draft.brief.trim() ? `本次业务要求：${draft.brief.trim()}` : '',
+      platform?.prompt ? `投放要求：${platform.prompt}` : '',
+      style?.prompt ? `视觉风格：${style.prompt}` : '',
+      draft.quickRequirements?.length ? `补充约束：${draft.quickRequirements.join('；')}。` : '',
+      '输出要求：只生成当前这一屏；画面完整、主体清晰、无水印，不展示操作界面或生成参数。',
+    ].filter(Boolean).join('\n');
+
+    return [{
+      id: `prompt-variant-sequence-${timestamp}-${itemNumber}`,
+      title,
+      description: (body || heading || title).replace(/\s+/g, ' ').slice(0, 72),
+      prompt,
+      selected: true,
+    }];
+  });
+}
+
+/** Builds a count-complete local plan while preserving numbered Skill screens. */
+export function createImageSkillAssistantFallbackVariants(
+  skill: ImageSkillDefinition,
+  draft: CanvasImageSkillConfig,
+  fallbackPrompt = '',
+  expectedCount = resolveImageSkillOutputSpec(skill, draft).count,
+) {
+  const targetCount = Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, expectedCount));
+  const sequenceVariants = createNumberedSkillSequenceVariants(skill, draft);
+  const genericVariants = createFallbackPromptVariants(draft, fallbackPrompt);
+  const source = sequenceVariants.length ? sequenceVariants : genericVariants;
+
+  return Array.from({ length: targetCount }, (_, index) => {
+    const variant = source[index] ?? genericVariants[index % genericVariants.length];
+    return {
+      ...variant,
+      id: `${variant.id}-${index + 1}`,
+      title: source[index]?.title ?? `${variant.title} ${index + 1}`,
+    };
+  });
+}
+
+/** Never lets a partial model response replace a count-complete Skill plan. */
+export function completeImageSkillPromptVariants(
+  primary: CanvasImageSkillPromptVariant[],
+  fallback: CanvasImageSkillPromptVariant[],
+  expectedCount: number,
+  existing: CanvasImageSkillPromptVariant[] = [],
+) {
+  const targetCount = Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, expectedCount));
+  const slots: Array<CanvasImageSkillPromptVariant | undefined> = Array.from({ length: targetCount });
+  const unnumbered: CanvasImageSkillPromptVariant[][] = [];
+  const sequenceNumber = (variant: CanvasImageSkillPromptVariant) => {
+    const text = [variant.title, variant.description].filter(Boolean).join('\n');
+    const match = text.match(/第\s*([零〇一二两三四五六七八九十\d]{1,4})\s*(?:屏|页面|页|镜头|分镜|帧|张|组|条|套)/i)
+      ?? text.match(/(?:screen|page|slide|shot|frame|item)\s*#?\s*(\d{1,3})/i)
+      ?? text.match(/(\d{1,3})\s*(?:ページ|枚目)/i);
+    const number = parseImageSkillPlanCount(match?.[1]);
+    return number && number <= targetCount ? number : undefined;
+  };
+
+  [fallback, existing, primary].forEach((group) => {
+    const deferred: CanvasImageSkillPromptVariant[] = [];
+    group.forEach((variant) => {
+      const number = sequenceNumber(variant);
+      if (number) slots[number - 1] = variant;
+      else deferred.push(variant);
+    });
+    unnumbered.unshift(deferred);
+  });
+
+  const deferred = unnumbered.flat();
+  let deferredIndex = 0;
+  for (let index = 0; index < slots.length; index += 1) {
+    if (!slots[index]) {
+      slots[index] = deferred[deferredIndex];
+      deferredIndex += 1;
+    }
+  }
+
+  return slots.filter(
+    (variant): variant is CanvasImageSkillPromptVariant => Boolean(variant),
+  );
+}
+
 export function parsePromptVariants(
   content: string,
   fallback: CanvasImageSkillPromptVariant[],
@@ -150,6 +259,7 @@ export function buildImageSkillAssistantRequest(
   imageCount: number,
   promptCount = resolveImageSkillOutputSpec(skill, draft).count,
   requestedOutputSpec = resolveImageSkillOutputSpec(skill, draft),
+  enforceOutputCount = requestedOutputSpec.countSource !== 'default',
 ) {
   const policy = skill.assistantPolicy;
   const platform = IMAGE_SKILL_PLATFORMS.find((item) => item.id === draft.platform);
@@ -165,14 +275,14 @@ export function buildImageSkillAssistantRequest(
     : ['the operator goal', 'the intended output or usage', 'important constraints'];
   const optionalFacts = policy?.optionalFacts ?? [];
   const targetCount = Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount));
-  const automaticCount = draft.desiredPromptCountMode !== 'manual';
-  const countInstruction = automaticCount && requestedOutputSpec.countSource === 'default'
-    ? `Infer the required deliverable count from the operator request and Skill. Use 1-${MAX_IMAGE_SKILL_PLAN_COUNT}; do not default to three when the task explicitly describes a sequence.`
+  const countInstruction = !enforceOutputCount
+    ? `Ignore saved, default, manual, and previous plan counts. Derive the complete deliverable structure only from the full active Skill and return every required item in one response (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}).`
     : `The required output is ${targetCount}${requestedOutputSpec.unitLabel}. Return exactly ${targetCount} executable items.`;
 
   return [
     'You are a multimodal Skill execution assistant for operations staff.',
     'Inspect every attached image carefully and combine visible evidence with the active Skill instructions.',
+    'The active Skill is the authoritative execution contract. Do not change its deliverable count, sequence order, scope, or per-item requirements. Your role is to apply the reference material and confirmed operator facts to every required item.',
     'Do not expose chain-of-thought. Do not put raw image-generation prompts in the operator-facing reply.',
     `Active Skill: ${skill.title}`,
     `Skill description: ${skill.description}`,
@@ -184,8 +294,10 @@ export function buildImageSkillAssistantRequest(
     `Vision is required: ${policy?.visionRequired ? 'yes' : 'no'}`,
     `Required facts: ${JSON.stringify(requiredFacts)}`,
     `Optional facts: ${JSON.stringify(optionalFacts)}`,
-    `Count mode: ${automaticCount ? 'automatic' : 'manual'}`,
-    `Resolved output structure: ${JSON.stringify(requestedOutputSpec)}`,
+    `Count mode: ${enforceOutputCount ? 'fixed by explicit Skill/request text' : 'derive only from the full Skill'}`,
+    enforceOutputCount
+      ? `Resolved output structure: ${JSON.stringify(requestedOutputSpec)}`
+      : 'Resolved output structure: not pre-limited by the application; the complete Skill is authoritative.',
     countInstruction,
     currentPlans.length
       ? `Existing hidden plans that may be refined by number or title: ${JSON.stringify(currentPlans)}`
@@ -195,12 +307,13 @@ export function buildImageSkillAssistantRequest(
     '1. First extract concise, verifiable image findings. Never claim to see details that are not visible. Also return a short imageSummary title and subtitle that identify the uploaded material for an operator.',
     '2. If required information is missing, set stage to needs-input, ask only the 1-3 most useful questions, provide quickReplies, and return an empty prompts array.',
     '3. If the task is a numbered sequence (screens, pages, slides, shots or frames), set outputSpec.mode to sequence and create one prompt per sequence item. Never return several whole-sequence alternatives.',
-    automaticCount && requestedOutputSpec.countSource === 'default'
+    !enforceOutputCount
       ? `4. When ready, infer outputSpec.count and return exactly that many prompts (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}).`
       : `4. When ready, return exactly ${targetCount} prompts.`,
     '5. The reply is short natural language for an operator. The prompt field is internal execution data and must not be repeated in reply or description.',
     '6. Each ready plan must be self-contained and preserve product identity, text, logo, composition, and other explicit constraints.',
     '7. When the operator refers to an existing plan by number or title, update that plan instead of ignoring the existing context.',
+    '8. Never paginate a sequence, stop after the first few items, or ask whether to continue. When the count is resolved, return the complete prompts array from item 1 through the final item in this response.',
     '',
     'Return strict JSON only, without Markdown:',
     '{"stage":"needs-input|ready","reply":"short operator-facing response","outputSpec":{"mode":"alternatives|sequence","unitLabel":"个|屏|页|镜头|帧|张","count":10,"countSource":"user|skill|assistant|manual|default"},"imageSummary":{"title":"short material name","subtitle":"short visual classification"},"imageFindings":["concise visible fact"],"missingFields":["missing fact"],"quickReplies":["short selectable answer"],"prompts":[{"title":"solution name or sequence item title","description":"operator-facing visual summary","prompt":"hidden complete execution prompt"}]}',
@@ -241,6 +354,59 @@ export interface ImageSkillAssistantResponse {
     title: string;
     subtitle?: string;
   };
+}
+
+/** Detects model-created pagination questions that must not block a resolved Skill sequence. */
+export function isImageSkillContinuationConfirmation(
+  response: Pick<ImageSkillAssistantResponse, 'reply' | 'missingFields' | 'quickReplies'>,
+) {
+  const replyAndFields = [response.reply, ...response.missingFields].join('\n');
+  const quickReplies = response.quickReplies.join('\n');
+  const continuationPattern = /继续|接着|补齐|剩余|余下|后续|continue|remaining|rest\s+of/i;
+  const deliverablePattern = /屏|页面|页|镜头|分镜|帧|张|方案|条|screen|page|slide|shot|frame|item|prompt|\d+\s*[-~—至到]\s*\d+/i;
+  const confirmationPattern = /是否|要不要|需不需要|请确认|可以继续|would\s+you\s+like|should\s+i|can\s+i/i;
+
+  return continuationPattern.test(quickReplies) && deliverablePattern.test(quickReplies)
+    || continuationPattern.test(replyAndFields)
+      && deliverablePattern.test(replyAndFields)
+      && confirmationPattern.test(replyAndFields);
+}
+
+function freePromptGroups(content: string) {
+  const normalized = content.trim();
+  if (!normalized) return [];
+  const numberedSections = normalized
+    .split(/(?=^\s*(?:\u7b2c\s*\d+\s*(?:\u5c4f|\u9875|\u7ec4|\u6761)|(?:screen|page|prompt)\s*\d+)\s*(?:[|\uff5c:：]|$))/im)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (numberedSections.length > 1) return numberedSections;
+  const paragraphs = normalized.split(/\r?\n\s*\r?\n+/).map((item) => item.trim()).filter(Boolean);
+  if (paragraphs.length > 1) return paragraphs;
+  const lines = normalized.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  const bulletLines = lines.filter((line) => /^(?:[-*]|\d+[.)、])\s+/.test(line));
+  if (lines.length > 1 && bulletLines.length === lines.length) {
+    return bulletLines.map((line) => line.replace(/^(?:[-*]|\d+[.)、])\s+/, '').trim()).filter(Boolean);
+  }
+  return [normalized];
+}
+
+/** Creates direct executable fallback tasks when the assistant is unavailable. */
+export function createFreePromptVariants(
+  content: string,
+  startIndex = 0,
+  referenceAssetIds: string[] = [],
+): CanvasImageSkillPromptVariant[] {
+  const timestamp = Date.now();
+  return freePromptGroups(content)
+    .slice(0, MAX_IMAGE_SKILL_PLAN_COUNT)
+    .map((prompt, index) => ({
+      id: `free-prompt-${timestamp}-${index + 1}`,
+      title: `\u4efb\u52a1 ${startIndex + index + 1}`,
+      description: prompt.replace(/\s+/g, ' ').slice(0, 72),
+      prompt,
+      selected: true,
+      ...(referenceAssetIds.length ? { referenceAssetIds: [...referenceAssetIds] } : {}),
+    }));
 }
 
 function assistantImageSummary(value: unknown): ImageSkillAssistantResponse['imageSummary'] {

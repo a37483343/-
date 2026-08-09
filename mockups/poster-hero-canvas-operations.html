@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画布工作台 - 海报式首页</title>
+  <style>
+    :root { --ink:#091008; --surface:#121812; --line:rgba(239,246,228,.14); --paper:#f6f8f1; --muted:#b4bcae; --lime:#c7ff3c; --lime-dim:#98aa60; }
+    * { box-sizing:border-box; } body { margin:0; min-width:320px; overflow:hidden; color:var(--paper); background:var(--ink); font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif; }
+    button { font:inherit; cursor:pointer; }
+    .topbar { height:66px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 54px; border-bottom:1px solid rgba(255,255,255,.08); background:#090d09; }
+    .brand { display:flex; align-items:center; gap:9px; } .mark { display:grid; grid-template-columns:repeat(2,5px); grid-template-rows:repeat(2,5px); gap:3px; place-content:center; width:25px; height:25px; border-radius:3px; background:var(--lime); } .mark i { background:#0d160a; } .brand strong { display:block; font-size:12px; } .brand small { display:block; margin-top:2px; color:var(--muted); font-size:8px; }
+    nav { display:flex; gap:28px; } nav a { color:#aab2a4; text-decoration:none; font-size:10px; font-weight:700; } nav a.active { color:var(--lime); }
+    .account { justify-self:end; display:flex; align-items:center; gap:13px; color:#d7ddd1; font-size:10px; font-weight:700; } .account button { min-height:30px; padding:0 13px; border:0; border-radius:3px; color:#10180d; background:var(--lime); font-size:10px; font-weight:800; }
+    .hero { position:relative; min-height:calc(100vh - 66px); overflow:hidden; }
+    .canvas-orb { position:absolute; top:32px; left:18.3%; width:min(25vw,330px); height:min(25vw,330px); overflow:hidden; border-radius:50%; background:var(--lime-dim); } .canvas-orb img { width:100%; height:100%; object-fit:cover; opacity:.58; filter:grayscale(1) contrast(.95) brightness(1.15); mix-blend-mode:multiply; } .canvas-orb:after { position:absolute; inset:0; border:1px solid rgba(255,255,255,.12); border-radius:50%; content:""; }
+    .canvas-note { position:absolute; top:29%; left:15.5%; color:#bfcaaf; font-size:9px; font-weight:750; letter-spacing:.08em; }
+    .copy { position:absolute; top:27%; left:38.6%; width:580px; } .kicker { color:var(--lime); font-size:10px; font-weight:850; letter-spacing:.04em; } h1,p { margin:0; } h1 { margin-top:17px; font-size:clamp(44px,3.65vw,64px); font-weight:850; line-height:1.12; letter-spacing:0; white-space:nowrap; } h1 span { display:block; color:var(--lime); } .copy p { max-width:440px; margin-top:17px; color:#d1d8ca; font-size:13px; font-weight:570; line-height:1.7; } .actions { display:flex; gap:10px; margin-top:23px; } .actions button { min-height:34px; padding:0 15px; border:1px solid rgba(245,250,240,.65); border-radius:18px; color:var(--paper); background:transparent; font-size:10px; font-weight:750; } .actions button:last-child { border-color:var(--paper); color:#10160d; background:var(--paper); }
+    .delivery-pack { position:absolute; right:16.5%; bottom:38px; width:245px; height:445px; border:1px solid rgba(227,241,206,.19); border-radius:22px 22px 12px 12px; background:linear-gradient(180deg,#283223 0 40px,#9baa71 40px 100%); box-shadow:0 26px 70px rgba(0,0,0,.42); } .delivery-pack:before { position:absolute; top:-47px; left:51px; width:140px; height:55px; border:1px solid rgba(236,248,220,.12); border-bottom:0; border-radius:13px 13px 0 0; background:#38482a; content:""; } .pack-body { position:absolute; top:63px; right:14px; bottom:14px; left:14px; overflow:hidden; border:1px solid rgba(20,29,15,.45); border-radius:10px; background:#b9c491; } .pack-body img { width:100%; height:142px; display:block; object-fit:cover; object-position:45% 50%; filter:saturate(.55) contrast(1.04); } .pack-caption { padding:17px 15px; color:#17210f; } .pack-caption b { display:block; font-size:11px; letter-spacing:.07em; } .pack-caption strong { display:block; margin-top:9px; font-size:24px; line-height:1.12; } .pack-caption span { display:block; margin-top:14px; color:#3e4e32; font-size:11px; font-weight:700; line-height:1.5; }
+    .pack-outputs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:17px; } .pack-outputs i { display:block; height:24px; border-radius:3px; background:rgba(15,29,12,.25); } .pack-outputs i:nth-child(2) { background:rgba(239,173,66,.42); } .pack-outputs i:nth-child(3) { background:rgba(137,104,225,.4); }
+    .corner { position:absolute; bottom:34px; color:#c6cfbb; font-size:9px; font-weight:720; } .corner.left { left:48px; } .corner.right { right:48px; word-spacing:10px; } .down { position:absolute; bottom:29px; left:50%; display:grid; place-items:center; width:28px; height:28px; border:1px solid rgba(255,255,255,.58); border-radius:50%; color:#dce6d5; font-size:14px; transform:translateX(-50%); }
+    @media (max-width:900px) { body { overflow:auto; } .topbar { padding:0 20px; grid-template-columns:1fr auto; } nav { display:none; } .hero { min-height:820px; } .canvas-orb { top:42px; left:auto; right:10%; width:190px; height:190px; opacity:.8; } .canvas-note { display:none; } .copy { top:235px; left:32px; width:calc(100% - 64px); } .delivery-pack { right:32px; bottom:64px; width:200px; height:335px; } .delivery-pack:before { left:38px; width:124px; } .pack-body img { height:100px; } .pack-caption { padding:12px; } .pack-caption strong { font-size:19px; } .corner.left { left:25px; } .corner.right { right:25px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span><strong>画布工作台</strong><small>AI Canvas Operations</small></span></div><nav><a class="active" href="#">创作空间</a><a href="#">运营生产</a><a href="#">资产交付</a></nav><div class="account">登录 <button>立即创作</button></div></header>
+  <main class="hero">
+    <div class="canvas-orb"><img src="../public/demo/reference-a-source.png" alt="画布节点预览" /></div><div class="canvas-note">CANVAS INPUT · 已接收主视觉</div>
+    <section class="copy"><div class="kicker">CREATE ON CANVAS · DELIVER WITH OPERATIONS</div><h1>画布负责创作，<span>运营负责出结果。</span></h1><p>从主视觉到商品场景、投放素材与详情图，在一个任务里完成选择、生成和交付。</p><div class="actions"><button>查看创作流程</button><button>进入创作空间 -&gt;</button></div></section>
+    <aside class="delivery-pack" aria-label="运营交付包"><div class="pack-body"><img src="../public/demo/reference-a-source.png" alt="运营结果预览" /><div class="pack-caption"><b>OPERATIONS OUTPUT</b><strong>6 组商品场景</strong><span>展示图 · 投放图 · 详情图<br />已接收画布主视觉与卖点</span><div class="pack-outputs"><i></i><i></i><i></i></div></div></div></aside>
+    <div class="corner left">CANVAS OPERATIONS / PROJECT HOME</div><div class="down">↓</div><div class="corner right">01　02　03　04</div>
+  </main>
+</body>
+</html>

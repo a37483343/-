@@ -1,0 +1,10 @@
+node_modules
+dist
+release
+server/data
+.git
+.env
+artifacts
+*.log
+*.pid
+deploy/secrets

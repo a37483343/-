@@ -5,6 +5,7 @@ import {
   deleteLocalImageSkill,
   publishLocalImageSkill,
   saveLocalImageSkillDraft,
+  setBundledImageSkillHidden,
   unpublishLocalImageSkill,
 } from './imageSkillAuthoringStore';
 import { findImageSkill, IMAGE_SKILLS } from './imageSkillRegistry';
@@ -76,6 +77,18 @@ describe('imageSkillAuthoringStore', () => {
     expect(findImageSkill(record.id)?.title).toBe(originalTitle);
   });
 
+  it('hides a bundled Skill from operations without deleting its system definition', () => {
+    const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'product-scene');
+    expect(bundled).toBeDefined();
+    if (!bundled) return;
+
+    expect(setBundledImageSkillHidden(bundled, true)).toBe(true);
+    expect(findImageSkill(bundled.id)).toBeUndefined();
+
+    expect(setBundledImageSkillHidden(bundled, false)).toBe(true);
+    expect(findImageSkill(bundled.id)?.title).toBe(bundled.title);
+  });
+
   it('preserves a packaged Skill plan-selection policy across publishing', () => {
     const record = createLocalImageSkill({
       title: '多方案投放 Skill',
@@ -93,6 +106,49 @@ describe('imageSkillAuthoringStore', () => {
       maxSelections: 3,
     });
 
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
+  it('keeps cover asset references in the draft and published Skill snapshots', () => {
+    const record = createLocalImageSkill({
+      title: 'Cover asset Skill',
+      coverAssetId: 'skill-cover-initial',
+    });
+
+    expect(record.draft.coverAssetId).toBe('skill-cover-initial');
+    expect(publishLocalImageSkill(record.id)?.published?.coverAssetId).toBe('skill-cover-initial');
+
+    saveLocalImageSkillDraft(record.id, {
+      ...record.draft,
+      coverAssetId: 'skill-cover-replacement',
+    });
+    expect(findImageSkill(record.id)?.coverAssetId).toBe('skill-cover-initial');
+
+    expect(publishLocalImageSkill(record.id)?.published?.coverAssetId).toBe('skill-cover-replacement');
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
+  it('compiles numbered Skill instructions into a fixed ten-screen output contract', () => {
+    const record = createLocalImageSkill({
+      title: '十屏跨境电商 Skill',
+      instruction: Array.from({ length: 10 }, (_, index) => (
+        `第${index + 1}屏 | 页面 ${index + 1}\n提示词：生成页面 ${index + 1}`
+      )).join('\n\n'),
+      outputPolicy: {
+        mode: 'sequence',
+        unitLabel: '屏',
+        countMode: 'fixed',
+        defaultCount: 2,
+      },
+    });
+
+    expect(record.draft.outputPolicy).toEqual({
+      mode: 'sequence',
+      unitLabel: '屏',
+      countMode: 'fixed',
+      defaultCount: 10,
+      maxCount: 10,
+    });
     expect(deleteLocalImageSkill(record.id)).toBe(true);
   });
 });

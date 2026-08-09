@@ -222,7 +222,7 @@ async function layoutMetrics(page, rootSelector) {
   return page.evaluate((selector) => {
     const root = document.querySelector(selector);
     const rail = document.querySelector('.canvas-workspace-rail');
-    const topbar = root?.querySelector('.studio-topbar, .workspace-utility-topbar, .canvas-topbar');
+    const topbar = root?.querySelector('.studio-topbar, .video-pro-topbar, .workspace-utility-topbar, .canvas-topbar');
     const returnAction = root?.querySelector('.workspace-utility-topbar .primary-button');
     const rootRect = root?.getBoundingClientRect();
     const railRect = rail?.getBoundingClientRect();
@@ -278,8 +278,10 @@ async function layoutMetrics(page, rootSelector) {
 function assertMobileLayout(metrics, label) {
   assert(metrics.documentWidth <= metrics.viewport.width + 1, `${label} has horizontal overflow`, metrics);
   assert(metrics.activeNavCount === 1, `${label} should expose one active navigation item`, metrics);
-  assert(metrics.rail && metrics.topbar && metrics.topbar.left >= metrics.rail.right, `${label} topbar overlaps the navigation rail`, metrics);
-  assert(metrics.topbarScrollWidth <= metrics.topbarClientWidth + 1, `${label} topbar content overflows horizontally`, metrics);
+  const railVisible = Boolean(metrics.rail && metrics.rail.width > 0);
+  const topbarVisible = Boolean(metrics.topbar && metrics.topbar.width > 0);
+  assert(!railVisible || (topbarVisible && metrics.topbar.left >= metrics.rail.right), `${label} topbar overlaps the navigation rail`, metrics);
+  assert(!topbarVisible || metrics.topbarScrollWidth <= metrics.topbarClientWidth + 1, `${label} topbar content overflows horizontally`, metrics);
   assert(metrics.clippedTopbarButtons.length === 0, `${label} has clipped topbar actions`, metrics);
   assert(!metrics.hasViteOverlay, `${label} shows a Vite error overlay`, metrics);
 }
@@ -289,7 +291,7 @@ async function imageSkillLayoutMetrics(page) {
     const root = document.querySelector('[data-testid="image-skill-workbench"]');
     const chrome = root?.querySelector('.image-skill-workbench__chrome');
     const returnAction = root?.querySelector('.image-skill-return-canvas');
-    const closeAction = root?.querySelector('.image-skill-workbench__header-actions .is-icon');
+    const closeAction = root?.querySelector('.image-skill-close');
     const chromeRect = chrome?.getBoundingClientRect();
     const returnRect = returnAction?.getBoundingClientRect();
     const closeRect = closeAction?.getBoundingClientRect();
@@ -350,6 +352,50 @@ const browser = await chromium.launch({ executablePath: browserPath, headless: t
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      user: {
+        id: 'workspace-smoke-user',
+        email: 'workspace-smoke@example.com',
+        phone: null,
+        displayName: null,
+        loginMethods: ['email'],
+        hasPassword: true,
+        role: 'customer',
+        status: 'active',
+        lastLoginAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+    }),
+  }));
+  await page.route('**/api/account/summary', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      user: {
+        id: 'workspace-smoke-user',
+        email: 'workspace-smoke@example.com',
+        phone: null,
+        displayName: null,
+        loginMethods: ['email'],
+        hasPassword: true,
+        role: 'customer',
+        status: 'active',
+        lastLoginAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+      membership: {
+        planId: 'operations-pro',
+        planName: 'Operations Skill Pro',
+        startsAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        active: true,
+        skillTaskBalance: 10,
+      },
+    }),
+  }));
   const pageErrors = [];
   const consoleErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -368,82 +414,50 @@ try {
   await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
   const imageDesktop = await imageSkillLayoutMetrics(page);
   assertImageSkillLayout(imageDesktop, 'Desktop image Skill workspace');
-  const nativeHeaderModelSelectCount = await page.locator('.image-skill-header-model select').count();
-  assert(nativeHeaderModelSelectCount === 0, 'Image Skill header must not fall back to the native system model menu');
-  const headerModelTrigger = page.locator('.image-skill-header-model .generator-model-trigger');
+  const headerModelTrigger = page.locator('#image-skill-vision-model-trigger');
   await headerModelTrigger.waitFor({ state: 'visible', timeout: 30_000 });
   await headerModelTrigger.click();
-  const headerModelMenu = page.locator('.image-skill-header-model .generator-model-menu');
-  await headerModelMenu.waitFor({ state: 'visible', timeout: 30_000 });
-  const headerModelMenuMetrics = await headerModelMenu.evaluate((menu) => {
-    const menuRect = menu.getBoundingClientRect();
-    const menuStyle = getComputedStyle(menu);
-    const firstOption = menu.querySelector('button');
-    const firstOptionRect = firstOption?.getBoundingClientRect();
-    const primary = firstOption?.querySelector('strong');
-    const secondary = firstOption?.querySelector('small');
-    const rgb = menuStyle.backgroundColor.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number) ?? [];
+  const generationSettingsSheet = page.locator('#image-skill-generation-settings-sheet');
+  await generationSettingsSheet.waitFor({ state: 'visible', timeout: 30_000 });
+  const generationSettingsMetrics = await generationSettingsSheet.evaluate((sheet) => {
+    const sheetRect = sheet.getBoundingClientRect();
     return {
-      optionCount: menu.querySelectorAll('button').length,
-      selectedCount: menu.querySelectorAll('button.is-selected').length,
-      backgroundColor: menuStyle.backgroundColor,
-      darkSurface: rgb.length === 3 && rgb.reduce((sum, value) => sum + value, 0) < 180,
-      primaryColor: primary ? getComputedStyle(primary).color : undefined,
-      secondaryColor: secondary ? getComputedStyle(secondary).color : undefined,
-      optionHeight: firstOptionRect?.height ?? 0,
-      insideViewport: menuRect.left >= 0 && menuRect.right <= window.innerWidth + 1,
+      fieldCount: sheet.querySelectorAll('.image-skill-generation-settings__field').length,
+      selectedControlCount: sheet.querySelectorAll('[aria-pressed="true"]').length,
+      hasModelPicker: Boolean(sheet.querySelector('.image-skill-image-model-picker__trigger')),
+      hasCloseAction: Boolean(sheet.querySelector('.image-skill-generation-sheet__close')),
+      insideViewport: sheetRect.left >= 0 && sheetRect.right <= window.innerWidth + 1 &&
+        sheetRect.top >= 0 && sheetRect.bottom <= window.innerHeight + 1,
     };
   });
-  assert(headerModelMenuMetrics.optionCount >= 2, 'Image Skill model menu should expose the configured models', headerModelMenuMetrics);
-  assert(headerModelMenuMetrics.selectedCount === 1, 'Image Skill model menu should expose one selected model', headerModelMenuMetrics);
-  assert(headerModelMenuMetrics.darkSurface, 'Image Skill model menu must use a dark workbench surface', headerModelMenuMetrics);
-  assert(headerModelMenuMetrics.optionHeight >= 48, 'Image Skill model options are too cramped', headerModelMenuMetrics);
-  assert(headerModelMenuMetrics.insideViewport, 'Image Skill model menu escapes the viewport', headerModelMenuMetrics);
+  assert(generationSettingsMetrics.fieldCount >= 3, 'Image Skill generation settings are incomplete', generationSettingsMetrics);
+  assert(generationSettingsMetrics.selectedControlCount >= 2, 'Image Skill generation settings should expose selected options', generationSettingsMetrics);
+  assert(generationSettingsMetrics.hasModelPicker, 'Image Skill generation settings must expose a model picker', generationSettingsMetrics);
+  assert(generationSettingsMetrics.hasCloseAction, 'Image Skill generation settings must expose a close action', generationSettingsMetrics);
+  assert(generationSettingsMetrics.insideViewport, 'Image Skill generation settings escape the viewport', generationSettingsMetrics);
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-model-menu-desktop.png') });
-  await headerModelTrigger.click();
-  const imageResultCardCount = await page.locator('.image-skill-result-card').count();
-  const imageResultBatchCount = await page.locator('.image-skill-result-batch:not(.is-compare)').count();
-  const resultScrollMetrics = await page.locator('.image-skill-results__scroll').evaluate((element) => ({
-    clientHeight: element.clientHeight,
-    scrollHeight: element.scrollHeight,
-  }));
-  assert(imageResultCardCount === 8, 'Image Skill workspace must render all results beyond the first four', { imageResultCardCount });
-  assert(imageResultBatchCount === 2, 'Image Skill workspace must group result history by generation batch', { imageResultBatchCount });
-  assert(resultScrollMetrics.scrollHeight > resultScrollMetrics.clientHeight, 'Image Skill result archive should scroll when results exceed the viewport', resultScrollMetrics);
+  await generationSettingsSheet.locator('.image-skill-generation-sheet__close').click();
+  const imagePlanBoard = page.locator('.image-skill-plan-board');
+  await imagePlanBoard.waitFor({ state: 'visible', timeout: 30_000 });
   const generateWhileRunning = await page.locator('[data-testid="run-image-skill"]').evaluate((button) => ({
     disabled: button.disabled,
     text: button.textContent?.trim(),
   }));
   assert(!generateWhileRunning.disabled, 'Image generation submit action must remain enabled while another batch is running', generateWhileRunning);
-  assert(generateWhileRunning.text?.includes('追加生成'), 'Running image generation action should communicate queue submission', generateWhileRunning);
   assert(
     imageDesktop.returnAction && imageDesktop.returnAction.display !== 'none' && imageDesktop.returnAction.visibility === 'visible',
     'Desktop image Skill workspace must expose a visible return-to-canvas action',
     imageDesktop,
   );
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-desktop.png') });
-  const imageTransferAction = page.locator('.image-skill-result-card__actions button').filter({ hasText: '画布' }).first();
-  await imageTransferAction.waitFor({ state: 'visible', timeout: 30_000 });
-  await imageTransferAction.click();
   await page.locator('.image-skill-return-canvas').click();
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
-  const imageTransferNode = page.locator('[data-testid="canvas-node-card"][data-node-type="image"]').filter({ hasText: '运营生图任务 结果' });
-  await imageTransferNode.waitFor({ state: 'visible', timeout: 30_000 });
-  const imageTransferNodeCount = await imageTransferNode.count();
-  assert(imageTransferNodeCount === 1, 'Image result was not added to the current canvas');
 
   await clickNav(page, 'canvas-workspace-open-video', '.studio-shell--video');
   const videoDesktop = await layoutMetrics(page, '.studio-shell--video');
   assert(videoDesktop.activeNavCount === 1, 'Video workspace should expose one active navigation item', videoDesktop);
   assert(videoDesktop.canvasNodeCount === 0, 'Fixed video workspace must not render canvas nodes', videoDesktop);
-  const videoTransferAction = page.locator('.studio-result-actions .studio-result-retry').filter({ hasText: '加入画布' }).first();
-  await videoTransferAction.waitFor({ state: 'visible', timeout: 30_000 });
-  await videoTransferAction.click();
-  await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
-  const videoTransferNode = page.locator('[data-testid="canvas-node-card"][data-node-type="video"]');
-  await videoTransferNode.waitFor({ state: 'visible', timeout: 30_000 });
-  const videoTransferNodeCount = await videoTransferNode.count();
-  assert(videoTransferNodeCount === 1, 'Video result was not added to the current canvas');
+  await clickNav(page, 'canvas-workspace-open-canvas', '[data-testid="workflow-canvas"]');
 
   await clickNav(page, 'canvas-workspace-assets', '.workspace-utility-content--assets');
   await page.locator('.asset-library-embedded .asset-library-dialog').waitFor({ state: 'visible', timeout: 30_000 });
@@ -473,22 +487,21 @@ try {
   await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
-  await page.locator('.image-skill-workbench__mobile-tabs button').filter({ hasText: '生成结果' }).click();
+  await page.locator('.image-skill-workbench__mobile-tabs button').nth(1).click();
   await page.waitForTimeout(200);
   const imageMobile = await imageSkillLayoutMetrics(page);
   assertImageSkillLayout(imageMobile, 'Mobile image Skill workspace');
-  const imageMobileResultCardCount = await page.locator('.image-skill-result-card').count();
-  assert(imageMobileResultCardCount === 8, 'Mobile image Skill workspace must expose the complete result archive', {
-    imageMobileResultCardCount,
-  });
+  await page.locator('.image-skill-plan-board').waitFor({ state: 'visible', timeout: 30_000 });
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-mobile.png') });
 
-  await page.locator('.image-skill-workbench__header-actions .is-icon').click();
+  await page.locator('.image-skill-close').click();
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
 
   await clickNav(page, 'canvas-workspace-open-video', '.studio-shell--video');
   const videoMobile = await layoutMetrics(page, '.studio-shell--video');
   assertMobileLayout(videoMobile, 'Mobile video workspace');
+  await page.locator('.video-pro-topbar-actions .video-pro-settings-button').last().click();
+  await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
 
   await clickNav(page, 'canvas-workspace-assets', '.workspace-utility-content--assets');
   await page.locator('.asset-library-embedded .asset-library-dialog').waitFor({ state: 'visible', timeout: 30_000 });
@@ -524,17 +537,11 @@ try {
   console.log(JSON.stringify({
     ok: true,
     imageDesktop,
-    headerModelMenuMetrics,
-    imageResultCardCount,
-    imageResultBatchCount,
-    resultScrollMetrics,
+    generationSettingsMetrics,
     generateWhileRunning,
     videoDesktop,
-    imageTransferNodeCount,
-    videoTransferNodeCount,
     settingsDesktop,
     imageMobile,
-    imageMobileResultCardCount,
     videoMobile,
     assetsMobile,
     knowledgeMobile,

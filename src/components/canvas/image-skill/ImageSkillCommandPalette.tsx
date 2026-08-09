@@ -1,10 +1,10 @@
 import {
   Check,
   Image as ImageIcon,
-  Pin,
   RotateCcw,
   Search,
   Sparkles,
+  Star,
   X,
 } from 'lucide-react';
 import {
@@ -328,12 +328,12 @@ export function ImageSkillCommandPalette({
                 className={`image-skill-command__preview-pin ${pendingPinned ? 'is-pinned' : ''}`}
                 type="button"
                 disabled={pendingPinDisabled}
-                title={pendingPinDisabled ? `最多固定 ${maxPinnedSkills} 个 Skill` : undefined}
-                aria-label={pendingPinned ? `取消固定 ${pendingSkill.title}` : `固定 ${pendingSkill.title}`}
+                title={pendingPinDisabled ? `最多收藏 ${maxPinnedSkills} 个 Skill` : undefined}
+                aria-label={pendingPinned ? `取消收藏 ${pendingSkill.title}` : `收藏 ${pendingSkill.title}`}
                 onClick={() => onTogglePinned(pendingSkill.id)}
               >
-                <Pin size={12} fill={pendingPinned ? 'currentColor' : 'none'} />
-                {pendingPinned ? '已固定' : '固定'}
+                <Star size={12} fill={pendingPinned ? 'currentColor' : 'none'} />
+                {pendingPinned ? '已收藏' : '收藏'}
               </button>
             </div>
 
@@ -381,7 +381,7 @@ export function ImageSkillCommandPalette({
 
         <footer className="image-skill-command__footer">
           <span><kbd>↑</kbd><kbd>↓</kbd> 选择预览　<kbd>Esc</kbd> 关闭</span>
-          <button type="button" onClick={onRestoreDefaultPins}><RotateCcw size={12} /> 恢复默认常用</button>
+          <button type="button" onClick={onRestoreDefaultPins}><RotateCcw size={12} /> 恢复默认收藏</button>
         </footer>
       </section>
     </div>

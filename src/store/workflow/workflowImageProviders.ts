@@ -56,10 +56,13 @@ export function normalizeGeminiImageModel(model?: string) {
 }
 
 export function normalizeProviderImageModel(
-  provider: Pick<ImageProviderConfig, 'type'>,
+  provider: Pick<ImageProviderConfig, 'type'> & Partial<Pick<ImageProviderConfig, 'id'>>,
   model?: string,
   fallbackModel?: string,
 ) {
+  if (provider.id === 'platform-managed-image') {
+    return (model ?? '').trim() || (fallbackModel ?? '').trim() || OPENAI_IMAGE_DEFAULT_MODEL;
+  }
   if (provider.type === 'gemini') {
     return normalizeGeminiImageModel(model) || normalizeGeminiImageModel(fallbackModel) || geminiImageModels[0];
   }
@@ -94,6 +97,16 @@ export function normalizeRunLogs(logs?: RunLog[]) {
 
 export const defaultImageProviders: ImageProviderConfig[] = [
   {
+    id: 'platform-managed-image',
+    label: '平台创作算力',
+    type: 'openai',
+    baseUrl: '/api/managed/v1',
+    apiKey: 'managed-by-platform',
+    model: OPENAI_IMAGE_DEFAULT_MODEL,
+    modelList: openAIImageModels,
+    status: 'idle',
+  },
+  {
     id: 'openai-image',
     label: 'OpenAI Image',
     type: 'openai',
@@ -127,7 +140,7 @@ export function imageProviderHasCredentials(
 const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
 
 function defaultImageModelList(providerId: string) {
-  if (providerId === 'openai-image') {
+  if (providerId === 'openai-image' || providerId === 'platform-managed-image') {
     return openAIImageModels;
   }
   if (providerId === 'gemini-image') {

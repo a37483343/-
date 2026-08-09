@@ -153,7 +153,8 @@ export function PromptDiagnosticWorkspace({
   const [copied, setCopied] = useState(false);
 
   const provider = useMemo(() => (
-    textProviders.find((item) => item.id === activeTextProviderId)
+    textProviders.find((item) => item.id === 'platform-managed-text')
+      ?? textProviders.find((item) => item.id === activeTextProviderId)
       ?? textProviders.find((item) => item.baseUrl.trim() && item.apiKey.trim())
       ?? textProviders[0]
   ), [activeTextProviderId, textProviders]);
@@ -200,6 +201,7 @@ export function PromptDiagnosticWorkspace({
 
   async function runDiagnostic() {
     if (!canRun || !provider) return;
+    const requestId = `prompt-diagnostic:${node.id}:${Date.now()}`;
     setStatus('running');
     setError(undefined);
     setCopied(false);
@@ -236,6 +238,7 @@ export function PromptDiagnosticWorkspace({
         temperature: 0.2,
         maxTokens: 3200,
         timeoutMs: 120000,
+        requestId,
       });
       if (!response.ok || !response.content?.trim()) {
         throw new Error(response.error || '文本模型没有返回诊断结果。');
@@ -306,7 +309,7 @@ export function PromptDiagnosticWorkspace({
       </header>
 
       <nav className="prompt-diagnostic-skillbar" aria-label="常用运营 Skill">
-        <div><strong>常用 Skill</strong><small>选择任务后，输入与结果面板会自动切换</small></div>
+        <div><strong>收藏 Skill</strong><small>选择任务后，输入与结果面板会自动切换</small></div>
         <div role="tablist" aria-label="任务类型">
           <button type="button" role="tab" aria-selected="false" onClick={() => onOpenImageSkill('product-scene')}>
             商品场景图

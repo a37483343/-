@@ -19,6 +19,7 @@ interface ImageOperationsWorkspaceProps {
   projectId: string;
   projectName?: string;
   navigation: WorkspaceNavigationCallbacks;
+  onOpenAccount: () => void;
 }
 
 interface PreviewTarget {
@@ -34,6 +35,7 @@ export function ImageOperationsWorkspace({
   projectId,
   projectName,
   navigation,
+  onOpenAccount,
 }: ImageOperationsWorkspaceProps) {
   const currentProjectId = useWorkflowStore((state) => state.currentProjectId);
   const canvasNodes = useWorkflowStore((state) => state.canvasNodes);
@@ -295,6 +297,7 @@ export function ImageOperationsWorkspace({
         onDownloadImage={(assetId, title) => { void downloadImage(assetId, title); }}
         onOpenImagePreview={(assetId, title) => setPreviewTarget({ assetId, title })}
         onOpenApiSettings={navigation.onOpenSettings}
+        onOpenAccount={onOpenAccount}
       />
 
       {previewTarget ? (

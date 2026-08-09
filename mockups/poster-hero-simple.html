@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画布工作台 - 极简海报首屏</title>
+  <style>
+    :root { --bg:#0b100b; --line:rgba(255,255,255,.08); --text:#f7f8f2; --muted:#d0d5cc; --lime:#c9ff3f; --object:#a3ae6d; --object-dark:#445431; }
+    * { box-sizing:border-box; } body { margin:0; min-width:320px; overflow:hidden; color:var(--text); background:var(--bg); font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif; } button { font:inherit; cursor:pointer; }
+    .topbar { height:66px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 54px; border-bottom:1px solid var(--line); background:#090d09; }
+    .brand { display:flex; align-items:center; gap:9px; } .brand-mark { display:grid; grid-template-columns:repeat(2,5px); grid-template-rows:repeat(2,5px); gap:3px; place-content:center; width:25px; height:25px; border-radius:3px; background:var(--lime); } .brand-mark i { background:#0d160a; } .brand strong { display:block; font-size:12px; } .brand small { display:block; margin-top:2px; color:#b3baaF; font-size:8px; }
+    nav { display:flex; gap:29px; } nav a { color:#aeb5a9; font-size:10px; font-weight:700; text-decoration:none; } nav a.active { color:var(--lime); } .account { justify-self:end; display:flex; align-items:center; gap:14px; color:#d8ddd3; font-size:10px; font-weight:750; } .account button { min-height:30px; padding:0 13px; border:0; border-radius:2px; color:#0b1208; background:var(--lime); font-size:10px; font-weight:850; }
+    .hero { position:relative; min-height:calc(100vh - 66px); overflow:hidden; } .disc { position:absolute; top:32px; left:18.4%; width:264px; height:264px; border-radius:50%; background:var(--object); }
+    .copy { position:absolute; top:27.5%; left:38.4%; width:530px; } .eyebrow { color:var(--lime); font-size:10px; font-weight:850; letter-spacing:.045em; } h1,p { margin:0; } h1 { margin-top:17px; font-size:56px; font-weight:820; line-height:1.1; letter-spacing:0; white-space:nowrap; } h1 span { display:block; color:var(--lime); } .copy p { margin-top:17px; color:var(--muted); font-size:13px; font-weight:560; line-height:1.7; } .actions { display:flex; gap:10px; margin-top:22px; } .actions button { min-height:34px; padding:0 16px; border:1px solid rgba(250,252,245,.78); border-radius:18px; color:var(--text); background:transparent; font-size:10px; font-weight:750; } .actions button.primary { color:#0b1109; border-color:#fff; background:#fff; }
+    .result { position:absolute; right:17.4%; bottom:18px; width:178px; height:364px; border:8px solid #869252; border-radius:34px 34px 14px 14px; background:var(--object); } .result:before { position:absolute; top:-50px; left:39px; width:88px; height:48px; border-radius:12px 12px 0 0; background:var(--object-dark); content:""; } .result:after { position:absolute; top:12px; right:12px; bottom:12px; left:12px; border:1px solid rgba(31,47,20,.21); border-radius:8px; content:""; } .result-label { position:absolute; z-index:1; top:50%; right:0; left:0; color:#26351c; font-size:14px; font-weight:850; line-height:1.48; text-align:center; transform:translateY(-50%); }
+    .meta { position:absolute; bottom:34px; color:#c8cfc1; font-size:9px; font-weight:720; } .meta.left { left:48px; } .meta.right { right:48px; word-spacing:10px; } .down { position:absolute; bottom:27px; left:50%; display:grid; place-items:center; width:28px; height:28px; border:1px solid rgba(255,255,255,.55); border-radius:50%; color:#e8eee2; font-size:14px; transform:translateX(-50%); }
+    @media (max-width:900px) { body { overflow:auto; } .topbar { grid-template-columns:1fr auto; padding:0 20px; } nav { display:none; } .hero { min-height:820px; } .disc { top:38px; left:auto; right:13%; width:175px; height:175px; } .copy { top:238px; left:30px; width:calc(100% - 60px); } h1 { font-size:44px; white-space:normal; } .result { right:38px; width:144px; height:294px; } .result:before { left:27px; width:82px; } .meta.left { left:24px; } .meta.right { right:24px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span><strong>画布工作台</strong><small>AI Canvas Operations</small></span></div><nav><a class="active" href="#">创作空间</a><a href="#">运营生产</a><a href="#">资产交付</a></nav><div class="account">登录 <button>立即创作</button></div></header>
+  <main class="hero">
+    <div class="disc" aria-hidden="true"></div>
+    <section class="copy"><div class="eyebrow">CREATE ON CANVAS · DELIVER WITH OPERATIONS</div><h1>画布负责创作，<span>运营负责出结果。</span></h1><p>从主视觉到商品场景、投放素材与详情图，在一个任务里完成选择、生成和交付。</p><div class="actions"><button>查看创作流程</button><button class="primary">进入创作空间 -&gt;</button></div></section>
+    <aside class="result" aria-label="运营结果"><div class="result-label">运营交付<br />6 组场景</div></aside>
+    <div class="meta left">CANVAS OPERATIONS / PROJECT HOME</div><div class="down">↓</div><div class="meta right">01　02　03　04</div>
+  </main>
+</body>
+</html>

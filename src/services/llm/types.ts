@@ -82,6 +82,7 @@ export interface CallLLMInput {
   signal?: AbortSignal;
   stream?: boolean;
   onDelta?: (delta: string) => void;
+  requestId?: string;
 }
 
 export interface CallLLMResult {
@@ -134,6 +135,7 @@ export interface GenerateImageInput {
     dataUrl: string;
   };
   editMode?: 'whole' | 'region' | 'brush';
+  requestId?: string;
 }
 
 export interface GenerateImageResult {

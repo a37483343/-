@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画布工作台 - 四个用户优先方案</title>
+  <style>
+    :root { font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: #172027; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #202326; }
+    .screen { position: relative; width: 1920px; height: 1080px; overflow: hidden; isolation: isolate; }
+    .screen + .screen { margin-top: 30px; }
+    .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 8px; background: transparent; }
+    .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+    .soft { color: #75808a; }
+    .art { position: relative; overflow: hidden; }
+    .art::before, .art::after { position: absolute; content: ""; }
+    .art-a { background: #cad8ff; } .art-a::before { width: 140px; height: 210px; left: 66px; bottom: -38px; border-radius: 80px 80px 0 0; background: #315cff; } .art-a::after { width: 170px; height: 64px; right: 36px; top: 45px; border-radius: 40px; background: #f4c1a6; }
+    .art-b { background: #fae0d2; } .art-b::before { width: 200px; height: 200px; left: 36px; top: 32px; border-radius: 50%; border: 28px solid #e85b48; } .art-b::after { width: 110px; height: 240px; right: 44px; bottom: -42px; border-radius: 55px; background: #273a55; }
+    .art-c { background: #d9f1e8; } .art-c::before { width: 250px; height: 100px; left: 0; bottom: 0; border-radius: 0 100px 0 0; background: #1f8068; } .art-c::after { width: 116px; height: 116px; right: 44px; top: 42px; border-radius: 50%; background: #f0bb43; }
+    .art-d { background: #ede5fb; } .art-d::before { width: 92px; height: 250px; left: 75px; bottom: -36px; border-radius: 50px 50px 0 0; background: #835ee5; transform: rotate(-24deg); } .art-d::after { width: 170px; height: 170px; right: 42px; top: 42px; border-radius: 28px; background: #3e344a; transform: rotate(22deg); }
+
+    /* A: Canvas-first */
+    .canvas-first { display: grid; grid-template-columns: 74px 1fr; color: #202b33; background: #f3f5f7; }
+    .cf-rail { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 22px 0; border-right: 1px solid #d7dde2; background: #fbfcfd; }
+    .cf-logo { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: #fff; background: #285bea; }
+    .cf-logo .i { stroke-width: 2.1; }
+    .cf-rail .rail-item { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; color: #71808d; background: transparent; }
+    .cf-rail .rail-item.active { color: #285bea; background: #e8eeff; }
+    .cf-rail .rail-space { flex: 1; }
+    .cf-main { display: grid; grid-template-rows: 68px 1fr; min-width: 0; }
+    .cf-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 28px; border-bottom: 1px solid #d7dde2; background: rgba(255,255,255,.82); }
+    .project-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 0; border-radius: 8px; color: #22303a; background: #eaf0f4; font: inherit; font-size: 13px; font-weight: 680; }
+    .project-dot { width: 10px; height: 10px; border-radius: 3px; background: #f47e5d; }
+    .cf-actions { display: flex; align-items: center; gap: 10px; }
+    .cf-status { display: inline-flex; align-items: center; gap: 7px; color: #6d7b86; font-size: 12px; }
+    .cf-status i { width: 7px; height: 7px; border-radius: 50%; background: #33ae7d; }
+    .cf-share { min-height: 38px; padding: 0 14px; border: 1px solid #cbd3d9; border-radius: 8px; color: #31404b; background: #fff; font: inherit; font-size: 12px; font-weight: 650; }
+    .cf-canvas { position: relative; overflow: hidden; background-color: #f3f5f7; background-image: radial-gradient(circle, #cbd3da 1.1px, transparent 1.1px); background-size: 24px 24px; }
+    .cf-title { position: absolute; top: 28px; left: 34px; color: #50606c; font-size: 13px; font-weight: 650; }
+    .cf-node { position: absolute; width: 236px; border: 1px solid #cbd5dc; border-radius: 10px; background: #fff; box-shadow: 0 16px 30px rgba(36, 53, 66, .08); }
+    .cf-node header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #e1e6e9; color: #5c6b76; font-size: 11px; font-weight: 700; }
+    .cf-node header span { display: inline-flex; align-items: center; gap: 6px; }
+    .cf-node .i { width: 15px; height: 15px; }
+    .cf-node.prompt { top: 245px; left: 248px; width: 350px; border-color: #aabdfa; }
+    .cf-node.prompt header { color: #315ee3; background: #f4f6ff; }
+    .cf-node.prompt p { margin: 0; padding: 17px 15px 20px; color: #24313a; font-size: 14px; line-height: 1.55; }
+    .cf-node.model { top: 250px; left: 768px; width: 196px; }
+    .cf-node.model .model-name { padding: 16px; color: #26323b; font-size: 13px; font-weight: 690; }
+    .cf-node.result { top: 236px; left: 1120px; width: 270px; }
+    .cf-result-art { height: 158px; margin: 12px; border-radius: 7px; }
+    .cf-node.result footer { padding: 0 12px 12px; color: #60707c; font-size: 11px; }
+    .cf-line { position: absolute; height: 2px; background: #9aaee8; transform-origin: left center; }
+    .cf-line.one { top: 345px; left: 598px; width: 170px; } .cf-line.two { top: 345px; left: 964px; width: 156px; }
+    .cf-composer { position: absolute; right: 48px; bottom: 42px; left: 168px; min-height: 84px; display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid #bdc8d0; border-radius: 12px; background: rgba(255,255,255,.94); box-shadow: 0 18px 42px rgba(35, 49, 60, .16); }
+    .cf-composer .spark { width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 38px; border-radius: 9px; color: #285bea; background: #e9efff; }
+    .cf-composer .copy { flex: 1; color: #6e7c87; font-size: 14px; }
+    .cf-composer .send { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 9px; color: #fff; background: #285bea; }
+    .cf-tip { position: absolute; top: 122px; right: 45px; width: 245px; padding: 16px; border: 1px solid #d5dde2; border-radius: 10px; background: rgba(255,255,255,.92); }
+    .cf-tip strong { display: block; font-size: 13px; } .cf-tip span { display: block; margin-top: 6px; color: #72808b; font-size: 11px; line-height: 1.5; }
+
+    /* B: Creative launchpad */
+    .launchpad { color: #1e2635; background: #f6f8ff; }
+    .lp-top { height: 74px; display: flex; align-items: center; justify-content: space-between; padding: 0 72px; border-bottom: 1px solid #dbe0f0; background: #fbfcff; }
+    .lp-brand { display: inline-flex; align-items: center; gap: 11px; color: #1e2b4b; font-size: 15px; font-weight: 750; }
+    .lp-brand span { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #e9574c; }
+    .lp-nav { display: flex; align-items: center; gap: 26px; color: #66728c; font-size: 13px; font-weight: 620; }
+    .lp-nav b { color: #25345f; } .lp-user { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #526ee7; font-size: 12px; font-weight: 700; }
+    .lp-content { max-width: 1520px; margin: 0 auto; padding: 66px 0 54px; }
+    .lp-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) 510px; gap: 86px; align-items: center; }
+    .lp-hero h1 { max-width: 710px; margin: 14px 0 16px; padding-bottom: 6px; font-size: 54px; line-height: 1.24; letter-spacing: 0; }
+    .lp-hero p { max-width: 520px; margin: 0; color: #66728c; font-size: 16px; line-height: 1.7; }
+    .lp-input { min-height: 92px; display: flex; align-items: center; gap: 13px; margin-top: 30px; padding: 0 17px; border: 1px solid #bcc8ef; border-radius: 12px; color: #8b95ab; background: #fff; box-shadow: 0 16px 30px rgba(56,76,130,.10); font-size: 15px; }
+    .lp-input .i { color: #526ee7; } .lp-input button { width: 43px; height: 43px; display: grid; place-items: center; margin-left: auto; border: 0; border-radius: 9px; color: #fff; background: #344fc3; }
+    .lp-starter { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lp-start { min-height: 190px; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; border-radius: 14px; }
+    .lp-start .i { width: 25px; height: 25px; }
+    .lp-start strong { display: block; font-size: 17px; } .lp-start span { display: block; margin-top: 6px; font-size: 12px; line-height: 1.45; }
+    .lp-start.a { color: #243b9d; background: #ced8ff; } .lp-start.b { color: #79502c; background: #f8d1ac; } .lp-start.c { color: #0d6259; background: #bbe9d9; } .lp-start.d { color: #6a3a74; background: #e7c9ed; }
+    .lp-recent { margin-top: 64px; }
+    .lp-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+    .lp-head h2 { margin: 0; font-size: 20px; } .lp-head a { color: #455fc8; font-size: 13px; font-weight: 650; }
+    .lp-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 20px; }
+    .lp-project { overflow: hidden; border: 1px solid #dde2ec; border-radius: 12px; background: #fff; box-shadow: 0 9px 20px rgba(41,55,92,.05); }
+    .lp-project .art { height: 164px; } .lp-project:first-child .art { height: 224px; }
+    .lp-project .project-copy { padding: 16px; } .lp-project strong { display: block; font-size: 14px; } .lp-project span { display: block; margin-top: 7px; color: #7c879a; font-size: 11px; }
+
+    /* C: Project gallery */
+    .gallery { display: grid; grid-template-columns: 260px minmax(0,1fr); color: #f3f4f5; background: #101216; }
+    .ga-side { display: flex; flex-direction: column; padding: 30px 22px; border-right: 1px solid #2c3038; background: #15181d; }
+    .ga-brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 760; } .ga-brand span { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 8px; color: #101216; background: #f5b547; }
+    .ga-side .label { margin: 54px 0 12px; color: #858c98; font-size: 10px; font-weight: 700; }
+    .ga-side button { min-height: 43px; display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 11px; border: 0; border-radius: 7px; color: #abb1bb; background: transparent; text-align: left; font: inherit; font-size: 13px; }
+    .ga-side button.active { color: #fff; background: #262b33; } .ga-side button.active .i { color: #f5b547; }
+    .ga-create { min-height: 44px !important; justify-content: center; margin-top: auto; color: #16191e !important; background: #f5b547 !important; font-weight: 720 !important; }
+    .ga-main { min-width: 0; padding: 31px 42px 42px; }
+    .ga-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; } .ga-top h1 { margin: 0; font-size: 28px; } .ga-top p { margin: 8px 0 0; color: #9199a5; font-size: 13px; }
+    .ga-search { width: 270px; min-height: 40px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid #353b45; border-radius: 7px; color: #78818e; background: #171b21; font-size: 12px; }
+    .ga-feature { display: grid; grid-template-columns: 1.2fr .8fr; gap: 22px; min-height: 292px; margin-top: 36px; overflow: hidden; border: 1px solid #343a44; border-radius: 12px; background: #1a1e24; }
+    .ga-feature-art { min-height: 292px; } .ga-feature-copy { display: flex; flex-direction: column; justify-content: center; padding: 28px 35px; }
+    .ga-feature-copy .eyebrow { color: #f5b547; } .ga-feature-copy h2 { margin: 12px 0 9px; font-size: 25px; } .ga-feature-copy p { margin: 0; color: #a7aeb9; font-size: 13px; line-height: 1.55; }
+    .ga-feature-copy button { width: max-content; min-height: 40px; margin-top: 22px; padding: 0 15px; border: 0; border-radius: 7px; color: #171a1d; background: #f5b547; font: inherit; font-size: 12px; font-weight: 730; }
+    .ga-section { display: flex; align-items: baseline; justify-content: space-between; margin: 34px 0 16px; } .ga-section h2 { margin: 0; font-size: 16px; } .ga-section span { color: #87909c; font-size: 12px; }
+    .ga-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 17px; }
+    .ga-card { overflow: hidden; border: 1px solid #303640; border-radius: 9px; background: #171b21; } .ga-card .art { height: 172px; }
+    .ga-card-copy { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px; } .ga-card-copy strong { display: block; font-size: 13px; } .ga-card-copy span { display: block; margin-top: 6px; color: #818a96; font-size: 10px; } .ga-card-copy .i { color: #aab3bf; }
+
+    /* D: Production flow */
+    .production { display: grid; grid-template-columns: 228px minmax(0,1fr) 294px; color: #222d35; background: #f7f9fa; }
+    .pr-side { display: flex; flex-direction: column; padding: 24px 14px; border-right: 1px solid #d9e0e2; background: #fff; }
+    .pr-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; color: #243d4b; font-size: 14px; font-weight: 760; } .pr-brand span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: #fff; background: #167c7c; }
+    .pr-new { min-height: 41px; display: flex; align-items: center; justify-content: center; gap: 7px; margin: 31px 0 22px; border: 0; border-radius: 7px; color: #fff; background: #167c7c; font: inherit; font-size: 12px; font-weight: 700; }
+    .pr-side .nav-title { margin: 11px 10px 7px; color: #8b969e; font-size: 10px; font-weight: 720; }
+    .pr-side .nav { min-height: 39px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 7px; color: #6b7880; font-size: 12px; } .pr-side .nav.active { color: #125f60; background: #e5f3f1; font-weight: 690; }
+    .pr-side .nav.active .i { color: #167c7c; } .pr-space { flex: 1; } .pr-side footer { padding: 13px 10px 0; border-top: 1px solid #e0e5e7; color: #849099; font-size: 11px; }
+    .pr-main { min-width: 0; padding: 29px 28px; } .pr-bread { color: #7b878f; font-size: 11px; } .pr-title { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-top: 10px; } .pr-title h1 { margin: 0; font-size: 25px; } .pr-title p { margin: 7px 0 0; color: #7c8790; font-size: 12px; }
+    .pr-run { min-height: 39px; padding: 0 14px; border: 0; border-radius: 7px; color: #fff; background: #167c7c; font: inherit; font-size: 12px; font-weight: 700; }
+    .pr-filters { display: flex; align-items: center; gap: 9px; margin-top: 27px; } .pr-filter { min-height: 33px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #d5dee0; border-radius: 6px; color: #637079; background: #fff; font-size: 11px; }
+    .pr-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 17px; } .pr-col { min-height: 746px; padding: 12px; border: 1px solid #dbe2e4; border-radius: 8px; background: #eef2f3; }
+    .pr-col-head { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 13px; } .pr-col-head strong { font-size: 12px; } .pr-col-head span { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; color: #738089; background: #fff; font-size: 10px; }
+    .task { margin-bottom: 11px; padding: 13px; border: 1px solid #d9e0e1; border-radius: 7px; background: #fff; box-shadow: 0 2px 5px rgba(35,51,57,.035); } .task .task-top { display: flex; align-items: center; justify-content: space-between; } .task .tag { padding: 3px 6px; border-radius: 4px; color: #51606a; background: #edf2f2; font-size: 9px; font-weight: 680; } .task .tag.green { color: #137169; background: #daf0eb; } .task .tag.orange { color: #9b5c12; background: #f9ead6; }
+    .task h3 { margin: 12px 0 7px; font-size: 13px; } .task p { margin: 0; color: #78848c; font-size: 10px; line-height: 1.55; } .task-art { height: 112px; margin-top: 13px; border-radius: 5px; }
+    .task-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; color: #829099; font-size: 10px; } .avatars { display: flex; } .avatar { width: 19px; height: 19px; display: grid; place-items: center; margin-left: -4px; border: 2px solid #fff; border-radius: 50%; color: #fff; background: #5565c9; font-size: 7px; } .avatar:first-child { margin-left: 0; background: #de765e; }
+    .pr-inspector { padding: 28px 20px; border-left: 1px solid #d9e0e2; background: #fff; } .pr-inspector h2 { margin: 0; font-size: 15px; } .inspector-project { display: flex; align-items: center; gap: 10px; margin-top: 22px; padding-bottom: 19px; border-bottom: 1px solid #e1e7e8; } .inspector-project span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 7px; color: #167c7c; background: #e2f2ef; } .inspector-project strong { display: block; font-size: 12px; } .inspector-project small { display: block; margin-top: 4px; color: #87929a; font-size: 10px; }
+    .in-section { margin-top: 25px; } .in-section h3 { margin: 0 0 12px; color: #7b868e; font-size: 10px; } .in-row { display: flex; align-items: center; justify-content: space-between; min-height: 33px; color: #68757d; font-size: 11px; } .in-row b { color: #26323a; font-weight: 650; } .in-progress { height: 5px; margin-top: 9px; overflow: hidden; border-radius: 10px; background: #e5eaeb; } .in-progress i { display: block; width: 68%; height: 100%; border-radius: inherit; background: #167c7c; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7.5h6l2-2h10v13H3z"/><path d="M3 9.5h18"/></symbol>
+    <symbol id="workflow" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.5 8l3.2 7.6M16.5 8l-3.2 7.6"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-5 4 4 3-3 6 5"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="m21 3-8 18-3.5-7.5L2 10zM9.5 13.5 21 3"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="kanban" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16"/></symbol>
+  </svg>
+
+  <section class="screen canvas-first" data-shot="canvas-first">
+    <aside class="cf-rail"><span class="cf-logo"><svg class="i"><use href="#grid"/></svg></span><button class="rail-item active"><svg class="i"><use href="#workflow"/></svg></button><button class="rail-item"><svg class="i"><use href="#folder"/></svg></button><button class="rail-item"><svg class="i"><use href="#image"/></svg></button><span class="rail-space"></span><button class="rail-item"><svg class="i"><use href="#spark"/></svg></button></aside>
+    <main class="cf-main"><header class="cf-top"><button class="project-switch"><span class="project-dot"></span>夏日饮品视觉探索</button><div class="cf-actions"><span class="cf-status"><i></i>已保存</span><button class="cf-share">分享</button><button class="icon-btn" style="color:#74818b"><svg class="i"><use href="#layers"/></svg></button></div></header>
+      <div class="cf-canvas"><span class="cf-title">无限画布</span><article class="cf-node prompt"><header><span><svg class="i"><use href="#file"/></svg>想法</span><span>⌘↵</span></header><p>为一款柚子气泡饮，构思一张清爽、克制、有夏日阳光感的主视觉。</p></article><article class="cf-node model"><header><span><svg class="i"><use href="#spark"/></svg>生成模型</span></header><div class="model-name">画面生成 · 标准</div></article><article class="cf-node result"><header><span><svg class="i"><use href="#image"/></svg>结果</span><span>4 张</span></header><div class="cf-result-art art art-c"></div><footer>选择一张继续编辑</footer></article><span class="cf-line one"></span><span class="cf-line two"></span><aside class="cf-tip"><strong>从这里开始延展</strong><span>拖入素材、继续添加节点，或直接在下方输入一个新想法。</span></aside><div class="cf-composer"><span class="spark"><svg class="i"><use href="#spark"/></svg></span><span class="copy">再写一个想法，或输入 / 添加节点</span><button class="send"><svg class="i"><use href="#send"/></svg></button></div></div>
+    </main>
+  </section>
+
+  <section class="screen launchpad" data-shot="launchpad">
+    <header class="lp-top"><div class="lp-brand"><span><svg class="i"><use href="#spark"/></svg></span>画布工作台</div><nav class="lp-nav"><b>开始创作</b><span>项目</span><span>素材</span><span>灵感</span><span class="lp-user">C</span></nav></header>
+    <main class="lp-content"><div class="lp-hero"><div><p class="eyebrow" style="color:#596fe2">创作从一个念头开始</p><h1>把脑海里的画面，慢慢变成看得见的作品。</h1><p>写一句描述、丢进一张参考图，或者从上次停下的地方继续。工具会在你需要的时候出现。</p><div class="lp-input"><svg class="i"><use href="#spark"/></svg><span>今天想做什么？</span><button><svg class="i"><use href="#arrow"/></svg></button></div></div><div class="lp-starter"><article class="lp-start a"><svg class="i"><use href="#file"/></svg><div><strong>从一句想法开始</strong><span>把模糊的灵感变成第一组节点</span></div></article><article class="lp-start b"><svg class="i"><use href="#image"/></svg><div><strong>从素材开始</strong><span>上传参考图，继续扩展画面</span></div></article><article class="lp-start c"><svg class="i"><use href="#workflow"/></svg><div><strong>打开空白画布</strong><span>完全自由地安排你的创作流程</span></div></article><article class="lp-start d"><svg class="i"><use href="#layers"/></svg><div><strong>使用创作配方</strong><span>从已经验证过的流程快速起步</span></div></article></div></div><section class="lp-recent"><div class="lp-head"><h2>最近留在桌面上的作品</h2><a>查看全部项目 →</a></div><div class="lp-grid"><article class="lp-project"><div class="art art-a"></div><div class="project-copy"><strong>夏日饮品视觉探索</strong><span>今天 10:28 · 12 个节点</span></div></article><article class="lp-project"><div class="art art-b"></div><div class="project-copy"><strong>山野香氛提案</strong><span>昨天 · 8 个节点</span></div></article><article class="lp-project"><div class="art art-d"></div><div class="project-copy"><strong>品牌联名海报</strong><span>7 月 30 日 · 16 个节点</span></div></article></div></section></main>
+  </section>
+
+  <section class="screen gallery" data-shot="gallery">
+    <aside class="ga-side"><div class="ga-brand"><span><svg class="i"><use href="#grid"/></svg></span>画布工作台</div><p class="label">项目视图</p><button class="active"><svg class="i"><use href="#layers"/></svg>全部作品</button><button><svg class="i"><use href="#workflow"/></svg>画布项目</button><button><svg class="i"><use href="#image"/></svg>图片创作</button><p class="label">筛选</p><button>最近更新</button><button>我创建的</button><button>已归档</button><button class="ga-create"><svg class="i"><use href="#plus"/></svg>新建作品</button></aside>
+    <main class="ga-main"><header class="ga-top"><div><h1>你的作品</h1><p>这些项目记录了你曾经做过的每一次尝试。</p></div><div class="ga-search"><svg class="i"><use href="#search"/></svg>搜索项目、素材或结果</div></header><article class="ga-feature"><div class="ga-feature-art art art-b"></div><div class="ga-feature-copy"><p class="eyebrow">继续创作</p><h2>夏日饮品视觉探索</h2><p>最后一次工作停在「选图与场景延展」。4 张生成结果等待你继续筛选和调整。</p><button>回到画布&nbsp; →</button></div></article><div class="ga-section"><h2>最近更新</h2><span>按最近编辑排序</span></div><div class="ga-grid"><article class="ga-card"><div class="art art-a"></div><div class="ga-card-copy"><div><strong>森林气味计划</strong><span>今天 · 9 个节点</span></div><svg class="i"><use href="#arrow"/></svg></div></article><article class="ga-card"><div class="art art-c"></div><div class="ga-card-copy"><div><strong>秋日旅行册</strong><span>昨天 · 13 个节点</span></div><svg class="i"><use href="#arrow"/></svg></div></article><article class="ga-card"><div class="art art-d"></div><div class="ga-card-copy"><div><strong>新书发布预告</strong><span>7 月 30 日 · 7 个节点</span></div><svg class="i"><use href="#arrow"/></svg></div></article></div></main>
+  </section>
+
+  <section class="screen production" data-shot="production">
+    <aside class="pr-side"><div class="pr-brand"><span><svg class="i"><use href="#grid"/></svg></span>画布工作台</div><button class="pr-new"><svg class="i"><use href="#plus"/></svg>新建创作任务</button><p class="nav-title">工作区</p><div class="nav"><svg class="i"><use href="#folder"/></svg>项目</div><div class="nav active"><svg class="i"><use href="#kanban"/></svg>制作任务</div><div class="nav"><svg class="i"><use href="#image"/></svg>素材库</div><p class="nav-title">工具</p><div class="nav"><svg class="i"><use href="#spark"/></svg>运营生图</div><div class="nav"><svg class="i"><use href="#workflow"/></svg>工作流</div><span class="pr-space"></span><footer>柚子气泡饮 · 春季活动</footer></aside>
+    <main class="pr-main"><div class="pr-bread">春季活动 / 柚子气泡饮</div><header class="pr-title"><div><h1>本周创作任务</h1><p>把内容拆成可推进的创作任务，当前进度会随项目自动保存。</p></div><button class="pr-run">运行选中任务</button></header><div class="pr-filters"><span class="pr-filter">全部任务</span><span class="pr-filter">本周截止</span><span class="pr-filter">我负责的</span></div><section class="pr-board"><div class="pr-col"><div class="pr-col-head"><strong>待准备</strong><span>3</span></div><article class="task"><div class="task-top"><span class="tag orange">素材待补</span><span>•••</span></div><h3>夏日饮品主视觉</h3><p>准备玻璃杯、柚子切片与背景质感参考。</p><div class="task-footer"><span>明天</span><div class="avatars"><i class="avatar">L</i><i class="avatar">M</i></div></div></article><article class="task"><div class="task-top"><span class="tag">待确认</span><span>•••</span></div><h3>电商详情页氛围图</h3><p>确定九张图的内容结构和商品卖点。</p><div class="task-footer"><span>周五</span><div class="avatars"><i class="avatar">C</i></div></div></article></div><div class="pr-col"><div class="pr-col-head"><strong>创作中</strong><span>2</span></div><article class="task"><div class="task-top"><span class="tag green">运行中</span><span>•••</span></div><h3>柚子气泡饮场景图</h3><p>正在生成 6 组画面，用于第一轮方向筛选。</p><div class="task-art art art-c"></div><div class="task-footer"><span>4 / 6 已完成</span><div class="avatars"><i class="avatar">L</i></div></div></article><article class="task"><div class="task-top"><span class="tag">编辑中</span><span>•••</span></div><h3>短视频分镜草图</h3><p>根据品牌文案延展三段场景节奏。</p><div class="task-footer"><span>今天</span><div class="avatars"><i class="avatar">M</i></div></div></article></div><div class="pr-col"><div class="pr-col-head"><strong>待审核</strong><span>2</span></div><article class="task"><div class="task-top"><span class="tag green">已生成</span><span>•••</span></div><h3>落日海报系列</h3><p>选择最终方向并发送到项目资产库。</p><div class="task-art art art-b"></div><div class="task-footer"><span>8 张结果</span><div class="avatars"><i class="avatar">C</i><i class="avatar">M</i></div></div></article></div></section></main>
+    <aside class="pr-inspector"><h2>项目概览</h2><div class="inspector-project"><span><svg class="i"><use href="#folder"/></svg></span><div><strong>柚子气泡饮</strong><small>春季传播活动</small></div></div><section class="in-section"><h3>本周进度</h3><div class="in-row"><span>已完成任务</span><b>12 / 18</b></div><div class="in-progress"><i></i></div></section><section class="in-section"><h3>项目资源</h3><div class="in-row"><span>参考素材</span><b>26</b></div><div class="in-row"><span>生成图片</span><b>84</b></div><div class="in-row"><span>可复用工作流</span><b>4</b></div></section><section class="in-section"><h3>下一步</h3><div class="in-row"><span>确认主视觉方向</span><b>今天</b></div><div class="in-row"><span>补齐产品素材</span><b>明天</b></div></section></aside>
+  </section>
+</body>
+</html>

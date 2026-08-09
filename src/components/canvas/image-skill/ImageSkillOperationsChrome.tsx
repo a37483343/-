@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Bot,
   CheckCircle2,
+  CircleDollarSign,
   Clock3,
   Coins,
   Gauge,
@@ -29,6 +30,7 @@ interface ImageSkillOperationsHeaderProps {
   modelControl?: ReactNode;
   creditBalance?: number;
   creditSpend?: ComputeCreditSpendFeedback;
+  onOpenAccount?: () => void;
   onOpenSkill?: () => void;
   onOpenQueue: () => void;
   onOpenHistory: () => void;
@@ -43,15 +45,33 @@ export function ImageSkillOperationsHeader({
   modelControl,
   creditBalance = DEFAULT_COMPUTE_CREDIT_BALANCE,
   creditSpend,
+  onOpenAccount,
   onOpenHistory,
   onReturnWorkspace,
   closeLabel,
   onClose,
 }: ImageSkillOperationsHeaderProps) {
+  const creditSummary = (
+    <>
+      <span>{'\u7b97\u529b\u4f59\u989d'}</span>
+      <Zap size={18} fill="currentColor" aria-hidden="true" />
+      <strong data-testid="compute-credit-balance">{creditBalance.toLocaleString('zh-CN')}</strong>
+      <small
+        key={creditSpend?.id ?? 'compute-credit-spend-empty'}
+        className={'image-skill-operations-header__credit-spend' + (creditSpend ? ' is-visible' : '')}
+        data-testid={creditSpend ? 'compute-credit-spend' : undefined}
+        aria-hidden={creditSpend ? undefined : true}
+      >
+        {creditSpend ? '\u2212' + creditSpend.credits : ''}
+      </small>
+      {onOpenAccount ? <CircleDollarSign className="image-skill-operations-header__account-icon" size={20} aria-hidden="true" /> : <i aria-hidden="true" />}
+    </>
+  );
+
   return (
     <header className={'image-skill-operations-header ' + (modelControl ? 'has-model' : '')}>
       <div className="image-skill-operations-header__brand">
-        <span className="image-skill-operations-header__brandmark" aria-hidden="true">A</span>
+        <img className="image-skill-operations-header__brandmark" src="/brand-mark.svg" alt="" aria-hidden="true" draggable={false} />
         <div>
           <div>
             <strong id="image-skill-workbench-title">
@@ -64,25 +84,26 @@ export function ImageSkillOperationsHeader({
       </div>
 
       <div className="image-skill-operations-header__model-stack">
-        <div
-          className="image-skill-operations-header__credits"
-          role="status"
-          aria-live="polite"
-          aria-label={'\u7b97\u529b\u4f59\u989d ' + creditBalance.toLocaleString('zh-CN')}
-        >
-          <span>{'\u7b97\u529b\u4f59\u989d'}</span>
-          <Zap size={18} fill="currentColor" aria-hidden="true" />
-          <strong data-testid="compute-credit-balance">{creditBalance.toLocaleString('zh-CN')}</strong>
-          <small
-            key={creditSpend?.id ?? 'compute-credit-spend-empty'}
-            className={'image-skill-operations-header__credit-spend' + (creditSpend ? ' is-visible' : '')}
-            data-testid={creditSpend ? 'compute-credit-spend' : undefined}
-            aria-hidden={creditSpend ? undefined : true}
+        {onOpenAccount ? (
+          <button
+            type="button"
+            className="image-skill-operations-header__credits image-skill-operations-header__credits--account"
+            aria-label={'\u7b97\u529b\u4f59\u989d ' + creditBalance.toLocaleString('zh-CN') + '\uff0c\u6253\u5f00\u8d26\u6237\u4e0e\u5145\u503c'}
+            title="充值账户"
+            onClick={onOpenAccount}
           >
-            {creditSpend ? '\u2212' + creditSpend.credits : ''}
-          </small>
-          <i aria-hidden="true" />
-        </div>
+            {creditSummary}
+          </button>
+        ) : (
+          <div
+            className="image-skill-operations-header__credits"
+            role="status"
+            aria-live="polite"
+            aria-label={'\u7b97\u529b\u4f59\u989d ' + creditBalance.toLocaleString('zh-CN')}
+          >
+            {creditSummary}
+          </div>
+        )}
         {modelControl ? <div className="image-skill-operations-header__model">{modelControl}</div> : null}
       </div>
 

@@ -1,195 +1,606 @@
 import {
+  ChevronRight,
+  ChevronDown,
   Clock3,
+  ExternalLink,
   Grid2X2,
-  Image as ImageIcon,
   Info,
-  MessageSquareText,
-  Palette,
-  Pin,
+  LoaderCircle,
+  Minus,
+  Plus,
+  RotateCcw,
   Search,
-  ShoppingBag,
   Sparkles,
-  Tags,
-} from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type {
-  ImageSkillCategory,
-  ImageSkillDefinition,
-} from '../../../canvas/imageSkills/imageSkillRegistry';
-import { ImageSkillIcon } from './ImageSkillLauncher';
+  Star,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { ImageSkillDefinition } from "../../../canvas/imageSkills/imageSkillRegistry";
+import {
+  getImageAsset,
+  getImageAssetThumbnail,
+} from "../../../utils/assetRepository";
+import { ImageSkillIcon } from "./ImageSkillLauncher";
 
-type SkillView = 'all' | 'pinned' | 'recent';
-type SkillCategoryFilter = 'all' | ImageSkillCategory;
+type SkillView = "all" | "pinned" | "recent";
+type SkillGroupId = "pinned" | "creation" | "refinement" | "recent";
+
+interface SkillGroup {
+  id: SkillGroupId;
+  skills: ImageSkillDefinition[];
+}
 
 interface ImageSkillNavigationProps {
   skills: ImageSkillDefinition[];
   selectedSkill: ImageSkillDefinition;
+  freeSelected: boolean;
   pinnedSkillIds: string[];
   recentSkillIds: string[];
   maxPinnedSkills: number;
+  onSelectFree: () => void;
   onSelectSkill: (skill: ImageSkillDefinition) => void;
   onTogglePinned: (skillId: string) => void;
 }
 
-const categories: Array<{
-  id: SkillCategoryFilter;
-  label: string;
-  icon: typeof Grid2X2;
-}> = [
-  { id: 'all', label: '全部分类', icon: Grid2X2 },
-  { id: 'ecommerce', label: '电商营销', icon: ShoppingBag },
-  { id: 'social', label: '社媒内容', icon: MessageSquareText },
-  { id: 'brand', label: '品牌创意', icon: Tags },
-  { id: 'creative', label: '图片处理', icon: ImageIcon },
-  { id: 'general', label: '通用创作', icon: Palette },
-];
+const groupedSkillLabels: Record<SkillGroupId, string> = {
+  pinned: "\u6536\u85cf",
+  creation: "\u5546\u54c1\u51fa\u56fe",
+  refinement: "\u4fee\u6539\u4e0e\u4f18\u5316",
+  recent: "\u6700\u8fd1\u4f7f\u7528",
+};
 
 function searchableText(skill: ImageSkillDefinition) {
-  return `${skill.title} ${skill.shortTitle} ${skill.description} ${skill.categoryLabel}`
-    .toLocaleLowerCase();
+  return `${skill.title} ${skill.shortTitle} ${skill.description} ${skill.categoryLabel}`.toLocaleLowerCase();
+}
+
+function isRefinementSkill(skill: ImageSkillDefinition) {
+  return (
+    skill.kind === "prompt-diagnosis" ||
+    ["conversation-edit", "prompt-diagnosis", "size-adapt"].includes(skill.id)
+  );
+}
+
+function ImageSkillCover({
+  skill,
+  size,
+}: {
+  skill: ImageSkillDefinition;
+  size: number;
+}) {
+  const [source, setSource] = useState<string>();
+
+  useEffect(() => {
+    let disposed = false;
+    if (!skill.coverAssetId) {
+      setSource(undefined);
+      return () => {
+        disposed = true;
+      };
+    }
+
+    void getImageAssetThumbnail(skill.coverAssetId)
+      .then((asset) => {
+        if (!disposed)
+          setSource(
+            asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl,
+          );
+      })
+      .catch(() => {
+        if (!disposed) setSource(undefined);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [skill.coverAssetId]);
+
+  return source ? (
+    <img src={source} alt="" data-cover-source={source} />
+  ) : (
+    <ImageSkillIcon skill={skill} size={size} />
+  );
+}
+
+function SkillCoverPreviewDialog({
+  preview,
+  onClose,
+}: {
+  preview: { title: string; assetId: string; thumbnailSource?: string };
+  onClose: () => void;
+}) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const [source, setSource] = useState(preview.thumbnailSource);
+  const [isLoadingOriginal, setIsLoadingOriginal] = useState(true);
+  const [originalUnavailable, setOriginalUnavailable] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+
+  const resetView = () => {
+    setZoom(1);
+    setPosition({ x: 0, y: 0 });
+  };
+
+  const changeZoom = (delta: number) => {
+    setZoom((current) => {
+      const next = Math.min(3, Math.max(1, Math.round((current + delta) * 100) / 100));
+      if (next === 1) setPosition({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
+    let disposed = false;
+    setSource(preview.thumbnailSource);
+    setIsLoadingOriginal(true);
+    setOriginalUnavailable(false);
+    resetView();
+
+    void getImageAsset(preview.assetId)
+      .then((asset) => {
+        if (disposed) return;
+        const original = asset?.dataUrl ?? asset?.previewDataUrl ?? asset?.thumbnailDataUrl;
+        if (original) setSource(original);
+        else setOriginalUnavailable(true);
+        setIsLoadingOriginal(false);
+      })
+      .catch(() => {
+        if (disposed) return;
+        setOriginalUnavailable(true);
+        setIsLoadingOriginal(false);
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [preview.assetId, preview.thumbnailSource]);
+
+  return createPortal(
+    <div
+      className="image-skill-cover-preview-dialog__backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="image-skill-cover-preview-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="image-skill-cover-preview-title"
+      >
+        <header>
+          <strong id="image-skill-cover-preview-title">
+            {preview.title + " \u00b7 \u5c01\u9762"}
+          </strong>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            aria-label="\u5173\u95ed\u5c01\u9762\u9884\u89c8"
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
+        </header>
+        <div className="image-skill-cover-preview-dialog__toolbar">
+          <span aria-live="polite">
+            {isLoadingOriginal
+              ? "\u6b63\u5728\u8bfb\u53d6\u539f\u56fe\u2026"
+              : originalUnavailable
+                ? "\u539f\u56fe\u4e0d\u53ef\u7528\uff0c\u663e\u793a\u9884\u89c8\u56fe"
+                : `\u539f\u56fe \u00b7 ${Math.round(zoom * 100)}%`}
+          </span>
+          <div>
+            <button type="button" aria-label="\u7f29\u5c0f\u5c01\u9762" disabled={zoom <= 1} onClick={() => changeZoom(-0.25)}>
+              <Minus size={15} />
+            </button>
+            <button type="button" aria-label="\u653e\u5927\u5c01\u9762" disabled={zoom >= 3} onClick={() => changeZoom(0.25)}>
+              <Plus size={15} />
+            </button>
+            <button type="button" aria-label="\u91cd\u7f6e\u5c01\u9762\u89c6\u56fe" disabled={zoom === 1 && position.x === 0 && position.y === 0} onClick={resetView}>
+              <RotateCcw size={14} />
+            </button>
+            <button
+              type="button"
+              aria-label="\u5728\u65b0\u7a97\u53e3\u6253\u5f00\u539f\u56fe"
+              disabled={!source}
+              onClick={() => {
+                if (source) window.open(source, "_blank", "noopener,noreferrer");
+              }}
+            >
+              <ExternalLink size={14} />
+            </button>
+          </div>
+        </div>
+        <div
+          className={
+            "image-skill-cover-preview-dialog__viewer" +
+            (zoom > 1 ? " is-zoomed" : "")
+          }
+          onWheel={(event) => {
+            event.preventDefault();
+            changeZoom(event.deltaY < 0 ? 0.25 : -0.25);
+          }}
+          onPointerDown={(event) => {
+            if (zoom <= 1) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            dragRef.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startY: event.clientY,
+              originX: position.x,
+              originY: position.y,
+            };
+          }}
+          onPointerMove={(event) => {
+            const drag = dragRef.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            setPosition({
+              x: drag.originX + event.clientX - drag.startX,
+              y: drag.originY + event.clientY - drag.startY,
+            });
+          }}
+          onPointerUp={(event) => {
+            if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+          }}
+          onPointerCancel={() => {
+            dragRef.current = null;
+          }}
+        >
+          {source ? (
+            <img
+              src={source}
+              alt={preview.title + "\u5c01\u9762\u5927\u56fe\u9884\u89c8"}
+              style={{
+                transform: `translate3d(${position.x}px, ${position.y}px, 0) scale(${zoom})`,
+              }}
+            />
+          ) : (
+            <span className="image-skill-cover-preview-dialog__loading">
+              <LoaderCircle size={22} /> \u6b63\u5728\u8bfb\u53d6\u5c01\u9762\u2026
+            </span>
+          )}
+        </div>
+        <small>
+          {"\u6eda\u8f6e\u53ef\u7f29\u653e\uff0c\u653e\u5927\u540e\u53ef\u62d6\u52a8\u67e5\u770b\u7ec6\u8282"}
+        </small>
+      </section>
+    </div>,
+    document.body,
+  );
 }
 
 export function ImageSkillNavigation({
   skills,
   selectedSkill,
+  freeSelected,
   pinnedSkillIds,
   recentSkillIds,
   maxPinnedSkills,
+  onSelectFree,
   onSelectSkill,
   onTogglePinned,
 }: ImageSkillNavigationProps) {
-  const [view, setView] = useState<SkillView>('all');
-  const [category, setCategory] = useState<SkillCategoryFilter>('all');
-  const [query, setQuery] = useState('');
+  const [view, setView] = useState<SkillView>("all");
+  const [query, setQuery] = useState("");
+  const [coverPreview, setCoverPreview] = useState<{
+    title: string;
+    assetId: string;
+    thumbnailSource?: string;
+  }>();
+  const lastCoverTriggerRef = useRef<HTMLButtonElement>(null);
+  const [expandedGroups, setExpandedGroups] = useState<
+    Record<SkillGroupId, boolean>
+  >({
+    pinned: true,
+    creation: true,
+    refinement: false,
+    recent: true,
+  });
 
   const filteredSkills = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     const recentOrder = new Map(recentSkillIds.map((id, index) => [id, index]));
     return skills
-      .filter((skill) => (
-        (category === 'all' || skill.category === category)
-        && (view !== 'pinned' || pinnedSkillIds.includes(skill.id))
-        && (view !== 'recent' || recentOrder.has(skill.id))
-        && (!normalizedQuery || searchableText(skill).includes(normalizedQuery))
-      ))
+      .filter(
+        (skill) =>
+          (view !== "pinned" || pinnedSkillIds.includes(skill.id)) &&
+          (view !== "recent" || recentOrder.has(skill.id)) &&
+          (!normalizedQuery || searchableText(skill).includes(normalizedQuery)),
+      )
       .sort((first, second) => {
         if (first.id === selectedSkill.id) return -1;
         if (second.id === selectedSkill.id) return 1;
-        if (view === 'recent') {
-          return (recentOrder.get(first.id) ?? 99) - (recentOrder.get(second.id) ?? 99);
+        if (view === "recent") {
+          return (
+            (recentOrder.get(first.id) ?? 99) -
+            (recentOrder.get(second.id) ?? 99)
+          );
         }
-        const firstPinned = pinnedSkillIds.includes(first.id);
-        const secondPinned = pinnedSkillIds.includes(second.id);
-        if (firstPinned !== secondPinned) return firstPinned ? -1 : 1;
-        return first.title.localeCompare(second.title, 'zh-CN');
+        return first.title.localeCompare(second.title, "zh-CN");
       });
-  }, [category, pinnedSkillIds, query, recentSkillIds, selectedSkill.id, skills, view]);
+  }, [pinnedSkillIds, query, recentSkillIds, selectedSkill.id, skills, view]);
+
+  const groupedSkills = useMemo<SkillGroup[]>(() => {
+    const pinned = filteredSkills.filter((skill) =>
+      pinnedSkillIds.includes(skill.id),
+    );
+    const pinOrder = new Map(pinnedSkillIds.map((id, index) => [id, index]));
+    pinned.sort(
+      (first, second) =>
+        (pinOrder.get(second.id) ?? -1) - (pinOrder.get(first.id) ?? -1),
+    );
+    if (view === "pinned") {
+      return [{ id: "pinned" as const, skills: pinned }];
+    }
+    if (view === "recent") {
+      return [{ id: "recent" as const, skills: filteredSkills }];
+    }
+
+    const unpinned = filteredSkills.filter(
+      (skill) => !pinnedSkillIds.includes(skill.id),
+    );
+    return [
+      { id: "pinned" as const, skills: pinned },
+      {
+        id: "creation" as const,
+        skills: unpinned.filter((skill) => !isRefinementSkill(skill)),
+      },
+      { id: "refinement" as const, skills: unpinned.filter(isRefinementSkill) },
+    ];
+  }, [filteredSkills, pinnedSkillIds, view]);
+
+  const showIdeaEntry =
+    view === "all" &&
+    (!query.trim() ||
+      "\u65e0 \u81ea\u7531\u751f\u56fe \u53ea\u6709\u60f3\u6cd5 \u63d0\u793a\u8bcd".includes(
+        query.trim(),
+      ));
+
+  useEffect(() => {
+    if (view !== "all") return;
+    const selectedGroup: SkillGroupId = pinnedSkillIds.includes(
+      selectedSkill.id,
+    )
+      ? "pinned"
+      : isRefinementSkill(selectedSkill)
+        ? "refinement"
+        : "creation";
+    setExpandedGroups((current) =>
+      current[selectedGroup] ? current : { ...current, [selectedGroup]: true },
+    );
+  }, [pinnedSkillIds, selectedSkill, view]);
+
+  function renderIdeaEntry() {
+    return (
+      <button
+        type="button"
+        className={
+          "image-skill-navigation__idea-entry" +
+          (freeSelected ? " is-selected" : "")
+        }
+        aria-pressed={freeSelected}
+        onClick={() => {
+          setView("all");
+          onSelectFree();
+        }}
+      >
+        <span className="image-skill-navigation__idea-entry-icon">
+          <Sparkles size={18} />
+        </span>
+        <span className="image-skill-navigation__idea-entry-copy">
+          <small>{"\u53ea\u6709\u60f3\u6cd5\uff1f"}</small>
+          <strong>{"\u81ea\u7531\u751f\u56fe"}</strong>
+          <em>
+            {
+              "\u8f93\u5165\u63d0\u793a\u8bcd\uff0c\u53ef\u9009\u53c2\u8003\u56fe\u5e76\u53d1\u751f\u6210"
+            }
+          </em>
+        </span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    );
+  }
+
+  function renderSkill(skill: ImageSkillDefinition, featured = false) {
+    const selected = skill.id === selectedSkill.id;
+    const pinned = pinnedSkillIds.includes(skill.id);
+    const pinDisabled = !pinned && pinnedSkillIds.length >= maxPinnedSkills;
+    return (
+      <article
+        key={skill.id}
+        className={
+          (selected ? "is-selected " : "") + (featured ? "is-featured" : "")
+        }
+      >
+        <div className="image-skill-navigation__select">
+          <button
+            type="button"
+            className="image-skill-navigation__cover-trigger"
+            aria-label={`\u67e5\u770b${skill.title}\u5c01\u9762`}
+            title={skill.coverAssetId ? "\u67e5\u770b\u5c01\u9762" : undefined}
+            onClick={(event) => {
+              if (!skill.coverAssetId) {
+                onSelectSkill(skill);
+                return;
+              }
+              const thumbnailSource =
+                event.currentTarget.querySelector<HTMLImageElement>("img")
+                  ?.dataset.coverSource;
+              lastCoverTriggerRef.current = event.currentTarget;
+              setCoverPreview({
+                title: skill.title,
+                assetId: skill.coverAssetId,
+                thumbnailSource,
+              });
+            }}
+          >
+            <ImageSkillCover skill={skill} size={featured ? 22 : 16} />
+          </button>
+          <button
+            type="button"
+            className="image-skill-navigation__select-copy"
+            aria-current={selected ? "true" : undefined}
+            onClick={() => onSelectSkill(skill)}
+          >
+            {featured ? <em>{"\u6536\u85cf Skill"}</em> : null}
+            <strong>{skill.title}</strong>
+            <small>{skill.description}</small>
+          </button>
+        </div>
+        <button
+          type="button"
+          className={
+            "image-skill-navigation__favorite" + (pinned ? " is-favorited" : "")
+          }
+          title={
+            pinned
+              ? "\u53d6\u6d88\u6536\u85cf"
+              : pinDisabled
+                ? `\u6700\u591a\u6536\u85cf ${maxPinnedSkills} \u4e2a Skill`
+                : "\u6536\u85cf"
+          }
+          aria-label={
+            pinned
+              ? `\u53d6\u6d88\u6536\u85cf ${skill.title}`
+              : `\u6536\u85cf ${skill.title}`
+          }
+          aria-pressed={pinned}
+          disabled={pinDisabled}
+          onClick={() => onTogglePinned(skill.id)}
+        >
+          <Star size={16} fill={pinned ? "currentColor" : "none"} />
+        </button>
+      </article>
+    );
+  }
+
+  function closeCoverPreview() {
+    setCoverPreview(undefined);
+    window.requestAnimationFrame(() => lastCoverTriggerRef.current?.focus());
+  }
 
   return (
-    <aside className="image-skill-navigation" aria-label="运营 Skills">
-      <header>
-        <div>
-          <Sparkles size={17} />
-          <strong>运营 Skills</strong>
-        </div>
-        <span>{skills.length} 个可用</span>
-      </header>
+    <>
+      <aside className="image-skill-navigation" aria-label="运营 Skills">
+        <header>
+          <div>
+            <Sparkles size={17} />
+            <strong>{"\u8fd0\u8425 Skills"}</strong>
+          </div>
+          <div className="image-skill-navigation__header-actions">
+            <span>
+              {skills.length} {"\u4e2a\u53ef\u7528"}
+            </span>
+          </div>
+        </header>
 
-      <label className="image-skill-navigation__search">
-        <Search size={15} aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          placeholder="搜索 Skill"
-          aria-label="搜索 Skill"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
+        <label className="image-skill-navigation__search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            placeholder="搜索 Skill"
+            aria-label="搜索 Skill"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
 
-      <div className="image-skill-navigation__views" role="tablist" aria-label="Skill 视图">
-        {([
-          ['all', '全部', Grid2X2],
-          ['pinned', '常用', Pin],
-          ['recent', '最近', Clock3],
-        ] as const).map(([id, label, Icon]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={view === id}
-            className={view === id ? 'is-active' : ''}
-            onClick={() => setView(id)}
-          >
-            <Icon size={13} /> {label}
-          </button>
-        ))}
-      </div>
-
-      <nav className="image-skill-navigation__categories" aria-label="业务分类">
-        <small>业务分类</small>
-        {categories.map((item) => {
-          const Icon = item.icon;
-          const count = item.id === 'all'
-            ? skills.length
-            : skills.filter((skill) => skill.category === item.id).length;
-          return (
+        <div
+          className="image-skill-navigation__views"
+          role="tablist"
+          aria-label="Skill 视图"
+        >
+          {(
+            [
+              ["all", "\u5168\u90e8", Grid2X2],
+              ["pinned", "\u6536\u85cf", Star],
+              ["recent", "\u6700\u8fd1", Clock3],
+            ] as const
+          ).map(([id, label, Icon]) => (
             <button
-              key={item.id}
+              key={id}
               type="button"
-              className={category === item.id ? 'is-active' : ''}
-              aria-pressed={category === item.id}
-              onClick={() => setCategory(item.id)}
+              role="tab"
+              aria-selected={view === id}
+              className={view === id ? "is-active" : ""}
+              onClick={() => setView(id)}
             >
-              <Icon size={14} />
-              <span>{item.label}</span>
-              <b>{count}</b>
+              <Icon size={13} /> {label}
             </button>
-          );
-        })}
-      </nav>
+          ))}
+        </div>
 
-      <div className="image-skill-navigation__list" aria-label="Skill 列表">
-        <small>{view === 'pinned' ? '常用 Skills' : view === 'recent' ? '最近使用' : '全部 Skills'}</small>
-        {filteredSkills.map((skill) => {
-          const selected = skill.id === selectedSkill.id;
-          const pinned = pinnedSkillIds.includes(skill.id);
-          const pinDisabled = !pinned && pinnedSkillIds.length >= maxPinnedSkills;
-          return (
-            <article key={skill.id} className={selected ? 'is-selected' : ''}>
-              <button
-                type="button"
-                className="image-skill-navigation__select"
-                aria-current={selected ? 'true' : undefined}
-                onClick={() => onSelectSkill(skill)}
-              >
-                <span><ImageSkillIcon skill={skill} size={16} /></span>
-                <div>
-                  <strong>{skill.title}</strong>
-                  <small>{skill.description}</small>
-                </div>
-              </button>
-              <button
-                type="button"
-                className="image-skill-navigation__pin"
-                title={pinned ? '取消常用' : pinDisabled ? `最多固定 ${maxPinnedSkills} 个 Skill` : '设为常用'}
-                aria-label={pinned ? `取消常用 ${skill.title}` : `设为常用 ${skill.title}`}
-                aria-pressed={pinned}
-                disabled={pinDisabled}
-                onClick={() => onTogglePinned(skill.id)}
-              >
-                <Pin size={13} fill={pinned ? 'currentColor' : 'none'} />
-              </button>
-            </article>
-          );
-        })}
-        {!filteredSkills.length ? (
-          <div className="image-skill-navigation__empty">没有符合条件的 Skill</div>
-        ) : null}
-      </div>
-      <div className="image-skill-navigation__tip">
-        <Info size={16} />
-        <p>{'\u4e0a\u4f20\u5546\u54c1\u56fe\u540e\uff0cAI \u4f1a\u8bc6\u522b\u4e3b\u4f53\u3001\u5305\u88c5\u4e0e\u98ce\u683c\uff0c\u5e76\u4e3b\u52a8\u8be2\u95ee\u7f3a\u5931\u4fe1\u606f\u3002'}</p>
-      </div>
-    </aside>
+        <div className="image-skill-navigation__list" aria-label="Skill 列表">
+          {showIdeaEntry ? renderIdeaEntry() : null}
+          {groupedSkills.map((group) => {
+            if (!group.skills.length) return null;
+            const expanded = expandedGroups[group.id];
+            const count = group.skills.length;
+            return (
+              <section className="image-skill-navigation__group" key={group.id}>
+                <button
+                  type="button"
+                  className="image-skill-navigation__group-toggle"
+                  aria-expanded={expanded}
+                  onClick={() =>
+                    setExpandedGroups((current) => ({
+                      ...current,
+                      [group.id]: !current[group.id],
+                    }))
+                  }
+                >
+                  <ChevronDown size={14} />
+                  <strong>{groupedSkillLabels[group.id]}</strong>
+                  <span>{count}</span>
+                </button>
+                {expanded ? (
+                  <div className="image-skill-navigation__group-items">
+                    {group.skills.map((skill, index) =>
+                      renderSkill(skill, group.id === "pinned" && index === 0),
+                    )}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+          {!filteredSkills.length ? (
+            <div className="image-skill-navigation__empty">
+              {"\u6ca1\u6709\u7b26\u5408\u6761\u4ef6\u7684 Skill"}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="image-skill-navigation__tip">
+          <Info size={16} />
+          <p>
+            {
+              "\u4e0a\u4f20\u5546\u54c1\u56fe\u540e\uff0cAI \u4f1a\u8bc6\u522b\u4e3b\u4f53\u3001\u5305\u88c5\u4e0e\u98ce\u683c\uff0c\u5e76\u4e3b\u52a8\u8be2\u95ee\u7f3a\u5931\u4fe1\u606f\u3002"
+            }
+          </p>
+        </div>
+      </aside>
+      {coverPreview ? (
+        <SkillCoverPreviewDialog
+          preview={coverPreview}
+          onClose={closeCoverPreview}
+        />
+      ) : null}
+    </>
   );
 }

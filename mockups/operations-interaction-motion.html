@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营成果互动效果预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 1200px; background: #000; color: #eff2eb; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+    .page { min-height: 1080px; padding: 54px 0 90px; background: radial-gradient(680px 440px at 52% 45%, #172009 0%, #080a06 38%, #000 72%); }
+    .wrap { width: 1320px; margin: 0 auto; }
+    .eyebrow { color: #c7ff45; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+    h1 { margin: 13px 0 9px; font-size: 47px; line-height: 1.12; letter-spacing: 0; }
+    .sub { margin: 0; color: #9ca39a; font-size: 16px; line-height: 1.7; }
+    .legend { display: flex; gap: 12px; margin: 28px 0 24px; }
+    .legend span { padding: 8px 12px; border: 1px solid #2b3423; border-radius: 99px; color: #aeb8a0; font-size: 12px; }
+    .legend b { margin-right: 6px; color: #c8ff46; }
+    .panel { overflow: hidden; border: 1px solid #343b2e; border-radius: 12px; background: #0a0b09; box-shadow: 0 30px 90px rgba(0,0,0,.55); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; height: 78px; padding: 0 30px; border-bottom: 1px solid #2c3128; }
+    .panel-head strong { font-size: 21px; }
+    .dot { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: #c8ff46; box-shadow: 0 0 16px #a2d824; }
+    .ready { padding: 8px 12px; border: 1px solid #6c9421; border-radius: 99px; color: #c8ff46; font-size: 12px; font-weight: 700; }
+    .input { display: flex; align-items: center; gap: 18px; height: 53px; padding: 0 30px; border-bottom: 1px solid #2c3128; color: #8c9686; font-size: 12px; }
+    .input strong { color: #f0f3ed; font-size: 13px; } .input i { width: 1px; height: 16px; background:#3b4234; } .input b { margin-left:auto; color:#c8ff46; }
+    .body { display:grid; grid-template-columns: 1.18fr .82fr; min-height: 395px; padding: 30px; }
+    .results { padding-right: 30px; border-right: 1px solid #2c3128; }
+    .section-title { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:16px; } .section-title strong{font-size:16px}.section-title span{font-size:12px;color:#c8ff46}
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .card { position:relative; overflow:hidden; min-height:147px; border:1px solid #394331; border-radius:8px; background:#11150e; }
+    .art { position:absolute; inset:0; background:linear-gradient(140deg,#203018,#667644 54%,#e5ba75 55%,#11180b 100%); }
+    .card:nth-child(2) .art { background:linear-gradient(135deg,#1b2332,#7086d3 47%,#d6cfb6 48%,#3b4a6a); } .card:nth-child(3) .art { background:linear-gradient(145deg,#3f2218,#e9a45e 44%,#e9d5b1 45%,#7c4d2c); } .card:nth-child(4) .art { background:linear-gradient(145deg,#0f2930,#64bfc3 47%,#e7e4d5 48%,#284c51); } .card:nth-child(5) .art { background:linear-gradient(145deg,#292432,#9e77dd 45%,#e9d2f3 46%,#44305e); }
+    .card:nth-child(6) { border-style:dashed; border-color:#566548; background:#10140d; } .card:nth-child(6) .art { opacity:.42; background:linear-gradient(120deg,transparent 25%,#c8ff46 38%,transparent 51%); background-size:220% 100%; animation:sweep 1.6s ease-in-out infinite; }
+    .card .label { position:absolute; right:8px; bottom:8px; padding:5px 7px; border-radius:5px; background:rgba(0,0,0,.7); color:#fff; font-size:10px; font-weight:700; }
+    .card:nth-child(6) .label { left:8px; right:auto; color:#c8ff46; }
+    .card::after { position:absolute; inset:0; opacity:0; background:rgba(200,255,70,.08); content:""; transition:opacity .2s; } .card:hover::after { opacity:1; }
+    .operations { display:flex; flex-direction:column; justify-content:center; padding-left:34px; } .operations small{color:#c8ff46;font-size:11px;font-weight:800;letter-spacing:.08em}.operations h2{margin:12px 0;font-size:39px;line-height:1.16;letter-spacing:0}.operations p{margin:0;color:#9ca49a;font-size:13px;line-height:1.75}
+    .counts { display:flex; gap:0; margin:25px 0; } .counts div{min-width:102px;padding-right:18px;border-right:1px solid #353b30;margin-right:18px}.counts div:last-child{border:0}.counts b{display:block;color:#eff2eb;font-size:19px}.counts span{display:block;margin-top:4px;color:#9aa295;font-size:11px}
+    .cta { display:flex; align-items:center; gap:15px; } .generate{display:flex;align-items:center;gap:9px;padding:13px 17px;border:0;border-radius:8px;background:#c8ff46;color:#111508;font-weight:800;font-size:14px;box-shadow:0 0 26px rgba(184,245,49,.23)} .spinner{width:14px;height:14px;border:2px solid rgba(10,20,0,.35);border-top-color:#142000;border-radius:50%;animation:spin .85s linear infinite}.cta span{color:#99a291;font-size:12px}
+    .progress { width:100%; height:4px; margin-top:19px; overflow:hidden; border-radius:99px; background:#22281d; }.progress i{display:block;width:66%;height:100%;border-radius:inherit;background:#c8ff46;box-shadow:0 0 14px #c8ff46}
+    .dock { display:grid;grid-template-columns:repeat(4,1fr);height:82px;border-top:1px solid #2c3128; }.dock div{display:flex;align-items:center;gap:11px;padding:0 26px;border-right:1px solid #2c3128;font-size:14px;font-weight:700}.dock div:last-child{border-right:0}.icon{display:grid;place-items:center;width:28px;height:28px;border:1px solid #6689e7;border-radius:7px;color:#8daaff}.dock div:nth-child(2) .icon{border-color:#d39b3e;color:#f2b73f}.dock div:nth-child(3) .icon{border-color:#5bbab1;color:#70d8cd}.dock div:nth-child(4) .icon{border-color:#a587e8;color:#b69aff}.dock small{display:block;color:#8d9588;font-size:11px;font-weight:400}
+    .motion-note { display:flex; align-items:center; gap:16px; margin-top:24px; color:#929b8a; font-size:13px; }.motion-note b{color:#c8ff46}.pulse{width:8px;height:8px;border-radius:50%;background:#c8ff46;box-shadow:0 0 0 0 rgba(200,255,70,.65);animation:pulse 1.6s infinite}
+    @keyframes spin { to { transform:rotate(360deg) } } @keyframes sweep { to { background-position:-120% 0 } } @keyframes pulse { 70% { box-shadow:0 0 0 10px rgba(200,255,70,0) } 100% { box-shadow:0 0 0 0 rgba(200,255,70,0) } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+  </style>
+</head>
+<body>
+  <main class="page"><div class="wrap">
+    <div class="eyebrow">INTERACTION CONCEPT · OPERATIONS RESULTS</div>
+    <h1>让运营结果“出现”，而不是静态陈列。</h1>
+    <p class="sub">生成状态、成果预览与下一步按钮处于同一视觉节奏中。动效只说明进度与完成，不制造额外干扰。</p>
+    <div class="legend"><span><b>01</b>模块入场 280ms</span><span><b>02</b>成果依次出现 50ms</span><span><b>03</b>生成进度实时反馈</span></div>
+    <section class="panel">
+      <header class="panel-head"><strong><i class="dot"></i>运营工作台</strong><span class="ready">● 12 Skill Ready</span></header>
+      <div class="input"><strong>已接收画布输入</strong><i></i><span>1 主视觉</span><span>4 卖点</span><span>56 素材</span><b>项目素材已就绪</b></div>
+      <div class="body"><section class="results"><div class="section-title"><strong>本次运营成果</strong><span>生成中 04 / 06</span></div><div class="grid">
+        <div class="card"><div class="art"></div><span class="label">01 展示图</span></div><div class="card"><div class="art"></div><span class="label">02 投放图</span></div><div class="card"><div class="art"></div><span class="label">03 详情图</span></div><div class="card"><div class="art"></div><span class="label">04 展示图</span></div><div class="card"><div class="art"></div><span class="label">05 投放图</span></div><div class="card"><div class="art"></div><span class="label">正在生成</span></div>
+      </div></section><section class="operations"><small>CURRENT OPERATION</small><h2>生成 6 组<br>商品场景</h2><p>已根据主视觉、商品卖点和参考素材，生成可直接用于展示、投放与详情页的内容资产。</p><div class="counts"><div><b>02</b><span>展示图</span></div><div><b>02</b><span>投放图</span></div><div><b>02</b><span>详情图</span></div></div><div class="cta"><button class="generate"><i class="spinner"></i>生成中 04 / 06</button><span>预计还需 28 秒</span></div><div class="progress"><i></i></div></section></div>
+      <footer class="dock"><div><span class="icon">⌕</span><span>Prompt 诊断<small>稳定生成</small></span></div><div><span class="icon">▣</span><span>视频制作<small>短片资产</small></span></div><div><span class="icon">□</span><span>资产整理<small>项目入库</small></span></div><div><span class="icon">✦</span><span>批量变体<small>多方向</small></span></div></footer>
+    </section>
+    <div class="motion-note"><i class="pulse"></i><span><b>推荐：</b>成果生成完成时，最后一张卡片由“正在生成”平滑替换为真实缩略图，按钮随即改为“查看 6 组成果”。</span></div>
+  </div></main>
+</body>
+</html>

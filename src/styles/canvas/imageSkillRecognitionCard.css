@@ -260,6 +260,61 @@
   cursor: not-allowed !important;
 }
 
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 36px !important;
+  gap: 7px !important;
+  margin: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply input {
+  min-width: 0 !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border: 1px solid #4a5b42 !important;
+  border-radius: 6px !important;
+  outline: none !important;
+  color: #e7f0df !important;
+  background: rgba(14, 20, 15, .9) !important;
+  font-size: 11px !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply input::placeholder {
+  color: #87948b !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply input:focus-visible {
+  border-color: rgba(184, 243, 74, .8) !important;
+  box-shadow: 0 0 0 2px rgba(184, 243, 74, .14) !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply button {
+  width: 36px !important;
+  min-height: 36px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid #6f9840 !important;
+  border-radius: 6px !important;
+  color: #d9f59d !important;
+  background: #253314 !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply button:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply button:focus-visible {
+  border-color: #b8f34a !important;
+  color: #f1ffcf !important;
+  background: #344a19 !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply button:disabled,
+#root .image-skill-workbench .image-skill-recognition-card__custom-reply input:disabled {
+  opacity: .45 !important;
+  cursor: not-allowed !important;
+}
+
 #root .image-skill-workbench .image-skill-recognition-card__details-toggle {
   width: 100% !important;
   border-top: 1px solid #26362d !important;

@@ -222,6 +222,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${input.apiKey}`,
+        ...(input.requestId ? { 'X-Canvas-Request-Id': input.requestId } : {}),
       },
       body: JSON.stringify({
         model: input.model,

@@ -10,6 +10,7 @@ export interface AppState {
   projects: Project[];
   currentProjectId?: string;
   screen: AppScreen;
+  returnScreen?: 'projects' | 'canvas';
 }
 
 const CURRENT_SCREEN_KEY = 'dark-ai-current-screen-v1';

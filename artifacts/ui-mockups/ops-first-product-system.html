@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>画布工作台 - 运营优先产品系统</title>
+  <style>
+    :root {
+      --bg: #030303;
+      --panel: #0a0b0a;
+      --panel-2: #101210;
+      --panel-3: #151815;
+      --line: #252a25;
+      --line-2: #3a4434;
+      --text: #f7faf2;
+      --muted: #8b9589;
+      --soft: #c7d0c4;
+      --green: #c7ff42;
+      --green-ink: #101507;
+      --blue: #75a7ff;
+      --violet: #a688ff;
+      --orange: #ffad62;
+      --cyan: #63d5c6;
+      font-family: "Inter", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; color: var(--text); background: var(--bg); }
+    button { font: inherit; cursor: pointer; }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .screen {
+      width: 1920px;
+      height: 1080px;
+      display: grid;
+      grid-template-rows: 70px 374px 262px minmax(0, 1fr);
+      background:
+        radial-gradient(circle at 75% 20%, rgba(199,255,66,.07), transparent 28%),
+        #030303;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr) auto;
+      align-items: center;
+      padding: 0 48px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(3,3,3,.97);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      color: var(--green-ink);
+      background: var(--green);
+      border-radius: 4px;
+    }
+
+    .brand strong {
+      display: block;
+      font-size: 15px;
+      line-height: 1.1;
+    }
+
+    .brand span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .nav {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      font-size: 12px;
+    }
+
+    .nav a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .nav a.active {
+      color: var(--green);
+      font-weight: 850;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ghost,
+    .primary {
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 15px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .ghost {
+      color: var(--soft);
+      border: 1px solid var(--line-2);
+      background: transparent;
+    }
+
+    .primary {
+      color: var(--green-ink);
+      border: 1px solid var(--green);
+      background: var(--green);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 660px;
+      gap: 54px;
+      padding: 48px 70px 34px;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .eyebrow::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      content: "";
+    }
+
+    .hero h1 {
+      width: 860px;
+      margin: 18px 0 18px;
+      font-size: 68px;
+      line-height: 1.02;
+      letter-spacing: 0;
+    }
+
+    .hero h1 span {
+      color: var(--green);
+    }
+
+    .hero p {
+      width: 720px;
+      margin: 0;
+      color: var(--soft);
+      font-size: 15px;
+      line-height: 1.75;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 26px;
+    }
+
+    .hero-proof {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 26px;
+      width: 620px;
+    }
+
+    .proof {
+      padding: 14px 15px;
+      border: 1px solid var(--line);
+      background: rgba(10,11,10,.8);
+    }
+
+    .proof strong {
+      display: block;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .proof span {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .product-frame {
+      position: relative;
+      min-height: 0;
+      border: 1px solid var(--line-2);
+      background:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+        #080908;
+      background-size: 22px 22px;
+      overflow: hidden;
+    }
+
+    .frame-head {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(10,11,10,.95);
+    }
+
+    .frame-head strong {
+      font-size: 12px;
+    }
+
+    .frame-head span {
+      color: var(--green);
+      font-size: 10px;
+      font-weight: 850;
+    }
+
+    .mini-node {
+      position: absolute;
+      width: 142px;
+      min-height: 58px;
+      display: grid;
+      grid-template-columns: 30px minmax(0,1fr);
+      gap: 9px;
+      align-items: center;
+      padding: 11px;
+      border: 1px solid var(--node);
+      background: rgba(9,10,9,.95);
+    }
+
+    .mini-node b {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--node);
+      border: 1px solid var(--node);
+    }
+
+    .mini-node strong {
+      display: block;
+      font-size: 11px;
+    }
+
+    .mini-node span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .node-a { left: 48px; top: 94px; --node: var(--blue); }
+    .node-b { left: 248px; top: 190px; --node: var(--green); }
+    .node-c { right: 54px; top: 112px; --node: var(--violet); }
+
+    .mini-edge {
+      position: absolute;
+      height: 2px;
+      transform-origin: left center;
+      background: linear-gradient(90deg, var(--a), var(--b));
+    }
+
+    .edge-a { left: 190px; top: 130px; width: 160px; transform: rotate(27deg); --a: var(--blue); --b: var(--green); }
+    .edge-b { left: 390px; top: 210px; width: 176px; transform: rotate(-29deg); --a: var(--green); --b: var(--violet); }
+
+    .ops-dock {
+      position: absolute;
+      left: 26px;
+      right: 26px;
+      bottom: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .dock-item {
+      min-height: 54px;
+      display: grid;
+      grid-template-columns: 30px minmax(0,1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid var(--dock);
+      background: #0b0d0b;
+    }
+
+    .dock-item b {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--dock);
+      border: 1px solid var(--dock);
+    }
+
+    .dock-item strong {
+      display: block;
+      font-size: 11px;
+    }
+
+    .dock-item span {
+      display: block;
+      margin-top: 4px;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 9px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .ops-band {
+      display: grid;
+      grid-template-columns: 328px repeat(4, minmax(0, 1fr));
+      gap: 0;
+      padding: 20px 70px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .band-title {
+      padding: 24px 24px 22px;
+      border: 1px solid var(--line-2);
+      border-right: 0;
+      background: var(--panel-2);
+    }
+
+    .band-title h2 {
+      margin: 11px 0 8px;
+      font-size: 30px;
+      line-height: 1.12;
+    }
+
+    .band-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .tool {
+      position: relative;
+      min-width: 0;
+      padding: 22px 22px 18px;
+      border: 1px solid var(--line);
+      border-right: 0;
+      background: var(--panel);
+      overflow: hidden;
+    }
+
+    .tool:last-child {
+      border-right: 1px solid var(--line);
+    }
+
+    .tool.active {
+      border-color: rgba(199,255,66,.58);
+      background: #121a0d;
+      box-shadow: inset 0 4px 0 var(--green);
+    }
+
+    .tool::after {
+      position: absolute;
+      right: -34px;
+      bottom: -42px;
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      content: "";
+      background: var(--tool);
+      opacity: .12;
+    }
+
+    .tool-icon {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      color: var(--tool);
+      border: 1px solid var(--tool);
+      background: rgba(255,255,255,.02);
+    }
+
+    .tool h3 {
+      margin: 22px 0 7px;
+      font-size: 16px;
+    }
+
+    .tool p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .tool button {
+      margin-top: 20px;
+      padding: 0;
+      border: 0;
+      color: var(--tool);
+      background: transparent;
+      font-size: 11px;
+      font-weight: 850;
+    }
+
+    .lower {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr) 390px;
+      gap: 16px;
+      padding: 18px 70px 26px;
+    }
+
+    .panel {
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .panel-head {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head h3 {
+      margin: 5px 0 0;
+      font-size: 14px;
+    }
+
+    .project {
+      display: grid;
+      grid-template-rows: 132px minmax(0,1fr);
+    }
+
+    .project-main {
+      padding: 20px;
+      border-bottom: 1px solid var(--line);
+      background:
+        linear-gradient(135deg, rgba(199,255,66,.13), transparent 48%),
+        var(--panel-2);
+    }
+
+    .project-main h2 {
+      margin: 10px 0 8px;
+      font-size: 25px;
+      line-height: 1.15;
+    }
+
+    .project-main p {
+      margin: 0;
+      color: var(--soft);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border-left: 1px solid var(--line);
+      border-top: 1px solid var(--line);
+    }
+
+    .stat {
+      padding: 18px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 25px;
+      line-height: 1;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .pipeline-step {
+      padding: 22px;
+      border-right: 1px solid var(--line);
+    }
+
+    .pipeline-step:last-child {
+      border-right: 0;
+    }
+
+    .pipeline-step b {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      color: var(--step);
+      border: 1px solid var(--step);
+    }
+
+    .pipeline-step h3 {
+      margin: 28px 0 8px;
+      font-size: 16px;
+    }
+
+    .pipeline-step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .task {
+      display: grid;
+      grid-template-rows: 56px minmax(0,1fr) 74px;
+    }
+
+    .task-body {
+      padding: 20px;
+    }
+
+    .task-body strong {
+      display: block;
+      font-size: 20px;
+    }
+
+    .task-body p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .task-list {
+      margin-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .task-row {
+      height: 42px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .task-row i {
+      width: 18px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid var(--line-2);
+      color: var(--green);
+      font-size: 10px;
+      font-style: normal;
+    }
+
+    .task-row.current {
+      color: var(--text);
+    }
+
+    .task-row.current i {
+      color: var(--green-ink);
+      border-color: var(--green);
+      background: var(--green);
+      font-weight: 850;
+    }
+
+    .task-action {
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      border-top: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .task-action button {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="nodes" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.4"/><circle cx="18" cy="7" r="2.4"/><circle cx="11" cy="18" r="2.4"/><path d="M7.4 6.2 15.6 6.8M6 8.1l4 7.7M16.8 8.9l-4.5 7.1"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.3L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.7z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 3-4 5 6"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-3v10l-4-3z"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+  </svg>
+
+  <div class="screen" data-shot="ops-first-product-system">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><svg class="icon"><use href="#grid"/></svg></div>
+        <div><strong>画布工作台</strong><span>Canvas Operations System</span></div>
+      </div>
+      <nav class="nav">
+        <a class="active" href="#">首页</a>
+        <a href="#">无限画布</a>
+        <a href="#">运营工具</a>
+        <a href="#">项目案例</a>
+        <a href="#">资产库</a>
+      </nav>
+      <div class="top-actions">
+        <button class="ghost">登录</button>
+        <button class="primary">开始创作 <svg class="icon"><use href="#arrow"/></svg></button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <span class="eyebrow">CANVAS + OPS IN ONE PROJECT</span>
+        <h1>不是只给你画布，<span>而是给你一套内容生产系统。</span></h1>
+        <p>先在无限画布里验证创意，再用运营工作台把主视觉、Prompt 和图片结果转成商品场景、短视频和可交付资产。</p>
+        <div class="hero-actions">
+          <button class="primary">进入创作空间 <svg class="icon"><use href="#arrow"/></svg></button>
+          <button class="ghost">查看运营工作台</button>
+        </div>
+        <div class="hero-proof">
+          <div class="proof"><strong>12</strong><span>运营 Skill</span></div>
+          <div class="proof"><strong>4</strong><span>当前产出图片</span></div>
+          <div class="proof"><strong>1</strong><span>项目全链路</span></div>
+        </div>
+      </div>
+
+      <div class="product-frame">
+        <div class="frame-head"><strong>当前项目 · 夏日饮品视觉探索</strong><span>本地自动保存</span></div>
+        <div class="mini-edge edge-a"></div>
+        <div class="mini-edge edge-b"></div>
+        <article class="mini-node node-a"><b><svg class="icon"><use href="#search"/></svg></b><div><strong>产品卖点</strong><span>保冷 / 户外</span></div></article>
+        <article class="mini-node node-b"><b><svg class="icon"><use href="#nodes"/></svg></b><div><strong>图像模型</strong><span>统一风格</span></div></article>
+        <article class="mini-node node-c"><b><svg class="icon"><use href="#image"/></svg></b><div><strong>主视觉</strong><span>4 张候选</span></div></article>
+        <div class="ops-dock">
+          <article class="dock-item" style="--dock:var(--green)"><b><svg class="icon"><use href="#spark"/></svg></b><div><strong>商品场景图</strong><span>从主视觉生成场景</span></div></article>
+          <article class="dock-item" style="--dock:var(--blue)"><b><svg class="icon"><use href="#search"/></svg></b><div><strong>Prompt 诊断</strong><span>优化描述与控制项</span></div></article>
+          <article class="dock-item" style="--dock:var(--orange)"><b><svg class="icon"><use href="#video"/></svg></b><div><strong>视频制作</strong><span>图片与素材生成短片</span></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="ops-band">
+      <div class="band-title">
+        <span class="eyebrow">OPERATIONS STUDIO</span>
+        <h2>运营板块单独成区</h2>
+        <p>像你最初那张图一样，运营工具是项目首页的重要卖点，不只是附属入口。</p>
+      </div>
+      <article class="tool active" style="--tool:var(--green)">
+        <div class="tool-icon"><svg class="icon"><use href="#spark"/></svg></div>
+        <h3>商品场景图</h3>
+        <p>主视觉进入当前项目后，直接生成商品展示与投放场景。</p>
+        <button>开始生成 →</button>
+      </article>
+      <article class="tool" style="--tool:var(--blue)">
+        <div class="tool-icon"><svg class="icon"><use href="#search"/></svg></div>
+        <h3>Prompt 诊断</h3>
+        <p>检查描述完整度、构图指令和模型可控性。</p>
+        <button>开始诊断 →</button>
+      </article>
+      <article class="tool" style="--tool:var(--orange)">
+        <div class="tool-icon"><svg class="icon"><use href="#video"/></svg></div>
+        <h3>视频制作</h3>
+        <p>把图片和素材组织为短视频内容。</p>
+        <button>制作视频 →</button>
+      </article>
+      <article class="tool" style="--tool:var(--cyan)">
+        <div class="tool-icon"><svg class="icon"><use href="#box"/></svg></div>
+        <h3>资产整理</h3>
+        <p>把结果、素材和上下文沉淀到项目资产库。</p>
+        <button>整理资产 →</button>
+      </article>
+    </section>
+
+    <section class="lower">
+      <article class="panel project">
+        <div class="project-main">
+          <span class="eyebrow">CURRENT PROJECT</span>
+          <h2>夏日饮品视觉探索</h2>
+          <p>项目首页给用户明确状态，而不是空白列表。</p>
+        </div>
+        <div class="stats">
+          <div class="stat"><strong>12</strong><span>画布节点</span></div>
+          <div class="stat"><strong>04</strong><span>生成图片</span></div>
+          <div class="stat"><strong>26</strong><span>项目素材</span></div>
+          <div class="stat"><strong>03</strong><span>运营任务</span></div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">PROJECT PIPELINE</span><h3>从画布到交付</h3></div>
+          <button class="ghost">打开无限画布</button>
+        </div>
+        <div class="pipeline">
+          <div class="pipeline-step" style="--step:var(--blue)">
+            <b><svg class="icon"><use href="#nodes"/></svg></b>
+            <h3>画布创作</h3>
+            <p>节点、Prompt、模型调用和结果保持在项目中。</p>
+          </div>
+          <div class="pipeline-step" style="--step:var(--green)">
+            <b><svg class="icon"><use href="#spark"/></svg></b>
+            <h3>运营生产</h3>
+            <p>Skill 接收画布结果，直接生成场景图和诊断。</p>
+          </div>
+          <div class="pipeline-step" style="--step:var(--orange)">
+            <b><svg class="icon"><use href="#box"/></svg></b>
+            <h3>资产沉淀</h3>
+            <p>产出自动回写项目素材库，方便二次使用。</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel task">
+        <div class="panel-head">
+          <div><span class="eyebrow">NEXT TASK</span><h3>推荐运营任务</h3></div>
+        </div>
+        <div class="task-body">
+          <strong>生成 6 组商品场景</strong>
+          <p>已接收「主视觉」节点结果，下一步可以直接进入商品场景图 Skill。</p>
+          <div class="task-list">
+            <div class="task-row"><i>✓</i>主视觉已确认</div>
+            <div class="task-row current"><i>2</i>选择商品场景</div>
+            <div class="task-row"><i>3</i>生成并保存资产</div>
+          </div>
+        </div>
+        <div class="task-action">
+          <button class="primary">进入运营工作台 →</button>
+        </div>
+      </article>
+    </section>
+  </div>
+</body>
+</html>

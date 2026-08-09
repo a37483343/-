@@ -84,5 +84,15 @@ describe('runImageSkillPromptBatch', () => {
     expect(updates).toContain('task-0:running');
     expect(updates).toContain('task-0:success');
   });
+
+  it('allows concurrency to scale to the complete screen count', async () => {
+    const result = await runImageSkillPromptBatch({
+      tasks: Array.from({ length: 10 }, (_, index) => createTask(index)),
+      concurrency: 10,
+    });
+
+    expect(runState.maxActive).toBe(10);
+    expect(result.every((task) => task.status === 'success')).toBe(true);
+  });
 });
 

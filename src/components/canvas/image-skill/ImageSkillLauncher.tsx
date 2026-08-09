@@ -50,8 +50,8 @@ export function ImageSkillLauncher({
     <section className="image-skill-launcher" aria-label="常用生图技能">
       <div className="image-skill-launcher__topline">
         <div>
-          <strong>常用 Skill</strong>
-          <span>{skills.length} 个已固定</span>
+          <strong>收藏 Skill</strong>
+          <span>{skills.length} 个已收藏</span>
           <small>可随时切换，当前 Skill 的草稿会自动保留</small>
         </div>
         <button className="image-skill-launcher__manage" type="button" onClick={onOpenLibrary}>

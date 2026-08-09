@@ -65,6 +65,17 @@ describe('imageSkillRegistry', () => {
     });
   });
 
+  it('preserves concurrency values up to the full Skill plan limit', () => {
+    expect(normalizeCanvasImageSkillConfig({
+      skillId: 'product-scene',
+      skillVersion: 1,
+      platform: 'xiaohongshu',
+      stylePreset: 'forest-fresh',
+      brief: '十屏任务',
+      generationConcurrency: 10,
+    })?.generationConcurrency).toBe(10);
+  });
+
   it('keeps valid Prompt variants and drops empty ones', () => {
     expect(normalizeCanvasImageSkillConfig({
       skillId: 'product-scene',

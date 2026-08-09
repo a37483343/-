@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>运营 Skills 导航方案</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --canvas: #050706;
+      --surface: #0a0e0b;
+      --surface-raised: #101511;
+      --surface-hover: #141b15;
+      --line: #263128;
+      --line-strong: #3f5142;
+      --text: #edf3ee;
+      --muted: #8d9a90;
+      --subtle: #627067;
+      --lime: #b8f34a;
+      --lime-dark: #182111;
+      --blue: #83b9ff;
+      --gold: #f2c96d;
+      --rose: #ee9f9f;
+    }
+    body {
+      margin: 0;
+      min-width: 1200px;
+      background: var(--canvas);
+      color: var(--text);
+      font-family: Inter, "Microsoft YaHei", system-ui, sans-serif;
+    }
+    .app { height: 100vh; min-height: 920px; display: grid; grid-template-rows: 84px minmax(0, 1fr); }
+    .header { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid var(--line); background: #050706; }
+    .brand { display: flex; gap: 14px; align-items: center; }
+    .brand-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; color: #081006; background: var(--lime); font-weight: 900; font-size: 28px; transform: skew(-8deg); }
+    .brand-copy strong { font-size: 18px; display: block; line-height: 24px; }
+    .brand-copy small { font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .credit, .toolbar-button { height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid var(--line); border-radius: 7px; color: #dce5dd; background: var(--surface); font-size: 12px; font-weight: 700; }
+    .credit b { color: var(--lime); font-size: 15px; }
+    .toolbar-button.primary { border-color: #628a24; color: var(--lime); background: #11180f; }
+    .layout { min-height: 0; display: grid; grid-template-columns: 332px minmax(420px, .92fr) minmax(540px, 1.32fr); gap: 8px; padding: 8px; }
+    .panel { min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+    .sidebar { display: flex; flex-direction: column; padding: 14px; }
+    .sidebar-head { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 13px; }
+    .sidebar-head strong { font-size: 16px; }
+    .sidebar-head span { font-size: 11px; color: var(--muted); }
+    .search { height: 42px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--subtle); font-size: 12px; }
+    .section { margin-top: 18px; }
+    .section-title { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 8px; color: #c4d0c6; font-size: 12px; font-weight: 800; }
+    .section-title small { padding: 3px 7px; border-radius: 10px; color: #9fad9f; background: #17201a; font-weight: 700; }
+    .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quick-card { min-height: 92px; padding: 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-raised); }
+    .quick-card.active { border-color: #91bd3c; background: #121a0f; box-shadow: inset 3px 0 0 var(--lime); }
+    .quick-card .card-icon { margin-bottom: 9px; }
+    .quick-card b { display: block; font-size: 13px; line-height: 18px; }
+    .quick-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 14px; }
+    .card-icon { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid #526152; border-radius: 6px; color: #dce6dc; }
+    .card-icon.lime { border-color: #779d32; color: var(--lime); background: #17200f; }
+    .card-icon.blue { color: var(--blue); background: #101923; }
+    .card-icon.gold { color: var(--gold); background: #1d190e; }
+    .card-icon.rose { color: var(--rose); background: #211313; }
+    .skill-list { display: grid; gap: 7px; }
+    .skill { min-height: 58px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid #2b362d; border-radius: 7px; background: #0d120f; }
+    .skill:hover { background: var(--surface-hover); }
+    .skill-copy b { display: block; font-size: 13px; line-height: 17px; }
+    .skill-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tag { padding: 3px 6px; border: 1px solid #344236; border-radius: 4px; color: #aab8ab; font-size: 9px; white-space: nowrap; }
+    .tag.output { color: #c2eb79; border-color: #57762d; background: #141d10; }
+    .sidebar-bottom { display: flex; gap: 7px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+    .filter { flex: 1; height: 30px; display: grid; place-items: center; border-radius: 15px; color: var(--muted); background: #0e130f; font-size: 11px; font-weight: 700; }
+    .filter.active { color: #0d1408; background: var(--lime); }
+    .conversation, .board { display: flex; flex-direction: column; }
+    .panel-header { min-height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 0 17px; border-bottom: 1px solid var(--line); }
+    .panel-header strong { font-size: 16px; }
+    .panel-header small { margin-left: 7px; color: var(--muted); font-size: 11px; }
+    .free-pill { padding: 6px 9px; border: 1px solid #618a2b; border-radius: 6px; color: var(--lime); background: #11190e; font-size: 11px; font-weight: 700; }
+    .chat-flow { flex: 1; padding: 24px 18px; overflow: hidden; }
+    .assistant-note { max-width: 360px; margin: 12px 0 26px 46px; padding: 12px 14px; border: 1px solid #304236; border-radius: 8px; color: #d7e0d8; background: #101711; font-size: 13px; line-height: 20px; }
+    .user-bubble { width: max-content; max-width: 370px; margin: 0 0 18px auto; padding: 12px 14px; border: 1px solid #3b4d3e; border-radius: 8px; background: #151c16; font-size: 13px; }
+    .task-ready { display: flex; align-items: center; gap: 8px; margin: 0 0 16px 8px; color: var(--lime); font-size: 12px; font-weight: 700; }
+    .composer { margin: auto 16px 16px; padding: 12px; border: 1px solid #344036; border-radius: 9px; background: #101611; }
+    .reference-row { display: flex; gap: 8px; }
+    .reference { height: 48px; min-width: 120px; display: flex; align-items: center; gap: 7px; padding: 8px; border: 1px solid #405044; border-radius: 6px; color: #c6d3c7; font-size: 10px; }
+    .reference span { width: 28px; height: 28px; border-radius: 4px; background: #778b9c; }
+    .composer-copy { padding: 15px 2px 7px; color: var(--muted); font-size: 12px; }
+    .composer-actions { display: flex; align-items: center; justify-content: space-between; }
+    .ratio { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 5px; color: #cad5ca; font-size: 11px; }
+    .send { width: 35px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: #0d1408; background: var(--lime); font-weight: 900; }
+    .product-strip { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+    .product-thumb { width: 44px; height: 44px; border-radius: 6px; background: #6f87a0; box-shadow: inset 0 0 0 8px #e8e6e0; }
+    .product-strip b { display: block; font-size: 13px; }
+    .product-strip small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .plan-content { flex: 1; padding: 16px; overflow: hidden; }
+    .plan-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+    .plan-title strong { color: var(--text); font-size: 16px; }
+    .plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .task-card { min-height: 170px; padding: 13px; border: 1px solid #607d2d; border-radius: 8px; background: #0e130f; }
+    .task-card .topline { display: flex; align-items: center; justify-content: space-between; color: #b8c5ba; font-size: 11px; }
+    .task-card b { display: block; margin-top: 12px; font-size: 14px; }
+    .task-card p { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 16px; }
+    .placeholder { height: 58px; margin-top: 17px; border: 1px dashed #37453b; border-radius: 6px; background: #090d0a; }
+    .task-card footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: #bff06b; font-size: 11px; }
+    .run-bar { min-height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid var(--line); }
+    .run-bar small { color: var(--muted); font-size: 11px; }
+    .run { min-width: 300px; height: 40px; display: grid; place-items: center; border-radius: 6px; color: #0b1006; background: var(--lime); font-weight: 900; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand"><div class="brand-mark">//</div><div class="brand-copy"><strong>运营创作工作台 / 跨境电商视觉策划师</strong><small>AI 看图 · 主动追问 · 自动形成方案</small></div></div>
+      <div class="header-actions"><div class="credit">算力余额 <b>⚡ 99,975</b></div><div class="toolbar-button">视觉模型　GPT Image 2</div><div class="toolbar-button primary">返回无限画布</div></div>
+    </header>
+    <div class="layout">
+      <aside class="panel sidebar">
+        <div class="sidebar-head"><strong>运营 Skills</strong><span>12 个可用</span></div>
+        <div class="search">⌕　搜索任务、结果或用途</div>
+        <section class="section"><div class="section-title">快速开始 <small>4</small></div>
+          <div class="quick-grid">
+            <div class="quick-card active"><div class="card-icon lime">✦</div><b>自由生图</b><small>提示词 + 参考图并发出图</small></div>
+            <div class="quick-card"><div class="card-icon blue">↺</div><b>改现有图</b><small>基于上一张结果继续改</small></div>
+            <div class="quick-card"><div class="card-icon gold">▧</div><b>做商品主图</b><small>从产品图开始制作视觉</small></div>
+            <div class="quick-card"><div class="card-icon rose">▤</div><b>做详情页</b><small>产出连续多屏页面素材</small></div>
+          </div>
+        </section>
+        <section class="section"><div class="section-title">商品图 <small>4</small></div><div class="skill-list">
+          <div class="skill"><div class="card-icon">◻</div><div class="skill-copy"><b>白底主图</b><small>产品图 → 电商主图</small></div><span class="tag output">单图</span></div>
+          <div class="skill"><div class="card-icon blue">◒</div><div class="skill-copy"><b>商品换场景</b><small>产品图 → 场景广告图</small></div><span class="tag output">单图</span></div>
+          <div class="skill"><div class="card-icon gold">✦</div><div class="skill-copy"><b>生成卖点海报</b><small>产品图 → 营销海报</small></div><span class="tag output">单图</span></div>
+          <div class="skill"><div class="card-icon">⌗</div><div class="skill-copy"><b>展示产品细节</b><small>产品图 → 局部特写</small></div><span class="tag output">单图</span></div>
+        </div></section>
+        <section class="section"><div class="section-title">详情页与内容营销 <small>4</small></div><div class="skill-list">
+          <div class="skill"><div class="card-icon rose">▤</div><div class="skill-copy"><b>电商详情页</b><small>产品图 → 多屏页面素材</small></div><span class="tag output">多屏</span></div>
+          <div class="skill"><div class="card-icon gold">◆</div><div class="skill-copy"><b>电影感海报</b><small>产品信息 → 高质感海报</small></div><span class="tag output">单图</span></div>
+        </div></section>
+        <div class="sidebar-bottom"><div class="filter active">全部</div><div class="filter">常用</div><div class="filter">最近</div></div>
+      </aside>
+      <section class="panel conversation">
+        <header class="panel-header"><div><strong>AI 任务助手</strong><small>无 · 自由生图 · 对话自动保存</small></div><span class="free-pill">连续发送可新增任务</span></header>
+        <div class="chat-flow"><div class="assistant-note">上传参考图后，每次发送一组提示词就会新增一个自由任务。多组任务可以一起并发生成。</div><div class="user-bubble">1. 纯白背景的产品主图<br><br>2. 温暖客厅中的生活方式场景</div><div class="task-ready">✦　已准备 2 组独立任务</div></div>
+        <div class="composer"><div class="reference-row"><div class="reference"><span></span>商品主体图</div><div class="reference">＋ 风格参考</div></div><div class="composer-copy">输入一组提示词，继续发送可新增下一组…</div><div class="composer-actions"><span class="ratio">▣ 1:1</span><span class="ratio">▧ 参考图</span><span class="send">↗</span></div></div>
+      </section>
+      <section class="panel board">
+        <div class="product-strip"><div class="product-thumb"></div><div><b>AURORA 随行保温杯产品参考图</b><small>当前产品 · 1 张参考图 · 10 屏规划</small></div></div>
+        <header class="panel-header"><div><strong>自由任务</strong><small>共 3 组任务 · 已完成 0</small></div><span class="free-pill">全选</span></header>
+        <div class="plan-content"><div class="plan-title"><span>每组任务独立使用提交时的参考图</span><strong>并发数 2</strong></div><div class="plan-grid">
+          <article class="task-card"><div class="topline"><span>✓　任务 01</span><span class="tag output">已选择</span></div><b>白底商品主图</b><p>突出产品外观、材质与结构，适合商品首图。</p><div class="placeholder"></div><footer><span>✎ 编辑任务</span><span>单图</span></footer></article>
+          <article class="task-card"><div class="topline"><span>✓　任务 02</span><span class="tag output">已选择</span></div><b>温暖居家场景</b><p>展示产品在真实生活场景中的使用感受。</p><div class="placeholder"></div><footer><span>✎ 编辑任务</span><span>单图</span></footer></article>
+          <article class="task-card"><div class="topline"><span>✓　任务 03</span><span class="tag output">已选择</span></div><b>户外广告视觉</b><p>用更强阳光和空间感呈现产品卖点。</p><div class="placeholder"></div><footer><span>✎ 编辑任务</span><span>单图</span></footer></article>
+        </div></div>
+        <footer class="run-bar"><small>已选择 3 组任务 · 预计消耗 24 算力</small><div class="run">✦　并发 2 路 · 生成 3 组图片</div></footer>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -5,7 +5,9 @@ import type {
   CanvasImageSkillProductBatch,
 } from '../../types';
 import {
+  getHiddenBundledImageSkillIds,
   getPublishedLocalImageSkills,
+  useHiddenBundledImageSkillIds,
   usePublishedLocalImageSkills,
 } from './imageSkillAuthoringStore';
 import {
@@ -67,6 +69,7 @@ export interface ImageSkillDefinition {
   defaultCount: number;
   defaultOutput?: 'image' | 'none';
   referenceRecommended: boolean;
+  coverAssetId?: string;
   planPolicy?: ImageSkillPlanPolicy;
   badge?: string;
   assistantPolicy?: ImageSkillAssistantPolicy;
@@ -336,6 +339,41 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
   },
 ];
 
+/**
+ * A fixed internal definition for the operator-facing "none / free generate"
+ * option. It is deliberately excluded from IMAGE_SKILLS so it cannot be
+ * pinned, edited or removed like a published Skill.
+ */
+export const FREE_GENERATE_IMAGE_SKILL: ImageSkillDefinition = {
+  id: 'free-generate',
+  kind: 'image-generate',
+  version: 1,
+  title: '\u81ea\u7531\u751f\u56fe',
+  shortTitle: '\u81ea\u7531',
+  description: '\u57fa\u4e8e\u53c2\u8003\u56fe\u548c\u591a\u7ec4\u63d0\u793a\u8bcd\u5e76\u53d1\u51fa\u56fe',
+  category: 'general',
+  categoryLabel: '\u901a\u7528',
+  icon: 'creative',
+  instruction: 'Treat every operator message as an independent image-generation direction. Preserve the intent of each direction, use the attached reference images, and do not invent additional creative directions that the operator did not ask for.',
+  briefLabel: '\u81ea\u7531\u63d0\u793a\u8bcd',
+  briefPlaceholder: '\u6bcf\u6b21\u53d1\u9001\u4e00\u7ec4\u63d0\u793a\u8bcd\uff0cAI \u4f1a\u4e3a\u5176\u51c6\u5907\u72ec\u7acb\u751f\u56fe\u4efb\u52a1',
+  defaultPlatform: 'none',
+  defaultStylePreset: 'none',
+  defaultAspectRatio: '1:1',
+  defaultImageSize: '2K',
+  defaultCount: 1,
+  defaultOutput: 'image',
+  referenceRecommended: true,
+  planPolicy: { selectionMode: 'multiple', defaultSelection: 'all', maxSelections: MAX_IMAGE_SKILL_PLAN_COUNT },
+  assistantPolicy: {
+    acceptedImageRoles: ['product', 'style', 'scene'],
+    clarificationStrategy: 'ask-if-missing',
+    solutionCount: 1,
+    hidePromptFromOperator: true,
+  },
+  outputPolicy: { mode: 'alternatives', unitLabel: '\u7ec4', countMode: 'auto', defaultCount: 1 },
+};
+
 export const DEFAULT_IMAGE_SKILL_ID = 'product-scene';
 export const IMAGE_SKILL_QUICK_REQUIREMENTS = [
   '保持包装文字',
@@ -350,9 +388,17 @@ export const DEFAULT_PINNED_IMAGE_SKILL_IDS = [
 
 export function mergeImageSkillDefinitions(
   localSkills: ImageSkillDefinition[] = getPublishedLocalImageSkills(),
+  hiddenBundledSkillIds: string[] = getHiddenBundledImageSkillIds(),
 ) {
-  const merged = new Map(IMAGE_SKILLS.map((skill) => [skill.id, skill]));
-  localSkills.forEach((skill) => merged.set(skill.id, skill));
+  const hiddenIds = new Set(hiddenBundledSkillIds);
+  const merged = new Map(
+    IMAGE_SKILLS
+      .filter((skill) => !hiddenIds.has(skill.id))
+      .map((skill) => [skill.id, skill]),
+  );
+  localSkills.forEach((skill) => {
+    if (!hiddenIds.has(skill.id)) merged.set(skill.id, skill);
+  });
   return Array.from(merged.values());
 }
 
@@ -362,10 +408,15 @@ export function getAvailableImageSkills() {
 
 export function useAvailableImageSkills() {
   const localSkills = usePublishedLocalImageSkills();
-  return useMemo(() => mergeImageSkillDefinitions(localSkills), [localSkills]);
+  const hiddenBundledSkillIds = useHiddenBundledImageSkillIds();
+  return useMemo(
+    () => mergeImageSkillDefinitions(localSkills, hiddenBundledSkillIds),
+    [hiddenBundledSkillIds, localSkills],
+  );
 }
 
 export function findImageSkill(skillId?: string) {
+  if (skillId === FREE_GENERATE_IMAGE_SKILL.id) return FREE_GENERATE_IMAGE_SKILL;
   return getAvailableImageSkills().find((skill) => skill.id === skillId);
 }
 
@@ -431,6 +482,13 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
           : {}),
         prompt,
         selected: variant.selected !== false,
+        ...(Array.isArray(variant.referenceAssetIds)
+          ? {
+            referenceAssetIds: Array.from(new Set(variant.referenceAssetIds.filter((assetId): assetId is string => (
+              typeof assetId === 'string' && Boolean(assetId.trim())
+            )))).slice(0, 6),
+          }
+          : {}),
       }];
     }).slice(0, MAX_IMAGE_SKILL_PLAN_COUNT)
     : undefined;
@@ -509,7 +567,10 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
       : undefined;
   const outputSpec = normalizeImageSkillOutputSpec(source.outputSpec);
   const generationConcurrency = Number.isFinite(source.generationConcurrency)
-    ? Math.min(4, Math.max(1, Math.round(source.generationConcurrency as number)))
+    ? Math.min(
+      MAX_IMAGE_SKILL_PLAN_COUNT,
+      Math.max(1, Math.round(source.generationConcurrency as number)),
+    )
     : undefined;
   const productBatches = Array.isArray(source.productBatches)
     ? source.productBatches.flatMap((rawBatch): CanvasImageSkillProductBatch[] => {
@@ -649,8 +710,7 @@ export function normalizePinnedImageSkillIds(value: unknown) {
     return [...DEFAULT_PINNED_IMAGE_SKILL_IDS];
   }
   const knownIds = new Set(getAvailableImageSkills().map((skill) => skill.id));
-  const normalized = Array.from(new Set(value.filter((item): item is string => (
+  return Array.from(new Set(value.filter((item): item is string => (
     typeof item === 'string' && knownIds.has(item)
-  )))).slice(0, 5);
-  return normalized.length ? normalized : [...DEFAULT_PINNED_IMAGE_SKILL_IDS];
+  ))));
 }

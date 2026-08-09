@@ -170,6 +170,29 @@ function getRetryUrl(targetUrl, retryIndex) {
   return nextUrl.href;
 }
 
+async function createSmokeSession(origin) {
+  const credentials = {
+    email: process.env.CANVAS_SMOKE_ADMIN_EMAIL || 'admin@canvas.local',
+    password: process.env.CANVAS_SMOKE_ADMIN_PASSWORD || 'ChangeMe123!',
+  };
+  const response = await fetch(`${origin}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+  });
+  if (!response.ok) {
+    throw new Error(`Canvas smoke authentication failed with HTTP ${response.status}.`);
+  }
+  const setCookie = response.headers.get('set-cookie');
+  const cookiePair = setCookie?.split(';', 1)[0];
+  const separator = cookiePair?.indexOf('=') ?? -1;
+  if (!cookiePair || separator <= 0) throw new Error('Canvas smoke authentication did not return a session cookie.');
+  return {
+    name: cookiePair.slice(0, separator),
+    value: cookiePair.slice(separator + 1),
+  };
+}
+
 async function recoverPageLoad(client, targetUrl, retryIndex) {
   const retryUrl = getRetryUrl(targetUrl, retryIndex);
   await client.send('Page.stopLoading', {}, 5000).catch(() => undefined);
@@ -305,6 +328,14 @@ async function run() {
     await client.send('Runtime.enable');
     await client.send('Log.enable');
     await client.send('Page.enable');
+    await client.send('Network.enable');
+    const smokeSession = await createSmokeSession(url.origin);
+    await client.send('Network.setCookie', {
+      ...smokeSession,
+      url: url.origin,
+      httpOnly: true,
+      sameSite: 'Lax',
+    });
     await client.send('Page.addScriptToEvaluateOnNewDocument', {
       source: seedStorageExpression(url.origin),
     });

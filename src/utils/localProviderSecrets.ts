@@ -1,6 +1,7 @@
 import { readStorage, writeStorage } from './storage';
 
 const LOCAL_PROVIDER_SECRETS_KEY = 'dark-ai-local-provider-secrets-v1';
+export const PLATFORM_MANAGED_API_KEY = 'managed-by-platform';
 
 export type ProviderSecretScope = 'text' | 'image' | 'video';
 
@@ -171,7 +172,9 @@ export function applyProviderSecrets<T extends ProviderWithSecret>(
   const secrets = allSecrets[scope];
   return providers.map((provider) => ({
     ...provider,
-    apiKey: secrets[provider.id] ?? '',
+    apiKey: provider.apiKey === PLATFORM_MANAGED_API_KEY
+      ? PLATFORM_MANAGED_API_KEY
+      : secrets[provider.id] ?? '',
     ...(scope === 'video' ? { secretKey: allSecrets.videoSecondary[provider.id] ?? '' } : {}),
     ...(scope === 'video' && provider.mediaUpload ? {
       mediaUpload: {
@@ -187,7 +190,7 @@ export function applyProviderSecrets<T extends ProviderWithSecret>(
 export function stripProviderSecrets<T extends ProviderWithSecret>(providers: T[]): T[] {
   return providers.map((provider) => ({
     ...provider,
-    apiKey: '',
+    apiKey: provider.apiKey === PLATFORM_MANAGED_API_KEY ? PLATFORM_MANAGED_API_KEY : '',
     ...('secretKey' in provider ? { secretKey: '' } : {}),
     ...(provider.mediaUpload ? {
       mediaUpload: {

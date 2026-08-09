@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画布工作台 - 运营卖点优化效果图</title>
+  <style>
+    :root {
+      --bg: #080b09;
+      --surface: rgba(18, 23, 19, 0.76);
+      --surface-strong: rgba(24, 30, 25, 0.9);
+      --surface-soft: rgba(255, 255, 255, 0.035);
+      --line: rgba(221, 255, 198, 0.14);
+      --line-strong: rgba(190, 255, 54, 0.42);
+      --text: #f5f7f1;
+      --muted: rgba(231, 238, 224, 0.68);
+      --dim: rgba(231, 238, 224, 0.42);
+      --green: #b8ff2f;
+      --green-2: #79d84a;
+      --cyan: #5fe3cd;
+      --blue: #77a7ff;
+      --purple: #a477ff;
+      --orange: #ffb340;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 33% 8%, rgba(81, 125, 52, 0.18), transparent 29%),
+        radial-gradient(circle at 72% 31%, rgba(184, 255, 47, 0.13), transparent 31%),
+        linear-gradient(135deg, #101611 0%, #070908 42%, #0a0d0b 100%);
+      color: var(--text);
+      font-family: Inter, "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    body::before {
+      content: "";
+      position: absolute;
+      inset: 70px 0 auto 0;
+      height: 610px;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(90deg, transparent 0%, black 15%, black 80%, transparent 100%);
+      opacity: 0.38;
+    }
+
+    .orb-ring {
+      position: absolute;
+      right: 248px;
+      top: 123px;
+      width: 560px;
+      height: 560px;
+      border: 1px solid rgba(184, 255, 47, 0.12);
+      border-radius: 50%;
+      box-shadow: inset 0 0 90px rgba(184, 255, 47, 0.035);
+      opacity: 0.95;
+    }
+
+    .orb {
+      position: absolute;
+      right: 728px;
+      top: 244px;
+      width: 72px;
+      height: 72px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 28%, #d8ff72, #9be130 52%, #5e8627 100%);
+      box-shadow: 0 0 80px rgba(184, 255, 47, 0.26);
+    }
+
+    .dot {
+      position: absolute;
+      right: 796px;
+      top: 535px;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(184, 255, 47, 0.45);
+    }
+
+    header {
+      position: relative;
+      z-index: 3;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 52px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(7, 9, 8, 0.62);
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--green);
+      color: #0a0d0a;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 30px rgba(184, 255, 47, 0.22);
+    }
+
+    .logo svg {
+      width: 20px;
+      height: 20px;
+      stroke-width: 2.2;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    nav span:first-child {
+      color: var(--green);
+      position: relative;
+    }
+
+    nav span:first-child::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -9px;
+      height: 2px;
+      border-radius: 9px;
+      background: var(--green);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn {
+      height: 38px;
+      padding: 0 20px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .btn.primary {
+      color: #081006;
+      background: linear-gradient(180deg, #c8ff4f 0%, #a8ff23 100%);
+      border-color: rgba(184, 255, 47, 0.8);
+      box-shadow: 0 10px 30px rgba(184, 255, 47, 0.22);
+    }
+
+    .main {
+      position: relative;
+      z-index: 2;
+      padding: 58px 54px 0;
+    }
+
+    .hero {
+      height: 590px;
+      display: grid;
+      grid-template-columns: 1fr 664px;
+      gap: 74px;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 24px rgba(184, 255, 47, 0.6);
+    }
+
+    h1 {
+      margin: 22px 0 16px;
+      width: 880px;
+      font-size: 78px;
+      line-height: 0.95;
+      letter-spacing: -0.075em;
+      font-weight: 950;
+    }
+
+    h1 .green {
+      color: var(--green);
+    }
+
+    .hero-copy {
+      margin: 0;
+      width: 760px;
+      color: rgba(243, 247, 238, 0.78);
+      font-size: 16px;
+      line-height: 1.8;
+      font-weight: 560;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .hero-buttons .btn {
+      height: 44px;
+      min-width: 132px;
+      justify-content: center;
+      border-radius: 9px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 30px;
+      padding-top: 22px;
+      border-top: 1px solid rgba(255, 255, 255, 0.11);
+      width: 650px;
+    }
+
+    .stat {
+      padding: 16px 18px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stat b {
+      display: block;
+      font-size: 30px;
+      line-height: 1;
+      color: var(--text);
+      letter-spacing: -0.055em;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0;
+    }
+
+    .ops-panel {
+      align-self: center;
+      position: relative;
+      border: 1px solid rgba(231, 255, 215, 0.16);
+      background:
+        linear-gradient(180deg, rgba(21, 27, 22, 0.92), rgba(9, 12, 10, 0.9)),
+        radial-gradient(circle at 100% 10%, rgba(184, 255, 47, 0.08), transparent 26%);
+      border-radius: 4px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .ops-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-left: 4px solid var(--green);
+      pointer-events: none;
+    }
+
+    .ops-head {
+      height: 74px;
+      padding: 18px 22px 14px;
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .ops-head h2 {
+      margin: 9px 0 0;
+      font-size: 28px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -0.055em;
+    }
+
+    .tag {
+      height: 31px;
+      min-width: 100px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(184, 255, 47, 0.45);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 900;
+      background: rgba(184, 255, 47, 0.06);
+    }
+
+    .feature {
+      padding: 22px;
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      gap: 18px;
+      min-height: 154px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .preview-art {
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background:
+        linear-gradient(rgba(80, 120, 80, 0.16) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(80, 120, 80, 0.16) 1px, transparent 1px),
+        linear-gradient(135deg, #d7e4cd, #a9b99d 46%, #41473d 100%);
+      background-size: 12px 12px, 12px 12px, auto;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .preview-art::before {
+      content: "";
+      position: absolute;
+      width: 62px;
+      height: 92px;
+      left: 50px;
+      bottom: 0;
+      border-radius: 40px 40px 0 0;
+      background: linear-gradient(180deg, #7592ff, #5369ff);
+      box-shadow: 28px 20px 45px rgba(22, 32, 92, 0.22);
+    }
+
+    .preview-art::after {
+      content: "";
+      position: absolute;
+      width: 76px;
+      height: 76px;
+      right: -4px;
+      bottom: -9px;
+      border-radius: 50%;
+      background: #f8bc6a;
+      box-shadow:
+        -14px -26px 28px rgba(168, 255, 35, 0.38),
+        16px -4px 0 rgba(12, 15, 14, 0.85);
+    }
+
+    .feature-copy h3 {
+      margin: 4px 0 10px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+    }
+
+    .feature-copy p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+
+    .mini-previews {
+      display: flex;
+      gap: 8px;
+      margin: 13px 0 14px;
+    }
+
+    .mini {
+      width: 58px;
+      height: 34px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background:
+        radial-gradient(circle at 65% 35%, rgba(184, 255, 47, 0.6), transparent 20px),
+        linear-gradient(135deg, rgba(119, 167, 255, 0.6), rgba(18, 23, 19, 0.8));
+    }
+
+    .mini:nth-child(2) {
+      background:
+        radial-gradient(circle at 35% 55%, rgba(255, 179, 64, 0.65), transparent 21px),
+        linear-gradient(135deg, rgba(95, 227, 205, 0.45), rgba(18, 23, 19, 0.8));
+    }
+
+    .mini:nth-child(3) {
+      background:
+        radial-gradient(circle at 70% 58%, rgba(164, 119, 255, 0.7), transparent 20px),
+        linear-gradient(135deg, rgba(184, 255, 47, 0.5), rgba(18, 23, 19, 0.8));
+    }
+
+    .btn.small {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+    }
+
+    .tool {
+      min-height: 94px;
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: 40px 1fr 22px;
+      gap: 12px;
+      align-items: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.018);
+    }
+
+    .tool:nth-child(2n) {
+      border-right: none;
+    }
+
+    .tool:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .tool-icon {
+      width: 39px;
+      height: 39px;
+      display: grid;
+      place-items: center;
+      color: var(--blue);
+      border: 1px solid currentColor;
+      background: rgba(119, 167, 255, 0.05);
+    }
+
+    .tool:nth-child(2) .tool-icon {
+      color: var(--orange);
+      background: rgba(255, 179, 64, 0.05);
+    }
+
+    .tool:nth-child(3) .tool-icon {
+      color: var(--cyan);
+      background: rgba(95, 227, 205, 0.05);
+    }
+
+    .tool:nth-child(4) .tool-icon {
+      color: var(--purple);
+      background: rgba(164, 119, 255, 0.05);
+    }
+
+    .tool h4 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 850;
+    }
+
+    .tool p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--dim);
+      letter-spacing: 0;
+    }
+
+    .tool .arrow {
+      color: currentColor;
+      font-size: 18px;
+      opacity: 0.9;
+    }
+
+    .ops-foot {
+      height: 84px;
+      padding: 16px 22px;
+      display: grid;
+      grid-template-columns: 1fr 160px;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .ops-foot b {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .ops-foot span {
+      display: block;
+      font-size: 12px;
+      color: var(--dim);
+      letter-spacing: 0;
+    }
+
+    .sections-label {
+      margin: 0 0 16px;
+      color: rgba(184, 255, 47, 0.26);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .lower {
+      height: 372px;
+      padding-top: 18px;
+      display: grid;
+      grid-template-columns: 390px 1fr 420px;
+      gap: 16px;
+    }
+
+    .card {
+      border: 1px solid rgba(231, 255, 215, 0.14);
+      background: rgba(14, 18, 15, 0.78);
+      border-radius: 5px;
+      overflow: hidden;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+    }
+
+    .project-card {
+      display: grid;
+      grid-template-rows: 138px 1fr;
+    }
+
+    .project-head {
+      padding: 28px 22px;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(184, 255, 47, 0.08), transparent 54%),
+        rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .label::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+
+    .project-head h3 {
+      margin: 18px 0 9px;
+      font-size: 28px;
+      letter-spacing: -0.055em;
+    }
+
+    .project-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .kpi {
+      padding: 24px 18px;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .kpi:nth-child(2n) {
+      border-right: none;
+    }
+
+    .kpi:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .kpi b {
+      font-size: 30px;
+      line-height: 1;
+    }
+
+    .kpi span {
+      display: block;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pipeline-card {
+      position: relative;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        rgba(10, 13, 11, 0.82);
+      background-size: 28px 28px;
+    }
+
+    .card-head {
+      height: 56px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(10, 13, 11, 0.62);
+    }
+
+    .ghost-btn {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.035);
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    .pipeline {
+      position: absolute;
+      inset: 96px 36px 84px 36px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      align-items: center;
+    }
+
+    .pipeline::before {
+      content: "";
+      position: absolute;
+      left: 11%;
+      right: 11%;
+      top: 50%;
+      height: 2px;
+      background: linear-gradient(90deg, var(--blue), var(--green), var(--orange));
+      opacity: 0.72;
+      filter: drop-shadow(0 0 20px rgba(184, 255, 47, 0.22));
+    }
+
+    .step {
+      position: relative;
+      z-index: 1;
+      min-height: 126px;
+      padding: 18px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(10, 13, 11, 0.86);
+      border-radius: 8px;
+    }
+
+    .step.active {
+      border-color: rgba(184, 255, 47, 0.9);
+      box-shadow: 0 0 0 1px rgba(184, 255, 47, 0.1), 0 22px 60px rgba(184, 255, 47, 0.08);
+    }
+
+    .step small {
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+    }
+
+    .step h4 {
+      margin: 12px 0 8px;
+      font-size: 18px;
+      letter-spacing: -0.035em;
+    }
+
+    .step p {
+      margin: 0;
+      color: var(--dim);
+      font-size: 12px;
+      line-height: 1.5;
+      letter-spacing: 0;
+    }
+
+    .pipeline-note {
+      position: absolute;
+      left: 28px;
+      bottom: 20px;
+      width: 318px;
+      padding: 16px;
+      border-radius: 7px;
+      border: 1px solid rgba(221, 255, 198, 0.18);
+      background: rgba(18, 23, 19, 0.74);
+    }
+
+    .pipeline-note b {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+
+    .pipeline-note p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      letter-spacing: 0;
+    }
+
+    .tasks-card {
+      display: grid;
+      grid-template-rows: 56px repeat(3, 1fr);
+    }
+
+    .task {
+      padding: 24px 20px;
+      display: grid;
+      grid-template-columns: 42px 1fr 60px;
+      gap: 14px;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .task:last-child {
+      border-bottom: none;
+    }
+
+    .task h4 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+
+    .task p {
+      margin: 0;
+      color: var(--dim);
+      font-size: 12px;
+      line-height: 1.45;
+      letter-spacing: 0;
+    }
+
+    .task-status {
+      height: 25px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(184, 255, 47, 0.24);
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 850;
+      background: rgba(184, 255, 47, 0.05);
+    }
+
+    svg {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="orb-ring"></div>
+  <div class="orb"></div>
+  <div class="dot"></div>
+
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">画布工作台</div>
+        <div class="brand-sub">AI Canvas Operations</div>
+      </div>
+    </div>
+    <nav>
+      <span>首页</span>
+      <span>全链路能力</span>
+      <span>运营工具</span>
+      <span>项目案例</span>
+      <span>资产库</span>
+    </nav>
+    <div class="actions">
+      <div class="btn">登录</div>
+      <div class="btn primary">开始创作 <span>→</span></div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="hero">
+      <div class="hero-left">
+        <div class="eyebrow">CREATE ON CANVAS · DELIVER WITH OPERATIONS</div>
+        <h1>把创意放上画布， <span class="green">把结果交给运营。</span></h1>
+        <p class="hero-copy">画布负责探索和编排，运营工作台负责把项目结果转成商品场景图、Prompt 优化、短视频和可复用素材。</p>
+        <div class="hero-buttons">
+          <div class="btn primary">进入创作空间 <span>→</span></div>
+          <div class="btn">查看运营能力</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>12</b><span>运营 Skill</span></div>
+          <div class="stat"><b>04</b><span>当前产出图片</span></div>
+          <div class="stat"><b>01</b><span>项目全链路</span></div>
+        </div>
+      </div>
+
+      <aside class="ops-panel">
+        <div class="ops-head">
+          <div>
+            <div class="eyebrow">OPERATIONS STUDIO</div>
+            <h2>运营工作台</h2>
+          </div>
+          <div class="tag">12 Skill Ready</div>
+        </div>
+        <div class="feature">
+          <div class="preview-art"></div>
+          <div class="feature-copy">
+            <h3>主推能力：商品场景图</h3>
+            <p>接收画布里的主视觉，直接生成商品展示、投放图和详情页场景。</p>
+            <div class="mini-previews">
+              <div class="mini"></div>
+              <div class="mini"></div>
+              <div class="mini"></div>
+            </div>
+            <div class="btn primary small">生成商品场景图 →</div>
+          </div>
+        </div>
+        <div class="tool-grid">
+          <div class="tool">
+            <div class="tool-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+            <div><h4>Prompt 诊断</h4><p>描述检查 → 可控生成建议</p></div>
+            <div class="arrow">→</div>
+          </div>
+          <div class="tool">
+            <div class="tool-icon"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="11" height="10" rx="1"/><path d="m15 11 5-3v8l-5-3"/></svg></div>
+            <div><h4>视频制作</h4><p>图片与素材 → 短片内容</p></div>
+            <div class="arrow">→</div>
+          </div>
+          <div class="tool">
+            <div class="tool-icon"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m12 12 8-4.5M12 12v9M12 12 4 7.5"/></svg></div>
+            <div><h4>资产整理</h4><p>结果归档 → 项目素材库</p></div>
+            <div class="arrow">→</div>
+          </div>
+          <div class="tool">
+            <div class="tool-icon"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="m8 16 3-3 2 2 3-4 2 3"/></svg></div>
+            <div><h4>批量变体</h4><p>单张主图 → 多套方向</p></div>
+            <div class="arrow">→</div>
+          </div>
+        </div>
+        <div class="ops-foot">
+          <div>
+            <b>当前推荐任务：生成 6 组商品场景</b>
+            <span>已接收「主视觉」节点结果，可直接进入运营。</span>
+          </div>
+          <div class="btn primary">进入运营</div>
+        </div>
+      </aside>
+    </section>
+
+    <div class="sections-label">OPS / CANVAS / ASSET / DELIVERY</div>
+    <section class="lower">
+      <div class="card project-card">
+        <div class="project-head">
+          <div class="label">CURRENT PROJECT</div>
+          <h3>夏日饮品视觉探索</h3>
+          <p>项目首页给用户明确状态，而不是空白项目列表。</p>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><b>12</b><span>画布节点</span></div>
+          <div class="kpi"><b>04</b><span>生成图片</span></div>
+          <div class="kpi"><b>26</b><span>项目素材</span></div>
+          <div class="kpi"><b>03</b><span>运营任务</span></div>
+        </div>
+      </div>
+
+      <div class="card pipeline-card">
+        <div class="card-head">
+          <div>
+            <div class="label">DELIVERY PIPELINE</div>
+            <strong>画布结果变成可交付资产</strong>
+          </div>
+          <div class="ghost-btn">打开无限画布</div>
+        </div>
+        <div class="pipeline">
+          <div class="step">
+            <small>01 CANVAS</small>
+            <h4>画布创作</h4>
+            <p>卖点、Prompt、模型调用和结果统一编排。</p>
+          </div>
+          <div class="step active">
+            <small>02 SELECT</small>
+            <h4>结果筛选</h4>
+            <p>从主视觉中选择可进入运营生产的素材。</p>
+          </div>
+          <div class="step active">
+            <small>03 OPERATE</small>
+            <h4>运营生成</h4>
+            <p>调用 Skill 生成场景图、诊断和短片。</p>
+          </div>
+          <div class="step">
+            <small>04 ASSET</small>
+            <h4>资产入库</h4>
+            <p>把结果、素材和上下文保存到项目资产库。</p>
+          </div>
+        </div>
+        <div class="pipeline-note">
+          <b>下一步：生成商品场景</b>
+          <p>选中主视觉节点后，右侧运营任务会自动接收素材和上下文。</p>
+        </div>
+      </div>
+
+      <div class="card tasks-card">
+        <div class="card-head">
+          <div>
+            <div class="label">TASK QUEUE</div>
+            <strong>运营任务队列</strong>
+          </div>
+        </div>
+        <div class="task">
+          <div class="tool-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><path d="M14 7h6M17 4v6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg></div>
+          <div><h4>商品场景图</h4><p>主视觉已就绪，可生成 6 组投放场景。</p></div>
+          <span class="task-status">待生成</span>
+        </div>
+        <div class="task">
+          <div class="tool-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+          <div><h4>Prompt 诊断</h4><p>检测卖点缺口，输出更稳定的生图提示词。</p></div>
+          <span class="task-status">可优化</span>
+        </div>
+        <div class="task">
+          <div class="tool-icon"><svg viewBox="0 0 24 24"><path d="M4 7h5l2 2h9v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/><path d="M4 7V5a1 1 0 0 1 1-1h4l2 3"/></svg></div>
+          <div><h4>资产沉淀</h4><p>将成图、Prompt 和参考上下文归档。</p></div>
+          <span class="task-status">可入库</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

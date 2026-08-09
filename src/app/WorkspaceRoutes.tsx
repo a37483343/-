@@ -101,6 +101,10 @@ export function CanvasPage({
   }
 
   function closeCanvasWorkspace() {
+    if (initialCanvasWorkspaceOpen) {
+      handleBackToProjects();
+      return;
+    }
     setCanvasWorkspaceOpen(false);
     writeCurrentScreen('canvas');
   }

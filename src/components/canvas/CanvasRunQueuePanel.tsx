@@ -40,7 +40,9 @@ export interface CanvasRunQueuePanelProps {
 const COMPACT_RUN_QUEUE_MAX_WIDTH = 900;
 
 export function shouldOpenRunQueueByDefault(viewportWidth: number) {
-  return viewportWidth > COMPACT_RUN_QUEUE_MAX_WIDTH;
+  void viewportWidth;
+  // The assistant is the primary default workspace; the queue stays available from its launcher.
+  return false;
 }
 
 function taskStatusForNode(node: CanvasNodeData): Pick<QueueTask, 'status' | 'statusLabel' | 'progress'> {

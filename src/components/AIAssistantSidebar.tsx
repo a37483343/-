@@ -18,10 +18,13 @@ import { createPortal } from 'react-dom';
 import {
   assistantChatHistory,
   assistantSystemPrompt,
+  assistantRuntimeModelLabel,
   buildAssistantUserContent,
+  buildAssistantRuntimeSystemPrompt,
   coCreateMetaInstructionSystemPrompt,
   finalizeMetaInstructionSystemPrompt,
   optimizePromptSystemPrompt,
+  extractAssistantResponseModel,
   writeScriptSystemPrompt,
 } from '../assistant/assistantContext';
 import {
@@ -81,6 +84,7 @@ export type { AssistantImageDragPayload };
 
 interface AIAssistantExpandedPanelProps extends Omit<AIAssistantSidebarProps, 'collapsed' | 'onCollapsedChange' | 'selectedCount'> {
   onAssistantBusyChange?: (busy: boolean) => void;
+  onAssistantResponseModelChange?: (model: string) => void;
 }
 
 interface MetaInstructionImageRunOptions {
@@ -407,13 +411,32 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
 }: AIAssistantSidebarProps) {
   const agentEngine = useAgentEngineStore((state) => state.engine);
   const codexStatus = useAgentEngineStore((state) => state.codexStatus);
-  const [collapsedState, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, true));
+  const [collapsedState, setCollapsedState] = useState(() => readStorage(AI_ASSISTANT_COLLAPSED_KEY, false));
   const collapsed = controlledCollapsed ?? collapsedState;
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantResponseModel, setAssistantResponseModel] = useState<string>();
   const selectedCount = selectedCountProp ?? selectedNodes.length;
   const mascotExpression: AssistantMascotExpression = assistantBusy ? 'thinking' : 'idle';
   const codexMode = agentEngine === 'codex-sidecar';
   const codexHeaderTone = codexHeaderStatusTone(codexStatus);
+  const activeTextModelLabel = assistantRuntimeModelLabel(expandedProps.activeTextProvider);
+  const activeTextModel = expandedProps.activeTextProvider?.model.trim();
+  const responseModelMismatch = Boolean(
+    assistantResponseModel &&
+    activeTextModel &&
+    assistantResponseModel.toLocaleLowerCase() !== activeTextModel.toLocaleLowerCase(),
+  );
+  const activeTextModelTitle = expandedProps.activeTextProvider
+    ? [
+      `本次请求配置：${expandedProps.activeTextProvider.profileName} / ${activeTextModelLabel}`,
+      assistantResponseModel ? `上游响应标识：${assistantResponseModel}` : '',
+      responseModelMismatch ? '配置与上游响应标识不一致，请检查兼容网关的模型映射。' : '',
+    ].filter(Boolean).join('；')
+    : '尚未配置文本模型';
+
+  useEffect(() => {
+    setAssistantResponseModel(undefined);
+  }, [expandedProps.activeTextProvider?.id, activeTextModel]);
 
   useEffect(() => {
     onCollapsedChange?.(collapsed);
@@ -471,7 +494,25 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
               <strong>AI 助手</strong>
             )}
             {!collapsed && !codexMode ? (
-              <span>
+              <div className="ai-assistant-header__meta">
+                <span className="ai-assistant-header__runtime-model" title={activeTextModelTitle}>
+                  配置 {activeTextModelLabel}
+                </span>
+                {assistantResponseModel ? (
+                  <>
+                    <span className="ai-assistant-header__meta-divider" aria-hidden="true">·</span>
+                    <span
+                      className={`ai-assistant-header__response-model ${responseModelMismatch ? 'is-mismatch' : 'is-match'}`}
+                      title={activeTextModelTitle}
+                    >
+                      上游 {assistantResponseModel}
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+            {!collapsed && !codexMode ? (
+              <span className="ai-assistant-header__selection">
                 {selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}
               </span>
             ) : null}
@@ -504,6 +545,7 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
             {...expandedProps}
             selectedNodes={selectedNodes}
             onAssistantBusyChange={setAssistantBusy}
+            onAssistantResponseModelChange={setAssistantResponseModel}
           />
         )
       ) : null}
@@ -522,6 +564,7 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   onAppendPromptToSelectedNodes,
   onWriteMetaInstructionNode,
   onAssistantBusyChange,
+  onAssistantResponseModelChange,
 }: AIAssistantExpandedPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const draftInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -953,7 +996,10 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
           apiKey: activeTextProvider!.apiKey,
           model: activeTextProvider!.model,
           messages: [
-            { role: 'system', content: system },
+            {
+              role: 'system',
+              content: buildAssistantRuntimeSystemPrompt(system, activeTextProvider),
+            },
             ...chatHistory,
             {
               role: 'user',
@@ -1003,6 +1049,10 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     }
 
     const content = result.content?.trim() || '模型返回了空内容。';
+    const responseModel = extractAssistantResponseModel(result.raw);
+    if (responseModel) {
+      onAssistantResponseModelChange?.(responseModel);
+    }
     if (streamMessageId) {
       patchAssistantMessage(streamMessageId, { content });
     } else {

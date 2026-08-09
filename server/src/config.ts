@@ -1,0 +1,126 @@
+import path from 'node:path';
+
+function readInteger(value: string | undefined, fallback: number) {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function readBoolean(value: string | undefined, fallback = false) {
+  if (value === undefined) return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
+}
+
+export interface BusinessServerConfig {
+  host: string;
+  port: number;
+  databasePath: string;
+  sessionCookieName: string;
+  sessionTtlDays: number;
+  secureCookies: boolean;
+  encryptionSecret: string;
+  authCodeTtlMinutes: number;
+  authCodeMaxAttempts: number;
+  authExposeDevelopmentCodes: boolean;
+  authEmailWebhookUrl: string;
+  authSmsWebhookUrl: string;
+  authDeliveryBearerToken: string;
+  authDeliveryTimeoutMs: number;
+  adminEmail: string;
+  adminPassword: string;
+  customerServiceWechat: string;
+  customerServiceQrUrl: string;
+  relayBaseUrl: string;
+  relayRequestTimeoutMs: number;
+  staticDirectory: string;
+  wechatPayEnabled: boolean;
+  wechatPayMchId: string;
+  wechatPayAppId: string;
+  wechatPayApiV3Key: string;
+  wechatPayMerchantSerialNo: string;
+  wechatPayPrivateKeyPath: string;
+  wechatPayPublicKeyId: string;
+  wechatPayPublicKeyPath: string;
+  wechatPayNotifyUrl: string;
+}
+
+export function loadBusinessServerConfig(
+  overrides: Partial<BusinessServerConfig> = {},
+): BusinessServerConfig {
+  const production = process.env.NODE_ENV === 'production';
+  const encryptionSecret = process.env.BUSINESS_ENCRYPTION_SECRET
+    ?? process.env.SESSION_SECRET
+    ?? 'local-development-secret-change-before-production';
+
+  if (production && encryptionSecret === 'local-development-secret-change-before-production') {
+    throw new Error('BUSINESS_ENCRYPTION_SECRET must be configured in production.');
+  }
+
+  const adminPassword = process.env.BUSINESS_ADMIN_PASSWORD ?? 'ChangeMe123!';
+  if (production && adminPassword === 'ChangeMe123!') {
+    throw new Error('BUSINESS_ADMIN_PASSWORD must be configured in production.');
+  }
+
+  const config: BusinessServerConfig = {
+    host: process.env.BUSINESS_HOST ?? '127.0.0.1',
+    port: readInteger(process.env.BUSINESS_PORT, 8788),
+    databasePath: process.env.BUSINESS_DATABASE_PATH
+      ?? path.resolve(process.cwd(), 'server', 'data', 'business.sqlite'),
+    sessionCookieName: process.env.BUSINESS_SESSION_COOKIE ?? 'canvas_business_session',
+    sessionTtlDays: readInteger(process.env.BUSINESS_SESSION_TTL_DAYS, 30),
+    secureCookies: production,
+    encryptionSecret,
+    authCodeTtlMinutes: readInteger(process.env.AUTH_CODE_TTL_MINUTES, 10),
+    authCodeMaxAttempts: readInteger(process.env.AUTH_CODE_MAX_ATTEMPTS, 5),
+    authExposeDevelopmentCodes: readBoolean(
+      process.env.AUTH_EXPOSE_DEVELOPMENT_CODES,
+      !production,
+    ),
+    authEmailWebhookUrl: (process.env.AUTH_EMAIL_WEBHOOK_URL ?? '').trim(),
+    authSmsWebhookUrl: (process.env.AUTH_SMS_WEBHOOK_URL ?? '').trim(),
+    authDeliveryBearerToken: process.env.AUTH_DELIVERY_BEARER_TOKEN ?? '',
+    authDeliveryTimeoutMs: readInteger(process.env.AUTH_DELIVERY_TIMEOUT_MS, 10_000),
+    adminEmail: (process.env.BUSINESS_ADMIN_EMAIL ?? 'admin@canvas.local').trim().toLowerCase(),
+    adminPassword,
+    customerServiceWechat: process.env.CUSTOMER_SERVICE_WECHAT ?? '请配置客服微信',
+    customerServiceQrUrl: process.env.CUSTOMER_SERVICE_QR_URL ?? '',
+    relayBaseUrl: (process.env.RELAY_BASE_URL ?? '').replace(/\/+$/, ''),
+    relayRequestTimeoutMs: readInteger(process.env.RELAY_REQUEST_TIMEOUT_MS, 180_000),
+    staticDirectory: process.env.BUSINESS_STATIC_DIRECTORY ?? path.resolve(process.cwd(), 'dist'),
+    wechatPayEnabled: readBoolean(process.env.WECHAT_PAY_ENABLED),
+    wechatPayMchId: (process.env.WECHAT_PAY_MCH_ID ?? '').trim(),
+    wechatPayAppId: (process.env.WECHAT_PAY_APP_ID ?? '').trim(),
+    wechatPayApiV3Key: process.env.WECHAT_PAY_API_V3_KEY ?? '',
+    wechatPayMerchantSerialNo: (process.env.WECHAT_PAY_MERCHANT_SERIAL_NO ?? '').trim(),
+    wechatPayPrivateKeyPath: process.env.WECHAT_PAY_PRIVATE_KEY_PATH ?? '',
+    wechatPayPublicKeyId: (process.env.WECHAT_PAY_PUBLIC_KEY_ID ?? '').trim(),
+    wechatPayPublicKeyPath: process.env.WECHAT_PAY_PUBLIC_KEY_PATH ?? '',
+    wechatPayNotifyUrl: (process.env.WECHAT_PAY_NOTIFY_URL ?? '').trim(),
+    ...overrides,
+  };
+  if (production && config.authExposeDevelopmentCodes) {
+    throw new Error('AUTH_EXPOSE_DEVELOPMENT_CODES must be disabled in production.');
+  }
+  if (config.authCodeTtlMinutes < 1 || config.authCodeTtlMinutes > 30) {
+    throw new Error('AUTH_CODE_TTL_MINUTES must be between 1 and 30.');
+  }
+  if (config.authCodeMaxAttempts < 3 || config.authCodeMaxAttempts > 10) {
+    throw new Error('AUTH_CODE_MAX_ATTEMPTS must be between 3 and 10.');
+  }
+  if (config.wechatPayEnabled) {
+    const missing = [
+      ['WECHAT_PAY_MCH_ID', config.wechatPayMchId],
+      ['WECHAT_PAY_APP_ID', config.wechatPayAppId],
+      ['WECHAT_PAY_API_V3_KEY', config.wechatPayApiV3Key],
+      ['WECHAT_PAY_MERCHANT_SERIAL_NO', config.wechatPayMerchantSerialNo],
+      ['WECHAT_PAY_PRIVATE_KEY_PATH', config.wechatPayPrivateKeyPath],
+      ['WECHAT_PAY_PUBLIC_KEY_ID', config.wechatPayPublicKeyId],
+      ['WECHAT_PAY_PUBLIC_KEY_PATH', config.wechatPayPublicKeyPath],
+      ['WECHAT_PAY_NOTIFY_URL', config.wechatPayNotifyUrl],
+    ].filter(([, value]) => !value).map(([name]) => name);
+    if (missing.length) throw new Error(`微信支付已启用，但缺少配置：${missing.join(', ')}`);
+    if (config.wechatPayApiV3Key.length !== 32) {
+      throw new Error('WECHAT_PAY_API_V3_KEY 必须是 32 个字符。');
+    }
+  }
+  return config;
+}

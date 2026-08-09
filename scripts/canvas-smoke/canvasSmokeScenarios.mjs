@@ -171,12 +171,14 @@ async function checkApiSettings(client) {
     const workspace = document.querySelector('.workspace-utility-content--settings');
     const panel = workspace?.querySelector('.api-settings-panel');
     const capabilityGroups = ['text', 'image', 'video'].map((capability) => {
-      const group = panel?.querySelector('[data-testid="api-platform-group-' + capability + '"]');
+      const group = panel?.querySelector('.api-platform-sidebar-group--' + capability);
+      const head = group?.querySelector('.api-platform-sidebar-group__head');
       return {
         capability,
-        label: group?.querySelector('.api-platform-sidebar-group__head strong')?.textContent?.trim(),
-        count: Number(group?.querySelector('.api-platform-sidebar-group__head small')?.textContent?.trim() || 0),
+        label: head?.querySelector('strong')?.textContent?.trim(),
+        count: Number(head?.querySelector('small')?.textContent?.trim() || 0),
         cardCount: group?.querySelectorAll('.api-platform-sidebar-card').length || 0,
+        expanded: head?.getAttribute('aria-expanded') === 'true',
       };
     });
     return {
@@ -190,7 +192,8 @@ async function checkApiSettings(client) {
   assertSmoke(opened.activeNav === 'page', 'API settings navigation state missing', opened);
   assertSmoke(
     JSON.stringify(opened.capabilityGroups?.map((group) => group.label)) === JSON.stringify(['LLM', '生图', '生视频']) &&
-      opened.capabilityGroups.every((group) => group.count === group.cardCount),
+      opened.capabilityGroups.filter((group) => group.expanded).length === 1 &&
+      opened.capabilityGroups.every((group) => group.expanded ? group.count === group.cardCount : group.cardCount === 0),
     'API platform capability groups are missing or inconsistent',
     opened,
   );
@@ -684,17 +687,21 @@ async function checkCanvasNodeDragAndLoweredControls(client) {
   assertSmoke(state.dock?.expanded, 'Selected generator controls are collapsed instead of expanded below the node', state);
   assertSmoke(state.dock?.visibleInViewport, 'Selected generator controls are outside the viewport', state);
   assertSmoke(state.dock?.probePointsInsideDock, 'Selected generator controls are covered by another canvas layer', state);
-  assertSmoke(
-    state.dock?.sourceRowCount === 1 &&
+  const sourceControlsAligned = state.dock?.sourceRowCount === 0
+    ? state.dock?.modeGroupCount === 1 &&
+      state.dock?.inputSummaryCount === 0 &&
+      state.dock?.headerAbovePrompt
+    : state.dock?.sourceRowCount === 1 &&
       state.dock?.modeGroupCount === 1 &&
-      state.dock?.inputSummaryCount === 1 &&
       state.dock?.sourceTrayClassApplied &&
       state.dock?.sourceVisible &&
       state.dock?.sourceInsideHeader &&
       state.dock?.sourceSeparatedFromMode &&
       state.dock?.headerSourceAligned &&
       state.dock?.headerAbovePrompt &&
-      state.dock?.sourceDoesNotOverlapPrompt,
+      state.dock?.sourceDoesNotOverlapPrompt;
+  assertSmoke(
+    sourceControlsAligned,
     'Selected generator source controls are not aligned in the header',
     state,
   );

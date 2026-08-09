@@ -4,6 +4,7 @@ import {
   ChevronUp,
   CircleHelp,
   Image as ImageIcon,
+  Send,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CanvasImageSkillConversationMessage } from '../../../types';
@@ -35,6 +36,7 @@ export function ImageSkillRecognitionCard({
 }: ImageSkillRecognitionCardProps) {
   const [collapsed, setCollapsed] = useState(!active);
   const [showAllFindings, setShowAllFindings] = useState(false);
+  const [customReply, setCustomReply] = useState('');
   const findings = message.findings ?? [];
   const quickReplies = active ? (message.quickReplies ?? []) : [];
   const pending = message.status === 'needs-input';
@@ -48,7 +50,15 @@ export function ImageSkillRecognitionCard({
   useEffect(() => {
     setCollapsed(!active);
     if (!active) setShowAllFindings(false);
+    setCustomReply('');
   }, [active, message.id]);
+
+  function submitCustomReply() {
+    const reply = customReply.trim();
+    if (!reply || disabled) return;
+    setCustomReply('');
+    onQuickReply(reply);
+  }
 
   return (
     <section
@@ -118,6 +128,30 @@ export function ImageSkillRecognitionCard({
                   ))}
                 </div>
               ) : null}
+              <form
+                className="image-skill-recognition-card__custom-reply"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitCustomReply();
+                }}
+              >
+                <input
+                  value={customReply}
+                  disabled={disabled}
+                  maxLength={500}
+                  placeholder="其他国家、平台或补充要求"
+                  aria-label="填写其他目标国家、平台或补充要求"
+                  onChange={(event) => setCustomReply(event.target.value)}
+                />
+                <button
+                  type="submit"
+                  disabled={disabled || !customReply.trim()}
+                  aria-label="提交自定义答案"
+                  title="提交自定义答案"
+                >
+                  <Send size={15} aria-hidden="true" />
+                </button>
+              </form>
             </section>
           ) : quickReplies.length ? (
             <div className="image-skill-recognition-card__quick-replies" role="group" aria-label="快捷回答">

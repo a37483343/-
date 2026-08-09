@@ -85,6 +85,68 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
   background: transparent !important;
 }
 
+#root .image-skill-workbench .image-skill-navigation__free {
+  width: 100%;
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 9px 11px;
+  text-align: left;
+  border: 1px solid #2a302c;
+  border-radius: 7px;
+  color: #dce3df;
+  background: #0e1110;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free > span {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #3a423d;
+  border-radius: 6px;
+  color: #aab4ae;
+  background: #151916;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free strong,
+#root .image-skill-workbench .image-skill-navigation__free small {
+  display: block;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free strong {
+  color: #e7eee9 !important;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free small {
+  margin-top: 1px;
+  color: #a5b2aa !important;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free:hover {
+  border-color: #687569;
+  background: #131614;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free.is-selected {
+  border-color: #b8f34a;
+  background: #10130f;
+  box-shadow: inset 3px 0 0 rgba(184, 243, 74, .76);
+}
+
+#root .image-skill-workbench .image-skill-navigation__free.is-selected > span {
+  border-color: rgba(184, 243, 74, .62);
+  color: #b8f34a;
+  background: #131712;
+}
+
 #root .image-skill-workbench :where(
   .image-skill-navigation__views,
   .image-skill-navigation__categories
@@ -854,8 +916,22 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
 }
 
 #root .image-skill-workbench .image-skill-product-batch--active {
+  width: 100% !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  text-align: left !important;
   border-color: rgba(184, 243, 74, .62) !important;
   box-shadow: 0 0 0 1px rgba(184, 243, 74, .08) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch--active:hover {
+  border-color: #c8f66c !important;
+  background: #111a11 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch--active:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, .82) !important;
+  outline-offset: 2px !important;
 }
 
 #root .image-skill-workbench .image-skill-product-batch__line,

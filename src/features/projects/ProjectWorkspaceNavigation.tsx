@@ -1,7 +1,6 @@
 import {
   Blocks,
   Clapperboard,
-  FlaskConical,
   FolderKanban,
   Images,
   Settings2,
@@ -19,7 +18,6 @@ interface ProjectWorkspaceNavigationProps {
   onOpenVideoStudio: () => void;
   onOpenAssetLibrary: () => void;
   onOpenSettings: () => void;
-  onOpenSkillDeveloper?: () => void;
 }
 
 interface NavigationItemProps {
@@ -71,7 +69,6 @@ export function ProjectWorkspaceNavigation({
   onOpenVideoStudio,
   onOpenAssetLibrary,
   onOpenSettings,
-  onOpenSkillDeveloper,
 }: ProjectWorkspaceNavigationProps) {
   return (
     <aside className="project-hub-nav" aria-label="项目工作区导航">
@@ -81,7 +78,7 @@ export function ProjectWorkspaceNavigation({
           <div><strong>画布工作台</strong><small>AI 创作空间</small></div>
         </div>
         <p className="project-hub-nav-group">核心工作区</p>
-        <NavigationItem label="项目" icon={FolderKanban} active />
+        <NavigationItem label="首页" icon={FolderKanban} active />
         <NavigationItem label="无限画布" icon={Workflow} canvasEntry badge="核心" testId="nav-infinite-canvas" disabled={!hasProject} onClick={onOpenCanvas} />
         <p className="project-hub-nav-group project-hub-nav-group--operations">运营工具</p>
         <NavigationItem label="运营生图" icon={WandSparkles} featured badge="Skill" testId="nav-image-operations" disabled={!hasProject} onClick={onOpenImageStudio} />
@@ -90,12 +87,6 @@ export function ProjectWorkspaceNavigation({
       </div>
       <div className="project-hub-nav-footer">
         <AppThemeToggle className="project-hub-theme-toggle" showLabel />
-        {onOpenSkillDeveloper ? (
-          <>
-            <p className="project-hub-nav-group">开发者</p>
-            <NavigationItem label="Skill 开发台" icon={FlaskConical} badge="本地" testId="nav-skill-developer" onClick={onOpenSkillDeveloper} />
-          </>
-        ) : null}
         <NavigationItem label="API 设置" icon={Settings2} disabled={!hasProject} onClick={onOpenSettings} />
         {projectName ? <small title={projectName}>{projectName}</small> : null}
       </div>

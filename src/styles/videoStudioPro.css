@@ -2461,6 +2461,10 @@
     display: none;
   }
 
+  .video-pro-topbar-actions .video-pro-settings-button:last-of-type {
+    display: inline-flex;
+  }
+
   .video-pro-workspace,
   .video-pro-workspace.is-dock-empty {
     display: flex;

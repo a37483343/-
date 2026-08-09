@@ -680,6 +680,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
       signal,
       headers: {
         Authorization: `Bearer ${apiKey}`,
+        ...(input.requestId ? { 'X-Canvas-Request-Id': input.requestId } : {}),
       },
       body: formData,
     });
@@ -736,6 +737,7 @@ async function generateOpenAIImageGeneration(input: GenerateImageInput, model: s
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
+        ...(input.requestId ? { 'X-Canvas-Request-Id': input.requestId } : {}),
       },
       body: JSON.stringify({
         model: requestModel,
@@ -876,6 +878,7 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
     const headers = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
+      ...(input.requestId ? { 'X-Canvas-Request-Id': input.requestId } : {}),
     };
     const baseBody = {
       model,

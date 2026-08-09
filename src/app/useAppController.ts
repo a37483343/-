@@ -14,6 +14,7 @@ import {
   scheduleAppIdle,
   syncCanvasThemeDataset,
   writeCurrentScreen,
+  type AppState,
   type AppScreen,
 } from './appState';
 import type { WorkspaceNavigationCallbacks } from './WorkspaceRoutes';
@@ -88,6 +89,7 @@ export function useAppController() {
       projects: projectRepository.readProjects(),
       currentProjectId: projectRepository.readCurrentProjectId(),
       screen: 'projects',
+      returnScreen: undefined,
     }));
   }
 
@@ -103,6 +105,7 @@ export function useAppController() {
   function openWorkspaceScreenForProject(
     screen: WorkspaceView | Extract<AppScreen, 'canvas-workspace'>,
     preferredProjectId?: string,
+    returnScreen: AppState['returnScreen'] = 'canvas',
   ) {
     const projectId = preferredProjectId ?? appState.currentProjectId ?? projectRepository.readCurrentProjectId();
     if (!projectId || !projectRepository.getProject(projectId)) {
@@ -114,7 +117,7 @@ export function useAppController() {
     projectRepository.writeCurrentProjectId(projectId);
     projectRepository.writeCurrentView('canvas');
     writeCurrentScreen(screen);
-    setAppState((state) => ({ ...state, currentProjectId: projectId, screen }));
+    setAppState((state) => ({ ...state, currentProjectId: projectId, screen, returnScreen }));
   }
 
   function openWorkspaceScreen(screen: WorkspaceView) {
@@ -122,23 +125,25 @@ export function useAppController() {
   }
 
   function openImageStudioForProject(projectId: string) {
-    openWorkspaceScreenForProject('image', projectId);
+    openWorkspaceScreenForProject('image', projectId, 'projects');
   }
 
   function openVideoStudioForProject(projectId: string) {
-    openWorkspaceScreenForProject('video', projectId);
+    openWorkspaceScreenForProject('video', projectId, 'projects');
   }
 
   function openSettingsForProject(projectId: string) {
-    openWorkspaceScreenForProject('settings', projectId);
+    openWorkspaceScreenForProject('settings', projectId, 'projects');
   }
 
   function openCanvasWorkspaceForProject(projectId: string) {
-    openWorkspaceScreenForProject('canvas-workspace', projectId);
+    openWorkspaceScreenForProject('canvas-workspace', projectId, 'projects');
   }
 
   function openStudio(mode: StudioMode) {
-    if (mode === 'image' || mode === 'video') openWorkspaceScreen(mode);
+    if (mode === 'image' || mode === 'video') {
+      openWorkspaceScreenForProject(mode, undefined, appState.returnScreen ?? 'canvas');
+    }
   }
 
   function enterProject(projectId: string) {
@@ -151,7 +156,7 @@ export function useAppController() {
     projectRepository.writeCurrentProjectId(projectId);
     projectRepository.writeCurrentView('canvas');
     writeCurrentScreen('canvas');
-    setAppState((state) => ({ ...state, screen: 'canvas', currentProjectId: projectId }));
+    setAppState((state) => ({ ...state, screen: 'canvas', currentProjectId: projectId, returnScreen: 'canvas' }));
   }
 
   function createAndOpenProject(screen: WorkspaceView | Extract<AppScreen, 'canvas-workspace'>) {

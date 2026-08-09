@@ -108,6 +108,60 @@ textarea {
   font-size: 12px;
 }
 
+.ai-assistant-header .ai-assistant-header__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 5px;
+  color: rgba(213, 226, 216, 0.62);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.ai-assistant-header .ai-assistant-header__meta span {
+  display: inline;
+  margin-top: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.ai-assistant-header .ai-assistant-header__runtime-model {
+  min-width: 0;
+  max-width: 145px;
+  overflow: hidden;
+  color: rgba(224, 255, 132, 0.82);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-assistant-header .ai-assistant-header__response-model {
+  min-width: 0;
+  max-width: 125px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-assistant-header .ai-assistant-header__response-model.is-match {
+  color: rgba(158, 239, 186, 0.78);
+}
+
+.ai-assistant-header .ai-assistant-header__response-model.is-mismatch {
+  color: rgba(255, 210, 104, 0.94);
+}
+
+.ai-assistant-header .ai-assistant-header__meta-divider {
+  flex: 0 0 auto;
+  opacity: 0.52;
+}
+
+.ai-assistant-header .ai-assistant-header__selection {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ai-assistant-controls {
   display: grid;
   gap: 10px;

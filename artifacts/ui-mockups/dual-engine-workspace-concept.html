@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>双主引擎项目工作台</title>
+  <style>
+    :root {
+      --bg: #0d1110;
+      --sidebar: #111714;
+      --surface: #151d19;
+      --surface-raised: #1a241f;
+      --border: #2b3932;
+      --text: #eff5ef;
+      --muted: #91a098;
+      --accent: #c7ed65;
+      --accent-ink: #172015;
+      --teal: #6cd6c5;
+      --coral: #ec8c76;
+      font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; color: var(--text); background: var(--bg); }
+    .app { width: 1920px; height: 1080px; display: grid; grid-template-columns: 226px minmax(0, 1fr); overflow: hidden; }
+    .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    button { font: inherit; letter-spacing: 0; }
+
+    .side { display: flex; flex-direction: column; padding: 20px 14px 15px; border-right: 1px solid var(--border); background: var(--sidebar); }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 3px 8px 22px; font-size: 14px; font-weight: 760; }
+    .brand b { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 8px; color: #122016; background: var(--accent); }
+    .nav-label { margin: 18px 10px 7px; color: #6f7d75; font-size: 10px; font-weight: 720; }
+    .nav-item { min-height: 43px; display: grid; grid-template-columns: 30px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 0 10px; margin: 2px 0; border-radius: 7px; color: #9aa79f; font-size: 12px; }
+    .nav-item.active { color: var(--text); background: #202c25; }
+    .nav-item.active .i { color: var(--accent); }
+    .nav-item small { color: #9db17d; font-size: 10px; }
+    .workspace-id { margin-top: auto; padding: 13px 10px 0; border-top: 1px solid var(--border); color: #7e8c84; font-size: 10px; line-height: 1.6; }
+
+    .main { min-width: 0; display: grid; grid-template-rows: 75px minmax(0,1fr); }
+    .top { display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid var(--border); }
+    .top h1 { margin: 0; font-size: 20px; }
+    .top p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .top-actions { display: flex; gap: 8px; }
+    .button { min-height: 39px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border: 1px solid #39483f; border-radius: 7px; color: #d4ddd6; background: transparent; font-size: 12px; font-weight: 650; }
+    .button.primary { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
+
+    .content { min-width: 0; padding: 24px 30px 25px; overflow: hidden; }
+    .project-bar { min-height: 74px; display: grid; grid-template-columns: minmax(360px,1fr) auto auto auto auto; align-items: center; gap: 30px; padding: 0 18px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+    .project-name { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .project-icon { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 34px; border-radius: 7px; color: var(--accent); background: #243222; }
+    .project-name strong, .project-name span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .project-name strong { font-size: 13px; }
+    .project-name span { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .metric b { display: block; font-size: 14px; }
+    .metric span { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .saved { display: inline-flex; align-items: center; gap: 6px; color: var(--teal); font-size: 10px; } .saved i { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
+
+    .engines { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 17px; margin-top: 17px; }
+    .engine { min-height: 390px; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    .engine-head { min-height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-bottom: 1px solid var(--border); }
+    .engine-title { display: flex; align-items: center; gap: 10px; } .engine-title b { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px; color: var(--accent); background: #233021; } .engine-title h2 { margin: 0; font-size: 15px; } .engine-title span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .engine-head > span { color: #92a398; font-size: 10px; }
+
+    .canvas-body { position: relative; height: 318px; overflow: hidden; background-color: #121917; background-image: radial-gradient(circle, #3b4c43 1px, transparent 1px); background-size: 18px 18px; }
+    .canvas-node { position: absolute; min-width: 122px; height: 42px; display: flex; align-items: center; gap: 7px; padding: 0 11px; border: 1px solid #476258; border-radius: 7px; color: #c5eee5; background: #1b2924; font-size: 10px; box-shadow: 0 8px 18px rgba(0,0,0,.15); }
+    .canvas-node.prompt { top: 81px; left: 62px; border-color: #7188dd; color: #c6d2ff; } .canvas-node.model { top: 177px; left: 235px; border-color: #a5b85f; color: #e0edb3; } .canvas-node.result { top: 76px; right: 61px; border-color: #d791a9; color: #fac4d5; }
+    .line { position: absolute; height: 2px; background: #627b78; } .line.one { top: 102px; left: 184px; width: 110px; transform: rotate(27deg); } .line.two { top: 158px; left: 355px; width: 150px; transform: rotate(-32deg); }
+    .canvas-cta { position: absolute; right: 15px; bottom: 14px; min-height: 35px; padding: 0 12px; border: 0; border-radius: 7px; color: var(--accent-ink); background: var(--accent); font-size: 10px; font-weight: 730; }
+
+    .ops-body { display: grid; grid-template-columns: minmax(0,1fr) 218px; height: 318px; }
+    .ops-list { padding: 10px 0; }
+    .skill { min-height: 88px; display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 11px; padding: 0 16px; border-bottom: 1px solid #28372f; }
+    .skill:last-child { border-bottom: 0; }
+    .skill-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 7px; color: var(--accent); background: #263321; } .skill:nth-child(2) .skill-icon { color: var(--teal); background: #1c312e; } .skill:nth-child(3) .skill-icon { color: var(--coral); background: #34251f; }
+    .skill strong { display: block; font-size: 12px; } .skill span { display: block; margin-top: 5px; overflow: hidden; color: var(--muted); font-size: 9px; white-space: nowrap; text-overflow: ellipsis; } .skill em { color: var(--accent); font-style: normal; }
+    .ops-task { display: flex; flex-direction: column; justify-content: space-between; padding: 16px; border-left: 1px solid var(--border); background: #19221e; }
+    .ops-task .task-label { color: var(--teal); font-size: 10px; font-weight: 720; } .ops-task h3 { margin: 10px 0 6px; font-size: 14px; line-height: 1.35; } .ops-task p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .task-art { position: relative; height: 100px; overflow: hidden; margin-top: 15px; border-radius: 6px; background: #d8f0e5; } .task-art::before { position: absolute; width: 150px; height: 90px; left: -14px; bottom: -32px; border-radius: 0 100px 0 0; content: ""; background: #23866f; } .task-art::after { position: absolute; width: 62px; height: 62px; right: 27px; top: 17px; border-radius: 50%; content: ""; background: #f7bd45; }
+    .ops-task button { min-height: 35px; margin-top: 14px; border: 1px solid var(--accent); border-radius: 7px; color: var(--accent-ink); background: var(--accent); font: inherit; font-size: 10px; font-weight: 730; }
+
+    .recent-head { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 0 11px; } .recent-head h2 { margin: 0; font-size: 15px; } .recent-head span { color: var(--muted); font-size: 10px; }
+    .project-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 13px; }
+    .project-card { display: grid; grid-template-columns: 125px minmax(0,1fr); overflow: hidden; min-height: 104px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    .project-art { position: relative; overflow: hidden; } .project-art::before, .project-art::after { position: absolute; content: ""; }
+    .project-art.one { background: #d8e4ff; } .project-art.one::before { width: 70px; height: 140px; left: 38px; top: 0; border-radius: 42px 42px 0 0; background: #4d6cff; } .project-art.one::after { width: 67px; height: 33px; left: 0; bottom: 0; border-radius: 0 40px 0 0; background: #ffbf99; }
+    .project-art.two { background: #d9f0e7; } .project-art.two::before { width: 115px; height: 60px; left: 0; bottom: 0; border-radius: 0 70px 0 0; background: #24826d; } .project-art.two::after { width: 41px; height: 41px; right: 18px; top: 24px; border-radius: 50%; background: #f7bd45; }
+    .project-art.three { background: #fce0d5; } .project-art.three::before { width: 65px; height: 100px; left: 0; bottom: -24px; border-radius: 0 50px 0 0; border: 18px solid #eb654f; } .project-art.three::after { width: 44px; height: 115px; right: 18px; top: -13px; border-radius: 25px; background: #30415c; }
+    .project-copy { padding: 15px; } .project-copy strong { display: block; overflow: hidden; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; } .project-copy span { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; } .project-copy em { display: inline-block; margin-top: 13px; color: var(--accent); font-size: 10px; font-style: normal; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol><symbol id="folder" viewBox="0 0 24 24"><path d="M3 7.5h6l2-2h10v13H3z"/><path d="M3 9.5h18"/></symbol><symbol id="workflow" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.5 8l3.2 7.6M16.5 8l-3.2 7.6"/></symbol><symbol id="spark" viewBox="0 0 24 24"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></symbol><symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-5 4 4 3-3 6 5"/></symbol><symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol><symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+  <div class="app">
+    <aside class="side"><div class="brand"><b><svg class="i"><use href="#grid"/></svg></b>画布工作台</div><p class="nav-label">工作空间</p><div class="nav-item active"><svg class="i"><use href="#folder"/></svg><span>项目</span></div><div class="nav-item"><svg class="i"><use href="#workflow"/></svg><span>无限画布</span></div><p class="nav-label">创作工具</p><div class="nav-item"><svg class="i"><use href="#spark"/></svg><span>运营生图</span><small>12</small></div><div class="nav-item"><svg class="i"><use href="#layers"/></svg><span>视频制作</span></div><div class="nav-item"><svg class="i"><use href="#image"/></svg><span>资产库</span></div><div class="workspace-id">本地工作区<br>项目内容已自动保存</div></aside>
+    <main class="main"><header class="top"><div><h1>项目工作台</h1><p>一个项目里，同时管理创作流程与运营生产。</p></div><div class="top-actions"><button class="button">导入项目</button><button class="button primary"><svg class="i"><use href="#plus"/></svg>新建项目</button></div></header><div class="content"><section class="project-bar"><div class="project-name"><b class="project-icon"><svg class="i"><use href="#folder"/></svg></b><div><strong>夏日饮品视觉探索</strong><span>当前项目 · 最后编辑于今天 10:28</span></div></div><div class="metric"><b>12</b><span>画布节点</span></div><div class="metric"><b>4</b><span>生成图片</span></div><div class="metric"><b>26</b><span>项目素材</span></div><span class="saved"><i></i>图片服务已连接</span></section><section class="engines"><article class="engine"><header class="engine-head"><div class="engine-title"><b><svg class="i"><use href="#workflow"/></svg></b><div><h2>核心工作区</h2><span>自由编排你的 AI 创作流程</span></div></div><span>12 个节点</span></header><div class="canvas-body"><span class="canvas-node prompt">提示词</span><span class="canvas-node model">图像模型</span><span class="canvas-node result">生成结果</span><span class="line one"></span><span class="line two"></span><button class="canvas-cta">进入画布&nbsp; →</button></div></article><article class="engine"><header class="engine-head"><div class="engine-title"><b><svg class="i"><use href="#spark"/></svg></b><div><h2>运营工作区</h2><span>用 Skill 直接产出项目内容</span></div></div><span>12 个 Skill 已就绪</span></header><div class="ops-body"><div class="ops-list"><article class="skill"><b class="skill-icon"><svg class="i"><use href="#spark"/></svg></b><div><strong>商品场景图</strong><span>从商品素材快速批量生成场景</span></div><em>→</em></article><article class="skill"><b class="skill-icon"><svg class="i"><use href="#image"/></svg></b><div><strong>Prompt 诊断</strong><span>检查画面描述并给出优化方向</span></div><em>→</em></article><article class="skill"><b class="skill-icon"><svg class="i"><use href="#layers"/></svg></b><div><strong>视频制作</strong><span>从分镜开始组织下一段内容</span></div><em>→</em></article></div><aside class="ops-task"><div><span class="task-label">当前推荐任务</span><h3>为已选主视觉扩展商品场景</h3><p>项目素材已就绪，可直接生成 6 组图用于详情页。</p><div class="task-art"></div></div><button>进入运营生图&nbsp; →</button></aside></div></article></section><section class="recent-head"><h2>最近项目</h2><span>3 个本地项目 · 查看全部项目 →</span></section><section class="project-grid"><article class="project-card"><div class="project-art one"></div><div class="project-copy"><strong>夏日饮品视觉探索</strong><span>今天 · 12 个节点 · 4 张图片</span><em>继续创作 →</em></div></article><article class="project-card"><div class="project-art two"></div><div class="project-copy"><strong>秋日旅行册</strong><span>昨天 · 13 个节点 · 8 张图片</span><em>打开项目 →</em></div></article><article class="project-card"><div class="project-art three"></div><div class="project-copy"><strong>品牌联名海报</strong><span>7 月 30 日 · 7 个节点</span><em>打开项目 →</em></div></article></section></div></main>
+  </div>
+</body>
+</html>

@@ -7,6 +7,7 @@ import {
 import {
   applyProviderSecrets,
   migrateProviderSecrets,
+  PLATFORM_MANAGED_API_KEY,
   removeProviderSecret,
   setProviderSecret,
   stripProviderSecrets,
@@ -218,6 +219,18 @@ function createProfile(
 }
 
 const defaultProfiles: ProviderConfig[] = [
+  {
+    id: 'platform-managed-text',
+    profileName: '平台托管语言模型',
+    providerType: 'openai-compatible',
+    baseUrl: '/api/managed/v1',
+    apiKey: PLATFORM_MANAGED_API_KEY,
+    model: 'platform-text-default',
+    embeddingModel: '',
+    modelList: ['platform-text-default'],
+    status: 'idle',
+    officialUrl: '',
+  },
   createProfile('openai-compatible', 'OpenAI', 'openai-main'),
   createProfile('anthropic', 'Claude Opus', 'anthropic-main'),
   createProfile('gemini', 'Gemini 3.1 Pro', 'gemini-main'),

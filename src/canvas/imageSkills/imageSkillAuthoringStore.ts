@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { MAX_IMAGE_GENERATION_COUNT } from '../imageGenerationLimits';
 import type { ImageSkillDefinition } from './imageSkillRegistry';
+import { inferImageSkillSequenceSpec } from './imageSkillOutputSpec';
 import { readStorage, writeStorage } from '../../utils/storage';
 
 const IMAGE_SKILL_AUTHORING_STORAGE_KEY = 'canvas-image-skill-authoring-v1';
@@ -12,6 +13,10 @@ export interface LocalImageSkillRecord {
   draft: ImageSkillDefinition;
   published?: ImageSkillDefinition;
   overridesBundled?: boolean;
+  /** Hides a bundled Skill from the operations workspace without deleting its definition. */
+  hiddenBundled?: boolean;
+  /** A record created only to remember bundled-Skill visibility. */
+  bundledVisibilityOnly?: boolean;
   createdAt: number;
   updatedAt: number;
   publishedAt?: number;
@@ -109,6 +114,9 @@ export function normalizeLocalImageSkillDefinition(
   const outputMaxCount = outputPolicySource && Number.isFinite(outputPolicySource.maxCount)
     ? Math.min(30, Math.max(1, Math.round(outputPolicySource.maxCount as number)))
     : undefined;
+  const coverAssetId = optionalTextValue(value.coverAssetId, 180);
+  const instruction = textValue(value.instruction, '描述生成目标、必须保留的内容和禁止出现的内容。', null);
+  const inferredSequence = inferImageSkillSequenceSpec(instruction);
 
   return {
     id,
@@ -122,7 +130,7 @@ export function normalizeLocalImageSkillDefinition(
     category,
     categoryLabel: textValue(value.categoryLabel, '创意', 16),
     icon,
-    instruction: textValue(value.instruction, '描述生成目标、必须保留的内容和禁止出现的内容。', null),
+    instruction,
     briefLabel: textValue(value.briefLabel, '画面要求', 24),
     briefPlaceholder: textValue(value.briefPlaceholder, '填写本次任务的具体要求。', 180),
     defaultPlatform: textValue(value.defaultPlatform, 'xiaohongshu', 48),
@@ -134,6 +142,7 @@ export function normalizeLocalImageSkillDefinition(
       : 1,
     defaultOutput: value.defaultOutput === 'none' ? 'none' : 'image',
     referenceRecommended: value.referenceRecommended !== false,
+    ...(coverAssetId ? { coverAssetId } : {}),
     ...(selectionMode ? {
       planPolicy: {
         selectionMode,
@@ -141,7 +150,15 @@ export function normalizeLocalImageSkillDefinition(
         ...(maxSelections ? { maxSelections } : {}),
       },
     } : {}),
-    ...(outputMode ? {
+    ...(inferredSequence ? {
+      outputPolicy: {
+        mode: 'sequence',
+        unitLabel: inferredSequence.unitLabel,
+        countMode: 'fixed',
+        defaultCount: inferredSequence.count,
+        maxCount: inferredSequence.count,
+      },
+    } : outputMode ? {
       outputPolicy: {
         mode: outputMode,
         unitLabel: optionalTextValue(outputPolicySource?.unitLabel, 8),
@@ -167,6 +184,8 @@ function normalizeRecord(value: unknown): LocalImageSkillRecord | undefined {
     draft,
     ...(published ? { published } : {}),
     ...(value.overridesBundled === true ? { overridesBundled: true } : {}),
+    ...(value.hiddenBundled === true ? { hiddenBundled: true } : {}),
+    ...(value.bundledVisibilityOnly === true ? { bundledVisibilityOnly: true } : {}),
     createdAt,
     updatedAt,
     ...(publishedAt ? { publishedAt } : {}),
@@ -189,6 +208,9 @@ let recordsSnapshot = authoringState.records;
 let publishedSnapshot = recordsSnapshot.flatMap((record) => (
   record.published ? [record.published] : []
 ));
+let hiddenBundledSnapshot = recordsSnapshot
+  .filter((record) => record.overridesBundled && record.hiddenBundled)
+  .map((record) => record.id);
 
 function persistState(nextRecords: LocalImageSkillRecord[]) {
   authoringState = { version: 1, records: nextRecords };
@@ -196,6 +218,9 @@ function persistState(nextRecords: LocalImageSkillRecord[]) {
   publishedSnapshot = nextRecords.flatMap((record) => (
     record.published ? [record.published] : []
   ));
+  hiddenBundledSnapshot = nextRecords
+    .filter((record) => record.overridesBundled && record.hiddenBundled)
+    .map((record) => record.id);
   writeStorage(IMAGE_SKILL_AUTHORING_STORAGE_KEY, authoringState);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(IMAGE_SKILL_AUTHORING_EVENT));
@@ -222,6 +247,14 @@ export function useLocalImageSkillRecords() {
 
 export function usePublishedLocalImageSkills() {
   return useSyncExternalStore(subscribe, getPublishedLocalImageSkills, () => []);
+}
+
+export function getHiddenBundledImageSkillIds() {
+  return hiddenBundledSnapshot;
+}
+
+export function useHiddenBundledImageSkillIds() {
+  return useSyncExternalStore(subscribe, getHiddenBundledImageSkillIds, () => []);
 }
 
 export function createLocalImageSkillId() {
@@ -268,18 +301,58 @@ export function createLocalImageSkillOverride(definition: ImageSkillDefinition) 
   const now = Date.now();
   const id = definition.id;
   const draft = normalizeLocalImageSkillDefinition({ ...definition, id }, id) as ImageSkillDefinition;
+  const existing = recordsSnapshot.find((record) => record.id === id);
   const record: LocalImageSkillRecord = {
     id,
     draft,
     overridesBundled: true,
-    createdAt: now,
+    ...(existing?.published ? { published: cloneDefinition(existing.published) } : {}),
+    ...(existing?.hiddenBundled ? { hiddenBundled: true } : {}),
+    createdAt: existing?.createdAt ?? now,
     updatedAt: now,
+    ...(existing?.publishedAt ? { publishedAt: existing.publishedAt } : {}),
   };
   persistState([
     record,
     ...recordsSnapshot.filter((item) => item.id !== id),
   ]);
   return record;
+}
+
+export function setBundledImageSkillHidden(
+  definition: ImageSkillDefinition,
+  hidden: boolean,
+) {
+  const existing = recordsSnapshot.find((record) => record.id === definition.id);
+  if (!existing && !hidden) return false;
+
+  if (existing?.bundledVisibilityOnly && !hidden) {
+    persistState(recordsSnapshot.filter((record) => record.id !== definition.id));
+    return true;
+  }
+
+  const now = Date.now();
+  const record: LocalImageSkillRecord = existing
+    ? {
+        ...existing,
+        ...(hidden ? { hiddenBundled: true } : { hiddenBundled: undefined }),
+        updatedAt: now,
+      }
+    : {
+        id: definition.id,
+        draft: cloneDefinition(definition),
+        overridesBundled: true,
+        hiddenBundled: true,
+        bundledVisibilityOnly: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+  persistState([
+    record,
+    ...recordsSnapshot.filter((item) => item.id !== definition.id),
+  ]);
+  return true;
 }
 
 export function saveLocalImageSkillDraft(id: string, value: ImageSkillDefinition) {

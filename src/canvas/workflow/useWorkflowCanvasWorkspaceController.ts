@@ -27,7 +27,7 @@ export function useWorkflowCanvasWorkspaceController({
   const apiSettingsRef = useRef<HTMLDivElement | null>(null);
   const floating = useWorkflowCanvasFloatingState();
   const [aiAssistantCollapsed, setAiAssistantCollapsed] = useState(() => (
-    readStorage(AI_ASSISTANT_COLLAPSED_KEY, true)
+    readStorage(AI_ASSISTANT_COLLAPSED_KEY, false)
   ));
   const announcements = useWorkflowCanvasSystemAnnouncements();
   const preferences = useWorkflowCanvasPreferences();

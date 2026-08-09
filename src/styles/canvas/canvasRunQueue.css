@@ -604,9 +604,9 @@
     display: none !important;
   }
 
-  /* On compact screens the queue becomes the foreground sheet over Codex. */
+  /* On compact screens show one workspace pane at a time instead of layering the queue over Codex. */
   #root .workflow-canvas.codex-sidecar-expanded:has(.canvas-run-queue) .ai-assistant-sidebar:not(.is-collapsed) {
-    opacity: 0.28;
+    visibility: hidden;
     pointer-events: none;
   }
 

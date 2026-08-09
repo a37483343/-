@@ -1,11 +1,13 @@
 .image-skill-workbench__chrome--operations-fusion .image-skill-workbench__body {
-  grid-template-columns: clamp(218px, 14vw, 250px) clamp(430px, 35vw, 620px) minmax(520px, 1fr);
+  grid-template-columns:
+    clamp(218px, 14vw, 250px) clamp(430px, 35vw, 620px)
+    minmax(520px, 1fr);
 }
 
 .image-skill-header-models {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(132px, .72fr) minmax(190px, 1.28fr);
+  grid-template-columns: minmax(132px, 0.72fr) minmax(190px, 1.28fr);
   gap: 8px;
 }
 
@@ -38,7 +40,6 @@
 .image-skill-header-vision-model.is-ready {
   border-color: #3f5c34;
 }
-
 
 .image-skill-conversation-panel {
   min-width: 0;
@@ -149,7 +150,8 @@
   grid-template-columns: minmax(0, 1fr) 34px;
 }
 
-.image-skill-conversation-message.is-user > .image-skill-conversation-message__avatar {
+.image-skill-conversation-message.is-user
+  > .image-skill-conversation-message__avatar {
   grid-column: 2;
   grid-row: 1;
 }
@@ -172,7 +174,8 @@
   font-weight: 800;
 }
 
-.image-skill-conversation-message.is-user .image-skill-conversation-message__avatar {
+.image-skill-conversation-message.is-user
+  .image-skill-conversation-message__avatar {
   color: #dfe7e1;
   background: #202923;
 }
@@ -229,7 +232,8 @@
   font-size: 10px;
 }
 
-.image-skill-conversation-message.is-user .image-skill-conversation-message__assets {
+.image-skill-conversation-message.is-user
+  .image-skill-conversation-message__assets {
   justify-self: end;
 }
 
@@ -277,7 +281,7 @@
 }
 
 .image-skill-conversation-message.is-typing {
-  opacity: .86;
+  opacity: 0.86;
 }
 
 .image-skill-conversation-panel__quick-replies {
@@ -352,7 +356,8 @@
   cursor: pointer;
 }
 
-.image-skill-conversation-panel__references .image-skill-reference-a-references {
+.image-skill-conversation-panel__references
+  .image-skill-reference-a-references {
   padding: 0;
 }
 
@@ -503,7 +508,7 @@
 }
 
 .image-skill-plan-board__header button:disabled {
-  opacity: .45;
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -584,7 +589,10 @@
   position: relative;
   z-index: 12;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(170px, .72fr) minmax(220px, .86fr);
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 0.72fr) minmax(
+      220px,
+      0.86fr
+    );
   align-items: end;
   gap: 8px;
   padding: 10px 14px 12px;
@@ -655,12 +663,13 @@
 }
 
 @media (max-width: 1460px) {
-  .image-skill-workbench__chrome--operations-fusion .image-skill-workbench__body {
+  .image-skill-workbench__chrome--operations-fusion
+    .image-skill-workbench__body {
     grid-template-columns: 210px minmax(400px, 34vw) minmax(460px, 1fr);
   }
 
   .image-skill-plan-board__footer {
-    grid-template-columns: minmax(0, 1fr) minmax(190px, .9fr);
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 0.9fr);
   }
 
   .image-skill-plan-board__selection {
@@ -669,7 +678,8 @@
 }
 
 @media (max-width: 1100px) {
-  .image-skill-workbench__chrome--operations-fusion .image-skill-workbench__body {
+  .image-skill-workbench__chrome--operations-fusion
+    .image-skill-workbench__body {
     grid-template-columns: minmax(390px, 43vw) minmax(0, 1fr);
   }
 
@@ -687,7 +697,8 @@
 }
 
 @media (max-width: 760px) {
-  .image-skill-workbench__chrome--operations-fusion .image-skill-workbench__body {
+  .image-skill-workbench__chrome--operations-fusion
+    .image-skill-workbench__body {
     display: block;
   }
 
@@ -695,7 +706,8 @@
     display: none;
   }
 
-  .image-skill-workbench__body.mobile-pane-results .image-skill-conversation-panel {
+  .image-skill-workbench__body.mobile-pane-results
+    .image-skill-conversation-panel {
     display: none !important;
   }
 
@@ -773,10 +785,11 @@
   padding: 0 !important;
   color: var(--ops-text) !important;
   background:
-    radial-gradient(circle at 43% 21%, rgba(45, 89, 54, .13), transparent 30%),
+    radial-gradient(circle at 43% 21%, rgba(45, 89, 54, 0.13), transparent 30%),
     #020503 !important;
   color-scheme: dark;
-  font-family: Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif !important;
+  font-family:
+    Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif !important;
 }
 
 .image-skill-workbench,
@@ -826,7 +839,7 @@
   border: 0 !important;
   border-bottom: 1px solid #16231b !important;
   border-radius: 0 !important;
-  background: rgba(2, 5, 3, .96) !important;
+  background: rgba(2, 5, 3, 0.96) !important;
   box-shadow: none !important;
 }
 
@@ -850,9 +863,10 @@
   overflow: hidden !important;
   border: 0 !important;
   border-radius: 14px !important;
+  object-fit: cover !important;
   color: #050a04 !important;
-  background: linear-gradient(145deg, #c5fb58, #94dc38) !important;
-  box-shadow: 0 0 28px rgba(184, 243, 74, .12) !important;
+  background: #c7f35a !important;
+  box-shadow: 0 0 28px rgba(184, 243, 74, 0.12) !important;
   font-size: 0 !important;
   font-weight: 950 !important;
   font-style: italic !important;
@@ -899,7 +913,7 @@
   font-size: 19px !important;
   font-weight: 800 !important;
   line-height: 1.2 !important;
-  letter-spacing: -.02em !important;
+  letter-spacing: -0.02em !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
@@ -996,17 +1010,23 @@
   height: 9px !important;
   border-radius: 50% !important;
   background: #5d6861 !important;
-  box-shadow: 0 0 0 3px rgba(93, 104, 97, .08) !important;
+  box-shadow: 0 0 0 3px rgba(93, 104, 97, 0.08) !important;
 }
 
 .image-skill-header-service.is-ready i {
   background: #80dc52 !important;
-  box-shadow: 0 0 8px rgba(128, 220, 82, .55) !important;
+  box-shadow: 0 0 8px rgba(128, 220, 82, 0.55) !important;
 }
 
 .image-skill-header-service small {
+  display: block !important;
+  min-width: 0;
+  max-width: 168px;
+  overflow: hidden;
   color: #87948c !important;
   font-size: 11px !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .image-skill-operations-header__actions {
@@ -1083,7 +1103,7 @@
   border: 1px solid var(--ops-border) !important;
   border-right: 0 !important;
   border-radius: 18px 0 0 18px !important;
-  background: rgba(8, 16, 11, .97) !important;
+  background: rgba(8, 16, 11, 0.97) !important;
 }
 
 .image-skill-conversation-panel {
@@ -1091,8 +1111,8 @@
   border-left-color: #1b2b22 !important;
   border-radius: 0 18px 18px 0 !important;
   background:
-    radial-gradient(circle at 55% 18%, rgba(43, 89, 54, .12), transparent 45%),
-    rgba(7, 15, 10, .97) !important;
+    radial-gradient(circle at 55% 18%, rgba(43, 89, 54, 0.12), transparent 45%),
+    rgba(7, 15, 10, 0.97) !important;
 }
 
 .image-skill-delivery-pane {
@@ -1161,7 +1181,7 @@
 
 .image-skill-navigation__search:focus-within {
   border-color: #6f9740 !important;
-  box-shadow: 0 0 0 2px rgba(184, 243, 74, .08) !important;
+  box-shadow: 0 0 0 2px rgba(184, 243, 74, 0.08) !important;
 }
 
 .image-skill-navigation__search input {
@@ -1243,7 +1263,9 @@
   border: 1px solid #2a3930 !important;
   border-radius: 8px !important;
   background: #0c1510 !important;
-  transition: border-color .15s ease, background .15s ease !important;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease !important;
 }
 
 .image-skill-navigation__list article:hover {
@@ -1254,9 +1276,9 @@
 .image-skill-navigation__list article.is-selected {
   border-color: #9cd83f !important;
   background:
-    linear-gradient(90deg, rgba(129, 194, 53, .11), rgba(14, 24, 17, .7)),
+    linear-gradient(90deg, rgba(129, 194, 53, 0.11), rgba(14, 24, 17, 0.7)),
     #0c1510 !important;
-  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, .06) !important;
+  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, 0.06) !important;
 }
 
 .image-skill-navigation__select {
@@ -1286,7 +1308,10 @@
   background: #111b15 !important;
 }
 
-.image-skill-navigation__list article.is-selected .image-skill-navigation__select > span {
+.image-skill-navigation__list
+  article.is-selected
+  .image-skill-navigation__select
+  > span {
   border-color: #9bd944 !important;
   color: #b8f34a !important;
   background: #12210f !important;
@@ -1443,7 +1468,8 @@
   grid-template-columns: minmax(0, 1fr) 30px !important;
 }
 
-.image-skill-conversation-message.is-user > .image-skill-conversation-message__avatar {
+.image-skill-conversation-message.is-user
+  > .image-skill-conversation-message__avatar {
   grid-column: 2 !important;
   grid-row: 1 !important;
 }
@@ -1463,12 +1489,13 @@
   border-radius: 50% !important;
   color: #82e99a !important;
   background: #102017 !important;
-  box-shadow: 0 0 0 4px rgba(85, 143, 83, .05) !important;
+  box-shadow: 0 0 0 4px rgba(85, 143, 83, 0.05) !important;
   font-size: 9px !important;
   font-weight: 800 !important;
 }
 
-.image-skill-conversation-message.is-user .image-skill-conversation-message__avatar {
+.image-skill-conversation-message.is-user
+  .image-skill-conversation-message__avatar {
   border-color: #59665e !important;
   color: #edf2ee !important;
   background: #19221c !important;
@@ -1521,7 +1548,8 @@
   font-size: 10px !important;
 }
 
-.image-skill-conversation-message.is-user .image-skill-conversation-message__assets {
+.image-skill-conversation-message.is-user
+  .image-skill-conversation-message__assets {
   justify-self: end !important;
 }
 
@@ -1598,7 +1626,7 @@
   border: 1px solid #34463a !important;
   border-radius: 11px !important;
   background: #0d1611 !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .015) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.015) !important;
 }
 
 .image-skill-conversation-panel__references {
@@ -1614,7 +1642,8 @@
   display: none !important;
 }
 
-.image-skill-conversation-panel__references .image-skill-reference-a-references {
+.image-skill-conversation-panel__references
+  .image-skill-reference-a-references {
   min-height: 0 !important;
   padding: 0 !important;
   border: 0 !important;
@@ -1648,14 +1677,18 @@
   min-width: 170px !important;
 }
 
-.image-skill-conversation-panel__references .image-skill-reference-primary__preview,
-.image-skill-conversation-panel__references .image-skill-reference-slot__preview {
+.image-skill-conversation-panel__references
+  .image-skill-reference-primary__preview,
+.image-skill-conversation-panel__references
+  .image-skill-reference-slot__preview {
   width: 64px !important;
   min-width: 64px !important;
   height: 100% !important;
 }
 
-.image-skill-conversation-panel__references .image-skill-reference-primary footer,
+.image-skill-conversation-panel__references
+  .image-skill-reference-primary
+  footer,
 .image-skill-conversation-panel__references .image-skill-reference-slot > span {
   padding: 6px !important;
 }
@@ -1732,7 +1765,7 @@
   border: 0 !important;
   color: #0d1509 !important;
   background: var(--ops-lime) !important;
-  box-shadow: 0 0 20px rgba(184, 243, 74, .12) !important;
+  box-shadow: 0 0 20px rgba(184, 243, 74, 0.12) !important;
 }
 
 .image-skill-conversation-panel__send:disabled {
@@ -1751,7 +1784,7 @@
   overflow: hidden !important;
   border: 1px solid var(--ops-border) !important;
   border-radius: 18px !important;
-  background: rgba(8, 16, 11, .98) !important;
+  background: rgba(8, 16, 11, 0.98) !important;
   box-shadow: none !important;
 }
 
@@ -1838,7 +1871,7 @@
 
 .image-skill-plan-board .image-skill-plan-card.is-selected {
   border-color: #71a73e !important;
-  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, .04) !important;
+  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, 0.04) !important;
 }
 
 .image-skill-plan-board .image-skill-plan-card > button:first-child {
@@ -1935,7 +1968,11 @@
   border-radius: 7px !important;
   color: #627068 !important;
   background:
-    radial-gradient(circle at 45% 45%, rgba(102, 136, 104, .22), transparent 55%),
+    radial-gradient(
+      circle at 45% 45%,
+      rgba(102, 136, 104, 0.22),
+      transparent 55%
+    ),
     #111b15 !important;
 }
 
@@ -1971,10 +2008,10 @@
   display: inline-flex !important;
   align-items: center !important;
   padding: 0 6px !important;
-  border: 1px solid rgba(215, 228, 217, .24) !important;
+  border: 1px solid rgba(215, 228, 217, 0.24) !important;
   border-radius: 4px !important;
   color: #e0e7e2 !important;
-  background: rgba(5, 10, 7, .72) !important;
+  background: rgba(5, 10, 7, 0.72) !important;
   backdrop-filter: blur(5px) !important;
   font-size: 9px !important;
   font-style: normal !important;
@@ -2028,7 +2065,7 @@
   border: 1px solid #53733d !important;
   border-radius: 7px !important;
   background: #0c1610 !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .45) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45) !important;
 }
 
 .image-skill-plan-card__editor input,
@@ -2146,7 +2183,7 @@
   border: 1px solid #40543f !important;
   border-radius: 12px !important;
   background: #0a130e !important;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .65) !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65) !important;
 }
 
 .image-skill-plan-board__footer .image-skill-generation-sheet > header {
@@ -2185,7 +2222,8 @@
 }
 
 /* Reference A current batch */
-.image-skill-delivery-pane > .image-skill-results.image-skill-reference-a-results {
+.image-skill-delivery-pane
+  > .image-skill-results.image-skill-reference-a-results {
   min-width: 0 !important;
   min-height: 0 !important;
   display: grid !important;
@@ -2193,7 +2231,7 @@
   overflow: hidden !important;
   border: 1px solid var(--ops-border) !important;
   border-radius: 18px !important;
-  background: rgba(8, 16, 11, .98) !important;
+  background: rgba(8, 16, 11, 0.98) !important;
   box-shadow: none !important;
 }
 
@@ -2323,10 +2361,10 @@
   display: grid !important;
   place-items: center !important;
   padding: 0 !important;
-  border: 1px solid rgba(211, 224, 214, .18) !important;
+  border: 1px solid rgba(211, 224, 214, 0.18) !important;
   border-radius: 5px !important;
   color: #d9e1dc !important;
-  background: rgba(6, 11, 8, .72) !important;
+  background: rgba(6, 11, 8, 0.72) !important;
   backdrop-filter: blur(6px) !important;
 }
 
@@ -2480,6 +2518,7 @@
   .image-skill-operations-header {
     min-height: 64px !important;
     grid-template-columns: minmax(0, 1fr) auto !important;
+    overflow: hidden !important;
     padding: 7px 10px !important;
   }
 
@@ -2500,7 +2539,8 @@
   .image-skill-operations-header__brand small,
   .image-skill-operations-header__brand > em,
   .image-skill-operations-header__model,
-  .image-skill-operations-header__actions [data-testid="open-image-skill-history"],
+  .image-skill-operations-header__actions
+    [data-testid="open-image-skill-history"],
   .image-skill-operations-header__actions .image-skill-return-workspace {
     display: none !important;
   }
@@ -2535,7 +2575,8 @@
     display: none !important;
   }
 
-  .image-skill-workbench__body.mobile-pane-results .image-skill-conversation-panel {
+  .image-skill-workbench__body.mobile-pane-results
+    .image-skill-conversation-panel {
     display: none !important;
   }
 
@@ -2568,8 +2609,12 @@
 
 /* Keep this workbench dark even when the rest of the app uses the light theme. */
 html[data-theme="light"] .image-ops-page.image-ops-page--with-workspace-rail,
-html[data-theme="light"] .image-ops-page--with-workspace-rail > .image-skill-workbench,
-html[data-theme="light"] .image-skill-workbench .image-skill-workbench__chrome.image-skill-workbench__chrome--operations-fusion,
+html[data-theme="light"]
+  .image-ops-page--with-workspace-rail
+  > .image-skill-workbench,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-workbench__chrome.image-skill-workbench__chrome--operations-fusion,
 html[data-theme="light"] .image-skill-workbench .image-skill-workbench__body {
   color: var(--ops-text) !important;
   background: #020503 !important;
@@ -2578,62 +2623,117 @@ html[data-theme="light"] .image-skill-workbench .image-skill-workbench__body {
 html[data-theme="light"] .image-skill-workbench .image-skill-operations-header {
   border-color: #16231b !important;
   color: var(--ops-text) !important;
-  background: rgba(2, 5, 3, .98) !important;
+  background: rgba(2, 5, 3, 0.98) !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-operations-header__brand strong,
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation > header strong,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__header strong,
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-board__header strong,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-current-batch > header strong {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-operations-header__brand
+  strong,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation
+  > header
+  strong,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__header
+  strong,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-board__header
+  strong,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-current-batch
+  > header
+  strong {
   color: #f3f6f4 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-operations-header__brand small,
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation > header > span,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__header small,
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-board__header span {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-operations-header__brand
+  small,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation
+  > header
+  > span,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__header
+  small,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-board__header
+  span {
   color: #89968e !important;
   opacity: 1 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-operations-header__actions > button,
-html[data-theme="light"] .image-skill-workbench .image-skill-header-vision-model,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-operations-header__actions
+  > button,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-header-vision-model,
 html[data-theme="light"] .image-skill-workbench .image-skill-header-service {
   border-color: #2a3a31 !important;
   color: #d7dfda !important;
   background: #09110d !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-operations-header__actions .image-skill-return-canvas {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-operations-header__actions
+  .image-skill-return-canvas {
   border-color: #668334 !important;
   color: #c8f16f !important;
   background: #111c0d !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-header-vision-model span,
-html[data-theme="light"] .image-skill-workbench .image-skill-header-vision-model strong {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-header-vision-model
+  span,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-header-vision-model
+  strong {
   color: #eef3ef !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-header-service span,
-html[data-theme="light"] .image-skill-workbench .image-skill-header-service small {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-header-service
+  span,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-header-service
+  small {
   color: #98a49c !important;
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-navigation {
   border-color: var(--ops-border) !important;
   color: var(--ops-text) !important;
-  background: rgba(8, 16, 11, .98) !important;
+  background: rgba(8, 16, 11, 0.98) !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__search {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__search {
   border-color: #2b3b31 !important;
   color: #89958d !important;
   background: #0a120e !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__search input {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__search
+  input {
   border: 0 !important;
   color: #e8ede9 !important;
   background: transparent !important;
@@ -2645,47 +2745,80 @@ html[data-theme="light"] .image-skill-workbench .image-skill-navigation__views {
   background: transparent !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__views > button {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__views
+  > button {
   border: 0 !important;
   color: #8d9891 !important;
   background: #111914 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__views > button.is-active {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__views
+  > button.is-active {
   border: 0 !important;
   color: #0b1208 !important;
   background: var(--ops-lime) !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__list article {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__list
+  article {
   border-color: #2a3930 !important;
   color: #e9eeeb !important;
   background: #0c1510 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__list article.is-selected {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__list
+  article.is-selected {
   border-color: #9cd83f !important;
-  background: linear-gradient(90deg, rgba(129, 194, 53, .11), rgba(14, 24, 17, .7)), #0c1510 !important;
+  background:
+    linear-gradient(90deg, rgba(129, 194, 53, 0.11), rgba(14, 24, 17, 0.7)),
+    #0c1510 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__select > span,
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__list article.is-selected .image-skill-navigation__select > span {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__select
+  > span,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__list
+  article.is-selected
+  .image-skill-navigation__select
+  > span {
   border-color: #536359 !important;
   color: #aeb9b2 !important;
   background: #111b15 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__list article.is-selected .image-skill-navigation__select > span {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__list
+  article.is-selected
+  .image-skill-navigation__select
+  > span {
   border-color: #9bd944 !important;
   color: #b8f34a !important;
   background: #12210f !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__select strong {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__select
+  strong {
   color: #e9eeeb !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-navigation__select small {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-navigation__select
+  small {
   color: #7c8981 !important;
 }
 
@@ -2700,168 +2833,270 @@ html[data-theme="light"] .image-skill-workbench .image-skill-navigation__tip p {
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel,
-html[data-theme="light"] .image-skill-workbench .image-skill-operations-task.image-skill-conversation-panel,
-html[data-theme="light"] .image-skill-workbench .image-skill-task-panel.image-skill-conversation-panel {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-operations-task.image-skill-conversation-panel,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-task-panel.image-skill-conversation-panel {
   border-color: var(--ops-border) !important;
   color: var(--ops-text) !important;
-  background: radial-gradient(circle at 55% 18%, rgba(43, 89, 54, .12), transparent 45%), rgba(7, 15, 10, .98) !important;
+  background:
+    radial-gradient(circle at 55% 18%, rgba(43, 89, 54, 0.12), transparent 45%),
+    rgba(7, 15, 10, 0.98) !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__header,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__messages,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__input-shell,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__references,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__composer {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__header,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__messages,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__input-shell,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__references,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer {
   color: var(--ops-text) !important;
   background-color: transparent !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-message p {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-message
+  p {
   border-color: #26372d !important;
   color: #d8e0da !important;
   background: #101914 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-message.is-user p {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-message.is-user
+  p {
   border-color: #2c4033 !important;
   color: #eef3ef !important;
   background: #121e17 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-message__avatar,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-message__assets,
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-message__findings {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-message__avatar,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-message__assets,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-message__findings {
   border-color: #405d46 !important;
   color: #86df96 !important;
   background: #102017 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-message__findings span {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-message__findings
+  span {
   border-color: #648439 !important;
   color: #c6ef72 !important;
   background: #121e10 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__input-shell {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__input-shell {
   border-color: #34463a !important;
   background: #0d1611 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__references :where(
-  .image-skill-reference-primary,
-  .image-skill-reference-slot
-) {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  :where(.image-skill-reference-primary, .image-skill-reference-slot) {
   border-color: #2e3e34 !important;
   color: #aab5ad !important;
   background: #121b16 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__composer > div {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  > div {
   border: 0 !important;
   background: #0d1611 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__composer textarea {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  textarea {
   border: 0 !important;
   color: #e6ece8 !important;
   background: transparent !important;
   color-scheme: dark !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__attach {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__attach {
   border: 0 !important;
   color: #a5b1a9 !important;
   background: transparent !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel__send {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-conversation-panel__send {
   border: 0 !important;
   color: #0d1509 !important;
   background: var(--ops-lime) !important;
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-plan-board,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-results {
   border-color: var(--ops-border) !important;
   color: var(--ops-text) !important;
-  background: rgba(8, 16, 11, .98) !important;
+  background: rgba(8, 16, 11, 0.98) !important;
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-plan-card,
 html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-current-batch {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-current-batch {
   border-color: #2a3d31 !important;
   color: #dce4de !important;
   background: #0d1711 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-card.is-selected,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result.is-selected {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-card.is-selected,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-result.is-selected {
   border-color: #71a73e !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-list__copy strong,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result > header span {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-list__copy
+  strong,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-result
+  > header
+  span {
   color: #e8ede9 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-list__copy small,
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-card__actions button,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result > footer button {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-list__copy
+  small,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-card__actions
+  button,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-result
+  > footer
+  button {
   color: #8f9b93 !important;
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-plan-card__preview,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result__media,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-result__media,
 html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-empty {
   color: #657169 !important;
   background: #111b15 !important;
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-plan-board__footer,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result > header,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-result > footer,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results__progress {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-result
+  > header,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-result
+  > footer,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-results__progress {
   border-color: #1e2d24 !important;
   color: #9aa69e !important;
   background: #0b140f !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-board__selection :where(span, label),
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results__progress span {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-board__selection
+  :where(span, label),
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-results__progress
+  span {
   color: #aeb9b2 !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-board__selection select {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-board__selection
+  select {
   border: 0 !important;
   color: #dce4de !important;
   background: #121d16 !important;
   color-scheme: dark !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-plan-board__footer .image-skill-generate {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-plan-board__footer
+  .image-skill-generate {
   border: 0 !important;
   color: #081006 !important;
   background: linear-gradient(90deg, #a7e33c, #c4f854) !important;
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-generation-sheet,
-html[data-theme="light"] .image-skill-workbench .image-skill-generation-sheet :where(input, select, textarea, button) {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-generation-sheet
+  :where(input, select, textarea, button) {
   border-color: #34463a !important;
   color: #dfe6e1 !important;
   background-color: #0d1711 !important;
   color-scheme: dark !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-delivery-pane > .image-skill-reference-a-results,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results__scroll,
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-current-batch {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-delivery-pane
+  > .image-skill-reference-a-results,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-results__scroll,
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-current-batch {
   overflow: hidden !important;
   scrollbar-color: #34443a transparent !important;
   color-scheme: dark !important;
 }
 
-html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results__scroll {
+html[data-theme="light"]
+  .image-skill-workbench
+  .image-skill-reference-a-results__scroll {
   background: #08100b !important;
 }
 
@@ -2874,7 +3109,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   align-items: center !important;
   gap: 7px !important;
   padding: 0 11px !important;
-  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease !important;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease !important;
 }
 
 #root .image-skill-workbench .image-skill-header-vision-model::after {
@@ -2890,21 +3128,32 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 #root .image-skill-workbench .image-skill-header-vision-model__chevron {
   color: #95a29a !important;
   stroke-width: 1.8 !important;
-  transition: transform 180ms ease, color 180ms ease !important;
+  transition:
+    transform 180ms ease,
+    color 180ms ease !important;
 }
 
 #root .image-skill-workbench .image-skill-header-vision-model.is-open {
   border-color: #7eab44 !important;
   background: #101b10 !important;
-  box-shadow: 0 0 0 3px rgba(184, 243, 74, .08) !important;
+  box-shadow: 0 0 0 3px rgba(184, 243, 74, 0.08) !important;
 }
 
-#root .image-skill-workbench .image-skill-header-vision-model.is-open .image-skill-header-vision-model__icon,
-#root .image-skill-workbench .image-skill-header-vision-model.is-open .image-skill-header-vision-model__chevron {
+#root
+  .image-skill-workbench
+  .image-skill-header-vision-model.is-open
+  .image-skill-header-vision-model__icon,
+#root
+  .image-skill-workbench
+  .image-skill-header-vision-model.is-open
+  .image-skill-header-vision-model__chevron {
   color: var(--ops-lime) !important;
 }
 
-#root .image-skill-workbench .image-skill-header-vision-model.is-open .image-skill-header-vision-model__chevron {
+#root
+  .image-skill-workbench
+  .image-skill-header-vision-model.is-open
+  .image-skill-header-vision-model__chevron {
   transform: rotate(180deg) !important;
 }
 
@@ -2920,9 +3169,15 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 }
 
 #root .image-skill-workbench .image-skill-header-vision-model:focus-visible,
-#root .image-skill-workbench .image-skill-operations-header__actions button:focus-visible,
+#root
+  .image-skill-workbench
+  .image-skill-operations-header__actions
+  button:focus-visible,
 #root .image-skill-workbench .image-skill-generation-sheet button:focus-visible,
-#root .image-skill-workbench .image-skill-reference-inputs button:focus-visible {
+#root
+  .image-skill-workbench
+  .image-skill-reference-inputs
+  button:focus-visible {
   outline: 2px solid var(--ops-lime) !important;
   outline-offset: 2px !important;
 }
@@ -2940,7 +3195,7 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: rgba(0, 0, 0, .01) !important;
+  background: rgba(0, 0, 0, 0.01) !important;
   box-shadow: none !important;
   cursor: default !important;
 }
@@ -2948,7 +3203,7 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 #root .image-skill-workbench .image-skill-generation-sheet {
   z-index: 1560 !important;
   transform-origin: top right !important;
-  animation: image-skill-settings-in 180ms cubic-bezier(.2, .8, .2, 1) both !important;
+  animation: image-skill-settings-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both !important;
 }
 
 #root .image-skill-workbench .image-skill-generation-sheet__close {
@@ -2974,7 +3229,7 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 @keyframes image-skill-settings-in {
   from {
     opacity: 0;
-    transform: translateY(-5px) scale(.985);
+    transform: translateY(-5px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -2988,7 +3243,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   padding: 8px 12px !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-inputs {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-inputs {
   width: 100% !important;
   height: 56px !important;
   min-height: 56px !important;
@@ -3001,11 +3259,17 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   scrollbar-width: none !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-inputs::-webkit-scrollbar {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-inputs::-webkit-scrollbar {
   display: none !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary {
   position: relative !important;
   flex: 0 0 172px !important;
   width: 172px !important;
@@ -3021,7 +3285,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   box-shadow: none !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary--empty {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary--empty {
   display: grid !important;
   grid-template-columns: 22px minmax(0, 1fr) !important;
   grid-template-rows: 1fr 1fr !important;
@@ -3033,7 +3300,11 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   cursor: pointer !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary--empty > svg {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary--empty
+  > svg {
   grid-column: 1 !important;
   grid-row: 1 / 3 !important;
   width: 18px !important;
@@ -3042,7 +3313,11 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   stroke-width: 1.7 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary--empty > strong {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary--empty
+  > strong {
   grid-column: 2 !important;
   grid-row: 1 !important;
   align-self: end !important;
@@ -3055,7 +3330,11 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   white-space: nowrap !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary--empty > small {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary--empty
+  > small {
   grid-column: 2 !important;
   grid-row: 2 !important;
   align-self: start !important;
@@ -3065,14 +3344,20 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   white-space: nowrap !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary:not(.image-skill-reference-primary--empty) {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary:not(.image-skill-reference-primary--empty) {
   display: grid !important;
   grid-template-columns: 62px minmax(0, 1fr) !important;
   grid-template-rows: 56px !important;
   padding: 0 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary__preview {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary__preview {
   grid-column: 1 !important;
   width: 62px !important;
   min-width: 62px !important;
@@ -3085,7 +3370,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   cursor: pointer !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary__label {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary__label {
   grid-column: 2 !important;
   min-width: 0 !important;
   height: 56px !important;
@@ -3101,15 +3389,31 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   cursor: pointer !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary__label > span,
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot > span {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary__label
+  > span,
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot
+  > span {
   min-width: 0 !important;
   display: grid !important;
   gap: 3px !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary__label strong,
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot strong {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary__label
+  strong,
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot
+  strong {
   overflow: hidden !important;
   color: #e9eeeb !important;
   font-size: 10px !important;
@@ -3118,14 +3422,25 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   white-space: nowrap !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary__label small,
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot small {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary__label
+  small,
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot
+  small {
   color: #77847c !important;
   font-size: 8px !important;
   line-height: 1.2 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary__remove {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary__remove {
   position: absolute !important;
   z-index: 4 !important;
   top: 4px !important;
@@ -3135,13 +3450,16 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   display: grid !important;
   place-items: center !important;
   padding: 0 !important;
-  border: 1px solid rgba(216, 229, 218, .16) !important;
+  border: 1px solid rgba(216, 229, 218, 0.16) !important;
   border-radius: 50% !important;
   color: #dce5df !important;
-  background: rgba(6, 11, 8, .76) !important;
+  background: rgba(6, 11, 8, 0.76) !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-secondary {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-secondary {
   flex: 0 0 252px !important;
   width: 252px !important;
   min-width: 252px !important;
@@ -3151,7 +3469,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   overflow: visible !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-secondary__row {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-secondary__row {
   width: 100% !important;
   height: 56px !important;
   display: grid !important;
@@ -3159,7 +3480,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   gap: 8px !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot {
   position: relative !important;
   width: auto !important;
   min-width: 0 !important;
@@ -3175,7 +3499,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   box-shadow: none !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot--add {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot--add {
   display: grid !important;
   grid-template-columns: 18px minmax(0, 1fr) !important;
   align-items: center !important;
@@ -3185,20 +3512,30 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   cursor: pointer !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot--add > svg {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot--add
+  > svg {
   width: 16px !important;
   height: 16px !important;
   color: #9eada3 !important;
   stroke-width: 1.7 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot.has-asset {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot.has-asset {
   display: grid !important;
   grid-template-columns: 50px minmax(0, 1fr) !important;
   align-items: stretch !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot__preview {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot__preview {
   width: 50px !important;
   min-width: 50px !important;
   height: 56px !important;
@@ -3209,12 +3546,19 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   background: #141e18 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot.has-asset > span {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot.has-asset
+  > span {
   align-self: center !important;
   padding: 0 26px 0 7px !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot__remove {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot__remove {
   position: absolute !important;
   z-index: 3 !important;
   top: 3px !important;
@@ -3224,21 +3568,32 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   display: grid !important;
   place-items: center !important;
   padding: 0 !important;
-  border: 1px solid rgba(216, 229, 218, .14) !important;
+  border: 1px solid rgba(216, 229, 218, 0.14) !important;
   border-radius: 50% !important;
   color: #dce5df !important;
-  background: rgba(6, 11, 8, .74) !important;
+  background: rgba(6, 11, 8, 0.74) !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-primary:hover,
-#root .image-skill-workbench .image-skill-conversation-panel__references .image-skill-reference-slot:hover {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-primary:hover,
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__references
+  .image-skill-reference-slot:hover {
   border-color: #68824d !important;
   background: #142018 !important;
 }
 
-#root .image-skill-workbench .image-skill-reference-dropzone.is-dragging-files .image-skill-conversation-panel__input-shell {
+#root
+  .image-skill-workbench
+  .image-skill-reference-dropzone.is-dragging-files
+  .image-skill-conversation-panel__input-shell {
   border-color: var(--ops-lime) !important;
-  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, .24), 0 0 0 4px rgba(184, 243, 74, .08) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(184, 243, 74, 0.24),
+    0 0 0 4px rgba(184, 243, 74, 0.08) !important;
 }
 
 /* Cleaner aspect-ratio glyphs and control states */
@@ -3251,15 +3606,28 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 #root .image-skill-workbench .image-skill-generation-settings__segments button,
 #root .image-skill-workbench .image-skill-generation-settings__stepper button {
   min-height: 44px !important;
-  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease !important;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease !important;
 }
 
-#root .image-skill-workbench .image-skill-generation-settings__segments button:active,
-#root .image-skill-workbench .image-skill-generation-settings__stepper button:active:not(:disabled) {
+#root
+  .image-skill-workbench
+  .image-skill-generation-settings__segments
+  button:active,
+#root
+  .image-skill-workbench
+  .image-skill-generation-settings__stepper
+  button:active:not(:disabled) {
   background: #1a271d !important;
 }
 
-#root .image-skill-workbench .image-skill-generation-settings__segments button.is-selected .image-skill-generation-settings__ratio-glyph {
+#root
+  .image-skill-workbench
+  .image-skill-generation-settings__segments
+  button.is-selected
+  .image-skill-generation-settings__ratio-glyph {
   color: #17200e !important;
 }
 
@@ -3275,22 +3643,31 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   display: inline-block !important;
 }
 
-#root .image-skill-workbench .image-skill-generation-settings__strength input[type="range"] {
+#root
+  .image-skill-workbench
+  .image-skill-generation-settings__strength
+  input[type="range"] {
   accent-color: var(--ops-lime) !important;
 }
 
-#root .image-skill-workbench .image-skill-generation-settings__strength input[type="range"]::-webkit-slider-runnable-track {
+#root
+  .image-skill-workbench
+  .image-skill-generation-settings__strength
+  input[type="range"]::-webkit-slider-runnable-track {
   height: 5px !important;
   border-radius: 999px !important;
 }
 
-#root .image-skill-workbench .image-skill-generation-settings__strength input[type="range"]::-webkit-slider-thumb {
+#root
+  .image-skill-workbench
+  .image-skill-generation-settings__strength
+  input[type="range"]::-webkit-slider-thumb {
   width: 16px !important;
   height: 16px !important;
   margin-top: -5.5px !important;
   border: 0 !important;
   background: var(--ops-lime) !important;
-  box-shadow: 0 0 0 3px rgba(184, 243, 74, .12) !important;
+  box-shadow: 0 0 0 3px rgba(184, 243, 74, 0.12) !important;
 }
 
 /* Anchor the generation settings to the visual-model trigger. */
@@ -3298,631 +3675,767 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   top: var(--image-skill-settings-top, 70px) !important;
   right: auto !important;
   bottom: auto !important;
-  left: var(--image-skill-settings-left, max(16px, calc(100vw - 408px))) !important;
-  width: var(--image-skill-settings-width, min(390px, calc(100vw - 32px))) !important;
-  max-height: calc(100dvh - var(--image-skill-settings-top, 70px) - 16px) !important;
+  left: var(
+    --image-skill-settings-left,
+    max(16px, calc(100vw - 408px))
+  ) !important;
+  width: var(
+    --image-skill-settings-width,
+    min(390px, calc(100vw - 32px))
+  ) !important;
+  max-height: calc(
+    100dvh - var(--image-skill-settings-top, 70px) - 16px
+  ) !important;
   transform-origin: top left !important;
 }
 
 /* Reference layout: compact operations console with visibly separated media and panels. */
 @media (max-width: 0px) {
-#root .image-skill-workbench {
-  --ops-bg: #040806;
-  --ops-panel: #09100c;
-  --ops-panel-raised: #0d1510;
-  --ops-border: #26362b;
-  --ops-border-soft: #1b281f;
-  background: #040806 !important;
-}
-
-#root .image-skill-workbench .image-skill-workbench__chrome.image-skill-workbench__chrome--operations-fusion {
-  grid-template-rows: 70px minmax(0, 1fr) !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header {
-  min-height: 70px !important;
-  grid-template-columns: minmax(260px, 1fr) auto minmax(410px, 1fr) !important;
-  gap: 24px !important;
-  padding: 0 26px !important;
-  border-bottom-color: #1e2b22 !important;
-  background: rgba(4, 8, 6, .98) !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__brand {
-  display: flex !important;
-  align-items: center !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__brand strong {
-  color: #b8f34a !important;
-  font-size: 20px !important;
-  font-weight: 800 !important;
-  letter-spacing: -.03em !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__center {
-  display: flex !important;
-  align-items: center !important;
-  gap: 20px !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__credits {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  color: #e3e9e4 !important;
-  font-size: 14px !important;
-  white-space: nowrap !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__credits > span {
-  color: #aeb8b0 !important;
-  font-size: 13px !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__credits svg {
-  color: var(--ops-lime) !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__center > i {
-  width: 1px !important;
-  height: 28px !important;
-  background: #2a382e !important;
-}
-
-#root .image-skill-workbench .image-skill-header-vision-model {
-  min-width: 216px !important;
-  height: 40px !important;
-  border-color: #3b4a40 !important;
-  border-radius: 7px !important;
-  background: #0a100d !important;
-}
-
-#root .image-skill-workbench .image-skill-header-vision-model span {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-header-service {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__actions {
-  gap: 20px !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__actions button {
-  height: 40px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  color: #dce3de !important;
-  background: transparent !important;
-  font-size: 13px !important;
-  font-weight: 650 !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__actions button:hover {
-  color: var(--ops-lime) !important;
-  background: transparent !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__account {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  padding-left: 18px !important;
-  border-left: 1px solid #2a382e !important;
-}
-
-#root .image-skill-workbench .image-skill-operations-header__account > svg:first-child {
-  color: #cdd3cf !important;
-}
-
-#root .image-skill-workbench .image-skill-workbench__body {
-  grid-template-columns: 294px 480px minmax(0, 1fr) !important;
-  gap: 8px !important;
-  padding: 0 8px 14px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation,
-#root .image-skill-workbench .image-skill-conversation-panel,
-#root .image-skill-workbench .image-skill-plan-board,
-#root .image-skill-workbench .image-skill-delivery-pane > .image-skill-results.image-skill-reference-a-results {
-  border: 1px solid #26362b !important;
-  border-radius: 8px !important;
-  background: #09100c !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation {
-  grid-template-rows: 42px minmax(0, 1fr) minmax(230px, 41%) !important;
-  gap: 9px !important;
-  padding: 10px !important;
-  border-right: 1px solid #26362b !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation > header {
-  min-height: 42px !important;
-  padding: 0 8px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation > header strong {
-  font-size: 17px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__create {
-  height: 30px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 5px !important;
-  padding: 0 9px !important;
-  border: 1px solid #3b4c41 !important;
-  border-radius: 5px !important;
-  color: #e7ece8 !important;
-  background: #141c17 !important;
-  font-size: 11px !important;
-  cursor: pointer !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__search,
-#root .image-skill-workbench .image-skill-navigation__views,
-#root .image-skill-workbench .image-skill-navigation__categories,
-#root .image-skill-workbench .image-skill-navigation__tip {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__list {
-  grid-auto-rows: 62px !important;
-  gap: 7px !important;
-  padding: 0 !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__list article:nth-of-type(n + 5) {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__list article {
-  height: 62px !important;
-  border-color: #29382f !important;
-  border-radius: 6px !important;
-  background: #101711 !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__list article.is-selected {
-  border-color: #739b3e !important;
-  background: linear-gradient(90deg, rgba(149, 211, 55, .13), rgba(20, 29, 20, .64)), #101711 !important;
-  box-shadow: inset 3px 0 0 #a7e94a !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__select {
-  grid-template-columns: 40px minmax(0, 1fr) !important;
-  gap: 8px !important;
-  padding: 7px 10px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__select > span {
-  width: 32px !important;
-  height: 32px !important;
-  border-radius: 6px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials {
-  min-height: 0 !important;
-  overflow: hidden !important;
-  padding-top: 8px !important;
-  border-top: 1px solid #26362b !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__material-dropzone {
-  height: 100% !important;
-  display: grid !important;
-  grid-template-rows: 36px minmax(0, 1fr) !important;
-  overflow: hidden !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__material-dropzone > header {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  padding: 0 8px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__material-dropzone > header strong {
-  color: #edf2ee !important;
-  font-size: 16px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__material-dropzone > header button {
-  min-height: 28px !important;
-  padding: 0 8px !important;
-  border: 1px solid #587a32 !important;
-  border-radius: 5px !important;
-  color: #b9ec62 !important;
-  background: #111b0e !important;
-  font-size: 10px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-inputs {
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  grid-template-rows: repeat(3, 52px) !important;
-  gap: 6px !important;
-  overflow: hidden !important;
-  padding: 0 2px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-primary,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-slot {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 52px !important;
-  min-height: 52px !important;
-  border-radius: 5px !important;
-  background: #101711 !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-primary--empty,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-slot--add {
-  display: grid !important;
-  grid-template-columns: 25px minmax(0, 1fr) !important;
-  grid-template-rows: 1fr 1fr !important;
-  align-items: center !important;
-  column-gap: 8px !important;
-  padding: 7px 10px !important;
-  text-align: left !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-primary--empty > svg,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-slot--add > svg {
-  grid-column: 1 !important;
-  grid-row: 1 / 3 !important;
-  width: 18px !important;
-  height: 18px !important;
-  color: #b8f34a !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-primary--empty > strong,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-slot--add > span {
-  grid-column: 2 !important;
-  grid-row: 1 !important;
-  align-self: end !important;
-  color: #e8eee9 !important;
-  font-size: 11px !important;
-  line-height: 1.1 !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-primary--empty > small,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-slot--add > span small {
-  grid-column: 2 !important;
-  grid-row: 2 !important;
-  align-self: start !important;
-  color: #839087 !important;
-  font-size: 9px !important;
-  line-height: 1.1 !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-secondary,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-secondary__row {
-  display: contents !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-primary__preview,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-slot__preview {
-  width: 52px !important;
-  min-width: 52px !important;
-  height: 52px !important;
-}
-
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-canvas-reference,
-#root .image-skill-workbench .image-skill-navigation__materials .image-skill-reference-retained {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel {
-  border-left-color: #26362b !important;
-  background: #09100c !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__header {
-  min-height: 58px !important;
-  padding: 0 18px !important;
-  border-bottom-color: #202f25 !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__header strong {
-  color: #f0f4f1 !important;
-  font-size: 17px !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__references {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__input-shell {
-  min-height: 128px !important;
-  max-height: 150px !important;
-  margin: 0 14px 14px !important;
-  border-color: #34453a !important;
-  border-radius: 8px !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear {
-  width: 34px !important;
-  height: 34px !important;
-  display: grid !important;
-  place-items: center !important;
-  padding: 0 !important;
-  border: 1px solid #314037 !important;
-  border-radius: 6px !important;
-  color: #a7b3ab !important;
-  background: #111914 !important;
-  cursor: pointer !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear:hover:not(:disabled) {
-  border-color: #7c584d !important;
-  color: #f0b9aa !important;
-  background: #211713 !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear:disabled {
-  opacity: .38 !important;
-  cursor: not-allowed !important;
-}
-
-
-/* Keep destructive actions discoverable without competing with the workspace. */
-#root .image-skill-workbench .image-skill-conversation-panel__header {
-  position: relative !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear {
-  position: absolute !important;
-  top: 50% !important;
-  right: 14px !important;
-  width: 32px !important;
-  height: 32px !important;
-  transform: translateY(-50%) !important;
-  border: 0 !important;
-  border-radius: 6px !important;
-  color: #748279 !important;
-  background: transparent !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear:hover:not(:disabled) {
-  border: 0 !important;
-  color: #eea898 !important;
-  background: rgba(173, 82, 60, .12) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions {
-  justify-content: flex-end !important;
-  gap: 6px !important;
-  padding: 7px 9px !important;
-  background: rgba(8, 14, 10, .5) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions button {
-  min-height: 26px !important;
-  padding: 0 7px !important;
-  border: 1px solid transparent !important;
-  border-radius: 5px !important;
-  color: #9eaca3 !important;
-  background: #141d17 !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions button:hover:not(:disabled) {
-  border-color: #4a6150 !important;
-  color: #e1eae3 !important;
-  background: #1b281f !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions button.is-danger:hover:not(:disabled) {
-  border-color: #85554b !important;
-  color: #f3b1a1 !important;
-  background: #291914 !important;
-}
-
-/* Restore the existing plan layout; this iteration only changes the clear-chat icon. */
-#root .image-skill-workbench .image-skill-plan-board__content {
-  align-content: normal !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__grid {
-  grid-auto-rows: minmax(0, 1fr) !important;
-  align-content: normal !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
-  grid-template-rows: 116px minmax(112px, 1fr) 40px !important;
-  align-self: stretch !important;
-  border-color: #2d4033 !important;
-  background: #0d1711 !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__preview {
-  margin: 0 8px !important;
-  border: 0 !important;
-  border-radius: 7px !important;
-  background: radial-gradient(circle at 45% 45%, rgba(102, 136, 104, .22), transparent 55%), #111b15 !important;
-  box-shadow: none !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions {
-  min-height: 40px !important;
-  justify-content: flex-start !important;
-  gap: 8px !important;
-  padding: 0 9px !important;
-  border-top: 1px solid #1d2b22 !important;
-  background: #0c1510 !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions button {
-  min-height: 28px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  color: #929e96 !important;
-  background: transparent !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear {
-  width: 30px !important;
-  height: 30px !important;
-  right: 16px !important;
-  border: 1px solid rgba(133, 154, 140, .2) !important;
-  border-radius: 50% !important;
-  color: #89978e !important;
-  background: rgba(18, 28, 22, .72) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025) !important;
-  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear:hover:not(:disabled) {
-  border-color: rgba(238, 151, 130, .52) !important;
-  color: #f0a48f !important;
-  background: rgba(126, 54, 39, .18) !important;
-  box-shadow: 0 0 0 3px rgba(213, 101, 73, .07) !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-panel__clear:active:not(:disabled) {
-  background: rgba(144, 61, 43, .27) !important;
-}
-
-/* Plans are compact directions, not full-height dashboards. */
-#root .image-skill-workbench .image-skill-plan-board__content {
-  align-content: start !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__grid {
-  grid-auto-rows: 224px !important;
-  align-content: start !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
-  grid-template-rows: 104px minmax(74px, 1fr) 38px !important;
-  border-color: #304237 !important;
-  background: linear-gradient(145deg, #0e1711, #0a120d) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__preview {
-  margin: 0 9px !important;
-  border: 1px solid rgba(218, 233, 220, .15) !important;
-  border-radius: 7px !important;
-  background: #151c17 !important;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__preview img {
-  border-radius: 6px !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions {
-  min-height: 38px !important;
-  padding: 5px 8px !important;
-  border-top-color: #233229 !important;
-}
-
-#root .image-skill-workbench .image-skill-delivery-pane {
-  grid-template-rows: minmax(0, 1fr) !important;
-  gap: 0 !important;
-  margin-left: 0 !important;
-}
-
-#root .image-skill-workbench .image-skill-delivery-pane > .image-skill-results.image-skill-reference-a-results {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board {
-  grid-template-rows: 58px minmax(0, 1fr) 64px !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__header {
-  min-height: 58px !important;
-  padding: 0 24px !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__header strong {
-  font-size: 17px !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__content {
-  padding: 12px 22px !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
-  grid-auto-rows: minmax(0, 1fr) !important;
-  gap: 12px !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
-  grid-template-rows: minmax(0, 1fr) 37px !important;
-  border-color: #445047 !important;
-  border-radius: 8px !important;
-  background: #161d18 !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card > button:first-child {
-  position: absolute !important;
-  z-index: 3 !important;
-  inset: 0 !important;
-  grid-template-columns: 1fr !important;
-  grid-template-rows: 1fr !important;
-  padding: 0 !important;
-  pointer-events: none !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card > button:first-child > :not(.image-skill-plan-list__check) {
-  display: none !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-list__check {
-  position: absolute !important;
-  top: 10px !important;
-  left: 10px !important;
-  width: 23px !important;
-  height: 23px !important;
-  border: 0 !important;
-  border-radius: 5px !important;
-  color: #d5ea92 !important;
-  background: rgba(47, 74, 31, .86) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__preview {
-  grid-row: 1 !important;
-  height: 100% !important;
-  margin: 0 !important;
-  border: 4px solid #1b221d !important;
-  border-radius: 7px !important;
-  background-color: #181e1a !important;
-  box-shadow: inset 0 0 0 1px rgba(239, 246, 240, .28) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card.is-selected {
-  border-color: #b7f34a !important;
-  box-shadow: 0 0 0 1px rgba(183, 243, 74, .18), 0 8px 18px rgba(0, 0, 0, .22) !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-card__actions {
-  position: relative !important;
-  z-index: 4 !important;
-  min-height: 37px !important;
-  padding: 0 9px !important;
-  border-top-color: #354037 !important;
-  background: #151b17 !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__footer {
-  min-height: 64px !important;
-  padding: 10px 22px !important;
-  background: #0c130f !important;
-}
-
-#root .image-skill-workbench .image-skill-plan-board__footer .image-skill-generate {
-  height: 40px !important;
-  border-radius: 5px !important;
-}
+  #root .image-skill-workbench {
+    --ops-bg: #040806;
+    --ops-panel: #09100c;
+    --ops-panel-raised: #0d1510;
+    --ops-border: #26362b;
+    --ops-border-soft: #1b281f;
+    background: #040806 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-workbench__chrome.image-skill-workbench__chrome--operations-fusion {
+    grid-template-rows: 70px minmax(0, 1fr) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header {
+    min-height: 70px !important;
+    grid-template-columns: minmax(260px, 1fr) auto minmax(410px, 1fr) !important;
+    gap: 24px !important;
+    padding: 0 26px !important;
+    border-bottom-color: #1e2b22 !important;
+    background: rgba(4, 8, 6, 0.98) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__brand {
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__brand strong {
+    color: #b8f34a !important;
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__center {
+    display: flex !important;
+    align-items: center !important;
+    gap: 20px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__credits {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    color: #e3e9e4 !important;
+    font-size: 14px !important;
+    white-space: nowrap !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__credits > span {
+    color: #aeb8b0 !important;
+    font-size: 13px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__credits svg {
+    color: var(--ops-lime) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__center > i {
+    width: 1px !important;
+    height: 28px !important;
+    background: #2a382e !important;
+  }
+
+  #root .image-skill-workbench .image-skill-header-vision-model {
+    min-width: 216px !important;
+    height: 40px !important;
+    border-color: #3b4a40 !important;
+    border-radius: 7px !important;
+    background: #0a100d !important;
+  }
+
+  #root .image-skill-workbench .image-skill-header-vision-model span {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-header-service {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__actions {
+    gap: 20px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__actions button {
+    height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: #dce3de !important;
+    background: transparent !important;
+    font-size: 13px !important;
+    font-weight: 650 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-operations-header__actions
+    button:hover {
+    color: var(--ops-lime) !important;
+    background: transparent !important;
+  }
+
+  #root .image-skill-workbench .image-skill-operations-header__account {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding-left: 18px !important;
+    border-left: 1px solid #2a382e !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-operations-header__account
+    > svg:first-child {
+    color: #cdd3cf !important;
+  }
+
+  #root .image-skill-workbench .image-skill-workbench__body {
+    grid-template-columns: 294px 480px minmax(0, 1fr) !important;
+    gap: 8px !important;
+    padding: 0 8px 14px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation,
+  #root .image-skill-workbench .image-skill-conversation-panel,
+  #root .image-skill-workbench .image-skill-plan-board,
+  #root
+    .image-skill-workbench
+    .image-skill-delivery-pane
+    > .image-skill-results.image-skill-reference-a-results {
+    border: 1px solid #26362b !important;
+    border-radius: 8px !important;
+    background: #09100c !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation {
+    grid-template-rows: 42px minmax(0, 1fr) minmax(230px, 41%) !important;
+    gap: 9px !important;
+    padding: 10px !important;
+    border-right: 1px solid #26362b !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation > header {
+    min-height: 42px !important;
+    padding: 0 8px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation > header strong {
+    font-size: 17px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__create {
+    height: 30px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 0 9px !important;
+    border: 1px solid #3b4c41 !important;
+    border-radius: 5px !important;
+    color: #e7ece8 !important;
+    background: #141c17 !important;
+    font-size: 11px !important;
+    cursor: pointer !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__search,
+  #root .image-skill-workbench .image-skill-navigation__views,
+  #root .image-skill-workbench .image-skill-navigation__categories,
+  #root .image-skill-workbench .image-skill-navigation__tip {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__list {
+    grid-auto-rows: 62px !important;
+    gap: 7px !important;
+    padding: 0 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__list
+    article:nth-of-type(n + 5) {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__list article {
+    height: 62px !important;
+    border-color: #29382f !important;
+    border-radius: 6px !important;
+    background: #101711 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__list
+    article.is-selected {
+    border-color: #739b3e !important;
+    background:
+      linear-gradient(90deg, rgba(149, 211, 55, 0.13), rgba(20, 29, 20, 0.64)),
+      #101711 !important;
+    box-shadow: inset 3px 0 0 #a7e94a !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__select {
+    grid-template-columns: 40px minmax(0, 1fr) !important;
+    gap: 8px !important;
+    padding: 7px 10px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__select > span {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 6px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__materials {
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding-top: 8px !important;
+    border-top: 1px solid #26362b !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__material-dropzone {
+    height: 100% !important;
+    display: grid !important;
+    grid-template-rows: 36px minmax(0, 1fr) !important;
+    overflow: hidden !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__material-dropzone
+    > header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0 8px !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__material-dropzone
+    > header
+    strong {
+    color: #edf2ee !important;
+    font-size: 16px !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__material-dropzone
+    > header
+    button {
+    min-height: 28px !important;
+    padding: 0 8px !important;
+    border: 1px solid #587a32 !important;
+    border-radius: 5px !important;
+    color: #b9ec62 !important;
+    background: #111b0e !important;
+    font-size: 10px !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-inputs {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: repeat(3, 52px) !important;
+    gap: 6px !important;
+    overflow: hidden !important;
+    padding: 0 2px !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-primary,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-slot {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    border-radius: 5px !important;
+    background: #101711 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-primary--empty,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-slot--add {
+    display: grid !important;
+    grid-template-columns: 25px minmax(0, 1fr) !important;
+    grid-template-rows: 1fr 1fr !important;
+    align-items: center !important;
+    column-gap: 8px !important;
+    padding: 7px 10px !important;
+    text-align: left !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-primary--empty
+    > svg,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-slot--add
+    > svg {
+    grid-column: 1 !important;
+    grid-row: 1 / 3 !important;
+    width: 18px !important;
+    height: 18px !important;
+    color: #b8f34a !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-primary--empty
+    > strong,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-slot--add
+    > span {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    align-self: end !important;
+    color: #e8eee9 !important;
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-primary--empty
+    > small,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-slot--add
+    > span
+    small {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    align-self: start !important;
+    color: #839087 !important;
+    font-size: 9px !important;
+    line-height: 1.1 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-secondary,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-secondary__row {
+    display: contents !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-primary__preview,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-slot__preview {
+    width: 52px !important;
+    min-width: 52px !important;
+    height: 52px !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-canvas-reference,
+  #root
+    .image-skill-workbench
+    .image-skill-navigation__materials
+    .image-skill-reference-retained {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel {
+    border-left-color: #26362b !important;
+    background: #09100c !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__header {
+    min-height: 58px !important;
+    padding: 0 18px !important;
+    border-bottom-color: #202f25 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__header strong {
+    color: #f0f4f1 !important;
+    font-size: 17px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__references {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__input-shell {
+    min-height: 128px !important;
+    max-height: 150px !important;
+    margin: 0 14px 14px !important;
+    border-color: #34453a !important;
+    border-radius: 8px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__clear {
+    width: 34px !important;
+    height: 34px !important;
+    display: grid !important;
+    place-items: center !important;
+    padding: 0 !important;
+    border: 1px solid #314037 !important;
+    border-radius: 6px !important;
+    color: #a7b3ab !important;
+    background: #111914 !important;
+    cursor: pointer !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-conversation-panel__clear:hover:not(:disabled) {
+    border-color: #7c584d !important;
+    color: #f0b9aa !important;
+    background: #211713 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__clear:disabled {
+    opacity: 0.38 !important;
+    cursor: not-allowed !important;
+  }
+
+  /* Keep destructive actions discoverable without competing with the workspace. */
+  #root .image-skill-workbench .image-skill-conversation-panel__header {
+    position: relative !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__clear {
+    position: absolute !important;
+    top: 50% !important;
+    right: 14px !important;
+    width: 32px !important;
+    height: 32px !important;
+    transform: translateY(-50%) !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    color: #748279 !important;
+    background: transparent !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-conversation-panel__clear:hover:not(:disabled) {
+    border: 0 !important;
+    color: #eea898 !important;
+    background: rgba(173, 82, 60, 0.12) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__actions {
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    padding: 7px 9px !important;
+    background: rgba(8, 14, 10, 0.5) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__actions button {
+    min-height: 26px !important;
+    padding: 0 7px !important;
+    border: 1px solid transparent !important;
+    border-radius: 5px !important;
+    color: #9eaca3 !important;
+    background: #141d17 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-plan-card__actions
+    button:hover:not(:disabled) {
+    border-color: #4a6150 !important;
+    color: #e1eae3 !important;
+    background: #1b281f !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-plan-card__actions
+    button.is-danger:hover:not(:disabled) {
+    border-color: #85554b !important;
+    color: #f3b1a1 !important;
+    background: #291914 !important;
+  }
+
+  /* Restore the existing plan layout; this iteration only changes the clear-chat icon. */
+  #root .image-skill-workbench .image-skill-plan-board__content {
+    align-content: normal !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__grid {
+    grid-auto-rows: minmax(0, 1fr) !important;
+    align-content: normal !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
+    grid-template-rows: 116px minmax(112px, 1fr) 40px !important;
+    align-self: stretch !important;
+    border-color: #2d4033 !important;
+    background: #0d1711 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__preview {
+    margin: 0 8px !important;
+    border: 0 !important;
+    border-radius: 7px !important;
+    background:
+      radial-gradient(
+        circle at 45% 45%,
+        rgba(102, 136, 104, 0.22),
+        transparent 55%
+      ),
+      #111b15 !important;
+    box-shadow: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__actions {
+    min-height: 40px !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    padding: 0 9px !important;
+    border-top: 1px solid #1d2b22 !important;
+    background: #0c1510 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__actions button {
+    min-height: 28px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: #929e96 !important;
+    background: transparent !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__clear {
+    width: 30px !important;
+    height: 30px !important;
+    right: 16px !important;
+    border: 1px solid rgba(133, 154, 140, 0.2) !important;
+    border-radius: 50% !important;
+    color: #89978e !important;
+    background: rgba(18, 28, 22, 0.72) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease,
+      box-shadow 160ms ease !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-conversation-panel__clear:hover:not(:disabled) {
+    border-color: rgba(238, 151, 130, 0.52) !important;
+    color: #f0a48f !important;
+    background: rgba(126, 54, 39, 0.18) !important;
+    box-shadow: 0 0 0 3px rgba(213, 101, 73, 0.07) !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-conversation-panel__clear:active:not(:disabled) {
+    background: rgba(144, 61, 43, 0.27) !important;
+  }
+
+  /* Plans are compact directions, not full-height dashboards. */
+  #root .image-skill-workbench .image-skill-plan-board__content {
+    align-content: start !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__grid {
+    grid-auto-rows: 224px !important;
+    align-content: start !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
+    grid-template-rows: 104px minmax(74px, 1fr) 38px !important;
+    border-color: #304237 !important;
+    background: linear-gradient(145deg, #0e1711, #0a120d) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__preview {
+    margin: 0 9px !important;
+    border: 1px solid rgba(218, 233, 220, 0.15) !important;
+    border-radius: 7px !important;
+    background: #151c17 !important;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__preview img {
+    border-radius: 6px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__actions {
+    min-height: 38px !important;
+    padding: 5px 8px !important;
+    border-top-color: #233229 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-delivery-pane {
+    grid-template-rows: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    margin-left: 0 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-delivery-pane
+    > .image-skill-results.image-skill-reference-a-results {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board {
+    grid-template-rows: 58px minmax(0, 1fr) 64px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__header {
+    min-height: 58px !important;
+    padding: 0 24px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__header strong {
+    font-size: 17px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__content {
+    padding: 12px 22px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
+    grid-template-rows: minmax(0, 1fr) 37px !important;
+    border-color: #445047 !important;
+    border-radius: 8px !important;
+    background: #161d18 !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-plan-board
+    .image-skill-plan-card
+    > button:first-child {
+    position: absolute !important;
+    z-index: 3 !important;
+    inset: 0 !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 1fr !important;
+    padding: 0 !important;
+    pointer-events: none !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-plan-board
+    .image-skill-plan-card
+    > button:first-child
+    > :not(.image-skill-plan-list__check) {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-list__check {
+    position: absolute !important;
+    top: 10px !important;
+    left: 10px !important;
+    width: 23px !important;
+    height: 23px !important;
+    border: 0 !important;
+    border-radius: 5px !important;
+    color: #d5ea92 !important;
+    background: rgba(47, 74, 31, 0.86) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__preview {
+    grid-row: 1 !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border: 4px solid #1b221d !important;
+    border-radius: 7px !important;
+    background-color: #181e1a !important;
+    box-shadow: inset 0 0 0 1px rgba(239, 246, 240, 0.28) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card.is-selected {
+    border-color: #b7f34a !important;
+    box-shadow:
+      0 0 0 1px rgba(183, 243, 74, 0.18),
+      0 8px 18px rgba(0, 0, 0, 0.22) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-card__actions {
+    position: relative !important;
+    z-index: 4 !important;
+    min-height: 37px !important;
+    padding: 0 9px !important;
+    border-top-color: #354037 !important;
+    background: #151b17 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__footer {
+    min-height: 64px !important;
+    padding: 10px 22px !important;
+    background: #0c130f !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-plan-board__footer
+    .image-skill-generate {
+    height: 40px !important;
+    border-radius: 5px !important;
+  }
 }
 
 /* Compact conversational composer controls. */
@@ -3948,14 +4461,14 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 
 #root .image-skill-workbench .image-skill-operations-header__credits > svg {
   color: var(--ops-lime) !important;
-  filter: drop-shadow(0 0 5px rgba(184, 243, 74, .18)) !important;
+  filter: drop-shadow(0 0 5px rgba(184, 243, 74, 0.18)) !important;
 }
 
 #root .image-skill-workbench .image-skill-operations-header__credits > strong {
   color: #f2f6f3 !important;
   font-size: 16px !important;
   font-weight: 800 !important;
-  letter-spacing: .02em !important;
+  letter-spacing: 0.02em !important;
 }
 
 #root .image-skill-workbench .image-skill-operations-header__credits > i {
@@ -3965,7 +4478,10 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   background: #304037 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-message.is-assistant .image-skill-conversation-message__avatar {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-message.is-assistant
+  .image-skill-conversation-message__avatar {
   width: 38px !important;
   height: 38px !important;
   margin-top: 0 !important;
@@ -3973,25 +4489,104 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   border-radius: 50% !important;
   color: #c5f365 !important;
   background: #111914 !important;
-  box-shadow: inset 0 0 0 1px rgba(212, 250, 128, .12), 0 0 0 1px rgba(0, 0, 0, .65) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 250, 128, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.65) !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-message.is-assistant {
   grid-template-columns: 38px minmax(0, 1fr) !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-message.is-assistant .image-skill-conversation-message__avatar svg {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-message.is-assistant
+  .image-skill-conversation-message__avatar
+  svg {
   stroke-width: 2.25 !important;
-  filter: drop-shadow(0 0 3px rgba(198, 243, 101, .28)) !important;
+  filter: drop-shadow(0 0 3px rgba(198, 243, 101, 0.28)) !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message__copyable {
+  position: relative !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin-left: auto !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message.is-user
+  .image-skill-conversation-message__copyable > p {
+  padding-right: 78px !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message__copy {
+  position: absolute !important;
+  top: 7px !important;
+  right: 8px !important;
+  min-width: 58px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 0 8px !important;
+  border: 1px solid rgba(181, 209, 188, 0.2) !important;
+  border-radius: 6px !important;
+  color: #aebbb1 !important;
+  background: rgba(7, 13, 9, 0.82) !important;
+  box-shadow: none !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message__copy:hover {
+  border-color: rgba(190, 243, 91, 0.42) !important;
+  color: #d7ff70 !important;
+  background: rgba(30, 44, 24, 0.96) !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message__copy:focus-visible {
+  outline: 2px solid rgba(190, 243, 91, 0.88) !important;
+  outline-offset: 2px !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-message__copy.is-copied {
+  border-color: rgba(190, 243, 91, 0.5) !important;
+  color: #d7ff70 !important;
+  background: rgba(45, 65, 31, 0.96) !important;
+  box-shadow: 0 0 14px rgba(183, 243, 74, 0.1) !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__input-shell {
-  min-height: 160px !important;
-  max-height: 184px !important;
+  min-height: 208px !important;
+  max-height: 360px !important;
   padding: 0 !important;
   border-color: #2f3d34 !important;
   border-radius: 9px !important;
   background: #101713 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__input-shell.has-free-task-mode {
+  min-height: 300px !important;
+  max-height: 430px !important;
+  grid-template-rows: 70px minmax(0, 1fr) !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__input-shell.has-free-task-confirmation {
+  min-height: 390px !important;
+  max-height: 520px !important;
+  overflow-y: auto !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__composer {
@@ -4001,22 +4596,26 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__composer > div {
-  min-height: 78px !important;
+  min-height: 118px !important;
+  position: relative !important;
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) auto !important;
-  grid-template-rows: minmax(36px, 1fr) 34px !important;
+  grid-template-rows: minmax(72px, 1fr) 34px !important;
   align-items: center !important;
   gap: 5px 10px !important;
   padding: 0 !important;
   background: transparent !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__composer textarea {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  textarea {
   grid-column: 1 / 3 !important;
   grid-row: 1 !important;
-  min-height: 36px !important;
-  max-height: 62px !important;
-  padding: 7px 3px !important;
+  min-height: 72px !important;
+  max-height: 160px !important;
+  padding: 9px 38px 9px 3px !important;
   font-size: 12px !important;
   line-height: 1.5 !important;
 }
@@ -4066,7 +4665,7 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   border-radius: 5px !important;
   color: #17200e !important;
   background: linear-gradient(135deg, #b8f34a, #a6dc47) !important;
-  box-shadow: 0 4px 14px rgba(174, 230, 71, .12) !important;
+  box-shadow: 0 4px 14px rgba(174, 230, 71, 0.12) !important;
   font-size: 12px !important;
   font-weight: 800 !important;
 }
@@ -4093,86 +4692,273 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   box-shadow: none !important;
 }
 
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  > div.has-free-task-mode {
+  min-height: 194px !important;
+  grid-template-rows: minmax(72px, 1fr) minmax(68px, auto) 34px !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__expand-editor {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #314137;
+  border-radius: 6px;
+  color: #aeb9b2;
+  background: #141c17;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__expand-editor:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-conversation-panel__expand-editor:focus-visible {
+  border-color: #b8f34a;
+  color: #dfffa0;
+  background: #1a271d;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__expand-editor:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, 0.72);
+  outline-offset: 2px;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__expand-editor:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__task-mode {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  grid-template-rows: auto auto;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__task-mode legend {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  color: #87948b;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__task-mode > div {
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #314137;
+  border-radius: 5px;
+  background: #141c17;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__task-mode button {
+  flex: 1 1 0;
+  min-height: 32px;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid #314137;
+  border-radius: 0;
+  color: #9eaca3;
+  background: transparent;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: normal;
+  cursor: pointer;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button:last-child {
+  border-right: 0;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button
+  span {
+  font-weight: 700;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button
+  small {
+  color: inherit;
+  font-size: 9px;
+  line-height: 1.15;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button:hover:not(:disabled),
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button:focus-visible {
+  color: #d7e7ce;
+  background: #18231b;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button.is-active {
+  color: #17200e;
+  background: #b8f34a;
+  font-weight: 800;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode
+  button:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, 0.72);
+  outline-offset: -2px;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-mode:disabled {
+  opacity: 0.55;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__task-mode p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #87948b;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  > div.has-free-task-mode
+  .image-skill-conversation-panel__composer-tools,
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  > div.has-free-task-mode
+  .image-skill-conversation-panel__cost,
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__composer
+  > div.has-free-task-mode
+  .image-skill-conversation-panel__send {
+  grid-row: 3 !important;
+}
+
 /* Superseded compact-plan experiment retained inert for easy comparison. */
 @media (max-width: 0px) {
-#root .image-skill-workbench .image-skill-conversation-panel__header {
-  position: relative !important;
-}
+  #root .image-skill-workbench .image-skill-conversation-panel__header {
+    position: relative !important;
+  }
 
-#root .image-skill-workbench .image-skill-conversation-panel__clear {
-  position: absolute !important;
-  top: 50% !important;
-  right: 14px !important;
-  width: 32px !important;
-  height: 32px !important;
-  transform: translateY(-50%) !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 6px !important;
-  color: #748279 !important;
-  background: transparent !important;
-}
+  #root .image-skill-workbench .image-skill-conversation-panel__clear {
+    position: absolute !important;
+    top: 50% !important;
+    right: 14px !important;
+    width: 32px !important;
+    height: 32px !important;
+    transform: translateY(-50%) !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    color: #748279 !important;
+    background: transparent !important;
+  }
 
-#root .image-skill-workbench .image-skill-conversation-panel__clear:hover:not(:disabled) {
-  color: #efaa99 !important;
-  background: rgba(173, 82, 60, .12) !important;
-}
+  #root
+    .image-skill-workbench
+    .image-skill-conversation-panel__clear:hover:not(:disabled) {
+    color: #efaa99 !important;
+    background: rgba(173, 82, 60, 0.12) !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-board__content {
-  align-content: start !important;
-}
+  #root .image-skill-workbench .image-skill-plan-board__content {
+    align-content: start !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-board__grid {
-  grid-auto-rows: 224px !important;
-  align-content: start !important;
-}
+  #root .image-skill-workbench .image-skill-plan-board__grid {
+    grid-auto-rows: 224px !important;
+    align-content: start !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
-  grid-template-rows: 104px minmax(74px, 1fr) 38px !important;
-  align-self: start !important;
-  border-color: #304237 !important;
-  background: linear-gradient(145deg, #0e1711, #0a120d) !important;
-}
+  #root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
+    grid-template-rows: 104px minmax(74px, 1fr) 38px !important;
+    align-self: start !important;
+    border-color: #304237 !important;
+    background: linear-gradient(145deg, #0e1711, #0a120d) !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-card__preview {
-  margin: 0 9px !important;
-  border: 1px solid rgba(218, 233, 220, .15) !important;
-  border-radius: 7px !important;
-  background: #151c17 !important;
-}
+  #root .image-skill-workbench .image-skill-plan-card__preview {
+    margin: 0 9px !important;
+    border: 1px solid rgba(218, 233, 220, 0.15) !important;
+    border-radius: 7px !important;
+    background: #151c17 !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-card__preview img {
-  border-radius: 6px !important;
-}
+  #root .image-skill-workbench .image-skill-plan-card__preview img {
+    border-radius: 6px !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-card__actions {
-  min-height: 38px !important;
-  justify-content: flex-end !important;
-  gap: 6px !important;
-  padding: 5px 8px !important;
-  background: rgba(8, 14, 10, .5) !important;
-}
+  #root .image-skill-workbench .image-skill-plan-card__actions {
+    min-height: 38px !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    padding: 5px 8px !important;
+    background: rgba(8, 14, 10, 0.5) !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-card__actions button {
-  min-height: 26px !important;
-  padding: 0 7px !important;
-  border: 1px solid transparent !important;
-  border-radius: 5px !important;
-  color: #9eaca3 !important;
-  background: #141d17 !important;
-}
+  #root .image-skill-workbench .image-skill-plan-card__actions button {
+    min-height: 26px !important;
+    padding: 0 7px !important;
+    border: 1px solid transparent !important;
+    border-radius: 5px !important;
+    color: #9eaca3 !important;
+    background: #141d17 !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-card__actions button:hover:not(:disabled) {
-  border-color: #4a6150 !important;
-  color: #e1eae3 !important;
-  background: #1b281f !important;
-}
+  #root
+    .image-skill-workbench
+    .image-skill-plan-card__actions
+    button:hover:not(:disabled) {
+    border-color: #4a6150 !important;
+    color: #e1eae3 !important;
+    background: #1b281f !important;
+  }
 
-#root .image-skill-workbench .image-skill-plan-card__actions button.is-danger:hover:not(:disabled) {
-  border-color: #85554b !important;
-  color: #f3b1a1 !important;
-  background: #291914 !important;
-}
+  #root
+    .image-skill-workbench
+    .image-skill-plan-card__actions
+    button.is-danger:hover:not(:disabled) {
+    border-color: #85554b !important;
+    color: #f3b1a1 !important;
+    background: #291914 !important;
+  }
 }
 
 /* Final clear-chat control: keep it in the header flow so it cannot escape the panel. */
@@ -4190,13 +4976,16 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   margin-left: auto !important;
   transform: none !important;
   padding: 0 !important;
-  border: 1px solid rgba(151, 173, 158, .24) !important;
+  border: 1px solid rgba(151, 173, 158, 0.24) !important;
   border-radius: 8px !important;
   color: #aab7ae !important;
-  background: rgba(17, 27, 20, .82) !important;
+  background: rgba(17, 27, 20, 0.82) !important;
   box-shadow: none !important;
   cursor: pointer !important;
-  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease !important;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__clear svg {
@@ -4205,28 +4994,1640 @@ html[data-theme="light"] .image-skill-workbench .image-skill-reference-a-results
   stroke-width: 1.8 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__clear:hover:not(:disabled) {
-  border-color: rgba(184, 243, 74, .42) !important;
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__clear:hover:not(:disabled) {
+  border-color: rgba(184, 243, 74, 0.42) !important;
   color: #c8ef72 !important;
-  background: rgba(184, 243, 74, .1) !important;
+  background: rgba(184, 243, 74, 0.1) !important;
   box-shadow: none !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__clear:active:not(:disabled) {
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__clear:active:not(:disabled) {
   color: #d8f49b !important;
-  background: rgba(184, 243, 74, .13) !important;
+  background: rgba(184, 243, 74, 0.13) !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__clear:focus-visible {
-  outline: 2px solid rgba(184, 243, 74, .72) !important;
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__clear:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, 0.72) !important;
   outline-offset: 1px !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__clear:disabled {
-  border-color: rgba(124, 144, 130, .18) !important;
+  border-color: rgba(124, 144, 130, 0.18) !important;
   color: #748279 !important;
-  background: rgba(13, 22, 16, .72) !important;
+  background: rgba(13, 22, 16, 0.72) !important;
   opacity: 1 !important;
   cursor: not-allowed !important;
 }
 
+#root .image-skill-workbench .image-skill-conversation-panel__free-hint {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(184, 243, 74, 0.32);
+  border-radius: 6px;
+  color: #b8f34a;
+  background: rgba(184, 243, 74, 0.06);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* The compact operations navigation hides search and tabs. Reserve a real
+   grid row for the fixed free-generation entry so it cannot collide with the
+   Skill list below. */
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 42px 40px 58px minmax(0, 1fr) minmax(180px, 30%) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__search {
+  grid-row: 2;
+  display: flex !important;
+  min-height: 40px;
+}
+
+#root .image-skill-workbench .image-skill-navigation__free {
+  grid-row: 3;
+  margin: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 4;
+}
+
+#root .image-skill-workbench .image-skill-navigation__materials {
+  grid-row: 5;
+}
+
+/* Group related operations without turning the selector into a long flat list. */
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 42px 40px 58px 32px minmax(0, 1fr) minmax(180px, 30%) !important;
+  gap: 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  grid-row: 4 !important;
+}
+
+/* Cover clicks open a stable modal instead of expanding inside the scrolling
+   sidebar. This keeps the Skill list readable and gives the artwork a true 1:1 view. */
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__cover-trigger {
+  width: 32px !important;
+  height: 32px !important;
+  display: grid !important;
+  place-items: center !important;
+  align-self: center !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border: 1px solid #536359 !important;
+  border-radius: 6px !important;
+  color: #aab4ad !important;
+  background: #111b15 !important;
+  cursor: zoom-in !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-selected
+  .image-skill-navigation__cover-trigger {
+  border-color: #9bd944 !important;
+  color: #b8f34a !important;
+  background: #12210f !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__cover-trigger:hover,
+#root
+  .image-skill-workbench
+  .image-skill-navigation__cover-trigger:focus-visible {
+  border-color: #d5ff83 !important;
+  box-shadow: 0 0 0 2px rgba(184, 243, 74, 0.16) !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__cover-trigger img {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__select-copy {
+  min-width: 0 !important;
+  height: 100% !important;
+  display: block !important;
+  align-self: stretch !important;
+  padding: 0 !important;
+  border: 0 !important;
+  color: inherit !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__select-copy:focus-visible {
+  border-radius: 4px !important;
+  box-shadow: inset 0 0 0 2px rgba(205, 255, 119, 0.78) !important;
+  outline: none !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__cover-trigger {
+  width: 96px !important;
+  height: 92px !important;
+  align-self: stretch !important;
+  border: 0 !important;
+  border-right: 1px solid rgba(184, 243, 74, 0.24) !important;
+  border-radius: 6px 0 0 6px !important;
+  background:
+    linear-gradient(rgba(218, 242, 217, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(218, 242, 217, 0.14) 1px, transparent 1px),
+    #28412e !important;
+  background-size: 14px 14px !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__select-copy {
+  min-width: 0 !important;
+  padding: 17px 8px 10px 0 !important;
+}
+
+.image-skill-cover-preview-dialog__backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(2, 6, 3, 0.58);
+  backdrop-filter: blur(2px);
+  animation: image-skill-cover-preview-fade-in 160ms ease-out;
+}
+
+.image-skill-cover-preview-dialog {
+  width: min(920px, calc(100vw - 48px));
+  padding: 16px;
+  border: 1px solid rgba(199, 245, 104, 0.78);
+  border-radius: 9px;
+  color: #eef4ee;
+  background: #10170f;
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.58);
+  animation: image-skill-cover-preview-enter 180ms ease-out;
+}
+
+.image-skill-cover-preview-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 2px 2px 11px;
+}
+
+.image-skill-cover-preview-dialog > header strong {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-cover-preview-dialog > header button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #435542;
+  border-radius: 6px;
+  color: #d4ded2;
+  background: #172018;
+  cursor: pointer;
+}
+
+.image-skill-cover-preview-dialog > header button:hover,
+.image-skill-cover-preview-dialog > header button:focus-visible {
+  border-color: #c8f96c;
+  color: #efffc9;
+  background: #22321a;
+  outline: none;
+}
+
+.image-skill-cover-preview-dialog__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 10px;
+  color: #9eae9d;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.image-skill-cover-preview-dialog__toolbar > div {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.image-skill-cover-preview-dialog__toolbar button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #435542;
+  border-radius: 6px;
+  color: #d4ded2;
+  background: #172018;
+  cursor: pointer;
+}
+
+.image-skill-cover-preview-dialog__toolbar button:hover,
+.image-skill-cover-preview-dialog__toolbar button:focus-visible {
+  border-color: #c8f96c;
+  color: #efffc9;
+  background: #22321a;
+  outline: none;
+}
+
+.image-skill-cover-preview-dialog__toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.image-skill-cover-preview-dialog__viewer {
+  width: min(76dvh, 100%);
+  max-width: 100%;
+  aspect-ratio: 1;
+  display: block;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #314234;
+  border-radius: 6px;
+  background: #080d08;
+  touch-action: none;
+}
+
+.image-skill-cover-preview-dialog__viewer.is-zoomed {
+  cursor: grab;
+}
+
+.image-skill-cover-preview-dialog__viewer img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  transform-origin: center;
+  transition: transform 140ms ease-out;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.image-skill-cover-preview-dialog__viewer.is-zoomed img {
+  transition: none;
+}
+
+.image-skill-cover-preview-dialog__loading {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-content: center;
+  gap: 9px;
+  color: #c9d6c6;
+  font-size: 12px;
+  text-align: center;
+}
+
+.image-skill-cover-preview-dialog__loading svg {
+  justify-self: center;
+  color: #c8f96c;
+  animation: image-skill-cover-preview-spin 900ms linear infinite;
+}
+
+.image-skill-cover-preview-dialog > small {
+  display: block;
+  margin: 11px 3px 2px;
+  color: #aab7a9;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+@keyframes image-skill-cover-preview-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes image-skill-cover-preview-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes image-skill-cover-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .image-skill-cover-preview-dialog__backdrop {
+    padding: 12px;
+  }
+
+  .image-skill-cover-preview-dialog {
+    width: calc(100vw - 24px);
+    padding: 12px;
+  }
+
+  .image-skill-cover-preview-dialog__toolbar {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-skill-cover-preview-dialog__backdrop,
+  .image-skill-cover-preview-dialog,
+  .image-skill-cover-preview-dialog__loading svg {
+    animation: none;
+  }
+
+  .image-skill-cover-preview-dialog__viewer img {
+    transition: none;
+  }
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-confirmation {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 8px;
+  padding: 10px;
+  border: 1px solid rgba(184, 243, 74, 0.42);
+  border-radius: 6px;
+  color: #dce8d6;
+  background: rgba(184, 243, 74, 0.08);
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-confirmation
+  strong {
+  font-size: 12px;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-confirmation
+  p {
+  margin: 0;
+  color: #aab7ae;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-confirmation
+  > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-confirmation
+  button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #4d6152;
+  border-radius: 5px;
+  color: #c5d2c8;
+  background: #17231b;
+  font-size: 11px;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-conversation-panel__task-confirmation
+  button:last-child {
+  border-color: #b8f34a;
+  color: #17200e;
+  background: #b8f34a;
+  font-weight: 800;
+}
+
+.image-skill-expanded-editor__backdrop {
+  position: fixed;
+  z-index: 12000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(4px);
+  animation: image-skill-editor-backdrop-in 180ms ease-out both;
+}
+
+.image-skill-expanded-editor {
+  width: min(1120px, 80vw);
+  max-width: calc(100vw - 48px);
+  height: min(760px, 70dvh);
+  max-height: calc(100dvh - 48px);
+  min-height: 420px;
+  display: grid;
+  grid-template-rows: 64px minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 1px solid #526b3b;
+  border-radius: 12px;
+  color: #e8eee9;
+  background: #0b120e;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(184, 243, 74, 0.08);
+  animation: image-skill-editor-panel-in 200ms ease-out both;
+}
+
+.image-skill-expanded-editor > header {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 18px 0 22px;
+  border-bottom: 1px solid #2c3a31;
+  background: #0f1712;
+}
+
+.image-skill-expanded-editor > header > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.image-skill-expanded-editor > header strong {
+  color: #f1f5f2;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.image-skill-expanded-editor > header small {
+  overflow: hidden;
+  color: #8e9b92;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-expanded-editor > header button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #314137;
+  border-radius: 8px;
+  color: #aeb9b2;
+  background: #141c17;
+  cursor: pointer;
+}
+
+.image-skill-expanded-editor > header button:hover,
+.image-skill-expanded-editor > header button:focus-visible {
+  border-color: #718b5b;
+  color: #eff5f0;
+  background: #1a251d;
+}
+
+.image-skill-expanded-editor__body {
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 20px;
+  background: #09100c;
+}
+
+.image-skill-expanded-editor__body textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid #34483a;
+  border-radius: 9px;
+  outline: none;
+  color: #edf3ef;
+  background: #0f1812;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  resize: none;
+}
+
+.image-skill-expanded-editor__body textarea::placeholder {
+  color: #68766d;
+}
+
+.image-skill-expanded-editor__body textarea:focus {
+  border-color: #8ab94d;
+  box-shadow: 0 0 0 3px rgba(184, 243, 74, 0.1);
+}
+
+.image-skill-expanded-editor > footer {
+  min-width: 0;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 18px;
+  border-top: 1px solid #2c3a31;
+  background: #0f1712;
+}
+
+.image-skill-expanded-editor__task-mode {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.image-skill-expanded-editor__task-mode legend {
+  margin: 0 8px 0 0;
+  padding: 0;
+  color: #8e9b92;
+  font-size: 11px;
+}
+
+.image-skill-expanded-editor__task-mode button,
+.image-skill-expanded-editor__actions > button {
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid #3a4b40;
+  border-radius: 7px;
+  color: #b8c4bc;
+  background: #151f18;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.image-skill-expanded-editor__task-mode button.is-active {
+  border-color: #a9e34b;
+  color: #17200e;
+  background: #b8f34a;
+  font-weight: 800;
+}
+
+.image-skill-expanded-editor__actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.image-skill-expanded-editor__actions small {
+  margin-right: 8px;
+  color: #7f8d83;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.image-skill-expanded-editor__actions > button.is-primary {
+  min-width: 92px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-color: #b8f34a;
+  color: #17200e;
+  background: #b8f34a;
+  font-weight: 800;
+}
+
+.image-skill-expanded-editor button:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, 0.72);
+  outline-offset: 2px;
+}
+
+.image-skill-expanded-editor button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@keyframes image-skill-editor-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes image-skill-editor-panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 760px) {
+  .image-skill-expanded-editor__backdrop {
+    padding: 10px;
+  }
+
+  .image-skill-expanded-editor {
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 20px);
+    min-height: 0;
+  }
+
+  .image-skill-expanded-editor > footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .image-skill-expanded-editor__task-mode,
+  .image-skill-expanded-editor__actions {
+    flex-wrap: wrap;
+  }
+
+  .image-skill-expanded-editor__actions small {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+@media (max-height: 800px) {
+  #root .image-skill-workbench .image-skill-conversation-panel__input-shell {
+    max-height: 320px !important;
+  }
+
+  #root
+    .image-skill-workbench
+    .image-skill-conversation-panel__input-shell.has-free-task-mode {
+    min-height: 274px !important;
+    max-height: 360px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-conversation-panel__composer textarea {
+    max-height: 120px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-skill-expanded-editor__backdrop,
+  .image-skill-expanded-editor {
+    animation: none;
+  }
+}
+
+/* Favorites use the same Skill card layout and remain a separate action. */
+#root .image-skill-workbench .image-skill-navigation__group-items article {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 40px !important;
+  align-items: stretch !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__select {
+  grid-column: 1 !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding-right: 4px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__favorite {
+  grid-column: 2 !important;
+  width: 40px !important;
+  height: 100% !important;
+  min-height: 44px !important;
+  display: grid !important;
+  place-items: center !important;
+  align-self: stretch !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-left: 1px solid rgba(82, 105, 87, 0.34) !important;
+  border-radius: 0 !important;
+  color: #7f9082 !important;
+  background: transparent !important;
+  cursor: pointer !important;
+  transition:
+    color 0.16s ease,
+    background 0.16s ease !important;
+  z-index: 1 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__favorite:hover,
+#root .image-skill-workbench .image-skill-navigation__favorite:focus-visible {
+  color: #d9ff8b !important;
+  background: rgba(184, 243, 74, 0.1) !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__favorite:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(205, 255, 119, 0.82) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__favorite.is-favorited {
+  color: #c8f96c !important;
+  background: rgba(160, 217, 81, 0.1) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 5 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  padding: 0 2px 4px 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__tip,
+#root .image-skill-workbench .image-skill-navigation__materials {
+  grid-row: 6 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__header-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__header-actions > span {
+  color: #8a968e !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__manage {
+  width: 28px !important;
+  height: 28px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid #314037 !important;
+  border-radius: 7px !important;
+  color: #9eaca3 !important;
+  background: #101914 !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__manage:hover {
+  border-color: #7a9d43 !important;
+  color: #c7f06f !important;
+  background: #172317 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__manage:focus-visible {
+  outline: 2px solid rgba(184, 243, 74, 0.72) !important;
+  outline-offset: 1px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group {
+  margin: 0 0 10px !important;
+  border-top: 1px solid rgba(80, 103, 87, 0.35) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group:first-child {
+  border-top: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-toggle {
+  width: 100% !important;
+  min-height: 30px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 2px 4px !important;
+  border: 0 !important;
+  color: #c8d3ca !important;
+  background: transparent !important;
+  font-size: 11px !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-toggle svg {
+  color: #8e9c91 !important;
+  transition: transform 160ms ease !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-toggle[aria-expanded="false"]
+  svg {
+  transform: rotate(-90deg) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-toggle strong {
+  color: inherit !important;
+  font-size: inherit !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-toggle span {
+  min-width: 18px !important;
+  margin-left: auto !important;
+  padding: 2px 6px !important;
+  border-radius: 10px !important;
+  color: #90a194 !important;
+  background: #172019 !important;
+  font-size: 10px !important;
+  text-align: center !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-items {
+  display: grid !important;
+  gap: 7px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-items article {
+  height: 60px !important;
+}
+
+/* Grouped operations Skill navigation */
+#root .image-skill-workbench .image-skill-navigation {
+  display: grid !important;
+  grid-template-rows: auto 40px minmax(0, 1fr) 28px !important;
+  gap: 10px !important;
+  padding: 20px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__search {
+  display: flex !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  display: grid !important;
+  order: 4 !important;
+  height: 28px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__tip,
+#root .image-skill-workbench .image-skill-navigation__free {
+  display: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  order: 3 !important;
+  min-height: 0 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  padding: 0 2px 2px 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group {
+  margin: 0 0 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-items {
+  display: grid !important;
+  gap: 7px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-items article {
+  position: relative !important;
+  min-width: 0 !important;
+  height: 60px !important;
+  overflow: visible !important;
+  border: 1px solid #29382f !important;
+  border-radius: 7px !important;
+  background: #101711 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-selected {
+  border-color: #9cd83f !important;
+  background:
+    linear-gradient(90deg, rgba(149, 211, 55, 0.13), rgba(20, 29, 20, 0.64)),
+    #101711 !important;
+  box-shadow: inset 3px 0 0 #a7e94a !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__select {
+  width: 100% !important;
+  height: 100% !important;
+  display: grid !important;
+  grid-template-columns: 40px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 7px 10px !important;
+  border: 0 !important;
+  color: inherit !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__select
+  > span {
+  width: 32px !important;
+  height: 32px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #536359 !important;
+  border-radius: 6px !important;
+  color: #aab4ad !important;
+  background: #111b15 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-selected
+  .image-skill-navigation__select
+  > span {
+  border-color: #9bd944 !important;
+  color: #b8f34a !important;
+  background: #12210f !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card {
+  height: 88px !important;
+  border-color: #729d3d !important;
+  background:
+    linear-gradient(
+      110deg,
+      rgba(131, 188, 65, 0.16),
+      rgba(13, 22, 15, 0.9) 62%
+    ),
+    #101711 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card::before {
+  content: "" !important;
+  position: absolute !important;
+  width: 112px !important;
+  height: 112px !important;
+  top: -50px !important;
+  left: -20px !important;
+  border: 1px solid rgba(184, 243, 74, 0.28) !important;
+  border-radius: 50% !important;
+  pointer-events: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card > button {
+  width: 100% !important;
+  height: 100% !important;
+  display: grid !important;
+  grid-template-columns: 45px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 9px !important;
+  padding: 12px !important;
+  border: 0 !important;
+  color: inherit !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__core-card
+  > button
+  > span {
+  width: 38px !important;
+  height: 48px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #a0d951 !important;
+  border-radius: 9px !important;
+  color: #c8f96c !important;
+  background: rgba(19, 39, 18, 0.82) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card em {
+  display: block !important;
+  color: #b8f34a !important;
+  font-size: 9px !important;
+  font-style: normal !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.7px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card strong {
+  display: block !important;
+  margin-top: 4px !important;
+  overflow: hidden !important;
+  color: #f0f5ef !important;
+  font-size: 13px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card small {
+  display: block !important;
+  margin-top: 4px !important;
+  overflow: hidden !important;
+  color: #93a096 !important;
+  font-size: 10px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card b {
+  padding: 4px 5px !important;
+  border-radius: 4px !important;
+  color: #15200d !important;
+  background: #b8f34a !important;
+  font-size: 9px !important;
+}
+
+/* Keep the production workbench aligned with the approved grouped sidebar. */
+#root .image-skill-workbench .image-skill-workbench__body {
+  grid-template-columns: 336px 480px minmax(0, 1fr) !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__skill-cover {
+  overflow: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__skill-cover img {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+}
+
+/* The latest favorite becomes a featured card. Cover previews are layered so
+   hover feedback never changes the list's height or pushes task content. */
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured {
+  height: 94px !important;
+  border-color: #8ebf43 !important;
+  background:
+    linear-gradient(
+      104deg,
+      rgba(134, 192, 63, 0.18),
+      rgba(14, 23, 15, 0.92) 62%
+    ),
+    #101711 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__select {
+  grid-template-columns: 96px minmax(0, 1fr) !important;
+  gap: 10px !important;
+  padding: 0 8px 0 0 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__skill-cover {
+  width: 96px !important;
+  height: 92px !important;
+  align-self: stretch !important;
+  border: 0 !important;
+  border-right: 1px solid rgba(184, 243, 74, 0.24) !important;
+  border-radius: 6px 0 0 6px !important;
+  background:
+    linear-gradient(rgba(218, 242, 217, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(218, 242, 217, 0.14) 1px, transparent 1px),
+    #28412e !important;
+  background-size: 14px 14px !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__skill-cover
+  img {
+  object-fit: cover !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__select
+  > div {
+  min-width: 0 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  em {
+  display: block !important;
+  color: #c8f96c !important;
+  font-size: 9px !important;
+  font-style: normal !important;
+  font-weight: 800 !important;
+  line-height: 12px !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  strong {
+  overflow: hidden !important;
+  color: #f1f6ef !important;
+  font-size: 13px !important;
+  line-height: 18px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  small {
+  overflow: hidden !important;
+  color: #a1af9f !important;
+  font-size: 10px !important;
+  line-height: 14px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  article.is-featured
+  .image-skill-navigation__favorite {
+  color: #c8f96c !important;
+  background: rgba(184, 243, 74, 0.08) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__skill-cover {
+  position: relative !important;
+  overflow: visible !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__cover-media {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+}
+
+.image-skill-navigation__cover-preview-portal {
+  position: fixed;
+  z-index: 1000;
+  width: 188px;
+  display: grid;
+  gap: 7px;
+  padding: 7px;
+  border: 1px solid rgba(194, 246, 108, 0.75);
+  border-radius: 8px;
+  color: #eaf8d1;
+  background: #10180f;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+}
+
+.image-skill-navigation__cover-preview-portal img {
+  width: 172px;
+  height: 172px;
+  display: block;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.image-skill-navigation__cover-preview-portal small {
+  overflow: hidden;
+  color: #cad5c9;
+  font-size: 10px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card {
+  height: 94px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card > button {
+  grid-template-columns: 102px minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+  padding: 0 10px 0 0 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__core-card
+  > button
+  > .image-skill-navigation__core-cover {
+  width: 102px !important;
+  height: 92px !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-right: 1px solid rgba(184, 243, 74, 0.22) !important;
+  border-radius: 0 !important;
+  color: #c8f96c !important;
+  background:
+    linear-gradient(rgba(218, 242, 217, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(218, 242, 217, 0.14) 1px, transparent 1px),
+    #28412e !important;
+  background-size: 14px 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-cover img {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+}
+
+/* Match the approved operations sidebar proportions and reading order. */
+#root .image-skill-workbench .image-skill-workbench__body {
+  grid-template-columns: 346px 480px minmax(0, 1fr) !important;
+  gap: 0 !important;
+  padding: 0 0 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 28px 40px minmax(0, 1fr) 32px !important;
+  gap: 10px !important;
+  padding: 20px 15px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 3 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  grid-row: 4 !important;
+  order: initial !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card {
+  height: 94px !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__core-card {
+  height: 94px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__manage {
+  display: none !important;
+}
+
+/* Core Skills are authored content: names and descriptions must never be
+   reduced to an ellipsis. The title keeps a full single line, while the
+   state badge sits to its right and the description reserves its space. */
+#root .image-skill-workbench .image-skill-navigation__core-card,
+#root
+  .image-skill-workbench
+  .image-skill-navigation__group-items
+  .image-skill-navigation__core-card {
+  height: auto !important;
+  min-height: 94px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card > button {
+  position: relative !important;
+  height: auto !important;
+  min-height: 94px !important;
+  grid-template-columns: 102px minmax(0, 1fr) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card > button > div {
+  min-width: 0 !important;
+  padding: 10px 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card strong,
+#root .image-skill-workbench .image-skill-navigation__core-card small {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card strong {
+  line-height: 18px !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card small {
+  line-height: 14px !important;
+  padding-right: 38px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__core-card b {
+  position: absolute !important;
+  top: 39px !important;
+  right: 8px !important;
+  align-self: auto !important;
+  margin: 0 !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-navigation__core-card
+  > button
+  > .image-skill-navigation__core-cover {
+  align-self: stretch !important;
+  height: auto !important;
+  min-height: 92px !important;
+}
+
+/* Account access belongs to the global credit indicator, not the task footer. */
+#root .image-skill-workbench .image-skill-operations-header__credits--account {
+  padding: 0 !important;
+  border: 0 !important;
+  color: inherit !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-operations-header__credits--account:hover
+  strong,
+#root
+  .image-skill-workbench
+  .image-skill-operations-header__credits--account:focus-visible
+  strong {
+  color: var(--ops-lime) !important;
+}
+
+#root .image-skill-workbench .image-skill-operations-header__account-icon {
+  width: 28px !important;
+  height: 28px !important;
+  display: block !important;
+  flex: 0 0 auto !important;
+  margin-left: -4px !important;
+  padding: 3px !important;
+  border: 1px solid rgba(184, 243, 74, 0.7) !important;
+  border-radius: 7px !important;
+  color: #cfff60 !important;
+  stroke-width: 2.7px !important;
+  background: #17220f !important;
+  box-shadow: 0 0 0 3px rgba(184, 243, 74, 0.08) !important;
+}
+
+#root
+  .image-skill-workbench
+  .image-skill-operations-header__credits--account:hover
+  .image-skill-operations-header__account-icon,
+#root
+  .image-skill-workbench
+  .image-skill-operations-header__credits--account:focus-visible
+  .image-skill-operations-header__account-icon {
+  border-color: #e2ff9b !important;
+  color: #eeffbd !important;
+  background: #243511 !important;
+  box-shadow: 0 0 0 4px rgba(184, 243, 74, 0.16) !important;
+}
+
+/* "Only an idea" is the single entry point for the no-Skill free-generation flow. */
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 28px 40px 72px minmax(0, 1fr) 32px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry {
+  grid-row: 3 !important;
+  min-width: 0 !important;
+  height: 72px !important;
+  display: grid !important;
+  grid-template-columns: 38px minmax(0, 1fr) 16px !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 10px !important;
+  border: 1px solid #405335 !important;
+  border-radius: 7px !important;
+  color: #e9f6d4 !important;
+  background: #10170e !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry:hover,
+#root .image-skill-workbench .image-skill-navigation__idea-entry:focus-visible {
+  border-color: #7eaa43 !important;
+  background: #151e11 !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry.is-selected {
+  border-color: #b8f34a !important;
+  background: #15200f !important;
+  box-shadow: inset 3px 0 0 #b8f34a !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-icon {
+  width: 38px !important;
+  height: 38px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #6e933c !important;
+  border-radius: 6px !important;
+  color: #cfff60 !important;
+  background: #1b2912 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy {
+  min-width: 0 !important;
+  display: grid !important;
+  grid-template-columns: auto 1fr !important;
+  align-items: baseline !important;
+  column-gap: 7px !important;
+  row-gap: 2px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy small,
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy strong,
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy em {
+  min-width: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy small {
+  color: #91a384 !important;
+  font-size: 10px !important;
+  font-style: normal !important;
+  line-height: 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy strong {
+  color: #f1ffe0 !important;
+  font-size: 13px !important;
+  line-height: 16px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy em {
+  grid-column: 1 / -1 !important;
+  color: #a9b99a !important;
+  font-size: 10px !important;
+  font-style: normal !important;
+  line-height: 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry > svg {
+  color: #91ad68 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 4 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  grid-row: 5 !important;
+}
+
+/* Keep the entry's affordance inside the sidebar at every navigation width. */
+#root .image-skill-workbench .image-skill-navigation__idea-entry {
+  position: relative !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+  padding-right: 38px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-icon {
+  flex: 0 0 38px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry-copy {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry > svg {
+  position: absolute !important;
+  top: 50% !important;
+  right: 12px !important;
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 auto !important;
+  transform: translateY(-50%) !important;
+}
+
+/* The featured entry lives in the same scroll track as Skill cards so its
+   right edge remains aligned when the platform reserves scrollbar space. */
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 28px 40px minmax(0, 1fr) 32px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__idea-entry {
+  grid-row: auto !important;
+  margin: 0 0 12px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 3 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  grid-row: 4 !important;
+}
+
+/* Final narrow-sidebar guard: copy can never paint over the favorite column. */
+#root .image-skill-workbench .image-skill-navigation__group-items article {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 40px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__group-items .image-skill-navigation__select {
+  grid-column: 1 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__select-copy,
+#root .image-skill-workbench .image-skill-navigation__select-copy strong,
+#root .image-skill-workbench .image-skill-navigation__select-copy small {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__select-copy strong,
+#root .image-skill-workbench .image-skill-navigation__select-copy small {
+  display: block !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__favorite {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+/* Give the Skill name and its short explanation a readable vertical rhythm. */
+#root .image-skill-workbench .image-skill-navigation__select-copy {
+  display: grid !important;
+  grid-template-rows: auto auto !important;
+  align-content: center !important;
+  row-gap: 4px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__select-copy strong {
+  line-height: 16px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__select-copy small {
+  line-height: 14px !important;
+}

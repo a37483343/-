@@ -68,7 +68,7 @@ export async function runImageSkillPromptBatch({
 }: RunImageSkillPromptBatchOptions): Promise<ImageSkillBatchTaskState[]> {
   const states: ImageSkillBatchTaskState[] = tasks.map((task) => ({ ...task, status: 'queued' }));
   states.forEach((state) => notify(state, onTaskUpdate));
-  const workerCount = Math.min(Math.max(1, Math.round(concurrency)), 4, tasks.length);
+  const workerCount = Math.min(Math.max(1, Math.round(concurrency)), tasks.length);
   let nextIndex = 0;
 
   async function runNext() {

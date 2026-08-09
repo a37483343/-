@@ -22,12 +22,15 @@ artifacts/interview-video-package/
 artifacts/css-inventory.json
 artifacts/css-visual-current/
 artifacts/css-visual-diff/
+mockups/.chrome-preview-profile*/
 
 # Runtime files
 .dev-server.pid
 *.pid
 *.log
 *.err.log
+server/data/
+deploy/secrets/
 
 # Environment files
 .env

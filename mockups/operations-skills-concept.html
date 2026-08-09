@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营 Skills 概念稿</title>
+  <style>
+    :root { --ink:#17212b; --muted:#667483; --line:#e4e9ed; --surface:#fff; --canvas:#f6f8f8; --blue:#2878d4; --green:#1d9961; --coral:#d85c49; --gold:#b97816; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:1180px; background:var(--canvas); color:var(--ink); font-family:"Microsoft YaHei UI","PingFang SC",Arial,sans-serif; }
+    .shell { display:grid; grid-template-columns:224px 1fr; min-height:100vh; }
+    aside { background:#18232b; color:#dce6e9; padding:24px 14px; }
+    .brand { display:flex; align-items:center; gap:10px; padding:0 10px 30px; font-weight:700; letter-spacing:0; }
+    .brand-mark { width:28px; height:28px; border:2px solid #8bd2b0; border-radius:7px; position:relative; }
+    .brand-mark:after { content:""; position:absolute; width:8px; height:8px; right:-5px; bottom:-5px; border-radius:3px; background:#e99b50; }
+    .workspace { font-size:12px; color:#8fa0a8; padding:0 10px 10px; }
+    .workspace-name { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:#f1f5f4; padding:10px; border:1px solid #34444d; border-radius:6px; }
+    nav { margin-top:24px; }
+    .nav-label { color:#71838c; font-size:11px; padding:0 10px 8px; }
+    .nav-item { display:flex; align-items:center; gap:11px; min-height:42px; padding:0 10px; color:#b7c5c9; border-radius:5px; font-size:14px; margin:3px 0; }
+    .nav-item svg { width:17px; height:17px; stroke-width:1.7; }
+    .nav-item.active { background:#293a42; color:white; }
+    .nav-item.active svg { stroke:#91dbb2; }
+    .help { position:absolute; bottom:28px; left:24px; color:#96a6ad; font-size:12px; }
+    main { padding:24px 38px 50px; max-width:1530px; width:100%; margin:0 auto; }
+    header { display:flex; align-items:center; justify-content:space-between; min-height:46px; }
+    .crumb { font-size:13px; color:var(--muted); }
+    .crumb strong { color:var(--ink); font-weight:600; }
+    .avatar { display:flex; align-items:center; gap:11px; color:#52606d; font-size:13px; }
+    .avatar-dot { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; background:#d9e5e1; color:#376555; font-size:12px; font-weight:700; }
+    .intro { display:flex; align-items:flex-end; justify-content:space-between; padding:42px 0 30px; }
+    h1 { margin:0 0 9px; font-size:28px; line-height:1.2; letter-spacing:0; }
+    .intro p { margin:0; color:var(--muted); font-size:14px; }
+    .new-skill { border:0; border-radius:6px; background:#1e8f5d; color:white; padding:11px 16px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:7px; }
+    .new-skill span { font-size:18px; line-height:10px; font-weight:400; }
+    .toolbar { display:flex; gap:12px; align-items:center; padding:13px 0 24px; border-top:1px solid var(--line); }
+    .search { width:288px; height:38px; background:#fff; border:1px solid #d9e1e4; border-radius:6px; color:#91a0a6; font-size:13px; padding:0 12px; display:flex; align-items:center; gap:8px; }
+    .filter { height:38px; padding:0 12px; background:transparent; border:1px solid #d9e1e4; border-radius:6px; color:#53626d; font-size:13px; }
+    .last-run { margin-left:auto; font-size:12px; color:#788691; }
+    .section { margin-top:28px; }
+    .section-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:13px; }
+    .section-title h2 { margin:0; font-size:15px; font-weight:700; }
+    .section-title span { color:#71808b; font-size:12px; }
+    .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+    .skill { position:relative; min-height:190px; padding:17px; background:var(--surface); border:1px solid #dde5e7; border-radius:7px; overflow:hidden; }
+    .skill.featured { border-color:#b9d9c9; box-shadow:0 5px 16px rgba(20,54,42,.06); }
+    .topline { display:flex; justify-content:space-between; align-items:flex-start; }
+    .symbol { width:34px; height:34px; border-radius:6px; display:grid; place-items:center; }
+    .symbol svg { width:19px; height:19px; }
+    .s-green { background:#e3f3ea; color:#187f51; }
+    .s-blue { background:#e8f1fb; color:#276fbd; }
+    .s-coral { background:#f9e9e5; color:#c65343; }
+    .s-gold { background:#f8f0dc; color:#9b6916; }
+    .badge { padding:4px 7px; border-radius:4px; background:#f1f5f4; color:#526b61; font-size:11px; }
+    .badge.blue { background:#edf4fd; color:#417cc0; }
+    .badge.coral { background:#fff0eb; color:#b55748; }
+    .skill h3 { margin:14px 0 5px; font-size:15px; }
+    .skill .desc { height:18px; color:#6d7b86; font-size:12px; }
+    .preview { margin-top:13px; padding:10px 11px; min-height:49px; border-radius:5px; background:#f7f9f9; color:#50606b; font-size:11px; line-height:1.55; }
+    .preview strong { color:#25323b; font-weight:600; }
+    .mini-bars { display:flex; align-items:flex-end; gap:4px; height:22px; float:right; margin-left:12px; }
+    .mini-bars i { display:block; width:5px; border-radius:1px 1px 0 0; background:#72b995; }
+    .mini-bars i:nth-child(1){height:9px}.mini-bars i:nth-child(2){height:16px}.mini-bars i:nth-child(3){height:12px}.mini-bars i:nth-child(4){height:21px}.mini-bars i:nth-child(5){height:18px}
+    .checklist { display:flex; gap:5px; padding-top:2px; }
+    .checklist b { width:8px; height:8px; border-radius:50%; background:#5ea57f; display:block; }.checklist b:nth-child(2){background:#e2b95e}.checklist b:nth-child(3){background:#d7dde0}
+    .schedule { display:flex; gap:5px; align-items:center; }.schedule i { height:15px; width:31px; display:block; border-radius:2px; background:#e0edf9; }.schedule i:nth-child(2){width:45px;background:#b9d9c9}.schedule i:nth-child(3){width:22px;background:#f4d6cc}
+    .empty-card { background:#fbfcfc; border-style:dashed; display:grid; place-items:center; text-align:center; color:#71808b; }
+    .empty-card .plus { font-size:24px; color:#9aa9ae; line-height:1; }.empty-card b { font-size:13px; color:#596973; margin-top:4px; }.empty-card small { font-size:11px; margin-top:2px; }
+    .activity { margin-top:34px; background:#fff; border:1px solid #e1e7e9; border-radius:7px; }
+    .activity-head { padding:15px 18px; border-bottom:1px solid #e8edef; display:flex; justify-content:space-between; align-items:center; }.activity-head h2 { margin:0; font-size:14px; }.activity-head a { color:#2878d4; font-size:12px; }
+    .run-row { display:grid; grid-template-columns:1.5fr 1fr 1fr 88px; gap:16px; align-items:center; padding:13px 18px; font-size:12px; border-bottom:1px solid #eff2f3; }.run-row:last-child{border:0}.run-name{color:#293741;font-weight:600}.run-date{color:#7d8a93}.run-result{color:#5f6f78}.success{color:#21855a;font-weight:600}.success:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#35a66d;margin-right:6px;vertical-align:1px}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="brand-mark"></span>画布工作台</div>
+      <div class="workspace">当前项目</div>
+      <div class="workspace-name">夏季增长计划 <span>⌄</span></div>
+      <nav>
+        <div class="nav-label">工作区</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>项目概览</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16M4 12h16M4 19h16"/></svg>运营看板</div>
+        <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8"/></svg>运营 Skills</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19V5m0 14h16M8 15l3-3 3 2 5-6"/></svg>数据复盘</div>
+        <div class="nav-label" style="margin-top:22px">资源</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>知识库</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3a5 5 0 0 1 5 5c0 3-2 4-2 6h-6c0-2-2-3-2-6a5 5 0 0 1 5-5zM9 19h6"/></svg>助手上下文</div>
+      </nav>
+      <div class="help">帮助与反馈</div>
+    </aside>
+    <main>
+      <header><div class="crumb">夏季增长计划 / <strong>运营 Skills</strong></div><div class="avatar"><span>林小满</span><span class="avatar-dot">林</span></div></header>
+      <section class="intro"><div><h1>运营 Skills</h1><p>把重复的运营工作，变成随时可运行的工作流。</p></div><button class="new-skill"><span>+</span>新建 Skill</button></section>
+      <div class="toolbar"><div class="search">⌕&nbsp;&nbsp;搜索 Skill、场景或产物</div><button class="filter">全部场景　⌄</button><div class="last-run">本周已运行 18 次</div></div>
+      <section class="section"><div class="section-title"><h2>内容增长</h2><span>3 个常用 Skill</span></div>
+        <div class="grid">
+          <article class="skill featured"><div class="topline"><span class="symbol s-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m4 17 6-6 4 4 6-7"/><path d="M16 8h4v4"/></svg></span><span class="badge">常用</span></div><h3>本周内容选题</h3><div class="desc">基于热点与历史表现生成选题</div><div class="preview"><div class="mini-bars"><i></i><i></i><i></i><i></i><i></i></div><strong>12 个候选方向</strong><br>“低预算改造”互动预估较高</div></article>
+          <article class="skill"><div class="topline"><span class="symbol s-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span class="badge blue">已运行 3 次</span></div><h3>图文发布优化</h3><div class="desc">生成标题、正文与发布建议</div><div class="preview"><strong>标题 A/B 方案</strong><br>发布窗口：周四 18:30</div></article>
+          <article class="skill"><div class="topline"><span class="symbol s-coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16v12H4z"/><path d="m4 8 8 5 8-5"/></svg></span><span class="badge coral">待处理</span></div><h3>评论区洞察</h3><div class="desc">聚类用户反馈，提取下一轮内容机会</div><div class="preview"><div class="checklist"><b></b><b></b><b></b></div><strong>3 个高频诉求</strong><br>预算、尺寸、使用前后对比</div></article>
+        </div>
+      </section>
+      <section class="section"><div class="section-title"><h2>活动与投放</h2><span>用结果预览替代大封面</span></div>
+        <div class="grid">
+          <article class="skill"><div class="topline"><span class="symbol s-gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3v18M19 3v18M5 7h14M5 17h14"/></svg></span><span class="badge">本周运行</span></div><h3>活动排期助手</h3><div class="desc">拉齐渠道、节奏和所需物料</div><div class="preview"><div class="schedule"><i></i><i></i><i></i></div><strong>8 月第 2 周</strong><br>预热 → 上线 → 复盘</div></article>
+          <article class="skill"><div class="topline"><span class="symbol s-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 19V5m0 14h15M8 15l3-3 3 2 4-6"/></svg></span><span class="badge">常用</span></div><h3>投放日报复盘</h3><div class="desc">汇总消耗、转化与异常波动</div><div class="preview"><strong>ROI 1.84　↑ 12.6%</strong><br>建议：保留计划 03，收缩计划 07</div></article>
+          <article class="skill empty-card"><div class="plus">+</div><b>添加你的运营 Skill</b><small>保存一次工作流程，下次直接运行</small></article>
+        </div>
+      </section>
+      <section class="activity"><div class="activity-head"><h2>最近运行</h2><a>查看全部记录</a></div><div class="run-row"><span class="run-name">本周内容选题</span><span class="run-date">今天 10:32</span><span class="run-result">输出 12 个候选选题</span><span class="success">运行成功</span></div><div class="run-row"><span class="run-name">投放日报复盘</span><span class="run-date">昨天 18:06</span><span class="run-result">发现 2 个异常计划</span><span class="success">运行成功</span></div></section>
+    </main>
+  </div>
+</body>
+</html>

@@ -8,12 +8,68 @@ import type { ImageSkillDefinition } from './imageSkillRegistry';
 
 export const MAX_IMAGE_SKILL_PLAN_COUNT = 30;
 
-const SEQUENCE_UNIT_PATTERN = /(\d{1,3})\s*(?:个\s*)?(屏|页面|页|镜头|分镜|帧|张)|(?:screens?|pages?|slides?|shots?)\s*[:：x*]?\s*(\d{1,3})|(\d{1,3})\s*(screens?|pages?|slides?|shots?)/i;
+const SEQUENCE_UNIT_PATTERN = /(\d{1,3})\s*(?:个\s*)?(屏|页面|页|镜头|分镜|帧|张|组|条|套)|(?:screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)\s*[:：x*]?\s*(\d{1,3})|(\d{1,3})\s*(screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)/i;
+
+const CHINESE_DIGITS: Record<string, number> = {
+  零: 0,
+  〇: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
+const ENGLISH_COUNTS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+};
+
+export function parseImageSkillPlanCount(value: unknown) {
+  const text = String(value ?? '').trim().toLocaleLowerCase();
+  if (!text) return undefined;
+  const numeric = Number(text);
+  if (Number.isFinite(numeric)) {
+    return Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, Math.max(1, Math.round(numeric)));
+  }
+  if (ENGLISH_COUNTS[text]) return ENGLISH_COUNTS[text];
+  if (/^[零〇一二两三四五六七八九十]+$/.test(text)) {
+    const [tensText, onesText] = text.split('十');
+    const count = text.includes('十')
+      ? (tensText ? CHINESE_DIGITS[tensText] ?? 0 : 1) * 10
+        + (onesText ? CHINESE_DIGITS[onesText] ?? 0 : 0)
+      : CHINESE_DIGITS[text];
+    if (count) return Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, count);
+  }
+  return undefined;
+}
 
 function normalizedPlanCount(value: unknown) {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return undefined;
-  return Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, Math.max(1, Math.round(numeric)));
+  return parseImageSkillPlanCount(value);
 }
 
 function normalizedUnitLabel(value: unknown, mode: CanvasImageSkillOutputMode) {
@@ -47,11 +103,32 @@ export function normalizeImageSkillOutputSpec(value: unknown): CanvasImageSkillO
 }
 
 function findSequenceSpec(text: string, countSource: CanvasImageSkillCountSource) {
+  const numberedSections = Array.from(text.matchAll(/\u7b2c\s*([\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\d]{1,4})\s*(\u5c4f|\u9875\u9762|\u9875|\u955c\u5934|\u5206\u955c|\u5e27|\u5f20|\u7ec4|\u6761|\u5957)/g));
+  if (numberedSections.length > 1) {
+    const count = normalizedPlanCount(Math.max(...numberedSections.map((section) => parseImageSkillPlanCount(section[1]) ?? 0)));
+    if (count) {
+      const rawUnit = numberedSections[numberedSections.length - 1][2] ?? '';
+      const unitLabel = /\u955c\u5934|\u5206\u955c/i.test(rawUnit)
+        ? '镜头'
+        : /\u9875\u9762|\u9875/i.test(rawUnit)
+          ? '页'
+          : /\u5e27/i.test(rawUnit)
+            ? '帧'
+            : /\u5f20/i.test(rawUnit)
+              ? '张'
+              : '屏';
+      return { mode: 'sequence' as const, unitLabel, count, countSource };
+    }
+  }
   const match = text.match(SEQUENCE_UNIT_PATTERN);
-  if (!match) return undefined;
-  const count = normalizedPlanCount(match[1] ?? match[3] ?? match[4]);
+  const localizedMatch = text.match(/([\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a\s*)?(\u5c4f|\u9875\u9762|\u9875|\u955c\u5934|\u5206\u955c|\u5e27|\u5f20|\u7ec4|\u6761|\u5957)/)
+    ?? text.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)\b/i);
+  const deliverableMatch = text.match(/(\d{1,3}|[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a|\u7ec4|\u6761|\u5957)?\s*(?:\u751f\u56fe)?(?:\u63d0\u793a\u8bcd|\u65b9\u6848|\u4e3b\u56fe|\u8be6\u60c5\u56fe)/)
+    ?? text.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:square\s+)?(?:image[- ]generation\s+)?(?:prompt(?:\s+paragraph)?s?|images?|deliverables?|items?)\b/i);
+  if (!match && !localizedMatch && !deliverableMatch) return undefined;
+  const count = normalizedPlanCount(match?.[1] ?? match?.[3] ?? match?.[4] ?? localizedMatch?.[1] ?? deliverableMatch?.[1]);
   if (!count) return undefined;
-  const rawUnit = match[2] ?? match[5] ?? '';
+  const rawUnit = match?.[2] ?? match?.[5] ?? localizedMatch?.[2] ?? '屏';
   const unitLabel = /shot|镜头|分镜/i.test(rawUnit)
     ? '镜头'
     : /page|slide|页面|页/i.test(rawUnit)
@@ -69,11 +146,40 @@ function findSequenceSpec(text: string, countSource: CanvasImageSkillCountSource
   };
 }
 
+export function inferImageSkillSequenceSpec(
+  text: string,
+  countSource: CanvasImageSkillCountSource = 'skill',
+) {
+  return findSequenceSpec(text, countSource);
+}
+
 export function resolveImageSkillOutputSpec(
   skill: ImageSkillDefinition,
   draft: CanvasImageSkillConfig,
   currentRequest = '',
 ): CanvasImageSkillOutputSpec {
+  const requestSpec = findSequenceSpec(currentRequest, 'user');
+  if (requestSpec) return requestSpec;
+  const briefSpec = findSequenceSpec(draft.brief, 'user');
+  if (briefSpec) return briefSpec;
+  const skillSpec = findSequenceSpec(
+    [skill.title, skill.shortTitle, skill.description, skill.instruction].join('\n'),
+    'skill',
+  );
+  if (skillSpec) return skillSpec;
+
+  const storedSpec = normalizeImageSkillOutputSpec(draft.outputSpec);
+  const outputPolicy = skill.outputPolicy;
+  const policyCount = normalizedPlanCount(outputPolicy?.defaultCount);
+  if (outputPolicy && outputPolicy.mode !== 'auto' && policyCount && outputPolicy.countMode === 'fixed') {
+    return {
+      mode: outputPolicy.mode,
+      unitLabel: normalizedUnitLabel(outputPolicy.unitLabel, outputPolicy.mode),
+      count: policyCount,
+      countSource: 'skill',
+    };
+  }
+
   const manualCount = normalizedPlanCount(draft.desiredPromptCount);
   if (draft.desiredPromptCountMode === 'manual' && manualCount) {
     return {
@@ -84,27 +190,10 @@ export function resolveImageSkillOutputSpec(
     };
   }
 
-  const requestSpec = findSequenceSpec(currentRequest, 'user');
-  if (requestSpec) return requestSpec;
-  const briefSpec = findSequenceSpec(draft.brief, 'user');
-  if (briefSpec) return briefSpec;
-  const storedSpec = normalizeImageSkillOutputSpec(draft.outputSpec);
+  // A model response can incorrectly label its inferred count as "user".
+  // Current request/brief text above is the trusted source; an explicit Skill
+  // sequence must win over stale persisted assistant metadata.
   if (storedSpec && storedSpec.countSource !== 'default') return storedSpec;
-  const outputPolicy = skill.outputPolicy;
-  const policyCount = normalizedPlanCount(outputPolicy?.defaultCount);
-  if (outputPolicy && outputPolicy.mode !== 'auto' && policyCount) {
-    return {
-      mode: outputPolicy.mode,
-      unitLabel: normalizedUnitLabel(outputPolicy.unitLabel, outputPolicy.mode),
-      count: policyCount,
-      countSource: 'skill',
-    };
-  }
-  const skillSpec = findSequenceSpec(
-    [skill.title, skill.shortTitle, skill.description, skill.instruction].join('\n'),
-    'skill',
-  );
-  if (skillSpec) return skillSpec;
 
   if (outputPolicy && policyCount) {
     return {

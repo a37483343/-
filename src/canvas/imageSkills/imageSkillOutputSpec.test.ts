@@ -21,6 +21,113 @@ describe('resolveImageSkillOutputSpec', () => {
     });
   });
 
+  it('recognizes Chinese-number Skill counts instead of falling back to a saved count of two', () => {
+    const chineseCountSkill = {
+      ...sequenceSkill,
+      instruction: '完整输出十屏跨境电商详情页，从第一屏连续执行到第十屏。',
+      outputPolicy: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        countMode: 'fixed' as const,
+        defaultCount: 2,
+      },
+    };
+    const draft = createDefaultImageSkillConfig(chineseCountSkill.id, '日本 Amazon');
+
+    expect(resolveImageSkillOutputSpec(chineseCountSkill, draft)).toMatchObject({
+      mode: 'sequence',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
+  it('recognizes prompt-paragraph counts commonly used by imported Skills', () => {
+    const promptParagraphSkill = {
+      ...sequenceSkill,
+      instruction: 'Generate ten square image-generation prompt paragraphs for the complete overseas listing.',
+    };
+    const draft = createDefaultImageSkillConfig(promptParagraphSkill.id, '日本 Amazon');
+
+    expect(resolveImageSkillOutputSpec(promptParagraphSkill, draft)).toMatchObject({
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
+  it('uses the highest numbered screen when a Skill lists every screen separately', () => {
+    const skillWithNumberedSections = {
+      ...sequenceSkill,
+      instruction: Array.from(
+        { length: 10 },
+        (_, index) => `第${index + 1}屏：详情页画面 ${index + 1}`,
+      ).join('\n'),
+    };
+    const draft = createDefaultImageSkillConfig(skillWithNumberedSections.id, 'Amazon 商品详情页');
+
+    expect(resolveImageSkillOutputSpec(skillWithNumberedSections, draft)).toMatchObject({
+      mode: 'sequence',
+      unitLabel: '屏',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
+  it('does not let an auto default of one override a ten-screen Skill instruction', () => {
+    const skillWithEditorDefault = {
+      ...sequenceSkill,
+      outputPolicy: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        countMode: 'auto' as const,
+        defaultCount: 1,
+      },
+    };
+    const draft = createDefaultImageSkillConfig(skillWithEditorDefault.id, 'Amazon 商品详情页');
+
+    expect(resolveImageSkillOutputSpec(skillWithEditorDefault, draft)).toMatchObject({
+      mode: 'sequence',
+      unitLabel: '屏',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
+  it('replaces an old one-screen assistant estimate with the current Skill requirement', () => {
+    const draft = {
+      ...createDefaultImageSkillConfig(sequenceSkill.id, 'Amazon 商品详情页'),
+      outputSpec: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        count: 1,
+        countSource: 'assistant' as const,
+      },
+    };
+
+    expect(resolveImageSkillOutputSpec(sequenceSkill, draft)).toMatchObject({
+      mode: 'sequence',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
+  it('does not trust a persisted model count mislabeled as a user choice', () => {
+    const draft = {
+      ...createDefaultImageSkillConfig(sequenceSkill.id, 'Amazon 商品详情页'),
+      outputSpec: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        count: 2,
+        countSource: 'user' as const,
+      },
+    };
+
+    expect(resolveImageSkillOutputSpec(sequenceSkill, draft)).toMatchObject({
+      mode: 'sequence',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
   it('gives the current operator request priority over the Skill default', () => {
     const draft = createDefaultImageSkillConfig(sequenceSkill.id, '品牌详情页');
     expect(resolveImageSkillOutputSpec(sequenceSkill, draft, '这次改成12页')).toMatchObject({
@@ -31,15 +138,49 @@ describe('resolveImageSkillOutputSpec', () => {
     });
   });
 
-  it('keeps an explicit manual count until auto mode is restored', () => {
+  it('keeps an explicit manual count for a Skill without a fixed sequence contract', () => {
+    const alternativesSkill = {
+      ...sequenceSkill,
+      instruction: '根据素材生成若干个相互独立的视觉方向。',
+    };
     const draft = {
-      ...createDefaultImageSkillConfig(sequenceSkill.id, '品牌详情页'),
+      ...createDefaultImageSkillConfig(alternativesSkill.id, '品牌详情页'),
       desiredPromptCountMode: 'manual' as const,
       desiredPromptCount: 6,
     };
-    expect(resolveImageSkillOutputSpec(sequenceSkill, draft)).toMatchObject({
+    expect(resolveImageSkillOutputSpec(alternativesSkill, draft)).toMatchObject({
       count: 6,
       countSource: 'manual',
+    });
+  });
+
+  it('treats a numbered Skill sequence as a fixed contract over stale manual and policy counts', () => {
+    const numberedSkill = {
+      ...sequenceSkill,
+      instruction: Array.from({ length: 10 }, (_, index) => `第${index + 1}屏：页面 ${index + 1}`).join('\n'),
+      outputPolicy: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        countMode: 'fixed' as const,
+        defaultCount: 2,
+      },
+    };
+    const draft = {
+      ...createDefaultImageSkillConfig(numberedSkill.id, '日本 Amazon'),
+      desiredPromptCountMode: 'manual' as const,
+      desiredPromptCount: 2,
+      outputSpec: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        count: 2,
+        countSource: 'manual' as const,
+      },
+    };
+
+    expect(resolveImageSkillOutputSpec(numberedSkill, draft)).toMatchObject({
+      mode: 'sequence',
+      count: 10,
+      countSource: 'skill',
     });
   });
 });

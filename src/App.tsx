@@ -1,5 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { AssetLibraryDialog } from './features/assets/AssetLibraryDialog';
+import { BusinessAccessButton } from './features/business/BusinessAccessButton';
+import { OperationsEntitlementGate } from './features/business/OperationsEntitlementGate';
+import { refreshManagedAiCatalog } from './features/business/managedAiCatalog';
 import { ProjectDeleteDialog, ProjectWorkspace } from './features/projects/ProjectWorkspace';
 import { CanvasPage, WorkspaceUtilityPage } from './app/WorkspaceRoutes';
 import { useAppController } from './app/useAppController';
@@ -9,18 +12,22 @@ const LazyGenerationStudio = lazy(async () => {
   return { default: module.GenerationStudio };
 });
 
+const LazyBusinessPortal = lazy(async () => {
+  const module = await import('./features/business/BusinessPortal');
+  return { default: module.BusinessPortal };
+});
+
 const LazyImageOperationsWorkspace = lazy(async () => {
   const module = await import('./features/image-operations/ImageOperationsWorkspace');
   return { default: module.ImageOperationsWorkspace };
 });
 
-const LazySkillDeveloperWorkspace = import.meta.env.DEV ? lazy(async () => {
-  const module = await import('./features/skill-developer/SkillDeveloperWorkspace');
-  return { default: module.SkillDeveloperWorkspace };
-}) : null;
-
 export default function App() {
-  const [skillDeveloperOpen, setSkillDeveloperOpen] = useState(false);
+  const [businessView, setBusinessView] = useState<'account' | 'admin' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const value = new URLSearchParams(window.location.search).get('business');
+    return value === 'admin' ? 'admin' : value === 'account' ? 'account' : null;
+  });
   const referenceADemoRequested = typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('imageSkillDemo') === 'reference-a';
   const {
@@ -50,30 +57,68 @@ export default function App() {
     returnToCurrentCanvas,
   } = useAppController();
 
-  if (skillDeveloperOpen && LazySkillDeveloperWorkspace) {
+  useEffect(() => {
+    void refreshManagedAiCatalog();
+  }, []);
+
+  useEffect(() => {
+    const syncBusinessView = () => {
+      const value = new URLSearchParams(window.location.search).get('business');
+      setBusinessView(value === 'admin' ? 'admin' : value === 'account' ? 'account' : null);
+    };
+    window.addEventListener('popstate', syncBusinessView);
+    return () => window.removeEventListener('popstate', syncBusinessView);
+  }, []);
+
+  const navigateBusiness = (next: 'account' | 'admin' | null) => {
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set('business', next);
+    else url.searchParams.delete('business');
+    window.history.pushState({}, '', url);
+    setBusinessView(next);
+  };
+
+  const withBusinessAccess = (content: ReactNode) => (
+    <>
+      {content}
+      <BusinessAccessButton onOpen={() => navigateBusiness('account')} />
+    </>
+  );
+
+  const screenNavigation = appState.returnScreen === 'projects'
+    ? { ...workspaceNavigation, onOpenCanvas: workspaceNavigation.onOpenProjects }
+    : workspaceNavigation;
+
+  if (businessView) {
     return (
-      <Suspense fallback={<main className="skill-dev-shell" aria-busy="true" />}>
-        <LazySkillDeveloperWorkspace
-          canOpenOperations={Boolean(appState.currentProjectId)}
-          onBack={() => setSkillDeveloperOpen(false)}
-          onOpenOperations={() => {
-            setSkillDeveloperOpen(false);
-            workspaceNavigation.onOpenImageStudio();
-          }}
+      <Suspense fallback={<main className="business-loading" aria-busy="true" />}>
+        <LazyBusinessPortal
+          initialView={businessView}
+          onClose={() => navigateBusiness(null)}
+          onViewChange={navigateBusiness}
         />
       </Suspense>
     );
   }
 
   if (referenceADemoRequested || (appState.currentProjectId && appState.screen === 'image')) {
-    return (
+    const imageWorkspace = (
       <Suspense fallback={<main className="image-ops-page-loading" aria-busy="true" />}>
         <LazyImageOperationsWorkspace
           projectId={appState.currentProjectId ?? 'reference-a-demo'}
           projectName={currentProjectName}
-          navigation={workspaceNavigation}
+          navigation={screenNavigation}
+          onOpenAccount={() => navigateBusiness('account')}
         />
       </Suspense>
+    );
+    return referenceADemoRequested ? imageWorkspace : (
+        <OperationsEntitlementGate
+          onBack={screenNavigation.onOpenCanvas}
+          onOpenBilling={() => navigateBusiness('account')}
+        >
+          {imageWorkspace}
+        </OperationsEntitlementGate>
     );
   }
 
@@ -81,19 +126,19 @@ export default function App() {
     appState.currentProjectId &&
     (appState.screen === 'video' || appState.screen === 'agent')
   ) {
-    return (
+    return withBusinessAccess(
       <Suspense fallback={<main className="app-shell app-shell--canvas-first" aria-busy="true" />}>
         <LazyGenerationStudio
           mode={appState.screen}
           projectName={currentProjectName}
-          onOpenProjects={workspaceNavigation.onOpenProjects}
+          onOpenProjects={screenNavigation.onOpenProjects}
           onModeChange={openStudio}
-          onOpenCanvas={workspaceNavigation.onOpenCanvas}
-          onOpenAssetLibrary={workspaceNavigation.onOpenAssetLibrary}
-          onOpenKnowledge={workspaceNavigation.onOpenKnowledge}
-          onOpenSettings={workspaceNavigation.onOpenSettings}
+          onOpenCanvas={screenNavigation.onOpenCanvas}
+          onOpenAssetLibrary={screenNavigation.onOpenAssetLibrary}
+          onOpenKnowledge={screenNavigation.onOpenKnowledge}
+          onOpenSettings={screenNavigation.onOpenSettings}
         />
-      </Suspense>
+      </Suspense>,
     );
   }
 
@@ -101,19 +146,19 @@ export default function App() {
     appState.currentProjectId &&
     (appState.screen === 'assets' || appState.screen === 'knowledge' || appState.screen === 'settings')
   ) {
-    return (
+    return withBusinessAccess(
       <WorkspaceUtilityPage
         screen={appState.screen}
         projectId={appState.currentProjectId}
         projectName={currentProjectName}
-        navigation={workspaceNavigation}
+        navigation={screenNavigation}
         onToast={pushToast}
-      />
+      />,
     );
   }
 
   if (appState.screen === 'projects' || !appState.currentProjectId) {
-    return (
+    return withBusinessAccess(
       <>
         <ProjectWorkspace
           projects={appState.projects}
@@ -126,7 +171,6 @@ export default function App() {
           onOpenImageStudio={openImageStudioForProject}
           onOpenVideoStudio={openVideoStudioForProject}
           onOpenSettings={openSettingsForProject}
-          onOpenSkillDeveloper={import.meta.env.DEV ? () => setSkillDeveloperOpen(true) : undefined}
           onEnterProject={enterProject}
           onReturnCurrent={returnToCurrentCanvas}
           onRenameProject={renameExistingProject}
@@ -144,11 +188,11 @@ export default function App() {
         {assetLibraryOpen ? (
           <AssetLibraryDialog onClose={closeAssetLibraryDialog} onToast={pushToast} />
         ) : null}
-      </>
+      </>,
     );
   }
 
-  return (
+  return withBusinessAccess(
     <CanvasPage
       projectId={appState.currentProjectId}
       initialCanvasWorkspaceOpen={appState.screen === 'canvas-workspace'}
@@ -159,6 +203,6 @@ export default function App() {
       onOpenAssetLibrary={workspaceNavigation.onOpenAssetLibrary}
       onOpenKnowledge={workspaceNavigation.onOpenKnowledge}
       onOpenSettings={workspaceNavigation.onOpenSettings}
-    />
+    />,
   );
 }

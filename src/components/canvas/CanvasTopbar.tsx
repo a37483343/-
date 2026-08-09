@@ -109,7 +109,7 @@ export const CanvasTopbar = memo(function CanvasTopbar({
       data-canvas-surface="topbar"
     >
       <div className="canvas-brand" title={projectName ? `当前项目：${projectName}` : '潮丸 Flow AI 画布'}>
-        <img className="canvas-brand-icon" src="/app-icon.png" alt="丸仔" title="丸仔" draggable={false} />
+        <img className="canvas-brand-icon" src="/brand-mark.svg" alt="潮丸 Flow AI" title="潮丸 Flow AI" draggable={false} />
         <span className="canvas-brand-copy">
           <strong>潮丸 Flow AI 画布</strong>
           <small><span className="canvas-brand-canvas-name">{canvasName ?? '主画布'}</span>{projectName ? ` · ${projectName}` : ''}</small>

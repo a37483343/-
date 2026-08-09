@@ -289,6 +289,8 @@ export interface CanvasImageSkillPromptVariant {
   description?: string;
   prompt: string;
   selected: boolean;
+  /** Reference images captured when this task was prepared. */
+  referenceAssetIds?: string[];
   generationStatus?: CanvasImageSkillPromptStatus;
   generationBatchId?: string;
   generationAssetIds?: string[];

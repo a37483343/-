@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>画布工作台 - 运营融合控制台</title>
+  <style>
+    :root {
+      --bg: #050505;
+      --panel: #0d0f0d;
+      --panel-2: #111411;
+      --panel-3: #151915;
+      --line: #2a302a;
+      --line-strong: #3e4a38;
+      --text: #f6f8f2;
+      --muted: #8f988d;
+      --soft: #c4cec0;
+      --green: #c6ff4a;
+      --green-dim: #253415;
+      --green-ink: #101508;
+      --blue: #78a8ff;
+      --violet: #a987ff;
+      --orange: #ffad66;
+      --cyan: #70d6c8;
+      --danger: #ff6f61;
+      font-family: "Inter", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    body {
+      font-size: 14px;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .screen {
+      width: 1920px;
+      height: 1080px;
+      display: grid;
+      grid-template-rows: 72px minmax(0, 1fr);
+      background:
+        linear-gradient(90deg, rgba(198, 255, 74, 0.025), transparent 29%, transparent 71%, rgba(120, 168, 255, 0.025)),
+        var(--bg);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr) auto;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 0 34px;
+      background: rgba(5, 5, 5, 0.98);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      color: var(--green-ink);
+      background: var(--green);
+      border: 1px solid #d8ff83;
+    }
+
+    .brand strong {
+      display: block;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .brand span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .nav a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .nav a.active {
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ghost,
+    .primary {
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 4px;
+      padding: 0 15px;
+      font-size: 12px;
+      font-weight: 760;
+    }
+
+    .ghost {
+      border: 1px solid var(--line-strong);
+      background: transparent;
+      color: var(--soft);
+    }
+
+    .primary {
+      border: 1px solid var(--green);
+      background: var(--green);
+      color: var(--green-ink);
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 450px;
+      gap: 16px;
+      padding: 20px 28px 26px;
+    }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .panel-head {
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      display: block;
+      color: var(--green);
+      font-size: 10px;
+      font-weight: 850;
+      line-height: 1;
+    }
+
+    .panel-head h2,
+    .panel-head h3 {
+      margin: 5px 0 0;
+      font-size: 16px;
+      line-height: 1.2;
+    }
+
+    .panel-head p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .left-rail {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 176px minmax(0, 1fr) 184px;
+      gap: 14px;
+    }
+
+    .project-card {
+      padding: 18px;
+      border: 1px solid var(--line-strong);
+      background: linear-gradient(180deg, #121612, #0d0f0d);
+    }
+
+    .project-card .folder {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+      color: var(--green);
+      border: 1px solid var(--line-strong);
+      background: var(--green-dim);
+    }
+
+    .project-card h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.18;
+    }
+
+    .project-card p {
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+    }
+
+    .stat {
+      min-height: 80px;
+      padding: 14px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: #0b0d0b;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .recent-list {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .recent-row {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .recent-cover {
+      position: relative;
+      width: 54px;
+      height: 42px;
+      overflow: hidden;
+      background: #d8efd3;
+    }
+
+    .recent-cover::before,
+    .recent-cover::after {
+      position: absolute;
+      content: "";
+    }
+
+    .recent-cover::before {
+      width: 38px;
+      height: 70px;
+      left: 20px;
+      top: -16px;
+      border-radius: 22px;
+      transform: rotate(-22deg);
+      background: #5878ff;
+    }
+
+    .recent-cover::after {
+      width: 70px;
+      height: 14px;
+      left: -10px;
+      bottom: 8px;
+      border-radius: 12px;
+      transform: rotate(18deg);
+      background: #ffb56b;
+    }
+
+    .recent-cover.alt {
+      background: #e9d8ff;
+    }
+
+    .recent-cover.alt::before {
+      background: #8966ff;
+    }
+
+    .recent-cover.warm {
+      background: #f8ded0;
+    }
+
+    .recent-cover.warm::before {
+      background: #ff9364;
+    }
+
+    .recent-row strong {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 12px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .recent-row span {
+      display: block;
+      margin-top: 5px;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 10px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .asset-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 12px;
+    }
+
+    .asset {
+      min-height: 116px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #101310;
+    }
+
+    .asset::before,
+    .asset::after {
+      position: absolute;
+      content: "";
+    }
+
+    .asset::before {
+      width: 70px;
+      height: 108px;
+      left: 16px;
+      top: 24px;
+      border-radius: 36px 36px 0 0;
+      background: var(--asset);
+      opacity: 0.9;
+    }
+
+    .asset::after {
+      width: 52px;
+      height: 14px;
+      right: 8px;
+      bottom: 14px;
+      border: 1px solid var(--line-strong);
+      background: #0a0c0a;
+    }
+
+    .center {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 242px;
+      gap: 14px;
+    }
+
+    .canvas-panel {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      border-color: var(--line-strong);
+      background:
+        radial-gradient(circle at 50% 48%, rgba(198, 255, 74, 0.04), transparent 35%),
+        #090a09;
+    }
+
+    .canvas-grid {
+      position: absolute;
+      inset: 62px 0 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .canvas-hero {
+      position: absolute;
+      left: 34px;
+      top: 92px;
+      right: 34px;
+      bottom: 30px;
+    }
+
+    .node {
+      position: absolute;
+      width: 188px;
+      min-height: 82px;
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      padding: 14px;
+      border: 1px solid var(--node);
+      background: rgba(13, 15, 13, 0.94);
+      box-shadow: 0 18px 44px rgba(0,0,0,0.3);
+    }
+
+    .node b {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      color: var(--node);
+      border: 1px solid var(--node);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .node strong {
+      display: block;
+      font-size: 13px;
+    }
+
+    .node span {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .node.prompt {
+      left: 6%;
+      top: 7%;
+      --node: var(--blue);
+    }
+
+    .node.model {
+      left: 37%;
+      top: 42%;
+      --node: var(--green);
+    }
+
+    .node.result {
+      right: 9%;
+      top: 15%;
+      --node: var(--violet);
+    }
+
+    .node.ops-link {
+      right: 2%;
+      bottom: 6%;
+      --node: var(--orange);
+    }
+
+    .edge {
+      position: absolute;
+      height: 2px;
+      background: linear-gradient(90deg, var(--edge-a), var(--edge-b));
+      transform-origin: left center;
+      opacity: 0.88;
+    }
+
+    .edge.one {
+      left: 22%;
+      top: 22%;
+      width: 235px;
+      transform: rotate(26deg);
+      --edge-a: var(--blue);
+      --edge-b: var(--green);
+    }
+
+    .edge.two {
+      left: 52%;
+      top: 45%;
+      width: 225px;
+      transform: rotate(-31deg);
+      --edge-a: var(--green);
+      --edge-b: var(--violet);
+    }
+
+    .edge.three {
+      left: 62%;
+      top: 58%;
+      width: 260px;
+      transform: rotate(21deg);
+      --edge-a: var(--violet);
+      --edge-b: var(--orange);
+    }
+
+    .run-card {
+      position: absolute;
+      left: 34px;
+      bottom: 30px;
+      width: 312px;
+      min-height: 128px;
+      border: 1px solid var(--line-strong);
+      background: rgba(15, 18, 15, 0.95);
+      padding: 16px;
+    }
+
+    .run-card h3 {
+      margin: 8px 0 8px;
+      font-size: 18px;
+    }
+
+    .run-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .canvas-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .canvas-actions button {
+      height: 31px;
+      border-radius: 3px;
+      padding: 0 12px;
+      font-size: 10px;
+      font-weight: 780;
+    }
+
+    .canvas-actions .primary {
+      height: 31px;
+    }
+
+    .canvas-actions .ghost {
+      height: 31px;
+      color: var(--soft);
+    }
+
+    .handoff {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 210px repeat(3, minmax(0, 1fr));
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .handoff-copy {
+      padding: 18px;
+      border-right: 1px solid var(--line);
+    }
+
+    .handoff-copy h3 {
+      margin: 9px 0 8px;
+      font-size: 22px;
+      line-height: 1.18;
+    }
+
+    .handoff-copy p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .flow-step {
+      position: relative;
+      min-width: 0;
+      padding: 20px 18px;
+      border-right: 1px solid var(--line);
+      overflow: hidden;
+      background: #0b0d0b;
+    }
+
+    .flow-step:last-child {
+      border-right: 0;
+    }
+
+    .flow-step::after {
+      position: absolute;
+      right: -28px;
+      bottom: -38px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      content: "";
+      background: var(--step);
+      opacity: 0.14;
+    }
+
+    .flow-step b {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 34px;
+      color: var(--step);
+      border: 1px solid var(--step);
+    }
+
+    .flow-step strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .flow-step span {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .ops-panel {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 206px minmax(0, 1fr) 166px;
+      border-color: #49563a;
+      background: #0b0d0b;
+    }
+
+    .ops-intro {
+      padding: 20px;
+      border-bottom: 1px solid var(--line);
+      background:
+        linear-gradient(135deg, rgba(198,255,74,0.13), transparent 46%),
+        #101410;
+    }
+
+    .ops-intro h2 {
+      margin: 11px 0 10px;
+      font-size: 32px;
+      line-height: 1.12;
+    }
+
+    .ops-intro p {
+      width: 84%;
+      margin: 0;
+      color: var(--soft);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .ops-metrics {
+      display: flex;
+      gap: 11px;
+      margin-top: 18px;
+    }
+
+    .ops-metric {
+      min-width: 104px;
+      padding: 10px;
+      border: 1px solid rgba(198,255,74,0.28);
+      background: rgba(5,5,5,0.35);
+    }
+
+    .ops-metric strong {
+      display: block;
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .ops-metric span {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .tool-list {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .tool-card {
+      min-height: 98px;
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) 28px;
+      gap: 13px;
+      align-items: center;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: #0d0f0d;
+    }
+
+    .tool-card.active {
+      background: #141b10;
+      box-shadow: inset 3px 0 0 var(--green);
+    }
+
+    .tool-icon {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      color: var(--tool);
+      border: 1px solid var(--tool);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .tool-card strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .tool-card span {
+      display: block;
+      margin-top: 6px;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .tool-card em {
+      color: var(--tool);
+      font-style: normal;
+      font-weight: 800;
+    }
+
+    .ops-task {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      border-top: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .task-progress {
+      padding: 16px 14px;
+      border-right: 1px solid var(--line);
+    }
+
+    .progress-ring {
+      width: 76px;
+      height: 76px;
+      display: grid;
+      place-items: center;
+      margin: 2px auto 13px;
+      border-radius: 50%;
+      color: var(--green);
+      border: 8px solid #27321b;
+      border-top-color: var(--green);
+      border-right-color: var(--green);
+      font-size: 17px;
+      font-weight: 850;
+    }
+
+    .task-progress span {
+      display: block;
+      color: var(--muted);
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .task-copy {
+      padding: 16px;
+    }
+
+    .task-copy strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .task-copy p {
+      margin: 7px 0 13px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .task-copy button {
+      width: 100%;
+      height: 34px;
+      border: 1px solid var(--green);
+      border-radius: 3px;
+      background: var(--green);
+      color: var(--green-ink);
+      font-size: 11px;
+      font-weight: 850;
+    }
+
+    .status-pill {
+      height: 27px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--line-strong);
+      padding: 0 9px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .status-pill i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z" /><path d="M3 9h18" /></symbol>
+    <symbol id="nodes" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.4" /><circle cx="18" cy="7" r="2.4" /><circle cx="11" cy="18" r="2.4" /><path d="M7.4 6.2 15.6 6.8M6 8.1l4 7.7M16.8 8.9l-4.5 7.1" /></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.3L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.7z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z" /></symbol>
+    <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="9" r="1.6" /><path d="m4 18 5-5 3 3 3-4 5 6" /></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2" /><path d="m17 10 4-3v10l-4-3z" /></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" /></symbol>
+  </svg>
+
+  <div class="screen" data-shot="ops-command-center-fusion">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><svg class="icon"><use href="#grid" /></svg></div>
+        <div>
+          <strong>画布工作台</strong>
+          <span>Canvas + Operations Studio</span>
+        </div>
+      </div>
+      <nav class="nav" aria-label="主导航">
+        <a class="active" href="#">项目首页</a>
+        <a href="#">无限画布</a>
+        <a href="#">运营工具</a>
+        <a href="#">资产库</a>
+        <a href="#">模型设置</a>
+      </nav>
+      <div class="actions">
+        <button class="ghost"><svg class="icon"><use href="#nodes" /></svg>打开画布</button>
+        <button class="ghost">导入项目包</button>
+        <button class="primary"><svg class="icon"><use href="#arrow" /></svg>新建项目</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="left-rail">
+        <section class="project-card">
+          <div class="folder"><svg class="icon"><use href="#folder" /></svg></div>
+          <h1>夏日饮品视觉探索</h1>
+          <p>一个项目里沉淀画布节点、生成结果、运营任务和素材资产。</p>
+        </section>
+
+        <section class="panel recent-list">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">LOCAL PROJECTS</span>
+              <h3>最近项目</h3>
+            </div>
+          </div>
+          <article class="recent-row">
+            <div class="recent-cover"></div>
+            <div>
+              <strong>夏日饮品视觉探索</strong>
+              <span>今天 10:28 · 12 节点 · 4 图片</span>
+            </div>
+          </article>
+          <article class="recent-row">
+            <div class="recent-cover warm"></div>
+            <div>
+              <strong>秋日旅行手册</strong>
+              <span>昨天 · 视频草稿与图片资产</span>
+            </div>
+          </article>
+          <article class="recent-row">
+            <div class="recent-cover alt"></div>
+            <div>
+              <strong>品牌联名海报</strong>
+              <span>7 月 30 日 · Prompt 诊断完成</span>
+            </div>
+          </article>
+          <div class="stats">
+            <div class="stat"><strong>12</strong><span>画布节点</span></div>
+            <div class="stat"><strong>04</strong><span>生成图片</span></div>
+            <div class="stat"><strong>26</strong><span>项目素材</span></div>
+            <div class="stat"><strong>03</strong><span>运营任务</span></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">ASSETS</span>
+              <h3>项目素材</h3>
+            </div>
+            <span class="status-pill"><i></i>已同步</span>
+          </div>
+          <div class="asset-strip">
+            <div class="asset" style="--asset:#5878ff"></div>
+            <div class="asset" style="--asset:#ff9a63"></div>
+            <div class="asset" style="--asset:#8b68ff"></div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="center">
+        <section class="panel canvas-panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">CORE CANVAS</span>
+              <h2>自由画布，负责把创意跑通</h2>
+              <p>节点、模型、提示词和图片结果保持在同一张项目画布里。</p>
+            </div>
+            <span class="status-pill"><i></i>本地自动保存</span>
+          </div>
+          <div class="canvas-grid"></div>
+          <div class="canvas-hero">
+            <div class="edge one"></div>
+            <div class="edge two"></div>
+            <div class="edge three"></div>
+            <article class="node prompt">
+              <b><svg class="icon"><use href="#search" /></svg></b>
+              <div><strong>产品卖点</strong><span>保冷、户外、轻便材质</span></div>
+            </article>
+            <article class="node model">
+              <b><svg class="icon"><use href="#nodes" /></svg></b>
+              <div><strong>图像模型</strong><span>统一风格并控制构图</span></div>
+            </article>
+            <article class="node result">
+              <b><svg class="icon"><use href="#image" /></svg></b>
+              <div><strong>主视觉结果</strong><span>已保存 4 张候选图</span></div>
+            </article>
+            <article class="node ops-link">
+              <b><svg class="icon"><use href="#spark" /></svg></b>
+              <div><strong>送入运营</strong><span>生成详情页与投放场景</span></div>
+            </article>
+          </div>
+          <div class="run-card">
+            <span class="eyebrow">CURRENT RUN</span>
+            <h3>从主视觉进入运营生产</h3>
+            <p>选中节点结果后，右侧运营工具会自动接收素材和上下文。</p>
+            <div class="canvas-actions">
+              <button class="primary">继续画布 →</button>
+              <button class="ghost">查看节点</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="handoff">
+          <div class="handoff-copy">
+            <span class="eyebrow">FROM CANVAS TO DELIVERY</span>
+            <h3>一条项目链路，完整交付</h3>
+            <p>画布负责探索，运营工具负责把结果变成可发布的内容。</p>
+          </div>
+          <article class="flow-step" style="--step:var(--blue)">
+            <b><svg class="icon"><use href="#nodes" /></svg></b>
+            <strong>画布创作</strong>
+            <span>整理卖点、Prompt、模型调用与结果。</span>
+          </article>
+          <article class="flow-step" style="--step:var(--green)">
+            <b><svg class="icon"><use href="#spark" /></svg></b>
+            <strong>运营生产</strong>
+            <span>直接调用 Skill 生成商品图、诊断和短片。</span>
+          </article>
+          <article class="flow-step" style="--step:var(--orange)">
+            <b><svg class="icon"><use href="#box" /></svg></b>
+            <strong>资产沉淀</strong>
+            <span>结果、素材和上下文持续保存在项目中。</span>
+          </article>
+        </section>
+      </section>
+
+      <aside class="panel ops-panel">
+        <section class="ops-intro">
+          <span class="eyebrow">OPERATIONS STUDIO</span>
+          <h2>运营工作台</h2>
+          <p>把画布里的创作结果，直接变成商品场景图、Prompt 优化、短视频和可交付资产。</p>
+          <div class="ops-metrics">
+            <div class="ops-metric"><strong>12</strong><span>Skill 已发布</span></div>
+            <div class="ops-metric"><strong>3</strong><span>推荐任务</span></div>
+            <div class="ops-metric"><strong>1</strong><span>当前素材</span></div>
+          </div>
+        </section>
+
+        <section class="tool-list">
+          <article class="tool-card active" style="--tool:var(--green)">
+            <div class="tool-icon"><svg class="icon"><use href="#spark" /></svg></div>
+            <div>
+              <strong>商品场景图</strong>
+              <span>主视觉 → 商品展示与投放场景</span>
+            </div>
+            <em>→</em>
+          </article>
+          <article class="tool-card" style="--tool:var(--blue)">
+            <div class="tool-icon"><svg class="icon"><use href="#search" /></svg></div>
+            <div>
+              <strong>Prompt 诊断</strong>
+              <span>描述检查 → 更可控的生成建议</span>
+            </div>
+            <em>→</em>
+          </article>
+          <article class="tool-card" style="--tool:var(--orange)">
+            <div class="tool-icon"><svg class="icon"><use href="#video" /></svg></div>
+            <div>
+              <strong>视频制作</strong>
+              <span>图片与素材 → 短片内容</span>
+            </div>
+            <em>→</em>
+          </article>
+          <article class="tool-card" style="--tool:var(--cyan)">
+            <div class="tool-icon"><svg class="icon"><use href="#box" /></svg></div>
+            <div>
+              <strong>资产整理</strong>
+              <span>结果归档 → 项目素材库</span>
+            </div>
+            <em>→</em>
+          </article>
+        </section>
+
+        <section class="ops-task">
+          <div class="task-progress">
+            <div class="progress-ring">2/3</div>
+            <span>当前运营任务<br />可直接启动</span>
+          </div>
+          <div class="task-copy">
+            <strong>选择商品场景</strong>
+            <p>已接收「主视觉结果」节点。下一步生成 6 组场景图，并自动回写项目资产。</p>
+            <button>进入运营工作台 →</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+</body>
+</html>
