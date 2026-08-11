@@ -13,7 +13,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccountIdentityManager } from './AccountIdentityManager';
 import { businessRequest, postBusiness } from './businessApi';
 import type {
@@ -80,6 +80,12 @@ export function CustomerBillingPage({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [securitySaving, setSecuritySaving] = useState(false);
+  const checkoutModalRef = useRef<HTMLElement>(null);
+
+  const closeCheckout = useCallback(() => {
+    setCheckoutOrder(null);
+    setWechatCheckout(null);
+  }, []);
 
   const loadSummary = useCallback(async () => {
     setLoading(true);
@@ -99,20 +105,71 @@ export function CustomerBillingPage({
 
   useEffect(() => {
     if (!checkoutOrder || !wechatCheckout) return;
-    const timer = window.setInterval(() => {
-      void businessRequest(`/api/payments/wechat/order/${checkoutOrder.id}`).catch(() => undefined).then(() => (
-        businessRequest<BusinessAccountSummary>('/api/account/summary')
-      )).then((nextSummary) => {
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      if (!active) return;
+      if (Date.parse(wechatCheckout.expiresAt) <= Date.now()) {
+        setError('微信支付二维码已过期，请重新创建支付二维码或联系人工客服。');
+        setWechatCheckout(null);
+        return;
+      }
+      try {
+        await businessRequest(`/api/payments/wechat/order/${checkoutOrder.id}`);
+        const nextSummary = await businessRequest<BusinessAccountSummary>('/api/account/summary');
+        if (!active) return;
         setSummary(nextSummary);
-        const paid = nextSummary.orders.some((order) => order.id === checkoutOrder.id && order.payment_status === 'paid');
+        const paid = nextSummary.orders.some((order) => (
+          order.id === checkoutOrder.id && order.payment_status === 'paid'
+        ));
         if (paid) {
-          setCheckoutOrder(null);
-          setWechatCheckout(null);
+          closeCheckout();
+          return;
         }
-      }).catch(() => undefined);
-    }, 3_000);
-    return () => window.clearInterval(timer);
-  }, [checkoutOrder, wechatCheckout]);
+      } catch {
+        // A transient query failure is retried without starting an overlapping request.
+      }
+      if (active) timer = window.setTimeout(() => void poll(), 3_000);
+    };
+    timer = window.setTimeout(() => void poll(), 3_000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [checkoutOrder, closeCheckout, wechatCheckout]);
+
+  useEffect(() => {
+    if (!checkoutOrder) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.setTimeout(() => checkoutModalRef.current?.querySelector<HTMLElement>('button')?.focus(), 0);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeCheckout();
+        return;
+      }
+      if (event.key !== 'Tab' || !checkoutModalRef.current) return;
+      const controls = Array.from(checkoutModalRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ));
+      if (!controls.length) return;
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [checkoutOrder, closeCheckout]);
 
   const membershipProduct = useMemo(
     () => products.find((product) => product.kind === 'membership'),
@@ -129,6 +186,7 @@ export function CustomerBillingPage({
   const rechargePoints = (pointsBySource.get('topup') ?? 0)
     + (pointsBySource.get('adjustment') ?? 0)
     + (pointsBySource.get('migration') ?? 0);
+  const hasPermanentAccess = Boolean(summary?.membership?.active && summary.membership.lifetime);
 
   const openCheckout = async (order: BusinessOrder) => {
     setCheckoutOrder(order);
@@ -166,16 +224,24 @@ export function CustomerBillingPage({
   const copyCheckout = async () => {
     if (!checkoutOrder) return;
     const text = `订单号：${checkoutOrder.order_no}\n账户：${user.email ?? user.phone ?? user.id}\n商品：${checkoutOrder.product_name}`;
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError('浏览器未允许复制，请手动复制订单号。');
+    }
   };
 
   const changePassword = async () => {
     setSecuritySaving(true);
     setError('');
     try {
-      await postBusiness('/api/auth/change-password', { currentPassword, newPassword });
+      const response = await postBusiness<{ user: BusinessUser }>(
+        user.hasPassword && !user.passwordResetAllowed ? '/api/auth/change-password' : '/api/auth/set-password',
+        user.hasPassword && !user.passwordResetAllowed ? { currentPassword, newPassword } : { newPassword },
+      );
+      onUserChange(response.user);
       setCurrentPassword('');
       setNewPassword('');
     } catch (requestError) {
@@ -214,8 +280,8 @@ export function CustomerBillingPage({
         <section className="business-title-row">
           <div>
             <p className="business-eyebrow">账户概览</p>
-            <h1>会员和 AI 积分</h1>
-            <p>语言、图片、视频和音频等平台托管模型统一使用 AI 积分。</p>
+            <h1>永久权益和 AI 积分</h1>
+            <p>一次开通永久使用运营工作台；AI 积分可用于所有已启用的语言、图片、视频和音频模型。</p>
           </div>
           <button className="business-icon-button" type="button" onClick={() => void loadSummary()} title="刷新账户信息">
             <RefreshCw aria-hidden="true" />
@@ -226,9 +292,9 @@ export function CustomerBillingPage({
 
         <section className="business-stats" aria-label="当前权益">
           <article>
-            <span><ShieldCheck aria-hidden="true" />会员状态</span>
+            <span><ShieldCheck aria-hidden="true" />永久版状态</span>
             <strong>{summary?.membership?.active ? '已开通' : '未开通'}</strong>
-            <small>{summary?.membership?.active ? `到期 ${dateLabel(summary.membership.expiresAt)}` : '开通后解锁运营工作台'}</small>
+            <small>{hasPermanentAccess ? '永久有效' : summary?.membership?.active ? `到期 ${dateLabel(summary.membership.expiresAt)}` : '开通后永久解锁运营工作台'}</small>
           </article>
           <article>
             <span><Zap aria-hidden="true" />可用 AI 积分</span>
@@ -236,25 +302,25 @@ export function CustomerBillingPage({
             <small>{summary?.aiPoints?.settings?.points_per_cny ?? 100} 积分折合 ¥1 站内用量</small>
           </article>
           <article>
-            <span><Sparkles aria-hidden="true" />会员赠送</span>
+            <span><Sparkles aria-hidden="true" />永久版积分</span>
             <strong>{membershipPoints}</strong>
-            <small>随当前会员周期到期，优先使用</small>
+            <small>199 永久版到账积分，永久有效</small>
           </article>
           <article>
             <span><WalletCards aria-hidden="true" />充值积分</span>
             <strong>{rechargePoints}</strong>
-            <small>会员积分不足时自动继续使用</small>
+            <small>与永久版积分合并用于所有模型</small>
           </article>
         </section>
 
         <section className="business-section" aria-labelledby="membership-heading">
           <div className="business-section-heading">
             <div>
-              <h2 id="membership-heading">开通运营 Skill Pro</h2>
+              <h2 id="membership-heading">开通运营 Skill Pro 永久版</h2>
               <p>
                 {publicConfig.automaticPaymentReady
-                  ? '微信支付到账后将自动开通会员并发放本期 AI 积分。'
-                  : '当前由客服确认到账；启用微信支付接口后可自动开通会员并发放积分。'}
+                  ? '微信支付到账后自动开通永久权益，500 AI 积分同时到账且永久有效。'
+                  : '当前由客服确认到账；确认后自动开通永久权益并发放 500 AI 积分。'}
               </p>
             </div>
             <span className="business-process-label">
@@ -272,20 +338,20 @@ export function CustomerBillingPage({
                 </div>
               </div>
               <div className="business-plan-benefits">
-                <span><Check aria-hidden="true" />{membershipProduct.membershipDays} 天运营工作台权限</span>
-                <span><Check aria-hidden="true" />赠送 {membershipProduct.grantedAiPoints} AI 积分</span>
-                <span><Check aria-hidden="true" />文本、图片和后续视频模型统一结算</span>
+                <span><Check aria-hidden="true" />运营工作台全部功能永久使用</span>
+                <span><Check aria-hidden="true" />到账 {membershipProduct.grantedAiPoints} AI 积分，永久有效</span>
+                <span><Check aria-hidden="true" />语言、图片、视频和音频模型统一结算</span>
               </div>
               <div className="business-plan-action">
-                <strong>{money(membershipProduct.priceCents)}<small>/月</small></strong>
+                <strong>{money(membershipProduct.priceCents)}<small>一次性</small></strong>
                 <button
                   className="business-primary-button"
                   type="button"
-                  disabled={creatingProductId === membershipProduct.id}
+                  disabled={hasPermanentAccess || creatingProductId === membershipProduct.id}
                   onClick={() => void createOrder(membershipProduct)}
                 >
                   <CreditCard aria-hidden="true" />
-                  {creatingProductId === membershipProduct.id ? '创建中…' : '开通会员'}
+                  {hasPermanentAccess ? '已永久开通' : creatingProductId === membershipProduct.id ? '创建中…' : '永久开通'}
                 </button>
               </div>
             </article>
@@ -296,7 +362,7 @@ export function CustomerBillingPage({
           <div className="business-section-heading">
             <div>
               <h2 id="compute-heading">AI 积分包</h2>
-              <p>充值积分与会员赠送积分分批记录，模型调用前会显示预计消耗。</p>
+              <p>充值积分与永久版到账积分分批记录，均可用于所有已启用模型；调用前会显示预计消耗。</p>
             </div>
           </div>
           <div className="business-compute-grid">
@@ -352,13 +418,19 @@ export function CustomerBillingPage({
         <section className="business-section" aria-labelledby="security-heading">
           <div className="business-section-heading"><div><h2 id="security-heading"><KeyRound aria-hidden="true" />账户安全</h2></div></div>
           <AccountIdentityManager user={user} onUserChange={onUserChange} />
-          {user.hasPassword ? (
-            <div className="business-inline-form">
+          <div className="business-inline-form">
+            {user.hasPassword && !user.passwordResetAllowed ? (
               <input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="当前密码" aria-label="当前密码" />
-              <input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="新密码，至少 8 位" aria-label="新密码" />
-              <button type="button" disabled={securitySaving || !currentPassword || newPassword.length < 8} onClick={() => void changePassword()}>{securitySaving ? '保存中...' : '修改密码'}</button>
-            </div>
-          ) : null}
+            ) : null}
+            <input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="新密码，至少 8 位" aria-label="新密码" />
+            <button
+              type="button"
+              disabled={securitySaving || (user.hasPassword && !user.passwordResetAllowed && !currentPassword) || newPassword.length < 8}
+              onClick={() => void changePassword()}
+            >
+              {securitySaving ? '保存中...' : user.passwordResetAllowed ? '验证后重置密码' : user.hasPassword ? '修改密码' : '设置登录密码'}
+            </button>
+          </div>
         </section>
 
         <section className="business-section business-orders" aria-labelledby="orders-heading">
@@ -393,9 +465,9 @@ export function CustomerBillingPage({
       </div>
 
       {checkoutOrder ? (
-        <div className="business-modal-backdrop" role="presentation" onMouseDown={() => { setCheckoutOrder(null); setWechatCheckout(null); }}>
-          <section className="business-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title" onMouseDown={(event) => event.stopPropagation()}>
-            <button className="business-modal-close" type="button" onClick={() => { setCheckoutOrder(null); setWechatCheckout(null); }} title="关闭">
+        <div className="business-modal-backdrop" role="presentation" onMouseDown={closeCheckout}>
+          <section ref={checkoutModalRef} className="business-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title" onMouseDown={(event) => event.stopPropagation()}>
+            <button className="business-modal-close" type="button" onClick={closeCheckout} title="关闭" aria-label="关闭支付窗口">
               <X aria-hidden="true" />
             </button>
             <span className="business-checkout-icon"><CreditCard aria-hidden="true" /></span>

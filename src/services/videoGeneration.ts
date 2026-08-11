@@ -8,6 +8,7 @@ import type {
   VideoReferenceRole,
 } from '../types';
 import { ensureCodexSidecarUrl } from './codexSidecar';
+import { notifyManagedAiResponse } from './managedAiPoints';
 
 export interface CanvasVideoMediaInput {
   kind: 'image' | 'video' | 'audio';
@@ -107,6 +108,10 @@ function cleanBaseUrl(baseUrl?: string) {
 
 export function videoProviderConfigurationIssue(provider?: VideoProviderConfig) {
   if (!provider) return 'Video provider is not configured.';
+  if (provider.id === 'platform-managed-video') {
+    if (!provider.model.trim()) return '平台托管视频模型尚未配置。';
+    return provider.status === 'error' ? provider.error || '平台托管视频服务尚未启用。' : undefined;
+  }
   if (provider.protocol === 'google-genai-video') {
     if (provider.authMode === 'vertex-ai' || provider.projectId?.trim()) {
       return provider.projectId?.trim() ? undefined : 'Google Vertex AI project ID is required.';
@@ -308,6 +313,146 @@ function sidecarProviderPayload(provider: VideoProviderConfig) {
   };
 }
 
+function managedVideoStatus(payload: Record<string, unknown>) {
+  return String(payload.status ?? payload.state ?? '').toLowerCase();
+}
+
+function managedVideoUrls(value: unknown, depth = 0): string[] {
+  if (depth > 4 || value === null || value === undefined) return [];
+  if (typeof value === 'string') {
+    return /^(?:https?:|data:video\/|blob:)/i.test(value) ? [value] : [];
+  }
+  if (Array.isArray(value)) return value.flatMap((item) => managedVideoUrls(item, depth + 1));
+  if (typeof value !== 'object') return [];
+  const record = value as Record<string, unknown>;
+  const direct = [record.url, record.video_url, record.data_url]
+    .flatMap((item) => managedVideoUrls(item, depth + 1));
+  if (typeof record.b64_json === 'string' && record.b64_json) {
+    direct.push(`data:video/mp4;base64,${record.b64_json}`);
+  }
+  return [
+    ...direct,
+    ...['data', 'videos', 'video', 'output', 'outputs', 'result'].flatMap((key) => (
+      managedVideoUrls(record[key], depth + 1)
+    )),
+  ];
+}
+
+async function managedVideoJson(response: Response) {
+  const text = await response.text();
+  let payload: Record<string, unknown> = {};
+  if (text.trim()) {
+    try {
+      payload = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      payload = { error: text.slice(0, 300) };
+    }
+  }
+  if (!response.ok) {
+    throw new Error(String(payload.error ?? payload.message ?? `平台视频请求失败（HTTP ${response.status}）。`));
+  }
+  return payload;
+}
+
+async function generateManagedVideo(
+  provider: VideoProviderConfig,
+  request: CanvasVideoRequest,
+  options: {
+    signal?: AbortSignal;
+    projectId?: string;
+    nodeId?: string;
+    pollIntervalMs?: number;
+    onJobUpdate?: (job: CanvasVideoJobSnapshot) => void;
+  },
+): Promise<CanvasVideoResult> {
+  const requestId = `managed-video:${options.projectId ?? 'project'}:${options.nodeId ?? 'node'}:${crypto.randomUUID()}`;
+  try {
+    let response = await fetch('/api/managed/v1/videos/generations', {
+      method: 'POST',
+      credentials: 'same-origin',
+      signal: options.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Canvas-Request-Id': requestId,
+      },
+      body: JSON.stringify({
+        model: provider.model,
+        prompt: request.prompt,
+        duration: request.durationSeconds,
+        aspect_ratio: request.aspectRatio,
+        resolution: request.resolution,
+        media: request.media,
+        ...request.options,
+      }),
+    });
+    notifyManagedAiResponse(response);
+    const jobId = response.headers.get('X-AI-Job-Id') ?? undefined;
+    let payload = await managedVideoJson(response);
+    let status = managedVideoStatus(payload);
+    const pendingStatuses = new Set(['queued', 'pending', 'running', 'processing', 'in_progress']);
+    let pending = response.status === 202 || pendingStatuses.has(status);
+    while (pending) {
+      if (!jobId) throw new Error('平台视频任务没有返回可查询的任务编号。');
+      options.onJobUpdate?.({
+        id: jobId,
+        projectId: options.projectId,
+        nodeId: options.nodeId,
+        status: 'processing',
+        attempt: 1,
+        providerId: provider.id,
+        providerLabel: provider.label,
+        protocol: provider.protocol,
+        model: provider.model,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      await waitForVideoJobPoll(options.pollIntervalMs ?? 2_000, options.signal);
+      response = await fetch(`/api/managed/jobs/${encodeURIComponent(jobId)}`, {
+        credentials: 'same-origin',
+        signal: options.signal,
+      });
+      notifyManagedAiResponse(response);
+      const statusPayload = await managedVideoJson(response);
+      status = managedVideoStatus(statusPayload);
+      payload = statusPayload.result && typeof statusPayload.result === 'object'
+        ? statusPayload.result as Record<string, unknown>
+        : statusPayload;
+      pending = pendingStatuses.has(status);
+      if (['failed', 'error', 'cancelled', 'canceled'].includes(status)) {
+        return {
+          ok: false,
+          status: status.startsWith('cancel') ? 'cancelled' : 'failed',
+          jobId,
+          error: String(statusPayload.error ?? payload.error ?? '平台视频生成失败。'),
+          raw: statusPayload,
+        };
+      }
+    }
+    const urls = Array.from(new Set(managedVideoUrls(payload)));
+    if (!urls.length) {
+      return { ok: false, status: 'failed', jobId, raw: payload, error: '平台视频任务完成，但没有返回视频地址。' };
+    }
+    return {
+      ok: true,
+      status: 'succeeded',
+      jobId,
+      videos: urls.map((url, index) => ({
+        url: /^https?:/i.test(url) ? url : undefined,
+        dataUrl: url,
+        mimeType: 'video/mp4',
+        name: `managed-video-${index + 1}.mp4`,
+      })),
+      raw: payload,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      status: error instanceof DOMException && error.name === 'AbortError' ? 'cancelled' : 'failed',
+      error: error instanceof Error ? error.message : '平台视频生成失败。',
+    };
+  }
+}
+
 export async function generateVideo(
   provider: VideoProviderConfig,
   request: CanvasVideoRequest,
@@ -320,6 +465,9 @@ export async function generateVideo(
     onJobUpdate?: (job: CanvasVideoJobSnapshot) => void;
   } = {},
 ): Promise<CanvasVideoResult> {
+  if (provider.id === 'platform-managed-video') {
+    return generateManagedVideo(provider, request, options);
+  }
   const sidecarUrl = await ensureCodexSidecarUrl(options.sidecarUrl);
   if (!sidecarUrl) {
     return {

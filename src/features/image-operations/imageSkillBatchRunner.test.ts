@@ -2,7 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasNodeData } from '../../types';
 import { runImageSkillPromptBatch, type ImageSkillBatchTask } from './imageSkillBatchRunner';
 
-const runState = vi.hoisted(() => ({ active: 0, maxActive: 0 }));
+const runState = vi.hoisted(() => ({
+  active: 0,
+  maxActive: 0,
+  nextResult: undefined as undefined | {
+    ok: boolean;
+    error?: string;
+    outputs?: {
+      imageAssetIds?: string[];
+      generationHistory?: unknown[];
+    };
+  },
+}));
 
 vi.mock('../../canvas/execution/runContextFactory', () => ({
   createStoreBackedCanvasRunContext: () => ({}),
@@ -14,7 +25,7 @@ vi.mock('../../canvas/nodes/generator/generatorNodeExecutor', () => ({
     runState.maxActive = Math.max(runState.maxActive, runState.active);
     await new Promise((resolve) => setTimeout(resolve, 8));
     runState.active -= 1;
-    return {
+    return runState.nextResult ?? {
       ok: true,
       outputs: {
         imageAssetIds: [node.id],
@@ -60,6 +71,7 @@ describe('runImageSkillPromptBatch', () => {
   beforeEach(() => {
     runState.active = 0;
     runState.maxActive = 0;
+    runState.nextResult = undefined;
   });
 
   it('limits independent prompt tasks to the requested concurrency', async () => {
@@ -93,6 +105,29 @@ describe('runImageSkillPromptBatch', () => {
 
     expect(runState.maxActive).toBe(10);
     expect(result.every((task) => task.status === 'success')).toBe(true);
+  });
+
+  it('retains completed assets when a multi-image task is only partially successful', async () => {
+    runState.nextResult = {
+      ok: false,
+      error: 'Image generation completed 1 of 4 requested images.',
+      outputs: {
+        imageAssetIds: ['asset-1'],
+        generationHistory: [],
+      },
+    };
+    const task = createTask(0);
+    task.count = 4;
+    task.generationConfig = { ...task.generationConfig, count: 4 };
+
+    const [result] = await runImageSkillPromptBatch({
+      tasks: [task],
+      concurrency: 1,
+    });
+
+    expect(result.status).toBe('error');
+    expect(result.assetIds).toEqual(['asset-1']);
+    expect(result.error).toContain('1 of 4');
   });
 });
 

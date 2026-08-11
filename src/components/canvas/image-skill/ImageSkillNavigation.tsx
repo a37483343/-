@@ -72,8 +72,8 @@ function ImageSkillCover({
 
   useEffect(() => {
     let disposed = false;
+    setSource(undefined);
     if (!skill.coverAssetId) {
-      setSource(undefined);
       return () => {
         disposed = true;
       };
@@ -92,7 +92,7 @@ function ImageSkillCover({
     return () => {
       disposed = true;
     };
-  }, [skill.coverAssetId]);
+  }, [skill.coverAssetId, skill.version]);
 
   return source ? (
     <img src={source} alt="" data-cover-source={source} />
@@ -571,8 +571,13 @@ export function ImageSkillNavigation({
                 </button>
                 {expanded ? (
                   <div className="image-skill-navigation__group-items">
-                    {group.skills.map((skill, index) =>
-                      renderSkill(skill, group.id === "pinned" && index === 0),
+                    {group.skills.map((skill) =>
+                      renderSkill(
+                        skill,
+                        group.id === "pinned" &&
+                          !freeSelected &&
+                          skill.id === selectedSkill.id,
+                      ),
                     )}
                   </div>
                 ) : null}

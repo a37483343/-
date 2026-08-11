@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   ClipboardCheck,
   Copy,
@@ -14,9 +15,9 @@ import {
   WandSparkles,
   Workflow,
 } from 'lucide-react';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTextProviderRuntime } from '../../providers';
-import { callLLM } from '../../services/llm';
+import { callLLM, type ProviderConfig } from '../../services/llm';
 import type {
   CanvasNodeData,
   CanvasPromptDiagnosticIssue,
@@ -33,10 +34,30 @@ const DEFAULT_CHECKS = [
   '文案安全区',
 ];
 
-const PLATFORM_OPTIONS = [
-  { id: 'xiaohongshu', label: '小红书' },
-  { id: 'taobao', label: '淘宝主图' },
-  { id: 'douyin', label: '抖音商城' },
+const PLATFORM_MANAGED_TEXT_PROVIDER_ID = 'platform-managed-text';
+const PLATFORM_MANAGED_TEXT_MODEL_PLACEHOLDER = 'platform-text-default';
+
+interface DiagnosticSelectOption {
+  id: string;
+  label: string;
+  group?: string;
+}
+
+const PLATFORM_OPTIONS: DiagnosticSelectOption[] = [
+  { id: 'xiaohongshu', label: '小红书', group: '国内平台' },
+  { id: 'taobao', label: '淘宝 / 天猫', group: '国内平台' },
+  { id: 'douyin', label: '抖音商城', group: '国内平台' },
+  { id: 'jd', label: '京东', group: '国内平台' },
+  { id: 'pinduoduo', label: '拼多多', group: '国内平台' },
+  { id: 'wechat-channels', label: '微信视频号', group: '国内平台' },
+  { id: 'amazon', label: 'Amazon', group: '海外平台' },
+  { id: 'tiktok-shop', label: 'TikTok Shop', group: '海外平台' },
+  { id: 'shopify', label: 'Shopify 独立站', group: '海外平台' },
+  { id: 'instagram', label: 'Instagram', group: '海外平台' },
+  { id: 'facebook-ads', label: 'Facebook / Meta Ads', group: '海外平台' },
+  { id: 'shopee', label: 'Shopee', group: '海外平台' },
+  { id: 'lazada', label: 'Lazada', group: '海外平台' },
+  { id: 'etsy', label: 'Etsy', group: '海外平台' },
 ];
 
 const NEXT_TASK_OPTIONS = [
@@ -44,6 +65,98 @@ const NEXT_TASK_OPTIONS = [
   { id: 'conversation-edit', label: '对话改图' },
   { id: 'social-cover', label: '社媒封面' },
 ];
+
+function isDiagnosticTextProviderReady(provider: ProviderConfig | undefined) {
+  if (!provider?.baseUrl.trim() || !provider.apiKey.trim()) return false;
+  if (provider.id !== PLATFORM_MANAGED_TEXT_PROVIDER_ID) return true;
+  return provider.status === 'success'
+    && provider.model.trim() !== PLATFORM_MANAGED_TEXT_MODEL_PLACEHOLDER;
+}
+
+interface DiagnosticSelectProps {
+  id: string;
+  label: string;
+  value: string;
+  options: DiagnosticSelectOption[];
+  onChange: (value: string) => void;
+}
+
+function DiagnosticSelect({ id, label, value, options, onChange }: DiagnosticSelectProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selected = options.find((option) => option.id === value) ?? options[0];
+  const groups = useMemo(() => {
+    const result = new Map<string, DiagnosticSelectOption[]>();
+    options.forEach((option) => {
+      const group = option.group ?? '';
+      result.set(group, [...(result.get(group) ?? []), option]);
+    });
+    return [...result.entries()];
+  }, [options]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnPointerDown);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnPointerDown);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <div className="prompt-diagnostic-select-field">
+      <span id={`${id}-label`}>{label}</span>
+      <div ref={rootRef} className={`prompt-diagnostic-select ${open ? 'is-open' : ''}`}>
+        <button
+          id={id}
+          className="prompt-diagnostic-select__trigger"
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-labelledby={`${id}-label ${id}`}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <span>{selected?.label ?? value}</span>
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+        {open ? (
+          <div className="prompt-diagnostic-select__menu" role="listbox" aria-labelledby={`${id}-label`}>
+            {groups.map(([group, groupOptions]) => (
+              <div className="prompt-diagnostic-select__group" key={group || 'default'}>
+                {group ? <small>{group}</small> : null}
+                {groupOptions.map((option) => {
+                  const isSelected = option.id === value;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        onChange(option.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <span>{option.label}</span>
+                      {isSelected ? <Check size={13} aria-hidden="true" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 interface DiagnosticResult {
   score: number;
@@ -152,13 +265,16 @@ export function PromptDiagnosticWorkspace({
   const [error, setError] = useState(persisted?.error);
   const [copied, setCopied] = useState(false);
 
-  const provider = useMemo(() => (
-    textProviders.find((item) => item.id === 'platform-managed-text')
-      ?? textProviders.find((item) => item.id === activeTextProviderId)
-      ?? textProviders.find((item) => item.baseUrl.trim() && item.apiKey.trim())
-      ?? textProviders[0]
-  ), [activeTextProviderId, textProviders]);
-  const providerReady = Boolean(provider?.baseUrl.trim() && provider.apiKey.trim());
+  const provider = useMemo(() => {
+    const activeProvider = textProviders.find((item) => item.id === activeTextProviderId);
+    if (isDiagnosticTextProviderReady(activeProvider)) return activeProvider;
+
+    const managedProvider = textProviders.find((item) => item.id === PLATFORM_MANAGED_TEXT_PROVIDER_ID);
+    if (isDiagnosticTextProviderReady(managedProvider)) return managedProvider;
+
+    return textProviders.find(isDiagnosticTextProviderReady) ?? activeProvider ?? textProviders[0];
+  }, [activeTextProviderId, textProviders]);
+  const providerReady = isDiagnosticTextProviderReady(provider);
   const canRun = providerReady && Boolean(prompt.trim()) && selectedChecks.length > 0 && status !== 'running';
   const platformLabel = PLATFORM_OPTIONS.find((item) => item.id === platform)?.label ?? platform;
 
@@ -180,6 +296,32 @@ export function PromptDiagnosticWorkspace({
 
   function persistDraft() {
     onPatchNode(node.id, { promptDiagnostic: diagnosticState(status === 'running' ? 'idle' : status) });
+  }
+
+  function updatePlatform(nextPlatform: string) {
+    setPlatform(nextPlatform);
+    const nextStatus = status === 'success' || status === 'running' ? 'idle' : status;
+    if (status === 'success') setResult(undefined);
+    setStatus(nextStatus);
+    onPatchNode(node.id, {
+      promptDiagnostic: {
+        ...diagnosticState(nextStatus),
+        platform: nextPlatform,
+      },
+    });
+  }
+
+  function updateNextTask(nextTaskId: string) {
+    setNextTask(nextTaskId);
+    const nextStatus = status === 'success' || status === 'running' ? 'idle' : status;
+    if (status === 'success') setResult(undefined);
+    setStatus(nextStatus);
+    onPatchNode(node.id, {
+      promptDiagnostic: {
+        ...diagnosticState(nextStatus),
+        nextTask: nextTaskId,
+      },
+    });
   }
 
   function toggleCheck(check: string) {
@@ -361,18 +503,20 @@ export function PromptDiagnosticWorkspace({
             <section>
               <header><strong><span>3</span>应用目标</strong><small>系统已按任务推荐</small></header>
               <div className="prompt-diagnostic-selects">
-                <label>
-                  <span>目标平台</span>
-                  <select value={platform} onChange={(event) => { setPlatform(event.target.value); if (status === 'success') { setStatus('idle'); setResult(undefined); } window.setTimeout(persistDraft, 0); }}>
-                    {PLATFORM_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                </label>
-                <label>
-                  <span>下一步任务</span>
-                  <select value={nextTask} onChange={(event) => { setNextTask(event.target.value); if (status === 'success') { setStatus('idle'); setResult(undefined); } window.setTimeout(persistDraft, 0); }}>
-                    {NEXT_TASK_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                </label>
+                <DiagnosticSelect
+                  id="prompt-diagnostic-platform"
+                  label="目标平台"
+                  value={platform}
+                  options={PLATFORM_OPTIONS}
+                  onChange={updatePlatform}
+                />
+                <DiagnosticSelect
+                  id="prompt-diagnostic-next-task"
+                  label="下一步任务"
+                  value={nextTask}
+                  options={NEXT_TASK_OPTIONS}
+                  onChange={updateNextTask}
+                />
               </div>
               <label className="prompt-diagnostic-toggle">
                 <span><strong>生成可直接执行的优化 Prompt</strong><small>结果可一键带入下一步任务</small></span>

@@ -140,9 +140,19 @@ export interface GenerateImageInput {
 
 export interface GenerateImageResult {
   ok: boolean;
+  /** Requested image count for a multi-image operation. */
+  requestedCount?: number;
+  /** Images that were actually returned and passed normalization. */
+  completedCount?: number;
+  /** At least one image succeeded, but the requested count was not reached. */
+  partial?: boolean;
   model?: string;
   requestedModel?: string;
   routedModel?: string;
+  requestRoute?: 'gemini-native' | 'openai-images-generations' | 'openai-images-edits' | 'openai-compatible-chat';
+  requestedReferenceImageCount?: number;
+  sentReferenceImageCount?: number;
+  routeFallbackUsed?: boolean;
   imageDataUrl?: string;
   images?: Array<{
     dataUrl: string;

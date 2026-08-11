@@ -57,6 +57,32 @@ description: 将文字需求整理成具有电影质感的画面提示词。
     });
   });
 
+  it('keeps a finished Xiaohongshu cover Skill single-output and free of hidden style presets', () => {
+    const candidate = parseMarkdownImageSkill(`---
+name: cover-anchor-system
+description: 小红书强钩子完整成品封面。
+---
+
+Unless explicitly asked for a text-free background, generate a complete finished cover with title text and a visual anchor.
+小红书默认 3:4，主标题在 80px 缩略图中仍然清晰可读。
+`);
+
+    expect(candidate?.definition).toMatchObject({
+      defaultPlatform: 'xiaohongshu',
+      defaultStylePreset: 'none',
+      defaultAspectRatio: '3:4',
+      planPolicy: { selectionMode: 'single', maxSelections: 1 },
+      outputPolicy: {
+        mode: 'alternatives',
+        unitLabel: '张',
+        countMode: 'fixed',
+        defaultCount: 1,
+        maxCount: 1,
+      },
+      assistantPolicy: { solutionCount: 1 },
+    });
+  });
+
   it('imports a sequence output policy for multi-screen skills', () => {
     const candidate = parseMarkdownImageSkill(`---
 name: 跨境详情页策划
@@ -102,6 +128,28 @@ description: 自动生成适合社媒内容流展示的活动封面。
       '商品场景图导入测试',
       '社媒封面导入测试',
     ]);
+  });
+
+  it('embeds referenced Markdown documents into the imported Skill contract', async () => {
+    const archive = new JSZip();
+    archive.file('cover/SKILL.md', `---
+name: 完整封面 Skill
+description: 根据参考资料生成最终封面。
+---
+
+执行前必须读取 \`references/finished-cover-prompts.md\`。
+`);
+    archive.file('cover/references/finished-cover-prompts.md', `# 完整封面规则
+
+必须直接生成准确中文大标题，不得只生成留字背景。
+`);
+
+    const result = await extractMarkdownImageSkillsFromZip(
+      await archive.generateAsync({ type: 'arraybuffer' }),
+    );
+
+    expect(result.skills[0].definition.instruction).toContain('SKILL REFERENCE DOCUMENT');
+    expect(result.skills[0].definition.instruction).toContain('不得只生成留字背景');
   });
 
   it('rejects ZIP packages without recognizable Skill markdown', async () => {

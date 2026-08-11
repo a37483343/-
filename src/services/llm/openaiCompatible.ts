@@ -1,12 +1,14 @@
 import type { CallLLMInput, CallLLMResult } from './types';
 import { extractChatResponseContent } from './chatResponseContent';
 import { resolveZhcnAokeProxyUrl } from './zhcnAokeGateway';
+import { notifyManagedAiResponse } from '../managedAiPoints';
 
 interface OpenAIChatCompletionPayload {
-  error?: {
+  error?: string | {
     message?: string;
   };
   message?: string;
+  detail?: string;
 }
 
 function normalizeBaseUrl(baseUrl: string) {
@@ -34,14 +36,20 @@ function resolveChatCompletionsUrl(baseUrl: string) {
   return resolveZhcnAokeProxyUrl(`${normalized}/chat/completions`);
 }
 
-function extractErrorMessage(payload: unknown, fallback: string) {
+export function extractOpenAICompatibleErrorMessage(payload: unknown, fallback: string) {
   if (payload && typeof payload === 'object') {
     const maybeError = 'error' in payload ? payload.error : undefined;
+    if (typeof maybeError === 'string' && maybeError.trim()) {
+      return maybeError.trim();
+    }
     if (maybeError && typeof maybeError === 'object' && 'message' in maybeError) {
       return String(maybeError.message);
     }
     if ('message' in payload) {
       return String(payload.message);
+    }
+    if ('detail' in payload) {
+      return String(payload.detail);
     }
   }
   return fallback;
@@ -111,7 +119,7 @@ async function readOpenAICompatibleStream(
 
     rawChunks.push(payload);
     if (payload && typeof payload === 'object' && 'error' in payload) {
-      throw new Error(extractErrorMessage(payload, 'Streaming request failed.'));
+      throw new Error(extractOpenAICompatibleErrorMessage(payload, 'Streaming request failed.'));
     }
 
     const delta = extractChatResponseContent(payload);
@@ -232,6 +240,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
         ...(useStream ? { stream: true } : {}),
       }),
     });
+    notifyManagedAiResponse(response);
     cleanupTimeout();
     cleanupTimeout = undefined;
 
@@ -257,7 +266,7 @@ export async function callOpenAICompatible(input: CallLLMInput): Promise<CallLLM
     if (!response.ok) {
       return {
         ok: false,
-        error: extractErrorMessage(payload, `Request failed with ${response.status}`),
+        error: extractOpenAICompatibleErrorMessage(payload, `Request failed with ${response.status}`),
         raw: payload,
       };
     }

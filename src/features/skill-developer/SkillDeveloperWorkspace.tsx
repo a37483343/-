@@ -26,20 +26,22 @@ import { MAX_IMAGE_GENERATION_COUNT } from "../../canvas/imageGenerationLimits";
 import {
   IMAGE_SKILLS,
   IMAGE_SKILL_PLATFORMS,
-  IMAGE_SKILL_STYLES,
+  isRetiredSystemImageSkillId,
+  normalizeImageSkillPlatform,
   type ImageSkillCategory,
   type ImageSkillDefinition,
 } from "../../canvas/imageSkills/imageSkillRegistry";
 import {
-  createLocalImageSkill,
+  createLocalImageSkillDurably,
   createLocalImageSkillOverride,
   createPublishedImageSkillPackage,
   deleteLocalImageSkill,
   getLocalImageSkillRecords,
   hasUnpublishedImageSkillChanges,
   importPublishedImageSkillPackage,
-  publishLocalImageSkill,
-  saveLocalImageSkillDraft,
+  isImageSkillAuthoringUsingIndexedDb,
+  publishLocalImageSkillDurably,
+  saveLocalImageSkillDraftDurably,
   setBundledImageSkillHidden,
   unpublishLocalImageSkill,
   useLocalImageSkillRecords,
@@ -66,7 +68,7 @@ type SkillSelection =
   | { kind: "local"; id: string }
   | { kind: "bundled"; id: string };
 type SkillFilter = "all" | "draft" | "published";
-type SaveState = "idle" | "saving" | "saved";
+type SaveState = "idle" | "saving" | "saved" | "error";
 
 interface SkillDeveloperWorkspaceProps {
   canOpenOperations: boolean;
@@ -104,6 +106,7 @@ const iconOptions: Array<{
 ];
 
 const aspectRatioOptions: ImageSkillDefinition["defaultAspectRatio"][] = [
+  "auto",
   "1:1",
   "3:4",
   "4:3",
@@ -161,7 +164,9 @@ export function SkillDeveloperWorkspace({
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [selection, setSelection] = useState<SkillSelection>(() => {
     const firstEditableRecord = records.find(
-      (record) => !record.bundledVisibilityOnly,
+      (record) =>
+        !record.bundledVisibilityOnly &&
+        !isRetiredSystemImageSkillId(record.id),
     );
     return firstEditableRecord
       ? { kind: "local", id: firstEditableRecord.id }
@@ -171,6 +176,7 @@ export function SkillDeveloperWorkspace({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<SkillFilter>("all");
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [isCreating, setIsCreating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [coverPreview, setCoverPreview] = useState<string>();
   const [isCoverUploading, setIsCoverUploading] = useState(false);
@@ -204,6 +210,7 @@ export function SkillDeveloperWorkspace({
       records.filter(
         (record) =>
           !record.bundledVisibilityOnly &&
+          !isRetiredSystemImageSkillId(record.id) &&
           definitionMatchesSearch(record.draft, query) &&
           (filter === "all" ||
             (filter === "published" && Boolean(record.published)) ||
@@ -264,8 +271,16 @@ export function SkillDeveloperWorkspace({
 
     setSaveState("saving");
     const handle = window.setTimeout(() => {
-      saveLocalImageSkillDraft(selection.id, draft);
-      setSaveState("saved");
+      void saveLocalImageSkillDraftDurably(selection.id, draft).then((saved) => {
+        setSaveState(saved ? "saved" : "error");
+        if (!saved) {
+          pushToast({
+            tone: "error",
+            title: "Skill 草稿保存失败",
+            detail: "本地存储与扩展存储均不可用，请检查浏览器站点存储权限后重试。",
+          });
+        }
+      });
     }, 450);
     return () => window.clearTimeout(handle);
   }, [draft, selection.id, selection.kind]);
@@ -329,20 +344,37 @@ export function SkillDeveloperWorkspace({
     setCoverPreview(undefined);
   }
 
-  function createNewSkill(seed: Partial<ImageSkillDefinition> = {}) {
-    const record = createLocalImageSkill(seed);
-    setSelection({ kind: "local", id: record.id });
-    pushToast({
-      tone: "success",
-      title: "已创建 Skill 草稿",
-      detail: "内容会自动保存在当前浏览器。",
-    });
+  async function createNewSkill(seed: Partial<ImageSkillDefinition> = {}) {
+    if (isCreating) return;
+    setIsCreating(true);
+    try {
+      const record = await createLocalImageSkillDurably(seed);
+      setSearch("");
+      setFilter("all");
+      setSelection({ kind: "local", id: record.id });
+      pushToast({
+        tone: "success",
+        title: "已创建 Skill 草稿",
+        detail: "内容会自动保存在当前浏览器。",
+      });
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: "新建 Skill 失败",
+        detail:
+          error instanceof Error
+            ? error.message
+            : "浏览器存储不可用，请稍后重试。",
+      });
+    } finally {
+      setIsCreating(false);
+    }
   }
 
   function duplicateSelectedSkill() {
     const source = draft ?? selectedBundledSkill;
     if (!source) return;
-    createNewSkill({
+    void createNewSkill({
       ...source,
       title: `${source.title} 副本`,
       shortTitle: source.shortTitle.slice(0, 12),
@@ -384,18 +416,50 @@ export function SkillDeveloperWorkspace({
     });
   }
 
-  function saveNow() {
+  async function saveNow() {
     if (selection.kind !== "local" || !draft) return;
-    saveLocalImageSkillDraft(selection.id, draft);
+    const saved = await saveLocalImageSkillDraftDurably(selection.id, draft);
+    if (!saved) {
+      setSaveState("error");
+      pushToast({
+        tone: "error",
+        title: "草稿保存失败",
+        detail: "本地存储与扩展存储均不可用，请检查浏览器站点存储权限后重试。",
+      });
+      return;
+    }
     setSaveState("saved");
-    pushToast({ tone: "success", title: "草稿已保存" });
+    pushToast({
+      tone: "success",
+      title: "草稿已保存",
+      detail: isImageSkillAuthoringUsingIndexedDb()
+        ? "浏览器本地空间不足，已自动保存到扩展存储。"
+        : undefined,
+    });
   }
 
-  function publishNow() {
+  async function publishNow() {
     if (selection.kind !== "local" || !draft) return;
-    saveLocalImageSkillDraft(selection.id, draft);
-    const record = publishLocalImageSkill(selection.id);
-    if (!record) return;
+    const saved = await saveLocalImageSkillDraftDurably(selection.id, draft);
+    if (!saved) {
+      setSaveState("error");
+      pushToast({
+        tone: "error",
+        title: "发布失败，草稿未写入",
+        detail: "本地存储与扩展存储均不可用，当前 Skill 没有被标记为已发布。",
+      });
+      return;
+    }
+    const record = await publishLocalImageSkillDurably(selection.id);
+    if (!record) {
+      setSaveState("error");
+      pushToast({
+        tone: "error",
+        title: "发布失败",
+        detail: "发布状态没有成功写入浏览器存储，请释放站点存储后重试。",
+      });
+      return;
+    }
     setDraft({ ...record.draft });
     setSaveState("saved");
     pushToast({
@@ -404,7 +468,9 @@ export function SkillDeveloperWorkspace({
         record.published?.version === 1
           ? "Skill 已发布"
           : `Skill v${record.published?.version} 已发布`,
-      detail: "运营生图工作台现在可以直接使用这个版本。",
+      detail: isImageSkillAuthoringUsingIndexedDb()
+        ? "本地空间不足，已自动切换到扩展存储；运营生图工作台可以直接使用这个版本。"
+        : "运营生图工作台现在可以直接使用这个版本。",
     });
   }
 
@@ -432,7 +498,10 @@ export function SkillDeveloperWorkspace({
       : `确认删除“${selectedRecord.draft.title}”吗？这个操作无法撤销。`;
     if (!window.confirm(confirmation)) return;
     const remaining = records.filter(
-      (record) => record.id !== selection.id && !record.bundledVisibilityOnly,
+      (record) =>
+        record.id !== selection.id &&
+        !record.bundledVisibilityOnly &&
+        !isRetiredSystemImageSkillId(record.id),
     );
     deleteLocalImageSkill(selection.id);
     setSelection(
@@ -480,9 +549,12 @@ export function SkillDeveloperWorkspace({
         const result = await extractMarkdownImageSkillsFromZip(
           await file.arrayBuffer(),
         );
-        const importedRecords = result.skills.map((skill) =>
-          createLocalImageSkill(skill.definition),
-        );
+        const importedRecords = [];
+        for (const skill of result.skills) {
+          importedRecords.push(
+            await createLocalImageSkillDurably(skill.definition),
+          );
+        }
         setSearch("");
         setFilter("all");
         setSelection({ kind: "local", id: importedRecords[0].id });
@@ -504,7 +576,9 @@ export function SkillDeveloperWorkspace({
             "没有识别到有效 Skill。请使用 SKILL.md，或添加 name 和 description 元数据。",
           );
         }
-        const importedRecord = createLocalImageSkill(skill.definition);
+        const importedRecord = await createLocalImageSkillDurably(
+          skill.definition,
+        );
         setSearch("");
         setFilter("all");
         setSelection({ kind: "local", id: importedRecord.id });
@@ -661,17 +735,23 @@ export function SkillDeveloperWorkspace({
             <div>
               <strong>本地 Skill</strong>
               <small>
-                {records.filter((record) => !record.bundledVisibilityOnly).length} 个草稿 ·{" "}
-                {records.filter((record) => !record.bundledVisibilityOnly && record.published).length} 个已发布
+                {records.filter((record) => !record.bundledVisibilityOnly && !isRetiredSystemImageSkillId(record.id)).length} 个草稿 ·{" "}
+                {records.filter((record) => !record.bundledVisibilityOnly && !isRetiredSystemImageSkillId(record.id) && record.published).length} 个已发布
               </small>
             </div>
             <button
               type="button"
               aria-label="新建 Skill"
+              aria-busy={isCreating}
+              disabled={isCreating}
               title="新建 Skill"
-              onClick={() => createNewSkill()}
+              onClick={() => void createNewSkill()}
             >
-              <Plus size={18} />
+              {isCreating ? (
+                <LoaderCircle className="skill-dev-spin" size={18} />
+              ) : (
+                <Plus size={18} />
+              )}
             </button>
           </div>
           <label className="skill-dev-search">
@@ -748,7 +828,11 @@ export function SkillDeveloperWorkspace({
               <div className="skill-dev-list__empty">
                 <FileJson size={22} />
                 <strong>没有匹配的本地 Skill</strong>
-                <button type="button" onClick={() => createNewSkill()}>
+                <button
+                  type="button"
+                  disabled={isCreating}
+                  onClick={() => void createNewSkill()}
+                >
                   新建第一个 Skill
                 </button>
               </div>
@@ -840,7 +924,9 @@ export function SkillDeveloperWorkspace({
                         ? "保存中"
                         : saveState === "saved"
                           ? "草稿已保存"
-                          : "自动保存"}
+                          : saveState === "error"
+                            ? "保存失败"
+                            : "自动保存"}
                     </span>
                   )}
                   {readOnly ? (
@@ -1134,7 +1220,7 @@ export function SkillDeveloperWorkspace({
                   {draft.defaultOutput === "none" ? (
                     <p className="skill-dev-output-none-hint">
                       这个 Skill
-                      不预设投放平台、场景风格或生图规格，运营端会沿用当前任务设置。
+                      不预设投放平台或生图规格，运营端会沿用当前任务设置。
                     </p>
                   ) : (
                     <div className="skill-dev-fields skill-dev-fields--three">
@@ -1142,30 +1228,12 @@ export function SkillDeveloperWorkspace({
                         <span>投放平台</span>
                         <select
                           disabled={readOnly}
-                          value={draft.defaultPlatform}
+                          value={normalizeImageSkillPlatform(draft.defaultPlatform)}
                           onChange={(event) =>
                             patchDraft({ defaultPlatform: event.target.value })
                           }
                         >
                           {IMAGE_SKILL_PLATFORMS.map((option) => (
-                            <option value={option.id} key={option.id}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        <span>场景风格</span>
-                        <select
-                          disabled={readOnly}
-                          value={draft.defaultStylePreset}
-                          onChange={(event) =>
-                            patchDraft({
-                              defaultStylePreset: event.target.value,
-                            })
-                          }
-                        >
-                          {IMAGE_SKILL_STYLES.map((option) => (
                             <option value={option.id} key={option.id}>
                               {option.label}
                             </option>
@@ -1186,7 +1254,7 @@ export function SkillDeveloperWorkspace({
                         >
                           {aspectRatioOptions.map((option) => (
                             <option value={option} key={option}>
-                              {option}
+                              {option === "auto" ? "自动" : option}
                             </option>
                           ))}
                         </select>
@@ -1287,22 +1355,14 @@ export function SkillDeveloperWorkspace({
                       <dt>平台</dt>
                       <dd>
                         {IMAGE_SKILL_PLATFORMS.find(
-                          (option) => option.id === draft.defaultPlatform,
-                        )?.label ?? draft.defaultPlatform}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>风格</dt>
-                      <dd>
-                        {IMAGE_SKILL_STYLES.find(
-                          (option) => option.id === draft.defaultStylePreset,
-                        )?.label ?? draft.defaultStylePreset}
+                          (option) => option.id === normalizeImageSkillPlatform(draft.defaultPlatform),
+                        )?.label ?? '无'}
                       </dd>
                     </div>
                     <div>
                       <dt>输出</dt>
                       <dd>
-                        {draft.defaultAspectRatio} · {draft.defaultImageSize} ·{" "}
+                        {draft.defaultAspectRatio === "auto" ? "自动" : draft.defaultAspectRatio} · {draft.defaultImageSize} ·{" "}
                         {draft.defaultCount} 张
                       </dd>
                     </div>

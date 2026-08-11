@@ -16,6 +16,7 @@ _codex_git_repo/
 .tmp-chrome-shot/
 tmp-video-frames/
 artifacts/canvas-smoke-profile-*/
+artifacts/canvas-perf-profile-*/
 artifacts/director-*-profile-*/
 artifacts/scene3d-*-profile-*/
 artifacts/interview-video-package/
@@ -31,6 +32,7 @@ mockups/.chrome-preview-profile*/
 *.err.log
 server/data/
 deploy/secrets/
+backups/
 
 # Environment files
 .env

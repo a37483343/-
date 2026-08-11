@@ -5,6 +5,7 @@ export interface BusinessUser {
   displayName: string | null;
   loginMethods: Array<'email' | 'phone'>;
   hasPassword: boolean;
+  passwordResetAllowed?: boolean;
   role: 'customer' | 'admin';
   status: 'active' | 'frozen';
   lastLoginAt: string | null;
@@ -50,7 +51,8 @@ export interface BusinessAccountSummary {
     planId: string;
     planName: string;
     startsAt: string;
-    expiresAt: string;
+    expiresAt: string | null;
+    lifetime: boolean;
     active: boolean;
     skillTaskBalance: number;
   };
@@ -125,6 +127,7 @@ export interface PublicBusinessConfig {
   automaticPaymentReady?: boolean;
   emailCodeAvailable?: boolean;
   phoneCodeAvailable?: boolean;
+  passwordRegistrationAvailable?: boolean;
 }
 
 export interface AdminDashboardData {
@@ -235,7 +238,9 @@ export interface AdminUserRow {
   last_login_at: string | null;
   created_at: string;
   wallet_balance: number;
+  operations_access: number | null;
   membership_expires_at: string | null;
+  lifetime_access: number;
   skill_task_balance: number;
   external_key_id: string | null;
   desired_quota: number;

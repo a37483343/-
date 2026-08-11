@@ -8,3 +8,4 @@ artifacts
 *.log
 *.pid
 deploy/secrets
+backups

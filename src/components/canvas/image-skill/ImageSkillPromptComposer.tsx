@@ -23,10 +23,16 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { ImageSkillDefinition } from '../../../canvas/imageSkills/imageSkillRegistry';
+import { parseNaturalNeedsInputMetadata } from '../../../canvas/imageSkills/imageSkillPromptVariants';
+import { isImageSkillPlanningStartRequest } from '../../../canvas/imageSkills/imageSkillConversationFlow';
 import type {
   CanvasImageSkillConversationMessage,
 } from '../../../types';
-import { ImageSkillRecognitionCard } from './ImageSkillRecognitionCard';
+import {
+  ImageSkillQuickReplyContent,
+  ImageSkillRecognitionCard,
+  imageSkillQuickReplyParts,
+} from './ImageSkillRecognitionCard';
 
 export type ImageSkillPlanMode = 'single' | 'batch';
 export type FreeTaskSubmissionMode = 'replace' | 'append';
@@ -46,6 +52,7 @@ interface ImageSkillPromptComposerProps {
   usageUnit?: string;
   insufficientCredits?: boolean;
   assistantBusy: boolean;
+  assistantActivityLabel?: string;
   existingFreeTaskCount?: number;
   freeTaskConfirmation?: { taskCount: number; replaceExisting: boolean };
   onSendAssistantMessage: (content: string, options?: { replaceFreeTasks?: boolean }) => boolean | void;
@@ -54,10 +61,15 @@ interface ImageSkillPromptComposerProps {
   onOpenReferenceUpload: () => void;
   onOpenGenerationSettings?: () => void;
   onClearConversation: () => void;
+  canClearConversation?: boolean;
 }
 
 function assistantStatusLabel(message: CanvasImageSkillConversationMessage) {
-  if (message.status === 'needs-input') return '\u8fd8\u9700\u8981\u786e\u8ba4\u4fe1\u606f';
+  if (message.status === 'needs-input') {
+    return message.quickReplies?.some(isImageSkillPlanningStartRequest)
+      ? '\u53ef\u4ee5\u8fdb\u5165\u7b56\u5212'
+      : '\u8fd8\u9700\u8981\u786e\u8ba4\u4fe1\u606f';
+  }
   if (message.status === 'ready') return '\u65b9\u6848\u5df2\u51c6\u5907';
   if (message.status === 'error') return '\u672c\u8f6e\u672a\u5b8c\u6210';
   if (message.status === 'analyzing') return '\u6b63\u5728\u8bc6\u522b\u56fe\u7247';
@@ -79,6 +91,7 @@ export function ImageSkillPromptComposer({
   usageUnit = '算力',
   insufficientCredits = false,
   assistantBusy,
+  assistantActivityLabel,
   existingFreeTaskCount = 0,
   freeTaskConfirmation,
   onSendAssistantMessage,
@@ -87,6 +100,7 @@ export function ImageSkillPromptComposer({
   onOpenReferenceUpload,
   onOpenGenerationSettings,
   onClearConversation,
+  canClearConversation,
 }: ImageSkillPromptComposerProps) {
   const [assistantInput, setAssistantInput] = useState('');
   const [expandedEditorOpen, setExpandedEditorOpen] = useState(false);
@@ -101,6 +115,7 @@ export function ImageSkillPromptComposer({
   const lastMessage = conversationMessages[conversationMessages.length - 1];
   const activeAssistantMessageId = lastMessage?.role === 'assistant' ? lastMessage.id : undefined;
   const displayedAspectRatio = aspectRatio ?? skill.defaultAspectRatio ?? '1:1';
+  const displayedAspectRatioLabel = displayedAspectRatio === 'auto' ? '自动' : displayedAspectRatio;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'nearest' });
@@ -233,7 +248,7 @@ export function ImageSkillPromptComposer({
           className="image-skill-conversation-panel__clear"
           aria-label={'\u6e05\u9664\u5f53\u524d\u5bf9\u8bdd'}
           title={'\u6e05\u9664\u5f53\u524d\u5bf9\u8bdd'}
-          disabled={!conversationMessages.length || assistantBusy}
+          disabled={!(canClearConversation ?? Boolean(conversationMessages.length)) || assistantBusy}
           onClick={onClearConversation}
         >
           <Eraser size={17} />
@@ -259,15 +274,37 @@ export function ImageSkillPromptComposer({
             </div>
           </article>
         ) : conversationMessages.map((message, messageIndex) => {
-          const statusLabel = assistantStatusLabel(message);
-          const isRecognitionMessage = message.role === 'assistant' && Boolean(message.findings?.length);
-          const isActiveAssistantMessage = message.id === activeAssistantMessageId;
-          const previewAssetId = isRecognitionMessage
-            ? [...conversationMessages.slice(0, messageIndex)]
-              .reverse()
-              .find((item) => item.role === 'user' && item.assetIds?.length)
-              ?.assetIds?.[0]
+          const legacyNeedsInputMetadata = message.role === 'assistant' && message.status === 'needs-input'
+            ? parseNaturalNeedsInputMetadata(message.content)
             : undefined;
+          const contentHasLabeledQuickReplies = legacyNeedsInputMetadata?.quickReplies.some(
+            (reply) => /^[A-Z]\s*·\s*/i.test(reply),
+          );
+          const displayMessage: CanvasImageSkillConversationMessage = legacyNeedsInputMetadata ? {
+            ...message,
+            findings: message.findings?.length
+              ? message.findings
+              : legacyNeedsInputMetadata.imageFindings,
+            missingFields: message.missingFields?.length
+              ? message.missingFields
+              : legacyNeedsInputMetadata.missingFields,
+            quickReplies: contentHasLabeledQuickReplies
+              ? legacyNeedsInputMetadata.quickReplies
+              : message.quickReplies?.length
+                ? message.quickReplies
+                : legacyNeedsInputMetadata.quickReplies,
+            imageSummary: message.imageSummary ?? legacyNeedsInputMetadata.imageSummary,
+          } : message;
+          const statusLabel = assistantStatusLabel(displayMessage);
+          const isActiveAssistantMessage = message.id === activeAssistantMessageId;
+          const precedingAssetId = [...conversationMessages.slice(0, messageIndex)]
+            .reverse()
+            .find((item) => item.role === 'user' && item.assetIds?.length)
+            ?.assetIds?.[0];
+          const isRecognitionMessage = displayMessage.role === 'assistant' && Boolean(
+            displayMessage.findings?.length || displayMessage.imageSummary,
+          );
+          const previewAssetId = isRecognitionMessage ? precedingAssetId : undefined;
           return (
             <article
               className={'image-skill-conversation-message is-' + message.role + (isRecognitionMessage ? ' has-recognition' : '')}
@@ -291,7 +328,7 @@ export function ImageSkillPromptComposer({
                 ) : null}
                 {isRecognitionMessage ? (
                   <ImageSkillRecognitionCard
-                    message={message}
+                    message={displayMessage}
                     previewAssetId={previewAssetId}
                     active={isActiveAssistantMessage}
                     disabled={assistantBusy || insufficientCredits}
@@ -314,10 +351,22 @@ export function ImageSkillPromptComposer({
                         </button>
                       </div>
                     ) : <p>{message.content}</p>}
-                    {isActiveAssistantMessage && message.quickReplies?.length ? (
+                    {isActiveAssistantMessage && displayMessage.quickReplies?.length ? (
                       <div className="image-skill-conversation-message__inline-replies" role="group" aria-label={'\u5feb\u6377\u56de\u7b54'}>
-                        {message.quickReplies.map((reply) => (
-                          <button type="button" key={reply} disabled={assistantBusy || insufficientCredits} onClick={() => onSendAssistantMessage(reply)}>{reply}</button>
+                        {displayMessage.quickReplies.map((reply) => (
+                          <button
+                            type="button"
+                            className={[
+                              isImageSkillPlanningStartRequest(reply) ? 'is-primary' : '',
+                              imageSkillQuickReplyParts(reply).key ? 'is-labeled' : '',
+                            ].filter(Boolean).join(' ') || undefined}
+                            key={reply}
+                            disabled={assistantBusy || insufficientCredits}
+                            onClick={() => onSendAssistantMessage(reply)}
+                          >
+                            {isImageSkillPlanningStartRequest(reply) ? <Sparkles size={13} aria-hidden="true" /> : null}
+                            <ImageSkillQuickReplyContent reply={reply} />
+                          </button>
                         ))}
                       </div>
                     ) : null}
@@ -333,7 +382,8 @@ export function ImageSkillPromptComposer({
             <span className="image-skill-conversation-message__avatar">{assistantBusy ? <RefreshCw className="is-spinning" size={16} /> : <Bot size={18} />}</span>
             <div>
               <small>{freeGeneration ? '\u81ea\u7531\u751f\u56fe\u52a9\u624b' : 'Skill \u52a9\u624b'}</small>
-              <p>{referenceCount ? '\u6b63\u5728\u8bc6\u522b\u56fe\u7247\u5e76\u68c0\u67e5\u4efb\u52a1\u4fe1\u606f\u2026' : '\u6b63\u5728\u7406\u89e3\u9700\u6c42\u5e76\u6574\u7406\u65b9\u6848\u2026'}</p>
+              <p>{assistantActivityLabel
+                ?? (referenceCount ? '\u6b63\u5728\u7ed3\u5408\u53c2\u8003\u7d20\u6750\u6267\u884c\u5f53\u524d Skill\u2026' : '\u6b63\u5728\u7406\u89e3\u9700\u6c42\u5e76\u6574\u7406\u65b9\u6848\u2026')}</p>
             </div>
           </article>
         ) : null}
@@ -429,7 +479,7 @@ export function ImageSkillPromptComposer({
             ) : null}
             <div className="image-skill-conversation-panel__composer-tools">
               <button type="button" className="image-skill-conversation-panel__ratio" onClick={onOpenGenerationSettings}>
-                <Ratio size={15} /> <span>{displayedAspectRatio}</span> <ChevronDown size={13} />
+                <Ratio size={15} /> <span>{displayedAspectRatioLabel}</span> <ChevronDown size={13} />
               </button>
               <button type="button" className="image-skill-conversation-panel__attach" aria-label={'\u4e0a\u4f20\u53c2\u8003\u56fe'} onClick={onOpenReferenceUpload}>
                 <ImageIcon size={15} /> <span>{'\u53c2\u8003\u56fe'}</span>

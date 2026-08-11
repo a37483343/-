@@ -8,7 +8,12 @@ import {
   setBundledImageSkillHidden,
   unpublishLocalImageSkill,
 } from './imageSkillAuthoringStore';
-import { findImageSkill, IMAGE_SKILLS } from './imageSkillRegistry';
+import {
+  createDefaultImageSkillConfig,
+  findImageSkill,
+  IMAGE_SKILLS,
+  normalizeCanvasImageSkillConfig,
+} from './imageSkillRegistry';
 
 describe('imageSkillAuthoringStore', () => {
   it('keeps draft changes isolated until a new version is published', () => {
@@ -52,7 +57,7 @@ describe('imageSkillAuthoringStore', () => {
   });
 
   it('publishes a bundled override and restores the bundled default', () => {
-    const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'product-scene');
+    const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'prompt-diagnosis');
     expect(bundled).toBeDefined();
     if (!bundled) return;
 
@@ -77,8 +82,39 @@ describe('imageSkillAuthoringStore', () => {
     expect(findImageSkill(record.id)?.title).toBe(originalTitle);
   });
 
+  it('does not expose a published local override after its former system id is retired', () => {
+    const retiredDefinition = {
+      ...IMAGE_SKILLS[0],
+      id: 'social-cover',
+      kind: 'image-generate' as const,
+      title: '小红书强钩子封面',
+      instruction: '这是本地发布后必须执行的完整封面规则。',
+      defaultOutput: 'image' as const,
+      defaultCount: 1,
+    };
+    const record = createLocalImageSkillOverride(retiredDefinition);
+    const publication = publishLocalImageSkill(record.id);
+
+    expect(publication?.published?.version).toBeDefined();
+    expect(findImageSkill(record.id)).toBeUndefined();
+    expect(createDefaultImageSkillConfig(record.id, '生成封面')).toMatchObject({
+      skillId: 'prompt-diagnosis',
+      brief: '生成封面',
+    });
+    expect(normalizeCanvasImageSkillConfig({
+      skillId: record.id,
+      skillVersion: publication?.published?.version,
+      platform: 'xiaohongshu',
+      stylePreset: 'none',
+      brief: '生成封面',
+    })?.skillId).toBe('prompt-diagnosis');
+
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+    expect(findImageSkill(record.id)).toBeUndefined();
+  });
+
   it('hides a bundled Skill from operations without deleting its system definition', () => {
-    const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'product-scene');
+    const bundled = IMAGE_SKILLS.find((skill) => skill.id === 'prompt-diagnosis');
     expect(bundled).toBeDefined();
     if (!bundled) return;
 
@@ -106,6 +142,65 @@ describe('imageSkillAuthoringStore', () => {
       maxSelections: 3,
     });
 
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
+  it('preserves the assistant execution policy across local publishing', () => {
+    const record = createLocalImageSkill({
+      title: '单张完整封面 Skill',
+      assistantPolicy: {
+        visionRequired: true,
+        acceptedImageRoles: ['product', 'style'],
+        requiredFacts: ['产品卖点', '封面标题'],
+        clarificationStrategy: 'ask-if-missing',
+        solutionCount: 1,
+        hidePromptFromOperator: true,
+      },
+    });
+
+    expect(publishLocalImageSkill(record.id)?.published?.assistantPolicy).toEqual({
+      visionRequired: true,
+      acceptedImageRoles: ['product', 'style'],
+      requiredFacts: ['产品卖点', '封面标题'],
+      clarificationStrategy: 'ask-if-missing',
+      solutionCount: 1,
+      hidePromptFromOperator: true,
+    });
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
+  it('migrates an older imported finished-cover Skill away from generic defaults', () => {
+    const record = createLocalImageSkill({
+      title: 'cover-anchor-system',
+      instruction: 'Unless requested otherwise, generate a complete finished cover. 小红书默认 3:4。',
+      defaultStylePreset: 'minimal-studio',
+      defaultAspectRatio: '1:1',
+    });
+
+    expect(record.draft).toMatchObject({
+      defaultStylePreset: 'none',
+      defaultAspectRatio: '3:4',
+      planPolicy: { selectionMode: 'single', maxSelections: 1 },
+      outputPolicy: {
+        mode: 'alternatives',
+        unitLabel: '张',
+        countMode: 'fixed',
+        defaultCount: 1,
+        maxCount: 1,
+      },
+      assistantPolicy: { solutionCount: 1 },
+    });
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
+  it('preserves automatic aspect ratio in draft and published Skill snapshots', () => {
+    const record = createLocalImageSkill({
+      title: '自动画幅 Skill',
+      defaultAspectRatio: 'auto',
+    });
+
+    expect(record.draft.defaultAspectRatio).toBe('auto');
+    expect(publishLocalImageSkill(record.id)?.published?.defaultAspectRatio).toBe('auto');
     expect(deleteLocalImageSkill(record.id)).toBe(true);
   });
 

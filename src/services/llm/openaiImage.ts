@@ -1,4 +1,5 @@
 import { resolveImageGenerationInputDimensions } from '../imageDimensions';
+import { notifyManagedAiResponse } from '../managedAiPoints';
 import type { GenerateImageInput, GenerateImageResult } from './types';
 import {
   OPENAI_IMAGE_MODEL_2K,
@@ -684,6 +685,7 @@ async function generateOpenAIImageEdit(input: GenerateImageInput, model: string)
       },
       body: formData,
     });
+    notifyManagedAiResponse(response);
     const payload = parseOpenAIImagePayload(await response.text());
 
     if (!response.ok) {
@@ -746,6 +748,7 @@ async function generateOpenAIImageGeneration(input: GenerateImageInput, model: s
         n: normalizeCount(input.count),
       }),
     });
+    notifyManagedAiResponse(response);
     const text = await response.text();
     const payload = parseOpenAIImagePayload(text);
 
@@ -897,6 +900,7 @@ export async function generateOpenAIChatImage(input: GenerateImageInput): Promis
         headers,
         body: JSON.stringify(requestBody.body),
       });
+      notifyManagedAiResponse(response);
       const text = await response.text();
       try {
         payload = text ? JSON.parse(text) as OpenAIChatImagePayload : {};

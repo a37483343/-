@@ -109,8 +109,10 @@ export function ImageSkillCommandPalette({
   const currentOutput = currentSkill.defaultOutput === 'none' ? '分析报告' : `${currentCount} 张图片`;
   const nextOutput = isCurrentSkill ? currentOutput : outputLabel(pendingSkill);
   const nextAspectRatio = isCurrentSkill
-    ? currentAspectRatio ?? '跟随当前'
-    : pendingSkill.defaultOutput === 'none' ? '不生成图片' : pendingSkill.defaultAspectRatio;
+    ? currentAspectRatio === 'auto' ? '自动' : currentAspectRatio ?? '跟随当前'
+    : pendingSkill.defaultOutput === 'none'
+      ? '不生成图片'
+      : pendingSkill.defaultAspectRatio === 'auto' ? '自动' : pendingSkill.defaultAspectRatio;
   const nextImageSize = isCurrentSkill
     ? currentImageSize ?? '跟随当前'
     : pendingSkill.defaultOutput === 'none' ? '—' : pendingSkill.defaultImageSize;

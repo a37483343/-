@@ -10,6 +10,13 @@ export const MAX_IMAGE_SKILL_PLAN_COUNT = 30;
 
 const SEQUENCE_UNIT_PATTERN = /(\d{1,3})\s*(?:个\s*)?(屏|页面|页|镜头|分镜|帧|张|组|条|套)|(?:screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)\s*[:：x*]?\s*(\d{1,3})|(\d{1,3})\s*(screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)/i;
 
+function withoutImageModelVersions(text: string) {
+  return text.replace(
+    /\b(?:chatgpt|gpt)\s*[- ]?image\s*(?:v(?:ersion)?\s*)?\d+(?:\.\d+)?\b/gi,
+    'GPT Image model',
+  );
+}
+
 const CHINESE_DIGITS: Record<string, number> = {
   零: 0,
   〇: 0,
@@ -103,7 +110,8 @@ export function normalizeImageSkillOutputSpec(value: unknown): CanvasImageSkillO
 }
 
 function findSequenceSpec(text: string, countSource: CanvasImageSkillCountSource) {
-  const numberedSections = Array.from(text.matchAll(/\u7b2c\s*([\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\d]{1,4})\s*(\u5c4f|\u9875\u9762|\u9875|\u955c\u5934|\u5206\u955c|\u5e27|\u5f20|\u7ec4|\u6761|\u5957)/g));
+  const countableText = withoutImageModelVersions(text);
+  const numberedSections = Array.from(countableText.matchAll(/\u7b2c\s*([\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\d]{1,4})\s*(\u5c4f|\u9875\u9762|\u9875|\u955c\u5934|\u5206\u955c|\u5e27|\u5f20|\u7ec4|\u6761|\u5957)/g));
   if (numberedSections.length > 1) {
     const count = normalizedPlanCount(Math.max(...numberedSections.map((section) => parseImageSkillPlanCount(section[1]) ?? 0)));
     if (count) {
@@ -120,11 +128,11 @@ function findSequenceSpec(text: string, countSource: CanvasImageSkillCountSource
       return { mode: 'sequence' as const, unitLabel, count, countSource };
     }
   }
-  const match = text.match(SEQUENCE_UNIT_PATTERN);
-  const localizedMatch = text.match(/([\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a\s*)?(\u5c4f|\u9875\u9762|\u9875|\u955c\u5934|\u5206\u955c|\u5e27|\u5f20|\u7ec4|\u6761|\u5957)/)
-    ?? text.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)\b/i);
-  const deliverableMatch = text.match(/(\d{1,3}|[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a|\u7ec4|\u6761|\u5957)?\s*(?:\u751f\u56fe)?(?:\u63d0\u793a\u8bcd|\u65b9\u6848|\u4e3b\u56fe|\u8be6\u60c5\u56fe)/)
-    ?? text.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:square\s+)?(?:image[- ]generation\s+)?(?:prompt(?:\s+paragraph)?s?|images?|deliverables?|items?)\b/i);
+  const match = countableText.match(SEQUENCE_UNIT_PATTERN);
+  const localizedMatch = countableText.match(/(?<!\u6bcf)([\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a\s*)?(\u5c4f|\u9875\u9762|\u9875|\u955c\u5934|\u5206\u955c|\u5e27|\u5f20|\u7ec4|\u6761|\u5957)/)
+    ?? countableText.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)\b/i);
+  const deliverableMatch = countableText.match(/(\d{1,3}|[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a|\u7ec4|\u6761|\u5957)?\s*(?:\u751f\u56fe)?(?:\u63d0\u793a\u8bcd|\u65b9\u6848|\u4e3b\u56fe|\u8be6\u60c5\u56fe)/)
+    ?? countableText.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:square\s+)?(?:image[- ]generation\s+)?(?:prompt(?:\s+paragraph)?s?|images?|deliverables?|items?)\b/i);
   if (!match && !localizedMatch && !deliverableMatch) return undefined;
   const count = normalizedPlanCount(match?.[1] ?? match?.[3] ?? match?.[4] ?? localizedMatch?.[1] ?? deliverableMatch?.[1]);
   if (!count) return undefined;
@@ -139,7 +147,7 @@ function findSequenceSpec(text: string, countSource: CanvasImageSkillCountSource
           ? '张'
           : '屏';
   return {
-    mode: 'sequence' as const,
+    mode: count > 1 ? 'sequence' as const : 'alternatives' as const,
     unitLabel,
     count,
     countSource,

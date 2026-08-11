@@ -104,6 +104,7 @@ export const defaultImageProviders: ImageProviderConfig[] = [
     apiKey: 'managed-by-platform',
     model: OPENAI_IMAGE_DEFAULT_MODEL,
     modelList: openAIImageModels,
+    capabilities: { referenceImages: true, imageEditing: true, chineseText: true, exactAspectRatio: true },
     status: 'idle',
   },
   {
@@ -114,6 +115,7 @@ export const defaultImageProviders: ImageProviderConfig[] = [
     apiKey: '',
     model: OPENAI_IMAGE_DEFAULT_MODEL,
     modelList: openAIImageModels,
+    capabilities: { referenceImages: true, imageEditing: true, chineseText: true, exactAspectRatio: true },
     status: 'idle',
   },
   {
@@ -124,6 +126,7 @@ export const defaultImageProviders: ImageProviderConfig[] = [
     apiKey: '',
     model: 'nanobanana2',
     modelList: geminiImageModels,
+    capabilities: { referenceImages: true, imageEditing: true, chineseText: true, exactAspectRatio: true },
     status: 'idle',
   },
 ];

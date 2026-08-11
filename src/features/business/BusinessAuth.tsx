@@ -63,6 +63,7 @@ export function BusinessAuth({
   const [emailCodeMode, setEmailCodeMode] = useState(false);
   const [emailCodeAvailable, setEmailCodeAvailable] = useState(true);
   const [phoneCodeAvailable, setPhoneCodeAvailable] = useState(true);
+  const [passwordRegistrationAvailable, setPasswordRegistrationAvailable] = useState(true);
   const [pending, setPending] = useState(false);
   const [codePending, setCodePending] = useState(false);
   const [error, setError] = useState('');
@@ -81,9 +82,18 @@ export function BusinessAuth({
         if (typeof config.phoneCodeAvailable === 'boolean') {
           setPhoneCodeAvailable(config.phoneCodeAvailable);
         }
+        if (typeof config.passwordRegistrationAvailable === 'boolean') {
+          setPasswordRegistrationAvailable(config.passwordRegistrationAvailable);
+        }
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (mode === 'register' && method === 'email' && !passwordRegistrationAvailable) {
+      setEmailCodeMode(true);
+    }
+  }, [method, mode, passwordRegistrationAvailable]);
 
   useEffect(() => {
     if (retryAfter <= 0) return undefined;
@@ -135,12 +145,13 @@ export function BusinessAuth({
 
   const changeMode = (next: AuthMode) => {
     setMode(next);
+    if (next === 'register' && !passwordRegistrationAvailable) setEmailCodeMode(true);
     resetVerification();
   };
 
   const changeMethod = (next: AuthMethod) => {
     setMethod(next);
-    setEmailCodeMode(false);
+    setEmailCodeMode(next === 'email' && mode === 'register' && !passwordRegistrationAvailable);
     resetVerification();
   };
 
@@ -269,9 +280,13 @@ export function BusinessAuth({
                 </div>
               </>
             )}
-            <button className="business-auth-alternate" type="button" onClick={() => { setEmailCodeMode((value) => !value); resetVerification(); }}>
-              {emailCodeMode ? '使用密码' : '使用邮箱验证码'}
-            </button>
+            {mode === 'login' || passwordRegistrationAvailable ? (
+              <button className="business-auth-alternate" type="button" onClick={() => { setEmailCodeMode((value) => !value); resetVerification(); }}>
+                {emailCodeMode ? '使用密码' : '使用邮箱验证码'}
+              </button>
+            ) : (
+              <p className="business-auth-helper">为保护账户安全，注册必须先验证邮箱所有权。</p>
+            )}
           </>
         ) : (
           <>

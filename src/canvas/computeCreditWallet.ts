@@ -1,5 +1,6 @@
 export const COMPUTE_CREDIT_WALLET_STORAGE_KEY = 'canvas-compute-credit-wallet-v1';
-export const DEFAULT_COMPUTE_CREDIT_BALANCE = 99_999;
+/** @deprecated The commercial wallet is server-owned. Kept only to read legacy local data safely. */
+export const DEFAULT_COMPUTE_CREDIT_BALANCE = 0;
 export const IMAGE_SKILL_ASSISTANT_CREDIT_COST = 8;
 
 export type ComputeCreditTransactionKind = 'assistant' | 'image-generation';

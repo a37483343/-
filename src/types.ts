@@ -211,6 +211,8 @@ export interface CanvasImageSkillOutputSpec {
 export interface CanvasImageSkillConfig {
   skillId: string;
   skillVersion: number;
+  /** Prevents task context from leaking across Skill versions. */
+  contextSignature?: string;
   platform: string;
   stylePreset: string;
   brief: string;
@@ -221,6 +223,8 @@ export interface CanvasImageSkillConfig {
   };
   quickRequirements?: string[];
   promptVariants?: CanvasImageSkillPromptVariant[];
+  /** Exact Skill/input contract that produced promptVariants. */
+  promptPlanSignature?: string;
   conversation?: CanvasImageSkillConversation;
   desiredPromptCount?: number;
   desiredPromptCountMode?: 'auto' | 'manual';
@@ -269,8 +273,29 @@ export interface CanvasImageSkillConversationMessage {
   };
 }
 
+export type CanvasImageSkillConversationPhase =
+  | 'idle'
+  | 'recognizing'
+  | 'confirming'
+  | 'planning'
+  | 'ready'
+  | 'generating';
+
 export interface CanvasImageSkillConversation {
   id: string;
+  sessionId?: string;
+  assistantId?: string;
+  skillId?: string;
+  skillVersion?: number;
+  /** Monotonic operator workflow state. Recognition may only restart explicitly or after references change. */
+  phase?: CanvasImageSkillConversationPhase;
+  /** Stable signature of the reference assets used by the latest completed recognition. */
+  recognitionAssetSignature?: string;
+  recognitionCompletedAt?: string;
+  recognitionAcceptedAt?: string;
+  planningStartedAt?: string;
+  /** The operator has already accepted proceeding with visible reference facts only. */
+  visibleFactsContinuationUsed?: boolean;
   messages: CanvasImageSkillConversationMessage[];
   updatedAt: string;
 }
@@ -283,6 +308,19 @@ export type CanvasImageSkillPromptStatus =
   | 'error'
   | 'cancelled';
 
+export interface CanvasImageSkillExecutionSpec {
+  subjectFacts?: string[];
+  audience?: string;
+  sellingPoint?: string;
+  headline?: string;
+  subtitle?: string;
+  badge?: string;
+  composition?: string;
+  colorStrategy?: string;
+  preservationRules?: string[];
+  negativeConstraints?: string[];
+}
+
 export interface CanvasImageSkillPromptVariant {
   id: string;
   title: string;
@@ -291,6 +329,10 @@ export interface CanvasImageSkillPromptVariant {
   selected: boolean;
   /** Reference images captured when this task was prepared. */
   referenceAssetIds?: string[];
+  /** Hidden validation and product-identity metadata; never replaces prompt. */
+  executionSpec?: CanvasImageSkillExecutionSpec;
+  planningProviderLabel?: string;
+  planningModel?: string;
   generationStatus?: CanvasImageSkillPromptStatus;
   generationBatchId?: string;
   generationAssetIds?: string[];
@@ -386,6 +428,12 @@ export interface CanvasGenerationHistoryItem {
   model: string;
   requestedModel?: string;
   routedModel?: string;
+  requestRoute?: 'codex-native' | 'gemini-native' | 'openai-images-generations' | 'openai-images-edits' | 'openai-compatible-chat';
+  requestedReferenceImageCount?: number;
+  sentReferenceImageCount?: number;
+  routeFallbackUsed?: boolean;
+  planningProviderLabel?: string;
+  planningModel?: string;
   prompt: string;
   aspectRatio: CanvasGenerationConfig['aspectRatio'];
   imageSize?: ImageGenerationSize;
@@ -671,6 +719,12 @@ export interface ImageProviderConfig {
   status?: ConnectionStatus;
   error?: string;
   lastCheckedAt?: string;
+  capabilities?: {
+    referenceImages?: boolean;
+    imageEditing?: boolean;
+    chineseText?: boolean;
+    exactAspectRatio?: boolean;
+  };
 }
 
 export interface VideoProviderConfig {

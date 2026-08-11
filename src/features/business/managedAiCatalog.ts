@@ -18,6 +18,8 @@ interface ManagedAiCatalogResponse {
     enabled?: number | boolean;
     text_enabled?: number | boolean;
     image_enabled?: number | boolean;
+    video_enabled?: number | boolean;
+    audio_enabled?: number | boolean;
   };
   models?: ManagedAiCatalogModel[];
 }
@@ -45,6 +47,7 @@ export function refreshManagedAiCatalog() {
       const platformEnabled = enabled(catalog.settings?.enabled);
       const textModels = uniqueModelIds(models, 'text');
       const imageModels = uniqueModelIds(models, 'image');
+      const videoModels = uniqueModelIds(models, 'video');
 
       const apiState = useApiStore.getState();
       const textProvider = apiState.providers.find((provider) => provider.id === 'platform-managed-text');
@@ -68,6 +71,18 @@ export function refreshManagedAiCatalog() {
           modelList: imageModels.length ? imageModels : imageProvider.modelList,
           status: available ? 'success' : 'error',
           error: available ? undefined : '平台图片模型暂未启用。',
+          lastCheckedAt: new Date().toISOString(),
+        });
+      }
+
+      const videoProvider = workflowState.videoProviders.find((provider) => provider.id === 'platform-managed-video');
+      if (videoProvider) {
+        const available = platformEnabled && enabled(catalog.settings?.video_enabled) && videoModels.length > 0;
+        workflowState.updateVideoProvider(videoProvider.id, {
+          model: videoModels.includes(videoProvider.model) ? videoProvider.model : videoModels[0] ?? videoProvider.model,
+          modelList: videoModels.length ? videoModels : videoProvider.modelList,
+          status: available ? 'success' : 'error',
+          error: available ? undefined : '平台视频模型暂未启用。',
           lastCheckedAt: new Date().toISOString(),
         });
       }

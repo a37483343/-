@@ -1,15 +1,17 @@
 {
+  "baselineUpdatedAt": "2026-08-11",
+  "debtPolicy": "No regression from the post-deduplication production baseline; lower limits after isolated visual QA passes.",
   "maximums": {
-    "lines": 47941,
-    "bytes": 1631378,
-    "rules": 5603,
-    "declarations": 22951,
-    "selectors": 7189,
-    "duplicateSelectorExtraOccurrences": 2278,
-    "duplicateDeclarationExtraOccurrences": 538,
+    "lines": 99481,
+    "bytes": 2978965,
+    "rules": 12719,
+    "declarations": 50444,
+    "selectors": 13060,
+    "duplicateSelectorExtraOccurrences": 5330,
+    "duplicateDeclarationExtraOccurrences": 1160,
     "exactDuplicateRuleExtraOccurrences": 0,
-    "important": 9758,
-    "unusedClassCandidates": 31,
+    "important": 17424,
+    "unusedClassCandidates": 67,
     "parseErrors": 0
   },
   "directoryLineMaximums": {

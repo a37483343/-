@@ -20,6 +20,8 @@ export interface ImageSkillBatchTask {
   prompt: string;
   sourceNode: CanvasNodeData;
   generationConfig: NonNullable<CanvasNodeData['generationConfig']>;
+  planningProviderLabel?: string;
+  planningModel?: string;
   count: number;
   productBatchId?: string;
 }
@@ -106,20 +108,29 @@ export async function runImageSkillPromptBatch({
           generationConfig: task.generationConfig,
         }, createStoreBackedCanvasRunContext(cancellation));
 
-        if (!result.ok) {
-          throw new Error(result.error || 'Image generation failed.');
-        }
+        const assetIds = result.outputs?.imageAssetIds ?? [];
+        const history = (result.outputs?.generationHistory ?? []).map((item) => ({
+          ...item,
+          batchId: task.batchId,
+          promptVariantId: task.variantId,
+          promptVariantTitle: task.variantTitle,
+          planningProviderLabel: task.planningProviderLabel,
+          planningModel: task.planningModel,
+          ...(task.productBatchId ? { productBatchId: task.productBatchId } : {}),
+        }));
         if (signal?.aborted || cancellation.signal.aborted) {
           state = cancelledTask(task);
+        } else if (!result.ok) {
+          state = {
+            ...task,
+            status: 'error',
+            assetIds,
+            history,
+            error: result.error || 'Image generation failed.',
+            startedAt,
+            endedAt: new Date().toISOString(),
+          };
         } else {
-          const assetIds = result.outputs?.imageAssetIds ?? [];
-          const history = (result.outputs?.generationHistory ?? []).map((item) => ({
-            ...item,
-            batchId: task.batchId,
-            promptVariantId: task.variantId,
-            promptVariantTitle: task.variantTitle,
-            ...(task.productBatchId ? { productBatchId: task.productBatchId } : {}),
-          }));
           state = {
             ...task,
             status: 'success',

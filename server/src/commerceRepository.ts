@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { BusinessRuleError } from './businessError.js';
 import type { BusinessDatabase } from './database.js';
 
 type UserRole = 'customer' | 'admin';
@@ -233,13 +234,13 @@ function deductPoints(
   },
 ) {
   if (!Number.isInteger(options.amount) || options.amount <= 0) {
-    throw new Error('积分扣减数量必须是正整数。');
+    throw new BusinessRuleError('积分扣减数量必须是正整数。');
   }
   const timestamp = nowIso();
   expireWalletLots(database, options.userId, timestamp);
   const wallet = database.prepare('SELECT balance FROM wallets WHERE user_id = ?')
     .get(options.userId) as { balance: number };
-  if (wallet.balance < options.amount) throw new Error('AI 积分不足，请先充值。');
+  if (wallet.balance < options.amount) throw new BusinessRuleError('AI 积分不足，请先充值。');
   const lots = database.prepare(`
     SELECT id, remaining_amount FROM wallet_lots
     WHERE user_id = ? AND remaining_amount > 0
@@ -259,7 +260,7 @@ function deductPoints(
     }
     remaining -= used;
   }
-  if (remaining) throw new Error('积分批次余额异常，请联系管理员。');
+  if (remaining) throw new BusinessRuleError('积分批次余额异常，请联系管理员。');
   const nextBalance = wallet.balance - options.amount;
   database.prepare('UPDATE wallets SET balance = ?, updated_at = ? WHERE user_id = ?')
     .run(nextBalance, timestamp, options.userId);
@@ -399,25 +400,34 @@ export class CommerceRepository {
                p.granted_compute_credits, p.name AS product_name
         FROM orders o JOIN products p ON p.id = o.product_id WHERE o.id = ?
       `).get(options.orderId) as PaymentOrderRow | undefined;
-      if (!order) throw new Error('订单不存在。');
+      if (!order) throw new BusinessRuleError('订单不存在。');
       if (order.payment_status === 'cancelled' || order.payment_status === 'refunded') {
-        throw new Error('已取消或已退款的订单不能确认到账。');
+        throw new BusinessRuleError('已取消或已退款的订单不能确认到账。');
       }
-      if (order.amount_cents !== options.paidAmountCents) throw new Error('支付金额与订单金额不一致。');
-      if ((options.currency ?? 'CNY') !== 'CNY') throw new Error('订单支付币种必须为 CNY。');
+      if (order.amount_cents !== options.paidAmountCents) throw new BusinessRuleError('支付金额与订单金额不一致。');
+      if ((options.currency ?? 'CNY') !== 'CNY') throw new BusinessRuleError('订单支付币种必须为 CNY。');
 
       const existingPayment = this.database.prepare(`
         SELECT order_id FROM payment_transactions WHERE provider_transaction_id = ?
       `).get(options.providerTransactionId) as { order_id: string } | undefined;
       if (existingPayment && existingPayment.order_id !== order.id) {
-        throw new Error('支付交易号已经绑定到其他订单。');
+        throw new BusinessRuleError('支付交易号已经绑定到其他订单。');
       }
       if (order.payment_status === 'paid' && order.fulfillment_status === 'success') {
         if (order.provider_transaction_id && order.provider_transaction_id !== options.providerTransactionId) {
-          throw new Error('订单已由另一笔支付完成，请人工核对重复付款并退款。');
+          throw new BusinessRuleError('订单已由另一笔支付完成，请人工核对重复付款并退款。');
         }
         this.database.exec('COMMIT');
         return this.orderResult(order.id);
+      }
+      if (order.kind === 'membership' && order.membership_days === 0) {
+        const existingPermanentAccess = this.database.prepare(`
+          SELECT source_order_id FROM user_entitlements
+          WHERE user_id = ? AND operations_access = 1 AND expires_at IS NULL
+        `).get(order.user_id) as { source_order_id: string | null } | undefined;
+        if (existingPermanentAccess && existingPermanentAccess.source_order_id !== order.id) {
+          throw new BusinessRuleError('该用户已经开通永久版，本次重复付款需要人工退款。');
+        }
       }
 
       const timestamp = nowIso();
@@ -425,34 +435,38 @@ export class CommerceRepository {
         ? new Date(options.paidAt).toISOString()
         : timestamp;
       let membershipExpiresAt: string | null = null;
+      let lifetimeAccess = false;
       if (order.kind === 'membership') {
-        const existing = this.database.prepare(`
-          SELECT starts_at, expires_at, skill_task_balance FROM subscriptions WHERE user_id = ?
-        `).get(order.user_id) as {
-          starts_at: string;
-          expires_at: string;
-          skill_task_balance: number;
-        } | undefined;
-        const currentExpiry = existing ? Date.parse(existing.expires_at) : 0;
-        const base = Math.max(Date.now(), Number.isFinite(currentExpiry) ? currentExpiry : 0);
-        const startsAt = existing && currentExpiry > Date.now() ? existing.starts_at : timestamp;
-        membershipExpiresAt = addDays(base, order.membership_days);
-        this.database.prepare(`
-          INSERT INTO subscriptions (user_id, plan_id, starts_at, expires_at, skill_task_balance, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?)
-          ON CONFLICT(user_id) DO UPDATE SET
-            plan_id = excluded.plan_id,
-            starts_at = excluded.starts_at,
-            expires_at = excluded.expires_at,
-            updated_at = excluded.updated_at
-        `).run(
-          order.user_id,
-          order.product_id,
-          startsAt,
-          membershipExpiresAt,
-          existing?.skill_task_balance ?? 0,
-          timestamp,
-        );
+        lifetimeAccess = order.membership_days === 0;
+        if (!lifetimeAccess) {
+          const existing = this.database.prepare(`
+            SELECT starts_at, expires_at, skill_task_balance FROM subscriptions WHERE user_id = ?
+          `).get(order.user_id) as {
+            starts_at: string;
+            expires_at: string;
+            skill_task_balance: number;
+          } | undefined;
+          const currentExpiry = existing ? Date.parse(existing.expires_at) : 0;
+          const base = Math.max(Date.now(), Number.isFinite(currentExpiry) ? currentExpiry : 0);
+          const startsAt = existing && currentExpiry > Date.now() ? existing.starts_at : timestamp;
+          membershipExpiresAt = addDays(base, order.membership_days);
+          this.database.prepare(`
+            INSERT INTO subscriptions (user_id, plan_id, starts_at, expires_at, skill_task_balance, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+              plan_id = excluded.plan_id,
+              starts_at = excluded.starts_at,
+              expires_at = excluded.expires_at,
+              updated_at = excluded.updated_at
+          `).run(
+            order.user_id,
+            order.product_id,
+            startsAt,
+            membershipExpiresAt,
+            existing?.skill_task_balance ?? 0,
+            timestamp,
+          );
+        }
         this.database.prepare(`
           INSERT INTO user_entitlements (
             user_id, operations_access, source_order_id, expires_at, updated_at
@@ -470,12 +484,12 @@ export class CommerceRepository {
         grantPoints(this.database, {
           userId: order.user_id,
           amount: grantedPoints,
-          transactionKind: order.kind === 'membership' ? 'trial' : 'topup',
+          transactionKind: 'topup',
           sourceKind: order.kind === 'membership' ? 'membership' : 'topup',
           referenceKey: `order:${order.id}:ai-points`,
           note: `${order.product_name} 到账`,
           orderId: order.id,
-          expiresAt: order.kind === 'membership' ? membershipExpiresAt : null,
+          expiresAt: order.kind === 'membership' && !lifetimeAccess ? membershipExpiresAt : null,
         });
       }
 
@@ -514,6 +528,7 @@ export class CommerceRepository {
         providerTransactionId: options.providerTransactionId,
         grantedPoints,
         membershipExpiresAt,
+        lifetimeAccess,
       });
       this.database.prepare(`
         INSERT INTO notifications (id, user_id, type, title, message, created_at)
@@ -522,7 +537,9 @@ export class CommerceRepository {
         randomUUID(),
         order.user_id,
         '订单已到账',
-        `${order.product_name} 已完成支付，会员权限与积分已自动发放。`,
+        order.kind === 'membership' && lifetimeAccess
+          ? `${order.product_name} 已完成支付，永久权益和 ${grantedPoints} AI 积分已到账，积分永久有效。`
+          : `${order.product_name} 已完成支付，权益与积分已自动到账。`,
         timestamp,
       );
       this.database.exec('COMMIT');
@@ -546,8 +563,15 @@ export class CommerceRepository {
       const order = this.database.prepare(`SELECT * FROM orders WHERE id = ?`).get(orderId) as {
         id: string; order_no: string; amount_cents: number; payment_status: string; provider_transaction_id: string | null;
       } | undefined;
-      if (!order) throw new Error('订单不存在。');
-      if (order.payment_status !== 'paid' || !order.provider_transaction_id) throw new Error('只有已支付订单可以退款。');
+      if (!order) throw new BusinessRuleError('订单不存在。');
+      if (order.payment_status !== 'paid' || !order.provider_transaction_id) throw new BusinessRuleError('只有已支付订单可以退款。');
+      const pointUsage = this.database.prepare(`
+        SELECT COALESCE(SUM(initial_amount - remaining_amount), 0) AS consumed
+        FROM wallet_lots WHERE order_id = ?
+      `).get(orderId) as { consumed: number };
+      if (pointUsage.consumed > 0) {
+        throw new BusinessRuleError(`该订单赠送的积分已使用 ${pointUsage.consumed}，不能自动全额退款，请先人工核算。`);
+      }
       const existing = this.database.prepare('SELECT * FROM refunds WHERE order_id = ?').get(orderId) as Record<string, unknown> | undefined;
       if (existing) {
         this.database.exec('COMMIT');
@@ -575,7 +599,7 @@ export class CommerceRepository {
       const refund = this.database.prepare('SELECT * FROM refunds WHERE out_refund_no = ?').get(refundNo) as {
         id: string; order_id: string; amount_cents: number; status: string; user_id?: string;
       } | undefined;
-      if (!refund) throw new Error('退款单不存在。');
+      if (!refund) throw new BusinessRuleError('退款单不存在。');
       if (refund.status === 'succeeded' && status === 'succeeded') {
         const result = this.database.prepare('SELECT * FROM refunds WHERE out_refund_no = ?').get(refundNo);
         this.database.exec('COMMIT');
@@ -640,7 +664,7 @@ export class CommerceRepository {
   simulatePaidOrder(orderId: string, adminId: string) {
     const order = this.database.prepare('SELECT amount_cents FROM orders WHERE id = ?')
       .get(orderId) as { amount_cents: number } | undefined;
-    if (!order) throw new Error('订单不存在。');
+    if (!order) throw new BusinessRuleError('订单不存在。');
     const eventId = `mock:${orderId}`;
     const payloadHash = createHash('sha256').update(eventId).digest('hex');
     this.database.prepare(`
@@ -666,7 +690,7 @@ export class CommerceRepository {
   confirmManualOrder(orderId: string, adminId: string, note = '') {
     const order = this.database.prepare('SELECT amount_cents FROM orders WHERE id = ?')
       .get(orderId) as { amount_cents: number } | undefined;
-    if (!order) throw new Error('订单不存在。');
+    if (!order) throw new BusinessRuleError('订单不存在。');
     return this.fulfillOrderPayment({
       orderId,
       actorUserId: adminId,
@@ -695,10 +719,10 @@ export class CommerceRepository {
     } | undefined;
     if (order?.payment_expires_at && Date.parse(order.payment_expires_at) <= Date.now()) {
       this.cancelPendingOrderByGateway(order.id);
-      throw new Error('订单已超过支付有效期，请重新下单。');
+      throw new BusinessRuleError('订单已超过支付有效期，请重新下单。');
     }
-    if (!order) throw new Error('订单不存在。');
-    if (order.payment_status !== 'pending') throw new Error('只有待支付订单可以发起付款。');
+    if (!order) throw new BusinessRuleError('订单不存在。');
+    if (order.payment_status !== 'pending') throw new BusinessRuleError('只有待支付订单可以发起付款。');
     return order;
   }
 
@@ -714,7 +738,7 @@ export class CommerceRepository {
   }) {
     const order = this.database.prepare(`SELECT id FROM orders WHERE order_no = ?`)
       .get(options.orderNo) as { id: string } | undefined;
-    if (!order) throw new Error('支付回调对应的本站订单不存在。');
+    if (!order) throw new BusinessRuleError('支付回调对应的本站订单不存在。');
     this.database.prepare(`
       INSERT OR IGNORE INTO payment_webhook_events (
         id, channel, event_id, payload_hash, status, created_at
@@ -751,8 +775,8 @@ export class CommerceRepository {
   }
 
   adjustPoints(userId: string, amount: number, reason: string, adminId: string) {
-    if (!Number.isInteger(amount) || amount === 0) throw new Error('调整积分必须是非零整数。');
-    if (reason.trim().length < 2) throw new Error('请填写调账原因。');
+    if (!Number.isInteger(amount) || amount === 0) throw new BusinessRuleError('调整积分必须是非零整数。');
+    if (reason.trim().length < 2) throw new BusinessRuleError('请填写调账原因。');
     this.database.exec('BEGIN IMMEDIATE');
     try {
       if (amount > 0) {
@@ -785,9 +809,11 @@ export class CommerceRepository {
   consumeOperationsTask(userId: string, taskType: string, referenceKey: string) {
     this.database.exec('BEGIN IMMEDIATE');
     try {
+      const scopedReferenceKey = `user:${userId}:${referenceKey}`;
       const existing = this.database.prepare(`
-        SELECT charged_points FROM ai_jobs WHERE reference_key = ?
-      `).get(referenceKey) as { charged_points: number } | undefined;
+        SELECT charged_points FROM ai_jobs
+        WHERE user_id = ? AND reference_key IN (?, ?)
+      `).get(userId, scopedReferenceKey, referenceKey) as { charged_points: number } | undefined;
       if (existing) {
         const wallet = this.database.prepare('SELECT balance FROM wallets WHERE user_id = ?')
           .get(userId) as { balance: number };
@@ -804,7 +830,7 @@ export class CommerceRepository {
       const settings = this.database.prepare(`
         SELECT enabled, text_enabled FROM ai_platform_settings WHERE id = 'global'
       `).get() as { enabled: number; text_enabled: number };
-      if (!settings.enabled || !settings.text_enabled) throw new Error('平台语言模型服务当前已关闭。');
+      if (!settings.enabled || !settings.text_enabled) throw new BusinessRuleError('平台语言模型服务当前已关闭。');
       const model = this.database.prepare(`
         SELECT * FROM ai_models WHERE id = 'model-platform-text'
       `).get() as { id: string; points_cost: number; retail_price_fen: number; upstream_cost_micros: number };
@@ -821,7 +847,7 @@ export class CommerceRepository {
         jobId,
         userId,
         model.id,
-        referenceKey,
+        scopedReferenceKey,
         points,
         points,
         points,
@@ -855,12 +881,12 @@ export class CommerceRepository {
 
   private requireActiveOperationsAccess(userId: string) {
     const access = this.database.prepare(`
-      SELECT s.expires_at, COALESCE(e.operations_access, 1) AS operations_access
-      FROM subscriptions s LEFT JOIN user_entitlements e ON e.user_id = s.user_id
-      WHERE s.user_id = ?
-    `).get(userId) as { expires_at: string; operations_access: number } | undefined;
-    if (!access || !access.operations_access || Date.parse(access.expires_at) <= Date.now()) {
-      throw new Error('需要有效的运营工作台会员。');
+      SELECT expires_at, operations_access
+      FROM user_entitlements WHERE user_id = ?
+    `).get(userId) as { expires_at: string | null; operations_access: number } | undefined;
+    if (!access?.operations_access
+      || (access.expires_at !== null && Date.parse(access.expires_at) <= Date.now())) {
+      throw new BusinessRuleError('需要有效的运营工作台会员。');
     }
   }
 
@@ -949,8 +975,8 @@ export class CommerceRepository {
     this.database.exec('BEGIN IMMEDIATE');
     try {
       const job = this.database.prepare('SELECT status FROM ai_jobs WHERE id = ?').get(jobId) as { status: string } | undefined;
-      if (!job) throw new Error('AI 任务不存在。');
-      if (!['reserved', 'running'].includes(job.status)) throw new Error('只有等待中或运行中的任务可以取消。');
+      if (!job) throw new BusinessRuleError('AI 任务不存在。');
+      if (!['reserved', 'running'].includes(job.status)) throw new BusinessRuleError('只有等待中或运行中的任务可以取消。');
       restoreReservedPoints(this.database, jobId, '管理员取消任务，退还预扣积分。');
       this.database.prepare(`UPDATE ai_jobs SET status = 'cancelled', charged_points = 0, error = ?, updated_at = ? WHERE id = ?`)
         .run('管理员取消任务。', nowIso(), jobId);
@@ -972,11 +998,11 @@ export class CommerceRepository {
           ? 1
           : patch[patchName] === false
             ? 0
-            : (() => { throw new Error(`${patchName} 必须是布尔值。`); })())
+            : (() => { throw new BusinessRuleError(`${patchName} 必须是布尔值。`); })())
       : current[databaseName];
     const pointsPerCny = 'pointsPerCny' in patch ? Number(patch.pointsPerCny) : current.points_per_cny;
     if (!Number.isInteger(pointsPerCny) || pointsPerCny <= 0 || pointsPerCny > 1_000_000) {
-      throw new Error('积分汇率必须是有效的正整数。');
+      throw new BusinessRuleError('积分汇率必须是有效的正整数。');
     }
     this.database.prepare(`
       UPDATE ai_platform_settings SET enabled = ?, text_enabled = ?, image_enabled = ?,
@@ -1004,17 +1030,17 @@ export class CommerceRepository {
   ) {
     const current = this.database.prepare('SELECT * FROM ai_providers WHERE id = ?')
       .get(providerId) as Record<string, unknown> | undefined;
-    if (!current) throw new Error('AI 服务商不存在。');
+    if (!current) throw new BusinessRuleError('AI 服务商不存在。');
     const name = typeof patch.name === 'string' && patch.name.trim() ? patch.name.trim() : String(current.name);
     const baseUrl = typeof patch.baseUrl === 'string' ? patch.baseUrl.trim().replace(/\/+$/, '') : String(current.base_url);
     if (baseUrl && !providerUrlIsAllowed(baseUrl)) {
-      throw new Error('服务地址必须使用 HTTPS；本地测试只允许 localhost 或 127.0.0.1 的 HTTP 地址。');
+      throw new BusinessRuleError('服务地址必须使用 HTTPS；本地测试只允许 localhost 或 127.0.0.1 的 HTTP 地址。');
     }
     const enabled = 'enabled' in patch ? patch.enabled === true : Boolean(current.enabled);
     const timeoutMs = 'timeoutMs' in patch ? Number(patch.timeoutMs) : Number(current.timeout_ms);
     const maxConcurrency = 'maxConcurrency' in patch ? Number(patch.maxConcurrency) : Number(current.max_concurrency);
-    if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 600_000) throw new Error('超时时间必须在 1 至 600 秒之间。');
-    if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 100) throw new Error('并发限制必须在 1 至 100 之间。');
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 600_000) throw new BusinessRuleError('超时时间必须在 1 至 600 秒之间。');
+    if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 100) throw new BusinessRuleError('并发限制必须在 1 至 100 之间。');
     this.database.prepare(`
       UPDATE ai_providers SET name = ?, base_url = ?, encrypted_api_key = COALESCE(?, encrypted_api_key),
         enabled = ?, timeout_ms = ?, max_concurrency = ?, updated_at = ? WHERE id = ?
@@ -1035,12 +1061,12 @@ export class CommerceRepository {
   createAiProvider(input: Record<string, unknown>, encryptedApiKey: string | undefined, adminId: string) {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     const baseUrl = typeof input.baseUrl === 'string' ? input.baseUrl.trim().replace(/\/+$/, '') : '';
-    if (!name) throw new Error('服务商名称不能为空。');
-    if (baseUrl && !providerUrlIsAllowed(baseUrl)) throw new Error('服务地址必须使用 HTTPS；本地测试可使用 localhost。');
+    if (!name) throw new BusinessRuleError('服务商名称不能为空。');
+    if (baseUrl && !providerUrlIsAllowed(baseUrl)) throw new BusinessRuleError('服务地址必须使用 HTTPS；本地测试可使用 localhost。');
     const timeoutMs = Number(input.timeoutMs ?? 180_000);
     const maxConcurrency = Number(input.maxConcurrency ?? 4);
-    if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 600_000) throw new Error('超时时间必须在 1 至 600 秒之间。');
-    if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 100) throw new Error('并发限制必须在 1 至 100 之间。');
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 600_000) throw new BusinessRuleError('超时时间必须在 1 至 600 秒之间。');
+    if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 100) throw new BusinessRuleError('并发限制必须在 1 至 100 之间。');
     const capabilities = Array.isArray(input.capabilities)
       ? input.capabilities.filter((value): value is string => typeof value === 'string')
       : ['text', 'image'];
@@ -1061,14 +1087,14 @@ export class CommerceRepository {
   }
 
   deleteAiProvider(providerId: string, adminId: string) {
-    if (providerId === 'platform-managed') throw new Error('默认平台服务商不能删除，可以关闭。');
+    if (providerId === 'platform-managed') throw new BusinessRuleError('默认平台服务商不能删除，可以关闭。');
     const jobs = this.database.prepare(`
       SELECT COUNT(*) AS count FROM ai_jobs j JOIN ai_models m ON m.id = j.model_id WHERE m.provider_id = ?
     `).get(providerId) as { count: number };
-    if (jobs.count) throw new Error('该服务商已有历史任务，请关闭而不是删除。');
+    if (jobs.count) throw new BusinessRuleError('该服务商已有历史任务，请关闭而不是删除。');
     this.database.prepare('DELETE FROM ai_models WHERE provider_id = ?').run(providerId);
     const result = this.database.prepare('DELETE FROM ai_providers WHERE id = ?').run(providerId);
-    if (!result.changes) throw new Error('AI 服务商不存在。');
+    if (!result.changes) throw new BusinessRuleError('AI 服务商不存在。');
     audit(this.database, adminId, 'ai.provider.deleted', 'ai-provider', providerId);
   }
 
@@ -1081,16 +1107,16 @@ export class CommerceRepository {
       encrypted_api_key: string | null;
       timeout_ms: number;
     } | undefined;
-    if (!provider) throw new Error('AI 服务商不存在。');
-    if (!provider.base_url) throw new Error('请先填写 API Base URL。');
-    if (!provider.encrypted_api_key) throw new Error('请先保存平台共享 API Key。');
+    if (!provider) throw new BusinessRuleError('AI 服务商不存在。');
+    if (!provider.base_url) throw new BusinessRuleError('请先填写 API Base URL。');
+    if (!provider.encrypted_api_key) throw new BusinessRuleError('请先保存平台共享 API Key。');
     return provider;
   }
 
   updateAiModel(modelId: string, patch: Record<string, unknown>, adminId: string) {
     const current = this.database.prepare('SELECT * FROM ai_models WHERE id = ?')
       .get(modelId) as Record<string, unknown> | undefined;
-    if (!current) throw new Error('AI 模型不存在。');
+    if (!current) throw new BusinessRuleError('AI 模型不存在。');
     const text = (key: string, currentKey: string) => typeof patch[key] === 'string' && String(patch[key]).trim()
       ? String(patch[key]).trim()
       : String(current[currentKey]);
@@ -1102,7 +1128,7 @@ export class CommerceRepository {
     const inputPointsPerMillion = integer('inputPointsPerMillion', 'input_points_per_million');
     const outputPointsPerMillion = integer('outputPointsPerMillion', 'output_points_per_million');
     for (const value of [upstreamCostMicros, retailPriceFen, pointsCost, inputPointsPerMillion, outputPointsPerMillion]) {
-      if (!Number.isInteger(value) || value < 0) throw new Error('模型成本、售价和积分必须是非负整数。');
+      if (!Number.isInteger(value) || value < 0) throw new BusinessRuleError('模型成本、售价和积分必须是非负整数。');
     }
     const enabled = 'enabled' in patch ? patch.enabled === true : Boolean(current.enabled);
     const dimensions = 'pricingDimensions' in patch ? JSON.stringify(patch.pricingDimensions ?? {}) : String(current.pricing_dimensions_json);
@@ -1142,26 +1168,26 @@ export class CommerceRepository {
       : 'platform-managed';
     const provider = this.database.prepare('SELECT id FROM ai_providers WHERE id = ?')
       .get(providerId);
-    if (!provider) throw new Error('AI 服务商不存在。');
+    if (!provider) throw new BusinessRuleError('AI 服务商不存在。');
     const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
     const modelId = typeof input.modelId === 'string' ? input.modelId.trim() : '';
-    if (!displayName || !modelId) throw new Error('模型名称和模型 ID 不能为空。');
+    if (!displayName || !modelId) throw new BusinessRuleError('模型名称和模型 ID 不能为空。');
     const capabilities = new Set<AiCapability>(['text', 'image', 'video', 'audio', 'multimodal']);
     const capability = input.capability as AiCapability;
-    if (!capabilities.has(capability)) throw new Error('模型能力类型无效。');
+    if (!capabilities.has(capability)) throw new BusinessRuleError('模型能力类型无效。');
     const endpoints = new Set(['chat/completions', 'images/generations', 'images/edits', 'videos/generations', 'audio/speech']);
     const endpointPath = typeof input.endpointPath === 'string' ? input.endpointPath.replace(/^\/+|v1\//g, '') : '';
-    if (!endpoints.has(endpointPath)) throw new Error('模型接口路径不在允许列表中。');
+    if (!endpoints.has(endpointPath)) throw new BusinessRuleError('模型接口路径不在允许列表中。');
     const billingUnits = new Set(['request', 'image', 'second', 'token', 'character']);
     const billingUnit = typeof input.billingUnit === 'string' ? input.billingUnit : '';
-    if (!billingUnits.has(billingUnit)) throw new Error('模型计费单位无效。');
+    if (!billingUnits.has(billingUnit)) throw new BusinessRuleError('模型计费单位无效。');
     const upstreamCostMicros = Number(input.upstreamCostMicros ?? 0);
     const retailPriceFen = Number(input.retailPriceFen ?? 0);
     const pointsCost = Number(input.pointsCost ?? 0);
     const inputPointsPerMillion = Number(input.inputPointsPerMillion ?? 0);
     const outputPointsPerMillion = Number(input.outputPointsPerMillion ?? 0);
     for (const value of [upstreamCostMicros, retailPriceFen, pointsCost, inputPointsPerMillion, outputPointsPerMillion]) {
-      if (!Number.isInteger(value) || value < 0) throw new Error('模型成本、售价和积分必须是非负整数。');
+      if (!Number.isInteger(value) || value < 0) throw new BusinessRuleError('模型成本、售价和积分必须是非负整数。');
     }
     const id = `model-${randomUUID()}`;
     const timestamp = nowIso();
@@ -1208,9 +1234,9 @@ export class CommerceRepository {
   deleteAiModel(modelId: string, adminId: string) {
     const jobs = this.database.prepare('SELECT COUNT(*) AS count FROM ai_jobs WHERE model_id = ?')
       .get(modelId) as { count: number };
-    if (jobs.count) throw new Error('该模型已有历史任务，请关闭而不是删除。');
+    if (jobs.count) throw new BusinessRuleError('该模型已有历史任务，请关闭而不是删除。');
     const result = this.database.prepare('DELETE FROM ai_models WHERE id = ?').run(modelId);
-    if (!result.changes) throw new Error('AI 模型不存在。');
+    if (!result.changes) throw new BusinessRuleError('AI 模型不存在。');
     audit(this.database, adminId, 'ai.model.deleted', 'ai-model', modelId);
   }
 
@@ -1226,26 +1252,28 @@ export class CommerceRepository {
   }) {
     this.database.exec('BEGIN IMMEDIATE');
     try {
-      const existing = this.database.prepare('SELECT * FROM ai_jobs WHERE reference_key = ?')
-        .get(options.referenceKey) as Record<string, unknown> | undefined;
-      if (existing) throw new Error('该 AI 请求已经提交，请勿重复执行。');
+      const scopedReferenceKey = `user:${options.userId}:${options.referenceKey}`;
+      const existing = this.database.prepare(`
+        SELECT * FROM ai_jobs WHERE user_id = ? AND reference_key IN (?, ?)
+      `).get(options.userId, scopedReferenceKey, options.referenceKey) as Record<string, unknown> | undefined;
+      if (existing) throw new BusinessRuleError('该 AI 请求已经提交，请勿重复执行。');
       const user = this.database.prepare('SELECT role FROM users WHERE id = ?')
         .get(options.userId) as { role: UserRole } | undefined;
       if (user?.role !== 'admin') this.requireActiveOperationsAccess(options.userId);
       ensureWallet(this.database, options.userId);
       const settings = this.database.prepare(`SELECT * FROM ai_platform_settings WHERE id = 'global'`)
         .get() as Record<string, number>;
-      if (!settings.enabled) throw new Error('平台 AI 服务当前已关闭。');
+      if (!settings.enabled) throw new BusinessRuleError('平台 AI 服务当前已关闭。');
       const cleanEndpoint = options.endpointPath.replace(/^v1\//, '');
       const model = this.resolveRuntimeModel(options.requestedModel, cleanEndpoint);
       const capabilitySetting = model.capability === 'multimodal' ? 'text_enabled' : `${model.capability}_enabled`;
-      if (!settings[capabilitySetting]) throw new Error(`平台${model.capability}模型服务当前已关闭。`);
-      if (!model.provider_enabled || !model.model_enabled) throw new Error('该 AI 模型当前已停用。');
-      if (!model.base_url) throw new Error('AI 服务商地址尚未配置。');
+      if (!settings[capabilitySetting]) throw new BusinessRuleError(`平台${model.capability}模型服务当前已关闭。`);
+      if (!model.provider_enabled || !model.model_enabled) throw new BusinessRuleError('该 AI 模型当前已停用。');
+      if (!model.base_url) throw new BusinessRuleError('AI 服务商地址尚未配置。');
       const staleJobs = this.database.prepare(`
         SELECT j.id FROM ai_jobs j JOIN ai_models m ON m.id = j.model_id
         WHERE m.provider_id = ? AND j.status = 'running' AND j.updated_at < ?
-      `).all(model.provider_id, new Date(Date.now() - model.timeout_ms * 2).toISOString()) as unknown as Array<{ id: string }>;
+      `).all(model.provider_id, new Date(Date.now() - 24 * 60 * 60_000).toISOString()) as unknown as Array<{ id: string }>;
       for (const stale of staleJobs) {
         restoreReservedPoints(this.database, stale.id, 'AI 任务超时，系统自动退还预扣积分。');
         this.database.prepare(`UPDATE ai_jobs SET status = 'failed', charged_points = 0, error = ?, updated_at = ? WHERE id = ?`)
@@ -1256,7 +1284,7 @@ export class CommerceRepository {
         WHERE m.provider_id = ? AND j.status = 'running'
       `).get(model.provider_id) as { count: number };
       if (Number(running.count) >= Math.max(1, model.max_concurrency)) {
-        throw new Error('当前模型服务已达到并发上限，请稍后重试。');
+        throw new BusinessRuleError('当前模型服务已达到并发上限，请稍后重试。');
       }
       const requestedUnits = model.billing_unit === 'character' ? options.characters ?? options.units : options.units;
       const units = Math.max(1, Math.min(1_000_000, Math.trunc(requestedUnits)));
@@ -1291,7 +1319,7 @@ export class CommerceRepository {
         jobId,
         options.userId,
         model.id,
-        options.referenceKey,
+        scopedReferenceKey,
         units,
         points,
         points,
@@ -1347,7 +1375,7 @@ export class CommerceRepository {
       `).get(endpointPath) as AiModelRuntimeRow | undefined;
       if (fallback) return fallback;
     }
-    throw new Error('该请求模型没有配置积分价格。');
+    throw new BusinessRuleError('该请求模型没有配置积分价格。');
   }
 
   markManagedJobPending(jobId: string, providerJobId = '') {
@@ -1356,6 +1384,47 @@ export class CommerceRepository {
       WHERE id = ? AND status IN ('reserved', 'running')
     `).run(providerJobId.slice(0, 240), nowIso(), jobId);
     return this.database.prepare('SELECT * FROM ai_jobs WHERE id = ?').get(jobId);
+  }
+
+  managedJobForUser(jobId: string, userId: string) {
+    return this.database.prepare(`
+      SELECT j.id, j.user_id, j.provider_job_id, j.status, j.quoted_points,
+             j.reserved_points, j.charged_points, j.error, j.created_at, j.updated_at,
+              m.endpoint_path, m.pricing_dimensions_json,
+              p.base_url, p.encrypted_api_key, p.timeout_ms
+      FROM ai_jobs j
+      JOIN ai_models m ON m.id = j.model_id
+      JOIN ai_providers p ON p.id = m.provider_id
+      WHERE j.id = ? AND j.user_id = ?
+    `).get(jobId, userId) as {
+      id: string;
+      user_id: string;
+      provider_job_id: string | null;
+      status: string;
+      quoted_points: number;
+      reserved_points: number;
+      charged_points: number;
+      error: string | null;
+      created_at: string;
+      updated_at: string;
+      endpoint_path: string;
+      pricing_dimensions_json: string;
+      timeout_ms: number;
+      base_url: string;
+      encrypted_api_key: string | null;
+    } | undefined;
+  }
+
+  failStaleManagedJobs(olderThanIso: string) {
+    const jobs = this.database.prepare(`
+      SELECT id FROM ai_jobs
+      WHERE status IN ('reserved', 'running') AND updated_at < ?
+      ORDER BY updated_at ASC LIMIT 500
+    `).all(olderThanIso) as unknown as Array<{ id: string }>;
+    for (const job of jobs) {
+      this.settleManagedJob(job.id, false, 'AI 异步任务超过 24 小时未完成，系统已自动退还预扣积分。');
+    }
+    return jobs.length;
   }
 
   settleManagedJob(jobId: string, success: boolean, error = '', usage: ManagedUsage = {}) {
@@ -1370,7 +1439,7 @@ export class CommerceRepository {
         request_units: number; billing_unit: AiModelRuntimeRow['billing_unit']; points_cost: number;
         input_points_per_million: number; output_points_per_million: number; pricing_dimensions_json: string;
       } | undefined;
-      if (!job) throw new Error('AI 任务不存在。');
+      if (!job) throw new BusinessRuleError('AI 任务不存在。');
       if (job.status === 'succeeded' || job.status === 'failed' || job.status === 'cancelled') {
         this.database.exec('COMMIT');
         return job;

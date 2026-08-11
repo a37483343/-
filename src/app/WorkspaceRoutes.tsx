@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { CanvasWorkspaceRail, type WorkspaceView } from '../components/canvas/CanvasWorkspaceRail';
 import { ToastViewport } from '../components/ToastViewport';
 import { WorkflowCanvas } from '../components/WorkflowCanvas';
-import { AssetLibraryDialog } from '../features/assets/AssetLibraryDialog';
 import type { ToastMessage } from '../store/toastStore';
 import { useWorkflowStore } from '../store/workflowStore';
 import { refreshProjectPreview } from '../utils/projectPreview';
@@ -18,6 +17,11 @@ import { useProjectCanvasDocuments } from '../features/project-canvases/useProje
 const LazyKnowledgeBasePanel = lazy(async () => {
   const module = await import('../components/KnowledgeBasePanel');
   return { default: module.KnowledgeBasePanel };
+});
+
+const LazyAssetLibraryDialog = lazy(async () => {
+  const module = await import('../features/assets/AssetLibraryDialog');
+  return { default: module.AssetLibraryDialog };
 });
 
 const LazyApiSettingsPanel = lazy(async () => {
@@ -208,7 +212,9 @@ export function WorkspaceUtilityPage({
       </header>
       <section className={`workspace-utility-content workspace-utility-content--${screen}`}>
         {screen === 'assets' ? (
-          <AssetLibraryDialog embedded onClose={navigation.onOpenCanvas} onToast={onToast} />
+          <Suspense fallback={<div className="workspace-utility-loading" aria-busy="true">正在加载素材库...</div>}>
+            <LazyAssetLibraryDialog embedded onClose={navigation.onOpenCanvas} onToast={onToast} />
+          </Suspense>
         ) : null}
         {screen === 'knowledge' ? (
           <Suspense fallback={<div className="workspace-utility-loading" aria-busy="true">正在加载知识库...</div>}>

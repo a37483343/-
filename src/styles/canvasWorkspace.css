@@ -71,10 +71,6 @@
   gap: 6px;
 }
 
-.canvas-workspace-rail-footer {
-  margin-top: auto;
-}
-
 .canvas-workspace-rail-button {
   position: relative;
   width: 64px;
@@ -932,9 +928,5 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-su
 @media (prefers-reduced-motion: reduce) {
   .canvas-quick-create-popover {
     animation: none;
-  }
-
-  .canvas-workspace-rail-button {
-    transition: none;
   }
 }

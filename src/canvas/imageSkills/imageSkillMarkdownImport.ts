@@ -3,6 +3,7 @@ import type {
   ImageSkillDefinition,
 } from './imageSkillRegistry';
 import { MAX_IMAGE_GENERATION_COUNT } from '../imageGenerationLimits';
+import { inferImageSkillSequenceSpec } from './imageSkillOutputSpec';
 
 const MAX_ZIP_BYTES = 30 * 1024 * 1024;
 const MAX_MARKDOWN_FILES = 200;
@@ -29,6 +30,7 @@ const VALID_ICONS = new Set<ImageSkillDefinition['icon']>([
   'skill',
 ]);
 const VALID_ASPECT_RATIOS = new Set<ImageSkillDefinition['defaultAspectRatio']>([
+  'auto',
   '1:1',
   '3:4',
   '4:3',
@@ -165,8 +167,69 @@ function parseBoolean(value: string | undefined, fallback: boolean) {
   return fallback;
 }
 
+function inferSkillAspectRatio(source: string): ImageSkillDefinition['defaultAspectRatio'] {
+  if (/小红书[\s\S]{0,80}3\s*:\s*4|3\s*:\s*4[\s\S]{0,80}小红书/i.test(source)) return '3:4';
+  if (/公众号[\s\S]{0,80}3\s*:\s*1|3\s*:\s*1[\s\S]{0,80}公众号/i.test(source)) return '16:9';
+  if (/9\s*:\s*16/.test(source)) return '9:16';
+  if (/16\s*:\s*9/.test(source)) return '16:9';
+  if (/4\s*:\s*3/.test(source)) return '4:3';
+  if (/3\s*:\s*4/.test(source)) return '3:4';
+  return '1:1';
+}
+
 function isNamedSkillFile(sourcePath: string) {
   return sourcePath.split('/').at(-1)?.toLocaleLowerCase() === 'skill.md';
+}
+
+function normalizeArchivePath(value: string) {
+  const parts: string[] = [];
+  value.replace(/\\/g, '/').split('/').forEach((part) => {
+    if (!part || part === '.') return;
+    if (part === '..') {
+      parts.pop();
+      return;
+    }
+    parts.push(part);
+  });
+  return parts.join('/');
+}
+
+function referencedMarkdownPaths(markdown: string) {
+  return Array.from(markdown.matchAll(/(?:\.\.?\/)?references\/[a-zA-Z0-9_./-]+\.md/gi))
+    .map((match) => match[0]);
+}
+
+function resolveReferencedMarkdownPath(sourcePath: string, relativePath: string) {
+  const directory = normalizeArchivePath(sourcePath).split('/').slice(0, -1).join('/');
+  return normalizeArchivePath(`${directory}/${relativePath}`);
+}
+
+function expandSkillReferenceDocuments(
+  instruction: string,
+  sourcePath: string,
+  markdownByPath: Map<string, string>,
+) {
+  const sections: string[] = [];
+  const queued = referencedMarkdownPaths(instruction)
+    .map((referencePath) => resolveReferencedMarkdownPath(sourcePath, referencePath));
+  const visited = new Set<string>();
+
+  while (queued.length && visited.size < 24) {
+    const resolvedPath = queued.shift()!;
+    const lookupKey = resolvedPath.toLocaleLowerCase();
+    if (visited.has(lookupKey)) continue;
+    visited.add(lookupKey);
+    const referencedMarkdown = markdownByPath.get(lookupKey);
+    if (!referencedMarkdown) continue;
+    sections.push(`[SKILL REFERENCE DOCUMENT: ${resolvedPath}]\n${referencedMarkdown.trim()}`);
+    referencedMarkdownPaths(referencedMarkdown).forEach((nestedPath) => {
+      queued.push(resolveReferencedMarkdownPath(resolvedPath, nestedPath));
+    });
+  }
+
+  return sections.length
+    ? `${instruction.trim()}\n\n${sections.join('\n\n')}`
+    : instruction;
 }
 
 export function parseMarkdownImageSkill(
@@ -205,7 +268,7 @@ export function parseMarkdownImageSkill(
   const rawAspectRatio = readAttribute(parsed.attributes, 'defaultAspectRatio', 'aspectRatio');
   const defaultAspectRatio = VALID_ASPECT_RATIOS.has(rawAspectRatio as ImageSkillDefinition['defaultAspectRatio'])
     ? rawAspectRatio as ImageSkillDefinition['defaultAspectRatio']
-    : '1:1';
+    : inferSkillAspectRatio(`${title}\n${description}\n${instruction}`);
   const rawImageSize = readAttribute(parsed.attributes, 'defaultImageSize', 'imageSize')?.toLocaleUpperCase();
   const defaultImageSize = VALID_IMAGE_SIZES.has(rawImageSize as ImageSkillDefinition['defaultImageSize'])
     ? rawImageSize as ImageSkillDefinition['defaultImageSize']
@@ -227,6 +290,12 @@ export function parseMarkdownImageSkill(
   const maxOutputCount = Number.isFinite(parsedMaxOutputCount)
     ? Math.min(30, Math.max(1, Math.round(parsedMaxOutputCount)))
     : undefined;
+  const inferredSequence = inferImageSkillSequenceSpec(instruction);
+  const resolvedOutputMode = inferredSequence?.mode ?? planOutputMode ?? 'alternatives';
+  const resolvedOutputCount = inferredSequence?.count ?? outputCount ?? 1;
+  const resolvedOutputUnit = inferredSequence?.unitLabel
+    ?? readAttribute(parsed.attributes, 'outputUnit', 'unitLabel')
+    ?? (resolvedOutputMode === 'sequence' ? '屏' : '张');
 
   return {
     sourcePath,
@@ -247,7 +316,7 @@ export function parseMarkdownImageSkill(
         : readAttribute(parsed.attributes, 'defaultPlatform', 'platform') ?? 'xiaohongshu',
       defaultStylePreset: defaultOutput === 'none'
         ? 'none'
-        : readAttribute(parsed.attributes, 'defaultStylePreset', 'stylePreset') ?? 'minimal-studio',
+        : readAttribute(parsed.attributes, 'defaultStylePreset', 'stylePreset') ?? 'none',
       defaultAspectRatio,
       defaultImageSize,
       defaultCount,
@@ -256,16 +325,23 @@ export function parseMarkdownImageSkill(
         readAttribute(parsed.attributes, 'referenceRecommended', 'recommendReference'),
         true,
       ),
-      ...(planOutputMode ? {
-        outputPolicy: {
-          mode: planOutputMode,
-          unitLabel: readAttribute(parsed.attributes, 'outputUnit', 'unitLabel')
-            ?? (planOutputMode === 'sequence' ? '\u5c4f' : '\u4e2a'),
-          countMode: readAttribute(parsed.attributes, 'countMode') === 'fixed' ? 'fixed' : 'auto',
-          ...(outputCount ? { defaultCount: outputCount } : {}),
-          ...(maxOutputCount ? { maxCount: maxOutputCount } : {}),
-        },
-      } : {}),
+      planPolicy: resolvedOutputMode === 'sequence'
+        ? { selectionMode: 'all-required', defaultSelection: 'all' }
+        : { selectionMode: 'single', defaultSelection: 'first', maxSelections: 1 },
+      outputPolicy: {
+        mode: resolvedOutputMode,
+        unitLabel: resolvedOutputUnit,
+        countMode: inferredSequence || outputCount || !planOutputMode ? 'fixed' : 'auto',
+        defaultCount: resolvedOutputCount,
+        maxCount: inferredSequence?.count ?? maxOutputCount ?? resolvedOutputCount,
+      },
+      assistantPolicy: {
+        visionRequired: true,
+        acceptedImageRoles: ['product', 'style', 'scene'],
+        clarificationStrategy: 'ask-if-missing',
+        solutionCount: resolvedOutputCount,
+        hidePromptFromOperator: true,
+      },
       ...(readAttribute(parsed.attributes, 'badge')
         ? { badge: readAttribute(parsed.attributes, 'badge') }
         : {}),
@@ -299,6 +375,7 @@ export async function extractMarkdownImageSkillsFromZip(
   }
 
   const skills: MarkdownImageSkillCandidate[] = [];
+  const markdownByPath = new Map<string, string>();
   let totalCharacters = 0;
   for (const entry of markdownEntries) {
     const markdown = await entry.async('string');
@@ -306,8 +383,43 @@ export async function extractMarkdownImageSkillsFromZip(
     if (totalCharacters > MAX_TOTAL_MARKDOWN_CHARACTERS) {
       throw new Error('ZIP 中的 Markdown 内容超过 2MB，请移除无关文档后再导入。');
     }
-    const skill = parseMarkdownImageSkill(markdown, entry.name);
-    if (skill) skills.push(skill);
+    markdownByPath.set(normalizeArchivePath(entry.name).toLocaleLowerCase(), markdown);
+  }
+  for (const entry of markdownEntries) {
+    const sourcePath = normalizeArchivePath(entry.name);
+    const markdown = markdownByPath.get(sourcePath.toLocaleLowerCase()) ?? '';
+    const skill = parseMarkdownImageSkill(markdown, sourcePath);
+    if (!skill) continue;
+    const instruction = expandSkillReferenceDocuments(
+      skill.definition.instruction,
+      sourcePath,
+      markdownByPath,
+    );
+    const inferredSequence = inferImageSkillSequenceSpec(instruction);
+    const inferredRequiredSequence = inferredSequence?.mode === 'sequence'
+      ? inferredSequence
+      : undefined;
+    skills.push({
+      ...skill,
+      definition: {
+        ...skill.definition,
+        instruction,
+        ...(inferredRequiredSequence ? {
+          planPolicy: { selectionMode: 'all-required', defaultSelection: 'all' },
+          outputPolicy: {
+            mode: 'sequence',
+            unitLabel: inferredRequiredSequence.unitLabel,
+            countMode: 'fixed',
+            defaultCount: inferredRequiredSequence.count,
+            maxCount: inferredRequiredSequence.count,
+          },
+          assistantPolicy: {
+            ...skill.definition.assistantPolicy,
+            solutionCount: inferredRequiredSequence.count,
+          },
+        } : {}),
+      },
+    });
   }
 
   if (!skills.length) {

@@ -17,19 +17,21 @@ import {
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { DEFAULT_COMPUTE_CREDIT_BALANCE } from '../../../canvas/computeCreditWallet';
 import { estimateImageGenerationCredits } from '../../../canvas/imageGenerationCredits';
 import type { ComputeCreditSpendFeedback } from './useComputeCreditWallet';
 
 interface ImageSkillOperationsHeaderProps {
   skillTitle?: string;
+  skillVersion?: number;
   paletteOpen?: boolean;
   taskQueueCount: number;
   generating?: boolean;
   canGenerate?: boolean;
   modelControl?: ReactNode;
-  creditBalance?: number;
+  creditBalance?: number | null;
   creditSpend?: ComputeCreditSpendFeedback;
+  creditLoading?: boolean;
+  creditError?: string;
   onOpenAccount?: () => void;
   onOpenSkill?: () => void;
   onOpenQueue: () => void;
@@ -42,20 +44,28 @@ interface ImageSkillOperationsHeaderProps {
 
 export function ImageSkillOperationsHeader({
   skillTitle,
+  skillVersion,
   modelControl,
-  creditBalance = DEFAULT_COMPUTE_CREDIT_BALANCE,
+  creditBalance = null,
   creditSpend,
+  creditLoading = false,
+  creditError,
   onOpenAccount,
   onOpenHistory,
   onReturnWorkspace,
   closeLabel,
   onClose,
 }: ImageSkillOperationsHeaderProps) {
+  const creditBalanceLabel = creditLoading && creditBalance === null
+    ? '\u2026'
+    : creditBalance === null
+      ? '\u2014'
+      : creditBalance.toLocaleString('zh-CN');
   const creditSummary = (
     <>
-      <span>{'\u7b97\u529b\u4f59\u989d'}</span>
+      <span>{'AI \u79ef\u5206'}</span>
       <Zap size={18} fill="currentColor" aria-hidden="true" />
-      <strong data-testid="compute-credit-balance">{creditBalance.toLocaleString('zh-CN')}</strong>
+      <strong data-testid="compute-credit-balance">{creditBalanceLabel}</strong>
       <small
         key={creditSpend?.id ?? 'compute-credit-spend-empty'}
         className={'image-skill-operations-header__credit-spend' + (creditSpend ? ' is-visible' : '')}
@@ -80,7 +90,12 @@ export function ImageSkillOperationsHeader({
           </div>
           <small>{'AI \u770b\u56fe \u00b7 \u4e3b\u52a8\u8ffd\u95ee \u00b7 \u81ea\u52a8\u5f62\u6210\u65b9\u6848'}</small>
         </div>
-        <em>{'\u5df2\u4fdd\u5b58'}</em>
+        <em
+          data-testid="active-image-skill-version"
+          title="当前执行的 Skill 版本"
+        >
+          {typeof skillVersion === 'number' ? `v${skillVersion}` : '\u5df2\u52a0\u8f7d'}
+        </em>
       </div>
 
       <div className="image-skill-operations-header__model-stack">
@@ -88,8 +103,8 @@ export function ImageSkillOperationsHeader({
           <button
             type="button"
             className="image-skill-operations-header__credits image-skill-operations-header__credits--account"
-            aria-label={'\u7b97\u529b\u4f59\u989d ' + creditBalance.toLocaleString('zh-CN') + '\uff0c\u6253\u5f00\u8d26\u6237\u4e0e\u5145\u503c'}
-            title="充值账户"
+            aria-label={'AI \u79ef\u5206 ' + creditBalanceLabel + '\uff0c\u6253\u5f00\u8d26\u6237\u4e0e\u5145\u503c'}
+            title={creditError || '充值账户'}
             onClick={onOpenAccount}
           >
             {creditSummary}
@@ -99,7 +114,8 @@ export function ImageSkillOperationsHeader({
             className="image-skill-operations-header__credits"
             role="status"
             aria-live="polite"
-            aria-label={'\u7b97\u529b\u4f59\u989d ' + creditBalance.toLocaleString('zh-CN')}
+            aria-label={'AI \u79ef\u5206 ' + creditBalanceLabel}
+            title={creditError || undefined}
           >
             {creditSummary}
           </div>

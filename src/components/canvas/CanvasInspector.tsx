@@ -234,6 +234,7 @@ export const CanvasInspector = memo(function CanvasInspector({
                         aspectRatio: event.target.value as CanvasGenerationConfig['aspectRatio'],
                       })}
                     >
+                      <option value="auto">自动</option>
                       <option value="1:1">1:1</option>
                       <option value="4:3">4:3</option>
                       <option value="3:4">3:4</option>

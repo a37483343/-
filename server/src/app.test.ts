@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { createServer, type Server } from 'node:http';
 import { buildBusinessApp } from './app.js';
+import { CommerceRepository } from './commerceRepository.js';
 import type { BusinessServerConfig } from './config.js';
 import { createBusinessDatabase } from './database.js';
 
@@ -68,8 +69,8 @@ describe('business API', () => {
     expect(me.json().user.email).toBe('buyer@example.com');
   }, 30_000);
 
-  it('confirms a manual order once and grants membership plus unified AI points', async () => {
-    const { app } = await makeApp();
+  it('confirms a permanent license once and grants 500 non-expiring unified AI points', async () => {
+    const { app, database } = await makeApp();
     const register = await app.inject({
       method: 'POST',
       url: '/api/auth/register',
@@ -111,13 +112,29 @@ describe('business API', () => {
     });
     const data = summary.json();
     expect(data.membership.active).toBe(true);
+    expect(data.membership.lifetime).toBe(true);
+    expect(data.membership.expiresAt).toBeNull();
     expect(data.membership.skillTaskBalance).toBe(0);
-    expect(data.wallet.balance).toBe(5000);
+    expect(data.wallet.balance).toBe(500);
     expect(data.aiPoints.lots).toContainEqual(expect.objectContaining({
       source_kind: 'membership',
-      balance: 5000,
+      balance: 500,
+      nearest_expiry: null,
     }));
+    expect(database.prepare(`
+      SELECT initial_amount, remaining_amount, expires_at
+      FROM wallet_lots WHERE order_id = ?
+    `).get(orderId)).toEqual({ initial_amount: 500, remaining_amount: 500, expires_at: null });
     expect(data.transactions).toHaveLength(1);
+
+    const duplicateOrder = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      headers: { cookie: customerCookie },
+      payload: { productId: 'ops-pro-monthly' },
+    });
+    expect(duplicateOrder.statusCode).toBe(400);
+    expect(duplicateOrder.json().error).toContain('永久版已经开通');
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const usage = await app.inject({
@@ -131,7 +148,7 @@ describe('business API', () => {
         },
       });
       expect(usage.statusCode).toBe(200);
-      expect(usage.json()).toMatchObject({ balance: 4995, chargedPoints: 5 });
+      expect(usage.json()).toMatchObject({ balance: 495, chargedPoints: 5 });
     }
 
     const afterUsage = await app.inject({
@@ -140,7 +157,7 @@ describe('business API', () => {
       headers: { cookie: customerCookie },
     });
     expect(afterUsage.json().membership.skillTaskBalance).toBe(0);
-    expect(afterUsage.json().aiPoints.wallet.balance).toBe(4995);
+    expect(afterUsage.json().aiPoints.wallet.balance).toBe(495);
   });
 
   it('creates compute top-ups and tracks relay quota awaiting sync', async () => {
@@ -208,7 +225,7 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(summary.json().wallet.balance).toBe(15000);
+    expect(summary.json().wallet.balance).toBe(10500);
     expect(summary.json().relay).toMatchObject({
       external_key_id: 'relay-user-001',
       desired_quota: 0,
@@ -232,7 +249,7 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(afterGeneration.json().aiPoints.wallet.balance).toBe(14980);
+    expect(afterGeneration.json().aiPoints.wallet.balance).toBe(10480);
     expect(afterGeneration.json().aiPoints.jobs[0]).toMatchObject({
       status: 'succeeded',
       charged_points: 20,
@@ -275,7 +292,7 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(summary.json().aiPoints.wallet.balance).toBe(5000);
+    expect(summary.json().aiPoints.wallet.balance).toBe(500);
     expect((database.prepare('SELECT COUNT(*) AS count FROM payment_transactions').get() as { count: number }).count).toBe(1);
     expect((database.prepare('SELECT COUNT(*) AS count FROM wallet_lots').get() as { count: number }).count).toBe(1);
   });
@@ -370,7 +387,7 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(summary.json().aiPoints.wallet.balance).toBe(4980);
+    expect(summary.json().aiPoints.wallet.balance).toBe(480);
     expect(summary.json().aiPoints.jobs.map((job: { status: string }) => job.status)).toEqual(['failed', 'succeeded']);
 
     await app.inject({
@@ -391,7 +408,7 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(afterDisabled.json().aiPoints.wallet.balance).toBe(4980);
+    expect(afterDisabled.json().aiPoints.wallet.balance).toBe(480);
   });
 
   it('settles text models from upstream token usage and rejects provider overload', async () => {
@@ -505,7 +522,7 @@ describe('business API', () => {
     });
     expect(summary.json().user.id).toBe(customerId);
     expect(summary.json().membership.active).toBe(true);
-    expect(summary.json().aiPoints.wallet.balance).toBe(5000);
+    expect(summary.json().aiPoints.wallet.balance).toBe(500);
     expect((database.prepare('SELECT user_id FROM orders WHERE id = ?').get(order.json().order.id) as { user_id: string }).user_id).toBe(customerId);
   });
 
@@ -603,5 +620,112 @@ describe('business API', () => {
       event_type: 'identity.bind',
       result: 'blocked',
     }));
+  });
+
+  it('allows a verified-code session to reset an existing password safely', async () => {
+    const { app } = await makeApp();
+    await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { email: 'password-reset@example.com', password: 'OldPassword123!' },
+    });
+    const challenge = await app.inject({
+      method: 'POST', url: '/api/auth/code/request',
+      payload: { channel: 'email', purpose: 'login', target: 'password-reset@example.com' },
+    });
+    const verified = await app.inject({
+      method: 'POST', url: '/api/auth/code/verify',
+      payload: { challengeId: challenge.json().challengeId, code: challenge.json().developmentCode },
+    });
+    expect(verified.statusCode).toBe(200);
+    expect(verified.json().user.passwordResetAllowed).toBe(true);
+
+    const reset = await app.inject({
+      method: 'POST', url: '/api/auth/set-password',
+      headers: { cookie: cookieFrom(verified) },
+      payload: { newPassword: 'NewPassword456!' },
+    });
+    expect(reset.statusCode).toBe(200);
+    expect(reset.json().user.passwordResetAllowed).toBeUndefined();
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'password-reset@example.com', password: 'OldPassword123!' } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'password-reset@example.com', password: 'NewPassword456!' } })).statusCode).toBe(200);
+  });
+
+  it('polls an asynchronous managed video job and settles its points once', async () => {
+    const upstreamPaths: string[] = [];
+    const upstream = createServer((request, response) => {
+      upstreamPaths.push(`${request.method} ${request.url}`);
+      response.setHeader('Content-Type', 'application/json');
+      if (request.method === 'POST' && request.url === '/v1/videos/generations') {
+        response.writeHead(202);
+        response.end(JSON.stringify({ id: 'provider-video-1', status: 'queued' }));
+        return;
+      }
+      if (request.method === 'GET' && request.url === '/v1/videos/provider-video-1') {
+        response.writeHead(200);
+        response.end(JSON.stringify({ status: 'completed', output: { url: 'https://cdn.example.com/video.mp4' } }));
+        return;
+      }
+      response.writeHead(404);
+      response.end(JSON.stringify({ error: 'not found' }));
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+    const { app } = await makeApp({ relayBaseUrl: `http://127.0.0.1:${address.port}` });
+    const customer = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'async-video@example.com', password: 'AsyncVideo123!' } });
+    const customerCookie = cookieFrom(customer);
+    const admin = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'owner@example.com', password: 'AdminPass123!' } });
+    const adminCookie = cookieFrom(admin);
+    await app.inject({ method: 'PATCH', url: '/api/admin/ai/providers/platform-managed', headers: { cookie: adminCookie }, payload: { apiKey: 'video-secret', enabled: true } });
+    const model = await app.inject({
+      method: 'POST', url: '/api/admin/ai/models', headers: { cookie: adminCookie },
+      payload: { displayName: 'Async Video', modelId: 'async-video-v1', capability: 'video', endpointPath: 'videos/generations', billingUnit: 'second', upstreamCostMicros: 150000, retailPriceFen: 20, pointsCost: 20, enabled: true },
+    });
+    expect(model.statusCode).toBe(201);
+    const order = await app.inject({ method: 'POST', url: '/api/orders', headers: { cookie: customerCookie }, payload: { productId: 'ops-pro-monthly' } });
+    await app.inject({ method: 'POST', url: `/api/admin/orders/${order.json().order.id}/simulate-payment`, headers: { cookie: adminCookie } });
+
+    const submitted = await app.inject({
+      method: 'POST', url: '/api/managed/v1/videos/generations',
+      headers: { cookie: customerCookie, 'x-canvas-request-id': 'async-video:test:1' },
+      payload: { model: 'async-video-v1', prompt: 'test video', duration: 1 },
+    });
+    expect(submitted.statusCode).toBe(202);
+    expect(submitted.headers['x-ai-points-charged']).toBe('pending');
+    const jobId = String(submitted.headers['x-ai-job-id']);
+    const completed = await app.inject({ method: 'GET', url: `/api/managed/jobs/${jobId}`, headers: { cookie: customerCookie } });
+    expect(completed.statusCode, completed.body).toBe(200);
+    expect(completed.json()).toMatchObject({ jobId, status: 'succeeded', result: { status: 'completed' } });
+    expect(completed.headers['x-ai-points-charged']).toBe('20');
+    const repeated = await app.inject({ method: 'GET', url: `/api/managed/jobs/${jobId}`, headers: { cookie: customerCookie } });
+    expect(repeated.json().status).toBe('succeeded');
+    const summary = await app.inject({ method: 'GET', url: '/api/account/summary', headers: { cookie: customerCookie } });
+    expect(summary.json().aiPoints.wallet.balance).toBe(480);
+    expect(upstreamPaths).toEqual(['POST /v1/videos/generations', 'GET /v1/videos/provider-video-1']);
+  });
+
+  it('scopes idempotency per user and blocks automatic refund after points are consumed', async () => {
+    const { app, database } = await makeApp();
+    const admin = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'owner@example.com', password: 'AdminPass123!' } });
+    const adminCookie = cookieFrom(admin);
+    const customers = await Promise.all(['one', 'two'].map(async (name) => {
+      const registered = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: `${name}@example.com`, password: 'CustomerPass123!' } });
+      const cookie = cookieFrom(registered);
+      const order = await app.inject({ method: 'POST', url: '/api/orders', headers: { cookie }, payload: { productId: 'ops-pro-monthly' } });
+      await app.inject({ method: 'POST', url: `/api/admin/orders/${order.json().order.id}/simulate-payment`, headers: { cookie: adminCookie } });
+      return { id: registered.json().user.id as string, cookie, orderId: order.json().order.id as string };
+    }));
+    for (const customer of customers) {
+      const usage = await app.inject({
+        method: 'POST', url: '/api/usage/skill-tasks/consume', headers: { cookie: customer.cookie },
+        payload: { taskType: 'shared-reference-test', referenceKey: 'same-browser-reference' },
+      });
+      expect(usage.statusCode).toBe(200);
+      expect(usage.json()).toMatchObject({ balance: 495, chargedPoints: 5 });
+    }
+    const commerce = new CommerceRepository(database);
+    expect(() => commerce.beginRefund(customers[0].orderId, admin.json().user.id, 'customer request'))
+      .toThrow(/积分已使用 5/);
   });
 });

@@ -101,6 +101,17 @@ export const defaultVideoProviders: VideoProviderConfig[] = [
     modelList: grokVideoModels,
     status: 'idle',
   },
+  {
+    id: 'platform-managed-video',
+    label: '平台托管视频',
+    protocol: 'openai-compatible-video',
+    authMode: 'api-key',
+    baseUrl: '/api/managed/v1',
+    apiKey: 'server-managed',
+    model: 'platform-video-default',
+    modelList: ['platform-video-default'],
+    status: 'idle',
+  },
 ];
 
 export const defaultVideoProvider = defaultVideoProviders[0];
@@ -171,6 +182,7 @@ export function isLegacyVideoProvider(provider: Pick<VideoProviderConfig, 'id' |
 }
 
 export function isSelectableVideoProvider(provider: VideoProviderConfig) {
+  if (provider.id === 'platform-managed-video') return true;
   return !isLegacyVideoProvider(provider) && Boolean(
     provider.family ?? inferVideoModelFamily(provider.model) ?? videoModelFamilyForProtocol(provider.protocol),
   );

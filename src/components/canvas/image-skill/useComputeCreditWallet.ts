@@ -1,90 +1,76 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { businessRequest } from '../../../features/business/businessApi';
+import type { BusinessAccountSummary } from '../../../features/business/businessTypes';
 import {
-  COMPUTE_CREDIT_WALLET_STORAGE_KEY,
-  normalizeComputeCreditWallet,
-  spendComputeCredits,
-  type ComputeCreditTransactionKind,
-  type ComputeCreditWallet,
-} from '../../../canvas/computeCreditWallet';
-import { readStorage, writeStorage } from '../../../utils/storage';
+  MANAGED_AI_POINTS_CHANGED_EVENT,
+  type ManagedAiPointsChangedDetail,
+} from '../../../services/managedAiPoints';
 
 export interface ComputeCreditSpendFeedback {
   id: string;
   credits: number;
-  kind: ComputeCreditTransactionKind;
-}
-
-interface ConsumeComputeCreditsOptions {
-  id: string;
-  kind: ComputeCreditTransactionKind;
-  credits: number;
-  label: string;
-}
-
-function readComputeCreditWallet() {
-  return normalizeComputeCreditWallet(
-    readStorage<unknown>(COMPUTE_CREDIT_WALLET_STORAGE_KEY, undefined),
-  );
+  kind: 'managed-ai';
 }
 
 export function useComputeCreditWallet() {
-  const [wallet, setWallet] = useState<ComputeCreditWallet>(readComputeCreditWallet);
-  const walletRef = useRef(wallet);
-  const feedbackTimerRef = useRef<number | undefined>(undefined);
+  const [balance, setBalance] = useState<number | null>(null);
   const [lastSpend, setLastSpend] = useState<ComputeCreditSpendFeedback>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const refreshInFlightRef = useRef<Promise<void> | null>(null);
+  const feedbackTimerRef = useRef<number | undefined>(undefined);
 
-  const commitWallet = useCallback((nextWallet: ComputeCreditWallet) => {
-    walletRef.current = nextWallet;
-    setWallet(nextWallet);
-    writeStorage(COMPUTE_CREDIT_WALLET_STORAGE_KEY, nextWallet);
+  const refreshBalance = useCallback(() => {
+    if (refreshInFlightRef.current) return refreshInFlightRef.current;
+    const request = businessRequest<BusinessAccountSummary>('/api/account/summary')
+      .then((summary) => {
+        setBalance(summary.aiPoints.wallet.balance);
+        setError('');
+      })
+      .catch((requestError) => {
+        setError(requestError instanceof Error ? requestError.message : 'AI 积分余额加载失败。');
+      })
+      .finally(() => {
+        setLoading(false);
+        refreshInFlightRef.current = null;
+      });
+    refreshInFlightRef.current = request;
+    return request;
   }, []);
-
-  const consumeCredits = useCallback((options: ConsumeComputeCreditsOptions) => {
-    const transaction = {
-      ...options,
-      createdAt: new Date().toISOString(),
-    };
-    const result = spendComputeCredits(walletRef.current, transaction);
-    if (result.insufficient) {
-      return { accepted: false, balance: result.wallet.balance };
-    }
-    if (!result.applied) {
-      return { accepted: true, balance: result.wallet.balance };
-    }
-
-    commitWallet(result.wallet);
-    window.clearTimeout(feedbackTimerRef.current);
-    setLastSpend({
-      id: transaction.id,
-      credits: Math.max(1, Math.round(transaction.credits)),
-      kind: transaction.kind,
-    });
-    feedbackTimerRef.current = window.setTimeout(() => setLastSpend(undefined), 1800);
-    return { accepted: true, balance: result.wallet.balance };
-  }, [commitWallet]);
 
   useEffect(() => {
-    function handleStorage(event: StorageEvent) {
-      if (event.key !== COMPUTE_CREDIT_WALLET_STORAGE_KEY || !event.newValue) return;
-      try {
-        const nextWallet = normalizeComputeCreditWallet(JSON.parse(event.newValue));
-        walletRef.current = nextWallet;
-        setWallet(nextWallet);
-      } catch {
-        // Ignore malformed values written by another tab.
-      }
-    }
-
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      window.clearTimeout(feedbackTimerRef.current);
+    void refreshBalance();
+    const handleFocus = () => void refreshBalance();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void refreshBalance();
     };
-  }, []);
+    const handlePointsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<ManagedAiPointsChangedDetail>).detail;
+      if (detail?.jobId && detail.chargedPoints && detail.chargedPoints > 0) {
+        window.clearTimeout(feedbackTimerRef.current);
+        setLastSpend({ id: detail.jobId, credits: detail.chargedPoints, kind: 'managed-ai' });
+        feedbackTimerRef.current = window.setTimeout(() => setLastSpend(undefined), 1800);
+      }
+      void refreshBalance();
+    };
+    const refreshTimer = window.setInterval(() => void refreshBalance(), 30_000);
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener(MANAGED_AI_POINTS_CHANGED_EVENT, handlePointsChanged);
+    return () => {
+      window.clearInterval(refreshTimer);
+      window.clearTimeout(feedbackTimerRef.current);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener(MANAGED_AI_POINTS_CHANGED_EVENT, handlePointsChanged);
+    };
+  }, [refreshBalance]);
 
   return {
-    balance: wallet.balance,
+    balance,
     lastSpend,
-    consumeCredits,
+    loading,
+    error,
+    refreshBalance,
   };
 }

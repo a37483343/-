@@ -18,6 +18,9 @@ async function openAuthModal(page) {
   await waitForAnonymous(page);
   await page.mouse.click(180, 180);
   await page.locator('.business-auth-backdrop').waitFor({ state: 'visible', timeout: 10_000 });
+  // Wait for the short modal/backdrop transition before visual and contrast checks.
+  // A merely "visible" element can still be at the first translucent animation frame.
+  await page.waitForTimeout(350);
 }
 
 mkdirSync(artifactsDir, { recursive: true });

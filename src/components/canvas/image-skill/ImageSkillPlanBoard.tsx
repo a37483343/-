@@ -12,6 +12,7 @@ import {
   Pencil,
   RefreshCw,
   SlidersHorizontal,
+  Timer,
   Trash2,
   WandSparkles,
   X,
@@ -19,6 +20,7 @@ import {
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ImageSkillDefinition } from '../../../canvas/imageSkills/imageSkillRegistry';
 import { MAX_IMAGE_SKILL_PLAN_COUNT } from '../../../canvas/imageSkills/imageSkillOutputSpec';
+import { imageSkillFreePromptTitle } from '../../../canvas/imageSkills/imageSkillPromptVariants';
 import type {
   CanvasGenerationHistoryItem,
   CanvasImageSkillPromptStatus,
@@ -45,6 +47,7 @@ interface ImageSkillPlanBoardProps {
   outputMode: 'alternatives' | 'sequence';
   outputUnitLabel: string;
   expectedPlanCount: number;
+  expectedImagesPerPlan: number;
   selectedPlanCount: number;
   planMode: ImageSkillPlanMode;
   supportsBatchPlans: boolean;
@@ -65,7 +68,6 @@ interface ImageSkillPlanBoardProps {
   onRefreshPlans: () => void;
   onClearPlans: () => void;
   onRetryFailed: () => void;
-  onRetryVariant: (id: string) => void;
   onSelectResult: (item: CanvasGenerationHistoryItem) => void;
   onSetOutput: (item: CanvasGenerationHistoryItem) => void;
   onDownloadResult: (item: CanvasGenerationHistoryItem) => void;
@@ -86,9 +88,99 @@ function planStatusLabel(status?: CanvasImageSkillPromptStatus) {
   return undefined;
 }
 
+export function canRegenerateImageSkillPlan(
+  canGenerateImages: boolean,
+  status?: CanvasImageSkillPromptStatus,
+) {
+  return canGenerateImages && status !== 'running' && status !== 'queued';
+}
+
 function cssAspectRatio(value?: string) {
   const [width, height] = (value ?? '').split(':').map(Number);
   return width > 0 && height > 0 ? `${width} / ${height}` : '4 / 3';
+}
+
+function formatGenerationDuration(item?: CanvasGenerationHistoryItem) {
+  if (!item) return undefined;
+  const durationMs = Number.isFinite(item.durationMs) && (item.durationMs ?? 0) >= 0
+    ? item.durationMs
+    : item.startedAt && item.endedAt
+      ? Date.parse(item.endedAt) - Date.parse(item.startedAt)
+      : undefined;
+  if (!Number.isFinite(durationMs) || durationMs === undefined || durationMs < 0) {
+    return undefined;
+  }
+
+  const seconds = Math.round(durationMs / 100) / 10;
+  if (seconds < 60) {
+    return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)} 秒`;
+  }
+
+  const wholeSeconds = Math.round(seconds);
+  const minutes = Math.floor(wholeSeconds / 60);
+  return `${minutes} 分 ${wholeSeconds % 60} 秒`;
+}
+
+export interface ImageSkillPlanDisplayCard {
+  variant: CanvasImageSkillPromptVariant;
+  variantIndex: number;
+  resultItem?: CanvasGenerationHistoryItem;
+  resultIndex: number;
+  resultSlotCount: number;
+  hasResultSiblings: boolean;
+}
+
+function latestResultBatchForVariant(items: CanvasGenerationHistoryItem[]) {
+  const successful = items.filter((item) => item.status === 'success' && item.assetId);
+  const latestBatchId = successful.find((item) => item.batchId)?.batchId;
+  return latestBatchId
+    ? successful.filter((item) => item.batchId === latestBatchId)
+    : successful;
+}
+
+export function imageSkillPlanDisplayCards(
+  variants: CanvasImageSkillPromptVariant[],
+  resultItems: CanvasGenerationHistoryItem[],
+  expectedImagesPerPlan: number,
+  variantStatusById: Record<string, CanvasImageSkillPromptStatus> = {},
+) {
+  const historyByVariantId = new Map<string, CanvasGenerationHistoryItem[]>();
+  resultItems.forEach((item) => {
+    if (!item.promptVariantId) return;
+    const existing = historyByVariantId.get(item.promptVariantId) ?? [];
+    existing.push(item);
+    historyByVariantId.set(item.promptVariantId, existing);
+  });
+
+  return variants.flatMap<ImageSkillPlanDisplayCard>((variant, variantIndex) => {
+    // A single-page regeneration creates a new batch containing only that page.
+    // Resolve the latest batch independently for each variant so regenerating one
+    // page never hides the successful results belonging to its sibling pages.
+    const results = latestResultBatchForVariant(historyByVariantId.get(variant.id) ?? [])
+      .slice(0, Math.max(1, expectedImagesPerPlan));
+    const status = variantStatusById[variant.id];
+    const taskStarted = status === 'queued' || status === 'running' || status === 'success' || status === 'error';
+    const resultSlotCount = taskStarted || results.length
+      ? Math.max(results.length, Math.max(1, expectedImagesPerPlan))
+      : 1;
+    return Array.from({ length: resultSlotCount }, (_, resultIndex) => ({
+      variant,
+      variantIndex,
+      resultItem: results[resultIndex],
+      resultIndex,
+      resultSlotCount,
+      hasResultSiblings: results.length > 0,
+    }));
+  });
+}
+
+export function imageSkillPlanVariantTitle(
+  variant: CanvasImageSkillPromptVariant,
+  variantIndex: number,
+  freeGeneration: boolean,
+) {
+  if (!freeGeneration || !/^\u4efb\u52a1\s*\d+$/i.test(variant.title.trim())) return variant.title;
+  return imageSkillFreePromptTitle(variant.prompt, variantIndex);
 }
 
 export function ImageSkillPlanBoard({
@@ -109,6 +201,7 @@ export function ImageSkillPlanBoard({
   outputMode,
   outputUnitLabel,
   expectedPlanCount,
+  expectedImagesPerPlan,
   selectedPlanCount,
   planMode,
   supportsBatchPlans,
@@ -129,7 +222,6 @@ export function ImageSkillPlanBoard({
   onRefreshPlans,
   onClearPlans,
   onRetryFailed,
-  onRetryVariant,
   onSelectResult,
   onSetOutput,
   onDownloadResult,
@@ -190,17 +282,24 @@ export function ImageSkillPlanBoard({
   const promptOnly = skill.defaultOutput === 'none';
   const batchMode = planMode === 'batch' || allPlansRequired;
   const sequenceOutput = outputMode === 'sequence';
-  const resultByVariantId = new Map<string, CanvasGenerationHistoryItem>();
-  (resultItems ?? []).forEach((item) => {
-    if (item.promptVariantId && !resultByVariantId.has(item.promptVariantId)) {
-      resultByVariantId.set(item.promptVariantId, item);
-    }
-  });
-  const completedPlanCount = variants.filter((variant) => resultByVariantId.has(variant.id)).length;
+  const displayCards = imageSkillPlanDisplayCards(
+    variants,
+    resultItems ?? [],
+    sequenceOutput ? 1 : expectedImagesPerPlan,
+    variantStatusById,
+  );
+  const resultVariantIds = new Set(displayCards.flatMap((card) => (
+    card.resultItem ? [card.variant.id] : []
+  )));
+  const completedPlanCount = resultVariantIds.size;
+  const completedImageCount = displayCards.filter((card) => Boolean(card.resultItem)).length;
   const failedPlanCount = variants.filter((variant) => variantStatusById?.[variant.id] === 'error').length;
   const runningPlanCount = variants.filter((variant) => (
     variantStatusById?.[variant.id] === 'running' || variantStatusById?.[variant.id] === 'queued'
   )).length;
+  const editingVariantStatus = editingVariant
+    ? variantStatusById?.[editingVariant.id]
+    : undefined;
   const primaryLabel = generatingImages
     ? '\u6b63\u5728\u52a0\u5165\u751f\u6210\u961f\u5217'
     : selectedPlanCount > 0
@@ -208,7 +307,10 @@ export function ImageSkillPlanBoard({
       : '\u8bf7\u5148\u9009\u62e9\u65b9\u6848';
 
   return (
-    <section className="image-skill-plan-board" aria-label={freeGeneration ? '\u81ea\u7531\u4efb\u52a1' : sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}>
+    <section
+      className="image-skill-plan-board"
+      aria-label={freeGeneration ? '\u81ea\u7531\u4efb\u52a1' : sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}
+    >
       <header className="image-skill-plan-board__header">
         <div>
           <strong>{freeGeneration ? '\u81ea\u7531\u4efb\u52a1' : sequenceOutput ? '\u9875\u9762\u65b9\u6848' : 'Skill \u65b9\u6848'}</strong>
@@ -223,7 +325,10 @@ export function ImageSkillPlanBoard({
                 + ' \u00b7 \u5df2\u5b8c\u6210 ' + completedPlanCount
                 + (runningPlanCount ? ' \u00b7 \u8fdb\u884c\u4e2d ' + runningPlanCount : '')
                 + (failedPlanCount ? ' \u00b7 \u5931\u8d25 ' + failedPlanCount : '')
-              : variants.length + ' \u4e2a\u65b9\u5411\u5df2\u51c6\u5907'
+              : variants.length + ' \u4e2a\u65b9\u5411'
+                + (completedImageCount
+                  ? ' \u00b7 \u5df2\u751f\u6210 ' + completedImageCount + ' \u5f20'
+                  : '\u5df2\u51c6\u5907')
             : '\u7b49\u5f85 AI \u6574\u7406'}</span>
         </div>
         <div>
@@ -261,25 +366,48 @@ export function ImageSkillPlanBoard({
       <div className="image-skill-plan-board__content">
         {hasVariants ? (
           <div className="image-skill-plan-board__grid">
-            {variants.map((variant, index) => {
-              const resultItem = resultByVariantId.get(variant.id);
-              const status = variantStatusById?.[variant.id] ?? (resultItem ? 'success' : undefined);
+            {displayCards.map(({
+              variant,
+              variantIndex,
+              resultItem,
+              resultIndex,
+              resultSlotCount,
+              hasResultSiblings,
+            }) => {
+              const variantStatus = variantStatusById?.[variant.id];
+              const status = variantStatus === 'running'
+                || variantStatus === 'queued'
+                || variantStatus === 'error'
+                || variantStatus === 'cancelled'
+                ? variantStatus
+                : resultItem
+                  ? 'success'
+                  : variantStatus === 'success' || hasResultSiblings && !generatingImages
+                  ? 'error'
+                  : variantStatus
+                    ?? (generatingImages && variant.selected ? 'queued' : undefined);
               const fallbackPreviewAssetId = previewAssetIds?.length
-                ? previewAssetIds[index % previewAssetIds.length]
+                ? previewAssetIds[variantIndex % previewAssetIds.length]
                 : undefined;
               const previewAssetId = resultItem?.assetId ?? fallbackPreviewAssetId;
+              const generationDuration = formatGenerationDuration(resultItem);
+              const primaryVariantCard = resultIndex === 0;
+              const displayVariantTitle = imageSkillPlanVariantTitle(variant, variantIndex, freeGeneration);
+              const resultTitle = resultSlotCount > 1
+                ? `${displayVariantTitle} · 结果 ${resultIndex + 1}`
+                : displayVariantTitle;
               return (
                 <article className={[
                   'image-skill-plan-card',
                   variant.selected ? 'is-selected' : '',
                   resultItem ? 'has-result' : '',
                   status ? `is-${status}` : '',
-                ].filter(Boolean).join(' ')} key={variant.id}>
+                ].filter(Boolean).join(' ')} key={resultItem?.id ?? `${variant.id}:slot:${resultIndex}`}>
                   <header className="image-skill-plan-card__meta">
-                    <button
+                    {primaryVariantCard ? <button
                       type="button"
                       className={variant.selected ? 'is-selected' : ''}
-                      aria-label={(variant.selected ? 'Deselect ' : 'Select ') + variant.title}
+                      aria-label={(variant.selected ? 'Deselect ' : 'Select ') + displayVariantTitle}
                       aria-pressed={variant.selected}
                       aria-disabled={allPlansRequired}
                       onClick={() => onToggleVariant(variant.id)}
@@ -287,12 +415,22 @@ export function ImageSkillPlanBoard({
                     <span className="image-skill-plan-list__check">
                       {variant.selected ? <Check size={14} /> : null}
                     </span>
-                    </button>
-                    <span className="image-skill-plan-card__index">{String(index + 1).padStart(2, '0')}</span>
+                    </button> : <span className="image-skill-plan-list__check" aria-hidden="true">{variant.selected ? <Check size={14} /> : null}</span>}
+                    <span className="image-skill-plan-card__index">{String(variantIndex + 1).padStart(2, '0')}</span>
                     <span className="image-skill-plan-list__copy">
-                      <strong>{variant.title}</strong>
+                      <strong>{resultTitle}</strong>
                     </span>
                     {planStatusLabel(status) ? <em className={'is-' + status}>{planStatusLabel(status)}</em> : null}
+                    {generationDuration ? (
+                      <span
+                        className="image-skill-plan-card__duration"
+                        title={`出图耗时 ${generationDuration}`}
+                        aria-label={`出图耗时 ${generationDuration}`}
+                      >
+                        <Timer size={12} aria-hidden="true" />
+                        {generationDuration}
+                      </span>
+                    ) : null}
                   </header>
 
                   <button
@@ -302,7 +440,7 @@ export function ImageSkillPlanBoard({
                       '--image-skill-preview-ratio': cssAspectRatio(previewAspectRatio || skill.defaultAspectRatio),
                     } as CSSProperties}
                     disabled={!resultItem}
-                    aria-label={resultItem ? 'View ' + variant.title + ' full image' : variant.title + ' is waiting to generate'}
+                    aria-label={resultItem ? 'View ' + resultTitle + ' full image' : resultTitle + ' is waiting to generate'}
                     onClick={() => {
                       if (!resultItem) return;
                       onSelectResult(resultItem);
@@ -312,7 +450,7 @@ export function ImageSkillPlanBoard({
                     {previewAssetId ? (
                       <CanvasAssetPreview
                         assetId={previewAssetId}
-                        alt={variant.title}
+                        alt={resultTitle}
                         imageStyle={{ width: '100%', height: '100%', objectFit: 'contain' }}
                       />
                     ) : (
@@ -339,26 +477,38 @@ export function ImageSkillPlanBoard({
                   </button>
 
                   <div className="image-skill-plan-card__actions">
-                    <button
+                    {primaryVariantCard ? <button
                       type="button"
                       className="is-primary"
                       onClick={() => setEditingVariant({
                         id: variant.id,
-                        title: variant.title,
+                        title: displayVariantTitle,
                         description: variant.description ?? '',
                         prompt: variant.prompt,
                       })}
                     >
                       <Pencil size={15} /> {sequenceOutput ? '\u7f16\u8f91\u9875\u9762' : '\u7f16\u8f91\u65b9\u6848'}
-                    </button>
-                    {status === 'error' ? (
+                    </button> : null}
+                    {primaryVariantCard ? (
                       <button
                         type="button"
-                        className="is-retry"
-                        onClick={() => onRetryVariant(variant.id)}
+                        className="is-regenerate"
+                        disabled={!canRegenerateImageSkillPlan(canGenerateImages, status)}
+                        aria-label={'\u91cd\u65b0\u751f\u6210 ' + displayVariantTitle}
+                        title={status === 'running' || status === 'queued'
+                          ? '\u8be5\u4efb\u52a1\u5df2\u5728\u751f\u6210\u961f\u5217\u4e2d'
+                          : '\u4ec5\u91cd\u65b0\u751f\u6210\u5f53\u524d\u4efb\u52a1\uff0c\u4e0d\u4f1a\u505c\u6b62\u5176\u4ed6\u4efb\u52a1'}
+                        onClick={() => onRegenerateVariant(variant.id, {})}
                       >
-                        <RefreshCw size={14} />
-                        {'\u91cd\u65b0\u751f\u6210'}
+                        <RefreshCw
+                          className={status === 'running' || status === 'queued' ? 'is-spinning' : undefined}
+                          size={14}
+                        />
+                        {status === 'running'
+                          ? '\u751f\u6210\u4e2d'
+                          : status === 'queued'
+                            ? '\u5df2\u6392\u961f'
+                            : '\u91cd\u65b0\u751f\u6210'}
                       </button>
                     ) : null}
                     {resultItem ? (
@@ -374,7 +524,7 @@ export function ImageSkillPlanBoard({
                         <button
                           type="button"
                           className="is-icon"
-                          aria-label={'\u4e0b\u8f7d ' + variant.title}
+                          aria-label={'\u4e0b\u8f7d ' + resultTitle}
                           title={'\u4e0b\u8f7d'}
                           onClick={() => onDownloadResult(resultItem)}
                         >
@@ -382,7 +532,7 @@ export function ImageSkillPlanBoard({
                         </button>
                       </>
                     ) : null}
-                    {!allPlansRequired ? (
+                    {primaryVariantCard && !allPlansRequired ? (
                       <>
                         <button type="button" disabled={variants.length >= MAX_IMAGE_SKILL_PLAN_COUNT} onClick={() => onDuplicateVariant(variant.id)}>
                           <Copy size={14} /> {'\u590d\u5236'}
@@ -407,9 +557,11 @@ export function ImageSkillPlanBoard({
         ) : (
           <div className="image-skill-plan-board__empty">
             {promptStatus === 'running' ? <RefreshCw className="is-spinning" size={24} /> : <WandSparkles size={24} />}
-            <strong>{promptStatus === 'running' ? '\u6b63\u5728\u770b\u56fe\u5e76\u6574\u7406\u65b9\u6848' : '\u65b9\u6848\u4f1a\u663e\u793a\u5728\u8fd9\u91cc'}</strong>
+            <strong>{promptStatus === 'running'
+              ? `\u6b63\u5728\u6574\u7406 ${expectedPlanCount}${outputUnitLabel}\u65b9\u6848`
+              : '\u65b9\u6848\u4f1a\u663e\u793a\u5728\u8fd9\u91cc'}</strong>
             <p>{promptStatus === 'running'
-              ? '\u8bf7\u7a0d\u5019\uff0cAI \u53ef\u80fd\u4f1a\u5148\u8be2\u95ee\u4f60\u51e0\u4e2a\u5173\u952e\u95ee\u9898\u3002'
+              ? '\u63d0\u793a\u8bcd\u5b8c\u6210\u540e\u5c06\u81ea\u52a8\u5f00\u59cb\u751f\u56fe\uff0c\u65e0\u9700\u518d\u6b21\u70b9\u51fb\u3002'
               : '\u5728\u5de6\u4fa7\u4e0a\u4f20\u7d20\u6750\u5e76\u4e0e AI \u52a9\u624b\u5bf9\u8bdd\uff0c\u4fe1\u606f\u5b8c\u6574\u540e\u4f1a\u81ea\u52a8\u751f\u6210\u65b9\u6848\u3002'}</p>
             <small>{promptProviderLabel}</small>
           </div>
@@ -517,13 +669,13 @@ export function ImageSkillPlanBoard({
                 />
               </label>
               <label>
-                <span>{'\u753b\u9762\u6267\u884c\u8981\u6c42'}</span>
+                <span>{sequenceOutput ? '\u672c\u5c4f\u5b8c\u6574\u63d0\u793a\u8bcd' : '\u5b8c\u6574\u751f\u56fe\u63d0\u793a\u8bcd'}</span>
                 <textarea
                   rows={10}
                   value={editingVariant.prompt}
                   onChange={(event) => setEditingVariant({ ...editingVariant, prompt: event.target.value })}
                 />
-                <small>{'\u8fd9\u91cc\u7684\u5185\u5bb9\u4f1a\u76f4\u63a5\u7528\u4e8e\u672c\u9875\u751f\u56fe\uff0c\u5546\u54c1\u4e3b\u4f53\u4e00\u81f4\u6027\u7ea6\u675f\u4f1a\u81ea\u52a8\u8ffd\u52a0\u3002'}</small>
+                <small>{'\u8fd9\u91cc\u4fdd\u5b58\u7684\u5b8c\u6574\u63d0\u793a\u8bcd\u662f\u672c\u9875\u751f\u56fe\u7684\u4e3b\u6267\u884c\u5185\u5bb9\uff0c\u5546\u54c1\u4e3b\u4f53\u4e00\u81f4\u6027\u7ea6\u675f\u4f1a\u5728\u540e\u53f0\u81ea\u52a8\u8ffd\u52a0\u3002'}</small>
               </label>
             </div>
             <footer>
@@ -545,7 +697,9 @@ export function ImageSkillPlanBoard({
               <button
                 type="button"
                 className="is-primary"
-                disabled={generatingImages || !canGenerateImages || !editingVariant.title.trim() || !editingVariant.prompt.trim()}
+                disabled={!canRegenerateImageSkillPlan(canGenerateImages, editingVariantStatus)
+                  || !editingVariant.title.trim()
+                  || !editingVariant.prompt.trim()}
                 onClick={() => {
                   onRegenerateVariant(editingVariant.id, {
                     title: editingVariant.title.trim(),

@@ -8,7 +8,7 @@ import {
 
 describe('workflow video providers', () => {
   it('ships exactly one default provider for each supported family', () => {
-    expect(defaultVideoProviders.map((provider) => provider.family)).toEqual([
+    expect(defaultVideoProviders.map((provider) => provider.family).filter(Boolean)).toEqual([
       'seedance2',
       'veo3',
       'kling',
@@ -20,6 +20,12 @@ describe('workflow video providers', () => {
       baseUrl: 'https://api-singapore.klingai.com',
       model: 'kling-3.0',
     });
+    const managed = defaultVideoProviders.find((provider) => provider.id === 'platform-managed-video');
+    expect(managed).toMatchObject({
+      baseUrl: '/api/managed/v1',
+      model: 'platform-video-default',
+    });
+    expect(managed && isSelectableVideoProvider(managed)).toBe(true);
   });
 
   it('preserves old providers but excludes legacy defaults from new pickers', () => {

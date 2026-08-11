@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { BusinessRuleError } from './businessError.js';
 import type { BusinessDatabase } from './database.js';
 import { hashPassword } from './security.js';
 
@@ -170,7 +171,7 @@ function grantWalletCredits(
   const wallet = database.prepare('SELECT balance FROM wallets WHERE user_id = ?')
     .get(options.userId) as { balance: number };
   const nextBalance = wallet.balance + options.credits;
-  if (nextBalance < 0) throw new Error('钱包余额不足，无法完成本次调整。');
+  if (nextBalance < 0) throw new BusinessRuleError('钱包余额不足，无法完成本次调整。');
 
   database.prepare('UPDATE wallets SET balance = ?, updated_at = ? WHERE user_id = ?')
     .run(nextBalance, timestamp, options.userId);
@@ -255,7 +256,7 @@ export class BusinessRepository {
     const existing = this.findUserByEmail(normalizedEmail);
     if (existing) {
       if (existing.role !== 'admin') {
-        throw new Error(`Configured admin email ${normalizedEmail} already belongs to a customer.`);
+        throw new BusinessRuleError(`Configured admin email ${normalizedEmail} already belongs to a customer.`);
       }
       this.ensureIdentity(existing, 'email', normalizedEmail);
       return this.publicUser(existing);
@@ -283,7 +284,7 @@ export class BusinessRepository {
 
   createCustomer(email: string, password: string) {
     const normalizedEmail = email.trim().toLowerCase();
-    if (this.findUserByEmail(normalizedEmail)) throw new Error('该邮箱已经注册。');
+    if (this.findUserByEmail(normalizedEmail)) throw new BusinessRuleError('该邮箱已经注册。');
     const timestamp = nowIso();
     const user: UserRow = {
       id: randomUUID(),
@@ -345,7 +346,7 @@ export class BusinessRepository {
   }
 
   createPasswordlessCustomer(kind: 'email' | 'phone', value: string, normalizedValue: string) {
-    if (this.findUserByIdentity(kind, normalizedValue)) throw new Error('This account is already registered.');
+    if (this.findUserByIdentity(kind, normalizedValue)) throw new BusinessRuleError('This account is already registered.');
     const timestamp = nowIso();
     const user: UserRow = {
       id: randomUUID(),
@@ -380,17 +381,22 @@ export class BusinessRepository {
     userId: string,
     tokenHash: string,
     expiresAt: string,
-    metadata: { ipHash?: string; userAgent?: string } = {},
+    metadata: {
+      ipHash?: string;
+      userAgent?: string;
+      authMethod?: 'password' | 'verification-code';
+    } = {},
   ) {
     const timestamp = nowIso();
     this.database.prepare(`
-      INSERT INTO sessions (
-        token_hash, user_id, expires_at, created_at, last_seen_at, ip_hash, user_agent
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      tokenHash,
-      userId,
-      expiresAt,
+        INSERT INTO sessions (
+          token_hash, user_id, auth_method, expires_at, created_at, last_seen_at, ip_hash, user_agent
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        tokenHash,
+        userId,
+        metadata.authMethod ?? 'password',
+        expiresAt,
       timestamp,
       timestamp,
       metadata.ipHash ?? null,
@@ -404,14 +410,17 @@ export class BusinessRepository {
 
   resolveSession(tokenHash: string) {
     const user = this.database.prepare(`
-      SELECT u.* FROM sessions s
+      SELECT u.*, s.auth_method AS session_auth_method FROM sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'
-    `).get(tokenHash, nowIso()) as UserRow | undefined;
+    `).get(tokenHash, nowIso()) as (UserRow & { session_auth_method: string }) | undefined;
     if (!user) return undefined;
     this.database.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?')
       .run(nowIso(), tokenHash);
-    return this.publicUser(user);
+    return {
+      ...this.publicUser(user),
+      passwordResetAllowed: user.session_auth_method === 'verification-code',
+    };
   }
 
   getPasswordHash(userId: string) {
@@ -453,12 +462,12 @@ export class BusinessRepository {
     );
   }
 
-  recentFailedAuthCount(identifierMasked: string, ipHash: string, windowMinutes = 15) {
+    recentFailedAuthCount(identifierMasked: string, ipHash: string, windowMinutes = 15) {
     const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
     const row = this.database.prepare(`
       SELECT COUNT(*) AS count FROM auth_events
       WHERE result IN ('failure', 'blocked') AND created_at >= ?
-        AND (identifier_masked = ? OR ip_hash = ?)
+          AND identifier_masked = ? AND ip_hash = ?
     `).get(since, identifierMasked, ipHash) as { count: number };
     return row.count;
   }
@@ -545,7 +554,7 @@ export class BusinessRepository {
   ) {
     const owner = this.findUserByIdentity(kind, normalizedValue);
     if (owner && owner.id !== userId) {
-      throw new Error('This email address or phone number belongs to another account. Contact support to merge accounts safely.');
+      throw new BusinessRuleError('This email address or phone number belongs to another account. Contact support to merge accounts safely.');
     }
     if (owner?.id === userId) return this.getPublicUser(userId);
     const timestamp = nowIso();
@@ -589,9 +598,24 @@ export class BusinessRepository {
   }
 
   createOrder(userId: string, productId: string, customerNote = '') {
+    this.expirePendingOrders();
     const product = this.database.prepare('SELECT * FROM products WHERE id = ? AND active = 1')
       .get(productId) as ProductRow | undefined;
-    if (!product) throw new Error('该商品不存在或已经下架。');
+    if (!product) throw new BusinessRuleError('该商品不存在或已经下架。');
+    if (product.kind === 'membership' && product.membership_days === 0) {
+      const permanentAccess = this.database.prepare(`
+        SELECT 1 FROM user_entitlements
+        WHERE user_id = ? AND operations_access = 1 AND expires_at IS NULL
+      `).get(userId);
+      if (permanentAccess) throw new BusinessRuleError('永久版已经开通，无需重复购买。');
+      const pendingOrder = this.database.prepare(`
+        SELECT 1 FROM orders o JOIN products p ON p.id = o.product_id
+        WHERE o.user_id = ? AND p.kind = 'membership' AND p.membership_days = 0
+          AND o.payment_status = 'pending'
+        LIMIT 1
+      `).get(userId);
+      if (pendingOrder) throw new BusinessRuleError('已有待支付的永久版订单，请先完成或取消该订单。');
+    }
     const timestamp = nowIso();
     const paymentExpiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const id = randomUUID();
@@ -670,17 +694,31 @@ export class BusinessRepository {
 
   accountSummary(userId: string) {
     const user = this.database.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
-    if (!user) throw new Error('用户不存在。');
+    if (!user) throw new BusinessRuleError('用户不存在。');
     ensureWallet(this.database, userId);
     ensureRelayRecord(this.database, userId);
     const wallet = this.database.prepare('SELECT * FROM wallets WHERE user_id = ?').get(userId);
-    const subscription = this.database.prepare(`
-      SELECT s.*, p.name AS plan_name, COALESCE(e.operations_access, 1) AS operations_access
-      FROM subscriptions s
-      JOIN products p ON p.id = s.plan_id
-      LEFT JOIN user_entitlements e ON e.user_id = s.user_id
-      WHERE s.user_id = ?
-    `).get(userId) as (SubscriptionRow & { plan_name: string; operations_access: number }) | undefined;
+    const entitlement = this.database.prepare(`
+      SELECT e.operations_access, e.expires_at, e.updated_at,
+             COALESCE(o.product_id, s.plan_id) AS plan_id,
+             COALESCE(p.name, legacy_plan.name, '运营 Skill Pro') AS plan_name,
+             COALESCE(o.paid_at, o.fulfilled_at, o.created_at, s.starts_at, e.updated_at) AS starts_at,
+             COALESCE(s.skill_task_balance, 0) AS skill_task_balance
+      FROM user_entitlements e
+      LEFT JOIN orders o ON o.id = e.source_order_id
+      LEFT JOIN products p ON p.id = o.product_id
+      LEFT JOIN subscriptions s ON s.user_id = e.user_id
+      LEFT JOIN products legacy_plan ON legacy_plan.id = s.plan_id
+      WHERE e.user_id = ?
+    `).get(userId) as {
+      operations_access: number;
+      expires_at: string | null;
+      updated_at: string;
+      plan_id: string | null;
+      plan_name: string;
+      starts_at: string;
+      skill_task_balance: number;
+    } | undefined;
     const relay = this.database.prepare(`
       SELECT external_key_id, desired_quota, synced_quota, used_quota, sync_status,
              last_error, last_synced_at, updated_at
@@ -691,14 +729,16 @@ export class BusinessRepository {
     `).all(userId);
     return {
       user: this.publicUser(user),
-      membership: subscription
+      membership: entitlement
         ? {
-            planId: subscription.plan_id,
-            planName: subscription.plan_name,
-            startsAt: subscription.starts_at,
-            expiresAt: subscription.expires_at,
-            active: Boolean(subscription.operations_access) && Date.parse(subscription.expires_at) > Date.now(),
-            skillTaskBalance: subscription.skill_task_balance,
+            planId: entitlement.plan_id ?? 'ops-pro-monthly',
+            planName: entitlement.plan_name,
+            startsAt: entitlement.starts_at,
+            expiresAt: entitlement.expires_at,
+            lifetime: entitlement.expires_at === null,
+            active: Boolean(entitlement.operations_access)
+              && (entitlement.expires_at === null || Date.parse(entitlement.expires_at) > Date.now()),
+            skillTaskBalance: entitlement.skill_task_balance,
           }
         : null,
       wallet,
@@ -711,12 +751,12 @@ export class BusinessRepository {
 
   requirePasswordHash(userId: string) {
     const row = this.database.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string } | undefined;
-    if (!row) throw new Error('用户不存在。');
+    if (!row) throw new BusinessRuleError('用户不存在。');
     return row.password_hash;
   }
 
   changePassword(userId: string, password: string) {
-    if (password.length < 8) throw new Error('密码至少需要 8 位。');
+    if (password.length < 8) throw new BusinessRuleError('密码至少需要 8 位。');
     const timestamp = nowIso();
     this.database.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
       .run(hashPassword(password), timestamp, userId);
@@ -724,10 +764,31 @@ export class BusinessRepository {
     audit(this.database, userId, 'user.password.changed', 'user', userId);
   }
 
+  pruneExpiredOperationalData(timestamp = nowIso()) {
+    const verificationCutoff = new Date(Date.parse(timestamp) - 24 * 60 * 60_000).toISOString();
+    const authEventCutoff = new Date(Date.parse(timestamp) - 180 * 24 * 60 * 60_000).toISOString();
+    const notificationCutoff = new Date(Date.parse(timestamp) - 90 * 24 * 60 * 60_000).toISOString();
+    const auditCutoff = new Date(Date.parse(timestamp) - 365 * 24 * 60 * 60_000).toISOString();
+    return {
+      sessions: this.database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(timestamp).changes,
+      verificationChallenges: this.database.prepare(`
+        DELETE FROM verification_challenges
+        WHERE expires_at <= ? AND created_at <= ?
+      `).run(timestamp, verificationCutoff).changes,
+      authEvents: this.database.prepare('DELETE FROM auth_events WHERE created_at < ?')
+        .run(authEventCutoff).changes,
+      readNotifications: this.database.prepare(`
+        DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at < ?
+      `).run(notificationCutoff).changes,
+      auditLogs: this.database.prepare('DELETE FROM audit_logs WHERE created_at < ?')
+        .run(auditCutoff).changes,
+    };
+  }
+
   setUserStatus(userId: string, status: 'active' | 'frozen', adminId: string) {
     const result = this.database.prepare('UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND role = \'customer\'')
       .run(status, nowIso(), userId);
-    if (!result.changes) throw new Error('客户用户不存在。');
+    if (!result.changes) throw new BusinessRuleError('客户用户不存在。');
     audit(this.database, adminId, `user.${status}`, 'user', userId);
     return this.database.prepare('SELECT id, email, role, status, created_at FROM users WHERE id = ?').get(userId);
   }
@@ -755,10 +816,10 @@ export class BusinessRepository {
     const row = this.database.prepare(`
       SELECT r.encrypted_key, r.external_key_id, r.sync_status,
              r.desired_quota, r.synced_quota, r.used_quota,
-             w.balance, s.expires_at
+             w.balance, e.operations_access, e.expires_at
       FROM relay_keys r
       JOIN wallets w ON w.user_id = r.user_id
-      LEFT JOIN subscriptions s ON s.user_id = r.user_id
+      LEFT JOIN user_entitlements e ON e.user_id = r.user_id
       WHERE r.user_id = ?
     `).get(userId) as {
       encrypted_key: string | null;
@@ -768,14 +829,15 @@ export class BusinessRepository {
       synced_quota: number;
       used_quota: number;
       balance: number;
+      operations_access: number | null;
       expires_at: string | null;
     } | undefined;
-    if (!row?.expires_at || Date.parse(row.expires_at) <= Date.now()) {
-      throw new Error('An active Operations Skill Pro membership is required.');
+    if (!row?.operations_access || (row.expires_at !== null && Date.parse(row.expires_at) <= Date.now())) {
+      throw new BusinessRuleError('An active Operations Skill Pro membership is required.');
     }
-    if (row.balance <= 0) throw new Error('Creative compute balance is insufficient.');
+    if (row.balance <= 0) throw new BusinessRuleError('Creative compute balance is insufficient.');
     if (!row.external_key_id || !row.encrypted_key) {
-      throw new Error('The managed image channel has not been configured for this account.');
+      throw new BusinessRuleError('The managed image channel has not been configured for this account.');
     }
     return row;
   }
@@ -793,10 +855,10 @@ export class BusinessRepository {
     referenceKey: string,
   ) {
     if (!Number.isInteger(amount) || amount <= 0 || amount > 100) {
-      throw new Error('Skill task amount must be an integer from 1 to 100.');
+      throw new BusinessRuleError('Skill task amount must be an integer from 1 to 100.');
     }
     if (!taskType.trim() || !referenceKey.trim()) {
-      throw new Error('Skill task type and reference key are required.');
+      throw new BusinessRuleError('Skill task type and reference key are required.');
     }
     this.database.exec('BEGIN IMMEDIATE');
     try {
@@ -816,13 +878,22 @@ export class BusinessRepository {
       }
 
       const subscription = this.database.prepare(`
-        SELECT skill_task_balance, expires_at FROM subscriptions WHERE user_id = ?
-      `).get(userId) as { skill_task_balance: number; expires_at: string } | undefined;
-      if (!subscription || Date.parse(subscription.expires_at) <= Date.now()) {
-        throw new Error('An active Operations Skill Pro membership is required.');
+        SELECT COALESCE(s.skill_task_balance, 0) AS skill_task_balance,
+               e.operations_access, e.expires_at
+        FROM user_entitlements e
+        LEFT JOIN subscriptions s ON s.user_id = e.user_id
+        WHERE e.user_id = ?
+      `).get(userId) as {
+        skill_task_balance: number;
+        operations_access: number;
+        expires_at: string | null;
+      } | undefined;
+      if (!subscription?.operations_access
+        || (subscription.expires_at !== null && Date.parse(subscription.expires_at) <= Date.now())) {
+        throw new BusinessRuleError('An active Operations Skill Pro membership is required.');
       }
       if (subscription.skill_task_balance < amount) {
-        throw new Error('Skill task balance is insufficient.');
+        throw new BusinessRuleError('Skill task balance is insufficient.');
       }
       const balance = subscription.skill_task_balance - amount;
       const timestamp = nowIso();
@@ -861,7 +932,10 @@ export class BusinessRepository {
       SELECT
         (SELECT COUNT(*) FROM users WHERE role = 'customer') AS customers,
         (SELECT COUNT(*) FROM orders WHERE payment_status = 'pending') AS pending_orders,
-        (SELECT COUNT(*) FROM subscriptions WHERE expires_at > ?) AS active_members,
+        (SELECT COUNT(*) FROM user_entitlements e
+          JOIN users u ON u.id = e.user_id
+          WHERE u.role = 'customer' AND e.operations_access = 1
+            AND (e.expires_at IS NULL OR e.expires_at > ?)) AS active_members,
         (SELECT COUNT(*) FROM relay_keys WHERE sync_status IN ('pending', 'failed')) AS relay_attention,
         (SELECT COALESCE(SUM(amount_cents), 0) FROM orders WHERE payment_status = 'paid') AS paid_revenue_cents
     `).get(nowIso());
@@ -895,13 +969,16 @@ export class BusinessRepository {
               WHERE i.user_id = u.id AND i.verified_at IS NOT NULL) AS login_methods,
              u.role, u.status, u.last_login_at, u.created_at,
              COALESCE(w.balance, 0) AS wallet_balance,
-             s.expires_at AS membership_expires_at,
+             e.operations_access,
+             e.expires_at AS membership_expires_at,
+             CASE WHEN e.operations_access = 1 AND e.expires_at IS NULL THEN 1 ELSE 0 END AS lifetime_access,
              COALESCE(s.skill_task_balance, 0) AS skill_task_balance,
              r.external_key_id, r.desired_quota, r.synced_quota, r.used_quota,
              r.sync_status, r.last_error, r.last_synced_at
       FROM users u
       LEFT JOIN wallets w ON w.user_id = u.id
       LEFT JOIN subscriptions s ON s.user_id = u.id
+      LEFT JOIN user_entitlements e ON e.user_id = u.id
       LEFT JOIN relay_keys r ON r.user_id = u.id
       WHERE u.role = 'customer'
       ORDER BY u.created_at DESC
@@ -916,9 +993,9 @@ export class BusinessRepository {
                p.granted_compute_credits, p.name AS product_name
         FROM orders o JOIN products p ON p.id = o.product_id WHERE o.id = ?
       `).get(orderId) as OrderFulfillmentRow | undefined;
-      if (!order) throw new Error('订单不存在。');
+      if (!order) throw new BusinessRuleError('订单不存在。');
       if (order.payment_status === 'cancelled' || order.payment_status === 'refunded') {
-        throw new Error('已取消或已退款的订单不能确认到账。');
+        throw new BusinessRuleError('已取消或已退款的订单不能确认到账。');
       }
       if (order.payment_status === 'paid' && order.fulfillment_status === 'success') {
         this.database.exec('COMMIT');
@@ -981,14 +1058,14 @@ export class BusinessRepository {
       UPDATE orders SET payment_status = 'cancelled', admin_note = ?, updated_at = ?
       WHERE id = ? AND payment_status = 'pending'
     `).run(note.slice(0, 240), timestamp, orderId);
-    if (!result.changes) throw new Error('只有待支付订单可以取消。');
+    if (!result.changes) throw new BusinessRuleError('只有待支付订单可以取消。');
     audit(this.database, adminId, 'order.cancelled', 'order', orderId, { note });
     return this.getOrder(orderId);
   }
 
   adjustWallet(userId: string, amount: number, reason: string, adminId: string) {
-    if (!Number.isInteger(amount) || amount === 0) throw new Error('调整数量必须是非零整数。');
-    if (reason.trim().length < 2) throw new Error('请填写调账原因。');
+    if (!Number.isInteger(amount) || amount === 0) throw new BusinessRuleError('调整数量必须是非零整数。');
+    if (reason.trim().length < 2) throw new BusinessRuleError('请填写调账原因。');
     this.database.exec('BEGIN IMMEDIATE');
     try {
       grantWalletCredits(this.database, {
@@ -1025,13 +1102,13 @@ export class BusinessRepository {
   }
 
   markRelaySynced(userId: string, syncedQuota: number, adminId: string) {
-    if (!Number.isInteger(syncedQuota) || syncedQuota < 0) throw new Error('同步额度必须是非负整数。');
+    if (!Number.isInteger(syncedQuota) || syncedQuota < 0) throw new BusinessRuleError('同步额度必须是非负整数。');
     const timestamp = nowIso();
     const result = this.database.prepare(`
       UPDATE relay_keys SET synced_quota = ?, sync_status = 'synced', last_error = NULL,
         last_synced_at = ?, updated_at = ? WHERE user_id = ? AND external_key_id IS NOT NULL
     `).run(syncedQuota, timestamp, timestamp, userId);
-    if (!result.changes) throw new Error('请先为该用户绑定中转子 Key。');
+    if (!result.changes) throw new BusinessRuleError('请先为该用户绑定中转子 Key。');
     audit(this.database, adminId, 'relay.synced', 'user', userId, { syncedQuota });
     return this.accountSummary(userId).relay;
   }
@@ -1060,19 +1137,21 @@ export class BusinessRepository {
     adminId: string,
   ) {
     const current = this.database.prepare('SELECT * FROM products WHERE id = ?').get(productId) as ProductRow | undefined;
-    if (!current) throw new Error('商品不存在。');
+    if (!current) throw new BusinessRuleError('商品不存在。');
     const next = {
       name: patch.name?.trim() || current.name,
       description: patch.description?.trim() || current.description,
       priceCents: patch.priceCents ?? current.price_cents,
-      membershipDays: patch.membershipDays ?? current.membership_days,
+      membershipDays: current.kind === 'membership'
+        ? 0
+        : patch.membershipDays ?? current.membership_days,
       grantedSkillTasks: patch.grantedSkillTasks ?? current.granted_skill_tasks,
       grantedComputeCredits: patch.grantedComputeCredits ?? current.granted_compute_credits,
       grantedAiPoints: patch.grantedAiPoints ?? current.granted_ai_points ?? current.granted_compute_credits,
       active: patch.active ?? Boolean(current.active),
     };
     for (const value of [next.priceCents, next.membershipDays, next.grantedSkillTasks, next.grantedComputeCredits, next.grantedAiPoints]) {
-      if (!Number.isInteger(value) || value < 0) throw new Error('商品数值必须是非负整数。');
+      if (!Number.isInteger(value) || value < 0) throw new BusinessRuleError('商品数值必须是非负整数。');
     }
     this.database.prepare(`
       UPDATE products SET name = ?, description = ?, price_cents = ?, membership_days = ?,

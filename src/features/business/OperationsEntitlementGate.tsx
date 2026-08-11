@@ -62,18 +62,18 @@ export function OperationsEntitlementGate({
       </header>
       <section>
         <span className="business-entitlement-icon"><LockKeyhole aria-hidden="true" /></span>
-        <p className="business-eyebrow">PRO 会员权益</p>
-        <h1>运营生图工作台需要有效会员</h1>
-        <p>无限画布和本地项目仍然免费使用。开通后解锁商品识别、运营 Skill、Prompt 方案和多模型生成工作流。</p>
+        <p className="business-eyebrow">PRO 永久权益</p>
+        <h1>永久开通运营生图工作台</h1>
+        <p>无限画布和本地项目仍然免费使用。支付 199 元后永久解锁商品识别、运营 Skill、Prompt 方案和多模型生成工作流。</p>
         <div className="business-entitlement-benefits">
-          <span><Check aria-hidden="true" />解锁全部运营 Skill</span>
-          <span><Check aria-hidden="true" />每个会员周期赠送 AI 积分</span>
-          <span><Check aria-hidden="true" />语言、图片和视频模型统一积分结算</span>
+          <span><Check aria-hidden="true" />全部运营 Skill 永久使用</span>
+          <span><Check aria-hidden="true" />到账 500 AI 积分，永久有效</span>
+          <span><Check aria-hidden="true" />积分可用于语言、图片、视频和音频模型</span>
         </div>
         {serviceError ? <p className="business-form-error" role="alert">{serviceError}</p> : null}
         <button className="business-primary-button" type="button" onClick={onOpenBilling}>
           <WalletCards aria-hidden="true" />
-          {summary ? '查看会员与充值' : '登录或开通会员'}
+          {summary ? '查看永久版与充值' : '登录或永久开通'}
         </button>
       </section>
     </main>

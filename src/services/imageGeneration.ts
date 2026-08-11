@@ -32,6 +32,7 @@ const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green chec
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
 export { MAX_IMAGE_GENERATION_COUNT } from '../canvas/imageGenerationLimits';
 const IMAGE_GENERATION_BATCH_CONCURRENCY = 2;
+const IMAGE_GENERATION_RECOVERY_ROUNDS = 1;
 const IMAGE_PROVIDER_REFERENCE_TEST_PROMPT = [
   'Connectivity test with reference image.',
   'Use the uploaded reference as visual guidance and generate a clean square verification image.',
@@ -517,6 +518,22 @@ function canFallbackToOpenAICompatibleImageEndpoint(request: GenerateImageInput)
   return !request.referenceImages?.length && !request.maskImage;
 }
 
+function withImageRequestTrace(
+  result: GenerateImageResult,
+  request: GenerateImageInput,
+  requestRoute: NonNullable<GenerateImageResult['requestRoute']>,
+  routeFallbackUsed = false,
+): GenerateImageResult {
+  const requestedReferenceImageCount = request.referenceImages?.length ?? 0;
+  return {
+    ...result,
+    requestRoute,
+    requestedReferenceImageCount,
+    sentReferenceImageCount: requestedReferenceImageCount,
+    routeFallbackUsed,
+  };
+}
+
 function appendModelRouteDiagnostic(result: GenerateImageResult, models: string[]) {
   if (!modelChannelUnavailable(result.error) && !openAICompatibleGeminiAliasRetryable(result.error)) {
     return result;
@@ -565,16 +582,10 @@ function appendRouteFallbackDiagnostic(
   };
 }
 
-function removeReferenceImagesForTextOnlyFallback(
-  request: GenerateImageInput,
-): GenerateImageInput {
-  const { referenceImages: _referenceImages, maskImage: _maskImage, editMode: _editMode, ...textOnlyRequest } = request;
-  return textOnlyRequest;
-}
-
 async function generateOpenAICompatibleImageEndpointWithAliases(
   request: GenerateImageInput,
   models: string[],
+  routeFallbackUsed = false,
 ) {
   let lastResult: GenerateImageResult | undefined;
 
@@ -582,7 +593,12 @@ async function generateOpenAICompatibleImageEndpointWithAliases(
     const candidateRequest = { ...request, providerType: 'openai' as const, model };
     const result = await generateOpenAIImage(candidateRequest);
     if (result.ok) {
-      return enforceImageOutputSpec({ ...result, model }, candidateRequest);
+      return withImageRequestTrace(
+        await enforceImageOutputSpec({ ...result, model }, candidateRequest),
+        candidateRequest,
+        candidateRequest.referenceImages?.length ? 'openai-images-edits' : 'openai-images-generations',
+        routeFallbackUsed,
+      );
     }
 
     lastResult = { ...result, model };
@@ -655,7 +671,7 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
       if (result.ok) {
         const enforcedResult = await enforceImageOutputSpec({ ...result, model }, candidateRequest);
         if (enforcedResult.ok) {
-          return enforcedResult;
+          return withImageRequestTrace(enforcedResult, candidateRequest, 'openai-compatible-chat');
         }
         lastResult = enforcedResult;
         break;
@@ -669,20 +685,20 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
     chatRouteError = lastResult?.error;
 
     if (canFallbackToOpenAICompatibleImageEndpoint(request)) {
-      const imageEndpointResult = await generateOpenAICompatibleImageEndpointWithAliases(request, candidates);
+      const imageEndpointResult = await generateOpenAICompatibleImageEndpointWithAliases(request, candidates, true);
       if (imageEndpointResult?.ok) {
         return imageEndpointResult;
       }
       imageRouteError = imageEndpointResult?.error;
       lastResult = imageEndpointResult ?? lastResult;
     } else if (lastResult && shouldTryNextOpenAICompatibleGeminiAlias(lastResult.error)) {
-      const textOnlyRequest = removeReferenceImagesForTextOnlyFallback(request);
-      const imageEndpointResult = await generateOpenAICompatibleImageEndpointWithAliases(textOnlyRequest, candidates);
-      if (imageEndpointResult?.ok) {
-        return imageEndpointResult;
-      }
-      imageRouteError = imageEndpointResult?.error;
-      lastResult = imageEndpointResult ?? lastResult;
+      lastResult = {
+        ...lastResult,
+        error: [
+          lastResult.error,
+          'Reference-image generation failed on the image-capable route. The app refused to retry without the reference images.',
+        ].filter(Boolean).join(' '),
+      };
     }
 
     return lastResult
@@ -698,11 +714,19 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
 
   if (isOpenAICompatibleImageGateway(provider)) {
     const result = await generateOpenAIImage({ ...openAIImageRequest, providerType: 'openai' });
-    return enforceImageOutputSpec({ ...result, model: result.model ?? openAIImageRequest.model }, openAIImageRequest);
+    return withImageRequestTrace(
+      await enforceImageOutputSpec({ ...result, model: result.model ?? openAIImageRequest.model }, openAIImageRequest),
+      openAIImageRequest,
+      openAIImageRequest.referenceImages?.length ? 'openai-images-edits' : 'openai-images-generations',
+    );
   }
 
   const result = await generateGeminiImage(request);
-  return enforceImageOutputSpec({ ...result, model: request.model }, request);
+  return withImageRequestTrace(
+    await enforceImageOutputSpec({ ...result, model: request.model }, request),
+    request,
+    'gemini-native',
+  );
 }
 
 export async function generateImagesByCount(
@@ -710,7 +734,17 @@ export async function generateImagesByCount(
   input: Omit<GenerateImageInput, 'baseUrl' | 'apiKey' | 'providerType'>,
 ): Promise<GenerateImageResult> {
   const count = normalizeGenerationCount(input.count, MAX_IMAGE_GENERATION_COUNT);
-  const singleImageInput = { ...input, count: 1 };
+  const batchRequestId = input.requestId?.trim()
+    || `image-batch-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const singleImageInput = (
+    index: number,
+    phase: 'initial' | 'recovery',
+    round = 0,
+  ) => ({
+    ...input,
+    count: 1,
+    requestId: `${batchRequestId}:${phase}:${round}:${index + 1}`,
+  });
 
   const aborted = imageRequestAbortResult(input);
   if (aborted) {
@@ -718,7 +752,28 @@ export async function generateImagesByCount(
   }
 
   if (count === 1) {
-    return generateImageWithTransientRetry(provider, singleImageInput);
+    const result = await generateImageWithTransientRetry(provider, singleImageInput(0, 'initial'));
+    const acceptedImages = result.ok ? imagesFromGenerationResult(result).slice(0, 1) : [];
+    const acceptedImage = acceptedImages[0];
+    const completedCount = acceptedImage ? 1 : 0;
+    return {
+      ...result,
+      requestedCount: 1,
+      completedCount,
+      partial: false,
+      ...(result.ok ? {
+        images: acceptedImages,
+        imageDataUrl: acceptedImage?.dataUrl,
+        mimeType: acceptedImage?.mimeType,
+        width: acceptedImage?.width,
+        height: acceptedImage?.height,
+        sourceWidth: acceptedImage?.sourceWidth,
+        sourceHeight: acceptedImage?.sourceHeight,
+        finalWidth: acceptedImage?.finalWidth,
+        finalHeight: acceptedImage?.finalHeight,
+        postProcessed: acceptedImage?.postProcessed,
+      } : {}),
+    };
   }
 
   const concurrency = Math.min(IMAGE_GENERATION_BATCH_CONCURRENCY, count);
@@ -727,7 +782,7 @@ export async function generateImagesByCount(
 
   async function runNext() {
     while (nextIndex < count) {
-      const aborted = imageRequestAbortResult(singleImageInput);
+      const aborted = imageRequestAbortResult(input);
       if (aborted) {
         results.push({ index: nextIndex, result: aborted });
         nextIndex += 1;
@@ -737,11 +792,11 @@ export async function generateImagesByCount(
       nextIndex += 1;
       let result: GenerateImageResult;
       try {
-        result = await generateImageWithTransientRetry(provider, singleImageInput);
+        result = await generateImageWithTransientRetry(provider, singleImageInput(index, 'initial'));
       } catch (error) {
         result = {
           ok: false,
-          model: singleImageInput.model,
+          model: input.model,
           error: error instanceof Error ? error.message : 'Image generation failed.',
         };
       }
@@ -751,6 +806,42 @@ export async function generateImagesByCount(
 
   await Promise.all(Array.from({ length: concurrency }, () => runNext()));
   results.sort((a, b) => a.index - b.index);
+
+  // Some gateways only permit one active image request per account. Recover
+  // missing outputs serially after the concurrent pass so the requested count
+  // remains a real output contract instead of a best-effort hint.
+  for (let round = 0; round < IMAGE_GENERATION_RECOVERY_ROUNDS; round += 1) {
+    for (const entry of results) {
+      const alreadyHasImage = entry.result.ok && imagesFromGenerationResult(entry.result).length > 0;
+      if (alreadyHasImage) continue;
+      const aborted = imageRequestAbortResult(input);
+      if (aborted) {
+        entry.result = aborted;
+        break;
+      }
+      const previousError = entry.result.error;
+      let recoveryResult: GenerateImageResult;
+      try {
+        recoveryResult = await generateImageWithTransientRetry(
+          provider,
+          singleImageInput(entry.index, 'recovery', round),
+        );
+      } catch (error) {
+        recoveryResult = {
+          ok: false,
+          model: input.model,
+          error: error instanceof Error ? error.message : 'Image generation recovery failed.',
+        };
+      }
+      if (!recoveryResult.ok || !imagesFromGenerationResult(recoveryResult).length) {
+        recoveryResult = {
+          ...recoveryResult,
+          error: [previousError, recoveryResult.error].filter(Boolean).join(' | '),
+        };
+      }
+      entry.result = recoveryResult;
+    }
+  }
 
   const images: NormalizedImage[] = [];
   const rawResults: unknown[] = [];
@@ -788,6 +879,9 @@ export async function generateImagesByCount(
   if (!images.length) {
     return {
       ok: false,
+      requestedCount: count,
+      completedCount: 0,
+      partial: false,
       model: completedModel,
       error: errors[0] ?? 'Image generation failed.',
       raw: rawResults.length ? rawResults : undefined,
@@ -796,6 +890,9 @@ export async function generateImagesByCount(
 
   return {
     ok: true,
+    requestedCount: count,
+    completedCount: images.length,
+    partial: images.length < count,
     model: completedModel,
     requestedModel: completedRequestedModel,
     routedModel: completedRoutedModel,

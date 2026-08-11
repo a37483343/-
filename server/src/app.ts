@@ -11,6 +11,7 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import QRCode from 'qrcode';
+import { BusinessRuleError } from './businessError.js';
 import {
   loadBusinessServerConfig,
   type BusinessServerConfig,
@@ -48,6 +49,7 @@ interface AuthenticatedUser {
   displayName: string | null;
   loginMethods: Array<'email' | 'phone'>;
   hasPassword: boolean;
+  passwordResetAllowed?: boolean;
   role: 'customer' | 'admin';
   status: 'active' | 'frozen';
   lastLoginAt: string | null;
@@ -112,6 +114,15 @@ function maskIdentifier(channel: 'email' | 'phone', value: string) {
   return `${value.slice(0, Math.max(3, value.length - 7))}****${value.slice(-4)}`;
 }
 
+function isTrustedReverseProxy(address: string) {
+  const normalized = address.replace(/^::ffff:/i, '');
+  if (normalized === '127.0.0.1' || normalized === '::1') return true;
+  if (/^10\./.test(normalized) || /^192\.168\./.test(normalized)) return true;
+  const private172 = /^172\.(\d{1,2})\./.exec(normalized);
+  if (private172 && Number(private172[1]) >= 16 && Number(private172[1]) <= 31) return true;
+  return /^(?:fc|fd)[0-9a-f]{2}:/i.test(normalized);
+}
+
 export async function buildBusinessApp(
   options: BuildBusinessAppOptions = {},
 ): Promise<FastifyInstance> {
@@ -127,13 +138,44 @@ export async function buildBusinessApp(
 
   const app = Fastify({
     logger: options.logger ?? process.env.NODE_ENV !== 'test',
-    trustProxy: true,
+    // The production port is bound to host loopback. Trust only loopback/private
+    // reverse-proxy hops; Nginx overwrites X-Forwarded-For with $remote_addr.
+    trustProxy: isTrustedReverseProxy,
     bodyLimit: 30 * 1024 * 1024,
   });
+  const pruneOperationalData = () => {
+    repository.pruneExpiredOperationalData();
+    commerce.failStaleManagedJobs(new Date(Date.now() - 24 * 60 * 60_000).toISOString());
+  };
+  pruneOperationalData();
+  const dataPruneTimer = setInterval(() => {
+    try {
+      pruneOperationalData();
+    } catch (error) {
+      app.log.error(error);
+    }
+  }, 6 * 60 * 60_000);
+  dataPruneTimer.unref();
+  app.addHook('onClose', async () => clearInterval(dataPruneTimer));
 
   await app.register(cookie);
   await app.register(helmet, {
-    contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
+    contentSecurityPolicy: process.env.NODE_ENV === 'production'
+      ? {
+          directives: {
+            defaultSrc: ["'self'"],
+            baseUri: ["'self'"],
+            objectSrc: ["'none'"],
+            frameAncestors: ["'none'"],
+            scriptSrc: ["'self'", "'unsafe-inline'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            connectSrc: ["'self'", 'https:'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            mediaSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            workerSrc: ["'self'", 'blob:'],
+          },
+        }
+      : false,
   });
   await app.register(multipart, {
     limits: { fileSize: 20 * 1024 * 1024, files: 17, fields: 32 },
@@ -163,13 +205,32 @@ export async function buildBusinessApp(
   }
 
   app.setErrorHandler((error, _request, reply) => {
-    const statusCode = error instanceof ApiError ? error.statusCode : 400;
-    const message = error instanceof Error ? error.message : 'Request failed.';
+    const apiError = error instanceof ApiError;
+    const businessError = error instanceof BusinessRuleError;
+    const frameworkStatus = Number((error as { statusCode?: number }).statusCode);
+    const statusCode = apiError || businessError
+      ? error.statusCode
+      : frameworkStatus >= 400 && frameworkStatus < 500
+        ? frameworkStatus
+        : 500;
     if (statusCode >= 500) app.log.error(error);
-    void reply.code(statusCode).send({ error: message || 'Request failed.' });
+    const message = apiError || businessError
+      ? error.message
+      : statusCode < 500
+        ? '请求格式不正确，请检查后重试。'
+        : '服务器暂时无法处理请求，请稍后重试。';
+    void reply.code(statusCode).send({ error: message });
   });
 
   const rateBuckets = new Map<string, { count: number; resetsAt: number }>();
+  const rateBucketCleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, bucket] of rateBuckets) {
+      if (bucket.resetsAt <= now) rateBuckets.delete(key);
+    }
+  }, 10 * 60_000);
+  rateBucketCleanupTimer.unref();
+  app.addHook('onClose', async () => clearInterval(rateBucketCleanupTimer));
   app.addHook('preHandler', async (request) => {
     const pathname = request.url.split('?')[0];
     const policy = pathname === '/api/auth/login' || pathname === '/api/auth/register'
@@ -180,6 +241,8 @@ export async function buildBusinessApp(
           ? { group: 'auth-code-verify', limit: 15, windowMs: 15 * 60_000 }
       : pathname.startsWith('/api/managed/')
         ? { group: 'managed', limit: 120, windowMs: 60_000 }
+        : pathname === '/api/orders' && request.method === 'POST'
+          ? { group: 'order-create', limit: 20, windowMs: 60 * 60_000 }
         : undefined;
     if (!policy) return;
     const key = `${policy.group}:${request.ip}`;
@@ -200,14 +263,19 @@ export async function buildBusinessApp(
     };
   }
 
-  function issueSession(request: FastifyRequest, reply: FastifyReply, userId: string) {
+  function issueSession(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    userId: string,
+    authMethod: 'password' | 'verification-code' = 'password',
+  ) {
     const token = createSessionToken();
     const ttlSeconds = config.sessionTtlDays * 24 * 60 * 60;
     repository.createSession(
       userId,
       hashSessionToken(token),
       new Date(Date.now() + ttlSeconds * 1000).toISOString(),
-      requestAuthMetadata(request),
+      { ...requestAuthMetadata(request), authMethod },
     );
     repository.touchLastLogin(userId);
     reply.setCookie(config.sessionCookieName, token, {
@@ -257,6 +325,7 @@ export async function buildBusinessApp(
       automaticPaymentReady: wechatPayReady,
       emailCodeAvailable: Boolean(config.authEmailWebhookUrl || config.authExposeDevelopmentCodes),
       phoneCodeAvailable: Boolean(config.authSmsWebhookUrl || config.authExposeDevelopmentCodes),
+      passwordRegistrationAvailable: config.authPasswordRegistrationEnabled,
     };
   });
 
@@ -264,6 +333,9 @@ export async function buildBusinessApp(
   app.get('/api/ai/catalog', async () => commerce.publicAiCatalog());
 
   app.post('/api/auth/register', async (request, reply) => {
+    if (!config.authPasswordRegistrationEnabled) {
+      throw new ApiError('请使用邮箱验证码或手机验证码完成注册。', 403);
+    }
     const credentials = validateCredentials(bodyOf(request));
     const user = repository.createCustomer(credentials.email, credentials.password);
     issueSession(request, reply, user.id);
@@ -493,7 +565,7 @@ export async function buildBusinessApp(
     }
     if (!user || user.status !== 'active') throw new ApiError('This account is not available.', 403);
     if (!repository.consumeVerificationChallenge(challenge.id)) throw new ApiError('Verification code is no longer valid.', 410);
-    issueSession(request, reply, user.id);
+    issueSession(request, reply, user.id, 'verification-code');
     repository.recordAuthEvent({
       userId: user.id,
       eventType: challenge.purpose === 'register' ? 'register.code' : 'login.code',
@@ -502,7 +574,12 @@ export async function buildBusinessApp(
       ...metadata,
       metadata: { channel: challenge.channel },
     });
-    return { user: repository.getPublicUser(user.id) };
+    return {
+      user: {
+        ...repository.getPublicUser(user.id),
+        passwordResetAllowed: true,
+      },
+    };
   });
 
   app.post('/api/auth/change-password', async (request, reply) => {
@@ -516,7 +593,19 @@ export async function buildBusinessApp(
     repository.changePassword(user.id, newPassword);
     reply.clearCookie(config.sessionCookieName, { path: '/' });
     issueSession(request, reply, user.id);
-    return { ok: true };
+    return { ok: true, user: repository.getPublicUser(user.id) };
+  });
+
+  app.post('/api/auth/set-password', async (request, reply) => {
+    const user = requireUser(request);
+    if (repository.requirePasswordHash(user.id).startsWith('scrypt:') && !user.passwordResetAllowed) {
+      throw new ApiError('该账户已经设置密码，请使用修改密码功能。', 409);
+    }
+    const newPassword = stringValue(bodyOf(request).newPassword, 'New password');
+    repository.changePassword(user.id, newPassword);
+    reply.clearCookie(config.sessionCookieName, { path: '/' });
+    issueSession(request, reply, user.id);
+    return { ok: true, user: repository.getPublicUser(user.id) };
   });
 
   app.post('/api/account/notifications/:id/read', async (request) => {
@@ -530,6 +619,7 @@ export async function buildBusinessApp(
     const user = requireUser(request);
     return {
       ...repository.accountSummary(user.id),
+      user,
       aiPoints: commerce.pointAccount(user.id),
     };
   });
@@ -637,6 +727,90 @@ export async function buildBusinessApp(
     return { order: repository.getOrder(orderId) };
   });
 
+  app.get('/api/managed/jobs/:jobId', async (request, reply) => {
+    const user = requireUser(request);
+    const { jobId } = request.params as { jobId: string };
+    const job = commerce.managedJobForUser(jobId, user.id);
+    if (!job) throw new ApiError('AI 任务不存在。', 404);
+    if (job.status !== 'running') {
+      reply.header('Cache-Control', 'no-store');
+      reply.header('X-AI-Job-Id', job.id);
+      reply.header('X-AI-Points-Charged', String(job.charged_points));
+      return { jobId: job.id, status: job.status, error: job.error, result: null };
+    }
+    if (!job.provider_job_id) {
+      commerce.settleManagedJob(job.id, false, '上游异步任务没有返回任务 ID。');
+      throw new ApiError('上游异步任务没有返回可查询的任务 ID，预扣积分已退回。', 502);
+    }
+    let encryptedKey = job.encrypted_api_key;
+    if (!encryptedKey) {
+      encryptedKey = repository.managedRelayCredential(user.id)?.encrypted_key ?? null;
+    }
+    if (!encryptedKey) {
+      commerce.settleManagedJob(job.id, false, 'AI 服务密钥尚未配置。');
+      throw new ApiError('AI 服务密钥尚未配置，预扣积分已退回。', 503);
+    }
+    let dimensions: Record<string, unknown> = {};
+    try {
+      dimensions = JSON.parse(job.pricing_dimensions_json || '{}') as Record<string, unknown>;
+    } catch {
+      // Fall back to the conventional OpenAI-compatible status route.
+    }
+    const encodedProviderJobId = encodeURIComponent(job.provider_job_id);
+    const configuredTemplate = typeof dimensions.statusPathTemplate === 'string'
+      ? dimensions.statusPathTemplate.trim()
+      : '';
+    const defaultCollection = job.endpoint_path.replace(/\/generations$/i, '');
+    const defaultStatusPath = `${defaultCollection}/${encodedProviderJobId}`;
+    const baseIncludesV1 = /\/v1$/i.test(job.base_url.replace(/\/+$/, ''));
+    const statusPath = (configuredTemplate
+      ? configuredTemplate.replaceAll('{id}', encodedProviderJobId)
+      : baseIncludesV1 ? defaultStatusPath : `v1/${defaultStatusPath}`
+    ).replace(/^\/+/, '');
+    if (!statusPath || /^https?:/i.test(statusPath)) {
+      throw new ApiError('模型状态查询路径配置不正确。', 500);
+    }
+    const upstream = await fetch(`${job.base_url.replace(/\/+$/, '')}/${statusPath}`, {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${decryptSecret(encryptedKey, config.encryptionSecret)}`,
+        'X-Canvas-User': user.id,
+        'X-Canvas-AI-Job': job.id,
+      },
+      signal: AbortSignal.timeout(Math.min(job.timeout_ms, 30_000)),
+    });
+    const payload = await upstream.json().catch(() => ({})) as Record<string, unknown>;
+    if (!upstream.ok) {
+      throw new ApiError(`上游任务状态查询失败（HTTP ${upstream.status}）。`, 502);
+    }
+    const rawStatus = String(payload.status ?? payload.state ?? '').toLowerCase();
+    const succeeded = ['succeeded', 'completed', 'complete', 'success', 'done'].includes(rawStatus);
+    const failed = ['failed', 'error', 'cancelled', 'canceled', 'rejected'].includes(rawStatus);
+    let chargedPoints = 0;
+    let status = rawStatus || 'running';
+    if (succeeded || failed) {
+      const usage = payload.usage && typeof payload.usage === 'object'
+        ? payload.usage as Record<string, unknown>
+        : {};
+      const settled = commerce.settleManagedJob(
+        job.id,
+        succeeded,
+        failed ? String(payload.error ?? payload.message ?? '上游异步任务失败。') : '',
+        {
+          inputTokens: Number(usage.prompt_tokens ?? usage.input_tokens ?? 0) || undefined,
+          outputTokens: Number(usage.completion_tokens ?? usage.output_tokens ?? 0) || undefined,
+          units: Number(usage.seconds ?? usage.duration ?? 0) || undefined,
+        },
+      ) as { charged_points?: number; status?: string };
+      chargedPoints = Number(settled.charged_points ?? 0);
+      status = String(settled.status ?? (succeeded ? 'succeeded' : 'failed'));
+    }
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-AI-Job-Id', job.id);
+    reply.header('X-AI-Points-Charged', succeeded ? String(chargedPoints) : failed ? '0' : 'pending');
+    return { jobId: job.id, providerJobId: job.provider_job_id, status, result: payload };
+  });
+
   app.post('/api/managed/*', async (request, reply) => {
     const user = requireUser(request);
     const wildcard = (request.params as { '*': string })['*'].replace(/^\/+/, '');
@@ -741,28 +915,32 @@ export async function buildBusinessApp(
         }
       }
       const taskStatus = String(responseJson?.status ?? '').toLowerCase();
-      const pending = upstream.status === 202 || ['queued', 'pending', 'running', 'in_progress'].includes(taskStatus);
+      const pending = upstream.ok && (
+        upstream.status === 202 || ['queued', 'pending', 'running', 'in_progress'].includes(taskStatus)
+      );
       const usagePayload = responseJson?.usage && typeof responseJson.usage === 'object'
         ? responseJson.usage as Record<string, unknown>
         : {};
       if (pending) {
-        commerce.markManagedJobPending(
-          reservation.jobId,
-          String(responseJson?.id ?? responseJson?.task_id ?? ''),
-        );
+        const providerJobId = String(responseJson?.id ?? responseJson?.task_id ?? '');
+        if (!providerJobId) {
+          commerce.settleManagedJob(reservation.jobId, false, '上游异步任务没有返回任务 ID。');
+          throw new ApiError('上游异步任务没有返回可查询的任务 ID，预扣积分已退回。', 502);
+        }
+        commerce.markManagedJobPending(reservation.jobId, providerJobId);
       } else {
-      commerce.settleManagedJob(
-        reservation.jobId,
-        upstream.ok,
-        upstream.ok ? '' : `上游模型返回 HTTP ${upstream.status}`,
-        {
-          inputTokens: Number(usagePayload.prompt_tokens ?? usagePayload.input_tokens ?? 0) || undefined,
-          outputTokens: Number(usagePayload.completion_tokens ?? usagePayload.output_tokens ?? 0) || undefined,
-          units: endpointPath === 'images/generations' || endpointPath === 'images/edits'
-            ? Number(body.n ?? 1)
-            : undefined,
-        },
-      );
+        commerce.settleManagedJob(
+          reservation.jobId,
+          upstream.ok,
+          upstream.ok ? '' : `上游模型返回 HTTP ${upstream.status}`,
+          {
+            inputTokens: Number(usagePayload.prompt_tokens ?? usagePayload.input_tokens ?? 0) || undefined,
+            outputTokens: Number(usagePayload.completion_tokens ?? usagePayload.output_tokens ?? 0) || undefined,
+            units: endpointPath === 'images/generations' || endpointPath === 'images/edits'
+              ? Number(body.n ?? 1)
+              : undefined,
+          },
+        );
       }
       const contentType = upstream.headers.get('content-type');
       if (contentType) reply.header('Content-Type', contentType);
@@ -963,6 +1141,9 @@ export async function buildBusinessApp(
   });
 
   app.post('/api/admin/orders/:id/simulate-payment', async (request) => {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ApiError('生产环境不提供模拟支付接口。', 404);
+    }
     const admin = requireAdmin(request);
     const { id } = request.params as { id: string };
     return { order: commerce.simulatePaidOrder(id, admin.id) };

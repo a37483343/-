@@ -1,0 +1,916 @@
+/* Task history: compact task-first hierarchy for the operations workbench. */
+.image-skill-workbench .image-skill-history-backdrop {
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(2px);
+  z-index: 130;
+}
+
+.image-skill-workbench .image-skill-task-history {
+  --history-bg: #070a08;
+  --history-surface: #0c110e;
+  --history-surface-hover: #111813;
+  --history-surface-raised: #101611;
+  --history-line: #263229;
+  --history-line-soft: #19231c;
+  --history-text: #f1f6f2;
+  --history-muted: #8e9d93;
+  --history-dim: #66756b;
+  --history-accent: #c6fb4b;
+  --history-error: #ff9580;
+  --history-error-bg: rgba(92, 31, 24, 0.24);
+  width: min(660px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  color: var(--history-text);
+  background: var(--history-bg);
+  border-left: 1px solid var(--history-line);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.image-skill-workbench .image-skill-task-history button,
+.image-skill-workbench .image-skill-task-history input,
+.image-skill-workbench .image-skill-task-history select {
+  font: inherit;
+}
+
+.image-skill-workbench .image-skill-task-history button {
+  touch-action: manipulation;
+}
+
+.image-skill-workbench .image-skill-task-history__header {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--history-bg);
+  border-bottom: 1px solid var(--history-line-soft);
+}
+
+.image-skill-workbench .image-skill-task-history__header > div {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.image-skill-workbench .image-skill-task-history__header strong {
+  color: var(--history-text);
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.image-skill-workbench .image-skill-task-history__header small {
+  color: var(--history-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-skill-workbench .image-skill-task-history__header-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.image-skill-workbench .image-skill-task-history__header-actions > button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--history-muted);
+  background: transparent;
+  border: 1px solid var(--history-line);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.image-skill-workbench .image-skill-task-history__header-actions > button:hover,
+.image-skill-workbench .image-skill-task-history__header-actions > button:focus-visible {
+  color: var(--history-text);
+  background: var(--history-surface-hover);
+  border-color: #425444;
+  outline: none;
+}
+
+.image-skill-workbench .image-skill-task-history__header-actions > button.is-clear {
+  width: auto;
+  min-width: 112px;
+  flex-basis: auto;
+  display: inline-flex;
+  gap: 7px;
+  padding: 0 13px;
+  color: var(--history-error);
+}
+
+.image-skill-workbench .image-skill-task-history__header-actions > button.is-clear:hover,
+.image-skill-workbench .image-skill-task-history__header-actions > button.is-clear:focus-visible {
+  color: #ffd4cc;
+  background: var(--history-error-bg);
+  border-color: rgba(255, 149, 128, 0.58);
+}
+
+.image-skill-workbench .image-skill-task-history__header-actions > button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.image-skill-workbench .image-skill-task-history__controls {
+  display: grid;
+  gap: 12px;
+  padding: 14px 20px 16px;
+  background: var(--history-bg);
+  border-bottom: 1px solid var(--history-line-soft);
+}
+
+.image-skill-workbench .image-skill-task-history__control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 10px;
+}
+
+.image-skill-workbench .image-skill-task-history__search,
+.image-skill-workbench .image-skill-task-history__sort {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  color: var(--history-muted);
+  background: var(--history-surface);
+  border: 1px solid var(--history-line);
+  border-radius: 10px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.image-skill-workbench .image-skill-task-history__search:focus-within,
+.image-skill-workbench .image-skill-task-history__sort:focus-within {
+  background: var(--history-surface-raised);
+  border-color: rgba(198, 251, 75, 0.62);
+}
+
+.image-skill-workbench .image-skill-task-history__search input,
+.image-skill-workbench .image-skill-task-history__sort select {
+  min-width: 0;
+  min-height: 42px;
+  flex: 1;
+  padding: 0;
+  color: var(--history-text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.image-skill-workbench .image-skill-task-history__search input::placeholder {
+  color: var(--history-dim);
+}
+
+.image-skill-workbench .image-skill-task-history__search > button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  margin-right: -7px;
+  padding: 0;
+  color: var(--history-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.image-skill-workbench .image-skill-task-history__sort select {
+  cursor: pointer;
+}
+
+.image-skill-workbench .image-skill-task-history__sort option {
+  color: #eef4ef;
+  background: #101511;
+}
+
+.image-skill-workbench .image-skill-task-history__filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.image-skill-workbench .image-skill-task-history__filters::-webkit-scrollbar {
+  display: none;
+}
+
+.image-skill-workbench .image-skill-task-history__filters button {
+  min-width: 72px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  color: var(--history-muted);
+  background: transparent;
+  border: 1px solid var(--history-line);
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.image-skill-workbench .image-skill-task-history__filters button:hover,
+.image-skill-workbench .image-skill-task-history__filters button:focus-visible {
+  color: var(--history-text);
+  background: var(--history-surface-hover);
+  outline: none;
+}
+
+.image-skill-workbench .image-skill-task-history__filters button.is-active {
+  color: #11170e;
+  font-weight: 700;
+  background: var(--history-accent);
+  border-color: var(--history-accent);
+}
+
+.image-skill-workbench .image-skill-task-history__filters button span {
+  min-width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 5px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-skill-workbench .image-skill-task-history__filters button.is-active span {
+  background: rgba(0, 0, 0, 0.13);
+}
+
+.image-skill-workbench .image-skill-task-history__filter-summary {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  color: var(--history-muted);
+  background: var(--history-surface);
+  border: 1px solid var(--history-line-soft);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-skill-workbench .image-skill-task-history__filter-summary button {
+  min-height: 30px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  color: var(--history-accent);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.image-skill-workbench .image-skill-task-history__filter-summary button:hover,
+.image-skill-workbench .image-skill-task-history__filter-summary button:focus-visible {
+  background: rgba(198, 251, 75, 0.08);
+  outline: 1px solid rgba(198, 251, 75, 0.42);
+}
+
+.image-skill-workbench .image-skill-task-history__list {
+  min-height: 0;
+  display: block;
+  padding: 8px 20px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #36463a transparent;
+}
+
+.image-skill-workbench .image-skill-task-history__section {
+  margin-top: 16px;
+}
+
+.image-skill-workbench .image-skill-task-history__section + .image-skill-task-history__section {
+  margin-top: 24px;
+}
+
+.image-skill-workbench .image-skill-task-history__product-heading {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px 10px;
+}
+
+.image-skill-workbench .image-skill-task-history__product-cover,
+.image-skill-workbench .image-skill-task-history__task-cover {
+  display: grid;
+  place-items: center;
+  color: var(--history-dim);
+  background: #121813;
+  border: 1px solid var(--history-line);
+  overflow: hidden;
+}
+
+.image-skill-workbench .image-skill-task-history__product-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+.image-skill-workbench .image-skill-task-history__product-cover :where(.free-image, .free-image-placeholder),
+.image-skill-workbench .image-skill-task-history__task-cover :where(.free-image, .free-image-placeholder),
+.image-skill-workbench .image-skill-task-history__result-preview :where(.free-image, .free-image-placeholder) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.image-skill-workbench .image-skill-task-history__product-heading > span:nth-child(2) {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.image-skill-workbench .image-skill-task-history__product-heading strong {
+  overflow: hidden;
+  color: var(--history-text);
+  font-size: 14px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-workbench .image-skill-task-history__product-heading small,
+.image-skill-workbench .image-skill-task-history__date-heading small {
+  color: var(--history-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.image-skill-workbench .image-skill-task-history__product-heading > em {
+  padding: 4px 8px;
+  color: var(--history-accent);
+  background: rgba(198, 251, 75, 0.08);
+  border-radius: 6px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.image-skill-workbench .image-skill-task-history__date-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 10px;
+}
+
+.image-skill-workbench .image-skill-task-history__date-heading strong {
+  color: #cbd5cd;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.image-skill-workbench .image-skill-task-history__tasks {
+  background: var(--history-surface);
+  border: 1px solid var(--history-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.image-skill-workbench .image-skill-task-history__task + .image-skill-task-history__task {
+  border-top: 1px solid var(--history-line-soft);
+}
+
+.image-skill-workbench .image-skill-task-history__task.is-expanded {
+  background: var(--history-surface-raised);
+}
+
+.image-skill-workbench .image-skill-task-history__task-summary {
+  width: 100%;
+  min-height: 82px;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 12px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.image-skill-workbench .image-skill-task-history__task-summary:hover,
+.image-skill-workbench .image-skill-task-history__task-summary:focus-visible {
+  background: var(--history-surface-hover);
+  outline: none;
+}
+
+.image-skill-workbench .image-skill-task-history__task-summary:focus-visible {
+  box-shadow: inset 3px 0 0 var(--history-accent);
+}
+
+.image-skill-workbench .image-skill-task-history__task-cover {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+}
+
+.image-skill-workbench .image-skill-task-history__task-copy {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.image-skill-workbench .image-skill-task-history__task-copy strong {
+  overflow: hidden;
+  color: var(--history-text);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-workbench .image-skill-task-history__task-copy small {
+  overflow: hidden;
+  color: var(--history-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-workbench .image-skill-task-history__task-statuses {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.image-skill-workbench .image-skill-task-history__task-statuses em {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  color: #9eaca2;
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 6px;
+  font-size: 10px;
+  line-height: 1;
+  font-style: normal;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.image-skill-workbench .image-skill-task-history__task-statuses em.is-active {
+  color: var(--history-accent);
+  background: rgba(198, 251, 75, 0.09);
+}
+
+.image-skill-workbench .image-skill-task-history__task-statuses em.is-error {
+  color: var(--history-error);
+  background: rgba(255, 111, 87, 0.09);
+}
+
+.image-skill-workbench .image-skill-task-history__task-statuses em.is-adopted {
+  color: #d8ff82;
+  background: rgba(198, 251, 75, 0.13);
+}
+
+.image-skill-workbench .image-skill-task-history__task-summary > svg {
+  justify-self: center;
+  color: var(--history-dim);
+  transition: transform 180ms ease, color 160ms ease;
+}
+
+.image-skill-workbench .image-skill-task-history__task-summary > svg.is-expanded {
+  color: var(--history-accent);
+  transform: rotate(180deg);
+}
+
+.image-skill-workbench .image-skill-task-history__task-detail {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px 18px;
+  border-top: 1px solid var(--history-line-soft);
+}
+
+.image-skill-workbench .image-skill-task-history__task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.image-skill-workbench .image-skill-task-history__task-actions button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  color: #b9c4bc;
+  background: transparent;
+  border: 1px solid var(--history-line);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.image-skill-workbench .image-skill-task-history__task-actions button.is-primary {
+  color: #d9ff88;
+  border-color: rgba(198, 251, 75, 0.4);
+}
+
+.image-skill-workbench .image-skill-task-history__task-actions button.is-retry {
+  color: #ffd0c5;
+  border-color: rgba(255, 149, 128, 0.38);
+}
+
+.image-skill-workbench .image-skill-task-history__task-actions button:hover:not(:disabled),
+.image-skill-workbench .image-skill-task-history__task-actions button:focus-visible:not(:disabled) {
+  background: var(--history-surface-hover);
+  outline: none;
+}
+
+.image-skill-workbench .image-skill-task-history__task-actions button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.image-skill-workbench .image-skill-task-history__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  color: var(--history-error);
+  background: var(--history-error-bg);
+  border: 1px solid rgba(255, 149, 128, 0.24);
+  border-radius: 10px;
+}
+
+.image-skill-workbench .image-skill-task-history__error > span {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.image-skill-workbench .image-skill-task-history__error strong {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.image-skill-workbench .image-skill-task-history__error small {
+  color: #c89d94;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.image-skill-workbench .image-skill-task-history__results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.image-skill-workbench .image-skill-task-history__results > article {
+  min-width: 0;
+  overflow: hidden;
+  background: #090d0a;
+  border: 1px solid var(--history-line);
+  border-radius: 11px;
+}
+
+.image-skill-workbench .image-skill-task-history__results > article.is-current {
+  border-color: rgba(198, 251, 75, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(198, 251, 75, 0.14);
+}
+
+.image-skill-workbench .image-skill-task-history__result-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: white;
+  background: #111713;
+  border: 0;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.image-skill-workbench .image-skill-task-history__result-preview > svg {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 7px;
+  color: #f4f8f4;
+  background: rgba(5, 8, 6, 0.74);
+  border-radius: 7px;
+}
+
+.image-skill-workbench .image-skill-task-history__result-preview > em {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  color: #15200b;
+  background: var(--history-accent);
+  border-radius: 6px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 750;
+}
+
+.image-skill-workbench .image-skill-task-history__result-copy {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 10px 10px 8px;
+}
+
+.image-skill-workbench .image-skill-task-history__result-copy strong {
+  overflow: hidden;
+  color: var(--history-text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-workbench .image-skill-task-history__result-copy small {
+  overflow: hidden;
+  color: var(--history-muted);
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-skill-workbench .image-skill-task-history__results > article > footer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 40px;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.image-skill-workbench .image-skill-task-history__results > article > footer button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  color: #aebbb1;
+  background: transparent;
+  border: 1px solid var(--history-line);
+  border-radius: 8px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.image-skill-workbench .image-skill-task-history__results > article > footer button:hover:not(:disabled),
+.image-skill-workbench .image-skill-task-history__results > article > footer button:focus-visible:not(:disabled) {
+  color: var(--history-text);
+  border-color: #465849;
+  outline: none;
+}
+
+.image-skill-workbench .image-skill-task-history__results > article > footer button.is-active {
+  color: #16200e;
+  background: var(--history-accent);
+  border-color: var(--history-accent);
+}
+
+.image-skill-workbench .image-skill-task-history__results > article > footer button:disabled {
+  cursor: default;
+}
+
+.image-skill-workbench .image-skill-task-history__results-empty {
+  min-height: 108px;
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: var(--history-muted);
+  background: #090d0a;
+  border: 1px dashed var(--history-line);
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.image-skill-workbench .image-skill-task-history .image-skill-history__empty {
+  min-height: 280px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: var(--history-muted);
+  text-align: center;
+}
+
+.image-skill-workbench .image-skill-task-history .image-skill-history__empty strong {
+  color: var(--history-text);
+  font-size: 14px;
+}
+
+.image-skill-workbench .image-skill-task-history .image-skill-history__empty p {
+  max-width: 320px;
+  margin: 0;
+  color: var(--history-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.image-skill-workbench .image-skill-task-history .image-skill-history__empty button {
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0 14px;
+  color: #17210e;
+  background: var(--history-accent);
+  border: 0;
+  border-radius: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.image-skill-workbench .image-skill-task-history__footer {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  color: var(--history-dim);
+  background: var(--history-bg);
+  border-top: 1px solid var(--history-line-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-skill-workbench .image-skill-task-history .is-spinning {
+  animation: image-skill-history-spin 900ms linear infinite;
+}
+
+@keyframes image-skill-history-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 720px) {
+  .image-skill-workbench .image-skill-task-history {
+    width: 100vw;
+  }
+
+  .image-skill-workbench .image-skill-task-history__header,
+  .image-skill-workbench .image-skill-task-history__controls,
+  .image-skill-workbench .image-skill-task-history__list,
+  .image-skill-workbench .image-skill-task-history__footer {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .image-skill-workbench .image-skill-task-history__task-summary {
+    grid-template-columns: 48px minmax(0, 1fr) 44px;
+  }
+
+  .image-skill-workbench .image-skill-task-history__task-cover {
+    width: 48px;
+    height: 48px;
+  }
+
+  .image-skill-workbench .image-skill-task-history__task-statuses {
+    grid-column: 2 / 3;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-top: -2px;
+  }
+
+  .image-skill-workbench .image-skill-task-history__task-summary > svg {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .image-skill-workbench .image-skill-task-history__task-detail {
+    padding-left: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .image-skill-workbench .image-skill-task-history__header-actions > button.is-clear {
+    width: 44px;
+    min-width: 44px;
+    flex-basis: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .image-skill-workbench .image-skill-task-history__header-actions > button.is-clear span {
+    display: none;
+  }
+
+  .image-skill-workbench .image-skill-task-history__control-row {
+    grid-template-columns: 1fr;
+  }
+
+  .image-skill-workbench .image-skill-task-history__sort {
+    width: 100%;
+  }
+
+  .image-skill-workbench .image-skill-task-history__filters button {
+    min-width: 68px;
+  }
+
+  .image-skill-workbench .image-skill-task-history__results {
+    grid-template-columns: 1fr;
+  }
+
+  .image-skill-workbench .image-skill-task-history__footer span:first-child {
+    display: none;
+  }
+
+  .image-skill-workbench .image-skill-task-history__footer {
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-skill-workbench .image-skill-task-history *,
+  .image-skill-workbench .image-skill-task-history *::before,
+  .image-skill-workbench .image-skill-task-history *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history {
+  --history-bg: #f6f8f6;
+  --history-surface: #ffffff;
+  --history-surface-hover: #f1f5f1;
+  --history-surface-raised: #fbfdfb;
+  --history-line: #cbd5ce;
+  --history-line-soft: #e2e8e3;
+  --history-text: #142018;
+  --history-muted: #536459;
+  --history-dim: #748279;
+  --history-accent: #91c81f;
+  --history-error: #a83d2c;
+  --history-error-bg: #fff3f0;
+  box-shadow: -18px 0 48px rgba(24, 36, 28, 0.18);
+}
+
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__sort option {
+  color: #142018;
+  background: white;
+}
+
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__header-actions > button.is-clear:hover,
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__header-actions > button.is-clear:focus-visible {
+  color: #8f3022;
+}
+
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__filters button.is-active,
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history .image-skill-history__empty button,
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__results > article > footer button.is-active {
+  color: #17210e;
+}
+
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__task-cover,
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__product-cover,
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__result-preview {
+  background: #eef3ef;
+}
+
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__results > article,
+html[data-theme="light"] .image-skill-workbench .image-skill-task-history__results-empty {
+  background: #ffffff;
+}

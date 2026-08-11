@@ -664,7 +664,7 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
   grid-row: 1 !important;
   min-width: 0 !important;
   display: grid !important;
-  grid-template-columns: 32px 26px minmax(0, 1fr) auto !important;
+  grid-template-columns: 32px 26px minmax(0, 1fr) auto auto !important;
   align-items: center !important;
   gap: 8px !important;
   padding: 12px 12px 10px !important;
@@ -737,6 +737,27 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
   font-size: 11px !important;
   font-style: normal !important;
   white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__duration {
+  min-height: 24px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 0 7px !important;
+  border: 1px solid rgba(164, 185, 168, 0.2) !important;
+  border-radius: 5px !important;
+  color: #aab8ad !important;
+  background: rgba(91, 111, 96, 0.1) !important;
+  font-size: 10px !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__duration svg {
+  flex: 0 0 auto !important;
+  color: #b9cbab !important;
 }
 
 #root .image-skill-workbench .image-skill-plan-card__preview {
@@ -1524,4 +1545,137 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
   #root .image-skill-workbench .image-skill-operations-header__credit-spend.is-visible {
     animation: none !important;
   }
+}
+
+/* The plan surface is one consistent gallery, regardless of whether it has
+   one page or ten. This prevents small batches from collapsing into a narrow
+   vertical strip and keeps the primary action in a predictable location. */
+#root .image-skill-workbench .image-skill-plan-board {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  align-self: stretch !important;
+  grid-template-rows: 58px minmax(0, 1fr) 64px !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-board__content {
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-board__grid {
+  min-width: 0 !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)) !important;
+  grid-auto-rows: clamp(300px, 39vh, 388px) !important;
+  align-content: start !important;
+  justify-content: stretch !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-board__footer {
+  grid-template-columns: minmax(0, 1fr) minmax(292px, 360px) !important;
+  align-items: center !important;
+  gap: 16px !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-board__selection {
+  grid-column: 1 !important;
+  min-width: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-board__footer .image-skill-generate {
+  grid-column: 2 !important;
+  justify-self: end !important;
+  width: 100% !important;
+  min-width: 292px !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 1040px) {
+  #root .image-skill-workbench .image-skill-plan-board__footer {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    gap: 8px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__selection,
+  #root .image-skill-workbench .image-skill-plan-board__footer .image-skill-generate {
+    grid-column: 1 !important;
+  }
+
+  #root .image-skill-workbench .image-skill-plan-board__footer .image-skill-generate {
+    justify-self: end !important;
+    width: min(320px, 100%) !important;
+    min-width: 0 !important;
+  }
+}
+
+/* Keep the result workspace usable on a narrow desktop. The navigation is
+   secondary here, while the assistant and plan gallery must remain readable. */
+@media (max-width: 1300px) {
+  #root .image-skill-workbench .image-skill-workbench__body {
+    grid-template-columns: minmax(400px, 44vw) minmax(0, 1fr) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation {
+    display: none !important;
+  }
+}
+
+/* Keep the assistant identity on one line and let the secondary context take
+   the available remainder instead of forcing the title to wrap. */
+#root .image-skill-workbench .image-skill-conversation-panel__header > div {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__header > div > div {
+  width: 100% !important;
+  min-width: 0 !important;
+  display: grid !important;
+  grid-template-columns: max-content minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 9px !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__header strong {
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__header small {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* A fixed gallery track was shorter than a square preview plus its header and
+   actions, so the first row painted over the next row. Size each row from the
+   complete card instead. */
+#root .image-skill-workbench .image-skill-plan-board__grid {
+  grid-auto-rows: auto !important;
+  scroll-padding-block: 16px !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-board .image-skill-plan-card {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__meta {
+  min-height: 58px !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__actions button.is-regenerate {
+  border-color: rgba(184, 243, 74, .34) !important;
+  color: #d8f59c !important;
+  background: rgba(95, 140, 35, .12) !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__actions button.is-regenerate:disabled {
+  border-color: #2c352f !important;
+  color: #7f8b83 !important;
+  background: #101511 !important;
+  opacity: .72 !important;
 }

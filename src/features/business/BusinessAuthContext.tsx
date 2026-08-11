@@ -35,6 +35,7 @@ interface BusinessAuthContextValue {
 }
 
 const BusinessAuthContext = createContext<BusinessAuthContextValue | null>(null);
+const IS_CANVAS_PERFORMANCE_HARNESS = import.meta.env.VITE_CANVAS_PERF === '1';
 
 function isPrimaryInteraction(event: PointerEvent | MouseEvent) {
   return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -42,7 +43,7 @@ function isPrimaryInteraction(event: PointerEvent | MouseEvent) {
 
 export function BusinessAuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<BusinessUser | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(IS_CANVAS_PERFORMANCE_HARNESS);
   const [authOpen, setAuthOpen] = useState(false);
   const [authReason, setAuthReason] = useState('登录后即可继续使用画布与生成能力');
   const userRef = useRef<BusinessUser | null>(null);
@@ -56,6 +57,11 @@ export function BusinessAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
+    if (IS_CANVAS_PERFORMANCE_HARNESS) {
+      applyUser(null);
+      setReady(true);
+      return null;
+    }
     try {
       const response = await businessRequest<{ user: BusinessUser }>('/api/auth/me');
       applyUser(response.user);
@@ -73,6 +79,7 @@ export function BusinessAuthProvider({ children }: { children: ReactNode }) {
   }, [applyUser]);
 
   useEffect(() => {
+    if (IS_CANVAS_PERFORMANCE_HARNESS) return;
     void refreshUser();
   }, [refreshUser]);
 
@@ -121,6 +128,7 @@ export function BusinessAuthProvider({ children }: { children: ReactNode }) {
   }, [applyUser]);
 
   useEffect(() => {
+    if (IS_CANVAS_PERFORMANCE_HARNESS) return;
     const intercept = (event: PointerEvent | MouseEvent) => {
       if (!ready || userRef.current || !isPrimaryInteraction(event)) return;
       const target = event.target instanceof Element ? event.target : null;

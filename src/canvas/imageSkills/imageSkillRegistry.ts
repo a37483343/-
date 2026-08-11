@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type {
   CanvasGenerationConfig,
   CanvasImageSkillConfig,
+  CanvasImageSkillConversationPhase,
   CanvasImageSkillProductBatch,
 } from '../../types';
 import {
@@ -14,6 +15,7 @@ import {
   MAX_IMAGE_SKILL_PLAN_COUNT,
   normalizeImageSkillOutputSpec,
 } from './imageSkillOutputSpec';
+import { normalizeImageSkillExecutionSpec } from './imageSkillExecutionSpec';
 
 export type ImageSkillCategory = 'ecommerce' | 'social' | 'brand' | 'creative' | 'general';
 
@@ -76,53 +78,56 @@ export interface ImageSkillDefinition {
   outputPolicy?: ImageSkillOutputPolicy;
 }
 
+export function imageSkillContextSignature(
+  skill: Pick<ImageSkillDefinition, 'id' | 'version'>,
+) {
+  return `${skill.id}@${skill.version}`;
+}
+
 export const IMAGE_SKILL_PLATFORMS: ImageSkillOption[] = [
+  {
+    id: 'douyin',
+    label: '抖音',
+    prompt: '适配抖音内容流与商品展示，第一眼可识别主体，构图直接，重要信息避开画面边缘。',
+  },
+  {
+    id: 'amazon',
+    label: '亚马逊',
+    prompt: '适配亚马逊商品图片与移动端列表展示，商品主体明确、结构真实、信息清晰，并遵守当前任务声明的平台规则。',
+  },
+  {
+    id: 'taobao',
+    label: '淘宝',
+    prompt: '适配电商主图，商品占据明确视觉中心，轮廓清晰，背景不干扰商品识别。',
+  },
   {
     id: 'xiaohongshu',
     label: '小红书',
     prompt: '适配小红书内容流，主体清晰，移动端缩略图中仍然具有辨识度，并保留自然呼吸感。',
   },
   {
-    id: 'taobao',
-    label: '淘宝主图',
-    prompt: '适配电商主图，商品占据明确视觉中心，轮廓清晰，背景不干扰商品识别。',
-  },
-  {
-    id: 'douyin',
-    label: '抖音商城',
-    prompt: '适配短视频商城封面，第一眼可识别商品，构图直接，避免重要内容贴近边缘。',
-  },
-  {
     id: 'none',
     label: '无',
     prompt: '',
   },
 ];
 
-export const IMAGE_SKILL_STYLES: ImageSkillOption[] = [
-  {
-    id: 'forest-fresh',
-    label: '森林清新',
-    prompt: '自然森林色调，清新湿润的空气感，克制的植物元素和高级商业摄影光线。',
-  },
-  {
-    id: 'minimal-studio',
-    label: '极简棚拍',
-    prompt: '极简商业棚拍，干净背景，受控柔光，材质与边缘准确，留白充足。',
-  },
-  {
-    id: 'morning-light',
-    label: '浴室晨光',
-    prompt: '自然晨光从侧面进入，轻微水汽与生活方式氛围，画面干净而真实。',
-  },
-  {
-    id: 'none',
-    label: '无',
-    prompt: '',
-  },
-];
+export function normalizeImageSkillPlatform(value: unknown) {
+  const platform = typeof value === 'string' ? value.trim() : '';
+  // Keep this normalizer independent from module-level registry state. The
+  // authoring store reads persisted records while modules are initializing,
+  // and the registry/store circular dependency can otherwise access
+  // IMAGE_SKILL_PLATFORMS before its const initializer has run.
+  return ['douyin', 'amazon', 'taobao', 'xiaohongshu', 'none'].includes(platform)
+    ? platform
+    : 'none';
+}
 
-export const IMAGE_SKILLS: ImageSkillDefinition[] = [
+/**
+ * Retained only for source compatibility with older locally persisted projects.
+ * These definitions are no longer exposed as system Skills.
+ */
+const DEPRECATED_SYSTEM_IMAGE_SKILLS: ImageSkillDefinition[] = [
   {
     id: 'conversation-edit',
     kind: 'image-generate',
@@ -218,24 +223,58 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
   },
   {
     id: 'social-cover',
-    version: 1,
-    title: '社媒封面',
-    shortTitle: '封面',
-    description: '小红书与短视频封面',
+    version: 2,
+    title: '小红书强钩子封面',
+    shortTitle: '强钩子封面',
+    description: '小红书强钩子完整成品封面',
     category: 'social',
     categoryLabel: '社媒',
     icon: 'cover',
-    instruction: '生成高点击率但不过度营销的社交媒体封面。主体在移动端清晰可见，构图有明确焦点，并为后续叠加标题预留安全留白；除非业务要求明确，否则不要直接生成文字。',
+    instruction: `你是“小红书强钩子爆款封面”执行 Skill。封面首先解决的不是单纯好看，而是让用户在 3 秒内决定点击；核心指标是信息密度与视觉锚点。
+
+默认行为：除非用户明确要求无字背景，否则必须直接生成一张完整成品封面。标题文字、标签、视觉锚点、色块、产品或人物主体与整体排版都必须在同一张图片中完成。禁止默认生成纯背景、普通生活方式产品图、后期留字底图或 HTML/CSS 模板。
+
+执行流程：
+1. 根据用户输入和参考图识别内容类型、目标受众、平台、产品卖点与可用标题。
+2. 选择最匹配的封面模板：知识观点使用冲突型；教程步骤使用数字型；案例对比使用截图型；情感生活使用情绪型；品牌与产品优先使用冲突型或截图型；旅行、家居、Vlog 可使用涂鸦描边小清新；穿搭、护肤、生活方式可使用阳光胶片拼贴白描边。
+3. 在最终画面中建立一个绝对主视觉锚点；主标题必须是利益导向的短标题，在 80px 宽缩略图下仍清晰可读。
+4. 直接完成准确中文标题、必要角标和信息层级；不得把“标题待后期添加”当作结果。
+
+每次成品必须落实：
+- 一个模板类型及对应构图逻辑；
+- 精确的锚点位置；
+- 明确的主色、撞色与底色关系；
+- 主标题、副标题、角标的字重层级；
+- 产品参考图中的真实结构、颜色与关键识别特征；
+- 小红书默认 3:4 竖版构图。
+
+质量标准：主标题短、清晰、无乱码；第一眼只能有一个主锚点；不堆叠解释性长段落；不虚构 Logo、二维码、收入或数据；除非用户提供，不得添加作者名、水印、@账号、“波妞”或 PONYO。最终输出是可直接发布的完整封面，不是普通产品场景图。`,
     briefLabel: '封面主题',
-    briefPlaceholder: '例如：夏季清新上新，画面有轻盈水汽与自然留白。',
+    briefPlaceholder: '例如：为大容量吸管杯制作一张通勤人群会点击的小红书强钩子封面。',
     defaultPlatform: 'xiaohongshu',
-    defaultStylePreset: 'morning-light',
+    defaultStylePreset: 'none',
     defaultAspectRatio: '3:4',
     defaultImageSize: '2K',
-    defaultCount: 4,
-    referenceRecommended: false,
-    planPolicy: { selectionMode: 'multiple', defaultSelection: 'first', maxSelections: 4 },
-    badge: '高频',
+    defaultCount: 1,
+    referenceRecommended: true,
+    planPolicy: { selectionMode: 'single', defaultSelection: 'first', maxSelections: 1 },
+    assistantPolicy: {
+      visionRequired: true,
+      acceptedImageRoles: ['product', 'style', 'scene'],
+      requiredFacts: ['参考图中的主体与可见卖点', '目标平台', '可直接用于封面的利益型标题'],
+      optionalFacts: ['目标受众', '用户提供的账号标识'],
+      clarificationStrategy: 'ask-if-missing',
+      solutionCount: 1,
+      hidePromptFromOperator: true,
+    },
+    outputPolicy: {
+      mode: 'alternatives',
+      unitLabel: '张',
+      countMode: 'fixed',
+      defaultCount: 1,
+      maxCount: 1,
+    },
+    badge: '完整成品',
   },
   {
     id: 'reference-variants',
@@ -339,6 +378,20 @@ export const IMAGE_SKILLS: ImageSkillDefinition[] = [
   },
 ];
 
+/** The only system Skill exposed to operators and the Skill management console. */
+export const IMAGE_SKILLS: ImageSkillDefinition[] = DEPRECATED_SYSTEM_IMAGE_SKILLS.filter(
+  (skill) => skill.id === 'prompt-diagnosis',
+);
+const RETIRED_SYSTEM_IMAGE_SKILL_IDS = new Set(
+  DEPRECATED_SYSTEM_IMAGE_SKILLS
+    .filter((skill) => skill.id !== 'prompt-diagnosis')
+    .map((skill) => skill.id),
+);
+
+export function isRetiredSystemImageSkillId(skillId?: string) {
+  return Boolean(skillId && RETIRED_SYSTEM_IMAGE_SKILL_IDS.has(skillId));
+}
+
 /**
  * A fixed internal definition for the operator-facing "none / free generate"
  * option. It is deliberately excluded from IMAGE_SKILLS so it cannot be
@@ -374,17 +427,13 @@ export const FREE_GENERATE_IMAGE_SKILL: ImageSkillDefinition = {
   outputPolicy: { mode: 'alternatives', unitLabel: '\u7ec4', countMode: 'auto', defaultCount: 1 },
 };
 
-export const DEFAULT_IMAGE_SKILL_ID = 'product-scene';
+export const DEFAULT_IMAGE_SKILL_ID = 'prompt-diagnosis';
 export const IMAGE_SKILL_QUICK_REQUIREMENTS = [
   '保持包装文字',
   '不要多余道具',
   '预留文案区',
 ] as const;
-export const DEFAULT_PINNED_IMAGE_SKILL_IDS = [
-  'product-scene',
-  'conversation-edit',
-  'prompt-diagnosis',
-];
+export const DEFAULT_PINNED_IMAGE_SKILL_IDS = ['prompt-diagnosis'];
 
 export function mergeImageSkillDefinitions(
   localSkills: ImageSkillDefinition[] = getPublishedLocalImageSkills(),
@@ -397,7 +446,9 @@ export function mergeImageSkillDefinitions(
       .map((skill) => [skill.id, skill]),
   );
   localSkills.forEach((skill) => {
-    if (!hiddenIds.has(skill.id)) merged.set(skill.id, skill);
+    if (!hiddenIds.has(skill.id) && !isRetiredSystemImageSkillId(skill.id)) {
+      merged.set(skill.id, skill);
+    }
   });
   return Array.from(merged.values());
 }
@@ -432,8 +483,11 @@ export function createDefaultImageSkillConfig(
   return {
     skillId: skill.id,
     skillVersion: skill.version,
-    platform: skill.defaultOutput === 'none' ? 'none' : skill.defaultPlatform,
-    stylePreset: skill.defaultOutput === 'none' ? 'none' : skill.defaultStylePreset,
+    contextSignature: imageSkillContextSignature(skill),
+    platform: skill.defaultOutput === 'none'
+      ? 'none'
+      : normalizeImageSkillPlatform(skill.defaultPlatform),
+    stylePreset: 'none',
     brief,
     desiredPromptCount: skill.assistantPolicy?.solutionCount ?? 3,
     desiredPromptCountMode: 'auto',
@@ -446,10 +500,14 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
     return undefined;
   }
   const source = value as Partial<CanvasImageSkillConfig>;
-  const skillId = typeof source.skillId === 'string' && source.skillId.trim()
+  const requestedSkillId = typeof source.skillId === 'string' && source.skillId.trim()
     ? source.skillId.trim()
     : DEFAULT_IMAGE_SKILL_ID;
-  const skill = resolveImageSkill(skillId);
+  const requestedSkill = findImageSkill(requestedSkillId);
+  const skillId = !requestedSkill && isRetiredSystemImageSkillId(requestedSkillId)
+    ? DEFAULT_IMAGE_SKILL_ID
+    : requestedSkillId;
+  const skill = requestedSkill ?? resolveImageSkill(skillId);
   const referenceSlots: NonNullable<CanvasImageSkillConfig['referenceSlots']> = {};
   if (source.referenceSlots && typeof source.referenceSlots === 'object') {
     (['product', 'style', 'scene'] as const).forEach((role) => {
@@ -470,6 +528,7 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
       const variant = item as unknown as Record<string, unknown>;
       const prompt = typeof variant.prompt === 'string' ? variant.prompt.trim() : '';
       if (!prompt) return [];
+      const executionSpec = normalizeImageSkillExecutionSpec(variant.executionSpec);
       return [{
         id: typeof variant.id === 'string' && variant.id.trim()
           ? variant.id.trim()
@@ -482,6 +541,13 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
           : {}),
         prompt,
         selected: variant.selected !== false,
+        ...(executionSpec ? { executionSpec } : {}),
+        ...(typeof variant.planningProviderLabel === 'string' && variant.planningProviderLabel.trim()
+          ? { planningProviderLabel: variant.planningProviderLabel.trim().slice(0, 180) }
+          : {}),
+        ...(typeof variant.planningModel === 'string' && variant.planningModel.trim()
+          ? { planningModel: variant.planningModel.trim().slice(0, 180) }
+          : {}),
         ...(Array.isArray(variant.referenceAssetIds)
           ? {
             referenceAssetIds: Array.from(new Set(variant.referenceAssetIds.filter((assetId): assetId is string => (
@@ -546,15 +612,57 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
       }];
     }).slice(-48) as NonNullable<CanvasImageSkillConfig['conversation']>['messages']
     : [];
-  const conversation = rawConversation && conversationMessages.length
+  const conversationId = typeof rawConversation?.id === 'string' && rawConversation.id.trim()
+    ? rawConversation.id.trim()
+    : undefined;
+  const conversationSessionId = typeof rawConversation?.sessionId === 'string' && rawConversation.sessionId.trim()
+    ? rawConversation.sessionId.trim()
+    : conversationId;
+  const conversationPhase: CanvasImageSkillConversationPhase | undefined = rawConversation?.phase === 'idle'
+    || rawConversation?.phase === 'recognizing'
+    || rawConversation?.phase === 'confirming'
+    || rawConversation?.phase === 'planning'
+    || rawConversation?.phase === 'ready'
+    || rawConversation?.phase === 'generating'
+    ? rawConversation.phase
+    : undefined;
+  const recognitionAssetSignature = typeof rawConversation?.recognitionAssetSignature === 'string'
+    ? rawConversation.recognitionAssetSignature.trim()
+    : '';
+  const recognitionCompletedAt = typeof rawConversation?.recognitionCompletedAt === 'string'
+    ? rawConversation.recognitionCompletedAt.trim()
+    : '';
+  const recognitionAcceptedAt = typeof rawConversation?.recognitionAcceptedAt === 'string'
+    ? rawConversation.recognitionAcceptedAt.trim()
+    : '';
+  const planningStartedAt = typeof rawConversation?.planningStartedAt === 'string'
+    ? rawConversation.planningStartedAt.trim()
+    : '';
+  const conversation = rawConversation && (conversationMessages.length || conversationSessionId)
     ? {
-        id: typeof rawConversation.id === 'string' && rawConversation.id.trim()
-          ? rawConversation.id.trim()
-          : `skill-conversation-${skillId}`,
+        id: conversationId ?? conversationSessionId ?? `skill-conversation-${skillId}`,
+        ...(conversationSessionId ? { sessionId: conversationSessionId } : {}),
+        ...(typeof rawConversation.assistantId === 'string' && rawConversation.assistantId.trim()
+          ? { assistantId: rawConversation.assistantId.trim() }
+          : {}),
+        ...(typeof rawConversation.skillId === 'string' && rawConversation.skillId.trim()
+          ? { skillId: rawConversation.skillId.trim() }
+          : {}),
+        ...(Number.isFinite(rawConversation.skillVersion)
+          ? { skillVersion: Math.max(1, Math.round(rawConversation.skillVersion as number)) }
+          : {}),
+        ...(conversationPhase ? { phase: conversationPhase } : {}),
+        ...(recognitionAssetSignature ? { recognitionAssetSignature } : {}),
+        ...(recognitionCompletedAt ? { recognitionCompletedAt } : {}),
+        ...(recognitionAcceptedAt ? { recognitionAcceptedAt } : {}),
+        ...(planningStartedAt ? { planningStartedAt } : {}),
+        ...(rawConversation.visibleFactsContinuationUsed === true
+          ? { visibleFactsContinuationUsed: true }
+          : {}),
         messages: conversationMessages,
         updatedAt: typeof rawConversation.updatedAt === 'string' && rawConversation.updatedAt.trim()
           ? rawConversation.updatedAt
-          : conversationMessages[conversationMessages.length - 1].createdAt,
+          : conversationMessages[conversationMessages.length - 1]?.createdAt ?? new Date(0).toISOString(),
       }
     : undefined;
   const desiredPromptCount = Number.isFinite(source.desiredPromptCount)
@@ -648,12 +756,15 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
     skillVersion: Number.isFinite(source.skillVersion)
       ? Math.max(1, Math.round(source.skillVersion as number))
       : skill.version,
-    platform: typeof source.platform === 'string' && source.platform.trim()
-      ? source.platform.trim()
-      : skill.defaultPlatform,
-    stylePreset: typeof source.stylePreset === 'string' && source.stylePreset.trim()
-      ? source.stylePreset.trim()
-      : skill.defaultStylePreset,
+    ...(typeof source.contextSignature === 'string' && source.contextSignature.trim()
+      ? { contextSignature: source.contextSignature.trim() }
+      : {}),
+    platform: normalizeImageSkillPlatform(
+      typeof source.platform === 'string' && source.platform.trim()
+        ? source.platform
+        : skill.defaultPlatform,
+    ),
+    stylePreset: 'none',
     brief: typeof source.brief === 'string' ? source.brief : '',
     ...(Object.keys(referenceSlots).length ? { referenceSlots } : {}),
     ...(quickRequirements?.length ? { quickRequirements } : {}),
@@ -663,6 +774,9 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
     ...(outputSpec ? { outputSpec } : {}),
     ...(generationConcurrency ? { generationConcurrency } : {}),
     ...(promptVariants?.length ? { promptVariants } : {}),
+    ...(typeof source.promptPlanSignature === 'string' && source.promptPlanSignature.trim()
+      ? { promptPlanSignature: source.promptPlanSignature.trim() }
+      : {}),
     ...(productBatches?.length ? { productBatches } : {}),
     ...(activeProductBatchId ? { activeProductBatchId } : {}),
   };
@@ -674,32 +788,30 @@ export function compileImageSkillPrompt(
 ) {
   const skill = resolveImageSkill(config.skillId);
   const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform && option.prompt.trim());
-  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset && option.prompt.trim());
   const brief = config.brief.trim() || fallbackPrompt.trim();
   const quickRequirements = config.quickRequirements
     ?.map((item) => item.trim())
     .filter(Boolean);
 
   return [
-    `[运营生图技能：${skill.title} v${config.skillVersion}]`,
+    '[执行优先级：Skill 原文为最高优先级；平台和通用质量要求仅在不冲突时补充使用。]',
+    `[运营生图技能原文：${skill.title} v${skill.version}]`,
     skill.instruction,
-    platform ? `投放要求：${platform.prompt}` : '',
-    style ? `视觉风格：${style.prompt}` : '',
     brief ? `本次业务要求：${brief}` : '',
+    platform ? `补充投放上下文：${platform.prompt}` : '',
     quickRequirements?.length ? `补充约束：${quickRequirements.join('；')}。` : '',
-    '输出要求：画面完整、主体清晰、无水印、无无关文字，不展示操作界面或生成参数。',
+    '通用质量要求（仅在 Skill 未另行规定时适用）：画面完整、主体清晰；不添加 Skill 未要求的水印、操作界面或生成参数。',
+    '执行校验：不得省略、改写、弱化或用固定分类模板替代 Skill 原文中的要求。',
   ].filter(Boolean).join('\n');
 }
 
 export function suggestImageSkillBrief(config: CanvasImageSkillConfig) {
   const skill = resolveImageSkill(config.skillId);
   const platform = IMAGE_SKILL_PLATFORMS.find((option) => option.id === config.platform && option.prompt.trim());
-  const style = IMAGE_SKILL_STYLES.find((option) => option.id === config.stylePreset && option.prompt.trim());
 
   return [
     `制作${skill.title}`,
     platform ? `适配${platform.label}` : '',
-    style ? `采用${style.label}风格` : '',
     skill.referenceRecommended ? '保持商品外形、材质、包装结构和标签位置一致' : '主体清晰、构图重点明确',
     '画面简洁，可直接用于运营投放',
   ].filter(Boolean).join('，') + '。';

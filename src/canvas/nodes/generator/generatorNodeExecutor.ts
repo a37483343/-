@@ -328,6 +328,11 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
       assetId: asset.id,
       providerLabel: providerName,
       model,
+      requestRoute: 'codex-native' as const,
+      requestedReferenceImageCount: referenceImages.length,
+      sentReferenceImageCount: referenceImages.slice(0, 6)
+        .filter((asset) => Boolean(asset.dataUrl?.startsWith('data:image/'))).length,
+      routeFallbackUsed: false,
       prompt,
       aspectRatio: config.aspectRatio,
       imageSize: config.imageSize ?? '2K',
@@ -545,6 +550,11 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
   }
 
   const endedAt = new Date().toISOString();
+  const completedCount = result.completedCount ?? assets.length;
+  const incomplete = Boolean(result.partial) || completedCount < requestCount;
+  const incompleteError = incomplete
+    ? result.error || `Image generation completed ${completedCount} of ${requestCount} requested images.`
+    : undefined;
 
   const historyItems = assets.map((asset, index) => {
     const image = images[index];
@@ -555,6 +565,10 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       model: completedModel,
       requestedModel: result.requestedModel ?? model,
       routedModel: result.routedModel ?? completedModel,
+      requestRoute: result.requestRoute,
+      requestedReferenceImageCount: result.requestedReferenceImageCount ?? referenceImages.length,
+      sentReferenceImageCount: result.sentReferenceImageCount ?? referenceImages.length,
+      routeFallbackUsed: result.routeFallbackUsed,
       prompt,
       aspectRatio: storedAspectRatio,
       imageSize,
@@ -592,22 +606,23 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     nodeId: 'output',
     providerName: provider.label,
     model: completedModel,
-    status: 'success',
-    message: result.error
+    status: incomplete ? 'failed' : 'success',
+    message: incomplete
       ? `Image generation partially completed: ${assets.length} image(s) from ${requestCount} request(s).`
       : `Image generation completed: ${assets.length} image(s) from ${requestCount} request(s).`,
     startedAt,
     endedAt,
     durationMs: Date.parse(endedAt) - Date.parse(startedAt),
-    error: result.error,
+    error: incompleteError,
   });
 
   return {
-    ok: true,
+    ok: !incomplete,
     outputs: {
       imageAssetIds: assets.map((asset) => asset.id),
       generationHistory: historyItems,
     },
+    error: incompleteError,
   };
 }
 

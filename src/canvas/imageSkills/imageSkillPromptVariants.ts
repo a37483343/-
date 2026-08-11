@@ -5,7 +5,6 @@ import type {
 } from '../../types';
 import {
   IMAGE_SKILL_PLATFORMS,
-  IMAGE_SKILL_STYLES,
   compileImageSkillPrompt,
   type ImageSkillDefinition,
 } from './imageSkillRegistry';
@@ -15,57 +14,56 @@ import {
   parseImageSkillPlanCount,
   resolveImageSkillOutputSpec,
 } from './imageSkillOutputSpec';
+import {
+  compileImageSkillExecutionSpec,
+  normalizeImageSkillExecutionSpec,
+} from './imageSkillExecutionSpec';
+
+export {
+  compileImageSkillExecutionSpec,
+  normalizeImageSkillExecutionSpec,
+} from './imageSkillExecutionSpec';
 
 const VARIANT_DIRECTIONS = [
   {
-    title: '稳妥转化',
-    description: '主体清晰，优先保证商品识别与运营可用性',
-    instruction: '采用稳妥、清晰、易转化的商业构图，优先保证主体识别和信息层级。',
+    title: '忠实执行 01',
+    description: '严格落实 Skill 原文定义的第一项可执行方向',
   },
   {
-    title: '氛围质感',
-    description: '加强光影、材质与场景氛围',
-    instruction: '强化光影、空间层次和材质质感，让画面更有氛围但不牺牲主体准确性。',
+    title: '忠实执行 02',
+    description: '仅在 Skill 明确允许的范围内形成差异',
   },
   {
-    title: '创意突破',
-    description: '在保留核心约束下尝试更鲜明的视觉方向',
-    instruction: '在严格保留主体和业务约束的前提下，采用更鲜明、有记忆点的镜头与构图。',
+    title: '忠实执行 03',
+    description: '不添加 Skill 未声明的固定风格或构图规则',
   },
   {
-    title: '\u6784\u56fe\u7559\u767d',
-    description: '\u4f18\u5148\u7559\u51fa\u6587\u6848\u4e0e\u4ea7\u54c1\u547c\u5438\u533a',
-    instruction: '\u5f3a\u8c03\u4e3b\u4f53\u4e0e\u4fe1\u606f\u5c42\u7ea7\uff0c\u9884\u7559\u6e05\u6670\u7684\u6587\u6848\u6216\u7559\u767d\u533a\u57df\u3002',
+    title: '忠实执行 04',
+    description: '按 Skill 原文与用户输入生成独立可执行方案',
   },
   {
-    title: '\u6e05\u6668\u8f7b\u900f',
-    description: '\u4f7f\u7528\u81ea\u7136\u5149\u4e0e\u6d45\u8272\u6c1b\u56f4',
-    instruction: '\u91c7\u7528\u67d4\u548c\u81ea\u7136\u5149\uff0c\u63d0\u5347\u6e05\u900f\u5ea6\u4e0e\u8f7b\u76c8\u611f\u3002',
+    title: '忠实执行 05',
+    description: '保持 Skill 约束完整，不自行补充业务规则',
   },
   {
-    title: '\u591c\u666f\u8d28\u611f',
-    description: '\u5f3a\u5316\u6697\u90e8\u5c42\u6b21\u4e0e\u5c40\u90e8\u5149\u6e90',
-    instruction: '\u4f7f\u7528\u591c\u666f\u5149\u5f71\u4e0e\u5c40\u90e8\u8f6e\u5ed3\u5149\uff0c\u4f46\u4e0d\u6539\u53d8\u4ea7\u54c1\u8fa8\u8bc6\u5ea6\u3002',
+    title: '忠实执行 06',
+    description: '保持 Skill 的输出目标、顺序和范围不变',
   },
   {
-    title: '\u9ad8\u7aef\u8d28\u611f',
-    description: '\u5f3a\u8c03\u7cbe\u81f4\u6750\u8d28\u4e0e\u54c1\u724c\u6c14\u8d28',
-    instruction: '\u91c7\u7528\u7cbe\u81f4\u6750\u8d28\u3001\u514b\u5236\u8272\u5f69\u4e0e\u7cbe\u51c6\u6444\u5f71\u6784\u56fe\u3002',
+    title: '忠实执行 07',
+    description: '只使用 Skill 允许的视觉自由度',
   },
   {
-    title: '\u573a\u666f\u53d9\u4e8b',
-    description: '\u8ba9\u753b\u9762\u81ea\u5e26\u4f7f\u7528\u60c5\u5883\u4e0e\u8bb0\u5fc6\u70b9',
-    instruction: '\u901a\u8fc7\u73af\u5883\u3001\u9053\u5177\u548c\u89c6\u7ebf\u6784\u5efa\u7b80\u6d01\u7684\u573a\u666f\u53d9\u4e8b\u3002',
+    title: '忠实执行 08',
+    description: '不使用通用模板覆盖 Skill 的专属方法',
   },
   {
-    title: '\u52a8\u6001\u89c6\u89c9',
-    description: '\u6a21\u62df\u5b9e\u9645\u955c\u5934\u4e0e\u8fd0\u52a8\u611f',
-    instruction: '\u91c7\u7528\u66f4\u6709\u52a8\u52bf\u7684\u89c6\u89d2\u3001\u659c\u7ebf\u6784\u56fe\u4e0e\u7a7a\u95f4\u6df1\u5ea6\u3002',
+    title: '忠实执行 09',
+    description: '完整保留 Skill 中明确要求的文字与视觉元素',
   },
   {
-    title: '\u8272\u5f69\u7f16\u6392',
-    description: '\u7528\u4e3b\u8272\u4e0e\u8f85\u52a9\u8272\u5f62\u6210\u8bb0\u5fc6\u70b9',
-    instruction: '\u56f4\u7ed5\u4ea7\u54c1\u4e3b\u8272\u8bbe\u8ba1\u7edf\u4e00\u8272\u5f69\u5c42\u6b21\uff0c\u63d0\u9ad8\u7f29\u7565\u56fe\u8bc6\u522b\u5ea6\u3002',
+    title: '忠实执行 10',
+    description: '执行前逐项核对 Skill 原文，避免遗漏或弱化',
   },
 ] as const;
 
@@ -87,7 +85,11 @@ export function createFallbackPromptVariants(
     id: `prompt-variant-${timestamp}-${index + 1}`,
     title: direction.title,
     description: direction.description,
-    prompt: `${basePrompt}\n视觉方向：${direction.instruction}`,
+    prompt: [
+      basePrompt,
+      `本地方案标识：${direction.title}。`,
+      '执行要求：严格按照 Skill 原文；只在 Skill 明确允许的自由度内形成差异，不新增、删除或改写任何要求。',
+    ].join('\n'),
     selected: true,
   }));
 }
@@ -102,7 +104,6 @@ function createNumberedSkillSequenceVariants(
   if (matches.length < 2) return [];
 
   const platform = IMAGE_SKILL_PLATFORMS.find((item) => item.id === draft.platform);
-  const style = IMAGE_SKILL_STYLES.find((item) => item.id === draft.stylePreset);
   const timestamp = Date.now();
 
   return matches.flatMap((match, index) => {
@@ -120,7 +121,6 @@ function createNumberedSkillSequenceVariants(
       body,
       draft.brief.trim() ? `本次业务要求：${draft.brief.trim()}` : '',
       platform?.prompt ? `投放要求：${platform.prompt}` : '',
-      style?.prompt ? `视觉风格：${style.prompt}` : '',
       draft.quickRequirements?.length ? `补充约束：${draft.quickRequirements.join('；')}。` : '',
       '输出要求：只生成当前这一屏；画面完整、主体清晰、无水印，不展示操作界面或生成参数。',
     ].filter(Boolean).join('\n');
@@ -200,6 +200,241 @@ export function completeImageSkillPromptVariants(
   );
 }
 
+interface NaturalPromptParseResult {
+  prompts: CanvasImageSkillPromptVariant[];
+  reply: string;
+  unitLabel: string;
+  needsInput: boolean;
+  imageFindings: string[];
+  missingFields: string[];
+  quickReplies: string[];
+  imageSummary?: ImageSkillAssistantResponse['imageSummary'];
+}
+
+function cleanNaturalLabel(value: string) {
+  return value
+    .replace(/[*_`#]/g, '')
+    .replace(/^\s*[-+]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeLabeledQuickReply(value: string) {
+  const cleaned = cleanNaturalLabel(value);
+  const labeled = cleaned.match(/^(?:选项\s*)?([A-ZＡ-Ｚ])\s*(?:[|｜:：.)、-]\s*)?(.+)$/i);
+  if (!labeled) return cleaned;
+  const key = labeled[1].normalize('NFKC').toUpperCase();
+  const action = cleanNaturalLabel(labeled[2]);
+  return action ? `${key} · ${action}` : key;
+}
+
+export function parseNaturalNeedsInputMetadata(content: string) {
+  const summaryTitle = cleanNaturalLabel(
+    content.match(/(?:imageSummary\s*)?标题\s*[:：]\s*([^\r\n]+)/i)?.[1] ?? '',
+  );
+  const summarySubtitle = cleanNaturalLabel(
+    content.match(/(?:imageSummary\s*)?副标题\s*[:：]\s*([^\r\n]+)/i)?.[1] ?? '',
+  );
+  const findingsSection = content.match(
+    /(?:可确认的图片信息|可确认的图片事实|已识别信息|图片识别(?:初步)?结果(?:\s*[（(][^）)\r\n]*[）)])?)\s*[:：]?\s*([\s\S]*?)(?=\r?\n\s*(?:\*{0,2})?(?:未确认|还需要确认|当前缺少|仍缺少|根据当前\s*Skill|\d+\s*[.)、])|$)/i,
+  )?.[1] ?? '';
+  const imageFindings = findingsSection.split(/\r?\n/)
+    .filter((line) => /^\s*[-+•]\s*/.test(line))
+    .map(cleanNaturalLabel)
+    .filter(Boolean)
+    .slice(0, 8);
+  const explicitMissingSection = content.match(
+    /(?:当前|目前|仍然|仍)?\s*(?:缺少以下)?(?:必要)?信息[^\r\n：:]*[:：]\s*([\s\S]*?)(?=\r?\n\s*(?:请补充以上信息|补充以上信息|快速选项|快捷(?:回复|回答|选项)|可选(?:回复|回答)|options?)\s*[:：]?|$)/i,
+  )?.[1] ?? '';
+  const missingFieldSource = explicitMissingSection || content;
+  const missingFields = Array.from(missingFieldSource.matchAll(/^\s*\d+\s*[.)、]\s*([^\r\n]+)/gim))
+    .map((match) => cleanNaturalLabel(match[1]))
+    .filter((value) => Boolean(explicitMissingSection)
+      || /(?:什么|是否|请确认|请补充|请选择|哪(?:个|些|里)|多少|如何|能否|可否|[？?])/.test(value))
+    .slice(0, 6);
+
+  const explicitOptions = Array.from(content.matchAll(
+    /(?:快捷(?:回复|回答|选项)|快速(?:回复|回答|选项)|可选(?:回复|回答)|options?)\s*[:：]\s*([^\r\n]+)/gi,
+  )).flatMap((match) => match[1].split(/[|｜、，,；;]/));
+  const hasQuickOptionHeading = /(?:快捷(?:回复|回答|选项)|快速(?:回复|回答|选项)|可选(?:回复|回答)|options?)\s*[:：]/i.test(content);
+  const labeledLineOptions = hasQuickOptionHeading
+    ? Array.from(content.matchAll(/^\s*(?:[-*]\s*)?(?:选项\s*)?([A-ZＡ-Ｚ])\s*[|｜:：.)、-]\s*([^\r\n]+)/gim))
+      .map((match) => normalizeLabeledQuickReply(`${match[1]} | ${match[2]}`))
+    : [];
+  const exampleOptions = Array.from(content.matchAll(/例如\s*[:：]\s*([^\r\n]+)/gi))
+    .flatMap((match) => match[1]
+      .replace(/\s*等[。.]?\s*$/i, '')
+      .split(/[|｜、，,；;]/));
+  const normalizedExplicitOptions = explicitOptions
+    .map(normalizeLabeledQuickReply)
+    .filter((value) => value.length >= 2 && value.length <= 72);
+  const normalizedExampleOptions = exampleOptions
+    .map(cleanNaturalLabel)
+    .filter((value) => value.length >= 2 && value.length <= 48);
+  const authoredQuickReplies = labeledLineOptions.length
+    ? labeledLineOptions
+    : normalizedExplicitOptions;
+  const quickReplies = Array.from(new Set(
+    authoredQuickReplies.length ? authoredQuickReplies : normalizedExampleOptions,
+  ));
+  if (!authoredQuickReplies.length && /实际销售产品信息|产品正式名称|销售产品信息/.test(content)) {
+    quickReplies.push('按当前图片识别结果确认产品');
+  }
+  const officialMaterialRequested = content.split(/\r?\n/).some((line) => (
+    /官方资料|识别报告|认证文件|配方说明/.test(line)
+    && /是否|有无|已有|请(?:提供|补充|上传)|能否提供|可否提供/.test(line)
+    && !/我会[^。！？?]*(?:输出|生成|整理|提供)/.test(line)
+  ));
+  if (!authoredQuickReplies.length && officialMaterialRequested) {
+    quickReplies.push('暂无官方资料，按图片可见信息继续');
+  }
+
+  return {
+    imageFindings,
+    missingFields,
+    quickReplies: Array.from(new Set(quickReplies)).slice(0, 6),
+    imageSummary: summaryTitle || summarySubtitle ? {
+      title: summaryTitle || '本轮商品参考图',
+      ...(summarySubtitle ? { subtitle: summarySubtitle } : {}),
+    } : undefined,
+  };
+}
+
+function cleanNaturalPrompt(value: string) {
+  return value
+    .replace(/^\s*```[^\r\n]*\r?\n?/i, '')
+    .replace(/\r?\n?```\s*$/i, '')
+    .replace(/(?:^|\r?\n)\s*-{3,}\s*(?=$|\r?\n)/g, '\n')
+    .replace(/^\s*(?:生图)?提示词\s*[:：]\s*/i, '')
+    .replace(/^\s*prompt\s*[:：]\s*/i, '')
+    .trim();
+}
+
+function parseNaturalPromptResponse(
+  content: string,
+  fallback: CanvasImageSkillPromptVariant[],
+  limit: number,
+): NaturalPromptParseResult {
+  const normalized = content.trim();
+  const emptyResult: NaturalPromptParseResult = {
+    prompts: [],
+    reply: normalized,
+    unitLabel: '个',
+    needsInput: false,
+    imageFindings: [],
+    missingFields: [],
+    quickReplies: [],
+  };
+  if (!normalized) return emptyResult;
+
+  const headingPattern = /^(?:\s*#{1,6}\s*)?(?:[-*+]\s*)?(?:\*{1,2}|__)?(?:(?:第\s*(\d+)\s*(屏|页|组|条|张|镜头|帧))|(?:(screen|page|prompt|slide|shot|frame)\s*#?\s*(\d+))|(?:(\d+)\s*[.)、]\s*))\s*(?:[|｜:：\-—]\s*)?([^\r\n]*?)(?:\*{1,2}|__)?\s*$/gim;
+  const headings = Array.from(normalized.matchAll(headingPattern));
+  const explicitHeadings = headings.filter((match) => Boolean(match[1] || match[3]));
+  const selectedHeadings = explicitHeadings.length ? explicitHeadings : headings.length > 1 ? headings : [];
+  const hasExecutablePromptSections = selectedHeadings.length > 0
+    && (normalized.match(/(?:^|\r?\n)\s*(?:生图)?提示词\s*[:：]/gi)?.length ?? 0) >= selectedHeadings.length;
+  const needsInputMarker = normalized.match(/\[?NEEDS[_\s-]?INPUT\]?/i);
+  const numberedQuestionCount = normalized.split(/\r?\n/).filter((line) => (
+    /^\s*\d+\s*[.)、]\s*/.test(line)
+    && /(?:什么|是否|请确认|请补充|请选择|哪(?:个|些|里)|多少|如何|能否|可否|[？?])/.test(line)
+  )).length;
+  const clarificationLanguage = /待确认|未确认|需要(?:你|您)?确认|还需(?:要)?确认|请补充|确认以下|确认以上|等待确认|补充以下信息|还没有形成(?:可执行)?方案|尚未形成(?:可执行)?方案/i.test(normalized);
+  const needsInput = !hasExecutablePromptSections && (
+    Boolean(needsInputMarker)
+    || numberedQuestionCount > 0
+    || clarificationLanguage
+    || /(?:还需要|请补充|请确认|需要确认|请选择|请告诉我)[^。！？\r\n]{0,120}[？?]\s*$/i.test(normalized)
+  );
+  if (needsInput) {
+    const replyStart = needsInputMarker?.index === undefined
+      ? 0
+      : needsInputMarker.index + needsInputMarker[0].length;
+    const reply = normalized.slice(replyStart).trim() || '还需要补充一些信息后才能整理页面方案。';
+    return {
+      ...emptyResult,
+      reply,
+      needsInput: true,
+      ...parseNaturalNeedsInputMetadata(reply),
+    };
+  }
+  const targetLimit = Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, limit));
+  const timestamp = Date.now();
+
+  if (selectedHeadings.length) {
+    const reply = normalized.slice(0, selectedHeadings[0].index ?? 0).trim();
+    const prompts = selectedHeadings.slice(0, targetLimit).flatMap((heading, index) => {
+      const bodyStart = (heading.index ?? 0) + heading[0].length;
+      const bodyEnd = selectedHeadings[index + 1]?.index ?? normalized.length;
+      const headingNumber = Number.parseInt(heading[1] || heading[4] || heading[5] || `${index + 1}`, 10);
+      const unit = heading[2]
+        || (/screen/i.test(heading[3] || '') ? '屏' : /page|slide/i.test(heading[3] || '') ? '页' : '组');
+      const headingDetail = cleanNaturalLabel(heading[6] || '');
+      const body = cleanNaturalPrompt(normalized.slice(bodyStart, bodyEnd));
+      const prompt = body || cleanNaturalPrompt(headingDetail);
+      if (!prompt) return [];
+      return [{
+        id: `prompt-variant-natural-${timestamp}-${index + 1}`,
+        title: headingDetail || fallback[index]?.title || `第${headingNumber}${unit}`,
+        description: prompt.replace(/\s+/g, ' ').slice(0, 72),
+        prompt,
+        selected: true,
+      }];
+    });
+    return {
+      prompts,
+      reply,
+      unitLabel: selectedHeadings[0]?.[2]
+        || (/page|slide/i.test(selectedHeadings[0]?.[3] || '') ? '页' : '屏'),
+      needsInput: false,
+      imageFindings: [],
+      missingFields: [],
+      quickReplies: [],
+    };
+  }
+
+  const fencedPrompts = Array.from(normalized.matchAll(/```(?:prompt|text)?\s*\r?\n([\s\S]*?)```/gi))
+    .map((match) => cleanNaturalPrompt(match[1]))
+    .filter(Boolean)
+    .slice(0, targetLimit);
+  if (fencedPrompts.length) {
+    return {
+      prompts: fencedPrompts.map((prompt, index) => ({
+        id: `prompt-variant-natural-${timestamp}-${index + 1}`,
+        title: fallback[index]?.title || `方案 ${index + 1}`,
+        description: prompt.replace(/\s+/g, ' ').slice(0, 72),
+        prompt,
+        selected: true,
+      })),
+      reply: normalized.slice(0, normalized.indexOf('```')).trim(),
+      unitLabel: fencedPrompts.length > 1 ? '组' : '个',
+      needsInput: false,
+      imageFindings: [],
+      missingFields: [],
+      quickReplies: [],
+    };
+  }
+
+  const labeledPrompt = normalized.match(/(?:^|\r?\n)\s*(?:生图)?提示词\s*[:：]\s*([\s\S]+)$/i)
+    ?? normalized.match(/(?:^|\r?\n)\s*prompt\s*[:：]\s*([\s\S]+)$/i);
+  const singlePrompt = cleanNaturalPrompt(labeledPrompt?.[1] ?? '');
+  if (!singlePrompt) return { ...emptyResult, needsInput };
+  return {
+    prompts: [{
+      id: `prompt-variant-natural-${timestamp}-1`,
+      title: fallback[0]?.title || '方案 1',
+      description: singlePrompt.replace(/\s+/g, ' ').slice(0, 72),
+      prompt: singlePrompt,
+      selected: true,
+    }],
+    reply: labeledPrompt ? normalized.slice(0, labeledPrompt.index ?? 0).trim() : '',
+    unitLabel: '个',
+    needsInput: false,
+    imageFindings: [],
+    missingFields: [],
+    quickReplies: [],
+  };
+}
+
 export function parsePromptVariants(
   content: string,
   fallback: CanvasImageSkillPromptVariant[],
@@ -212,7 +447,13 @@ export function parsePromptVariants(
     const variants = prompts.slice(0, Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, limit))).flatMap((item, index) => {
       if (!item || typeof item !== 'object') return [];
       const source = item as Record<string, unknown>;
-      const prompt = String(source.prompt || '').trim();
+      const executionSpec = normalizeImageSkillExecutionSpec(source.execution ?? source.executionSpec);
+      const authoredPrompt = String(source.prompt || '').trim();
+      // Execution-only responses remain readable for old saved plans, but a
+      // complete page prompt from the planner is always the source of truth.
+      const prompt = authoredPrompt || (executionSpec
+        ? compileImageSkillExecutionSpec(executionSpec)
+        : '');
       if (!prompt) return [];
       return [{
         id: `prompt-variant-${timestamp}-${index + 1}`,
@@ -220,11 +461,13 @@ export function parsePromptVariants(
         description: String(source.description || fallback[index]?.description || '').trim(),
         prompt,
         selected: true,
+        ...(executionSpec ? { executionSpec } : {}),
       }];
     });
     return variants.length ? variants : fallback;
   } catch {
-    return fallback;
+    const natural = parseNaturalPromptResponse(content, fallback, limit);
+    return natural.prompts.length ? natural.prompts : fallback;
   }
 }
 
@@ -234,23 +477,26 @@ export function buildPromptVariantRequest(
   promptCount = resolveImageSkillOutputSpec(skill, draft).count,
 ) {
   const platform = IMAGE_SKILL_PLATFORMS.find((item) => item.id === draft.platform);
-  const style = IMAGE_SKILL_STYLES.find((item) => item.id === draft.stylePreset);
   const requirements = draft.quickRequirements?.join('、') || '无额外要求';
   return [
-    `Generate exactly ${Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount))} distinct, self-contained prompt variants.`,
-    `请基于“${skill.title}”任务，为运营人员生成 ${Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount))} 个可以直接执行的图片生成 Prompt。`,
+    `Generate exactly ${Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount))} distinct, self-contained structured execution plans.`,
+    `请基于“${skill.title}”任务，为运营人员生成 ${Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount))} 个结构化执行方案。`,
     `Skill 规则：${skill.instruction}`,
     `用户需求：${draft.brief.trim()}`,
     `投放平台：${platform?.label ?? '无'}`,
-    `场景风格：${style?.label ?? '无'}`,
     `补充约束：${requirements}`,
     '',
-    '所有方案必须有明确差异，连续页面任务则每个方案对应一个独立页面。',
-    `Return exactly ${Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount))} distinct directions or sequence items.`,
-    '必须完整保留 Skill 规则与用户明确提出的主体、品牌、文字和构图约束。',
-    '每个 Prompt 必须自包含，不能引用“上一条”“同上”或其他方案。',
-    '只返回 JSON，不要使用 Markdown。格式：',
-    '{"prompts":[{"title":"方向名称","description":"20字内方向说明","prompt":"完整Prompt"}]}',
+    '连续页面任务中，每个方案对应 Skill 指定的一个独立页面；备选方向只可在 Skill 明确允许的自由度内形成差异。',
+    `Return exactly ${Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount))} Skill-compliant directions or sequence items.`,
+    'Skill 原文是最高优先级。必须完整保留其要求以及用户明确提出的主体、品牌、文字和构图约束，不得套用固定分类模板。',
+    '如果附带参考图，参考图是当前主体身份的唯一来源；若 Skill 明确要求对主体做变换，则只执行 Skill 明确指定的变换。Skill 原文中的商品、品牌、文案、规格和案例只可作为方法示例，禁止复制为当前主体。',
+    '每个方案必须自包含，不能引用“上一条”“同上”或其他方案。',
+    'Write one complete, self-contained image-generation prompt for every item. Each prompt must fully describe only that page and must not refer to another page, the Skill file, or hidden context.',
+    'JSON is not required. Prefer a simple numbered text response using this format:',
+    '第1屏 | 页面标题',
+    '提示词：该页面完整、可直接用于生图的提示词',
+    '第2屏 | 页面标题',
+    '提示词：该页面完整、可直接用于生图的提示词',
   ].join('\n');
 }
 export function buildImageSkillAssistantRequest(
@@ -263,16 +509,14 @@ export function buildImageSkillAssistantRequest(
 ) {
   const policy = skill.assistantPolicy;
   const platform = IMAGE_SKILL_PLATFORMS.find((item) => item.id === draft.platform);
-  const style = IMAGE_SKILL_STYLES.find((item) => item.id === draft.stylePreset);
   const currentPlans = (draft.promptVariants ?? []).map((variant, index) => ({
     index: index + 1,
     title: variant.title,
     description: variant.description ?? '',
-    internalPrompt: variant.prompt,
+    prompt: variant.prompt,
+    execution: variant.executionSpec,
   }));
-  const requiredFacts = policy?.requiredFacts?.length
-    ? policy.requiredFacts
-    : ['the operator goal', 'the intended output or usage', 'important constraints'];
+  const requiredFacts = policy?.requiredFacts ?? [];
   const optionalFacts = policy?.optionalFacts ?? [];
   const targetCount = Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount));
   const countInstruction = !enforceOutputCount
@@ -280,17 +524,20 @@ export function buildImageSkillAssistantRequest(
     : `The required output is ${targetCount}${requestedOutputSpec.unitLabel}. Return exactly ${targetCount} executable items.`;
 
   return [
-    'You are a multimodal Skill execution assistant for operations staff.',
-    'Inspect every attached image carefully and combine visible evidence with the active Skill instructions.',
-    'The active Skill is the authoritative execution contract. Do not change its deliverable count, sequence order, scope, or per-item requirements. Your role is to apply the reference material and confirmed operator facts to every required item.',
-    'Do not expose chain-of-thought. Do not put raw image-generation prompts in the operator-facing reply.',
+    'You are the language model runtime for the active Skill, not an independent creative director.',
+    'When reference images are attached, inspect them carefully. Otherwise use the cached recognition context supplied by the application.',
+    'The active Skill is the sole task and creative authority. Execute it faithfully. Do not reinterpret, improve, simplify, expand, replace, or override it with your own preferred workflow.',
+    'Do not invent requirements, questions, page types, selling points, platforms, styles, copy, or visual directions that are not required by the active Skill or explicitly provided by the operator.',
+    'Do not change the Skill deliverable count, sequence order, scope, or per-item requirements. Your role is only to apply the reference material and confirmed operator facts to the active Skill.',
+    'Do not expose chain-of-thought. Keep the operator-facing reply short and provide one complete image-generation prompt for every page.',
     `Active Skill: ${skill.title}`,
     `Skill description: ${skill.description}`,
-    `Skill instruction: ${skill.instruction}`,
+    '[ACTIVE SKILL — VERBATIM, HIGHEST PRIORITY]',
+    skill.instruction,
+    '[END ACTIVE SKILL]',
     `Current operator brief: ${draft.brief.trim() || '(not provided yet)'}`,
     `Current platform: ${platform?.label ?? 'none'}`,
-    `Current style preset: ${style?.label ?? 'none'}`,
-    `Uploaded reference image count: ${imageCount}`,
+    `Current project reference image count: ${imageCount}`,
     `Vision is required: ${policy?.visionRequired ? 'yes' : 'no'}`,
     `Required facts: ${JSON.stringify(requiredFacts)}`,
     `Optional facts: ${JSON.stringify(optionalFacts)}`,
@@ -304,19 +551,27 @@ export function buildImageSkillAssistantRequest(
       : 'There are no existing plans yet.',
     '',
     'Workflow rules:',
-    '1. First extract concise, verifiable image findings. Never claim to see details that are not visible. Also return a short imageSummary title and subtitle that identify the uploaded material for an operator.',
-    '2. If required information is missing, set stage to needs-input, ask only the 1-3 most useful questions, provide quickReplies, and return an empty prompts array.',
+    '1. Extract only concise, verifiable image findings needed to execute the active Skill. Never claim to see details that are not visible. Also return a short imageSummary title and subtitle that identify the uploaded material for the operator.',
+    '2. Ask questions only when information explicitly required by the active Skill is missing. Ask no more than 1-3 questions at a time and do not create page prompts until those required facts are confirmed.',
     '3. If the task is a numbered sequence (screens, pages, slides, shots or frames), set outputSpec.mode to sequence and create one prompt per sequence item. Never return several whole-sequence alternatives.',
     !enforceOutputCount
       ? `4. When ready, infer outputSpec.count and return exactly that many prompts (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}).`
       : `4. When ready, return exactly ${targetCount} prompts.`,
-    '5. The reply is short natural language for an operator. The prompt field is internal execution data and must not be repeated in reply or description.',
-    '6. Each ready plan must be self-contained and preserve product identity, text, logo, composition, and other explicit constraints.',
+    '5. Every page prompt must be complete, self-contained, and directly implement that exact page of the active Skill without adding a new creative direction.',
+    '6. Preserve all active Skill requirements verbatim in meaning; formatting the result into executable prompts must not alter the Skill.',
     '7. When the operator refers to an existing plan by number or title, update that plan instead of ignoring the existing context.',
     '8. Never paginate a sequence, stop after the first few items, or ask whether to continue. When the count is resolved, return the complete prompts array from item 1 through the final item in this response.',
+    '9. Do not summarize, reinterpret, replace, weaken, or creatively extend the active Skill. Platform and style fields are supplemental operator context only and must be ignored where they conflict with the active Skill.',
+    '10. Copy visible text exactly only when the active Skill or operator explicitly requests that text. Never introduce marketing copy on your own.',
+    '11. When a product reference image is attached, use it as the sole current-product identity source unless the active Skill explicitly requires a transformation. Skill examples teach method only; never substitute their sample product, brand, feature, specification, headline, or subject for the current product.',
     '',
-    'Return strict JSON only, without Markdown:',
-    '{"stage":"needs-input|ready","reply":"short operator-facing response","outputSpec":{"mode":"alternatives|sequence","unitLabel":"个|屏|页|镜头|帧|张","count":10,"countSource":"user|skill|assistant|manual|default"},"imageSummary":{"title":"short material name","subtitle":"short visual classification"},"imageFindings":["concise visible fact"],"missingFields":["missing fact"],"quickReplies":["short selectable answer"],"prompts":[{"title":"solution name or sequence item title","description":"operator-facing visual summary","prompt":"hidden complete execution prompt"}]}',
+    'JSON is optional and never required.',
+    'If information is still missing, start with [NEEDS_INPUT] and ask the operator directly. End with one line formatted as “快捷选项：选项A | 选项B | 选项C” so the operator can confirm by clicking instead of typing. Provide 2-6 concise, directly usable answers. Do not output page headings, prompt sections, JSON, Python, tool calls, or analysis code in this state.',
+    'When ready, return one numbered text section per page:',
+    '第1屏 | 页面标题',
+    '提示词：该页面完整、可直接用于生图的提示词',
+    '第2屏 | 页面标题',
+    '提示词：该页面完整、可直接用于生图的提示词',
   ].join('\n');
 }
 
@@ -354,6 +609,8 @@ export interface ImageSkillAssistantResponse {
     title: string;
     subtitle?: string;
   };
+  /** True when every returned plan has a usable prompt, authored or compiled. */
+  hasCompletePrompts: boolean;
 }
 
 /** Detects model-created pagination questions that must not block a resolved Skill sequence. */
@@ -372,11 +629,25 @@ export function isImageSkillContinuationConfirmation(
       && confirmationPattern.test(replyAndFields);
 }
 
+/** Detects an operator decision to proceed using only facts visible in the current reference image. */
+export function isImageSkillVisibleFactsContinuationRequest(content: string) {
+  const normalized = content.replace(/\s+/g, '').trim();
+  if (!normalized) return false;
+
+  const proceedPattern = /继续|制作|生成|执行|开始|整理|proceed|continue|generate/i;
+  const visibleEvidencePattern = /(?:当前|按|仅用|仅使用).{0,10}(?:图片|素材|信息|卖点).{0,10}(?:可见|已确认)|(?:可见|已确认).{0,10}(?:图片|素材|信息|卖点)/i;
+  const noMoreFactsPattern = /(?:暂无|没有|无需|不再)(?:官方|品牌|规格|其他|更多|补充)?.{0,8}(?:资料|信息|补充)/i;
+
+  return proceedPattern.test(normalized)
+    && (visibleEvidencePattern.test(normalized)
+      || noMoreFactsPattern.test(normalized) && /图片|素材|可见|已确认/i.test(normalized));
+}
+
 function freePromptGroups(content: string) {
   const normalized = content.trim();
   if (!normalized) return [];
   const numberedSections = normalized
-    .split(/(?=^\s*(?:\u7b2c\s*\d+\s*(?:\u5c4f|\u9875|\u7ec4|\u6761)|(?:screen|page|prompt)\s*\d+)\s*(?:[|\uff5c:：]|$))/im)
+    .split(/(?=^\s*(?:#{1,6}\s*)?(?:\*{1,2}|__)?\s*(?:\u7b2c\s*\d+\s*(?:\u5c4f|\u9875|\u7ec4|\u6761|\u5f20|\u955c\u5934|\u5e27)|(?:screen|page|prompt|slide|shot|frame)\s*#?\s*\d+)\s*(?:[|\uff5c:：]|$))/im)
     .map((item) => item.trim())
     .filter(Boolean);
   if (numberedSections.length > 1) return numberedSections;
@@ -390,6 +661,27 @@ function freePromptGroups(content: string) {
   return [normalized];
 }
 
+export function imageSkillFreePromptTitle(prompt: string, fallbackIndex: number) {
+  const firstLine = prompt.split(/\r?\n/, 1)[0]?.trim() ?? '';
+  const chineseHeading = firstLine.match(
+    /^(?:\s*#{1,6}\s*)?(?:\*{1,2}|__)?\s*\u7b2c\s*(\d+)\s*(\u5c4f|\u9875|\u7ec4|\u6761|\u5f20|\u955c\u5934|\u5e27)\s*(?:[|\uff5c:：\-—]\s*)?(.*?)(?:\*{1,2}|__)?\s*$/i,
+  );
+  if (chineseHeading) {
+    const detail = cleanNaturalLabel(chineseHeading[3] ?? '');
+    return detail || `\u7b2c${chineseHeading[1]}${chineseHeading[2]}`;
+  }
+
+  const englishHeading = firstLine.match(
+    /^(?:\s*#{1,6}\s*)?(?:\*{1,2}|__)?\s*(screen|page|prompt|slide|shot|frame)\s*#?\s*(\d+)\s*(?:[|\uff5c:：\-—]\s*)?(.*?)(?:\*{1,2}|__)?\s*$/i,
+  );
+  if (englishHeading) {
+    const detail = cleanNaturalLabel(englishHeading[3] ?? '');
+    return detail || `${englishHeading[1]} ${englishHeading[2]}`;
+  }
+
+  return `\u4efb\u52a1 ${fallbackIndex + 1}`;
+}
+
 /** Creates direct executable fallback tasks when the assistant is unavailable. */
 export function createFreePromptVariants(
   content: string,
@@ -401,7 +693,7 @@ export function createFreePromptVariants(
     .slice(0, MAX_IMAGE_SKILL_PLAN_COUNT)
     .map((prompt, index) => ({
       id: `free-prompt-${timestamp}-${index + 1}`,
-      title: `\u4efb\u52a1 ${startIndex + index + 1}`,
+      title: imageSkillFreePromptTitle(prompt, startIndex + index),
       description: prompt.replace(/\s+/g, ' ').slice(0, 72),
       prompt,
       selected: true,
@@ -429,36 +721,74 @@ export function parseImageSkillAssistantResponse(
   try {
     const parsed = JSON.parse(extractJsonObject(content)) as Record<string, unknown>;
     const rawStage = String(parsed.stage ?? '').trim().toLowerCase();
-    const hasPrompts = Array.isArray(parsed.prompts) && parsed.prompts.some((item) => (
-      Boolean(item && typeof item === 'object' && String((item as Record<string, unknown>).prompt ?? '').trim())
+    const rawPrompts = Array.isArray(parsed.prompts) ? parsed.prompts : [];
+    const promptItems = rawPrompts.filter((item): item is Record<string, unknown> => (
+      Boolean(item && typeof item === 'object')
     ));
-    const stage: ImageSkillAssistantStage = rawStage === 'needs-input' || rawStage === 'needs_input'
+    const hasUsablePromptItems = promptItems.some((item) => (
+      Boolean(String(item.prompt ?? '').trim())
+      || Boolean(normalizeImageSkillExecutionSpec(item.execution ?? item.executionSpec))
+    ));
+    const stage: ImageSkillAssistantStage = rawStage === 'needs-input'
+      || rawStage === 'needs_input'
+      || !hasUsablePromptItems
       ? 'needs-input'
       : 'ready';
+    const parsedPrompts = !hasUsablePromptItems
+      ? []
+      : parsePromptVariants(content, fallback, limit);
+    const hasCompletePrompts = parsedPrompts.length > 0
+      && parsedPrompts.every((item) => Boolean(item.prompt.trim()));
+    const reply = typeof parsed.reply === 'string'
+      ? parsed.reply.trim()
+      : typeof parsed.assistantReply === 'string'
+        ? parsed.assistantReply.trim()
+        : '';
+    const missingFields = assistantStringList(parsed.missingFields, 8);
+    const quickReplies = assistantStringList(parsed.quickReplies, 6);
     return {
-      reply: typeof parsed.reply === 'string'
-        ? parsed.reply.trim()
-        : typeof parsed.assistantReply === 'string'
-          ? parsed.assistantReply.trim()
-          : '',
-      prompts: stage === 'needs-input' && !hasPrompts ? [] : parsePromptVariants(content, fallback, limit),
+      reply,
+      prompts: parsedPrompts,
       stage,
       imageFindings: assistantFindings(parsed.imageFindings),
-      missingFields: assistantStringList(parsed.missingFields, 8),
-      quickReplies: assistantStringList(parsed.quickReplies, 6),
+      missingFields: missingFields.length
+        ? missingFields
+        : stage === 'needs-input'
+          ? ['请补充当前 Skill 明确要求的必要信息']
+          : [],
+      quickReplies: quickReplies.length
+        ? quickReplies
+        : [],
       outputSpec: normalizeImageSkillOutputSpec(parsed.outputSpec),
       imageSummary: assistantImageSummary(parsed.imageSummary),
+      hasCompletePrompts,
     };
   } catch {
+    const natural = parseNaturalPromptResponse(content, fallback, limit);
+    const promptCount = natural.prompts.length;
+    const needsInput = natural.needsInput || promptCount === 0;
+    const quickReplies = natural.quickReplies.length
+      ? natural.quickReplies
+      : [];
     return {
-      reply: '',
-      prompts: fallback,
-      stage: 'ready',
-      imageFindings: [],
-      missingFields: [],
-      quickReplies: [],
-      outputSpec: undefined,
-      imageSummary: undefined,
+      reply: natural.reply,
+      prompts: natural.prompts,
+      stage: needsInput ? 'needs-input' : 'ready',
+      imageFindings: natural.imageFindings,
+      missingFields: natural.missingFields.length
+        ? natural.missingFields
+        : needsInput
+          ? ['请补充当前 Skill 明确要求的必要信息']
+          : [],
+      quickReplies,
+      outputSpec: promptCount > 0 ? {
+        mode: promptCount > 1 ? 'sequence' : 'alternatives',
+        unitLabel: natural.unitLabel,
+        count: promptCount,
+        countSource: 'assistant',
+      } : undefined,
+      imageSummary: natural.imageSummary,
+      hasCompletePrompts: promptCount > 0,
     };
   }
 }

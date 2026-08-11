@@ -10,6 +10,17 @@ function readBoolean(value: string | undefined, fallback = false) {
   return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
 }
 
+function assertHttpsUrl(name: string, value: string) {
+  if (!value) return;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${name} 必须是有效的 URL。`);
+  }
+  if (parsed.protocol !== 'https:') throw new Error(`${name} 在生产环境必须使用 HTTPS。`);
+}
+
 export interface BusinessServerConfig {
   host: string;
   port: number;
@@ -21,6 +32,7 @@ export interface BusinessServerConfig {
   authCodeTtlMinutes: number;
   authCodeMaxAttempts: number;
   authExposeDevelopmentCodes: boolean;
+  authPasswordRegistrationEnabled: boolean;
   authEmailWebhookUrl: string;
   authSmsWebhookUrl: string;
   authDeliveryBearerToken: string;
@@ -75,6 +87,10 @@ export function loadBusinessServerConfig(
       process.env.AUTH_EXPOSE_DEVELOPMENT_CODES,
       !production,
     ),
+    authPasswordRegistrationEnabled: readBoolean(
+      process.env.AUTH_PASSWORD_REGISTRATION_ENABLED,
+      !production,
+    ),
     authEmailWebhookUrl: (process.env.AUTH_EMAIL_WEBHOOK_URL ?? '').trim(),
     authSmsWebhookUrl: (process.env.AUTH_SMS_WEBHOOK_URL ?? '').trim(),
     authDeliveryBearerToken: process.env.AUTH_DELIVERY_BEARER_TOKEN ?? '',
@@ -99,6 +115,20 @@ export function loadBusinessServerConfig(
   };
   if (production && config.authExposeDevelopmentCodes) {
     throw new Error('AUTH_EXPOSE_DEVELOPMENT_CODES must be disabled in production.');
+  }
+  if (production && config.encryptionSecret.length < 32) {
+    throw new Error('BUSINESS_ENCRYPTION_SECRET 在生产环境必须至少包含 32 个字符。');
+  }
+  if (production && config.adminPassword.length < 12) {
+    throw new Error('BUSINESS_ADMIN_PASSWORD 在生产环境必须至少包含 12 个字符。');
+  }
+  if (production && !config.authEmailWebhookUrl && !config.authSmsWebhookUrl) {
+    throw new Error('生产环境必须至少配置 AUTH_EMAIL_WEBHOOK_URL 或 AUTH_SMS_WEBHOOK_URL。');
+  }
+  if (production) {
+    assertHttpsUrl('AUTH_EMAIL_WEBHOOK_URL', config.authEmailWebhookUrl);
+    assertHttpsUrl('AUTH_SMS_WEBHOOK_URL', config.authSmsWebhookUrl);
+    assertHttpsUrl('WECHAT_PAY_NOTIFY_URL', config.wechatPayNotifyUrl);
   }
   if (config.authCodeTtlMinutes < 1 || config.authCodeTtlMinutes > 30) {
     throw new Error('AUTH_CODE_TTL_MINUTES must be between 1 and 30.');

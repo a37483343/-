@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 1440px; color: #eaf1ec; background: #030403; font-family: "Microsoft YaHei", Arial, sans-serif; }
+    .topbar { height: 78px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; border-bottom: 1px solid #26362b; background: #050605; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 19px; }
+    .mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; color: #081007; background: #b8f34a; font-size: 25px; font-weight: 900; }
+    .tools { display: flex; align-items: center; gap: 9px; color: #b8c2bb; font-size: 12px; }
+    .tool { padding: 10px 13px; border: 1px solid #2b3730; border-radius: 7px; background: #0b100d; }
+    .tool strong { color: #f2f6f3; }
+    .workspace { height: calc(100vh - 78px); min-height: 850px; display: grid; grid-template-columns: 282px 386px minmax(0, 1fr); }
+    .sidebar, .assistant { border-right: 1px solid #26362b; background: #080b09; }
+    .sidebar { padding: 18px 14px; }
+    .label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; font-size: 16px; font-weight: 800; }
+    .search { height: 40px; padding: 11px 12px; border: 1px solid #2c3730; border-radius: 6px; color: #849087; font-size: 12px; }
+    .nav-title { margin: 22px 5px 9px; color: #b8c4bb; font-size: 12px; font-weight: 800; }
+    .nav { height: 60px; display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 9px; border: 1px solid #26362b; border-radius: 6px; color: #edf2ee; background: #0b100d; font-size: 13px; font-weight: 700; }
+    .nav.active { border-color: #87ba45; background: #101b0d; }
+    .nav-icon { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #576b5a; border-radius: 5px; color: #c3f65c; font-size: 17px; }
+    .assistant { position: relative; padding: 18px 22px; }
+    .assistant-head { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800; }
+    .assistant-head small { color: #84a077; font-size: 11px; font-weight: 500; }
+    .bubble { margin-top: 70px; margin-left: 40px; width: 280px; padding: 15px; border: 1px solid #2e3d33; border-radius: 8px; background: #101711; color: #dce5de; font-size: 13px; line-height: 1.55; }
+    .recognition { margin: 34px 10px; padding: 14px; border: 1px solid #2b3b30; border-radius: 8px; background: #0c110e; }
+    .recognition b { color: #b8f34a; font-size: 13px; }
+    .recognition p { color: #acb8ae; font-size: 12px; line-height: 1.6; }
+    .composer { position: absolute; right: 16px; bottom: 18px; left: 16px; height: 144px; padding: 13px; border: 1px solid #36473b; border-radius: 8px; background: #0c120e; }
+    .chip { display: inline-flex; align-items: center; gap: 7px; margin-right: 6px; padding: 8px 9px; border: 1px solid #40513f; border-radius: 6px; color: #d7e5c7; font-size: 11px; }
+    .composer p { color: #7f8d84; font-size: 12px; }
+    .main { min-width: 0; padding: 10px 12px 12px; background: #050705; }
+    .product { height: 70px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid #7cab39; border-radius: 8px; background: #0d140f; }
+    .product-thumb { width: 42px; height: 48px; border-radius: 4px; background: #eef0e9 url("file:///C:/Users/37483/AppData/Local/Temp/codex-clipboard-147b7f87-e550-4b67-8b3f-edb20a45bc83.png") -698px -366px / 2048px auto no-repeat; }
+    .product b { font-size: 14px; }.product small { color: #8fa394; font-size: 11px; }
+    .board { height: calc(100% - 82px); min-height: 730px; display: grid; grid-template-rows: 60px minmax(0, 1fr) 72px; margin-top: 12px; overflow: hidden; border: 1px solid #26362b; border-radius: 8px; background: #080b09; }
+    .board-head { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-bottom: 1px solid #26362b; }
+    .board-head strong { font-size: 17px; }.board-head small { margin-left: 8px; color: #8b9b90; font-size: 11px; }.board-head span { color: #c2cdbf; font-size: 12px; }
+    .gallery { min-height: 0; overflow-y: auto; padding: 18px; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: start; }
+    .card { min-width: 0; overflow: hidden; border: 1px solid #88b943; border-radius: 8px; background: #0e1310; }
+    .card-head { height: 72px; padding: 12px; }.number { color: #b9c9ba; font-size: 11px; }.done { float: right; padding: 3px 7px; border-radius: 4px; color: #d2f48a; background: #263a18; font-size: 10px; }.card b { display: block; margin-top: 8px; font-size: 14px; }.image { height: 285px; margin: 0 10px; overflow: hidden; border: 1px solid #222d25; border-radius: 6px; background: #f4f4f0 url("file:///C:/Users/37483/AppData/Local/Temp/codex-clipboard-147b7f87-e550-4b67-8b3f-edb20a45bc83.png") -697px -366px / 2048px auto no-repeat; }
+    .image.alt { background-position: -697px -366px; filter: saturate(.9) brightness(.96); }.card-foot { height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }.edit { padding: 9px 12px; border: 1px solid #6e9634; border-radius: 6px; color: #c7f05e; font-size: 12px; font-weight: 800; }.adopt { color: #c2cfca; font-size: 12px; }
+    .footer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 0 18px; border-top: 1px solid #26362b; background: #070a08; }.selection { color: #acbab0; font-size: 12px; }.selection strong { color: #e6eee8; }.generate { min-width: 330px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 22px; border-radius: 6px; color: #17200e; background: #b8f34a; font-size: 14px; font-weight: 900; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark">M</span><span>运营创作工作台 / 小红书爆款封面</span></div><div class="tools"><span>算力余额 <strong>⚡ 99,239</strong></span><span class="tool">视觉模型　<strong>gpt-image-2</strong></span><span class="tool">任务历史</span></div></header>
+  <main class="workspace">
+    <aside class="sidebar"><div class="label"><span>运营 Skills</span><small>4 个可用</small></div><div class="search">⌕　搜索 Skill</div><div class="nav active"><span class="nav-icon">✣</span><span>只有想法？<br><b>自由生图</b></span></div><div class="nav-title">⌄ 收藏</div><div class="nav"><span class="nav-icon">▦</span><span>小红书爆款封面</span></div><div class="nav"><span class="nav-icon">◈</span><span>电影级写实风格 skill</span></div><div class="nav"><span class="nav-icon">⌁</span><span>Prompt 诊断</span></div></aside>
+    <section class="assistant"><div class="assistant-head">AI 任务助手 <small>· 小红书爆款封面 · 对话已自动保存</small></div><div class="bubble">已上传新的参考图片，请先识别图片，再根据当前 Skill 判断还需要确认哪些信息。</div><div class="recognition"><b>✓ 图片识别完成</b><p>识别到蓝灰色大容量吸管杯，带侧边手柄、吸管和不锈钢杯口。可用于小红书封面与卖点展示。</p></div><div class="composer"><span class="chip">▣ 商品主图</span><span class="chip">⌁ 风格参考</span><p>继续补充要求，或拖入更多参考图片…</p></div></section>
+    <section class="main"><div class="product"><span class="product-thumb"></span><div><b>AURORA 蓝灰色吸管杯参考图　<span style="color:#b8f34a;font-size:10px">当前</span></b><br><small>1 张参考图 · 小红书爆款封面</small></div></div><section class="board"><header class="board-head"><div><strong>页面方案</strong><small>共 2 屏 · 已完成 0</small></div><span>🗑 清空方案　↻ 重新整理</span></header><div class="gallery"><div class="cards"><article class="card"><div class="card-head"><span class="number">✓　01</span><span class="done">已完成</span><b>第1屏｜颜值种草主封</b></div><div class="image"></div><div class="card-foot"><span class="edit">✎ 编辑页面</span><span class="adopt">预览　采用　⇩</span></div></article><article class="card"><div class="card-head"><span class="number">✓　02</span><span class="done">已完成</span><b>第2屏｜功能卖点页</b></div><div class="image alt"></div><div class="card-foot"><span class="edit">✎ 编辑页面</span><span class="adopt">预览　采用　⇩</span></div></article></div></div><footer class="footer"><div class="selection">已选择 <strong>2 屏</strong>　｜　并发数　<strong>2</strong></div><div class="generate">✣　生成完整 2 屏 · 2 张图片 · 16 算力</div></footer></section></section>
+  </main>
+</body>
+</html>

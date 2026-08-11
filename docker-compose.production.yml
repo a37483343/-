@@ -1,16 +1,70 @@
+name: canvas-business
+
 services:
   canvas-business:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    init: true
+    read_only: true
     env_file:
-      - .env
+      - ${CANVAS_ENV_FILE:-.env}
     ports:
       - "127.0.0.1:8788:8788"
     volumes:
       - canvas-business-data:/app/server/data
       - ./deploy/secrets:/run/secrets/wechat:ro
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    mem_limit: 1536m
+    cpus: 2.0
+
+  canvas-backup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10001:10001"
+    environment:
+      BUSINESS_DATABASE_PATH: /app/server/data/business.sqlite
+      BUSINESS_BACKUP_DIRECTORY: /app/backups
+      BUSINESS_BACKUP_RETENTION_DAYS: "14"
+      BUSINESS_BACKUP_INTERVAL_HOURS: "24"
+    command: ["node", "scripts/backup-sqlite.mjs", "--loop"]
+    volumes:
+      - canvas-business-data:/app/server/data:ro
+      - ${CANVAS_BACKUP_DIRECTORY:-./backups}:/app/backups
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    mem_limit: 256m
+    cpus: 0.5
 
 volumes:
   canvas-business-data:

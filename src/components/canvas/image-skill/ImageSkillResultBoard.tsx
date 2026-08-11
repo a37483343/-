@@ -89,6 +89,17 @@ function resultBatchTime(value: string) {
   }).format(date);
 }
 
+function imageRequestRouteLabel(route?: CanvasGenerationHistoryItem['requestRoute']) {
+  switch (route) {
+    case 'codex-native': return 'Codex 原生生图';
+    case 'gemini-native': return 'Gemini 原生生图';
+    case 'openai-images-generations': return 'Images generations';
+    case 'openai-images-edits': return 'Images edits';
+    case 'openai-compatible-chat': return 'Chat completions 生图';
+    default: return '历史记录未保存';
+  }
+}
+
 function CurrentResultCard({
   item,
   index,
@@ -136,6 +147,25 @@ function CurrentResultCard({
       <button type="button" className="image-skill-reference-a-result__preview" aria-label={'\u9884\u89c8\u7ed3\u679c ' + (index + 1)} onClick={onOpenPreview}>
         <Maximize2 size={13} />
       </button>
+      <details className="image-skill-reference-a-result__diagnostics">
+        <summary title="查看执行诊断"><Info size={13} /><span>执行诊断</span></summary>
+        <div>
+          <dl>
+            <dt>规划模型</dt><dd>{item.planningModel
+              ? `${item.planningProviderLabel || '文本服务'} / ${item.planningModel}`
+              : '历史记录未保存'}</dd>
+            <dt>图片服务</dt><dd>{item.providerLabel}</dd>
+            <dt>模型路由</dt><dd>{item.requestedModel && item.routedModel && item.requestedModel !== item.routedModel
+              ? `${item.requestedModel} → ${item.routedModel}`
+              : item.routedModel || item.requestedModel || item.model}</dd>
+            <dt>请求路由</dt><dd>{imageRequestRouteLabel(item.requestRoute)}</dd>
+            <dt>参考图</dt><dd>{`${item.sentReferenceImageCount ?? item.referenceAssetIds?.length ?? 0} / ${item.requestedReferenceImageCount ?? item.referenceAssetIds?.length ?? 0} 张已发送`}</dd>
+            <dt>路由降级</dt><dd>{item.routeFallbackUsed ? '已降级（未丢失参考图）' : '未降级'}</dd>
+          </dl>
+          <strong>最终执行 Prompt</strong>
+          <pre>{item.prompt}</pre>
+        </div>
+      </details>
       <footer>
         <button type="button" className={currentOutput ? 'is-active' : ''} onClick={onSetOutput}>
           <Check size={12} /> {currentOutput ? '\u5df2\u91c7\u7528' : '\u91c7\u7528'}
@@ -185,7 +215,7 @@ export function ImageSkillResultBoard({
   return (
     <section className="image-skill-results image-skill-reference-a-results" aria-label="生成结果">
       <div className="image-skill-reference-a-results__scroll">
-        <section className="image-skill-reference-a-current-batch">
+        <section className={`image-skill-reference-a-current-batch ${!taskActive && hasRunError ? 'has-partial' : ''}`}>
           <header>
             <strong>当前批次</strong>
           </header>
@@ -212,6 +242,13 @@ export function ImageSkillResultBoard({
                   </details>
                 </div>
               </div>
+              {!taskActive && hasRunError ? (
+                <div className="image-skill-reference-a-current-batch__partial" role="alert">
+                  <Info size={15} />
+                  <span>{node.error || '本批次有图片未生成完成。'}</span>
+                  <button type="button" disabled={!inputReady || !providerReady} onClick={onRetry}>补生成缺失图片</button>
+                </div>
+              ) : null}
               <div className="image-skill-reference-a-current-batch__grid">
                 {currentBatch.items.map((item, index) => (
                   <CurrentResultCard

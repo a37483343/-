@@ -15,12 +15,13 @@ const transaction = {
 };
 
 describe('compute credit wallet', () => {
-  it('starts with the local default balance', () => {
+  it('does not grant a local fallback balance', () => {
     expect(createDefaultComputeCreditWallet().balance).toBe(DEFAULT_COMPUTE_CREDIT_BALANCE);
+    expect(DEFAULT_COMPUTE_CREDIT_BALANCE).toBe(0);
   });
 
   it('deducts accepted usage and keeps an idempotent transaction record', () => {
-    const first = spendComputeCredits(createDefaultComputeCreditWallet(), transaction);
+    const first = spendComputeCredits(normalizeComputeCreditWallet({ balance: 99_999 }), transaction);
     expect(first.applied).toBe(true);
     expect(first.wallet.balance).toBe(99_991);
 

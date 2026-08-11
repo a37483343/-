@@ -208,6 +208,7 @@
 }
 
 #root .image-skill-workbench .image-skill-recognition-card__pending > header strong {
+  color: #e9bf49 !important;
   font-size: 12px !important;
   font-weight: 800 !important;
 }
@@ -237,6 +238,10 @@
 #root .image-skill-workbench .image-skill-recognition-card__quick-replies button,
 #root .image-skill-workbench .image-skill-conversation-message__inline-replies button {
   min-height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
   padding: 0 11px !important;
   border: 1px solid #526b3b !important;
   border-radius: 7px !important;
@@ -245,6 +250,56 @@
   font-size: 10px !important;
   cursor: pointer !important;
   transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button.is-labeled,
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button.is-labeled {
+  width: 100% !important;
+  min-height: 44px !important;
+  justify-content: flex-start !important;
+  padding: 7px 10px !important;
+  color: #d8e3db !important;
+  text-align: left !important;
+  line-height: 1.45 !important;
+}
+
+#root .image-skill-workbench .image-skill-quick-reply__key {
+  width: 24px !important;
+  height: 24px !important;
+  flex: 0 0 24px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: 1px solid rgba(184, 243, 74, .5) !important;
+  border-radius: 5px !important;
+  color: #c8ef72 !important;
+  background: rgba(184, 243, 74, .08) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
+#root .image-skill-workbench .image-skill-quick-reply__text {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  white-space: normal !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button.is-primary,
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button.is-primary {
+  min-height: 40px !important;
+  padding: 0 14px !important;
+  border-color: #b8f34a !important;
+  color: #071005 !important;
+  background: #b8f34a !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+#root .image-skill-workbench .image-skill-recognition-card__quick-replies button.is-primary:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-conversation-message__inline-replies button.is-primary:hover:not(:disabled) {
+  border-color: #cdfa78 !important;
+  color: #071005 !important;
+  background: #cdfa78 !important;
 }
 
 #root .image-skill-workbench .image-skill-recognition-card__quick-replies button:hover:not(:disabled),

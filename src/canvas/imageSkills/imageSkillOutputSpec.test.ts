@@ -54,6 +54,31 @@ describe('resolveImageSkillOutputSpec', () => {
     });
   });
 
+  it('does not mistake GPT Image 2 for a two-prompt deliverable count', () => {
+    const coverSkill = {
+      ...sequenceSkill,
+      description: 'Creates GPT Image 2 prompts for complete finished covers.',
+      instruction: '直接生成一张包含标题、视觉锚点与产品主体的小红书完整成品封面。',
+      outputPolicy: {
+        mode: 'alternatives' as const,
+        unitLabel: '张',
+        countMode: 'fixed' as const,
+        defaultCount: 1,
+      },
+      assistantPolicy: {
+        solutionCount: 1,
+      },
+    };
+    const draft = createDefaultImageSkillConfig(coverSkill.id, '用产品图生成封面');
+
+    expect(resolveImageSkillOutputSpec(coverSkill, draft)).toEqual({
+      mode: 'alternatives',
+      unitLabel: '张',
+      count: 1,
+      countSource: 'skill',
+    });
+  });
+
   it('uses the highest numbered screen when a Skill lists every screen separately', () => {
     const skillWithNumberedSections = {
       ...sequenceSkill,
@@ -151,6 +176,47 @@ describe('resolveImageSkillOutputSpec', () => {
     expect(resolveImageSkillOutputSpec(alternativesSkill, draft)).toMatchObject({
       count: 6,
       countSource: 'manual',
+    });
+  });
+
+  it('does not misread “每一屏” as a one-screen contract', () => {
+    const skill = {
+      ...sequenceSkill,
+      instruction: '识别商品信息，为每一屏生成独立且可执行的画面方案。',
+      outputPolicy: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        countMode: 'fixed' as const,
+        defaultCount: 10,
+      },
+    };
+    const draft = createDefaultImageSkillConfig(skill.id, '商品详情页');
+
+    expect(resolveImageSkillOutputSpec(skill, draft)).toMatchObject({
+      mode: 'sequence',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
+  it('treats a single requested image as one alternative, not a page sequence', () => {
+    const skill = {
+      ...sequenceSkill,
+      instruction: '直接生成一张完整成品封面。',
+      outputPolicy: {
+        mode: 'alternatives' as const,
+        unitLabel: '张',
+        countMode: 'fixed' as const,
+        defaultCount: 1,
+      },
+    };
+    const draft = createDefaultImageSkillConfig(skill.id, '产品封面');
+
+    expect(resolveImageSkillOutputSpec(skill, draft)).toEqual({
+      mode: 'alternatives',
+      unitLabel: '张',
+      count: 1,
+      countSource: 'skill',
     });
   });
 

@@ -10,8 +10,9 @@ export function readStorage<T>(key: string, fallback: T): T {
 export function writeStorage<T>(key: string, value: T) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Ignore storage quota and private-mode failures in the MVP UI.
+    return false;
   }
 }
 
@@ -26,15 +27,17 @@ export function readRawStorage(key: string) {
 export function writeRawStorage(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
+    return true;
   } catch {
-    // Ignore storage quota and private-mode failures in the MVP UI.
+    return false;
   }
 }
 
 export function removeStorage(key: string) {
   try {
     window.localStorage.removeItem(key);
+    return true;
   } catch {
-    // Ignore storage failures in constrained browser contexts.
+    return false;
   }
 }

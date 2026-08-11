@@ -1256,6 +1256,21 @@
   border-radius: 16px;
 }
 
+.image-skill-generation-settings__ratio-glyph--auto {
+  position: relative;
+  width: 15px;
+  height: 11px;
+  border-style: dashed;
+}
+
+.image-skill-generation-settings__ratio-glyph--auto::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+}
+
 .image-skill-generation-settings__ratio-glyph--3-4 {
   width: 9px;
   height: 12px;

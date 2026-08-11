@@ -3274,10 +3274,6 @@ html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-demo
   margin-top: 20px;
 }
 
-.project-hub-v2-below {
-  margin-top: 18px;
-}
-
 .project-hub-v2-continue {
   min-height: 94px;
   padding: 16px 20px;
@@ -3550,7 +3546,6 @@ html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-demo
   .project-hub-v2-showcase { height: auto; }
   .project-hub-v2-ops-main { grid-template-columns: 1fr; }
   .project-hub-v2-art-board { height: 190px; }
-  .project-hub-v2-ops-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .project-hub-v2-recent .project-list { grid-template-columns: 1fr !important; }
   .project-hub-v2-system-strip { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }
   .project-hub-v2-system-strip > div { flex-wrap: wrap; gap: 12px; }
@@ -3623,32 +3618,17 @@ html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-demo
 .project-hub-v2-operations-screen .project-hub-v2-art-board { height: 198px; }
 
 @media (max-width: 1180px) {
-  .project-hub-v2-hero { grid-template-columns: minmax(0, 1fr); gap: 42px; padding: 72px 0 68px; }
-  .project-hub-v2-copy { max-width: 680px; }
   .project-hub-v2-hero-flow { max-width: 680px; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 0; }
   .project-hub-v2-hero-flow article { padding: 23px 18px 22px 46px; border-right: 1px solid #282c26; border-bottom: 0; }
-  .project-hub-v2-hero-flow article:last-child { border-right: 0; }
   .project-hub-v2-operations-screen { min-height: auto; padding: 72px 0; }
 }
 
 @media (max-width: 700px) {
   .project-hub-v2-hero { min-height: auto; padding: 54px 0 48px; }
-  .project-hub-v2-copy { padding: 0; }
-  .project-hub-v2-copy h2 { font-size: clamp(42px, 12vw, 54px); }
-  .project-hub-v2-hero-flow { display: block; border-bottom: 1px solid #282c26; }
-  .project-hub-v2-hero-flow article { padding: 21px 0 20px 46px; border-right: 0; border-bottom: 1px solid #282c26; }
-  .project-hub-v2-hero-flow article:last-child { border-bottom: 0; }
-  .project-hub-v2-operations-screen { min-height: auto; padding: 48px 0; }
   .project-hub-v2-operations-intro { margin-bottom: 22px; }
-  .project-hub-v2-operations-screen .project-hub-v2-ops-main { grid-template-columns: 1fr; }
-  .project-hub-v2-operations-screen .project-hub-v2-art-board { height: 192px; }
 }
 
 @media (min-width: 1181px) {
-  .project-hub-v2-copy h2 {
-    max-width: 640px;
-    font-size: clamp(50px, 3.6vw, 64px);
-  }
 }
 
 /* Background option 2: restrained obsidian glass, with a neutral graphite sheen. */
@@ -3949,7 +3929,6 @@ html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
 
 @media (max-width: 1180px) {
   .project-hub-v2-hero { grid-template-columns: 1fr; gap: 38px; }
-  .project-hub-v2-copy { max-width: 680px; }
   .project-hub-v2-showcase { width: 100%; }
 }
 

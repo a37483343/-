@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  auth_method TEXT NOT NULL DEFAULT 'password',
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   last_seen_at TEXT,
@@ -367,6 +368,9 @@ function migrateSchema(database: BusinessDatabase) {
   if (!tableHasColumn(database, 'sessions', 'user_agent')) {
     database.exec('ALTER TABLE sessions ADD COLUMN user_agent TEXT;');
   }
+  if (!tableHasColumn(database, 'sessions', 'auth_method')) {
+    database.exec("ALTER TABLE sessions ADD COLUMN auth_method TEXT NOT NULL DEFAULT 'password';");
+  }
   if (!tableHasColumn(database, 'products', 'granted_ai_points')) {
     database.exec('ALTER TABLE products ADD COLUMN granted_ai_points INTEGER;');
   }
@@ -433,13 +437,13 @@ function seedProducts(database: BusinessDatabase) {
   insert.run(
     'ops-pro-monthly',
     'membership',
-    '运营 Skill Pro',
-    '解锁运营工作台全部能力，每个订阅周期赠送统一 AI 积分。',
+    '运营 Skill Pro 永久版',
+    '一次开通永久使用运营工作台，包含 500 AI 积分且永久有效。',
     19_900,
-    30,
     0,
     0,
-    5_000,
+    0,
+    500,
     10,
     now,
     now,
@@ -449,7 +453,7 @@ function seedProducts(database: BusinessDatabase) {
   insert.run('compute-300', 'compute', '高频积分包', '适合批量 SKU 和高频内容生产。', 30_000, 0, 0, 0, 30_000, 40, now, now);
   database.exec(`
     UPDATE products SET granted_ai_points = CASE id
-      WHEN 'ops-pro-monthly' THEN 5000
+      WHEN 'ops-pro-monthly' THEN 500
       WHEN 'compute-30' THEN 3000
       WHEN 'compute-100' THEN 10000
       WHEN 'compute-300' THEN 30000
@@ -484,6 +488,7 @@ function seedProducts(database: BusinessDatabase) {
   insertModel.run('model-nanobanana2', 'Nano Banana 2', 'nanobanana2', 'image', 'images/generations', 'image', 150_000, 20, 20, '{"resolutions":["2K","4K"]}', 0, now, now);
   insertModel.run('model-platform-text', '平台语言模型', 'platform-text-default', 'text', 'chat/completions', 'request', 0, 5, 5, '{}', 0, now, now);
   insertModel.run('model-platform-video', '平台视频模型', 'platform-video-default', 'video', 'videos/generations', 'second', 0, 100, 100, '{}', 0, now, now);
+  insertModel.run('model-platform-audio', '平台音频模型', 'platform-audio-default', 'audio', 'audio/speech', 'character', 0, 5, 5, '{}', 0, now, now);
 
   database.prepare(`
     UPDATE ai_models SET upstream_cost_micros = 150000, updated_at = ?
@@ -491,6 +496,107 @@ function seedProducts(database: BusinessDatabase) {
       AND upstream_cost_micros = 0
       AND created_at = updated_at
   `).run(now);
+}
+
+function migratePermanentOperationsLicense(database: BusinessDatabase) {
+  const now = new Date().toISOString();
+
+  // Keep the legacy product ID so existing orders and external references remain valid.
+  database.prepare(`
+    UPDATE products SET
+      name = '运营 Skill Pro 永久版',
+      description = '一次开通永久使用运营工作台，包含 500 AI 积分且永久有效。',
+      price_cents = 19900,
+      membership_days = 0,
+      granted_skill_tasks = 0,
+      granted_compute_credits = 0,
+      granted_ai_points = 500,
+      updated_at = ?
+    WHERE id = 'ops-pro-monthly'
+  `).run(now);
+
+  database.exec(`
+    INSERT INTO user_entitlements (
+      user_id, operations_access, source_order_id, expires_at, updated_at
+    )
+    SELECT o.user_id, 1, o.id, NULL, '${now.replaceAll("'", "''")}'
+    FROM orders o
+    WHERE o.product_id = 'ops-pro-monthly'
+      AND o.payment_status = 'paid'
+      AND o.fulfillment_status = 'success'
+      AND o.id = (
+        SELECT latest.id FROM orders latest
+        WHERE latest.user_id = o.user_id
+          AND latest.product_id = 'ops-pro-monthly'
+          AND latest.payment_status = 'paid'
+          AND latest.fulfillment_status = 'success'
+        ORDER BY COALESCE(latest.paid_at, latest.fulfilled_at, latest.created_at) DESC
+        LIMIT 1
+      )
+    ON CONFLICT(user_id) DO UPDATE SET
+      operations_access = 1,
+      source_order_id = excluded.source_order_id,
+      expires_at = NULL,
+      updated_at = excluded.updated_at;
+
+    UPDATE wallet_lots SET expires_at = NULL, updated_at = '${now.replaceAll("'", "''")}'
+    WHERE source_kind = 'membership'
+      AND order_id IN (
+        SELECT id FROM orders WHERE product_id = 'ops-pro-monthly'
+      );
+  `);
+
+  const legacyLots = database.prepare(`
+    SELECT wl.id, wl.user_id, wl.initial_amount, wl.remaining_amount
+    FROM wallet_lots wl
+    JOIN orders o ON o.id = wl.order_id
+    WHERE wl.source_kind = 'membership'
+      AND o.product_id = 'ops-pro-monthly'
+      AND wl.initial_amount <> 500
+  `).all() as unknown as Array<{
+    id: string;
+    user_id: string;
+    initial_amount: number;
+    remaining_amount: number;
+  }>;
+  if (!legacyLots.length) return;
+
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    for (const lot of legacyLots) {
+      const consumed = Math.max(0, lot.initial_amount - lot.remaining_amount);
+      const nextRemaining = Math.max(0, 500 - consumed);
+      const adjustment = nextRemaining - lot.remaining_amount;
+      database.prepare(`
+        UPDATE wallet_lots
+        SET initial_amount = 500, remaining_amount = ?, expires_at = NULL, updated_at = ?
+        WHERE id = ?
+      `).run(nextRemaining, now, lot.id);
+      if (!adjustment) continue;
+      const wallet = database.prepare('SELECT balance FROM wallets WHERE user_id = ?')
+        .get(lot.user_id) as { balance: number };
+      const nextBalance = Math.max(0, wallet.balance + adjustment);
+      database.prepare('UPDATE wallets SET balance = ?, updated_at = ? WHERE user_id = ?')
+        .run(nextBalance, now, lot.user_id);
+      database.prepare(`
+        INSERT OR IGNORE INTO wallet_transactions (
+          id, user_id, kind, amount, balance_after, reference_key, note, created_at
+        ) VALUES (?, ?, 'adjustment', ?, ?, ?, ?, ?)
+      `).run(
+        randomUUID(),
+        lot.user_id,
+        adjustment,
+        nextBalance,
+        `migration:permanent-license-500:${lot.id}`,
+        '永久版赠送积分统一调整为 500',
+        now,
+      );
+    }
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 export function createBusinessDatabase(databasePath: string) {
@@ -504,5 +610,6 @@ export function createBusinessDatabase(databasePath: string) {
   database.exec(schema);
   migrateSchema(database);
   seedProducts(database);
+  migratePermanentOperationsLicense(database);
   return database;
 }

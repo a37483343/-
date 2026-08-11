@@ -1,6 +1,7 @@
 import {
   Boxes,
   Check,
+  ChevronDown,
   ClipboardCheck,
   Coins,
   Cpu,
@@ -23,7 +24,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type WheelEvent } from 'react';
 import { businessRequest, patchBusiness, postBusiness, putBusiness } from './businessApi';
 import { SkillDeveloperWorkspace } from '../skill-developer/SkillDeveloperWorkspace';
 import type {
@@ -130,6 +131,13 @@ export function AdminConsole({
   );
   const pendingOrders = orders.filter((order) => order.payment_status === 'pending');
 
+  const handleContentWheelCapture = (event: WheelEvent<HTMLElement>) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.type === 'number' && document.activeElement === target) {
+      target.blur();
+    }
+  };
+
   const runOrderAction = async () => {
     if (!orderAction) return;
     setSaving(`order:${orderAction.order.id}`);
@@ -171,7 +179,10 @@ export function AdminConsole({
         </div>
       </aside>
 
-      <section className={'business-admin-main' + (tab === 'skills' ? ' business-admin-main--skills' : '')}>
+      <section
+        className={'business-admin-main' + (tab === 'skills' ? ' business-admin-main--skills' : '')}
+        onWheelCapture={handleContentWheelCapture}
+      >
         {tab !== 'skills' ? (
           <>
             <header className="business-admin-header">
@@ -257,7 +268,16 @@ export function AdminConsole({
             }}
             onDeleteModel={async (modelId) => {
               setSaving(`ai:model:delete:${modelId}`);
-              try { await businessRequest(`/api/admin/ai/models/${modelId}`, { method: 'DELETE' }); setNotice('模型已删除。'); await loadAdmin(); } finally { setSaving(''); }
+              setError('');
+              try {
+                await businessRequest(`/api/admin/ai/models/${modelId}`, { method: 'DELETE' });
+                setNotice('模型已删除。');
+                await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '模型删除失败。');
+              } finally {
+                setSaving('');
+              }
             }}
           />
         ) : null}
@@ -392,7 +412,7 @@ function AdminOverview({ dashboard, pendingOrders }: { dashboard: AdminDashboard
       <section className="business-stats business-stats--admin">
         <article><span><Users aria-hidden="true" />注册用户</span><strong>{counts?.customers ?? 0}</strong><small>已创建账户</small></article>
         <article><span><ClipboardCheck aria-hidden="true" />待确认订单</span><strong>{counts?.pending_orders ?? 0}</strong><small>等待支付回调或人工核对</small></article>
-        <article><span><ShieldCheck aria-hidden="true" />有效会员</span><strong>{counts?.active_members ?? 0}</strong><small>当前 Skill Pro 用户</small></article>
+        <article><span><ShieldCheck aria-hidden="true" />永久版用户</span><strong>{counts?.active_members ?? 0}</strong><small>已开通 Skill Pro 永久权益</small></article>
         <article><span><Coins aria-hidden="true" />累计收入</span><strong>{money(counts?.paid_revenue_cents ?? 0)}</strong><small>{counts?.relay_attention ?? 0} 个中转账户待同步</small></article>
       </section>
       <section className="business-stats business-stats--admin">
@@ -448,13 +468,13 @@ function AdminUsers({ users, onManage }: { users: AdminUserRow[]; onManage: (id:
     <section className="business-admin-section business-admin-table-section">
       <div className="business-section-heading"><div><h2>用户账户</h2><p>统一积分由本站账本结算；独立中转 Key 作为共享平台密钥之外的兼容通道保留。</p></div></div>
       <div className="business-table-wrap">
-        <table><thead><tr><th>用户</th><th>登录方式</th><th>最后登录</th><th>会员</th><th>AI 积分</th><th>备用中转 Key</th><th>操作</th></tr></thead>
+        <table><thead><tr><th>用户</th><th>登录方式</th><th>最后登录</th><th>永久版</th><th>AI 积分</th><th>备用中转 Key</th><th>操作</th></tr></thead>
           <tbody>{users.map((item) => (
             <tr key={item.id}>
               <td><span className="business-table-primary">{item.email ?? item.phone ?? item.id.slice(0, 8)}</span><small>注册 {dateLabel(item.created_at)}</small></td>
               <td><span className="business-status business-status--muted">{item.login_methods?.split(',').join(' + ') ?? '未验证'}</span>{item.phone && item.email ? <small>{item.phone}</small> : null}</td>
               <td>{dateLabel(item.last_login_at)}</td>
-              <td>{item.membership_expires_at && Date.parse(item.membership_expires_at) > Date.now() ? <span className="business-status business-status--success">有效</span> : <span className="business-status business-status--muted">未开通</span>}</td>
+              <td>{item.lifetime_access ? <span className="business-status business-status--success">永久有效</span> : item.operations_access && item.membership_expires_at && Date.parse(item.membership_expires_at) > Date.now() ? <span className="business-status business-status--success">有效至 {dateLabel(item.membership_expires_at)}</span> : <span className="business-status business-status--muted">未开通</span>}</td>
               <td>{item.wallet_balance}</td><td className="business-mono">{item.external_key_id ?? '未绑定'}</td>
               <td><button type="button" onClick={() => onManage(item.id)}><Settings2 aria-hidden="true" />管理</button></td>
             </tr>
@@ -496,7 +516,7 @@ function AdminAuthSecurity({ events }: { events: AdminAuthEvent[] }) {
 function AdminProducts({ products, saving, onSave }: { products: BusinessProduct[]; saving: string; onSave: (id: string, patch: Record<string, unknown>) => Promise<void> }) {
   return (
     <section className="business-admin-section">
-      <div className="business-section-heading"><div><h2>在售套餐</h2><p>价格以人民币“分”保存；会员与充值商品统一发放 AI 积分。</p></div></div>
+      <div className="business-section-heading"><div><h2>在售商品</h2><p>永久版一次开通；到账积分与充值积分进入同一 AI 余额且永久有效。</p></div></div>
       <div className="business-product-editor">
         {products.map((product) => <ProductEditor key={product.id} product={product} saving={saving === `product:${product.id}`} onSave={onSave} />)}
       </div>
@@ -507,7 +527,7 @@ function AdminProducts({ products, saving, onSave }: { products: BusinessProduct
 function ProductEditor({ product, saving, onSave }: { product: BusinessProduct; saving: boolean; onSave: (id: string, patch: Record<string, unknown>) => Promise<void> }) {
   const [draft, setDraft] = useState(product);
   useEffect(() => setDraft(product), [product]);
-  const numberField = (field: 'priceCents' | 'membershipDays' | 'grantedAiPoints', value: string) => setDraft((current) => ({ ...current, [field]: Number.parseInt(value || '0', 10) }));
+  const numberField = (field: 'priceCents' | 'grantedAiPoints', value: string) => setDraft((current) => ({ ...current, [field]: Number.parseInt(value || '0', 10) }));
   return (
     <article>
       <header><span>{product.kind === 'membership' ? <ShieldCheck aria-hidden="true" /> : <Boxes aria-hidden="true" />}</span><div><strong>{product.name}</strong><small>{product.id}</small></div><label className="business-switch"><input type="checkbox" checked={draft.active} onChange={(event) => setDraft((current) => ({ ...current, active: event.target.checked }))} /><span />上架</label></header>
@@ -515,8 +535,8 @@ function ProductEditor({ product, saving, onSave }: { product: BusinessProduct; 
         <label><span>名称</span><input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} /></label>
         <label className="is-wide"><span>说明</span><input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
         <label><span>价格（分）</span><input type="number" min="0" value={draft.priceCents} onChange={(event) => numberField('priceCents', event.target.value)} /></label>
-        <label><span>会员天数</span><input type="number" min="0" value={draft.membershipDays} onChange={(event) => numberField('membershipDays', event.target.value)} /></label>
-        <label><span>赠送 AI 积分</span><input type="number" min="0" value={draft.grantedAiPoints} onChange={(event) => numberField('grantedAiPoints', event.target.value)} /></label>
+        <label><span>权益类型</span><input value={product.kind === 'membership' ? '永久使用' : '积分充值'} readOnly aria-readonly="true" /></label>
+        <label><span>到账 AI 积分</span><input type="number" min="0" value={draft.grantedAiPoints} onChange={(event) => numberField('grantedAiPoints', event.target.value)} /></label>
       </div>
       <button
         className="business-primary-button"
@@ -526,7 +546,7 @@ function ProductEditor({ product, saving, onSave }: { product: BusinessProduct; 
           name: draft.name,
           description: draft.description,
           priceCents: draft.priceCents,
-          membershipDays: draft.membershipDays,
+          membershipDays: product.kind === 'membership' ? 0 : draft.membershipDays,
           grantedAiPoints: draft.grantedAiPoints,
           active: draft.active,
         })}
@@ -621,7 +641,7 @@ function AdminAiServices({
         <NewAiModelForm providers={config.providers} pointsPerCny={settings.pointsPerCny} saving={saving === 'ai:model:new'} onCreate={onCreate} />
         <div className="business-ai-model-list">
           {config.models.map((model) => (
-            <AiModelEditor key={model.id} model={model} pointsPerCny={settings.pointsPerCny} saving={saving === `ai:model:${model.id}`} onSave={(patch) => onSave(`ai:model:${model.id}`, `/api/admin/ai/models/${model.id}`, patch)} onDelete={() => void onDeleteModel(model.id)} />
+            <AiModelEditor key={model.id} model={model} pointsPerCny={settings.pointsPerCny} saving={saving === `ai:model:${model.id}` || saving === `ai:model:delete:${model.id}`} onSave={(patch) => onSave(`ai:model:${model.id}`, `/api/admin/ai/models/${model.id}`, patch)} onDelete={() => void onDeleteModel(model.id)} />
           ))}
         </div>
       </section>
@@ -798,6 +818,7 @@ function AiModelEditor({
   const [inputPointsPerMillion, setInputPointsPerMillion] = useState(model.input_points_per_million ?? 0);
   const [outputPointsPerMillion, setOutputPointsPerMillion] = useState(model.output_points_per_million ?? 0);
   const [enabled, setEnabled] = useState(Boolean(model.enabled));
+  const [expanded, setExpanded] = useState(true);
   useEffect(() => {
     setDisplayName(model.display_name);
     setUpstreamCost(model.upstream_cost_micros / 1_000_000);
@@ -813,31 +834,49 @@ function AiModelEditor({
     setRetailPrice(next);
     setPointsCost(Math.max(0, Math.ceil(next * pointsPerCny)));
   };
+  const editorId = `ai-model-editor-${model.id}`;
   return (
     <div className="business-ai-model-row">
-      <div className="business-ai-model-identity">
-        <span><SlidersHorizontal aria-hidden="true" /></span>
-        <div><strong>{displayName}</strong><small>{model.model_id} · {model.capability} / {model.billing_unit}</small></div>
-      </div>
-      <label><span>显示名称</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-      <label><span>上游成本</span><input type="number" min="0" step="0.000001" value={upstreamCost} onChange={(event) => setUpstreamCost(Number(event.target.value || 0))} /></label>
-      <label><span>用户售价（元）</span><input type="number" min="0" step="0.01" value={retailPrice} onChange={(event) => updateRetail(event.target.value)} /></label>
-      <label><span>每单位积分</span><input type="number" min="0" value={pointsCost} onChange={(event) => setPointsCost(Number.parseInt(event.target.value || '0', 10))} /></label>
-      {model.billing_unit === 'token' ? <><label><span>输入 / 百万 Token</span><input type="number" min="0" value={inputPointsPerMillion} onChange={(event) => setInputPointsPerMillion(Number(event.target.value || 0))} /></label><label><span>输出 / 百万 Token</span><input type="number" min="0" value={outputPointsPerMillion} onChange={(event) => setOutputPointsPerMillion(Number(event.target.value || 0))} /></label></> : null}
-      <div className="business-ai-margin"><span>预计毛利率</span><strong className={margin < 0 ? 'is-negative' : ''}>{margin.toFixed(1)}%</strong></div>
-      <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
-      <button type="button" disabled={saving} onClick={() => void onSave({
-        displayName,
-        upstreamCostMicros: Math.round(upstreamCost * 1_000_000),
-        upstreamCurrency: model.upstream_currency,
-        retailPriceFen: Math.round(retailPrice * 100),
-        pointsCost,
-        inputPointsPerMillion,
-        outputPointsPerMillion,
-        pricingDimensions: model.pricing_dimensions,
-        enabled,
-      })}><Save aria-hidden="true" />{saving ? '保存中…' : '保存'}</button>
-      <button type="button" disabled={saving} onClick={onDelete}><X aria-hidden="true" />删除模型</button>
+      <button
+        className="business-ai-model-summary"
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={editorId}
+        onClick={() => setExpanded((current) => !current)}
+      >
+        <span className="business-ai-model-identity">
+          <span className="business-ai-model-icon"><SlidersHorizontal aria-hidden="true" /></span>
+          <span className="business-ai-model-copy"><strong>{displayName}</strong><small>{model.model_id} · {model.capability} / {model.billing_unit}</small></span>
+        </span>
+        <span className="business-ai-model-snapshot"><small>售价 / 每单位</small><strong>¥{retailPrice.toLocaleString('zh-CN')} · {pointsCost} 积分</strong></span>
+        <span className={`business-ai-model-status ${enabled ? 'is-enabled' : ''}`}>{enabled ? '已启用' : '已停用'}</span>
+        <ChevronDown className={expanded ? 'is-expanded' : ''} aria-hidden="true" />
+      </button>
+      {expanded ? (
+        <div className="business-ai-model-fields" id={editorId}>
+          <label><span>显示名称</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+          <label><span>上游成本（元）</span><input type="number" min="0" step="0.000001" value={upstreamCost} onChange={(event) => setUpstreamCost(Number(event.target.value || 0))} /></label>
+          <label><span>用户售价（元）</span><input type="number" min="0" step="0.01" value={retailPrice} onChange={(event) => updateRetail(event.target.value)} /></label>
+          <label><span>每单位积分</span><input type="number" min="0" value={pointsCost} onChange={(event) => setPointsCost(Number.parseInt(event.target.value || '0', 10))} /></label>
+          {model.billing_unit === 'token' ? <><label><span>输入 / 百万 Token</span><input type="number" min="0" value={inputPointsPerMillion} onChange={(event) => setInputPointsPerMillion(Number(event.target.value || 0))} /></label><label><span>输出 / 百万 Token</span><input type="number" min="0" value={outputPointsPerMillion} onChange={(event) => setOutputPointsPerMillion(Number(event.target.value || 0))} /></label></> : null}
+          <div className="business-ai-margin"><span>预计毛利率</span><strong className={margin < 0 ? 'is-negative' : ''}>{margin.toFixed(1)}%</strong></div>
+          <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
+          <div className="business-ai-model-actions">
+            <button type="button" disabled={saving} onClick={() => void onSave({
+              displayName,
+              upstreamCostMicros: Math.round(upstreamCost * 1_000_000),
+              upstreamCurrency: model.upstream_currency,
+              retailPriceFen: Math.round(retailPrice * 100),
+              pointsCost,
+              inputPointsPerMillion,
+              outputPointsPerMillion,
+              pricingDimensions: model.pricing_dimensions,
+              enabled,
+            })}><Save aria-hidden="true" />{saving ? '保存中…' : '保存模型'}</button>
+            <button className="is-danger" type="button" disabled={saving} onClick={onDelete}><X aria-hidden="true" />删除模型</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
