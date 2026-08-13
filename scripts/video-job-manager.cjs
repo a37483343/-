@@ -273,6 +273,8 @@ function createVideoJobManager({
       ok: Boolean(result?.ok),
       status: result?.status || (result?.ok ? 'succeeded' : 'failed'),
       taskId: result?.taskId,
+      interactionId: result?.interactionId,
+      parentInteractionId: result?.parentInteractionId,
       error: result?.error,
       videos,
       lastFrames,
@@ -285,6 +287,8 @@ function createVideoJobManager({
       ok: Boolean(storedResult.ok),
       status: storedResult.status,
       taskId: storedResult.taskId,
+      interactionId: storedResult.interactionId,
+      parentInteractionId: storedResult.parentInteractionId,
       error: storedResult.error,
     };
     if (!includeResult || !Array.isArray(storedResult.videos)) return result;

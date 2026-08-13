@@ -1113,6 +1113,7 @@ html[data-theme="light"] .video-pro-shell :where(
   .video-pro-project-selector,
   .video-pro-mode-switch,
   .video-pro-model-picker,
+  .video-pro-provider-picker,
   .video-pro-settings-button,
   .video-pro-utility-button,
   .video-pro-input-panel,
@@ -1199,7 +1200,8 @@ html[data-theme="light"] .video-pro-shell :where(input, select, textarea) {
   color-scheme: light;
 }
 
-html[data-theme="light"] .video-pro-model-picker select option {
+html[data-theme="light"] .video-pro-model-picker select option,
+html[data-theme="light"] .video-pro-provider-picker select option {
   color: var(--app-text);
   background: #ffffff;
 }

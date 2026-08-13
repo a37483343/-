@@ -163,4 +163,22 @@ describe('workflow canvas state normalization', () => {
 
     expect(normalized?.count).toBe(10);
   });
+
+  it('preserves valid video asset-role bindings and removes invalid persisted roles', () => {
+    const normalized = normalizeGenerationConfig({
+      mode: 'video',
+      providerId: 'minimax-h3',
+      model: 'MiniMax-H3',
+      videoInputBindings: {
+        ' image-a ': 'first_frame',
+        'video-a': 'source_video',
+        'invalid-a': 'not-a-role' as never,
+      },
+    }, 'video');
+
+    expect(normalized?.videoInputBindings).toEqual({
+      'image-a': 'first_frame',
+      'video-a': 'source_video',
+    });
+  });
 });

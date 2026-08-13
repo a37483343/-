@@ -27,6 +27,7 @@
 @import "./canvas/canvasAgentEngineControl.css";
 @import "./canvas/canvasGeneratorCodexBackend.css";
 @import "./canvas/canvasVideoInspector.css";
+@import "./canvas/runningHubKeyDialog.css";
 @import "./canvas/canvasImageSkillWorkbench.css";
 @import "./canvas/imageSkillPromptFlow.css";
 @import "./canvas/promptDiagnosticWorkspace.css";
@@ -46,3 +47,5 @@
 @import "./canvas/imageSkillTaskHistory.css";
 @import "./businessConsole.css";
 @import "./projectHubAppleRestraintFinal.css";
+@import "./canvas/canvasAssistantQueueDock.css";
+@import "./canvas/imageSkillProductBatchDownload.css";

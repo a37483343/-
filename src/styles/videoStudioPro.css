@@ -54,7 +54,8 @@
 .video-pro-project-selector,
 .video-pro-mode-switch,
 .video-pro-topbar-actions,
-.video-pro-model-picker {
+.video-pro-model-picker,
+.video-pro-provider-picker {
   display: flex;
   align-items: center;
 }
@@ -164,6 +165,48 @@
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.video-pro-provider-picker {
+  gap: 7px;
+  min-height: 44px;
+  border: 1px solid var(--video-pro-border);
+  border-radius: 16px;
+  padding: 0 8px 0 11px;
+  color: rgba(230, 244, 235, 0.62);
+  background: rgba(255, 255, 255, 0.045);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.video-pro-provider-picker > span {
+  flex: 0 0 auto;
+}
+
+.video-pro-provider-picker svg {
+  color: #6fd6ae;
+}
+
+.video-pro-provider-picker select {
+  max-width: 190px;
+  min-height: 34px;
+  border: 0;
+  padding: 0 24px 0 2px;
+  color: var(--video-pro-text);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 850;
+  color-scheme: dark;
+}
+
+.video-pro-provider-picker select:focus {
+  outline: none;
+}
+
+.video-pro-provider-picker select option {
+  color: #f4fff6;
+  background: #1b221e;
 }
 
 .video-pro-model-picker > span {
@@ -1790,7 +1833,8 @@
     display: none;
   }
 
-  .video-pro-model-picker > span {
+  .video-pro-model-picker > span,
+  .video-pro-provider-picker > span {
     display: none;
   }
 }
@@ -1831,7 +1875,8 @@
   }
 
   .video-pro-project-selector,
-  .video-pro-model-picker {
+  .video-pro-model-picker,
+  .video-pro-provider-picker {
     display: none;
   }
 
@@ -1947,6 +1992,7 @@
 .video-pro-project-selector,
 .video-pro-mode-switch,
 .video-pro-model-picker,
+.video-pro-provider-picker,
 .video-pro-settings-button {
   min-height: 38px;
   border-radius: 16px;
@@ -1967,6 +2013,12 @@
 }
 
 .video-pro-model-picker {
+  height: 38px;
+  min-height: 38px;
+  border-radius: 16px;
+}
+
+.video-pro-provider-picker {
   height: 38px;
   min-height: 38px;
   border-radius: 16px;

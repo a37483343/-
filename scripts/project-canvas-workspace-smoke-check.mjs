@@ -117,6 +117,7 @@ try {
 
   const activeCanvasId = await page.evaluate((id) => JSON.parse(localStorage.getItem(`dark-ai-active-project-canvas-v1:${id}`) || 'null'), projectId);
   assert(activeCanvasId && activeCanvasId !== 'canvas-main', 'New canvas should become active', { activeCanvasId });
+
   assert(pageErrors.length === 0, 'Page errors detected', pageErrors);
   assert(await page.locator('vite-error-overlay').count() === 0, 'Vite error overlay is visible');
 

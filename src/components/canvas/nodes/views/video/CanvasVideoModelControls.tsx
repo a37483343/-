@@ -28,6 +28,7 @@ const OPERATION_LABELS: Record<VideoGenerationOperation, string> = {
   'reference-to-video': '多参考生成',
   'video-edit': '视频编辑',
   'video-extend': '视频续写',
+  'video-upscale': '2K 再生成',
   'motion-control': '动作控制',
   'lip-sync': '视频对口型',
   'video-effect': '视频特效',
@@ -39,6 +40,7 @@ function operationHint(operation: VideoGenerationOperation) {
   if (operation === 'reference-to-video') return '连接参考图片；支持数量由当前模型限制。';
   if (operation === 'video-edit') return '连接一个源视频，根据提示词修改内容。';
   if (operation === 'video-extend') return '连接一个源视频，从结尾继续生成。';
+  if (operation === 'video-upscale') return '连接同一 MiniMax H3 服务生成的 768P 视频，将其重新生成到 2K。';
   if (operation === 'motion-control') return '连接一张人物外观图和一个动作参考视频。';
   if (operation === 'lip-sync') return '连接人物视频和驱动音频，系统会自动识别人脸并提交对口型任务。';
   if (operation === 'video-effect') return '连接图片或视频，并选择可灵特效能力。';
@@ -142,7 +144,9 @@ export function CanvasVideoModelControls({
             onChange={(event) => patchVideo({ variant: event.target.value })}
           >
             {selectableVariants.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>{candidate.label}</option>
+              <option key={candidate.id} value={candidate.id} disabled={candidate.availability === 'pending'}>
+                {candidate.label}
+              </option>
             ))}
           </select>
         </label>
@@ -239,6 +243,23 @@ export function CanvasVideoModelControls({
             value={video.negativePrompt ?? ''}
             placeholder="不希望出现在视频中的内容"
             onChange={(event) => patchVideo({ negativePrompt: event.target.value })}
+          />
+        </label>
+      ) : null}
+
+      {capabilities.features.presetVoices ? (
+        <label className="generator-video-field generator-video-select generator-video-field--wide" onPointerDown={onStopPointerDown}>
+          <span className="generator-video-field__label">预设声音（最多 3 个）</span>
+          <input
+            aria-label="Grok 预设声音 ID"
+            type="text"
+            value={Array.isArray(video.modelOptions?.preset_voice_ids) ? video.modelOptions.preset_voice_ids.join(', ') : ''}
+            placeholder="例如 eve，多个用逗号分隔"
+            onChange={(event) => patchModelOption('preset_voice_ids', event.target.value
+              .split(/[,，]/)
+              .map((item) => item.trim())
+              .filter(Boolean)
+              .slice(0, 3))}
           />
         </label>
       ) : null}
@@ -426,6 +447,16 @@ export function CanvasVideoModelControls({
             <span>提示词增强</span>
           </label>
         ) : null}
+        {capabilities.features.contextInterpretation ? (
+          <label className="generator-video-toggle" onPointerDown={onStopPointerDown}>
+            <input
+              type="checkbox"
+              checked={Boolean(video.modelOptions?.context_ir)}
+              onChange={(event) => patchModelOption('context_ir', event.target.checked)}
+            />
+            <span>H3 Context-IR</span>
+          </label>
+        ) : null}
         {capabilities.features.autoDuration ? (
           <label className="generator-video-toggle" onPointerDown={onStopPointerDown}>
             <input
@@ -454,6 +485,16 @@ export function CanvasVideoModelControls({
               onChange={(event) => patchModelOption('multi_shot', event.target.checked)}
             />
             <span>多镜头</span>
+          </label>
+        ) : null}
+        {capabilities.features.originalAudio ? (
+          <label className="generator-video-toggle" onPointerDown={onStopPointerDown}>
+            <input
+              type="checkbox"
+              checked={video.modelOptions?.keep_original_sound !== false}
+              onChange={(event) => patchModelOption('keep_original_sound', event.target.checked)}
+            />
+            <span>保留原视频声音</span>
           </label>
         ) : null}
         {capabilities.features.webSearch && video.operation === 'text-to-video' ? (
@@ -511,6 +552,27 @@ export function CanvasVideoModelControls({
           ) : null}
           {video.family === 'veo3' && video.operation === 'video-extend' ? (
             <p className="generator-video-capability-note">续写固定增加 7 秒，只支持同一 VEO 服务生成的 720p 源视频；上传或第三方视频不可续写。</p>
+          ) : null}
+          {video.family === 'minimax-h3' ? (
+            <p className="generator-video-capability-note">MiniMax H3 支持 4-15 秒、768P/2K，以及图片、视频、音频混合参考；Context-IR 会先解析多模态素材，再提交正式生成任务。</p>
+          ) : null}
+          {video.family === 'seedance2' && variant.availability === 'pending' ? (
+            <p className="generator-video-capability-note">{variant.availabilityNote}</p>
+          ) : null}
+          {video.family === 'grok' ? (
+            <p className="generator-video-capability-note">Grok 默认生成音轨；参考生成最多 7 张图片且最高 720p，视频编辑保持原时长和画幅。</p>
+          ) : null}
+          {video.family === 'kling' && video.operation === 'video-edit' ? (
+            <p className="generator-video-capability-note">Kling O3 编辑模式使用一个源视频，可附加参考图，并可选择是否保留原视频声音。</p>
+          ) : null}
+          {video.family === 'minimax-h3' && video.operation === 'video-upscale' ? (
+            <p className="generator-video-capability-note">2K 再生成仅接受当前账号在 7 天内成功生成的 H3 768P 任务，并复用原任务 ID。</p>
+          ) : null}
+          {video.family === 'gemini-omni' ? (
+            <p className="generator-video-capability-note">Gemini Omni Flash 使用 Interactions API 并自动生成音轨。当前预览版不支持音频参考、多视频、视频延长、首尾帧插值或独立负面词。</p>
+          ) : null}
+          {video.family === 'gemini-omni' && video.operation === 'video-edit' ? (
+            <p className="generator-video-capability-note">编辑 Omni 生成的视频时会复用 previous interaction ID；编辑上传视频时会将源视频作为单独输入提交。</p>
           ) : null}
           {video.operation === 'motion-control' ? (
             <p className="generator-video-capability-note">外观图支持 JPG/PNG，动作视频支持 MP4/MOV；跟随图片朝向时视频最长 10 秒，跟随动作视频朝向时最长 30 秒。</p>

@@ -83,6 +83,11 @@ function prepareArchives() {
   fs.mkdirSync(path.join(runtimePackage, 'scripts'), { recursive: true });
   copyFile(process.execPath, path.join(runtimePackage, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'));
   copyFile(path.join(root, 'scripts', 'codex-sidecar.cjs'), path.join(runtimePackage, 'scripts', 'codex-sidecar.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-adapters.cjs'), path.join(runtimePackage, 'scripts', 'video-adapters.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-job-manager.cjs'), path.join(runtimePackage, 'scripts', 'video-job-manager.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-media-upload.cjs'), path.join(runtimePackage, 'scripts', 'video-media-upload.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-url-utils.cjs'), path.join(runtimePackage, 'scripts', 'video-url-utils.cjs'));
+  copyDir(path.join(root, 'scripts', 'video-adapters'), path.join(runtimePackage, 'scripts', 'video-adapters'));
 
   const npmSource = findNpmRuntime();
   if (npmSource) {

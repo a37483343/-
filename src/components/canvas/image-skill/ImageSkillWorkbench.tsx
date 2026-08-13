@@ -90,7 +90,9 @@ import {
   fileToDataUrl,
   saveImageAsset,
 } from '../../../utils/assetRepository';
+import { downloadImagePreviewTargetZip, type ImagePreviewDownloadTarget } from '../../../canvas/features/image-preview/imagePreviewBatchDownload';
 import { readStorage, writeStorage } from '../../../utils/storage';
+import { useToastStore } from '../../../store/toastStore';
 import { ImageSkillHistoryDrawer } from './ImageSkillHistoryDrawer';
 import {
   ImageSkillReferenceSlots,
@@ -155,6 +157,33 @@ interface ImageSkillQueuedTask {
 
 function uniqueAssetIds(...groups: Array<Array<string | undefined>>) {
   return Array.from(new Set(groups.flat().filter(Boolean) as string[]));
+}
+
+function imageSkillDownloadTargets(
+  items: CanvasGenerationHistoryItem[],
+  fallbackTitle: string,
+): ImagePreviewDownloadTarget[] {
+  const grouped = new Map<string, CanvasGenerationHistoryItem[]>();
+  items
+    .filter((item) => item.status === 'success' && Boolean(item.assetId))
+    .forEach((item) => {
+      const key = item.promptVariantId ?? item.id;
+      const current = grouped.get(key) ?? [];
+      current.push(item);
+      grouped.set(key, current);
+    });
+
+  const latestItems = Array.from(grouped.values()).flatMap((group) => {
+    const ordered = [...group].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+    const latest = ordered[ordered.length - 1];
+    if (!latest?.batchId) return latest ? [latest] : [];
+    return ordered.filter((item) => item.batchId === latest.batchId);
+  }).sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+
+  return latestItems.map((item, index) => ({
+    assetId: item.assetId,
+    title: `${String(index + 1).padStart(2, '0')} ${item.promptVariantTitle?.trim() || fallbackTitle}`,
+  }));
 }
 
 interface PendingFreeTaskConfirmation {
@@ -363,6 +392,58 @@ function detectedProductTitle(config: CanvasImageSkillConfig) {
   return undefined;
 }
 
+const GENERIC_PRODUCT_BATCH_TITLES = new Set([
+  '当前产品',
+  '未命名产品草稿',
+  '本轮商品参考图',
+  '产品参考图',
+]);
+
+function meaningfulProductTitle(value: string | undefined) {
+  const title = value?.trim();
+  return title && !GENERIC_PRODUCT_BATCH_TITLES.has(title) ? title : undefined;
+}
+
+function productBatchContentScore(
+  batch: CanvasImageSkillProductBatch,
+  history: CanvasGenerationHistoryItem[],
+) {
+  const batchHistory = history.filter((item) => item.productBatchId === batch.id);
+  const successfulResults = batchHistory.filter((item) => item.status === 'success' && item.assetId).length;
+  return (batch.referenceAssetIds.length ? 100 : 0)
+    + (batch.draft.promptVariants?.length ? 50 : 0)
+    + (successfulResults * 10)
+    + (batch.draft.brief?.trim() ? 5 : 0);
+}
+
+function restorePromptVariantsFromHistory(
+  existing: CanvasImageSkillPromptVariant[] | undefined,
+  batchId: string,
+  history: CanvasGenerationHistoryItem[],
+) {
+  if (existing?.length) return existing;
+  const recovered = new Map<string, CanvasImageSkillPromptVariant>();
+  history
+    .filter((item) => item.productBatchId === batchId || !item.productBatchId)
+    .forEach((item) => {
+      const id = item.promptVariantId ?? item.id;
+      const current = recovered.get(id);
+      const assetIds = item.status === 'success' && item.assetId
+        ? [...new Set([...(current?.generationAssetIds ?? []), item.assetId])]
+        : current?.generationAssetIds;
+      recovered.set(id, {
+        id,
+        title: item.promptVariantTitle?.trim() || current?.title || `方案 ${recovered.size + 1}`,
+        prompt: item.prompt || current?.prompt || '',
+        selected: true,
+        generationStatus: item.status === 'success' ? 'success' : 'error',
+        generationAssetIds: assetIds,
+        generationError: item.error,
+      });
+    });
+  return recovered.size ? [...recovered.values()] : existing;
+}
+
 function syncProductBatch(
   config: CanvasImageSkillConfig,
   referenceAssetIds: string[],
@@ -373,11 +454,14 @@ function syncProductBatch(
   const activeId = config.activeProductBatchId ?? existing[0]?.id ?? `product-batch-${Date.now()}`;
   const active = existing.find((batch) => batch.id === activeId);
   const snapshot = stripProductBatchState(config);
+  const detectedTitle = meaningfulProductTitle(detectedProductTitle(config));
+  const existingTitle = meaningfulProductTitle(active?.title);
   const nextBatch: CanvasImageSkillProductBatch = {
     id: activeId,
-    title: active && !['\u5f53\u524d\u4ea7\u54c1', '\u672a\u547d\u540d\u4ea7\u54c1\u8349\u7a3f'].includes(active.title)
-      ? active.title
-      : detectedProductTitle(config) ?? active?.title ?? '\u5f53\u524d\u4ea7\u54c1',
+    // A replacement upload starts a fresh conversation, so the newest valid
+    // vision title is the product identity for this batch. Keep the previous
+    // title only while recognition has not produced a usable title yet.
+    title: detectedTitle ?? existingTitle ?? detectedProductTitle(config) ?? active?.title ?? '\u5f53\u524d\u4ea7\u54c1',
     productAssetId: config.referenceSlots?.product
       ?? (active?.productAssetId && referenceAssetIds.includes(active.productAssetId)
         ? active.productAssetId
@@ -458,6 +542,8 @@ export function ImageSkillWorkbench({
   const [skillPaletteOpen, setSkillPaletteOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedHistoryId, setSelectedHistoryId] = useState<string>();
+  const [downloadAllBusy, setDownloadAllBusy] = useState(false);
+  const [pendingDeleteBatchId, setPendingDeleteBatchId] = useState<string>();
   const [mobilePane, setMobilePane] = useState<MobilePane>('task');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
@@ -483,6 +569,7 @@ export function ImageSkillWorkbench({
   const taskSequenceRef = useRef(0);
   const skillDraftsRef = useRef<Record<string, CanvasImageSkillConfig>>({});
   const pendingAutoGenerationPlanSignatureRef = useRef<string | undefined>(undefined);
+  const pushToast = useToastStore((state) => state.pushToast);
 
   const generationConfig = node.generationConfig;
   const selectedSkill = allAvailableSkills.find((skill) => skill.id === draft.skillId)
@@ -667,6 +754,10 @@ export function ImageSkillWorkbench({
         : true
     ))
   ), [currentProductBatchId, draft.productBatches, node.generationHistory]);
+  const currentDownloadTargets = useMemo(
+    () => imageSkillDownloadTargets(currentResultItems, selectedSkill.title),
+    [currentResultItems, selectedSkill.title],
+  );
   const productBatchSummaries = useMemo<ImageSkillProductBatchSummary[]>(() => {
     const batches = draft.productBatches ?? [];
     return batches
@@ -679,6 +770,7 @@ export function ImageSkillWorkbench({
           history.filter((item) => item.status === 'success' && item.assetId)
             .map((item) => item.promptVariantId ?? item.id),
         );
+        const downloadableCount = imageSkillDownloadTargets(history, batch.title).length;
         return {
           id: batch.id,
           title: batch.title,
@@ -688,6 +780,7 @@ export function ImageSkillWorkbench({
             : batch.generation?.aspectRatio,
           planCount: batch.draft.promptVariants?.length ?? 0,
           completedCount: completedIds.size,
+          downloadableCount,
           referenceCount: batch.referenceAssetIds.length,
           updatedAt: batch.updatedAt,
           isActive: batch.id === currentProductBatchId,
@@ -697,14 +790,57 @@ export function ImageSkillWorkbench({
         || right.updatedAt.localeCompare(left.updatedAt));
   }, [currentProductBatchId, draft.productBatches, generationConfig?.aspectRatio, node.generationHistory]);
 
+  async function downloadCurrentBatchImages() {
+    if (downloadAllBusy || !currentDownloadTargets.length) return;
+    setDownloadAllBusy(true);
+    try {
+      const productTitle = meaningfulProductTitle(draft.productBatches?.find(
+        (batch) => batch.id === currentProductBatchId,
+      )?.title) ?? '当前产品';
+      await downloadImagePreviewTargetZip(
+        currentDownloadTargets,
+        `${productTitle}-图片.zip`,
+        { preferTargetTitle: true },
+      );
+      pushToast({
+        title: '图片已打包下载',
+        detail: `已整理 ${currentDownloadTargets.length} 张当前批次图片。`,
+        tone: 'success',
+      });
+    } catch (error) {
+      pushToast({
+        title: '批量下载失败',
+        detail: error instanceof Error ? error.message : '图片资源读取失败，请稍后重试。',
+        tone: 'error',
+      });
+    } finally {
+      setDownloadAllBusy(false);
+    }
+  }
+
   useEffect(() => {
-    const nextDraft = initialSkillConfig(node);
-    const activeProductBatchId = nextDraft.activeProductBatchId;
+    const initialDraft = initialSkillConfig(node);
+    const activeProductBatchId = initialDraft.activeProductBatchId;
     const migratedHistory = (node.generationHistory ?? []).map((item) => (
       item.productBatchId || !activeProductBatchId
         ? item
         : { ...item, productBatchId: activeProductBatchId }
     ));
+    const activeBatch = initialDraft.productBatches?.find((batch) => batch.id === activeProductBatchId);
+    const recoveredVariants = activeBatch
+      ? restorePromptVariantsFromHistory(initialDraft.promptVariants, activeBatch.id, migratedHistory)
+      : initialDraft.promptVariants;
+    const nextDraft = recoveredVariants && !initialDraft.promptVariants?.length
+      ? {
+        ...initialDraft,
+        promptVariants: recoveredVariants,
+        productBatches: initialDraft.productBatches?.map((batch) => (
+          batch.id === activeProductBatchId
+            ? { ...batch, draft: { ...batch.draft, promptVariants: recoveredVariants } }
+            : batch
+        )),
+      }
+      : initialDraft;
     skillDraftsRef.current = { [skillDraftContextKey(nextDraft)]: nextDraft };
     setDraft(nextDraft);
     setBriefMigrationNotice(initialBriefMigrationNotice(node));
@@ -730,6 +866,7 @@ export function ImageSkillWorkbench({
     generationHistoryRef.current = migratedHistory;
     setBatchTaskStates([]);
     if (generationConfig && (migratedHistory.some((item, index) => item !== node.generationHistory?.[index])
+      || nextDraft !== initialDraft
       || !node.generationConfig?.imageSkill?.productBatches?.length)) {
       onPatchNode(node.id, {
         generationConfig: {
@@ -865,6 +1002,91 @@ export function ImageSkillWorkbench({
     setSelectedHistoryId(undefined);
     setPlanMode(resolvePlanModeForDraft(selectedSkill, nextDraft));
     persistDraft(nextDraft, {}, { referencedAssetIds: [] }, []);
+  }
+
+  function renameProductBatch(batchId: string, title: string) {
+    const nextBatches = (draft.productBatches ?? []).map((batch) => (
+      batch.id === batchId ? { ...batch, title, updatedAt: new Date().toISOString() } : batch
+    ));
+    const nextDraft = { ...draft, productBatches: nextBatches };
+    skillDraftsRef.current[nextDraft.skillId] = nextDraft;
+    setDraft(nextDraft);
+    onPatchNode(node.id, {
+      generationConfig: generationConfig ? {
+        ...generationConfig,
+        imageSkill: nextDraft,
+      } : generationConfig,
+    });
+  }
+
+  function deleteProductBatch(batchId: string) {
+    if (taskInFlight) {
+      pushToast({
+        title: '当前任务正在运行',
+        detail: '请先停止生成，完成后再删除产品批次。',
+        tone: 'info',
+      });
+      return;
+    }
+    const batches = draft.productBatches ?? [];
+    if (batches.length <= 1) {
+      pushToast({
+        title: '至少保留一个产品批次',
+        detail: '请先新建其他产品后再删除当前批次。',
+        tone: 'info',
+      });
+      return;
+    }
+    const target = batches.find((batch) => batch.id === batchId);
+    if (!target) return;
+    setPendingDeleteBatchId(target.id);
+  }
+
+  function confirmDeleteProductBatch() {
+    const batchId = pendingDeleteBatchId;
+    if (!batchId) return;
+    setPendingDeleteBatchId(undefined);
+    const batches = draft.productBatches ?? [];
+    const target = batches.find((batch) => batch.id === batchId);
+    if (!target || batches.length <= 1) return;
+    const nextBatches = batches.filter((batch) => batch.id !== batchId);
+    const nextActive = [...nextBatches]
+      .sort((left, right) => productBatchContentScore(right, node.generationHistory ?? [])
+        - productBatchContentScore(left, node.generationHistory ?? [])
+        || right.updatedAt.localeCompare(left.updatedAt))[0];
+    if (!nextActive) return;
+    const nextHistory = (node.generationHistory ?? []).filter((item) => item.productBatchId !== batchId);
+    const recoveredVariants = restorePromptVariantsFromHistory(
+      nextActive.draft.promptVariants,
+      nextActive.id,
+      nextHistory,
+    );
+    const nextDraft = {
+      ...nextActive.draft,
+      ...(recoveredVariants ? { promptVariants: recoveredVariants } : {}),
+      productBatches: nextBatches,
+      activeProductBatchId: nextActive.id,
+    };
+    skillDraftsRef.current[nextDraft.skillId] = nextDraft;
+    setDraft(nextDraft);
+    setPromptStatus(nextDraft.promptVariants?.length ? 'success' : 'idle');
+    setSelectedHistoryId(undefined);
+    onPatchNode(node.id, {
+      generationHistory: nextHistory,
+      referencedAssetIds: nextActive.referenceAssetIds,
+      generationConfig: generationConfig ? {
+        ...generationConfig,
+        ...(nextActive.generation ?? {}),
+        imageSkill: nextDraft,
+      } : generationConfig,
+    });
+    pushToast({
+      title: '产品批次已删除',
+      detail: nextActive.referenceAssetIds.length || nextActive.draft.promptVariants?.length
+        ? `已移除“${target.title}”，已切换到有内容的产品批次。`
+        : `已移除“${target.title}”及其生成记录，当前没有可展示的生成内容。`,
+      tone: 'success',
+    });
   }
 
   function selectSkill(skill: ImageSkillDefinition) {
@@ -2837,6 +3059,10 @@ export function ImageSkillWorkbench({
               batches={productBatchSummaries}
               onSelect={selectProductBatch}
               onCreate={createProductBatch}
+              onDownloadAll={downloadCurrentBatchImages}
+              downloadAllBusy={downloadAllBusy}
+              onRename={renameProductBatch}
+              onDelete={deleteProductBatch}
             >
             <ImageSkillPlanBoard
               skill={selectedSkill}
@@ -2969,6 +3195,53 @@ export function ImageSkillWorkbench({
           }}
           onClose={() => setSkillPaletteOpen(false)}
         />
+
+        {pendingDeleteBatchId ? (() => {
+          const pendingBatch = (draft.productBatches ?? []).find((batch) => batch.id === pendingDeleteBatchId);
+          if (!pendingBatch) return null;
+          return (
+            <div
+              className="image-skill-product-delete-dialog"
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setPendingDeleteBatchId(undefined);
+              }}
+            >
+              <div
+                className="image-skill-product-delete-dialog__panel"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="image-skill-product-delete-title"
+              >
+                <div className="image-skill-product-delete-dialog__icon" aria-hidden="true">
+                  <span>!</span>
+                </div>
+                <div className="image-skill-product-delete-dialog__body">
+                  <h2 id="image-skill-product-delete-title">删除产品批次？</h2>
+                  <p>
+                    将删除“{pendingBatch.title}”及其生成记录，此操作不可撤销。
+                  </p>
+                </div>
+                <div className="image-skill-product-delete-dialog__actions">
+                  <button
+                    type="button"
+                    className="image-skill-product-delete-dialog__cancel"
+                    onClick={() => setPendingDeleteBatchId(undefined)}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="image-skill-product-delete-dialog__confirm"
+                    onClick={confirmDeleteProductBatch}
+                  >
+                    删除产品
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })() : null}
 
         {historyOpen ? (
           <ImageSkillHistoryDrawer

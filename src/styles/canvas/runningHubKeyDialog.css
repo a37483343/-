@@ -1,0 +1,455 @@
+.runninghub-key-dialog__backdrop,
+.runninghub-install-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(5px);
+}
+
+.runninghub-key-dialog,
+.runninghub-install-dialog {
+  width: min(560px, 100%);
+  max-height: min(760px, calc(100vh - 48px));
+  overflow: auto;
+  border: 1px solid var(--app-border-strong, rgba(232, 255, 241, 0.2));
+  border-radius: 8px;
+  color: var(--app-text, #e7f5ec);
+  background: var(--app-surface, #0d1410);
+  box-shadow: var(--app-shadow-md, 0 16px 44px rgba(0, 0, 0, 0.28));
+}
+
+.runninghub-install-dialog {
+  width: min(680px, 100%);
+}
+
+.runninghub-key-dialog__head,
+.runninghub-install-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 26px 26px 18px;
+}
+
+.runninghub-key-dialog__head span,
+.runninghub-install-dialog__head span {
+  color: var(--app-primary, #d8ff5f);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.runninghub-key-dialog__head h2,
+.runninghub-install-dialog__head h2 {
+  margin: 3px 0 4px;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.runninghub-key-dialog__head p,
+.runninghub-key-dialog__key-field small,
+.runninghub-install-dialog__head p {
+  margin: 0;
+  color: var(--app-text-muted, #8fa99a);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.runninghub-key-dialog__icon-button,
+.runninghub-key-dialog__key-field div button,
+.runninghub-install-dialog__head > button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  padding: 0;
+  color: var(--app-text-muted, #8fa99a);
+  background: transparent;
+  cursor: pointer;
+}
+
+.runninghub-key-dialog__icon-button:hover,
+.runninghub-key-dialog__key-field div button:hover,
+.runninghub-install-dialog__head > button:hover {
+  color: var(--app-text, #e7f5ec);
+}
+
+.runninghub-key-dialog__body,
+.runninghub-install-dialog__body {
+  display: grid;
+  gap: 14px;
+  padding: 0 26px 22px;
+}
+
+.runninghub-key-dialog__section-title {
+  color: var(--app-text-secondary, #b7c9bd);
+  font-size: 13px;
+}
+
+.runninghub-key-dialog__sites {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.runninghub-key-dialog__site {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  min-height: 98px;
+  border: 1px solid var(--app-border, rgba(232, 255, 241, 0.12));
+  border-radius: 7px;
+  padding: 14px;
+  color: var(--app-text-secondary, #b7c9bd);
+  background: var(--app-surface-soft, #111a15);
+  text-align: left;
+  cursor: pointer;
+}
+
+.runninghub-key-dialog__site:hover {
+  border-color: var(--app-border-strong, rgba(232, 255, 241, 0.2));
+}
+
+.runninghub-key-dialog__site.is-active {
+  border-color: var(--app-primary, #d8ff5f);
+  color: var(--app-text, #e7f5ec);
+  background: var(--app-primary-soft, rgba(216, 255, 95, 0.1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary, #d8ff5f) 16%, transparent);
+}
+
+.runninghub-key-dialog__site span,
+.runninghub-key-dialog__site small {
+  overflow-wrap: anywhere;
+  color: var(--app-text-muted, #8fa99a);
+  font-size: 12px;
+}
+
+.runninghub-key-dialog__site strong {
+  overflow-wrap: anywhere;
+  color: var(--app-text, #e7f5ec);
+  font-size: 15px;
+}
+
+.runninghub-key-dialog__site small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.runninghub-key-dialog__site small svg,
+.runninghub-key-dialog__result.is-success svg {
+  color: var(--app-success, #66d89c);
+}
+
+.runninghub-key-dialog__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.runninghub-key-dialog__links button,
+.runninghub-install-dialog__manual-head > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  border: 1px solid color-mix(in srgb, var(--app-primary, #d8ff5f) 34%, transparent);
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: var(--app-primary, #d8ff5f);
+  background: var(--app-primary-soft, rgba(216, 255, 95, 0.1));
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.runninghub-key-dialog__key-field {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  border: 1px solid var(--app-border, rgba(232, 255, 241, 0.12));
+  border-radius: 7px;
+  padding: 14px;
+  background: var(--app-surface-soft, #111a15);
+}
+
+.runninghub-key-dialog__key-field > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--app-text, #e7f5ec);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.runninghub-key-dialog__key-field > span svg {
+  color: var(--app-primary, #d8ff5f);
+}
+
+.runninghub-key-dialog__key-field div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--app-border-strong, rgba(232, 255, 241, 0.2));
+  border-radius: 6px;
+  background: var(--app-bg, #050806);
+}
+
+.runninghub-key-dialog__key-field div:focus-within {
+  border-color: var(--app-primary, #d8ff5f);
+  box-shadow: 0 0 0 3px var(--app-focus-ring, rgba(216, 255, 95, 0.38));
+}
+
+.runninghub-key-dialog .runninghub-key-dialog__key-field input {
+  appearance: none;
+  min-width: 0;
+  flex: 1;
+  height: 42px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 12px;
+  color: var(--app-text, #e7f5ec) !important;
+  background: transparent !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.runninghub-key-dialog .runninghub-key-dialog__key-field input::placeholder {
+  color: var(--app-text-muted, #8fa99a);
+}
+
+.runninghub-key-dialog__notice,
+.runninghub-key-dialog__result,
+.runninghub-install-dialog__message {
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--app-warning, #f5c542) 34%, transparent);
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: var(--app-warning, #f5c542);
+  background: color-mix(in srgb, var(--app-warning, #f5c542) 9%, var(--app-surface, #0d1410));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.runninghub-key-dialog__result.is-success,
+.runninghub-install-dialog__message.is-success {
+  border-color: color-mix(in srgb, var(--app-success, #66d89c) 36%, transparent);
+  color: var(--app-success, #66d89c);
+  background: color-mix(in srgb, var(--app-success, #66d89c) 9%, var(--app-surface, #0d1410));
+}
+
+.runninghub-key-dialog__result.is-error,
+.runninghub-install-dialog__message.is-error {
+  border-color: color-mix(in srgb, var(--app-danger, #ff5d5d) 40%, transparent);
+  color: var(--app-danger, #ff5d5d);
+  background: color-mix(in srgb, var(--app-danger, #ff5d5d) 9%, var(--app-surface, #0d1410));
+}
+
+.runninghub-install-dialog__message.is-info {
+  border-color: var(--app-border-strong, rgba(232, 255, 241, 0.2));
+  color: var(--app-text-secondary, #b7c9bd);
+  background: var(--app-surface-soft, #111a15);
+}
+
+.runninghub-key-dialog__footer,
+.runninghub-install-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  border-top: 1px solid var(--app-border, rgba(232, 255, 241, 0.12));
+  padding: 16px 26px 22px;
+}
+
+.runninghub-key-dialog__footer button,
+.runninghub-install-dialog__footer button,
+.runninghub-install-dialog__discovery > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border-radius: 6px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.runninghub-key-dialog__footer button:disabled,
+.runninghub-install-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.runninghub-key-dialog__secondary,
+.runninghub-install-dialog__footer .is-secondary {
+  border: 1px solid var(--app-border-strong, rgba(232, 255, 241, 0.2));
+  color: var(--app-text-secondary, #b7c9bd);
+  background: var(--app-surface-raised, #17201a);
+}
+
+.runninghub-key-dialog__primary,
+.runninghub-install-dialog__footer .is-primary {
+  border: 1px solid var(--app-primary, #d8ff5f);
+  color: var(--app-primary-contrast, #11170b);
+  background: var(--app-primary, #d8ff5f);
+}
+
+.runninghub-install-dialog__discovery,
+.runninghub-install-dialog__manual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.runninghub-install-dialog__discovery {
+  border: 1px solid color-mix(in srgb, var(--app-primary, #d8ff5f) 26%, transparent);
+  border-radius: 7px;
+  padding: 13px;
+  background: var(--app-primary-soft, rgba(216, 255, 95, 0.1));
+}
+
+.runninghub-install-dialog__discovery > div,
+.runninghub-install-dialog__manual-head > div,
+.runninghub-install-dialog__inputs label > span,
+.runninghub-install-dialog__candidates button > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.runninghub-install-dialog__discovery strong,
+.runninghub-install-dialog__manual-head strong,
+.runninghub-install-dialog__inputs strong,
+.runninghub-install-dialog__candidates strong {
+  color: var(--app-text, #e7f5ec);
+  font-size: 12px;
+}
+
+.runninghub-install-dialog__discovery small,
+.runninghub-install-dialog__manual-head small,
+.runninghub-install-dialog__inputs small,
+.runninghub-install-dialog__candidates small {
+  overflow-wrap: anywhere;
+  color: var(--app-text-muted, #8fa99a);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.runninghub-install-dialog__discovery > button {
+  flex: 0 0 auto;
+  border: 1px solid var(--app-primary, #d8ff5f);
+  color: var(--app-primary-contrast, #11170b);
+  background: var(--app-primary, #d8ff5f);
+}
+
+.runninghub-install-dialog__candidates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.runninghub-install-dialog__candidates button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid var(--app-border, rgba(232, 255, 241, 0.12));
+  border-radius: 7px;
+  padding: 10px;
+  color: var(--app-primary, #d8ff5f);
+  background: var(--app-surface-soft, #111a15);
+  text-align: left;
+  cursor: pointer;
+}
+
+.runninghub-install-dialog__manual-head {
+  border-top: 1px solid var(--app-border, rgba(232, 255, 241, 0.12));
+  padding-top: 12px;
+}
+
+.runninghub-install-dialog__inputs {
+  display: grid;
+  gap: 9px;
+}
+
+.runninghub-install-dialog__inputs label {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.runninghub-install-dialog__inputs input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--app-border-strong, rgba(232, 255, 241, 0.2));
+  border-radius: 6px;
+  padding: 0 11px;
+  color: var(--app-text, #e7f5ec);
+  background: var(--app-bg, #050806);
+  outline: none;
+}
+
+.runninghub-install-dialog__inputs input:focus {
+  border-color: var(--app-primary, #d8ff5f);
+  box-shadow: 0 0 0 3px var(--app-focus-ring, rgba(216, 255, 95, 0.38));
+}
+
+.runninghub-key-dialog__spinner,
+.runninghub-install-spinner {
+  animation: runninghub-dialog-spin .8s linear infinite;
+}
+
+@keyframes runninghub-dialog-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 620px) {
+  .runninghub-key-dialog__backdrop,
+  .runninghub-install-dialog__backdrop {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .runninghub-key-dialog,
+  .runninghub-install-dialog {
+    max-height: calc(100vh - 24px);
+  }
+
+  .runninghub-key-dialog__head,
+  .runninghub-key-dialog__body,
+  .runninghub-key-dialog__footer,
+  .runninghub-install-dialog__head,
+  .runninghub-install-dialog__body,
+  .runninghub-install-dialog__footer {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .runninghub-key-dialog__sites,
+  .runninghub-install-dialog__candidates {
+    grid-template-columns: 1fr;
+  }
+
+  .runninghub-key-dialog__footer,
+  .runninghub-install-dialog__footer,
+  .runninghub-install-dialog__discovery,
+  .runninghub-install-dialog__manual-head {
+    flex-wrap: wrap;
+  }
+
+  .runninghub-install-dialog__inputs label {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

@@ -13,6 +13,16 @@ function asset(id: string, mimeType: string): ImageAssetRecord {
 }
 
 describe('canvasVideoMediaFromInputs', () => {
+  it('does not attach media to text-to-video requests', () => {
+    const media = canvasVideoMediaFromInputs({
+      referenceImages: [asset('ignored.png', 'image/png')],
+      referenceVideos: [asset('ignored.mp4', 'video/mp4')],
+      referenceAudios: [],
+    }, 'text-to-video');
+
+    expect(media).toEqual([]);
+  });
+
   it('assigns first and last frame roles for first-last-frame generation', () => {
     const media = canvasVideoMediaFromInputs({
       referenceImages: [asset('first.png', 'image/png'), asset('last.png', 'image/png')],
@@ -69,6 +79,27 @@ describe('canvasVideoMediaFromInputs', () => {
       kind: 'video',
       role: 'source_video',
       url: source.sourceUrl,
+    });
+  });
+
+  it('persists explicit per-asset roles and source interaction metadata', () => {
+    const source = {
+      ...asset('omni.mp4', 'video/mp4'),
+      sourceProviderId: 'google-omni',
+      sourceInteractionId: 'interaction-1',
+    };
+    const media = canvasVideoMediaFromInputs({
+      referenceImages: [],
+      referenceVideos: [source],
+      referenceAudios: [],
+    }, 'video-edit', 'text', {
+      inputBindings: { 'omni.mp4': 'source_video' },
+    });
+
+    expect(media[0]).toMatchObject({
+      assetId: 'omni.mp4',
+      role: 'source_video',
+      sourceInteractionId: 'interaction-1',
     });
   });
 });

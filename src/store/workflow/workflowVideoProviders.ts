@@ -6,16 +6,15 @@ import {
 import { inferVideoModelFamily } from '../../video/models/videoModelRegistry';
 
 export const arkSeedanceVideoModels = [
-  'doubao-seedance-2-0-fast-260128',
   'doubao-seedance-2-0-260128',
-  'doubao-seedance-2-0-mini-260615',
+  'doubao-seedance-2-0-fast-260128',
+  'seedance-2.5-api-pending',
 ];
 
 export const seedanceRelayVideoModels = [
   'seedance2.0',
   'seedance2.0-fast',
-  'doubao-seedance-2-0-fast-260128',
-  'doubao-seedance-2-0-260128',
+  'seedance-2.5-api-pending',
 ];
 
 export const openAICompatibleVideoModels = [
@@ -30,9 +29,20 @@ export const veo3VideoModels = [
   'veo-3.1-lite-generate-preview',
 ];
 
+export const minimaxH3VideoModels = [
+  'MiniMax-H3',
+];
+
+export const runningHubH3VideoModels = [
+  'runninghub-minimax-h3',
+];
+
+export const geminiOmniVideoModels = [
+  'gemini-omni-flash-preview',
+];
+
 export const klingApi2VideoModels = [
-  'kling-3.0',
-  'kling-3.0-turbo',
+  'kling-o3',
 ];
 
 export const klingLegacyVideoModels = [
@@ -43,13 +53,17 @@ export const klingLegacyVideoModels = [
 export const klingVideoModels = [...klingApi2VideoModels, ...klingLegacyVideoModels];
 
 export const grokVideoModels = [
+  'grok-imagine-video-1.5',
   'grok-imagine-video',
-  'grok-imagine-video-1.5-preview',
 ];
 
 const legacyDefaultVideoProviderIds = new Set([
   'seedance-relay',
   'openai-video',
+  'runninghub-h3',
+  'google-veo3',
+  'google-omni',
+  'platform-managed-video',
 ]);
 
 export const defaultVideoProviders: VideoProviderConfig[] = [
@@ -61,67 +75,59 @@ export const defaultVideoProviders: VideoProviderConfig[] = [
     authMode: 'api-key',
     baseUrl: 'https://ark.cn-beijing.volces.com',
     apiKey: '',
-    model: 'doubao-seedance-2-0-fast-260128',
+    model: 'doubao-seedance-2-0-260128',
     modelList: arkSeedanceVideoModels,
     status: 'idle',
   },
   {
-    id: 'google-veo3',
-    label: 'Google VEO3',
-    protocol: 'google-genai-video',
-    family: 'veo3',
+    id: 'minimax-h3',
+    label: 'MiniMax H3',
+    protocol: 'minimax-h3-video',
+    family: 'minimax-h3',
     authMode: 'api-key',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    baseUrl: 'https://api.minimax.io',
     apiKey: '',
-    model: 'veo-3.1-generate-preview',
-    modelList: veo3VideoModels,
+    model: 'MiniMax-H3',
+    modelList: minimaxH3VideoModels,
     status: 'idle',
   },
   {
     id: 'kling-official',
-    label: '可灵官方 API',
+    label: '可灵 Kling O3',
     protocol: 'kling-official-video',
     family: 'kling',
     authMode: 'api-key',
     baseUrl: 'https://api-singapore.klingai.com',
     apiKey: '',
-    model: 'kling-3.0',
+    model: 'kling-o3',
     modelList: klingApi2VideoModels,
     status: 'idle',
   },
   {
     id: 'grok-relay',
-    label: 'Grok Relay API',
+    label: 'xAI Grok',
     protocol: 'grok-relay-video',
     family: 'grok',
     authMode: 'api-key',
-    baseUrl: 'https://apihost.cn/v1',
+    baseUrl: 'https://api.x.ai/v1',
     apiKey: '',
-    model: 'grok-imagine-video',
+    model: 'grok-imagine-video-1.5',
     modelList: grokVideoModels,
-    status: 'idle',
-  },
-  {
-    id: 'platform-managed-video',
-    label: '平台托管视频',
-    protocol: 'openai-compatible-video',
-    authMode: 'api-key',
-    baseUrl: '/api/managed/v1',
-    apiKey: 'server-managed',
-    model: 'platform-video-default',
-    modelList: ['platform-video-default'],
     status: 'idle',
   },
 ];
 
-export const defaultVideoProvider = defaultVideoProviders[0];
+export const defaultVideoProvider = defaultVideoProviders.find((provider) => provider.id === 'volcengine-seedance') ?? defaultVideoProviders[0];
 export const defaultVideoProviderIds = new Set(defaultVideoProviders.map((provider) => provider.id));
 
 const supportedVideoProviderProtocols = new Set<VideoProviderProtocol>([
   'ark-content-generation',
   'seedance-relay',
   'openai-compatible-video',
+  'runninghub-ai-app',
+  'minimax-h3-video',
   'google-genai-video',
+  'google-interactions-video',
   'kling-official-video',
   'xai-grpc-video',
   'grok-relay-video',
@@ -143,7 +149,10 @@ export function normalizeVideoModel(model?: string, fallbackModel?: string) {
 
 export function videoModelFamilyForProtocol(protocol: VideoProviderProtocol) {
   if (protocol === 'ark-content-generation' || protocol === 'seedance-relay') return 'seedance2';
+  if (protocol === 'minimax-h3-video') return 'minimax-h3';
+  if (protocol === 'runninghub-ai-app') return 'minimax-h3';
   if (protocol === 'google-genai-video') return 'veo3';
+  if (protocol === 'google-interactions-video') return 'gemini-omni';
   if (protocol === 'kling-official-video') return 'kling';
   if (protocol === 'xai-grpc-video' || protocol === 'grok-relay-video') return 'grok';
   return undefined;
@@ -158,7 +167,10 @@ export function recommendedVideoModelList(
   provider: Pick<VideoProviderConfig, 'id' | 'protocol'> & Partial<Pick<VideoProviderConfig, 'family' | 'model' | 'authMode'>>,
 ) {
   const family = provider.family ?? inferVideoModelFamily(provider.model) ?? videoModelFamilyForProtocol(provider.protocol);
+  if (provider.protocol === 'runninghub-ai-app') return runningHubH3VideoModels;
   if (family === 'veo3') return veo3VideoModels;
+  if (family === 'minimax-h3') return minimaxH3VideoModels;
+  if (family === 'gemini-omni') return geminiOmniVideoModels;
   if (family === 'seedance2') {
     return provider.protocol === 'ark-content-generation' ? arkSeedanceVideoModels : seedanceRelayVideoModels;
   }
@@ -166,7 +178,7 @@ export function recommendedVideoModelList(
     return provider.authMode === 'kling-jwt' ? klingLegacyVideoModels : klingApi2VideoModels;
   }
   if (family === 'grok') {
-    return provider.protocol === 'xai-grpc-video' ? ['grok-imagine-video'] : grokVideoModels;
+    return grokVideoModels;
   }
   if (provider.protocol === 'openai-compatible-video') {
     return openAICompatibleVideoModels;
@@ -182,10 +194,14 @@ export function isLegacyVideoProvider(provider: Pick<VideoProviderConfig, 'id' |
 }
 
 export function isSelectableVideoProvider(provider: VideoProviderConfig) {
-  if (provider.id === 'platform-managed-video') return true;
-  return !isLegacyVideoProvider(provider) && Boolean(
-    provider.family ?? inferVideoModelFamily(provider.model) ?? videoModelFamilyForProtocol(provider.protocol),
-  );
+  const family = provider.family ?? inferVideoModelFamily(provider.model) ?? videoModelFamilyForProtocol(provider.protocol);
+  return !isLegacyVideoProvider(provider) &&
+    provider.protocol !== 'runninghub-ai-app' &&
+    provider.protocol !== 'google-genai-video' &&
+    provider.protocol !== 'google-interactions-video' &&
+    provider.protocol !== 'openai-compatible-video' &&
+    provider.authMode !== 'kling-jwt' &&
+    Boolean(family && ['seedance2', 'minimax-h3', 'kling', 'grok'].includes(family));
 }
 
 export function defaultVideoProviderForProtocol(protocol?: string) {
@@ -198,9 +214,12 @@ export function defaultVideoProviderForProtocol(protocol?: string) {
 
 export function defaultVideoBaseUrlForProtocol(protocol: VideoProviderProtocol, fallback = '') {
   if (protocol === 'ark-content-generation') return 'https://ark.cn-beijing.volces.com';
+  if (protocol === 'minimax-h3-video') return 'https://api.minimax.io';
+  if (protocol === 'runninghub-ai-app') return 'https://www.runninghub.cn';
   if (protocol === 'google-genai-video') return 'https://generativelanguage.googleapis.com/v1beta';
+  if (protocol === 'google-interactions-video') return 'https://generativelanguage.googleapis.com/v1beta';
   if (protocol === 'kling-official-video') return 'https://api-singapore.klingai.com';
-  if (protocol === 'grok-relay-video') return 'https://apihost.cn/v1';
+  if (protocol === 'grok-relay-video') return 'https://api.x.ai/v1';
   if (protocol === 'xai-grpc-video') return 'api.x.ai:443';
   return fallback;
 }
@@ -232,8 +251,10 @@ function normalizeVideoProvider(provider: VideoProviderConfig, fallback: VideoPr
     authMode,
   });
   const requestedModelFamily = inferVideoModelFamily(requestedModel);
-  const incompatibleKlingModel = family === 'kling' && !recommendedModels.includes(requestedModel);
-  const model = (family && requestedModelFamily && requestedModelFamily !== family) || incompatibleKlingModel
+  const unsupportedProductModel = Boolean(
+    family && ['seedance2', 'minimax-h3', 'kling', 'grok'].includes(family) && !recommendedModels.includes(requestedModel),
+  );
+  const model = (family && requestedModelFamily && requestedModelFamily !== family) || unsupportedProductModel
     ? recommendedModels[0] ?? fallback.model
     : requestedModel || recommendedModels[0] || fallback.model;
   const modelList = Array.from(new Set([
@@ -243,15 +264,21 @@ function normalizeVideoProvider(provider: VideoProviderConfig, fallback: VideoPr
   ].map((item) => normalizeVideoModel(item, model)).filter((item) => (
     Boolean(item) &&
     (!family || !inferVideoModelFamily(item) || inferVideoModelFamily(item) === family) &&
-    (family !== 'kling' || recommendedModels.includes(item))
+    (!family || !['seedance2', 'minimax-h3', 'kling', 'grok'].includes(family) || recommendedModels.includes(item))
   ))));
   const shouldClearStatus = isTransientVideoGenerationError(provider.error);
+  const migratedDefaultLabel = provider.id === 'grok-relay' && provider.label === 'Grok Relay API'
+    ? fallback.label
+    : provider.label;
+  const migratedBaseUrl = provider.id === 'grok-relay' && /^https?:\/\/apihost\.cn\/v1\/?$/i.test(provider.baseUrl ?? '')
+    ? fallback.baseUrl
+    : provider.baseUrl;
 
   return {
     ...fallback,
     ...provider,
     id: (provider.id || fallback.id).trim(),
-    label: (provider.label || fallback.label).trim(),
+    label: (migratedDefaultLabel || fallback.label).trim(),
     protocol,
     family,
     authMode,
@@ -260,7 +287,7 @@ function normalizeVideoProvider(provider: VideoProviderConfig, fallback: VideoPr
       protocol,
       legacy: provider.legacy ?? fallback.legacy,
     }),
-    baseUrl: (provider.baseUrl ?? fallback.baseUrl ?? '').trim(),
+    baseUrl: (migratedBaseUrl ?? fallback.baseUrl ?? '').trim(),
     apiKey: provider.apiKey ?? '',
     model,
     modelList,

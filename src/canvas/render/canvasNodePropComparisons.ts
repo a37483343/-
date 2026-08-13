@@ -11,8 +11,15 @@ export function sameStringList(a?: string[], b?: string[]) {
   return a.every((value, index) => value === b[index]);
 }
 
-export function sameInputSummary(a?: { images: number; texts: number }, b?: { images: number; texts: number }) {
-  return a === b || Boolean(a && b && a.images === b.images && a.texts === b.texts);
+export function sameInputSummary(
+  a?: { images: number; texts: number; videos?: number; audios?: number },
+  b?: { images: number; texts: number; videos?: number; audios?: number },
+) {
+  return a === b || Boolean(a && b &&
+    a.images === b.images &&
+    a.texts === b.texts &&
+    a.videos === b.videos &&
+    a.audios === b.audios);
 }
 
 export function sameImagePreviewSourceState(a?: CanvasImagePreviewSourceState, b?: CanvasImagePreviewSourceState) {

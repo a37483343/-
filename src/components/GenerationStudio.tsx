@@ -362,6 +362,7 @@ type StudioAspectRatio = NonNullable<GenerateImageInput['aspectRatio']> | 'auto'
 const ratioOptions: StudioAspectRatio[] = ['1:1', '2:3', '3:4', '9:16', '16:9', '3:2', '4:3', 'auto'];
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
 const videoOperationLabels: Record<VideoGenerationOperation, string> = {
+  'video-upscale': '2K 重生成',
   'text-to-video': '文生视频',
   'image-to-video': '图生视频',
   'first-last-frame': '首尾帧',
@@ -1224,6 +1225,8 @@ function videoReferenceFilesWithinLimits(
 }
 
 function videoApiKeyPlaceholder(provider: VideoProviderConfig) {
+  if (provider.protocol === 'google-interactions-video') return '输入 Google Gemini API Key';
+  if (provider.protocol === 'minimax-h3-video') return '输入 MiniMax API Key';
   if (provider.protocol === 'kling-official-video') {
     return provider.authMode === 'kling-jwt' ? '输入可灵 Access Key' : '输入可灵 API Key';
   }
@@ -4008,6 +4011,14 @@ export function GenerationStudio({
       options.referenceMode ? videoOperationFromLegacyReferenceMode(options.referenceMode) : currentVideo.operation
     );
     const requestedModel = (options.model ?? videoModel).trim() || provider.model;
+    const requestedVariant = getVideoModelVariantDefinition(
+      provider.family ?? inferVideoModelFamily(requestedModel) ?? 'seedance2',
+      requestedModel,
+    );
+    if (requestedVariant?.availability === 'pending') {
+      pushToast({ tone: 'info', title: '该版本尚未开放 API', detail: requestedVariant.availabilityNote });
+      return;
+    }
     const requestVideo = normalizeVideoGenerationConfigV2({
       ...currentVideo,
       variant: requestedModel,
@@ -5245,7 +5256,7 @@ export function GenerationStudio({
 
   function renderVideoControls() {
     if (!activeVideoProvider) {
-      return <p className="studio-empty-note">请先在 API 设置中配置 VEO3、Seedance 2.0、可灵或 Grok 视频服务。</p>;
+      return <p className="studio-empty-note">请先在 API 设置中配置 Seedance、VEO3、MiniMax H3 或 Gemini Omni 视频服务。</p>;
     }
     const operation = videoConfigV2.operation;
     const operationFiles = videoReferenceFilesWithinLimits(videoReferenceFiles, operation, activeVideoMediaLimits);
@@ -6946,11 +6957,35 @@ export function GenerationStudio({
             </button>
           </div>
           <div className="video-pro-topbar-actions">
+            <label className="video-pro-provider-picker">
+              <Clapperboard size={15} />
+              <span>服务</span>
+              <select
+                value={activeVideoProvider?.id ?? ''}
+                disabled={!selectableVideoProviders.length}
+                aria-label="视频服务商"
+                onChange={(event) => setActiveVideoProvider(event.target.value)}
+              >
+                {selectableVideoProviders.map((provider) => (
+                  <option key={provider.id} value={provider.id}>{videoProviderLabel(provider)}</option>
+                ))}
+              </select>
+            </label>
             <label className="video-pro-model-picker">
               <Video size={15} />
               <span>模型</span>
               <select value={videoModel} disabled={!activeVideoProvider} aria-label="视频模型" onChange={(event) => patchVideoConfig({ variant: event.target.value })}>
-                {modelOptions.map((model) => <option key={model} value={model}>{videoModelLabel(model)}</option>)}
+                {modelOptions.map((model) => {
+                  const optionVariant = getVideoModelVariantDefinition(
+                    activeVideoProvider?.family ?? inferVideoModelFamily(model) ?? 'seedance2',
+                    model,
+                  );
+                  return (
+                    <option key={model} value={model} disabled={optionVariant?.availability === 'pending'}>
+                      {videoModelLabel(model)}
+                    </option>
+                  );
+                })}
               </select>
             </label>
             <button type="button" className="video-pro-settings-button" aria-label="模型设置" title="模型设置" onClick={() => setShowVideoModelSettings(true)}><SlidersHorizontal size={16} /></button>

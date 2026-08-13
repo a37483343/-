@@ -93,13 +93,13 @@ describe('video adapters', () => {
     });
   });
 
-  it('builds official Seedance 2.0 task fields without unsupported seed or camera flags', () => {
+  it('builds official Seedance 2.0 task fields without unverified camera controls', () => {
     const request = {
       prompt: 'a product rotates on a clean set',
       model: 'doubao-seedance-2-0-260128',
       durationSeconds: 8,
       aspectRatio: 'adaptive',
-      resolution: '4k',
+      resolution: '1080p',
       seed: 42,
       media: [
         { kind: 'image', role: 'first_frame', url: 'data:image/png;base64,Zmlyc3Q=' },
@@ -108,6 +108,7 @@ describe('video adapters', () => {
       options: {
         generateAudio: false,
         cameraFixed: true,
+        enhancePrompt: true,
         webSearch: true,
         modelOptions: {
           auto_duration: true,
@@ -123,7 +124,7 @@ describe('video adapters', () => {
     expect(ark).toMatchObject({
       duration: -1,
       ratio: 'adaptive',
-      resolution: '4k',
+      resolution: '1080p',
       generate_audio: false,
       return_last_frame: true,
       priority: 9,
@@ -132,6 +133,7 @@ describe('video adapters', () => {
     });
     expect(ark).not.toHaveProperty('seed');
     expect(ark).not.toHaveProperty('camera_fixed');
+    expect(ark).not.toHaveProperty('enhance_prompt');
     expect(relay).toMatchObject({
       duration: -1,
       generate_audio: false,
@@ -141,11 +143,12 @@ describe('video adapters', () => {
     });
     expect(relay).not.toHaveProperty('seed');
     expect(relay).not.toHaveProperty('camera_fixed');
+    expect(relay).not.toHaveProperty('enhance_prompt');
   });
 
   it('builds Kling API 2.0 payloads and keeps deterministic legacy JWT support', () => {
     const api2Contract = buildKlingRequest(
-      { model: 'kling-3.0', authMode: 'api-key' },
+      { model: 'kling-o3', authMode: 'api-key' },
       {
         prompt: 'a calm tracking shot',
         operation: 'first-last-frame',
@@ -160,7 +163,7 @@ describe('video adapters', () => {
       },
     );
     expect(api2Contract).toMatchObject({
-      submitPath: '/image-to-video/kling-3.0',
+      submitPath: '/image-to-video/kling-o3',
       queryPath: '/tasks',
       queryMode: 'task_ids',
       body: {
@@ -414,10 +417,10 @@ describe('video adapters', () => {
 
   it('builds the dedicated Grok relay contract without Seedance fields', () => {
     const body = buildGrokRelayVideoBody(
-      { model: 'grok-imagine-video' },
+      { model: 'grok-imagine-video-1.5' },
       {
         prompt: 'a red kite above the sea',
-        model: 'grok-imagine-video',
+        model: 'grok-imagine-video-1.5',
         operation: 'reference-to-video',
         durationSeconds: 15,
         aspectRatio: '3:2',
@@ -425,15 +428,17 @@ describe('video adapters', () => {
         media: [
           { kind: 'image', role: 'reference_image', url: 'data:image/png;base64,aW1hZ2U=' },
         ],
+        options: { modelOptions: { preset_voice_ids: ['eve'] } },
       },
     );
 
     expect(body).toMatchObject({
-      model: 'grok-imagine-video',
+      model: 'grok-imagine-video-1.5',
       duration: 15,
       aspect_ratio: '3:2',
       resolution: '720p',
       reference_images: [{ url: 'data:image/png;base64,aW1hZ2U=' }],
+      reference_audios: [{ voice_id: 'eve' }],
     });
     expect(body).not.toHaveProperty('size');
     expect(body).not.toHaveProperty('image_urls');

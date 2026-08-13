@@ -1,6 +1,8 @@
 import type { ImageProviderConfig, VideoProviderConfig } from '../../types';
 import {
+  getRunningHubKey,
   setProviderSecret,
+  setRunningHubKey,
   setVideoProviderSecondarySecret,
   setVideoProviderUploadSecrets,
 } from '../../utils/localProviderSecrets';
@@ -104,9 +106,6 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
     return deleted;
   },
   updateVideoProvider: (id, patch) => {
-    if ('apiKey' in patch) {
-      setProviderSecret('video', id, patch.apiKey);
-    }
     if ('secretKey' in patch) {
       setVideoProviderSecondarySecret(id, patch.secretKey);
     }
@@ -114,9 +113,23 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
       setVideoProviderUploadSecrets(id, patch.mediaUpload);
     }
     set((state) => {
+      const currentProvider = state.videoProviders.find((provider) => provider.id === id);
+      const isRunningHub = patch.protocol === 'runninghub-ai-app'
+        || currentProvider?.protocol === 'runninghub-ai-app';
+      const runningHubSite = patch.runningHubSite ?? currentProvider?.runningHubSite ?? 'cn';
+      const nextPatch = isRunningHub && patch.runningHubSite && !('apiKey' in patch)
+        ? { ...patch, apiKey: getRunningHubKey(runningHubSite, id) }
+        : patch;
+      if ('apiKey' in nextPatch) {
+        if (isRunningHub) {
+          setRunningHubKey(runningHubSite, id, nextPatch.apiKey);
+        } else {
+          setProviderSecret('video', id, nextPatch.apiKey);
+        }
+      }
       const videoProviders = state.videoProviders.map((provider) => (
         provider.id === id
-          ? updateVideoProviderConfig(provider, patch)
+          ? updateVideoProviderConfig(provider, nextPatch)
           : provider
       ));
       const next = { ...state, videoProviders };
@@ -170,6 +183,8 @@ export const createWorkflowProviderSlice: WorkflowStoreSlice<WorkflowProviderAct
         return state;
       }
       setProviderSecret('video', id, '');
+      setRunningHubKey('cn', id, '');
+      setRunningHubKey('ai', id, '');
       setVideoProviderSecondarySecret(id, '');
       setVideoProviderUploadSecrets(id, undefined);
       const next = {

@@ -95,6 +95,11 @@ function main() {
   copyFile(path.join(root, 'start-canvas.cmd'), path.join(packageDir, 'start-canvas.cmd'));
   copyFile(path.join(root, 'scripts', 'launch-canvas.cjs'), path.join(scriptsDir, 'launch-canvas.cjs'));
   copyFile(path.join(root, 'scripts', 'codex-sidecar.cjs'), path.join(scriptsDir, 'codex-sidecar.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-adapters.cjs'), path.join(scriptsDir, 'video-adapters.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-job-manager.cjs'), path.join(scriptsDir, 'video-job-manager.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-media-upload.cjs'), path.join(scriptsDir, 'video-media-upload.cjs'));
+  copyFile(path.join(root, 'scripts', 'video-url-utils.cjs'), path.join(scriptsDir, 'video-url-utils.cjs'));
+  copyDir(path.join(root, 'scripts', 'video-adapters'), path.join(scriptsDir, 'video-adapters'));
   copyFile(process.execPath, path.join(runtimeDir, process.platform === 'win32' ? 'node.exe' : 'node'));
   copyBundledNpm();
   writeReadme();

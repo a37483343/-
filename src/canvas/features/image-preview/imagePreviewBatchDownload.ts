@@ -1,4 +1,4 @@
-import { imageDownloadName, safeDownloadName } from '../../runtime/canvasImageFileAssets';
+import { imageAssetExtension, imageDownloadName, safeDownloadName } from '../../runtime/canvasImageFileAssets';
 import { getImageAsset, type ImageAssetRecord } from '../../../utils/assetRepository';
 
 export interface ImagePreviewDownloadTarget {
@@ -158,11 +158,21 @@ export async function loadImagePreviewDownloadTargets(targets: ImagePreviewDownl
   return records;
 }
 
-export async function downloadImagePreviewTargetZip(targets: ImagePreviewDownloadTarget[], filename: string) {
+export async function downloadImagePreviewTargetZip(
+  targets: ImagePreviewDownloadTarget[],
+  filename: string,
+  options?: { preferTargetTitle?: boolean },
+) {
   const records = await loadImagePreviewDownloadTargets(targets);
   const usedNames = new Set<string>();
   const files = records.map(({ target, asset }, index) => ({
-    name: uniqueFilename(imageDownloadName(asset, target.title), usedNames, index),
+    name: uniqueFilename(
+      options?.preferTargetTitle
+        ? `${safeDownloadName(target.title, `image-${index + 1}`)}.${imageAssetExtension(asset)}`
+        : imageDownloadName(asset, target.title),
+      usedNames,
+      index,
+    ),
     bytes: dataUrlToBytes(asset.dataUrl),
   }));
   downloadBlob(createZipBlob(files), filename);

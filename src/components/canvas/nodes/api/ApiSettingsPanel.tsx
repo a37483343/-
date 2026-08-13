@@ -200,6 +200,11 @@ function officialUrlForVideoProvider(provider?: VideoProviderConfig) {
   if (!provider) {
     return '';
   }
+  if (provider.protocol === 'runninghub-ai-app') {
+    return provider.runningHubSite === 'ai'
+      ? 'https://www.runninghub.ai/enterprise-api/sharedApi'
+      : 'https://www.runninghub.cn/enterprise-api/sharedApi';
+  }
   if (provider.protocol === 'ark-content-generation') {
     return 'https://console.volcengine.com/ark';
   }
@@ -423,7 +428,12 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     if (!selectedPlatform) return;
     if (selectedPlatform.text) updateProvider(selectedPlatform.text.id, { apiKey: value });
     if (selectedPlatform.image) updateImageProvider(selectedPlatform.image.id, { apiKey: value });
-    if (selectedPlatform.video) updateVideoProvider(selectedPlatform.video.id, { apiKey: value });
+    if (selectedPlatform.video) updateVideoProvider(selectedPlatform.video.id, {
+      apiKey: value,
+      ...(selectedPlatform.video.protocol === 'runninghub-ai-app'
+        ? { runningHubSite: selectedPlatform.video.runningHubSite ?? 'cn' }
+        : {}),
+    });
   }
 
   function changePlatformProtocol(protocol: 'openai' | 'gemini' | 'volcengine') {
@@ -694,6 +704,10 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
       const protocol = platform.video?.protocol ?? (
         discoveredFamily === 'seedance2'
           ? 'seedance-relay'
+          : discoveredFamily === 'minimax-h3'
+            ? 'minimax-h3-video'
+            : discoveredFamily === 'gemini-omni'
+              ? 'google-interactions-video'
           : discoveredFamily === 'grok'
             ? 'grok-relay-video'
             : 'openai-compatible-video'

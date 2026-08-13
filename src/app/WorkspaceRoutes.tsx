@@ -75,7 +75,7 @@ export function CanvasPage({
   }, [initialCanvasWorkspaceOpen, loadProject, projectId]);
 
   useEffect(() => {
-    if (initialCanvasWorkspaceOpen) setCanvasWorkspaceOpen(true);
+    setCanvasWorkspaceOpen(initialCanvasWorkspaceOpen);
   }, [initialCanvasWorkspaceOpen]);
 
   function handleBackToProjects() {
@@ -104,15 +104,6 @@ export function CanvasPage({
     writeCurrentScreen('canvas-workspace');
   }
 
-  function closeCanvasWorkspace() {
-    if (initialCanvasWorkspaceOpen) {
-      handleBackToProjects();
-      return;
-    }
-    setCanvasWorkspaceOpen(false);
-    writeCurrentScreen('canvas');
-  }
-
   return (
     <main className="app-shell app-shell--canvas-first">
       <CanvasErrorBoundary onBackToProjects={handleBackToProjects} onResetViewport={handleResetCanvasViewport}>
@@ -120,7 +111,7 @@ export function CanvasPage({
           <ProjectCanvasWorkspace
             projectName={project?.name ?? '当前项目'}
             controller={canvasDocuments}
-            onClose={closeCanvasWorkspace}
+            onOpenCanvas={onOpenCanvas}
             onBackToProjects={handleBackToProjects}
             onOpenImageStudio={onOpenImageStudio}
             onOpenVideoStudio={onOpenVideoStudio}

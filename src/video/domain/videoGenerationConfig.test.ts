@@ -70,6 +70,44 @@ describe('videoGenerationConfig', () => {
     expect(config.generateAudio).toBe(true);
   });
 
+  it('normalizes MiniMax H3 image generation and 2K regeneration capabilities', () => {
+    const image = normalizeVideoGenerationConfigV2({
+      ...createDefaultVideoGenerationConfigV2('minimax-h3'),
+      operation: 'image-to-video',
+      aspectRatio: '9:16',
+      resolution: '2k',
+    });
+    const upscale = normalizeVideoGenerationConfigV2({
+      ...createDefaultVideoGenerationConfigV2('minimax-h3'),
+      operation: 'video-upscale',
+      resolution: '768p',
+      modelOptions: { context_ir: true },
+    });
+
+    expect(image).toMatchObject({ aspectRatio: 'adaptive', resolution: '2k' });
+    expect(upscale).toMatchObject({ operation: 'video-upscale', resolution: '2k' });
+  });
+
+  it('removes controls that Gemini Omni does not expose', () => {
+    const omni = normalizeVideoGenerationConfigV2({
+      ...createDefaultVideoGenerationConfigV2('gemini-omni'),
+      operation: 'video-edit',
+      generateAudio: true,
+      watermark: true,
+      negativePrompt: 'blur',
+      seed: 12,
+    });
+
+    expect(omni).toMatchObject({
+      family: 'gemini-omni',
+      operation: 'video-edit',
+      generateAudio: false,
+      watermark: false,
+      negativePrompt: undefined,
+      seed: undefined,
+    });
+  });
+
   it('adds safe Kling workflow defaults and clamps lip-sync timing and volume fields', () => {
     const motion = normalizeVideoGenerationConfigV2({
       ...createDefaultVideoGenerationConfigV2('kling'),

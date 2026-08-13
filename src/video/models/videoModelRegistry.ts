@@ -26,6 +26,7 @@ export interface VideoDurationCapability {
 
 export interface VideoFeatureCapabilities {
   generatedAudio?: boolean;
+  nativeAudio?: boolean;
   watermark?: boolean;
   negativePrompt?: boolean;
   personGeneration?: boolean;
@@ -45,6 +46,9 @@ export interface VideoFeatureCapabilities {
   costReporting?: boolean;
   lipSync?: boolean;
   videoEffects?: boolean;
+  contextInterpretation?: boolean;
+  originalAudio?: boolean;
+  presetVoices?: boolean;
 }
 
 export interface VideoOperationCapabilityOverride {
@@ -74,6 +78,8 @@ export interface VideoModelVariantDefinition {
   qualityModes?: readonly NonNullable<VideoGenerationConfigV2['qualityMode']>[];
   requiresImage?: boolean;
   notes?: readonly string[];
+  availability?: 'available' | 'pending';
+  availabilityNote?: string;
 }
 
 export interface VideoModelFamilyDefinition {
@@ -94,6 +100,15 @@ const SEEDANCE_ASPECT_RATIOS = [
   '4:3',
   '3:4',
   '21:9',
+] as const satisfies readonly VideoGenerationAspectRatio[];
+const MINIMAX_H3_ASPECT_RATIOS = [
+  '16:9',
+  '9:16',
+  '1:1',
+  '4:3',
+  '3:4',
+  '21:9',
+  'adaptive',
 ] as const satisfies readonly VideoGenerationAspectRatio[];
 const GROK_ASPECT_RATIOS = [
   '1:1',
@@ -187,7 +202,7 @@ export const VIDEO_MODEL_REGISTRY: readonly VideoModelFamilyDefinition[] = [
   },
   {
     family: 'seedance2',
-    label: 'Seedance 2.0',
+    label: '即梦 Seedance',
     defaultVariant: 'doubao-seedance-2-0-260128',
     modelPatterns: [/seedance[._-]?2(?:[._-]?0)?/i, /^doubao-seedance-2-0-/i],
     variants: [
@@ -207,7 +222,7 @@ export const VIDEO_MODEL_REGISTRY: readonly VideoModelFamilyDefinition[] = [
         defaultOperation: 'text-to-video',
         durations: { min: 4, max: 15, step: 1, default: 5 },
         aspectRatios: SEEDANCE_ASPECT_RATIOS,
-        resolutions: ['480p', '720p', '1080p', '4k'],
+        resolutions: ['480p', '720p', '1080p'],
         mediaLimits: { images: 9, videos: 3, audios: 3, total: 12 },
         features: {
           generatedAudio: true,
@@ -221,7 +236,6 @@ export const VIDEO_MODEL_REGISTRY: readonly VideoModelFamilyDefinition[] = [
         },
         notes: [
           'Audio-only and text-plus-audio-only combinations are not supported.',
-          '4K availability depends on the selected endpoint and account entitlement.',
         ],
       },
       {
@@ -254,51 +268,158 @@ export const VIDEO_MODEL_REGISTRY: readonly VideoModelFamilyDefinition[] = [
         },
       },
       {
-        id: 'doubao-seedance-2-0-mini-260615',
-        label: 'Seedance 2.0 Mini',
-        modelIds: ['doubao-seedance-2-0-mini-260615'],
-        transports: ['ark-content-generation'],
+        id: 'seedance-2.5-api-pending',
+        label: 'Seedance 2.5（API 待开放）',
+        modelIds: ['seedance-2.5-api-pending'],
+        transports: ['ark-content-generation', 'seedance-relay'],
         operations: ['text-to-video', 'image-to-video', 'first-last-frame', 'reference-to-video'],
         defaultOperation: 'text-to-video',
         durations: { min: 4, max: 15, step: 1, default: 5 },
         aspectRatios: SEEDANCE_ASPECT_RATIOS,
         resolutions: ['480p', '720p'],
         mediaLimits: { images: 9, videos: 3, audios: 3, total: 12 },
+        features: { progress: true },
+        availability: 'pending',
+        availabilityNote: '火山方舟尚未公布可提交的 Seedance 2.5 Model ID；正式开放后在这里替换真实 ID 即可。',
+      },
+    ],
+  },
+  {
+    family: 'minimax-h3',
+    label: 'MiniMax H3',
+    defaultVariant: 'MiniMax-H3',
+    modelPatterns: [/^minimax[-_.]?h3$/i],
+    variants: [
+      {
+        id: 'MiniMax-H3',
+        label: 'MiniMax H3',
+        modelIds: ['MiniMax-H3'],
+        transports: ['minimax-h3-video'],
+        operations: [
+          'text-to-video',
+          'image-to-video',
+          'first-last-frame',
+          'reference-to-video',
+          'video-edit',
+          'video-upscale',
+        ],
+        defaultOperation: 'text-to-video',
+        durations: { min: 4, max: 15, step: 1, default: 5 },
+        aspectRatios: MINIMAX_H3_ASPECT_RATIOS,
+        resolutions: ['768p', '2k'],
+        mediaLimits: { images: 9, videos: 3, audios: 3, total: 12 },
         features: {
-          generatedAudio: true,
-          watermark: true,
-          autoDuration: true,
-          returnLastFrame: true,
-          taskPriority: true,
-          taskExpiration: true,
+          contextInterpretation: true,
+          progress: true,
+          costReporting: true,
+        },
+        operationOverrides: {
+          'image-to-video': {
+            aspectRatios: ['adaptive'],
+            mediaLimits: { images: 1, videos: 0, audios: 0, total: 1 },
+          },
+          'first-last-frame': {
+            aspectRatios: ['adaptive'],
+            mediaLimits: { images: 2, videos: 0, audios: 0, total: 2 },
+          },
+          'video-edit': {
+            mediaLimits: { images: 0, videos: 1, audios: 0, total: 1 },
+          },
+          'video-upscale': {
+            durations: { min: 4, max: 15, step: 1, default: 5 },
+            aspectRatios: [],
+            resolutions: ['2k'],
+            mediaLimits: { images: 0, videos: 1, audios: 0, total: 1 },
+            features: { contextInterpretation: false },
+            showDuration: false,
+            showAspectRatio: false,
+            showResolution: true,
+          },
+        },
+        notes: [
+          'Reference generation accepts up to 9 images, 3 videos, and 3 audio files, with 12 media files total.',
+          '2K regeneration requires a succeeded MiniMax H3 768P source task owned by the same account.',
+        ],
+      },
+    ],
+  },
+  {
+    family: 'gemini-omni',
+    label: 'Gemini Omni',
+    defaultVariant: 'gemini-omni-flash-preview',
+    modelPatterns: [/^gemini[-_.]?omni[-_.]?flash(?:[-_.]?preview)?$/i],
+    variants: [
+      {
+        id: 'gemini-omni-flash-preview',
+        label: 'Gemini Omni Flash Preview',
+        modelIds: ['gemini-omni-flash-preview'],
+        transports: ['google-interactions-video'],
+        operations: ['text-to-video', 'image-to-video', 'reference-to-video', 'video-edit'],
+        defaultOperation: 'text-to-video',
+        durations: { min: 8, max: 8, step: 1, default: 8, values: [8] },
+        aspectRatios: ['16:9', '9:16'],
+        resolutions: ['720p'],
+        mediaLimits: { images: 9, videos: 1, audios: 0, total: 9 },
+        features: {
+          nativeAudio: true,
           progress: true,
         },
+        operationOverrides: {
+          'text-to-video': {
+            showDuration: false,
+            showAspectRatio: true,
+            showResolution: false,
+          },
+          'image-to-video': {
+            mediaLimits: { images: 1, videos: 0, audios: 0, total: 1 },
+            showDuration: false,
+            showAspectRatio: true,
+            showResolution: false,
+          },
+          'reference-to-video': {
+            mediaLimits: { images: 9, videos: 0, audios: 0, total: 9 },
+            showDuration: false,
+            showAspectRatio: true,
+            showResolution: false,
+          },
+          'video-edit': {
+            mediaLimits: { images: 0, videos: 1, audios: 0, total: 1 },
+            showDuration: false,
+            showAspectRatio: true,
+            showResolution: false,
+          },
+        },
+        notes: [
+          'Stateful edits reuse the previous interaction ID when the source was generated by this provider.',
+          'Audio references, multi-video input, extension, interpolation, and negative prompts are not supported.',
+        ],
       },
     ],
   },
   {
     family: 'kling',
     label: '可灵',
-    defaultVariant: 'kling-3.0',
+    defaultVariant: 'kling-o3',
     modelPatterns: [/^kling(?:-|_|\.)/i],
     variants: [
       {
-        id: 'kling-3.0',
-        label: 'Kling 3.0',
-        modelIds: ['kling-3.0'],
+        id: 'kling-o3',
+        label: 'Kling O3',
+        modelIds: ['kling-o3'],
         transports: ['kling-official-video'],
         operations: [
           'text-to-video',
           'image-to-video',
           'first-last-frame',
-          'motion-control',
-          'lip-sync',
+          'reference-to-video',
+          'video-edit',
         ],
         defaultOperation: 'text-to-video',
         durations: { min: 3, max: 15, step: 1, default: 5 },
         aspectRatios: ['16:9', '9:16', '1:1'],
         resolutions: ['720p', '1080p', '4k'],
         mediaLimits: { images: 2, videos: 0, audios: 0, total: 2 },
+        qualityModes: ['standard', 'pro'],
         features: {
           generatedAudio: true,
           watermark: true,
@@ -306,104 +427,32 @@ export const VIDEO_MODEL_REGISTRY: readonly VideoModelFamilyDefinition[] = [
           progress: true,
         },
         operationOverrides: {
-          'motion-control': {
-            durations: { min: 3, max: 30, step: 1, default: 10 },
-            aspectRatios: [],
-            resolutions: ['720p', '1080p'],
-            mediaLimits: { images: 1, videos: 1, audios: 0, total: 2 },
-            features: {
-              generatedAudio: true,
-              multiShot: false,
-            },
-            showDuration: false,
-            showAspectRatio: false,
-            showResolution: true,
+          'image-to-video': {
+            mediaLimits: { images: 1, videos: 0, audios: 0, total: 1 },
           },
-          'lip-sync': {
-            durations: { min: 2, max: 60, step: 1, default: 3 },
-            aspectRatios: [],
-            resolutions: [],
-            mediaLimits: { images: 0, videos: 1, audios: 1, total: 2 },
-            features: {
-              generatedAudio: false,
-              multiShot: false,
-            },
-            showDuration: false,
-            showAspectRatio: false,
-            showResolution: false,
+          'first-last-frame': {
+            mediaLimits: { images: 2, videos: 0, audios: 0, total: 2 },
           },
-        },
-        notes: ['Uses Kling API 2.0 Bearer API Key authentication.'],
-      },
-      {
-        id: 'kling-3.0-turbo',
-        label: 'Kling 3.0 Turbo',
-        modelIds: ['kling-3.0-turbo'],
-        transports: ['kling-official-video'],
-        operations: ['text-to-video', 'image-to-video', 'first-last-frame'],
-        defaultOperation: 'text-to-video',
-        durations: { min: 3, max: 15, step: 1, default: 5 },
-        aspectRatios: ['16:9', '9:16', '1:1'],
-        resolutions: ['720p', '1080p', '4k'],
-        mediaLimits: { images: 2, videos: 0, audios: 0, total: 2 },
-        features: {
-          generatedAudio: true,
-          watermark: true,
-          multiShot: true,
-          progress: true,
-        },
-        notes: ['Uses Kling API 2.0 Bearer API Key authentication.'],
-      },
-      {
-        id: 'kling-v2-1',
-        label: 'Kling V2.1（旧 JWT）',
-        modelIds: ['kling-v2-1'],
-        transports: ['kling-official-video'],
-        operations: [
-          'text-to-video',
-          'image-to-video',
-          'first-last-frame',
-        ],
-        defaultOperation: 'text-to-video',
-        durations: { min: 5, max: 10, step: 5, default: 5, values: [5, 10], extensionMin: 4, extensionMax: 5 },
-        aspectRatios: ['16:9', '9:16', '1:1'],
-        resolutions: [],
-        mediaLimits: { images: 2, videos: 0, audios: 0, total: 2 },
-        qualityModes: ['standard', 'pro'],
-        features: {
-          negativePrompt: true,
-          cameraControl: true,
-          progress: true,
+          'reference-to-video': {
+            mediaLimits: { images: 4, videos: 1, audios: 0, total: 4 },
+          },
+          'video-edit': {
+            mediaLimits: { images: 4, videos: 1, audios: 0, total: 5 },
+            features: { originalAudio: true },
+            showDuration: false,
+          },
         },
         notes: [
-          'Resolution is derived from the official mode/model contract instead of a generic resolution field.',
-          'Template effects and motion brush stay hidden until their official template-specific contracts are configured.',
+          'Uses Kling API 2.0 Bearer API Key authentication.',
+          'The product entry is intentionally restricted to Kling O3.',
         ],
-      },
-      {
-        id: 'kling-v1-6',
-        label: 'Kling V1.6 (兼容)',
-        modelIds: ['kling-v1-6'],
-        transports: ['kling-official-video'],
-        operations: ['text-to-video', 'image-to-video', 'first-last-frame'],
-        defaultOperation: 'text-to-video',
-        durations: { min: 5, max: 10, step: 5, default: 5, values: [5, 10], extensionMin: 4, extensionMax: 5 },
-        aspectRatios: ['16:9', '9:16', '1:1'],
-        resolutions: [],
-        mediaLimits: { images: 2, videos: 0, audios: 0, total: 2 },
-        qualityModes: ['standard', 'pro'],
-        features: {
-          negativePrompt: true,
-          cameraControl: true,
-          progress: true,
-        },
       },
     ],
   },
   {
     family: 'grok',
     label: 'Grok',
-    defaultVariant: 'grok-imagine-video',
+    defaultVariant: 'grok-imagine-video-1.5',
     modelPatterns: [/^grok(?:-|_|\.)/i],
     variants: [
       {
@@ -411,38 +460,73 @@ export const VIDEO_MODEL_REGISTRY: readonly VideoModelFamilyDefinition[] = [
         label: 'Grok Imagine Video',
         modelIds: ['grok-imagine-video'],
         transports: ['xai-grpc-video', 'grok-relay-video'],
-        operations: [
-          'text-to-video',
-          'image-to-video',
-          'reference-to-video',
-          'video-edit',
-          'video-extend',
-        ],
+        operations: ['text-to-video', 'image-to-video', 'video-edit', 'video-extend'],
         defaultOperation: 'text-to-video',
-        durations: { min: 1, max: 15, step: 1, default: 8, extensionMin: 1, extensionMax: 10 },
+        durations: { min: 1, max: 15, step: 1, default: 8, extensionMin: 2, extensionMax: 10 },
         aspectRatios: GROK_ASPECT_RATIOS,
         resolutions: ['480p', '720p'],
-        mediaLimits: { images: 7, videos: 1, audios: 0, total: 7 },
+        mediaLimits: { images: 1, videos: 1, audios: 0, total: 1 },
         features: {
+          nativeAudio: true,
           progress: true,
           moderationStatus: true,
           costReporting: true,
         },
+        operationOverrides: {
+          'text-to-video': {
+            mediaLimits: { images: 0, videos: 0, audios: 0, total: 0 },
+          },
+          'image-to-video': {
+            mediaLimits: { images: 1, videos: 0, audios: 0, total: 1 },
+          },
+          'video-edit': {
+            mediaLimits: { images: 0, videos: 1, audios: 0, total: 1 },
+            showDuration: false,
+            showAspectRatio: false,
+            showResolution: false,
+          },
+          'video-extend': {
+            durations: { min: 2, max: 10, step: 1, default: 6 },
+            mediaLimits: { images: 0, videos: 1, audios: 0, total: 1 },
+            showAspectRatio: false,
+            showResolution: false,
+          },
+        },
       },
       {
-        id: 'grok-imagine-video-1.5-preview',
-        label: 'Grok Imagine Video 1.5 Preview（中转）',
-        modelIds: ['grok-imagine-video-1.5-preview'],
-        transports: ['grok-relay-video'],
-        operations: ['image-to-video', 'reference-to-video'],
-        defaultOperation: 'image-to-video',
-        durations: { min: 1, max: 15, step: 1, default: 8 },
+        id: 'grok-imagine-video-1.5',
+        label: 'Grok Imagine Video 1.5',
+        modelIds: ['grok-imagine-video-1.5'],
+        transports: ['xai-grpc-video', 'grok-relay-video'],
+        operations: [
+          'text-to-video',
+          'image-to-video',
+          'reference-to-video',
+        ],
+        defaultOperation: 'text-to-video',
+        durations: { min: 1, max: 15, step: 1, default: 8, extensionMin: 1, extensionMax: 10 },
         aspectRatios: GROK_ASPECT_RATIOS,
-        resolutions: ['480p', '720p'],
-        mediaLimits: { images: 1, videos: 0, audios: 0, total: 1 },
-        features: { progress: true },
-        requiresImage: true,
-        notes: ['This is a relay-specific contract and is not an official xAI model identifier.'],
+        resolutions: ['480p', '720p', '1080p'],
+        mediaLimits: { images: 7, videos: 1, audios: 0, total: 7 },
+        features: {
+          nativeAudio: true,
+          progress: true,
+          moderationStatus: true,
+          costReporting: true,
+        },
+        operationOverrides: {
+          'text-to-video': {
+            mediaLimits: { images: 0, videos: 0, audios: 0, total: 0 },
+          },
+          'image-to-video': {
+            mediaLimits: { images: 1, videos: 0, audios: 0, total: 1 },
+          },
+          'reference-to-video': {
+            resolutions: ['480p', '720p'],
+            mediaLimits: { images: 7, videos: 0, audios: 0, total: 7 },
+            features: { presetVoices: true },
+          },
+        },
       },
     ],
   },

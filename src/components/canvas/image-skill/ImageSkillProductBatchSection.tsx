@@ -2,10 +2,12 @@ import {
   ChevronDown,
   ChevronRight,
   Image as ImageIcon,
+  Download,
+  LoaderCircle,
   MoreHorizontal,
   Plus,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CanvasAssetPreview } from "../nodes/image-preview/CanvasAssetPreview";
 
 export interface ImageSkillProductBatchSummary {
@@ -15,6 +17,7 @@ export interface ImageSkillProductBatchSummary {
   aspectRatio?: string;
   planCount: number;
   completedCount: number;
+  downloadableCount: number;
   referenceCount: number;
   updatedAt: string;
   isActive: boolean;
@@ -25,6 +28,10 @@ interface ImageSkillProductBatchSectionProps {
   children: ReactNode;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onDownloadAll?: () => void | Promise<void>;
+  downloadAllBusy?: boolean;
+  onRename?: (id: string, title: string) => void;
+  onDelete?: (id: string) => void;
 }
 
 function formatUpdatedAt(value: string) {
@@ -79,8 +86,74 @@ function BatchMeta({ batch }: { batch: ImageSkillProductBatchSummary }) {
           <i className="is-complete">{`\u2713 \u5b8c\u6210 ${batch.completedCount}`}</i>
         ) : null}
       </span>
-      <MoreHorizontal size={17} aria-hidden="true" />
     </>
+  );
+}
+
+function BatchMenu({
+  batch,
+  onRename,
+  onDelete,
+}: {
+  batch: ImageSkillProductBatchSummary;
+  onRename?: (id: string, title: string) => void;
+  onDelete?: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => window.removeEventListener('pointerdown', handlePointerDown);
+  }, [open]);
+
+  return (
+    <span ref={menuRef} className="image-skill-product-batch__menu-wrap">
+      <button
+        type="button"
+        className="image-skill-product-batch__menu-trigger"
+        aria-label={`产品 ${batch.title} 操作`}
+        title="产品操作"
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((current) => !current);
+        }}
+      >
+        <MoreHorizontal size={17} aria-hidden="true" />
+      </button>
+      {open ? (
+        <span className="image-skill-product-batch__menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen(false);
+              const nextTitle = window.prompt('输入新的产品名称', batch.title)?.trim();
+              if (nextTitle && nextTitle !== batch.title) onRename?.(batch.id, nextTitle);
+            }}
+          >
+            重命名
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="is-danger"
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen(false);
+              onDelete?.(batch.id);
+            }}
+          >
+            删除产品
+          </button>
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -89,6 +162,10 @@ export function ImageSkillProductBatchSection({
   children,
   onSelect,
   onCreate,
+  onDownloadAll,
+  downloadAllBusy = false,
+  onRename,
+  onDelete,
 }: ImageSkillProductBatchSectionProps) {
   const [expanded, setExpanded] = useState(true);
   const active = batches.find((batch) => batch.isActive) ?? batches[0];
@@ -102,47 +179,69 @@ export function ImageSkillProductBatchSection({
           <strong>{"\u4ea7\u54c1\u6279\u6b21"}</strong>
           <small>{`${batches.length} \u4e2a\u4ea7\u54c1`}</small>
         </span>
-        <button type="button" onClick={onCreate}>
-          <Plus size={15} /> {"\u65b0\u5efa\u4ea7\u54c1"}
-        </button>
+        <span className="image-skill-product-batch-section__actions">
+          {onDownloadAll ? (
+            <button
+              type="button"
+              className="image-skill-product-batch-section__download"
+              onClick={() => void onDownloadAll()}
+              disabled={downloadAllBusy || !active.downloadableCount}
+              title={active.downloadableCount
+                ? `将当前产品的 ${active.downloadableCount} 张图片打包下载`
+                : "当前批次暂无可下载图片"}
+            >
+              {downloadAllBusy ? <LoaderCircle size={15} className="is-spinning" /> : <Download size={15} />}
+              {downloadAllBusy ? "正在打包" : "一键下载"}
+              {active.downloadableCount ? <small>{active.downloadableCount}</small> : null}
+            </button>
+          ) : null}
+          <button type="button" onClick={onCreate}>
+            <Plus size={15} /> {"\u65b0\u5efa\u4ea7\u54c1"}
+          </button>
+        </span>
       </div>
-      <button
-        type="button"
-        className="image-skill-product-batch image-skill-product-batch--active"
-        data-testid="toggle-product-batch"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
-      >
-        <div className="image-skill-product-batch__line">
-          {expanded ? (
-            <ChevronDown size={17} aria-hidden="true" />
-          ) : (
-            <ChevronRight size={17} aria-hidden="true" />
-          )}
-          <BatchMeta batch={active} />
-        </div>
-      </button>
+      <div className="image-skill-product-batch-row">
+        <button
+          type="button"
+          className="image-skill-product-batch image-skill-product-batch--active"
+          data-testid="toggle-product-batch"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          <div className="image-skill-product-batch__line">
+            {expanded ? (
+              <ChevronDown size={17} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={17} aria-hidden="true" />
+            )}
+            <BatchMeta batch={active} />
+          </div>
+        </button>
+        <BatchMenu batch={active} onRename={onRename} onDelete={onDelete} />
+      </div>
       {expanded ? (
         <>
           {children}
           {collapsed.length ? (
             <div className="image-skill-product-batch-section__collapsed">
               {collapsed.map((batch) => (
-                <button
-                  key={batch.id}
-                  type="button"
-                  className="image-skill-product-batch image-skill-product-batch--collapsed"
-                  onClick={() => onSelect(batch.id)}
-                  aria-label={`${"\u5207\u6362\u5230"} ${batch.title}`}
-                >
-                  <ChevronRight size={17} aria-hidden="true" />
-                  <BatchMeta batch={batch} />
-                  <span className="image-skill-product-batch__open-label">
-                    {batch.planCount
-                      ? "\u5c55\u5f00\u65b9\u6848"
-                      : "\u7ee7\u7eed\u914d\u7f6e"}
-                  </span>
-                </button>
+                <div key={batch.id} className="image-skill-product-batch-row">
+                  <button
+                    type="button"
+                    className="image-skill-product-batch image-skill-product-batch--collapsed"
+                    onClick={() => onSelect(batch.id)}
+                    aria-label={`${"\u5207\u6362\u5230"} ${batch.title}`}
+                  >
+                    <ChevronRight size={17} aria-hidden="true" />
+                    <BatchMeta batch={batch} />
+                    <span className="image-skill-product-batch__open-label">
+                      {batch.planCount
+                        ? "\u5c55\u5f00\u65b9\u6848"
+                        : "\u7ee7\u7eed\u914d\u7f6e"}
+                    </span>
+                  </button>
+                  <BatchMenu batch={batch} onRename={onRename} onDelete={onDelete} />
+                </div>
               ))}
             </div>
           ) : null}

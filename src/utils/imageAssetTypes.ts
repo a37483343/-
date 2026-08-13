@@ -8,6 +8,10 @@ export interface ImageAssetRecord {
   sourceProviderId?: string;
   sourceModel?: string;
   sourceTaskId?: string;
+  /** Stateful provider interaction used to continue editing generated media. */
+  sourceInteractionId?: string;
+  /** Source asset for edits, extensions, or regeneration. */
+  parentAssetId?: string;
   createdAt: string;
   width?: number;
   height?: number;

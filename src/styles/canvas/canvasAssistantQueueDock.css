@@ -1,0 +1,77 @@
+/* Keep the two floating work surfaces spatially separate. The assistant owns
+   the right dock when expanded; the queue occupies the adjacent canvas area. */
+@media (min-width: 901px) {
+  #root .workflow-canvas.ai-assistant-expanded:not(.codex-sidecar-expanded) {
+    --assistant-dock-width: min(392px, calc(100vw - 36px));
+  }
+
+  #root .workflow-canvas.ai-assistant-expanded:not(.codex-sidecar-expanded) .canvas-run-queue {
+    right: calc(var(--assistant-dock-width) + 34px) !important;
+  }
+
+  #root .workflow-canvas.ai-assistant-expanded:not(.codex-sidecar-expanded) .canvas-run-queue-trigger {
+    right: calc(var(--assistant-dock-width) + 34px) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Give the queue launcher its own row below the canvas toolbar. */
+  #root .workflow-canvas.ai-assistant-expanded .canvas-run-queue-trigger {
+    top: 78px !important;
+    right: 12px !important;
+  }
+
+  /* The assistant starts below the queue row instead of sharing its header. */
+  #root .workflow-canvas.ai-assistant-expanded .ai-assistant-sidebar:not(.is-collapsed) {
+    top: 148px !important;
+    right: 12px !important;
+    bottom: 72px !important;
+    left: 12px !important;
+    width: auto !important;
+    height: auto !important;
+  }
+
+  /* Opening the queue turns it into the active narrow-screen surface. */
+  #root .workflow-canvas:has(.canvas-run-queue) .ai-assistant-sidebar {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  #root .workflow-canvas:has(.canvas-run-queue) .canvas-run-queue {
+    top: 76px !important;
+    right: 8px !important;
+    left: 8px !important;
+    width: auto !important;
+    height: min(658px, calc(100vh - 148px)) !important;
+    max-height: calc(100vh - 148px) !important;
+    transform: none !important;
+    z-index: 140 !important;
+  }
+}
+
+@media (max-width: 720px) {
+  #root .workflow-canvas.ai-assistant-expanded .canvas-run-queue-trigger {
+    top: 76px !important;
+    right: 12px !important;
+  }
+
+  #root .workflow-canvas.ai-assistant-expanded .ai-assistant-sidebar:not(.is-collapsed) {
+    top: 146px !important;
+    bottom: 70px !important;
+  }
+
+  #root .workflow-canvas:has(.canvas-run-queue) .canvas-run-queue {
+    top: 72px !important;
+    right: 8px !important;
+    bottom: 70px !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root .workflow-canvas .canvas-run-queue,
+  #root .workflow-canvas .canvas-run-queue-trigger {
+    transition: none !important;
+  }
+}

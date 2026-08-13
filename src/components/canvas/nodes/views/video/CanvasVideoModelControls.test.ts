@@ -11,7 +11,7 @@ function renderControls(providerId: string) {
   }));
 }
 
-function renderKlingOperation(operation: 'motion-control' | 'lip-sync') {
+function renderKlingOperation(operation: 'reference-to-video' | 'video-edit') {
   const config = createDefaultVideoGenerationConfig('kling-official');
   return renderToStaticMarkup(createElement(CanvasVideoModelControls, {
     config: {
@@ -23,16 +23,6 @@ function renderKlingOperation(operation: 'motion-control' | 'lip-sync') {
 }
 
 describe('CanvasVideoModelControls', () => {
-  it('renders official VEO controls without unsupported seed or audio toggles', () => {
-    const markup = renderControls('google-veo3');
-
-    expect(markup).toContain('aria-label="负面提示词"');
-    expect(markup).toContain('aria-label="VEO 人物生成策略"');
-    expect(markup).toContain('VEO 3.1 会自动生成音频');
-    expect(markup).not.toContain('aria-label="VEO3 随机种子"');
-    expect(markup).not.toContain('<span>生成音频</span>');
-  });
-
   it('renders Seedance 2.0 task controls and no unsupported fixed-camera option', () => {
     const markup = renderControls('volcengine-seedance');
 
@@ -45,37 +35,39 @@ describe('CanvasVideoModelControls', () => {
     expect(markup).not.toContain('<span>固定镜头</span>');
   });
 
-  it('renders Kling 3.0 native-audio, multi-shot and resolution controls', () => {
+  it('renders MiniMax H3 Context-IR and 768P/2K capabilities', () => {
+    const markup = renderControls('minimax-h3');
+
+    expect(markup).toContain('Context-IR');
+    expect(markup).toContain('MiniMax H3');
+    expect(markup).toContain('768P/2K');
+    expect(markup).not.toContain('<span>生成音频</span>');
+  });
+
+  it('renders Kling O3 quality, native-audio, multi-shot and resolution controls', () => {
     const markup = renderControls('kling-official');
 
     expect(markup).toContain('aria-label="视频清晰度"');
     expect(markup).toContain('<span>生成音频</span>');
     expect(markup).toContain('<span>多镜头</span>');
     expect(markup).not.toContain('aria-label="负面提示词"');
-    expect(markup).not.toContain('aria-label="视频质量模式"');
+    expect(markup).toContain('aria-label="视频质量模式"');
+    expect(markup).toContain('Kling O3');
   });
 
-  it('renders dedicated Kling Motion Control controls and hides irrelevant dimensions', () => {
-    const markup = renderKlingOperation('motion-control');
+  it('renders Kling O3 reference generation without removed 3.0 controls', () => {
+    const markup = renderKlingOperation('reference-to-video');
 
-    expect(markup).toContain('aria-label="可灵动作控制角色朝向"');
-    expect(markup).toContain('<span>保留参考视频原声</span>');
     expect(markup).toContain('aria-label="视频清晰度"');
-    expect(markup).not.toContain('aria-label="视频时长"');
-    expect(markup).not.toContain('aria-label="视频画幅"');
-    expect(markup).not.toContain('<span>多镜头</span>');
+    expect(markup).not.toContain('aria-label="可灵动作控制角色朝向"');
+    expect(markup).not.toContain('aria-label="可灵对口型人脸序号"');
   });
 
-  it('renders dedicated Kling Advanced Lip Sync timing controls only', () => {
-    const markup = renderKlingOperation('lip-sync');
+  it('renders Kling O3 editing with the original-audio switch', () => {
+    const markup = renderKlingOperation('video-edit');
 
-    expect(markup).toContain('aria-label="可灵对口型人脸序号"');
-    expect(markup).toContain('aria-label="可灵对口型音频开始时间"');
-    expect(markup).toContain('aria-label="可灵对口型音频结束时间"');
-    expect(markup).toContain('aria-label="可灵对口型插入时间"');
+    expect(markup).toContain('<span>保留原视频声音</span>');
     expect(markup).not.toContain('aria-label="视频时长"');
-    expect(markup).not.toContain('aria-label="视频画幅"');
-    expect(markup).not.toContain('aria-label="视频清晰度"');
-    expect(markup).not.toContain('<span>生成音频</span>');
+    expect(markup).toContain('Kling O3 编辑模式');
   });
 });

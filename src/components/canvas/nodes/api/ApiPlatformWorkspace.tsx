@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Image as ImageIcon,
+  KeyRound,
   ListChecks,
   Loader2,
   MessageSquare,
@@ -24,6 +25,8 @@ import { ProviderModelDiscovery, type ProviderModelDiscoveryTarget } from '../..
 import type { ApiPlatformCapability, ApiPlatformGroup } from './apiPlatformGroups';
 import { platformCapabilities } from './apiPlatformGroups';
 import { BaseUrlInputWithSite } from './BaseUrlInputWithSite';
+import { RunningHubH3Settings } from './RunningHubH3Settings';
+import { RunningHubKeyDialog } from './RunningHubKeyDialog';
 import { VideoMediaUploadSettings } from './VideoMediaUploadSettings';
 
 type PlatformProtocol = 'openai' | 'gemini' | 'volcengine';
@@ -74,7 +77,9 @@ const CAPABILITY_EDITOR_LABELS: Record<ApiPlatformCapability, string> = {
 
 const MODEL_CAPABILITY_ORDER: ApiPlatformCapability[] = ['image', 'text', 'video'];
 
-const VIDEO_PROTOCOL_LABELS: Record<VideoProviderProtocol, string> = {
+const VIDEO_PROTOCOL_LABELS: Partial<Record<VideoProviderProtocol, string>> = {
+  'minimax-h3-video': 'MiniMax H3 官方 API',
+  'google-interactions-video': 'Google Interactions / Omni',
   'ark-content-generation': '方舟 / Seedance 官方',
   'seedance-relay': 'Seedance 中转',
   'google-genai-video': 'Google GenAI / VEO3',
@@ -84,7 +89,12 @@ const VIDEO_PROTOCOL_LABELS: Record<VideoProviderProtocol, string> = {
   'openai-compatible-video': 'OpenAI 兼容（旧）',
 };
 
+VIDEO_PROTOCOL_LABELS['runninghub-ai-app'] = 'RunningHub AI App / H3';
+
 const VIDEO_PROTOCOL_OPTIONS: VideoProviderProtocol[] = [
+  'runninghub-ai-app',
+  'minimax-h3-video',
+  'google-interactions-video',
   'ark-content-generation',
   'seedance-relay',
   'google-genai-video',
@@ -263,8 +273,10 @@ export function ApiPlatformWorkspace({
       : MODEL_CAPABILITY_ORDER.find((capability) => Boolean(platform[capability])) ?? 'text',
   );
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [runningHubKeyOpen, setRunningHubKeyOpen] = useState(false);
   const [connectionExpanded, setConnectionExpanded] = useState(
-    () => !platform.baseUrl.trim() || !platform.apiKey.trim(),
+    () => platform.video?.protocol !== 'runninghub-ai-app'
+      && (!platform.baseUrl.trim() || !platform.apiKey.trim()),
   );
   const platformValidationWasLoading = useRef(false);
   const statuses = [platform.text, platform.image, platform.video]
@@ -277,13 +289,19 @@ export function ApiPlatformWorkspace({
   const videoIssue = platform.video ? videoProviderConfigurationIssue(platform.video) : undefined;
   const ready = Boolean(sharedCredentialsReady && !videoIssue);
   const videoOnlyKling = Boolean(platform.video?.protocol === 'kling-official-video' && !platform.text && !platform.image);
-  const primaryCredentialLabel = videoOnlyKling
+  const videoOnlyRunningHub = Boolean(platform.video?.protocol === 'runninghub-ai-app' && !platform.text && !platform.image);
+  const primaryCredentialLabel = videoOnlyRunningHub
+    ? 'RunningHub API Key'
+    : videoOnlyKling
     ? platform.video?.authMode === 'kling-jwt' ? '可灵 Access Key' : '可灵 API Key'
     : 'API Key';
   const supportsPlatformModelDiscovery = Boolean(
     platform.text ||
     platform.image ||
-    (platform.video && platform.video.protocol !== 'kling-official-video' && platform.video.protocol !== 'xai-grpc-video'),
+    (platform.video
+      && platform.video.protocol !== 'runninghub-ai-app'
+      && platform.video.protocol !== 'kling-official-video'
+      && platform.video.protocol !== 'xai-grpc-video'),
   );
   const platformErrors = [...new Set([
     platform.text?.error,
@@ -292,7 +310,9 @@ export function ApiPlatformWorkspace({
   ].filter((error): error is string => Boolean(error?.trim())))];
   const activeProvider = platform[activeCapability];
   const canOpenModelPicker = Boolean(activeProvider?.discoveredModels?.length);
-  const protocolLabel = platformProtocol(platform) === 'gemini'
+  const protocolLabel = platform.video?.protocol === 'runninghub-ai-app' && !platform.text && !platform.image
+    ? 'RunningHub AI App'
+    : platformProtocol(platform) === 'gemini'
     ? 'Gemini 协议'
     : platformProtocol(platform) === 'volcengine'
       ? '方舟 / Ark 视频'
@@ -309,10 +329,10 @@ export function ApiPlatformWorkspace({
   }, [activeCapability]);
 
   useEffect(() => {
-    if (hasError || !ready) {
+    if ((hasError || !ready) && !videoOnlyRunningHub) {
       setConnectionExpanded(true);
     }
-  }, [hasError, ready]);
+  }, [hasError, ready, videoOnlyRunningHub]);
 
   useEffect(() => {
     if (isLoading) {
@@ -367,6 +387,17 @@ export function ApiPlatformWorkspace({
             <ExternalLink size={14} />
             获取 Key
           </button>
+          {platform.video?.protocol === 'runninghub-ai-app' ? (
+            <button
+              type="button"
+              className="ghost-button compact-button"
+              onPointerDown={onStopPointerDown}
+              onClick={() => setRunningHubKeyOpen(true)}
+            >
+              <KeyRound size={14} />
+              Key 设置
+            </button>
+          ) : null}
           <button
             type="button"
             className="danger-button compact-button"
@@ -403,15 +434,27 @@ export function ApiPlatformWorkspace({
             <strong>{platform.apiKey ? '••••••••••••••••' : '未配置'}</strong>
           </div>
           <div className="api-platform-connection__actions">
-            <button
-              type="button"
-              className="ghost-button compact-button"
-              aria-expanded={connectionExpanded}
-              onPointerDown={onStopPointerDown}
-              onClick={() => setConnectionExpanded((value) => !value)}
-            >
-              {connectionExpanded ? '收起编辑' : '编辑连接'}
-            </button>
+            {videoOnlyRunningHub ? (
+              <button
+                type="button"
+                className="ghost-button compact-button"
+                onPointerDown={onStopPointerDown}
+                onClick={() => setRunningHubKeyOpen(true)}
+              >
+                <KeyRound size={14} />
+                {platform.apiKey ? '更换 Key' : '填写 Key'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ghost-button compact-button"
+                aria-expanded={connectionExpanded}
+                onPointerDown={onStopPointerDown}
+                onClick={() => setConnectionExpanded((value) => !value)}
+              >
+                {connectionExpanded ? '收起编辑' : '编辑连接'}
+              </button>
+            )}
             <button
               type="button"
               className="primary-button compact-button"
@@ -424,7 +467,7 @@ export function ApiPlatformWorkspace({
             </button>
           </div>
         </div>
-        {connectionExpanded ? (
+        {connectionExpanded && !videoOnlyRunningHub ? (
           <div className="api-platform-connection__editor">
             <div className="api-platform-form">
               <label className="api-platform-form__field api-platform-form__field--name">
@@ -829,6 +872,7 @@ export function ApiPlatformWorkspace({
                       const protocol = event.target.value as VideoProviderProtocol;
                       const endpointDefaults: Partial<Record<VideoProviderProtocol, string>> = {
                         'ark-content-generation': 'https://ark.cn-beijing.volces.com',
+                        'runninghub-ai-app': 'https://www.runninghub.cn',
                         'google-genai-video': 'https://generativelanguage.googleapis.com/v1beta',
                         'kling-official-video': 'https://api-singapore.klingai.com',
                         'grok-relay-video': 'https://apihost.cn/v1',
@@ -943,6 +987,16 @@ export function ApiPlatformWorkspace({
                   </p>
                 ) : null}
 
+                {platform.video.protocol === 'runninghub-ai-app' ? (
+                  <RunningHubH3Settings
+                    provider={platform.video}
+                    onOpenKey={() => setRunningHubKeyOpen(true)}
+                    onOpenExternal={(url) => onOpenExternal(url)}
+                    onPatch={onPatchVideo}
+                    onStopPointerDown={onStopPointerDown}
+                  />
+                ) : null}
+
                 {[
                   'ark-content-generation',
                   'seedance-relay',
@@ -956,21 +1010,29 @@ export function ApiPlatformWorkspace({
                   />
                 ) : null}
 
-                <label className="api-platform-current-model">
-                  <span>当前模型</span>
-                  <input
-                    value={platform.video.model}
-                    list={`api-platform-video-models-${platform.video.id}`}
-                    onPointerDown={onStopPointerDown}
-                    onChange={(event) => onPatchVideo({ model: event.target.value })}
-                  />
-                  <datalist id={`api-platform-video-models-${platform.video.id}`}>
-                    {platform.video.modelList.map((model) => <option key={model} value={model} />)}
-                  </datalist>
-                </label>
-                {platform.video.protocol === 'kling-official-video' || platform.video.protocol === 'xai-grpc-video' ? (
+                {platform.video.protocol === 'runninghub-ai-app' ? (
+                  <div className="runninghub-h3-model-summary">
+                    <span>内置模型</span>
+                    <strong>MiniMax H3</strong>
+                    <small>模型与协议由 H3 工作流预设管理，无需手动填写。</small>
+                  </div>
+                ) : (
+                  <label className="api-platform-current-model">
+                    <span>当前模型</span>
+                    <input
+                      value={platform.video.model}
+                      list={`api-platform-video-models-${platform.video.id}`}
+                      onPointerDown={onStopPointerDown}
+                      onChange={(event) => onPatchVideo({ model: event.target.value })}
+                    />
+                    <datalist id={`api-platform-video-models-${platform.video.id}`}>
+                      {platform.video.modelList.map((model) => <option key={model} value={model} />)}
+                    </datalist>
+                  </label>
+                )}
+                {platform.video.protocol === 'runninghub-ai-app' || platform.video.protocol === 'kling-official-video' || platform.video.protocol === 'xai-grpc-video' ? (
                   <p className="free-node-note">
-                    该官方协议不提供 OpenAI `/v1/models` 目录；模型版本由上方当前模型和本地能力注册表管理。
+                    该协议不提供 OpenAI `/v1/models` 目录；模型版本由上方当前模型和本地能力注册表管理。
                   </p>
                 ) : (
                   <ProviderModelDiscovery
@@ -1014,6 +1076,16 @@ export function ApiPlatformWorkspace({
           ) : null}
         </section>
       </section>
+
+      {platform.video?.protocol === 'runninghub-ai-app' ? (
+        <RunningHubKeyDialog
+          open={runningHubKeyOpen}
+          provider={platform.video}
+          onClose={() => setRunningHubKeyOpen(false)}
+          onOpenExternal={(url) => onOpenExternal(url)}
+          onSave={onPatchVideo}
+        />
+      ) : null}
 
     </main>
   );

@@ -102,13 +102,99 @@ const browser = await chromium.launch({ executablePath: browserPath, headless: t
 try {
   const context = await browser.newContext({ viewport: { width: 2048, height: 1024 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      user: {
+        id: 'video-studio-smoke-user',
+        email: 'video-studio-smoke@example.com',
+        phone: null,
+        displayName: null,
+        loginMethods: ['email'],
+        hasPassword: true,
+        role: 'customer',
+        status: 'active',
+        lastLoginAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+    }),
+  }));
+  await page.route('**/api/account/summary', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      user: {
+        id: 'video-studio-smoke-user',
+        email: 'video-studio-smoke@example.com',
+        phone: null,
+        displayName: null,
+        loginMethods: ['email'],
+        hasPassword: true,
+        role: 'customer',
+        status: 'active',
+        lastLoginAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+      membership: {
+        planId: 'video-studio-pro',
+        planName: 'Video Studio Pro',
+        startsAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        active: true,
+        skillTaskBalance: 10,
+      },
+    }),
+  }));
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
   await installSeed(page);
-  await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 45_000 });
+  await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
   await ensureVideoStudio(page);
+
+  const providerPicker = page.locator('.video-pro-provider-picker select');
+  await providerPicker.waitFor({ state: 'visible', timeout: 30_000 });
+  const providerLabels = await providerPicker.locator('option').allTextContents();
+  assert(providerLabels.length === 4, 'Video provider selector must contain exactly four product providers', { providerLabels });
+  for (const expectedProvider of ['Seedance', 'Kling O3', 'Grok', 'MiniMax H3']) {
+    assert(providerLabels.some((label) => label.includes(expectedProvider)), 'Video provider is missing from the top-level selector', {
+      expectedProvider,
+      providerLabels,
+    });
+  }
+  for (const removedProvider of ['VEO', 'Omni', 'RunningHub', '平台托管']) {
+    assert(!providerLabels.some((label) => label.includes(removedProvider)), 'Removed provider is still visible', {
+      removedProvider,
+      providerLabels,
+    });
+  }
+
+  await providerPicker.selectOption('volcengine-seedance');
+  const modelPicker = page.locator('.video-pro-model-picker select');
+  const seedanceModels = await modelPicker.locator('option').evaluateAll((options) => options.map((option) => ({
+    value: option.value,
+    disabled: option.disabled,
+  })));
+  assert(seedanceModels.map((item) => item.value).join(',') === [
+    'doubao-seedance-2-0-260128',
+    'doubao-seedance-2-0-fast-260128',
+    'seedance-2.5-api-pending',
+  ].join(','), 'Seedance model versions do not match the product scope', seedanceModels);
+  assert(seedanceModels.find((item) => item.value === 'seedance-2.5-api-pending')?.disabled, 'Seedance 2.5 must stay disabled until an official API model ID exists');
+
+  await providerPicker.selectOption('kling-official');
+  assert((await modelPicker.locator('option').allTextContents()).length === 1, 'Kling must expose only O3');
+  assert(await modelPicker.inputValue() === 'kling-o3', 'Kling O3 did not activate its model');
+
+  await providerPicker.selectOption('grok-relay');
+  const grokModels = await modelPicker.locator('option').evaluateAll((options) => options.map((option) => option.value));
+  assert(grokModels.join(',') === 'grok-imagine-video-1.5,grok-imagine-video', 'Grok must expose only official product models', grokModels);
+
+  await providerPicker.selectOption('minimax-h3');
+  assert(await modelPicker.inputValue() === 'MiniMax-H3', 'MiniMax H3 did not activate its model');
+  await providerPicker.selectOption('volcengine-seedance');
 
   const initialLayout = await collectLayout(page);
   assert(initialLayout.documentWidth <= initialLayout.viewport.width + 1, 'Video studio has horizontal overflow', initialLayout);
@@ -135,7 +221,7 @@ try {
   await page.locator('.video-pro-mode-switch button').filter({ hasText: '更多模式' }).click();
   assert(await page.locator('.video-pro-advanced-settings').evaluate((details) => details.open), 'More modes did not reveal advanced settings');
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await ensureVideoStudio(page);
   assert(await prompt.inputValue() === '一枚银色腕表缓慢旋转，镜头平稳推进', 'Project video prompt draft was not restored');
   assert(await page.locator('.video-pro-style-chips button.is-selected').textContent().then((text) => text?.includes('科技素材')), 'Project style draft was not restored');
@@ -168,7 +254,7 @@ try {
       resultIds: ['result-a', 'result-b'],
     }]));
   }, projectId);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await ensureVideoStudio(page);
   await page.locator('.video-pro-bottom-collapse').click();
   const collapsedLayout = await collectLayout(page);

@@ -17,6 +17,20 @@ const {
   testKlingProvider,
   testXaiGrpcProvider,
 } = require('./video-adapters.cjs');
+const {
+  generateMiniMaxH3Video,
+  testMiniMaxH3Provider,
+} = require('./video-adapters/minimax-h3.cjs');
+const {
+  generateGoogleOmniVideo,
+  testGoogleOmniProvider,
+} = require('./video-adapters/google-omni.cjs');
+const {
+  discoverRunningHubH3Apps,
+  generateRunningHubVideo,
+  inspectRunningHubApp,
+  testRunningHubProvider,
+} = require('./video-adapters/runninghub.cjs');
 const { cleanVideoBaseUrl, joinVideoUrl } = require('./video-url-utils.cjs');
 const { createVideoJobManager } = require('./video-job-manager.cjs');
 const { createVideoMediaUploader } = require('./video-media-upload.cjs');
@@ -1866,7 +1880,7 @@ function videoBearerHeaders(provider, jsonBody = true) {
 
 function videoProtocol(provider) {
   const protocol = String(provider?.protocol || '').trim();
-  if (protocol === 'ark-content-generation' || protocol === 'seedance-relay' || protocol === 'openai-compatible-video' || protocol === 'google-genai-video' || protocol === 'kling-official-video' || protocol === 'xai-grpc-video' || protocol === 'grok-relay-video') {
+  if (protocol === 'ark-content-generation' || protocol === 'seedance-relay' || protocol === 'openai-compatible-video' || protocol === 'runninghub-ai-app' || protocol === 'google-genai-video' || protocol === 'google-interactions-video' || protocol === 'minimax-h3-video' || protocol === 'kling-official-video' || protocol === 'xai-grpc-video' || protocol === 'grok-relay-video') {
     return protocol;
   }
   return '';
@@ -2043,25 +2057,22 @@ function openAICompatibleVideoTaskUrls(baseUrl, taskId) {
   ];
 }
 
-function grokRelayVideoSubmitUrls(baseUrl) {
+function grokRelayVideoSubmitUrls(baseUrl, operation = 'text-to-video') {
   const base = cleanVideoBaseUrl(baseUrl);
   if (!base) return [];
-  return [
-    joinVideoUrl(base, '/videos/generations'),
-    joinVideoUrl(base, '/v1/videos/generations'),
-    joinVideoUrl(base, '/v1/videos'),
-  ];
+  if (operation === 'video-edit') {
+    return [joinVideoUrl(base, '/v1/videos/edits')];
+  }
+  if (operation === 'video-extend') {
+    return [joinVideoUrl(base, '/v1/videos/extensions')];
+  }
+  return [joinVideoUrl(base, '/v1/videos/generations')];
 }
 
 function grokRelayVideoTaskUrls(baseUrl, taskId) {
   const id = encodeURIComponent(String(taskId || ''));
   const base = cleanVideoBaseUrl(baseUrl);
-  return [
-    joinVideoUrl(base, `/videos/generations/${id}`),
-    joinVideoUrl(base, `/v1/videos/generations/${id}`),
-    joinVideoUrl(base, `/v1/videos/${id}`),
-    joinVideoUrl(base, `/v1/tasks/${id}`),
-  ];
+  return [joinVideoUrl(base, `/v1/videos/${id}`)];
 }
 
 function isVideoUrlString(value) {
@@ -2342,6 +2353,26 @@ async function generateCanvasVideo(payload, options = {}) {
       signal: options.signal,
     });
   }
+  if (protocol === 'google-interactions-video') {
+    return generateGoogleOmniVideo(provider, request, {
+      pollIntervalMs: VIDEO_POLL_INTERVAL_MS,
+      timeoutMs: VIDEO_POLL_TIMEOUT_MS,
+      signal: options.signal,
+    });
+  }
+  if (protocol === 'minimax-h3-video') {
+    return generateMiniMaxH3Video(provider, request, {
+      pollIntervalMs: VIDEO_POLL_INTERVAL_MS,
+      timeoutMs: VIDEO_POLL_TIMEOUT_MS,
+      signal: options.signal,
+    });
+  }
+  if (protocol === 'runninghub-ai-app') {
+    return generateRunningHubVideo(provider, request, {
+      timeoutMs: VIDEO_POLL_TIMEOUT_MS,
+      signal: options.signal,
+    });
+  }
   if (protocol === 'kling-official-video') {
     return generateKlingVideo(provider, request, {
       pollIntervalMs: VIDEO_POLL_INTERVAL_MS,
@@ -2375,7 +2406,7 @@ async function generateCanvasVideo(payload, options = {}) {
     : protocol === 'openai-compatible-video'
       ? openAICompatibleVideoSubmitUrls(baseUrl)
       : protocol === 'grok-relay-video'
-        ? grokRelayVideoSubmitUrls(baseUrl)
+        ? grokRelayVideoSubmitUrls(baseUrl, String(request.operation || 'text-to-video'))
         : seedanceRelaySubmitUrls(baseUrl);
   const body = protocol === 'ark-content-generation'
     ? arkVideoBody(provider, request)
@@ -2478,6 +2509,15 @@ async function testCanvasVideoProvider(payload) {
   }
   if (protocol === 'google-genai-video') {
     return testGoogleVeoProvider(provider);
+  }
+  if (protocol === 'google-interactions-video') {
+    return testGoogleOmniProvider(provider);
+  }
+  if (protocol === 'minimax-h3-video') {
+    return testMiniMaxH3Provider(provider);
+  }
+  if (protocol === 'runninghub-ai-app') {
+    return testRunningHubProvider(provider);
   }
   if (protocol === 'kling-official-video') {
     return testKlingProvider(provider);
@@ -4172,6 +4212,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/video/test') {
       const body = await readBody(req, MAX_BODY_BYTES);
       jsonResponse(res, 200, await testCanvasVideoProvider(body));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/runninghub/apps/discover') {
+      const body = await readBody(req, MAX_BODY_BYTES);
+      jsonResponse(res, 200, await discoverRunningHubH3Apps(body.provider));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/runninghub/apps/inspect') {
+      const body = await readBody(req, MAX_BODY_BYTES);
+      jsonResponse(res, 200, await inspectRunningHubApp(body.provider, body.webapp, body.mode));
       return;
     }
 

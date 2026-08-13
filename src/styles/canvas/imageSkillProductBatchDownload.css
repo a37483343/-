@@ -1,0 +1,238 @@
+/* Product-batch actions stay compact while keeping the bulk action discoverable. */
+#root .image-skill-workbench .image-skill-product-batch-section__actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__actions > button {
+  min-height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__download {
+  border-color: rgba(184, 243, 74, .4) !important;
+  color: #c9ef7a !important;
+  background: rgba(184, 243, 74, .08) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__download small {
+  min-width: 18px !important;
+  padding: 1px 5px !important;
+  border-radius: 999px !important;
+  color: #10160e !important;
+  background: #b8f34a !important;
+  font-size: 10px !important;
+  line-height: 16px !important;
+  text-align: center !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__download:disabled {
+  border-color: #283128 !important;
+  color: #647067 !important;
+  background: #111612 !important;
+  cursor: not-allowed !important;
+  opacity: .72 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__download:disabled small {
+  color: #68746b !important;
+  background: #273027 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__download .is-spinning {
+  animation: image-skill-product-download-spin .9s linear infinite;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-row {
+  position: relative !important;
+  min-width: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-row > .image-skill-product-batch {
+  padding-right: 54px !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu-wrap {
+  position: absolute !important;
+  z-index: 4 !important;
+  top: 50% !important;
+  right: 12px !important;
+  transform: translateY(-50%) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu-trigger {
+  width: 34px !important;
+  height: 34px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  color: #93a094 !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu-trigger:hover,
+#root .image-skill-workbench .image-skill-product-batch__menu-trigger:focus-visible {
+  border-color: rgba(184, 243, 74, .42) !important;
+  color: #d8f78e !important;
+  background: rgba(184, 243, 74, .1) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu {
+  position: absolute !important;
+  top: calc(100% + 5px) !important;
+  right: 0 !important;
+  min-width: 124px !important;
+  display: grid !important;
+  gap: 3px !important;
+  padding: 5px !important;
+  border: 1px solid #344234 !important;
+  border-radius: 7px !important;
+  background: #111811 !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .42) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu button {
+  min-height: 34px !important;
+  padding: 0 9px !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  color: #d7e1d9 !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu button:hover,
+#root .image-skill-workbench .image-skill-product-batch__menu button:focus-visible {
+  background: rgba(184, 243, 74, .12) !important;
+  color: #e0fb9b !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch__menu button.is-danger:hover,
+#root .image-skill-workbench .image-skill-product-batch__menu button.is-danger:focus-visible {
+  background: rgba(226, 100, 83, .13) !important;
+  color: #ff9f91 !important;
+}
+
+@keyframes image-skill-product-download-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 680px) {
+  #root .image-skill-workbench .image-skill-product-batch-section__toolbar {
+    align-items: flex-start !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch-section__actions {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root .image-skill-workbench .image-skill-product-batch-section__download .is-spinning {
+    animation: none !important;
+  }
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 24px !important;
+  background: rgba(0, 0, 0, .64) !important;
+  backdrop-filter: blur(3px) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__panel {
+  width: min(440px, calc(100vw - 48px)) !important;
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) !important;
+  gap: 14px !important;
+  padding: 20px !important;
+  border: 1px solid #39463a !important;
+  border-radius: 10px !important;
+  background: #111811 !important;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .6) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__icon {
+  width: 38px !important;
+  height: 38px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid rgba(237, 130, 110, .5) !important;
+  border-radius: 50% !important;
+  color: #ffab99 !important;
+  background: rgba(210, 86, 68, .14) !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__body h2 {
+  margin: 0 !important;
+  color: #edf5ee !important;
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__body p {
+  margin: 8px 0 0 !important;
+  color: #aab8ad !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__actions {
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin-top: 4px !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__actions button {
+  min-width: 84px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 7px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__cancel {
+  border: 1px solid #3b493d !important;
+  color: #c6d1c8 !important;
+  background: #182019 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__cancel:hover,
+#root .image-skill-workbench .image-skill-product-delete-dialog__cancel:focus-visible {
+  border-color: #6e8b6d !important;
+  background: #202d21 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__confirm {
+  border: 1px solid #c56c5a !important;
+  color: #fff5f1 !important;
+  background: #9b493e !important;
+}
+
+#root .image-skill-workbench .image-skill-product-delete-dialog__confirm:hover,
+#root .image-skill-workbench .image-skill-product-delete-dialog__confirm:focus-visible {
+  border-color: #ffab99 !important;
+  background: #b95749 !important;
+}

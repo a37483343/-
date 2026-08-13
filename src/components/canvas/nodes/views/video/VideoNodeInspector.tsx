@@ -1,6 +1,11 @@
-import { CircleAlert, CircleCheck, Film, Link2 } from 'lucide-react';
+import { AudioLines, CircleAlert, CircleCheck, Film, Image as ImageIcon, Link2 } from 'lucide-react';
 import type { PointerEvent } from 'react';
-import type { CanvasNodeData, VideoProviderConfig } from '../../../../../types';
+import type {
+  CanvasNodeData,
+  VideoGenerationOperation,
+  VideoProviderConfig,
+  VideoReferenceRole,
+} from '../../../../../types';
 import {
   legacyReferenceModeFromVideoOperation,
   normalizeVideoGenerationConfigV2,
@@ -18,9 +23,31 @@ type GenerationConfig = NonNullable<CanvasNodeData['generationConfig']>;
 interface VideoNodeInspectorProps {
   node: CanvasNodeData;
   videoProviders: VideoProviderConfig[];
-  inputSummary?: { images: number; texts: number };
+  inputSummary?: { images: number; texts: number; videos?: number; audios?: number };
   referenceAssetCount?: number;
+  referenceAssetIds?: string[];
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>) => void;
+}
+
+const VIDEO_INPUT_ROLE_LABELS: Record<VideoReferenceRole, string> = {
+  first_frame: '首帧',
+  last_frame: '尾帧',
+  reference_image: '参考图片',
+  source_video: '源视频',
+  reference_video: '参考视频',
+  source_audio: '源音频',
+  reference_audio: '参考音频',
+};
+
+function rolesForOperation(operation: VideoGenerationOperation): VideoReferenceRole[] {
+  if (operation === 'image-to-video') return ['first_frame'];
+  if (operation === 'first-last-frame') return ['first_frame', 'last_frame'];
+  if (operation === 'reference-to-video') return ['reference_image', 'reference_video', 'reference_audio'];
+  if (operation === 'video-edit' || operation === 'video-extend' || operation === 'video-upscale') return ['source_video'];
+  if (operation === 'motion-control') return ['reference_image', 'source_video'];
+  if (operation === 'lip-sync') return ['source_video', 'source_audio'];
+  if (operation === 'video-effect') return ['reference_image', 'source_video'];
+  return ['reference_image', 'reference_video', 'reference_audio'];
 }
 
 function stopInspectorInput(event: PointerEvent<HTMLElement>) {
@@ -55,6 +82,7 @@ export function VideoNodeInspector({
   videoProviders,
   inputSummary,
   referenceAssetCount = 0,
+  referenceAssetIds = [],
   onPatchNode,
 }: VideoNodeInspectorProps) {
   const generationConfig = node.generationConfig;
@@ -71,7 +99,14 @@ export function VideoNodeInspector({
   )) ?? modelOptions.find((option) => option.providerId === config.providerId);
   const providerReady = selectedProvider?.status === 'success';
   const connectedTextCount = inputSummary?.texts ?? 0;
-  const connectedImageCount = Math.max(inputSummary?.images ?? 0, referenceAssetCount);
+  const hasTypedMediaSummary = inputSummary?.videos !== undefined || inputSummary?.audios !== undefined;
+  const connectedImageCount = hasTypedMediaSummary
+    ? inputSummary?.images ?? 0
+    : Math.max(inputSummary?.images ?? 0, referenceAssetCount);
+  const connectedVideoCount = inputSummary?.videos ?? 0;
+  const connectedAudioCount = inputSummary?.audios ?? 0;
+  const normalizedVideo = normalizeVideoGenerationConfigV2(config.video, config);
+  const inputRoles = normalizedVideo ? rolesForOperation(normalizedVideo.operation) : [];
 
   function patchConfig(patch: Partial<GenerationConfig>) {
     const nextConfig: GenerationConfig = {
@@ -152,9 +187,42 @@ export function VideoNodeInspector({
 
       <div className="canvas-video-inspector-inputs" aria-label="已连接输入">
         <span><Link2 size={14} />文本 {connectedTextCount}</span>
-        <span><Film size={14} />图片/参考 {connectedImageCount}</span>
+        <span><ImageIcon size={14} />图片/参考 {connectedImageCount}</span>
+        {connectedVideoCount ? <span><Film size={14} />视频 {connectedVideoCount}</span> : null}
+        {connectedAudioCount ? <span><AudioLines size={14} />音频 {connectedAudioCount}</span> : null}
         <small>连接口仍保留在画布节点上，参数面板不会遮挡连线操作。</small>
       </div>
+
+      {referenceAssetIds.length && normalizedVideo && normalizedVideo.operation !== 'text-to-video' ? (
+        <fieldset className="canvas-video-input-role-editor">
+          <legend>素材角色</legend>
+          <p>角色会跟随素材保存；旧节点未设置时继续按连接顺序自动识别。</p>
+          {referenceAssetIds.map((assetId, index) => {
+            const fallbackRole = inputRoles[Math.min(index, Math.max(0, inputRoles.length - 1))] ?? 'reference_image';
+            const selectedRole = config.videoInputBindings?.[assetId] ?? fallbackRole;
+            return (
+              <label key={assetId}>
+                <span title={assetId}>素材 {index + 1}</span>
+                <select
+                  aria-label={`素材 ${index + 1} 角色`}
+                  value={selectedRole}
+                  onPointerDown={stopInspectorInput}
+                  onChange={(event) => patchConfig({
+                    videoInputBindings: {
+                      ...config.videoInputBindings,
+                      [assetId]: event.target.value as VideoReferenceRole,
+                    },
+                  })}
+                >
+                  {inputRoles.map((role) => (
+                    <option key={role} value={role}>{VIDEO_INPUT_ROLE_LABELS[role]}</option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </fieldset>
+      ) : null}
 
       <CanvasVideoModelControls
         config={config}

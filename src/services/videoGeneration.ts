@@ -4,6 +4,7 @@ import type {
   VideoGenerationResolution,
   VideoGenerationOperation,
   VideoProviderConfig,
+  RunningHubVideoNodeMapping,
   VideoReferenceMode,
   VideoReferenceRole,
 } from '../types';
@@ -14,6 +15,10 @@ export interface CanvasVideoMediaInput {
   kind: 'image' | 'video' | 'audio';
   url: string;
   role?: VideoReferenceRole;
+  assetId?: string;
+  sourceProviderId?: string;
+  sourceTaskId?: string;
+  sourceInteractionId?: string;
   name?: string;
   mimeType?: string;
 }
@@ -46,6 +51,7 @@ export interface CanvasGeneratedVideo {
   dataUrl: string;
   mimeType: string;
   name?: string;
+  providerInteractionId?: string;
 }
 
 export interface CanvasGeneratedVideoLastFrame {
@@ -60,6 +66,8 @@ export interface CanvasVideoResult {
   status: 'succeeded' | 'processing' | 'failed' | 'cancelled';
   jobId?: string;
   taskId?: string;
+  interactionId?: string;
+  parentInteractionId?: string;
   videos?: CanvasGeneratedVideo[];
   lastFrames?: CanvasGeneratedVideoLastFrame[];
   raw?: unknown;
@@ -112,7 +120,7 @@ export function videoProviderConfigurationIssue(provider?: VideoProviderConfig) 
     if (!provider.model.trim()) return '平台托管视频模型尚未配置。';
     return provider.status === 'error' ? provider.error || '平台托管视频服务尚未启用。' : undefined;
   }
-  if (provider.protocol === 'google-genai-video') {
+  if (provider.protocol === 'google-genai-video' || provider.protocol === 'google-interactions-video') {
     if (provider.authMode === 'vertex-ai' || provider.projectId?.trim()) {
       return provider.projectId?.trim() ? undefined : 'Google Vertex AI project ID is required.';
     }
@@ -298,6 +306,8 @@ function sidecarProviderPayload(provider: VideoProviderConfig) {
     authMode: provider.authMode,
     projectId: provider.projectId?.trim(),
     location: provider.location?.trim(),
+    runningHubSite: provider.runningHubSite,
+    runningHubApps: provider.runningHubApps,
     mediaUpload: provider.mediaUpload ? {
       ...provider.mediaUpload,
       endpoint: provider.mediaUpload.endpoint?.trim(),
@@ -311,6 +321,55 @@ function sidecarProviderPayload(provider: VideoProviderConfig) {
     } : undefined,
     model: provider.model.trim(),
   };
+}
+
+export type RunningHubH3InstallMode = 'text-to-video' | 'first-last-frame' | 'omni-reference';
+
+export interface RunningHubH3AppCandidate {
+  webappId: string;
+  title: string;
+  description?: string;
+  modeHint: RunningHubH3InstallMode;
+}
+
+export interface RunningHubH3AppInspection {
+  ok: boolean;
+  webappId: string;
+  mode: RunningHubH3InstallMode;
+  nodeCount: number;
+  mapping: RunningHubVideoNodeMapping;
+  warnings: string[];
+}
+
+export async function discoverRunningHubH3Apps(
+  provider: VideoProviderConfig,
+  options: { signal?: AbortSignal; sidecarUrl?: string } = {},
+) {
+  const sidecarUrl = await resolvedVideoSidecarUrl(options.sidecarUrl);
+  const response = await fetch(`${sidecarUrl}/runninghub/apps/discover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: sidecarProviderPayload(provider) }),
+    signal: options.signal,
+  });
+  const payload = await readSidecarJson<{ ok: boolean; apps: RunningHubH3AppCandidate[] }>(response);
+  return payload.apps ?? [];
+}
+
+export async function inspectRunningHubH3App(
+  provider: VideoProviderConfig,
+  webapp: string,
+  mode: RunningHubH3InstallMode,
+  options: { signal?: AbortSignal; sidecarUrl?: string } = {},
+) {
+  const sidecarUrl = await resolvedVideoSidecarUrl(options.sidecarUrl);
+  const response = await fetch(`${sidecarUrl}/runninghub/apps/inspect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: sidecarProviderPayload(provider), webapp, mode }),
+    signal: options.signal,
+  });
+  return readSidecarJson<RunningHubH3AppInspection>(response);
 }
 
 function managedVideoStatus(payload: Record<string, unknown>) {

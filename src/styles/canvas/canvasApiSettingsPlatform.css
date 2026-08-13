@@ -458,6 +458,253 @@
   gap: 10px;
 }
 
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-settings {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 10px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 13px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset.is-ready {
+  border-color: rgba(92, 219, 214, 0.36);
+  background: rgba(92, 219, 214, 0.045);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset.is-missing {
+  border-color: color-mix(in srgb, var(--app-primary, #d8ff5f) 28%, transparent);
+  background: var(--app-primary-soft, rgba(216, 255, 95, 0.1));
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: var(--app-primary, #d8ff5f);
+  background: var(--app-primary-soft, rgba(216, 255, 95, 0.1));
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset.is-ready .runninghub-h3-preset__icon {
+  color: #75dfda;
+  background: rgba(92, 219, 214, 0.08);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__copy > strong {
+  color: #f4f7f5;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__copy > p {
+  max-width: 780px;
+  margin: 0;
+  color: rgba(190, 201, 194, 0.7);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__modes > span {
+  min-height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 3px 7px;
+  color: rgba(190, 201, 194, 0.58);
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 9px;
+  font-weight: 760;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__modes > span.is-ready {
+  border-color: rgba(92, 219, 214, 0.28);
+  color: #75dfda;
+  background: rgba(92, 219, 214, 0.075);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 1px solid rgba(215, 255, 91, 0.38);
+  border-radius: 7px;
+  padding: 0 11px;
+  color: #d7ff5b;
+  background: rgba(215, 255, 91, 0.07);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 820;
+  cursor: pointer;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__actions {
+  display: grid;
+  gap: 6px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 1px solid var(--app-primary, #d8ff5f);
+  border-radius: 7px;
+  padding: 0 11px;
+  color: var(--app-primary-contrast, #11170b);
+  background: var(--app-primary, #d8ff5f);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 820;
+  cursor: pointer;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__key:hover,
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__key:focus-visible {
+  border-color: #d7ff5b;
+  background: rgba(215, 255, 91, 0.12);
+  outline: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-billing-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 0 2px;
+  color: rgba(190, 201, 194, 0.7);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-billing-note > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #75dfda;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced {
+  min-width: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced > summary {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 7px 2px;
+  color: rgba(222, 231, 225, 0.78);
+  cursor: pointer;
+  list-style: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced > summary > span {
+  display: grid;
+  gap: 2px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced > summary strong {
+  font-size: 10.5px;
+  font-weight: 820;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced > summary small {
+  color: rgba(172, 185, 177, 0.58);
+  font-size: 9px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced__chevron {
+  transition: transform 160ms ease;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced[open] .runninghub-h3-advanced__chevron {
+  transform: rotate(180deg);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced__body {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 12px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-model-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  border: 1px solid rgba(92, 219, 214, 0.18);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: rgba(92, 219, 214, 0.035);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-model-summary > span {
+  color: rgba(172, 185, 177, 0.62);
+  font-size: 9px;
+  font-weight: 760;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-model-summary > strong {
+  color: #f4f7f5;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-model-summary > small {
+  color: rgba(172, 185, 177, 0.62);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__key {
+    width: 100%;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-preset__actions {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .runninghub-h3-advanced__body {
+    grid-template-columns: 1fr;
+  }
+}
+
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select,
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,

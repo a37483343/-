@@ -245,7 +245,7 @@ function seedanceAspectRatio(value) {
 
 function seedanceResolution(value) {
   const resolution = String(value || '').trim().toLowerCase();
-  return ['480p', '720p', '1080p', '4k'].includes(resolution) ? resolution : '720p';
+  return ['480p', '720p', '1080p'].includes(resolution) ? resolution : '720p';
 }
 
 function applySeedanceTaskOptions(body, request) {
@@ -454,8 +454,8 @@ function buildKlingApi2Request(provider, request) {
   const operation = String(request?.operation || 'text-to-video');
   const options = request?.options || {};
   const modelOptions = options.modelOptions || {};
-  const model = String(request?.model || provider?.model || 'kling-3.0').trim();
-  if (!/^kling-3\.0(?:-turbo)?$/i.test(model)) {
+  const model = String(request?.model || provider?.model || 'kling-o3').trim();
+  if (!/^(?:kling-o3|kling-3\.0(?:-turbo)?)$/i.test(model)) {
     throw new Error(`Kling API 2.0 does not support the configured model: ${model}`);
   }
   if (operation === 'motion-control') {
@@ -592,6 +592,53 @@ function buildKlingApi2Request(provider, request) {
       body,
     };
   }
+  if (operation === 'reference-to-video') {
+    const referenceImages = images.slice(0, 4);
+    const referenceVideo = videos.find((item) => item.role === 'reference_video') || videos[0];
+    if (!referenceImages.length && !referenceVideo) {
+      throw new Error('Kling O3 reference-to-video requires at least one reference image or video.');
+    }
+    body.contents = [
+      { type: 'prompt', text: String(request?.prompt || '').trim() },
+      ...referenceImages.map((item) => ({
+        type: 'reference_image',
+        url: klingPublicMediaUrl(item, 'Kling O3 reference image'),
+      })),
+    ];
+    if (referenceVideo) {
+      body.contents.push({ type: 'reference_video', url: klingPublicMediaUrl(referenceVideo, 'Kling O3 reference video') });
+    }
+    return {
+      operation,
+      apiVersion: '2.0',
+      submitPath: `/reference-to-video/${model}`,
+      queryPath: '/tasks',
+      queryMode: 'task_ids',
+      body,
+    };
+  }
+  if (operation === 'video-edit') {
+    const sourceVideo = videos.find((item) => item.role === 'source_video') || videos[0];
+    if (!sourceVideo) throw new Error('Kling O3 video editing requires one source video.');
+    body.contents = [
+      { type: 'prompt', text: String(request?.prompt || '').trim() },
+      { type: 'source_video', url: klingPublicMediaUrl(sourceVideo, 'Kling O3 source video') },
+      ...images.slice(0, 4).map((item) => ({
+        type: 'reference_image',
+        url: klingPublicMediaUrl(item, 'Kling O3 edit reference image'),
+      })),
+    ];
+    body.settings.keep_original_sound = modelOptions.keep_original_sound !== false;
+    delete body.settings.duration;
+    return {
+      operation,
+      apiVersion: '2.0',
+      submitPath: `/video-edit/${model}`,
+      queryPath: '/tasks',
+      queryMode: 'task_ids',
+      body,
+    };
+  }
   throw new Error(`Kling API 2.0 operation is not implemented: ${operation}`);
 }
 
@@ -673,23 +720,34 @@ function buildGrokRelayVideoBody(provider, request) {
   const operation = String(request?.operation || 'text-to-video');
   const body = { prompt: String(request?.prompt || '').trim(), model };
 
-  if (model.toLowerCase().startsWith('grok-imagine-video-1.5')) {
-    if (!images.length) throw new Error('Grok Imagine Video 1.5 requires at least one image input.');
+  if (operation === 'image-to-video') {
+    if (!images.length) throw new Error('Grok image-to-video requires one image input.');
     body.image = { url: images[0].url };
-  } else if (images.length) {
-    body.reference_images = images.map((item) => ({ url: item.url }));
-    body.duration = Math.max(1, Math.min(15, Number(request?.durationSeconds || 8)));
+  } else if (operation === 'reference-to-video') {
+    const presetVoiceIds = Array.isArray(request?.options?.modelOptions?.preset_voice_ids)
+      ? request.options.modelOptions.preset_voice_ids
+      : [];
+    if (!images.length && !presetVoiceIds.length) {
+      throw new Error('Grok reference-to-video requires at least one reference image or preset voice.');
+    }
+    if (images.length) body.reference_images = images.map((item) => ({ url: item.url }));
+    if (presetVoiceIds.length) {
+      body.reference_audios = presetVoiceIds.slice(0, 3).map((voiceId) => ({ voice_id: String(voiceId).trim() })).filter((item) => item.voice_id);
+    }
   }
   const sourceVideo = videos.find((item) => item.role === 'source_video') || videos[0];
   if (sourceVideo && (operation === 'video-edit' || operation === 'video-extend')) {
     body.video = { url: klingPublicMediaUrl(sourceVideo, 'Grok relay source video') };
-    body.video_url = body.video.url;
+  } else if (operation === 'video-edit' || operation === 'video-extend') {
+    throw new Error(`Grok ${operation === 'video-edit' ? 'video editing' : 'video extension'} requires one source video.`);
   }
-  if (request?.durationSeconds !== undefined && body.duration === undefined) {
+  if (operation !== 'video-edit' && request?.durationSeconds !== undefined && body.duration === undefined) {
     body.duration = Number(request.durationSeconds);
   }
-  if (request?.aspectRatio) body.aspect_ratio = String(request.aspectRatio);
-  if (request?.resolution) body.resolution = String(request.resolution).toLowerCase();
+  if (operation !== 'video-edit' && operation !== 'video-extend') {
+    if (request?.aspectRatio) body.aspect_ratio = String(request.aspectRatio);
+    if (request?.resolution) body.resolution = String(request.resolution).toLowerCase();
+  }
   return body;
 }
 

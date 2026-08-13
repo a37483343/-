@@ -30,6 +30,10 @@ export function validateVideoGenerationInputs(
     return { ok: false, errors: [`Unsupported video model variant: ${config.variant}`] };
   }
   const capabilities = videoCapabilitiesForOperation(variant, config.operation);
+  const hasGrokPresetVoices = config.family === 'grok' &&
+    config.operation === 'reference-to-video' &&
+    Array.isArray(config.modelOptions?.preset_voice_ids) &&
+    config.modelOptions.preset_voice_ids.some((voiceId) => String(voiceId).trim());
   const errors = [
     mediaLimitError('Image', counts.images, capabilities.mediaLimits.images),
     mediaLimitError('Video', counts.videos, capabilities.mediaLimits.videos),
@@ -46,18 +50,27 @@ export function validateVideoGenerationInputs(
   if (config.operation === 'first-last-frame' && counts.images < 2) {
     errors.push('First/last-frame generation requires two image inputs.');
   }
-  if (config.operation === 'reference-to-video' && counts.images + counts.videos + counts.audios < 1) {
+  if (config.operation === 'reference-to-video' && counts.images + counts.videos + counts.audios < 1 && !hasGrokPresetVoices) {
     errors.push('Reference-to-video requires at least one media input.');
   }
   if (
     config.operation === 'reference-to-video' &&
     (config.family === 'veo3' || config.family === 'grok') &&
-    counts.images < 1
+    counts.images < 1 &&
+    !hasGrokPresetVoices
   ) {
     errors.push(`${config.family === 'veo3' ? 'VEO3' : 'Grok'} reference-to-video requires at least one reference image.`);
   }
-  if ((config.operation === 'video-edit' || config.operation === 'video-extend') && counts.videos < 1) {
-    errors.push(`${config.operation === 'video-edit' ? 'Video editing' : 'Video extension'} requires a source video.`);
+  if (
+    (config.operation === 'video-edit' || config.operation === 'video-extend' || config.operation === 'video-upscale') &&
+    counts.videos < 1
+  ) {
+    const label = config.operation === 'video-edit'
+      ? 'Video editing'
+      : config.operation === 'video-extend'
+        ? 'Video extension'
+        : 'Video upscaling';
+    errors.push(`${label} requires a source video.`);
   }
   if (config.operation === 'motion-control') {
     if (counts.images < 1) errors.push('Motion control requires one appearance reference image.');

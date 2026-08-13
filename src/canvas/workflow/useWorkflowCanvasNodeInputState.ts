@@ -143,7 +143,7 @@ export function useWorkflowCanvasNodeInputState({
   const inputPreviewAssetIdsByNodeIdRef = useRef(new Map<string, string[]>());
   const inputPreviewSourceStateByNodeIdRef = useRef(new Map<string, CanvasImagePreviewSourceState>());
   const inputReferenceSlotsByNodeIdRef = useRef(new Map<string, ReferenceInputSlot[]>());
-  const inputSummaryByNodeIdRef = useRef(new Map<string, { images: number; texts: number }>());
+  const inputSummaryByNodeIdRef = useRef(new Map<string, { images: number; texts: number; videos?: number; audios?: number }>());
   const inputTextSourcesByNodeIdRef = useRef(new Map<string, GeneratorTextInputSource[]>());
   const referenceMentionCandidatesRef = useRef<CanvasReferenceMentionCandidate[]>([]);
   const nextReferenceMentionCandidates = useMemo(
@@ -278,8 +278,10 @@ export function useWorkflowCanvasNodeInputState({
   }, [canvasEdges, nodeById, nodes]);
 
   const inputSummaryByNodeId = useMemo(() => {
-    const summaries = new Map<string, { images: number; texts: number }>();
+    const summaries = new Map<string, { images: number; texts: number; videos?: number; audios?: number }>();
     const textEdgeCounts = new Map<string, number>();
+    const videoEdgeCounts = new Map<string, number>();
+    const audioEdgeCounts = new Map<string, number>();
 
     canvasEdges.forEach((edge) => {
       const isTextInputEdge =
@@ -290,6 +292,12 @@ export function useWorkflowCanvasNodeInputState({
         edge.type === 'prompt';
       if (isTextInputEdge) {
         textEdgeCounts.set(edge.toNodeId, (textEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
+      }
+      if (edge.toPortId === PORTS.videoIn) {
+        videoEdgeCounts.set(edge.toNodeId, (videoEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
+      }
+      if (edge.toPortId === PORTS.audioIn) {
+        audioEdgeCounts.set(edge.toNodeId, (audioEdgeCounts.get(edge.toNodeId) ?? 0) + 1);
       }
     });
 
@@ -318,8 +326,10 @@ export function useWorkflowCanvasNodeInputState({
         });
       const images = referenceAssetIds.length;
       const texts = textEdgeCounts.get(node.id) ?? 0;
-      if (images || texts) {
-        summaries.set(node.id, { images, texts });
+      const videos = videoEdgeCounts.get(node.id) ?? 0;
+      const audios = audioEdgeCounts.get(node.id) ?? 0;
+      if (images || texts || videos || audios) {
+        summaries.set(node.id, { images, texts, videos, audios });
       }
     });
     return stabilizeMapValues(summaries, inputSummaryByNodeIdRef, sameInputSummary);

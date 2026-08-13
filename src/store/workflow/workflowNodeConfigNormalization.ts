@@ -2,6 +2,7 @@ import type {
   CanvasAgentConfig,
   CanvasGenerationConfig,
   CanvasNodeType,
+  VideoReferenceRole,
 } from '../../types';
 import {
   normalizeAgentKnowledgeLimit,
@@ -80,7 +81,7 @@ export function normalizeGenerationConfig(
   const targetHeight = rawTargetDimensions ? finiteNumber(rawTargetDimensions.height, 0) : 0;
   const videoDurationSeconds = normalizeSeedanceDurationSeconds(config.videoDurationSeconds ?? fallback.videoDurationSeconds ?? 5);
   const videoAspectRatio = normalizeSeedanceVideoAspectRatio(config.videoAspectRatio ?? config.aspectRatio ?? fallback.videoAspectRatio ?? fallback.aspectRatio);
-  const videoResolution = config.videoResolution === '480p' || config.videoResolution === '720p' || config.videoResolution === '1080p'
+  const videoResolution = ['480p', '720p', '768p', '1080p', '2k', '4k'].includes(config.videoResolution ?? '')
     ? config.videoResolution
     : fallback.videoResolution ?? '720p';
   const videoReferenceMode = normalizeSeedanceVideoReferenceMode(config.videoReferenceMode ?? fallback.videoReferenceMode ?? 'text');
@@ -111,6 +112,25 @@ export function normalizeGenerationConfig(
     normalized.videoEnhancePrompt = Boolean(config.videoEnhancePrompt ?? fallback.videoEnhancePrompt ?? false);
     normalized.videoUpsample = Boolean(config.videoUpsample ?? fallback.videoUpsample ?? false);
     normalized.videoReferenceMode = videoReferenceMode;
+    if (isRecord(config.videoInputBindings)) {
+      const supportedRoles = new Set<VideoReferenceRole>([
+        'first_frame',
+        'last_frame',
+        'reference_image',
+        'source_video',
+        'reference_video',
+        'source_audio',
+        'reference_audio',
+      ]);
+      const videoInputBindings = Object.fromEntries(Object.entries(config.videoInputBindings)
+        .filter((entry): entry is [string, VideoReferenceRole] => (
+          Boolean(entry[0].trim()) && supportedRoles.has(entry[1] as VideoReferenceRole)
+        ))
+        .map(([assetId, role]) => [assetId.trim(), role]));
+      if (Object.keys(videoInputBindings).length) {
+        normalized.videoInputBindings = videoInputBindings;
+      }
+    }
     const video = normalizeVideoGenerationConfigV2(config.video, config);
     if (video) {
       normalized.video = video;

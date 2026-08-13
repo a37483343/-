@@ -599,3 +599,37 @@ html[data-canvas-theme='light'] .workflow-canvas .canvas-video-inspector-inputs 
     animation: none !important;
   }
 }
+.workflow-canvas .canvas-video-input-role-editor {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid rgba(219, 255, 229, 0.12);
+  border-radius: 8px;
+}
+
+.workflow-canvas .canvas-video-input-role-editor legend {
+  padding: 0 4px;
+  color: rgba(242, 248, 244, 0.94);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workflow-canvas .canvas-video-input-role-editor > p {
+  margin: 0;
+  color: rgba(196, 211, 202, 0.72);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.workflow-canvas .canvas-video-input-role-editor > label {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) minmax(132px, 1.4fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.workflow-canvas .canvas-video-input-role-editor select {
+  min-width: 0;
+}

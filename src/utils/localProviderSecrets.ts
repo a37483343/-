@@ -13,10 +13,14 @@ interface LocalProviderSecrets {
   videoUploadAccess: Record<string, string>;
   videoUploadSecret: Record<string, string>;
   videoUploadSession: Record<string, string>;
+  runningHubCn: Record<string, string>;
+  runningHubAi: Record<string, string>;
 }
 
 type ProviderWithSecret = {
   id: string;
+  protocol?: string;
+  runningHubSite?: 'cn' | 'ai';
   apiKey?: string;
   secretKey?: string;
   mediaUpload?: {
@@ -35,6 +39,8 @@ function emptySecrets(): LocalProviderSecrets {
     videoUploadAccess: {},
     videoUploadSecret: {},
     videoUploadSession: {},
+    runningHubCn: {},
+    runningHubAi: {},
   };
 }
 
@@ -47,6 +53,8 @@ function normalizeSecrets(value: Partial<LocalProviderSecrets> | undefined): Loc
     videoUploadAccess: value?.videoUploadAccess && typeof value.videoUploadAccess === 'object' ? value.videoUploadAccess : {},
     videoUploadSecret: value?.videoUploadSecret && typeof value.videoUploadSecret === 'object' ? value.videoUploadSecret : {},
     videoUploadSession: value?.videoUploadSession && typeof value.videoUploadSession === 'object' ? value.videoUploadSession : {},
+    runningHubCn: value?.runningHubCn && typeof value.runningHubCn === 'object' ? value.runningHubCn : {},
+    runningHubAi: value?.runningHubAi && typeof value.runningHubAi === 'object' ? value.runningHubAi : {},
   };
 }
 
@@ -79,6 +87,24 @@ export function setProviderSecret(scope: ProviderSecretScope, providerId: string
 
 export function removeProviderSecret(scope: ProviderSecretScope, providerId: string) {
   setProviderSecret(scope, providerId, '');
+}
+
+export function getRunningHubKey(site: 'cn' | 'ai', providerId: string) {
+  const secrets = readSecrets();
+  return (site === 'ai' ? secrets.runningHubAi : secrets.runningHubCn)[providerId] ?? '';
+}
+
+export function setRunningHubKey(site: 'cn' | 'ai', providerId: string, apiKey?: string) {
+  const secrets = readSecrets();
+  const mapName = site === 'ai' ? 'runningHubAi' : 'runningHubCn';
+  const cleanKey = apiKey ?? '';
+  if (cleanKey.trim()) {
+    secrets[mapName] = { ...secrets[mapName], [providerId]: cleanKey };
+  } else {
+    const { [providerId]: _removed, ...remaining } = secrets[mapName];
+    secrets[mapName] = remaining;
+  }
+  writeSecrets(secrets);
 }
 
 export function setVideoProviderSecondarySecret(providerId: string, secretKey?: string) {
@@ -129,13 +155,18 @@ export function migrateProviderSecrets(scope: ProviderSecretScope, providers: Pr
     if (!provider.id) {
       return;
     }
-    if (!provider.apiKey?.trim() || secrets[scope][provider.id]?.trim()) {
+    const runningHubMap = provider.protocol === 'runninghub-ai-app'
+      ? (provider.runningHubSite === 'ai' ? secrets.runningHubAi : secrets.runningHubCn)
+      : undefined;
+    if (!provider.apiKey?.trim() || (runningHubMap ? runningHubMap[provider.id]?.trim() : secrets[scope][provider.id]?.trim())) {
       // The primary secret may already be migrated while a Kling secondary secret is still pending.
     } else {
-      secrets[scope] = {
-        ...secrets[scope],
-        [provider.id]: provider.apiKey,
-      };
+      if (runningHubMap) {
+        const mapName = provider.runningHubSite === 'ai' ? 'runningHubAi' : 'runningHubCn';
+        secrets[mapName] = { ...secrets[mapName], [provider.id]: provider.apiKey };
+      } else {
+        secrets[scope] = { ...secrets[scope], [provider.id]: provider.apiKey };
+      }
       changed = true;
     }
     if (scope === 'video' && provider.secretKey?.trim() && !secrets.videoSecondary[provider.id]?.trim()) {
@@ -174,7 +205,9 @@ export function applyProviderSecrets<T extends ProviderWithSecret>(
     ...provider,
     apiKey: provider.apiKey === PLATFORM_MANAGED_API_KEY
       ? PLATFORM_MANAGED_API_KEY
-      : secrets[provider.id] ?? '',
+      : provider.protocol === 'runninghub-ai-app'
+        ? (provider.runningHubSite === 'ai' ? allSecrets.runningHubAi : allSecrets.runningHubCn)[provider.id] ?? ''
+        : secrets[provider.id] ?? '',
     ...(scope === 'video' ? { secretKey: allSecrets.videoSecondary[provider.id] ?? '' } : {}),
     ...(scope === 'video' && provider.mediaUpload ? {
       mediaUpload: {

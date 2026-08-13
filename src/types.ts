@@ -35,12 +35,45 @@ export type VideoProviderProtocol =
   | 'ark-content-generation'
   | 'seedance-relay'
   | 'openai-compatible-video'
+  | 'runninghub-ai-app'
+  | 'minimax-h3-video'
   | 'google-genai-video'
+  | 'google-interactions-video'
   | 'kling-official-video'
   | 'xai-grpc-video'
   | 'grok-relay-video';
 
-export type VideoModelFamily = 'veo3' | 'seedance2' | 'kling' | 'grok';
+export type VideoModelFamily =
+  | 'veo3'
+  | 'seedance2'
+  | 'minimax-h3'
+  | 'gemini-omni'
+  | 'kling'
+  | 'grok';
+
+export type RunningHubSite = 'cn' | 'ai';
+
+export interface RunningHubVideoNodeMapping {
+  promptNode?: string;
+  firstFrameNode?: string;
+  lastFrameNode?: string;
+  referenceImageNode?: string;
+  referenceVideoNode?: string;
+  referenceAudioNode?: string;
+  durationNode?: string;
+  aspectRatioNode?: string;
+  resolutionNode?: string;
+}
+
+export interface RunningHubVideoAppConfig extends RunningHubVideoNodeMapping {
+  textToVideo?: string;
+  firstLastFrame?: string;
+  omniReference?: string;
+  textToVideoMapping?: RunningHubVideoNodeMapping;
+  firstLastFrameMapping?: RunningHubVideoNodeMapping;
+  omniReferenceMapping?: RunningHubVideoNodeMapping;
+  instanceType?: 'default' | 'plus';
+}
 
 export interface VideoMediaUploadConfig {
   mode: 'none' | 's3-compatible';
@@ -65,11 +98,12 @@ export type VideoGenerationOperation =
   | 'reference-to-video'
   | 'video-edit'
   | 'video-extend'
+  | 'video-upscale'
   | 'motion-control'
   | 'lip-sync'
   | 'video-effect';
 
-export type VideoGenerationResolution = '480p' | '720p' | '1080p' | '4k';
+export type VideoGenerationResolution = '480p' | '720p' | '768p' | '1080p' | '2k' | '4k';
 
 export type VideoGenerationAspectRatio =
   | 'adaptive'
@@ -380,6 +414,8 @@ export interface CanvasGenerationConfig {
     height: number;
   };
   referenceAssetOrder?: string[];
+  /** Optional asset-level role overrides for video generation inputs. */
+  videoInputBindings?: Record<string, VideoReferenceRole>;
   imageSkill?: CanvasImageSkillConfig;
   videoDurationSeconds?: number;
   videoAspectRatio?: VideoGenerationAspectRatio;
@@ -748,6 +784,8 @@ export interface VideoProviderConfig {
   status?: ConnectionStatus;
   error?: string;
   lastCheckedAt?: string;
+  runningHubSite?: RunningHubSite;
+  runningHubApps?: RunningHubVideoAppConfig;
 }
 
 export interface ModelCallConfig {

@@ -176,6 +176,7 @@ function ProjectCanvasCard({
 }
 
 interface WorkspaceNavigationProps {
+  onOpenCanvas: () => void;
   onBackToProjects: () => void;
   onOpenImageStudio: () => void;
   onOpenVideoStudio: () => void;
@@ -186,13 +187,12 @@ interface WorkspaceNavigationProps {
 interface ProjectCanvasWorkspaceProps extends WorkspaceNavigationProps {
   projectName: string;
   controller: ProjectCanvasDocumentsController;
-  onClose: () => void;
 }
 
 export function ProjectCanvasWorkspace({
   projectName,
   controller,
-  onClose,
+  onOpenCanvas,
   onBackToProjects,
   onOpenImageStudio,
   onOpenVideoStudio,
@@ -248,13 +248,13 @@ export function ProjectCanvasWorkspace({
 
   function enterCanvas(canvasId: string) {
     controller.enterCanvas(canvasId);
-    onClose();
+    onOpenCanvas();
   }
 
   function createCanvas() {
     const document = controller.addCanvas();
-    onClose();
     controller.enterCanvas(document.id);
+    onOpenCanvas();
   }
 
   function worldPointFromClient(clientX: number, clientY: number) {
@@ -331,7 +331,10 @@ export function ProjectCanvasWorkspace({
       controller.renameCanvas(document.id, createDraft.title);
     }
     setCreateDraft(undefined);
-    if (enterAfterCreate) onClose();
+    if (enterAfterCreate) {
+      controller.enterCanvas(document.id);
+      onOpenCanvas();
+    }
   }
 
   function handleBoardDoubleClick(event: ReactPointerEvent<HTMLDivElement>) {
@@ -456,7 +459,7 @@ export function ProjectCanvasWorkspace({
             <div><h1>项目画布工作台</h1><p>在无限画布中整理和组织你的创意内容</p></div>
           </div>
           <nav>
-            <button type="button" onClick={onClose}><ArrowLeft size={16} />打开无限画布</button>
+            <button type="button" onClick={onOpenCanvas}><ArrowLeft size={16} />打开无限画布</button>
             <button type="button" onClick={onOpenAssetLibrary}><Images size={16} />资产库</button>
             <button className="is-primary" type="button" onClick={createCanvas}><Plus size={17} />新建画布</button>
           </nav>

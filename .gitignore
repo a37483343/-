@@ -10,6 +10,8 @@ release/
 .vite/
 node_modules/.vite/
 node_modules/.tmp/
+__pycache__/
+*.pyc
 _codex_git_repo/
 -/
 .tmp-chrome-profile/

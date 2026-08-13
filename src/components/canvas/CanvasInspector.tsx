@@ -180,6 +180,7 @@ export const CanvasInspector = memo(function CanvasInspector({
               videoProviders={videoProviders}
               inputSummary={inputSummary}
               referenceAssetCount={referenceAssetCount}
+              referenceAssetIds={referenceAssetIds}
               onPatchNode={onPatchNode}
             />
           ) : null}
