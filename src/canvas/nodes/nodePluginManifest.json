@@ -183,26 +183,6 @@
       }
     },
     {
-      "type": "smart-layer",
-      "family": "image",
-      "runtimeModule": "src/canvas/nodes/image/smartLayerNodeModule.ts",
-      "runtimeExport": "smartLayerNodeModule",
-      "viewStatus": "registered",
-      "viewModule": "src/components/canvas/nodes/views/image/ImageNodeViews.tsx",
-      "viewExport": "smartLayerNodeView",
-      "execution": "provider-backed",
-      "executorKey": "smart-layer",
-      "capabilities": {
-        "graphExecutor": true,
-        "providerBacked": true,
-        "inlineAction": false,
-        "planned": false,
-        "passive": false,
-        "registeredView": true,
-        "cardFallbackView": false
-      }
-    },
-    {
       "type": "shotblock",
       "family": "tool",
       "runtimeModule": "src/canvas/nodes/shotblock/shotblockNodeModule.ts",

@@ -7,7 +7,7 @@ import {
   openAIImageSizeForModel,
   resolveOpenAIImageGenerationInputDimensions,
 } from './llm';
-import { resolveImageGenerationInputDimensions } from './imageDimensions';
+import { resolveImageProviderRequest } from './imageResolutionProfiles';
 import { MAX_IMAGE_GENERATION_COUNT } from '../canvas/imageGenerationLimits';
 import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
@@ -28,10 +28,22 @@ type DimensionEnforcementOptions = {
   preventPostProcess?: boolean;
   preventUpscale?: boolean;
 };
+
+function isDeferredManagedImageProxyUrl(dataUrl: string) {
+  return /^\/api\/managed\/image-proxy\?url=/i.test(dataUrl.trim());
+}
+
+function shouldDeferManagedImageProcessing(input: GenerateImageInput) {
+  return input.requestProtocol === 'openai-chat'
+    && /^\/api\/managed(?:\/v1)?(?:\/|$)/i.test(input.baseUrl.trim());
+}
 const IMAGE_PROVIDER_TEST_PROMPT = 'Connectivity test image: a simple green check mark on a plain light background. No text.';
 const IMAGE_OUTPUT_DECODE_TIMEOUT_MS = 30000;
+const IMAGE_DIMENSION_TOLERANCE_PX = 1;
+const DEFAULT_IMAGE_RATIO_TOLERANCE = 0.01;
 export { MAX_IMAGE_GENERATION_COUNT } from '../canvas/imageGenerationLimits';
-const IMAGE_GENERATION_BATCH_CONCURRENCY = 2;
+const DEFAULT_IMAGE_GENERATION_BATCH_CONCURRENCY = 2;
+const MAX_IMAGE_GENERATION_BATCH_CONCURRENCY = 4;
 const IMAGE_GENERATION_RECOVERY_ROUNDS = 1;
 const IMAGE_PROVIDER_REFERENCE_TEST_PROMPT = [
   'Connectivity test with reference image.',
@@ -192,7 +204,10 @@ async function enforceImageDimensions(
     };
   }
 
-  if (options?.preventPostProcess || (options?.preventUpscale && (target.width > sourceWidth || target.height > sourceHeight))) {
+  const withinDimensionTolerance = Math.abs(sourceWidth - target.width) <= IMAGE_DIMENSION_TOLERANCE_PX &&
+    Math.abs(sourceHeight - target.height) <= IMAGE_DIMENSION_TOLERANCE_PX;
+  if ((options?.preventPostProcess && !withinDimensionTolerance) ||
+    (options?.preventUpscale && !withinDimensionTolerance && (target.width > sourceWidth || target.height > sourceHeight))) {
     return {
       ...image,
       dataUrl: sourceImage.dataUrl,
@@ -266,37 +281,102 @@ async function enforceImageDimensions(
   };
 }
 
-function isGeminiLikeImageModel(model?: string) {
-  const compact = stripModelDisplaySuffix(model ?? '').toLowerCase().replace(/[\s_-]+/g, '');
-  return compact.includes('gemini') || compact.includes('nanobanana');
-}
-
-function shouldPreventGeminiOutputUpscale(input: GenerateImageInput) {
-  return input.providerType === 'gemini' || isGeminiLikeImageModel(input.model);
-}
-
-function geminiOutputSpecError(
+function imageOutputSpecError(
   images: NormalizedImage[],
   target: { width: number; height: number; imageSize?: string; aspectRatio?: string },
+  channelLabel: string,
 ) {
-  const image = images.find((item) => item.sourceWidth !== target.width || item.sourceHeight !== target.height);
+  const image = images.find((item) => {
+    const width = item.finalWidth ?? item.width ?? item.sourceWidth;
+    const height = item.finalHeight ?? item.height ?? item.sourceHeight;
+    return width !== target.width || height !== target.height;
+  });
   if (!image?.sourceWidth || !image.sourceHeight) {
     return undefined;
   }
 
   return [
-    `Gemini 通道返回 ${image.sourceWidth} x ${image.sourceHeight}，不符合请求的 ${target.aspectRatio ?? '目标比例'} / ${target.imageSize ?? '目标尺寸'} ${target.width} x ${target.height}。`,
-    '已拒绝保存这张图，避免把 1:1 或低分辨率结果当成真 4K。请检查该通道是否真正转发 generationConfig.responseFormat.image.aspectRatio/imageSize 或 extra_body.google.image_config.aspect_ratio/image_size。',
+    `${channelLabel}返回 ${image.sourceWidth} x ${image.sourceHeight}，不符合请求的 ${target.aspectRatio ?? '目标比例'} / ${target.imageSize ?? '目标尺寸'} ${target.width} x ${target.height}。`,
+    '已拒绝保存这张图，避免把低分辨率结果当成原生 2K/4K。请检查当前中转站的分辨率配置和请求参数。',
   ].join('');
+}
+
+function normalizeImageGenerationBatchConcurrency(value?: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_IMAGE_GENERATION_BATCH_CONCURRENCY;
+  }
+  return Math.min(
+    MAX_IMAGE_GENERATION_BATCH_CONCURRENCY,
+    Math.max(1, Math.round(value)),
+  );
+}
+
+function aspectRatioValue(aspectRatio?: GenerateImageInput['aspectRatio']) {
+  if (!aspectRatio || aspectRatio === 'auto') {
+    return undefined;
+  }
+  const [width, height] = aspectRatio.split(':').map(Number);
+  return width > 0 && height > 0 ? width / height : undefined;
+}
+
+async function normalizeImageDimensions(image: NormalizedImage, signal?: AbortSignal) {
+  if ((image.width && image.height) || isDeferredManagedImageProxyUrl(image.dataUrl)) {
+    return image;
+  }
+  if (typeof window === 'undefined' || typeof window.Image !== 'function') {
+    return image;
+  }
+
+  const fallbackMimeType = image.mimeType ?? dataUrlMimeType(image.dataUrl);
+  const sourceImage = await imageSourceForDimensionEnforcement(image, fallbackMimeType, signal);
+  if (!sourceImage) {
+    return image;
+  }
+
+  const decoded = await loadImage(sourceImage.dataUrl);
+  const width = decoded.naturalWidth || decoded.width;
+  const height = decoded.naturalHeight || decoded.height;
+  if (!width || !height) {
+    return image;
+  }
+
+  return {
+    ...image,
+    dataUrl: sourceImage.dataUrl,
+    mimeType: sourceImage.mimeType,
+    width,
+    height,
+    sourceWidth: image.sourceWidth ?? width,
+    sourceHeight: image.sourceHeight ?? height,
+    finalWidth: image.finalWidth ?? width,
+    finalHeight: image.finalHeight ?? height,
+    postProcessed: image.postProcessed ?? false,
+  };
+}
+
+function imageOutputRatioWarning(
+  image: NormalizedImage,
+  aspectRatio: GenerateImageInput['aspectRatio'],
+  tolerance: number,
+) {
+  const expectedRatio = aspectRatioValue(aspectRatio);
+  const width = image.finalWidth ?? image.width ?? image.sourceWidth;
+  const height = image.finalHeight ?? image.height ?? image.sourceHeight;
+  if (!expectedRatio || !width || !height) {
+    return undefined;
+  }
+
+  const actualRatio = width / height;
+  const relativeError = Math.abs(actualRatio - expectedRatio) / expectedRatio;
+  if (relativeError <= tolerance) {
+    return undefined;
+  }
+
+  return `实际输出 ${width} x ${height} 的比例为 ${actualRatio.toFixed(4)}，与请求的 ${aspectRatio} 偏差 ${(relativeError * 100).toFixed(2)}%。`;
 }
 
 async function enforceImageOutputSpec(result: GenerateImageResult, input: GenerateImageInput): Promise<GenerateImageResult> {
   if (!result.ok) {
-    return result;
-  }
-
-  const target = resolveImageGenerationInputDimensions(input);
-  if (!target) {
     return result;
   }
 
@@ -319,15 +399,33 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
     return result;
   }
 
-  const preventGeminiPostProcess = shouldPreventGeminiOutputUpscale(input);
-  const normalizedImages = await Promise.all(images.map((image) => enforceImageDimensions(
-    image,
-    target,
-    input.outputFit ?? 'cover',
-    input.signal,
-    { preventPostProcess: preventGeminiPostProcess },
-  )));
-  const specError = preventGeminiPostProcess ? geminiOutputSpecError(normalizedImages, target) : undefined;
+  const target = input.targetDimensions?.width && input.targetDimensions.height
+    ? {
+        width: Math.max(1, Math.round(input.targetDimensions.width)),
+        height: Math.max(1, Math.round(input.targetDimensions.height)),
+        imageSize: input.imageSize,
+        aspectRatio: input.aspectRatio,
+      }
+    : undefined;
+  const strictOutputDimensions = Boolean(input.strictOutputDimensions && target);
+  const normalizedImages = shouldDeferManagedImageProcessing(input)
+    ? images
+    : strictOutputDimensions && target
+    ? await Promise.all(images.map((image) => enforceImageDimensions(
+      image,
+      target,
+      input.outputFit ?? 'cover',
+      input.signal,
+      { preventPostProcess: true },
+    )))
+    : await Promise.all(images.map((image) => normalizeImageDimensions(image, input.signal)));
+  const specError = strictOutputDimensions && target
+    ? imageOutputSpecError(
+        normalizedImages,
+        target,
+        '图片中转通道',
+      )
+    : undefined;
   if (specError) {
     return {
       ...result,
@@ -345,7 +443,13 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
       error: [result.error, specError].filter(Boolean).join('\n'),
     };
   }
-  const error = result.error;
+  const resolutionWarning = normalizedImages
+    .map((image) => imageOutputRatioWarning(
+      image,
+      input.aspectRatio,
+      Math.max(0, Math.min(0.1, input.ratioTolerance ?? DEFAULT_IMAGE_RATIO_TOLERANCE)),
+    ))
+    .find(Boolean);
 
   return {
     ...result,
@@ -359,7 +463,7 @@ async function enforceImageOutputSpec(result: GenerateImageResult, input: Genera
     finalWidth: normalizedImages[0].finalWidth,
     finalHeight: normalizedImages[0].finalHeight,
     postProcessed: normalizedImages[0].postProcessed,
-    error,
+    resolutionWarning: resolutionWarning ?? result.resolutionWarning,
   };
 }
 
@@ -387,16 +491,6 @@ function isOpenAICompatibleImageGateway(provider: ImageProviderConfig) {
   }
 }
 
-function isOpenAICompatibleChatImageModel(model?: string) {
-  const cleanModel = (model ?? '').trim().toLowerCase();
-  const compactModel = cleanModel.replace(/[\s_-]+/g, '');
-  return compactModel.includes('gemini') || compactModel.includes('nanobanana');
-}
-
-function shouldUseOpenAICompatibleChatImage(provider: ImageProviderConfig, model?: string) {
-  return isOpenAICompatibleImageGateway(provider) && isOpenAICompatibleChatImageModel(model || provider.model);
-}
-
 function modelChannelUnavailable(error?: string) {
   return Boolean(error && /(\u65e0\u53ef\u7528\u6e20\u9053|\u6ca1\u6709\u53ef\u7528\u6e20\u9053|\u6682\u65e0\u53ef\u7528\u6e20\u9053|\u672a\u627e\u5230\u53ef\u7528\u6e20\u9053|\u4e0d\u53ef\u7528\u6e20\u9053|\u6e20\u9053.+\u4e0d\u53ef\u7528|\u6a21\u578b.+\u4e0d\u53ef\u7528|no available channel|under group|model.+(not found|not available|does not exist|unsupported|not\s+supported|not\s+support)|(?:unsupported|not\s+supported|not\s+support).+model|only\s+imagen\s+models|invalid.+model|channel.+model)/i.test(error));
 }
@@ -406,7 +500,7 @@ function openAICompatibleGeminiAliasRetryable(error?: string) {
 }
 
 function transientImageGenerationUnavailable(error?: string) {
-  return Boolean(error && /(cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request failed with (429|500|502|503|504)|responseStreamDisconnected|stream\s+(?:error:\s*)?(?:disconnected|closed)|disconnected before completion|stream closed before response)/i.test(error));
+  return Boolean(error && /(failed to fetch|fetch failed|network\s*error|networkerror|load failed|econnreset|econnrefused|socket hang up|connection closed|没有拿到响应|无法连接到当前语言模型服务|cpu.+overload|overload|server.+busy|temporarily unavailable|try again|too many requests|rate limit|request failed with (429|500|502|503|504)|responseStreamDisconnected|stream\s+(?:error:\s*)?(?:disconnected|closed)|disconnected before completion|stream closed before response)/i.test(error));
 }
 
 function waitForTransientImageRetry(attempt: number, signal?: AbortSignal) {
@@ -528,6 +622,7 @@ function withImageRequestTrace(
   return {
     ...result,
     requestRoute,
+    plannedReferenceImageCount: request.plannedReferenceImageCount ?? requestedReferenceImageCount,
     requestedReferenceImageCount,
     sentReferenceImageCount: requestedReferenceImageCount,
     routeFallbackUsed,
@@ -620,11 +715,18 @@ function imageProviderTestSize(provider: ImageProviderConfig): NonNullable<Gener
 }
 
 function normalizeOpenAIImageGatewayRequest(provider: ImageProviderConfig, request: GenerateImageInput): GenerateImageInput {
-  if (!isOpenAICompatibleImageGateway(provider) || !isOpenAIImageModel(request.model)) {
+  if (
+    request.requestSizeMode !== undefined ||
+    request.resolutionProfileId !== 'auto' ||
+    !isOpenAICompatibleImageGateway(provider) ||
+    !isOpenAIImageModel(request.model)
+  ) {
     return request;
   }
 
-  const model = normalizeOpenAIImageModel(request.model, request.imageSize);
+  const model = request.strictModel
+    ? request.model?.trim() || provider.model.trim()
+    : normalizeOpenAIImageModel(request.model, request.imageSize);
   const imageSize = openAIImageSizeForModel(model, request.imageSize);
   const resolvedDimensions = resolveOpenAIImageGenerationInputDimensions(model, {
     aspectRatio: request.aspectRatio,
@@ -648,11 +750,54 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
     return aborted;
   }
 
-  const model = normalizeImageModelForRequest(input.model || provider.model);
-  const useOpenAIImageDimensions = isOpenAICompatibleImageGateway(provider) && isOpenAIImageModel(model);
+  const readableReferenceImageCount = (input.referenceImages ?? [])
+    .filter((image) => Boolean(image.dataUrl.trim()))
+    .length;
+  const plannedReferenceImageCount = input.plannedReferenceImageCount ?? readableReferenceImageCount;
+  if (plannedReferenceImageCount !== readableReferenceImageCount) {
+    return {
+      ok: false,
+      model: input.model || provider.model,
+      plannedReferenceImageCount,
+      requestedReferenceImageCount: readableReferenceImageCount,
+      sentReferenceImageCount: 0,
+      error: `Reference image validation failed: planned ${plannedReferenceImageCount}, but only ${readableReferenceImageCount} could be read. The request was not sent.`,
+    };
+  }
+
+  const selectedModel = normalizeImageModelForRequest(input.model || provider.model);
+  const resolvedProviderRequest = resolveImageProviderRequest(provider, {
+    model: selectedModel,
+    aspectRatio: input.aspectRatio,
+    imageSize: input.imageSize,
+    targetDimensions: input.targetDimensions,
+  });
+  if (resolvedProviderRequest.error) {
+    return {
+      ok: false,
+      model: selectedModel,
+      error: resolvedProviderRequest.error,
+    };
+  }
+
+  const model = normalizeImageModelForRequest(resolvedProviderRequest.model || selectedModel);
+  const usesConfiguredResolutionProfile = resolvedProviderRequest.profile.id !== 'auto';
   const request = {
     ...input,
-    targetDimensions: input.targetDimensions ?? (useOpenAIImageDimensions ? undefined : resolveImageGenerationInputDimensions(input)),
+    // The managed relay resolves its configured runtime model and keeps
+    // resolution in the size field. Do not turn gpt-image-2 into a local
+    // gpt-image-2-2k/4k alias before the request reaches that relay.
+    strictModel: provider.id === 'platform-managed-image' || usesConfiguredResolutionProfile || input.strictModel,
+    targetDimensions: resolvedProviderRequest.strictOutputDimensions
+      ? resolvedProviderRequest.targetDimensions
+      : input.targetDimensions,
+    requestSize: resolvedProviderRequest.requestSize,
+    requestSizeMode: resolvedProviderRequest.requestSizeMode,
+    requestSizeField: resolvedProviderRequest.requestSizeField,
+    requestProtocol: resolvedProviderRequest.requestProtocol,
+    strictOutputDimensions: resolvedProviderRequest.strictOutputDimensions,
+    ratioTolerance: resolvedProviderRequest.ratioTolerance,
+    resolutionProfileId: resolvedProviderRequest.profile.id,
     providerType: provider.type,
     baseUrl: provider.baseUrl.trim(),
     apiKey: provider.apiKey.trim(),
@@ -660,7 +805,12 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
   };
   const openAIImageRequest = normalizeOpenAIImageGatewayRequest(provider, request);
 
-  if (shouldUseOpenAICompatibleChatImage(provider, request.model)) {
+  // A relay's model name does not determine its transport protocol. Managed
+  // routes now provide this per-model; `auto` intentionally keeps the legacy
+  // OpenAI Images path instead of guessing Chat Image from "Gemini" names.
+  const useOpenAICompatibleChatRoute = request.requestProtocol === 'openai-chat';
+
+  if (useOpenAICompatibleChatRoute) {
     let lastResult: GenerateImageResult | undefined;
     let chatRouteError: string | undefined;
     let imageRouteError: string | undefined;
@@ -712,7 +862,10 @@ export async function generateImage(provider: ImageProviderConfig, input: Omit<G
       : { ok: false, model: request.model, error: 'Image generation failed.' };
   }
 
-  if (isOpenAICompatibleImageGateway(provider)) {
+  if (
+    request.requestProtocol !== 'gemini-native' &&
+    (request.requestProtocol === 'openai-images' || isOpenAICompatibleImageGateway(provider))
+  ) {
     const result = await generateOpenAIImage({ ...openAIImageRequest, providerType: 'openai' });
     return withImageRequestTrace(
       await enforceImageOutputSpec({ ...result, model: result.model ?? openAIImageRequest.model }, openAIImageRequest),
@@ -776,7 +929,10 @@ export async function generateImagesByCount(
     };
   }
 
-  const concurrency = Math.min(IMAGE_GENERATION_BATCH_CONCURRENCY, count);
+  const concurrency = Math.min(
+    normalizeImageGenerationBatchConcurrency(input.batchConcurrency),
+    count,
+  );
   const results: Array<{ index: number; result: GenerateImageResult }> = [];
   let nextIndex = 0;
 
@@ -850,11 +1006,21 @@ export async function generateImagesByCount(
   let completedModel = input.model || provider.model;
   let completedRequestedModel = input.model || provider.model;
   let completedRoutedModel: string | undefined;
+  let completedRequestRoute: GenerateImageResult['requestRoute'];
+  let plannedReferenceImageCount = input.plannedReferenceImageCount ?? input.referenceImages?.length ?? 0;
+  let requestedReferenceImageCount = input.referenceImages?.length ?? 0;
+  let sentReferenceImageCount = input.referenceImages?.length ?? 0;
+  let routeFallbackUsed = false;
 
   results.forEach(({ index, result }) => {
     completedModel = result.model ?? completedModel;
     completedRequestedModel = result.requestedModel ?? completedRequestedModel;
     completedRoutedModel = result.routedModel ?? result.model ?? completedRoutedModel;
+    completedRequestRoute = result.requestRoute ?? completedRequestRoute;
+    plannedReferenceImageCount = result.plannedReferenceImageCount ?? plannedReferenceImageCount;
+    requestedReferenceImageCount = result.requestedReferenceImageCount ?? requestedReferenceImageCount;
+    sentReferenceImageCount = result.sentReferenceImageCount ?? sentReferenceImageCount;
+    routeFallbackUsed = result.routeFallbackUsed ?? routeFallbackUsed;
     if (result.raw !== undefined) {
       rawResults.push(result.raw);
     }
@@ -896,6 +1062,11 @@ export async function generateImagesByCount(
     model: completedModel,
     requestedModel: completedRequestedModel,
     routedModel: completedRoutedModel,
+    requestRoute: completedRequestRoute,
+    plannedReferenceImageCount,
+    requestedReferenceImageCount,
+    sentReferenceImageCount,
+    routeFallbackUsed,
     imageDataUrl: images[0]?.dataUrl,
     images,
     mimeType: images[0]?.mimeType,

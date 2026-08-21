@@ -57,46 +57,55 @@ export function loadWorkflowState(
   canvasId = PRIMARY_PROJECT_CANVAS_ID,
 ): PersistedWorkflowState {
   const fallback = createDefaultWorkflowState(projectId);
-  const rawPersisted = projectId
-    ? readProjectCanvasWorkflowState<unknown>(projectId, canvasId, fallback)
-    : fallback;
-  const decoded = decodeWorkflowState(rawPersisted);
-  if (projectId && decoded.migrated) {
-    const raw = readProjectCanvasWorkflowRaw(projectId, canvasId);
-    if (raw) backupProjectCanvasWorkflowRaw(projectId, canvasId, raw);
-  }
-  const persisted = decoded.state;
-  const imageProviders = normalizeImageProviders(persisted.imageProviders);
-  const videoProviders = normalizeVideoProviders(persisted.videoProviders);
-  const canvasNodes = normalizeCanvasNodes(persisted.canvasNodes, createDefaultWorkflowState().canvasNodes);
-  const selectedCanvasNodeIds = Array.isArray(persisted.selectedCanvasNodeIds)
-    ? persisted.selectedCanvasNodeIds.filter((id) => canvasNodes.some((node) => node.id === id))
-    : persisted.selectedCanvasNodeId && canvasNodes.some((node) => node.id === persisted.selectedCanvasNodeId)
-      ? [persisted.selectedCanvasNodeId]
-      : [];
-  const canvasEdges = normalizeCanvasEdges(persisted.canvasEdges, canvasNodes);
-  const selectableVideoProviders = videoProviders.filter(isSelectableVideoProvider);
-  const activeVideoProviderId = selectableVideoProviders.some((provider) => provider.id === persisted.activeVideoProviderId)
-    ? persisted.activeVideoProviderId!
-    : (selectableVideoProviders[0]?.id ?? videoProviders[0].id);
+  try {
+    const rawPersisted = projectId
+      ? readProjectCanvasWorkflowState<unknown>(projectId, canvasId, fallback)
+      : fallback;
+    const decoded = decodeWorkflowState(rawPersisted);
+    if (projectId && decoded.migrated) {
+      const raw = readProjectCanvasWorkflowRaw(projectId, canvasId);
+      if (raw) backupProjectCanvasWorkflowRaw(projectId, canvasId, raw);
+    }
+    const persisted = decoded.state;
+    const imageProviders = normalizeImageProviders(persisted.imageProviders);
+    const videoProviders = normalizeVideoProviders(persisted.videoProviders);
+    const canvasNodes = normalizeCanvasNodes(persisted.canvasNodes, createDefaultWorkflowState().canvasNodes);
+    const selectedCanvasNodeIds = Array.isArray(persisted.selectedCanvasNodeIds)
+      ? persisted.selectedCanvasNodeIds.filter((id) => canvasNodes.some((node) => node.id === id))
+      : persisted.selectedCanvasNodeId && canvasNodes.some((node) => node.id === persisted.selectedCanvasNodeId)
+        ? [persisted.selectedCanvasNodeId]
+        : [];
+    const canvasEdges = normalizeCanvasEdges(persisted.canvasEdges, canvasNodes);
+    const selectableVideoProviders = videoProviders.filter(isSelectableVideoProvider);
+    const activeVideoProviderId = selectableVideoProviders.some((provider) => provider.id === persisted.activeVideoProviderId)
+      ? persisted.activeVideoProviderId!
+      : (selectableVideoProviders[0]?.id ?? videoProviders[0].id);
 
-  return {
-    schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
-    viewport: normalizeViewportForCanvas(persisted.viewport, fallback.viewport, canvasNodes),
-    logs: normalizeRunLogs(persisted.logs),
-    canvasNodes,
-    selectedCanvasNodeId: selectedCanvasNodeIds[0],
-    selectedCanvasNodeIds,
-    canvasEdges,
-    selectedCanvasEdgeId: canvasEdges.some((edge) => edge.id === persisted.selectedCanvasEdgeId)
-      ? persisted.selectedCanvasEdgeId
-      : undefined,
-    canvasPrefs: normalizeCanvasPrefs(persisted.canvasPrefs),
-    imageProviders,
-    activeImageProviderId: imageProviders.some((provider) => provider.id === persisted.activeImageProviderId)
-      ? persisted.activeImageProviderId!
-      : imageProviders[0].id,
-    videoProviders,
-    activeVideoProviderId,
-  };
+    return {
+      schemaVersion: WORKFLOW_STATE_SCHEMA_VERSION,
+      viewport: normalizeViewportForCanvas(persisted.viewport, fallback.viewport, canvasNodes),
+      logs: normalizeRunLogs(persisted.logs),
+      canvasNodes,
+      selectedCanvasNodeId: selectedCanvasNodeIds[0],
+      selectedCanvasNodeIds,
+      canvasEdges,
+      selectedCanvasEdgeId: canvasEdges.some((edge) => edge.id === persisted.selectedCanvasEdgeId)
+        ? persisted.selectedCanvasEdgeId
+        : undefined,
+      canvasPrefs: normalizeCanvasPrefs(persisted.canvasPrefs),
+      imageProviders,
+      activeImageProviderId: imageProviders.some((provider) => provider.id === persisted.activeImageProviderId)
+        ? persisted.activeImageProviderId!
+        : imageProviders[0].id,
+      videoProviders,
+      activeVideoProviderId,
+    };
+  } catch (error) {
+    if (projectId) {
+      const raw = readProjectCanvasWorkflowRaw(projectId, canvasId);
+      if (raw) backupProjectCanvasWorkflowRaw(projectId, canvasId, raw);
+    }
+    console.error('Unable to load the stored canvas state; using a safe project state instead.', error);
+    return fallback;
+  }
 }

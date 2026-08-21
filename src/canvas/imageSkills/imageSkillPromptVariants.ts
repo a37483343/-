@@ -1,6 +1,8 @@
 import type {
   CanvasImageSkillConfig,
   CanvasImageSkillOutputSpec,
+  CanvasImageSkillQuickReplyChoice,
+  CanvasImageSkillQuickReplyGroup,
   CanvasImageSkillPromptVariant,
 } from '../../types';
 import {
@@ -208,24 +210,317 @@ interface NaturalPromptParseResult {
   imageFindings: string[];
   missingFields: string[];
   quickReplies: string[];
+  quickReplyGroups: CanvasImageSkillQuickReplyGroup[];
   imageSummary?: ImageSkillAssistantResponse['imageSummary'];
 }
 
 function cleanNaturalLabel(value: string) {
   return value
     .replace(/[*_`#]/g, '')
-    .replace(/^\s*[-+]\s*/, '')
+    .replace(/^\s*[-+•]\s*/, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+function normalizeQuickReplyFacts(value: unknown) {
+  if (!value || typeof value !== 'object') return undefined;
+  const facts = Object.entries(value as Record<string, unknown>).reduce<Record<string, string>>(
+    (result, [key, item]) => {
+      if (item === undefined || item === null) return result;
+      const normalizedKey = cleanNaturalLabel(key);
+      const normalizedValue = cleanNaturalLabel(String(item));
+      if (normalizedKey && normalizedValue) result[normalizedKey] = normalizedValue;
+      return result;
+    },
+    {},
+  );
+  return Object.keys(facts).length ? facts : undefined;
+}
+
+function quickReplyFactsSummary(facts?: Record<string, string>) {
+  return facts
+    ? Object.entries(facts).map(([key, value]) => `${key}：${value}`).join(' · ')
+    : '';
+}
+
+function quickReplyFactsFromDetails(details: string[]) {
+  const facts = details.reduce<Record<string, string>>((result, detail) => {
+    const match = detail.match(/^([^:：]{1,20})\s*[:：]\s*(.+)$/);
+    if (match) result[cleanNaturalLabel(match[1])] = cleanNaturalLabel(match[2]);
+    return result;
+  }, {});
+  return Object.keys(facts).length ? facts : undefined;
+}
+
+function quickReplyLabelParts(value: string) {
+  const cleaned = cleanNaturalLabel(value);
+  const standaloneKey = standaloneQuickReplyKey(cleaned);
+  if (standaloneKey) return { key: standaloneKey, text: '' };
+  const labeled = cleaned.match(/^(?:选项\s*)?([A-ZＡ-Ｚ][A-Z0-9Ａ-Ｚ０-９_-]{0,11})(?:\s*[|｜:：.)、·-]\s*|\s+)(.+)$/);
+  if (!labeled) return { text: cleaned };
+  return {
+    key: labeled[1].normalize('NFKC').toUpperCase(),
+    text: cleanNaturalLabel(labeled[2]),
+  };
+}
+
+export function imageSkillQuickReplyChoiceNeedsText(
+  choice: Pick<CanvasImageSkillQuickReplyChoice, 'title' | 'reply' | 'requiresText'>,
+) {
+  if (typeof choice.requiresText === 'boolean') return choice.requiresText;
+  const content = `${choice.title} ${choice.reply}`.replace(/\s+/g, ' ').trim();
+  if (!content) return false;
+  if (/(?:无需|不需要|不用|暂不|没有|自动|帮我|由.{0,6}生成|AI.{0,6}生成)/i.test(content)) {
+    return false;
+  }
+  return /(?:提供|填写|输入|补充|提交|指定|使用现有|自定义)/i.test(content)
+    && /(?:标题|副标题|文案|文字|文本|标语|口号|卖点|名称|价格|日期|人群|要求|内容)/i.test(content);
+}
+
+function createLegacyQuickReplyChoice(
+  key: string,
+  title: string,
+  details: string[],
+  groupIndex: number,
+  choiceIndex: number,
+): CanvasImageSkillQuickReplyChoice {
+  const normalizedDetails = details.map(cleanNaturalLabel).filter(Boolean);
+  const normalizedTitle = cleanNaturalLabel(title) || normalizedDetails.shift() || key;
+  const facts = quickReplyFactsFromDetails(normalizedDetails);
+  const summary = normalizedDetails.join(' · ') || quickReplyFactsSummary(facts);
+  const answer = [normalizedTitle, ...normalizedDetails].join('；');
+  const reply = key ? `${key} · ${answer}` : answer;
+  const requiresText = imageSkillQuickReplyChoiceNeedsText({ title: normalizedTitle, reply });
+  return {
+    id: `legacy-quick-reply-${groupIndex + 1}-${choiceIndex + 1}`,
+    ...(key ? { key } : {}),
+    title: normalizedTitle,
+    ...(summary ? { summary } : {}),
+    ...(facts ? { facts } : {}),
+    ...(requiresText ? { requiresText: true } : {}),
+    reply,
+  };
+}
+
+function applyOptionalQuickReplyLimit<T>(items: T[], limit?: number) {
+  if (limit === undefined || !Number.isFinite(limit)) return items;
+  return items.slice(0, Math.max(0, Math.floor(limit)));
+}
+
+/** Converts the old flat labeled-line format into one grouped choice list. */
+export function createImageSkillQuickReplyGroupsFromValues(
+  values: string[],
+  limit?: number,
+): CanvasImageSkillQuickReplyGroup[] {
+  const blocks: Array<{ key: string; title: string; details: string[] }> = [];
+  let current: { key: string; title: string; details: string[] } | undefined;
+
+  values.map(cleanNaturalLabel).filter(Boolean).forEach((value) => {
+    const parts = quickReplyLabelParts(value);
+    if (parts.key) {
+      if (current) blocks.push(current);
+      current = { key: parts.key, title: parts.text, details: [] };
+      return;
+    }
+    if (current) current.details.push(parts.text);
+  });
+  if (current) blocks.push(current);
+  if (!blocks.length) return [];
+
+  const choices = applyOptionalQuickReplyLimit(
+    blocks.map((block, index) => (
+      createLegacyQuickReplyChoice(block.key, block.title, block.details, 0, index)
+    )),
+    limit,
+  );
+  if (!choices.length) return [];
+  return [{
+    id: 'legacy-quick-reply-group-1',
+    label: '候选方案',
+    mode: 'single',
+    choices,
+  }];
+}
+
+function normalizeQuickReplyChoice(
+  value: unknown,
+  groupIndex: number,
+  choiceIndex: number,
+): CanvasImageSkillQuickReplyChoice | undefined {
+  if (typeof value === 'string') {
+    const parts = quickReplyLabelParts(value);
+    if (!parts.text && !parts.key) return undefined;
+    return createLegacyQuickReplyChoice(
+      parts.key ?? '',
+      parts.text,
+      [],
+      groupIndex,
+      choiceIndex,
+    );
+  }
+  if (!value || typeof value !== 'object') return undefined;
+  const source = value as Record<string, unknown>;
+  const rawKey = cleanNaturalLabel(String(source.key ?? ''));
+  const key = rawKey || undefined;
+  const title = cleanNaturalLabel(String(source.title ?? source.name ?? source.text ?? ''));
+  const facts = normalizeQuickReplyFacts(source.facts ?? source.values);
+  const summary = cleanNaturalLabel(String(source.summary ?? '')) || quickReplyFactsSummary(facts);
+  const reply = cleanNaturalLabel(String(source.reply ?? source.value ?? ''))
+    || `${key ? `${key} · ` : ''}${[title, summary].filter(Boolean).join('；')}`;
+  if (!reply) return undefined;
+  const declaredRequiresText = typeof source.requiresText === 'boolean'
+    ? source.requiresText
+    : undefined;
+  const requiresText = declaredRequiresText ?? imageSkillQuickReplyChoiceNeedsText({ title, reply });
+  const inputLabel = cleanNaturalLabel(String(source.inputLabel ?? '')) || undefined;
+  const inputPlaceholder = cleanNaturalLabel(String(source.inputPlaceholder ?? '')) || undefined;
+  const inputMaxLength = Number(source.inputMaxLength);
+  return {
+    id: cleanNaturalLabel(String(source.id ?? `quick-reply-${groupIndex + 1}-${choiceIndex + 1}`)),
+    ...(key ? { key } : {}),
+    title: title || key || reply,
+    ...(summary ? { summary } : {}),
+    ...(facts ? { facts } : {}),
+    ...(declaredRequiresText !== undefined || requiresText ? { requiresText } : {}),
+    ...(inputLabel ? { inputLabel } : {}),
+    ...(inputPlaceholder ? { inputPlaceholder } : {}),
+    ...(Number.isInteger(inputMaxLength) && inputMaxLength > 0 ? { inputMaxLength } : {}),
+    reply,
+  };
+}
+
+/** Normalizes the canonical structured response and tolerates common provider aliases. */
+export function normalizeImageSkillQuickReplyGroups(
+  value: unknown,
+  limit?: number,
+): CanvasImageSkillQuickReplyGroup[] {
+  if (!Array.isArray(value)) return [];
+  const groups = value.flatMap((item, groupIndex) => {
+    const source = Array.isArray(item)
+      ? { choices: item }
+      : item && typeof item === 'object'
+        ? item as Record<string, unknown>
+        : undefined;
+    if (!source) return [];
+    const rawChoices = Array.isArray(source.choices)
+      ? source.choices
+      : Array.isArray(source.options)
+        ? source.options
+        : [];
+    const choices = applyOptionalQuickReplyLimit(
+      rawChoices
+        .map((choice, choiceIndex) => normalizeQuickReplyChoice(choice, groupIndex, choiceIndex))
+        .filter((choice): choice is CanvasImageSkillQuickReplyChoice => Boolean(choice)),
+      limit,
+    );
+    if (!choices.length) return [];
+    const mode = source.mode === 'multiple' ? 'multiple' as const : 'single' as const;
+    return [{
+      id: cleanNaturalLabel(String(source.id ?? `quick-reply-group-${groupIndex + 1}`)),
+      questionId: cleanNaturalLabel(String(source.questionId ?? '')) || undefined,
+      label: cleanNaturalLabel(String(source.label ?? source.title ?? '')) || '候选方案',
+      mode,
+      choices,
+      ...(source.allowCustom === true ? { allowCustom: true } : {}),
+    }];
+  });
+  return applyOptionalQuickReplyLimit(groups, limit);
+}
+
+/**
+ * Rejects generic branches that are not declared by the active Skill.
+ * The LLM still authors the choices; this only prevents common fallback
+ * wording from becoming an implicit product requirement.
+ */
+export function filterImageSkillQuickReplyGroupsBySkill(
+  groups: CanvasImageSkillQuickReplyGroup[],
+  quickReplies: string[],
+  skill: Pick<ImageSkillDefinition, 'instruction' | 'assistantPolicy'>,
+) {
+  const skillText = [
+    skill.instruction,
+    ...(skill.assistantPolicy?.requiredFacts ?? []),
+    ...(skill.assistantPolicy?.optionalFacts ?? []),
+  ].join('\n');
+  const allowsImageOnly = /仅基于图片|仅使用(?:当前)?图片可见|按图片(?:识别)?(?:自动)?生成|无产品资料.*(?:图片|生成)/i.test(skillText);
+  const allowsProductInfoBranch = /补充产品资料后(?:生成|执行)|补充(?:品牌|型号|规格|卖点|包装).*(?:生成|执行)|提供完整产品资料后(?:生成|执行)/i.test(skillText);
+  const isUnsupportedGenericChoice = (choice: CanvasImageSkillQuickReplyChoice) => {
+    const choiceText = choice.title + ' ' + (choice.summary ?? '') + ' ' + choice.reply;
+    const imageOnlyChoice = /仅基于图片(?:生成|执行)|仅使用(?:当前)?图片可见信息|按图片(?:识别)?(?:自动)?生成|无产品资料.*(?:图片|生成)/i.test(choiceText);
+    const productInfoChoice = /补充产品资料后(?:生成|执行)|补充(?:品牌|型号|规格|卖点|包装).*(?:生成|执行)|提供完整产品资料后(?:生成|执行)/i.test(choiceText);
+    return imageOnlyChoice && !allowsImageOnly || productInfoChoice && !allowsProductInfoBranch;
+  };
+  const nextGroups = groups.map((group) => ({
+    ...group,
+    choices: group.choices.filter((choice) => !isUnsupportedGenericChoice(choice)),
+  })).filter((group) => group.choices.length > 0);
+  const nextQuickReplies = nextGroups.length
+    ? nextGroups.flatMap((group) => group.choices.map((choice) => choice.reply))
+    : quickReplies.filter((reply) => !isUnsupportedGenericChoice({
+      id: 'quick-reply-validation',
+      title: reply,
+      reply,
+    }));
+  return { groups: nextGroups, quickReplies: nextQuickReplies };
+}
+
 function normalizeLabeledQuickReply(value: string) {
   const cleaned = cleanNaturalLabel(value);
-  const labeled = cleaned.match(/^(?:选项\s*)?([A-ZＡ-Ｚ])\s*(?:[|｜:：.)、-]\s*)?(.+)$/i);
+  const labeled = cleaned.match(/^(?:选项\s*)?([A-ZＡ-Ｚ][A-Z0-9Ａ-Ｚ０-９_-]{0,11})(?:\s*[|｜:：.)、·-]\s*|\s+)(.+)$/);
   if (!labeled) return cleaned;
   const key = labeled[1].normalize('NFKC').toUpperCase();
   const action = cleanNaturalLabel(labeled[2]);
   return action ? `${key} · ${action}` : key;
+}
+
+function standaloneQuickReplyKey(value: string) {
+  const match = cleanNaturalLabel(value).match(/^(?:选项\s*)?([A-ZＡ-Ｚ][A-Z0-9Ａ-Ｚ０-９_-]{0,11}|\d{1,3})$/);
+  return match?.[1].normalize('NFKC').toUpperCase();
+}
+
+export function normalizeImageSkillQuickReplies(values: string[], limit?: number) {
+  const cleanedValues = values.map(cleanNaturalLabel).filter(Boolean);
+  const grouped = createImageSkillQuickReplyGroupsFromValues(cleanedValues, limit);
+  if (grouped.length) {
+    return applyOptionalQuickReplyLimit(
+      grouped.flatMap((group) => group.choices.map((choice) => choice.reply)),
+      limit,
+    );
+  }
+  const normalized: string[] = [];
+
+  for (let index = 0; index < cleanedValues.length; index += 1) {
+    const current = cleanedValues[index];
+    const key = standaloneQuickReplyKey(current);
+    const next = cleanedValues[index + 1];
+    const nextIsLabeled = next
+      ? Boolean(standaloneQuickReplyKey(next)) || normalizeLabeledQuickReply(next) !== next
+      : false;
+
+    if (key && next && !nextIsLabeled) {
+      normalized.push(`${key} · ${next}`);
+      index += 1;
+      continue;
+    }
+
+    normalized.push(normalizeLabeledQuickReply(current));
+  }
+
+  return applyOptionalQuickReplyLimit(Array.from(new Set(normalized)), limit);
+}
+
+function imageSkillQuickReplySectionValues(content: string) {
+  const heading = content.match(
+    /(?:快捷(?:回复|回答|选项)|快速(?:回复|回答|选项)|可选(?:回复|回答)|options?)\s*[:：]\s*([^\r\n]*)/i,
+  );
+  if (!heading || heading.index === undefined) return [];
+  const remainderStart = heading.index + heading[0].length;
+  const section = [heading[1], content.slice(remainderStart)].filter(Boolean).join('\n');
+  return section.split(/\r?\n/).flatMap((line) => {
+    const cleaned = cleanNaturalLabel(line);
+    if (!cleaned || /^```/.test(cleaned)) return [];
+    return cleaned.split(/\s*[|｜]\s*/).map(cleanNaturalLabel).filter(Boolean);
+  });
 }
 
 export function parseNaturalNeedsInputMetadata(content: string) {
@@ -266,14 +561,24 @@ export function parseNaturalNeedsInputMetadata(content: string) {
       .replace(/\s*等[。.]?\s*$/i, '')
       .split(/[|｜、，,；;]/));
   const normalizedExplicitOptions = explicitOptions
-    .map(normalizeLabeledQuickReply)
-    .filter((value) => value.length >= 2 && value.length <= 72);
+    .length
+    ? normalizeImageSkillQuickReplies(explicitOptions)
+    : [];
+  const validExplicitOptions = normalizedExplicitOptions;
   const normalizedExampleOptions = exampleOptions
     .map(cleanNaturalLabel)
-    .filter((value) => value.length >= 2 && value.length <= 48);
-  const authoredQuickReplies = labeledLineOptions.length
-    ? labeledLineOptions
-    : normalizedExplicitOptions;
+    .filter(Boolean);
+  const quickReplyGroups = createImageSkillQuickReplyGroupsFromValues(
+    imageSkillQuickReplySectionValues(content),
+  );
+  const groupedReplies = quickReplyGroups.flatMap((group) => (
+    group.choices.map((choice) => choice.reply)
+  ));
+  const authoredQuickReplies = groupedReplies.length
+    ? groupedReplies
+    : labeledLineOptions.length
+      ? labeledLineOptions
+      : validExplicitOptions;
   const quickReplies = Array.from(new Set(
     authoredQuickReplies.length ? authoredQuickReplies : normalizedExampleOptions,
   ));
@@ -292,7 +597,8 @@ export function parseNaturalNeedsInputMetadata(content: string) {
   return {
     imageFindings,
     missingFields,
-    quickReplies: Array.from(new Set(quickReplies)).slice(0, 6),
+    quickReplies: Array.from(new Set(quickReplies)),
+    quickReplyGroups,
     imageSummary: summaryTitle || summarySubtitle ? {
       title: summaryTitle || '本轮商品参考图',
       ...(summarySubtitle ? { subtitle: summarySubtitle } : {}),
@@ -324,6 +630,7 @@ function parseNaturalPromptResponse(
     imageFindings: [],
     missingFields: [],
     quickReplies: [],
+    quickReplyGroups: [],
   };
   if (!normalized) return emptyResult;
 
@@ -389,6 +696,7 @@ function parseNaturalPromptResponse(
       imageFindings: [],
       missingFields: [],
       quickReplies: [],
+      quickReplyGroups: [],
     };
   }
 
@@ -411,6 +719,7 @@ function parseNaturalPromptResponse(
       imageFindings: [],
       missingFields: [],
       quickReplies: [],
+      quickReplyGroups: [],
     };
   }
 
@@ -432,6 +741,7 @@ function parseNaturalPromptResponse(
     imageFindings: [],
     missingFields: [],
     quickReplies: [],
+    quickReplyGroups: [],
   };
 }
 
@@ -520,7 +830,7 @@ export function buildImageSkillAssistantRequest(
   const optionalFacts = policy?.optionalFacts ?? [];
   const targetCount = Math.max(1, Math.min(MAX_IMAGE_SKILL_PLAN_COUNT, promptCount));
   const countInstruction = !enforceOutputCount
-    ? `Ignore saved, default, manual, and previous plan counts. Derive the complete deliverable structure only from the full active Skill and return every required item in one response (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}).`
+    ? `Ignore saved, default, manual, and previous plan counts. Derive the complete deliverable structure only from the full active Skill. Enumerate every distinct deliverable, template, page, section, or output item required by the Skill and return all of them in one response (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}); never collapse them into one generic plan.`
     : `The required output is ${targetCount}${requestedOutputSpec.unitLabel}. Return exactly ${targetCount} executable items.`;
 
   return [
@@ -541,6 +851,7 @@ export function buildImageSkillAssistantRequest(
     `Vision is required: ${policy?.visionRequired ? 'yes' : 'no'}`,
     `Required facts: ${JSON.stringify(requiredFacts)}`,
     `Optional facts: ${JSON.stringify(optionalFacts)}`,
+    `Clarification strategy: ${policy?.clarificationStrategy ?? 'ask-if-missing'}`,
     `Count mode: ${enforceOutputCount ? 'fixed by explicit Skill/request text' : 'derive only from the full Skill'}`,
     enforceOutputCount
       ? `Resolved output structure: ${JSON.stringify(requestedOutputSpec)}`
@@ -552,10 +863,10 @@ export function buildImageSkillAssistantRequest(
     '',
     'Workflow rules:',
     '1. Extract only concise, verifiable image findings needed to execute the active Skill. Never claim to see details that are not visible. Also return a short imageSummary title and subtitle that identify the uploaded material for the operator.',
-    '2. Ask questions only when information explicitly required by the active Skill is missing. Ask no more than 1-3 questions at a time and do not create page prompts until those required facts are confirmed.',
+    '2. Infer every fact that is reliably visible in the reference image automatically. Ask questions only when a fact is explicitly required by the active Skill or operator request and cannot be inferred from the image or conversation. If the Skill does not require a fact, do not ask for it. Preserve the Skill-defined grouping, order, and choice mode; do not invent a fixed question or option count. Offer an image-only continuation branch only when the active Skill explicitly permits execution with visible facts; otherwise never invent a generic image-only, product-info, or supplement-materials choice. Do not create page prompts until genuinely required facts are confirmed.',
     '3. If the task is a numbered sequence (screens, pages, slides, shots or frames), set outputSpec.mode to sequence and create one prompt per sequence item. Never return several whole-sequence alternatives.',
     !enforceOutputCount
-      ? `4. When ready, infer outputSpec.count and return exactly that many prompts (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}).`
+      ? `4. When ready, enumerate every distinct deliverable defined by the active Skill, set outputSpec.count to that complete total, and return exactly that many prompts (maximum ${MAX_IMAGE_SKILL_PLAN_COUNT}). Do not use the application's default count as evidence.`
       : `4. When ready, return exactly ${targetCount} prompts.`,
     '5. Every page prompt must be complete, self-contained, and directly implement that exact page of the active Skill without adding a new creative direction.',
     '6. Preserve all active Skill requirements verbatim in meaning; formatting the result into executable prompts must not alter the Skill.',
@@ -565,8 +876,11 @@ export function buildImageSkillAssistantRequest(
     '10. Copy visible text exactly only when the active Skill or operator explicitly requests that text. Never introduce marketing copy on your own.',
     '11. When a product reference image is attached, use it as the sole current-product identity source unless the active Skill explicitly requires a transformation. Skill examples teach method only; never substitute their sample product, brand, feature, specification, headline, or subject for the current product.',
     '',
-    'JSON is optional and never required.',
-    'If information is still missing, start with [NEEDS_INPUT] and ask the operator directly. End with one line formatted as “快捷选项：选项A | 选项B | 选项C” so the operator can confirm by clicking instead of typing. Provide 2-6 concise, directly usable answers. Do not output page headings, prompt sections, JSON, Python, tool calls, or analysis code in this state.',
+    'When information is still missing, return one JSON object only. Set stage to "needs-input", prompts to [], and include reply, imageFindings, imageSummary, missingFields, quickReplyGroups, and quickReplies.',
+    'quickReplyGroups is the canonical choice format. Return every group and every choice required by the active Skill and the current missing facts. Every choice must be traceable to a missing field, an explicit Skill rule, or an explicit operator request. Do not assume A/B, do not invent generic choices, do not invent a fixed count, and do not truncate, merge, or omit later choices. Preserve each Skill-defined group mode: single choices are mutually exclusive, while multiple choices are independently selectable and may be combined. Every choice must contain id, title, reply, and may contain key, summary, and facts. If selecting a choice requires the operator to type a title, copy, name, price, date, audience, or other value, set requiresText to true and provide inputLabel, inputPlaceholder, and inputMaxLength. Never represent a required written answer as a choice without a text field. Keep all details belonging to one answer inside that choice instead of emitting its fields as separate options.',
+    'Use this clarification shape as a structural example only; its group and choice counts are not limits: {"stage":"needs-input","reply":"short question","imageFindings":[],"imageSummary":{"title":"material title","subtitle":"short subtitle"},"missingFields":["required fact"],"quickReplyGroups":[{"id":"skill-defined-group","questionId":"required-facts","label":"choice group","mode":"single","choices":[{"id":"skill-defined-choice","key":"optional display key","title":"answer title","summary":"all related details","facts":{"field":"value"},"requiresText":true,"inputLabel":"written answer label","inputPlaceholder":"what the operator should enter","inputMaxLength":100,"reply":"complete answer sent back when selected"}]}],"quickReplies":[],"prompts":[]}. Do not output Markdown, Python, tool calls, or analysis code in this state.',
+    'Natural-language [NEEDS_INPUT] plus labeled quick choices is supported only as a legacy fallback. Never place one choice across separate buttons or separate its label from its related details.',
+    'When the task is ready, JSON is optional and numbered text sections remain supported:',
     'When ready, return one numbered text section per page:',
     '第1屏 | 页面标题',
     '提示词：该页面完整、可直接用于生图的提示词',
@@ -577,12 +891,13 @@ export function buildImageSkillAssistantRequest(
 
 export type ImageSkillAssistantStage = 'needs-input' | 'ready';
 
-function assistantStringList(value: unknown, limit: number) {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
-      .map((item) => item.trim())
-      .slice(0, limit)
-    : [];
+function assistantStringList(value: unknown, limit?: number) {
+  if (!Array.isArray(value)) return [];
+  return applyOptionalQuickReplyLimit(
+    value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+      .map((item) => item.trim()),
+    limit,
+  );
 }
 
 function assistantFindings(value: unknown) {
@@ -604,6 +919,7 @@ export interface ImageSkillAssistantResponse {
   imageFindings: string[];
   missingFields: string[];
   quickReplies: string[];
+  quickReplyGroups: CanvasImageSkillQuickReplyGroup[];
   outputSpec?: CanvasImageSkillOutputSpec;
   imageSummary?: {
     title: string;
@@ -745,7 +1061,16 @@ export function parseImageSkillAssistantResponse(
         ? parsed.assistantReply.trim()
         : '';
     const missingFields = assistantStringList(parsed.missingFields, 8);
-    const quickReplies = assistantStringList(parsed.quickReplies, 6);
+    const rawQuickReplies = assistantStringList(parsed.quickReplies);
+    const structuredQuickReplyGroups = normalizeImageSkillQuickReplyGroups(
+      parsed.quickReplyGroups ?? parsed.choiceGroups,
+    );
+    const quickReplyGroups = structuredQuickReplyGroups.length
+      ? structuredQuickReplyGroups
+      : createImageSkillQuickReplyGroupsFromValues(rawQuickReplies);
+    const quickReplies = quickReplyGroups.length
+      ? quickReplyGroups.flatMap((group) => group.choices.map((choice) => choice.reply))
+      : normalizeImageSkillQuickReplies(rawQuickReplies);
     return {
       reply,
       prompts: parsedPrompts,
@@ -759,6 +1084,7 @@ export function parseImageSkillAssistantResponse(
       quickReplies: quickReplies.length
         ? quickReplies
         : [],
+      quickReplyGroups,
       outputSpec: normalizeImageSkillOutputSpec(parsed.outputSpec),
       imageSummary: assistantImageSummary(parsed.imageSummary),
       hasCompletePrompts,
@@ -781,6 +1107,7 @@ export function parseImageSkillAssistantResponse(
           ? ['请补充当前 Skill 明确要求的必要信息']
           : [],
       quickReplies,
+      quickReplyGroups: natural.quickReplyGroups,
       outputSpec: promptCount > 0 ? {
         mode: promptCount > 1 ? 'sequence' : 'alternatives',
         unitLabel: natural.unitLabel,

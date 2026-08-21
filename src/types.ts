@@ -1,5 +1,4 @@
 import type { ConnectionStatus, DiscoveredModel, ImageGenerationSize, ProviderConfig } from './services/llm';
-import type { CanvasSmartLayerState } from './canvas/features/smart-layer/domain/smartLayerTypes';
 
 export interface Project {
   id: string;
@@ -20,7 +19,6 @@ export type CanvasNodeType =
   | 'api'
   | 'text'
   | 'image'
-  | 'smart-layer'
   | 'shotblock'
   | 'video'
   | 'audio'
@@ -30,6 +28,31 @@ export type CanvasNodeType =
 export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'generating' | 'failed';
 
 export type ImageProviderType = 'gemini' | 'openai';
+
+export type ImageRequestProtocol =
+  | 'auto'
+  | 'openai-images'
+  | 'openai-chat'
+  | 'gemini-native';
+
+export type ImageResolutionProfileId =
+  | 'auto'
+  | 'relay-size-table-v1'
+  | 'relay-size-table-strict-v1';
+
+/**
+ * Optional per-provider/model image resolution capabilities.
+ * These are intentionally capability hints, not a global pixel-size table.
+ */
+export interface ImageProviderResolutionCapability {
+  protocol?: ImageRequestProtocol;
+  requestMode?: 'auto' | 'omit' | 'pixel-size' | 'quality-label' | 'provider-default';
+  sizeField?: 'size' | 'image_size' | 'resolution';
+  supportedAspectRatios?: string[];
+  supportedSizes?: Array<'1K' | '2K' | '4K'>;
+  strictOutput?: boolean;
+  ratioTolerance?: number;
+}
 
 export type VideoProviderProtocol =
   | 'ark-content-generation'
@@ -178,7 +201,11 @@ export type CanvasFixedAspectRatio =
   | '2:1'
   | '1:2'
   | '3:1'
-  | '1:3';
+  | '1:3'
+  | '4:1'
+  | '8:1'
+  | '1:4'
+  | '1:8';
 
 export type CanvasGenerationAspectRatio = 'auto' | CanvasFixedAspectRatio;
 
@@ -285,6 +312,37 @@ export interface CanvasImageSkillProductBatch {
   generation?: Pick<CanvasGenerationConfig, 'mode' | 'providerId' | 'model' | 'aspectRatio' | 'imageSize' | 'count' | 'strength'>;
 }
 
+export interface CanvasImageSkillQuickReplyChoice {
+  id: string;
+  /** Optional Skill-defined human-facing key, such as A, 3, or AA. */
+  key?: string;
+  title: string;
+  /** A compact explanation shown below the choice title. */
+  summary?: string;
+  /** Structured facts committed when the operator selects this choice. */
+  facts?: Record<string, string>;
+  /** Whether selecting this choice requires a free-form operator answer. */
+  requiresText?: boolean;
+  /** Label shown next to the conditional free-form answer field. */
+  inputLabel?: string;
+  /** Placeholder shown in the conditional free-form answer field. */
+  inputPlaceholder?: string;
+  /** Maximum length for the conditional free-form answer. */
+  inputMaxLength?: number;
+  /** Exact reply payload sent back to the Skill assistant. */
+  reply: string;
+}
+
+export interface CanvasImageSkillQuickReplyGroup {
+  id: string;
+  questionId?: string;
+  label: string;
+  /** Skill-defined selection semantics for this question group. */
+  mode: 'single' | 'multiple';
+  choices: CanvasImageSkillQuickReplyChoice[];
+  allowCustom?: boolean;
+}
+
 export interface CanvasImageSkillConversationMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -294,6 +352,8 @@ export interface CanvasImageSkillConversationMessage {
   assetIds?: string[];
   /** Assistant quick replies shown as operational shortcuts, not model reasoning. */
   quickReplies?: string[];
+  /** Structured choice groups. Kept optional for compatibility with saved conversations. */
+  quickReplyGroups?: CanvasImageSkillQuickReplyGroup[];
   /** Stable task state used to restore the conversational Skill workflow. */
   status?: 'analyzing' | 'needs-input' | 'ready' | 'error';
   /** Concise image findings that are safe to show to operators. */
@@ -459,12 +519,17 @@ export interface CanvasGenerationHistoryItem {
   id: string;
   assetId: string;
   mediaType?: 'image' | 'video' | 'audio';
+  /** Skill identity is copied into history so archived results can restore their original workspace. */
+  imageSkillId?: string;
+  imageSkillVersion?: number;
+  imageSkillTitle?: string;
   referenceAssetIds?: string[];
   providerLabel: string;
   model: string;
   requestedModel?: string;
   routedModel?: string;
   requestRoute?: 'codex-native' | 'gemini-native' | 'openai-images-generations' | 'openai-images-edits' | 'openai-compatible-chat';
+  plannedReferenceImageCount?: number;
   requestedReferenceImageCount?: number;
   sentReferenceImageCount?: number;
   routeFallbackUsed?: boolean;
@@ -732,14 +797,23 @@ export interface CanvasNodeData {
   generationHistory?: CanvasGenerationHistoryItem[];
   promptDiagnostic?: CanvasPromptDiagnosticState;
   imageEditState?: CanvasImageEditState;
-  smartLayerState?: CanvasSmartLayerState;
   multiAngleState?: CanvasMultiAngleState;
   shotblockState?: CanvasShotblockState;
   workflowTemplate?: CanvasNodeWorkflowTemplateMeta;
+  workspaceRole?: 'image-operations';
   status: CanvasNodeStatus;
   error?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ImageProviderModelRoute {
+  providerName?: string;
+  upstreamModelId?: string;
+  requestProtocol?: ImageRequestProtocol;
+  ready?: boolean;
+  source?: 'admin-personal' | 'platform-shared' | 'unavailable';
+  routeSource?: 'binding' | 'capability';
 }
 
 export interface ImageProviderConfig {
@@ -750,6 +824,15 @@ export interface ImageProviderConfig {
   apiKey: string;
   model: string;
   modelList: string[];
+  /** Runtime metadata for managed models; kept separate from the persisted model IDs. */
+  modelRoutes?: Record<string, ImageProviderModelRoute>;
+  /** Provider-specific resolution contract. Missing values preserve the legacy auto-routing behavior. */
+  resolutionProfileId?: ImageResolutionProfileId;
+  /** Optional capability overrides keyed by provider/model binding. */
+  resolutionCapabilities?: {
+    default?: ImageProviderResolutionCapability;
+    models?: Record<string, ImageProviderResolutionCapability>;
+  };
   discoveredModels?: DiscoveredModel[];
   modelListUpdatedAt?: string;
   status?: ConnectionStatus;

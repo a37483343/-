@@ -16,7 +16,8 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useTextProviderRuntime } from '../../providers';
+import { useManagedTextProviderRuntime } from '../../providers';
+import { useBusinessAuth } from '../business/BusinessAuthContext';
 import { callLLM, type ProviderConfig } from '../../services/llm';
 import type {
   CanvasNodeData,
@@ -35,7 +36,10 @@ const DEFAULT_CHECKS = [
 ];
 
 const PLATFORM_MANAGED_TEXT_PROVIDER_ID = 'platform-managed-text';
-const PLATFORM_MANAGED_TEXT_MODEL_PLACEHOLDER = 'platform-text-default';
+
+function textProviderRuntimeModel(provider: ProviderConfig | undefined) {
+  return provider?.runtimeModel?.trim() || provider?.model.trim() || '';
+}
 
 interface DiagnosticSelectOption {
   id: string;
@@ -70,7 +74,8 @@ function isDiagnosticTextProviderReady(provider: ProviderConfig | undefined) {
   if (!provider?.baseUrl.trim() || !provider.apiKey.trim()) return false;
   if (provider.id !== PLATFORM_MANAGED_TEXT_PROVIDER_ID) return true;
   return provider.status === 'success'
-    && provider.model.trim() !== PLATFORM_MANAGED_TEXT_MODEL_PLACEHOLDER;
+    && Boolean(provider.model.trim())
+    && Boolean(textProviderRuntimeModel(provider));
 }
 
 interface DiagnosticSelectProps {
@@ -172,7 +177,6 @@ interface PromptDiagnosticWorkspaceProps {
   onOpenImageSkill: (skillId?: string, prompt?: string) => void;
   onOpenWorkspace: () => void;
   onOpenCanvas: () => void;
-  onOpenApiSettings: () => void;
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>) => void;
   onApplyPrompt: (prompt: string, skillId: string) => void;
 }
@@ -245,11 +249,12 @@ export function PromptDiagnosticWorkspace({
   onOpenImageSkill,
   onOpenWorkspace,
   onOpenCanvas,
-  onOpenApiSettings,
   onPatchNode,
   onApplyPrompt,
 }: PromptDiagnosticWorkspaceProps) {
-  const { textProviders, activeTextProviderId } = useTextProviderRuntime();
+  const { user } = useBusinessAuth();
+  const isAdmin = user?.role === 'admin';
+  const { textProviders } = useManagedTextProviderRuntime();
   const persisted = node.promptDiagnostic;
   const [prompt, setPrompt] = useState(
     initialPrompt?.trim() || persisted?.inputPrompt || node.generationConfig?.imageSkill?.brief || node.prompt || '',
@@ -266,15 +271,11 @@ export function PromptDiagnosticWorkspace({
   const [copied, setCopied] = useState(false);
 
   const provider = useMemo(() => {
-    const activeProvider = textProviders.find((item) => item.id === activeTextProviderId);
-    if (isDiagnosticTextProviderReady(activeProvider)) return activeProvider;
-
-    const managedProvider = textProviders.find((item) => item.id === PLATFORM_MANAGED_TEXT_PROVIDER_ID);
-    if (isDiagnosticTextProviderReady(managedProvider)) return managedProvider;
-
-    return textProviders.find(isDiagnosticTextProviderReady) ?? activeProvider ?? textProviders[0];
-  }, [activeTextProviderId, textProviders]);
+    return textProviders.find((item) => item.id === PLATFORM_MANAGED_TEXT_PROVIDER_ID);
+  }, [textProviders]);
   const providerReady = isDiagnosticTextProviderReady(provider);
+  const providerRuntimeModel = textProviderRuntimeModel(provider);
+  const usesAdminRelay = provider?.profileName.startsWith('管理员专属中转') ?? false;
   const canRun = providerReady && Boolean(prompt.trim()) && selectedChecks.length > 0 && status !== 'running';
   const platformLabel = PLATFORM_OPTIONS.find((item) => item.id === platform)?.label ?? platform;
 
@@ -436,16 +437,20 @@ export function PromptDiagnosticWorkspace({
           </div>
         </div>
         <div className="prompt-diagnostic-header-actions">
-          <div className="prompt-diagnostic-model" title={provider?.model || '未配置分析模型'}>
+          <div className="prompt-diagnostic-model" title={providerRuntimeModel || '未配置分析模型'}>
             <Settings2 size={14} />
             <span>分析模型</span>
-            <strong>{provider?.model || '未配置'}</strong>
+            <strong>{providerRuntimeModel || '未配置'}</strong>
           </div>
-          <button className={providerReady ? 'is-ready' : 'is-warning'} type="button" onClick={onOpenApiSettings}>
-            {providerReady ? <CheckCircle2 size={14} /> : <CircleAlert size={14} />}
-            {providerReady ? `文本服务可用 · ${provider?.profileName || '当前服务'}` : '配置文本服务'}
-          </button>
-          <button type="button" onClick={onOpenWorkspace}><LayoutDashboard size={14} />返回工作台</button>
+          {isAdmin ? (
+            <div className={providerReady ? 'is-ready' : 'is-warning'} role="status">
+              {providerReady ? <CheckCircle2 size={14} /> : <CircleAlert size={14} />}
+              {providerReady
+                ? `${usesAdminRelay ? '管理员专属中转' : '平台共享中转'} · 文本：${providerRuntimeModel || '当前模型'}`
+                : '文字模型服务未就绪'}
+            </div>
+          ) : null}
+          <button type="button" onClick={onOpenWorkspace}><LayoutDashboard size={14} />返回首页</button>
           <button className="is-primary" type="button" onClick={onOpenCanvas}><Workflow size={14} />返回无限画布</button>
         </div>
       </header>

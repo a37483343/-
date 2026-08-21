@@ -1,13 +1,14 @@
-import { getProviderRuntimeSnapshot } from '../../providers';
+import { getProviderRuntimeSnapshot, type ProviderRuntimeScope } from '../../providers';
 import { useToastStore } from '../../store/toastStore';
 import { useWorkflowStore } from '../../store/workflowStore';
 import type { CanvasExecutionContext, CanvasRunCancellation } from '../runtime';
 
 export function createStoreBackedCanvasRunContext(
   cancellation?: CanvasRunCancellation,
+  providerScope: ProviderRuntimeScope = 'canvas',
 ): CanvasExecutionContext {
   const workflow = useWorkflowStore.getState();
-  const providers = getProviderRuntimeSnapshot();
+  const providers = getProviderRuntimeSnapshot(providerScope);
   const toast = useToastStore.getState();
 
   return {

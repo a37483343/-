@@ -4,14 +4,17 @@ import {
   buildImageSkillAssistantRequest,
   buildPromptVariantRequest,
   completeImageSkillPromptVariants,
+  createImageSkillQuickReplyGroupsFromValues,
   createFreePromptVariants,
   createFallbackPromptVariants,
   createImageSkillAssistantFallbackVariants,
+  filterImageSkillQuickReplyGroupsBySkill,
   isImageSkillContinuationConfirmation,
   isImageSkillVisibleFactsContinuationRequest,
   parseNaturalNeedsInputMetadata,
   parsePromptVariants,
   parseImageSkillAssistantResponse,
+  normalizeImageSkillQuickReplies,
 } from './imageSkillPromptVariants';
 import {
   anchorImageSkillVariantsToReference,
@@ -131,6 +134,42 @@ describe('imageSkillPromptVariants', () => {
     expect(request).toContain('参考图是当前主体身份的唯一来源');
     expect(request).toContain('森林场景');
     expect(request).toContain('Skill 原文是最高优先级');
+  });
+
+  it('keeps clarification choices grounded in the active Skill instead of generic fallbacks', () => {
+    const draft = createDefaultImageSkillConfig('product-scene', '测试商品');
+    const request = buildImageSkillAssistantRequest(
+      resolveImageSkill(draft.skillId),
+      draft,
+      1,
+    );
+
+    expect(request).toContain('Infer every fact that is reliably visible in the reference image automatically');
+    expect(request).toContain('If the Skill does not require a fact, do not ask for it');
+    expect(request).toContain('never invent a generic image-only, product-info, or supplement-materials choice');
+    expect(request).toContain('Every choice must be traceable to a missing field, an explicit Skill rule, or an explicit operator request');
+  });
+
+  it('filters generic branches unless the active Skill explicitly declares them', () => {
+    const skill = resolveImageSkill('product-scene');
+    const groups = [{
+      id: 'creation-basis',
+      label: '请选择创作依据',
+      mode: 'single' as const,
+      choices: [
+        { id: 'image-only', title: '仅基于图片生成', reply: '仅基于图片生成' },
+        { id: 'product-info', title: '补充产品资料后生成', reply: '补充产品资料后生成' },
+      ],
+    }];
+    const filtered = filterImageSkillQuickReplyGroupsBySkill(groups, [], skill);
+
+    expect(filtered.groups).toEqual([]);
+    expect(filtered.quickReplies).toEqual([]);
+    expect(filterImageSkillQuickReplyGroupsBySkill(
+      groups,
+      [],
+      { ...skill, instruction: skill.instruction + '；仅基于图片生成' },
+    ).groups[0].choices).toHaveLength(1);
   });
   it('parses the assistant reply and prompt list together', () => {
     const fallback = createFallbackPromptVariants(createDefaultImageSkillConfig('product-scene', 'test'));
@@ -330,6 +369,134 @@ describe('imageSkillPromptVariants', () => {
     ]);
   });
 
+  it('pairs separated A B C labels with their action text', () => {
+    const parsed = parseNaturalNeedsInputMetadata(
+      '快捷选项：选项A | 继续执行9屏基础还原 | 选项B | 上传高清标签稿后再执行 | 选项C | 上传工艺资料后执行工艺增强版',
+    );
+
+    expect(parsed.quickReplies).toEqual([
+      'A · 继续执行9屏基础还原',
+      'B · 上传高清标签稿后再执行',
+      'C · 上传工艺资料后执行工艺增强版',
+    ]);
+  });
+
+  it('groups multiline A/B answer bundles instead of exposing every detail as a button', () => {
+    const values = [
+      'A',
+      '女童真人试穿',
+      '年龄6-8岁',
+      '保留商品全部结构细节',
+      'B',
+      '女童真人试穿',
+      '年龄3-5岁',
+      '突出可爱自然风格',
+    ];
+    const groups = createImageSkillQuickReplyGroupsFromValues(values);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].choices).toHaveLength(2);
+    expect(groups[0].choices[0]).toMatchObject({
+      key: 'A',
+      title: '女童真人试穿',
+      summary: '年龄6-8岁 · 保留商品全部结构细节',
+    });
+    expect(groups[0].choices[0].reply).toContain('年龄6-8岁');
+    expect(normalizeImageSkillQuickReplies(values)).toEqual([
+      'A · 女童真人试穿；年龄6-8岁；保留商品全部结构细节',
+      'B · 女童真人试穿；年龄3-5岁；突出可爱自然风格',
+    ]);
+
+    const parsed = parseNaturalNeedsInputMetadata([
+      '当前缺少以下必要信息：',
+      '1. 儿童模特方案',
+      '快捷选项：',
+      ...values,
+    ].join('\n'));
+    expect(parsed.quickReplyGroups[0].choices).toHaveLength(2);
+    expect(parsed.quickReplies).toEqual([
+      'A · 女童真人试穿；年龄6-8岁；保留商品全部结构细节',
+      'B · 女童真人试穿；年龄3-5岁；突出可爱自然风格',
+    ]);
+  });
+
+  it('preserves every Skill-defined legacy choice without an A/B or six-choice cap', () => {
+    const values = Array.from({ length: 8 }, (_, index) => [
+      String.fromCharCode(65 + index),
+      `Skill方案 ${index + 1}`,
+      `对应事实 ${index + 1}`,
+    ]).flat();
+
+    const groups = createImageSkillQuickReplyGroupsFromValues(values);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].choices).toHaveLength(8);
+    expect(normalizeImageSkillQuickReplies(values)).toHaveLength(8);
+  });
+
+  it('keeps structured quick reply groups in the assistant response', () => {
+    const fallback = createFallbackPromptVariants(createDefaultImageSkillConfig('product-scene', 'test'));
+    const parsed = parseImageSkillAssistantResponse(JSON.stringify({
+      stage: 'needs-input',
+      reply: '请选择一套儿童模特方案。',
+      missingFields: ['儿童模特方案'],
+      quickReplyGroups: [{
+        id: 'model-choice',
+        questionId: 'child-model',
+        label: '儿童模特方案',
+        mode: 'single',
+        choices: [
+          {
+            id: 'A',
+            key: 'A',
+            title: '女童真人试穿',
+            facts: { 年龄: '6-8岁', 方向: '保留商品全部结构细节' },
+            reply: '选择 A：女童真人试穿，年龄 6-8 岁，保留商品全部结构细节',
+          },
+          {
+            id: 'B',
+            key: 'B',
+            title: '女童真人试穿',
+            summary: '年龄 3-5 岁 · 突出可爱自然风格',
+            reply: '选择 B：女童真人试穿，年龄 3-5 岁，突出可爱自然风格',
+          },
+        ],
+      }],
+      prompts: [],
+    }), fallback, 3);
+
+    expect(parsed.quickReplyGroups).toHaveLength(1);
+    expect(parsed.quickReplyGroups[0].choices.map((choice) => choice.key)).toEqual(['A', 'B']);
+    expect(parsed.quickReplies).toEqual([
+      '选择 A：女童真人试穿，年龄 6-8 岁，保留商品全部结构细节',
+      '选择 B：女童真人试穿，年龄 3-5 岁，突出可爱自然风格',
+    ]);
+  });
+
+  it('keeps a Skill-defined group with one choice', () => {
+    const fallback = createFallbackPromptVariants(createDefaultImageSkillConfig('product-scene', 'test'));
+    const parsed = parseImageSkillAssistantResponse(JSON.stringify({
+      stage: 'needs-input',
+      reply: '请按 Skill 要求确认唯一个方案。',
+      missingFields: ['方案'],
+      quickReplyGroups: [{
+        id: 'single-required-choice',
+        label: '方案',
+        mode: 'single',
+        choices: [{
+          id: 'required',
+          title: '按当前 Skill 执行',
+          reply: '按当前 Skill 执行',
+        }],
+      }],
+      prompts: [],
+    }), fallback, 3);
+
+    expect(parsed.quickReplyGroups).toHaveLength(1);
+    expect(parsed.quickReplyGroups[0].choices).toHaveLength(1);
+    expect(parsed.quickReplies).toEqual(['按当前 Skill 执行']);
+  });
+
   it('keeps numbered questions in the conversation when the model omits the marker', () => {
     const fallback = createFallbackPromptVariants(createDefaultImageSkillConfig('product-scene', 'test'));
     const parsed = parseImageSkillAssistantResponse([
@@ -386,6 +553,40 @@ describe('imageSkillPromptVariants', () => {
     expect(parsed.quickReplies).toEqual(['确认当前商品']);
   });
 
+  it('normalizes separated labels in structured quick replies without changing ordinary replies', () => {
+    const fallback = createFallbackPromptVariants(createDefaultImageSkillConfig('product-scene', 'test'));
+    const parsed = parseImageSkillAssistantResponse(JSON.stringify({
+      stage: 'needs-input',
+      reply: '请选择下一步。',
+      missingFields: ['执行方式'],
+      quickReplies: [
+        '选项A',
+        '继续执行9屏基础还原',
+        '选项B',
+        '上传高清标签稿后再执行',
+        '选项C',
+        '上传工艺资料后执行工艺增强版',
+      ],
+      prompts: [],
+    }), fallback, 10);
+
+    expect(parsed.quickReplies).toEqual([
+      'A · 继续执行9屏基础还原',
+      'B · 上传高清标签稿后再执行',
+      'C · 上传工艺资料后执行工艺增强版',
+    ]);
+
+    const ordinary = parseImageSkillAssistantResponse(JSON.stringify({
+      stage: 'needs-input',
+      reply: '请选择平台。',
+      missingFields: ['目标平台'],
+      quickReplies: ['Amazon', 'TikTok Shop'],
+      prompts: [],
+    }), fallback, 10);
+
+    expect(ordinary.quickReplies).toEqual(['Amazon', 'TikTok Shop']);
+  });
+
   it('forbids paginating a resolved Skill sequence', () => {
     const skill = {
       ...resolveImageSkill('product-scene'),
@@ -424,6 +625,8 @@ describe('imageSkillPromptVariants', () => {
     expect(request).not.toContain('The required output is 2');
     expect(request).not.toContain('return exactly 2 prompts');
     expect(request).toContain('Ignore saved, default, manual, and previous plan counts');
+    expect(request).toContain('Enumerate every distinct deliverable');
+    expect(request).toContain('never collapse them into one generic plan');
     expect(request).toContain('the complete Skill is authoritative');
   });
 

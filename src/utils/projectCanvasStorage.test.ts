@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { installMemoryLocalStorage } from '../test/memoryStorage';
+import { installMemoryBrowserStorage } from '../test/memoryStorage';
 import {
   PRIMARY_PROJECT_CANVAS_ID,
   createProjectCanvas,
@@ -9,13 +9,15 @@ import {
   readProjectCanvasWorkflowState,
   removeProjectCanvas,
   updateProjectCanvas,
+  writeActiveProjectCanvasId,
   writeProjectCanvasWorkflowState,
 } from './projectCanvasStorage';
 
-const memory = installMemoryLocalStorage();
+const memory = installMemoryBrowserStorage();
 
 beforeEach(() => {
   memory.localStorage.clear();
+  memory.sessionStorage.clear();
 });
 
 afterAll(() => {
@@ -37,12 +39,26 @@ describe('project canvas storage', () => {
     const canvas = createProjectCanvas('project-a', '角色设定');
     const state = { canvasNodes: [{ id: 'node-a' }], canvasEdges: [] };
 
-    writeProjectCanvasWorkflowState('project-a', canvas.id, state);
+    expect(writeProjectCanvasWorkflowState('project-a', canvas.id, state)).toBe(true);
     updateProjectCanvas('project-a', canvas.id, { boardX: 420, boardY: 260 });
 
     expect(readActiveProjectCanvasId('project-a')).toBe(canvas.id);
     expect(readProjectCanvasWorkflowState('project-a', canvas.id, {})).toEqual(state);
     expect(projectCanvasWorkflowStorageKey('project-a', canvas.id)).toContain(`:canvas:${canvas.id}`);
+  });
+
+  it('keeps the active canvas pinned to the current tab across reloads', () => {
+    ensureProjectCanvases('project-a');
+    const currentCanvas = createProjectCanvas('project-a', '当前标签页画布');
+    const otherCanvas = createProjectCanvas('project-a', '其他标签页画布');
+    writeActiveProjectCanvasId('project-a', currentCanvas.id);
+
+    memory.localStorage.setItem(
+      'dark-ai-active-project-canvas-v1:project-a',
+      JSON.stringify(otherCanvas.id),
+    );
+
+    expect(readActiveProjectCanvasId('project-a')).toBe(currentCanvas.id);
   });
 
   it('protects the primary canvas and removes an additional canvas safely', () => {
@@ -54,4 +70,3 @@ describe('project canvas storage', () => {
     expect(readActiveProjectCanvasId('project-a')).toBe(PRIMARY_PROJECT_CANVAS_ID);
   });
 });
-

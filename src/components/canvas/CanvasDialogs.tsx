@@ -26,6 +26,10 @@ const CODEX_ASPECT_RATIO_LABELS: Record<CanvasGenerationConfig['aspectRatio'], s
   '1:2': '长竖图',
   '3:1': '超宽图',
   '1:3': '超长图',
+  '4:1': '超宽图',
+  '8:1': '极超宽图',
+  '1:4': '超长图',
+  '1:8': '极超长图',
 };
 
 interface CanvasCleanupDialogProps {

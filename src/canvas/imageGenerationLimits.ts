@@ -1,7 +1,8 @@
 /**
- * Product-level ceiling for a single image-generation request.
+ * Product-level safety ceiling for one queued image-generation batch.
  *
- * Keep this separate from provider concurrency: a request may contain up to
- * this many images, while providers can still process them in smaller batches.
+ * The generation service fans the batch out into single-image requests with
+ * bounded concurrency. This prevents accidental unbounded spend and memory
+ * usage without keeping the old 10-image product limit.
  */
-export const MAX_IMAGE_GENERATION_COUNT = 10;
+export const MAX_IMAGE_GENERATION_COUNT = 100;

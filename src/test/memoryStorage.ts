@@ -45,3 +45,25 @@ export function installMemoryLocalStorage() {
     },
   };
 }
+
+export function installMemoryBrowserStorage() {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const localStorage = new MemoryStorage();
+  const sessionStorage = new MemoryStorage();
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage, sessionStorage },
+  });
+
+  return {
+    localStorage,
+    sessionStorage,
+    restore() {
+      if (originalWindow) {
+        Object.defineProperty(globalThis, 'window', originalWindow);
+      } else {
+        Reflect.deleteProperty(globalThis, 'window');
+      }
+    },
+  };
+}

@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "at": "2026-08-15T04:27:44.435Z",
+  "candidates": [
+    {
+      "id": "layer-001",
+      "name": "红色矩形色块",
+      "kind": "decoration",
+      "zIndex": 10,
+      "bounds": {
+        "x": 0.33203125,
+        "y": 0.1953125,
+        "width": 0.3359375,
+        "height": 0.625
+      },
+      "confidence": 0.99,
+      "occludes": [],
+      "requiresReview": false,
+      "reviewReason": ""
+    }
+  ],
+  "skillId": "codex:layer-images:351c11060a35824e"
+}

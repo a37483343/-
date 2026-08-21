@@ -11,6 +11,7 @@ import {
 } from '../../../../services/llm/textModels';
 import type {
   ImageProviderConfig,
+  ImageProviderModelRoute,
   VideoModelFamily,
   VideoProviderConfig,
   VideoProviderProtocol,
@@ -24,7 +25,9 @@ import {
 } from '../../../../video/models/videoModelRegistry';
 
 const imageModelLabels: Record<string, string> = {
+  image2: 'GPT Image 2',
   nanobanana2: 'Nano Banana 2 / Gemini',
+  'nano-banana-2': 'Nano Banana 2 / Gemini',
   'nano-banana-pro': 'Nano Banana Pro / Gemini',
   'gemini-3.1-flash-image': 'Nano Banana 2 / Gemini',
   'gemini-3.1-flash-image-preview': 'Nano Banana 2 / Gemini',
@@ -49,6 +52,7 @@ export interface ImageModelOption {
   familyLabel: string;
   modelIdLabel: string;
   detailLabel: string;
+  route?: ImageProviderModelRoute;
 }
 
 export interface VideoModelOption {
@@ -60,6 +64,7 @@ export interface VideoModelOption {
   variantModels: string[];
   shortLabel: string;
   detailLabel: string;
+  route?: ImageProviderModelRoute;
 }
 
 export const textModelOptions = TEXT_MODEL_OPTIONS;
@@ -76,6 +81,7 @@ export function imageModelVariantLabel(model: string) {
   const cleanModel = model.trim();
   switch (cleanModel.toLowerCase()) {
     case 'nanobanana2':
+    case 'nano-banana-2':
       return 'Nano Banana 2';
     case 'gemini-2.5-flash-image':
       return 'Gemini 2.5 Flash';
@@ -90,6 +96,7 @@ export function imageModelVariantLabel(model: string) {
     case 'gemini-3-pro-image-preview':
       return 'Gemini 3 Pro Preview';
     case 'gpt-image-2':
+    case 'image2':
       return 'GPT Image 2';
     default:
       return cleanModel;
@@ -166,11 +173,32 @@ export function providerImageModels(provider: ImageProviderConfig) {
 }
 
 export function providerPrimaryImageModels(provider: ImageProviderConfig) {
+  if (provider.id === 'platform-managed-image') {
+    const routeEntries = Object.entries(provider.modelRoutes ?? {});
+    const managedModels = routeEntries.length
+      ? Array.from(new Set([
+        ...(provider.modelList ?? []),
+        ...routeEntries.map(([model]) => model),
+      ]))
+      : provider.modelList ?? [];
+    return Array.from(new Set(managedModels.map(canonicalImageModel).filter(Boolean)))
+      .filter((model) => isPrimaryImageGenerationModel(model));
+  }
   const allModels = providerImageModels(provider);
   return allModels.filter((model) => {
     const cleanModel = canonicalImageModel(model);
     return isPrimaryImageGenerationModel(cleanModel);
   });
+}
+
+export function imageProviderModelRoute(provider: ImageProviderConfig | undefined, model: string) {
+  if (!provider?.modelRoutes) return undefined;
+  const direct = provider.modelRoutes[model];
+  if (direct) return direct;
+  const canonical = canonicalImageModel(model);
+  return Object.entries(provider.modelRoutes).find(([candidate]) => (
+    canonicalImageModel(candidate) === canonical
+  ))?.[1];
 }
 
 export function imageProviderSupportsModel(provider: ImageProviderConfig | undefined, model?: string) {
@@ -229,17 +257,22 @@ export function imageModelOptionsForProviders(providers: ImageProviderConfig[]):
       const familyLabel = shortImageModelLabel(model);
       const shortLabel = imageModelDisplayLabel(model);
       const modelIdLabel = model.trim();
+      const route = imageProviderModelRoute(provider, model);
+      const providerLabel = route?.providerName?.trim() || provider.label;
       return {
         key: `${provider.id}:${model}`,
         providerId: provider.id,
-        providerLabel: provider.label,
+        providerLabel,
         providerStatus: provider.status,
         model,
-        label: `${shortLabel} / ${provider.label}`,
+        label: `${shortLabel} / ${providerLabel}`,
         shortLabel,
         familyLabel,
         modelIdLabel,
-        detailLabel: `${modelIdLabel} / ${provider.label}`,
+        detailLabel: route?.upstreamModelId && route.upstreamModelId !== modelIdLabel
+          ? `${modelIdLabel} / ${providerLabel} · 上游 ${route.upstreamModelId}`
+          : `${modelIdLabel} / ${providerLabel}`,
+        route,
       };
     })
   ));

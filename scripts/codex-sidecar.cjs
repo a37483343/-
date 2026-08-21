@@ -37,7 +37,7 @@ const { createVideoMediaUploader } = require('./video-media-upload.cjs');
 
 const HOST = process.env.CODEX_SIDECAR_HOST || '127.0.0.1';
 const PORT = Number(process.env.CODEX_SIDECAR_PORT || 17677);
-const SIDECAR_VERSION = '0.1.5-windowsapps-cli';
+const SIDECAR_VERSION = '0.3.5';
 const SIDECAR_STARTED_AT = new Date().toISOString();
 let codexCommand = process.env.CODEX_CLI_PATH || process.env.CODEX_CLI_COMMAND || 'codex';
 let codexCommandVerified = false;
@@ -66,7 +66,7 @@ const SKILL_FILE_NAME = 'SKILL.md';
 const SKILL_DISCOVERY_MAX_DEPTH = Number(process.env.CODEX_SKILL_DISCOVERY_MAX_DEPTH || 10);
 const SELECTED_SKILL_CONTEXT_CHARS = Number(process.env.CODEX_SELECTED_SKILL_CONTEXT_CHARS || 24000);
 const SELECTED_SKILL_WORKSPACE_DIR = '.canvas-codex-skills';
-const SKILL_COPY_IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '__pycache__']);
+const SKILL_COPY_IGNORED_DIRS = new Set(['.git', '.venv', 'venv', 'node_modules', 'dist', 'build', '__pycache__']);
 const SKILL_IMPORT_ROOT_DIR = 'canvas-imports';
 const SKILL_CREATE_ROOT_DIR = 'canvas-created';
 const SKILL_IMPORT_TEXT_EXTENSIONS = new Set([
@@ -3527,7 +3527,7 @@ class CodexProjectSession {
     return this.start(settings);
   }
 
-  async startTurn({ prompt, model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, selectedSkillId, primarySkillId, supportingSkillIds, wait = false, timeoutMs = 240000, resolveOnImage = false, source = 'sidebar' }) {
+  async startTurn({ prompt, model, reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, selectedSkillId, primarySkillId, supportingSkillIds, inputImages = [], wait = false, timeoutMs = 240000, resolveOnImage = false, source = 'sidebar' }) {
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       throw new Error('Prompt is required.');
@@ -3545,6 +3545,7 @@ class CodexProjectSession {
     const turn = {
       id: turnId,
       text: '',
+      finalText: '',
       images: [],
       done: false,
       resolve: null,
@@ -3597,6 +3598,13 @@ class CodexProjectSession {
             text: preparedPrompt,
             text_elements: [],
           },
+          ...inputImages
+            .map((image) => String(image?.path || '').trim())
+            .filter(Boolean)
+            .map((imagePath) => ({
+              type: 'localImage',
+              path: imagePath,
+            })),
         ],
       }, 30000, runtime);
     } catch (error) {
@@ -3627,7 +3635,7 @@ class CodexProjectSession {
           resolve({
             ok: true,
             turnId,
-            content: turn.text.trim(),
+            content: (turn.finalText || turn.text).trim(),
             imagePaths: [...turn.images],
             imageDiagnostics: turn.imageDiagnostics,
           });
@@ -3640,7 +3648,7 @@ class CodexProjectSession {
         resolve({
           ok: true,
           turnId,
-          content: turn.text.trim(),
+          content: (turn.finalText || turn.text).trim(),
           imagePaths: [...turn.images],
           imageDiagnostics: turn.imageDiagnostics,
         });
@@ -3846,9 +3854,15 @@ class CodexProjectSession {
           return;
         }
         const text = extractTextFromItem(item);
-        if (text && this.activeTurn && !this.activeTurn.text) {
-          this.activeTurn.text += text;
-          this.broadcast('textDelta', { turnId, delta: text, data: params });
+        if (text && this.activeTurn) {
+          // A turn may contain multiple assistant messages (commentary followed by
+          // the final answer). Keep streaming text for the UI, but return the last
+          // completed assistant message to synchronous API callers.
+          this.activeTurn.finalText = text;
+          if (!this.activeTurn.text) {
+            this.activeTurn.text += text;
+            this.broadcast('textDelta', { turnId, delta: text, data: params });
+          }
         }
         return;
       }
@@ -4245,7 +4259,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const bodyLimit = projectRoute.suffix === '/message' || projectRoute.suffix === '/image'
+    const bodyLimit = projectRoute.suffix === '/message'
+      || projectRoute.suffix === '/turn'
+      || projectRoute.suffix === '/image'
       ? MAX_REFERENCE_IMAGE_BODY_BYTES
       : MAX_BODY_BYTES;
     const body = await readBody(req, bodyLimit);
@@ -4281,6 +4297,7 @@ const server = http.createServer(async (req, res) => {
         selectedSkillId: body.selectedSkillId,
         primarySkillId: body.primarySkillId,
         supportingSkillIds: body.supportingSkillIds,
+        inputImages: referencePrompt.inputImages,
         wait: false,
         source: body.source || 'sidebar',
       });
@@ -4292,8 +4309,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (projectRoute.suffix === '/turn') {
+      const referencePrompt = promptWithReferenceImages(
+        body.prompt,
+        body.referenceImages,
+        session.workspace,
+        CODEX_REFERENCE_IMAGE_CHAT_INSTRUCTION,
+      );
       const result = await session.startTurn({
-        prompt: body.prompt,
+        prompt: referencePrompt.prompt,
         model: body.model,
         reasoningEffort: body.reasoningEffort,
         speed: body.speed,
@@ -4304,11 +4327,15 @@ const server = http.createServer(async (req, res) => {
         selectedSkillId: body.selectedSkillId,
         primarySkillId: body.primarySkillId,
         supportingSkillIds: body.supportingSkillIds,
+        inputImages: referencePrompt.inputImages,
         wait: true,
         timeoutMs: Number(body.timeoutMs || 240000),
         source: body.source || 'canvas-node',
       });
-      jsonResponse(res, 200, result);
+      jsonResponse(res, 200, {
+        ...result,
+        referencePaths: referencePrompt.inputImages.map((image) => image.path),
+      });
       return;
     }
 
@@ -4331,6 +4358,7 @@ const server = http.createServer(async (req, res) => {
         selectedSkillId: body.selectedSkillId,
         primarySkillId: body.primarySkillId,
         supportingSkillIds: body.supportingSkillIds,
+        inputImages: referencePrompt.inputImages,
         wait: true,
         timeoutMs: Number(body.timeoutMs || 360000),
         resolveOnImage: true,

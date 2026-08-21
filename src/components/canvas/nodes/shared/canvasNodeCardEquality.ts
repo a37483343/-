@@ -39,7 +39,6 @@ export function areCanvasNodePropsEqual(previous: CanvasNodeProps, next: CanvasN
     previous.onDownloadImage === next.onDownloadImage &&
     previous.onOpenImageEdit === next.onOpenImageEdit &&
     previous.onOpenMultiAngle === next.onOpenMultiAngle &&
-    previous.onOpenSmartLayer === next.onOpenSmartLayer &&
     previous.onSplitImageGrid === next.onSplitImageGrid &&
     previous.onStartAnnotation === next.onStartAnnotation &&
     previous.onStartMoveScale === next.onStartMoveScale &&

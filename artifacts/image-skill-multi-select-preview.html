@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image Skill multi-select preview</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #070b09;
+      --panel: #0c120f;
+      --panel-soft: #111913;
+      --panel-selected: #182317;
+      --line: #34452e;
+      --line-strong: #7e9b3f;
+      --text: #e5eee6;
+      --muted: #a9b7aa;
+      --label: #b8f34a;
+      --accent: #c8ef72;
+      --accent-dark: #0a1305;
+      --warning-line: #705d21;
+      --warning-surface: #17170e;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      min-width: 360px;
+      background: var(--canvas);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+    }
+
+    .frame {
+      width: min(100%, 720px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 42px 36px 48px;
+      background: linear-gradient(180deg, #0a0f0c 0%, #070b09 100%);
+    }
+
+    .context {
+      margin: 0 0 18px;
+      color: #849286;
+      font-size: 12px;
+      letter-spacing: .01em;
+    }
+
+    .assistant-card {
+      border: 1px solid #2a372d;
+      border-radius: 9px;
+      background: rgba(14, 20, 16, .98);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, .26);
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 18px 20px 15px;
+      border-bottom: 1px solid rgba(126, 155, 63, .22);
+    }
+
+    .status-icon {
+      display: grid;
+      width: 20px;
+      height: 20px;
+      place-items: center;
+      border: 1px solid #9bc84b;
+      border-radius: 50%;
+      color: var(--label);
+    }
+
+    .status-icon svg { width: 12px; height: 12px; }
+    .card-header strong { color: var(--label); font-size: 15px; }
+    .card-header span { color: #9ba99c; font-size: 12px; }
+
+    .confirmation {
+      margin: 18px;
+      padding: 16px;
+      border: 1px solid var(--warning-line);
+      border-radius: 8px;
+      background: var(--warning-surface);
+    }
+
+    .question {
+      margin: 0 0 15px;
+      color: #d8e3db;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .group + .group { margin-top: 18px; }
+    .group-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 8px;
+      color: #c4d96f;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .group-mode {
+      color: #829384;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .choices { display: grid; gap: 8px; }
+
+    .choice {
+      display: grid;
+      grid-template-columns: 22px minmax(0, 1fr);
+      gap: 10px;
+      width: 100%;
+      min-height: 64px;
+      padding: 11px 13px;
+      border: 1px solid #4b6440;
+      border-radius: 7px;
+      background: var(--panel-soft);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+    }
+
+    .choice:hover { border-color: #8dae50; background: #162016; }
+    .choice:focus-visible, .confirm:focus-visible, .custom-input:focus-visible, .custom-submit:focus-visible {
+      outline: 3px solid rgba(184, 243, 74, .42);
+      outline-offset: 2px;
+    }
+
+    .choice.is-selected {
+      border-color: var(--line-strong);
+      background: var(--panel-selected);
+      box-shadow: inset 3px 0 0 var(--label);
+    }
+
+    .control {
+      display: grid;
+      width: 20px;
+      height: 20px;
+      place-items: center;
+      margin-top: 1px;
+      border: 1px solid #6d8b48;
+      border-radius: 5px;
+      color: var(--accent-dark);
+    }
+
+    .single .control { border-radius: 50%; }
+    .is-selected .control { background: var(--label); border-color: var(--label); }
+    .control svg { width: 13px; height: 13px; stroke-width: 3; }
+    .choice-copy { min-width: 0; }
+    .choice-title { display: block; margin-bottom: 4px; color: #e5eee6; font-size: 13px; font-weight: 700; }
+    .choice-summary { display: block; color: #9baa9f; font-size: 11px; line-height: 1.5; }
+
+    .selection-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 17px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(126, 155, 63, .28);
+    }
+
+    .selection-count { color: #b8c8ba; font-size: 12px; }
+    .selection-count strong { color: var(--label); }
+
+    .confirm {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 7px;
+      padding: 0 15px;
+      border: 1px solid var(--label);
+      border-radius: 7px;
+      background: var(--label);
+      color: var(--accent-dark);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .confirm:disabled { cursor: not-allowed; opacity: .45; }
+    .confirm svg { width: 14px; height: 14px; }
+
+    .custom-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 44px;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .custom-input {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid #4b6042;
+      border-radius: 7px;
+      background: #111812;
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+    }
+
+    .custom-input::placeholder { color: #8c9c8f; }
+    .custom-submit {
+      display: grid;
+      min-height: 44px;
+      place-items: center;
+      border: 1px solid #526932;
+      border-radius: 7px;
+      background: #182115;
+      color: var(--accent);
+      cursor: pointer;
+    }
+    .custom-submit svg { width: 17px; height: 17px; }
+
+    .note {
+      margin-top: 14px;
+      color: #718073;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 560px) {
+      .frame { padding: 22px 16px 32px; }
+      .confirmation { margin: 12px; padding: 13px; }
+      .card-header { padding: 15px 14px 13px; }
+      .selection-bar { align-items: stretch; flex-direction: column; }
+      .confirm { justify-content: center; width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .choice { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <p class="context">AI 助手 · 当前 Skill 已读取，等待必要信息确认</p>
+    <section class="assistant-card" aria-label="Skill 选项确认预览">
+      <header class="card-header">
+        <span class="status-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 12 3 3 7-7"/></svg>
+        </span>
+        <strong>还需确认 2 项</strong>
+        <span>选项由当前 Skill 定义</span>
+      </header>
+
+      <div class="confirmation">
+        <p class="question">是否需要保留当前标签文字的高保真还原，并允许在淘宝投放场景中使用更丰富的商品展示方式？你可以分别确认两个问题。</p>
+
+        <section class="group" aria-labelledby="label-group-title">
+          <h2 class="group-label" id="label-group-title">
+            <span>标签文字还原要求</span>
+            <span class="group-mode">单选</span>
+          </h2>
+          <div class="choices single" role="radiogroup" aria-label="标签文字还原要求">
+            <button class="choice is-selected" type="button" role="radio" aria-checked="true" data-group="label" data-value="高保真还原标签">
+              <span class="control" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 12 3 3 7-7"/></svg></span>
+              <span class="choice-copy"><span class="choice-title">精确还原标签</span><span class="choice-summary">生成图片时尽量保持参考图中的标签文字、排版、Logo 与细节关系。</span></span>
+            </button>
+            <button class="choice" type="button" role="radio" aria-checked="false" data-group="label" data-value="保持视觉一致即可">
+              <span class="control" aria-hidden="true"></span>
+              <span class="choice-copy"><span class="choice-title">保持视觉一致即可</span><span class="choice-summary">保持标签颜色、结构、位置和整体视觉，不要求逐字复刻文字细节。</span></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="group" aria-labelledby="scene-group-title">
+          <h2 class="group-label" id="scene-group-title">
+            <span>淘宝投放场景范围</span>
+            <span class="group-mode">可多选</span>
+          </h2>
+          <div class="choices multiple" role="group" aria-label="淘宝投放场景范围">
+            <button class="choice is-selected" type="button" aria-pressed="true" data-group="scene" data-value="允许高级场景展示">
+              <span class="control" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 12 3 3 7-7"/></svg></span>
+              <span class="choice-copy"><span class="choice-title">允许高级场景展示</span><span class="choice-summary">可制作符合商业逻辑的场景图，加入环境、桌面、道具等辅助元素，同时保持商品主体一致。</span></span>
+            </button>
+            <button class="choice is-selected" type="button" aria-pressed="true" data-group="scene" data-value="仅做简洁商品展示">
+              <span class="control" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 12 3 3 7-7"/></svg></span>
+              <span class="choice-copy"><span class="choice-title">仅做简洁商品展示</span><span class="choice-summary">以白底、电商展示、材质细节为主，避免明显场景元素干扰商品。</span></span>
+            </button>
+            <button class="choice" type="button" aria-pressed="false" data-group="scene" data-value="突出生活方式氛围">
+              <span class="control" aria-hidden="true"></span>
+              <span class="choice-copy"><span class="choice-title">突出生活方式氛围</span><span class="choice-summary">允许在 Skill 规定范围内补充人物、空间和使用情境。</span></span>
+            </button>
+          </div>
+        </section>
+
+        <div class="selection-bar">
+          <span class="selection-count">已选择 <strong id="selected-count">3</strong> 项，将一次性提交给 AI 助手</span>
+          <button class="confirm" id="confirm" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m5 12 4 4L19 6"/></svg>
+            确认已选
+          </button>
+        </div>
+
+        <div class="custom-row">
+          <input class="custom-input" id="custom" type="text" aria-label="其他国家、平台或补充要求" placeholder="其他国家、平台或补充要求">
+          <button class="custom-submit" type="button" aria-label="提交自定义要求" title="提交自定义要求">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          </button>
+        </div>
+        <p class="note">多选组只在 Skill 明确声明时出现；未声明的组保持单选，避免不同问题的答案被混合提交。</p>
+      </div>
+    </section>
+  </main>
+  <script>
+    const selectedCount = document.querySelector('#selected-count');
+    const confirmButton = document.querySelector('#confirm');
+    const choices = [...document.querySelectorAll('.choice')];
+    const updateCount = () => {
+      const count = choices.filter((choice) => choice.classList.contains('is-selected')).length;
+      selectedCount.textContent = String(count);
+      confirmButton.disabled = count === 0;
+    };
+    choices.forEach((choice) => {
+      choice.addEventListener('click', () => {
+        const group = choice.dataset.group;
+        const isSingle = choice.closest('.choices').classList.contains('single');
+        if (isSingle) {
+          document.querySelectorAll(`[data-group="${group}"]`).forEach((sibling) => {
+            sibling.classList.remove('is-selected');
+            sibling.setAttribute('aria-checked', 'false');
+          });
+          choice.classList.add('is-selected');
+          choice.setAttribute('aria-checked', 'true');
+        } else {
+          const selected = choice.classList.toggle('is-selected');
+          choice.setAttribute('aria-pressed', String(selected));
+        }
+        updateCount();
+      });
+    });
+    confirmButton.addEventListener('click', () => {
+      confirmButton.textContent = '已确认，正在提交…';
+      confirmButton.disabled = true;
+    });
+    updateCount();
+  </script>
+</body>
+</html>

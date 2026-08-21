@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营 Skill UI 方案对比</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      --bg: #050706;
+      --panel: #090c0a;
+      --surface: #0e1310;
+      --surface-2: #121814;
+      --border: #263029;
+      --border-soft: #1a211c;
+      --text: #f4f7f1;
+      --muted: #8e9c92;
+      --brand: #c8ff42;
+      --brand-soft: rgba(200, 255, 66, .12);
+      --cyan: #55d9d2;
+      --orange: #ffad52;
+      --blue: #6fa8ff;
+      --violet: #b48cff;
+      --pink: #ff82b2;
+      --yellow: #f1dd5d;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 36px; background: #020403; color: var(--text); }
+    button, input { font: inherit; }
+
+    .concept {
+      width: 1360px;
+      height: 820px;
+      margin: 0 0 44px;
+      overflow: hidden;
+      border: 1px solid #313b34;
+      border-radius: 8px;
+      background: var(--bg);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, .45);
+    }
+
+    .concept-label {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      background: #131914;
+      border-bottom: 1px solid var(--border);
+    }
+    .concept-index {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      color: #0a0d0b;
+      background: var(--brand);
+      font-weight: 900;
+      font-size: 13px;
+    }
+    .concept-label strong { font-size: 16px; }
+    .concept-label span:last-child { color: #a8b5ac; font-size: 12px; }
+
+    .app-header {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      background: #020403;
+    }
+    .brand-wrap, .header-actions, .brand-title-row { display: flex; align-items: center; }
+    .brand-wrap { gap: 11px; }
+    .logo {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: var(--brand);
+      color: #050806;
+      font-weight: 950;
+      font-size: 19px;
+    }
+    .brand-title-row { gap: 8px; }
+    .brand-title { font-size: 15px; font-weight: 800; }
+    .version { color: var(--brand); border: 1px solid #6d8b2d; padding: 1px 5px; border-radius: 4px; font-size: 9px; }
+    .brand-sub { margin-top: 2px; color: #819086; font-size: 9px; }
+    .header-actions { gap: 8px; }
+    .credit { color: #b4c2b8; font-size: 11px; margin-right: 8px; }
+    .credit b { color: white; margin-left: 8px; font-size: 14px; }
+    .header-btn {
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #dbe2dc;
+      background: #0a0e0b;
+      font-size: 10px;
+    }
+    .header-btn.primary { border-color: #6f8c2f; color: var(--brand); }
+
+    .workspace { height: 710px; display: grid; grid-template-columns: 430px 330px 1fr; }
+    .sidebar, .assistant { border-right: 1px solid var(--border); min-width: 0; }
+    .sidebar { display: flex; flex-direction: column; background: #080b09; }
+    .assistant { display: flex; flex-direction: column; background: #070a08; }
+    .stage { position: relative; background: #080b09; }
+
+    .sidebar-head { padding: 14px 16px 10px; }
+    .section-title { display: flex; align-items: center; justify-content: space-between; }
+    .section-title strong { font-size: 13px; }
+    .section-title small { color: #98a69c; font-size: 9px; }
+    .search {
+      height: 36px;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #718077;
+      background: #0b0f0c;
+      font-size: 10px;
+    }
+    .search-glyph { color: #9ba79f; font-size: 16px; line-height: 1; }
+
+    .work-modes {
+      margin: 0 16px 10px;
+      padding: 10px;
+      border: 1px solid #35412e;
+      border-radius: 7px;
+      background: #101610;
+    }
+    .work-modes-title { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 9px; color: #8f9b91; }
+    .work-modes-title b { color: #dce5dd; }
+    .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mode {
+      height: 46px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid #31412f;
+      border-radius: 6px;
+      color: #b9c5bc;
+      background: #0b100c;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .mode.active { border-color: var(--brand); color: white; background: var(--brand-soft); }
+    .mode-icon { font-size: 17px; color: var(--brand); }
+
+    .group-row {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      color: #e5ebe6;
+      border-top: 1px solid var(--border-soft);
+      font-size: 10px;
+      font-weight: 750;
+    }
+    .count {
+      min-width: 20px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #abc08f;
+      background: #182019;
+      font-size: 9px;
+    }
+    .skill-list { flex: 1; min-height: 0; overflow: hidden; padding: 0 12px 8px; }
+    .skill-card {
+      position: relative;
+      width: 100%;
+      min-height: 58px;
+      margin-bottom: 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #0d120f;
+      overflow: hidden;
+    }
+    .skill-card.selected { border-color: var(--brand); background: #10180f; box-shadow: inset 0 0 0 1px rgba(200,255,66,.1); }
+    .skill-title { font-size: 11px; line-height: 1.25; font-weight: 800; color: #f4f7f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .skill-desc { margin-top: 4px; color: #849189; font-size: 8px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .star { color: #859189; font-size: 15px; }
+    .selected .star { color: var(--brand); }
+
+    .sidebar-footer {
+      height: 47px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: #070a08;
+    }
+    .filter {
+      display: grid;
+      place-items: center;
+      border-radius: 17px;
+      color: #8f9d93;
+      background: #0d110e;
+      font-size: 9px;
+    }
+    .filter.active { color: #101510; background: var(--brand); font-weight: 850; }
+
+    .assistant-head {
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .assistant-head strong { font-size: 13px; }
+    .assistant-head span { color: var(--brand); font-size: 9px; }
+    .chat { padding: 16px; }
+    .bubble { display: flex; gap: 10px; align-items: flex-start; }
+    .bot {
+      width: 29px;
+      height: 29px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      color: var(--brand);
+      background: #1a211b;
+      font-size: 12px;
+    }
+    .bubble-text {
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: #dfe6e0;
+      background: #0d120f;
+      font-size: 10px;
+      line-height: 1.6;
+    }
+    .composer {
+      margin: auto 14px 14px;
+      padding: 12px;
+      border: 1px solid #344039;
+      border-radius: 8px;
+      background: #101610;
+    }
+    .upload {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      border: 1px dashed #48564b;
+      border-radius: 6px;
+    }
+    .upload-icon { color: var(--brand); font-size: 20px; }
+    .upload b { display: block; font-size: 10px; }
+    .upload small { display: block; margin-top: 4px; color: #7e8c83; font-size: 8px; }
+    .composer-prompt { height: 60px; padding: 12px 2px 0; color: #728078; font-size: 9px; }
+    .composer-foot { display: flex; justify-content: space-between; align-items: center; font-size: 8px; color: #829086; }
+    .send { padding: 7px 12px; border-radius: 5px; color: #526057; background: #1a211c; }
+
+    .stage-head {
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .stage-head strong { font-size: 13px; }
+    .stage-head span { color: #76837a; font-size: 9px; }
+    .empty { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); text-align: center; color: #8c9a90; }
+    .empty-icon { color: #9aa69e; font-size: 24px; }
+    .empty b { display: block; margin: 8px 0 5px; color: #eff4ef; font-size: 12px; }
+    .empty p { margin: 0; font-size: 9px; }
+
+    /* Scheme 1: semantic spectrum */
+    .scheme-spectrum .skill-card {
+      --accent: var(--cyan);
+      min-height: 61px;
+      display: grid;
+      grid-template-columns: 52px 1fr 34px;
+      align-items: center;
+      border-left: 4px solid var(--accent);
+    }
+    .scheme-spectrum .skill-card.ad { --accent: var(--orange); }
+    .scheme-spectrum .skill-card.poster { --accent: var(--blue); }
+    .scheme-spectrum .skill-card.retouch { --accent: var(--violet); }
+    .scheme-spectrum .skill-card.model { --accent: var(--pink); }
+    .scheme-spectrum .skill-card.batch { --accent: var(--yellow); }
+    .spectrum-icon {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      margin-left: 8px;
+      border-radius: 6px;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, #0a0d0b);
+      font-weight: 900;
+      font-size: 13px;
+    }
+    .spectrum-main { min-width: 0; padding: 8px 6px; }
+    .type-tag { color: var(--accent); font-size: 8px; font-weight: 800; }
+    .scheme-spectrum .star { display: grid; place-items: center; height: 100%; border-left: 1px solid var(--border-soft); }
+
+    /* Scheme 2: output previews */
+    .scheme-preview .skill-card {
+      height: 79px;
+      display: grid;
+      grid-template-columns: 82px 1fr 34px;
+      align-items: center;
+    }
+    .preview-thumb {
+      position: relative;
+      width: 68px;
+      height: 55px;
+      margin-left: 8px;
+      overflow: hidden;
+      border: 1px solid #3a463f;
+      border-radius: 5px;
+      background: #171d19;
+    }
+    .preview-thumb::before, .preview-thumb::after { content: ""; position: absolute; }
+    .thumb-box::before { width: 24px; height: 32px; left: 20px; top: 10px; border: 2px solid #e9d59d; background: #5f4630; box-shadow: 7px 5px 0 #2a2119; }
+    .thumb-box::after { width: 42px; height: 4px; left: 11px; bottom: 6px; border-radius: 50%; background: rgba(0,0,0,.55); }
+    .thumb-ad { background: #44241d; }
+    .thumb-ad::before { width: 25px; height: 44px; right: 5px; bottom: 0; background: #d6be9c; clip-path: polygon(35% 0, 65% 0, 100% 100%, 0 100%); }
+    .thumb-ad::after { content: "NEW"; left: 6px; top: 7px; color: #ffbb55; font: 900 8px system-ui; }
+    .thumb-poster { background: #15293d; }
+    .thumb-poster::before { width: 28px; height: 35px; left: 20px; top: 10px; background: #a1d4ff; border-radius: 50% 50% 8px 8px; }
+    .thumb-poster::after { content: "SALE"; left: 5px; bottom: 4px; color: white; font: 900 8px system-ui; }
+    .thumb-retouch { background: linear-gradient(90deg, #30342f 50%, #d7dfd4 50%); }
+    .thumb-retouch::before { width: 18px; height: 29px; left: 25px; top: 12px; background: #73a5b3; border-radius: 4px 4px 8px 8px; }
+    .thumb-retouch::after { width: 1px; height: 100%; left: 50%; top: 0; background: white; }
+    .thumb-model { background: #352638; }
+    .thumb-model::before { width: 20px; height: 40px; left: 24px; top: 7px; background: #f4c7b0; clip-path: polygon(35% 0, 65% 0, 72% 18%, 100% 48%, 75% 54%, 70% 100%, 30% 100%, 25% 54%, 0 48%, 28% 18%); }
+    .thumb-model::after { width: 17px; height: 22px; left: 25px; top: 20px; background: #d95f88; clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%); }
+    .thumb-batch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; }
+    .thumb-batch i { display: block; border-radius: 2px; background: #564f27; }
+    .thumb-batch i:nth-child(2) { background: #5c3433; }
+    .thumb-batch i:nth-child(3) { background: #234c48; }
+    .thumb-batch i:nth-child(4) { background: #3e355b; }
+    .preview-main { min-width: 0; padding: 9px 4px 9px 8px; }
+    .preview-meta { display: flex; gap: 5px; margin-top: 7px; }
+    .preview-meta span { padding: 2px 5px; border-radius: 3px; color: #aebbb2; background: #171e19; font-size: 7px; }
+    .scheme-preview .star { text-align: center; }
+
+    /* Scheme 3: workflow fingerprint */
+    .scheme-flow .skill-card { min-height: 78px; padding: 9px 34px 8px 11px; }
+    .scheme-flow .star { position: absolute; right: 10px; top: 9px; }
+    .flowline { display: grid; grid-template-columns: 1fr 16px 1.2fr 16px 1fr; align-items: center; margin-top: 8px; }
+    .flowstep { min-width: 0; padding: 5px 4px; border: 1px solid #303b34; border-radius: 4px; color: #c6d0c9; background: #141a16; text-align: center; font-size: 7px; white-space: nowrap; }
+    .flowstep.action { color: var(--brand); border-color: #496128; background: #15200f; }
+    .flowarrow { color: #68756d; text-align: center; font-size: 11px; }
+    .flow-type { float: right; color: #86938a; font-size: 7px; font-weight: 500; }
+
+    /* Scheme 4: card archetype family */
+    .scheme-family .skill-list { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px; padding: 0 12px 10px; }
+    .scheme-family .skill-card { height: 122px; margin: 0; padding: 9px; }
+    .family-head { display: flex; align-items: center; justify-content: space-between; }
+    .family-kind { color: #8fa097; font-size: 7px; }
+    .family-visual { position: relative; height: 55px; margin: 8px 0 7px; overflow: hidden; border-radius: 5px; background: #171d19; }
+    .family-beforeafter { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+    .family-beforeafter i { position: relative; background: #282d29; }
+    .family-beforeafter i:last-child { background: #8c6f4e; }
+    .family-beforeafter i::after { content: ""; position: absolute; width: 20px; height: 34px; left: 50%; top: 10px; transform: translateX(-50%); border: 2px solid #cfc3a0; background: #5d4633; }
+    .family-poster { padding: 6px; background: #422319; }
+    .family-poster::before { content: "FASHION"; color: #ffc761; font: 900 8px system-ui; }
+    .family-poster::after { content: ""; position: absolute; width: 22px; height: 48px; right: 14px; top: 7px; background: #d8b99c; clip-path: polygon(30% 0,70% 0,100% 100%,0 100%); }
+    .family-merge { display: grid; grid-template-columns: 1fr 18px 1fr; gap: 4px; align-items: center; padding: 7px; }
+    .merge-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; height: 40px; }
+    .merge-inputs i { border: 1px dashed #65736a; border-radius: 3px; background: #252c27; }
+    .merge-arrow { color: var(--pink); text-align: center; font-size: 15px; }
+    .merge-out { height: 40px; border-radius: 3px; background: #5a354b; }
+    .family-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 5px; }
+    .family-grid i { border-radius: 2px; background: #554c27; }
+    .family-grid i:nth-child(even) { background: #2b5250; }
+    .family-foot { display: flex; justify-content: space-between; color: #849288; font-size: 7px; }
+
+    /* Scheme 5: selected expansion */
+    .scheme-expand .skill-card {
+      min-height: 44px;
+      display: grid;
+      grid-template-columns: 30px 1fr 26px;
+      align-items: center;
+      padding: 0 8px;
+      margin-bottom: 6px;
+    }
+    .compact-icon { width: 23px; height: 23px; display: grid; place-items: center; border-radius: 4px; color: #aab7ae; background: #1a211c; font-size: 9px; font-weight: 900; }
+    .scheme-expand .skill-card.expanded { display: block; height: 194px; padding: 10px; }
+    .expanded-head { display: grid; grid-template-columns: 36px 1fr 24px; align-items: center; }
+    .expanded-head .compact-icon { width: 31px; height: 31px; color: var(--brand); background: var(--brand-soft); }
+    .expanded-preview { display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; height: 82px; margin-top: 10px; }
+    .exp-image { position: relative; height: 82px; overflow: hidden; border-radius: 5px; border: 1px solid #39443d; background: #242b26; }
+    .exp-image.output { background: #6d533a; }
+    .exp-image::before { content: ""; position: absolute; width: 35px; height: 50px; left: 50%; top: 14px; transform: translateX(-50%); border: 2px solid #d4c9aa; background: #5e4632; box-shadow: 7px 6px 0 rgba(0,0,0,.28); }
+    .exp-arrow { color: var(--brand); text-align: center; font-size: 16px; }
+    .expanded-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; }
+    .expanded-tags { display: flex; gap: 4px; }
+    .expanded-tags span { padding: 3px 5px; border-radius: 3px; color: #aebbb2; background: #1a211c; font-size: 7px; }
+    .use-btn { padding: 6px 9px; border-radius: 4px; color: #0c100d; background: var(--brand); font-size: 8px; font-weight: 850; }
+
+    /* Scheme 6: recommended hybrid */
+    .scheme-hybrid .skill-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-content: start;
+      gap: 8px;
+      padding: 0 12px 10px;
+    }
+    .scheme-hybrid .hybrid-card {
+      height: 102px;
+      margin: 0;
+      padding: 8px;
+      cursor: pointer;
+      transition: border-color 180ms ease-out, background-color 180ms ease-out;
+    }
+    .scheme-hybrid .hybrid-card.selected {
+      grid-column: 1 / -1;
+      height: 176px;
+      padding: 10px;
+      border-color: var(--brand);
+      background: #10180f;
+    }
+    .hybrid-collapsed { display: block; }
+    .hybrid-expanded { display: none; }
+    .hybrid-card.selected .hybrid-collapsed { display: none; }
+    .hybrid-card.selected .hybrid-expanded { display: block; }
+    .hybrid-card-head,
+    .hybrid-expanded-head,
+    .hybrid-meta,
+    .hybrid-expanded-foot { display: flex; align-items: center; justify-content: space-between; }
+    .hybrid-card-head { gap: 6px; }
+    .hybrid-card-head .skill-title { min-width: 0; font-size: 10px; }
+    .hybrid-kind { color: #829188; font-size: 7px; }
+    .hybrid-mini {
+      position: relative;
+      width: 100%;
+      height: 48px;
+      margin: 7px 0 6px;
+      overflow: hidden;
+      border: 1px solid #344039;
+      border-radius: 5px;
+      background: #171d19;
+    }
+    .hybrid-mini::before,
+    .hybrid-mini::after { content: ""; position: absolute; }
+    .hybrid-mini.thumb-batch { display: grid; }
+    .hybrid-meta { color: #8c9a91; font-size: 7px; }
+    .hybrid-meta span:last-child { color: #c6d1c8; }
+    .hybrid-expanded-head { display: grid; grid-template-columns: 36px 1fr 24px; gap: 8px; }
+    .hybrid-expanded-head .compact-icon {
+      width: 32px;
+      height: 32px;
+      color: var(--brand);
+      background: var(--brand-soft);
+    }
+    .hybrid-preview {
+      display: grid;
+      grid-template-columns: 1fr 30px 1fr;
+      align-items: center;
+      height: 90px;
+      margin-top: 9px;
+    }
+    .hybrid-shot {
+      position: relative;
+      height: 90px;
+      overflow: hidden;
+      border: 1px solid #3b473f;
+      border-radius: 6px;
+      background: #242b26;
+    }
+    .hybrid-shot::before,
+    .hybrid-shot::after { content: ""; position: absolute; }
+    .hybrid-shot::before {
+      width: 40px;
+      height: 57px;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
+      border: 2px solid #d8cbaa;
+      background: #5e4632;
+      box-shadow: 8px 7px 0 rgba(0, 0, 0, .28);
+    }
+    .hybrid-shot.before::after {
+      content: "原始商品图";
+      left: 7px;
+      bottom: 5px;
+      color: #95a299;
+      font-size: 7px;
+    }
+    .hybrid-shot.after { background: #74583e; }
+    .hybrid-shot.after::after {
+      content: "场景效果预览";
+      left: 7px;
+      bottom: 5px;
+      color: #f1e8d8;
+      font-size: 7px;
+    }
+    .hybrid-shot.retouch::before {
+      width: 29px;
+      height: 55px;
+      top: 14px;
+      border: 0;
+      border-radius: 5px 5px 10px 10px;
+      background: #7199a2;
+      box-shadow: none;
+    }
+    .hybrid-shot.before.retouch { background: #343936; }
+    .hybrid-shot.after.retouch { background: #d5ddd3; }
+    .hybrid-shot.after.retouch::before { background: #4f93a3; box-shadow: 0 9px 15px rgba(29, 64, 72, .28); }
+    .hybrid-shot.after.retouch::after { content: "精修效果预览"; color: #253229; }
+    .hybrid-arrow { color: var(--brand); text-align: center; font-size: 17px; }
+    .hybrid-expanded-foot { margin-top: 8px; }
+    .hybrid-tags { display: flex; gap: 4px; }
+    .hybrid-tags span {
+      padding: 3px 5px;
+      border-radius: 3px;
+      color: #aebbb2;
+      background: #1a211c;
+      font-size: 7px;
+    }
+    .hybrid-card.ad .hybrid-mini { background: #4b261d; }
+    .hybrid-card.poster .hybrid-mini { background: #162b3f; }
+    .hybrid-card.retouch .hybrid-mini { background: linear-gradient(90deg, #30342f 50%, #d7dfd4 50%); }
+    .hybrid-card.model .hybrid-mini { background: #352638; }
+    .hybrid-card.batch .hybrid-mini { background: #171d19; }
+  </style>
+</head>
+<body>
+  <main id="root"></main>
+  <script>
+    const skills = [
+      { title: '包装设计效果图', desc: '自动生成包装场景图、白底图、工艺特写', type: 'render', tag: '商品渲染', icon: '包' },
+      { title: '【产品展示】任意时尚广告', desc: '让用户上传的真实产品成为整张广告中心', type: 'ad', tag: '广告创意', icon: '广' },
+      { title: '【海报】电商海报', desc: '自动生成电商活动主视觉和营销版式', type: 'poster', tag: '海报设计', icon: '海' },
+      { title: '产品精修', desc: '商业级材质、光影与瑕疵优化', type: 'retouch', tag: '产品精修', icon: '修' },
+      { title: '电商服饰模特', desc: '服饰商品快速生成真人模特展示图', type: 'model', tag: '换装合成', icon: '模' },
+      { title: '高质感分子图', desc: '同一商品批量生成多角度细节图', type: 'batch', tag: '批量出图', icon: '多' },
+      { title: '小红书强钩子封面', desc: '生成高点击率的小红书封面', type: 'poster', tag: '社媒封面', icon: '封' },
+    ];
+
+    const schemes = [
+      { id: 'spectrum', index: '01', name: '分类色谱', note: '通过稳定的语义色带、类型图标和文字标签建立第一眼识别。' },
+      { id: 'preview', index: '02', name: '成果预览', note: '把通用小图标替换为该 Skill 的典型输出缩略图。' },
+      { id: 'flow', index: '03', name: '流程指纹', note: '直接展示输入、核心处理和输出，让用户按工作流辨认。' },
+      { id: 'family', index: '04', name: '模板家族', note: '同一设计系统内，用不同卡片模板表达不同能力类型。' },
+      { id: 'expand', index: '05', name: '选中后展开', note: '默认保持高密度，当前 Skill 原位展开显示预览和关键参数。' },
+      { id: 'hybrid', index: '06', name: '推荐组合', note: '模板家族为骨架，融合成果预览，并让当前 Skill 原位展开。' },
+    ];
+
+    const thumbClass = (type) => ({ render: 'thumb-box', ad: 'thumb-ad', poster: 'thumb-poster', retouch: 'thumb-retouch', model: 'thumb-model', batch: 'thumb-batch' }[type]);
+
+    function spectrumCard(skill, index) {
+      return `<div class="skill-card ${skill.type} ${index === 0 ? 'selected' : ''}">
+        <div class="spectrum-icon">${skill.icon}</div>
+        <div class="spectrum-main"><div class="skill-title">${skill.title}</div><div class="skill-desc"><span class="type-tag">${skill.tag}</span> · ${skill.desc}</div></div>
+        <span class="star">${index === 0 ? '★' : '☆'}</span>
+      </div>`;
+    }
+
+    function previewCard(skill, index) {
+      const batchCells = skill.type === 'batch' ? '<i></i><i></i><i></i><i></i>' : '';
+      return `<div class="skill-card ${index === 0 ? 'selected' : ''}">
+        <div class="preview-thumb ${thumbClass(skill.type)}">${batchCells}</div>
+        <div class="preview-main"><div class="skill-title">${skill.title}</div><div class="skill-desc">${skill.desc}</div><div class="preview-meta"><span>${skill.tag}</span><span>${skill.type === 'batch' ? '输出 6 张' : '约 45 秒'}</span></div></div>
+        <span class="star">${index === 0 ? '★' : '☆'}</span>
+      </div>`;
+    }
+
+    function flowFor(type) {
+      return {
+        render: ['产品图', '智能布景', '3张效果图'],
+        ad: ['商品图', '广告构图', '营销主视觉'],
+        poster: ['商品+文案', '自动排版', '竖版海报'],
+        retouch: ['原始图片', '商业精修', '高清成片'],
+        model: ['服装+模特', '换装合成', '上身效果'],
+        batch: ['单张商品', '多角度扩展', '6张分子图'],
+      }[type];
+    }
+
+    function flowCard(skill, index) {
+      const steps = flowFor(skill.type);
+      return `<div class="skill-card ${index === 0 ? 'selected' : ''}">
+        <div class="skill-title">${skill.title}<span class="flow-type">${skill.tag}</span></div><span class="star">${index === 0 ? '★' : '☆'}</span>
+        <div class="flowline"><span class="flowstep">${steps[0]}</span><span class="flowarrow">→</span><span class="flowstep action">${steps[1]}</span><span class="flowarrow">→</span><span class="flowstep">${steps[2]}</span></div>
+      </div>`;
+    }
+
+    function familyVisual(skill) {
+      if (skill.type === 'render' || skill.type === 'retouch') return '<div class="family-visual family-beforeafter"><i></i><i></i></div>';
+      if (skill.type === 'ad' || skill.type === 'poster') return '<div class="family-visual family-poster"></div>';
+      if (skill.type === 'model') return '<div class="family-visual family-merge"><div class="merge-inputs"><i></i><i></i></div><span class="merge-arrow">→</span><span class="merge-out"></span></div>';
+      return '<div class="family-visual family-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
+    }
+
+    function familyCard(skill, index) {
+      return `<div class="skill-card ${index === 0 ? 'selected' : ''}">
+        <div class="family-head"><span class="skill-title">${skill.title}</span><span class="star">${index === 0 ? '★' : '☆'}</span></div>
+        ${familyVisual(skill)}
+        <div class="family-foot"><span>${skill.tag}</span><span>${skill.type === 'batch' ? '1 → 6' : skill.type === 'model' ? '2 → 1' : '1 → 3'}</span></div>
+      </div>`;
+    }
+
+    function expandCard(skill, index) {
+      if (index === 0) return `<div class="skill-card selected expanded">
+        <div class="expanded-head"><span class="compact-icon">${skill.icon}</span><div><div class="skill-title">${skill.title}</div><div class="skill-desc">${skill.desc}</div></div><span class="star">★</span></div>
+        <div class="expanded-preview"><div class="exp-image"></div><span class="exp-arrow">→</span><div class="exp-image output"></div></div>
+        <div class="expanded-foot"><div class="expanded-tags"><span>上传 1 图</span><span>输出 3 张</span><span>约 45 秒</span></div><span class="use-btn">立即使用</span></div>
+      </div>`;
+      return `<div class="skill-card"><span class="compact-icon">${skill.icon}</span><span class="skill-title">${skill.title}</span><span class="star">☆</span></div>`;
+    }
+
+    function hybridCard(skill, index) {
+      const batchCells = skill.type === 'batch' ? '<i></i><i></i><i></i><i></i>' : '';
+      const outputText = skill.type === 'batch' ? '输出 6 张' : skill.type === 'model' ? '双图合成' : '输出 3 张';
+      return `<div class="skill-card hybrid-card ${skill.type} ${index === 0 ? 'selected' : ''}" data-hybrid-index="${index}">
+        <div class="hybrid-collapsed">
+          <div class="hybrid-card-head"><span class="skill-title">${skill.title}</span><span class="star">☆</span></div>
+          <div class="hybrid-mini ${thumbClass(skill.type)}">${batchCells}</div>
+          <div class="hybrid-meta"><span>${skill.tag}</span><span>${outputText}</span></div>
+        </div>
+        <div class="hybrid-expanded">
+          <div class="hybrid-expanded-head"><span class="compact-icon">${skill.icon}</span><div><div class="skill-title">${skill.title}</div><div class="skill-desc">${skill.desc}</div></div><span class="star">★</span></div>
+          <div class="hybrid-preview"><div class="hybrid-shot before ${skill.type}"></div><span class="hybrid-arrow">→</span><div class="hybrid-shot after ${skill.type}"></div></div>
+          <div class="hybrid-expanded-foot"><div class="hybrid-tags"><span>上传 1 图</span><span>${outputText}</span><span>约 45 秒</span></div><span class="use-btn">立即使用</span></div>
+        </div>
+      </div>`;
+    }
+
+    function cardsFor(scheme) {
+      const renderer = { spectrum: spectrumCard, preview: previewCard, flow: flowCard, family: familyCard, expand: expandCard, hybrid: hybridCard }[scheme];
+      const visible = scheme === 'family' || scheme === 'hybrid' ? skills.slice(0, 6) : skills;
+      return visible.map(renderer).join('');
+    }
+
+    function conceptMarkup(scheme) {
+      return `<section class="concept scheme-${scheme.id}" data-scheme="${scheme.id}">
+        <div class="concept-label"><span class="concept-index">${scheme.index}</span><strong>${scheme.name}</strong><span>${scheme.note}</span></div>
+        <header class="app-header">
+          <div class="brand-wrap"><div class="logo">×</div><div><div class="brand-title-row"><span class="brand-title">运营创作工作台 / 包装设计效果图</span><span class="version">v11</span></div><div class="brand-sub">AI 看图 · 主动追问 · 自动形成方案</div></div></div>
+          <div class="header-actions"><span class="credit">AI 积分 <b>500</b></span><button class="header-btn">视觉模型　gpt-image-2⌄</button><button class="header-btn">任务历史</button><button class="header-btn primary">返回无限画布</button></div>
+        </header>
+        <div class="workspace">
+          <aside class="sidebar">
+            <div class="sidebar-head"><div class="section-title"><strong>运营 Skills</strong><small>13 个可用</small></div><div class="search"><span class="search-glyph">⌕</span><span>搜索 Skill</span></div></div>
+            <div class="work-modes"><div class="work-modes-title"><b>运营工作台</b><span>选择创作方式</span></div><div class="mode-row"><div class="mode active"><span class="mode-icon">✣</span>生图创作</div><div class="mode"><span class="mode-icon">▣</span>视频制作</div></div></div>
+            <div class="group-row"><span>⌄　商品出图</span><span class="count">11</span></div>
+            <div class="skill-list">${cardsFor(scheme.id)}</div>
+            <div class="sidebar-footer"><div class="filter active">全部</div><div class="filter">收藏</div><div class="filter">最近</div></div>
+          </aside>
+          <section class="assistant">
+            <div class="assistant-head"><strong>AI 任务助手</strong><span>包装设计效果图</span></div>
+            <div class="chat"><div class="bubble"><span class="bot">▣</span><div class="bubble-text">上传商品图片并告诉我用途，我会先识别图片，再按这个 Skill 补充询问。</div></div></div>
+            <div class="composer"><div class="upload"><span class="upload-icon">▧</span><div><b>上传参考图片</b><small>支持多选、拖拽上传 · PNG、JPG、WebP</small></div></div><div class="composer-prompt">继续补充要求，或拖入更多参考图片…</div><div class="composer-foot"><span>3:4　　参考图</span><span class="send">发送　➤</span></div></div>
+          </section>
+          <section class="stage"><div class="stage-head"><strong>页面方案</strong><span>清空方案　　重新整理</span></div><div class="empty"><div class="empty-icon">✣</div><b>方案会显示在这里</b><p>上传素材并与 AI 助手对话，信息完整后生成方案。</p></div></section>
+        </div>
+      </section>`;
+    }
+
+    document.getElementById('root').innerHTML = schemes.map(conceptMarkup).join('');
+    document.querySelectorAll('.scheme-hybrid .hybrid-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.scheme-hybrid .hybrid-card').forEach((item) => item.classList.remove('selected'));
+        card.classList.add('selected');
+      });
+    });
+  </script>
+</body>
+</html>

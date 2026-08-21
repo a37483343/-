@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   FileJson,
+  FileText,
   FlaskConical,
   Layers3,
   LoaderCircle,
@@ -21,7 +22,14 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from "react";
 import { MAX_IMAGE_GENERATION_COUNT } from "../../canvas/imageGenerationLimits";
 import {
   IMAGE_SKILLS,
@@ -46,13 +54,15 @@ import {
   unpublishLocalImageSkill,
   useLocalImageSkillRecords,
 } from "../../canvas/imageSkills/imageSkillAuthoringStore";
-import {
-  extractMarkdownImageSkillsFromZip,
-  parseMarkdownImageSkill,
-} from "../../canvas/imageSkills/imageSkillMarkdownImport";
+import { extractMarkdownImageSkillsFromZip } from "../../canvas/imageSkills/imageSkillMarkdownImport";
 import { ImageSkillIcon } from "../../components/canvas/image-skill/ImageSkillLauncher";
 import { AppThemeToggle } from "../../components/theme/AppThemeToggle";
 import { ToastViewport } from "../../components/ToastViewport";
+import { VideoSkillDeveloperWorkspace } from "./VideoSkillDeveloperWorkspace";
+import {
+  MarkdownRuleImportDialog,
+  type MarkdownRuleImportMode,
+} from "./MarkdownRuleImportDialog";
 import { useToastStore } from "../../store/toastStore";
 import {
   createAssetId,
@@ -108,6 +118,7 @@ const iconOptions: Array<{
 const aspectRatioOptions: ImageSkillDefinition["defaultAspectRatio"][] = [
   "auto",
   "1:1",
+  "2:3",
   "3:4",
   "4:3",
   "16:9",
@@ -158,6 +169,7 @@ export function SkillDeveloperWorkspace({
   onOpenOperations,
   embedded = false,
 }: SkillDeveloperWorkspaceProps) {
+  const [skillDomain, setSkillDomain] = useState<'image' | 'video'>('image');
   const records = useLocalImageSkillRecords();
   const pushToast = useToastStore((state) => state.pushToast);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -178,6 +190,14 @@ export function SkillDeveloperWorkspace({
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [isCreating, setIsCreating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isMarkdownImportOpen, setIsMarkdownImportOpen] = useState(false);
+  const [markdownImportFile, setMarkdownImportFile] = useState<File>();
+  const [isRuleDragActive, setIsRuleDragActive] = useState(false);
+  const [lastRuleImport, setLastRuleImport] = useState<{
+    skillId: string;
+    previousContent: string;
+    fileName: string;
+  }>();
   const [coverPreview, setCoverPreview] = useState<string>();
   const [isCoverUploading, setIsCoverUploading] = useState(false);
 
@@ -234,6 +254,7 @@ export function SkillDeveloperWorkspace({
         : IMAGE_SKILLS.find((skill) => skill.id === selection.id);
     setDraft(definition ? { ...definition } : undefined);
     setSaveState("idle");
+    setLastRuleImport(undefined);
   }, [selection.id, selection.kind]);
 
   useEffect(() => {
@@ -566,30 +587,6 @@ export function SkillDeveloperWorkspace({
         return;
       }
 
-      if (lowerName.endsWith(".md") || file.type === "text/markdown") {
-        if (file.size > 2 * 1024 * 1024) {
-          throw new Error("Markdown 文件超过 2MB，请精简后再导入。");
-        }
-        const skill = parseMarkdownImageSkill(await file.text(), file.name);
-        if (!skill) {
-          throw new Error(
-            "没有识别到有效 Skill。请使用 SKILL.md，或添加 name 和 description 元数据。",
-          );
-        }
-        const importedRecord = await createLocalImageSkillDurably(
-          skill.definition,
-        );
-        setSearch("");
-        setFilter("all");
-        setSelection({ kind: "local", id: importedRecord.id });
-        pushToast({
-          tone: "success",
-          title: "Markdown Skill 已导入",
-          detail: "已保存为待发布草稿，请检查默认参数后再发布。",
-        });
-        return;
-      }
-
       const imported = importPublishedImageSkillPackage(
         JSON.parse(await file.text()),
         new Set(IMAGE_SKILLS.map((skill) => skill.id)),
@@ -611,6 +608,64 @@ export function SkillDeveloperWorkspace({
     } finally {
       setIsImporting(false);
     }
+  }
+
+  function openMarkdownRuleImport(file?: File) {
+    if (readOnly || !draft) return;
+    setMarkdownImportFile(file);
+    setIsMarkdownImportOpen(true);
+  }
+
+  function closeMarkdownRuleImport() {
+    setIsMarkdownImportOpen(false);
+    setMarkdownImportFile(undefined);
+    setIsRuleDragActive(false);
+  }
+
+  async function applyMarkdownRule(
+    content: string,
+    mode: MarkdownRuleImportMode,
+    fileName: string,
+  ) {
+    if (readOnly || !draft) {
+      throw new Error("当前 Skill 为只读状态，请先创建本地覆盖。");
+    }
+    const importedContent = content.trim();
+    const previousContent = draft.instruction;
+    const nextContent =
+      mode === "append" && previousContent.trim()
+        ? `${previousContent.trimEnd()}\n\n---\n\n${importedContent}`
+        : importedContent;
+    patchDraft({ instruction: nextContent });
+    setLastRuleImport({
+      skillId: draft.id,
+      previousContent,
+      fileName,
+    });
+    pushToast({
+      tone: "success",
+      title: mode === "append" ? "规则内容已追加" : "规则内容已替换",
+      detail: `${fileName} 已写入系统生成指令，当前仍为草稿。`,
+    });
+  }
+
+  function dropMarkdownRule(event: DragEvent<HTMLDivElement>) {
+    if (readOnly || !draft) return;
+    event.preventDefault();
+    setIsRuleDragActive(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) openMarkdownRuleImport(file);
+  }
+
+  function undoMarkdownRuleImport() {
+    if (!draft || lastRuleImport?.skillId !== draft.id) return;
+    patchDraft({ instruction: lastRuleImport.previousContent });
+    pushToast({
+      tone: "info",
+      title: "已撤销规则导入",
+      detail: `${lastRuleImport.fileName} 带来的修改已恢复。`,
+    });
+    setLastRuleImport(undefined);
   }
 
   const checklist = draft
@@ -647,6 +702,13 @@ export function SkillDeveloperWorkspace({
     !publishReady ||
     Boolean(selectedRecord?.published && !draftDiffersFromPublished);
 
+  // The video view must be selected after all image-Skill hooks run. An early
+  // return here used to change the Hook order during the click, so React
+  // discarded the view update and the button appeared unresponsive.
+  if (skillDomain === 'video') {
+    return <VideoSkillDeveloperWorkspace embedded={embedded} onBack={() => setSkillDomain('image')} />;
+  }
+
   return (
     <main
       className={
@@ -658,7 +720,7 @@ export function SkillDeveloperWorkspace({
         ref={importInputRef}
         data-testid="import-skill-package-input"
         type="file"
-        accept="application/zip,application/x-zip-compressed,application/json,text/markdown,.zip,.json,.md"
+        accept="application/zip,application/x-zip-compressed,application/json,.zip,.json"
         hidden
         onChange={(event) => void importSkillPackage(event)}
       />
@@ -690,13 +752,17 @@ export function SkillDeveloperWorkspace({
           </span>
         </div>
         <div className="skill-dev-header__actions">
+          <div className="skill-dev-kind-tabs" role="tablist" aria-label="Skill 类型">
+            <button type="button" role="tab" aria-selected className="is-active">图片 Skill</button>
+            <button type="button" role="tab" aria-selected={false} onClick={() => setSkillDomain('video')}>视频 Skill</button>
+          </div>
           <AppThemeToggle className="skill-dev-theme-toggle" showLabel />
           <button
             data-testid="import-skill-package"
             type="button"
             disabled={isImporting}
             aria-busy={isImporting}
-            title="支持 ZIP（自动识别 Markdown）、SKILL.md 和 JSON"
+            title="导入 ZIP 或已导出的 JSON Skill 包"
             onClick={() => importInputRef.current?.click()}
           >
             {isImporting ? (
@@ -1123,21 +1189,80 @@ export function SkillDeveloperWorkspace({
                       <p>定义模型必须执行的目标、保留项与禁止项。</p>
                     </div>
                   </div>
-                  <label className="skill-dev-rule-field">
-                    <span>系统生成指令</span>
-                    <textarea
-                      disabled={readOnly}
-                      rows={9}
-                      value={draft.instruction}
-                      onChange={(event) =>
-                        patchDraft({ instruction: event.target.value })
-                      }
-                    />
+                  <div className="skill-dev-rule-field">
+                    <div className="skill-dev-rule-field__header">
+                      <label htmlFor={`skill-rule-${draft.id}`}>系统生成指令</label>
+                      <span className="skill-dev-rule-field__actions">
+                        {lastRuleImport?.skillId === draft.id ? (
+                          <button
+                            type="button"
+                            onClick={undoMarkdownRuleImport}
+                          >
+                            <RotateCcw size={14} />
+                            撤销导入
+                          </button>
+                        ) : null}
+                        <button
+                          data-testid="import-markdown-rule"
+                          type="button"
+                          disabled={readOnly}
+                          title={
+                            readOnly
+                              ? "请先创建本地覆盖"
+                              : "将 Markdown 文件写入系统生成指令"
+                          }
+                          onClick={() => openMarkdownRuleImport()}
+                        >
+                          <FileText size={14} />
+                          导入 Markdown
+                        </button>
+                      </span>
+                    </div>
+                    <div
+                      className={`skill-dev-rule-drop-target${isRuleDragActive ? " is-dragging" : ""}`}
+                      onDragEnter={(event) => {
+                        if (readOnly || !event.dataTransfer.types.includes("Files"))
+                          return;
+                        event.preventDefault();
+                        setIsRuleDragActive(true);
+                      }}
+                      onDragOver={(event) => {
+                        if (readOnly) return;
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "copy";
+                      }}
+                      onDragLeave={(event) => {
+                        const nextTarget = event.relatedTarget;
+                        if (
+                          !(nextTarget instanceof Node) ||
+                          !event.currentTarget.contains(nextTarget)
+                        ) {
+                          setIsRuleDragActive(false);
+                        }
+                      }}
+                      onDrop={dropMarkdownRule}
+                    >
+                      <textarea
+                        id={`skill-rule-${draft.id}`}
+                        disabled={readOnly}
+                        rows={9}
+                        value={draft.instruction}
+                        onChange={(event) => {
+                          setLastRuleImport(undefined);
+                          patchDraft({ instruction: event.target.value });
+                        }}
+                      />
+                      {isRuleDragActive ? (
+                        <span className="skill-dev-rule-drop-target__overlay">
+                          <Upload size={20} />
+                          松开后选择替换或追加
+                        </span>
+                      ) : null}
+                    </div>
                     <small>
-                      支持完整 Skill 指令 ·
-                      建议明确主体一致性、构图目标和禁止内容
+                      支持输入或拖入 Markdown · 建议明确主体一致性、构图目标和禁止内容
                     </small>
-                  </label>
+                  </div>
                 </section>
 
                 <section className="skill-dev-form-section">
@@ -1280,24 +1405,23 @@ export function SkillDeveloperWorkspace({
                       </label>
                       <label>
                         <span>生成数量</span>
-                        <select
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="1"
+                          max={MAX_IMAGE_GENERATION_COUNT}
+                          step="1"
                           disabled={readOnly}
                           value={draft.defaultCount}
                           onChange={(event) =>
                             patchDraft({
-                              defaultCount: Number(event.target.value),
+                              defaultCount: Math.min(
+                                MAX_IMAGE_GENERATION_COUNT,
+                                Math.max(1, Math.round(Number(event.target.value) || 1)),
+                              ),
                             })
                           }
-                        >
-                          {Array.from(
-                            { length: MAX_IMAGE_GENERATION_COUNT },
-                            (_, index) => index + 1,
-                          ).map((count) => (
-                            <option value={count} key={count}>
-                              {count} 张
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </label>
                     </div>
                   )}
@@ -1508,6 +1632,13 @@ export function SkillDeveloperWorkspace({
           ) : null}
         </aside>
       </div>
+      <MarkdownRuleImportDialog
+        open={isMarkdownImportOpen}
+        currentContent={draft?.instruction ?? ""}
+        initialFile={markdownImportFile}
+        onClose={closeMarkdownRuleImport}
+        onApply={applyMarkdownRule}
+      />
       <ToastViewport />
     </main>
   );

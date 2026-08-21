@@ -280,8 +280,8 @@ export function CustomerBillingPage({
         <section className="business-title-row">
           <div>
             <p className="business-eyebrow">账户概览</p>
-            <h1>永久权益和 AI 积分</h1>
-            <p>一次开通永久使用运营工作台；AI 积分可用于所有已启用的语言、图片、视频和音频模型。</p>
+            <h1>永久权益和运营积分</h1>
+            <p>一次开通永久使用运营工作台；运营积分仅用于工作台内的平台托管语言、图片、视频和音频模型。</p>
           </div>
           <button className="business-icon-button" type="button" onClick={() => void loadSummary()} title="刷新账户信息">
             <RefreshCw aria-hidden="true" />
@@ -297,30 +297,32 @@ export function CustomerBillingPage({
             <small>{hasPermanentAccess ? '永久有效' : summary?.membership?.active ? `到期 ${dateLabel(summary.membership.expiresAt)}` : '开通后永久解锁运营工作台'}</small>
           </article>
           <article>
-            <span><Zap aria-hidden="true" />可用 AI 积分</span>
+            <span><Zap aria-hidden="true" />可用运营积分</span>
             <strong>{summary?.aiPoints?.wallet?.balance ?? 0}</strong>
             <small>{summary?.aiPoints?.settings?.points_per_cny ?? 100} 积分折合 ¥1 站内用量</small>
           </article>
           <article>
             <span><Sparkles aria-hidden="true" />永久版积分</span>
             <strong>{membershipPoints}</strong>
-            <small>199 永久版到账积分，永久有效</small>
+            <small>{membershipProduct ? `${membershipProduct.name}到账积分，永久有效` : '永久版当前暂不可购买'}</small>
           </article>
           <article>
             <span><WalletCards aria-hidden="true" />充值积分</span>
             <strong>{rechargePoints}</strong>
-            <small>与永久版积分合并用于所有模型</small>
+            <small>与永久版积分合并用于运营工作台平台模型</small>
           </article>
         </section>
 
         <section className="business-section" aria-labelledby="membership-heading">
           <div className="business-section-heading">
             <div>
-              <h2 id="membership-heading">开通运营 Skill Pro 永久版</h2>
+              <h2 id="membership-heading">开通{membershipProduct?.name ?? '运营 Skill Pro 永久版'}</h2>
               <p>
-                {publicConfig.automaticPaymentReady
-                  ? '微信支付到账后自动开通永久权益，500 AI 积分同时到账且永久有效。'
-                  : '当前由客服确认到账；确认后自动开通永久权益并发放 500 AI 积分。'}
+                {!membershipProduct
+                  ? '永久版当前暂未上架，请稍后刷新或联系客服。'
+                  : publicConfig.automaticPaymentReady
+                    ? `微信支付到账后自动开通永久权益，${membershipProduct.grantedAiPoints} 运营积分同时到账且永久有效。`
+                    : `当前由客服确认到账；确认后自动开通永久权益并发放 ${membershipProduct.grantedAiPoints} 运营积分。`}
               </p>
             </div>
             <span className="business-process-label">
@@ -339,8 +341,8 @@ export function CustomerBillingPage({
               </div>
               <div className="business-plan-benefits">
                 <span><Check aria-hidden="true" />运营工作台全部功能永久使用</span>
-                <span><Check aria-hidden="true" />到账 {membershipProduct.grantedAiPoints} AI 积分，永久有效</span>
-                <span><Check aria-hidden="true" />语言、图片、视频和音频模型统一结算</span>
+                <span><Check aria-hidden="true" />到账 {membershipProduct.grantedAiPoints} 运营积分，永久有效</span>
+                <span><Check aria-hidden="true" />仅限运营工作台的平台托管模型统一结算</span>
               </div>
               <div className="business-plan-action">
                 <strong>{money(membershipProduct.priceCents)}<small>一次性</small></strong>
@@ -355,14 +357,14 @@ export function CustomerBillingPage({
                 </button>
               </div>
             </article>
-          ) : null}
+          ) : <p className="business-empty">永久版当前暂未上架</p>}
         </section>
 
         <section className="business-section" aria-labelledby="compute-heading">
           <div className="business-section-heading">
             <div>
-              <h2 id="compute-heading">AI 积分包</h2>
-              <p>充值积分与永久版到账积分分批记录，均可用于所有已启用模型；调用前会显示预计消耗。</p>
+              <h2 id="compute-heading">运营积分包</h2>
+              <p>充值积分与永久版到账积分分批记录，仅用于运营工作台的平台托管模型；调用前会显示预计消耗。</p>
             </div>
           </div>
           <div className="business-compute-grid">
@@ -388,7 +390,7 @@ export function CustomerBillingPage({
 
         <section className="business-section business-orders" aria-labelledby="usage-heading">
           <div className="business-section-heading">
-            <div><h2 id="usage-heading">AI 消费明细</h2><p>预扣、实扣和失败退款均按任务记录。</p></div>
+            <div><h2 id="usage-heading">运营积分消费明细</h2><p>预扣、实扣和失败退款均按任务记录。</p></div>
           </div>
           <div className="business-table-wrap">
             <table>
@@ -397,7 +399,7 @@ export function CustomerBillingPage({
                 {(summary?.aiPoints.jobs ?? []).slice(0, 30).map((job) => (
                   <tr key={job.id}><td>{job.display_name}</td><td>{job.capability}</td><td>{job.status}</td><td>{job.charged_points}</td><td>{dateLabel(job.created_at)}</td></tr>
                 ))}
-                {!summary?.aiPoints.jobs.length ? <tr><td colSpan={5} className="business-empty">暂无 AI 消费</td></tr> : null}
+                {!summary?.aiPoints.jobs.length ? <tr><td colSpan={5} className="business-empty">暂无运营积分消费</td></tr> : null}
               </tbody>
             </table>
           </div>
@@ -473,7 +475,7 @@ export function CustomerBillingPage({
             <span className="business-checkout-icon"><CreditCard aria-hidden="true" /></span>
             <p className="business-eyebrow">{wechatCheckout ? '微信安全支付' : '人工收款通道'}</p>
             <h2 id="checkout-title">{wechatCheckout ? '微信扫码完成付款' : '添加客服完成付款'}</h2>
-            <p>{wechatCheckout ? '到账后会员、权限和 AI 积分会自动加入当前账户。' : '将下方订单信息发给客服，付款确认后权益会加入当前账户。'}</p>
+            <p>{wechatCheckout ? '到账后会员、权限和运营积分会自动加入当前账户。' : '将下方订单信息发给客服，付款确认后权益会加入当前账户。'}</p>
             <dl>
               <div><dt>商品</dt><dd>{checkoutOrder.product_name}</dd></div>
               <div><dt>金额</dt><dd>{money(checkoutOrder.amount_cents)}</dd></div>

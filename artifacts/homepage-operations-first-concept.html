@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>潮丸 Flow - 运营成果优先首页概念</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #0a0d0b;
+        --surface: #101510;
+        --surface-2: #141a13;
+        --line: rgba(229, 239, 220, 0.15);
+        --line-soft: rgba(229, 239, 220, 0.09);
+        --text: #f5f7f0;
+        --muted: #aab2a4;
+        --lime: #c8ff3e;
+        --lime-strong: #b5fa2d;
+        --green: #67db9f;
+        --purple: #c29cff;
+        --orange: #ffb358;
+        --cyan: #84d8ff;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        min-width: 1180px;
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font-family: Inter, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+      }
+      button { font: inherit; }
+      .page {
+        min-height: 1080px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 78% 23%, rgba(183, 255, 48, 0.10), transparent 25%),
+          radial-gradient(circle at 23% -6%, rgba(255, 255, 255, 0.045), transparent 25%),
+          linear-gradient(120deg, #0a0d0b 0%, #10150f 48%, #0b0e0c 100%);
+      }
+      .nav {
+        height: 72px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 64px;
+        border-bottom: 1px solid var(--line-soft);
+        background: rgba(8, 11, 9, 0.74);
+      }
+      .brand, .brand-copy, .nav-links, .nav-actions, .eyebrow, .input-status, .task-meta, .result-meta, .output-summary, .panel-top, .proof, .source-chip { display: flex; align-items: center; }
+      .brand { gap: 12px; }
+      .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; color: #101607; background: var(--lime); border-radius: 9px; font-size: 22px; font-weight: 900; }
+      .brand-copy { display: block; }
+      .brand-copy strong { display: block; font-size: 17px; line-height: 20px; }
+      .brand-copy small { color: #d7dfcf; font-size: 11px; }
+      .nav-links { gap: 34px; margin-left: 120px; }
+      .nav-links span { color: #aeb7a7; font-size: 13px; font-weight: 650; }
+      .nav-links .active { color: var(--lime); }
+      .nav-actions { gap: 12px; }
+      .button { border: 1px solid transparent; border-radius: 9px; height: 40px; padding: 0 19px; cursor: default; font-size: 13px; font-weight: 750; }
+      .button.ghost { color: var(--text); border-color: var(--line); background: rgba(255, 255, 255, 0.025); }
+      .button.primary { color: #101606; background: var(--lime); box-shadow: 0 12px 26px rgba(187, 255, 45, 0.13); }
+      .hero {
+        position: relative;
+        width: min(1392px, calc(100vw - 128px));
+        margin: 0 auto;
+        padding: 91px 0 84px;
+        display: grid;
+        grid-template-columns: 0.83fr 1.17fr;
+        gap: 68px;
+        align-items: center;
+      }
+      .copy { padding-top: 12px; }
+      .eyebrow { gap: 8px; color: var(--lime); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+      .eyebrow i, .input-status i { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--lime); }
+      h1 { margin: 22px 0 19px; font-size: 61px; line-height: 1.09; letter-spacing: 0; }
+      h1 .accent { color: var(--lime); }
+      .lead { max-width: 565px; margin: 0; color: #bdc5b7; font-size: 16px; line-height: 1.8; }
+      .hero-actions { display: flex; gap: 12px; margin-top: 30px; }
+      .hero-actions .button { height: 45px; }
+      .proof { gap: 0; margin-top: 42px; border-top: 1px solid var(--line); }
+      .proof article { min-width: 128px; padding: 18px 27px 0 0; margin-right: 27px; border-right: 1px solid var(--line); }
+      .proof article:last-child { border-right: 0; }
+      .proof strong { display: block; font-size: 26px; line-height: 30px; font-variant-numeric: tabular-nums; }
+      .proof span { color: var(--muted); font-size: 11px; }
+      .workbench { position: relative; border: 1px solid rgba(200, 255, 62, 0.36); background: rgba(13, 18, 14, 0.92); box-shadow: 0 35px 80px rgba(0, 0, 0, .37), 0 0 76px rgba(173, 242, 47, 0.07); }
+      .workbench::after { position: absolute; right: -145px; bottom: -173px; z-index: -1; width: 380px; height: 380px; border: 1px solid rgba(200, 255, 62, 0.14); border-radius: 50%; content: ''; }
+      .workbench-head { min-height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 23px; border-bottom: 1px solid var(--line); }
+      .workbench-head .eyebrow { font-size: 10px; }
+      .workbench-head h2 { margin: 5px 0 0; font-size: 18px; }
+      .ready { border: 1px solid rgba(200, 255, 62, .55); color: var(--lime); padding: 7px 11px; border-radius: 99px; font-size: 10px; font-weight: 800; }
+      .input-status { justify-content: space-between; gap: 14px; min-height: 48px; padding: 0 23px; border-bottom: 1px solid var(--line); color: #c3cbbb; font-size: 11px; }
+      .input-status strong { color: var(--text); font-size: 12px; }
+      .input-status .left { display: flex; align-items: center; gap: 9px; }
+      .input-status .inputs { display: flex; gap: 13px; }
+      .input-status b { color: var(--lime); font-weight: 750; }
+      .workbench-body { padding: 20px 23px 18px; }
+      .task-row { display: grid; grid-template-columns: 1.04fr .96fr; gap: 22px; }
+      .section-label { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 12px; font-weight: 800; }
+      .section-label span { color: #c7d1be; font-weight: 550; }
+      .section-label b { color: var(--lime); }
+      .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+      .result { min-width: 0; }
+      .result-image { position: relative; height: 112px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: #e4eadf; }
+      .result-image img { width: 100%; height: 100%; display: block; object-fit: cover; filter: saturate(.88) contrast(1.04); }
+      .result-image::after { position: absolute; inset: 0; content: ''; background: linear-gradient(135deg, transparent 38%, rgba(14, 19, 12, .28)); }
+      .result:nth-child(2) img { object-position: 37% center; transform: scale(1.11); }
+      .result:nth-child(3) img { object-position: 66% center; transform: scale(1.16); }
+      .result-meta { display: block; padding-top: 7px; }
+      .result-meta b { display: block; font-size: 10px; }
+      .result-meta small { color: var(--muted); font-size: 9px; }
+      .task-card { min-height: 181px; padding: 4px 0 0 19px; border-left: 1px solid var(--line); }
+      .task-card .eyebrow { font-size: 10px; }
+      .task-card h3 { margin: 14px 0 9px; font-size: 26px; line-height: 1.1; }
+      .task-card p { margin: 0; color: #adb7a7; font-size: 11px; line-height: 1.55; }
+      .output-summary { margin: 16px 0; gap: 13px; }
+      .output-summary span { min-width: 62px; padding-right: 13px; border-right: 1px solid var(--line); }
+      .output-summary span:last-child { border-right: 0; }
+      .output-summary b { display: block; color: var(--lime); font-size: 12px; }
+      .output-summary small { color: #9ca695; font-size: 9px; }
+      .task-action { display: flex; align-items: center; gap: 12px; }
+      .task-action .button { height: 37px; padding: 0 15px; font-size: 11px; }
+      .task-action small { color: var(--muted); font-size: 10px; }
+      .capabilities { border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); margin: 20px -23px -18px; }
+      .capabilities article { min-height: 74px; display: flex; align-items: center; gap: 10px; padding: 0 15px; border-right: 1px solid var(--line); }
+      .capabilities article:last-child { border-right: 0; }
+      .capabilities .icon { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid currentColor; color: var(--cyan); border-radius: 5px; font-size: 13px; }
+      .capabilities article:nth-child(2) .icon { color: var(--orange); }
+      .capabilities article:nth-child(3) .icon { color: #73e1cb; }
+      .capabilities article:nth-child(4) .icon { color: var(--purple); }
+      .capabilities b { display: block; font-size: 11px; }
+      .capabilities small { color: var(--muted); font-size: 9px; }
+      .handoff { width: min(1392px, calc(100vw - 128px)); margin: 0 auto; display: grid; grid-template-columns: 1fr 1.55fr 1fr; gap: 16px; padding: 19px 0 48px; border-top: 1px solid var(--line); }
+      .handoff article { min-height: 107px; padding: 17px 19px; border: 1px solid var(--line); background: rgba(255,255,255,.017); }
+      .handoff h3 { margin: 7px 0 7px; font-size: 17px; }
+      .handoff p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+      .handoff .flow { padding: 0; overflow: hidden; }
+      .flow-head { display: flex; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+      .flow-head strong { font-size: 12px; }
+      .flow-head span { color: var(--lime); font-size: 11px; }
+      .flow-items { display: grid; grid-template-columns: repeat(3,1fr); }
+      .flow-items div { min-height: 65px; padding: 12px 16px; border-right: 1px solid var(--line); }
+      .flow-items div:last-child { border-right: 0; background: rgba(200,255,62,.055); }
+      .flow-items b { display: block; font-size: 11px; }
+      .flow-items small { color: var(--muted); font-size: 10px; }
+      .source-chip { gap: 8px; color: var(--lime); font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+      .source-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="nav">
+        <div class="brand">
+          <div class="brand-mark">⌘</div>
+          <div class="brand-copy"><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div>
+        </div>
+        <nav class="nav-links"><span class="active">首页</span><span>运营工作台</span><span>创作画布</span><span>项目与资产</span></nav>
+        <div class="nav-actions"><button class="button ghost">登录</button><button class="button primary">开始运营&nbsp; →</button></div>
+      </header>
+
+      <main class="hero">
+        <section class="copy">
+          <div class="eyebrow"><i></i> AI CONTENT OPERATIONS</div>
+          <h1>一张主视觉，<br /><span class="accent">生成整套运营内容。</span></h1>
+          <p class="lead">把产品主视觉、卖点与品牌素材交给运营工作台。选择任务，即可生成商品场景、投放创意和详情页内容，并自动归档到项目资产库。</p>
+          <div class="hero-actions"><button class="button primary">开始生成运营素材&nbsp; →</button><button class="button ghost">进入创作画布</button></div>
+          <div class="proof">
+            <article><strong>06</strong><span>本次可交付素材</span></article>
+            <article><strong>12</strong><span>运营生产 Skill</span></article>
+            <article><strong>01</strong><span>从输入到归档</span></article>
+          </div>
+        </section>
+
+        <section class="workbench" aria-label="运营工作台效果预览">
+          <header class="workbench-head">
+            <div><div class="eyebrow"><i></i> OPERATIONS WORKBENCH</div><h2>运营工作台</h2></div>
+            <span class="ready">12 Skill Ready</span>
+          </header>
+          <div class="input-status"><div class="left"><i></i><strong>已接收画布输入</strong></div><div class="inputs"><span>1 主视觉</span><span>4 卖点</span><span>111 素材</span><b>项目素材已就绪</b></div></div>
+          <div class="workbench-body">
+            <div class="task-row">
+              <div>
+                <div class="section-label"><b>本次运营成果</b><span>已生成 <b>6</b> 组商品场景</span></div>
+                <div class="result-grid">
+                  <div class="result"><div class="result-image"><img src="../public/demo/reference-a-source.png" alt="商品展示图预览" /></div><div class="result-meta"><b>01 展示图</b><small>商品主视觉</small></div></div>
+                  <div class="result"><div class="result-image"><img src="../public/demo/reference-a-source.png" alt="商品投放图预览" /></div><div class="result-meta"><b>02 投放图</b><small>广告素材</small></div></div>
+                  <div class="result"><div class="result-image"><img src="../public/demo/reference-a-source.png" alt="商品详情图预览" /></div><div class="result-meta"><b>03 详情图</b><small>页面内容</small></div></div>
+                </div>
+              </div>
+              <div class="task-card">
+                <div class="eyebrow">CURRENT OPERATION</div>
+                <h3>生成 6 组<br />商品场景</h3>
+                <p>根据主视觉、卖点与参考素材，自动产出可投放、可归档的内容资产。</p>
+                <div class="output-summary"><span><b>02</b><small>展示图</small></span><span><b>02</b><small>投放图</small></span><span><b>02</b><small>详情图</small></span></div>
+                <div class="task-action"><button class="button primary">继续生成&nbsp; →</button><small>已完成 6 组 · 自动归档</small></div>
+              </div>
+            </div>
+            <div class="capabilities">
+              <article><span class="icon">⌕</span><span><b>Prompt 诊断</b><small>稳定生成</small></span></article>
+              <article><span class="icon">▸</span><span><b>视频制作</b><small>短片资产</small></span></article>
+              <article><span class="icon">□</span><span><b>资产整理</b><small>项目入库</small></span></article>
+              <article><span class="icon">✦</span><span><b>批量变体</b><small>多方向产出</small></span></article>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <section class="handoff">
+        <article><div class="source-chip"><i></i> CURRENT PROJECT</div><h3>夏日饮品视觉探索</h3><p>主视觉与 4 条卖点已准备完成，直接进入商品场景运营。</p></article>
+        <article class="flow"><div class="flow-head"><strong>运营输入到交付，不停在画布里</strong><span>打开创作画布 →</span></div><div class="flow-items"><div><b>01 输入上下文</b><small>主视觉、卖点、素材</small></div><div><b>02 选择任务</b><small>场景、投放、详情</small></div><div><b>03 交付并归档</b><small>成果回到项目资产库</small></div></div></article>
+        <article><div class="source-chip"><i></i> NEXT ACTION</div><h3>生成商品场景图</h3><p>已有可用输入。预计 2 分钟完成一组可投放素材。</p></article>
+      </section>
+    </div>
+  </body>
+</html>

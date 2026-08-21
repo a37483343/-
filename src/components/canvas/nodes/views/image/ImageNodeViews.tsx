@@ -33,14 +33,6 @@ export const imagePreviewNodeView: CanvasNodeViewModule<'image'> = {
   ),
 };
 
-export const smartLayerNodeView: CanvasNodeViewModule<'smart-layer'> = {
-  type: 'smart-layer',
-  renderPreview: ({ slots }) => slots?.renderImagePreview?.(),
-  renderFloatingToolbar: ({ selected, isDragging, slots }) => (
-    selected && !isDragging ? slots?.renderImagePreviewToolbar?.() : undefined
-  ),
-};
-
 export const imageResultNodeView: CanvasNodeViewModule<'result'> = {
   type: 'result',
   renderPreview: ({ slots }) => slots?.renderResultPreview?.(),

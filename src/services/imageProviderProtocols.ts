@@ -1,4 +1,5 @@
 import type { ImageProviderConfig } from '../types';
+import { imageResolutionProfileForProvider } from './imageResolutionProfiles';
 import {
   isZhcnAokeGatewayUrl,
   normalizeZhcnAokeImageModelForRequest,
@@ -84,15 +85,14 @@ function siteLabel(provider: ImageProviderConfig) {
   return 'OpenAI-compatible';
 }
 
-function isGeminiLikeImageModel(model: string) {
-  const compact = model.toLowerCase().replace(/[\s_-]+/g, '');
-  return compact.includes('gemini') || compact.includes('nanobanana');
-}
-
 export function imageProviderProtocolSummary(provider: ImageProviderConfig): ImageProviderProtocolSummary {
   const isZhcnAoke = isZhcnAokeGatewayUrl(provider.baseUrl);
   const requestModel = normalizeZhcnAokeImageModelForRequest(provider.baseUrl, provider.model) ?? provider.model.trim();
   const notes: string[] = [];
+  const resolutionProfile = imageResolutionProfileForProvider(provider);
+  if (resolutionProfile.id !== 'auto') {
+    notes.push(`分辨率适配：${resolutionProfile.label}。`);
+  }
   if (isZhcnAoke) {
     notes.push('该站点通过本地同源代理访问，避免浏览器 CORS 拦截。');
     if (requestModel !== provider.model.trim()) {
@@ -132,7 +132,10 @@ export function imageProviderProtocolSummary(provider: ImageProviderConfig): Ima
   const editsEndpoint = endpoint(provider.baseUrl, '/images/edits');
   const chatEndpoint = endpoint(provider.baseUrl, '/chat/completions');
   const modelsUrl = modelsEndpoint(provider.baseUrl);
-  const chatImageEnabled = isGeminiLikeImageModel(provider.model);
+  const routedProtocol = provider.modelRoutes?.[provider.model]?.requestProtocol;
+  const requestProtocol = routedProtocol ?? resolutionProfile.protocol;
+  const chatImageEnabled = requestProtocol === 'openai-chat';
+  const openAIImagesEnabled = requestProtocol !== 'openai-chat' && requestProtocol !== 'gemini-native';
 
   return {
     siteLabel: siteLabel(provider),
@@ -145,7 +148,7 @@ export function imageProviderProtocolSummary(provider: ImageProviderConfig): Ima
         label: 'OpenAI Images',
         endpoint: proxiedEndpoint(generationEndpoint, isZhcnAoke),
         method: 'POST',
-        enabled: true,
+        enabled: openAIImagesEnabled,
         note: '文本生图走 /images/generations；参考图或局部编辑走 /images/edits。',
       },
       {
@@ -156,7 +159,9 @@ export function imageProviderProtocolSummary(provider: ImageProviderConfig): Ima
         enabled: chatImageEnabled,
         note: chatImageEnabled
           ? 'Gemini/Nano Banana 等兼容模型会优先尝试 chat/completions。'
-          : '当前 GPT Image 模型不走该协议。',
+          : resolutionProfile.protocol === 'openai-images'
+            ? '当前分辨率适配已固定使用 OpenAI Images 协议。'
+            : '当前 GPT Image 模型不走该协议。',
       },
       {
         id: 'openai-models',
@@ -171,7 +176,7 @@ export function imageProviderProtocolSummary(provider: ImageProviderConfig): Ima
         label: 'OpenAI Edits',
         endpoint: proxiedEndpoint(editsEndpoint, isZhcnAoke),
         method: 'POST',
-        enabled: true,
+        enabled: openAIImagesEnabled,
         note: '存在参考图、遮罩或编辑模式时使用。',
       },
     ],

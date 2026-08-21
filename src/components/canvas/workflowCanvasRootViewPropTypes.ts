@@ -114,12 +114,10 @@ export interface RootViewDialogParams {
   setPreviewImage: (image: ImagePreviewSelection | null) => void;
   editingImageNode: CanvasNodeData | undefined;
   multiAngleImageNode: CanvasNodeData | undefined;
-  smartLayerNode: CanvasNodeData | undefined;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId?: string;
   closeImageEditWorkspace: () => void;
   closeMultiAngleWorkspace: () => void;
-  closeSmartLayerWorkspace: () => void;
   generateMultiAngleImages: (
     node: CanvasNodeData,
     settings: NonNullable<CanvasNodeData['multiAngleState']>,

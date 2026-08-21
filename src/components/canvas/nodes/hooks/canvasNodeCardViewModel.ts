@@ -39,7 +39,7 @@ export function buildCanvasNodeSurfaceViewModel({
   rasterImageLayerEnabled: boolean;
   config?: CanvasNodeData['generationConfig'];
 }): CanvasNodeSurfaceViewModel {
-  const isImagePreview = node.type === 'image' || node.type === 'smart-layer';
+  const isImagePreview = node.type === 'image';
   const isImageGenerator = isGenerator && config?.mode === 'image';
   const lightweightImageDragRendering = Boolean(
     isDragging &&

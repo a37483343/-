@@ -1,24 +1,21 @@
-import { lazy, StrictMode, Suspense } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/noto-sans-sc';
 import App from './App';
+import { AppErrorBoundary } from './app/AppErrorBoundary';
+import { BusinessAuthProvider } from './features/business/BusinessAuthContext';
 import './stores/canvasStoreProjection';
 import './styles/index.css';
 import { bootstrapAppTheme } from './theme/appTheme';
 
 bootstrapAppTheme();
 
-const LazyBusinessAuthProvider = lazy(async () => {
-  const module = await import('./features/business/BusinessAuthContext');
-  return { default: module.BusinessAuthProvider };
-});
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={<main className="business-loading" aria-busy="true" />}>
-      <LazyBusinessAuthProvider>
+    <AppErrorBoundary>
+      <BusinessAuthProvider>
         <App />
-      </LazyBusinessAuthProvider>
-    </Suspense>
+      </BusinessAuthProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 );

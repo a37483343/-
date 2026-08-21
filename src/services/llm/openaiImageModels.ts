@@ -30,7 +30,7 @@ export interface OpenAIImageGenerationDimensions {
 const OPENAI_IMAGE_INTERNAL_MODELS = [OPENAI_IMAGE_MODEL_LEGACY, OPENAI_IMAGE_MODEL_2K, OPENAI_IMAGE_MODEL_4K] as const;
 const OPENAI_IMAGE_DIMENSIONS: Record<
   ImageGenerationSize,
-  Record<OpenAIImageAspectRatio, Pick<OpenAIImageGenerationDimensions, 'width' | 'height'>>
+  Partial<Record<OpenAIImageAspectRatio, Pick<OpenAIImageGenerationDimensions, 'width' | 'height'>>>
 > = {
   '1K': {
     '1:1': { width: 1024, height: 1024 },

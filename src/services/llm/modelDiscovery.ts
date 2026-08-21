@@ -345,6 +345,16 @@ function capabilitiesFromApi(item: unknown) {
   ].flatMap((value) => collectCapabilityTokens(value));
 
   const caps = new Set<ModelCapability>();
+  const inputTokens = [
+    item.input_modalities,
+    item.inputModalities,
+    item.supported_input_modalities,
+    item.supportedInputModalities,
+  ].flatMap((value) => collectCapabilityTokens(value));
+  if (inputTokens.some((token) => /(?:^|[\s_.-])(image|img|vision)(?:$|[\s_.-])/i.test(token))) {
+    caps.add('vision');
+    caps.add('chat');
+  }
   rawTokens.forEach((token) => {
     const cap = capabilityFromToken(token);
     if (cap) {
@@ -368,6 +378,10 @@ function capabilitiesFromModelId(id: string) {
   }
   if (/(audio|whisper|tts|speech|voice|music)/i.test(compact)) {
     caps.add('audio');
+  }
+  if (/(vision|multimodal|(?:^|[-_.])vl(?:[-_.]|$)|gpt[-_.]?(?:4o|4\.1|5)|claude|gemini(?!.*(?:image|imagen))|qwen.*(?:vl|omni)|glm[-_.]?4v)/i.test(compact)) {
+    caps.add('vision');
+    caps.add('chat');
   }
   if (!caps.size && /(gpt|claude|deepseek|qwen|glm|gemini|kimi|minimax|mistral|llama|yi-|doubao|moonshot|ernie)/i.test(compact)) {
     caps.add('chat');
@@ -541,11 +555,17 @@ export function isPrimaryImageGenerationModel(modelId: string) {
   const displaySuffixStripped = normalized
     .replace(/\s*(?:\[[^\]]+\]|\([^)]*\)|（[^）]*）)\s*$/g, '')
     .trim();
+  const compact = displaySuffixStripped.replace(/[\s_.-]+/g, '');
   return normalized === 'gpt-image-2' ||
     normalized === 'gpt-image-2-2k' ||
     normalized === 'gpt-image-2-4k' ||
     normalized === 'nanobanana2' ||
+    normalized === 'nano-banana-2' ||
     normalized === 'nano-banana-pro' ||
+    compact === 'image2' ||
+    compact === 'gptimage2' ||
+    compact === 'nanobanana2' ||
+    compact === 'nanobananapro' ||
     displaySuffixStripped === 'gemini-3.1-flash-image' ||
     displaySuffixStripped === 'gemini-3.1-flash-image-preview' ||
     displaySuffixStripped === 'gemini-3-pro-image' ||

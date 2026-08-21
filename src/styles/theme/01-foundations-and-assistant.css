@@ -979,6 +979,111 @@ body::before {
   mask-image: radial-gradient(circle at center, #000, transparent 82%);
 }
 
+.app-recovery-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #f3f7f4;
+  background: rgba(2, 6, 4, 0.9);
+  backdrop-filter: blur(12px);
+}
+
+.app-recovery-card {
+  width: min(520px, 100%);
+  display: grid;
+  gap: 18px;
+  padding: 28px;
+  border: 1px solid rgba(216, 255, 95, 0.24);
+  border-radius: 20px;
+  background: #0b110d;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.62);
+}
+
+.app-recovery-card__icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: #d8ff5f;
+  background: rgba(216, 255, 95, 0.1);
+}
+
+.app-recovery-card__eyebrow {
+  margin: 0 0 6px;
+  color: #d8ff5f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.app-recovery-card h1,
+.app-recovery-card p {
+  margin: 0;
+}
+
+.app-recovery-card h1 {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.app-recovery-card h1 + p {
+  margin-top: 10px;
+  color: rgba(226, 236, 230, 0.68);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.app-recovery-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.app-recovery-card__actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(224, 239, 229, 0.14);
+  border-radius: 11px;
+  color: #e9f1ec;
+  background: rgba(255, 255, 255, 0.045);
+  cursor: pointer;
+}
+
+.app-recovery-card__actions button.is-primary {
+  border-color: #d8ff5f;
+  color: #101609;
+  background: #d8ff5f;
+}
+
+.app-recovery-card details {
+  color: rgba(220, 231, 224, 0.56);
+  font-size: 11px;
+}
+
+.app-recovery-card code {
+  display: block;
+  margin-top: 9px;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  color: #ffc4bc;
+  background: rgba(255, 95, 82, 0.07);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 560px) {
+  .app-recovery-card__actions {
+    grid-template-columns: 1fr;
+  }
+}
+
 button,
 input,
 select,

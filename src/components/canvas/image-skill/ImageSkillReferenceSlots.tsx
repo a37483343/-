@@ -1,7 +1,5 @@
-import { Eye, ImagePlus, Link2, LoaderCircle, X } from 'lucide-react';
+import { Eye, ImagePlus, Link2, LoaderCircle, Star, X } from 'lucide-react';
 import { CanvasAssetPreview } from '../nodes/image-preview/CanvasAssetPreview';
-
-export type ImageSkillReferenceSlot = 'product' | 'style' | 'scene';
 
 interface ImageSkillReferenceSlotsProps {
   productAssetId?: string;
@@ -10,10 +8,16 @@ interface ImageSkillReferenceSlotsProps {
   directAssetIds: string[];
   connectedAssetIds: string[];
   totalCount: number;
+  maxCount: number;
   uploading: boolean;
-  onUploadSlot: (slot: ImageSkillReferenceSlot) => void;
-  onRemoveSlot: (slot: ImageSkillReferenceSlot, assetId: string) => void;
-  onPreviewConnected: (assetId: string) => void;
+  onUpload: () => void;
+  onRemoveAsset: (assetId: string) => void;
+  onSetPrimary: (assetId: string) => void;
+  onPreviewAsset: (assetId: string, label: string) => void;
+}
+
+function uniqueAssetIds(...groups: Array<Array<string | undefined>>) {
+  return [...new Set(groups.flat().filter((assetId): assetId is string => Boolean(assetId)))];
 }
 
 function SlotPreview({ assetId, alt }: { assetId: string; alt: string }) {
@@ -33,95 +37,115 @@ export function ImageSkillReferenceSlots({
   directAssetIds,
   connectedAssetIds,
   totalCount,
+  maxCount,
   uploading,
-  onUploadSlot,
-  onRemoveSlot,
-  onPreviewConnected,
+  onUpload,
+  onRemoveAsset,
+  onSetPrimary,
+  onPreviewAsset,
 }: ImageSkillReferenceSlotsProps) {
-  const assignedIds = new Set([productAssetId, styleAssetId, sceneAssetId].filter(Boolean));
-  const retainedCount = directAssetIds.filter((assetId) => !assignedIds.has(assetId)).length;
-  const capacityReached = totalCount >= 6;
+  const capacityReached = totalCount >= maxCount;
+  const directSet = new Set(directAssetIds);
+  const connectedSet = new Set(connectedAssetIds);
+  const orderedAssetIds = uniqueAssetIds(
+    [productAssetId],
+    directAssetIds,
+    connectedAssetIds,
+  );
 
-  function renderSecondarySlot(
-    slot: Exclude<ImageSkillReferenceSlot, 'product'>,
-    label: string,
-    assetId?: string,
-  ) {
-    if (!assetId) {
-      return (
-        <button
-          className="image-skill-reference-slot image-skill-reference-slot--add"
-          type="button"
-          disabled={uploading || capacityReached}
-          onClick={() => onUploadSlot(slot)}
-        >
-          {uploading ? <LoaderCircle className="is-spinning" size={15} /> : <ImagePlus size={15} />}
-          <span><strong>{label}</strong><small>可选</small></span>
-        </button>
-      );
-    }
+  function roleLabel(assetId: string) {
+    if (assetId === productAssetId) return '\u4e3b\u53c2\u8003';
+    if (assetId === styleAssetId) return '\u98ce\u683c';
+    if (assetId === sceneAssetId) return '\u573a\u666f';
+    if (connectedSet.has(assetId)) return '\u753b\u5e03\u7d20\u6750';
+    return '\u8865\u5145\u53c2\u8003';
+  }
 
+  if (!orderedAssetIds.length) {
     return (
-      <article className="image-skill-reference-slot has-asset">
-        <button type="button" className="image-skill-reference-slot__preview" onClick={() => onUploadSlot(slot)} aria-label={`替换${label}`}>
-          <SlotPreview assetId={assetId} alt={label} />
-        </button>
-        <span><strong>{label}</strong><small>已上传</small></span>
-        <button className="image-skill-reference-slot__remove" type="button" title={`移除${label}`} aria-label={`移除${label}`} onClick={() => onRemoveSlot(slot, assetId)}>
-          <X size={14} aria-hidden="true" />
-        </button>
-      </article>
+      <button
+        className="image-skill-reference-gallery__empty"
+        type="button"
+        disabled={uploading}
+        onClick={onUpload}
+      >
+        <span>{uploading ? <LoaderCircle className="is-spinning" size={20} /> : <ImagePlus size={20} />}</span>
+        <strong>{uploading ? '\u6b63\u5728\u6dfb\u52a0\u56fe\u7247' : '\u4e0a\u4f20\u53c2\u8003\u56fe\u7247'}</strong>
+        <small>{'\u652f\u6301\u591a\u9009\u3001\u62d6\u62fd\u4e0a\u4f20 \u00b7 PNG\u3001JPG\u3001WebP'}</small>
+      </button>
     );
   }
 
   return (
-    <div className="image-skill-reference-inputs">
-      {productAssetId ? (
-        <article className="image-skill-reference-primary">
-          <button type="button" className="image-skill-reference-primary__preview" onClick={() => onUploadSlot('product')} aria-label="替换商品主体图">
-            <SlotPreview assetId={productAssetId} alt="商品主体图" />
-          </button>
-          {directAssetIds.includes(productAssetId) ? (
-            <button
-              type="button"
-              className="image-skill-reference-primary__remove"
-              title="删除商品主体图"
-              aria-label="删除商品主体图"
-              onClick={() => onRemoveSlot('product', productAssetId)}
+    <div className="image-skill-reference-gallery">
+      <div className="image-skill-reference-gallery__grid" role="list" aria-label={'\u672c\u8f6e\u53c2\u8003\u7d20\u6750'}>
+        {orderedAssetIds.map((assetId, index) => {
+          const label = roleLabel(assetId);
+          const primary = assetId === productAssetId;
+          const connected = connectedSet.has(assetId);
+          const removable = directSet.has(assetId) && !connected;
+          return (
+            <article
+              className={'image-skill-reference-gallery__item' + (primary ? ' is-primary' : '')}
+              key={assetId}
+              role="listitem"
             >
-              <X size={15} aria-hidden="true" />
-            </button>
-          ) : null}
-          <button type="button" className="image-skill-reference-primary__label" onClick={() => onUploadSlot('product')} aria-label={'\u66ff\u6362\u5546\u54c1\u4e3b\u4f53\u56fe'}>
-            <span><strong>商品主体图</strong><small>{directAssetIds.includes(productAssetId) ? '已上传' : '来自画布'}</small></span>
-          </button>
-        </article>
-      ) : (
-        <button
-          className="image-skill-reference-primary image-skill-reference-primary--empty"
-          type="button"
-          disabled={uploading || capacityReached}
-          onClick={() => onUploadSlot('product')}
-        >
-          {uploading ? <LoaderCircle className="is-spinning" size={20} /> : <ImagePlus size={20} />}
-          <strong>上传商品主体图</strong>
-          <small>PNG、JPG、WebP</small>
-        </button>
-      )}
+              <button
+                type="button"
+                className="image-skill-reference-gallery__preview"
+                aria-label={`${'\u9884\u89c8'}${label}${index + 1}`}
+                onClick={() => onPreviewAsset(assetId, label)}
+              >
+                <SlotPreview assetId={assetId} alt={`${label}${index + 1}`} />
+                <span className="image-skill-reference-gallery__role">
+                  {connected ? <Link2 size={10} aria-hidden="true" /> : null}
+                  {label}
+                </span>
+              </button>
+              <div className="image-skill-reference-gallery__actions">
+                {!primary ? (
+                  <button
+                    type="button"
+                    className="is-set-primary"
+                    title={'\u8bbe\u4e3a\u4e3b\u53c2\u8003\u56fe'}
+                    aria-label={`${'\u5c06\u7b2c'}${index + 1}${'\u5f20\u56fe\u8bbe\u4e3a\u4e3b\u53c2\u8003\u56fe'}`}
+                    onClick={() => onSetPrimary(assetId)}
+                  >
+                    <Star size={13} aria-hidden="true" />
+                  </button>
+                ) : null}
+                {removable ? (
+                  <button
+                    type="button"
+                    className="is-remove"
+                    title={'\u79fb\u9664\u8fd9\u5f20\u56fe'}
+                    aria-label={`${'\u79fb\u9664\u7b2c'}${index + 1}${'\u5f20\u53c2\u8003\u56fe'}`}
+                    onClick={() => onRemoveAsset(assetId)}
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
 
-      <div className="image-skill-reference-secondary">
-        <div className="image-skill-reference-secondary__row">
-          {renderSecondarySlot('style', '风格参考', styleAssetId)}
-          {renderSecondarySlot('scene', '场景参考', sceneAssetId)}
-        </div>
-        <div className={`image-skill-canvas-reference ${connectedAssetIds.length ? 'has-assets' : ''}`}>
-          <span className="image-skill-canvas-reference__icon"><Link2 size={15} /></span>
-          <span><strong>画布连接素材</strong><small>{connectedAssetIds.length ? `已连接 ${connectedAssetIds.length} 张` : '可从无限画布连线输入'}</small></span>
-          {connectedAssetIds[0] ? (
-            <button type="button" onClick={() => onPreviewConnected(connectedAssetIds[0])}><Eye size={13} /> 查看</button>
-          ) : null}
-        </div>
-        {retainedCount > 0 ? <small className="image-skill-reference-retained">另有 {retainedCount} 张历史参考素材已保留</small> : null}
+        {!capacityReached ? (
+          <button
+            type="button"
+            className="image-skill-reference-gallery__add"
+            disabled={uploading}
+            onClick={onUpload}
+          >
+            {uploading ? <LoaderCircle className="is-spinning" size={17} /> : <ImagePlus size={17} />}
+            <span>{'\u7ee7\u7eed\u6dfb\u52a0'}</span>
+          </button>
+        ) : null}
+      </div>
+
+      <div className="image-skill-reference-gallery__summary">
+        <span><Eye size={12} aria-hidden="true" /> {'AI \u5c06\u7ed3\u5408\u5168\u90e8\u56fe\u7247\u8bc6\u522b\u4e3b\u4f53\u3001\u89d2\u5ea6\u3001\u7ec6\u8282\u4e0e\u98ce\u683c'}</span>
+        <b>{totalCount}/{maxCount}</b>
       </div>
     </div>
   );

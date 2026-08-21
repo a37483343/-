@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营 Skills 真实界面改版预览</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      --bg: #070a08;
+      --surface: #0d120f;
+      --surface-2: #111812;
+      --border: #28322b;
+      --border-soft: #1c241f;
+      --text: #f1f5f1;
+      --muted: #809087;
+      --brand: #c8ff42;
+      --brand-soft: rgba(200, 255, 66, .1);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 2560px; height: 1250px; overflow: hidden; background: #050706; }
+    button { font: inherit; }
+
+    .screen {
+      position: relative;
+      width: 2560px;
+      height: 1250px;
+      overflow: hidden;
+    }
+    .screen-source { display: block; width: 2560px; height: 1250px; }
+
+    .skills-redesign {
+      position: absolute;
+      left: 0;
+      top: 487px;
+      width: 345px;
+      height: 763px;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+      border-right: 1px solid #263029;
+      box-shadow: 8px 0 24px rgba(0, 0, 0, .18);
+    }
+
+    .group-head {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 15px 0 18px;
+      border-bottom: 1px solid var(--border-soft);
+      background: #080b09;
+    }
+    .group-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; }
+    .chevron { color: #9eaba2; font-size: 11px; }
+    .group-tools { display: flex; align-items: center; gap: 7px; }
+    .count {
+      min-width: 22px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #aabd9f;
+      background: #182019;
+      font-size: 9px;
+    }
+    .view-mode {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #344038;
+      border-radius: 5px;
+      color: var(--brand);
+      background: #0d120f;
+      font-size: 12px;
+    }
+
+    .skill-scroll {
+      height: 670px;
+      overflow: hidden;
+      padding: 9px 13px 14px;
+    }
+    .selected-skill {
+      height: 187px;
+      padding: 10px;
+      border: 1px solid var(--brand);
+      border-radius: 7px;
+      background: #10180f;
+      box-shadow: inset 3px 0 0 var(--brand), inset 0 0 0 1px rgba(200, 255, 66, .06);
+    }
+    .selected-head {
+      display: grid;
+      grid-template-columns: 32px 1fr 24px;
+      align-items: center;
+      gap: 8px;
+    }
+    .selected-icon {
+      width: 29px;
+      height: 29px;
+      display: grid;
+      place-items: center;
+      border-radius: 5px;
+      color: var(--brand);
+      background: #1d2a13;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .selected-title { font-size: 12px; line-height: 1.25; font-weight: 850; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .selected-desc { margin-top: 3px; color: #87958c; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .star { color: #829087; text-align: center; font-size: 16px; line-height: 1; }
+    .selected-skill .star { color: var(--brand); }
+
+    .result-compare {
+      display: grid;
+      grid-template-columns: 1fr 26px 1fr;
+      align-items: center;
+      height: 88px;
+      margin-top: 9px;
+    }
+    .result-preview {
+      position: relative;
+      height: 88px;
+      overflow: hidden;
+      border: 1px solid #3b473f;
+      border-radius: 5px;
+      background: #282e2a;
+    }
+    .result-preview::before, .result-preview::after { content: ""; position: absolute; }
+    .result-preview.before::after {
+      content: "原始商品图";
+      left: 6px;
+      bottom: 5px;
+      color: #86958b;
+      font-size: 7px;
+    }
+    .result-preview.after::after {
+      content: "生成效果预览";
+      left: 6px;
+      bottom: 5px;
+      color: #e8dfcf;
+      font-size: 7px;
+    }
+    .result-preview.pack::before {
+      width: 38px;
+      height: 53px;
+      left: 50%;
+      top: 13px;
+      transform: translateX(-50%);
+      border: 2px solid #d8cbaa;
+      background: #624931;
+      box-shadow: 7px 6px 0 rgba(0, 0, 0, .28);
+    }
+    .result-preview.after.pack { background: #75583d; }
+    .result-preview.retouch::before {
+      width: 27px;
+      height: 53px;
+      left: 50%;
+      top: 13px;
+      transform: translateX(-50%);
+      border-radius: 5px 5px 10px 10px;
+      background: #6e969f;
+    }
+    .result-preview.after.retouch { background: #d4ddd3; }
+    .result-preview.after.retouch::before { background: #4a94a6; box-shadow: 0 8px 14px rgba(33, 73, 80, .28); }
+    .result-preview.after.retouch::after { content: "精修效果预览"; color: #26342c; }
+    .result-preview.ad::before, .result-preview.poster::before {
+      width: 27px;
+      height: 61px;
+      right: 16px;
+      top: 10px;
+      background: #d9bea0;
+      clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%);
+    }
+    .result-preview.after.ad { background: #52291e; }
+    .result-preview.after.poster { background: #17324b; }
+    .result-preview.model::before {
+      width: 30px;
+      height: 62px;
+      left: 50%;
+      top: 9px;
+      transform: translateX(-50%);
+      background: #f0b9a7;
+      clip-path: polygon(35% 0, 65% 0, 72% 18%, 100% 48%, 75% 54%, 70% 100%, 30% 100%, 25% 54%, 0 48%, 28% 18%);
+    }
+    .result-preview.after.model { background: #4b304d; }
+    .result-preview.batch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 5px; }
+    .result-preview.batch i { display: block; border-radius: 2px; background: #514925; }
+    .result-preview.batch i:nth-child(2) { background: #5c3735; }
+    .result-preview.batch i:nth-child(3) { background: #28504c; }
+    .result-preview.batch i:nth-child(4) { background: #43375a; }
+    .compare-arrow { color: var(--brand); text-align: center; font-size: 17px; }
+    .selected-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+    .meta-pills { display: flex; gap: 4px; }
+    .meta-pills span { padding: 3px 5px; border-radius: 3px; color: #abb8af; background: #1a211c; font-size: 7px; }
+    .use-button { padding: 6px 9px; border: 0; border-radius: 4px; color: #0a0e0b; background: var(--brand); font-size: 8px; font-weight: 900; }
+
+    .skill-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .skill-card {
+      position: relative;
+      height: 101px;
+      padding: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .card-title { min-width: 0; font-size: 10px; line-height: 1.25; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-preview {
+      position: relative;
+      width: 100%;
+      height: 49px;
+      margin: 7px 0 6px;
+      overflow: hidden;
+      border: 1px solid #334038;
+      border-radius: 4px;
+      background: #182019;
+    }
+    .card-preview::before, .card-preview::after { content: ""; position: absolute; }
+    .card-preview.ad { background: #53291e; }
+    .card-preview.ad::before { width: 21px; height: 44px; right: 9px; top: 4px; background: #dfc0a0; clip-path: polygon(35% 0, 65% 0, 100% 100%, 0 100%); }
+    .card-preview.ad::after { content: "AD"; left: 6px; top: 6px; color: #ffc559; font: 900 8px system-ui; }
+    .card-preview.poster { background: #19354e; }
+    .card-preview.poster::before { width: 27px; height: 35px; left: 12px; top: 7px; border-radius: 50% 50% 6px 6px; background: #9ed1ff; }
+    .card-preview.poster::after { content: "SALE"; right: 6px; bottom: 5px; color: white; font: 900 7px system-ui; }
+    .card-preview.retouch { background: linear-gradient(90deg, #333936 50%, #d4ddd3 50%); }
+    .card-preview.retouch::before { width: 18px; height: 34px; left: 50%; top: 7px; transform: translateX(-50%); border-radius: 4px 4px 7px 7px; background: #5f9cac; }
+    .card-preview.model { background: #493047; }
+    .card-preview.model::before { width: 24px; height: 43px; left: 50%; top: 4px; transform: translateX(-50%); background: #f0b6a2; clip-path: polygon(35% 0,65% 0,72% 18%,100% 48%,75% 54%,70% 100%,30% 100%,25% 54%,0 48%,28% 18%); }
+    .card-preview.batch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; }
+    .card-preview.batch i { display: block; border-radius: 2px; background: #514925; }
+    .card-preview.batch i:nth-child(2) { background: #5a3534; }
+    .card-preview.batch i:nth-child(3) { background: #28504c; }
+    .card-preview.batch i:nth-child(4) { background: #43375a; }
+    .card-preview.cover { background: #502a2e; }
+    .card-preview.cover::before { content: "3秒抓住注意力"; left: 7px; top: 8px; width: 70px; color: #fff3dc; font: 900 7px "Microsoft YaHei"; line-height: 1.35; }
+    .card-preview.cover::after { width: 31px; height: 31px; right: 8px; bottom: 7px; border-radius: 50%; background: #e77a70; }
+    .card-meta { display: flex; align-items: center; justify-content: space-between; color: #7f9086; font-size: 7px; }
+    .card-meta span:last-child { color: #b5c2b9; }
+
+    .scroll-track { position: absolute; right: 4px; top: 47px; bottom: 59px; width: 3px; border-radius: 2px; background: #111612; }
+    .scroll-thumb { width: 3px; height: 186px; border-radius: 2px; background: #50604f; }
+
+    .bottom-filters {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 55px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      align-items: center;
+      padding: 8px 15px;
+      border-top: 1px solid var(--border);
+      background: #070a08;
+    }
+    .filter {
+      height: 31px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      color: #829188;
+      background: #0d110e;
+      font-size: 10px;
+    }
+    .filter.active { color: #111610; background: var(--brand); font-weight: 850; }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <img class="screen-source" src="./real-operations-source.png" alt="原运营工作台界面" />
+    <aside class="skills-redesign" aria-label="重新设计的商品出图 Skills">
+      <div class="group-head">
+        <div class="group-title"><span class="chevron">⌄</span><span>商品出图</span></div>
+        <div class="group-tools"><span class="count">11</span><button class="view-mode" aria-label="卡片视图">▦</button></div>
+      </div>
+      <div class="skill-scroll">
+        <div id="skillContent"></div>
+      </div>
+      <div class="scroll-track"><div class="scroll-thumb"></div></div>
+      <nav class="bottom-filters" aria-label="Skill 筛选">
+        <div class="filter active">全部</div><div class="filter">收藏</div><div class="filter">最近</div>
+      </nav>
+    </aside>
+  </main>
+
+  <script>
+    const skills = [
+      { title: '包装设计效果图', desc: '自动生成包装场景图、白底图、工艺特写', type: 'pack', icon: '包', tag: '商品渲染', output: '输出 3 张' },
+      { title: '【产品展示】任意时尚广告', desc: '生成以真实产品为中心的广告主视觉', type: 'ad', icon: '广', tag: '广告创意', output: '输出 3 张' },
+      { title: '【海报】电商海报', desc: '自动生成电商活动主视觉和营销版式', type: 'poster', icon: '海', tag: '海报设计', output: '输出 3 张' },
+      { title: '产品精修', desc: '商业级材质、光影与瑕疵优化', type: 'retouch', icon: '修', tag: '产品精修', output: '输出 3 张' },
+      { title: '电商服饰模特', desc: '服饰商品快速生成真人模特展示图', type: 'model', icon: '模', tag: '换装合成', output: '双图合成' },
+      { title: '高质感分子图', desc: '同一商品批量生成多角度细节图', type: 'batch', icon: '多', tag: '批量出图', output: '输出 6 张' },
+      { title: '小红书强钩子封面', desc: '生成高点击率的小红书封面', type: 'cover', icon: '封', tag: '社媒封面', output: '输出 3 张' },
+    ];
+    let selectedIndex = 0;
+
+    function previewCells(type) {
+      return type === 'batch' ? '<i></i><i></i><i></i><i></i>' : '';
+    }
+
+    function selectedMarkup(skill) {
+      const previewType = skill.type === 'cover' ? 'poster' : skill.type;
+      const cells = previewCells(skill.type);
+      return `<section class="selected-skill">
+        <div class="selected-head">
+          <span class="selected-icon">${skill.icon}</span>
+          <div><div class="selected-title">${skill.title}</div><div class="selected-desc">${skill.desc}</div></div>
+          <span class="star">★</span>
+        </div>
+        <div class="result-compare">
+          <div class="result-preview before ${previewType}">${cells}</div>
+          <span class="compare-arrow">→</span>
+          <div class="result-preview after ${previewType}">${cells}</div>
+        </div>
+        <div class="selected-foot">
+          <div class="meta-pills"><span>上传 1 图</span><span>${skill.output}</span><span>约 45 秒</span></div>
+          <button class="use-button">立即使用</button>
+        </div>
+      </section>`;
+    }
+
+    function cardMarkup(skill, index) {
+      return `<article class="skill-card" data-index="${index}">
+        <div class="card-head"><span class="card-title">${skill.title}</span><span class="star">☆</span></div>
+        <div class="card-preview ${skill.type}">${previewCells(skill.type)}</div>
+        <div class="card-meta"><span>${skill.tag}</span><span>${skill.output}</span></div>
+      </article>`;
+    }
+
+    function renderSkills() {
+      const selected = skills[selectedIndex];
+      const cards = skills.map((skill, index) => ({ skill, index })).filter(({ index }) => index !== selectedIndex);
+      document.getElementById('skillContent').innerHTML = selectedMarkup(selected) + `<div class="skill-grid">${cards.map(({ skill, index }) => cardMarkup(skill, index)).join('')}</div>`;
+      document.querySelectorAll('.skill-card').forEach((card) => card.addEventListener('click', () => {
+        selectedIndex = Number(card.dataset.index);
+        renderSkills();
+      }));
+    }
+
+    renderSkills();
+  </script>
+</body>
+</html>

@@ -98,6 +98,7 @@
 }
 
 .prompt-diagnostic-header-actions button,
+.prompt-diagnostic-header-actions [role='status'],
 .prompt-diagnostic-model {
   min-height: 38px;
   display: inline-flex;
@@ -125,6 +126,12 @@
 }
 
 .prompt-diagnostic-header-actions button.is-warning {
+  border-color: #76583e;
+  color: #f0c18d;
+  background: #241b13;
+}
+
+.prompt-diagnostic-header-actions [role='status'].is-warning {
   border-color: #76583e;
   color: #f0c18d;
   background: #241b13;

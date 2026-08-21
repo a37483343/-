@@ -3,7 +3,7 @@ import type { GenerateImageInput, GenerateImageResult } from './llm';
 import type { ImageProviderConfig } from '../types';
 
 const mockState = vi.hoisted(() => ({
-  handler: undefined as undefined | ((input: GenerateImageInput) => GenerateImageResult),
+  handler: undefined as undefined | ((input: GenerateImageInput) => GenerateImageResult | Promise<GenerateImageResult>),
   calls: [] as GenerateImageInput[],
 }));
 
@@ -66,6 +66,30 @@ describe('generateImagesByCount', () => {
     expect(mockState.calls).toHaveLength(4);
     expect(new Set(mockState.calls.map((call) => call.requestId)).size).toBe(4);
     expect(mockState.calls.every((call) => call.count === 1)).toBe(true);
+  });
+
+  it('honors the requested batch concurrency for multi-image requests', async () => {
+    let activeRequests = 0;
+    let maxActiveRequests = 0;
+    mockState.handler = async (input) => {
+      activeRequests += 1;
+      maxActiveRequests = Math.max(maxActiveRequests, activeRequests);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      activeRequests -= 1;
+      return successImage(input);
+    };
+
+    const result = await generateImagesByCount(provider, {
+      prompt: 'Generate four visual alternatives.',
+      model: provider.model,
+      count: 4,
+      batchConcurrency: 4,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.completedCount).toBe(4);
+    expect(mockState.calls).toHaveLength(4);
+    expect(maxActiveRequests).toBe(4);
   });
 
   it('keeps exactly one output when a gateway over-returns a single-image request', async () => {

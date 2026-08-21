@@ -1,0 +1,58 @@
+{
+  "outside_mask_changed_pixels": 0,
+  "coordinate_round_trip_max_error": 0,
+  "original_recomposite_max_error": 0,
+  "recomposite_size": [
+    256,
+    256
+  ],
+  "recomposite": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786760846479\\output\\recomposite.png",
+  "psd_valid": true,
+  "psd_structure": {
+    "valid": true,
+    "errors": [],
+    "width": 256,
+    "height": 256,
+    "rootNames": [
+      "参考原图",
+      "元素_001_red-card",
+      "背景_完整补全"
+    ],
+    "layers": {
+      "参考原图": {
+        "left": 0,
+        "top": 0,
+        "width": 256,
+        "height": 256,
+        "hidden": true
+      },
+      "原始可见像素": {
+        "left": 72,
+        "top": 48,
+        "width": 112,
+        "height": 168,
+        "hidden": false
+      },
+      "AI补全_被遮挡区域": {
+        "left": 72,
+        "top": 48,
+        "width": 112,
+        "height": 168,
+        "hidden": false
+      },
+      "背景_完整补全": {
+        "left": 0,
+        "top": 0,
+        "width": 256,
+        "height": 256,
+        "hidden": false
+      }
+    },
+    "referenceHidden": true,
+    "referencePositionLocked": true,
+    "groupCount": 1,
+    "layerCount": 4
+  },
+  "psd": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786760846479\\output\\layered.psd",
+  "valid": true
+}

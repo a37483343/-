@@ -17,8 +17,37 @@ function recognizedImageModel(model?: string) {
   const normalized = (model ?? '').trim().toLowerCase();
   const compact = normalized.replace(/[\s_-]+/g, '');
   return isOpenAIImageModel(normalized)
+    || compact.includes('gptimage2')
+    || compact.includes('gptimage22k')
+    || compact.includes('gptimage24k')
     || compact.includes('gemini')
     || compact.includes('nanobanana');
+}
+
+function candidateImageModels(
+  provider: ImageProviderConfig | undefined,
+  model?: string,
+) {
+  const models = [
+    model,
+    provider?.model,
+  ];
+  if (provider?.modelRoutes) {
+    const route = model ? provider.modelRoutes[model] : undefined;
+    if (route?.upstreamModelId) {
+      models.push(route.upstreamModelId);
+    }
+    Object.entries(provider.modelRoutes).forEach(([catalogModel, candidateRoute]) => {
+      if (
+        catalogModel === model ||
+        candidateRoute.upstreamModelId === model ||
+        candidateRoute.upstreamModelId === provider?.model
+      ) {
+        models.push(catalogModel, candidateRoute.upstreamModelId);
+      }
+    });
+  }
+  return models.filter(Boolean) as string[];
 }
 
 export function getImageSkillProviderCapabilities(
@@ -29,7 +58,7 @@ export function getImageSkillProviderCapabilities(
   const codexNative = providerId === 'codex-sidecar';
   const knownModel = codexNative
     || provider?.type === 'gemini'
-    || recognizedImageModel(model || provider?.model);
+    || candidateImageModels(provider, model).some(recognizedImageModel);
   const declared = provider?.capabilities;
   return {
     referenceImages: declared?.referenceImages ?? knownModel,

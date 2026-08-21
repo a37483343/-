@@ -1,4 +1,6 @@
 import {
+  AlertTriangle,
+  ArrowRight,
   Boxes,
   Check,
   ChevronDown,
@@ -6,6 +8,8 @@ import {
   Coins,
   Cpu,
   FlaskConical,
+  Gift,
+  History,
   KeyRound,
   LayoutDashboard,
   ListTodo,
@@ -24,13 +28,16 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type WheelEvent } from 'react';
-import { businessRequest, patchBusiness, postBusiness, putBusiness } from './businessApi';
+import { useCallback, useEffect, useMemo, useRef, useState, type WheelEvent } from 'react';
+import { businessRequest, patchBusiness, postBusiness } from './businessApi';
 import { SkillDeveloperWorkspace } from '../skill-developer/SkillDeveloperWorkspace';
 import type {
   AdminDashboardData,
   AdminAuthEvent,
   AdminAiJob,
+  AdminAiPersonalProviderModelConfig,
+  AdminAiPersonalProviderConfig,
+  AdminAiPersonalRouteConfig,
   AdminPaymentEvents,
   AdminUserRow,
   AiAdminConfiguration,
@@ -39,6 +46,7 @@ import type {
   BusinessOrder,
   BusinessProduct,
   BusinessUser,
+  ProductAuditEntry,
 } from './businessTypes';
 
 type AdminTab = 'overview' | 'orders' | 'users' | 'security' | 'products' | 'ai' | 'tasks' | 'skills';
@@ -63,11 +71,11 @@ const tabs: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }>
   { id: 'tasks', label: '任务与支付事件', icon: ListTodo },
   { id: 'overview', label: '经营概览', icon: LayoutDashboard },
   { id: 'orders', label: '收款订单', icon: ClipboardCheck },
-  { id: 'users', label: '用户与额度', icon: Users },
+  { id: 'users', label: '用户与积分', icon: Users },
   { id: 'security', label: '登录安全', icon: ShieldAlert },
   { id: 'ai', label: 'AI 服务', icon: Cpu },
   { id: 'skills', label: 'Skill 管理', icon: FlaskConical },
-  { id: 'products', label: '套餐配置', icon: Package },
+  { id: 'products', label: '商品与积分包', icon: Package },
 ];
 
 export function AdminConsole({
@@ -77,7 +85,11 @@ export function AdminConsole({
   onOpenAccount,
   onLogout,
 }: AdminConsoleProps) {
-  const [tab, setTab] = useState<AdminTab>('overview');
+  const [tab, setTab] = useState<AdminTab>(() => {
+    if (typeof window === 'undefined') return 'overview';
+    const requested = new URLSearchParams(window.location.search).get('adminTab');
+    return tabs.some((item) => item.id === requested) ? requested as AdminTab : 'overview';
+  });
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
   const [orders, setOrders] = useState<BusinessOrder[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -85,23 +97,26 @@ export function AdminConsole({
   const [aiConfig, setAiConfig] = useState<AiAdminConfiguration | null>(null);
   const [aiJobs, setAiJobs] = useState<AdminAiJob[]>([]);
   const [paymentEvents, setPaymentEvents] = useState<AdminPaymentEvents>({ webhooks: [], transactions: [], refunds: [] });
+  const [productAudits, setProductAudits] = useState<ProductAuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [orderAction, setOrderAction] = useState<{ order: BusinessOrder; type: 'confirm' | 'cancel' | 'refund' } | null>(null);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [saving, setSaving] = useState('');
+  const navigationRef = useRef<HTMLElement>(null);
 
   const loadAdmin = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [dashboardResponse, orderResponse, userResponse, authEventResponse, productResponse, aiResponse, jobResponse, paymentEventResponse] = await Promise.all([
+      const [dashboardResponse, orderResponse, userResponse, authEventResponse, productResponse, productAuditResponse, aiResponse, jobResponse, paymentEventResponse] = await Promise.all([
         businessRequest<AdminDashboardData>('/api/admin/dashboard'),
         businessRequest<{ orders: BusinessOrder[] }>('/api/admin/orders'),
         businessRequest<{ users: AdminUserRow[] }>('/api/admin/users'),
         businessRequest<{ events: AdminAuthEvent[] }>('/api/admin/auth/events'),
         businessRequest<{ products: BusinessProduct[] }>('/api/admin/products'),
+        businessRequest<{ audits: ProductAuditEntry[] }>('/api/admin/products/audit'),
         businessRequest<AiAdminConfiguration>('/api/admin/ai/config'),
         businessRequest<{ jobs: AdminAiJob[] }>('/api/admin/ai/jobs'),
         businessRequest<AdminPaymentEvents>('/api/admin/payments/events'),
@@ -111,6 +126,7 @@ export function AdminConsole({
       setUsers(userResponse.users);
       setAuthEvents(authEventResponse.events);
       onProductsChange(productResponse.products);
+      setProductAudits(productAuditResponse.audits);
       setAiConfig(aiResponse);
       setAiJobs(jobResponse.jobs);
       setPaymentEvents(paymentEventResponse);
@@ -124,6 +140,19 @@ export function AdminConsole({
   useEffect(() => {
     void loadAdmin();
   }, [loadAdmin]);
+
+  useEffect(() => {
+    navigationRef.current
+      ?.querySelector<HTMLElement>(`[data-admin-tab="${tab}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [tab]);
+
+  const selectTab = (next: AdminTab) => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('adminTab', next);
+    window.history.replaceState({}, '', url);
+  };
 
   const selectedUser = useMemo(
     () => users.find((item) => item.id === selectedUserId) ?? null,
@@ -164,9 +193,9 @@ export function AdminConsole({
           <span><ShieldCheck aria-hidden="true" /></span>
           <div><strong>运营工作台</strong><small>商业管理后台</small></div>
         </div>
-        <nav aria-label="管理后台">
+        <nav ref={navigationRef} aria-label="管理后台">
           {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" className={tab === id ? 'is-active' : ''} onClick={() => setTab(id)}>
+            <button key={id} type="button" data-admin-tab={id} className={tab === id ? 'is-active' : ''} onClick={() => selectTab(id)}>
               <Icon aria-hidden="true" />{label}
               {id === 'orders' && pendingOrders.length ? <span>{pendingOrders.length}</span> : null}
             </button>
@@ -262,6 +291,89 @@ export function AdminConsole({
                 setSaving('');
               }
             }}
+            onSyncProviderModels={async (providerId) => {
+              setSaving(`ai:provider-models:${providerId}`);
+              setError('');
+              try {
+                await postBusiness(`/api/admin/ai/providers/${providerId}/models/sync`);
+                setNotice('服务商模型已同步到模型与价格，默认保持停用。');
+                await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '服务商模型同步失败。');
+              } finally {
+                setSaving('');
+              }
+            }}
+            onCreatePersonalProvider={async (patch) => {
+              setSaving('ai:personal-provider:new');
+              try {
+                await postBusiness('/api/admin/ai/personal-providers', patch);
+                setNotice('管理员专属中转已创建。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
+            onSavePersonalProvider={async (providerId, patch) => {
+              setSaving(`ai:personal-provider:${providerId}`);
+              try {
+                await patchBusiness(`/api/admin/ai/personal-providers/${providerId}`, patch);
+                setNotice('管理员专属中转已保存。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
+            onDeletePersonalProvider={async (providerId) => {
+              setSaving(`ai:personal-provider:delete:${providerId}`);
+              try {
+                await businessRequest(`/api/admin/ai/personal-providers/${providerId}`, { method: 'DELETE' });
+                setNotice('管理员专属中转已删除。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
+            onSavePersonalRoute={async (capability, patch) => {
+              setSaving(`ai:personal-route:${capability}`);
+              try {
+                await patchBusiness(`/api/admin/ai/personal-routes/${capability}`, patch);
+                setNotice('管理员专属模型路由已保存。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
+            onSyncPersonalModels={async (providerId) => {
+              setSaving(`ai:personal-models:${providerId}`);
+              try {
+                await postBusiness(`/api/admin/ai/personal-providers/${providerId}/models/sync`);
+                setNotice('管理员专属中转模型已同步。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
+            onAddPersonalModel={async (providerId, patch) => {
+              setSaving(`ai:personal-model:${providerId}`);
+              try {
+                await postBusiness(`/api/admin/ai/personal-providers/${providerId}/models`, patch);
+                setNotice('管理员专属模型已保存。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
+            onSavePersonalBinding={async (catalogModelId, patch) => {
+              setSaving(`ai:personal-binding:${catalogModelId}`);
+              try {
+                await patchBusiness(`/api/admin/ai/personal-model-bindings/${catalogModelId}`, patch);
+                setNotice('运营模型绑定已保存。');
+                await loadAdmin();
+              } finally {
+                setSaving('');
+              }
+            }}
             onDeleteProvider={async (providerId) => {
               setSaving(`ai:provider:delete:${providerId}`);
               try { await businessRequest(`/api/admin/ai/providers/${providerId}`, { method: 'DELETE' }); setNotice('服务商已删除。'); await loadAdmin(); } finally { setSaving(''); }
@@ -304,16 +416,18 @@ export function AdminConsole({
         {tab === 'products' ? (
           <AdminProducts
             products={products}
+            audits={productAudits}
+            pointsPerCny={aiConfig?.settings.points_per_cny ?? 100}
             saving={saving}
             onSave={async (productId, patch) => {
               setSaving(`product:${productId}`);
               setError('');
               try {
                 await patchBusiness(`/api/admin/products/${productId}`, patch);
-                setNotice('套餐配置已保存。');
+                setNotice('商品配置已保存，仅影响之后创建的新订单。');
                 await loadAdmin();
               } catch (requestError) {
-                setError(requestError instanceof Error ? requestError.message : '套餐保存失败。');
+                setError(requestError instanceof Error ? requestError.message : '商品配置保存失败。');
               } finally {
                 setSaving('');
               }
@@ -413,11 +527,11 @@ function AdminOverview({ dashboard, pendingOrders }: { dashboard: AdminDashboard
         <article><span><Users aria-hidden="true" />注册用户</span><strong>{counts?.customers ?? 0}</strong><small>已创建账户</small></article>
         <article><span><ClipboardCheck aria-hidden="true" />待确认订单</span><strong>{counts?.pending_orders ?? 0}</strong><small>等待支付回调或人工核对</small></article>
         <article><span><ShieldCheck aria-hidden="true" />永久版用户</span><strong>{counts?.active_members ?? 0}</strong><small>已开通 Skill Pro 永久权益</small></article>
-        <article><span><Coins aria-hidden="true" />累计收入</span><strong>{money(counts?.paid_revenue_cents ?? 0)}</strong><small>{counts?.relay_attention ?? 0} 个中转账户待同步</small></article>
+        <article><span><Coins aria-hidden="true" />累计收入</span><strong>{money(counts?.paid_revenue_cents ?? 0)}</strong><small>已支付订单累计金额</small></article>
       </section>
       <section className="business-stats business-stats--admin">
         <article><span><Cpu aria-hidden="true" />成功任务</span><strong>{commerce?.succeeded_jobs ?? 0}</strong><small>{commerce?.failed_jobs ?? 0} 个失败任务已退款</small></article>
-        <article><span><Coins aria-hidden="true" />消耗积分</span><strong>{commerce?.consumed_points ?? 0}</strong><small>统一 AI 积分结算</small></article>
+        <article><span><Coins aria-hidden="true" />消耗积分</span><strong>{commerce?.consumed_points ?? 0}</strong><small>运营积分统一结算</small></article>
         <article><span><WalletCards aria-hidden="true" />模型销售额</span><strong>{money(commerce?.retail_amount_fen ?? 0)}</strong><small>按任务价格快照统计</small></article>
         <article><span><ShieldCheck aria-hidden="true" />上游成本</span><strong>{`¥${((commerce?.provider_cost_micros ?? 0) / 1_000_000).toFixed(2)}`}</strong><small>{commerce?.payment_alerts ?? 0} 个支付事件需关注</small></article>
       </section>
@@ -431,7 +545,7 @@ function AdminOverview({ dashboard, pendingOrders }: { dashboard: AdminDashboard
         </div>
       </section>
       <section className="business-admin-section">
-        <div className="business-section-heading"><div><h2>最近操作记录</h2><p>订单、调账、Key 绑定和套餐修改都会保留审计记录。</p></div></div>
+        <div className="business-section-heading"><div><h2>最近操作记录</h2><p>订单、调账、平台 API 配置和商品修改都会保留审计记录。</p></div></div>
         <div className="business-audit-list">
           {(dashboard?.recentAudit ?? []).slice(0, 8).map((entry) => (
             <div key={entry.id}><span>{entry.action}</span><code>{entry.target_type}:{entry.target_id.slice(0, 8)}</code><small>{entry.actor_email ?? '系统'} · {dateLabel(entry.created_at)}</small></div>
@@ -452,9 +566,14 @@ function AdminOrders({ orders, onAction }: { orders: BusinessOrder[]; onAction: 
             <tr key={order.id}>
               <td><span className="business-table-primary business-mono">{order.order_no}</span><small>{order.user_email}</small></td>
               <td>{order.product_name}</td><td>{money(order.amount_cents)}</td>
-              <td><span className={`business-status business-status--${order.payment_status === 'paid' ? 'success' : order.payment_status === 'pending' ? 'warning' : 'muted'}`}>{order.payment_status === 'paid' ? '已到账' : order.payment_status === 'pending' ? '待确认' : '已取消'}</span></td>
+              <td><span className={`business-status business-status--${order.payment_status === 'paid' ? 'success' : order.payment_status === 'pending' ? 'warning' : 'muted'}`}>{order.payment_status === 'paid' ? '已到账' : order.payment_status === 'pending' ? order.checkout_channel === 'manual-transfer' ? '待人工确认' : '待支付' : '已取消'}</span></td>
               <td>{dateLabel(order.created_at)}</td>
-              <td>{order.payment_status === 'pending' ? <div className="business-table-actions"><button className="is-success" type="button" onClick={() => onAction({ order, type: 'confirm' })}>确认到账</button><button type="button" onClick={() => onAction({ order, type: 'cancel' })}>取消</button></div> : order.payment_status === 'paid' && order.payment_channel?.startsWith('wechat') ? <div className="business-table-actions"><button type="button" onClick={() => onAction({ order, type: 'refund' })}>发起退款</button></div> : '—'}</td>
+              <td>{order.payment_status === 'pending' ? (
+                <div className="business-table-actions">
+                  {order.checkout_channel === 'manual-transfer' ? <button className="is-success" type="button" onClick={() => onAction({ order, type: 'confirm' })}>确认到账</button> : <small>等待微信支付回调</small>}
+                  <button type="button" onClick={() => onAction({ order, type: 'cancel' })}>取消</button>
+                </div>
+              ) : order.payment_status === 'paid' && order.payment_channel?.startsWith('wechat') ? <div className="business-table-actions"><button type="button" onClick={() => onAction({ order, type: 'refund' })}>发起退款</button></div> : '—'}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -466,16 +585,16 @@ function AdminOrders({ orders, onAction }: { orders: BusinessOrder[]; onAction: 
 function AdminUsers({ users, onManage }: { users: AdminUserRow[]; onManage: (id: string) => void }) {
   return (
     <section className="business-admin-section business-admin-table-section">
-      <div className="business-section-heading"><div><h2>用户账户</h2><p>统一积分由本站账本结算；独立中转 Key 作为共享平台密钥之外的兼容通道保留。</p></div></div>
+      <div className="business-section-heading"><div><h2>用户账户</h2><p>运营积分由本站账本统一结算；画布自定义服务由用户在无限画布内自行管理。</p></div></div>
       <div className="business-table-wrap">
-        <table><thead><tr><th>用户</th><th>登录方式</th><th>最后登录</th><th>永久版</th><th>AI 积分</th><th>备用中转 Key</th><th>操作</th></tr></thead>
+        <table><thead><tr><th>用户</th><th>登录方式</th><th>最后登录</th><th>永久版</th><th>运营积分</th><th>操作</th></tr></thead>
           <tbody>{users.map((item) => (
             <tr key={item.id}>
               <td><span className="business-table-primary">{item.email ?? item.phone ?? item.id.slice(0, 8)}</span><small>注册 {dateLabel(item.created_at)}</small></td>
               <td><span className="business-status business-status--muted">{item.login_methods?.split(',').join(' + ') ?? '未验证'}</span>{item.phone && item.email ? <small>{item.phone}</small> : null}</td>
               <td>{dateLabel(item.last_login_at)}</td>
               <td>{item.lifetime_access ? <span className="business-status business-status--success">永久有效</span> : item.operations_access && item.membership_expires_at && Date.parse(item.membership_expires_at) > Date.now() ? <span className="business-status business-status--success">有效至 {dateLabel(item.membership_expires_at)}</span> : <span className="business-status business-status--muted">未开通</span>}</td>
-              <td>{item.wallet_balance}</td><td className="business-mono">{item.external_key_id ?? '未绑定'}</td>
+              <td>{item.wallet_balance}</td>
               <td><button type="button" onClick={() => onManage(item.id)}><Settings2 aria-hidden="true" />管理</button></td>
             </tr>
           ))}</tbody>
@@ -513,47 +632,182 @@ function AdminAuthSecurity({ events }: { events: AdminAuthEvent[] }) {
   );
 }
 
-function AdminProducts({ products, saving, onSave }: { products: BusinessProduct[]; saving: string; onSave: (id: string, patch: Record<string, unknown>) => Promise<void> }) {
+function AdminProducts({
+  products,
+  audits,
+  pointsPerCny,
+  saving,
+  onSave,
+}: {
+  products: BusinessProduct[];
+  audits: ProductAuditEntry[];
+  pointsPerCny: number;
+  saving: string;
+  onSave: (id: string, patch: Record<string, unknown>) => Promise<void>;
+}) {
+  const memberships = products.filter((product) => product.kind === 'membership');
+  const pointPacks = products.filter((product) => product.kind === 'compute');
   return (
-    <section className="business-admin-section">
-      <div className="business-section-heading"><div><h2>在售商品</h2><p>永久版一次开通；到账积分与充值积分进入同一 AI 余额且永久有效。</p></div></div>
-      <div className="business-product-editor">
-        {products.map((product) => <ProductEditor key={product.id} product={product} saving={saving === `product:${product.id}`} onSave={onSave} />)}
-      </div>
-    </section>
+    <div className="business-admin-stack business-products-admin">
+      <section className="business-admin-section business-product-policy">
+        <div className="business-section-heading">
+          <div><h2>商品规则</h2><p>这里只配置用户购买的永久版权益和积分包；模型单次扣费继续在“AI 服务”中管理。</p></div>
+        </div>
+        <div className="business-product-policy-grid">
+          <div><ShieldCheck aria-hidden="true" /><span><strong>永久版</strong><small>一次付款，运营工作台永久有效</small></span></div>
+          <div><Gift aria-hidden="true" /><span><strong>运营积分</strong><small>赠送与充值积分进入同一余额，仅用于运营平台模型</small></span></div>
+          <div><ArrowRight aria-hidden="true" /><span><strong>只影响新订单</strong><small>已创建订单继续使用创建时的金额快照</small></span></div>
+        </div>
+      </section>
+
+      <section className="business-admin-section">
+        <div className="business-section-heading"><div><h2>永久版商品</h2><p>权益期限固定为永久。商品 ID 在系统内部保留，避免影响历史订单。</p></div></div>
+        <div className="business-product-editor">
+          {memberships.map((product) => <ProductEditor key={product.id} product={product} pointsPerCny={pointsPerCny} saving={saving === `product:${product.id}`} onSave={onSave} />)}
+          {!memberships.length ? <p className="business-empty">暂无永久版商品</p> : null}
+        </div>
+      </section>
+
+      <section className="business-admin-section">
+        <div className="business-section-heading"><div><h2>积分充值包</h2><p>当前基础汇率为每 1 元 {pointsPerCny} 积分；额外到账积分会自动显示为赠送比例。</p></div></div>
+        <div className="business-product-editor">
+          {pointPacks.map((product) => <ProductEditor key={product.id} product={product} pointsPerCny={pointsPerCny} saving={saving === `product:${product.id}`} onSave={onSave} />)}
+          {!pointPacks.length ? <p className="business-empty">暂无积分充值包</p> : null}
+        </div>
+      </section>
+
+      <ProductAuditHistory audits={audits} />
+    </div>
   );
 }
 
-function ProductEditor({ product, saving, onSave }: { product: BusinessProduct; saving: boolean; onSave: (id: string, patch: Record<string, unknown>) => Promise<void> }) {
+function ProductEditor({
+  product,
+  pointsPerCny,
+  saving,
+  onSave,
+}: {
+  product: BusinessProduct;
+  pointsPerCny: number;
+  saving: boolean;
+  onSave: (id: string, patch: Record<string, unknown>) => Promise<void>;
+}) {
   const [draft, setDraft] = useState(product);
-  useEffect(() => setDraft(product), [product]);
-  const numberField = (field: 'priceCents' | 'grantedAiPoints', value: string) => setDraft((current) => ({ ...current, [field]: Number.parseInt(value || '0', 10) }));
+  const [priceYuan, setPriceYuan] = useState((product.priceCents / 100).toFixed(2));
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    setDraft(product);
+    setPriceYuan((product.priceCents / 100).toFixed(2));
+    setConfirming(false);
+  }, [product]);
+
+  const updateDraft = (patch: Partial<BusinessProduct>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setConfirming(false);
+  };
+  const changes = [
+    draft.name.trim() !== product.name ? { label: '商品名称', before: product.name, after: draft.name.trim() } : null,
+    draft.description.trim() !== product.description ? { label: '商品说明', before: product.description, after: draft.description.trim() } : null,
+    draft.priceCents !== product.priceCents ? { label: '售价', before: money(product.priceCents), after: money(draft.priceCents) } : null,
+    draft.grantedAiPoints !== product.grantedAiPoints ? { label: product.kind === 'membership' ? '赠送积分' : '到账积分', before: `${product.grantedAiPoints} 积分`, after: `${draft.grantedAiPoints} 积分` } : null,
+    draft.active !== product.active ? { label: '上架状态', before: product.active ? '已上架' : '已下架', after: draft.active ? '已上架' : '已下架' } : null,
+  ].filter((item): item is { label: string; before: string; after: string } => Boolean(item));
+  const validationError = !draft.name.trim()
+    ? '请填写商品名称。'
+    : !draft.description.trim()
+      ? '请填写商品说明。'
+      : draft.priceCents <= 0
+        ? '商品价格必须大于 0 元。'
+        : product.kind === 'compute' && draft.grantedAiPoints <= 0
+          ? '积分充值包的到账积分必须大于 0。'
+          : draft.grantedAiPoints < 0
+            ? '到账积分不能小于 0。'
+            : '';
+  const priceInYuan = draft.priceCents / 100;
+  const basePoints = priceInYuan * pointsPerCny;
+  const pointsPerYuan = priceInYuan > 0 ? draft.grantedAiPoints / priceInYuan : 0;
+  const bonusPercent = basePoints > 0 ? ((draft.grantedAiPoints - basePoints) / basePoints) * 100 : 0;
+  const warningId = `product-warning-${product.id}`;
+
+  const reset = () => {
+    setDraft(product);
+    setPriceYuan((product.priceCents / 100).toFixed(2));
+    setConfirming(false);
+  };
+
   return (
-    <article>
-      <header><span>{product.kind === 'membership' ? <ShieldCheck aria-hidden="true" /> : <Boxes aria-hidden="true" />}</span><div><strong>{product.name}</strong><small>{product.id}</small></div><label className="business-switch"><input type="checkbox" checked={draft.active} onChange={(event) => setDraft((current) => ({ ...current, active: event.target.checked }))} /><span />上架</label></header>
+    <article className={changes.length ? 'has-unsaved-changes' : ''}>
+      <header>
+        <span>{product.kind === 'membership' ? <ShieldCheck aria-hidden="true" /> : <Boxes aria-hidden="true" />}</span>
+        <div><strong>{product.name}</strong><small>{product.kind === 'membership' ? '永久版商品' : '积分充值包'}</small></div>
+        <label className="business-switch"><input type="checkbox" checked={draft.active} onChange={(event) => updateDraft({ active: event.target.checked })} /><span />{draft.active ? '已上架' : '已下架'}</label>
+      </header>
       <div className="business-product-fields">
-        <label><span>名称</span><input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} /></label>
-        <label className="is-wide"><span>说明</span><input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
-        <label><span>价格（分）</span><input type="number" min="0" value={draft.priceCents} onChange={(event) => numberField('priceCents', event.target.value)} /></label>
-        <label><span>权益类型</span><input value={product.kind === 'membership' ? '永久使用' : '积分充值'} readOnly aria-readonly="true" /></label>
-        <label><span>到账 AI 积分</span><input type="number" min="0" value={draft.grantedAiPoints} onChange={(event) => numberField('grantedAiPoints', event.target.value)} /></label>
+        <label><span>商品名称</span><input value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} /></label>
+        <label className="is-wide"><span>商品说明</span><input value={draft.description} onChange={(event) => updateDraft({ description: event.target.value })} /></label>
+        <label>
+          <span>售价（元）</span>
+          <input type="number" min="0.01" step="0.01" inputMode="decimal" value={priceYuan} onChange={(event) => {
+            setPriceYuan(event.target.value);
+            const next = Number(event.target.value);
+            updateDraft({ priceCents: Number.isFinite(next) ? Math.round(next * 100) : 0 });
+          }} />
+          <small>用户实际支付金额，精确到分</small>
+        </label>
+        <label>
+          <span>{product.kind === 'membership' ? '开通赠送积分' : '到账运营积分'}</span>
+          <input type="number" min="0" step="1" inputMode="numeric" value={draft.grantedAiPoints} onChange={(event) => updateDraft({ grantedAiPoints: Number.parseInt(event.target.value || '0', 10) })} />
+          <small>积分进入统一余额且永久有效</small>
+        </label>
+        {product.kind === 'membership' ? (
+          <div className="business-product-readonly"><span>权益有效期</span><strong>永久有效</strong><small>该字段已锁定，不能误改成按月</small></div>
+        ) : (
+          <div className="business-product-readonly"><span>实际换算</span><strong>{pointsPerYuan.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} 积分 / 元</strong><small>{bonusPercent > 0 ? `较基础汇率多赠 ${bonusPercent.toFixed(1)}%` : bonusPercent < 0 ? `低于基础汇率 ${Math.abs(bonusPercent).toFixed(1)}%` : '与基础汇率一致，无额外赠送'}</small></div>
+        )}
       </div>
-      <button
-        className="business-primary-button"
-        type="button"
-        disabled={saving}
-        onClick={() => void onSave(product.id, {
-          name: draft.name,
-          description: draft.description,
-          priceCents: draft.priceCents,
-          membershipDays: product.kind === 'membership' ? 0 : draft.membershipDays,
-          grantedAiPoints: draft.grantedAiPoints,
-          active: draft.active,
-        })}
-      >
-        <Save aria-hidden="true" />{saving ? '保存中…' : '保存套餐'}
-      </button>
+
+      {validationError ? <p id={warningId} className="business-product-validation" role="alert"><AlertTriangle aria-hidden="true" />{validationError}</p> : null}
+      {!validationError && product.kind === 'membership' && draft.grantedAiPoints === 0 ? <p id={warningId} className="business-product-validation business-product-validation--warning"><AlertTriangle aria-hidden="true" />保存后，新用户开通永久版将不再获得赠送积分。</p> : null}
+
+      {confirming ? (
+        <div className="business-product-confirm" role="group" aria-label="确认商品配置变更">
+          <div><AlertTriangle aria-hidden="true" /><span><strong>确认以下变更</strong><small>保存后仅影响新创建的订单；已创建订单仍按原金额结算。</small></span></div>
+          <ul>{changes.map((change) => <li key={change.label}><span>{change.label}</span><del>{change.before}</del><ArrowRight aria-hidden="true" /><strong>{change.after}</strong></li>)}</ul>
+          <div className="business-product-actions">
+            <button className="business-secondary-button" type="button" disabled={saving} onClick={() => setConfirming(false)}><X aria-hidden="true" />返回修改</button>
+            <button className="business-primary-button" type="button" disabled={saving} onClick={() => void onSave(product.id, { name: draft.name.trim(), description: draft.description.trim(), priceCents: draft.priceCents, grantedAiPoints: draft.grantedAiPoints, active: draft.active })}><Save aria-hidden="true" />{saving ? '保存中…' : '确认并保存'}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="business-product-actions">
+          {changes.length ? <button className="business-secondary-button" type="button" disabled={saving} onClick={reset}><X aria-hidden="true" />撤销修改</button> : null}
+          <button className="business-primary-button" type="button" aria-describedby={validationError ? warningId : undefined} disabled={saving || !changes.length || Boolean(validationError)} onClick={() => setConfirming(true)}><Save aria-hidden="true" />{saving ? '保存中…' : changes.length ? '核对并保存' : '暂无修改'}</button>
+        </div>
+      )}
     </article>
+  );
+}
+
+function ProductAuditHistory({ audits }: { audits: ProductAuditEntry[] }) {
+  const summary = (entry: ProductAuditEntry) => {
+    if (!entry.before || !entry.after) return '保存了商品配置';
+    const changes = [
+      entry.before.priceCents !== entry.after.priceCents ? `售价 ${money(entry.before.priceCents)} → ${money(entry.after.priceCents)}` : '',
+      entry.before.grantedAiPoints !== entry.after.grantedAiPoints ? `积分 ${entry.before.grantedAiPoints} → ${entry.after.grantedAiPoints}` : '',
+      entry.before.active !== entry.after.active ? `${entry.after.active ? '上架' : '下架'}商品` : '',
+      entry.before.name !== entry.after.name ? '修改名称' : '',
+      entry.before.description !== entry.after.description ? '修改说明' : '',
+    ].filter(Boolean);
+    return changes.join('；') || '保存了商品配置';
+  };
+  return (
+    <section className="business-admin-section">
+      <div className="business-section-heading"><div><h2><History aria-hidden="true" />最近商品修改</h2><p>记录修改人、时间和关键数值变化，便于上线后核对。</p></div></div>
+      <div className="business-product-audit-list">
+        {audits.slice(0, 12).map((entry) => <div key={entry.id}><span><strong>{entry.product_name}</strong><small>{summary(entry)}</small></span><span>{entry.actor_email ?? '系统'}<small>{dateLabel(entry.created_at)}</small></span></div>)}
+        {!audits.length ? <p className="business-empty">暂时没有商品修改记录</p> : null}
+      </div>
+    </section>
   );
 }
 
@@ -563,7 +817,15 @@ function AdminAiServices({
   onSave,
   onCreate,
   onCreateProvider,
+  onSyncProviderModels,
   onDeleteProvider,
+  onCreatePersonalProvider,
+  onSavePersonalProvider,
+  onDeletePersonalProvider,
+  onSavePersonalRoute,
+  onSyncPersonalModels,
+  onAddPersonalModel,
+  onSavePersonalBinding,
   onDeleteModel,
 }: {
   config: AiAdminConfiguration;
@@ -571,7 +833,15 @@ function AdminAiServices({
   onSave: (key: string, path: string, patch: Record<string, unknown>) => Promise<void>;
   onCreate: (patch: Record<string, unknown>) => Promise<void>;
   onCreateProvider: (patch: Record<string, unknown>) => Promise<void>;
+  onSyncProviderModels: (providerId: string) => Promise<void>;
   onDeleteProvider: (providerId: string) => Promise<void>;
+  onCreatePersonalProvider: (patch: Record<string, unknown>) => Promise<void>;
+  onSavePersonalProvider: (providerId: string, patch: Record<string, unknown>) => Promise<void>;
+  onDeletePersonalProvider: (providerId: string) => Promise<void>;
+  onSavePersonalRoute: (capability: string, patch: Record<string, unknown>) => Promise<void>;
+  onSyncPersonalModels: (providerId: string) => Promise<void>;
+  onAddPersonalModel: (providerId: string, patch: Record<string, unknown>) => Promise<void>;
+  onSavePersonalBinding: (catalogModelId: string, patch: Record<string, unknown>) => Promise<void>;
   onDeleteModel: (modelId: string) => Promise<void>;
 }) {
   const [settings, setSettings] = useState({
@@ -581,6 +851,10 @@ function AdminAiServices({
     videoEnabled: Boolean(config.settings.video_enabled),
     audioEnabled: Boolean(config.settings.audio_enabled),
     pointsPerCny: config.settings.points_per_cny,
+    targetMarginBps: config.settings.target_margin_bps,
+    costBufferBps: config.settings.cost_buffer_bps,
+    fixedOverheadFen: config.settings.fixed_overhead_fen,
+    enforceMargin: Boolean(config.settings.enforce_margin),
   });
   useEffect(() => setSettings({
     enabled: Boolean(config.settings.enabled),
@@ -589,6 +863,10 @@ function AdminAiServices({
     videoEnabled: Boolean(config.settings.video_enabled),
     audioEnabled: Boolean(config.settings.audio_enabled),
     pointsPerCny: config.settings.points_per_cny,
+    targetMarginBps: config.settings.target_margin_bps,
+    costBufferBps: config.settings.cost_buffer_bps,
+    fixedOverheadFen: config.settings.fixed_overhead_fen,
+    enforceMargin: Boolean(config.settings.enforce_margin),
   }), [config.settings]);
 
   const capabilitySwitches = [
@@ -602,7 +880,7 @@ function AdminAiServices({
     <div className="business-admin-stack business-ai-admin">
       <section className="business-admin-section">
         <div className="business-section-heading">
-          <div><h2>平台 AI 总控</h2><p>任一层级关闭后都不会请求上游，也不会扣除用户积分。</p></div>
+          <div><h2>平台 AI 总控</h2><p>任一层级关闭后都不会请求上游，也不会扣除用户积分；售价和积分不设最低限制。</p></div>
           <label className="business-switch business-switch--prominent">
             <input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings((current) => ({ ...current, enabled: event.target.checked }))} />
             <span />{settings.enabled ? '服务开启' : '服务关闭'}
@@ -620,17 +898,58 @@ function AdminAiServices({
             <input type="number" min="1" value={settings.pointsPerCny} onChange={(event) => setSettings((current) => ({ ...current, pointsPerCny: Number.parseInt(event.target.value || '1', 10) }))} />
             <small>积分 = ¥1</small>
           </label>
+          <label className="business-ai-rate">
+            <span>目标毛利率</span>
+            <input type="number" min="0" max="99.99" step="0.01" value={settings.targetMarginBps / 100} onChange={(event) => setSettings((current) => ({ ...current, targetMarginBps: Math.round(Number(event.target.value || 0) * 100) }))} />
+            <small>%</small>
+          </label>
+          <label className="business-ai-rate">
+            <span>成本缓冲</span>
+            <input type="number" min="0" step="0.01" value={settings.costBufferBps / 100} onChange={(event) => setSettings((current) => ({ ...current, costBufferBps: Math.round(Number(event.target.value || 0) * 100) }))} />
+            <small>%</small>
+          </label>
+          <label className="business-ai-rate">
+            <span>固定开销</span>
+            <input type="number" min="0" step="1" value={settings.fixedOverheadFen} onChange={(event) => setSettings((current) => ({ ...current, fixedOverheadFen: Number.parseInt(event.target.value || '0', 10) }))} />
+            <small>分 / 次</small>
+          </label>
+          <label>
+            <input type="checkbox" checked={settings.enforceMargin} onChange={(event) => setSettings((current) => ({ ...current, enforceMargin: event.target.checked }))} />
+            <span>毛利保护（仅提示）</span>
+          </label>
         </div>
         <button className="business-primary-button" type="button" disabled={saving === 'ai:settings'} onClick={() => void onSave('ai:settings', '/api/admin/ai/settings', settings)}>
           <Save aria-hidden="true" />{saving === 'ai:settings' ? '保存中…' : '保存总控设置'}
         </button>
       </section>
 
+      <AdminPersonalRelaySection
+        config={config.personal}
+        saving={saving}
+        onCreate={onCreatePersonalProvider}
+        onSave={onSavePersonalProvider}
+        onDelete={onDeletePersonalProvider}
+        onSaveRoute={onSavePersonalRoute}
+        onSyncModels={onSyncPersonalModels}
+        onAddModel={onAddPersonalModel}
+        catalogModels={config.models}
+        onSaveBinding={onSavePersonalBinding}
+      />
+
       <section className="business-admin-section">
         <div className="business-section-heading"><div><h2>API 服务商</h2><p>共享密钥只在服务器加密保存。留空密钥时，不会覆盖已经保存的值。</p></div></div>
         <div className="business-ai-provider-list">
           {config.providers.map((provider) => (
-            <AiProviderEditor key={provider.id} provider={provider} saving={saving === `ai:provider:${provider.id}`} onSave={(patch) => onSave(`ai:provider:${provider.id}`, `/api/admin/ai/providers/${provider.id}`, patch)} onDelete={() => void onDeleteProvider(provider.id)} />
+            <AiProviderEditor
+              key={provider.id}
+              provider={provider}
+              models={config.models.filter((model) => model.provider_id === provider.id)}
+              saving={saving === `ai:provider:${provider.id}`}
+              syncingModels={saving === `ai:provider-models:${provider.id}`}
+              onSave={(patch) => onSave(`ai:provider:${provider.id}`, `/api/admin/ai/providers/${provider.id}`, patch)}
+              onSyncModels={() => onSyncProviderModels(provider.id)}
+              onDelete={() => void onDeleteProvider(provider.id)}
+            />
           ))}
         </div>
         <NewAiProviderForm saving={saving === 'ai:provider:new'} onCreate={onCreateProvider} />
@@ -645,6 +964,435 @@ function AdminAiServices({
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+function AdminPersonalRelaySection({
+  config,
+  saving,
+  onCreate,
+  onSave,
+  onDelete,
+  onSaveRoute,
+  onSyncModels,
+  onAddModel,
+  catalogModels,
+  onSaveBinding,
+}: {
+  config: {
+    providers: AdminAiPersonalProviderConfig[];
+    routes: AdminAiPersonalRouteConfig[];
+    models: AdminAiPersonalProviderModelConfig[];
+    bindings: Array<{
+      catalog_model_id: string;
+      provider_id: string;
+      provider_name: string;
+      upstream_model_id: string;
+      request_protocol?: 'auto' | 'openai-images' | 'openai-chat' | 'gemini-native';
+      backup_provider_id?: string | null;
+      backup_provider_name?: string | null;
+      backup_upstream_model_id?: string | null;
+      catalog_display_name: string;
+      catalog_model_key: string;
+      capability: string;
+      enabled: number;
+      updated_at: string;
+    }>;
+  };
+  saving: string;
+  onCreate: (patch: Record<string, unknown>) => Promise<void>;
+  onSave: (providerId: string, patch: Record<string, unknown>) => Promise<void>;
+  onDelete: (providerId: string) => Promise<void>;
+  onSaveRoute: (capability: string, patch: Record<string, unknown>) => Promise<void>;
+  onSyncModels: (providerId: string) => Promise<void>;
+  onAddModel: (providerId: string, patch: Record<string, unknown>) => Promise<void>;
+  catalogModels: AiModelConfig[];
+  onSaveBinding: (catalogModelId: string, patch: Record<string, unknown>) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [capabilities, setCapabilities] = useState<string[]>(['text', 'image']);
+  const capabilityLabels: Array<[string, string]> = [
+    ['text', '语言'],
+    ['image', '图片'],
+    ['video', '视频'],
+    ['audio', '音频'],
+  ];
+  const routeFor = (capability: string) => config.routes.find((route) => route.capability === capability);
+  const modelsFor = (providerId: string, capability: string) => config.models.filter((model) => (
+    model.provider_id === providerId
+      && (model.capabilities ?? []).includes(capability)
+  ));
+  const bindingFor = (catalogModelId: string) => config.bindings.find((binding) => binding.catalog_model_id === catalogModelId);
+  const toggleCapability = (capability: string) => {
+    setCapabilities((current) => current.includes(capability)
+      ? current.filter((item) => item !== capability)
+      : [...current, capability]);
+  };
+  return (
+    <section className="business-admin-section">
+      <div className="business-section-heading">
+        <div>
+          <h2><KeyRound aria-hidden="true" />管理员专属运营中转</h2>
+          <p>仅当前管理员账号的运营板块使用，不进入用户模型目录。未单独绑定模型时按能力默认路由；未配置能力默认路由时使用平台共享中转。</p>
+        </div>
+      </div>
+      <div className="business-ai-personal-routes">
+        {capabilityLabels.map(([capability, label]) => {
+          const route = routeFor(capability);
+          const routeModels = route?.provider_id ? modelsFor(route.provider_id, capability) : [];
+          const backupRouteModels = route?.backup_provider_id ? modelsFor(route.backup_provider_id, capability) : [];
+          const routePatch = (patch: Record<string, unknown>) => ({
+            providerId: route?.provider_id ?? null,
+            upstreamModelId: route?.upstream_model_id ?? null,
+            backupProviderId: route?.backup_provider_id ?? null,
+            backupUpstreamModelId: route?.backup_upstream_model_id ?? null,
+            enabled: Boolean(route?.provider_id),
+            ...patch,
+          });
+          return (
+            <div className="business-ai-personal-route" key={capability}>
+              <label>
+                <span>{label}默认路由 · 主中转 <small>未单独绑定模型时使用</small></span>
+                <select
+                  value={route?.provider_id ?? ''}
+                  title={`未单独绑定的${label}模型使用此默认路由`}
+                  onChange={(event) => {
+                    const providerId = event.target.value || null;
+                    const defaultModelId = providerId ? modelsFor(providerId, capability)[0]?.model_id ?? '' : '';
+                    void onSaveRoute(capability, {
+                      providerId,
+                      upstreamModelId: providerId === route?.provider_id ? route?.upstream_model_id ?? defaultModelId : defaultModelId,
+                      backupProviderId: providerId && providerId === route?.backup_provider_id ? null : route?.backup_provider_id ?? null,
+                      backupUpstreamModelId: providerId && providerId === route?.backup_provider_id ? null : route?.backup_upstream_model_id ?? null,
+                      enabled: Boolean(providerId),
+                    });
+                  }}
+                  disabled={saving === `ai:personal-route:${capability}`}
+                >
+                  <option value="">使用平台共享中转</option>
+                  {config.providers.filter((provider) => provider.enabled && provider.capabilities.includes(capability)).map((provider) => (
+                    <option key={provider.id} value={provider.id}>{provider.name}</option>
+                  ))}
+                </select>
+              </label>
+              {route?.provider_id ? (
+                <label>
+                  <span>默认上游模型</span>
+                  <select
+                    value={route?.upstream_model_id ?? ''}
+                    onChange={(event) => void onSaveRoute(capability, {
+                      providerId: route.provider_id,
+                      upstreamModelId: event.target.value || null,
+                      backupProviderId: route.backup_provider_id ?? null,
+                      backupUpstreamModelId: route.backup_upstream_model_id ?? null,
+                      enabled: true,
+                    })}
+                    disabled={saving === `ai:personal-route:${capability}`}
+                  >
+                    <option value="">沿用运营模型 ID</option>
+                    {route?.upstream_model_id && !routeModels.some((model) => model.model_id === route.upstream_model_id)
+                      ? <option value={route.upstream_model_id}>{route.upstream_model_id}</option>
+                      : null}
+                    {routeModels.map((model) => <option key={model.id} value={model.model_id}>{model.display_name} · {model.model_id}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              {route?.provider_id ? (
+                <label>
+                  <span>备用中转 <small>主站失败时切换</small></span>
+                  <select
+                    value={route.backup_provider_id ?? ''}
+                    onChange={(event) => {
+                      const backupProviderId = event.target.value || null;
+                      const backupModelId = backupProviderId
+                        ? modelsFor(backupProviderId, capability)[0]?.model_id ?? ''
+                        : null;
+                      void onSaveRoute(capability, routePatch({
+                        backupProviderId,
+                        backupUpstreamModelId: backupModelId,
+                      }));
+                    }}
+                    disabled={saving === `ai:personal-route:${capability}`}
+                  >
+                    <option value="">不设置备用中转</option>
+                    {config.providers.filter((provider) => provider.enabled
+                      && provider.id !== route.provider_id
+                      && provider.capabilities.includes(capability)).map((provider) => (
+                      <option key={provider.id} value={provider.id}>{provider.name}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {route?.backup_provider_id ? (
+                <label>
+                  <span>备用上游模型</span>
+                  <select
+                    value={route.backup_upstream_model_id ?? ''}
+                    onChange={(event) => void onSaveRoute(capability, routePatch({
+                      backupProviderId: route.backup_provider_id,
+                      backupUpstreamModelId: event.target.value || null,
+                    }))}
+                    disabled={saving === `ai:personal-route:${capability}`}
+                  >
+                    <option value="">沿用运营模型 ID</option>
+                    {route.backup_upstream_model_id && !backupRouteModels.some((model) => model.model_id === route.backup_upstream_model_id)
+                      ? <option value={route.backup_upstream_model_id}>{route.backup_upstream_model_id}</option>
+                      : null}
+                    {backupRouteModels.map((model) => <option key={model.id} value={model.model_id}>{model.display_name} · {model.model_id}</option>)}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <div className="business-ai-personal-bindings">
+        <div className="business-section-heading business-section-heading--compact">
+          <div><h3>运营模型精确绑定</h3><p>管理员可为每个运营模型指定专属中转和上游模型；已绑定模型优先使用专属路由，未绑定时使用上面的能力默认路由。</p></div>
+        </div>
+        <div className="business-ai-personal-binding-list">
+          {catalogModels.filter((model) => Boolean(model.enabled)).map((model) => {
+            const binding = bindingFor(model.id);
+            const provider = binding?.provider_id
+              ? config.providers.find((item) => item.id === binding.provider_id)
+              : undefined;
+            const bindingModels = provider ? modelsFor(provider.id, model.capability === 'multimodal' ? 'text' : model.capability) : [];
+            const backupProvider = binding?.backup_provider_id
+              ? config.providers.find((item) => item.id === binding.backup_provider_id)
+              : undefined;
+            const backupBindingModels = backupProvider
+              ? modelsFor(backupProvider.id, model.capability === 'multimodal' ? 'text' : model.capability)
+              : [];
+            const bindingPatch = (patch: Record<string, unknown>) => ({
+              providerId: binding?.provider_id ?? null,
+              upstreamModelId: binding?.upstream_model_id ?? null,
+              backupProviderId: binding?.backup_provider_id ?? null,
+              backupUpstreamModelId: binding?.backup_upstream_model_id ?? null,
+              requestProtocol: binding?.request_protocol ?? 'auto',
+              enabled: Boolean(binding?.provider_id),
+              ...patch,
+            });
+            const isYManNanoBananaBinding = Boolean(provider
+              && /^https:\/\/vip\.yman\.cc(?:\/|$)/i.test(provider.base_url.trim())
+              && (model.id === 'model-nanobanana2' || model.id === 'model-nanobanana-pro'));
+            const hasYManProtocolRisk = isYManNanoBananaBinding
+              && (binding?.request_protocol ?? 'auto') === 'auto';
+            return (
+              <div className="business-ai-personal-binding" key={model.id}>
+                <div><strong>{model.display_name}</strong><small>{model.model_id} · {model.capability}</small></div>
+                <select
+                  value={binding?.provider_id ?? ''}
+                  title={`为${model.display_name}指定专属中转；选择跟随默认路由则使用${model.capability}能力默认路由`}
+                  onChange={(event) => {
+                    const providerId = event.target.value || null;
+                    const defaultModelId = providerId
+                      ? modelsFor(providerId, model.capability === 'multimodal' ? 'text' : model.capability)[0]?.model_id || model.model_id
+                      : '';
+                    void onSaveBinding(model.id, {
+                      providerId,
+                      upstreamModelId: providerId === binding?.provider_id ? binding?.upstream_model_id ?? defaultModelId : defaultModelId,
+                      backupProviderId: providerId && providerId === binding?.backup_provider_id ? null : binding?.backup_provider_id ?? null,
+                      backupUpstreamModelId: providerId && providerId === binding?.backup_provider_id ? null : binding?.backup_upstream_model_id ?? null,
+                      enabled: Boolean(providerId),
+                    });
+                  }}
+                  disabled={saving === `ai:personal-binding:${model.id}`}
+                >
+                  <option value="">跟随能力默认路由（未单独绑定）</option>
+                  {config.providers.filter((item) => item.enabled && item.capabilities.includes(model.capability === 'multimodal' ? 'text' : model.capability)).map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+                {binding?.provider_id ? (
+                  <select
+                    value={binding.upstream_model_id}
+                    onChange={(event) => void onSaveBinding(model.id, bindingPatch({ providerId: binding.provider_id, upstreamModelId: event.target.value, enabled: true }))}
+                    disabled={saving === `ai:personal-binding:${model.id}`}
+                  >
+                    <option value="">选择上游模型</option>
+                    {binding.upstream_model_id && !bindingModels.some((item) => item.model_id === binding.upstream_model_id)
+                      ? <option value={binding.upstream_model_id}>{binding.upstream_model_id}</option>
+                      : null}
+                    {bindingModels.map((item) => <option key={item.id} value={item.model_id}>{item.display_name} · {item.model_id}</option>)}
+                  </select>
+                ) : null}
+                {binding?.provider_id && (model.capability === 'image' || model.capability === 'multimodal') ? (
+                  <select
+                    aria-label={`${model.display_name}图片请求协议`}
+                    value={binding.request_protocol ?? 'auto'}
+                    title="按当前中转站实际支持的图片接口选择；不要按模型名称猜测"
+                    onChange={(event) => void onSaveBinding(model.id, bindingPatch({
+                      providerId: binding.provider_id,
+                      requestProtocol: event.target.value,
+                      enabled: true,
+                    }))}
+                    disabled={saving === `ai:personal-binding:${model.id}`}
+                  >
+                    <option value="auto">自动（兼容旧配置）</option>
+                    <option value="openai-images">OpenAI Images · /images/generations</option>
+                    <option value="openai-chat">OpenAI Chat Image · /chat/completions</option>
+                  </select>
+                ) : null}
+                {binding?.provider_id ? (
+                  <select
+                    aria-label={`${model.display_name}备用中转`}
+                    value={binding.backup_provider_id ?? ''}
+                    onChange={(event) => {
+                      const backupProviderId = event.target.value || null;
+                      const backupModelId = backupProviderId
+                        ? modelsFor(backupProviderId, model.capability === 'multimodal' ? 'text' : model.capability)[0]?.model_id ?? model.model_id
+                        : null;
+                      void onSaveBinding(model.id, bindingPatch({
+                        backupProviderId,
+                        backupUpstreamModelId: backupModelId,
+                      }));
+                    }}
+                    disabled={saving === `ai:personal-binding:${model.id}`}
+                  >
+                    <option value="">不设置备用中转</option>
+                    {config.providers.filter((item) => item.enabled
+                      && item.id !== binding.provider_id
+                      && item.capabilities.includes(model.capability === 'multimodal' ? 'text' : model.capability)).map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </select>
+                ) : null}
+                {binding?.backup_provider_id ? (
+                  <select
+                    aria-label={`${model.display_name}备用上游模型`}
+                    value={binding.backup_upstream_model_id ?? ''}
+                    onChange={(event) => void onSaveBinding(model.id, bindingPatch({
+                      backupProviderId: binding.backup_provider_id,
+                      backupUpstreamModelId: event.target.value || null,
+                    }))}
+                    disabled={saving === `ai:personal-binding:${model.id}`}
+                  >
+                    <option value="">沿用运营模型 ID</option>
+                    {binding.backup_upstream_model_id && !backupBindingModels.some((item) => item.model_id === binding.backup_upstream_model_id)
+                      ? <option value={binding.backup_upstream_model_id}>{binding.backup_upstream_model_id}</option>
+                      : null}
+                    {backupBindingModels.map((item) => <option key={item.id} value={item.model_id}>{item.display_name} · {item.model_id}</option>)}
+                  </select>
+                ) : null}
+                {isYManNanoBananaBinding ? (
+                  <p className={`business-ai-binding-protocol-note${hasYManProtocolRisk ? ' is-warning' : ''}`}>
+                    {hasYManProtocolRisk
+                      ? 'YMan 的 Nano Banana 参考图必须使用 OpenAI Chat Image；自动模式可能丢失参考图并长时间等待结果。'
+                      : 'YMan 的 Nano Banana 参考图使用 OpenAI Chat Image，商品主参考图会随请求发送。'}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="business-ai-provider-list">
+        {config.providers.map((provider) => (
+          <AdminPersonalProviderEditor
+            key={provider.id}
+            provider={provider}
+            models={config.models.filter((model) => model.provider_id === provider.id)}
+            saving={saving === `ai:personal-provider:${provider.id}`}
+            onSave={(patch) => onSave(provider.id, patch)}
+            onDelete={() => void onDelete(provider.id)}
+            onSyncModels={() => onSyncModels(provider.id)}
+            onAddModel={(patch) => onAddModel(provider.id, patch)}
+          />
+        ))}
+      </div>
+      {!open ? (
+        <button className="business-ai-add-button" type="button" onClick={() => setOpen(true)}><Plus aria-hidden="true" />新增管理员专属中转</button>
+      ) : (
+        <div className="business-ai-new-model">
+          <div className="business-ai-new-model-heading"><div><strong>新增管理员专属中转</strong><small>密钥仅加密保存在服务器，管理员专属中转不会被普通用户看到。</small></div><button type="button" onClick={() => setOpen(false)}><X aria-hidden="true" /><span>取消</span></button></div>
+          <div className="business-ai-new-model-fields">
+            <label><span>名称</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="我的图片中转" /></label>
+            <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://relay.example.com/v1" /></label>
+            <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} /></label>
+            <div><span>支持类型</span><div className="business-ai-switches">{capabilityLabels.map(([capability, label]) => <label key={capability}><input type="checkbox" checked={capabilities.includes(capability)} onChange={() => toggleCapability(capability)} /><span>{label}</span></label>)}</div></div>
+          </div>
+          <button className="business-primary-button" type="button" disabled={saving === 'ai:personal-provider:new' || !name.trim() || !baseUrl.trim() || !apiKey.trim() || !capabilities.length} onClick={() => void onCreate({ name, baseUrl, apiKey, protocol: 'openai-compatible', capabilities, enabled: true, maxConcurrency: 4, timeoutMs: 180000 }).then(() => { setOpen(false); setName(''); setBaseUrl(''); setApiKey(''); })}><Plus aria-hidden="true" />{saving === 'ai:personal-provider:new' ? '创建中…' : '创建专属中转'}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AdminPersonalProviderEditor({
+  provider,
+  models,
+  saving,
+  onSave,
+  onDelete,
+  onSyncModels,
+  onAddModel,
+}: {
+  provider: AdminAiPersonalProviderConfig;
+  models: AdminAiPersonalProviderModelConfig[];
+  saving: boolean;
+  onSave: (patch: Record<string, unknown>) => Promise<void>;
+  onDelete: () => void;
+  onSyncModels: () => Promise<void>;
+  onAddModel: (patch: Record<string, unknown>) => Promise<void>;
+}) {
+  const [name, setName] = useState(provider.name);
+  const [baseUrl, setBaseUrl] = useState(provider.base_url);
+  const [apiKey, setApiKey] = useState('');
+  const [enabled, setEnabled] = useState(Boolean(provider.enabled));
+  const [timeoutMs, setTimeoutMs] = useState(provider.timeout_ms);
+  const [maxConcurrency, setMaxConcurrency] = useState(provider.max_concurrency);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState('');
+  const [modelId, setModelId] = useState('');
+  const [modelName, setModelName] = useState('');
+  const [syncingModels, setSyncingModels] = useState(false);
+  useEffect(() => {
+    setName(provider.name);
+    setBaseUrl(provider.base_url);
+    setApiKey('');
+    setEnabled(Boolean(provider.enabled));
+    setTimeoutMs(provider.timeout_ms);
+    setMaxConcurrency(provider.max_concurrency);
+    setTestResult('');
+    setModelId('');
+    setModelName('');
+  }, [provider]);
+  return (
+    <div className="business-ai-provider-row">
+      <div className="business-ai-row-title">
+        <span><KeyRound aria-hidden="true" /></span>
+        <div><strong>{provider.name}</strong><small>{provider.has_api_key ? '密钥已配置' : '密钥未配置'} · 仅管理员使用</small></div>
+        <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
+      </div>
+      <div className="business-ai-provider-fields">
+        <label><span>服务商名称</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} /></label>
+        <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={provider.has_api_key ? '已保存，留空保持不变' : '输入管理员专属密钥'} /></label>
+        <label><span>超时（毫秒）</span><input type="number" min="1000" value={timeoutMs} onChange={(event) => setTimeoutMs(Number.parseInt(event.target.value || '1000', 10))} /></label>
+        <label><span>最大并发</span><input type="number" min="1" max="100" value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number.parseInt(event.target.value || '1', 10))} /></label>
+      </div>
+      <div className="business-ai-provider-models">
+        <div className="business-ai-provider-models-heading">
+          <div><strong>上游模型目录</strong><small>{models.length ? `已保存 ${models.length} 个模型` : '尚未同步模型，可手动添加模型 ID'}</small></div>
+          <button type="button" disabled={syncingModels || !provider.has_api_key} onClick={() => { setSyncingModels(true); void onSyncModels().finally(() => setSyncingModels(false)); }}><RefreshCw aria-hidden="true" className={syncingModels ? 'is-spinning' : ''} />{syncingModels ? '同步中…' : '同步模型'}</button>
+        </div>
+        {models.length ? <div className="business-ai-provider-model-tags">{models.slice(0, 24).map((model) => <span key={model.id}>{model.display_name} <small>{model.model_id}</small></span>)}</div> : null}
+        <div className="business-ai-provider-model-add">
+          <input value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="显示名称（可选）" />
+          <input value={modelId} onChange={(event) => setModelId(event.target.value)} placeholder="上游模型 ID，例如 gpt-5.6" />
+          <button type="button" disabled={!modelId.trim()} onClick={() => void onAddModel({ modelId, displayName: modelName }).then(() => { setModelId(''); setModelName(''); })}><Plus aria-hidden="true" />手动添加</button>
+        </div>
+      </div>
+      <div className="business-ai-provider-actions">
+        {testResult ? <span role="status">{testResult}</span> : null}
+        <button type="button" disabled={saving} onClick={() => void onSave({ name, baseUrl, apiKey, enabled, timeoutMs, maxConcurrency })}><Save aria-hidden="true" />{saving ? '保存中…' : '保存专属中转'}</button>
+        <button type="button" disabled={testing || !provider.has_api_key} onClick={() => { setTesting(true); setTestResult(''); void postBusiness<{ latencyMs: number }>(`/api/admin/ai/personal-providers/${provider.id}/test`).then((result) => setTestResult(`连接正常 · ${result.latencyMs}ms`)).catch((error) => setTestResult(error instanceof Error ? error.message : '连接测试失败。')).finally(() => setTesting(false)); }}><RefreshCw aria-hidden="true" className={testing ? 'is-spinning' : ''} />{testing ? '测试中…' : '测试连接'}</button>
+        <button type="button" disabled={saving} onClick={onDelete}><X aria-hidden="true" />删除</button>
+      </div>
     </div>
   );
 }
@@ -739,13 +1487,19 @@ function NewAiModelForm({
 
 function AiProviderEditor({
   provider,
+  models,
   saving,
+  syncingModels,
   onSave,
+  onSyncModels,
   onDelete,
 }: {
   provider: AiProviderConfig;
+  models: AiModelConfig[];
   saving: boolean;
+  syncingModels: boolean;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
+  onSyncModels: () => Promise<void>;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(provider.name);
@@ -779,6 +1533,13 @@ function AiProviderEditor({
         <label><span>超时（毫秒）</span><input type="number" min="1000" value={timeoutMs} onChange={(event) => setTimeoutMs(Number.parseInt(event.target.value || '1000', 10))} /></label>
         <label><span>最大并发</span><input type="number" min="1" max="100" value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number.parseInt(event.target.value || '1', 10))} /></label>
       </div>
+      <div className="business-ai-provider-models">
+        <div className="business-ai-provider-models-heading">
+          <div><strong>上游模型目录</strong><small>{models.length ? `已加入模型与价格 ${models.length} 个模型` : '尚未同步模型，同步后默认停用并等待定价'}</small></div>
+          <button type="button" disabled={syncingModels || !provider.has_api_key} onClick={() => void onSyncModels()}><RefreshCw aria-hidden="true" className={syncingModels ? 'is-spinning' : ''} />{syncingModels ? '同步中…' : '同步模型'}</button>
+        </div>
+        {models.length ? <div className="business-ai-provider-model-tags">{models.slice(0, 24).map((model) => <span key={model.id}>{model.display_name} <small>{model.model_id}</small></span>)}</div> : null}
+      </div>
       <div className="business-ai-provider-actions">
         {testResult ? <span role="status">{testResult}</span> : null}
         <button type="button" disabled={saving} onClick={() => void onSave({ name, baseUrl, apiKey, enabled, timeoutMs, maxConcurrency })}>
@@ -811,6 +1572,7 @@ function AiModelEditor({
   onSave: (patch: Record<string, unknown>) => Promise<void>;
   onDelete: () => void;
 }) {
+  const syncedVersionRef = useRef<number | null>(null);
   const [displayName, setDisplayName] = useState(model.display_name);
   const [upstreamCost, setUpstreamCost] = useState(model.upstream_cost_micros / 1_000_000);
   const [retailPrice, setRetailPrice] = useState(model.retail_price_fen / 100);
@@ -820,6 +1582,8 @@ function AiModelEditor({
   const [enabled, setEnabled] = useState(Boolean(model.enabled));
   const [expanded, setExpanded] = useState(true);
   useEffect(() => {
+    if (syncedVersionRef.current === model.version) return;
+    syncedVersionRef.current = model.version;
     setDisplayName(model.display_name);
     setUpstreamCost(model.upstream_cost_micros / 1_000_000);
     setRetailPrice(model.retail_price_fen / 100);
@@ -859,7 +1623,7 @@ function AiModelEditor({
           <label><span>用户售价（元）</span><input type="number" min="0" step="0.01" value={retailPrice} onChange={(event) => updateRetail(event.target.value)} /></label>
           <label><span>每单位积分</span><input type="number" min="0" value={pointsCost} onChange={(event) => setPointsCost(Number.parseInt(event.target.value || '0', 10))} /></label>
           {model.billing_unit === 'token' ? <><label><span>输入 / 百万 Token</span><input type="number" min="0" value={inputPointsPerMillion} onChange={(event) => setInputPointsPerMillion(Number(event.target.value || 0))} /></label><label><span>输出 / 百万 Token</span><input type="number" min="0" value={outputPointsPerMillion} onChange={(event) => setOutputPointsPerMillion(Number(event.target.value || 0))} /></label></> : null}
-          <div className="business-ai-margin"><span>预计毛利率</span><strong className={margin < 0 ? 'is-negative' : ''}>{margin.toFixed(1)}%</strong></div>
+          <div className="business-ai-margin"><span>预计毛利率（仅供参考）</span><strong className={margin < 0 ? 'is-negative' : ''}>{margin.toFixed(1)}%</strong></div>
           <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
           <div className="business-ai-model-actions">
             <button type="button" disabled={saving} onClick={() => void onSave({
@@ -884,9 +1648,6 @@ function AiModelEditor({
 function UserManagementDialog({ user, saving, onClose, onSaved, setSaving, setError }: { user: AdminUserRow; saving: string; onClose: () => void; onSaved: (message: string) => Promise<void>; setSaving: (value: string) => void; setError: (value: string) => void }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('人工充值或售后调整');
-  const [externalKeyId, setExternalKeyId] = useState(user.external_key_id ?? '');
-  const [key, setKey] = useState('');
-  const [syncedQuota, setSyncedQuota] = useState(String(user.desired_quota));
   const run = async (id: string, request: () => Promise<unknown>, message: string) => {
     setSaving(id); setError('');
     try { await request(); await onSaved(message); } catch (requestError) { setError(requestError instanceof Error ? requestError.message : '操作失败。'); } finally { setSaving(''); }
@@ -896,10 +1657,8 @@ function UserManagementDialog({ user, saving, onClose, onSaved, setSaving, setEr
       <section className="business-user-dialog" role="dialog" aria-modal="true" aria-labelledby="manage-user-title" onMouseDown={(event) => event.stopPropagation()}>
         <section><div><ShieldCheck aria-hidden="true" /><span><strong>账户状态</strong><small>{user.status === 'frozen' ? '当前已冻结' : '当前可正常登录和调用服务'}</small></span></div><div className="business-inline-form business-inline-form--short"><button type="button" disabled={saving === 'status'} onClick={() => void run('status', () => patchBusiness(`/api/admin/users/${user.id}/status`, { status: user.status === 'frozen' ? 'active' : 'frozen' }), user.status === 'frozen' ? '用户已解冻。' : '用户已冻结。')}>{user.status === 'frozen' ? '解冻账户' : '冻结账户'}</button></div></section>
         <header><div><p className="business-eyebrow">用户账户</p><h2 id="manage-user-title">{user.email}</h2></div><button className="business-modal-close" type="button" onClick={onClose}><X aria-hidden="true" /></button></header>
-        <div className="business-user-balance"><span>当前 AI 积分<strong>{user.wallet_balance}</strong></span><span>备用中转额度<strong>{user.desired_quota}</strong></span><span>旧通道已同步<strong>{user.synced_quota}</strong></span></div>
-        <section><div><UserRoundCog aria-hidden="true" /><span><strong>人工调整 AI 积分</strong><small>正数增加、负数扣减，全部进入不可变流水。</small></span></div><div className="business-inline-form"><input type="number" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="例如 500" /><input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="调账原因" /><button type="button" disabled={saving === 'wallet'} onClick={() => void run('wallet', () => postBusiness(`/api/admin/users/${user.id}/wallet-adjustment`, { amount: Number.parseInt(amount, 10), reason }), 'AI 积分已调整。')}>确认调整</button></div></section>
-        <section><div><Settings2 aria-hidden="true" /><span><strong>绑定独立中转 Key</strong><small>Key 密文保存；界面不会再显示完整 Key。</small></span></div><div className="business-inline-form"><input value={externalKeyId} onChange={(event) => setExternalKeyId(event.target.value)} placeholder="中转站 Key ID" /><input type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder="实际 Key（可选）" /><button type="button" disabled={saving === 'relay'} onClick={() => void run('relay', () => putBusiness(`/api/admin/users/${user.id}/relay-key`, { externalKeyId, key }), '中转 Key 已绑定。')}>保存 Key</button></div></section>
-        <section><div><RefreshCw aria-hidden="true" /><span><strong>标记中转额度已同步</strong><small>先在你的中转站设置额度，再在这里登记实际已同步值。</small></span></div><div className="business-inline-form business-inline-form--short"><input type="number" min="0" value={syncedQuota} onChange={(event) => setSyncedQuota(event.target.value)} /><button type="button" disabled={saving === 'sync'} onClick={() => void run('sync', () => postBusiness(`/api/admin/users/${user.id}/relay-synced`, { syncedQuota: Number.parseInt(syncedQuota, 10) }), '中转额度已标记同步。')}>确认已同步</button></div></section>
+        <div className="business-user-balance"><span>当前运营积分<strong>{user.wallet_balance}</strong></span></div>
+        <section><div><UserRoundCog aria-hidden="true" /><span><strong>人工调整运营积分</strong><small>正数增加、负数扣减，全部进入不可变流水。</small></span></div><div className="business-inline-form"><input type="number" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="例如 500" /><input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="调账原因" /><button type="button" disabled={saving === 'wallet'} onClick={() => void run('wallet', () => postBusiness(`/api/admin/users/${user.id}/wallet-adjustment`, { amount: Number.parseInt(amount, 10), reason }), '运营积分已调整。')}>确认调整</button></div></section>
       </section>
     </div>
   );

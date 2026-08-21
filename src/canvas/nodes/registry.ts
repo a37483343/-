@@ -17,7 +17,6 @@ export interface CanvasNodeRegistryExecutors {
   runAgent: CanvasNodeExecutor;
   runGenerator: CanvasNodeExecutor;
   runMetaInstruction: CanvasNodeExecutor;
-  runSmartLayer: CanvasNodeExecutor;
   runVideo: CanvasNodeExecutor;
 }
 
@@ -26,7 +25,6 @@ export function createCanvasNodeDefinitions(executors: CanvasNodeRegistryExecuto
     agent: executors.runAgent,
     generator: executors.runGenerator,
     'meta-instruction': executors.runMetaInstruction,
-    'smart-layer': executors.runSmartLayer,
     video: executors.runVideo,
   };
   return Object.fromEntries(

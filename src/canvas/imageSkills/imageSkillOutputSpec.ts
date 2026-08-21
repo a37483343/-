@@ -133,10 +133,22 @@ function findSequenceSpec(text: string, countSource: CanvasImageSkillCountSource
     ?? countableText.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(screens?|pages?|slides?|shots?|prompts?|items?|deliverables?)\b/i);
   const deliverableMatch = countableText.match(/(\d{1,3}|[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u4e2a|\u7ec4|\u6761|\u5957)?\s*(?:\u751f\u56fe)?(?:\u63d0\u793a\u8bcd|\u65b9\u6848|\u4e3b\u56fe|\u8be6\u60c5\u56fe)/)
     ?? countableText.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:square\s+)?(?:image[- ]generation\s+)?(?:prompt(?:\s+paragraph)?s?|images?|deliverables?|items?)\b/i);
-  if (!match && !localizedMatch && !deliverableMatch) return undefined;
-  const count = normalizedPlanCount(match?.[1] ?? match?.[3] ?? match?.[4] ?? localizedMatch?.[1] ?? deliverableMatch?.[1]);
+  const singleDeliverableMatch = countableText.match(/(?:\u751f\u6210|\u8f93\u51fa|\u521b\u5efa|\u5236\u4f5c|\u4ea4\u4ed8)[^\n\r]{0,24}\u4e00\s*(?:\u5f20|\u4e2a|\u5957|\u7ec4|\u6761)?\s*(?:\u5b8c\u6574)?(?:\u6210\u54c1)?(?:\u5c01\u9762|\u4e3b\u56fe|\u6d77\u62a5|\u56fe\u7247|\u6548\u679c\u56fe|\u65b9\u6848)/)
+    ?? countableText.match(/\b(?:generate|create|produce|deliver|output)\s+(?:a|one)\s+(?:complete\s+|finished\s+)*(?:cover|image|poster|visual|deliverable)\b/i);
+  if (!match && !localizedMatch && !deliverableMatch && !singleDeliverableMatch) return undefined;
+  const count = normalizedPlanCount(
+    match?.[1]
+      ?? match?.[3]
+      ?? match?.[4]
+      ?? localizedMatch?.[1]
+      ?? deliverableMatch?.[1]
+      ?? (singleDeliverableMatch ? 1 : undefined),
+  );
   if (!count) return undefined;
-  const rawUnit = match?.[2] ?? match?.[5] ?? localizedMatch?.[2] ?? '屏';
+  const rawUnit = match?.[2]
+    ?? match?.[5]
+    ?? localizedMatch?.[2]
+    ?? (singleDeliverableMatch ? '张' : '屏');
   const unitLabel = /shot|镜头|分镜/i.test(rawUnit)
     ? '镜头'
     : /page|slide|页面|页/i.test(rawUnit)
@@ -179,10 +191,26 @@ export function resolveImageSkillOutputSpec(
   const storedSpec = normalizeImageSkillOutputSpec(draft.outputSpec);
   const outputPolicy = skill.outputPolicy;
   const policyCount = normalizedPlanCount(outputPolicy?.defaultCount);
-  if (outputPolicy && outputPolicy.mode !== 'auto' && policyCount && outputPolicy.countMode === 'fixed') {
+  const fixedPolicyIsAuthoritative = Boolean(
+    outputPolicy
+      && outputPolicy.mode !== 'auto'
+      && policyCount
+      && outputPolicy.countMode === 'fixed'
+      && (outputPolicy.countOrigin === 'explicit'
+        || outputPolicy.countOrigin === 'inferred'
+        || policyCount > 1),
+  );
+  const legacyImplicitSinglePolicy = Boolean(
+    outputPolicy
+      && outputPolicy.countMode === 'fixed'
+      && policyCount === 1
+      && !outputPolicy.countOrigin,
+  );
+  if (outputPolicy && policyCount && fixedPolicyIsAuthoritative) {
+    const policyMode = outputPolicy.mode === 'sequence' ? 'sequence' : 'alternatives';
     return {
-      mode: outputPolicy.mode,
-      unitLabel: normalizedUnitLabel(outputPolicy.unitLabel, outputPolicy.mode),
+      mode: policyMode,
+      unitLabel: normalizedUnitLabel(outputPolicy.unitLabel, policyMode),
       count: policyCount,
       countSource: 'skill',
     };
@@ -201,14 +229,19 @@ export function resolveImageSkillOutputSpec(
   // A model response can incorrectly label its inferred count as "user".
   // Current request/brief text above is the trusted source; an explicit Skill
   // sequence must win over stale persisted assistant metadata.
-  if (storedSpec && storedSpec.countSource !== 'default') return storedSpec;
+  if (storedSpec && storedSpec.countSource !== 'default') {
+    const staleLegacySkillDefault = legacyImplicitSinglePolicy
+      && storedSpec.countSource === 'skill'
+      && storedSpec.count === 1;
+    if (!staleLegacySkillDefault) return storedSpec;
+  }
 
   if (outputPolicy && policyCount) {
     return {
       mode: outputPolicy.mode === 'sequence' ? 'sequence' : 'alternatives',
       unitLabel: normalizedUnitLabel(outputPolicy.unitLabel, outputPolicy.mode === 'sequence' ? 'sequence' : 'alternatives'),
       count: policyCount,
-      countSource: outputPolicy.countMode === 'fixed' ? 'skill' : 'default',
+      countSource: fixedPolicyIsAuthoritative ? 'skill' : 'default',
     };
   }
 
@@ -218,4 +251,25 @@ export function resolveImageSkillOutputSpec(
     count: normalizedPlanCount(skill.assistantPolicy?.solutionCount) ?? 3,
     countSource: 'default',
   };
+}
+
+/**
+ * Resolves the output contract for replanning an accepted Skill deliverable.
+ * Transient assistant commands and stale model counts must not collapse a
+ * Skill-defined sequence into one item.
+ */
+export function resolveImageSkillRefreshOutputSpec(
+  skill: ImageSkillDefinition,
+  draft: CanvasImageSkillConfig,
+) {
+  const storedSpec = normalizeImageSkillOutputSpec(draft.outputSpec);
+  const preservedStoredSpec = storedSpec
+    && (storedSpec.countSource === 'user' || storedSpec.countSource === 'manual')
+    ? storedSpec
+    : undefined;
+  return resolveImageSkillOutputSpec(skill, {
+    ...draft,
+    brief: '',
+    outputSpec: preservedStoredSpec,
+  });
 }

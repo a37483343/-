@@ -45,16 +45,25 @@ export function canonicalImageEditModel(
   model?: string,
   imageSize?: ImageGenerationSize,
 ) {
+  const cleanModel = model?.trim() ?? '';
+  const routedCatalogModel = provider?.modelRoutes
+    ? Object.entries(provider.modelRoutes).find(([catalogModel, route]) => (
+        catalogModel === cleanModel || route.upstreamModelId?.trim() === cleanModel
+      ))?.[0]
+    : undefined;
+  if (routedCatalogModel) {
+    return routedCatalogModel;
+  }
   if (provider?.type === 'gemini') {
-    return canonicalGeminiImageModel(model);
+    return canonicalGeminiImageModel(cleanModel);
   }
   if (provider?.type === 'openai') {
-    const normalized = normalizeOpenAIImageModel(model, imageSize);
+    const normalized = normalizeOpenAIImageModel(cleanModel, imageSize);
     return OPENAI_IMAGE_MODELS.includes(normalized as (typeof OPENAI_IMAGE_MODELS)[number])
       ? normalized
       : OPENAI_IMAGE_MODELS[0];
   }
-  return model?.trim() ?? '';
+  return cleanModel;
 }
 
 export type ImageEditMode = NonNullable<GenerateImageInput['editMode']>;

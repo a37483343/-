@@ -13,126 +13,61 @@ export interface ImageResolutionPreset extends ImageResolutionDimensions {
   label: string;
 }
 
+// GPT Image 2 exposes the pixel matrix from the GPT Image 2 relay contract.
+// This is intentionally separate from the Nano Banana matrix used by Gemini
+// and generic image relays; the two providers advertise different dimensions
+// for several aspect ratios at the same 1K/2K/4K tier.
 const GPT_IMAGE_API_RESOLUTION_PRESETS: Partial<Record<
   ImageGenerationSize,
   Partial<Record<ImageResolutionAspectRatio, ImageResolutionDimensions[]>>
 >> = {
+  '1K': {
+    '1:1': [{ width: 1024, height: 1024 }],
+    '4:3': [{ width: 1152, height: 896 }],
+    '3:4': [{ width: 896, height: 1152 }],
+    '4:5': [{ width: 1024, height: 1280 }],
+    '5:4': [{ width: 1280, height: 1024 }],
+    '16:9': [{ width: 1536, height: 864 }],
+    '9:16': [{ width: 864, height: 1536 }],
+    '3:2': [{ width: 1536, height: 1024 }],
+    '2:3': [{ width: 1024, height: 1536 }],
+    '21:9': [{ width: 1792, height: 768 }],
+    '1:4': [{ width: 512, height: 2048 }],
+    '4:1': [{ width: 2048, height: 512 }],
+    '1:8': [{ width: 384, height: 3072 }],
+    '8:1': [{ width: 3072, height: 384 }],
+  },
   '2K': {
-    '1:1': [
-      { width: 1024, height: 1024 },
-      { width: 1536, height: 1536 },
-      { width: 2048, height: 2048 },
-    ],
-    '16:9': [
-      { width: 1280, height: 720 },
-      { width: 1536, height: 864 },
-      { width: 1792, height: 1008 },
-      { width: 2048, height: 1152 },
-      { width: 2560, height: 1440 },
-    ],
-    '9:16': [
-      { width: 720, height: 1280 },
-      { width: 864, height: 1536 },
-      { width: 1008, height: 1792 },
-      { width: 1152, height: 2048 },
-      { width: 1440, height: 2560 },
-    ],
-    '4:3': [
-      { width: 1024, height: 768 },
-      { width: 1280, height: 960 },
-      { width: 1600, height: 1200 },
-      { width: 2048, height: 1536 },
-    ],
-    '3:4': [
-      { width: 768, height: 1024 },
-      { width: 960, height: 1280 },
-      { width: 1200, height: 1600 },
-      { width: 1536, height: 2048 },
-    ],
-    '3:2': [
-      { width: 1536, height: 1024 },
-      { width: 1920, height: 1280 },
-      { width: 2304, height: 1536 },
-    ],
-    '2:3': [
-      { width: 1024, height: 1536 },
-      { width: 1280, height: 1920 },
-      { width: 1536, height: 2304 },
-    ],
-    '2:1': [
-      { width: 1280, height: 640 },
-      { width: 1536, height: 768 },
-      { width: 2048, height: 1024 },
-      { width: 2560, height: 1280 },
-    ],
-    '1:2': [
-      { width: 640, height: 1280 },
-      { width: 768, height: 1536 },
-      { width: 1024, height: 2048 },
-      { width: 1280, height: 2560 },
-    ],
-    '3:1': [
-      { width: 1536, height: 512 },
-      { width: 1920, height: 640 },
-      { width: 2400, height: 800 },
-      { width: 2880, height: 960 },
-      { width: 3072, height: 1024 },
-      { width: 3456, height: 1152 },
-    ],
-    '1:3': [
-      { width: 512, height: 1536 },
-      { width: 640, height: 1920 },
-      { width: 800, height: 2400 },
-      { width: 960, height: 2880 },
-      { width: 1024, height: 3072 },
-      { width: 1152, height: 3456 },
-    ],
+    '1:1': [{ width: 2048, height: 2048 }],
+    '4:3': [{ width: 2048, height: 1536 }],
+    '3:4': [{ width: 1536, height: 2048 }],
+    '4:5': [{ width: 2048, height: 2560 }],
+    '5:4': [{ width: 2560, height: 2048 }],
+    '16:9': [{ width: 2048, height: 1152 }],
+    '9:16': [{ width: 1152, height: 2048 }],
+    '3:2': [{ width: 2048, height: 1360 }],
+    '2:3': [{ width: 1360, height: 2048 }],
+    '21:9': [{ width: 2048, height: 880 }],
+    '1:4': [{ width: 1024, height: 4096 }],
+    '4:1': [{ width: 4096, height: 1024 }],
+    '1:8': [{ width: 768, height: 6144 }],
+    '8:1': [{ width: 6144, height: 768 }],
   },
   '4K': {
-    '1:1': [
-      { width: 2560, height: 2560 },
-      { width: 2880, height: 2880 },
-    ],
-    '16:9': [
-      { width: 3072, height: 1728 },
-      { width: 3840, height: 2160 },
-    ],
-    '9:16': [
-      { width: 1728, height: 3072 },
-      { width: 2160, height: 3840 },
-    ],
-    '4:3': [
-      { width: 2560, height: 1920 },
-      { width: 3072, height: 2304 },
-    ],
-    '3:4': [
-      { width: 1920, height: 2560 },
-      { width: 2304, height: 3072 },
-    ],
-    '3:2': [
-      { width: 2880, height: 1920 },
-      { width: 3072, height: 2048 },
-      { width: 3456, height: 2304 },
-    ],
-    '2:3': [
-      { width: 1920, height: 2880 },
-      { width: 2048, height: 3072 },
-      { width: 2304, height: 3456 },
-    ],
-    '2:1': [
-      { width: 3072, height: 1536 },
-      { width: 3840, height: 1920 },
-    ],
-    '1:2': [
-      { width: 1536, height: 3072 },
-      { width: 1920, height: 3840 },
-    ],
-    '3:1': [
-      { width: 3840, height: 1280 },
-    ],
-    '1:3': [
-      { width: 1280, height: 3840 },
-    ],
+    '1:1': [{ width: 3840, height: 3840 }],
+    '4:3': [{ width: 3840, height: 2880 }],
+    '3:4': [{ width: 2880, height: 3840 }],
+    '4:5': [{ width: 3072, height: 3840 }],
+    '5:4': [{ width: 3840, height: 3072 }],
+    '16:9': [{ width: 3840, height: 2160 }],
+    '9:16': [{ width: 2160, height: 3840 }],
+    '3:2': [{ width: 3840, height: 2560 }],
+    '2:3': [{ width: 2560, height: 3840 }],
+    '21:9': [{ width: 3840, height: 1648 }],
+    '1:4': [{ width: 2048, height: 8192 }],
+    '4:1': [{ width: 8192, height: 2048 }],
+    '1:8': [{ width: 1536, height: 12288 }],
+    '8:1': [{ width: 12288, height: 1536 }],
   },
 };
 

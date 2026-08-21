@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 release/
+output/*.zip
 
 # Local caches
 .npm-cache/

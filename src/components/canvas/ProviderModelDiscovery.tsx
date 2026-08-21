@@ -52,6 +52,7 @@ interface ProviderModelDiscoveryProps {
 
 const CAPABILITY_LABELS: Record<ModelCapability, string> = {
   image: '生图模型',
+  vision: '视觉理解模型',
   chat: '文本模型',
   video: '视频模型',
   audio: '音频模型',
@@ -59,7 +60,7 @@ const CAPABILITY_LABELS: Record<ModelCapability, string> = {
   unknown: '未识别模型',
 };
 
-const CAPABILITY_ORDER: ModelCapability[] = ['image', 'chat', 'video', 'audio', 'embedding', 'unknown'];
+const CAPABILITY_ORDER: ModelCapability[] = ['image', 'vision', 'chat', 'video', 'audio', 'embedding', 'unknown'];
 
 function modelKey(model: string) {
   return model.trim().toLowerCase();

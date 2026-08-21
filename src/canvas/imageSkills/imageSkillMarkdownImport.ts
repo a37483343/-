@@ -32,6 +32,7 @@ const VALID_ICONS = new Set<ImageSkillDefinition['icon']>([
 const VALID_ASPECT_RATIOS = new Set<ImageSkillDefinition['defaultAspectRatio']>([
   'auto',
   '1:1',
+  '2:3',
   '3:4',
   '4:3',
   '16:9',
@@ -54,6 +55,11 @@ export interface MarkdownImageSkillZipResult {
   skills: MarkdownImageSkillCandidate[];
   scannedMarkdownFiles: number;
   skippedMarkdownFiles: number;
+}
+
+export interface MarkdownRuleContent {
+  content: string;
+  frontmatterRemoved: boolean;
 }
 
 interface ParsedFrontmatter {
@@ -117,6 +123,16 @@ function parseFrontmatter(markdown: string): ParsedFrontmatter {
   };
 }
 
+export function extractMarkdownRuleContent(
+  markdown: string,
+): MarkdownRuleContent {
+  const parsed = parseFrontmatter(markdown);
+  return {
+    content: parsed.body.trim(),
+    frontmatterRemoved: parsed.hasFrontmatter,
+  };
+}
+
 function readAttribute(attributes: Record<string, string>, ...names: string[]) {
   for (const name of names) {
     const value = attributes[normalizeFieldName(name)]?.trim();
@@ -172,6 +188,7 @@ function inferSkillAspectRatio(source: string): ImageSkillDefinition['defaultAsp
   if (/公众号[\s\S]{0,80}3\s*:\s*1|3\s*:\s*1[\s\S]{0,80}公众号/i.test(source)) return '16:9';
   if (/9\s*:\s*16/.test(source)) return '9:16';
   if (/16\s*:\s*9/.test(source)) return '16:9';
+  if (/2\s*:\s*3/.test(source)) return '2:3';
   if (/4\s*:\s*3/.test(source)) return '4:3';
   if (/3\s*:\s*4/.test(source)) return '3:4';
   return '1:1';
@@ -290,9 +307,19 @@ export function parseMarkdownImageSkill(
   const maxOutputCount = Number.isFinite(parsedMaxOutputCount)
     ? Math.min(30, Math.max(1, Math.round(parsedMaxOutputCount)))
     : undefined;
+  const rawCountMode = readAttribute(parsed.attributes, 'countMode', 'outputCountMode');
+  const explicitFixedCount = rawCountMode === 'fixed';
   const inferredSequence = inferImageSkillSequenceSpec(instruction);
-  const resolvedOutputMode = inferredSequence?.mode ?? planOutputMode ?? 'alternatives';
+  const resolvedOutputMode = inferredSequence?.mode
+    ?? planOutputMode
+    ?? (outputCount || explicitFixedCount ? 'alternatives' : 'auto');
   const resolvedOutputCount = inferredSequence?.count ?? outputCount ?? 1;
+  const resolvedCountMode = inferredSequence || outputCount || explicitFixedCount ? 'fixed' : 'auto';
+  const countOrigin = inferredSequence
+    ? 'inferred' as const
+    : outputCount || explicitFixedCount
+      ? 'explicit' as const
+      : 'default' as const;
   const resolvedOutputUnit = inferredSequence?.unitLabel
     ?? readAttribute(parsed.attributes, 'outputUnit', 'unitLabel')
     ?? (resolvedOutputMode === 'sequence' ? '屏' : '张');
@@ -331,9 +358,12 @@ export function parseMarkdownImageSkill(
       outputPolicy: {
         mode: resolvedOutputMode,
         unitLabel: resolvedOutputUnit,
-        countMode: inferredSequence || outputCount || !planOutputMode ? 'fixed' : 'auto',
+        countMode: resolvedCountMode,
+        countOrigin,
         defaultCount: resolvedOutputCount,
-        maxCount: inferredSequence?.count ?? maxOutputCount ?? resolvedOutputCount,
+        maxCount: inferredSequence?.count
+          ?? maxOutputCount
+          ?? (resolvedCountMode === 'fixed' ? resolvedOutputCount : 30),
       },
       assistantPolicy: {
         visionRequired: true,
@@ -410,6 +440,7 @@ export async function extractMarkdownImageSkillsFromZip(
             mode: 'sequence',
             unitLabel: inferredRequiredSequence.unitLabel,
             countMode: 'fixed',
+            countOrigin: 'inferred',
             defaultCount: inferredRequiredSequence.count,
             maxCount: inferredRequiredSequence.count,
           },

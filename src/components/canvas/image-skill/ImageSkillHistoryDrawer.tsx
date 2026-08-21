@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -71,6 +72,7 @@ interface ImageSkillHistoryDrawerProps {
   onOpenBatch: (batch: ImageSkillHistoryBatch) => void;
   onSetOutput: (item: CanvasGenerationHistoryItem) => void;
   onCreateNode: (item: CanvasGenerationHistoryItem) => void;
+  onOpenImageEdit?: (item: CanvasGenerationHistoryItem) => void;
   onDownload: (item: CanvasGenerationHistoryItem) => void;
   onOpenPreview: (item: CanvasGenerationHistoryItem) => void;
   onRetryBatch?: (batchId: string) => void;
@@ -360,6 +362,7 @@ export function ImageSkillHistoryDrawer({
   onOpenBatch,
   onSetOutput,
   onCreateNode,
+  onOpenImageEdit,
   onDownload,
   onOpenPreview,
   onRetryBatch,
@@ -621,7 +624,7 @@ export function ImageSkillHistoryDrawer({
                                     <strong>{item.promptVariantTitle ?? `结果 ${String(index + 1).padStart(2, '0')}`}</strong>
                                     <small>{item.model} · {item.aspectRatio}{item.imageSize ? ` · ${item.imageSize}` : ''}{duration ? ` · ${duration}` : ''}</small>
                                   </div>
-                                  <footer>
+                                  <footer className={onOpenImageEdit ? 'is-image-edit-enabled' : undefined}>
                                     <button
                                       type="button"
                                       className={currentOutput ? 'is-active' : ''}
@@ -630,6 +633,9 @@ export function ImageSkillHistoryDrawer({
                                     >
                                       <Check size={13} /> {currentOutput ? '已采用' : '采用'}
                                     </button>
+                                    {onOpenImageEdit && (
+                                      <button type="button" onClick={() => onOpenImageEdit(item)}><SlidersHorizontal size={13} /> 图片编辑</button>
+                                    )}
                                     <button type="button" onClick={() => onCreateNode(item)}><Plus size={13} /> 加入画布</button>
                                     <button type="button" aria-label="下载图片" title="下载图片" onClick={() => onDownload(item)}><Download size={14} /></button>
                                   </footer>

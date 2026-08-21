@@ -427,6 +427,10 @@ export default defineConfig({
         '**/node_modules/**',
         '**/dist/**',
         '**/artifacts/**',
+        // Browser visual-test profiles are created under mockups and can leave
+        // temporary files locked on Windows. They are not application source
+        // and must never take down the Vite watcher or leave the UI stale.
+        '**/mockups/**',
         '**/output/**',
         '**/.npm-cache/**',
         '**/_codex_git_repo/**',
@@ -446,6 +450,11 @@ export default defineConfig({
         target: 'https://www.geeknow.top',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/__geeknow/, ''),
+      },
+      '/__geeknow-api': {
+        target: 'https://td.geeknow.top',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__geeknow-api/, ''),
       },
       '/__zhcn-aoke-vip': {
         target: 'https://aii.zhcn-vip-aoke.com',

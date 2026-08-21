@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "job_dir": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786763512279",
+  "state": "completed",
+  "created_at": "2026-08-15T03:13:05.136073+00:00",
+  "updated_at": "2026-08-15T03:13:51.442Z",
+  "source": {
+    "original": "source/original.png",
+    "working": "source/working.png",
+    "original_sha256": "c2ad7e51270fce595a59a6062943b462437b3119b5900091ab59efd5e2e5be70",
+    "working_sha256": "99d38b75be4396acf82104af61d99d363611a8b063dba25b1a1b1708a68108fb"
+  },
+  "canvas": {
+    "width": 256,
+    "height": 256
+  },
+  "layers": [
+    {
+      "id": "layer-001",
+      "name": "red-card",
+      "kind": "object",
+      "z_index": 10,
+      "bounds": {
+        "x": 72,
+        "y": 48,
+        "width": 112,
+        "height": 168
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "visible_mask": "masks/layer-001-visible.png",
+      "complete_mask": "masks/layer-001-complete.png",
+      "inpaint_mask": "masks/layer-001-remove.png",
+      "original_visible": "layers/layer-001/original-visible.png",
+      "generated_hidden": "layers/layer-001/generated-hidden.png",
+      "completed": "layers/layer-001/completed.png",
+      "full_canvas": "layers/layer-001/full-canvas.png",
+      "scene_before": "source/working.png",
+      "scene_after": "stages/001-without-layer-001.png",
+      "stage": "completed",
+      "confidence": 1,
+      "occludes": [],
+      "generation_provenance": [
+        {
+          "provider": "smoke-provider",
+          "model": "deterministic-fixture",
+          "request_id": "smoke-1786763512279:layer-001",
+          "requested_at": "2026-08-15T03:13:48.898Z",
+          "input_stage": "source/working.png",
+          "mask": "masks/layer-001-remove.png",
+          "raw_output": "generations/layer-001/raw.png",
+          "sha256": "9aaf7899cbbc4f163f462b72d4f3eaf87aa855184d2639cfce2bce8d6999a56b"
+        },
+        {
+          "provider": "smoke-provider",
+          "model": "deterministic-fixture",
+          "request_id": "smoke-1786763512279:layer-001:retry",
+          "requested_at": "2026-08-15T03:13:50.366Z",
+          "input_stage": "source/working.png",
+          "mask": "masks/layer-001-remove.png",
+          "raw_output": "generations/layer-001/raw.png",
+          "sha256": "9aaf7899cbbc4f163f462b72d4f3eaf87aa855184d2639cfce2bce8d6999a56b"
+        }
+      ],
+      "segmentation": {
+        "output": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786763512279\\masks\\layer-001-visible.png",
+        "model": "facebook/sam2.1-hiera-tiny",
+        "device": "cpu",
+        "free_vram_mb": null,
+        "score": 0.8636748790740967,
+        "mask_pixels": 18790,
+        "prompts": {
+          "box": [
+            72,
+            48,
+            184,
+            216
+          ],
+          "points": [
+            [
+              128,
+              132
+            ],
+            [
+              62,
+              38
+            ],
+            [
+              194,
+              38
+            ],
+            [
+              62,
+              226
+            ],
+            [
+              194,
+              226
+            ]
+          ],
+          "labels": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "original_visible_bounds": {
+        "x": 72,
+        "y": 48,
+        "width": 112,
+        "height": 168
+      },
+      "complete_segmentation": {
+        "output": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786763512279\\masks\\layer-001-visible.png",
+        "model": "facebook/sam2.1-hiera-tiny",
+        "device": "cpu",
+        "free_vram_mb": null,
+        "score": 0.8636748790740967,
+        "mask_pixels": 18790,
+        "prompts": {
+          "box": [
+            72,
+            48,
+            184,
+            216
+          ],
+          "points": [
+            [
+              128,
+              132
+            ],
+            [
+              62,
+              38
+            ],
+            [
+              194,
+              38
+            ],
+            [
+              62,
+              226
+            ],
+            [
+              194,
+              226
+            ]
+          ],
+          "labels": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "reused_visible_mask": true
+      },
+      "generation_report": {
+        "output": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786763512279\\stages\\001-without-layer-001.png",
+        "inside_mask_changed_pixels": 18790,
+        "outside_mask_changed_pixels": 0
+      }
+    }
+  ],
+  "engine": {
+    "name": "layer-images",
+    "commit": "13e5b5563df2716b5351057910b5601db5ff3521",
+    "model": "facebook/sam2.1-hiera-tiny"
+  },
+  "background": {
+    "name": "完整补全",
+    "asset": "layers/background.png",
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 256,
+      "height": 256
+    }
+  },
+  "composite": "output/recomposite.png",
+  "validation": {
+    "outside_mask_changed_pixels": 0,
+    "coordinate_round_trip_max_error": 0,
+    "original_recomposite_max_error": 0,
+    "recomposite_size": [
+      256,
+      256
+    ],
+    "recomposite": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786763512279\\output\\recomposite.png",
+    "psd_valid": true,
+    "psd_structure": {
+      "valid": true,
+      "errors": [],
+      "width": 256,
+      "height": 256,
+      "rootNames": [
+        "参考原图",
+        "元素_001_red-card",
+        "背景_完整补全"
+      ],
+      "layers": {
+        "参考原图": {
+          "left": 0,
+          "top": 0,
+          "width": 256,
+          "height": 256,
+          "hidden": true
+        },
+        "原始可见像素": {
+          "left": 72,
+          "top": 48,
+          "width": 112,
+          "height": 168,
+          "hidden": false
+        },
+        "AI补全_被遮挡区域": {
+          "left": 72,
+          "top": 48,
+          "width": 112,
+          "height": 168,
+          "hidden": false
+        },
+        "背景_完整补全": {
+          "left": 0,
+          "top": 0,
+          "width": 256,
+          "height": 256,
+          "hidden": false
+        }
+      },
+      "referenceHidden": true,
+      "referencePositionLocked": true,
+      "groupCount": 1,
+      "layerCount": 4
+    },
+    "psd": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786763512279\\output\\layered.psd",
+    "valid": true
+  }
+}

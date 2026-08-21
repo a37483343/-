@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CanvasEdgeData, CanvasGenerationHistoryItem, CanvasNodeData } from '../../types';
+import { MAX_IMAGE_GENERATION_COUNT } from '../../canvas/imageGenerationLimits';
 import { PORTS } from '../../canvas/nodeRegistry';
 import { createCanvasNode } from './workflowCanvasNodeFactory';
 import {
@@ -49,7 +50,18 @@ describe('workflow canvas state normalization', () => {
     expect(normalized.map((node) => node.id)).toEqual(['legacy-generator', 'prompt']);
     expect(normalized[0]).toMatchObject({ type: 'model-call', status: 'running' });
     expect(normalized[1]).toMatchObject({ status: 'error', referencedAssetIds: ['asset-a', 'asset-b'] });
-    expect(normalized[1].generationHistory).toHaveLength(30);
+    expect(normalized[1].generationHistory).toHaveLength(35);
+  });
+
+  it('preserves complete generation history when a project is reloaded', () => {
+    const node = createCanvasNode('image', { x: 0, y: 0 }, {
+      id: 'operations-image-node',
+      generationHistory: history(75),
+    });
+
+    const normalized = normalizeCanvasNodes([node], []);
+
+    expect(normalized.find((item) => item.id === node.id)?.generationHistory).toHaveLength(75);
   });
 
   it('adds a model-call node when a valid graph does not contain one', () => {
@@ -155,13 +167,22 @@ describe('workflow canvas state normalization', () => {
     });
   });
 
-  it('caps image generation requests at ten images during state normalization', () => {
+  it('preserves image generation counts above the old ten-image limit', () => {
     const normalized = normalizeGenerationConfig({
       mode: 'image',
       count: 18,
     }, 'image');
 
-    expect(normalized?.count).toBe(10);
+    expect(normalized?.count).toBe(18);
+  });
+
+  it('caps image generation requests at the client batch safety limit', () => {
+    const normalized = normalizeGenerationConfig({
+      mode: 'image',
+      count: 1000,
+    }, 'image');
+
+    expect(normalized?.count).toBe(MAX_IMAGE_GENERATION_COUNT);
   });
 
   it('preserves valid video asset-role bindings and removes invalid persisted roles', () => {

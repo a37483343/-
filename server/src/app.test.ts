@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { createServer, type Server } from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { buildBusinessApp } from './app.js';
 import { CommerceRepository } from './commerceRepository.js';
 import type { BusinessServerConfig } from './config.js';
@@ -8,12 +11,14 @@ import { createBusinessDatabase } from './database.js';
 
 const apps: FastifyInstance[] = [];
 const upstreamServers: Server[] = [];
+const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.close()));
   await Promise.all(upstreamServers.splice(0).map((server) => new Promise<void>((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
   })));
+  await Promise.all(temporaryDirectories.splice(0).map((directory) => fs.promises.rm(directory, { recursive: true, force: true })));
 });
 
 function cookieFrom(response: { headers: Record<string, string | string[] | undefined> }) {
@@ -43,6 +48,357 @@ async function makeApp(config: Partial<BusinessServerConfig> = {}) {
 }
 
 describe('business API', () => {
+  it('downloads authenticated managed image URLs through the server proxy', async () => {
+    const imageBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    const imageServer = createServer((_request, response) => {
+      response.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': String(imageBytes.byteLength),
+      });
+      response.end(imageBytes);
+    });
+    upstreamServers.push(imageServer);
+    await new Promise<void>((resolve) => imageServer.listen(0, '127.0.0.1', resolve));
+    const address = imageServer.address();
+    if (!address || typeof address === 'string') throw new Error('Mock image server did not bind to a port.');
+
+    const { app } = await makeApp({ localAutoLoginEnabled: true });
+    const session = await app.inject({
+      method: 'POST',
+      url: '/api/auth/local-session',
+      headers: { origin: 'http://127.0.0.1:5175' },
+    });
+    const remoteUrl = `http://127.0.0.1:${address.port}/generated.png?signature=temporary`;
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/managed/image-proxy?url=${encodeURIComponent(remoteUrl)}`,
+      headers: { cookie: cookieFrom(session) },
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers['content-type']).toContain('image/png');
+    expect(response.rawPayload).toEqual(imageBytes);
+  });
+
+  it('creates an administrator session automatically for the local workspace only', async () => {
+    const { app } = await makeApp({ localAutoLoginEnabled: true });
+    const localSession = await app.inject({
+      method: 'POST',
+      url: '/api/auth/local-session',
+      headers: { origin: 'http://127.0.0.1:5175' },
+    });
+    expect(localSession.statusCode).toBe(200);
+    expect(localSession.json().user).toMatchObject({
+      email: 'owner@example.com',
+      role: 'admin',
+    });
+
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { cookie: cookieFrom(localSession) },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().user.role).toBe('admin');
+  });
+
+  it('charges administrator points while preserving local workspace access', async () => {
+    const { app } = await makeApp({ localAutoLoginEnabled: true });
+    const localSession = await app.inject({
+      method: 'POST',
+      url: '/api/auth/local-session',
+      headers: { origin: 'http://127.0.0.1:5175' },
+    });
+    const cookie = cookieFrom(localSession);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const usage = await app.inject({
+        method: 'POST',
+        url: '/api/usage/skill-tasks/consume',
+        headers: { cookie },
+        payload: {
+          taskType: 'image-skill-assistant',
+          referenceKey: 'admin-simulation:assistant:1',
+        },
+      });
+      expect(usage.statusCode).toBe(200);
+      expect(usage.json()).toMatchObject({ balance: 495, chargedPoints: 5 });
+    }
+
+    const summary = await app.inject({
+      method: 'GET',
+      url: '/api/account/summary',
+      headers: { cookie },
+    });
+    expect(summary.json().aiPoints.wallet.balance).toBe(495);
+  });
+
+  it('does not expose local automatic sign-in when it is disabled', async () => {
+    const { app } = await makeApp({ localAutoLoginEnabled: false });
+    const response = await app.inject({ method: 'POST', url: '/api/auth/local-session' });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('keeps administrator personal relays private and supports capability routing', async () => {
+    const { app } = await makeApp();
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/personal-providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: '管理员图片中转',
+        baseUrl: 'http://127.0.0.1:9876/v1',
+        apiKey: 'secret-admin-key',
+        capabilities: ['image'],
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().provider).not.toHaveProperty('encrypted_api_key');
+    expect(created.json().provider.has_api_key).toBe(1);
+    const providerId = created.json().provider.id as string;
+
+    const routed = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-routes/image',
+      headers: { cookie: adminCookie },
+      payload: { providerId, upstreamModelId: 'relay-image-pro' },
+    });
+    expect(routed.statusCode).toBe(200);
+    expect(routed.json().routes).toContainEqual(expect.objectContaining({ capability: 'image', provider_id: providerId }));
+
+    const manualModel = await app.inject({
+      method: 'POST',
+      url: `/api/admin/ai/personal-providers/${providerId}/models`,
+      headers: { cookie: adminCookie },
+      payload: { modelId: 'relay-image-pro', displayName: 'Relay Image Pro', capabilities: ['image'] },
+    });
+    expect(manualModel.statusCode).toBe(201);
+    const binding = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-model-bindings/model-gpt-image-2',
+      headers: { cookie: adminCookie },
+      payload: { providerId, upstreamModelId: 'relay-image-pro', requestProtocol: 'openai-images' },
+    });
+    expect(binding.statusCode).toBe(200);
+
+    const config = await app.inject({ method: 'GET', url: '/api/admin/ai/config', headers: { cookie: adminCookie } });
+    expect(config.statusCode).toBe(200);
+    expect(config.json().personal.providers).toHaveLength(1);
+    expect(config.json().personal.routes).toContainEqual(expect.objectContaining({ capability: 'image', provider_id: providerId }));
+    expect(config.json().personal.models).toContainEqual(expect.objectContaining({ model_id: 'relay-image-pro', provider_id: providerId }));
+    expect(config.json().personal.bindings).toContainEqual(expect.objectContaining({
+      catalog_model_id: 'model-gpt-image-2',
+      upstream_model_id: 'relay-image-pro',
+      request_protocol: 'openai-images',
+    }));
+
+    const catalog = await app.inject({ method: 'GET', url: '/api/ai/catalog', headers: { cookie: adminCookie } });
+    expect(catalog.statusCode).toBe(200);
+    expect(catalog.json().runtime.image).toMatchObject({
+      source: 'admin-personal',
+      catalog_model_id: 'model-gpt-image-2',
+      catalog_model_key: 'gpt-image-2',
+      model_id: 'relay-image-pro',
+      upstream_model_id: 'relay-image-pro',
+      request_protocol: 'openai-images',
+    });
+    expect(catalog.json().runtime.models).toContainEqual(expect.objectContaining({
+      catalog_model_id: 'model-gpt-image-2',
+      model_id: 'gpt-image-2',
+      provider_name: '管理员图片中转',
+      upstream_model_id: 'relay-image-pro',
+      route_source: 'binding',
+      request_protocol: 'openai-images',
+    }));
+
+    const customer = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { email: 'personal-relay-customer@example.com', password: 'CustomerPass123!' },
+    });
+    const customerResponse = await app.inject({
+      method: 'GET',
+      url: '/api/admin/ai/config',
+      headers: { cookie: cookieFrom(customer) },
+    });
+    expect(customerResponse.statusCode).toBe(403);
+  }, 30_000);
+
+  it('separates the managed text billing model from the administrator upstream model', async () => {
+    let upstreamModel = '';
+    const upstream = createServer((request, response) => {
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => { body += chunk; });
+      request.on('end', () => {
+        upstreamModel = String((JSON.parse(body) as { model?: string }).model ?? '');
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+      });
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp();
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+    const provider = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/personal-providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: '管理员文字中转',
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        apiKey: 'secret-text-key',
+        capabilities: ['text'],
+      },
+    });
+    const providerId = provider.json().provider.id as string;
+    const enabledModel = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/models/model-platform-text',
+      headers: { cookie: adminCookie },
+      payload: { displayName: '平台语言模型', retailPriceFen: 5, pointsCost: 5, enabled: true },
+    });
+    expect(enabledModel.statusCode, enabledModel.body).toBe(200);
+    expect(enabledModel.json().model.enabled).toBe(1);
+    const binding = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-model-bindings/model-platform-text',
+      headers: { cookie: adminCookie },
+      payload: { providerId, upstreamModelId: 'gpt-5-6' },
+    });
+    expect(binding.statusCode).toBe(200);
+
+    const catalog = await app.inject({ method: 'GET', url: '/api/ai/catalog', headers: { cookie: adminCookie } });
+    expect(catalog.json().runtime.text).toMatchObject({
+      source: 'admin-personal',
+      catalog_model_id: 'model-platform-text',
+      catalog_model_key: 'platform-text-default',
+      model_id: 'gpt-5-6',
+      upstream_model_id: 'gpt-5-6',
+    });
+
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/chat/completions',
+      headers: { cookie: adminCookie, 'x-canvas-request-id': 'text:model-separation' },
+      payload: {
+        model: 'platform-text-default',
+        messages: [{ role: 'user', content: 'test' }],
+      },
+    });
+    expect(generated.statusCode).toBe(200);
+    expect(generated.headers['x-ai-points-charged']).toBe('5');
+    expect(upstreamModel).toBe('gpt-5-6');
+    const summary = await app.inject({
+      method: 'GET',
+      url: '/api/account/summary',
+      headers: { cookie: adminCookie },
+    });
+    expect(summary.json().aiPoints.wallet.balance).toBe(495);
+  });
+
+  it('fails over an administrator managed job to the backup relay without a second reservation', async () => {
+    let primaryCalls = 0;
+    let backupCalls = 0;
+    const primary = createServer((_request, response) => {
+      primaryCalls += 1;
+      response.writeHead(503, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: 'primary unavailable' }));
+    });
+    const backup = createServer((_request, response) => {
+      backupCalls += 1;
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ data: [{ b64_json: 'backup-image' }] }));
+    });
+    upstreamServers.push(primary, backup);
+    await Promise.all([
+      new Promise<void>((resolve) => primary.listen(0, '127.0.0.1', resolve)),
+      new Promise<void>((resolve) => backup.listen(0, '127.0.0.1', resolve)),
+    ]);
+    const primaryAddress = primary.address();
+    const backupAddress = backup.address();
+    if (!primaryAddress || typeof primaryAddress === 'string' || !backupAddress || typeof backupAddress === 'string') {
+      throw new Error('Mock relays did not bind to ports.');
+    }
+    const { app, database } = await makeApp();
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+    const createProvider = async (name: string, port: number) => app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/personal-providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name,
+        baseUrl: `http://127.0.0.1:${port}`,
+        apiKey: `relay-${port}-key`,
+        capabilities: ['image'],
+      },
+    });
+    const primaryProvider = await createProvider('主图片中转', primaryAddress.port);
+    const backupProvider = await createProvider('备用图片中转', backupAddress.port);
+    const primaryId = primaryProvider.json().provider.id as string;
+    const backupId = backupProvider.json().provider.id as string;
+    const route = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-routes/image',
+      headers: { cookie: adminCookie },
+      payload: {
+        providerId: primaryId,
+        upstreamModelId: 'primary-image',
+        backupProviderId: backupId,
+        backupUpstreamModelId: 'backup-image',
+      },
+    });
+    expect(route.statusCode).toBe(200);
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/images/generations',
+      headers: { cookie: adminCookie, 'x-canvas-request-id': 'admin-failover:test:1' },
+      payload: { model: 'gpt-image-2', prompt: 'failover' },
+    });
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(generated.json()).toEqual({ data: [{ b64_json: 'backup-image' }] });
+    expect(generated.headers['x-ai-relay-role']).toBe('backup');
+    expect(generated.headers['x-ai-points-charged']).toBe('50');
+    expect(primaryCalls).toBe(1);
+    expect(backupCalls).toBe(1);
+    const job = database.prepare(`
+      SELECT runtime_provider_id, runtime_model_id, runtime_failover_count, runtime_attempts_json, status
+      FROM ai_jobs ORDER BY created_at DESC LIMIT 1
+    `).get() as Record<string, unknown>;
+    expect(job).toMatchObject({
+      runtime_provider_id: backupId,
+      runtime_model_id: 'backup-image',
+      runtime_failover_count: 1,
+      status: 'succeeded',
+    });
+    expect(String(job.runtime_attempts_json)).toContain('HTTP 503');
+    const summary = await app.inject({
+      method: 'GET',
+      url: '/api/account/summary',
+      headers: { cookie: adminCookie },
+    });
+    expect(summary.json().aiPoints.wallet.balance).toBe(450);
+  }, 30_000);
+
   it('registers a customer and exposes public checkout settings', async () => {
     const { app } = await makeApp();
     const config = await app.inject({ method: 'GET', url: '/api/public/config' });
@@ -71,6 +427,10 @@ describe('business API', () => {
 
   it('confirms a permanent license once and grants 500 non-expiring unified AI points', async () => {
     const { app, database } = await makeApp();
+    const permanentProduct = database.prepare(`
+      SELECT price_cents, granted_ai_points FROM products WHERE id = 'ops-pro-monthly'
+    `).get() as { price_cents: number; granted_ai_points: number };
+    expect(permanentProduct).toEqual({ price_cents: 29_900, granted_ai_points: 500 });
     const register = await app.inject({
       method: 'POST',
       url: '/api/auth/register',
@@ -160,7 +520,238 @@ describe('business API', () => {
     expect(afterUsage.json().aiPoints.wallet.balance).toBe(495);
   });
 
-  it('creates compute top-ups and tracks relay quota awaiting sync', async () => {
+  it('validates product changes, preserves existing order snapshots, and records before/after audit data', async () => {
+    const { app, database } = await makeApp();
+    const register = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { email: 'product-buyer@example.com', password: 'BuyerPass123!' },
+    });
+    const customerCookie = cookieFrom(register);
+    const existingOrder = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      headers: { cookie: customerCookie },
+      payload: { productId: 'ops-pro-monthly' },
+    });
+    expect(existingOrder.statusCode).toBe(201);
+    expect(existingOrder.json().order.amount_cents).toBe(29_900);
+
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+
+    const zeroPrice = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/products/compute-30',
+      headers: { cookie: adminCookie },
+      payload: { priceCents: 0 },
+    });
+    expect(zeroPrice.statusCode).toBe(400);
+    expect(zeroPrice.json().error).toContain('价格必须大于');
+
+    const zeroPoints = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/products/compute-30',
+      headers: { cookie: adminCookie },
+      payload: { grantedAiPoints: 0 },
+    });
+    expect(zeroPoints.statusCode).toBe(400);
+    expect(zeroPoints.json().error).toContain('到账积分必须大于');
+
+    const legacyField = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/products/ops-pro-monthly',
+      headers: { cookie: adminCookie },
+      payload: { membershipDays: 30 },
+    });
+    expect(legacyField.statusCode).toBe(400);
+    expect(legacyField.json().error).toContain('不支持修改商品字段');
+
+    const update = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/products/ops-pro-monthly',
+      headers: { cookie: adminCookie },
+      payload: { priceCents: 32_900, grantedAiPoints: 700 },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json().product).toMatchObject({
+      id: 'ops-pro-monthly',
+      priceCents: 32_900,
+      membershipDays: 0,
+      grantedAiPoints: 700,
+    });
+
+    const orders = await app.inject({
+      method: 'GET',
+      url: '/api/admin/orders',
+      headers: { cookie: adminCookie },
+    });
+    const originalOrder = orders.json().orders.find((order: { id: string }) => order.id === existingOrder.json().order.id);
+    expect(originalOrder.amount_cents).toBe(29_900);
+    expect(originalOrder).toMatchObject({
+      product_name: '运营 Skill Pro 永久版',
+      product_kind: 'membership',
+      granted_ai_points_snapshot: 500,
+      refund_policy_version: 'points-v1',
+      checkout_channel: 'manual-transfer',
+    });
+
+    database.prepare(`UPDATE orders SET checkout_channel = 'wechat-native' WHERE id = ?`)
+      .run(existingOrder.json().order.id);
+    const blockedManualConfirmation = await app.inject({
+      method: 'POST',
+      url: `/api/admin/orders/${existingOrder.json().order.id}/confirm`,
+      headers: { cookie: adminCookie },
+      payload: { note: 'must be rejected' },
+    });
+    expect(blockedManualConfirmation.statusCode).toBe(400);
+    expect(blockedManualConfirmation.json().error).toContain('只能由支付平台回调');
+    database.prepare(`UPDATE orders SET checkout_channel = 'manual-transfer' WHERE id = ?`)
+      .run(existingOrder.json().order.id);
+    const confirmation = await app.inject({
+      method: 'POST',
+      url: `/api/admin/orders/${existingOrder.json().order.id}/confirm`,
+      headers: { cookie: adminCookie },
+      payload: { note: 'manual transfer verified' },
+    });
+    expect(confirmation.statusCode).toBe(200);
+    const customerSummary = await app.inject({
+      method: 'GET',
+      url: '/api/account/summary',
+      headers: { cookie: customerCookie },
+    });
+    expect(customerSummary.json().aiPoints.wallet.balance).toBe(500);
+
+    const audit = await app.inject({
+      method: 'GET',
+      url: '/api/admin/products/audit',
+      headers: { cookie: adminCookie },
+    });
+    expect(audit.statusCode).toBe(200);
+    expect(audit.json().audits[0]).toMatchObject({
+      product_id: 'ops-pro-monthly',
+      actor_email: 'owner@example.com',
+      before: { priceCents: 29_900, grantedAiPoints: 500 },
+      after: { priceCents: 32_900, grantedAiPoints: 700 },
+    });
+  });
+
+  it('rejects private-network URLs for platform-managed providers', async () => {
+    const { app } = await makeApp();
+    const admin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/providers/platform-managed',
+      headers: { cookie: cookieFrom(admin) },
+      payload: { baseUrl: 'https://169.254.169.254/latest' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toContain('内部或保留网络');
+  });
+
+  it('syncs shared provider models into the pricing catalog without overwriting admin pricing', async () => {
+    let upstreamAuthorization = '';
+    const upstream = createServer((request, response) => {
+      upstreamAuthorization = request.headers.authorization ?? '';
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({
+        data: [
+          { id: 'agent5-gpt-image', name: 'Agent 5 GPT Image' },
+          { id: 'agent5-veo31', name: 'Agent 5 Veo 31' },
+        ],
+      }));
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp();
+    const admin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(admin);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: '同步模型中转',
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        apiKey: 'shared-sync-secret',
+        capabilities: ['text', 'image', 'video'],
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const providerId = created.json().provider.id as string;
+
+    const synced = await app.inject({
+      method: 'POST',
+      url: `/api/admin/ai/providers/${providerId}/models/sync`,
+      headers: { cookie: adminCookie },
+    });
+    expect(synced.statusCode, synced.body).toBe(200);
+    expect(upstreamAuthorization).toBe('Bearer shared-sync-secret');
+    expect(synced.json().models).toContainEqual(expect.objectContaining({
+      provider_id: providerId,
+      model_id: 'agent5-gpt-image',
+      capability: 'image',
+      endpoint_path: 'images/generations',
+      billing_unit: 'image',
+      retail_price_fen: 0,
+      points_cost: 0,
+      enabled: 0,
+    }));
+    expect(synced.json().models).toContainEqual(expect.objectContaining({
+      provider_id: providerId,
+      model_id: 'agent5-veo31',
+      capability: 'video',
+      endpoint_path: 'videos/generations',
+      billing_unit: 'second',
+      enabled: 0,
+    }));
+
+    const imageModel = synced.json().models.find((model: { model_id: string }) => model.model_id === 'agent5-gpt-image') as { id: string } | undefined;
+    if (!imageModel) throw new Error('Expected synced image model.');
+    const priced = await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/ai/models/${imageModel.id}`,
+      headers: { cookie: adminCookie },
+      payload: {
+        displayName: '已定价图片模型',
+        retailPriceFen: 8800,
+        pointsCost: 88,
+        enabled: true,
+      },
+    });
+    expect(priced.statusCode, priced.body).toBe(200);
+
+    const syncedAgain = await app.inject({
+      method: 'POST',
+      url: `/api/admin/ai/providers/${providerId}/models/sync`,
+      headers: { cookie: adminCookie },
+    });
+    expect(syncedAgain.statusCode, syncedAgain.body).toBe(200);
+    const afterSync = syncedAgain.json().models.find((model: { id: string }) => model.id === imageModel.id);
+    expect(afterSync).toMatchObject({
+      display_name: '已定价图片模型',
+      retail_price_fen: 8800,
+      points_cost: 88,
+      enabled: 1,
+    });
+  });
+
+  it('uses the shared platform provider for managed generation after a points top-up', async () => {
     let upstreamAuthorization = '';
     let upstreamPath = '';
     const upstream = createServer((request, response) => {
@@ -180,7 +771,6 @@ describe('business API', () => {
       payload: { email: 'compute@example.com', password: 'ComputePass123!' },
     });
     const customerCookie = cookieFrom(register);
-    const userId = register.json().user.id as string;
     const order = await app.inject({
       method: 'POST',
       url: '/api/orders',
@@ -194,6 +784,13 @@ describe('business API', () => {
       payload: { email: 'owner@example.com', password: 'AdminPass123!' },
     });
     const adminCookie = cookieFrom(adminLogin);
+    const configuredProvider = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/providers/platform-managed',
+      headers: { cookie: adminCookie },
+      payload: { apiKey: 'shared-platform-secret', enabled: true },
+    });
+    expect(configuredProvider.statusCode).toBe(200);
     await app.inject({
       method: 'POST',
       url: `/api/admin/orders/${order.json().order.id}/confirm`,
@@ -212,25 +809,13 @@ describe('business API', () => {
       headers: { cookie: adminCookie },
     });
 
-    const bind = await app.inject({
-      method: 'PUT',
-      url: `/api/admin/users/${userId}/relay-key`,
-      headers: { cookie: adminCookie },
-      payload: { externalKeyId: 'relay-user-001', key: 'secret-value' },
-    });
-    expect(bind.statusCode).toBe(200);
-
     const summary = await app.inject({
       method: 'GET',
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
     expect(summary.json().wallet.balance).toBe(10500);
-    expect(summary.json().relay).toMatchObject({
-      external_key_id: 'relay-user-001',
-      desired_quota: 0,
-      sync_status: 'pending',
-    });
+    expect(summary.json()).not.toHaveProperty('relay');
 
     const generated = await app.inject({
       method: 'POST',
@@ -240,8 +825,8 @@ describe('business API', () => {
     });
     expect(generated.statusCode).toBe(200);
     expect(generated.json()).toEqual({ data: [{ b64_json: 'test-image' }] });
-    expect(generated.headers['x-ai-points-charged']).toBe('20');
-    expect(upstreamAuthorization).toBe('Bearer secret-value');
+    expect(generated.headers['x-ai-points-charged']).toBe('50');
+    expect(upstreamAuthorization).toBe('Bearer shared-platform-secret');
     expect(upstreamPath).toBe('/v1/images/generations');
 
     const afterGeneration = await app.inject({
@@ -249,11 +834,167 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(afterGeneration.json().aiPoints.wallet.balance).toBe(10480);
+    expect(afterGeneration.json().aiPoints.wallet.balance).toBe(10450);
     expect(afterGeneration.json().aiPoints.jobs[0]).toMatchObject({
       status: 'succeeded',
-      charged_points: 20,
+      charged_points: 50,
     });
+  });
+
+  it('routes Nano Banana chat image requests through the enabled image pricing row', async () => {
+    let upstreamPath = '';
+    let upstreamModel = '';
+    let upstreamBody = '';
+    const upstream = createServer((request, response) => {
+      upstreamPath = request.url ?? '';
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => { body += chunk; });
+      request.on('end', () => {
+        upstreamBody = body;
+        upstreamModel = String((JSON.parse(body) as { model?: string }).model ?? '');
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.write(JSON.stringify({ choices: [{ message: { content: [{ type: 'image_url', image_url: { url: 'https://cdn.example.test/generated.png' } }] } }] }));
+        setTimeout(() => response.end(), 1_500).unref();
+      });
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp({
+      relayBaseUrl: `http://127.0.0.1:${address.port}`,
+      localAutoLoginEnabled: true,
+    });
+    const session = await app.inject({
+      method: 'POST',
+      url: '/api/auth/local-session',
+      headers: { origin: 'http://127.0.0.1:5175' },
+    });
+    const cookie = cookieFrom(session);
+    const configuredProvider = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/providers/platform-managed',
+      headers: { cookie },
+      payload: { apiKey: 'shared-platform-secret', enabled: true },
+    });
+    expect(configuredProvider.statusCode).toBe(200);
+    const enabledModel = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/models/model-nanobanana2',
+      headers: { cookie },
+      payload: { enabled: true },
+    });
+    expect(enabledModel.statusCode).toBe(200);
+
+    const startedAt = Date.now();
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/chat/completions',
+      headers: { cookie, 'x-canvas-request-id': 'image:nanobanana2:chat' },
+      payload: {
+        model: 'nanobanana2',
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Create an image.' },
+            { type: 'image_url', image_url: { url: 'data:image/png;base64,dGVzdA==' } },
+          ],
+        }],
+        stream: false,
+      },
+    });
+
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+    expect(generated.headers['x-ai-upstream-response-recovered']).toBe('1');
+    expect(generated.headers['x-ai-points-charged']).toBe('30');
+    expect(upstreamPath).toBe('/v1/chat/completions');
+    expect(upstreamModel).toBe('nanobanana2');
+  });
+
+  it('corrects a stale Nano Banana Images/Edit request using an openai-chat binding', async () => {
+    let upstreamPath = '';
+    let upstreamBody = '';
+    const upstream = createServer((request, response) => {
+      upstreamPath = request.url ?? '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => { upstreamBody += chunk; });
+      request.on('end', () => {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.write(JSON.stringify({
+          choices: [{ message: { content: '![generated](https://cdn.example.test/nano.png)' } }],
+        }));
+        setTimeout(() => response.end(), 1_500).unref();
+      });
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp();
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+    const provider = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/personal-providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: 'YMan Gemini 测试中转',
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        apiKey: 'nano-secret',
+        capabilities: ['image'],
+      },
+    });
+    expect(provider.statusCode).toBe(201);
+    const providerId = provider.json().provider.id as string;
+    const binding = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-model-bindings/model-nanobanana2',
+      headers: { cookie: adminCookie },
+      payload: {
+        providerId,
+        upstreamModelId: 'gemini-3.1-flash-image',
+        requestProtocol: 'openai-chat',
+      },
+    });
+    expect(binding.statusCode).toBe(200);
+    const enabledModel = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/models/model-nanobanana2',
+      headers: { cookie: adminCookie },
+      payload: { enabled: true },
+    });
+    expect(enabledModel.statusCode, enabledModel.body).toBe(200);
+    expect(enabledModel.json().model.enabled).toBe(1);
+
+    const startedAt = Date.now();
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/images/edits',
+      headers: { cookie: adminCookie, 'x-canvas-request-id': 'image:nanobanana2:bound-edit' },
+      payload: {
+        model: 'nanobanana2',
+        prompt: 'Create an image using the reference.',
+        image: 'data:image/png;base64,dGVzdA==',
+      },
+    });
+
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+    expect(generated.headers['x-ai-upstream-response-recovered']).toBe('1');
+    expect(generated.headers['x-ai-image-protocol-corrected']).toBe('openai-chat');
+    expect(generated.json()).toMatchObject({ data: [{ url: 'https://cdn.example.test/nano.png' }] });
+    expect(upstreamPath).toBe('/v1/chat/completions');
+    expect(upstreamBody).toContain('"model":"gemini-3.1-flash-image"');
+    expect(upstreamBody).toContain('"type":"image_url"');
+    expect(upstreamBody).toContain('data:image/png;base64,dGVzdA==');
   });
 
   it('processes an automatic payment event idempotently', async () => {
@@ -303,7 +1044,7 @@ describe('business API', () => {
     const upstream = createServer((request, response) => {
       upstreamAuthorization = request.headers.authorization ?? '';
       response.writeHead(shouldFail ? 502 : 200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify(shouldFail ? { error: 'upstream failed' } : { data: [{ url: 'ok' }] }));
+      response.end(JSON.stringify(shouldFail ? { error: 'upstream failed' } : { data: [{ url: 'https://relay.example/generated.png' }] }));
     });
     upstreamServers.push(upstream);
     await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
@@ -345,12 +1086,12 @@ describe('business API', () => {
         endpointPath: 'videos/generations',
         billingUnit: 'second',
         upstreamCostMicros: 150000,
-        retailPriceFen: 20,
-        pointsCost: 20,
+        retailPriceFen: 30,
+        pointsCost: 30,
       },
     });
     expect(videoModel.statusCode).toBe(201);
-    expect(videoModel.json().model).toMatchObject({ model_id: 'test-video-v1', points_cost: 20 });
+    expect(videoModel.json().model).toMatchObject({ model_id: 'test-video-v1', points_cost: 30 });
     const membership = await app.inject({
       method: 'POST',
       url: '/api/orders',
@@ -387,7 +1128,7 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(summary.json().aiPoints.wallet.balance).toBe(480);
+    expect(summary.json().aiPoints.wallet.balance).toBe(450);
     expect(summary.json().aiPoints.jobs.map((job: { status: string }) => job.status)).toEqual(['failed', 'succeeded']);
 
     await app.inject({
@@ -408,8 +1149,200 @@ describe('business API', () => {
       url: '/api/account/summary',
       headers: { cookie: customerCookie },
     });
-    expect(afterDisabled.json().aiPoints.wallet.balance).toBe(480);
+    expect(afterDisabled.json().aiPoints.wallet.balance).toBe(450);
   });
+
+  it('forwards the configured runtime model for managed multipart image edits', async () => {
+    let upstreamBody = '';
+    let upstreamContentType = '';
+    const upstream = createServer((request, response) => {
+      upstreamContentType = request.headers['content-type'] ?? '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => { upstreamBody += chunk; });
+      request.on('end', () => {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.write('{"data":[{"url":"https://relay.example/generated.png"');
+        setTimeout(() => response.destroy(), 10);
+      });
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp({ relayBaseUrl: `http://127.0.0.1:${address.port}` });
+    const customer = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { email: 'managed-edit@example.com', password: 'ManagedEdit123!' },
+    });
+    const customerCookie = cookieFrom(customer);
+    const admin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(admin);
+    await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/providers/platform-managed',
+      headers: { cookie: adminCookie },
+      payload: { apiKey: 'managed-edit-secret', enabled: true },
+    });
+    const order = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      headers: { cookie: customerCookie },
+      payload: { productId: 'ops-pro-monthly' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/api/admin/orders/${order.json().order.id}/simulate-payment`,
+      headers: { cookie: adminCookie },
+    });
+
+    const boundary = 'canvas-managed-edit-boundary';
+    const multipartPayload = [
+      `--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\ngpt-image-2-2k\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="prompt"\r\n\r\nKeep the product unchanged.\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="size"\r\n\r\n2048x2048\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="product.png"\r\nContent-Type: image/png\r\n\r\ntest-image\r\n`,
+      `--${boundary}--\r\n`,
+    ].join('');
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/images/edits',
+      headers: {
+        cookie: customerCookie,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+        'x-canvas-request-id': 'managed-edit:canonical-model',
+      },
+      payload: multipartPayload,
+    });
+
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(generated.headers['x-ai-upstream-response-recovered']).toBe('1');
+    expect(generated.json()).toEqual({ data: [{ url: 'https://relay.example/generated.png' }] });
+    expect(upstreamContentType).toContain('multipart/form-data');
+    expect(upstreamBody).toContain('name="model"');
+    expect(upstreamBody).toContain('gpt-image-2');
+    expect(upstreamBody).not.toContain('gpt-image-2-2k');
+    expect(upstreamBody).toContain('2048x2048');
+  });
+
+  it('recovers a truncated base64 image payload after the relay closes early', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const base64 = png.toString('base64');
+    const upstream = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.write(`{"data":[{"b64_json":"${base64.slice(0, -2)}`);
+      setTimeout(() => response.destroy(), 10);
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp({ relayBaseUrl: `http://127.0.0.1:${address.port}` });
+    const customer = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { email: 'managed-partial-base64@example.com', password: 'ManagedPartial123!' },
+    });
+    const admin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/providers/platform-managed',
+      headers: { cookie: cookieFrom(admin) },
+      payload: { apiKey: 'managed-partial-base64-secret', enabled: true },
+    });
+    const order = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      headers: { cookie: cookieFrom(customer) },
+      payload: { productId: 'ops-pro-monthly' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/api/admin/orders/${order.json().order.id}/simulate-payment`,
+      headers: { cookie: cookieFrom(admin) },
+    });
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/images/generations',
+      headers: { cookie: cookieFrom(customer), 'x-canvas-request-id': 'managed-partial-base64:1' },
+      payload: { model: 'gpt-image-2', prompt: 'partial image' },
+    });
+
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(generated.headers['x-ai-upstream-response-recovered']).toBe('1');
+    const payload = generated.json() as { data: Array<{ b64_json: string }> };
+    expect(payload.data[0].b64_json.startsWith('iVBORw0KGgo')).toBe(true);
+    expect(Buffer.from(payload.data[0].b64_json, 'base64').subarray(0, 8)).toEqual(png.subarray(0, 8));
+  }, 30_000);
+
+  it('wraps an interrupted raw image response as an OpenAI image payload', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const upstream = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'image/png' });
+      response.write(png);
+      setTimeout(() => response.destroy(), 10);
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+
+    const { app } = await makeApp({ relayBaseUrl: `http://127.0.0.1:${address.port}` });
+    const customer = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { email: 'managed-raw-image@example.com', password: 'ManagedRawImage123!' },
+    });
+    const admin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/providers/platform-managed',
+      headers: { cookie: cookieFrom(admin) },
+      payload: { apiKey: 'managed-raw-image-secret', enabled: true },
+    });
+    const order = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      headers: { cookie: cookieFrom(customer) },
+      payload: { productId: 'ops-pro-monthly' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/api/admin/orders/${order.json().order.id}/simulate-payment`,
+      headers: { cookie: cookieFrom(admin) },
+    });
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/images/generations',
+      headers: { cookie: cookieFrom(customer), 'x-canvas-request-id': 'managed-raw-image:1' },
+      payload: { model: 'gpt-image-2', prompt: 'raw image' },
+    });
+
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(generated.headers['x-ai-upstream-response-recovered']).toBe('1');
+    const payload = generated.json() as { data: Array<{ b64_json: string }> };
+    expect(Buffer.from(payload.data[0].b64_json, 'base64')).toEqual(png);
+  }, 30_000);
 
   it('settles text models from upstream token usage and rejects provider overload', async () => {
     let release: (() => void) | undefined;
@@ -680,7 +1613,7 @@ describe('business API', () => {
     await app.inject({ method: 'PATCH', url: '/api/admin/ai/providers/platform-managed', headers: { cookie: adminCookie }, payload: { apiKey: 'video-secret', enabled: true } });
     const model = await app.inject({
       method: 'POST', url: '/api/admin/ai/models', headers: { cookie: adminCookie },
-      payload: { displayName: 'Async Video', modelId: 'async-video-v1', capability: 'video', endpointPath: 'videos/generations', billingUnit: 'second', upstreamCostMicros: 150000, retailPriceFen: 20, pointsCost: 20, enabled: true },
+      payload: { displayName: 'Async Video', modelId: 'async-video-v1', capability: 'video', endpointPath: 'videos/generations', billingUnit: 'second', upstreamCostMicros: 150000, retailPriceFen: 30, pointsCost: 30, enabled: true },
     });
     expect(model.statusCode).toBe(201);
     const order = await app.inject({ method: 'POST', url: '/api/orders', headers: { cookie: customerCookie }, payload: { productId: 'ops-pro-monthly' } });
@@ -697,11 +1630,11 @@ describe('business API', () => {
     const completed = await app.inject({ method: 'GET', url: `/api/managed/jobs/${jobId}`, headers: { cookie: customerCookie } });
     expect(completed.statusCode, completed.body).toBe(200);
     expect(completed.json()).toMatchObject({ jobId, status: 'succeeded', result: { status: 'completed' } });
-    expect(completed.headers['x-ai-points-charged']).toBe('20');
+    expect(completed.headers['x-ai-points-charged']).toBe('30');
     const repeated = await app.inject({ method: 'GET', url: `/api/managed/jobs/${jobId}`, headers: { cookie: customerCookie } });
     expect(repeated.json().status).toBe('succeeded');
     const summary = await app.inject({ method: 'GET', url: '/api/account/summary', headers: { cookie: customerCookie } });
-    expect(summary.json().aiPoints.wallet.balance).toBe(480);
+    expect(summary.json().aiPoints.wallet.balance).toBe(470);
     expect(upstreamPaths).toEqual(['POST /v1/videos/generations', 'GET /v1/videos/provider-video-1']);
   });
 
@@ -728,4 +1661,127 @@ describe('business API', () => {
     expect(() => commerce.beginRefund(customers[0].orderId, admin.json().user.id, 'customer request'))
       .toThrow(/积分已使用 5/);
   });
+
+  it('quotes a multi-item Skill run once and refunds the failed item after settlement', async () => {
+    const upstream = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk) => { body += chunk.toString(); });
+      request.on('end', () => {
+        const failed = body.includes('fail-this-item');
+        response.writeHead(failed ? 502 : 200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify(failed ? { error: 'failed' } : { data: [{ url: 'https://relay.example/generated.png' }] }));
+      });
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+    const { app } = await makeApp({ relayBaseUrl: `http://127.0.0.1:${address.port}` });
+    const customer = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'skill-run@example.com', password: 'SkillRun123!' } });
+    const customerCookie = cookieFrom(customer);
+    const admin = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'owner@example.com', password: 'AdminPass123!' } });
+    const adminCookie = cookieFrom(admin);
+    await app.inject({ method: 'PATCH', url: '/api/admin/ai/providers/platform-managed', headers: { cookie: adminCookie }, payload: { apiKey: 'skill-run-secret', enabled: true } });
+    const order = await app.inject({ method: 'POST', url: '/api/orders', headers: { cookie: customerCookie }, payload: { productId: 'ops-pro-monthly' } });
+    await app.inject({ method: 'POST', url: `/api/admin/orders/${order.json().order.id}/simulate-payment`, headers: { cookie: adminCookie } });
+
+    const quote = await app.inject({
+      method: 'POST', url: '/api/ai/quotes', headers: { cookie: customerCookie },
+      payload: {
+        referenceKey: 'skill-run:partial-refund',
+        items: [
+          { itemKey: 'image-1', chargeCategory: 'image_generation', providerMode: 'platform', requestedModel: 'gpt-image-2', endpointPath: 'images/generations', units: 1 },
+          { itemKey: 'image-2', chargeCategory: 'image_generation', providerMode: 'platform', requestedModel: 'gpt-image-2', endpointPath: 'images/generations', units: 1 },
+        ],
+      },
+    });
+    expect(quote.statusCode, quote.body).toBe(201);
+    expect(quote.json().run).toMatchObject({ status: 'quoted', quoted_points: 100 });
+    const runId = quote.json().run.id as string;
+    const reserved = await app.inject({ method: 'POST', url: `/api/ai/skill-runs/${runId}/reserve`, headers: { cookie: customerCookie } });
+    expect(reserved.json().run).toMatchObject({ status: 'running', reserved_points: 100 });
+
+    const success = await app.inject({
+      method: 'POST', url: '/api/managed/v1/images/generations',
+      headers: { cookie: customerCookie, 'x-canvas-request-id': 'skill-run:image-1', 'x-skill-run-id': runId, 'x-skill-run-item-key': 'image-1' },
+      payload: { model: 'gpt-image-2', prompt: 'success' },
+    });
+    expect(success.statusCode).toBe(200);
+    const failure = await app.inject({
+      method: 'POST', url: '/api/managed/v1/images/generations',
+      headers: { cookie: customerCookie, 'x-canvas-request-id': 'skill-run:image-2', 'x-skill-run-id': runId, 'x-skill-run-item-key': 'image-2' },
+      payload: { model: 'gpt-image-2', prompt: 'fail-this-item' },
+    });
+    expect(failure.statusCode).toBe(502);
+    const settled = await app.inject({ method: 'GET', url: `/api/ai/skill-runs/${runId}`, headers: { cookie: customerCookie } });
+    expect(settled.json().run).toMatchObject({
+      status: 'partially_succeeded',
+      charged_points: 50,
+      refunded_points: 50,
+    });
+    const summary = await app.inject({ method: 'GET', url: '/api/account/summary', headers: { cookie: customerCookie } });
+    expect(summary.json().aiPoints.wallet.balance).toBe(450);
+  });
+
+  it('keeps canvas custom providers outside operations quotes and platform points', async () => {
+    let authorization = '';
+    const upstream = createServer((request, response) => {
+      authorization = request.headers.authorization ?? '';
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ data: [{ url: 'custom-ok' }] }));
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
+    const { app } = await makeApp();
+    const customer = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'custom-provider@example.com', password: 'CustomProvider123!' } });
+    const customerCookie = cookieFrom(customer);
+    const created = await app.inject({
+      method: 'POST', url: '/api/canvas/ai/providers', headers: { cookie: customerCookie },
+      payload: {
+        name: 'My Image Relay',
+        baseUrl: `http://127.0.0.1:${address.port}`,
+        apiKey: 'custom-secret',
+        modelId: 'custom-image-v1',
+        capability: 'image',
+        endpointPath: 'images/generations',
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const providerId = created.json().provider.id as string;
+    const quote = await app.inject({
+      method: 'POST', url: '/api/ai/quotes', headers: { cookie: customerCookie },
+      payload: {
+        referenceKey: 'custom-provider:zero-points',
+        items: [{ itemKey: 'custom-image', chargeCategory: 'image_generation', providerMode: 'custom', requestedModel: 'custom-image-v1', endpointPath: 'images/generations', units: 1 }],
+      },
+    });
+    expect(quote.statusCode).toBe(400);
+    expect(quote.json().error).toContain('运营工作台只能使用平台托管模型');
+    const legacyProviders = await app.inject({
+      method: 'GET', url: '/api/account/ai/providers', headers: { cookie: customerCookie },
+    });
+    expect(legacyProviders.statusCode).toBe(404);
+    const legacyProxy = await app.inject({
+      method: 'POST', url: '/api/custom-managed/v1/images/generations', headers: { cookie: customerCookie },
+      payload: { model: 'custom-image-v1', prompt: 'legacy route' },
+    });
+    expect(legacyProxy.statusCode).toBe(404);
+    const generated = await app.inject({
+      method: 'POST', url: '/api/canvas/custom/v1/images/generations',
+      headers: {
+        cookie: customerCookie,
+        authorization: `Bearer canvas-provider:${providerId}`,
+      },
+      payload: { model: 'ignored-client-model', prompt: 'test' },
+    });
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(generated.headers['x-ai-points-charged']).toBe('0');
+    expect(generated.headers['x-ai-billing-mode']).toBe('canvas-custom');
+    expect(authorization).toBe('Bearer custom-secret');
+    const summary = await app.inject({ method: 'GET', url: '/api/account/summary', headers: { cookie: customerCookie } });
+    expect(summary.json().aiPoints.wallet.balance).toBe(0);
+  });
+
 });

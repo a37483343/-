@@ -117,6 +117,7 @@ interface LegacyProvider {
   apiKey?: string;
   selectedModel?: string;
   model?: string;
+  runtimeModel?: string;
   embeddingModel?: string;
   modelList?: string[];
   discoveredModels?: ProviderConfig['discoveredModels'];
@@ -290,6 +291,7 @@ function normalizeProfile(profile: LegacyProvider, index: number): ProviderConfi
     baseUrl: profile.baseUrl ?? meta.defaultBaseUrl,
     apiKey: profile.apiKey ?? '',
     model,
+    runtimeModel: profile.runtimeModel,
     embeddingModel: profile.embeddingModel ?? (providerType === 'openai-compatible' ? 'text-embedding-3-small' : ''),
     modelList: normalizeTextProviderModelList(providerType, model, profile.modelList, sanitizeCrossProviderDefaults),
     discoveredModels: profile.discoveredModels,

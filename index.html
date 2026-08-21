@@ -7,9 +7,45 @@
     <link rel="icon" type="image/png" href="/app-icon.png" />
     <link rel="apple-touch-icon" href="/app-icon.png" />
     <title>潮丸 Flow AI 画布</title>
+    <style>
+      html,
+      body,
+      #root {
+        min-width: 100%;
+        min-height: 100%;
+        margin: 0;
+        background: #030404;
+        color-scheme: dark;
+      }
+
+      .app-bootstrap-loading {
+        display: grid;
+        min-height: 100vh;
+        place-content: center;
+        gap: 12px;
+        color: #f3f7f3;
+        font: 600 14px/1.4 system-ui, sans-serif;
+        text-align: center;
+      }
+
+      .app-bootstrap-loading::before {
+        width: 24px;
+        height: 24px;
+        margin: 0 auto;
+        border: 2px solid rgba(190, 242, 100, 0.24);
+        border-top-color: #bef264;
+        border-radius: 50%;
+        content: '';
+        animation: app-bootstrap-spin 0.8s linear infinite;
+      }
+
+      @keyframes app-bootstrap-spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main class="app-bootstrap-loading" aria-busy="true">正在恢复工作台</main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

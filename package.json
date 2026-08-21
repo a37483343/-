@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5175 --strictPort",
+    "dev": "node scripts/dev-server.cjs",
+    "dev:frontend": "vite --host 127.0.0.1 --port 5175 --strictPort",
     "dev:business-server": "tsx watch server/src/index.ts",
     "start:business-server": "node server/dist/index.js",
     "build:business-server": "tsc -p server/tsconfig.json",
@@ -26,7 +27,7 @@
     "smoke:canvas": "node scripts/canvas-smoke-check.mjs",
     "smoke:canvas-vision": "node scripts/canvas-vision-check.mjs",
     "smoke:multi-angle": "node scripts/multi-angle-smoke-check.mjs",
-    "smoke:smart-layer": "node scripts/smart-layer-smoke-check.mjs",
+    "smoke:image-operations-image-edit": "node scripts/image-operations-image-edit-smoke-check.mjs",
     "smoke:workspace": "node scripts/workspace-navigation-smoke-check.mjs",
     "smoke:auth": "node scripts/auth-smoke-check.mjs",
     "smoke:project-canvases": "node scripts/project-canvas-workspace-smoke-check.mjs",

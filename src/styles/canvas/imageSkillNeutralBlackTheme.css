@@ -971,7 +971,7 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
 }
 
 #root .image-skill-workbench .image-skill-product-batch--collapsed {
-  grid-template-columns: 24px 50px minmax(180px, 1fr) auto 18px auto !important;
+  grid-template-columns: 24px 50px minmax(0, 1fr) max-content max-content !important;
 }
 
 #root .image-skill-workbench .image-skill-product-batch--collapsed {
@@ -1048,6 +1048,7 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
 }
 
 #root .image-skill-workbench .image-skill-product-batch__facts {
+  min-width: 0 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
@@ -1075,6 +1076,7 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
 }
 
 #root .image-skill-workbench .image-skill-product-batch__open-label {
+  min-width: 74px !important;
   min-height: 29px !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -1091,6 +1093,39 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
 #root .image-skill-workbench .image-skill-product-batch-section__collapsed {
   display: grid !important;
   gap: 8px !important;
+}
+
+@media (max-width: 1280px) {
+  #root .image-skill-workbench .image-skill-product-batch--collapsed {
+    grid-template-columns: 24px 44px minmax(0, 1fr) auto !important;
+    grid-template-areas:
+      "toggle cover copy copy"
+      ". . facts action" !important;
+    row-gap: 8px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch--collapsed > svg {
+    grid-area: toggle !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch--collapsed > .image-skill-product-batch__cover {
+    grid-area: cover !important;
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch--collapsed > .image-skill-product-batch__copy {
+    grid-area: copy !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch--collapsed > .image-skill-product-batch__facts {
+    grid-area: facts !important;
+    justify-content: flex-start !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch--collapsed > .image-skill-product-batch__open-label {
+    grid-area: action !important;
+  }
 }
 
 #root .image-skill-workbench .image-skill-plan-card__actions button.is-output {
@@ -1671,6 +1706,18 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
   border-color: rgba(184, 243, 74, .34) !important;
   color: #d8f59c !important;
   background: rgba(95, 140, 35, .12) !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__actions button.is-regenerate.is-retry:not(:disabled) {
+  border-color: rgba(224, 154, 68, .52) !important;
+  color: #f2bd73 !important;
+  background: rgba(105, 63, 18, .22) !important;
+}
+
+#root .image-skill-workbench .image-skill-plan-card__actions button.is-regenerate.is-retry:not(:disabled):hover {
+  border-color: rgba(244, 181, 90, .78) !important;
+  color: #ffdaa1 !important;
+  background: rgba(128, 75, 18, .34) !important;
 }
 
 #root .image-skill-workbench .image-skill-plan-card__actions button.is-regenerate:disabled {

@@ -18,9 +18,14 @@ import {
   failCanvasRunNode,
   pushCanvasRunCompletionToast,
 } from './runLifecycle';
+import type { ProviderRuntimeScope } from '../../providers';
 
-export async function runCanvasNode(targetNodeId: string): Promise<CanvasNodeRunResult> {
+export async function runCanvasNode(
+  targetNodeId: string,
+  providerScope?: ProviderRuntimeScope,
+): Promise<CanvasNodeRunResult> {
   const workflow = useWorkflowStore.getState();
+  const targetNode = workflow.canvasNodes.find((node) => node.id === targetNodeId);
   const compileResult = compileCanvasRun(targetNodeId, workflow.canvasNodes, workflow.canvasEdges);
 
   if (!compileResult.ok || !compileResult.plan) {
@@ -28,7 +33,10 @@ export async function runCanvasNode(targetNodeId: string): Promise<CanvasNodeRun
   }
 
   const cancellation = startCanvasRunCancellation(targetNodeId);
-  const context = createStoreBackedCanvasRunContext(cancellation);
+  const context = createStoreBackedCanvasRunContext(
+    cancellation,
+    providerScope ?? (targetNode?.workspaceRole === 'image-operations' ? 'operations' : 'canvas'),
+  );
   let lastResult: CanvasNodeRunResult;
 
   try {

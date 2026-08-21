@@ -2,7 +2,12 @@ import { CheckCircle2, ExternalLink, Eye, EyeOff, Image as ImageIcon, Loader2, R
 import type { PointerEvent } from 'react';
 import type { ConnectionStatus } from '../../../../services/llm';
 import { imageProviderProtocolSummary } from '../../../../services/imageProviderProtocols';
-import type { ImageProviderConfig } from '../../../../types';
+import { IMAGE_RESOLUTION_PROFILE_OPTIONS } from '../../../../services/imageResolutionProfiles';
+import type {
+  ImageProviderConfig,
+  ImageProviderResolutionCapability,
+  ImageResolutionProfileId,
+} from '../../../../types';
 import { ProviderModelDiscovery, type ProviderModelDiscoveryTarget } from '../../ProviderModelDiscovery';
 import { imageModelDisplayLabel } from '../shared/providerModelOptions';
 import { BaseUrlInputWithSite } from './BaseUrlInputWithSite';
@@ -49,6 +54,22 @@ export function ImageProviderSettingsSection({
   onTestAllProviders,
 }: ImageProviderSettingsSectionProps) {
   const protocolSummary = imageProviderProtocolSummary(activeProvider);
+  const selectedModelCapability = activeProvider.resolutionCapabilities?.models?.[selectedModel] ?? {};
+  const updateSelectedModelCapability = (patch: Partial<ImageProviderResolutionCapability>) => {
+    const existing = activeProvider.resolutionCapabilities ?? {};
+    onUpdateProvider(activeProvider.id, {
+      resolutionCapabilities: {
+        ...existing,
+        models: {
+          ...(existing.models ?? {}),
+          [selectedModel]: {
+            ...selectedModelCapability,
+            ...patch,
+          },
+        },
+      },
+    });
+  };
 
   return (
     <div className="api-node-section">
@@ -106,6 +127,58 @@ export function ImageProviderSettingsSection({
             ))}
           </select>
         </label>
+        {activeProvider.type === 'openai' ? (
+          <label>
+            <span>分辨率适配</span>
+            <select
+              value={activeProvider.resolutionProfileId ?? 'auto'}
+              title="为当前中转站选择 size 与模型的映射规则"
+              onPointerDown={onStopPointerDown}
+              onChange={(event) => onUpdateProvider(activeProvider.id, {
+                resolutionProfileId: event.target.value as ImageResolutionProfileId,
+              })}
+            >
+              {IMAGE_RESOLUTION_PROFILE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {activeProvider.type === 'openai' && selectedModel ? (
+          <>
+            <label>
+              <span>尺寸参数策略</span>
+              <select
+                value={selectedModelCapability.requestMode ?? 'auto'}
+                title="按当前模型选择自动、省略或模型专用尺寸参数"
+                onPointerDown={onStopPointerDown}
+                onChange={(event) => updateSelectedModelCapability({
+                  requestMode: event.target.value as ImageProviderResolutionCapability['requestMode'],
+                })}
+              >
+                <option value="auto">自动（推荐）</option>
+                <option value="omit">省略尺寸字段</option>
+                <option value="quality-label">发送质量档位</option>
+                <option value="pixel-size">发送像素尺寸</option>
+              </select>
+            </label>
+            <label>
+              <span>尺寸字段</span>
+              <select
+                value={selectedModelCapability.sizeField ?? 'size'}
+                title="当前中转要求的尺寸字段名"
+                onPointerDown={onStopPointerDown}
+                onChange={(event) => updateSelectedModelCapability({
+                  sizeField: event.target.value as ImageProviderResolutionCapability['sizeField'],
+                })}
+              >
+                <option value="size">size</option>
+                <option value="image_size">image_size</option>
+                <option value="resolution">resolution</option>
+              </select>
+            </label>
+          </>
+        ) : null}
         <label className="span-2">
           <span>Base URL</span>
           <BaseUrlInputWithSite

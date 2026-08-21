@@ -1127,9 +1127,116 @@
 /* Reference A skill navigation */
 .image-skill-navigation {
   display: grid !important;
-  grid-template-rows: auto 40px 32px minmax(0, 1fr) auto !important;
+  grid-template-rows: auto 40px auto 32px minmax(0, 1fr) auto !important;
   gap: 12px !important;
   padding: 20px !important;
+}
+
+/* 运营生图 / 运营视频是并列的工作台入口，而不是与 Skill 混排。 */
+#root .image-skill-workbench .image-skill-navigation__operations {
+  display: grid !important;
+  gap: 8px !important;
+  padding: 10px !important;
+  border: 1px solid #2d3d31 !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, rgba(20, 32, 21, .94), rgba(11, 17, 12, .98)) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-label {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  color: #dfeade !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-label span {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-label small {
+  color: #819083 !important;
+  font-size: 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 7px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button {
+  min-width: 0 !important;
+  min-height: 62px !important;
+  display: grid !important;
+  grid-template-columns: 22px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 8px !important;
+  border: 1px solid #344535 !important;
+  border-radius: 7px !important;
+  color: #cbd7cd !important;
+  background: #101710 !important;
+  cursor: pointer !important;
+  text-align: left !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button > svg:first-child {
+  color: #b9e94d !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button > span {
+  display: grid !important;
+  min-width: 0 !important;
+  gap: 2px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button strong,
+#root .image-skill-workbench .image-skill-navigation__operations-actions button small {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button strong {
+  color: #e9f1e8 !important;
+  font-size: 12px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button small {
+  color: #809082 !important;
+  font-size: 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button.is-current {
+  border-color: #a9da42 !important;
+  background: linear-gradient(145deg, #263719, #152114) !important;
+  box-shadow: inset 3px 0 0 #c3f34b !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button.is-current::after {
+  content: '当前' !important;
+  align-self: start !important;
+  padding: 2px 4px !important;
+  border-radius: 3px !important;
+  color: #172108 !important;
+  background: #c3f34b !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button.is-video:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-navigation__operations-actions button.is-video:focus-visible {
+  border-color: #89b832 !important;
+  color: #e2f9a0 !important;
+  background: #172113 !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations-actions button:disabled {
+  opacity: .46 !important;
+  cursor: not-allowed !important;
 }
 
 .image-skill-navigation > header {
@@ -2139,21 +2246,74 @@
   display: none !important;
 }
 
-.image-skill-plan-board__selection label {
+.image-skill-plan-board__selection > label,
+.image-skill-plan-board__concurrency {
   padding-left: 10px !important;
   border-left: 1px solid #2d3b32 !important;
 }
 
-.image-skill-plan-board__selection select {
-  width: 42px !important;
+.image-skill-plan-board__concurrency-options {
   height: 28px !important;
-  min-height: 28px !important;
-  padding: 0 6px !important;
-  border: 0 !important;
+  min-width: 84px !important;
+  max-width: 112px !important;
+  flex: 1 1 112px !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(20px, 1fr)) !important;
+  gap: 0 !important;
+  padding: 1px !important;
+  border: 1px solid #2f3b33 !important;
   border-radius: 5px !important;
-  color: #dce4de !important;
-  background: #121d16 !important;
+  background: #0e1611 !important;
+}
+
+.image-skill-plan-board__concurrency-options label {
+  position: relative !important;
+  width: auto !important;
+  height: 24px !important;
+  min-height: 0 !important;
+  display: block !important;
+  padding: 0 !important;
+  border: 0 !important;
+  cursor: pointer !important;
+}
+
+.image-skill-plan-board__concurrency-options input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  opacity: 0 !important;
+}
+
+.image-skill-plan-board__concurrency-options label > span {
+  width: 100% !important;
+  height: 24px !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 3px !important;
+  color: #89958d !important;
   font-size: 10px !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  touch-action: manipulation;
+  transition: color 160ms ease, background-color 160ms ease !important;
+}
+
+.image-skill-plan-board__concurrency-options label:hover > span {
+  color: #dce4de !important;
+  background: #18231c !important;
+}
+
+.image-skill-plan-board__concurrency-options input:checked + span {
+  color: #e2f8b5 !important;
+  background: #2b3e22 !important;
+}
+
+.image-skill-plan-board__concurrency-options input:focus-visible + span {
+  outline: 2px solid #a7e33c !important;
+  outline-offset: 1px !important;
 }
 
 .image-skill-plan-board__selection > button {
@@ -2962,6 +3122,425 @@ html[data-theme="light"] .image-skill-workbench .image-skill-navigation__tip {
 
 html[data-theme="light"] .image-skill-workbench .image-skill-navigation__tip p {
   color: #a7b2aa !important;
+}
+
+/* Results-first Skill gallery. Keep the existing sidebar width, but make the
+   content itself visual so similar names no longer carry the whole burden of
+   distinguishing Skills. */
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 42px 40px 58px 32px 30px minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation > header {
+  grid-row: 1 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__search {
+  grid-row: 2 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations {
+  grid-row: 3 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  grid-row: 4 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-filters {
+  grid-row: 5 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-filters::-webkit-scrollbar {
+  display: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-filters button {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  border: 1px solid #2a3930 !important;
+  border-radius: 13px !important;
+  color: #8d9891 !important;
+  background: #0d1510 !important;
+  font-size: 10px !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-filters button:hover,
+#root .image-skill-workbench .image-skill-navigation__gallery-filters button:focus-visible {
+  border-color: #6d9140 !important;
+  color: #d9ff8a !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-filters button.is-active {
+  border-color: var(--ops-lime) !important;
+  color: #0b1208 !important;
+  background: var(--ops-lime) !important;
+  font-weight: 800 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 6 !important;
+  display: block !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 0 2px 6px 0 !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: #34443a transparent !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__tip {
+  grid-row: 7 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection {
+  min-width: 0 !important;
+  min-height: 58px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+  padding: 9px 10px !important;
+  border: 1px solid #3e5136 !important;
+  border-radius: 8px !important;
+  background: #10180f !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection > div:first-child {
+  min-width: 0 !important;
+  display: grid !important;
+  gap: 3px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection small,
+#root .image-skill-workbench .image-skill-navigation__gallery-selection span {
+  overflow: hidden !important;
+  color: #829188 !important;
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection strong {
+  overflow: hidden !important;
+  color: #eff5ec !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection-meta {
+  flex: 0 0 auto !important;
+  display: grid !important;
+  justify-items: end !important;
+  gap: 4px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection-meta span {
+  color: #c4ef70 !important;
+  font-size: 9px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-selection-meta strong {
+  color: #cbd5cd !important;
+  font-size: 9px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-grid {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-content: start !important;
+  gap: 8px !important;
+  overflow-x: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-free {
+  grid-column: 1 / -1 !important;
+  min-width: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-free
+  .image-skill-navigation__idea-entry {
+  width: 100% !important;
+  height: 58px !important;
+  margin: 0 !important;
+  padding: 7px 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-card {
+  position: relative !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 154px !important;
+  display: grid !important;
+  grid-template-rows: 78px minmax(0, 1fr) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  border: 1px solid #29382f !important;
+  border-radius: 8px !important;
+  background: #0c1510 !important;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-card:hover {
+  border-color: #557047 !important;
+  background: #101b14 !important;
+  transform: translateY(-1px) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-card.is-selected {
+  border-color: #b8f34a !important;
+  background: #10190f !important;
+  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, 0.08) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover {
+  position: relative !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 78px !important;
+  overflow: hidden !important;
+  border-radius: 7px 7px 0 0 !important;
+  background-color: #18241b !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover.is-ecommerce {
+  background-color: #314a35 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover.is-social {
+  background-color: #402d45 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover.is-creative {
+  background-color: #4b352c !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover.is-brand {
+  background-color: #253b46 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  opacity: 0.34 !important;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.12) 1px, transparent 1px),
+    linear-gradient(45deg, rgba(0,0,0,.18) 1px, transparent 1px) !important;
+  background-size: 16px 16px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover-trigger {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 1 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  color: #e9f5e8 !important;
+  background: transparent !important;
+  cursor: zoom-in !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover-trigger svg {
+  filter: drop-shadow(0 2px 5px rgba(0,0,0,.28)) !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover-trigger img {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+  object-position: center !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-preview {
+  position: absolute !important;
+  z-index: 4 !important;
+  top: 5px !important;
+  right: 5px !important;
+  width: 22px !important;
+  height: 22px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid rgba(220, 255, 183, 0.55) !important;
+  border-radius: 50% !important;
+  color: #e9f5e8 !important;
+  background: rgba(7, 12, 8, 0.72) !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.34) !important;
+  cursor: zoom-in !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-cover-trigger:hover,
+#root .image-skill-workbench .image-skill-navigation__gallery-cover-trigger:focus-visible,
+#root .image-skill-workbench .image-skill-navigation__gallery-preview:hover,
+#root .image-skill-workbench .image-skill-navigation__gallery-preview:focus-visible {
+  background: rgba(200, 255, 66, 0.08) !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-badge {
+  position: absolute !important;
+  z-index: 2 !important;
+  top: 7px !important;
+  left: 7px !important;
+  max-width: calc(100% - 14px) !important;
+  overflow: hidden !important;
+  padding: 3px 5px !important;
+  border-radius: 3px !important;
+  color: #10160d !important;
+  background: var(--ops-lime) !important;
+  font-size: 8px !important;
+  font-weight: 850 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-copy {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) auto !important;
+  gap: 5px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  padding: 8px 8px 7px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-select-copy {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  display: grid !important;
+  align-content: start !important;
+  gap: 4px !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border: 0 !important;
+  color: inherit !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-select-copy:focus-visible {
+  border-radius: 4px !important;
+  box-shadow: inset 0 0 0 2px rgba(205, 255, 119, 0.78) !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-select-copy strong,
+#root .image-skill-workbench .image-skill-navigation__gallery-select-copy small {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-select-copy strong {
+  color: #edf4ed !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-select-copy small {
+  color: #809087 !important;
+  font-size: 8px !important;
+  line-height: 1.2 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-meta {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  padding-right: 30px !important;
+  color: #93a098 !important;
+  font-size: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-meta span:first-child {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-meta span:last-child {
+  flex: 0 0 auto !important;
+  color: #b8f34a !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-favorite {
+  position: absolute !important;
+  z-index: 3 !important;
+  right: 5px !important;
+  bottom: 4px !important;
+  width: 28px !important;
+  height: 28px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  color: #748179 !important;
+  background: rgba(7, 12, 8, 0.66) !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-favorite:hover,
+#root .image-skill-workbench .image-skill-navigation__gallery-favorite:focus-visible,
+#root .image-skill-workbench .image-skill-navigation__gallery-favorite.is-favorited {
+  color: var(--ops-lime) !important;
+  background: rgba(35, 52, 19, 0.92) !important;
+  outline: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root .image-skill-workbench .image-skill-navigation__gallery-card {
+    transition: none !important;
+  }
 }
 
 html[data-theme="light"] .image-skill-workbench .image-skill-conversation-panel,
@@ -3775,50 +4354,67 @@ html[data-theme="light"]
   display: inline-block !important;
 }
 
-#root
-  .image-skill-workbench
-  .image-skill-generation-settings__strength
-  input[type="range"] {
-  accent-color: var(--ops-lime) !important;
-}
-
-#root
-  .image-skill-workbench
-  .image-skill-generation-settings__strength
-  input[type="range"]::-webkit-slider-runnable-track {
-  height: 5px !important;
-  border-radius: 999px !important;
-}
-
-#root
-  .image-skill-workbench
-  .image-skill-generation-settings__strength
-  input[type="range"]::-webkit-slider-thumb {
-  width: 16px !important;
-  height: 16px !important;
-  margin-top: -5.5px !important;
-  border: 0 !important;
-  background: var(--ops-lime) !important;
-  box-shadow: 0 0 0 3px rgba(184, 243, 74, 0.12) !important;
-}
-
-/* Anchor the generation settings to the visual-model trigger. */
+/* Keep generation settings anchored to the task editor footer. */
 #root .image-skill-workbench .image-skill-generation-sheet {
-  top: var(--image-skill-settings-top, 70px) !important;
-  right: auto !important;
-  bottom: auto !important;
-  left: var(
-    --image-skill-settings-left,
-    max(16px, calc(100vw - 408px))
-  ) !important;
-  width: var(
-    --image-skill-settings-width,
-    min(390px, calc(100vw - 32px))
-  ) !important;
-  max-height: calc(
-    100dvh - var(--image-skill-settings-top, 70px) - 16px
-  ) !important;
-  transform-origin: top left !important;
+  position: absolute !important;
+  top: auto !important;
+  right: 12px !important;
+  bottom: calc(100% + 10px) !important;
+  left: auto !important;
+  width: min(390px, calc(100% - 24px)) !important;
+  max-height: min(520px, calc(100dvh - 180px)) !important;
+  transform-origin: bottom right !important;
+}
+
+/* The header model control is model-only; generation parameters are opened from the composer footer. */
+#root .image-skill-workbench .image-skill-image-model-picker--header {
+  position: relative;
+  min-width: 232px !important;
+}
+
+#root .image-skill-workbench .image-skill-image-model-picker--header
+  .image-skill-image-model-picker__trigger {
+  min-width: 232px !important;
+  min-height: 44px !important;
+  border-color: #314137 !important;
+  border-radius: 8px !important;
+  background: #101512 !important;
+}
+
+#root .image-skill-workbench .image-skill-image-model-picker--header
+  .image-skill-image-model-picker__trigger:hover,
+#root .image-skill-workbench .image-skill-image-model-picker--header.is-open
+  .image-skill-image-model-picker__trigger {
+  border-color: #7eab44 !important;
+  background: #101b10 !important;
+  box-shadow: 0 0 0 3px rgba(184, 243, 74, 0.08) !important;
+}
+
+#root .image-skill-workbench .image-skill-generation-sheet.is-above-anchor {
+  max-height: min(560px, calc(100dvh - 32px)) !important;
+  transform-origin: bottom left !important;
+  animation: image-skill-settings-in-above 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both !important;
+}
+
+@keyframes image-skill-settings-in-above {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 5px)) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-100%) scale(1);
+  }
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__ratio {
+  max-width: min(270px, 46vw) !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__ratio span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 /* Reference layout: compact operations console with visibly separated media and panels. */
@@ -4710,12 +5306,22 @@ html[data-theme="light"]
   line-height: 1.5 !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel__composer-tools {
+#root .image-skill-workbench .image-skill-conversation-panel__composer-footer {
   grid-column: 1 !important;
   grid-row: 2 !important;
+  min-width: 0 !important;
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__composer-tools {
+  min-width: 0 !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  gap: 8px !important;
+  overflow: hidden !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__ratio,
@@ -4733,6 +5339,23 @@ html[data-theme="light"]
   color: #aeb9b2 !important;
   background: #141c17 !important;
   font-size: 11px !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__ratio {
+  max-width: none !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__ratio span {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__attach {
+  flex: 0 0 auto !important;
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__ratio:hover,
@@ -4761,10 +5384,8 @@ html[data-theme="light"]
 }
 
 #root .image-skill-workbench .image-skill-conversation-panel__cost {
-  grid-column: 1 !important;
-  grid-row: 2 !important;
-  justify-self: end !important;
-  margin-right: 10px !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
   color: #87948b !important;
   font-size: 10px !important;
   white-space: nowrap !important;
@@ -4947,12 +5568,7 @@ html[data-theme="light"]
   .image-skill-workbench
   .image-skill-conversation-panel__composer
   > div.has-free-task-mode
-  .image-skill-conversation-panel__composer-tools,
-#root
-  .image-skill-workbench
-  .image-skill-conversation-panel__composer
-  > div.has-free-task-mode
-  .image-skill-conversation-panel__cost,
+  .image-skill-conversation-panel__composer-footer,
 #root
   .image-skill-workbench
   .image-skill-conversation-panel__composer
@@ -5124,9 +5740,29 @@ html[data-theme="light"]
   border-radius: 6px;
   color: #b8f34a;
   background: rgba(184, 243, 74, 0.06);
+  font: inherit;
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
+}
+
+#root .image-skill-workbench button.image-skill-conversation-panel__free-hint {
+  cursor: pointer;
+}
+
+#root .image-skill-workbench button.image-skill-conversation-panel__free-hint:hover:not(:disabled),
+#root .image-skill-workbench button.image-skill-conversation-panel__free-hint:focus-visible {
+  border-color: rgba(184, 243, 74, 0.78);
+  color: #e4ff9e;
+  background: rgba(184, 243, 74, 0.12);
+  outline: none;
+}
+
+#root .image-skill-workbench button.image-skill-conversation-panel__free-hint:disabled {
+  border-color: rgba(124, 144, 130, 0.18);
+  color: #748279;
+  background: rgba(13, 22, 16, 0.72);
+  cursor: not-allowed;
 }
 
 /* The compact operations navigation hides search and tabs. Reserve a real
@@ -6634,7 +7270,7 @@ html[data-theme="light"]
 /* The featured entry lives in the same scroll track as Skill cards so its
    right edge remains aligned when the platform reserves scrollbar space. */
 #root .image-skill-workbench .image-skill-navigation {
-  grid-template-rows: 28px 40px minmax(0, 1fr) 32px !important;
+  grid-template-rows: 28px 40px auto minmax(0, 1fr) 32px !important;
 }
 
 #root .image-skill-workbench .image-skill-navigation__idea-entry {
@@ -6643,11 +7279,27 @@ html[data-theme="light"]
 }
 
 #root .image-skill-workbench .image-skill-navigation__list {
-  grid-row: 3 !important;
+  grid-row: 4 !important;
 }
 
 #root .image-skill-workbench .image-skill-navigation__views {
-  grid-row: 4 !important;
+  grid-row: 5 !important;
+}
+
+/* Keep the workbench switcher immediately below search and outside the Skill scroll track. */
+#root .image-skill-workbench .image-skill-navigation__operations {
+  grid-row: 3 !important;
+  min-width: 0 !important;
+}
+
+@media (max-width: 720px) {
+  #root .image-skill-workbench .image-skill-navigation__operations-actions {
+    grid-template-columns: 1fr !important;
+  }
+
+  #root .image-skill-workbench .image-skill-navigation__operations-actions button {
+    min-height: 50px !important;
+  }
 }
 
 /* Final narrow-sidebar guard: copy can never paint over the favorite column. */
@@ -6665,6 +7317,49 @@ html[data-theme="light"]
   max-width: 100% !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
+}
+
+/* Keep the results gallery as the final navigation layout after legacy
+   compact-sidebar rules have been loaded. */
+#root .image-skill-workbench .image-skill-navigation {
+  grid-template-rows: 42px 40px 58px 32px 30px minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation > header {
+  grid-row: 1 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__search {
+  grid-row: 2 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__operations {
+  grid-row: 3 !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__views {
+  grid-row: 4 !important;
+  order: initial !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__gallery-filters {
+  grid-row: 5 !important;
+  display: flex !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__list {
+  grid-row: 6 !important;
+  order: initial !important;
+  display: block !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-navigation__tip {
+  grid-row: 7 !important;
+  display: grid !important;
 }
 
 #root .image-skill-workbench .image-skill-navigation__select-copy,
@@ -6703,4 +7398,298 @@ html[data-theme="light"]
 
 #root .image-skill-workbench .image-skill-navigation__select-copy small {
   line-height: 14px !important;
+}
+
+/* Unified multi-image reference gallery. Legacy product/style/scene roles are
+   retained in data, but operators work with one predictable upload surface. */
+#root .image-skill-workbench .image-skill-reference-dropzone {
+  position: relative !important;
+  min-width: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery,
+#root .image-skill-workbench .image-skill-reference-gallery__grid {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery {
+  display: grid !important;
+  gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__item,
+#root .image-skill-workbench .image-skill-reference-gallery__add {
+  position: relative !important;
+  min-width: 0 !important;
+  height: 82px !important;
+  overflow: hidden !important;
+  border: 1px solid #354038 !important;
+  border-radius: 6px !important;
+  background: #0b100c !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__item.is-primary {
+  border-color: #9ccc4c !important;
+  box-shadow: inset 0 0 0 1px rgba(184, 243, 74, 0.12) !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__preview {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  color: inherit !important;
+  background: #111512 !important;
+  cursor: zoom-in !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__preview img,
+#root .image-skill-workbench .image-skill-reference-gallery__preview .free-image,
+#root .image-skill-workbench .image-skill-reference-gallery__preview .free-image-placeholder {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__role {
+  position: absolute !important;
+  right: 4px !important;
+  bottom: 4px !important;
+  max-width: calc(100% - 8px) !important;
+  min-height: 20px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 3px 5px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(200, 219, 197, 0.24) !important;
+  border-radius: 4px !important;
+  color: #eef6e9 !important;
+  background: rgba(4, 8, 5, 0.88) !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
+  line-height: 12px !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__item.is-primary .image-skill-reference-gallery__role {
+  border-color: rgba(184, 243, 74, 0.54) !important;
+  color: #d9ff91 !important;
+  background: rgba(21, 34, 13, 0.92) !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__actions {
+  position: absolute !important;
+  top: 4px !important;
+  right: 4px !important;
+  z-index: 2 !important;
+  display: flex !important;
+  gap: 4px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__actions button {
+  width: 30px !important;
+  height: 30px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid rgba(214, 229, 210, 0.28) !important;
+  border-radius: 5px !important;
+  color: #dce8d8 !important;
+  background: rgba(5, 9, 6, 0.9) !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__actions button:hover,
+#root .image-skill-workbench .image-skill-reference-gallery__actions button:focus-visible {
+  border-color: #a7d753 !important;
+  color: #d9ff91 !important;
+  background: #192313 !important;
+  outline: 2px solid rgba(184, 243, 74, 0.2) !important;
+  outline-offset: 1px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__actions button.is-remove:hover,
+#root .image-skill-workbench .image-skill-reference-gallery__actions button.is-remove:focus-visible {
+  border-color: #9f5d52 !important;
+  color: #ffb1a3 !important;
+  background: #2a1512 !important;
+  outline-color: rgba(255, 120, 98, 0.18) !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__add {
+  display: grid !important;
+  place-content: center !important;
+  justify-items: center !important;
+  gap: 6px !important;
+  padding: 8px !important;
+  border-style: dashed !important;
+  color: #b8c6b4 !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__add span {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__add:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-reference-gallery__add:focus-visible {
+  border-color: #9ccc4c !important;
+  color: #d9ff91 !important;
+  background: #121a0f !important;
+  outline: none !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__empty {
+  width: 100% !important;
+  min-height: 86px !important;
+  display: grid !important;
+  grid-template-columns: 40px minmax(0, 1fr) !important;
+  align-content: center !important;
+  align-items: center !important;
+  gap: 2px 10px !important;
+  padding: 12px !important;
+  border: 1px dashed #445248 !important;
+  border-radius: 6px !important;
+  color: #edf4e9 !important;
+  background: #0c110d !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__empty > span {
+  grid-row: 1 / span 2 !important;
+  width: 40px !important;
+  height: 40px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #50603e !important;
+  border-radius: 6px !important;
+  color: #cfff60 !important;
+  background: #172012 !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__empty strong {
+  align-self: end !important;
+  font-size: 12px !important;
+  line-height: 16px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__empty small {
+  align-self: start !important;
+  color: #91a090 !important;
+  font-size: 9px !important;
+  line-height: 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__empty:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-reference-gallery__empty:focus-visible {
+  border-color: #9ccc4c !important;
+  background: #11180f !important;
+  outline: 2px solid rgba(184, 243, 74, 0.16) !important;
+  outline-offset: 2px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__summary {
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  color: #8f9e8c !important;
+  font-size: 9px !important;
+  line-height: 14px !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__summary span {
+  min-width: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-gallery__summary b {
+  flex: 0 0 auto !important;
+  color: #c6d2c3 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__references > header button:disabled,
+#root .image-skill-workbench .image-skill-conversation-panel__attach:disabled {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-dropzone__hint {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 6 !important;
+  display: grid !important;
+  place-content: center !important;
+  gap: 4px !important;
+  padding: 14px !important;
+  border: 1px dashed #b8f34a !important;
+  border-radius: 6px !important;
+  color: #edffd1 !important;
+  background: rgba(10, 16, 9, 0.95) !important;
+  text-align: center !important;
+  pointer-events: none !important;
+}
+
+#root .image-skill-workbench .image-skill-reference-dropzone__hint small {
+  color: #aab9a4 !important;
+  font-size: 9px !important;
+}
+
+@media (max-width: 1180px) {
+  #root .image-skill-workbench .image-skill-reference-gallery__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* The unified gallery needs a complete material row; legacy slots used 70px. */
+#root .image-skill-workbench .image-skill-conversation-panel__input-shell,
+#root .image-skill-workbench .image-skill-conversation-panel__input-shell.has-free-task-mode {
+  grid-template-rows: 116px minmax(0, 1fr) !important;
+}
+
+#root .image-skill-workbench .image-skill-conversation-panel__references {
+  overflow: visible !important;
+}
+
+/* A composer-triggered settings sheet is viewport-anchored so it can open
+   above the ratio control even though the trigger lives in the left pane. */
+#root .image-skill-workbench .image-skill-generation-sheet.is-anchored {
+  position: fixed !important;
+  top: var(--image-skill-settings-top) !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: var(--image-skill-settings-left) !important;
+  width: var(--image-skill-settings-width) !important;
+  max-height: calc(100dvh - var(--image-skill-settings-top) - 16px) !important;
+  transform-origin: top left !important;
+}
+
+#root .image-skill-workbench .image-skill-generation-sheet.is-anchored.is-above-anchor {
+  max-height: min(560px, calc(100dvh - 32px)) !important;
+  transform-origin: bottom left !important;
+  animation: image-skill-settings-in-above 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both !important;
 }

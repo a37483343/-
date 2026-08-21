@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultImageSkillConfig, resolveImageSkill } from './imageSkillRegistry';
-import { resolveImageSkillOutputSpec } from './imageSkillOutputSpec';
+import {
+  resolveImageSkillOutputSpec,
+  resolveImageSkillRefreshOutputSpec,
+} from './imageSkillOutputSpec';
 
 const sequenceSkill = {
   ...resolveImageSkill('product-scene'),
@@ -117,6 +120,25 @@ describe('resolveImageSkillOutputSpec', () => {
     });
   });
 
+  it('ignores transient refresh text and stale assistant counts', () => {
+    const draft = {
+      ...createDefaultImageSkillConfig(sequenceSkill.id, '请基于当前素材重新整理一组方案。'),
+      outputSpec: {
+        mode: 'sequence' as const,
+        unitLabel: '屏',
+        count: 1,
+        countSource: 'assistant' as const,
+      },
+    };
+
+    expect(resolveImageSkillRefreshOutputSpec(sequenceSkill, draft)).toEqual({
+      mode: 'sequence',
+      unitLabel: '屏',
+      count: 10,
+      countSource: 'skill',
+    });
+  });
+
   it('replaces an old one-screen assistant estimate with the current Skill requirement', () => {
     const draft = {
       ...createDefaultImageSkillConfig(sequenceSkill.id, 'Amazon 商品详情页'),
@@ -176,6 +198,55 @@ describe('resolveImageSkillOutputSpec', () => {
     expect(resolveImageSkillOutputSpec(alternativesSkill, draft)).toMatchObject({
       count: 6,
       countSource: 'manual',
+    });
+  });
+
+  it('treats a legacy implicit one-item policy as a dynamic default', () => {
+    const importedSkill = {
+      ...sequenceSkill,
+      instruction: 'Create the hero visual, feature breakdown, materials section, usage scene, and purchase summary as separate deliverables.',
+      outputPolicy: {
+        mode: 'alternatives' as const,
+        unitLabel: '张',
+        countMode: 'fixed' as const,
+        defaultCount: 1,
+        maxCount: 1,
+      },
+    };
+    const draft = {
+      ...createDefaultImageSkillConfig(importedSkill.id, '电商详情页'),
+      outputSpec: {
+        mode: 'alternatives' as const,
+        unitLabel: '张',
+        count: 1,
+        countSource: 'skill' as const,
+      },
+    };
+
+    expect(resolveImageSkillOutputSpec(importedSkill, draft)).toMatchObject({
+      count: 1,
+      countSource: 'default',
+    });
+  });
+
+  it('keeps an explicitly authored one-item policy fixed', () => {
+    const importedSkill = {
+      ...sequenceSkill,
+      instruction: 'Create the requested visual according to the operator brief.',
+      outputPolicy: {
+        mode: 'alternatives' as const,
+        unitLabel: '张',
+        countMode: 'fixed' as const,
+        countOrigin: 'explicit' as const,
+        defaultCount: 1,
+        maxCount: 1,
+      },
+    };
+    const draft = createDefaultImageSkillConfig(importedSkill.id, '单张广告图');
+
+    expect(resolveImageSkillOutputSpec(importedSkill, draft)).toMatchObject({
+      count: 1,
+      countSource: 'skill',
     });
   });
 

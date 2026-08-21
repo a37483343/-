@@ -28,10 +28,18 @@ export function createCanvasNodeCompletionPatch(
   latestNode: CanvasNodeData,
   options: { ok: boolean; error?: string },
 ): Partial<CanvasNodeData> {
-  const outputAssetIds = result.outputs?.videoAssetIds ??
+  const generatedOutputAssetIds = result.outputs?.videoAssetIds ??
     result.outputs?.imageAssetIds ??
     result.outputs?.audioAssetIds ??
     latestNode.outputAssetIds;
+  // Image Skill reruns create a new history batch. Keep the explicitly adopted
+  // output stable until the user chooses a history item as the new output.
+  const preserveAdoptedImageSkillOutput = latestNode.generationConfig?.mode === 'image'
+    && Boolean(latestNode.generationConfig.imageSkill)
+    && Boolean(latestNode.outputAssetIds?.length);
+  const outputAssetIds = preserveAdoptedImageSkillOutput
+    ? latestNode.outputAssetIds
+    : generatedOutputAssetIds;
   return {
     status: options.ok ? 'success' : 'error',
     error: options.ok ? undefined : options.error ?? result.error,

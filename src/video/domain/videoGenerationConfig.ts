@@ -69,6 +69,15 @@ function operationModelOptions(
   source?: VideoGenerationConfigV2['modelOptions'],
 ): VideoGenerationConfigV2['modelOptions'] {
   const options = { ...source };
+  if (operation !== 'motion-control') delete options.character_orientation;
+  if (operation !== 'lip-sync') {
+    delete options.face_index;
+    delete options.sound_start_time;
+    delete options.sound_end_time;
+    delete options.sound_insert_time;
+    delete options.sound_volume;
+    delete options.original_audio_volume;
+  }
   if (operation === 'motion-control') {
     options.character_orientation = options.character_orientation === 'image' ? 'image' : 'video';
   }

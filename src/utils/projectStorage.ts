@@ -1,9 +1,20 @@
 import type { CanvasGenerationHistoryItem, Project } from '../types';
 import { knowledgeStorageKey } from '../knowledge/storage/knowledgeRepository';
 import { deleteImageAssets } from './imageAssets';
-import { smartLayerDocumentAssetIds } from '../canvas/features/smart-layer/domain/smartLayerDocument';
-import { deleteSmartLayerDocumentsForProject } from './smartLayerDocumentRepository';
-import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
+import {
+  deleteImageOperationsHistory,
+  readImageOperationsHistory,
+} from './imageOperationsHistoryStorage';
+import {
+  readRawStorage,
+  readSessionStorage,
+  readStorage,
+  removeSessionStorage,
+  removeStorage,
+  writeRawStorage,
+  writeSessionStorage,
+  writeStorage,
+} from './storage';
 import {
   deleteProjectCanvasData,
   readProjectCanvases,
@@ -25,10 +36,6 @@ interface WorkflowAssetNode {
   imageEditState?: {
     layers?: Array<{ assetId?: string }>;
     resultAssetIds?: string[];
-  };
-  smartLayerState?: {
-    sourceAssetId?: string;
-    previewAssetId?: string;
   };
 }
 
@@ -86,17 +93,23 @@ function sortProjects(projects: Project[]) {
   return [...projects].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-function isValidProject(project: Partial<Project>): project is Project {
+function isValidProject(value: unknown): value is Project {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+
+  const project = value as Partial<Project>;
   return Boolean(
-    project.id &&
-      project.name &&
-      typeof project.createdAt === 'number' &&
-      typeof project.updatedAt === 'number',
+    typeof project.id === 'string' && project.id.trim() &&
+      typeof project.name === 'string' && project.name.trim() &&
+      typeof project.createdAt === 'number' && Number.isFinite(project.createdAt) &&
+      typeof project.updatedAt === 'number' && Number.isFinite(project.updatedAt),
   );
 }
 
 export function readProjects() {
-  return sortProjects(readStorage<Project[]>(PROJECTS_KEY, []).filter(isValidProject));
+  const stored = readStorage<unknown>(PROJECTS_KEY, []);
+  return sortProjects(Array.isArray(stored) ? stored.filter(isValidProject) : []);
 }
 
 export function writeProjects(projects: Project[]) {
@@ -104,14 +117,21 @@ export function writeProjects(projects: Project[]) {
 }
 
 export function readCurrentProjectId() {
-  return readStorage<string | undefined>(CURRENT_PROJECT_KEY, undefined);
+  const sessionProjectId = readSessionStorage<string | undefined>(CURRENT_PROJECT_KEY, undefined);
+  if (sessionProjectId) return sessionProjectId;
+
+  const projectId = readStorage<string | undefined>(CURRENT_PROJECT_KEY, undefined);
+  if (projectId) writeSessionStorage(CURRENT_PROJECT_KEY, projectId);
+  return projectId;
 }
 
 export function writeCurrentProjectId(projectId?: string) {
   if (!projectId) {
+    removeSessionStorage(CURRENT_PROJECT_KEY);
     removeStorage(CURRENT_PROJECT_KEY);
     return;
   }
+  writeSessionStorage(CURRENT_PROJECT_KEY, projectId);
   writeStorage(CURRENT_PROJECT_KEY, projectId);
 }
 
@@ -210,8 +230,6 @@ function assetIdsFromWorkflow(raw: string | null) {
       ...(node.generationHistory ?? []).map((item) => item.assetId),
       ...(node.imageEditState?.layers ?? []).map((layer) => layer.assetId),
       ...(node.imageEditState?.resultAssetIds ?? []),
-      node.smartLayerState?.sourceAssetId,
-      node.smartLayerState?.previewAssetId,
     ]);
   } catch {
     return [];
@@ -219,18 +237,17 @@ function assetIdsFromWorkflow(raw: string | null) {
 }
 
 export async function deleteProjectData(projectId: string) {
-  let smartLayerAssetIds: string[] = [];
+  let operationsHistoryAssetIds: string[] = [];
   try {
-    const documents = await deleteSmartLayerDocumentsForProject(projectId);
-    smartLayerAssetIds = documents.flatMap(smartLayerDocumentAssetIds);
+    operationsHistoryAssetIds = (await readImageOperationsHistory(projectId)).map((item) => item.assetId);
   } catch {
-    // Smart-layer cleanup should not prevent deleting the project shell.
+    // Project deletion still removes the primary canvas data if the archive is unavailable.
   }
   const assetIds = Array.from(new Set([
     ...readProjectCanvases(projectId).flatMap((canvas) => (
       assetIdsFromWorkflow(readProjectCanvasWorkflowRaw(projectId, canvas.id))
     )),
-    ...smartLayerAssetIds,
+    ...operationsHistoryAssetIds,
   ].filter(Boolean)));
   deleteProjectCanvasData(projectId);
   removeStorage(knowledgeStorageKey(projectId));
@@ -238,6 +255,11 @@ export async function deleteProjectData(projectId: string) {
     await deleteImageAssets(assetIds);
   } catch {
     // Project deletion should not be blocked by IndexedDB cleanup failures.
+  }
+  try {
+    await deleteImageOperationsHistory(projectId);
+  } catch {
+    // Project deletion should not be blocked by history cleanup failures.
   }
 }
 

@@ -2,11 +2,35 @@ import { useShallow } from 'zustand/react/shallow';
 import { useApiStore } from '../store/apiStore';
 import { useWorkflowStore } from '../store/workflowStore';
 import type { ProviderRuntimeSnapshot } from './providerCatalog';
+import {
+  isPlatformManagedProviderId,
+  providersForRuntimeScope,
+  type ProviderRuntimeScope,
+} from './providerScope';
 
-const selectTextProviderRuntime = (state: ReturnType<typeof useApiStore.getState>) => ({
-  textProviders: state.providers,
-  activeTextProviderId: state.activeProviderId,
-});
+export { isPlatformManagedProviderId, type ProviderRuntimeScope } from './providerScope';
+
+function scopedActiveProviderId<T extends { id: string }>(providers: T[], activeId: string) {
+  return providers.some((provider) => provider.id === activeId)
+    ? activeId
+    : providers[0]?.id ?? '';
+}
+
+const selectTextProviderRuntime = (state: ReturnType<typeof useApiStore.getState>) => {
+  const textProviders = providersForRuntimeScope(state.providers, 'canvas');
+  return {
+    textProviders,
+    activeTextProviderId: scopedActiveProviderId(textProviders, state.activeProviderId),
+  };
+};
+
+const selectManagedTextProviderRuntime = (state: ReturnType<typeof useApiStore.getState>) => {
+  const textProviders = providersForRuntimeScope(state.providers, 'operations');
+  return {
+    textProviders,
+    activeTextProviderId: scopedActiveProviderId(textProviders, state.activeProviderId),
+  };
+};
 
 const selectTextProviderWorkspace = (state: ReturnType<typeof useApiStore.getState>) => ({
   ...selectTextProviderRuntime(state),
@@ -18,12 +42,16 @@ const selectTextProviderWorkspace = (state: ReturnType<typeof useApiStore.getSta
   addTextModel: state.addModelToProvider,
 });
 
-const selectMediaProviderRuntime = (state: ReturnType<typeof useWorkflowStore.getState>) => ({
-  imageProviders: state.imageProviders,
-  activeImageProviderId: state.activeImageProviderId,
-  videoProviders: state.videoProviders,
-  activeVideoProviderId: state.activeVideoProviderId,
-});
+const selectMediaProviderRuntime = (state: ReturnType<typeof useWorkflowStore.getState>) => {
+  const imageProviders = providersForRuntimeScope(state.imageProviders, 'canvas');
+  const videoProviders = providersForRuntimeScope(state.videoProviders, 'canvas');
+  return {
+    imageProviders,
+    activeImageProviderId: scopedActiveProviderId(imageProviders, state.activeImageProviderId),
+    videoProviders,
+    activeVideoProviderId: scopedActiveProviderId(videoProviders, state.activeVideoProviderId),
+  };
+};
 
 const selectMediaProviderWorkspace = (state: ReturnType<typeof useWorkflowStore.getState>) => ({
   ...selectMediaProviderRuntime(state),
@@ -39,6 +67,10 @@ const selectMediaProviderWorkspace = (state: ReturnType<typeof useWorkflowStore.
 
 export function useTextProviderRuntime() {
   return useApiStore(useShallow(selectTextProviderRuntime));
+}
+
+export function useManagedTextProviderRuntime() {
+  return useApiStore(useShallow(selectManagedTextProviderRuntime));
 }
 
 export function useMediaProviderRuntime() {
@@ -57,15 +89,18 @@ export function useProviderWorkspace() {
   return { ...text, ...media };
 }
 
-export function getProviderRuntimeSnapshot(): ProviderRuntimeSnapshot {
+export function getProviderRuntimeSnapshot(scope: ProviderRuntimeScope = 'canvas'): ProviderRuntimeSnapshot {
   const text = useApiStore.getState();
   const media = useWorkflowStore.getState();
+  const textProviders = providersForRuntimeScope(text.providers, scope);
+  const imageProviders = providersForRuntimeScope(media.imageProviders, scope);
+  const videoProviders = providersForRuntimeScope(media.videoProviders, scope);
   return {
-    textProviders: text.providers,
-    activeTextProviderId: text.activeProviderId,
-    imageProviders: media.imageProviders,
-    activeImageProviderId: media.activeImageProviderId,
-    videoProviders: media.videoProviders,
-    activeVideoProviderId: media.activeVideoProviderId,
+    textProviders,
+    activeTextProviderId: scopedActiveProviderId(textProviders, text.activeProviderId),
+    imageProviders,
+    activeImageProviderId: scopedActiveProviderId(imageProviders, media.activeImageProviderId),
+    videoProviders,
+    activeVideoProviderId: scopedActiveProviderId(videoProviders, media.activeVideoProviderId),
   };
 }

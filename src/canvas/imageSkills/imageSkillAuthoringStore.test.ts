@@ -204,6 +204,17 @@ describe('imageSkillAuthoringStore', () => {
     expect(deleteLocalImageSkill(record.id)).toBe(true);
   });
 
+  it('preserves 2:3 aspect ratio in draft and published Skill snapshots', () => {
+    const record = createLocalImageSkill({
+      title: '2:3 portrait Skill',
+      defaultAspectRatio: '2:3',
+    });
+
+    expect(record.draft.defaultAspectRatio).toBe('2:3');
+    expect(publishLocalImageSkill(record.id)?.published?.defaultAspectRatio).toBe('2:3');
+    expect(deleteLocalImageSkill(record.id)).toBe(true);
+  });
+
   it('keeps cover asset references in the draft and published Skill snapshots', () => {
     const record = createLocalImageSkill({
       title: 'Cover asset Skill',
@@ -241,6 +252,7 @@ describe('imageSkillAuthoringStore', () => {
       mode: 'sequence',
       unitLabel: '屏',
       countMode: 'fixed',
+      countOrigin: 'inferred',
       defaultCount: 10,
       maxCount: 10,
     });

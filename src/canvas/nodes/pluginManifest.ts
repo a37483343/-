@@ -14,7 +14,6 @@ export type CanvasNodePluginExecutorKey =
   | 'agent'
   | 'generator'
   | 'meta-instruction'
-  | 'smart-layer'
   | 'video';
 
 export interface CanvasNodePluginManifestEntry {

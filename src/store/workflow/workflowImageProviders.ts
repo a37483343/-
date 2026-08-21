@@ -73,9 +73,14 @@ export function normalizeProviderImageModel(
     }
     const fallback = normalizeImageModel(fallbackModel);
     if (openAIImageModels.includes(fallback as (typeof openAIImageModels)[number])) {
-      return fallback;
+      if (provider.id === 'openai-image' || provider.id === 'platform-managed-image') {
+        return fallback;
+      }
     }
-    return openAIImageModels[0];
+    if (provider.id && provider.id !== 'openai-image' && provider.id !== 'platform-managed-image') {
+      return normalized || fallback || openAIImageModels[0];
+    }
+    return fallback || openAIImageModels[0];
   }
   return normalizeImageModel(model) || normalizeImageModel(fallbackModel);
 }
@@ -98,7 +103,7 @@ export function normalizeRunLogs(logs?: RunLog[]) {
 export const defaultImageProviders: ImageProviderConfig[] = [
   {
     id: 'platform-managed-image',
-    label: '平台创作算力',
+    label: '平台托管图片模型',
     type: 'openai',
     baseUrl: '/api/managed/v1',
     apiKey: 'managed-by-platform',

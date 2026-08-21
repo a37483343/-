@@ -18,6 +18,7 @@ import {
   type AppScreen,
 } from './appState';
 import type { WorkspaceNavigationCallbacks } from './WorkspaceRoutes';
+import { reconcileSyncedProjectCatalog } from './projectSyncState';
 
 export function useAppController() {
   const [appState, setAppState] = useState(getInitialAppState);
@@ -27,6 +28,7 @@ export function useAppController() {
   const remoteSaveNoticeRef = useRef<Record<string, number>>({});
   const pushToast = useToastStore((state) => state.pushToast);
   const loadProject = useWorkflowStore((state) => state.loadProject);
+  const workflowProjectId = useWorkflowStore((state) => state.currentProjectId);
   const currentProjectName = useMemo(
     () => appState.projects.find((project) => project.id === appState.currentProjectId)?.name,
     [appState.currentProjectId, appState.projects],
@@ -48,11 +50,10 @@ export function useAppController() {
   }, [appState.currentProjectId, appState.screen, loadProject]);
 
   useEffect(() => subscribeCanvasProjectSync((message) => {
-    setAppState((state) => ({
-      ...state,
-      projects: projectRepository.readProjects(),
-      currentProjectId: projectRepository.readCurrentProjectId() ?? state.currentProjectId,
-    }));
+    setAppState((state) => reconcileSyncedProjectCatalog(
+      state,
+      projectRepository.readProjects(),
+    ));
 
     if (message.type !== 'project-saved') return;
 
@@ -74,11 +75,10 @@ export function useAppController() {
   }), [pushToast]);
 
   function refreshProjects() {
-    setAppState((state) => ({
-      ...state,
-      projects: projectRepository.readProjects(),
-      currentProjectId: projectRepository.readCurrentProjectId(),
-    }));
+    setAppState((state) => reconcileSyncedProjectCatalog(
+      state,
+      projectRepository.readProjects(),
+    ));
   }
 
   function openProjectWorkspace() {
@@ -94,7 +94,11 @@ export function useAppController() {
   }
 
   function openAssetLibraryDialog() {
-    useWorkflowStore.getState().persistCanvasState();
+    try {
+      useWorkflowStore.getState().persistCanvasState();
+    } catch (error) {
+      console.error('Unable to persist the previous workspace before navigation', error);
+    }
     setAssetLibraryOpen(true);
   }
 
@@ -113,7 +117,11 @@ export function useAppController() {
       return;
     }
 
-    useWorkflowStore.getState().persistCanvasState();
+    try {
+      useWorkflowStore.getState().persistCanvasState();
+    } catch (error) {
+      console.error('Unable to persist the previous workspace before navigation', error);
+    }
     projectRepository.writeCurrentProjectId(projectId);
     projectRepository.writeCurrentView('canvas');
     writeCurrentScreen(screen);
@@ -130,6 +138,10 @@ export function useAppController() {
 
   function openVideoStudioForProject(projectId: string) {
     openWorkspaceScreenForProject('video', projectId, 'projects');
+  }
+
+  function openOperationsVideoForProject(projectId: string) {
+    openWorkspaceScreenForProject('operations-video', projectId, 'projects');
   }
 
   function openSettingsForProject(projectId: string) {
@@ -170,14 +182,15 @@ export function useAppController() {
     });
     projectRepository.writeCurrentView('canvas');
     writeCurrentScreen(screen);
+    return project.id;
   }
 
   function createAndEnterProject() {
-    createAndOpenProject('canvas-workspace');
+    return createAndOpenProject('canvas-workspace');
   }
 
   function createAndOpenImageProject() {
-    createAndOpenProject('image');
+    return createAndOpenProject('image');
   }
 
   async function exportExistingProject(projectId: string) {
@@ -260,7 +273,6 @@ export function useAppController() {
     setAppState((state) => ({
       ...state,
       projects: projectRepository.readProjects(),
-      currentProjectId: projectRepository.readCurrentProjectId(),
     }));
     broadcastProjectsChanged();
     pushToast({ tone: 'success', title: '项目已重命名', detail: renamed.name });
@@ -324,6 +336,7 @@ export function useAppController() {
     onOpenCanvas: () => openWorkspaceScreen('canvas'),
     onOpenImageStudio: () => openWorkspaceScreen('image'),
     onOpenVideoStudio: () => openWorkspaceScreen('video'),
+    onOpenOperationsVideo: () => openWorkspaceScreen('operations-video'),
     onOpenAssetLibrary: () => openWorkspaceScreen('assets'),
     onOpenKnowledge: () => openWorkspaceScreen('knowledge'),
     onOpenSettings: () => openWorkspaceScreen('settings'),
@@ -333,6 +346,7 @@ export function useAppController() {
     appState,
     assetLibraryOpen,
     currentProjectName,
+    workflowProjectId,
     deleteTargetProject,
     deletingProjectId,
     pushToast,
@@ -348,6 +362,7 @@ export function useAppController() {
     openAssetLibraryDialog,
     openCanvasWorkspaceForProject,
     openImageStudioForProject,
+    openOperationsVideoForProject,
     openStudio,
     openSettingsForProject,
     openVideoStudioForProject,

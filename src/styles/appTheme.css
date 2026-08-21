@@ -1379,6 +1379,27 @@ html[data-theme="light"] .skill-dev-shell :where(.skill-dev-icon-button, .skill-
   background: var(--app-surface-soft) !important;
 }
 
+html[data-theme="light"] .skill-dev-shell :where(
+  .skill-dev-import-dialog,
+  .skill-dev-import-dialog__footer,
+  .skill-dev-import-dropzone,
+  .skill-dev-import-file,
+  .skill-dev-rule-import-mode label
+) {
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+  background: var(--app-surface) !important;
+}
+
+html[data-theme="light"] .skill-dev-shell :where(
+  .skill-dev-rule-import-mode label.is-selected,
+  .skill-dev-rule-drop-target__overlay
+) {
+  border-color: var(--app-primary) !important;
+  color: var(--app-text) !important;
+  background: var(--app-primary-soft) !important;
+}
+
 html[data-theme="light"] .skill-dev-shell :where(.skill-dev-primary-action, .skill-dev-test-button) {
   border-color: var(--app-primary) !important;
   color: #ffffff !important;
@@ -2064,8 +2085,7 @@ html[data-theme="light"] .workflow-canvas [data-node-type="media-prompt"] {
 }
 
 html[data-theme="light"] .workflow-canvas [data-node-type="image"],
-html[data-theme="light"] .workflow-canvas [data-node-type="result"],
-html[data-theme="light"] .workflow-canvas [data-node-type="smart-layer"] {
+html[data-theme="light"] .workflow-canvas [data-node-type="result"] {
   --app-node-accent: var(--app-accent-violet);
 }
 

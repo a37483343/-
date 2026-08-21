@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { installMemoryLocalStorage } from '../test/memoryStorage';
+import { installMemoryBrowserStorage } from '../test/memoryStorage';
 import { writeRawStorage } from './storage';
 import {
   CURRENT_PROJECT_KEY,
@@ -23,10 +23,11 @@ import {
   writeProjectWorkflowState,
 } from './projectStorage';
 
-const memory = installMemoryLocalStorage();
+const memory = installMemoryBrowserStorage();
 
 beforeEach(() => {
   memory.localStorage.clear();
+  memory.sessionStorage.clear();
 });
 
 afterAll(() => {
@@ -42,6 +43,15 @@ describe('project storage', () => {
     expect(projectWorkflowStorageKey('project-a')).toBe(`${LEGACY_WORKFLOW_KEY}:project-a`);
     expect(readProjectWorkflowState('project-a', {})).toEqual(state);
     expect(readProjectWorkflowRaw('project-a')).toBe(JSON.stringify(state));
+  });
+
+  it('keeps the current project pinned to the current tab across reloads', () => {
+    const firstProject = createProject('Project A');
+
+    memory.localStorage.setItem(CURRENT_PROJECT_KEY, JSON.stringify('project-from-another-tab'));
+
+    expect(readCurrentProjectId()).toBe(firstProject.id);
+    expect(memory.sessionStorage.getItem(CURRENT_PROJECT_KEY)).toBe(JSON.stringify(firstProject.id));
   });
 
   it('creates, renames, saves, and removes projects consistently', () => {

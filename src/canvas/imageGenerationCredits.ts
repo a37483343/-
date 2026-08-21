@@ -1,9 +1,11 @@
 import type { ImageGenerationSize } from '../services/llm';
+import { managedAiPointsForModel } from '../services/managedAiPricing';
 
 export interface ImageGenerationCreditInput {
   count: number;
   imageSize?: ImageGenerationSize;
   model?: string;
+  providerId?: string;
 }
 
 export interface ImageGenerationCreditEstimate {
@@ -31,12 +33,16 @@ export function estimateImageGenerationCredits({
   count,
   imageSize,
   model,
+  providerId,
 }: ImageGenerationCreditInput): ImageGenerationCreditEstimate {
   const normalizedCount = Math.max(1, Math.round(Number(count) || 1));
-  const unitCredits = Math.max(
-    1,
-    Math.round(BASE_IMAGE_CREDITS * modelCreditMultiplier(model) * sizeCreditMultiplier(imageSize)),
-  );
+  const managedUnitCredits = providerId === 'platform-managed-image'
+    ? managedAiPointsForModel(model)
+    : undefined;
+  const unitCredits = managedUnitCredits ?? Math.max(
+      1,
+      Math.round(BASE_IMAGE_CREDITS * modelCreditMultiplier(model) * sizeCreditMultiplier(imageSize)),
+    );
 
   return {
     count: normalizedCount,

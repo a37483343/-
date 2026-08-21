@@ -7,6 +7,7 @@ import {
   fileToDataUrl,
   getImageAsset,
   getImageAssetThumbnail,
+  listImageAssetIds,
   listImageAssets,
   readImageDimensions,
   saveImageAsset,
@@ -25,6 +26,7 @@ export {
   fileToDataUrl,
   getImageAsset,
   getImageAssetThumbnail,
+  listImageAssetIds,
   listImageAssets,
   readImageDimensions,
   saveImageAsset,
@@ -40,6 +42,7 @@ export interface ImageAssetRepository {
   fileToDataUrl: typeof fileToDataUrl;
   getImageAsset: typeof getImageAsset;
   getImageAssetThumbnail: typeof getImageAssetThumbnail;
+  listImageAssetIds: typeof listImageAssetIds;
   listImageAssets: typeof listImageAssets;
   readImageDimensions: typeof readImageDimensions;
   saveImageAsset: typeof saveImageAsset;
@@ -55,6 +58,7 @@ export const browserImageAssetRepository: ImageAssetRepository = {
   fileToDataUrl,
   getImageAsset,
   getImageAssetThumbnail,
+  listImageAssetIds,
   listImageAssets,
   readImageDimensions,
   saveImageAsset,

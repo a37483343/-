@@ -53,12 +53,27 @@ function createTimeoutSignal(timeoutMs = 60000, externalSignal?: AbortSignal) {
   } else {
     externalSignal?.addEventListener('abort', abort, { once: true });
   }
-  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   return {
     signal: controller.signal,
     cleanup: () => {
-      window.clearTimeout(timeoutId);
+      globalThis.clearTimeout(timeoutId);
       externalSignal?.removeEventListener('abort', abort);
+    },
+  };
+}
+
+function toAnthropicImageBlock(dataUrl: string, fallbackMimeType: string) {
+  const match = /^data:([^;,]+);base64,(.+)$/i.exec(dataUrl);
+  if (!match) {
+    return undefined;
+  }
+  return {
+    type: 'image',
+    source: {
+      type: 'base64',
+      media_type: match[1] || fallbackMimeType,
+      data: match[2],
     },
   };
 }
@@ -66,10 +81,24 @@ function createTimeoutSignal(timeoutMs = 60000, externalSignal?: AbortSignal) {
 function toAnthropicMessages(messages: LLMMessage[]) {
   return messages
     .filter((message) => message.role !== 'system')
-    .map((message) => ({
-      role: message.role === 'assistant' ? 'assistant' : 'user',
-      content: message.content,
-    }));
+    .map((message) => {
+      if (!message.images?.length) {
+        return {
+          role: message.role === 'assistant' ? 'assistant' : 'user',
+          content: message.content,
+        };
+      }
+      const content = [
+        ...(message.content.trim() ? [{ type: 'text', text: message.content }] : []),
+        ...message.images
+          .map((image) => toAnthropicImageBlock(image.dataUrl, image.mimeType))
+          .filter((block): block is NonNullable<typeof block> => Boolean(block)),
+      ];
+      return {
+        role: message.role === 'assistant' ? 'assistant' : 'user',
+        content,
+      };
+    });
 }
 
 export async function callAnthropic(input: CallLLMInput): Promise<CallLLMResult> {

@@ -1,0 +1,48 @@
+{
+  "jobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+  "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+  "model": "facebook/sam2.1-hiera-tiny",
+  "sidecarVersion": "0.3.5-layer-images-upstream",
+  "state": "completed",
+  "structuralValidationPassed": true,
+  "visualAccepted": false,
+  "visualFinding": "The final background still contains pale object silhouettes and thin red neck fragments. Product quality mode now pauses for explicit generation review; this automated run approved the retained result only to complete deterministic validation.",
+  "blockedRetry": {
+    "status": 403,
+    "reason": "Local account balance was CNY 0.097742; the platform required a CNY 0.250000 preauthorization for the next image edit."
+  },
+  "requests": [
+    {
+      "layerId": "layer-001",
+      "requestId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document:layer-001:1:1",
+      "sha256": "1f0a04896cd1a233e2d8d6f013bda14aff2d15124111d37eeca1de144f2c6b8d"
+    },
+    {
+      "layerId": "layer-002",
+      "requestId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document:layer-002:2:1",
+      "sha256": "08872e18c709f82375b3681c1316cc4dccfa0c3edbe270894140be51fe024ff9"
+    },
+    {
+      "layerId": "layer-003",
+      "requestId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document:layer-003:3:0",
+      "sha256": "cb6df14eab928412a7d272f6e56c8db9e181d92f3f834345c0fa95cd64961008"
+    }
+  ],
+  "validation": {
+    "valid": true,
+    "outside_mask_changed_pixels": 0,
+    "coordinate_round_trip_max_error": 0,
+    "original_recomposite_max_error": 0,
+    "psd_valid": true,
+    "psd_group_count": 3,
+    "psd_layer_count": 8
+  },
+  "artifacts": {
+    "psd": "C:/Users/37483/AppData/Local/AI Canvas Codex/smart-layer-jobs/layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document/output/layered.psd",
+    "psdSha256": "a3616e6fba03bc16d13b204151d8420d13507b5f5d6683720051a27929defe13",
+    "validation": "C:/Users/37483/AppData/Local/AI Canvas Codex/smart-layer-jobs/layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document/output/validation.json",
+    "validationSha256": "fdb067c516346703f05b4a79a9333b868fdd61ca54b4b75eb7835c621d56b154",
+    "background": "C:/Users/37483/AppData/Local/AI Canvas Codex/smart-layer-jobs/layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document/layers/background.png",
+    "backgroundSha256": "c5a0f2d7203b8e6d8250bccf879cddc491a96cdd652b38ce8799a0cb006502f2"
+  }
+}

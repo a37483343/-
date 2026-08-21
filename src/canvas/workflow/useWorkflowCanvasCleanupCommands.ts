@@ -84,7 +84,6 @@ export function useWorkflowCanvasCleanupCommands({
                 outputAssetIds: node.outputAssetIds,
                 generationHistory: node.generationHistory,
                 imageEditState: node.imageEditState,
-                smartLayerState: node.smartLayerState,
               },
             }]
           : [];
@@ -113,7 +112,6 @@ export function useWorkflowCanvasCleanupCommands({
         result.removedHistoryItems ? `${result.removedHistoryItems} 条无效历史` : '',
         result.removedInvalidAssetRefs ? `${result.removedInvalidAssetRefs} 个失效图片引用` : '',
         result.deletedOrphanAssets ? `${result.deletedOrphanAssets} 个孤儿图片资产` : '',
-        result.deletedOrphanSmartLayerDocuments ? `${result.deletedOrphanSmartLayerDocuments} 个孤儿分层文档` : '',
       ].filter(Boolean).join('；');
 
       pushToast({

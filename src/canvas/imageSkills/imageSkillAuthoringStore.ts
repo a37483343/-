@@ -61,7 +61,7 @@ const IMAGE_SKILL_ICONS = new Set([
   'diagnosis',
   'skill',
 ]);
-const IMAGE_SKILL_ASPECT_RATIOS = new Set(['auto', '1:1', '3:4', '4:3', '16:9', '9:16']);
+const IMAGE_SKILL_ASPECT_RATIOS = new Set(['auto', '1:1', '2:3', '3:4', '4:3', '16:9', '9:16']);
 const IMAGE_SKILL_SIZES = new Set(['1K', '2K', '4K']);
 
 function cloneDefinition(definition: ImageSkillDefinition): ImageSkillDefinition {
@@ -195,13 +195,17 @@ export function normalizeLocalImageSkillDefinition(
   const outputMaxCount = outputPolicySource && Number.isFinite(outputPolicySource.maxCount)
     ? Math.min(30, Math.max(1, Math.round(outputPolicySource.maxCount as number)))
     : undefined;
+  const outputCountOrigin = outputPolicySource
+    && ['explicit', 'inferred', 'default'].includes(String(outputPolicySource.countOrigin))
+    ? outputPolicySource.countOrigin as NonNullable<ImageSkillDefinition['outputPolicy']>['countOrigin']
+    : undefined;
   const coverAssetId = optionalTextValue(value.coverAssetId, 180);
-  const inferredSequence = inferImageSkillSequenceSpec(instruction);
-  const inferredRequiredSequence = inferredSequence?.mode === 'sequence'
-    ? inferredSequence
+  const inferredOutputSpec = inferImageSkillSequenceSpec(instruction);
+  const inferredRequiredSequence = inferredOutputSpec?.mode === 'sequence'
+    ? inferredOutputSpec
     : undefined;
   const defaultOutput = value.defaultOutput === 'none' ? 'none' as const : 'image' as const;
-  const effectiveOutputCount = inferredRequiredSequence?.count ?? outputDefaultCount ?? 1;
+  const effectiveOutputCount = inferredOutputSpec?.count ?? outputDefaultCount ?? 1;
 
   return {
     id,
@@ -239,29 +243,32 @@ export function normalizeLocalImageSkillDefinition(
         ? { selectionMode: 'all-required', defaultSelection: 'all' }
         : { selectionMode: 'single', defaultSelection: 'first', maxSelections: 1 },
     } : {}),
-    ...(inferredRequiredSequence ? {
+    ...(inferredOutputSpec ? {
       outputPolicy: {
-        mode: 'sequence',
-        unitLabel: inferredRequiredSequence.unitLabel,
+        mode: inferredOutputSpec.mode,
+        unitLabel: inferredOutputSpec.unitLabel,
         countMode: 'fixed',
-        defaultCount: inferredRequiredSequence.count,
-        maxCount: inferredRequiredSequence.count,
+        countOrigin: 'inferred',
+        defaultCount: inferredOutputSpec.count,
+        maxCount: inferredOutputSpec.count,
       },
     } : outputMode ? {
       outputPolicy: {
         mode: outputMode,
         unitLabel: optionalTextValue(outputPolicySource?.unitLabel, 8),
         countMode: outputPolicySource?.countMode === 'fixed' ? 'fixed' : 'auto',
+        ...(outputCountOrigin ? { countOrigin: outputCountOrigin } : {}),
         ...(outputDefaultCount ? { defaultCount: outputDefaultCount } : {}),
         ...(outputMaxCount ? { maxCount: outputMaxCount } : {}),
       },
     } : defaultOutput === 'image' ? {
       outputPolicy: {
-        mode: 'alternatives',
+        mode: 'auto',
         unitLabel: '张',
-        countMode: 'fixed',
+        countMode: 'auto',
+        countOrigin: 'default',
         defaultCount: 1,
-        maxCount: 1,
+        maxCount: 30,
       },
     } : {}),
     ...(assistantPolicySource ? {

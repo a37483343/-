@@ -4,6 +4,8 @@ import type {
   CanvasImageSkillConfig,
   CanvasImageSkillConversationPhase,
   CanvasImageSkillProductBatch,
+  CanvasImageSkillPromptStatus,
+  CanvasImageSkillQuickReplyGroup,
 } from '../../types';
 import {
   getHiddenBundledImageSkillIds,
@@ -37,10 +39,72 @@ export interface ImageSkillAssistantPolicy {
   hidePromptFromOperator?: boolean;
 }
 
+function normalizePersistedQuickReplyGroups(value: unknown): CanvasImageSkillQuickReplyGroup[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item, groupIndex) => {
+    if (!item || typeof item !== 'object') return [];
+    const source = item as Record<string, unknown>;
+    const rawChoices = Array.isArray(source.choices) ? source.choices : [];
+    const choices = rawChoices.flatMap((choice, choiceIndex) => {
+      if (!choice || typeof choice !== 'object') return [];
+      const record = choice as Record<string, unknown>;
+      const reply = typeof record.reply === 'string' ? record.reply.trim() : '';
+      if (!reply) return [];
+      const title = typeof record.title === 'string' && record.title.trim()
+        ? record.title.trim()
+        : reply;
+      const key = typeof record.key === 'string' && record.key.trim()
+        ? record.key.trim()
+        : undefined;
+      const summary = typeof record.summary === 'string' && record.summary.trim()
+        ? record.summary.trim()
+        : undefined;
+      const facts = record.facts && typeof record.facts === 'object'
+        ? Object.entries(record.facts as Record<string, unknown>).reduce<Record<string, string>>(
+            (result, [factKey, factValue]) => {
+              if (typeof factValue === 'string' && factKey.trim() && factValue.trim()) {
+                result[factKey.trim()] = factValue.trim();
+              }
+              return result;
+            },
+            {},
+          )
+        : undefined;
+      return [{
+        id: typeof record.id === 'string' && record.id.trim()
+          ? record.id.trim()
+          : `quick-reply-${groupIndex + 1}-${choiceIndex + 1}`,
+        ...(key ? { key } : {}),
+        title,
+        ...(summary ? { summary } : {}),
+        ...(facts && Object.keys(facts).length ? { facts } : {}),
+        reply,
+      }];
+    });
+    if (!choices.length) return [];
+    return [{
+      id: typeof source.id === 'string' && source.id.trim()
+        ? source.id.trim()
+        : `quick-reply-group-${groupIndex + 1}`,
+      questionId: typeof source.questionId === 'string' && source.questionId.trim()
+        ? source.questionId.trim()
+        : undefined,
+      label: typeof source.label === 'string' && source.label.trim()
+        ? source.label.trim()
+        : '候选方案',
+      mode: source.mode === 'multiple' ? 'multiple' : 'single',
+      choices,
+      ...(source.allowCustom === true ? { allowCustom: true } : {}),
+    }];
+  });
+}
+
 export interface ImageSkillOutputPolicy {
   mode: 'auto' | 'alternatives' | 'sequence';
   unitLabel?: string;
   countMode?: 'auto' | 'fixed';
+  /** Distinguishes an authored count from the legacy implicit one-item default. */
+  countOrigin?: 'explicit' | 'inferred' | 'default';
   defaultCount?: number;
   maxCount?: number;
 }
@@ -472,7 +536,7 @@ export function findImageSkill(skillId?: string) {
 }
 
 export function resolveImageSkill(skillId?: string) {
-  return findImageSkill(skillId) ?? getAvailableImageSkills()[0];
+  return findImageSkill(skillId) ?? getAvailableImageSkills()[0] ?? FREE_GENERATE_IMAGE_SKILL;
 }
 
 export function createDefaultImageSkillConfig(
@@ -529,6 +593,19 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
       const prompt = typeof variant.prompt === 'string' ? variant.prompt.trim() : '';
       if (!prompt) return [];
       const executionSpec = normalizeImageSkillExecutionSpec(variant.executionSpec);
+      const generationStatus: CanvasImageSkillPromptStatus | undefined = variant.generationStatus === 'idle'
+        || variant.generationStatus === 'queued'
+        || variant.generationStatus === 'running'
+        || variant.generationStatus === 'success'
+        || variant.generationStatus === 'error'
+        || variant.generationStatus === 'cancelled'
+        ? variant.generationStatus
+        : undefined;
+      const generationAssetIds = Array.isArray(variant.generationAssetIds)
+        ? Array.from(new Set(variant.generationAssetIds.filter((assetId): assetId is string => (
+          typeof assetId === 'string' && Boolean(assetId.trim())
+        ))))
+        : undefined;
       return [{
         id: typeof variant.id === 'string' && variant.id.trim()
           ? variant.id.trim()
@@ -555,6 +632,14 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
             )))).slice(0, 6),
           }
           : {}),
+        ...(generationStatus ? { generationStatus } : {}),
+        ...(typeof variant.generationBatchId === 'string' && variant.generationBatchId.trim()
+          ? { generationBatchId: variant.generationBatchId.trim() }
+          : {}),
+        ...(generationAssetIds?.length ? { generationAssetIds } : {}),
+        ...(typeof variant.generationError === 'string' && variant.generationError.trim()
+          ? { generationError: variant.generationError.trim().slice(0, 2000) }
+          : {}),
       }];
     }).slice(0, MAX_IMAGE_SKILL_PLAN_COUNT)
     : undefined;
@@ -571,8 +656,9 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
         ? item.assetIds.filter((assetId): assetId is string => typeof assetId === 'string' && Boolean(assetId.trim())).slice(0, 6)
         : [];
       const quickReplies = Array.isArray(item.quickReplies)
-        ? item.quickReplies.filter((reply): reply is string => typeof reply === 'string' && Boolean(reply.trim())).slice(0, 6)
+        ? item.quickReplies.filter((reply): reply is string => typeof reply === 'string' && Boolean(reply.trim()))
         : [];
+      const quickReplyGroups = normalizePersistedQuickReplyGroups(item.quickReplyGroups);
       const findings = Array.isArray(item.findings)
         ? item.findings.filter((finding): finding is string => typeof finding === 'string' && Boolean(finding.trim())).slice(0, 8)
         : [];
@@ -600,6 +686,7 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
           : new Date(0).toISOString(),
         ...(assetIds.length ? { assetIds } : {}),
         ...(quickReplies.length ? { quickReplies } : {}),
+        ...(quickReplyGroups.length ? { quickReplyGroups } : {}),
         ...(status ? { status } : {}),
         ...(findings.length ? { findings } : {}),
         ...(missingFields.length ? { missingFields } : {}),
@@ -744,12 +831,12 @@ export function normalizeCanvasImageSkillConfig(value: unknown): CanvasImageSkil
         draft,
         ...(generation ? { generation } : {}),
       }];
-    }).slice(0, 20)
+    })
     : undefined;
   const activeProductBatchId = typeof source.activeProductBatchId === 'string'
     && productBatches?.some((batch) => batch.id === source.activeProductBatchId)
     ? source.activeProductBatchId
-    : productBatches?.[0]?.id;
+    : undefined;
 
   return {
     skillId,

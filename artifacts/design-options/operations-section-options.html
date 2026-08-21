@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>运营板块首屏方案</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { --lime:#c7ff3d; --text:#f3f5ef; --muted:#9ca39a; --line:#344032; --panel:#080d09; --gold:#edc65b; --cyan:#77d9cf; --violet:#bc9eea; }
+    html, body { margin:0; background:#020303; color:var(--text); font-family:"Microsoft YaHei","Noto Sans SC",Arial,sans-serif; }
+    body { padding:32px; }
+    .screen { position:relative; width:1600px; height:900px; margin:0 auto 40px; overflow:hidden; border:1px solid #20251f; background:#060907; }
+    .screen::before { position:absolute; inset:72px 0 0; content:""; background:radial-gradient(ellipse at 48% 45%,#151b17 0,#090c0a 48%,#040505 82%); opacity:.96; }
+    .topbar { position:relative; z-index:2; height:72px; display:grid; grid-template-columns:250px 1fr 250px; align-items:center; padding:0 34px; border-bottom:1px solid #232823; background:#020302; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .mark { width:34px; height:34px; display:grid; place-items:center; border-radius:7px; color:#081006; background:var(--lime); font-weight:900; }
+    .brand strong { display:block; font-size:15px; }
+    .brand small { display:block; margin-top:2px; color:#aab1a5; font-size:9px; }
+    .nav { display:flex; justify-content:center; gap:34px; color:#a9b0a6; font-size:11px; font-weight:700; }
+    .nav b { color:var(--lime); }
+    .nav-actions { display:flex; justify-content:flex-end; gap:10px; }
+    .btn { min-height:36px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 15px; border:1px solid #394139; border-radius:7px; color:#e9ede5; background:#080b08; font-size:11px; font-weight:800; }
+    .btn.primary { border-color:var(--lime); color:#101606; background:var(--lime); }
+    .hero { position:relative; z-index:1; height:828px; display:grid; grid-template-columns:46% 54%; align-items:center; padding:0 100px; }
+    .copy { max-width:570px; }
+    .kicker,.eyebrow { color:var(--lime); font-size:10px; font-weight:900; letter-spacing:0; }
+    .kicker::before { display:inline-block; width:6px; height:6px; margin-right:10px; border-radius:50%; content:""; background:var(--lime); }
+    h1 { margin:18px 0 14px; font-size:47px; line-height:1.13; letter-spacing:0; }
+    h1 span { display:block; color:var(--lime); font-size:43px; white-space:nowrap; }
+    .copy > p { max-width:520px; margin:0; color:#aab0a7; font-size:13px; line-height:1.8; }
+    .copy-actions { display:flex; gap:10px; margin-top:24px; }
+    .copy-actions .btn { min-height:42px; padding:0 18px; }
+    .metrics { display:flex; margin-top:25px; }
+    .metric { min-width:118px; padding:0 18px; border-left:1px solid #2d332d; }
+    .metric:first-child { padding-left:0; border-left:0; }
+    .metric b { display:block; font-size:23px; }
+    .metric small { display:block; margin-top:5px; color:#92998f; font-size:9px; }
+    .demo-wrap { position:relative; height:620px; display:grid; place-items:center; }
+    .option-label { position:absolute; top:16px; right:18px; z-index:4; color:#aeb6aa; font-size:10px; font-weight:800; }
+    .option-label b { margin-left:8px; color:var(--lime); }
+    .panel { width:720px; min-height:500px; overflow:hidden; border:1px solid #45543d; border-radius:8px; background:var(--panel); box-shadow:0 32px 70px rgba(0,0,0,.42); }
+    .panel-head { height:54px; display:flex; align-items:center; justify-content:space-between; padding:0 17px; border-bottom:1px solid #2d382d; }
+    .panel-head strong { font-size:13px; }
+    .status { display:inline-flex; align-items:center; gap:6px; color:var(--lime); font-size:9px; font-weight:800; }
+    .dot { width:6px; height:6px; border-radius:50%; background:var(--lime); }
+    .thumb { position:relative; overflow:hidden; border:1px solid #344034; background:#111711; }
+    .thumb img { width:100%; height:100%; display:block; object-fit:cover; }
+    .thumb span { position:absolute; right:0; bottom:0; left:0; padding:18px 7px 6px; color:#f3f5ef; background:linear-gradient(transparent,rgba(2,5,2,.94)); font-size:9px; }
+    .thumb b { margin-right:6px; color:var(--lime); }
+    .small-title { color:#8d968b; font-size:9px; font-weight:800; }
+    .chip { display:inline-flex; align-items:center; min-height:25px; padding:0 8px; border:1px solid #354234; border-radius:5px; color:#b5beb1; font-size:9px; }
+
+    /* A */
+    .workbench { display:grid; grid-template-columns:145px minmax(0,1fr) 142px; min-height:446px; }
+    .rail { padding:18px 12px; border-right:1px solid #2d382d; background:#0b110b; }
+    .rail-title { margin:8px 0 14px; font-size:15px; line-height:1.35; }
+    .rail-item { display:grid; grid-template-columns:28px 1fr auto; align-items:center; gap:6px; min-height:48px; margin-top:6px; padding:6px; border:1px solid transparent; border-radius:5px; color:#cfd6cb; }
+    .rail-item.active { border-color:#718b35; background:#18210f; }
+    .rail-item i { width:28px; height:28px; display:grid; place-items:center; border-radius:4px; color:var(--lime); background:#202b14; font-style:normal; font-size:10px; }
+    .rail-item b { font-size:10px; }
+    .rail-item small { display:block; margin-top:3px; color:#7f897c; font-size:8px; }
+    .rail-item em { color:var(--lime); font-size:10px; font-style:normal; }
+    .wb-main { padding:17px; }
+    .wb-main-head { display:flex; align-items:start; justify-content:space-between; }
+    .wb-main h3 { margin:6px 0 4px; font-size:20px; }
+    .wb-main p { margin:0; color:#8f998c; font-size:9px; }
+    .wb-gallery { height:290px; display:grid; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(2,1fr); gap:7px; margin-top:14px; }
+    .wb-gallery .thumb:first-child { grid-row:1/3; }
+    .config { padding:18px 12px; border-left:1px solid #2d382d; background:#090e0a; }
+    .config h4 { margin:8px 0 14px; font-size:14px; }
+    .setting { padding:10px 0; border-bottom:1px solid #2a342a; }
+    .setting small { display:block; color:#7e887b; font-size:8px; }
+    .setting b { display:block; margin-top:5px; font-size:10px; }
+    .config .btn { width:100%; margin-top:17px; }
+
+    /* B */
+    .result-panel { width:760px; padding:18px; border:0; background:transparent; box-shadow:none; }
+    .result-head { display:flex; align-items:end; justify-content:space-between; margin-bottom:14px; }
+    .result-head h3 { margin:7px 0 0; font-size:24px; }
+    .result-head p { margin:0; color:#9ca49a; font-size:10px; }
+    .wall { height:420px; display:grid; grid-template-columns:1.45fr 1fr 1fr; grid-template-rows:repeat(2,1fr); gap:9px; }
+    .wall .thumb { border-radius:6px; }
+    .wall .thumb:first-child { grid-row:1/3; }
+    .wall .thumb:nth-child(4) { grid-column:3; grid-row:1/3; }
+    .wall-note { display:flex; justify-content:space-between; margin-top:13px; padding-top:12px; border-top:1px solid #343e33; }
+    .wall-note span { color:#b3bdb0; font-size:9px; }
+    .wall-note b { color:var(--lime); }
+
+    /* C */
+    .pipeline-panel { width:760px; padding:18px; }
+    .pipeline-head { display:flex; align-items:end; justify-content:space-between; }
+    .pipeline-head h3 { margin:7px 0 0; font-size:22px; }
+    .flow { height:365px; display:grid; grid-template-columns:1fr 32px 1fr 32px 1fr 32px 1fr; align-items:center; margin-top:14px; }
+    .arrow { color:#718069; text-align:center; font-size:18px; }
+    .step { min-height:250px; padding:14px 11px; border:1px solid #344034; border-radius:6px; background:#0b100c; }
+    .step-number { width:24px; height:24px; display:grid; place-items:center; border-radius:4px; color:#0c1206; background:var(--lime); font-size:10px; font-weight:900; }
+    .step h4 { margin:12px 0 5px; font-size:14px; }
+    .step p { min-height:36px; margin:0; color:#869083; font-size:8px; line-height:1.55; }
+    .source-preview { height:93px; margin-top:13px; overflow:hidden; border:1px solid #364236; }
+    .source-preview img { width:100%; height:100%; object-fit:cover; }
+    .skill-list { display:grid; gap:6px; margin-top:13px; }
+    .skill-list span { padding:7px; border-left:2px solid var(--lime); color:#bec7bb; background:#121913; font-size:8px; }
+    .mini-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:5px; margin-top:13px; }
+    .mini-grid img { width:100%; height:42px; object-fit:cover; border:1px solid #364236; }
+    .delivery-list { display:grid; gap:7px; margin-top:13px; }
+    .delivery-list span { display:flex; justify-content:space-between; padding:7px; border:1px solid #313d31; color:#b5beb1; font-size:8px; }
+    .delivery-list b { color:var(--lime); }
+    .pipeline-foot { display:flex; justify-content:space-between; padding-top:12px; border-top:1px solid #303b30; color:#8d968b; font-size:9px; }
+
+    /* D */
+    .carousel-panel { width:750px; }
+    .module-tabs { display:grid; grid-template-columns:repeat(4,1fr); border-bottom:1px solid #2d382d; }
+    .module-tab { min-height:58px; padding:11px 12px; border-right:1px solid #2d382d; color:#909a8d; background:#090e0a; }
+    .module-tab:last-child { border-right:0; }
+    .module-tab b { display:block; color:#dbe2d7; font-size:10px; }
+    .module-tab small { display:block; margin-top:4px; font-size:8px; }
+    .module-tab.active { color:#b6c09f; background:#15200e; box-shadow:inset 0 -2px var(--lime); }
+    .module-tab.active b { color:var(--lime); }
+    .carousel-body { display:grid; grid-template-columns:1.35fr .65fr; min-height:388px; }
+    .feature-preview { padding:17px; border-right:1px solid #2d382d; }
+    .feature-preview h3 { margin:7px 0 4px; font-size:21px; }
+    .feature-preview p { margin:0; color:#90998d; font-size:9px; }
+    .feature-media { height:245px; display:grid; grid-template-columns:1.35fr .65fr; gap:7px; margin-top:14px; }
+    .feature-side { display:grid; gap:7px; }
+    .feature-side .thumb { min-height:0; }
+    .module-info { padding:18px 15px; }
+    .module-info .live { color:var(--cyan); font-size:9px; font-weight:800; }
+    .module-info h4 { margin:9px 0 6px; font-size:16px; }
+    .module-info p { margin:0; color:#8e978b; font-size:9px; line-height:1.6; }
+    .module-kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:7px; margin-top:18px; }
+    .module-kpis span { padding:10px; border:1px solid #313c31; color:#8f998c; font-size:8px; }
+    .module-kpis b { display:block; margin-bottom:4px; color:var(--lime); font-size:15px; }
+    .module-info .btn { width:100%; margin-top:17px; }
+    .playback { display:flex; align-items:center; justify-content:space-between; margin-top:14px; color:#899287; font-size:8px; }
+    .progress { width:120px; height:3px; overflow:hidden; background:#283128; }
+    .progress i { display:block; width:42%; height:100%; background:var(--lime); }
+
+    /* E */
+    .fanout-panel { width:760px; min-height:500px; padding:18px; }
+    .fanout-head { display:flex; align-items:end; justify-content:space-between; padding-bottom:15px; border-bottom:1px solid #2d382d; }
+    .fanout-head h3 { margin:7px 0 0; font-size:22px; }
+    .fanout-head p { margin:0; color:#8d968b; font-size:9px; }
+    .fanout-body { height:375px; display:grid; grid-template-columns:215px 76px 1fr; align-items:center; }
+    .source-card { position:relative; padding:10px; border:1px solid #718b35; border-radius:7px; background:#11190e; }
+    .source-card::after { position:absolute; top:50%; right:-39px; width:38px; height:1px; content:""; background:#718b35; }
+    .source-card .thumb { height:205px; border-radius:5px; }
+    .source-meta { display:flex; align-items:center; justify-content:space-between; padding-top:10px; }
+    .source-meta b { font-size:11px; }
+    .source-meta small { color:#8f998d; font-size:8px; }
+    .fan-rail { position:relative; height:318px; }
+    .fan-rail::before { position:absolute; top:16px; bottom:16px; left:38px; width:1px; content:""; background:#718b35; }
+    .fan-rail::after { position:absolute; top:50%; left:0; width:38px; height:1px; content:""; background:#718b35; }
+    .fan-node { position:absolute; top:50%; left:38px; width:26px; height:26px; display:grid; place-items:center; transform:translate(-50%,-50%); border:1px solid var(--lime); border-radius:50%; color:#101606; background:var(--lime); font-size:11px; font-weight:900; }
+    .outputs { display:grid; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(2,145px); gap:9px; }
+    .output-card { position:relative; display:grid; grid-template-columns:90px 1fr; gap:10px; align-items:center; padding:9px; border:1px solid #344034; border-radius:6px; background:#0b100c; }
+    .output-card::before { position:absolute; top:50%; left:-38px; width:38px; height:1px; content:""; background:#718b35; }
+    .output-card img { width:90px; height:100%; object-fit:cover; border-radius:4px; }
+    .output-card h4 { margin:0 0 5px; font-size:11px; }
+    .output-card p { margin:0; color:#879184; font-size:8px; line-height:1.5; }
+    .output-card strong { display:block; margin-top:9px; color:var(--lime); font-size:9px; }
+
+    /* F */
+    .live-panel { width:760px; min-height:500px; }
+    .live-summary { display:grid; grid-template-columns:1fr auto; align-items:center; padding:15px 18px; border-bottom:1px solid #2d382d; background:#0b110b; }
+    .live-summary h3 { margin:6px 0 0; font-size:21px; }
+    .live-summary .counter { color:var(--lime); font-size:25px; font-weight:900; }
+    .live-summary .counter small { display:block; color:#8d968b; font-size:8px; font-weight:700; }
+    .live-body { display:grid; grid-template-columns:285px 1fr; min-height:382px; }
+    .activity { padding:18px; border-right:1px solid #2d382d; }
+    .activity-title { display:flex; justify-content:space-between; margin-bottom:15px; }
+    .activity-title strong { font-size:11px; }
+    .activity-title span { color:#8d968b; font-size:8px; }
+    .activity-step { position:relative; min-height:58px; padding:0 0 13px 33px; color:#838c81; }
+    .activity-step::before { position:absolute; top:4px; bottom:-4px; left:10px; width:1px; content:""; background:#334033; }
+    .activity-step:last-child::before { display:none; }
+    .activity-step i { position:absolute; top:0; left:0; width:21px; height:21px; display:grid; place-items:center; border:1px solid #475447; border-radius:50%; color:#7f897c; background:#0a0f0b; font-style:normal; font-size:8px; }
+    .activity-step.done i { border-color:#7c993a; color:#0b1206; background:var(--lime); }
+    .activity-step.active i { border-color:var(--lime); color:var(--lime); box-shadow:0 0 0 5px rgba(199,255,61,.08); }
+    .activity-step b { display:block; color:#dce3d9; font-size:10px; }
+    .activity-step.active b { color:var(--lime); }
+    .activity-step small { display:block; margin-top:4px; font-size:8px; }
+    .live-results { padding:18px; }
+    .live-results-head { display:flex; justify-content:space-between; }
+    .live-results-head h4 { margin:0; font-size:13px; }
+    .live-results-head span { color:var(--lime); font-size:9px; }
+    .generation-bar { height:4px; margin:13px 0 15px; overflow:hidden; border-radius:2px; background:#253025; }
+    .generation-bar i { display:block; width:68%; height:100%; background:var(--lime); }
+    .live-grid { height:260px; display:grid; grid-template-columns:1.15fr .85fr; grid-template-rows:repeat(2,1fr); gap:7px; }
+    .live-grid .thumb:first-child { grid-row:1/3; }
+    .live-foot { display:flex; justify-content:space-between; align-items:center; margin-top:14px; color:#8d968b; font-size:8px; }
+
+    /* G */
+    .campaign-panel { width:760px; min-height:500px; }
+    .campaign-head { display:grid; grid-template-columns:1fr auto; gap:20px; align-items:center; padding:17px 18px; border-bottom:1px solid #2d382d; background:#0b110b; }
+    .campaign-head h3 { margin:7px 0 4px; font-size:20px; }
+    .campaign-head p { margin:0; color:#899286; font-size:8px; }
+    .campaign-progress { width:145px; }
+    .campaign-progress b { display:block; color:var(--lime); font-size:23px; text-align:right; }
+    .campaign-progress small { display:block; margin-top:3px; color:#899286; font-size:8px; text-align:right; }
+    .campaign-progress div { height:4px; margin-top:9px; background:#273027; }
+    .campaign-progress i { display:block; width:75%; height:100%; background:var(--lime); }
+    .campaign-body { display:grid; grid-template-columns:220px 1fr; min-height:390px; }
+    .brief { padding:18px; border-right:1px solid #2d382d; }
+    .brief-row { padding:11px 0; border-bottom:1px solid #293329; }
+    .brief-row small { display:block; color:#788276; font-size:8px; }
+    .brief-row b { display:block; margin-top:5px; font-size:10px; }
+    .channels { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
+    .channels span { padding:6px 8px; border:1px solid #3a4639; border-radius:4px; color:#b7c0b4; font-size:8px; }
+    .campaign-board { padding:18px; }
+    .campaign-board-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .campaign-board-head strong { font-size:11px; }
+    .campaign-board-head span { color:#8d968b; font-size:8px; }
+    .campaign-columns { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .campaign-col { padding:9px; border:1px solid #303b30; border-radius:5px; background:#0b100c; }
+    .campaign-col h4 { display:flex; justify-content:space-between; margin:0 0 8px; color:#bfc8bc; font-size:9px; }
+    .campaign-col h4 b { color:var(--lime); }
+    .campaign-col .thumb { height:105px; margin-top:7px; border-radius:4px; }
+    .campaign-task { min-height:50px; margin-top:7px; padding:8px; border:1px solid #303b30; border-radius:4px; color:#aeb7ab; font-size:8px; line-height:1.55; }
+    .campaign-task strong { display:block; color:#e6ece3; font-size:9px; }
+    .campaign-task.wait { border-style:dashed; color:#7f887d; }
+
+    /* H */
+    .compare-panel { width:760px; min-height:500px; padding:18px; }
+    .compare-head { display:flex; align-items:end; justify-content:space-between; padding-bottom:15px; border-bottom:1px solid #2d382d; }
+    .compare-head h3 { margin:7px 0 0; font-size:22px; }
+    .compare-head span { color:#8e978b; font-size:9px; }
+    .compare-body { height:390px; display:grid; grid-template-columns:205px 92px 1fr; align-items:center; }
+    .input-stack { padding:12px; border:1px solid #394739; border-radius:6px; background:#0a100b; }
+    .input-stack .thumb { height:170px; border-radius:4px; }
+    .input-data { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-top:9px; }
+    .input-data span { padding:8px 6px; border:1px solid #303b30; color:#929b90; font-size:8px; }
+    .input-data b { display:block; margin-bottom:3px; color:#e6ece3; font-size:12px; }
+    .transform { text-align:center; }
+    .transform i { width:44px; height:44px; display:grid; place-items:center; margin:auto; border:1px solid var(--lime); border-radius:50%; color:#0e1408; background:var(--lime); font-style:normal; font-size:17px; font-weight:900; }
+    .transform b { display:block; margin-top:10px; color:var(--lime); font-size:8px; }
+    .transform small { display:block; margin-top:4px; color:#7f897c; font-size:7px; }
+    .delivery-matrix { display:grid; grid-template-columns:1.15fr .85fr; grid-template-rows:repeat(2,170px); gap:8px; }
+    .delivery-matrix .thumb:first-child { grid-row:1/3; }
+    .thumb .delivery-badge { position:absolute; top:8px; right:auto; bottom:auto; left:8px; z-index:2; padding:5px 7px; border-radius:4px; color:#101606; background:var(--lime); font-size:8px; font-weight:900; }
+
+    /* I */
+    .map-panel { width:760px; min-height:500px; padding:18px; }
+    .map-head { display:flex; align-items:end; justify-content:space-between; padding-bottom:14px; border-bottom:1px solid #2d382d; }
+    .map-head h3 { margin:7px 0 0; font-size:21px; }
+    .map-head span { color:#8f998d; font-size:9px; }
+    .ops-map { position:relative; height:380px; margin-top:5px; }
+    .map-line { position:absolute; z-index:0; height:1px; transform-origin:left center; background:#52604f; }
+    .map-line.active { background:var(--lime); box-shadow:0 0 12px rgba(199,255,61,.18); }
+    .map-core { position:absolute; top:134px; left:277px; z-index:1; width:170px; height:116px; display:grid; place-items:center; border:1px solid var(--lime); border-radius:7px; background:#17210f; text-align:center; box-shadow:0 0 0 8px rgba(199,255,61,.035); }
+    .map-core b { display:block; font-size:15px; }
+    .map-core small { display:block; margin-top:5px; color:#9fa99b; font-size:8px; }
+    .map-core strong { display:block; margin-top:8px; color:var(--lime); font-size:9px; }
+    .map-node { position:absolute; z-index:1; width:150px; min-height:70px; padding:11px; border:1px solid #394639; border-radius:6px; background:#0b100c; }
+    .map-node b { display:block; font-size:10px; }
+    .map-node small { display:block; margin-top:5px; color:#849082; font-size:8px; line-height:1.45; }
+    .map-node em { display:block; margin-top:7px; color:var(--lime); font-size:8px; font-style:normal; }
+    .map-node.input { top:32px; left:22px; }
+    .map-node.strategy { top:22px; left:286px; }
+    .map-node.scene { top:29px; right:20px; }
+    .map-node.ad { top:275px; right:20px; }
+    .map-node.detail { top:286px; left:287px; }
+    .map-node.archive { top:276px; left:22px; }
+    .l1 { top:192px; left:362px; width:293px; transform:rotate(-154.7deg); }
+    .l2 { top:192px; left:362px; width:135px; transform:rotate(-90deg); }
+    .l3 { top:192px; left:362px; width:296px; transform:rotate(-25.8deg); }
+    .l4 { top:192px; left:362px; width:292px; transform:rotate(24.7deg); }
+    .l5 { top:192px; left:362px; width:129px; transform:rotate(90deg); }
+    .l6 { top:192px; left:362px; width:292px; transform:rotate(155.8deg); }
+
+    /* J: F realtime task + E multichannel delivery */
+    .fusion-panel { width:760px; min-height:500px; }
+    .fusion-brief { display:grid; grid-template-columns:1fr 170px; align-items:center; gap:20px; min-height:78px; padding:14px 18px; border-bottom:1px solid #2d382d; background:#0b110b; }
+    .fusion-brief h3 { margin:6px 0 3px; font-size:20px; }
+    .fusion-brief p { margin:0; color:#8c9589; font-size:8px; }
+    .fusion-progress { text-align:right; }
+    .fusion-progress b { color:var(--lime); font-size:24px; }
+    .fusion-progress small { display:block; margin-top:2px; color:#8d968b; font-size:8px; }
+    .fusion-progress div { height:4px; margin-top:8px; border-radius:2px; background:#283228; }
+    .fusion-progress i { display:block; width:68%; height:100%; border-radius:2px; background:var(--lime); }
+    .fusion-body { display:grid; grid-template-columns:248px 1fr; min-height:368px; }
+    .fusion-timeline { padding:17px 16px; border-right:1px solid #2d382d; }
+    .fusion-timeline-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .fusion-timeline-head strong { font-size:11px; }
+    .fusion-timeline-head span { color:#899286; font-size:8px; }
+    .fusion-step { position:relative; min-height:57px; padding:0 0 12px 31px; }
+    .fusion-step::before { position:absolute; top:20px; bottom:0; left:10px; width:1px; content:""; background:#344034; }
+    .fusion-step:last-child::before { display:none; }
+    .fusion-step i { position:absolute; top:0; left:0; width:21px; height:21px; display:grid; place-items:center; border:1px solid #475447; border-radius:50%; color:#798376; background:#090e0a; font-style:normal; font-size:8px; }
+    .fusion-step.done i { border-color:var(--lime); color:#101606; background:var(--lime); }
+    .fusion-step.active i { border-color:var(--lime); color:var(--lime); box-shadow:0 0 0 5px rgba(199,255,61,.08); }
+    .fusion-step b { display:block; color:#dce3d9; font-size:10px; }
+    .fusion-step.active b { color:var(--lime); }
+    .fusion-step small { display:block; margin-top:4px; color:#7f897c; font-size:8px; }
+    .fusion-delivery { padding:16px; }
+    .fusion-delivery-head { display:flex; align-items:end; justify-content:space-between; }
+    .fusion-delivery-head h4 { margin:0; font-size:13px; }
+    .fusion-delivery-head p { margin:4px 0 0; color:#818b7e; font-size:8px; }
+    .fusion-delivery-head strong { color:var(--lime); font-size:10px; }
+    .channel-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:13px; }
+    .channel-card { position:relative; height:126px; display:grid; grid-template-columns:96px 1fr; gap:10px; align-items:center; padding:9px; overflow:hidden; border:1px solid #354235; border-radius:6px; background:#0b100c; }
+    .channel-card.active { border-color:#718b35; background:#11190e; }
+    .channel-card img { width:96px; height:106px; object-fit:cover; border-radius:4px; }
+    .channel-card h5 { margin:0 0 5px; font-size:11px; }
+    .channel-card p { margin:0; color:#879184; font-size:8px; line-height:1.5; }
+    .channel-card strong { display:block; margin-top:8px; color:var(--lime); font-size:8px; }
+    .channel-card .channel-tag { position:absolute; top:7px; left:7px; min-width:29px; padding:4px 5px; border-radius:3px; color:#101606; background:var(--lime); font-size:7px; font-weight:900; text-align:center; }
+    .fusion-foot { display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding-top:11px; border-top:1px solid #2c372c; }
+    .fusion-foot span { display:flex; align-items:center; gap:7px; color:#929b8f; font-size:8px; }
+    .fusion-foot span::before { width:6px; height:6px; border-radius:50%; content:""; background:var(--lime); box-shadow:0 0 0 4px rgba(199,255,61,.08); }
+  </style>
+</head>
+<body>
+  <section class="screen" id="option-a">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 A <b>完整运营工作台</b></div><div class="panel"><div class="panel-head"><strong>运营工作台</strong><span class="status"><i class="dot"></i>画布输入已同步</span></div><div class="workbench"><aside class="rail"><div class="small-title">OPERATIONS</div><div class="rail-title">选择运营模块</div><div class="rail-item active"><i>01</i><div><b>商品场景</b><small>展示与投放</small></div><em>06</em></div><div class="rail-item"><i>02</i><div><b>详情内容</b><small>卖点与规格</small></div><em>02</em></div><div class="rail-item"><i>03</i><div><b>视频资产</b><small>短片与动效</small></div><em>04</em></div></aside><main class="wb-main"><div class="wb-main-head"><div><div class="eyebrow">CURRENT BATCH</div><h3>生成 6 组商品场景</h3><p>1 套主视觉，适配多个内容规格。</p></div><span class="chip">批次 #01</span></div><div class="wb-gallery"><div class="thumb"><img src="ops-thumb-3.png"><span><b>01</b>主视觉延展</span></div><div class="thumb"><img src="ops-thumb-2.png"><span><b>02</b>核心卖点</span></div><div class="thumb"><img src="ops-thumb-5.png"><span><b>03</b>生活方式</span></div></div></main><aside class="config"><div class="small-title">DELIVERY</div><h4>交付设置</h4><div class="setting"><small>内容规格</small><b>展示图 · 投放图 · 详情图</b></div><div class="setting"><small>渠道适配</small><b>小红书 · 电商 · 信息流</b></div><div class="setting"><small>完成后</small><b>自动归档到项目</b></div><button class="btn primary">进入运营 →</button></aside></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-b">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 B <b>运营成果墙</b></div><div class="result-panel"><div class="result-head"><div><div class="eyebrow">DELIVERY WALL</div><h3>一套主视觉，覆盖多个运营渠道。</h3></div><p>展示图 2 · 投放图 2 · 详情图 2</p></div><div class="wall"><div class="thumb"><img src="ops-thumb-3.png"><span><b>01</b>电商主视觉 · 1:1</span></div><div class="thumb"><img src="ops-thumb-1.png"><span><b>02</b>核心卖点 · 4:5</span></div><div class="thumb"><img src="ops-thumb-2.png"><span><b>03</b>场景展示 · 3:4</span></div><div class="thumb"><img src="ops-thumb-5.png"><span><b>04</b>生活方式 · 9:16</span></div><div class="thumb"><img src="ops-thumb-4.png"><span><b>05</b>横版投放 · 16:9</span></div><div class="thumb"><img src="ops-thumb-6.png"><span><b>06</b>详情模块 · 3:4</span></div></div><div class="wall-note"><span><b>06</b> 项内容已编排为交付批次</span><span>小红书 · 天猫 · 抖音 · 信息流</span></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-c">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 C <b>运营流水线</b></div><div class="panel pipeline-panel"><div class="pipeline-head"><div><div class="eyebrow">OPERATION PIPELINE</div><h3>从画布输入到多渠道交付。</h3></div><span class="status"><i class="dot"></i>全流程已连接</span></div><div class="flow"><div class="step"><div class="step-number">01</div><h4>画布输入</h4><p>读取主视觉、卖点、品牌规范和参考素材。</p><div class="source-preview"><img src="ops-thumb-1.png"></div></div><div class="arrow">→</div><div class="step"><div class="step-number">02</div><h4>Skill 编排</h4><p>匹配商品场景、投放变体和详情内容。</p><div class="skill-list"><span>商品场景生成</span><span>渠道尺寸适配</span><span>卖点结构生成</span></div></div><div class="arrow">→</div><div class="step"><div class="step-number">03</div><h4>批量生成</h4><p>同一上下文生成多组可选运营结果。</p><div class="mini-grid"><img src="ops-thumb-2.png"><img src="ops-thumb-3.png"><img src="ops-thumb-4.png"><img src="ops-thumb-5.png"></div></div><div class="arrow">→</div><div class="step"><div class="step-number">04</div><h4>交付归档</h4><p>按渠道规格整理，并沉淀到项目资产库。</p><div class="delivery-list"><span>展示图 <b>02</b></span><span>投放图 <b>02</b></span><span>详情图 <b>02</b></span></div></div></div><div class="pipeline-foot"><span>预计完成时间 2 分钟</span><span>输入变更后可重新同步生成</span></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-d">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 D <b>多模块轮播演示</b></div><div class="panel carousel-panel"><div class="panel-head"><strong>运营能力演示</strong><span class="status"><i class="dot"></i>LIVE DEMO · 01 / 04</span></div><div class="module-tabs"><div class="module-tab active"><b>商品场景</b><small>6 组结果</small></div><div class="module-tab"><b>投放素材</b><small>多渠道适配</small></div><div class="module-tab"><b>详情内容</b><small>页面模块</small></div><div class="module-tab"><b>视频资产</b><small>短片与动效</small></div></div><div class="carousel-body"><div class="feature-preview"><div class="eyebrow">CURRENT MODULE</div><h3>商品场景生成</h3><p>根据画布上下文，生成多组可直接运营的商品场景。</p><div class="feature-media"><div class="thumb"><img src="ops-thumb-3.png"><span><b>01</b>主视觉场景</span></div><div class="feature-side"><div class="thumb"><img src="ops-thumb-2.png"><span><b>02</b>卖点场景</span></div><div class="thumb"><img src="ops-thumb-5.png"><span><b>03</b>生活方式</span></div></div></div></div><aside class="module-info"><div class="live">MODULE READY</div><h4>本次交付内容</h4><p>展示图、投放图与详情图将作为同一批次生成并归档。</p><div class="module-kpis"><span><b>06</b>运营成果</span><span><b>03</b>内容规格</span><span><b>04</b>商品卖点</span><span><b>2 min</b>预计完成</span></div><button class="btn primary">进入该模块 →</button><div class="playback"><span>自动切换下一个能力</span><div class="progress"><i></i></div></div></aside></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-e">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 E <b>一图多投放</b></div><div class="panel fanout-panel"><div class="fanout-head"><div><div class="eyebrow">ONE SOURCE · MULTI CHANNEL</div><h3>一次生成，直接适配运营渠道。</h3></div><p>01 个输入 · 04 类交付 · 06 项内容</p></div><div class="fanout-body"><div class="source-card"><div class="thumb"><img src="ops-thumb-1.png"><span><b>INPUT</b>商品主视觉</span></div><div class="source-meta"><b>画布输入已同步</b><small>4 卖点 · 143 素材</small></div></div><div class="fan-rail"><div class="fan-node">F</div></div><div class="outputs"><div class="output-card"><img src="ops-thumb-3.png"><div><h4>天猫商品主图</h4><p>1:1 · 白底与场景版</p><strong>02 项已生成</strong></div></div><div class="output-card"><img src="ops-thumb-5.png"><div><h4>小红书种草图</h4><p>3:4 · 卖点与生活方式</p><strong>02 项已生成</strong></div></div><div class="output-card"><img src="ops-thumb-4.png"><div><h4>信息流广告</h4><p>16:9 · 横版投放素材</p><strong>01 项已生成</strong></div></div><div class="output-card"><img src="ops-thumb-6.png"><div><h4>详情页模块</h4><p>卖点、规格与场景内容</p><strong>01 项已生成</strong></div></div></div></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-f">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 F <b>运营任务实时执行</b></div><div class="panel live-panel"><div class="panel-head"><strong>当前运营任务 · OPS-01</strong><span class="status"><i class="dot"></i>AI 正在执行</span></div><div class="live-summary"><div><div class="eyebrow">SUMMER PRODUCT LAUNCH</div><h3>夏季新品上市素材交付</h3></div><div class="counter">68%<small>预计 01:24 后完成</small></div></div><div class="live-body"><div class="activity"><div class="activity-title"><strong>实时执行记录</strong><span>03 / 05</span></div><div class="activity-step done"><i>✓</i><b>读取画布上下文</b><small>已识别 1 主视觉、4 卖点、143 素材</small></div><div class="activity-step done"><i>✓</i><b>生成运营策略</b><small>确定 3 类内容规格与渠道方向</small></div><div class="activity-step active"><i>03</i><b>批量生成商品场景</b><small>正在生成第 4 / 6 组内容</small></div><div class="activity-step"><i>04</i><b>适配渠道尺寸</b><small>等待生成结果</small></div><div class="activity-step"><i>05</i><b>归档项目资产</b><small>完成后自动执行</small></div></div><div class="live-results"><div class="live-results-head"><h4>生成结果正在到达</h4><span>4 / 6 READY</span></div><div class="generation-bar"><i></i></div><div class="live-grid"><div class="thumb"><img src="ops-thumb-3.png"><span><b>01</b>商品主场景 · 已完成</span></div><div class="thumb"><img src="ops-thumb-2.png"><span><b>02</b>核心卖点 · 已完成</span></div><div class="thumb"><img src="ops-thumb-5.png"><span><b>03</b>生活方式 · 生成中</span></div></div><div class="live-foot"><span>结果生成后自动进入筛选队列</span><button class="btn primary">查看任务 →</button></div></div></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-g">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 G <b>Campaign 作战桌</b></div><div class="panel campaign-panel"><div class="campaign-head"><div><div class="eyebrow">ACTIVE CAMPAIGN · CP-2026-08</div><h3>夏季新品首发 Campaign</h3><p>从商品内容到渠道交付，集中管理本次运营计划。</p></div><div class="campaign-progress"><b>9 / 12</b><small>交付项已完成</small><div><i></i></div></div></div><div class="campaign-body"><aside class="brief"><div class="small-title">CAMPAIGN BRIEF</div><div class="brief-row"><small>运营目标</small><b>新品首发 · 建立核心认知</b></div><div class="brief-row"><small>核心人群</small><b>25–35 岁品质消费人群</b></div><div class="brief-row"><small>主打卖点</small><b>设计感 · 便携 · 高品质</b></div><div class="small-title" style="margin-top:15px">TARGET CHANNELS</div><div class="channels"><span>天猫</span><span>小红书</span><span>抖音</span><span>信息流</span></div><button class="btn primary" style="width:100%;margin-top:18px">进入 Campaign →</button></aside><main class="campaign-board"><div class="campaign-board-head"><strong>内容交付看板</strong><span>今日更新 13:42</span></div><div class="campaign-columns"><div class="campaign-col"><h4>商品主视觉 <b>3/3</b></h4><div class="thumb"><img src="ops-thumb-3.png"><span>场景主图 · 已通过</span></div><div class="campaign-task"><strong>卖点主图</strong>2 个尺寸已归档</div></div><div class="campaign-col"><h4>渠道投放 <b>4/5</b></h4><div class="thumb"><img src="ops-thumb-5.png"><span>小红书 · 已通过</span></div><div class="campaign-task"><strong>信息流横版</strong>正在生成第 2 版</div></div><div class="campaign-col"><h4>详情内容 <b>2/4</b></h4><div class="thumb"><img src="ops-thumb-6.png"><span>卖点模块 · 待确认</span></div><div class="campaign-task wait"><strong>规格与保障模块</strong>等待品牌信息补充</div></div></div></main></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-h">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 H <b>输入与交付对照</b></div><div class="panel compare-panel"><div class="compare-head"><div><div class="eyebrow">BEFORE · AFTER</div><h3>给出创意上下文，拿到整套运营交付。</h3></div><span>一次任务完成生成、适配与归档</span></div><div class="compare-body"><div class="input-stack"><div class="small-title" style="margin-bottom:9px">CANVAS INPUT</div><div class="thumb"><img src="ops-thumb-1.png"><span><b>01</b>商品主视觉</span></div><div class="input-data"><span><b>04</b>商品卖点</span><span><b>143</b>参考素材</span><span><b>01</b>品牌规范</span><span><b>03</b>场景方向</span></div></div><div class="transform"><i>→</i><b>运营生成</b><small>2 分钟完成</small></div><div class="delivery-matrix"><div class="thumb"><span class="delivery-badge">电商主图</span><img src="ops-thumb-3.png"><span><b>01</b>商品场景主视觉</span></div><div class="thumb"><span class="delivery-badge">渠道投放</span><img src="ops-thumb-5.png"><span><b>02</b>小红书种草内容</span></div><div class="thumb"><span class="delivery-badge">详情内容</span><img src="ops-thumb-6.png"><span><b>03</b>卖点详情模块</span></div></div></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-i">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">方案 I <b>运营编排地图</b></div><div class="panel map-panel"><div class="map-head"><div><div class="eyebrow">OPERATION ORCHESTRATION</div><h3>一个运营目标，自动连接全部执行模块。</h3></div><span class="status"><i class="dot"></i>6 MODULES CONNECTED</span></div><div class="ops-map"><i class="map-line active l1"></i><i class="map-line active l2"></i><i class="map-line active l3"></i><i class="map-line l4"></i><i class="map-line l5"></i><i class="map-line l6"></i><div class="map-node input"><b>画布上下文</b><small>主视觉、卖点与参考素材</small><em>INPUT READY</em></div><div class="map-node strategy"><b>运营策略</b><small>识别目标渠道与内容规格</small><em>STRATEGY READY</em></div><div class="map-node scene"><b>商品场景</b><small>生成 6 组商品展示方向</small><em>06 RESULTS</em></div><div class="map-node ad"><b>渠道投放</b><small>适配小红书、电商与信息流</small><em>03 CHANNELS</em></div><div class="map-node detail"><b>详情内容</b><small>形成卖点与规格页面模块</small><em>02 MODULES</em></div><div class="map-node archive"><b>项目归档</b><small>批次结果自动进入资产库</small><em>AUTO ARCHIVE</em></div><div class="map-core"><div><b>新品首发运营任务</b><small>AI 正在调度执行模块</small><strong>03 / 06 RUNNING</strong></div></div></div></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="option-j">
+    <div class="topbar"><div class="brand"><div class="mark">F</div><div><strong>潮丸 Flow</strong><small>AI Canvas Operations</small></div></div><div class="nav"><b>首页</b><span>运营工作台</span><span>无限画布</span><span>项目案例</span><span>资产库</span></div><div class="nav-actions"><button class="btn">登录</button><button class="btn primary">开始运营 →</button></div></div>
+    <div class="hero"><div class="copy"><div class="kicker">AI E-COMMERCE OPERATIONS</div><h1>让一张主视觉，<span>成为一整套可运营内容。</span></h1><p>从商品场景、投放素材到详情页内容，在一个任务中完成生成、筛选与归档。画布负责整理创意上下文，运营负责把它交付出来。</p><div class="copy-actions"><button class="btn primary">开始生成运营素材 →</button><button class="btn">进入创作画布</button></div><div class="metrics"><div class="metric"><b>01</b><small>主视觉已接收</small></div><div class="metric"><b>04</b><small>商品卖点</small></div><div class="metric"><b>06</b><small>待生成场景</small></div></div></div>
+      <div class="demo-wrap"><div class="option-label">融合方案 J <b>实时任务 × 多渠道交付</b></div><div class="panel fusion-panel"><div class="panel-head"><strong>当前运营任务 · OPS-01</strong><span class="status"><i class="dot"></i>AI 正在执行</span></div><div class="fusion-brief"><div><div class="eyebrow">SUMMER PRODUCT LAUNCH</div><h3>夏季新品上市素材交付</h3><p>画布输入已同步，正在生成并适配 4 个运营渠道。</p></div><div class="fusion-progress"><b>68%</b><small>预计 01:24 后完成</small><div><i></i></div></div></div><div class="fusion-body"><aside class="fusion-timeline"><div class="fusion-timeline-head"><strong>任务执行</strong><span>03 / 05</span></div><div class="fusion-step done"><i>✓</i><b>读取画布上下文</b><small>1 主视觉 · 4 卖点 · 143 素材</small></div><div class="fusion-step done"><i>✓</i><b>生成运营策略</b><small>已确定内容方向与渠道规格</small></div><div class="fusion-step active"><i>03</i><b>生成多渠道内容</b><small>正在生成第 4 / 6 项结果</small></div><div class="fusion-step"><i>04</i><b>检查渠道适配</b><small>等待全部结果生成</small></div><div class="fusion-step"><i>05</i><b>自动归档交付</b><small>完成后进入项目资产库</small></div></aside><main class="fusion-delivery"><div class="fusion-delivery-head"><div><h4>多渠道交付正在生成</h4><p>同一套创意上下文，自动适配渠道内容规格。</p></div><strong>04 CHANNELS · 06 ASSETS</strong></div><div class="channel-grid"><div class="channel-card active"><span class="channel-tag">TMALL</span><img src="ops-thumb-3.png"><div><h5>天猫商品主图</h5><p>1:1 · 商品场景与白底图</p><strong>02 / 02 已完成</strong></div></div><div class="channel-card active"><span class="channel-tag">RED</span><img src="ops-thumb-5.png"><div><h5>小红书种草图</h5><p>3:4 · 卖点与生活方式</p><strong>01 / 02 生成中</strong></div></div><div class="channel-card"><span class="channel-tag">AD</span><img src="ops-thumb-4.png"><div><h5>信息流广告</h5><p>16:9 · 横版投放素材</p><strong>01 项等待适配</strong></div></div><div class="channel-card"><span class="channel-tag">DETAIL</span><img src="ops-thumb-6.png"><div><h5>电商详情页</h5><p>卖点、规格与场景模块</p><strong>01 项等待生成</strong></div></div></div><div class="fusion-foot"><span>生成完成后按渠道命名并自动归档</span><button class="btn primary">查看运营任务 →</button></div></main></div></div></div>
+    </div>
+  </section>
+</body>
+</html>

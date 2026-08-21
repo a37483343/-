@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "jobId": "smoke-1786721067602",
+  "projectId": "layer-images-smoke",
+  "nodeId": "smart-layer-smoke-node",
+  "sourceName": "source.png",
+  "candidates": [
+    {
+      "id": "layer-001",
+      "name": "red-card",
+      "kind": "object",
+      "z_index": 10,
+      "bounds": {
+        "x": 0.28125,
+        "y": 0.1875,
+        "width": 0.4375,
+        "height": 0.65625
+      },
+      "confidence": 1,
+      "occludes": [],
+      "requires_review": true,
+      "review_reason": "Smoke test requires an explicit mask review gate."
+    }
+  ],
+  "currentIndex": 1,
+  "segmentedCount": 1,
+  "state": "completed",
+  "createdAt": "2026-08-14T15:24:35.892Z",
+  "updatedAt": "2026-08-14T15:25:16.035Z",
+  "approvedReviews": [
+    "layer-001:visible"
+  ],
+  "cancelled": false,
+  "completedAt": "2026-08-14T15:25:16.035Z"
+}

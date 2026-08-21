@@ -14,7 +14,7 @@ const variant: CanvasImageSkillPromptVariant = {
   },
 };
 
-function provider(capabilities: NonNullable<ImageProviderConfig['capabilities']>): ImageProviderConfig {
+function provider(capabilities?: ImageProviderConfig['capabilities']): ImageProviderConfig {
   return {
     id: 'custom-provider',
     label: 'Custom image provider',
@@ -78,6 +78,33 @@ describe('imageSkillProviderCapabilities', () => {
         exactAspectRatio: true,
       }),
       model: 'custom-image-model',
+      referenceCount: 1,
+    })).toBeUndefined();
+  });
+
+  it('accepts managed GPT Image 2 catalog models through their runtime route', () => {
+    const managedProvider: ImageProviderConfig = {
+      ...provider(),
+      id: 'platform-managed-image',
+      label: 'Platform image provider',
+      model: 'model-gpt-image-2',
+      modelList: ['model-gpt-image-2'],
+      modelRoutes: {
+        'model-gpt-image-2': {
+          upstreamModelId: 'gpt-image-2',
+          ready: true,
+          source: 'admin-personal',
+        },
+      },
+      status: 'success',
+    };
+
+    expect(validateImageSkillProviderCapabilities({
+      skill: resolveImageSkill(),
+      variants: [variant],
+      providerId: managedProvider.id,
+      provider: managedProvider,
+      model: 'model-gpt-image-2',
       referenceCount: 1,
     })).toBeUndefined();
   });

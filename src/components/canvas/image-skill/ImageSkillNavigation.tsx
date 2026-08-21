@@ -1,6 +1,7 @@
 import {
   ChevronRight,
   ChevronDown,
+  Clapperboard,
   Clock3,
   ExternalLink,
   Grid2X2,
@@ -13,10 +14,14 @@ import {
   Sparkles,
   Star,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ImageSkillDefinition } from "../../../canvas/imageSkills/imageSkillRegistry";
+import type {
+  ImageSkillCategory,
+  ImageSkillDefinition,
+} from "../../../canvas/imageSkills/imageSkillRegistry";
 import {
   getImageAsset,
   getImageAssetThumbnail,
@@ -25,6 +30,7 @@ import { ImageSkillIcon } from "./ImageSkillLauncher";
 
 type SkillView = "all" | "pinned" | "recent";
 type SkillGroupId = "pinned" | "creation" | "refinement" | "recent";
+type GalleryCategory = "all" | ImageSkillCategory;
 
 interface SkillGroup {
   id: SkillGroupId;
@@ -41,6 +47,7 @@ interface ImageSkillNavigationProps {
   onSelectFree: () => void;
   onSelectSkill: (skill: ImageSkillDefinition) => void;
   onTogglePinned: (skillId: string) => void;
+  onOpenVideoOperations?: () => void;
 }
 
 const groupedSkillLabels: Record<SkillGroupId, string> = {
@@ -49,6 +56,23 @@ const groupedSkillLabels: Record<SkillGroupId, string> = {
   refinement: "\u4fee\u6539\u4e0e\u4f18\u5316",
   recent: "\u6700\u8fd1\u4f7f\u7528",
 };
+
+const galleryCategoryLabels: Record<GalleryCategory, string> = {
+  all: "全部",
+  ecommerce: "商品主图",
+  social: "社媒封面",
+  brand: "品牌系列",
+  creative: "海报创意",
+  general: "通用",
+};
+
+const galleryCategories: GalleryCategory[] = [
+  "all",
+  "ecommerce",
+  "social",
+  "creative",
+  "brand",
+];
 
 function searchableText(skill: ImageSkillDefinition) {
   return `${skill.title} ${skill.shortTitle} ${skill.description} ${skill.categoryLabel}`.toLocaleLowerCase();
@@ -295,9 +319,11 @@ export function ImageSkillNavigation({
   onSelectFree,
   onSelectSkill,
   onTogglePinned,
+  onOpenVideoOperations,
 }: ImageSkillNavigationProps) {
   const [view, setView] = useState<SkillView>("all");
   const [query, setQuery] = useState("");
+  const [galleryCategory, setGalleryCategory] = useState<GalleryCategory>("all");
   const [coverPreview, setCoverPreview] = useState<{
     title: string;
     assetId: string;
@@ -321,11 +347,10 @@ export function ImageSkillNavigation({
         (skill) =>
           (view !== "pinned" || pinnedSkillIds.includes(skill.id)) &&
           (view !== "recent" || recentOrder.has(skill.id)) &&
+          (galleryCategory === "all" || skill.category === galleryCategory) &&
           (!normalizedQuery || searchableText(skill).includes(normalizedQuery)),
       )
       .sort((first, second) => {
-        if (first.id === selectedSkill.id) return -1;
-        if (second.id === selectedSkill.id) return 1;
         if (view === "recent") {
           return (
             (recentOrder.get(first.id) ?? 99) -
@@ -334,7 +359,7 @@ export function ImageSkillNavigation({
         }
         return first.title.localeCompare(second.title, "zh-CN");
       });
-  }, [pinnedSkillIds, query, recentSkillIds, selectedSkill.id, skills, view]);
+  }, [galleryCategory, pinnedSkillIds, query, recentSkillIds, skills, view]);
 
   const groupedSkills = useMemo<SkillGroup[]>(() => {
     const pinned = filteredSkills.filter((skill) =>
@@ -417,6 +442,38 @@ export function ImageSkillNavigation({
     );
   }
 
+  function renderOperationsSwitcher() {
+    return (
+      <section className="image-skill-navigation__operations" aria-label="运营工作台">
+        <div className="image-skill-navigation__operations-label">
+          <span>运营工作台</span>
+          <small>选择创作方式</small>
+        </div>
+        <div className="image-skill-navigation__operations-actions">
+          <button
+            type="button"
+            className="is-current"
+            aria-current="page"
+            onClick={() => setView('all')}
+          >
+            <Sparkles size={17} aria-hidden="true" />
+            <span><strong>生图创作</strong><small>商品图与视觉方案</small></span>
+          </button>
+          <button
+            type="button"
+            className="is-video"
+            onClick={onOpenVideoOperations}
+            disabled={!onOpenVideoOperations}
+          >
+            <Clapperboard size={17} aria-hidden="true" />
+            <span><strong>视频制作</strong><small>复刻与宣传短片</small></span>
+            <ChevronRight size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   function renderSkill(skill: ImageSkillDefinition, featured = false) {
     const selected = skill.id === selectedSkill.id;
     const pinned = pinnedSkillIds.includes(skill.id);
@@ -490,6 +547,145 @@ export function ImageSkillNavigation({
     );
   }
 
+  function renderGalleryCard(skill: ImageSkillDefinition) {
+    const selected = skill.id === selectedSkill.id && !freeSelected;
+    const pinned = pinnedSkillIds.includes(skill.id);
+    const pinDisabled = !pinned && pinnedSkillIds.length >= maxPinnedSkills;
+    const coverAssetId = skill.coverAssetId;
+
+    return (
+      <article
+        key={skill.id}
+        className={
+          "image-skill-navigation__gallery-card" +
+          (selected ? " is-selected" : "")
+        }
+        onClick={() => onSelectSkill(skill)}
+      >
+        <div
+          className={
+            "image-skill-navigation__gallery-cover" +
+            ` is-${skill.category}`
+          }
+        >
+          <button
+            type="button"
+            className="image-skill-navigation__gallery-cover-trigger"
+            aria-label={`选择${skill.title}`}
+            title="选择 Skill"
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectSkill(skill);
+            }}
+          >
+            <ImageSkillCover skill={skill} size={28} />
+          </button>
+          {coverAssetId ? (
+            <button
+              type="button"
+              className="image-skill-navigation__gallery-preview"
+              aria-label={`查看${skill.title}成果预览`}
+              title="查看大图"
+              onClick={(event) => {
+                event.stopPropagation();
+                const thumbnailSource =
+                  event.currentTarget.parentElement?.querySelector<HTMLImageElement>("img")
+                    ?.dataset.coverSource;
+                lastCoverTriggerRef.current = event.currentTarget;
+                setCoverPreview({
+                  title: skill.title,
+                  assetId: coverAssetId,
+                  thumbnailSource,
+                });
+              }}
+            >
+              <ZoomIn size={15} aria-hidden="true" />
+            </button>
+          ) : null}
+          <span className="image-skill-navigation__gallery-badge">
+            {skill.badge ?? galleryCategoryLabels[skill.category]}
+          </span>
+        </div>
+        <div className="image-skill-navigation__gallery-copy">
+          <button
+            type="button"
+            className="image-skill-navigation__gallery-select-copy"
+            aria-current={selected ? "true" : undefined}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectSkill(skill);
+            }}
+          >
+            <strong>{skill.title}</strong>
+            <small>{skill.description}</small>
+          </button>
+          <div className="image-skill-navigation__gallery-meta">
+            <span>{galleryCategoryLabels[skill.category]}</span>
+            <span>{skill.defaultCount} 张</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          className={
+            "image-skill-navigation__gallery-favorite" +
+            (pinned ? " is-favorited" : "")
+          }
+          title={
+            pinned
+              ? "取消收藏"
+              : pinDisabled
+                ? `最多收藏 ${maxPinnedSkills} 个 Skill`
+                : "收藏"
+          }
+          aria-label={
+            pinned ? `取消收藏 ${skill.title}` : `收藏 ${skill.title}`
+          }
+          aria-pressed={pinned}
+          disabled={pinDisabled}
+          onClick={(event) => {
+            event.stopPropagation();
+            onTogglePinned(skill.id);
+          }}
+        >
+          <Star size={14} fill={pinned ? "currentColor" : "none"} />
+        </button>
+      </article>
+    );
+  }
+
+  function renderGallery() {
+    return (
+      <>
+        <div className="image-skill-navigation__gallery-selection" aria-live="polite">
+          <div>
+            <small>当前选择</small>
+            <strong>{freeSelected ? "自由生图" : selectedSkill.title}</strong>
+            <span>
+              {freeSelected
+                ? "输入提示词并生成自定义画面"
+                : selectedSkill.description}
+            </span>
+          </div>
+          <div className="image-skill-navigation__gallery-selection-meta">
+            <span>{freeSelected ? "通用" : galleryCategoryLabels[selectedSkill.category]}</span>
+            <strong>{freeSelected ? "1 张" : `${selectedSkill.defaultCount} 张`}</strong>
+          </div>
+        </div>
+        <div className="image-skill-navigation__gallery-grid">
+          {showIdeaEntry ? (
+            <div className="image-skill-navigation__gallery-free">
+              {renderIdeaEntry()}
+            </div>
+          ) : null}
+          {filteredSkills.map(renderGalleryCard)}
+        </div>
+        {!filteredSkills.length ? (
+          <div className="image-skill-navigation__empty">没有符合条件的 Skill</div>
+        ) : null}
+      </>
+    );
+  }
+
   function closeCoverPreview() {
     setCoverPreview(undefined);
     window.requestAnimationFrame(() => lastCoverTriggerRef.current?.focus());
@@ -521,6 +717,8 @@ export function ImageSkillNavigation({
           />
         </label>
 
+        {renderOperationsSwitcher()}
+
         <div
           className="image-skill-navigation__views"
           role="tablist"
@@ -546,49 +744,27 @@ export function ImageSkillNavigation({
           ))}
         </div>
 
+        <div
+          className="image-skill-navigation__gallery-filters"
+          role="tablist"
+          aria-label="成果类型"
+        >
+          {galleryCategories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              role="tab"
+              aria-selected={galleryCategory === category}
+              className={galleryCategory === category ? "is-active" : ""}
+              onClick={() => setGalleryCategory(category)}
+            >
+              {galleryCategoryLabels[category]}
+            </button>
+          ))}
+        </div>
+
         <div className="image-skill-navigation__list" aria-label="Skill 列表">
-          {showIdeaEntry ? renderIdeaEntry() : null}
-          {groupedSkills.map((group) => {
-            if (!group.skills.length) return null;
-            const expanded = expandedGroups[group.id];
-            const count = group.skills.length;
-            return (
-              <section className="image-skill-navigation__group" key={group.id}>
-                <button
-                  type="button"
-                  className="image-skill-navigation__group-toggle"
-                  aria-expanded={expanded}
-                  onClick={() =>
-                    setExpandedGroups((current) => ({
-                      ...current,
-                      [group.id]: !current[group.id],
-                    }))
-                  }
-                >
-                  <ChevronDown size={14} />
-                  <strong>{groupedSkillLabels[group.id]}</strong>
-                  <span>{count}</span>
-                </button>
-                {expanded ? (
-                  <div className="image-skill-navigation__group-items">
-                    {group.skills.map((skill) =>
-                      renderSkill(
-                        skill,
-                        group.id === "pinned" &&
-                          !freeSelected &&
-                          skill.id === selectedSkill.id,
-                      ),
-                    )}
-                  </div>
-                ) : null}
-              </section>
-            );
-          })}
-          {!filteredSkills.length ? (
-            <div className="image-skill-navigation__empty">
-              {"\u6ca1\u6709\u7b26\u5408\u6761\u4ef6\u7684 Skill"}
-            </div>
-          ) : null}
+          {renderGallery()}
         </div>
 
         <div className="image-skill-navigation__tip">

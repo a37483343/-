@@ -8,6 +8,7 @@ export function estimateImageCredits(config: NonNullable<CanvasNodeData['generat
     count: config.count,
     imageSize: config.imageSize,
     model: config.model,
+    providerId: config.providerId,
   }).totalCredits;
 }
 

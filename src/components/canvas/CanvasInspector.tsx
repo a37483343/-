@@ -237,6 +237,7 @@ export const CanvasInspector = memo(function CanvasInspector({
                     >
                       <option value="auto">自动</option>
                       <option value="1:1">1:1</option>
+                      <option value="2:3">2:3</option>
                       <option value="4:3">4:3</option>
                       <option value="3:4">3:4</option>
                       <option value="16:9">16:9</option>

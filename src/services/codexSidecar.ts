@@ -664,6 +664,7 @@ export async function sendCodexTurnAndWait({
   selectedSkillId,
   primarySkillId,
   supportingSkillIds,
+  referenceImages = [],
   baseUrl,
   signal,
 }: CodexTurnRequest & { baseUrl?: string }) {
@@ -673,7 +674,7 @@ export async function sendCodexTurnAndWait({
     {
       method: 'POST',
       signal,
-      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source, selectedSkillId, primarySkillId, supportingSkillIds }),
+      body: JSON.stringify({ prompt, model: normalizeCodexModel(model), reasoningEffort, speed, authMode, apiBaseUrl, apiKey, quotaLabel, timeoutMs, source, selectedSkillId, primarySkillId, supportingSkillIds, referenceImages }),
     },
     timeoutMs ? timeoutMs + 15000 : 255000,
   );

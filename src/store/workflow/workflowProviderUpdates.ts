@@ -30,15 +30,19 @@ export function updateImageProviderConfig(
     (patch.baseUrl !== undefined && patch.baseUrl !== provider.baseUrl) ||
     (patch.apiKey !== undefined && patch.apiKey !== provider.apiKey) ||
     (patch.type !== undefined && patch.type !== provider.type) ||
-    (patch.model !== undefined && model !== provider.model);
-  const modelList = Array.from(new Set([
-    ...(provider.type === 'gemini'
-      ? geminiImageModels
-      : recommendedModels),
-    ...(provider.modelList ?? []),
-    ...(patch.modelList ?? []),
-    model,
-  ]
+    (patch.model !== undefined && model !== provider.model) ||
+    (patch.resolutionProfileId !== undefined && patch.resolutionProfileId !== provider.resolutionProfileId);
+  const syncedManagedCatalog = provider.id === 'platform-managed-image' && patch.modelList !== undefined;
+  const modelList = Array.from(new Set((syncedManagedCatalog
+    ? patch.modelList ?? []
+    : [
+      ...(provider.type === 'gemini'
+        ? geminiImageModels
+        : recommendedModels),
+      ...(provider.modelList ?? []),
+      ...(patch.modelList ?? []),
+      model,
+    ])
     .map((item) => normalizeProviderImageModel(provider, item, model))
     .filter(Boolean)));
   const shouldClearStatus = patch.status === 'error' && isTransientImageGenerationError(patch.error);

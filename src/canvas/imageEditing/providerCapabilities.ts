@@ -24,8 +24,8 @@ export function getImageEditProviderCapabilities(
   const cleanBaseUrl = provider.baseUrl.toLowerCase();
   const nativeMask = provider.type === 'openai' && (
     cleanModel.includes('gpt-image') ||
-    cleanModel.includes('dall-e') ||
-    cleanBaseUrl.includes('/images/')
+    cleanModel === 'dall-e-2' ||
+    cleanBaseUrl.includes('/images/edits')
   );
 
   if (nativeMask) {
@@ -45,4 +45,13 @@ export function getImageEditProviderCapabilities(
       ? '当前通道会把蒙版作为参考图发送，适合轻量局部引导。'
       : '当前通道缺少明确的原生 mask 能力，会使用参考图方式兜底。',
   };
+}
+
+export function imageProviderSupportsRegionEditing(
+  provider?: ImageProviderConfig,
+  model?: string,
+) {
+  if (!provider) return false;
+  const capabilities = getImageEditProviderCapabilities(provider, model);
+  return capabilities.nativeMask || provider.capabilities?.imageEditing === true;
 }

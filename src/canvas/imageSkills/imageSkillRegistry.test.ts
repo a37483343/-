@@ -190,6 +190,19 @@ describe('imageSkillRegistry', () => {
           content: '还需要确认目标平台。',
           createdAt: '2026-08-05T00:00:00.000Z',
           status: 'needs-input',
+          quickReplies: Array.from({ length: 8 }, (_, index) => `方案 ${index + 1}`),
+          quickReplyGroups: [{
+            id: 'platform-choice',
+            label: '目标平台',
+            mode: 'single',
+            choices: [{
+              id: 'platform-1',
+              key: 'platform-one',
+              title: '按 Skill 规则执行',
+              facts: { 平台: '当前 Skill 定义' },
+              reply: '按 Skill 规则执行',
+            }],
+          }],
           findings: ['浅色鞋类产品'],
           missingFields: ['目标平台'],
           imageSummary: {
@@ -201,6 +214,16 @@ describe('imageSkillRegistry', () => {
     });
 
     expect(normalized?.conversation?.messages[0]).toMatchObject({
+      quickReplies: Array.from({ length: 8 }, (_, index) => `方案 ${index + 1}`),
+      quickReplyGroups: [{
+        id: 'platform-choice',
+        choices: [{
+          key: 'platform-one',
+          title: '按 Skill 规则执行',
+          facts: { 平台: '当前 Skill 定义' },
+          reply: '按 Skill 规则执行',
+        }],
+      }],
       missingFields: ['目标平台'],
       imageSummary: {
         title: '洞洞鞋三视尺寸图',
@@ -265,6 +288,22 @@ describe('imageSkillRegistry', () => {
       stylePreset: 'none',
       brief: '未来技能输入',
     });
+  });
+
+  it('does not activate the first historical product when the workspace is pending', () => {
+    const saved = createDefaultImageSkillConfig('free-generate', 'Saved product');
+    expect(normalizeCanvasImageSkillConfig({
+      ...createDefaultImageSkillConfig('free-generate'),
+      ...saved,
+      productBatches: [{
+        id: 'product-a',
+        title: 'Saved product',
+        referenceAssetIds: [],
+        createdAt: '2026-08-18T00:00:00.000Z',
+        updatedAt: '2026-08-18T00:00:00.000Z',
+        draft: saved,
+      }],
+    })?.activeProductBatchId).toBeUndefined();
   });
 
   it('limits pinned skills to known entries', () => {

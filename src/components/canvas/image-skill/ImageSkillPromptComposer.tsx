@@ -29,10 +29,9 @@ import type {
   CanvasImageSkillConversationMessage,
 } from '../../../types';
 import {
-  ImageSkillQuickReplyContent,
   ImageSkillRecognitionCard,
-  imageSkillQuickReplyParts,
 } from './ImageSkillRecognitionCard';
+import { ImageSkillQuickReplyOptions } from './ImageSkillQuickReplyOptions';
 
 export type ImageSkillPlanMode = 'single' | 'batch';
 export type FreeTaskSubmissionMode = 'replace' | 'append';
@@ -47,7 +46,10 @@ interface ImageSkillPromptComposerProps {
   references: ReactNode;
   conversationMessages: CanvasImageSkillConversationMessage[];
   referenceCount: number;
+  referenceLimit?: number;
+  referenceUploadDisabled?: boolean;
   aspectRatio?: string;
+  generationParameterSummary?: string;
   estimatedCredits: number;
   usageUnit?: string;
   insufficientCredits?: boolean;
@@ -59,14 +61,20 @@ interface ImageSkillPromptComposerProps {
   onConfirmFreeTasks?: () => void;
   onCancelFreeTasks?: () => void;
   onOpenReferenceUpload: () => void;
-  onOpenGenerationSettings?: () => void;
+  onOpenGenerationSettings?: (trigger?: HTMLElement) => void;
   onClearConversation: () => void;
   canClearConversation?: boolean;
 }
 
 function assistantStatusLabel(message: CanvasImageSkillConversationMessage) {
   if (message.status === 'needs-input') {
-    return message.quickReplies?.some(isImageSkillPlanningStartRequest)
+    const quickReplies = [
+      ...(message.quickReplies ?? []),
+      ...(message.quickReplyGroups ?? []).flatMap((group) => (
+        group.choices.map((choice) => choice.reply)
+      )),
+    ];
+    return quickReplies.some(isImageSkillPlanningStartRequest)
       ? '\u53ef\u4ee5\u8fdb\u5165\u7b56\u5212'
       : '\u8fd8\u9700\u8981\u786e\u8ba4\u4fe1\u606f';
   }
@@ -86,9 +94,12 @@ export function ImageSkillPromptComposer({
   references,
   conversationMessages,
   referenceCount,
+  referenceLimit = 6,
+  referenceUploadDisabled = false,
   aspectRatio,
+  generationParameterSummary,
   estimatedCredits,
-  usageUnit = '算力',
+  usageUnit = '积分',
   insufficientCredits = false,
   assistantBusy,
   assistantActivityLabel,
@@ -114,8 +125,12 @@ export function ImageSkillPromptComposer({
   const copyFeedbackTimerRef = useRef<number | undefined>(undefined);
   const lastMessage = conversationMessages[conversationMessages.length - 1];
   const activeAssistantMessageId = lastMessage?.role === 'assistant' ? lastMessage.id : undefined;
+  const activeAssistantHasAnswerForm = lastMessage?.role === 'assistant'
+    && lastMessage.status === 'needs-input'
+    && Boolean(lastMessage.quickReplyGroups?.length || lastMessage.quickReplies?.length);
   const displayedAspectRatio = aspectRatio ?? skill.defaultAspectRatio ?? '1:1';
   const displayedAspectRatioLabel = displayedAspectRatio === 'auto' ? '自动' : displayedAspectRatio;
+  const displayedGenerationParameterSummary = generationParameterSummary ?? displayedAspectRatioLabel;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: 'nearest' });
@@ -232,6 +247,11 @@ export function ImageSkillPromptComposer({
     setExpandedEditorOpen(true);
   }
 
+  function startCurrentSkillExecution() {
+    if (assistantBusy || insufficientCredits || freeTaskConfirmation) return;
+    onSendAssistantMessage('完整执行当前 Skill，整理完整视觉方案并生图');
+  }
+
   return (
     <>
     <aside className="image-skill-task-panel image-skill-prompt-flow image-skill-operations-task image-skill-conversation-panel" aria-label={'AI \u4efb\u52a1\u52a9\u624b'}>
@@ -256,7 +276,14 @@ export function ImageSkillPromptComposer({
         {freeGeneration ? (
           <span className="image-skill-conversation-panel__free-hint">{'\u53d1\u9001\u524d\u9009\u62e9\u65b9\u6848\u5904\u7406\u65b9\u5f0f'}</span>
         ) : (
-          <span className="image-skill-conversation-panel__free-hint">{'\u5b8c\u6574\u6267\u884c\u5f53\u524d Skill'}</span>
+          <button
+            type="button"
+            className="image-skill-conversation-panel__free-hint"
+            disabled={assistantBusy || insufficientCredits || Boolean(freeTaskConfirmation)}
+            onClick={startCurrentSkillExecution}
+          >
+            {'\u5b8c\u6574\u6267\u884c\u5f53\u524d Skill'}
+          </button>
         )}
       </header>
 
@@ -293,6 +320,9 @@ export function ImageSkillPromptComposer({
               : message.quickReplies?.length
                 ? message.quickReplies
                 : legacyNeedsInputMetadata.quickReplies,
+            quickReplyGroups: message.quickReplyGroups?.length
+              ? message.quickReplyGroups
+              : legacyNeedsInputMetadata.quickReplyGroups,
             imageSummary: message.imageSummary ?? legacyNeedsInputMetadata.imageSummary,
           } : message;
           const statusLabel = assistantStatusLabel(displayMessage);
@@ -329,6 +359,7 @@ export function ImageSkillPromptComposer({
                 {isRecognitionMessage ? (
                   <ImageSkillRecognitionCard
                     message={displayMessage}
+                    skill={skill}
                     previewAssetId={previewAssetId}
                     active={isActiveAssistantMessage}
                     disabled={assistantBusy || insufficientCredits}
@@ -351,25 +382,15 @@ export function ImageSkillPromptComposer({
                         </button>
                       </div>
                     ) : <p>{message.content}</p>}
-                    {isActiveAssistantMessage && displayMessage.quickReplies?.length ? (
-                      <div className="image-skill-conversation-message__inline-replies" role="group" aria-label={'\u5feb\u6377\u56de\u7b54'}>
-                        {displayMessage.quickReplies.map((reply) => (
-                          <button
-                            type="button"
-                            className={[
-                              isImageSkillPlanningStartRequest(reply) ? 'is-primary' : '',
-                              imageSkillQuickReplyParts(reply).key ? 'is-labeled' : '',
-                            ].filter(Boolean).join(' ') || undefined}
-                            key={reply}
-                            disabled={assistantBusy || insufficientCredits}
-                            onClick={() => onSendAssistantMessage(reply)}
-                          >
-                            {isImageSkillPlanningStartRequest(reply) ? <Sparkles size={13} aria-hidden="true" /> : null}
-                            <ImageSkillQuickReplyContent reply={reply} />
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
+                    {isActiveAssistantMessage && (
+                      <ImageSkillQuickReplyOptions
+                        groups={displayMessage.quickReplyGroups}
+                        replies={displayMessage.quickReplies}
+                        disabled={assistantBusy || insufficientCredits}
+                        onQuickReply={onSendAssistantMessage}
+                        variant="inline"
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -393,8 +414,15 @@ export function ImageSkillPromptComposer({
       <div className={'image-skill-conversation-panel__input-shell' + (freeGeneration ? ' has-free-task-mode' : '') + (freeTaskConfirmation ? ' has-free-task-confirmation' : '')}>
         <section className="image-skill-conversation-panel__references">
           <header>
-            <div><strong>{'\u672c\u8f6e\u53c2\u8003\u7d20\u6750'}</strong><span>{referenceCount + '/6'}</span></div>
-            <button type="button" onClick={onOpenReferenceUpload}><Paperclip size={14} /> {'\u6dfb\u52a0\u56fe\u7247'}</button>
+            <div><strong>{'\u672c\u8f6e\u53c2\u8003\u7d20\u6750'}</strong><span>{referenceCount + '/' + referenceLimit}</span></div>
+            <button
+              type="button"
+              disabled={referenceUploadDisabled}
+              title={referenceUploadDisabled ? '\u5df2\u8fbe\u5230\u672c\u8f6e\u53c2\u8003\u56fe\u4e0a\u9650' : '\u4e00\u6b21\u9009\u62e9\u591a\u5f20\u56fe\u7247'}
+              onClick={onOpenReferenceUpload}
+            >
+              <Paperclip size={14} /> {'\u6279\u91cf\u6dfb\u52a0'}
+            </button>
           </header>
           {references}
         </section>
@@ -421,7 +449,9 @@ export function ImageSkillPromptComposer({
               value={assistantInput}
               placeholder={freeGeneration
                 ? '\u8f93\u5165\u4e00\u7ec4\u63d0\u793a\u8bcd\uff0c\u7ee7\u7eed\u53d1\u9001\u53ef\u65b0\u589e\u4e0b\u4e00\u7ec4\u2026'
-                : '\u7ee7\u7eed\u8865\u5145\u8981\u6c42\uff0c\u6216\u62d6\u5165\u66f4\u591a\u53c2\u8003\u56fe\u7247\u2026'}
+                : activeAssistantHasAnswerForm
+                  ? '\u8865\u5145\u5176\u4ed6\u8981\u6c42\uff08\u53ef\u9009\uff09\uff0c\u4f8b\u5982\u98ce\u683c\u3001\u8bed\u6c14\u6216\u7981\u7528\u5143\u7d20\u2026'
+                  : '\u7ee7\u7eed\u8865\u5145\u8981\u6c42\uff0c\u6216\u62d6\u5165\u66f4\u591a\u53c2\u8003\u56fe\u7247\u2026'}
               aria-label={freeGeneration ? '\u8f93\u5165\u81ea\u7531\u751f\u56fe\u63d0\u793a\u8bcd' : '\u7ee7\u7eed\u4e0e Skill AI \u52a9\u624b\u5bf9\u8bdd'}
               disabled={Boolean(freeTaskConfirmation)}
               onChange={(event) => setAssistantInput(event.target.value)}
@@ -477,22 +507,35 @@ export function ImageSkillPromptComposer({
                 </p>
               </fieldset>
             ) : null}
-            <div className="image-skill-conversation-panel__composer-tools">
-              <button type="button" className="image-skill-conversation-panel__ratio" onClick={onOpenGenerationSettings}>
-                <Ratio size={15} /> <span>{displayedAspectRatioLabel}</span> <ChevronDown size={13} />
-              </button>
-              <button type="button" className="image-skill-conversation-panel__attach" aria-label={'\u4e0a\u4f20\u53c2\u8003\u56fe'} onClick={onOpenReferenceUpload}>
-                <ImageIcon size={15} /> <span>{'\u53c2\u8003\u56fe'}</span>
-              </button>
+            <div className="image-skill-conversation-panel__composer-footer">
+              <div className="image-skill-conversation-panel__composer-tools">
+                <button
+                  type="button"
+                  className="image-skill-conversation-panel__ratio"
+                  aria-label={`生成参数，当前 ${displayedGenerationParameterSummary}`}
+                  onClick={(event) => onOpenGenerationSettings?.(event.currentTarget)}
+                >
+                  <Ratio size={15} /> <span>{displayedGenerationParameterSummary}</span> <ChevronDown size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="image-skill-conversation-panel__attach"
+                  aria-label={'\u4e0a\u4f20\u53c2\u8003\u56fe'}
+                  disabled={referenceUploadDisabled}
+                  onClick={onOpenReferenceUpload}
+                >
+                  <ImageIcon size={15} /> <span>{'\u53c2\u8003\u56fe'}</span>
+                </button>
+              </div>
+              <span
+                className={'image-skill-conversation-panel__cost' + (insufficientCredits ? ' is-insufficient' : '')}
+                aria-live="polite"
+              >
+                {insufficientCredits ? `${usageUnit}\u4e0d\u8db3 \u00b7 \u672c\u6b21\u9700\u8981 ` : '\u9884\u8ba1\u6d88\u8017 '}
+                <strong>{estimatedCredits}</strong>
+                {` ${usageUnit}`}
+              </span>
             </div>
-            <span
-              className={'image-skill-conversation-panel__cost' + (insufficientCredits ? ' is-insufficient' : '')}
-              aria-live="polite"
-            >
-              {insufficientCredits ? `${usageUnit}\u4e0d\u8db3 \u00b7 \u672c\u6b21\u9700\u8981 ` : '\u672c\u6b21\u6d88\u8017 '}
-              <strong>{estimatedCredits}</strong>
-              {insufficientCredits ? null : ` ${usageUnit}`}
-            </span>
             <button
               type="button"
               className="image-skill-conversation-panel__send"

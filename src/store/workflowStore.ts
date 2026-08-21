@@ -16,6 +16,7 @@ import { createWorkflowSelectionSlice } from './workflow/workflowSelectionSlice'
 import type { WorkflowStore } from './workflow/workflowStoreTypes';
 import { createWorkflowViewportSlice } from './workflow/workflowViewportSlice';
 import { readActiveProjectCanvasId } from '../utils/projectCanvasStorage';
+import { parseProjectScreenRoute } from '../app/appScreenRouteState';
 
 export { createWorkflowId } from './workflow/workflowIds';
 export {
@@ -26,7 +27,13 @@ export {
 };
 export { createCanvasNode } from './workflow/workflowCanvasNodeFactory';
 
-const initialProjectId = canvasProjectRepository.readCurrentProjectId();
+const startupRoute = typeof window === 'undefined'
+  ? undefined
+  : parseProjectScreenRoute(window.location.pathname);
+const routedProjectId = startupRoute && canvasProjectRepository.getProject(startupRoute.projectId)
+  ? startupRoute.projectId
+  : undefined;
+const initialProjectId = routedProjectId ?? canvasProjectRepository.readCurrentProjectId();
 const initialCanvasId = initialProjectId ? readActiveProjectCanvasId(initialProjectId) : undefined;
 const initialState = loadWorkflowState(initialProjectId, initialCanvasId);
 

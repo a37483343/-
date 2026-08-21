@@ -28,7 +28,7 @@ export function useComputeCreditWallet() {
         setError('');
       })
       .catch((requestError) => {
-        setError(requestError instanceof Error ? requestError.message : 'AI 积分余额加载失败。');
+        setError(requestError instanceof Error ? requestError.message : '运营积分余额加载失败。');
       })
       .finally(() => {
         setLoading(false);

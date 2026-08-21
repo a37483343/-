@@ -10,7 +10,6 @@ import { mediaPromptNodeModule } from './text/mediaPromptNodeModule';
 import { apiNodeModule } from './system/apiNodeModule';
 import { textNodeModule } from './text/textNodeModule';
 import { imagePreviewNodeModule } from './image/imagePreviewNodeModule';
-import { smartLayerNodeModule } from './image/smartLayerNodeModule';
 import { shotblockNodeModule } from './shotblock/shotblockNodeModule';
 import { videoPreviewNodeModule } from './video/videoPreviewNodeModule';
 import { audioNodeModule } from './media/audioNodeModule';
@@ -28,7 +27,6 @@ export const generatedCanvasNodeModules = {
   [apiNodeModule.type]: apiNodeModule,
   [textNodeModule.type]: textNodeModule,
   [imagePreviewNodeModule.type]: imagePreviewNodeModule,
-  [smartLayerNodeModule.type]: smartLayerNodeModule,
   [shotblockNodeModule.type]: shotblockNodeModule,
   [videoPreviewNodeModule.type]: videoPreviewNodeModule,
   [audioNodeModule.type]: audioNodeModule,

@@ -2,7 +2,8 @@ import type { WorkspaceView } from '../components/canvas/CanvasWorkspaceRail';
 import type { Project } from '../types';
 import { syncAppThemeFromStorage } from '../theme/appTheme';
 import { canvasProjectRepository } from '../utils/projectRepository';
-import { readStorage, writeStorage } from '../utils/storage';
+import { readSessionStorage, readStorage, writeSessionStorage, writeStorage } from '../utils/storage';
+import { parseProjectScreenRoute } from './appScreenRouteState';
 
 export type AppScreen = 'projects' | WorkspaceView | 'canvas-workspace' | 'agent';
 
@@ -35,18 +36,22 @@ export function scheduleAppIdle(callback: () => void, timeout = 1000) {
 }
 
 export function writeCurrentScreen(screen: AppScreen) {
+  writeSessionStorage(CURRENT_SCREEN_KEY, screen);
   writeStorage(CURRENT_SCREEN_KEY, screen);
 }
 
 export function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
   if (!hasCurrentProject) return 'projects';
 
-  const screen = readStorage<unknown>(CURRENT_SCREEN_KEY, 'canvas');
+  const sessionScreen = readSessionStorage<unknown>(CURRENT_SCREEN_KEY, undefined);
+  const screen = sessionScreen ?? readStorage<unknown>(CURRENT_SCREEN_KEY, 'canvas');
+  if (sessionScreen === undefined) writeSessionStorage(CURRENT_SCREEN_KEY, screen);
   return screen === 'projects' ||
     screen === 'canvas-workspace' ||
     screen === 'canvas' ||
     screen === 'image' ||
     screen === 'video' ||
+    screen === 'operations-video' ||
     screen === 'agent' ||
     screen === 'assets' ||
     screen === 'knowledge' ||
@@ -59,19 +64,62 @@ export function syncCanvasThemeDataset() {
   syncAppThemeFromStorage();
 }
 
-export function getInitialAppState(): AppState {
-  const projects = projectRepository.ensureProjectMigration();
-  const currentProjectId = projectRepository.readCurrentProjectId();
-  const hasCurrentProject = Boolean(currentProjectId && projects.some((project) => project.id === currentProjectId));
+export function resolveInitialAppState(
+  projects: Project[],
+  storedProjectId: string | undefined,
+  storedScreen: AppScreen,
+  pathname: string,
+): AppState {
+  const route = parseProjectScreenRoute(pathname);
+  const routedProjectExists = Boolean(
+    route && projects.some((project) => project.id === route.projectId),
+  );
+  const storedProjectExists = Boolean(
+    storedProjectId && projects.some((project) => project.id === storedProjectId),
+  );
 
-  if (!hasCurrentProject) {
-    projectRepository.writeCurrentProjectId(undefined);
-    projectRepository.writeCurrentView('projects');
+  if (route && !routedProjectExists) {
+    return {
+      projects,
+      currentProjectId: undefined,
+      screen: 'projects',
+    };
   }
+
+  const currentProjectId = routedProjectExists ? route?.projectId : storedProjectId;
+  const hasCurrentProject = routedProjectExists || storedProjectExists;
 
   return {
     projects,
     currentProjectId: hasCurrentProject ? currentProjectId : undefined,
-    screen: readCurrentScreen(hasCurrentProject),
+    screen: routedProjectExists ? route!.screen : (hasCurrentProject ? storedScreen : 'projects'),
+    returnScreen: routedProjectExists ? 'projects' : undefined,
   };
+}
+
+export function getInitialAppState(): AppState {
+  const projects = projectRepository.ensureProjectMigration();
+  const storedProjectId = projectRepository.readCurrentProjectId();
+  const storedProjectExists = Boolean(
+    storedProjectId && projects.some((project) => project.id === storedProjectId),
+  );
+  const pathname = typeof window === 'undefined' ? '/' : window.location.pathname;
+  const route = parseProjectScreenRoute(pathname);
+  const state = resolveInitialAppState(
+    projects,
+    storedProjectId,
+    readCurrentScreen(storedProjectExists),
+    pathname,
+  );
+
+  if (route && state.currentProjectId) {
+    projectRepository.writeCurrentProjectId(state.currentProjectId);
+    projectRepository.writeCurrentView('canvas');
+    writeCurrentScreen(state.screen);
+  } else if (!storedProjectExists) {
+    projectRepository.writeCurrentProjectId(undefined);
+    projectRepository.writeCurrentView('projects');
+  }
+
+  return state;
 }

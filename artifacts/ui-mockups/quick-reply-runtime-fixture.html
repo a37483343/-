@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="../../src/styles/canvas/imageSkillRecognitionCard.css" />
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #070a08; }
+    body { padding: 12px; font-family: "Microsoft YaHei UI", "Noto Sans SC", sans-serif; }
+    #root { width: 360px; }
+    .image-skill-workbench { width: 360px; }
+    .image-skill-recognition-card { width: 100%; }
+    .image-skill-recognition-card__pending { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="image-skill-workbench">
+      <section class="image-skill-recognition-card is-pending">
+        <section class="image-skill-recognition-card__pending">
+          <header><strong>还差 3 项确认</strong></header>
+          <p>儿童模特年龄段、目标性别倾向、品牌视觉风格定位</p>
+          <div class="image-skill-recognition-card__quick-replies is-grouped" role="group" aria-label="候选方案">
+            <section class="image-skill-quick-reply-group" role="group" aria-label="儿童模特年龄段">
+              <div class="image-skill-quick-reply-group__header">
+                <h5 class="image-skill-quick-reply-group__label">儿童模特年龄段</h5>
+                <button class="image-skill-quick-reply-group__mode-toggle" type="button"><span>☷</span>多选</button>
+              </div>
+              <div class="image-skill-quick-reply-group__choices">
+                <button class="is-grouped-choice" type="button"><span class="image-skill-quick-reply__key">3–5岁</span><span class="image-skill-quick-reply__body"><strong>幼儿阶段</strong><span>适合3–5岁儿童比例，突出童趣与舒适穿着感。</span></span><span class="image-skill-quick-reply__check"></span></button>
+                <button class="is-grouped-choice" type="button"><span class="image-skill-quick-reply__key">6–8岁</span><span class="image-skill-quick-reply__body"><strong>小学低龄阶段</strong><span>适合6–8岁儿童比例，突出日常穿搭和运动休闲感。</span></span><span class="image-skill-quick-reply__check"></span></button>
+                <button class="is-grouped-choice" type="button"><span class="image-skill-quick-reply__key">9–12岁</span><span class="image-skill-quick-reply__body"><strong>大童阶段</strong><span>适合9–12岁儿童比例，突出服型和潮流休闲感。</span></span><span class="image-skill-quick-reply__check"></span></button>
+              </div>
+            </section>
+            <section class="image-skill-quick-reply-group" role="group" aria-label="目标性别倾向">
+              <div class="image-skill-quick-reply-group__header">
+                <h5 class="image-skill-quick-reply-group__label">目标性别倾向</h5>
+                <button class="image-skill-quick-reply-group__mode-toggle is-active" type="button"><span>☷</span>多选</button>
+              </div>
+              <div class="image-skill-quick-reply-group__choices">
+                <button class="is-grouped-choice is-multiple-choice is-selected" type="button"><span class="image-skill-quick-reply__key">男童</span><span class="image-skill-quick-reply__body"><strong>男童方向</strong><span>强化运动休闲、活力自然的男童商品模特表达。</span></span><span class="image-skill-quick-reply__check">✓</span></button>
+                <button class="is-grouped-choice is-multiple-choice" type="button"><span class="image-skill-quick-reply__key">中性</span><span class="image-skill-quick-reply__body"><strong>中性方向</strong><span>保持通用儿童商品模特表达，不强化性别标签。</span></span><span class="image-skill-quick-reply__check"></span></button>
+              </div>
+              <div class="image-skill-quick-reply-group__footer"><span>已选 1 项</span><button class="image-skill-quick-reply-group__submit" type="button">✓ 确认选择</button></div>
+            </section>
+            <section class="image-skill-quick-reply-group" role="group" aria-label="品牌视觉风格定位">
+              <div class="image-skill-quick-reply-group__header">
+                <h5 class="image-skill-quick-reply-group__label">品牌视觉风格定位</h5>
+                <button class="image-skill-quick-reply-group__mode-toggle" type="button"><span>☷</span>多选</button>
+              </div>
+              <div class="image-skill-quick-reply-group__choices">
+                <button class="is-grouped-choice" type="button"><span class="image-skill-quick-reply__key">商业目录</span><span class="image-skill-quick-reply__body"><strong>童装电商实拍</strong><span>以真实童装商品模特、清晰展示服装为核心。</span></span><span class="image-skill-quick-reply__check"></span></button>
+                <button class="is-grouped-choice" type="button"><span class="image-skill-quick-reply__key">品牌画册</span><span class="image-skill-quick-reply__body"><strong>品牌画册感</strong><span>增加品牌空间和留白构图，但保持真实童装摄影感。</span></span><span class="image-skill-quick-reply__check"></span></button>
+              </div>
+            </section>
+          </div>
+        </section>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,11 +1,145 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__nav {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--miro-border, rgba(232, 255, 241, 0.12));
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.03);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .api-cloud-provider-workspace {
+  --business-surface: #121713;
+  --business-surface-soft: #171d18;
+  --business-ink: #eef4ef;
+  --business-muted: #aebbb1;
+  --business-border: rgba(230, 241, 233, 0.14);
+  --business-green: #79c990;
+  align-content: start;
+  overflow: auto;
+  padding: 24px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager {
+  width: min(100%, 980px);
+  margin: 0 auto;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--business-border);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__intro > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  color: #9be5ad;
+  border: 1px solid rgba(121, 201, 144, 0.3);
+  border-radius: 6px;
+  background: rgba(121, 201, 144, 0.08);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__intro h3,
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__intro p {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__intro h3 {
+  color: var(--business-ink);
+  font-size: 16px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__intro p {
+  margin-top: 5px;
+  color: var(--business-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--business-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form input,
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 11px;
+  color: var(--business-ink);
+  border: 1px solid var(--business-border);
+  border-radius: 5px;
+  outline: none;
+  background: var(--business-surface);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form input:focus,
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form select:focus {
+  border-color: rgba(121, 201, 144, 0.72);
+  box-shadow: 0 0 0 3px rgba(121, 201, 144, 0.12);
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form > button {
+  min-height: 44px;
+  align-self: end;
+  color: #102014;
+  border-color: #9be5ad;
+  background: #9be5ad;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager .business-ai-provider-row {
+  padding: 16px 0;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager .business-ai-provider-actions > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9be5ad;
+  font-size: 12px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager .business-ai-provider-actions > small svg {
+  width: 14px;
+  height: 14px;
+}
+
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager button:focus-visible,
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager input:focus-visible,
+:is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager select:focus-visible {
+  outline: 2px solid #9be5ad;
+  outline-offset: 2px;
+}
+
+html[data-theme="light"] .workspace-settings-panel .api-cloud-provider-workspace,
+html[data-canvas-theme="light"] .workflow-canvas .api-cloud-provider-workspace {
+  --business-surface: #ffffff;
+  --business-surface-soft: #f3f6f4;
+  --business-ink: #172019;
+  --business-muted: #59675e;
+  --business-border: #d7dfda;
+  --business-green: #237a4b;
+  background: #f8faf9;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__nav button {
@@ -219,8 +353,20 @@
 }
 
 @media (max-width: 560px) {
+  :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__nav {
+    height: auto;
+  }
+
   :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar__nav,
   :is(.workflow-canvas, .workspace-settings-panel) .api-preset-card__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .api-cloud-provider-workspace {
+    padding: 16px;
+  }
+
+  :is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager__form {
     grid-template-columns: minmax(0, 1fr);
   }
 }

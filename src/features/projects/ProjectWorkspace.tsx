@@ -31,8 +31,6 @@ import {
   refreshProjectPreview,
   type ProjectPreviewResult,
 } from '../../utils/projectPreview';
-import { ProjectCanvasLauncher } from './ProjectCanvasLauncher';
-import { ProjectOperationsLauncher } from './ProjectOperationsLauncher';
 
 function scheduleProjectIdle(callback: () => void, timeout = 1000) {
   if (typeof window === 'undefined') {
@@ -506,9 +504,8 @@ export function ProjectWorkspace({
             </div>
             <nav className="project-hub-apple-nav" aria-label="项目工作台导航">
               <button className="is-active" type="button">首页</button>
+              <button type="button" onClick={() => workspaceProject ? onOpenImageStudio(workspaceProject.id) : onCreateImageProject()}>运营工作台</button>
               <button type="button" onClick={() => workspaceProject ? onOpenCanvasWorkspace(workspaceProject.id) : onCreateProject()}>无限画布</button>
-              <button type="button" onClick={() => workspaceProject ? onOpenImageStudio(workspaceProject.id) : onCreateImageProject()}>运营工具</button>
-              <button type="button">项目案例</button>
               <button type="button" onClick={onOpenAssetLibrary}>资产库</button>
             </nav>
             <div className="project-workspace-actions">
@@ -521,9 +518,9 @@ export function ProjectWorkspace({
               <button
                 className="primary-button project-start-button"
                 type="button"
-                onClick={() => workspaceProject ? onOpenCanvasWorkspace(workspaceProject.id) : onCreateProject()}
+                onClick={openOpsOrCreate}
               >
-                开始创作 <ArrowRight size={16} />
+                开始运营 <ArrowRight size={16} />
               </button>
             </div>
           </header>
@@ -531,53 +528,138 @@ export function ProjectWorkspace({
           <div ref={contentRef} className="project-hub-content project-hub-v2-content">
             <section className="project-hub-v2-hero" aria-labelledby="project-hub-apple-title">
               <div className="project-hub-v2-copy" data-project-reveal>
-                <span className="project-hub-v2-kicker">CREATE ON CANVAS · DELIVER WITH OPERATIONS</span>
-                <h2 id="project-hub-apple-title">画布负责创作，<br /><span>运营负责出结果。</span></h2>
-                <p>从主视觉到商品场景、投放素材与详情图，在一个任务里完成选择、生成和交付。每一步都有明确的下一步。</p>
+                <span className="project-hub-v2-kicker">AI 电商运营工作台</span>
+                <h2 id="project-hub-apple-title">一张主视觉，<br /><span>连接多种运营能力。</span></h2>
+                <p>商品场景、卖点提炼、投放变体、详情页内容，按需选择对应能力，在同一项目中完成生成、筛选与交付。</p>
                 <div className="project-hub-v2-actions">
-                  <button className="primary-button" type="button" onClick={openCanvasOrCreate}>
-                    进入创作空间 <ArrowRight size={16} />
+                  <button className="primary-button" type="button" onClick={openOpsOrCreate}>
+                    进入运营工作台 <ArrowRight size={16} />
                   </button>
-                  <button className="ghost-button" type="button" onClick={openOpsOrCreate}>查看运营能力</button>
+                  <button className="ghost-button" type="button" onClick={openCanvasOrCreate}>打开创作画布</button>
                 </div>
-                <div className="project-hub-v2-metrics" aria-label="项目概览">
-                  <article><strong>12</strong><span>运营 Skill</span></article>
-                  <article><strong>{formatMetric(displayImageCount)}</strong><span>当前产出图片</span></article>
-                  <article><strong>01</strong><span>项目全链路</span></article>
+                <div className="project-hub-v2-metrics" aria-label="运营能力概览">
+                  <article><strong>06</strong><span>种运营能力</span></article>
+                  <article><strong>04</strong><span>个内容渠道</span></article>
+                  <article><strong>01</strong><span>个当前项目</span></article>
                 </div>
               </div>
 
-              <aside className="project-hub-v2-hero-flow" aria-label="从创作到交付的产品链路" data-project-reveal>
-                <article>
-                  <span>01 · CANVAS</span>
-                  <strong>画布编排</strong>
-                  <p>把主视觉、卖点和参考素材整理为可执行的创作上下文。</p>
-                </article>
-                <article>
-                  <span>02 · OPERATE</span>
-                  <strong>运营生成</strong>
-                  <p>选择任务后，直接生成展示图、投放图与详情图。</p>
-                </article>
-                <article>
-                  <span>03 · ASSET</span>
-                  <strong>资产归档</strong>
-                  <p>生成结果自动沉淀到项目中，便于复用与继续迭代。</p>
-                </article>
+              <aside className="project-hub-v3-hero-operation project-hub-v5-operations" aria-label="实时运营任务与多渠道交付预览" data-project-reveal>
+                <header className="project-hub-v5-task-header">
+                  <div><i aria-hidden="true" /><strong>当前运营任务</strong><small>OPS-01</small></div>
+                  <span><i aria-hidden="true" />AI 正在执行</span>
+                </header>
+
+                <div className="project-hub-v5-task-brief">
+                  <div>
+                    <small>SUMMER PRODUCT LAUNCH</small>
+                    <h3>夏季新品上市素材交付</h3>
+                    <p>画布输入已同步，正在生成并适配 4 个运营渠道。</p>
+                  </div>
+                  <div className="project-hub-v5-progress">
+                    <strong>68%</strong>
+                    <span>预计 01:24 后完成</span>
+                    <div role="progressbar" aria-label="运营任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={68}><i /></div>
+                  </div>
+                </div>
+
+                <div className="project-hub-v5-board">
+                  <aside className="project-hub-v5-timeline" aria-label="任务执行进度">
+                    <div className="project-hub-v5-section-head"><strong>任务执行</strong><span>03 / 05</span></div>
+                    <ol>
+                      <li className="is-done"><span><Check size={11} aria-hidden="true" /></span><div><strong>读取画布上下文</strong><small>1 主视觉 · 4 卖点 · {formatMetric(displayMaterialCount)} 素材</small></div></li>
+                      <li className="is-done"><span><Check size={11} aria-hidden="true" /></span><div><strong>生成运营策略</strong><small>已确定内容方向与渠道规格</small></div></li>
+                      <li className="is-active"><span>03</span><div><strong>生成多渠道内容</strong><small>正在生成第 4 / 6 项结果</small></div></li>
+                      <li><span>04</span><div><strong>检查渠道适配</strong><small>等待全部结果生成</small></div></li>
+                      <li><span>05</span><div><strong>自动归档交付</strong><small>完成后进入项目资产库</small></div></li>
+                    </ol>
+                  </aside>
+
+                  <section className="project-hub-v5-delivery" aria-labelledby="project-hub-v5-delivery-title">
+                    <div className="project-hub-v5-delivery-head">
+                      <div><h3 id="project-hub-v5-delivery-title">多渠道交付正在生成</h3><p>同一套创意上下文，自动适配渠道内容规格。</p></div>
+                      <strong>04 CHANNELS · 06 ASSETS</strong>
+                    </div>
+                    <div className="project-hub-v5-channel-grid">
+                      {[
+                        { tag: 'TMALL', title: '天猫商品主图', detail: '1:1 · 商品场景与白底图', status: '02 / 02 已完成', active: true },
+                        { tag: 'RED', title: '小红书种草图', detail: '3:4 · 卖点与生活方式', status: '01 / 02 生成中', active: true },
+                        { tag: 'AD', title: '信息流广告', detail: '16:9 · 横版投放素材', status: '01 项等待适配', active: false },
+                        { tag: 'DETAIL', title: '电商详情页', detail: '卖点、规格与场景模块', status: '01 项等待生成', active: false },
+                      ].map((channel, index) => {
+                        const result = operationsResultPreviews[index];
+                        const imageUrl = result?.dataUrl ?? workspacePreview?.dataUrl;
+                        return (
+                          <button className={channel.active ? 'is-active' : ''} type="button" onClick={openOpsOrCreate} key={channel.tag} aria-label={`查看${channel.title}`}>
+                            <span className="project-hub-v5-channel-preview">
+                              <b>{channel.tag}</b>
+                              {imageUrl ? <img src={imageUrl} alt={result?.name || channel.title} draggable={false} /> : <ImageIcon size={20} aria-hidden="true" />}
+                            </span>
+                            <span className="project-hub-v5-channel-copy"><strong>{channel.title}</strong><small>{channel.detail}</small><em>{channel.status}</em></span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <footer>
+                      <span><Check size={12} aria-hidden="true" />生成完成后按渠道命名并自动归档</span>
+                      <button className="primary-button" type="button" onClick={openOpsOrCreate}>查看当前任务 <ArrowRight size={14} /></button>
+                    </footer>
+                  </section>
+                </div>
               </aside>
             </section>
 
-            <section className="project-hub-v2-operations-screen" aria-labelledby="project-hub-v2-operations-title">
+            <section className="project-hub-v3-task-screen" aria-labelledby="project-hub-v3-task-title">
+              <header data-project-reveal>
+                <span className="project-hub-v2-label">CURRENT PROJECT</span>
+                <h2 id="project-hub-v3-task-title">回到项目，立即知道下一步做什么。</h2>
+                <p>项目数据不再只显示数量，而是直接提示可执行的运营动作。</p>
+              </header>
+              <div className="project-hub-v3-task-continue" data-project-reveal>
+                <div>
+                  <span className="project-hub-v2-label">ACTIVE PROJECT</span>
+                  <strong>{displayProjectName}</strong>
+                  <small>主视觉、4 条卖点与 {formatMetric(displayMaterialCount)} 项素材已准备完成</small>
+                </div>
+                <div>
+                  <span>下一步运营动作</span>
+                  <strong>生成 6 组商品场景</strong>
+                  <small>预计产出：展示图 2 · 投放图 2 · 详情图 2</small>
+                </div>
+                <button className="primary-button" type="button" onClick={openOpsOrCreate}>继续运营 <ArrowRight size={15} /></button>
+              </div>
+              <div className="project-hub-v3-task-grid" data-project-reveal>
+                <section className="project-hub-v3-task-queue" aria-labelledby="project-hub-v3-queue-title">
+                  <span className="project-hub-v2-label">OPERATION QUEUE</span>
+                  <h3 id="project-hub-v3-queue-title">推荐运营动作</h3>
+                  <div>
+                    <button type="button" onClick={openOpsOrCreate}><span><LayoutDashboard size={18} /></span><strong>商品场景图<small>主视觉与卖点已就绪</small></strong><em>待生成</em><ArrowRight size={16} /></button>
+                    <button type="button" onClick={openOpsOrCreate}><span><Search size={18} /></span><strong>广告投放变体<small>已识别 4 条商品卖点</small></strong><em>可配置</em><ArrowRight size={16} /></button>
+                    <button type="button" onClick={onOpenAssetLibrary}><span><FolderOpen size={18} /></span><strong>资产归档<small>运营成果自动沉淀到项目</small></strong><em>可归档</em><ArrowRight size={16} /></button>
+                  </div>
+                </section>
+                <aside className="project-hub-v3-delivery-card" aria-label="当前项目可交付内容">
+                  <span className="project-hub-v2-label">DELIVERY STATUS</span>
+                  <h3>本项目可交付内容</h3>
+                  <strong>06 <small>组运营成果</small></strong>
+                  <p>完成后自动归档到资产库。</p>
+                  <div><span><b>02</b>展示图</span><span><b>02</b>投放图</span><span><b>02</b>详情图</span></div>
+                </aside>
+              </div>
+            </section>
+
+            <section className="project-hub-v2-operations-screen project-hub-v3-canvas-screen" aria-labelledby="project-hub-v3-canvas-title">
               <header className="project-hub-v2-operations-intro" data-project-reveal>
                 <div>
-                  <span>OPERATIONS WORKBENCH</span>
-                  <h2 id="project-hub-v2-operations-title">把画布结果，交给运营。</h2>
-                  <p>一个清晰任务，一次可控生成。画布中的上下文会直接成为运营生产的输入。</p>
+                  <span>FOR DESIGNERS · INFINITE CANVAS</span>
+                  <h2 id="project-hub-v3-canvas-title">为设计师而建的无限画布。</h2>
+                  <p>把主视觉、品牌规范、商品卖点、参考图与 Prompt 自由编排为节点，让运营任务始终读取最新、完整的创意上下文。</p>
                 </div>
-                <button className="primary-button project-hub-v2-enter-operations" type="button" onClick={openOpsOrCreate}>
-                  进入运营 <ArrowRight size={16} />
+                <button className="primary-button project-hub-v2-enter-operations" type="button" onClick={openCanvasOrCreate}>
+                  打开无限画布 <ArrowRight size={16} />
                 </button>
               </header>
-              <div className="project-hub-v2-showcase" aria-label="运营工作台展示" data-project-reveal>
+              <div className="project-hub-v2-showcase project-hub-v3-old-operations" hidden aria-hidden="true">
                 <div className="project-hub-v2-halo" aria-hidden="true" />
                 <div className="project-hub-v2-orb" aria-hidden="true" />
                 <aside className="project-hub-v2-ops-product">
@@ -655,11 +737,40 @@ export function ProjectWorkspace({
                   </div>
                 </aside>
               </div>
+              <div className="project-hub-v3-canvas-board" aria-label="设计师无限画布节点示例" data-project-reveal>
+                <header>
+                  <span><Workflow size={16} />设计师画布</span>
+                  <b>上下文已同步至运营任务</b>
+                </header>
+                <div className="project-hub-v3-canvas-stage">
+                  <svg viewBox="0 0 1000 430" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M206 95 C320 95 335 174 438 174" />
+                    <path d="M218 296 C315 296 340 245 438 214" />
+                    <path d="M593 190 C674 190 690 150 780 150" />
+                    <path d="M593 230 C665 243 702 283 780 283" />
+                  </svg>
+                  <article className="project-hub-v3-canvas-node is-visual">
+                    <span>{workspacePreview?.dataUrl ? <img src={workspacePreview.dataUrl} alt="主视觉节点预览" draggable={false} /> : <ImageIcon size={18} aria-hidden="true" />}</span>
+                    <strong>产品主视觉</strong><small>选定主图</small>
+                  </article>
+                  <article className="project-hub-v3-canvas-node is-points"><span><Search size={18} /></span><strong>商品卖点</strong><small>4 条核心信息</small></article>
+                  <article className="project-hub-v3-canvas-node is-brand"><span><Folders size={18} /></span><strong>品牌资产</strong><small>色彩 · 字体 · 语气</small></article>
+                  <article className="project-hub-v3-canvas-node is-prompt"><span><Sparkles size={18} /></span><strong>Prompt 编排</strong><small>统一创意方向</small></article>
+                  <article className="project-hub-v3-canvas-node is-reference"><span><Images size={18} /></span><strong>场景参考</strong><small>{formatMetric(displayImageCount)} 张候选图</small></article>
+                  <aside className="project-hub-v3-canvas-handoff">
+                    <small>OPERATIONS HANDOFF</small>
+                    <strong>商品场景图任务</strong>
+                    <span>1 主视觉 · 4 卖点 · {formatMetric(displayMaterialCount)} 素材</span>
+                    <button type="button" onClick={openOpsOrCreate}>查看运营输入 <ArrowRight size={14} /></button>
+                  </aside>
+                </div>
+                <footer><span>主视觉</span><i /><span>卖点</span><i /><span>品牌规范</span><i /><span>参考图</span><i /><b>自由组合，持续迭代</b></footer>
+              </div>
             </section>
 
-            <div className="project-hub-v2-divider" aria-hidden="true" />
+            <div className="project-hub-v2-divider" aria-hidden="true" hidden />
 
-            <section className="project-hub-v2-below" aria-label="项目交付概览">
+            <section className="project-hub-v2-below" aria-label="项目交付概览" hidden>
               <div className="project-hub-v2-continue" aria-label="继续当前项目" data-project-reveal>
                 <div className="project-hub-v2-continue-project">
                   <span className="project-hub-v2-label">CURRENT PROJECT</span>

@@ -5,7 +5,6 @@ import {
   CircleDollarSign,
   Clock3,
   Coins,
-  Gauge,
   Image as ImageIcon,
   House,
   Layers3,
@@ -191,16 +190,10 @@ interface ImageSkillOperationsFooterProps {
   imageSize?: string;
   aspectRatio?: string;
   model?: string;
-  strength?: number;
+  providerId?: string;
   count: number;
   onOpenSkill: () => void;
   onOpenSettings?: () => void;
-}
-
-function strengthLabel(value?: number) {
-  if (!Number.isFinite(value)) return '80%';
-  const normalized = (value as number) <= 1 ? (value as number) * 100 : value as number;
-  return `${Math.round(normalized)}%`;
 }
 
 export function ImageSkillOperationsFooter({
@@ -208,7 +201,7 @@ export function ImageSkillOperationsFooter({
   imageSize,
   aspectRatio,
   model,
-  strength,
+  providerId,
   count,
   onOpenSkill,
   onOpenSettings = onOpenSkill,
@@ -217,6 +210,7 @@ export function ImageSkillOperationsFooter({
     count,
     imageSize: imageSize as '1K' | '2K' | '4K' | undefined,
     model,
+    providerId,
   });
 
   return (
@@ -227,13 +221,12 @@ export function ImageSkillOperationsFooter({
       <span><ImageIcon size={14} /> 分辨率：<strong>{imageSize || '跟随模型'}</strong></span>
       <span><Ratio size={14} /> 比例：<strong>{aspectRatio || '自动'}</strong></span>
       <span><Bot size={14} /> 模型：<strong>{model || '未选择'}</strong></span>
-      <span><Gauge size={14} /> 风格强度：<strong>{strengthLabel(strength)}</strong></span>
       <span><Layers3 size={14} /> 生成数量：<strong>{Math.max(1, count)} 张</strong></span>
       <button type="button" className="image-skill-operations-footer__edit" onClick={onOpenSettings}>
         <SlidersHorizontal size={14} aria-hidden="true" /> 编辑参数
       </button>
       <span className="image-skill-operations-footer__cost">
-        预计消耗：<Coins size={14} /> <strong>{creditEstimate.totalCredits} 算力</strong>
+        预计消耗：<Coins size={14} /> <strong>{creditEstimate.totalCredits} AI积分</strong>
       </span>
     </footer>
   );

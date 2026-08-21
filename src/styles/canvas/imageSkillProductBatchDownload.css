@@ -1,4 +1,187 @@
 /* Product-batch actions stay compact while keeping the bulk action discoverable. */
+#root .image-skill-workbench .image-skill-product-batch-section {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__toolbar,
+#root .image-skill-workbench .image-skill-product-batch-section > .image-skill-product-batch-row {
+  flex: 0 0 auto !important;
+}
+
+/* The plan board previously consumed 100% of the pane before the batch rows
+   were measured, which pushed the last product actions below the viewport. */
+#root .image-skill-workbench .image-skill-product-batch-section > .image-skill-plan-board {
+  height: auto !important;
+  min-height: 0 !important;
+  flex: 1 1 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history {
+  position: relative !important;
+  z-index: 22 !important;
+  flex: 0 0 auto !important;
+  display: grid !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  padding-top: 6px !important;
+  border-top: 1px solid rgba(184, 243, 74, .16) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-bar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) max-content !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-summary {
+  width: 100% !important;
+  min-height: 46px !important;
+  display: grid !important;
+  grid-template-columns: 18px auto minmax(120px, 1fr) max-content !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 7px 12px !important;
+  border: 1px solid #29352e !important;
+  border-radius: 8px !important;
+  color: #dce7df !important;
+  background: #0b100d !important;
+  cursor: pointer !important;
+  text-align: left !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-summary:hover,
+#root .image-skill-workbench .image-skill-product-batch-section__history-summary:focus-visible {
+  border-color: rgba(184, 243, 74, .52) !important;
+  background: #111811 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history.is-locked
+  .image-skill-product-batch-section__history-summary {
+  cursor: default !important;
+  opacity: .76 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-covers {
+  width: 72px !important;
+  height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  min-width: 72px !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-covers > span {
+  width: 32px !important;
+  height: 32px !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  margin-left: -10px !important;
+  border: 1px solid #3b4a3d !important;
+  border-radius: 6px !important;
+  color: #9aaa9d !important;
+  background: #151d17 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-covers > span:first-child {
+  margin-left: 0 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-covers img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-copy {
+  min-width: 0 !important;
+  display: block !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-copy strong,
+#root .image-skill-workbench .image-skill-product-batch-section__history-copy small {
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-copy strong {
+  color: #eef5ef !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-copy small {
+  margin-top: 2px !important;
+  color: #87958b !important;
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-action {
+  min-height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 9px !important;
+  border: 1px solid rgba(184, 243, 74, .35) !important;
+  border-radius: 6px !important;
+  color: #d6f58e !important;
+  background: rgba(86, 128, 31, .12) !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-clear {
+  min-height: 46px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 0 11px !important;
+  border: 1px solid rgba(239, 136, 116, .34) !important;
+  border-radius: 8px !important;
+  color: #e8a195 !important;
+  background: rgba(196, 82, 64, .08) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-clear:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-product-batch-section__history-clear:focus-visible:not(:disabled) {
+  border-color: rgba(255, 160, 142, .68) !important;
+  color: #ffc3b8 !important;
+  background: rgba(196, 82, 64, .15) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__history-clear:disabled {
+  border-color: #303531 !important;
+  color: #68716a !important;
+  background: #111512 !important;
+  cursor: not-allowed !important;
+  opacity: .7 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__collapsed {
+  position: relative !important;
+  z-index: 20 !important;
+  min-height: 0 !important;
+  max-height: min(360px, 42dvh) !important;
+  flex: 0 1 auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  scrollbar-gutter: stable !important;
+  padding-bottom: max(2px, env(safe-area-inset-bottom)) !important;
+}
+
 #root .image-skill-workbench .image-skill-product-batch-section__actions {
   display: inline-flex !important;
   align-items: center !important;
@@ -44,6 +227,27 @@
 #root .image-skill-workbench .image-skill-product-batch-section__download:disabled small {
   color: #68746b !important;
   background: #273027 !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__cleanup {
+  border-color: rgba(239, 136, 116, .36) !important;
+  color: #e9a092 !important;
+  background: rgba(196, 82, 64, .08) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__cleanup:hover:not(:disabled),
+#root .image-skill-workbench .image-skill-product-batch-section__cleanup:focus-visible:not(:disabled) {
+  border-color: rgba(255, 160, 142, .7) !important;
+  color: #ffc0b4 !important;
+  background: rgba(196, 82, 64, .15) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__cleanup:disabled {
+  border-color: #303531 !important;
+  color: #68716a !important;
+  background: #111512 !important;
+  cursor: not-allowed !important;
+  opacity: .7 !important;
 }
 
 #root .image-skill-workbench .image-skill-product-batch-section__download .is-spinning {
@@ -101,6 +305,20 @@
   box-shadow: 0 12px 28px rgba(0, 0, 0, .42) !important;
 }
 
+/* Bottom product rows open their menu into the available workspace instead of
+   below the viewport. Temporarily release the list clipping while it is open. */
+#root .image-skill-workbench .image-skill-product-batch-section__collapsed
+  .image-skill-product-batch__menu {
+  top: auto !important;
+  bottom: calc(100% + 5px) !important;
+}
+
+#root .image-skill-workbench .image-skill-product-batch-section__collapsed:has(
+  .image-skill-product-batch__menu
+) {
+  overflow: visible !important;
+}
+
 #root .image-skill-workbench .image-skill-product-batch__menu button {
   min-height: 34px !important;
   padding: 0 9px !important;
@@ -136,6 +354,18 @@
   #root .image-skill-workbench .image-skill-product-batch-section__actions {
     width: 100% !important;
     justify-content: flex-start !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch-section__history-summary {
+    grid-template-columns: 18px auto minmax(0, 1fr) !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch-section__history-action {
+    display: none !important;
+  }
+
+  #root .image-skill-workbench .image-skill-product-batch-section__history-bar {
+    grid-template-columns: 1fr !important;
   }
 }
 
@@ -235,4 +465,200 @@
 #root .image-skill-workbench .image-skill-product-delete-dialog__confirm:focus-visible {
   border-color: #ffab99 !important;
   background: #b95749 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1010 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 24px !important;
+  background: rgba(0, 0, 0, .68) !important;
+  backdrop-filter: blur(3px) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__panel {
+  width: min(560px, calc(100vw - 48px)) !important;
+  max-height: calc(100dvh - 48px) !important;
+  overflow-y: auto !important;
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) !important;
+  gap: 14px !important;
+  padding: 20px !important;
+  border: 1px solid #3b483c !important;
+  border-radius: 8px !important;
+  background: #101711 !important;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .64) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__icon {
+  width: 38px !important;
+  height: 38px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid rgba(239, 136, 116, .52) !important;
+  border-radius: 50% !important;
+  color: #ffab99 !important;
+  background: rgba(210, 86, 68, .14) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__body h2 {
+  margin: 0 !important;
+  color: #eef5ef !important;
+  font-size: 16px !important;
+  line-height: 1.4 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__body p {
+  margin: 7px 0 0 !important;
+  color: #aab8ad !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes {
+  grid-column: 1 / -1 !important;
+  display: grid !important;
+  gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes button {
+  min-height: 58px !important;
+  display: grid !important;
+  gap: 4px !important;
+  padding: 10px 12px !important;
+  border: 1px solid #334035 !important;
+  border-radius: 7px !important;
+  color: #dbe5dc !important;
+  background: #151c16 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes button:hover,
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes button:focus-visible {
+  border-color: #718b70 !important;
+  background: #1a241b !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes button.is-selected {
+  border-color: #a8d34a !important;
+  box-shadow: inset 3px 0 0 #b8f34a !important;
+  background: rgba(184, 243, 74, .08) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes button.is-selected.is-danger {
+  border-color: #c87161 !important;
+  box-shadow: inset 3px 0 0 #dc7866 !important;
+  background: rgba(196, 82, 64, .11) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes button:disabled {
+  border-color: #2c342e !important;
+  color: #6f7a72 !important;
+  background: #111612 !important;
+  cursor: not-allowed !important;
+  opacity: .64 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes strong {
+  font-size: 13px !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__scopes span,
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__summary span {
+  color: #9ca9a0 !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__summary {
+  grid-column: 1 / -1 !important;
+  display: grid !important;
+  gap: 4px !important;
+  padding: 10px 12px !important;
+  border-left: 3px solid #bb745b !important;
+  color: #eadbd3 !important;
+  background: rgba(188, 95, 69, .09) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__summary.is-downloaded {
+  border-left-color: #9fcb48 !important;
+  color: #dff2b5 !important;
+  background: rgba(184, 243, 74, .07) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__actions {
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__actions button {
+  min-height: 40px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  padding: 0 14px !important;
+  border-radius: 7px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__cancel {
+  border: 1px solid #3b493d !important;
+  color: #c6d1c8 !important;
+  background: #182019 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__download {
+  border: 1px solid rgba(184, 243, 74, .45) !important;
+  color: #d9f99a !important;
+  background: rgba(184, 243, 74, .09) !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__confirm {
+  border: 1px solid #c56c5a !important;
+  color: #fff5f1 !important;
+  background: #9b493e !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog__actions button:disabled {
+  border-color: #313832 !important;
+  color: #737d75 !important;
+  background: #171b18 !important;
+  cursor: not-allowed !important;
+  opacity: .72 !important;
+}
+
+#root .image-skill-workbench .image-skill-result-cleanup-dialog .is-spinning {
+  animation: image-skill-product-download-spin .9s linear infinite;
+}
+
+@media (max-width: 560px) {
+  #root .image-skill-workbench .image-skill-result-cleanup-dialog {
+    padding: 12px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-result-cleanup-dialog__panel {
+    width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    grid-template-columns: 1fr !important;
+    padding: 16px !important;
+  }
+
+  #root .image-skill-workbench .image-skill-result-cleanup-dialog__actions {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root .image-skill-workbench .image-skill-result-cleanup-dialog .is-spinning {
+    animation: none !important;
+  }
 }

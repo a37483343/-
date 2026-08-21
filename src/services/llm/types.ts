@@ -12,7 +12,7 @@ export type ProviderType =
 
 export type ConnectionStatus = 'idle' | 'loading' | 'success' | 'error';
 
-export type ModelCapability = 'chat' | 'image' | 'video' | 'audio' | 'embedding' | 'unknown';
+export type ModelCapability = 'chat' | 'vision' | 'image' | 'video' | 'audio' | 'embedding' | 'unknown';
 
 export interface DiscoveredModel {
   id: string;
@@ -23,6 +23,8 @@ export interface DiscoveredModel {
 }
 
 export type ImageGenerationSize = '1K' | '2K' | '4K';
+
+export type ImageGenerationRequestProtocol = ImageRequestProtocol;
 
 export type ImageAspectRatio =
   | 'auto'
@@ -39,7 +41,11 @@ export type ImageAspectRatio =
   | '2:1'
   | '1:2'
   | '3:1'
-  | '1:3';
+  | '1:3'
+  | '4:1'
+  | '8:1'
+  | '1:4'
+  | '1:8';
 
 export interface ProviderConfig {
   id: string;
@@ -48,6 +54,8 @@ export interface ProviderConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** Upstream model used by a managed relay; model remains the billing catalog key. */
+  runtimeModel?: string;
   embeddingModel?: string;
   modelList: string[];
   discoveredModels?: DiscoveredModel[];
@@ -122,6 +130,20 @@ export interface GenerateImageInput {
     width: number;
     height: number;
   };
+  /** Exact provider request value, for example 1536x2048. */
+  requestSize?: string;
+  /** Controls whether the provider receives an automatic, omitted, or explicit size. */
+  requestSizeMode?: 'auto' | 'omit' | 'explicit';
+  /** Provider-specific request field for diagnostics and compatible gateways. */
+  requestSizeField?: 'size' | 'image_size' | 'resolution';
+  /** Optional provider profile override for choosing the transport endpoint. */
+  requestProtocol?: ImageGenerationRequestProtocol;
+  /** Reject mismatched source dimensions instead of silently resizing the result. */
+  strictOutputDimensions?: boolean;
+  /** Relative aspect-ratio tolerance for adaptive providers. */
+  ratioTolerance?: number;
+  /** Resolution profile used to produce this request, retained for diagnostics. */
+  resolutionProfileId?: string;
   outputFit?: 'cover' | 'contain';
   count?: number;
   referenceImages?: Array<{
@@ -136,6 +158,11 @@ export interface GenerateImageInput {
   };
   editMode?: 'whole' | 'region' | 'brush';
   requestId?: string;
+  strictModel?: boolean;
+  /** Parallel requests to use when a multi-image operation is split into single-image calls. */
+  batchConcurrency?: number;
+  /** Reference-image count planned by the canvas before assets are read. */
+  plannedReferenceImageCount?: number;
 }
 
 export interface GenerateImageResult {
@@ -150,6 +177,7 @@ export interface GenerateImageResult {
   requestedModel?: string;
   routedModel?: string;
   requestRoute?: 'gemini-native' | 'openai-images-generations' | 'openai-images-edits' | 'openai-compatible-chat';
+  plannedReferenceImageCount?: number;
   requestedReferenceImageCount?: number;
   sentReferenceImageCount?: number;
   routeFallbackUsed?: boolean;
@@ -173,7 +201,10 @@ export interface GenerateImageResult {
   finalWidth?: number;
   finalHeight?: number;
   postProcessed?: boolean;
+  /** Non-fatal output warning, for example a provider-specific dimension deviation. */
+  resolutionWarning?: string;
   text?: string;
   error?: string;
   raw?: unknown;
 }
+import type { ImageRequestProtocol } from '../../types';

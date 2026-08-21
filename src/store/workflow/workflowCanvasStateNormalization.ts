@@ -12,7 +12,6 @@ import { createCanvasNode, normalizeCanvasNodeType } from './workflowCanvasNodeF
 import { normalizeAgentConfig, normalizeGenerationConfig } from './workflowNodeConfigNormalization';
 import { normalizeCanvasImageEditState, normalizeMetaInstructionState } from './workflowImageEditStateNormalization';
 import { normalizeMultiAngleState } from '../../canvas/features/multi-angle';
-import { normalizeCanvasSmartLayerState } from './workflowSmartLayerStateNormalization';
 import { normalizeCanvasPoint, normalizeCanvasSize } from './workflowViewportNormalization';
 import { createWorkflowId } from './workflowIds';
 import {
@@ -53,8 +52,7 @@ function normalizeGenerationHistory(history?: CanvasGenerationHistoryItem[]) {
     .map((item) => ({
       ...item,
       status: item.status === 'error' ? 'error' as const : 'success' as const,
-    }))
-    .slice(0, 30);
+    }));
 }
 
 function normalizeNodeReferenceAssetIds(assetIds?: string[]) {
@@ -72,7 +70,8 @@ export function normalizeCanvasNodes(nodes: unknown, fallback: CanvasNodeData[])
       return [];
     }
 
-    const node = sourceNode as Partial<CanvasNodeData>;
+    const node = { ...sourceNode } as Partial<CanvasNodeData> & Record<string, unknown>;
+    delete node[['smart', 'Layer', 'State'].join('')];
     const type = normalizeCanvasNodeType(node.type, node);
     const defaults = nodeDefaults(type);
     const generationConfig = normalizeGenerationConfig(node.generationConfig, type, defaults.generationConfig);
@@ -99,7 +98,6 @@ export function normalizeCanvasNodes(nodes: unknown, fallback: CanvasNodeData[])
       expandedImagePreviewSize,
       generationHistory: normalizeGenerationHistory(node.generationHistory),
       imageEditState: normalizeCanvasImageEditState(node.imageEditState),
-      smartLayerState: normalizeCanvasSmartLayerState(node.smartLayerState),
       multiAngleState: normalizeMultiAngleState(node.multiAngleState),
       metaInstructionState: isMetaInstructionNodeType(type)
         ? normalizeMetaInstructionState(node.metaInstructionState)

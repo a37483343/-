@@ -18,7 +18,7 @@ const browser = await chromium.launch({ executablePath: browserPath, headless: t
 
 try {
   const context = await browser.newContext({
-    viewport: { width: 2048, height: 1080 },
+    viewport: { width: 2048, height: 1015 },
     deviceScaleFactor: 1,
   });
   const page = await context.newPage();
@@ -60,8 +60,35 @@ try {
       generationConcurrency: 2,
       promptVariants,
     };
+    const productDraft = {
+      ...unsignedDraft,
+      promptVariants: promptVariants.map((variant) => ({
+        ...variant,
+        generationStatus: 'success',
+        generationBatchId: 'visual-smoke-batch',
+      })),
+    };
     const imageSkill = {
       ...unsignedDraft,
+      productBatches: [
+        {
+          id: 'product-current',
+          title: 'Current product',
+          referenceAssetIds: [],
+          createdAt: now,
+          updatedAt: now,
+          draft: productDraft,
+        },
+        {
+          id: 'product-previous',
+          title: 'Previous product',
+          referenceAssetIds: [],
+          createdAt: now,
+          updatedAt: now,
+          draft: productDraft,
+        },
+      ],
+      activeProductBatchId: 'product-current',
       promptPlanSignature: contract.imageSkillPlanSignature(skill, unsignedDraft, []),
     };
     const node = {
@@ -158,9 +185,113 @@ try {
     secondRowTop,
   });
 
+  const productSection = page.locator('.image-skill-product-batch-section');
+  const collapsedBatch = page.locator('.image-skill-product-batch-section__collapsed .image-skill-product-batch-row').last();
+  const layoutBounds = await page.evaluate(() => {
+    const section = document.querySelector('.image-skill-product-batch-section');
+    const collapsed = document.querySelector('.image-skill-product-batch-section__collapsed .image-skill-product-batch-row:last-child');
+    const sectionRect = section?.getBoundingClientRect();
+    const collapsedRect = collapsed?.getBoundingClientRect();
+    return {
+      viewportHeight: window.innerHeight,
+      section: sectionRect ? { top: sectionRect.top, bottom: sectionRect.bottom } : undefined,
+      collapsed: collapsedRect ? { top: collapsedRect.top, bottom: collapsedRect.bottom } : undefined,
+    };
+  });
+  assert(await productSection.isVisible(), 'Product batch section is not visible');
+  assert(await collapsedBatch.isVisible(), 'Collapsed product batch is not visible');
+  assert(
+    layoutBounds.collapsed
+      && layoutBounds.section
+      && layoutBounds.collapsed.bottom <= layoutBounds.viewportHeight + 1
+      && layoutBounds.collapsed.bottom <= layoutBounds.section.bottom + 1,
+    'Bottom product batch is clipped by the workspace',
+    layoutBounds,
+  );
+
+  await collapsedBatch.locator('.image-skill-product-batch__menu-trigger').click();
+  const productMenu = collapsedBatch.locator('.image-skill-product-batch__menu');
+  await productMenu.waitFor({ state: 'visible', timeout: 5_000 });
+  const menuBounds = await productMenu.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const hitTargets = Array.from(element.querySelectorAll('button')).map((button) => {
+      const buttonRect = button.getBoundingClientRect();
+      const topElement = document.elementFromPoint(
+        buttonRect.left + buttonRect.width / 2,
+        buttonRect.top + buttonRect.height / 2,
+      );
+      return {
+        receivesPointerEvents: topElement === button || button.contains(topElement),
+        topElement: topElement?.className || topElement?.tagName,
+      };
+    });
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      viewportHeight: window.innerHeight,
+      buttonsReceivePointerEvents: hitTargets.every((target) => target.receivesPointerEvents),
+      hitTargets,
+    };
+  });
+  assert(
+    menuBounds.top >= 0
+      && menuBounds.bottom <= menuBounds.viewportHeight + 1
+      && menuBounds.buttonsReceivePointerEvents,
+    'Bottom product menu is clipped or covered by another control',
+    menuBounds,
+  );
+
   await page.screenshot({ path: screenshotPath, fullPage: true });
+
+  const batchRows = page.locator('.image-skill-product-batch-row');
+  const batchCountBeforeSkillSwitch = await batchRows.count();
+  assert(batchCountBeforeSkillSwitch > 0, 'Expected a committed product batch before Skill switch', {
+    batchCountBeforeSkillSwitch,
+  });
+  const persistedBatchCountBeforeSkillSwitch = await page.evaluate((seededProjectId) => {
+    const state = JSON.parse(localStorage.getItem(`dark-ai-director-workflow-v2:${seededProjectId}`) || '{}');
+    return state.canvasNodes?.[0]?.generationConfig?.imageSkill?.productBatches?.length ?? 0;
+  }, projectId);
+  await page.locator('.image-skill-navigation__idea-entry').click({ force: true });
+  await page.waitForFunction(() => (
+    document.querySelector('.image-skill-navigation__idea-entry')?.classList.contains('is-selected')
+  ));
+  await page.waitForTimeout(200);
+  const batchCountAfterSkillSwitch = await batchRows.count();
+  const activeBatchCountAfterSkillSwitch = await page.locator('.image-skill-product-batch--active').count();
+  const persistedSkillAfterSwitch = await page.evaluate((seededProjectId) => {
+    const state = JSON.parse(localStorage.getItem(`dark-ai-director-workflow-v2:${seededProjectId}`) || '{}');
+    const imageSkill = state.canvasNodes?.[0]?.generationConfig?.imageSkill;
+    return {
+      batchCount: imageSkill?.productBatches?.length ?? 0,
+      activeProductBatchId: imageSkill?.activeProductBatchId,
+    };
+  }, projectId);
+  assert(
+    persistedSkillAfterSwitch.batchCount === persistedBatchCountBeforeSkillSwitch,
+    'Skill switch created an empty product batch',
+    {
+      persistedBatchCountBeforeSkillSwitch,
+      persistedBatchCountAfterSkillSwitch: persistedSkillAfterSwitch.batchCount,
+    },
+  );
+  assert(!persistedSkillAfterSwitch.activeProductBatchId, 'Pending Skill draft persisted an active product batch', {
+    activeProductBatchId: persistedSkillAfterSwitch.activeProductBatchId,
+  });
+  assert(activeBatchCountAfterSkillSwitch === 0, 'Pending Skill draft should not activate a product batch', {
+    activeBatchCountAfterSkillSwitch,
+  });
   assert(!pageErrors.length, 'Plan-board page emitted runtime errors', pageErrors);
-  console.log(JSON.stringify({ assistantTitleLineCount, firstRowBottom, secondRowTop }, null, 2));
+  console.log(JSON.stringify({
+    assistantTitleLineCount,
+    firstRowBottom,
+    secondRowTop,
+    batchCountBeforeSkillSwitch,
+    batchCountAfterSkillSwitch,
+    persistedBatchCountBeforeSkillSwitch,
+    persistedBatchCountAfterSkillSwitch: persistedSkillAfterSwitch.batchCount,
+    activeBatchCountAfterSkillSwitch,
+  }, null, 2));
 } finally {
   await browser.close();
 }

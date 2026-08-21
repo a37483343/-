@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { BusinessApiError, businessRequest, postBusiness } from './businessApi';
+import { createLocalBusinessUser, isLocalBusinessRuntime } from './localBusinessRuntime';
 import type { BusinessUser } from './businessTypes';
 
 const LazyBusinessAuth = lazy(async () => {
@@ -36,6 +37,7 @@ interface BusinessAuthContextValue {
 
 const BusinessAuthContext = createContext<BusinessAuthContextValue | null>(null);
 const IS_CANVAS_PERFORMANCE_HARNESS = import.meta.env.VITE_CANVAS_PERF === '1';
+const IS_LOCAL_BUSINESS_BYPASS = isLocalBusinessRuntime();
 
 function isPrimaryInteraction(event: PointerEvent | MouseEvent) {
   return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -61,6 +63,19 @@ export function BusinessAuthProvider({ children }: { children: ReactNode }) {
       applyUser(null);
       setReady(true);
       return null;
+    }
+    if (IS_LOCAL_BUSINESS_BYPASS) {
+      try {
+        const response = await postBusiness<{ user: BusinessUser }>('/api/auth/local-session');
+        applyUser(response.user);
+        return response.user;
+      } catch {
+        const localUser = createLocalBusinessUser();
+        applyUser(localUser);
+        return localUser;
+      } finally {
+        setReady(true);
+      }
     }
     try {
       const response = await businessRequest<{ user: BusinessUser }>('/api/auth/me');
@@ -93,6 +108,10 @@ export function BusinessAuthProvider({ children }: { children: ReactNode }) {
   }, [ready, user]);
 
   const openAuth = useCallback((options: OpenAuthOptions = {}) => {
+    if (IS_LOCAL_BUSINESS_BYPASS) {
+      options.afterAuthenticated?.();
+      return;
+    }
     if (userRef.current) {
       options.afterAuthenticated?.();
       return;
@@ -123,12 +142,16 @@ export function BusinessAuthProvider({ children }: { children: ReactNode }) {
   }, [applyUser]);
 
   const logout = useCallback(async () => {
+    if (IS_LOCAL_BUSINESS_BYPASS) {
+      await refreshUser();
+      return;
+    }
     await postBusiness('/api/auth/logout');
     applyUser(null);
-  }, [applyUser]);
+  }, [applyUser, refreshUser]);
 
   useEffect(() => {
-    if (IS_CANVAS_PERFORMANCE_HARNESS) return;
+    if (IS_CANVAS_PERFORMANCE_HARNESS || IS_LOCAL_BUSINESS_BYPASS) return;
     const intercept = (event: PointerEvent | MouseEvent) => {
       if (!ready || userRef.current || !isPrimaryInteraction(event)) return;
       const target = event.target instanceof Element ? event.target : null;

@@ -61,10 +61,10 @@ describe('videoGenerationConfig', () => {
     });
   });
 
-  it('creates a Kling API 2.0 config with the registered 3.0 defaults', () => {
+  it('creates a Kling API 2.0 config with the registered O3 defaults', () => {
     const config = createDefaultVideoGenerationConfigV2('kling');
 
-    expect(config.variant).toBe('kling-3.0');
+    expect(config.variant).toBe('kling-o3');
     expect(config.durationSeconds).toBe(5);
     expect(config.resolution).toBe('720p');
     expect(config.generateAudio).toBe(true);
@@ -108,7 +108,7 @@ describe('videoGenerationConfig', () => {
     });
   });
 
-  it('adds safe Kling workflow defaults and clamps lip-sync timing and volume fields', () => {
+  it('falls back safely when Kling O3 receives unsupported workflow operations', () => {
     const motion = normalizeVideoGenerationConfigV2({
       ...createDefaultVideoGenerationConfigV2('kling'),
       operation: 'motion-control',
@@ -128,22 +128,15 @@ describe('videoGenerationConfig', () => {
     });
 
     expect(motion).toMatchObject({
-      operation: 'motion-control',
-      resolution: '720p',
+      operation: 'text-to-video',
+      resolution: '4k',
       generateAudio: true,
-      modelOptions: { character_orientation: 'video' },
+      modelOptions: undefined,
     });
     expect(lipSync).toMatchObject({
-      operation: 'lip-sync',
-      generateAudio: false,
-      modelOptions: {
-        face_index: 0,
-        sound_start_time: 58_000,
-        sound_end_time: 60_000,
-        sound_insert_time: 0,
-        sound_volume: 2,
-        original_audio_volume: 0,
-      },
+      operation: 'text-to-video',
+      generateAudio: true,
+      modelOptions: undefined,
     });
   });
 

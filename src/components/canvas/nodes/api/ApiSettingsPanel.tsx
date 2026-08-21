@@ -9,6 +9,7 @@ import {
   Plus,
   Save,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Video as VideoIcon,
   X,
@@ -30,6 +31,7 @@ import { useToastStore } from '../../../../store/toastStore';
 import type { VideoProviderConfig } from '../../../../types';
 import { inferVideoModelFamily } from '../../../../video/models/videoModelRegistry';
 import { isSelectableVideoProvider } from '../../../../store/workflow/workflowVideoProviders';
+import { UserAiProviderManager } from '../../../../features/business/UserAiProviderManager';
 import {
   testVideoProvider,
   videoProviderConfigurationIssue,
@@ -67,7 +69,7 @@ type ApiPanelTarget =
   | { kind: 'image'; id: string }
   | { kind: 'video'; id: string };
 
-type ApiSettingsView = 'providers' | 'presets';
+type ApiSettingsView = 'providers' | 'presets' | 'cloud';
 type PlatformTask = 'fetch-models' | 'probe-protocol';
 
 const STATUS_LABELS: Record<NonNullable<ProviderConfig['status']>, string> = {
@@ -895,7 +897,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
           <span className="node-card-icon"><Settings2 size={18} /></span>
           <div>
             <strong>API 设置</strong>
-            <small>管理平台地址、模型列表和 Key，密钥仅保存在本机</small>
+            <small>管理画布模型；可选择本机密钥或服务器加密托管</small>
           </div>
         </div>
         <div className="api-settings-overview" aria-label="API 配置状态">
@@ -934,6 +936,15 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
             >
               <Sparkles size={14} />
               API 预设
+            </button>
+            <button
+              type="button"
+              className={view === 'cloud' ? 'is-active' : ''}
+              onPointerDown={stopNodeInput}
+              onClick={() => setView('cloud')}
+            >
+              <ShieldCheck size={14} />
+              云端加密
             </button>
           </div>
           <div className="api-provider-sidebar__section api-platform-sidebar-section">
@@ -1000,7 +1011,11 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
           </div>
         </aside>
 
-        {view === 'presets' ? (
+        {view === 'cloud' ? (
+          <main className="api-settings-workspace api-cloud-provider-workspace">
+            <UserAiProviderManager />
+          </main>
+        ) : view === 'presets' ? (
           <main className="api-settings-workspace api-preset-workspace">
             <div className="api-settings-workspace-head api-preset-workspace__head">
               <div>

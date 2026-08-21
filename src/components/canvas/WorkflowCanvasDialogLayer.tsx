@@ -35,9 +35,6 @@ const LazyImageEditWorkspace = lazy(() => (
 const LazyMultiAngleWorkspace = lazy(() => (
   import('./multi-angle/MultiAngleWorkspace').then((module) => ({ default: module.MultiAngleWorkspace }))
 ));
-const LazySmartLayerWorkspace = lazy(() => (
-  import('./smart-layer/SmartLayerWorkspace').then((module) => ({ default: module.SmartLayerWorkspace }))
-));
 
 type SystemAnnouncement = ReturnType<typeof getLatestSystemAnnouncement>;
 
@@ -62,7 +59,6 @@ interface WorkflowCanvasDialogLayerProps {
   onNavigateImagePreview: (index: number) => void;
   editingImageNode: CanvasNodeData | undefined;
   multiAngleImageNode: CanvasNodeData | undefined;
-  smartLayerNode: CanvasNodeData | undefined;
   imageProviders: ImageProviderConfig[];
   activeImageProviderId: string | undefined;
   onCloseImageEdit: () => void;
@@ -72,8 +68,6 @@ interface WorkflowCanvasDialogLayerProps {
     options?: { persist?: boolean; undo?: boolean },
   ) => void;
   onCloseMultiAngle: () => void;
-  onCloseSmartLayer: () => void;
-  onRunSmartLayer: (node: CanvasNodeData) => void;
   onGenerateMultiAngle: (
     node: CanvasNodeData,
     settings: NonNullable<CanvasNodeData['multiAngleState']>,
@@ -106,14 +100,11 @@ export function WorkflowCanvasDialogLayer({
   onNavigateImagePreview,
   editingImageNode,
   multiAngleImageNode,
-  smartLayerNode,
   imageProviders,
   activeImageProviderId,
   onCloseImageEdit,
   onPatchImageEditNode,
   onCloseMultiAngle,
-  onCloseSmartLayer,
-  onRunSmartLayer,
   onGenerateMultiAngle,
   logsOpen,
   hasMinimap,
@@ -196,17 +187,6 @@ export function WorkflowCanvasDialogLayer({
             onClose={onCloseMultiAngle}
             onPatchNode={onPatchImageEditNode}
             onGenerate={onGenerateMultiAngle}
-          />
-        </Suspense>
-      ) : null}
-
-      {smartLayerNode ? (
-        <Suspense fallback={null}>
-          <LazySmartLayerWorkspace
-            node={smartLayerNode}
-            onClose={onCloseSmartLayer}
-            onRunNode={onRunSmartLayer}
-            onPatchNode={onPatchImageEditNode}
           />
         </Suspense>
       ) : null}

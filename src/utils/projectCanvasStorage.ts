@@ -1,4 +1,13 @@
-import { readRawStorage, readStorage, removeStorage, writeRawStorage, writeStorage } from './storage';
+import {
+  readRawStorage,
+  readSessionStorage,
+  readStorage,
+  removeSessionStorage,
+  removeStorage,
+  writeRawStorage,
+  writeSessionStorage,
+  writeStorage,
+} from './storage';
 
 const LEGACY_WORKFLOW_STORAGE_PREFIX = 'dark-ai-director-workflow-v2';
 const PROJECT_CANVASES_PREFIX = 'dark-ai-project-canvases-v1';
@@ -79,6 +88,7 @@ export function ensureProjectCanvases(projectId: string) {
   const initial = [defaultCanvasDocument()];
   writeStorage(projectCanvasesKey(projectId), initial);
   writeStorage(activeProjectCanvasKey(projectId), PRIMARY_PROJECT_CANVAS_ID);
+  writeSessionStorage(activeProjectCanvasKey(projectId), PRIMARY_PROJECT_CANVAS_ID);
   return initial;
 }
 
@@ -88,14 +98,21 @@ export function writeProjectCanvases(projectId: string, documents: ProjectCanvas
 
 export function readActiveProjectCanvasId(projectId: string) {
   const documents = ensureProjectCanvases(projectId);
-  const activeId = readStorage<string | undefined>(activeProjectCanvasKey(projectId), undefined);
-  return documents.some((document) => document.id === activeId)
-    ? activeId!
+  const key = activeProjectCanvasKey(projectId);
+  const sessionActiveId = readSessionStorage<string | undefined>(key, undefined);
+  if (documents.some((document) => document.id === sessionActiveId)) return sessionActiveId!;
+
+  const storedActiveId = readStorage<string | undefined>(key, undefined);
+  const activeId = documents.some((document) => document.id === storedActiveId)
+    ? storedActiveId!
     : documents[0].id;
+  writeSessionStorage(key, activeId);
+  return activeId;
 }
 
 export function writeActiveProjectCanvasId(projectId: string, canvasId: string) {
   if (!readProjectCanvases(projectId).some((document) => document.id === canvasId)) return;
+  writeSessionStorage(activeProjectCanvasKey(projectId), canvasId);
   writeStorage(activeProjectCanvasKey(projectId), canvasId);
 }
 
@@ -150,7 +167,7 @@ export function removeProjectCanvas(projectId: string, canvasId: string) {
   removeStorage(projectCanvasWorkflowStorageKey(projectId, canvasId));
   removeStorage(projectCanvasWorkflowBackupStorageKey(projectId, canvasId));
   if (readActiveProjectCanvasId(projectId) === canvasId) {
-    writeStorage(activeProjectCanvasKey(projectId), remaining[0].id);
+    writeActiveProjectCanvasId(projectId, remaining[0].id);
   }
   return remaining;
 }
@@ -173,7 +190,7 @@ export function readProjectCanvasWorkflowRaw(projectId: string, canvasId: string
 }
 
 export function writeProjectCanvasWorkflowState(projectId: string, canvasId: string, payload: unknown) {
-  writeStorage(projectCanvasWorkflowStorageKey(projectId, canvasId), payload);
+  return writeStorage(projectCanvasWorkflowStorageKey(projectId, canvasId), payload);
 }
 
 export function writeProjectCanvasWorkflowRaw(projectId: string, canvasId: string, raw: string) {
@@ -206,4 +223,5 @@ export function deleteProjectCanvasData(projectId: string) {
   });
   removeStorage(projectCanvasesKey(projectId));
   removeStorage(activeProjectCanvasKey(projectId));
+  removeSessionStorage(activeProjectCanvasKey(projectId));
 }

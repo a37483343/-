@@ -49,7 +49,6 @@ export const canvasNodeTypes = new Set<string>([
   'api',
   'text',
   'image',
-  'smart-layer',
   'shotblock',
   'video',
   'audio',
@@ -160,10 +159,6 @@ export function nodeDefaults(type: CanvasNodeType) {
     },
     image: {
       title: '图片预览节点',
-      size: { width: 640, height: 420 },
-    },
-    'smart-layer': {
-      title: '智能分层',
       size: { width: 640, height: 420 },
     },
     shotblock: {

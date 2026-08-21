@@ -28,7 +28,6 @@ interface UseWorkflowCanvasStableActionsOptions {
   openImagePreview: (assetId: string, title: string) => void;
   openImageEdit: (node: CanvasNodeData) => void;
   openMultiAngle: (node: CanvasNodeData) => void;
-  openSmartLayer: (node: CanvasNodeData) => void;
   setSelectedImagePreviewMode: (mode: 'hidden' | 'collapsed') => void;
   restoreSelectedImagePreviews: () => void;
   navigateImagePreview: (...args: any[]) => any;
@@ -98,7 +97,6 @@ export function useWorkflowCanvasStableActions({
   openImagePreview,
   openImageEdit,
   openMultiAngle,
-  openSmartLayer,
   setSelectedImagePreviewMode,
   restoreSelectedImagePreviews,
   navigateImagePreview,
@@ -196,9 +194,6 @@ export function useWorkflowCanvasStableActions({
   });
   const stableOpenMultiAngle = useStableEvent((node: CanvasNodeData) => {
     openMultiAngle(node);
-  });
-  const stableOpenSmartLayer = useStableEvent((node: CanvasNodeData) => {
-    openSmartLayer(node);
   });
   const stableHideSelectedImagePreviews = useStableEvent(() => {
     setSelectedImagePreviewMode('hidden');
@@ -312,7 +307,6 @@ export function useWorkflowCanvasStableActions({
     stableOpenImagePreview,
     stableOpenImageEdit,
     stableOpenMultiAngle,
-    stableOpenSmartLayer,
     stableHideSelectedImagePreviews,
     stableCollapseSelectedImagePreviews,
     stableRestoreSelectedImagePreviews,

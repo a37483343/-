@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import cookie from '@fastify/cookie';
@@ -24,6 +25,7 @@ import { BusinessRepository } from './repository.js';
 import { CommerceRepository } from './commerceRepository.js';
 import { WechatPayClient } from './wechatPay.js';
 import { deliverVerificationCode } from './verificationDelivery.js';
+import { assertSafeProviderUrl, assertSafeRemoteAssetUrl } from './networkSecurity.js';
 import {
   createSessionToken,
   createVerificationCode,
@@ -76,6 +78,406 @@ function stringValue(value: unknown, field: string, required = true) {
   const text = typeof value === 'string' ? value.trim() : '';
   if (required && !text) throw new ApiError(`${field} is required.`);
   return text;
+}
+
+function inferAdminModelCapabilities(modelId: string) {
+  const normalized = modelId.toLowerCase();
+  const capabilities = new Set<string>();
+  if (/(?:image|img|banana|flux|dall[-_]?e|qwen[-_]?image|seedream)/i.test(normalized)) capabilities.add('image');
+  if (/(?:video|veo|sora|kling|seedance|wan[-_]?2|minimax[-_]?h3|grok[-_]?imagine)/i.test(normalized)) capabilities.add('video');
+  if (/(?:audio|speech|tts|whisper|music|eleven)/i.test(normalized)) capabilities.add('audio');
+  if (!capabilities.size || /(?:vision|vl|omni|multimodal)/i.test(normalized)) capabilities.add('text');
+  return Array.from(capabilities);
+}
+
+function normalizeAdminModelList(payload: unknown) {
+  const candidates = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === 'object'
+      ? ((payload as Record<string, unknown>).data ?? (payload as Record<string, unknown>).models ?? [])
+      : [];
+  if (!Array.isArray(candidates)) return [];
+  return candidates.map((item) => {
+    const modelId = typeof item === 'string'
+      ? item.trim()
+      : item && typeof item === 'object'
+        ? String((item as Record<string, unknown>).id ?? (item as Record<string, unknown>).model ?? '').trim()
+        : '';
+    const displayName = item && typeof item === 'object'
+      ? String((item as Record<string, unknown>).display_name ?? (item as Record<string, unknown>).name ?? modelId).trim()
+      : modelId;
+    return {
+      modelId,
+      displayName: displayName || modelId,
+      capabilities: inferAdminModelCapabilities(modelId),
+    };
+  }).filter((item) => Boolean(item.modelId));
+}
+
+function isRetryableManagedUpstreamStatus(status: number) {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+type ManagedImagePayloadItem = {
+  url?: string;
+  b64_json?: string;
+};
+
+function normalizeImageReferenceText(value: string) {
+  const clean = value.trim();
+  if (!clean) return undefined;
+  const dataUrl = clean.match(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=_-]+/i)?.[0];
+  if (dataUrl) return { url: dataUrl } satisfies ManagedImagePayloadItem;
+  const markdownUrl = clean.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1]?.trim();
+  if (markdownUrl) return normalizeImageReferenceText(markdownUrl);
+  const remoteUrl = clean.match(/https?:\/\/[^\s<>"')\]]+/i)?.[0];
+  return remoteUrl ? { url: remoteUrl } satisfies ManagedImagePayloadItem : undefined;
+}
+
+function collectImagePayloadItems(
+  value: unknown,
+  seen = new Set<unknown>(),
+  depth = 0,
+): ManagedImagePayloadItem[] {
+  if (depth > 10 || value === undefined || value === null) return [];
+  if (typeof value === 'string') {
+    const item = normalizeImageReferenceText(value);
+    return item ? [item] : [];
+  }
+  if (typeof value !== 'object' || seen.has(value)) return [];
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => collectImagePayloadItems(item, seen, depth + 1));
+  }
+
+  const record = value as Record<string, unknown>;
+  const mimeType = typeof record.mimeType === 'string'
+    ? record.mimeType
+    : typeof record.mime_type === 'string'
+      ? record.mime_type
+      : '';
+  const items: ManagedImagePayloadItem[] = [];
+  for (const [key, nested] of Object.entries(record)) {
+    const normalizedKey = key.toLowerCase().replace(/[-_]/g, '');
+    if (typeof nested === 'string') {
+      if (normalizedKey === 'b64json' || normalizedKey === 'base64' || normalizedKey === 'base64image') {
+        items.push({ b64_json: nested.trim() });
+        continue;
+      }
+      if (normalizedKey === 'data' && /^image\//i.test(mimeType)) {
+        const data = nested.trim();
+        items.push(/^data:image\//i.test(data) ? { url: data } : { b64_json: data });
+        continue;
+      }
+      if (normalizedKey === 'url' || normalizedKey === 'image' || normalizedKey === 'reference'
+        || normalizedKey === 'mask' || normalizedKey === 'input' || normalizedKey === 'imageurl'
+        || normalizedKey === 'dataurl' || normalizedKey === 'inlineimage') {
+        const item = normalizeImageReferenceText(nested);
+        if (item) items.push(item);
+        continue;
+      }
+      // Gemini-compatible relays sometimes put the generated image in
+      // message.content, output, or a plain data/images string instead of a
+      // structured `url` field. Only URL/data-image/Markdown-like strings are
+      // accepted here; ordinary explanatory text remains untouched.
+      const item = normalizeImageReferenceText(nested);
+      if (item) items.push(item);
+      continue;
+    }
+    if (nested && typeof nested === 'object') {
+      items.push(...collectImagePayloadItems(nested, seen, depth + 1));
+    }
+  }
+
+  const deduped = new Map<string, ManagedImagePayloadItem>();
+  for (const item of items) {
+    const key = item.url ? `url:${item.url}` : `b64:${item.b64_json ?? ''}`;
+    if (key.length > 4 && !deduped.has(key)) deduped.set(key, item);
+  }
+  return Array.from(deduped.values()).slice(0, 10);
+}
+
+function hasImagePayload(value: unknown): boolean {
+  return collectImagePayloadItems(value).length > 0;
+}
+
+interface BufferedUpstreamBody {
+  body: Buffer;
+  interruption?: Error;
+  completedEarly?: boolean;
+}
+
+async function readUpstreamBodyPreservingPartial(
+  response: Response,
+  shouldStop?: (body: Buffer) => boolean,
+): Promise<BufferedUpstreamBody> {
+  if (!response.body) return { body: Buffer.alloc(0) };
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const buffered = Buffer.from(chunk.value);
+      chunks.push(buffered);
+      totalBytes += buffered.byteLength;
+      if (shouldStop && shouldStop(Buffer.concat(chunks, totalBytes))) {
+        await reader.cancel();
+        return { body: Buffer.concat(chunks, totalBytes), completedEarly: true };
+      }
+    }
+    return { body: Buffer.concat(chunks, totalBytes) };
+  } catch (error) {
+    return {
+      body: Buffer.concat(chunks, totalBytes),
+      interruption: error instanceof Error ? error : new Error('Upstream response body was interrupted.'),
+    };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function parseJsonResponseBody(body: Buffer, contentType: string | null) {
+  const text = body.toString('utf8').trim();
+  if (!text || (!contentType?.includes('application/json') && !/^[{[]/.test(text))) return undefined;
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+function extractJsonStringField(text: string, field: string, searchFrom = 0) {
+  const marker = `"${field}"`;
+  let fieldIndex = text.indexOf(marker, searchFrom);
+  while (fieldIndex >= 0) {
+    const colonIndex = text.indexOf(':', fieldIndex + marker.length);
+    if (colonIndex < 0) return undefined;
+    let quoteIndex = colonIndex + 1;
+    while (/\s/.test(text[quoteIndex] ?? '')) quoteIndex += 1;
+    if (text[quoteIndex] !== '"') {
+      fieldIndex = text.indexOf(marker, fieldIndex + marker.length);
+      continue;
+    }
+    let escaped = false;
+    for (let index = quoteIndex + 1; index < text.length; index += 1) {
+      const character = text[index];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (character === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (character === '"') {
+        try {
+          return JSON.parse(text.slice(quoteIndex, index + 1)) as string;
+        } catch {
+          break;
+        }
+      }
+    }
+    fieldIndex = text.indexOf(marker, fieldIndex + marker.length);
+  }
+  return undefined;
+}
+
+function imageContentTypeForBytes(body: Buffer) {
+  if (body.length >= 8 && body.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png';
+  }
+  if (body.length >= 3 && body.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+    return 'image/jpeg';
+  }
+  if (body.length >= 6 && ['GIF87a', 'GIF89a'].includes(body.subarray(0, 6).toString('ascii'))) {
+    return 'image/gif';
+  }
+  if (body.length >= 12 && body.subarray(0, 4).toString('ascii') === 'RIFF' && body.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return 'image/webp';
+  }
+  return undefined;
+}
+
+function normalizedManagedImagePayload(
+  body: Buffer,
+  contentType: string | null,
+  parsed?: Record<string, unknown>,
+) {
+  const declaredImageType = contentType?.split(';')[0]?.trim().toLowerCase();
+  const detectedImageType = imageContentTypeForBytes(body);
+  if (detectedImageType || declaredImageType?.startsWith('image/')) {
+    return { data: [{ b64_json: body.toString('base64') }] };
+  }
+  const images = collectImagePayloadItems(parsed ?? body.toString('utf8'));
+  if (!images.length) return undefined;
+  return {
+    ...(parsed ?? {}),
+    data: images,
+  };
+}
+
+function managedChatImageRequestBody(
+  input: Record<string, unknown>,
+  model: string,
+  uploadedImageDataUrls: string[],
+) {
+  const prompt = typeof input.prompt === 'string' && input.prompt.trim()
+    ? input.prompt.trim()
+    : 'Generate an image from the supplied instructions and reference images.';
+  const referencedImages: ManagedImagePayloadItem[] = [
+    ...uploadedImageDataUrls.map((url): ManagedImagePayloadItem => ({ url })),
+    ...collectImagePayloadItems(input),
+  ];
+  const seen = new Set<string>();
+  const images = referencedImages.filter((image) => {
+    const key = image.url ? `url:${image.url}` : `b64:${image.b64_json ?? ''}`;
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const content = images.length
+    ? [
+      { type: 'text', text: prompt },
+      ...images.map((image) => image.url
+        ? { type: 'image_url', image_url: { url: image.url } }
+        : { type: 'image_url', image_url: { url: `data:image/png;base64,${image.b64_json}` } }),
+    ]
+    : prompt;
+  return {
+    model,
+    messages: [{ role: 'user', content }],
+    stream: false,
+  };
+}
+
+function isCompleteImageBytes(body: Buffer) {
+  const contentType = imageContentTypeForBytes(body);
+  if (contentType === 'image/png') {
+    return body.subarray(Math.max(0, body.length - 16)).includes(Buffer.from('IEND', 'ascii'));
+  }
+  if (contentType === 'image/jpeg') return body.subarray(Math.max(0, body.length - 8)).includes(Buffer.from([0xff, 0xd9]));
+  if (contentType === 'image/gif') return body[body.length - 1] === 0x3b;
+  if (contentType === 'image/webp' && body.length >= 8) {
+    const declaredLength = body.readUInt32LE(4) + 8;
+    return declaredLength <= body.length;
+  }
+  return false;
+}
+
+function hasCompleteOpenAIImageResponse(body: Buffer, contentType: string | null) {
+  if (contentType?.toLowerCase().startsWith('image/')) return isCompleteImageBytes(body);
+  if (imageContentTypeForBytes(body)) return isCompleteImageBytes(body);
+  const parsed = parseJsonResponseBody(body, contentType);
+  if (hasImagePayload(parsed)) return true;
+  const recovered = recoverInterruptedOpenAIImagePayload(body);
+  if (!recovered) return false;
+  const recoveredImage = (recovered as { data?: Array<{ url?: string; b64_json?: string }> }).data?.[0];
+  if (recoveredImage?.url && (/^https?:\/\//i.test(recoveredImage.url) || /^data:image\//i.test(recoveredImage.url))) return true;
+  if (recoveredImage?.b64_json) return isCompleteImageBytes(Buffer.from(recoveredImage.b64_json, 'base64'));
+  const text = body.toString('utf8');
+  const dataIndex = text.search(/"data"\s*:\s*\[/);
+  const partialBase64 = dataIndex >= 0 ? readPartialBase64Image(text, dataIndex) : undefined;
+  if (!partialBase64) return false;
+  return isCompleteImageBytes(Buffer.from(partialBase64, 'base64'));
+}
+
+function readPartialBase64Image(text: string, searchFrom = 0) {
+  for (const field of ['b64_json', 'base64']) {
+    const marker = `"${field}"`;
+    let fieldIndex = text.indexOf(marker, searchFrom);
+    while (fieldIndex >= 0) {
+      const colonIndex = text.indexOf(':', fieldIndex + marker.length);
+      if (colonIndex < 0) break;
+      let quoteIndex = colonIndex + 1;
+      while (/\s/.test(text[quoteIndex] ?? '')) quoteIndex += 1;
+      if (text[quoteIndex] !== '"') {
+        fieldIndex = text.indexOf(marker, fieldIndex + marker.length);
+        continue;
+      }
+      let value = '';
+      for (let index = quoteIndex + 1; index < text.length; index += 1) {
+        const character = text[index];
+        if (/[A-Za-z0-9+/=_-]/.test(character)) {
+          value += character;
+          continue;
+        }
+        if (/\s/.test(character)) continue;
+        break;
+      }
+      if (value) {
+        const normalized = value.replaceAll('-', '+').replaceAll('_', '/');
+        const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+        const decoded = Buffer.from(padded, 'base64');
+        if (imageContentTypeForBytes(decoded)) return padded;
+      }
+      fieldIndex = text.indexOf(marker, fieldIndex + marker.length);
+    }
+  }
+  return undefined;
+}
+
+function recoverInterruptedOpenAIImagePayload(body: Buffer) {
+  const rawContentType = imageContentTypeForBytes(body);
+  if (rawContentType) return { data: [{ b64_json: body.toString('base64') }] };
+  const text = body.toString('utf8');
+  const dataIndex = text.search(/"data"\s*:\s*\[/);
+  if (dataIndex < 0) return undefined;
+  const imageUrl = extractJsonStringField(text, 'url', dataIndex);
+  if (imageUrl && (/^https?:\/\//i.test(imageUrl) || /^data:image\//i.test(imageUrl))) {
+    return { data: [{ url: imageUrl }] };
+  }
+  const base64Image = extractJsonStringField(text, 'b64_json', dataIndex);
+  if (base64Image) return { data: [{ b64_json: base64Image }] };
+  const partialBase64Image = readPartialBase64Image(text, dataIndex);
+  if (partialBase64Image) return { data: [{ b64_json: partialBase64Image }] };
+  return undefined;
+}
+
+const MANAGED_IMAGE_UPSTREAM_TIMEOUT_MS = 600_000;
+const MANAGED_IMAGE_DOWNLOAD_TIMEOUT_MS = 180_000;
+const MANAGED_IMAGE_DOWNLOAD_MAX_BYTES = 64 * 1024 * 1024;
+const MANAGED_IMAGE_DOWNLOAD_MAX_REDIRECTS = 5;
+
+function managedUpstreamTimeoutMs(endpointPath: string, configuredTimeoutMs: number) {
+  return endpointPath === 'images/generations' || endpointPath === 'images/edits'
+    ? Math.max(configuredTimeoutMs, MANAGED_IMAGE_UPSTREAM_TIMEOUT_MS)
+    : configuredTimeoutMs;
+}
+
+async function downloadManagedImage(rawUrl: string) {
+  let currentUrl = await assertSafeRemoteAssetUrl(rawUrl);
+  for (let redirectCount = 0; redirectCount <= MANAGED_IMAGE_DOWNLOAD_MAX_REDIRECTS; redirectCount += 1) {
+    const response = await fetch(currentUrl, {
+      redirect: 'manual',
+      headers: { Accept: 'image/avif,image/webp,image/*,*/*;q=0.8' },
+      signal: AbortSignal.timeout(MANAGED_IMAGE_DOWNLOAD_TIMEOUT_MS),
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (!location || redirectCount === MANAGED_IMAGE_DOWNLOAD_MAX_REDIRECTS) {
+        throw new ApiError('远程图片重定向次数过多。', 502);
+      }
+      currentUrl = await assertSafeRemoteAssetUrl(new URL(location, currentUrl).toString());
+      continue;
+    }
+    if (!response.ok) throw new ApiError(`远程图片下载失败（HTTP ${response.status}）。`, 502);
+    const declaredLength = Number(response.headers.get('content-length') ?? 0);
+    if (declaredLength > MANAGED_IMAGE_DOWNLOAD_MAX_BYTES) {
+      throw new ApiError('远程图片超过 64 MB，无法载入运营工作台。', 413);
+    }
+    const body = Buffer.from(await response.arrayBuffer());
+    if (body.byteLength > MANAGED_IMAGE_DOWNLOAD_MAX_BYTES) {
+      throw new ApiError('远程图片超过 64 MB，无法载入运营工作台。', 413);
+    }
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || 'image/png';
+    if (!contentType.startsWith('image/') && contentType !== 'application/octet-stream') {
+      throw new ApiError('远程地址没有返回可识别的图片。', 502);
+    }
+    return { body, contentType: contentType === 'application/octet-stream' ? 'image/png' : contentType };
+  }
+  throw new ApiError('远程图片下载失败。', 502);
 }
 
 function integerValue(value: unknown, field: string) {
@@ -131,7 +533,7 @@ export async function buildBusinessApp(
   const ownsDatabase = !options.database;
   const repository = new BusinessRepository(database);
   const commerce = new CommerceRepository(database);
-  repository.ensureAdmin(config.adminEmail, config.adminPassword);
+  const configuredAdmin = repository.ensureAdmin(config.adminEmail, config.adminPassword);
   commerce.ensureLegacyProvider(config.relayBaseUrl);
   const wechatPayReady = WechatPayClient.isReady(config);
   const wechatPay = wechatPayReady ? new WechatPayClient(config) : null;
@@ -263,11 +665,24 @@ export async function buildBusinessApp(
     };
   }
 
+  function isLoopbackRequest(request: FastifyRequest) {
+    const address = request.ip.replace(/^::ffff:/i, '');
+    if (address !== '127.0.0.1' && address !== '::1') return false;
+    const origin = String(request.headers.origin ?? '').trim();
+    if (!origin) return true;
+    try {
+      const hostname = new URL(origin).hostname;
+      return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
+    } catch {
+      return false;
+    }
+  }
+
   function issueSession(
     request: FastifyRequest,
     reply: FastifyReply,
     userId: string,
-    authMethod: 'password' | 'verification-code' = 'password',
+    authMethod: 'password' | 'verification-code' | 'local-development' = 'password',
   ) {
     const token = createSessionToken();
     const ttlSeconds = config.sessionTtlDays * 24 * 60 * 60;
@@ -330,7 +745,68 @@ export async function buildBusinessApp(
   });
 
   app.get('/api/products', async () => ({ products: repository.listProducts() }));
-  app.get('/api/ai/catalog', async () => commerce.publicAiCatalog());
+  app.get('/api/ai/catalog', async (request) => {
+    const user = resolveUser(request);
+    return commerce.publicAiCatalog(user?.role === 'admin' ? user.id : undefined);
+  });
+
+  app.post('/api/ai/quotes', async (request, reply) => {
+    const user = requireUser(request);
+    const body = bodyOf(request);
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const chargeCategories = new Set(['skill_reasoning', 'image_generation', 'video_generation', 'audio_generation']);
+    const items = rawItems.map((raw, index) => {
+      const item = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+      const chargeCategory = String(item.chargeCategory ?? '');
+      const providerMode = String(item.providerMode ?? 'platform');
+      if (!chargeCategories.has(chargeCategory)) throw new ApiError(`第 ${index + 1} 个报价项目的计费分类无效。`, 400);
+      if (providerMode !== 'platform') {
+        throw new ApiError('运营工作台只能使用平台托管模型；画布自定义服务不参与运营积分报价。', 400);
+      }
+      return {
+        itemKey: stringValue(item.itemKey, 'Item key'),
+        chargeCategory: chargeCategory as 'skill_reasoning' | 'image_generation' | 'video_generation' | 'audio_generation',
+        providerMode: 'platform' as const,
+        requestedModel: typeof item.requestedModel === 'string' ? item.requestedModel : undefined,
+        endpointPath: typeof item.endpointPath === 'string' ? item.endpointPath : undefined,
+        units: Number(item.units ?? 1),
+        inputTokens: Number(item.inputTokens) || undefined,
+        maxOutputTokens: Number(item.maxOutputTokens) || undefined,
+        characters: Number(item.characters) || undefined,
+      };
+    });
+    const run = commerce.quoteSkillRun({
+      userId: user.id,
+      referenceKey: stringValue(body.referenceKey, 'Reference key'),
+      items,
+    });
+    return reply.code(201).send({ run });
+  });
+
+  app.get('/api/ai/skill-runs/:id', async (request) => {
+    const user = requireUser(request);
+    const { id } = request.params as { id: string };
+    const run = commerce.skillRunForUser(id, user.id);
+    if (!run) throw new ApiError('Skill 运行记录不存在。', 404);
+    return { run };
+  });
+
+  app.get('/api/ai/skill-runs', async (request) => {
+    const user = requireUser(request);
+    return { runs: commerce.listSkillRunsForUser(user.id) };
+  });
+
+  app.post('/api/ai/skill-runs/:id/reserve', async (request) => {
+    const user = requireUser(request);
+    const { id } = request.params as { id: string };
+    return { run: commerce.reserveSkillRun(id, user.id) };
+  });
+
+  app.post('/api/ai/skill-runs/:id/cancel', async (request) => {
+    const user = requireUser(request);
+    const { id } = request.params as { id: string };
+    return { run: commerce.cancelSkillRun(id, user.id) };
+  });
 
   app.post('/api/auth/register', async (request, reply) => {
     if (!config.authPasswordRegistrationEnabled) {
@@ -397,6 +873,20 @@ export async function buildBusinessApp(
       });
     }
     return { ok: true };
+  });
+
+  app.post('/api/auth/local-session', async (request, reply) => {
+    if (!config.localAutoLoginEnabled || !isLoopbackRequest(request)) {
+      throw new ApiError('Local automatic sign-in is unavailable.', 404);
+    }
+    issueSession(request, reply, configuredAdmin.id, 'local-development');
+    repository.recordAuthEvent({
+      userId: configuredAdmin.id,
+      eventType: 'login.local',
+      result: 'success',
+      ...requestAuthMetadata(request),
+    });
+    return { user: repository.getPublicUser(configuredAdmin.id) };
   });
 
   app.get('/api/auth/me', async (request) => ({ user: requireUser(request) }));
@@ -624,6 +1114,67 @@ export async function buildBusinessApp(
     };
   });
 
+  app.get('/api/canvas/ai/providers', async (request) => {
+    const user = requireUser(request);
+    return { providers: commerce.userAiProviders(user.id) };
+  });
+
+  app.post('/api/canvas/ai/providers', async (request, reply) => {
+    const user = requireUser(request);
+    const body = bodyOf(request);
+    const rawKey = stringValue(body.apiKey, 'API Key');
+    if (typeof body.baseUrl === 'string') await assertSafeProviderUrl(body.baseUrl);
+    const provider = commerce.createUserAiProvider(
+      user.id,
+      body,
+      encryptSecret(rawKey, config.encryptionSecret),
+    );
+    return reply.code(201).send({ provider });
+  });
+
+  app.patch('/api/canvas/ai/providers/:id', async (request) => {
+    const user = requireUser(request);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    if (typeof body.baseUrl === 'string') await assertSafeProviderUrl(body.baseUrl);
+    const rawKey = stringValue(body.apiKey, 'API Key', false);
+    return {
+      provider: commerce.updateUserAiProvider(
+        user.id,
+        id,
+        body,
+        rawKey ? encryptSecret(rawKey, config.encryptionSecret) : undefined,
+      ),
+    };
+  });
+
+  app.delete('/api/canvas/ai/providers/:id', async (request, reply) => {
+    const user = requireUser(request);
+    const { id } = request.params as { id: string };
+    commerce.deleteUserAiProvider(user.id, id);
+    return reply.code(204).send();
+  });
+
+  app.post('/api/canvas/ai/providers/:id/test', async (request) => {
+    const user = requireUser(request);
+    const { id } = request.params as { id: string };
+    const provider = commerce.userAiProviderCredential(user.id, id);
+    const baseUrl = String(provider.base_url).replace(/\/+$/, '');
+    await assertSafeProviderUrl(baseUrl);
+    const modelsUrl = /\/v1$/i.test(baseUrl) ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
+    const startedAt = Date.now();
+    const response = await fetch(modelsUrl, {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${decryptSecret(String(provider.encrypted_api_key), config.encryptionSecret)}`,
+      },
+      signal: AbortSignal.timeout(Math.min(Number(provider.timeout_ms), 30_000)),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new ApiError(`连接测试失败：上游模型目录返回 HTTP ${response.status}`, 502);
+    return { ok: true, latencyMs: Date.now() - startedAt };
+  });
+
   app.get('/api/orders', async (request) => {
     const user = requireUser(request);
     return { orders: repository.listOrders(user.id) };
@@ -634,7 +1185,12 @@ export async function buildBusinessApp(
     const body = bodyOf(request);
     const productId = stringValue(body.productId, 'Product');
     const customerNote = stringValue(body.customerNote, 'Customer note', false);
-    const order = repository.createOrder(user.id, productId, customerNote);
+    const order = repository.createOrder(
+      user.id,
+      productId,
+      customerNote,
+      wechatPayReady ? 'wechat-native' : 'manual-transfer',
+    );
     return reply.code(201).send({ order });
   });
 
@@ -742,10 +1298,7 @@ export async function buildBusinessApp(
       commerce.settleManagedJob(job.id, false, '上游异步任务没有返回任务 ID。');
       throw new ApiError('上游异步任务没有返回可查询的任务 ID，预扣积分已退回。', 502);
     }
-    let encryptedKey = job.encrypted_api_key;
-    if (!encryptedKey) {
-      encryptedKey = repository.managedRelayCredential(user.id)?.encrypted_key ?? null;
-    }
+    const encryptedKey = job.encrypted_api_key;
     if (!encryptedKey) {
       commerce.settleManagedJob(job.id, false, 'AI 服务密钥尚未配置。');
       throw new ApiError('AI 服务密钥尚未配置，预扣积分已退回。', 503);
@@ -762,7 +1315,14 @@ export async function buildBusinessApp(
       : '';
     const defaultCollection = job.endpoint_path.replace(/\/generations$/i, '');
     const defaultStatusPath = `${defaultCollection}/${encodedProviderJobId}`;
-    const baseIncludesV1 = /\/v1$/i.test(job.base_url.replace(/\/+$/, ''));
+    const statusBaseUrl = job.base_url.replace(/\/+$/, '');
+    try {
+      await assertSafeProviderUrl(statusBaseUrl);
+    } catch (error) {
+      commerce.settleManagedJob(job.id, false, error instanceof Error ? error.message : '模型服务地址不安全。');
+      throw error;
+    }
+    const baseIncludesV1 = /\/v1$/i.test(statusBaseUrl);
     const statusPath = (configuredTemplate
       ? configuredTemplate.replaceAll('{id}', encodedProviderJobId)
       : baseIncludesV1 ? defaultStatusPath : `v1/${defaultStatusPath}`
@@ -770,7 +1330,7 @@ export async function buildBusinessApp(
     if (!statusPath || /^https?:/i.test(statusPath)) {
       throw new ApiError('模型状态查询路径配置不正确。', 500);
     }
-    const upstream = await fetch(`${job.base_url.replace(/\/+$/, '')}/${statusPath}`, {
+    const upstream = await fetch(`${statusBaseUrl}/${statusPath}`, {
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${decryptSecret(encryptedKey, config.encryptionSecret)}`,
@@ -811,6 +1371,78 @@ export async function buildBusinessApp(
     return { jobId: job.id, providerJobId: job.provider_job_id, status, result: payload };
   });
 
+  app.post('/api/canvas/custom/*', async (request, reply) => {
+    const user = requireUser(request);
+    const wildcard = (request.params as { '*': string })['*'].replace(/^\/+|v1\//g, '');
+    const authorization = typeof request.headers.authorization === 'string'
+      ? request.headers.authorization.trim()
+      : '';
+    const providerId = authorization.match(/^Bearer\s+canvas-provider:([a-f0-9-]{20,})$/i)?.[1] ?? '';
+    if (!providerId) throw new ApiError('缺少有效的画布自定义服务标识。', 401);
+    const provider = commerce.userAiProviderCredential(user.id, providerId);
+    const endpointPath = String(provider.endpoint_path);
+    const capability = String(provider.capability);
+    const allowedPaths = capability === 'image'
+      ? new Set(['images/generations', 'images/edits'])
+      : new Set([endpointPath]);
+    if (!allowedPaths.has(wildcard)) throw new ApiError('请求路径与画布自定义服务能力不一致。', 400);
+    const baseUrl = String(provider.base_url).replace(/\/+$/, '');
+    await assertSafeProviderUrl(baseUrl);
+    const isMultipart = typeof (request as FastifyRequest & { isMultipart?: () => boolean }).isMultipart === 'function'
+      && Boolean((request as FastifyRequest & { isMultipart: () => boolean }).isMultipart());
+    let upstreamBody: string | FormData;
+    if (isMultipart) {
+      const formData = new FormData();
+      const parts = (request as FastifyRequest & { parts: () => AsyncIterableIterator<any> }).parts();
+      for await (const part of parts) {
+        if (part.type === 'file') {
+          const buffer = await part.toBuffer();
+          formData.append(part.fieldname, new Blob([Uint8Array.from(buffer)], { type: part.mimetype }), part.filename);
+        } else if (part.fieldname !== 'model') {
+          formData.append(part.fieldname, String(part.value ?? ''));
+        }
+      }
+      formData.set('model', String(provider.model_id));
+      upstreamBody = formData;
+    } else {
+      upstreamBody = JSON.stringify({ ...bodyOf(request), model: String(provider.model_id) });
+    }
+    const baseIncludesV1 = /\/v1$/i.test(baseUrl);
+    const upstreamPath = baseIncludesV1 ? wildcard : `v1/${wildcard}`;
+    const headers: Record<string, string> = {
+      Accept: request.headers.accept ?? 'application/json',
+      Authorization: `Bearer ${decryptSecret(String(provider.encrypted_api_key), config.encryptionSecret)}`,
+      'X-Canvas-User': user.id,
+      'X-Canvas-Billing-Mode': 'canvas-custom',
+    };
+    if (!isMultipart) headers['Content-Type'] = 'application/json';
+    const upstream = await fetch(`${baseUrl}/${upstreamPath}`, {
+      method: 'POST',
+      headers,
+      body: upstreamBody,
+      signal: AbortSignal.timeout(Number(provider.timeout_ms)),
+    });
+    const responseBody = Buffer.from(await upstream.arrayBuffer());
+    const contentType = upstream.headers.get('content-type');
+    if (contentType) reply.header('Content-Type', contentType);
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-AI-Points-Charged', '0');
+    reply.header('X-AI-Billing-Mode', 'canvas-custom');
+    return reply.code(upstream.status).send(responseBody);
+  });
+
+  app.get('/api/managed/image-proxy', async (request, reply) => {
+    requireUser(request);
+    const query = request.query as { url?: string };
+    const rawUrl = typeof query.url === 'string' ? query.url.trim() : '';
+    if (!rawUrl) throw new ApiError('缺少远程图片地址。', 400);
+    const image = await downloadManagedImage(rawUrl);
+    reply.header('Content-Type', image.contentType);
+    reply.header('Cache-Control', 'private, no-store');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    return reply.send(image.body);
+  });
+
   app.post('/api/managed/*', async (request, reply) => {
     const user = requireUser(request);
     const wildcard = (request.params as { '*': string })['*'].replace(/^\/+/, '');
@@ -822,6 +1454,7 @@ export async function buildBusinessApp(
       && Boolean((request as FastifyRequest & { isMultipart: () => boolean }).isMultipart());
     let body = bodyOf(request);
     let upstreamBody: string | FormData;
+    const uploadedImageDataUrls: string[] = [];
     if (isMultipart) {
       const formData = new FormData();
       const parts = (request as FastifyRequest & { parts: () => AsyncIterableIterator<any> }).parts();
@@ -829,7 +1462,11 @@ export async function buildBusinessApp(
       for await (const part of parts) {
         if (part.type === 'file') {
           const buffer = await part.toBuffer();
-          formData.append(part.fieldname, new Blob([Uint8Array.from(buffer)], { type: part.mimetype }), part.filename);
+          const mimeType = String(part.mimetype || 'application/octet-stream').toLowerCase();
+          formData.append(part.fieldname, new Blob([Uint8Array.from(buffer)], { type: mimeType }), part.filename);
+          if (/^image\//i.test(mimeType) && /(?:image|reference|input|mask)/i.test(String(part.fieldname))) {
+            uploadedImageDataUrls.push(`data:${mimeType};base64,${buffer.toString('base64')}`);
+          }
         } else {
           fields[part.fieldname] = part.value;
           formData.append(part.fieldname, String(part.value ?? ''));
@@ -858,6 +1495,8 @@ export async function buildBusinessApp(
     const referenceKey = typeof headerReference === 'string' && headerReference.trim()
       ? headerReference.trim().slice(0, 180)
       : `managed:${user.id}:${randomUUID()}`;
+    const skillRunHeader = request.headers['x-skill-run-id'];
+    const skillRunItemHeader = request.headers['x-skill-run-item-key'];
     const reservation = commerce.reserveManagedJob({
       userId: user.id,
       requestedModel,
@@ -875,87 +1514,209 @@ export async function buildBusinessApp(
         : endpointPath === 'chat/completions'
           ? JSON.stringify(body.messages ?? '').length
           : undefined,
+      skillRunId: typeof skillRunHeader === 'string' && skillRunHeader.trim()
+        ? skillRunHeader.trim().slice(0, 100)
+        : undefined,
+      skillRunItemKey: typeof skillRunItemHeader === 'string' && skillRunItemHeader.trim()
+        ? skillRunItemHeader.trim().slice(0, 100)
+        : undefined,
     });
-    let encryptedKey = reservation.model.encrypted_api_key;
-    if (!encryptedKey) {
-      const relay = repository.managedRelayCredential(user.id);
-      encryptedKey = relay?.encrypted_key ?? null;
-    }
-    if (!encryptedKey) {
-      commerce.settleManagedJob(reservation.jobId, false, 'AI 服务密钥尚未配置。');
-      throw new ApiError('AI 服务密钥尚未配置。', 503);
-    }
-    const rawKey = decryptSecret(encryptedKey, config.encryptionSecret);
-    const baseUrl = reservation.model.base_url.replace(/\/+$/, '');
-    const baseIncludesV1 = /\/v1$/i.test(baseUrl);
-    const upstreamPath = baseIncludesV1 ? wildcard.replace(/^v1\//i, '') : wildcard;
     const search = request.url.includes('?') ? request.url.slice(request.url.indexOf('?')) : '';
-    try {
-      const upstreamHeaders: Record<string, string> = {
-        Accept: request.headers.accept ?? 'application/json',
-        Authorization: `Bearer ${rawKey}`,
-        'X-Canvas-User': user.id,
-        'X-Canvas-AI-Job': reservation.jobId,
-      };
-      if (!isMultipart) upstreamHeaders['Content-Type'] = 'application/json';
-      const upstream = await fetch(`${baseUrl}/${upstreamPath}${search}`, {
-        method: 'POST',
-        headers: upstreamHeaders,
-        body: upstreamBody,
-        signal: AbortSignal.timeout(reservation.model.timeout_ms),
-      });
-      const responseBody = Buffer.from(await upstream.arrayBuffer());
-      const responseContentType = upstream.headers.get('content-type');
-      let responseJson: Record<string, unknown> | undefined;
-      if (responseContentType?.includes('application/json')) {
-        try {
-          responseJson = JSON.parse(responseBody.toString('utf8')) as Record<string, unknown>;
-        } catch {
-          // Preserve and return non-standard upstream payloads unchanged.
-        }
-      }
-      const taskStatus = String(responseJson?.status ?? '').toLowerCase();
-      const pending = upstream.ok && (
-        upstream.status === 202 || ['queued', 'pending', 'running', 'in_progress'].includes(taskStatus)
-      );
-      const usagePayload = responseJson?.usage && typeof responseJson.usage === 'object'
-        ? responseJson.usage as Record<string, unknown>
-        : {};
-      if (pending) {
-        const providerJobId = String(responseJson?.id ?? responseJson?.task_id ?? '');
-        if (!providerJobId) {
-          commerce.settleManagedJob(reservation.jobId, false, '上游异步任务没有返回任务 ID。');
-          throw new ApiError('上游异步任务没有返回可查询的任务 ID，预扣积分已退回。', 502);
-        }
-        commerce.markManagedJobPending(reservation.jobId, providerJobId);
-      } else {
-        commerce.settleManagedJob(
-          reservation.jobId,
-          upstream.ok,
-          upstream.ok ? '' : `上游模型返回 HTTP ${upstream.status}`,
-          {
-            inputTokens: Number(usagePayload.prompt_tokens ?? usagePayload.input_tokens ?? 0) || undefined,
-            outputTokens: Number(usagePayload.completion_tokens ?? usagePayload.output_tokens ?? 0) || undefined,
-            units: endpointPath === 'images/generations' || endpointPath === 'images/edits'
-              ? Number(body.n ?? 1)
-              : undefined,
-          },
+    const runtimeProviders = reservation.runtimeProviders ?? [reservation.runtimeProvider];
+    let lastError: unknown;
+    for (let providerIndex = 0; providerIndex < runtimeProviders.length; providerIndex += 1) {
+      const provider = runtimeProviders[providerIndex];
+      const hasBackup = providerIndex < runtimeProviders.length - 1;
+      const runtimeModelId = String(provider.model_id || reservation.model.model_id || requestedModel).trim();
+      const imageResponseExpected = reservation.model.capability === 'image'
+        || endpointPath === 'images/generations'
+        || endpointPath === 'images/edits';
+      // Older tabs can keep an Images/Edit request body after the administrator
+      // has switched Nano Banana to Chat Image. The binding is authoritative:
+      // rebuild the request here so stale UI state cannot drop its references.
+      const forceChatImageRoute = imageResponseExpected
+        && provider.request_protocol === 'openai-chat'
+        && endpointPath !== 'chat/completions';
+      const effectiveEndpointPath = forceChatImageRoute ? 'chat/completions' : endpointPath;
+      const effectiveWildcard = wildcard.startsWith('v1/')
+        ? `v1/${effectiveEndpointPath}`
+        : effectiveEndpointPath;
+      const attemptBody = { ...body, model: runtimeModelId };
+      const attemptUpstreamBody: string | FormData = forceChatImageRoute
+        ? JSON.stringify(managedChatImageRequestBody(body, runtimeModelId, uploadedImageDataUrls))
+        : isMultipart
+          ? (() => {
+            const formData = upstreamBody as FormData;
+            formData.set('model', runtimeModelId);
+            return formData;
+          })()
+          : JSON.stringify(attemptBody);
+      let upstreamResponded = false;
+      let finalSettled = false;
+      try {
+        const encryptedKey = provider.encrypted_api_key;
+        if (!encryptedKey) throw new ApiError('AI 服务密钥尚未配置。', 503);
+        const rawKey = decryptSecret(encryptedKey, config.encryptionSecret);
+        const baseUrl = provider.base_url.replace(/\/+$/, '');
+        const baseIncludesV1 = /\/v1$/i.test(baseUrl);
+        const upstreamPath = baseIncludesV1 ? effectiveWildcard.replace(/^v1\//i, '') : effectiveWildcard;
+        await assertSafeProviderUrl(baseUrl);
+        const upstreamHeaders: Record<string, string> = {
+          Accept: request.headers.accept ?? 'application/json',
+          ...(imageResponseExpected ? { 'Accept-Encoding': 'identity' } : {}),
+          Authorization: `Bearer ${rawKey}`,
+          'X-Canvas-User': user.id,
+          'X-Canvas-AI-Job': reservation.jobId,
+          'Idempotency-Key': reservation.jobId,
+        };
+        if (!isMultipart) upstreamHeaders['Content-Type'] = 'application/json';
+        const upstream = await fetch(`${baseUrl}/${upstreamPath}${search}`, {
+          method: 'POST',
+          headers: upstreamHeaders,
+          body: attemptUpstreamBody,
+          signal: AbortSignal.timeout(managedUpstreamTimeoutMs(effectiveEndpointPath, provider.timeout_ms)),
+        });
+        upstreamResponded = upstream.ok;
+        const bufferedResponse = await readUpstreamBodyPreservingPartial(
+          upstream,
+          imageResponseExpected
+            ? (partialBody) => hasCompleteOpenAIImageResponse(partialBody, upstream.headers.get('content-type'))
+            : undefined,
         );
+        let responseBody = bufferedResponse.body;
+        let responseContentType = upstream.headers.get('content-type');
+        let responseJson = parseJsonResponseBody(responseBody, responseContentType);
+        const normalizedPayload = imageResponseExpected
+          ? normalizedManagedImagePayload(responseBody, responseContentType, responseJson)
+          : undefined;
+        if (normalizedPayload) {
+          responseJson = normalizedPayload;
+          responseBody = Buffer.from(JSON.stringify(normalizedPayload));
+          responseContentType = 'application/json';
+        }
+        if (bufferedResponse.interruption || bufferedResponse.completedEarly) {
+          if (upstream.ok && imageResponseExpected && !hasImagePayload(responseJson)) {
+            const recoveredPayload = recoverInterruptedOpenAIImagePayload(responseBody);
+            if (recoveredPayload) {
+              responseJson = recoveredPayload;
+              responseBody = Buffer.from(JSON.stringify(recoveredPayload));
+              responseContentType = 'application/json';
+            }
+          }
+          const preservedUsableResponse = !upstream.ok
+            ? Boolean(responseJson)
+            : imageResponseExpected
+              ? hasImagePayload(responseJson)
+              : Boolean(responseJson);
+          if (!preservedUsableResponse) {
+            throw new ApiError(
+              `中转站已响应，但图片结果回传连接中断（已接收 ${responseBody.byteLength} 字节）。请在中转站检查结果返回格式或下载链路。`,
+              502,
+            );
+          }
+          request.log.warn({
+            err: bufferedResponse.interruption,
+            jobId: reservation.jobId,
+            receivedBytes: bufferedResponse.body.byteLength,
+            completedEarly: bufferedResponse.completedEarly,
+          }, bufferedResponse.completedEarly
+            ? 'Stopped reading a managed image response after a complete image payload arrived.'
+            : 'Recovered a usable managed AI response after the upstream body connection was interrupted.');
+          reply.header('X-AI-Upstream-Response-Recovered', '1');
+        }
+        if (!upstream.ok && hasBackup && isRetryableManagedUpstreamStatus(upstream.status)) {
+          const error = `上游模型返回 HTTP ${upstream.status}`;
+          commerce.switchManagedJobProvider(reservation.jobId, runtimeProviders[providerIndex + 1], {
+            status: upstream.status,
+            error,
+          }, provider);
+          continue;
+        }
+        const taskStatus = String(responseJson?.status ?? '').toLowerCase();
+        const pending = upstream.ok && (
+          upstream.status === 202 || ['queued', 'pending', 'running', 'in_progress'].includes(taskStatus)
+        );
+        const missingImagePayload = imageResponseExpected
+          ? upstream.ok && !pending && !hasImagePayload(responseJson)
+          : false;
+        if (missingImagePayload && hasBackup) {
+          const error = '上游图片接口返回 HTTP 200，但响应中没有可识别的图片数据。';
+          commerce.switchManagedJobProvider(reservation.jobId, runtimeProviders[providerIndex + 1], {
+            status: 502,
+            error,
+          }, provider);
+          continue;
+        }
+        const requestSucceeded = upstream.ok && !missingImagePayload;
+        const returnedBody = missingImagePayload
+          ? Buffer.from(JSON.stringify({
+            error: {
+              message: '上游图片接口返回成功，但没有返回图片数据。请检查该模型绑定的图片请求协议和中转站响应格式。',
+              code: 'image_payload_missing',
+            },
+          }))
+          : responseBody;
+        const usagePayload = responseJson?.usage && typeof responseJson.usage === 'object'
+          ? responseJson.usage as Record<string, unknown>
+          : {};
+        if (pending) {
+          const providerJobId = String(responseJson?.id ?? responseJson?.task_id ?? '');
+          if (!providerJobId) throw new ApiError('上游异步任务没有返回可查询的任务 ID，预扣积分已退回。', 502);
+          commerce.markManagedJobPending(reservation.jobId, providerJobId);
+        } else {
+          finalSettled = true;
+          commerce.settleManagedJob(
+            reservation.jobId,
+            requestSucceeded,
+            requestSucceeded ? '' : missingImagePayload
+              ? '上游图片接口返回成功，但没有返回图片数据。'
+              : `上游模型返回 HTTP ${upstream.status}`,
+            {
+              inputTokens: Number(usagePayload.prompt_tokens ?? usagePayload.input_tokens ?? 0) || undefined,
+              outputTokens: Number(usagePayload.completion_tokens ?? usagePayload.output_tokens ?? 0) || undefined,
+              units: endpointPath === 'images/generations' || endpointPath === 'images/edits'
+                ? Number(body.n ?? 1)
+                : undefined,
+            },
+          );
+        }
+        const contentType = missingImagePayload ? 'application/json' : responseContentType;
+        if (contentType) reply.header('Content-Type', contentType);
+        reply.header('Cache-Control', 'no-store');
+        reply.header('X-AI-Points-Charged', pending ? 'pending' : requestSucceeded ? String(reservation.points) : '0');
+        reply.header('X-AI-Job-Id', reservation.jobId);
+        reply.header('X-AI-Relay-Role', provider.role);
+        if (forceChatImageRoute) reply.header('X-AI-Image-Protocol-Corrected', 'openai-chat');
+        return reply.code(missingImagePayload ? 502 : upstream.status).send(returnedBody);
+      } catch (error) {
+        lastError = error;
+        const retryableError = error instanceof ApiError
+          ? error.statusCode >= 500
+          : error instanceof Error;
+        if (!finalSettled && !upstreamResponded && hasBackup && retryableError) {
+          commerce.switchManagedJobProvider(reservation.jobId, runtimeProviders[providerIndex + 1], {
+            status: error instanceof ApiError ? error.statusCode : undefined,
+            error: error instanceof Error ? error.message : '上游模型请求失败。',
+          }, provider);
+          continue;
+        }
+        if (!finalSettled) {
+          finalSettled = true;
+          commerce.settleManagedJob(
+            reservation.jobId,
+            false,
+            error instanceof Error ? error.message : '上游模型请求失败。',
+          );
+        }
+        throw error;
       }
-      const contentType = upstream.headers.get('content-type');
-      if (contentType) reply.header('Content-Type', contentType);
-      reply.header('Cache-Control', 'no-store');
-      reply.header('X-AI-Points-Charged', pending ? 'pending' : upstream.ok ? String(reservation.points) : '0');
-      reply.header('X-AI-Job-Id', reservation.jobId);
-      return reply.code(upstream.status).send(responseBody);
-    } catch (error) {
-      commerce.settleManagedJob(
-        reservation.jobId,
-        false,
-        error instanceof Error ? error.message : '上游模型请求失败。',
-      );
-      throw error;
     }
+    commerce.settleManagedJob(
+      reservation.jobId,
+      false,
+      lastError instanceof Error ? lastError.message : '上游模型请求失败。',
+    );
+    throw lastError instanceof Error ? lastError : new ApiError('上游模型请求失败。', 502);
   });
 
   app.post('/api/usage/skill-tasks/consume', async (request) => {
@@ -996,9 +1757,14 @@ export async function buildBusinessApp(
     return { products: repository.listProducts(true) };
   });
 
-  app.get('/api/admin/ai/config', async (request) => {
+  app.get('/api/admin/products/audit', async (request) => {
     requireAdmin(request);
-    return commerce.aiConfiguration();
+    return { audits: repository.listProductAudit() };
+  });
+
+  app.get('/api/admin/ai/config', async (request) => {
+    const admin = requireAdmin(request);
+    return commerce.aiConfiguration(admin.id);
   });
 
   app.patch('/api/admin/ai/settings', async (request) => {
@@ -1009,6 +1775,126 @@ export async function buildBusinessApp(
   app.get('/api/admin/ai/jobs', async (request) => {
     requireAdmin(request);
     return { jobs: commerce.adminAiJobs() };
+  });
+
+  app.post('/api/admin/ai/personal-providers', async (request, reply) => {
+    const admin = requireAdmin(request);
+    const body = bodyOf(request);
+    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) await assertSafeProviderUrl(body.baseUrl.trim());
+    const rawKey = stringValue(body.apiKey, 'API Key', false);
+    return reply.code(201).send({
+      provider: commerce.createAdminAiProvider(body, rawKey ? encryptSecret(rawKey, config.encryptionSecret) : undefined, admin.id),
+    });
+  });
+
+  app.patch('/api/admin/ai/personal-providers/:id', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) await assertSafeProviderUrl(body.baseUrl.trim());
+    const rawKey = stringValue(body.apiKey, 'API Key', false);
+    return {
+      provider: commerce.updateAdminAiProvider(
+        id,
+        body,
+        rawKey ? encryptSecret(rawKey, config.encryptionSecret) : undefined,
+        admin.id,
+      ),
+    };
+  });
+
+  app.delete('/api/admin/ai/personal-providers/:id', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    commerce.deleteAdminAiProvider(id, admin.id);
+    return { ok: true };
+  });
+
+  app.post('/api/admin/ai/personal-providers/:id/test', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    const provider = commerce.adminAiProviderCredential(id, admin.id);
+    const baseUrl = provider.base_url.replace(/\/+$/, '');
+    await assertSafeProviderUrl(baseUrl);
+    const modelsUrl = /\/v1$/i.test(baseUrl) ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
+    const startedAt = Date.now();
+    const response = await fetch(modelsUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${decryptSecret(provider.encrypted_api_key!, config.encryptionSecret)}`,
+      },
+      signal: AbortSignal.timeout(Math.min(provider.timeout_ms, 30_000)),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new ApiError(`专属中转连接测试失败（HTTP ${response.status}）。`, 502);
+    return { ok: true, latencyMs: Date.now() - startedAt };
+  });
+
+  app.post('/api/admin/ai/personal-providers/:id/models/sync', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    const provider = commerce.adminAiProviderCredential(id, admin.id);
+    const baseUrl = provider.base_url.replace(/\/+$/, '');
+    await assertSafeProviderUrl(baseUrl);
+    const modelsUrl = /\/v1$/i.test(baseUrl) ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
+    const response = await fetch(modelsUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${decryptSecret(provider.encrypted_api_key!, config.encryptionSecret)}`,
+      },
+      signal: AbortSignal.timeout(Math.min(provider.timeout_ms, 30_000)),
+    });
+    const payload = await response.json().catch(() => undefined);
+    if (!response.ok) throw new ApiError(`模型同步失败（HTTP ${response.status}）。`, 502);
+    const models = normalizeAdminModelList(payload);
+    return { models: commerce.syncAdminAiProviderModels(id, models, admin.id) };
+  });
+
+  app.post('/api/admin/ai/personal-providers/:id/models', async (request, reply) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    return reply.code(201).send({
+      model: commerce.addAdminAiProviderModel(id, bodyOf(request), admin.id),
+    });
+  });
+
+  app.patch('/api/admin/ai/personal-routes/:capability', async (request) => {
+    const admin = requireAdmin(request);
+    const { capability } = request.params as { capability: string };
+    const body = bodyOf(request);
+    const providerId = typeof body.providerId === 'string' && body.providerId.trim() ? body.providerId.trim() : null;
+    return {
+      routes: commerce.setAdminAiRoute(
+        admin.id,
+        capability,
+        providerId,
+        body.enabled !== false,
+        typeof body.upstreamModelId === 'string' ? body.upstreamModelId : null,
+        typeof body.backupProviderId === 'string' && body.backupProviderId.trim() ? body.backupProviderId.trim() : null,
+        typeof body.backupUpstreamModelId === 'string' ? body.backupUpstreamModelId : null,
+      ),
+    };
+  });
+
+  app.patch('/api/admin/ai/personal-model-bindings/:catalogModelId', async (request) => {
+    const admin = requireAdmin(request);
+    const { catalogModelId } = request.params as { catalogModelId: string };
+    const body = bodyOf(request);
+    const providerId = typeof body.providerId === 'string' && body.providerId.trim() ? body.providerId.trim() : null;
+    return {
+      bindings: commerce.setAdminAiModelBinding(
+        admin.id,
+        catalogModelId,
+        providerId,
+        typeof body.upstreamModelId === 'string' ? body.upstreamModelId : null,
+        body.enabled !== false,
+        typeof body.backupProviderId === 'string' && body.backupProviderId.trim() ? body.backupProviderId.trim() : null,
+        typeof body.backupUpstreamModelId === 'string' ? body.backupUpstreamModelId : null,
+        typeof body.requestProtocol === 'string' ? body.requestProtocol : null,
+      ),
+    };
   });
 
   app.get('/api/admin/payments/events', async (request) => {
@@ -1026,6 +1912,9 @@ export async function buildBusinessApp(
     const admin = requireAdmin(request);
     const { id } = request.params as { id: string };
     const body = bodyOf(request);
+    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) {
+      await assertSafeProviderUrl(body.baseUrl.trim());
+    }
     const rawKey = stringValue(body.apiKey, 'API Key', false);
     return {
       provider: commerce.updateAiProvider(
@@ -1040,6 +1929,9 @@ export async function buildBusinessApp(
   app.post('/api/admin/ai/providers', async (request, reply) => {
     const admin = requireAdmin(request);
     const body = bodyOf(request);
+    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) {
+      await assertSafeProviderUrl(body.baseUrl.trim());
+    }
     const rawKey = stringValue(body.apiKey, 'API Key', false);
     return reply.code(201).send({
       provider: commerce.createAiProvider(body, rawKey ? encryptSecret(rawKey, config.encryptionSecret) : undefined, admin.id),
@@ -1058,6 +1950,7 @@ export async function buildBusinessApp(
     const { id } = request.params as { id: string };
     const provider = commerce.aiProviderCredential(id);
     const baseUrl = provider.base_url.replace(/\/+$/, '');
+    await assertSafeProviderUrl(baseUrl);
     const modelsUrl = /\/v1$/i.test(baseUrl) ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
     const startedAt = Date.now();
     const response = await fetch(modelsUrl, {
@@ -1071,6 +1964,27 @@ export async function buildBusinessApp(
     await response.body?.cancel();
     if (!response.ok) throw new ApiError(`连接测试失败：上游返回 HTTP ${response.status}`, 502);
     return { ok: true, latencyMs: Date.now() - startedAt };
+  });
+
+  app.post('/api/admin/ai/providers/:id/models/sync', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    const provider = commerce.aiProviderCredential(id);
+    const baseUrl = provider.base_url.replace(/\/+$/, '');
+    await assertSafeProviderUrl(baseUrl);
+    const modelsUrl = /\/v1$/i.test(baseUrl) ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
+    const response = await fetch(modelsUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${decryptSecret(provider.encrypted_api_key!, config.encryptionSecret)}`,
+      },
+      signal: AbortSignal.timeout(Math.min(provider.timeout_ms, 30_000)),
+    });
+    const payload = await response.json().catch(() => undefined);
+    if (!response.ok) throw new ApiError(`模型同步失败：上游返回 HTTP ${response.status}`, 502);
+    const models = normalizeAdminModelList(payload);
+    return { models: commerce.syncAiProviderCatalogModels(id, models, admin.id) };
   });
 
   app.patch('/api/admin/ai/models/:id', async (request) => {
@@ -1181,55 +2095,19 @@ export async function buildBusinessApp(
     return { user: repository.setUserStatus(id, status, admin.id) };
   });
 
-  app.put('/api/admin/users/:id/relay-key', async (request) => {
-    const admin = requireAdmin(request);
-    const { id } = request.params as { id: string };
-    const body = bodyOf(request);
-    const externalKeyId = stringValue(body.externalKeyId, 'External key ID');
-    const rawKey = stringValue(body.key, 'Key', false);
-    const encryptedKey = rawKey ? encryptSecret(rawKey, config.encryptionSecret) : undefined;
-    return {
-      relay: repository.bindRelayKey(id, externalKeyId, encryptedKey, admin.id),
-    };
-  });
-
-  app.post('/api/admin/users/:id/relay-synced', async (request) => {
-    const admin = requireAdmin(request);
-    const { id } = request.params as { id: string };
-    return {
-      relay: repository.markRelaySynced(
-        id,
-        integerValue(bodyOf(request).syncedQuota, 'Synced quota'),
-        admin.id,
-      ),
-    };
-  });
-
-  app.post('/api/admin/users/:id/relay-failed', async (request) => {
-    const admin = requireAdmin(request);
-    const { id } = request.params as { id: string };
-    return {
-      relay: repository.markRelayFailed(
-        id,
-        stringValue(bodyOf(request).error, 'Error'),
-        admin.id,
-      ),
-    };
-  });
-
   app.patch('/api/admin/products/:id', async (request) => {
     const admin = requireAdmin(request);
     const { id } = request.params as { id: string };
     const body = bodyOf(request);
+    const allowedFields = new Set(['name', 'description', 'priceCents', 'grantedAiPoints', 'active']);
+    const unsupportedField = Object.keys(body).find((field) => !allowedFields.has(field));
+    if (unsupportedField) throw new ApiError(`不支持修改商品字段：${unsupportedField}。`);
     const patch: Record<string, string | number | boolean> = {};
     for (const field of ['name', 'description'] as const) {
       if (field in body) patch[field] = stringValue(body[field], field);
     }
     for (const field of [
       'priceCents',
-      'membershipDays',
-      'grantedSkillTasks',
-      'grantedComputeCredits',
       'grantedAiPoints',
     ] as const) {
       if (field in body) patch[field] = integerValue(body[field], field);

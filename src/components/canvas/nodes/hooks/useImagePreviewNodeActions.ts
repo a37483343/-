@@ -13,7 +13,6 @@ interface ImagePreviewNodeActionsInput {
   nodePreviewAssetIds: string[];
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onOpenMultiAngle: (node: CanvasNodeData) => void;
-  onOpenSmartLayer: (node: CanvasNodeData) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onNextPhase: (label: string) => void;
@@ -27,7 +26,6 @@ export function useImagePreviewNodeActions({
   nodePreviewAssetIds,
   onOpenImageEdit,
   onOpenMultiAngle,
-  onOpenSmartLayer,
   onDownloadImage,
   onSplitImageGrid,
   onNextPhase,
@@ -51,10 +49,6 @@ export function useImagePreviewNodeActions({
     }
     if (key === 'multi-angle') {
       onOpenMultiAngle(node);
-      return;
-    }
-    if (key === 'smart-layer') {
-      onOpenSmartLayer(node);
       return;
     }
     if (key === 'download') {

@@ -1049,7 +1049,7 @@
 
 .image-skill-image-model-picker__menu > button {
   width: 100%;
-  min-height: 58px;
+  min-height: 72px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -1068,16 +1068,25 @@
   background: #141b16;
 }
 
+.image-skill-image-model-picker__menu > button:disabled {
+  cursor: not-allowed;
+}
+
+.image-skill-image-model-picker__menu > button:disabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
 .image-skill-image-model-picker__menu > button.is-selected {
   border-color: #789446;
   color: #f1f5f2;
   background: #182316;
 }
 
-.image-skill-image-model-picker__menu > button > span {
+.image-skill-image-model-picker__option-copy {
   min-width: 0;
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
 
 .image-skill-image-model-picker__menu strong {
@@ -1096,7 +1105,34 @@
   white-space: nowrap;
 }
 
-.image-skill-image-model-picker__menu > button > svg {
+.image-skill-image-model-picker__menu .image-skill-image-model-picker__route {
+  color: #b4c0b7;
+}
+
+.image-skill-image-model-picker__option-meta {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.image-skill-image-model-picker__option-meta small {
+  font-weight: 650;
+}
+
+.image-skill-image-model-picker__option-meta small.is-ready {
+  color: #bdf34a;
+}
+
+.image-skill-image-model-picker__option-meta small.is-checking {
+  color: #c8b98d;
+}
+
+.image-skill-image-model-picker__option-meta small.is-unavailable {
+  color: #d7a08d;
+}
+
+.image-skill-image-model-picker__option-meta > svg {
   color: var(--skill-lime);
 }
 
@@ -1173,8 +1209,7 @@
 }
 
 .image-skill-generation-settings__field > label,
-.image-skill-generation-settings__field > legend,
-.image-skill-generation-settings__strength > span > span {
+.image-skill-generation-settings__field > legend {
   display: block;
   margin: 0 0 7px;
   color: #c9d1cb;
@@ -1200,6 +1235,19 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+}
+
+.image-skill-generation-settings__provider-status {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid #76583e;
+  border-radius: 16px;
+  color: #f0c18d;
+  background: #241b13;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .image-skill-generation-settings__segments {
@@ -1276,6 +1324,11 @@
   height: 12px;
 }
 
+.image-skill-generation-settings__ratio-glyph--2-3 {
+  width: 8px;
+  height: 12px;
+}
+
 .image-skill-generation-settings__ratio-glyph--4-3 {
   width: 13px;
   height: 10px;
@@ -1293,12 +1346,26 @@
 
 .image-skill-generation-settings__split-fields {
   display: grid;
-  grid-template-columns: minmax(140px, 1.1fr) minmax(150px, .9fr) minmax(120px, 1fr);
+  grid-template-columns: minmax(140px, 1.1fr) minmax(150px, .9fr);
   gap: 8px;
 }
 
 .image-skill-generation-settings__segments--compact {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.image-skill-generation-settings__resolution-output {
+  display: block;
+  min-height: 18px;
+  margin-top: 7px;
+  color: #8f9a93;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.image-skill-generation-settings__resolution-output strong {
+  color: #d5ddd7;
+  font-weight: 600;
 }
 
 .image-skill-generation-settings__stepper {
@@ -1338,30 +1405,6 @@
   color: #aab4ac;
   font-size: 12px;
   font-weight: 500;
-}
-
-.image-skill-generation-settings__strength > span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.image-skill-generation-settings__strength > span > span {
-  margin-bottom: 7px;
-}
-
-.image-skill-generation-settings__strength > span > strong {
-  color: var(--skill-lime-soft);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.image-skill-generation-settings__strength input[type="range"] {
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  accent-color: var(--skill-lime);
-  cursor: pointer;
 }
 
 .image-skill-generation-settings button:focus-visible,
@@ -1619,8 +1662,7 @@
   }
 
   .image-skill-generation-settings__field > label,
-  .image-skill-generation-settings__field > legend,
-  .image-skill-generation-settings__strength > span > span {
+  .image-skill-generation-settings__field > legend {
     margin-bottom: 4px;
     font-size: 12px;
   }
@@ -1638,10 +1680,6 @@
 
   .image-skill-generation-settings__stepper button {
     min-height: 34px;
-  }
-
-  .image-skill-generation-settings__strength input[type="range"] {
-    height: 18px;
   }
 
   .image-skill-workbench__chrome--operations-fusion .image-skill-reference-a-footer {

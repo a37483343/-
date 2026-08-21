@@ -138,4 +138,5 @@ describe('compileCanvasRun', () => {
       error: `${model.title} 缺少必填输入：Prompt`,
     });
   });
+
 });

@@ -26,6 +26,16 @@ export interface BusinessProduct {
   sortOrder: number;
 }
 
+export interface ProductAuditEntry {
+  id: string;
+  product_id: string;
+  product_name: string;
+  actor_email: string | null;
+  created_at: string;
+  before: BusinessProduct | null;
+  after: BusinessProduct | null;
+}
+
 export interface BusinessOrder {
   id: string;
   order_no: string;
@@ -43,6 +53,9 @@ export interface BusinessOrder {
   paid_at?: string | null;
   payment_channel?: string | null;
   provider_transaction_id?: string | null;
+  checkout_channel: 'wechat-native' | 'manual-transfer';
+  granted_ai_points_snapshot: number;
+  refund_policy_version: string;
 }
 
 export interface BusinessAccountSummary {
@@ -59,16 +72,6 @@ export interface BusinessAccountSummary {
   wallet: {
     user_id: string;
     balance: number;
-    updated_at: string;
-  };
-  relay: {
-    external_key_id: string | null;
-    desired_quota: number;
-    synced_quota: number;
-    used_quota: number;
-    sync_status: 'unconfigured' | 'pending' | 'synced' | 'failed';
-    last_error: string | null;
-    last_synced_at: string | null;
     updated_at: string;
   };
   orders: BusinessOrder[];
@@ -135,7 +138,6 @@ export interface AdminDashboardData {
     customers: number;
     pending_orders: number;
     active_members: number;
-    relay_attention: number;
     paid_revenue_cents: number;
   };
   recentAudit: Array<{
@@ -164,6 +166,10 @@ export interface AiPlatformSettings {
   video_enabled: number;
   audio_enabled: number;
   points_per_cny: number;
+  target_margin_bps: number;
+  cost_buffer_bps: number;
+  fixed_overhead_fen: number;
+  enforce_margin: number;
   updated_at: string;
 }
 
@@ -180,6 +186,101 @@ export interface AiProviderConfig {
   updated_at: string;
 }
 
+export interface AdminAiPersonalProviderConfig {
+  id: string;
+  name: string;
+  protocol: string;
+  base_url: string;
+  enabled: number;
+  timeout_ms: number;
+  max_concurrency: number;
+  has_api_key: number;
+  capabilities: string[];
+  created_at: string;
+  updated_at: string;
+  models?: AdminAiPersonalProviderModelConfig[];
+}
+
+export interface AdminAiPersonalProviderModelConfig {
+  id: string;
+  provider_id: string;
+  provider_name: string;
+  model_id: string;
+  display_name: string;
+  capabilities: string[];
+  source: 'api' | 'manual';
+  enabled: number;
+  synced_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminAiPersonalRouteConfig {
+  capability: 'text' | 'image' | 'video' | 'audio';
+  provider_id: string;
+  provider_name: string;
+  upstream_model_id?: string | null;
+  backup_provider_id?: string | null;
+  backup_provider_name?: string | null;
+  backup_upstream_model_id?: string | null;
+  enabled: number;
+  updated_at: string;
+}
+
+export interface AdminAiPersonalModelBindingConfig {
+  catalog_model_id: string;
+  provider_id: string;
+  provider_name: string;
+  upstream_model_id: string;
+  request_protocol?: 'auto' | 'openai-images' | 'openai-chat' | 'gemini-native';
+  backup_provider_id?: string | null;
+  backup_provider_name?: string | null;
+  backup_upstream_model_id?: string | null;
+  catalog_display_name: string;
+  catalog_model_key: string;
+  capability: 'text' | 'image' | 'video' | 'audio' | 'multimodal';
+  enabled: number;
+  updated_at: string;
+}
+
+export interface UserAiProviderConfig {
+  id: string;
+  name: string;
+  protocol: string;
+  base_url: string;
+  model_id: string;
+  capability: 'text' | 'image' | 'video' | 'audio' | 'multimodal';
+  endpoint_path: string;
+  enabled: number;
+  timeout_ms: number;
+  has_api_key: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BusinessSkillRun {
+  id: string;
+  reference_key: string;
+  status: 'quoted' | 'reserved' | 'running' | 'succeeded' | 'partially_succeeded' | 'failed' | 'cancelled' | 'expired';
+  quoted_points: number;
+  reserved_points: number;
+  charged_points: number;
+  refunded_points: number;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+  items: Array<{
+    id: string;
+    item_key: string;
+    charge_category: 'skill_reasoning' | 'image_generation' | 'video_generation' | 'audio_generation';
+    provider_mode: 'platform' | 'custom';
+    requested_model: string | null;
+    quoted_points: number;
+    charged_points: number;
+    status: 'quoted' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  }>;
+}
+
 export interface AiModelConfig {
   id: string;
   provider_id: string;
@@ -192,6 +293,7 @@ export interface AiModelConfig {
   upstream_cost_micros: number;
   upstream_currency: string;
   retail_price_fen: number;
+  minimum_retail_price_fen: number;
   points_cost: number;
   input_points_per_million: number;
   output_points_per_million: number;
@@ -227,6 +329,12 @@ export interface AiAdminConfiguration {
   settings: AiPlatformSettings;
   providers: AiProviderConfig[];
   models: AiModelConfig[];
+  personal: {
+    providers: AdminAiPersonalProviderConfig[];
+    routes: AdminAiPersonalRouteConfig[];
+    models: AdminAiPersonalProviderModelConfig[];
+    bindings: AdminAiPersonalModelBindingConfig[];
+  };
 }
 
 export interface AdminUserRow {
@@ -242,13 +350,6 @@ export interface AdminUserRow {
   membership_expires_at: string | null;
   lifetime_access: number;
   skill_task_balance: number;
-  external_key_id: string | null;
-  desired_quota: number;
-  synced_quota: number;
-  used_quota: number;
-  sync_status: 'unconfigured' | 'pending' | 'synced' | 'failed';
-  last_error: string | null;
-  last_synced_at: string | null;
 }
 
 export interface AdminAuthEvent {

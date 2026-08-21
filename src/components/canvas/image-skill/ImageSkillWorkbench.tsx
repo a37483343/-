@@ -6,7 +6,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from 'react';
-import { ChevronDown, Image as ImageIcon } from 'lucide-react';
+import { Download, LoaderCircle, Trash2 } from 'lucide-react';
 import {
   DEFAULT_PINNED_IMAGE_SKILL_IDS,
   FREE_GENERATE_IMAGE_SKILL,
@@ -14,17 +14,25 @@ import {
   imageSkillContextSignature,
   normalizeCanvasImageSkillConfig,
   normalizeImageSkillPlatform,
-  normalizePinnedImageSkillIds,
   resolveImageSkill,
-  suggestImageSkillBrief,
   useAvailableImageSkills,
   type ImageSkillDefinition,
 } from '../../../canvas/imageSkills/imageSkillRegistry';
+import {
+  imageSkillDraftContextKey,
+  pruneImageSkillDraftReferences,
+  prepareImageSkillDraftForSwitch,
+  reconcileImageSkillProductHistory,
+  restoreActiveImageSkillProductBatchDraft,
+  restoreImageSkillProductBatchDraft,
+  restoreImageSkillPromptVariantsFromHistory,
+} from '../../../canvas/imageSkills/imageSkillWorkspaceSessions';
 import { MAX_IMAGE_GENERATION_COUNT } from '../../../canvas/imageGenerationLimits';
 import { estimateImageGenerationCredits } from '../../../canvas/imageGenerationCredits';
 import {
   buildImageSkillAssistantRequest,
   createFreePromptVariants,
+  filterImageSkillQuickReplyGroupsBySkill,
   isImageSkillContinuationConfirmation,
   isImageSkillVisibleFactsContinuationRequest,
   parseImageSkillAssistantResponse,
@@ -33,20 +41,25 @@ import {
   hasCurrentImageSkillRecognition,
   hasSuccessfulImageSkillVisionExchange,
   humanizeImageSkillAssistantFailure,
+  IMAGE_SKILL_REFRESH_ACTION,
+  type ImageSkillAssistantAction,
   imageSkillPlanningActionLabel,
   imageSkillReferenceSignature,
   isGenericImageSkillConfirmationField,
   isImageSkillPlanningStartRequest,
   isImageSkillRecognitionRetryRequest,
+  isImageSkillRefreshAction,
   protectImageSkillConversationPhase,
   resolveImageSkillConversationPhase,
   shouldAutoGenerateImageSkillPlan,
   shouldOfferImageSkillPlanningAction,
   shouldSendImageSkillReferenceImages,
+  stripTransientImageSkillAssistantCommands,
 } from '../../../canvas/imageSkills/imageSkillConversationFlow';
 import {
   inferImageSkillSequenceSpec,
   MAX_IMAGE_SKILL_PLAN_COUNT,
+  resolveImageSkillRefreshOutputSpec,
   resolveImageSkillOutputSpec,
 } from '../../../canvas/imageSkills/imageSkillOutputSpec';
 import {
@@ -65,8 +78,12 @@ import {
   migrateLegacyImageSkillBrief,
 } from '../../../canvas/imageSkills/imageSkillLegacyMigration';
 import { isNodeRunning } from '../../../canvas/features/execution/nodeRunState';
-import { useTextProviderRuntime } from '../../../providers';
-import { callLLM, type ProviderConfig } from '../../../services/llm';
+import { useManagedTextProviderRuntime } from '../../../providers';
+import { useBusinessAuth } from '../../../features/business/BusinessAuthContext';
+import { type ProviderConfig } from '../../../services/llm';
+import { callLLMWithProviderFallback } from '../../../services/llm/providerFallback';
+import { managedAiPointsForModel } from '../../../services/managedAiPricing';
+import { resolveImageProviderTargetDimensions } from '../../../services/imageTargetDimensions';
 import type {
   CanvasGenerationHistoryItem,
   CanvasImageSkillConfig,
@@ -78,11 +95,13 @@ import type {
   ImageProviderConfig,
 } from '../../../types';
 import {
+  isImageSkillPromptTaskActive,
   runImageSkillPromptBatch,
   stopImageSkillPromptTask,
   type ImageSkillBatchTask,
   type ImageSkillBatchTaskState,
 } from '../../../features/image-operations/imageSkillBatchRunner';
+import { releaseImageOperationResultAssets } from '../../../features/image-operations/imageOperationsResultAssetCleanup';
 import {
   createAssetId,
   ensureImageAssetPreview,
@@ -91,13 +110,16 @@ import {
   saveImageAsset,
 } from '../../../utils/assetRepository';
 import { downloadImagePreviewTargetZip, type ImagePreviewDownloadTarget } from '../../../canvas/features/image-preview/imagePreviewBatchDownload';
-import { readStorage, writeStorage } from '../../../utils/storage';
+import {
+  readSessionStorage,
+  readStorage,
+  writeSessionStorage,
+  writeStorage,
+} from '../../../utils/storage';
 import { useToastStore } from '../../../store/toastStore';
 import { ImageSkillHistoryDrawer } from './ImageSkillHistoryDrawer';
-import {
-  ImageSkillReferenceSlots,
-  type ImageSkillReferenceSlot,
-} from './ImageSkillReferenceSlots';
+import { normalizeImageSkillGenerationConcurrency } from './imageSkillGenerationConcurrency';
+import { ImageSkillReferenceSlots } from './ImageSkillReferenceSlots';
 import {
   ImageSkillPromptComposer,
   type ImageSkillPlanMode,
@@ -105,6 +127,8 @@ import {
 import { ImageSkillPlanBoard } from './ImageSkillPlanBoard';
 import { ImageSkillNavigation } from './ImageSkillNavigation';
 import { ImageSkillGenerationSettings } from './ImageSkillGenerationSettings';
+import { ImageSkillImageModelPicker } from './ImageSkillImageModelPicker';
+import { canonicalImageModel } from '../nodes/shared/providerModelOptions';
 import {
   ImageSkillCommandPalette,
   type ImageSkillDraftImpact,
@@ -118,11 +142,37 @@ import {
   ImageSkillProductBatchSection,
   type ImageSkillProductBatchSummary,
 } from './ImageSkillProductBatchSection';
+import {
+  createImageSkillResultCleanupPlan,
+  imageSkillAllDownloadTargets,
+  type ImageSkillResultCleanupScope,
+} from './imageSkillResultCleanup';
 
 const PINNED_SKILLS_STORAGE_KEY = 'canvas-image-skill-pins-v1';
 const RECENT_SKILLS_STORAGE_KEY = 'canvas-image-skill-recent-v1';
 const MAX_PINNED_SKILLS = 50;
 const MAX_RECENT_SKILLS = 8;
+const MAX_REFERENCE_ASSET_COUNT = 6;
+const IMAGE_SKILL_REFRESH_ACTION_REQUEST = '请保留当前素材识别结果、对话中已经确认的答案、业务要求和输出规格，基于这些已确认信息重新整理一套完整且差异明确的新版可执行方案。不要重复询问已经确认的问题；除非确实缺少新的必填业务信息，否则请直接返回完整方案。新版方案完成前不要清空或覆盖当前旧方案，也不要自动开始生图。';
+const IMAGE_SKILL_GENERATION_UNAVAILABLE_MESSAGE = '方案已整理完成，但当前生图模型或参数不可用，请检查生成设置。';
+
+export function normalizePersistedImageSkillIds(value: unknown, maxCount: number) {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(value.flatMap((item) => (
+    typeof item === 'string' && item.trim() ? [item.trim()] : []
+  )))).slice(0, maxCount);
+}
+
+function readPersistedImageSkillIds(key: string, fallback: string[], maxCount: number) {
+  const sessionValue = readSessionStorage<unknown | undefined>(key, undefined);
+  const persistentValue = readStorage<unknown | undefined>(key, undefined);
+  return normalizePersistedImageSkillIds(sessionValue ?? persistentValue ?? fallback, maxCount);
+}
+
+function writePersistedImageSkillIds(key: string, value: string[]) {
+  writeSessionStorage(key, value);
+  writeStorage(key, value);
+}
 
 type MobilePane = 'task' | 'results';
 
@@ -133,15 +183,21 @@ interface ImageSkillWorkbenchProps {
   onClose: () => void;
   closeLabel?: string;
   onOpenWorkspace?: () => void;
+  onOpenVideoOperations?: () => void;
   onOpenPromptDiagnostic?: (seedPrompt?: string) => void;
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>) => void;
+  onPersistState?: () => void;
+  historyRecoveryReady?: boolean;
+  onArchiveHistory?: (history: CanvasGenerationHistoryItem[]) => Promise<void>;
+  onReplaceHistoryArchive?: (history: CanvasGenerationHistoryItem[]) => Promise<void>;
   onRunNode: (id: string) => void | Promise<unknown>;
   onSetHistoryOutput: (item: CanvasGenerationHistoryItem) => void;
   onCreateNodeFromHistory: (item: CanvasGenerationHistoryItem) => void;
   onCreateBranchFromHistory: (item: CanvasGenerationHistoryItem) => void;
+  onOpenImageEdit?: (item: CanvasGenerationHistoryItem) => void;
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
-  onOpenApiSettings: () => void;
+  onOpenApiSettings?: () => void;
   onOpenAccount?: () => void;
 }
 
@@ -152,11 +208,144 @@ interface ImageSkillQueuedTask {
   generationConfig: NonNullable<CanvasNodeData['generationConfig']>;
   planningProviderLabel?: string;
   planningModel?: string;
+  imageSkillTitle?: string;
   count: number;
+}
+
+interface ResumableImageSkillBatchTaskOptions {
+  node: CanvasNodeData;
+  draft: CanvasImageSkillConfig;
+  generationConfig: NonNullable<CanvasNodeData['generationConfig']>;
+  selectedSkill: ImageSkillDefinition;
+  referenceAssetIds: string[];
+}
+
+/** Rebuilds client-side generation work that was persisted before a reload. */
+export function buildResumableImageSkillBatchTasks({
+  node,
+  draft,
+  generationConfig,
+  selectedSkill,
+  referenceAssetIds,
+}: ResumableImageSkillBatchTaskOptions): ImageSkillBatchTask[] {
+  const history = node.generationHistory ?? [];
+  const completed = new Set(history
+    .filter((item) => item.status === 'success' && item.promptVariantId)
+    .map((item) => `${item.batchId ?? ''}:${item.promptVariantId}`));
+  const generationCount = resolveImageSkillOutputSpec(selectedSkill, draft).mode === 'sequence'
+    ? 1
+    : Math.min(MAX_IMAGE_GENERATION_COUNT, Math.max(1, generationConfig.count ?? selectedSkill.defaultCount));
+  const referenceAssetOrder = orderedImageSkillReferenceIds(draft, referenceAssetIds);
+  const recoveredBatchId = 'image-skill-recovered-' + node.id;
+
+  return (draft.promptVariants ?? [])
+    .filter((variant) => (
+      (
+        variant.generationStatus === 'queued'
+        || variant.generationStatus === 'running'
+        || node.status === 'running' && !variant.generationStatus && variant.selected
+      )
+      && Boolean(variant.prompt.trim())
+      && !completed.has((variant.generationBatchId ?? recoveredBatchId) + ':' + variant.id)
+      && !isImageSkillPromptTaskActive(variant.generationBatchId ?? recoveredBatchId, variant.id)
+    ))
+    .map((variant, index) => {
+      const variantReferenceAssetOrder = mergeImageSkillVariantReferenceIds(
+        draft,
+        referenceAssetOrder,
+        variant.referenceAssetIds,
+      );
+      return {
+        id: 'image-skill-resume-' + (variant.generationBatchId ?? recoveredBatchId) + '-' + variant.id + '-' + Date.now() + '-' + index,
+        batchId: variant.generationBatchId ?? recoveredBatchId,
+        productBatchId: draft.activeProductBatchId,
+        variantId: variant.id,
+        variantTitle: variant.title,
+        prompt: buildImageSkillExecutionPrompt(
+          selectedSkill,
+          draft,
+          variant.prompt,
+          variantReferenceAssetOrder.length,
+          variant.executionSpec,
+        ),
+        sourceNode: node,
+        generationConfig: {
+          ...generationConfig,
+          count: generationCount,
+          referenceAssetOrder: variantReferenceAssetOrder,
+          imageSkill: draft,
+        },
+        planningProviderLabel: variant.planningProviderLabel,
+        planningModel: variant.planningModel,
+        imageSkillTitle: selectedSkill.title,
+        count: generationCount,
+      } satisfies ImageSkillBatchTask;
+    });
+}
+
+export function updateImageSkillPromptVariantGenerationState(
+  draft: CanvasImageSkillConfig,
+  task: Pick<ImageSkillBatchTask, 'batchId' | 'variantId'>,
+  status: ImageSkillBatchTaskState['status'],
+  assetIds?: string[],
+  error?: string,
+) {
+  const patchVariant = (variant: CanvasImageSkillPromptVariant) => (
+    variant.id === task.variantId
+      ? {
+          ...variant,
+          generationStatus: status,
+          generationBatchId: task.batchId,
+          generationAssetIds: assetIds?.length ? [...new Set(assetIds)] : variant.generationAssetIds,
+          generationError: status === 'error' ? error : undefined,
+        }
+      : variant
+  );
+  const promptVariants = draft.promptVariants?.map(patchVariant);
+  const productBatches = draft.productBatches?.map((batch) => (
+    batch.id === draft.activeProductBatchId
+      ? { ...batch, draft: { ...batch.draft, promptVariants: batch.draft.promptVariants?.map(patchVariant) } }
+      : batch
+  ));
+  return {
+    ...draft,
+    ...(promptVariants ? { promptVariants } : {}),
+    ...(productBatches ? { productBatches } : {}),
+  };
 }
 
 function uniqueAssetIds(...groups: Array<Array<string | undefined>>) {
   return Array.from(new Set(groups.flat().filter(Boolean) as string[]));
+}
+
+/**
+ * A new generation is an additional result version. Once a node already has
+ * an explicitly adopted output, generation progress must never replace it.
+ * The first generation still gets promoted to the default output when no
+ * output has been selected yet.
+ */
+export function preserveCurrentOutputAssetIds(
+  currentOutputAssetIds: string[] | undefined,
+  generatedAssetIds: string[],
+) {
+  const current = uniqueAssetIds(currentOutputAssetIds ?? []);
+  return current.length ? current : uniqueAssetIds(generatedAssetIds);
+}
+
+function normalizeManagedImageGenerationConfig(
+  config: NonNullable<CanvasNodeData['generationConfig']> | undefined,
+  provider: ImageProviderConfig | undefined,
+) {
+  if (!config || provider?.id !== 'platform-managed-image') return config;
+  const requestedModel = config.model.trim();
+  if (!requestedModel) return config;
+  const canonicalRequestedModel = canonicalImageModel(requestedModel);
+  const catalogModel = [provider.model, ...(provider.modelList ?? [])].find((candidate) => (
+    canonicalImageModel(candidate) === canonicalRequestedModel
+  ));
+  return catalogModel && catalogModel !== requestedModel
+    ? { ...config, model: catalogModel }
+    : config;
 }
 
 function imageSkillDownloadTargets(
@@ -191,15 +380,24 @@ interface PendingFreeTaskConfirmation {
   replaceExisting: boolean;
 }
 
+interface ImageSkillResultCleanupDialogState {
+  scope: ImageSkillResultCleanupScope;
+  downloadStarted: boolean;
+}
+
 const PLATFORM_MANAGED_TEXT_PROVIDER_ID = 'platform-managed-text';
-const PLATFORM_MANAGED_TEXT_MODEL_PLACEHOLDER = 'platform-text-default';
 const IMAGE_SKILL_ASSISTANT_ID = 'image-skill-task-assistant';
+
+function textProviderRuntimeModel(provider: ProviderConfig | undefined) {
+  return provider?.runtimeModel?.trim() || provider?.model.trim() || '';
+}
 
 function isPromptTextProviderReady(provider: ProviderConfig | undefined) {
   if (!provider?.baseUrl.trim() || !provider.apiKey.trim()) return false;
   if (provider.id !== PLATFORM_MANAGED_TEXT_PROVIDER_ID) return true;
   return provider.status === 'success'
-    && provider.model.trim() !== PLATFORM_MANAGED_TEXT_MODEL_PLACEHOLDER;
+    && Boolean(provider.model.trim())
+    && Boolean(textProviderRuntimeModel(provider));
 }
 
 function orderedImageSkillReferenceIds(
@@ -214,6 +412,29 @@ function orderedImageSkillReferenceIds(
     ],
     referencedAssetIds,
   );
+}
+
+export function mergeImageSkillVariantReferenceIds(
+  draft: CanvasImageSkillConfig,
+  baseReferenceAssetIds: string[],
+  variantReferenceAssetIds?: string[],
+) {
+  if (!variantReferenceAssetIds?.length) {
+    return [...baseReferenceAssetIds];
+  }
+  return uniqueAssetIds(
+    [draft.referenceSlots?.product],
+    variantReferenceAssetIds,
+    baseReferenceAssetIds,
+  );
+}
+
+export function isImageSkillReferenceRequestCurrent(
+  requestedAssetIds: string[],
+  currentAssetIds: string[],
+) {
+  return imageSkillReferenceSignature(requestedAssetIds)
+    === imageSkillReferenceSignature(currentAssetIds);
 }
 
 function withCurrentImageSkillPlan(
@@ -298,30 +519,31 @@ function initialSkillConfig(node: CanvasNodeData) {
   const config = normalizeCanvasImageSkillConfig(node.generationConfig?.imageSkill)
     ?? createDefaultImageSkillConfig(undefined, node.prompt ?? '');
   const migration = migrateLegacyImageSkillBrief(config.brief);
-  const migrated = migration.changed ? { ...config, brief: migration.brief } : config;
-  if (migrated.productBatches?.length && migrated.activeProductBatchId) return migrated;
-  const now = new Date().toISOString();
-  const id = `product-batch-${Date.now()}`;
-  const snapshot = stripProductBatchState(migrated);
-  const batch: CanvasImageSkillProductBatch = {
-    id,
-    title: '\u5f53\u524d\u4ea7\u54c1',
-    productAssetId: migrated.referenceSlots?.product,
-    referenceAssetIds: uniqueAssetIds(node.referencedAssetIds ?? [], Object.values(migrated.referenceSlots ?? {})),
-    createdAt: now,
-    updatedAt: now,
-    draft: snapshot,
-    ...(node.generationConfig ? { generation: snapshotGenerationConfig(node.generationConfig) } : {}),
-  };
-  return {
-    ...migrated,
-    productBatches: [batch],
-    activeProductBatchId: id,
-  };
-}
+  const migratedConfig = migration.changed ? { ...config, brief: migration.brief } : config;
+  const repaired = reconcileImageSkillProductHistory(
+    migratedConfig,
+    node.generationHistory ?? [],
+  );
+  const migrated = restoreActiveImageSkillProductBatchDraft(repaired.config);
+  if (migrated.productBatches?.length && migrated.activeProductBatchId) {
+    const activeBatch = migrated.productBatches.find((batch) => batch.id === migrated.activeProductBatchId);
+    const clearedLegacySession = Boolean(migrated.conversation)
+      && !migrated.conversation?.messages.length
+      && !migrated.brief.trim()
+      && !migrated.promptVariants?.length
+      && !Object.values(migrated.referenceSlots ?? {}).some(Boolean)
+      && !activeBatch?.referenceAssetIds.length
+      && Boolean(meaningfulProductTitle(activeBatch?.title));
+    if (!clearedLegacySession) return migrated;
 
-function skillDraftContextKey(draft: Pick<CanvasImageSkillConfig, 'skillId' | 'skillVersion'>) {
-  return `${draft.skillId}@${draft.skillVersion}`;
+    // Older builds cleared the active batch in place. Preserve that batch as
+    // history, but keep the clean workspace pending until generation starts.
+    return {
+      ...migrated,
+      activeProductBatchId: undefined,
+    };
+  }
+  return migrated;
 }
 
 function createImageSkillSessionId(nodeId: string, skill: ImageSkillDefinition) {
@@ -416,34 +638,6 @@ function productBatchContentScore(
     + (batch.draft.brief?.trim() ? 5 : 0);
 }
 
-function restorePromptVariantsFromHistory(
-  existing: CanvasImageSkillPromptVariant[] | undefined,
-  batchId: string,
-  history: CanvasGenerationHistoryItem[],
-) {
-  if (existing?.length) return existing;
-  const recovered = new Map<string, CanvasImageSkillPromptVariant>();
-  history
-    .filter((item) => item.productBatchId === batchId || !item.productBatchId)
-    .forEach((item) => {
-      const id = item.promptVariantId ?? item.id;
-      const current = recovered.get(id);
-      const assetIds = item.status === 'success' && item.assetId
-        ? [...new Set([...(current?.generationAssetIds ?? []), item.assetId])]
-        : current?.generationAssetIds;
-      recovered.set(id, {
-        id,
-        title: item.promptVariantTitle?.trim() || current?.title || `方案 ${recovered.size + 1}`,
-        prompt: item.prompt || current?.prompt || '',
-        selected: true,
-        generationStatus: item.status === 'success' ? 'success' : 'error',
-        generationAssetIds: assetIds,
-        generationError: item.error,
-      });
-    });
-  return recovered.size ? [...recovered.values()] : existing;
-}
-
 function syncProductBatch(
   config: CanvasImageSkillConfig,
   referenceAssetIds: string[],
@@ -451,9 +645,9 @@ function syncProductBatch(
 ) {
   const now = new Date().toISOString();
   const existing = config.productBatches ?? [];
-  const activeId = config.activeProductBatchId ?? existing[0]?.id ?? `product-batch-${Date.now()}`;
-  const active = existing.find((batch) => batch.id === activeId);
-  const snapshot = stripProductBatchState(config);
+  const active = existing.find((batch) => batch.id === config.activeProductBatchId);
+  const activeId = active?.id ?? `product-batch-${Date.now()}`;
+  const snapshot = pruneImageSkillDraftReferences(stripProductBatchState(config), referenceAssetIds);
   const detectedTitle = meaningfulProductTitle(detectedProductTitle(config));
   const existingTitle = meaningfulProductTitle(active?.title);
   const nextBatch: CanvasImageSkillProductBatch = {
@@ -483,6 +677,22 @@ function syncProductBatch(
   };
 }
 
+function hasPersistedActiveProductBatch(config: CanvasImageSkillConfig) {
+  return Boolean(config.activeProductBatchId && config.productBatches?.some((batch) => (
+    batch.id === config.activeProductBatchId
+  )));
+}
+
+export function syncPersistedProductBatch(
+  config: CanvasImageSkillConfig,
+  referenceAssetIds: string[],
+  generationConfig?: NonNullable<CanvasNodeData['generationConfig']>,
+) {
+  return hasPersistedActiveProductBatch(config)
+    ? syncProductBatch(config, referenceAssetIds, generationConfig)
+    : config;
+}
+
 function initialBriefMigrationNotice(node: CanvasNodeData) {
   const config = normalizeCanvasImageSkillConfig(node.generationConfig?.imageSkill)
     ?? createDefaultImageSkillConfig(undefined, node.prompt ?? '');
@@ -496,18 +706,26 @@ export function ImageSkillWorkbench({
   onClose,
   closeLabel,
   onOpenWorkspace,
+  onOpenVideoOperations,
   onOpenPromptDiagnostic,
   onPatchNode,
+  onPersistState,
+  historyRecoveryReady = true,
+  onArchiveHistory,
+  onReplaceHistoryArchive,
   onRunNode,
   onSetHistoryOutput,
   onCreateNodeFromHistory,
   onCreateBranchFromHistory,
+  onOpenImageEdit,
   onDownloadImage,
   onOpenImagePreview,
   onOpenApiSettings,
   onOpenAccount,
 }: ImageSkillWorkbenchProps) {
-  const { textProviders, activeTextProviderId } = useTextProviderRuntime();
+  const { user } = useBusinessAuth();
+  const isAdmin = user?.role === 'admin';
+  const { textProviders } = useManagedTextProviderRuntime();
   const {
     balance: computeCreditBalance,
     lastSpend: lastCreditSpend,
@@ -522,28 +740,35 @@ export function ImageSkillWorkbench({
     [allAvailableSkills, onOpenPromptDiagnostic],
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingUploadSlotRef = useRef<ImageSkillReferenceSlot>('product');
   const [draft, setDraft] = useState<CanvasImageSkillConfig>(() => initialSkillConfig(node));
   const [briefMigrationNotice, setBriefMigrationNotice] = useState<string | undefined>(
     () => initialBriefMigrationNotice(node),
   );
-  const [pinnedSkillIds, setPinnedSkillIds] = useState(() => normalizePinnedImageSkillIds(
-    readStorage(PINNED_SKILLS_STORAGE_KEY, DEFAULT_PINNED_IMAGE_SKILL_IDS),
+  const [pinnedSkillIds, setPinnedSkillIds] = useState(() => readPersistedImageSkillIds(
+    PINNED_SKILLS_STORAGE_KEY,
+    DEFAULT_PINNED_IMAGE_SKILL_IDS,
+    MAX_PINNED_SKILLS,
   ));
-  const [recentSkillIds, setRecentSkillIds] = useState<string[]>(() => {
-    const stored = readStorage<unknown>(RECENT_SKILLS_STORAGE_KEY, []);
-    return Array.isArray(stored)
-      ? stored.filter((item): item is string => typeof item === 'string').slice(0, MAX_RECENT_SKILLS)
-      : [];
-  });
+  const [recentSkillIds, setRecentSkillIds] = useState<string[]>(() => readPersistedImageSkillIds(
+    RECENT_SKILLS_STORAGE_KEY,
+    [],
+    MAX_RECENT_SKILLS,
+  ));
   const [planMode, setPlanMode] = useState<ImageSkillPlanMode>('single');
   const [generationSettingsOpen, setGenerationSettingsOpen] = useState(false);
-  const [generationSettingsAnchor, setGenerationSettingsAnchor] = useState<{ left: number; top: number; width: number }>();
+  const [generationSettingsAnchor, setGenerationSettingsAnchor] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    placement?: 'above' | 'below';
+  }>();
   const [skillPaletteOpen, setSkillPaletteOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedHistoryId, setSelectedHistoryId] = useState<string>();
   const [downloadAllBusy, setDownloadAllBusy] = useState(false);
   const [pendingDeleteBatchId, setPendingDeleteBatchId] = useState<string>();
+  const [resultCleanupDialog, setResultCleanupDialog] = useState<ImageSkillResultCleanupDialogState>();
+  const [resultCleanupBusy, setResultCleanupBusy] = useState(false);
   const [mobilePane, setMobilePane] = useState<MobilePane>('task');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
@@ -557,11 +782,17 @@ export function ImageSkillWorkbench({
   const [activeTask, setActiveTask] = useState<ImageSkillQueuedTask>();
   const [queuedTasks, setQueuedTasks] = useState<ImageSkillQueuedTask[]>([]);
   const [batchTaskStates, setBatchTaskStates] = useState<ImageSkillBatchTaskState[]>([]);
+  const draftRef = useRef<CanvasImageSkillConfig>(initialSkillConfig(node));
   const batchTaskStatesRef = useRef<ImageSkillBatchTaskState[]>([]);
+  const resumeAttemptedRef = useRef(false);
   const batchAbortControllerRef = useRef<AbortController | undefined>(undefined);
+  const assistantAbortControllerRef = useRef<AbortController | undefined>(undefined);
+  const assistantReferenceRevisionRef = useRef(0);
+  const currentReferenceAssetIdsRef = useRef<string[]>([]);
   const stoppedBatchTaskIdsRef = useRef<Set<string>>(new Set());
   const pendingBatchRunsRef = useRef<ImageSkillBatchTask[][]>([]);
   const generationHistoryRef = useRef<CanvasGenerationHistoryItem[]>(node.generationHistory ?? []);
+  const currentOutputAssetIdsRef = useRef<string[]>(node.outputAssetIds ?? []);
   const activeTaskRef = useRef<ImageSkillQueuedTask | undefined>(undefined);
   const queuedTasksRef = useRef<ImageSkillQueuedTask[]>([]);
   const activeRunObservedRef = useRef(false);
@@ -571,7 +802,21 @@ export function ImageSkillWorkbench({
   const pendingAutoGenerationPlanSignatureRef = useRef<string | undefined>(undefined);
   const pushToast = useToastStore((state) => state.pushToast);
 
-  const generationConfig = node.generationConfig;
+  useEffect(() => {
+    currentOutputAssetIdsRef.current = node.outputAssetIds ?? [];
+  }, [node.outputAssetIds]);
+
+  useEffect(() => () => {
+    assistantAbortControllerRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  const persistedGenerationConfig = node.generationConfig;
+  const persistedActiveProvider = imageProviders.find((provider) => provider.id === persistedGenerationConfig?.providerId);
+  const generationConfig = normalizeManagedImageGenerationConfig(persistedGenerationConfig, persistedActiveProvider);
   const selectedSkill = allAvailableSkills.find((skill) => skill.id === draft.skillId)
     ?? resolveImageSkill(draft.skillId);
   const freeGeneration = draft.skillId === FREE_GENERATE_IMAGE_SKILL.id;
@@ -586,21 +831,30 @@ export function ImageSkillWorkbench({
   const allPlansRequired = sequenceOutput || selectedSkill.planPolicy?.selectionMode === 'all-required';
   const supportsBatchPlans = selectedSkill.defaultOutput !== 'none';
   const promptProvider = useMemo(() => {
-    const activeProvider = textProviders.find((item) => item.id === activeTextProviderId);
-    const managedProvider = textProviders.find((item) => item.id === PLATFORM_MANAGED_TEXT_PROVIDER_ID);
-    return [activeProvider, managedProvider, ...textProviders]
-      .find((provider) => isPromptTextProviderReady(provider))
-      ?? activeProvider
-      ?? textProviders[0];
-  }, [activeTextProviderId, textProviders]);
+    return textProviders.find((item) => item.id === PLATFORM_MANAGED_TEXT_PROVIDER_ID);
+  }, [textProviders]);
+  const promptFallbackProvider: ProviderConfig | undefined = undefined;
   const promptProviderReady = isPromptTextProviderReady(promptProvider);
-  const readyTextServiceCount = textProviders.filter(isPromptTextProviderReady).length;
-  const promptModelLabel = promptProvider?.model.trim() || promptProvider?.profileName.trim() || '\u672a\u9009\u62e9\u6a21\u578b';
-  const promptModelTitle = [promptProvider?.profileName.trim(), promptProvider?.model.trim()]
+  const promptRuntimeModel = textProviderRuntimeModel(promptProvider);
+  const assistantCreditEstimate = managedAiPointsForModel(promptProvider?.model || 'platform-text-default') ?? 5;
+  const promptModelLabel = promptRuntimeModel || promptProvider?.profileName.trim() || '\u672a\u9009\u62e9\u6a21\u578b';
+  const promptModelTitle = [
+    promptProvider?.profileName.trim(),
+    promptRuntimeModel,
+    promptProvider?.runtimeModel && promptProvider.runtimeModel !== promptProvider.model
+      ? `\u8ba1\u8d39\u76ee\u5f55\uff1a${promptProvider.model}`
+      : undefined,
+  ]
     .filter(Boolean)
     .join(' / ') || promptModelLabel;
-  const directReferenceAssetIds = node.referencedAssetIds ?? [];
+  const promptUsesAdminRelay = promptProvider?.profileName.startsWith('管理员专属中转') ?? false;
+  const currentProductBatchId = draft.activeProductBatchId;
+  const activeDraftBatch = draft.productBatches?.find((batch) => batch.id === currentProductBatchId);
+  const directReferenceAssetIds = activeDraftBatch
+    ? activeDraftBatch.referenceAssetIds
+    : node.referencedAssetIds ?? [];
   const allReferenceAssetIds = uniqueAssetIds(referenceAssetIds, directReferenceAssetIds);
+  currentReferenceAssetIdsRef.current = allReferenceAssetIds;
   const currentPlanSignature = imageSkillPlanSignature(
     selectedSkill,
     { ...draft, skillVersion: selectedSkill.version },
@@ -618,17 +872,11 @@ export function ImageSkillWorkbench({
   const productAssetId = validSlotAsset(referenceSlots.product) ?? allReferenceAssetIds[0];
   const styleAssetId = validSlotAsset(referenceSlots.style);
   const sceneAssetId = validSlotAsset(referenceSlots.scene);
-  const nextReferenceDropSlot: ImageSkillReferenceSlot | undefined = !productAssetId
-    ? 'product'
-    : !styleAssetId
-      ? 'style'
-      : !sceneAssetId
-        ? 'scene'
-        : undefined;
-  const referenceDropDisabled = uploading || allReferenceAssetIds.length >= 6 || !nextReferenceDropSlot;
-  const activeProvider = imageProviders.find((provider) => provider.id === generationConfig?.providerId);
+  const referenceDropDisabled = uploading || allReferenceAssetIds.length >= MAX_REFERENCE_ASSET_COUNT;
+  const activeProvider = persistedActiveProvider;
   const providerReady = generationConfig?.providerId === 'codex-sidecar' || Boolean(
-    activeProvider?.baseUrl.trim() && activeProvider?.apiKey.trim(),
+    activeProvider?.baseUrl.trim()
+      && activeProvider?.apiKey.trim(),
   );
   const running = isNodeRunning(node.status);
   const selectedPromptVariants = (currentPlanIsValid ? draft.promptVariants ?? [] : []).filter((variant) => (
@@ -651,6 +899,32 @@ export function ImageSkillWorkbench({
       && !providerCapabilityError
       && selectedPromptVariants.length,
   );
+  const regeneratablePromptVariants = (draft.promptVariants ?? []).filter((variant) => (
+    variant.prompt.trim()
+  ));
+  const regenerationCapabilityError = generationConfig ? validateImageSkillProviderCapabilities({
+    skill: selectedSkill,
+    variants: regeneratablePromptVariants,
+    providerId: generationConfig.providerId,
+    provider: activeProvider,
+    model: generationConfig.model,
+    referenceCount: allReferenceAssetIds.length,
+  }) : undefined;
+  const canRegenerate = Boolean(
+    selectedSkill.defaultOutput !== 'none'
+      && generationConfig?.mode === 'image'
+      && providerReady
+      && !regenerationCapabilityError
+      && regeneratablePromptVariants.length,
+  );
+  const activeBatchHasGeneratedResults = (draft.promptVariants ?? []).some((variant) => (
+    Boolean(variant.generationAssetIds?.length)
+  )) || Boolean(currentProductBatchId) && (node.generationHistory ?? []).some((item) => (
+    (item.productBatchId === currentProductBatchId
+      || !item.productBatchId && currentProductBatchId === draft.productBatches?.[0]?.id)
+      && item.status === 'success'
+      && Boolean(item.assetId)
+  ));
 
   useEffect(() => {
     const stalePlan = Boolean(draft.promptVariants?.length) && !currentPlanIsValid;
@@ -661,6 +935,11 @@ export function ImageSkillWorkbench({
         && !conversationContextChanged
         && !stalePlan
     ) return;
+    if (stalePlan && activeBatchHasGeneratedResults) {
+      setPromptStatus('success');
+      setPromptError('\u5f53\u524d Skill \u5df2\u66f4\u65b0\uff0c\u65e7\u65b9\u6848\u548c\u751f\u6210\u7ed3\u679c\u5df2\u4fdd\u7559\u3002\u5982\u9700\u7ee7\u7eed\u751f\u6210\uff0c\u8bf7\u5148\u91cd\u65b0\u6574\u7406\u65b9\u6848\u3002');
+      return;
+    }
     setPromptStatus('idle');
     setPromptError('当前 Skill 或版本已更新，旧需求与对话已隔离，请按当前 Skill 重新整理方案。');
     persistDraft({
@@ -688,6 +967,7 @@ export function ImageSkillWorkbench({
       count: selectedSkill.defaultCount,
     } : {});
   }, [
+    activeBatchHasGeneratedResults,
     conversationContextChanged,
     currentPlanIsValid,
     currentPlanSignature,
@@ -705,19 +985,44 @@ export function ImageSkillWorkbench({
     selectedSkillContextChanged,
     selectedSkillVersionChanged,
   ]);
+  const currentBatchTaskStates = batchTaskStates.filter((task) => (
+    currentProductBatchId ? task.productBatchId === currentProductBatchId : !task.productBatchId
+  ));
   const batchRunningTasks = batchTaskStates.filter((task) => task.status === 'running');
   const batchQueuedTasks = batchTaskStates.filter((task) => task.status === 'queued');
+  const currentBatchTaskInFlight = currentBatchTaskStates.some((task) => (
+    task.status === 'running' || task.status === 'queued'
+  )) || running && (draft.promptVariants ?? []).some((variant) => (
+    variant.generationStatus === 'running' || variant.generationStatus === 'queued'
+  ));
   const taskInFlight = running || Boolean(activeTask) || batchRunningTasks.length > 0 || batchQueuedTasks.length > 0;
   const taskQueueCount = (taskInFlight ? 1 : 0) + queuedTasks.length + batchQueuedTasks.length;
   const imagesPerPlan = sequenceOutput
     ? 1
     : Math.min(MAX_IMAGE_GENERATION_COUNT, Math.max(1, generationConfig?.count ?? selectedSkill.defaultCount));
+  const generationTargetDimensions = generationConfig
+    ? resolveImageProviderTargetDimensions(activeProvider, {
+        model: generationConfig.model,
+        aspectRatio: generationConfig.aspectRatio,
+        imageSize: generationConfig.imageSize,
+        targetDimensions: generationConfig.targetDimensions,
+      })
+    : undefined;
+  const generationSizeSummary = generationConfig
+    ? `${generationConfig.imageSize ?? '跟随模型'}${generationTargetDimensions
+      ? ` ${generationTargetDimensions.width}×${generationTargetDimensions.height}`
+      : ''}`
+    : undefined;
+  const generationParameterSummary = generationConfig
+    ? `${generationConfig.aspectRatio === 'auto' ? '自动' : generationConfig.aspectRatio} · ${generationSizeSummary} · ${imagesPerPlan}张`
+    : '生成参数';
   const selectedPlanCount = selectedPromptVariants.length;
   const totalSelectedImageCount = imagesPerPlan * Math.max(1, selectedPlanCount);
   const generationCreditEstimate = estimateImageGenerationCredits({
     count: Math.max(1, totalSelectedImageCount),
     imageSize: generationConfig?.imageSize,
     model: generationConfig?.model,
+    providerId: generationConfig?.providerId,
   });
 
   useEffect(() => {
@@ -728,7 +1033,7 @@ export function ImageSkillWorkbench({
       pendingAutoGenerationPlanSignatureRef.current = undefined;
       setPromptStatus('error');
       setPromptError(providerCapabilityError
-        ?? '\u65b9\u6848\u5df2\u6574\u7406\u5b8c\u6210\uff0c\u4f46\u5f53\u524d\u751f\u56fe\u6a21\u578b\u6216\u53c2\u6570\u4e0d\u53ef\u7528\uff0c\u8bf7\u68c0\u67e5\u751f\u6210\u8bbe\u7f6e\u3002');
+        ?? IMAGE_SKILL_GENERATION_UNAVAILABLE_MESSAGE);
       return;
     }
     const launchTimer = window.setTimeout(() => {
@@ -745,7 +1050,13 @@ export function ImageSkillWorkbench({
     providerCapabilityError,
     taskInFlight,
   ]);
-  const currentProductBatchId = draft.activeProductBatchId;
+
+  useEffect(() => {
+    if (!canGenerate || promptError !== IMAGE_SKILL_GENERATION_UNAVAILABLE_MESSAGE) return;
+    setPromptError(undefined);
+    setPromptStatus('success');
+  }, [canGenerate, promptError]);
+
   const currentResultItems = useMemo(() => (
     (node.generationHistory ?? []).filter((item) => (
       currentProductBatchId
@@ -758,20 +1069,61 @@ export function ImageSkillWorkbench({
     () => imageSkillDownloadTargets(currentResultItems, selectedSkill.title),
     [currentResultItems, selectedSkill.title],
   );
+  const firstProductBatchId = draft.productBatches?.[0]?.id;
+  const historicalProductBatchIds = useMemo(() => (
+    (draft.productBatches ?? [])
+      .filter((batch) => batch.id !== currentProductBatchId)
+      .map((batch) => batch.id)
+  ), [currentProductBatchId, draft.productBatches]);
+  const currentCleanupHasTarget = currentResultItems.length > 0;
+  const historyCleanupHasTarget = historicalProductBatchIds.length > 0;
+  const resultCleanupPlan = useMemo(() => resultCleanupDialog
+    ? createImageSkillResultCleanupPlan({
+      items: node.generationHistory ?? [],
+      outputAssetIds: node.outputAssetIds?.slice(0, 1),
+      scope: resultCleanupDialog.scope,
+      activeProductBatchId: currentProductBatchId,
+      historicalProductBatchIds,
+      legacyUnscopedProductBatchId: firstProductBatchId,
+    })
+    : undefined, [
+      currentProductBatchId,
+      firstProductBatchId,
+      historicalProductBatchIds,
+      node.generationHistory,
+      node.outputAssetIds,
+      resultCleanupDialog,
+    ]);
+  const resultCleanupDownloadTargets = useMemo(() => {
+    if (!resultCleanupPlan) return [];
+    const removedHistoryIds = new Set(resultCleanupPlan.removedHistoryItemIds);
+    return imageSkillAllDownloadTargets(
+      (node.generationHistory ?? []).filter((item) => removedHistoryIds.has(item.id)),
+      selectedSkill.title,
+    );
+  }, [node.generationHistory, resultCleanupPlan, selectedSkill.title]);
   const productBatchSummaries = useMemo<ImageSkillProductBatchSummary[]>(() => {
     const batches = draft.productBatches ?? [];
     return batches
-      .map((batch) => {
+      .flatMap((batch) => {
         const history = (node.generationHistory ?? []).filter((item) => (
           item.productBatchId === batch.id
             || (!item.productBatchId && batch.id === currentProductBatchId)
         ));
+        const hasTask = batchTaskStates.some((task) => task.productBatchId === batch.id);
+        const hasStartedVariant = batch.draft.promptVariants?.some((variant) => (
+          Boolean(variant.generationBatchId)
+            || Boolean(variant.generationAssetIds?.length)
+            || Boolean(variant.generationError)
+            || Boolean(variant.generationStatus && variant.generationStatus !== 'idle')
+        ));
+        if (!history.length && !hasTask && !hasStartedVariant) return [];
         const completedIds = new Set(
           history.filter((item) => item.status === 'success' && item.assetId)
             .map((item) => item.promptVariantId ?? item.id),
         );
         const downloadableCount = imageSkillDownloadTargets(history, batch.title).length;
-        return {
+        return [{
           id: batch.id,
           title: batch.title,
           coverAssetId: batch.productAssetId ?? batch.referenceAssetIds[0],
@@ -784,11 +1136,11 @@ export function ImageSkillWorkbench({
           referenceCount: batch.referenceAssetIds.length,
           updatedAt: batch.updatedAt,
           isActive: batch.id === currentProductBatchId,
-        };
+        }];
       })
       .sort((left, right) => Number(right.isActive) - Number(left.isActive)
         || right.updatedAt.localeCompare(left.updatedAt));
-  }, [currentProductBatchId, draft.productBatches, generationConfig?.aspectRatio, node.generationHistory]);
+  }, [batchTaskStates, currentProductBatchId, draft.productBatches, generationConfig?.aspectRatio, node.generationHistory]);
 
   async function downloadCurrentBatchImages() {
     if (downloadAllBusy || !currentDownloadTargets.length) return;
@@ -818,17 +1170,168 @@ export function ImageSkillWorkbench({
     }
   }
 
+  function requestResultCleanup(scope?: ImageSkillResultCleanupScope) {
+    if (taskInFlight) {
+      pushToast({
+        title: '当前任务正在运行',
+        detail: '请先停止生成，完成后再清理结果。',
+        tone: 'info',
+      });
+      return;
+    }
+    const nextScope = scope
+      ?? (currentCleanupHasTarget ? 'current' : 'history');
+    const hasCleanupTarget = nextScope === 'current'
+      ? currentCleanupHasTarget
+      : nextScope === 'history'
+        ? historyCleanupHasTarget
+        : currentCleanupHasTarget || historyCleanupHasTarget;
+    if (!hasCleanupTarget) return;
+    setResultCleanupDialog({ scope: nextScope, downloadStarted: false });
+  }
+
+  async function downloadAllResultsBeforeCleanup() {
+    if (downloadAllBusy || !resultCleanupDialog || !resultCleanupDownloadTargets.length) return;
+    setDownloadAllBusy(true);
+    try {
+      const productTitle = meaningfulProductTitle(draft.productBatches?.find(
+        (batch) => batch.id === currentProductBatchId,
+      )?.title) ?? selectedSkill.title;
+      const scopeTitle = resultCleanupDialog.scope === 'history'
+        ? '历史产品'
+        : resultCleanupDialog.scope === 'all'
+          ? '全部结果'
+          : productTitle;
+      await downloadImagePreviewTargetZip(
+        resultCleanupDownloadTargets,
+        `${scopeTitle}-生成结果.zip`,
+        { preferTargetTitle: true },
+      );
+      setResultCleanupDialog((current) => current
+        ? { ...current, downloadStarted: true }
+        : current);
+      pushToast({
+        title: '全部结果已开始下载',
+        detail: `已整理 ${resultCleanupDownloadTargets.length} 张图片，请确认浏览器已完成保存后再清理。`,
+        tone: 'success',
+      });
+    } catch (error) {
+      pushToast({
+        title: '批量下载失败',
+        detail: error instanceof Error ? error.message : '图片资源读取失败，请稍后重试。',
+        tone: 'error',
+      });
+    } finally {
+      setDownloadAllBusy(false);
+    }
+  }
+
+  async function confirmResultCleanup() {
+    if (!resultCleanupDialog || !resultCleanupPlan || resultCleanupBusy || taskInFlight || !generationConfig) return;
+    if (!resultCleanupPlan.removedHistoryItemIds.length && !resultCleanupPlan.removedProductBatchIds.length) return;
+    setResultCleanupBusy(true);
+    try {
+      const removedHistoryIds = new Set(resultCleanupPlan.removedHistoryItemIds);
+      const removedAssetIds = new Set(resultCleanupPlan.removedAssetIds);
+      const removedProductBatchIds = new Set(resultCleanupPlan.removedProductBatchIds);
+      const nextHistory = (node.generationHistory ?? []).filter((item) => !removedHistoryIds.has(item.id));
+      const nextOutputAssetIds = (node.outputAssetIds ?? []).filter((assetId) => !removedAssetIds.has(assetId));
+      const shouldResetCurrentGeneration = resultCleanupDialog.scope === 'current'
+        || resultCleanupDialog.scope === 'all';
+      const nextVariants = (draft.promptVariants ?? []).map((variant) => {
+        const generationAssetIds = (variant.generationAssetIds ?? [])
+          .filter((assetId) => !removedAssetIds.has(assetId));
+        const resetGeneration = shouldResetCurrentGeneration
+          || generationAssetIds.length !== (variant.generationAssetIds ?? []).length;
+        if (!resetGeneration) return variant;
+        return {
+          ...variant,
+          generationAssetIds: generationAssetIds.length ? generationAssetIds : undefined,
+          generationBatchId: generationAssetIds.length ? variant.generationBatchId : undefined,
+          generationStatus: generationAssetIds.length ? variant.generationStatus : 'idle' as const,
+          generationError: generationAssetIds.length ? variant.generationError : undefined,
+        };
+      });
+      const nextProductBatches = (draft.productBatches ?? [])
+        .filter((batch) => !removedProductBatchIds.has(batch.id));
+      const nextActiveProductBatchId = nextProductBatches.some((batch) => batch.id === draft.activeProductBatchId)
+        ? draft.activeProductBatchId
+        : nextProductBatches[0]?.id;
+      const persistedDraft = syncPersistedProductBatch(
+        {
+          ...draft,
+          promptVariants: nextVariants,
+          productBatches: nextProductBatches.length ? nextProductBatches : undefined,
+          activeProductBatchId: nextActiveProductBatchId,
+        },
+        allReferenceAssetIds,
+        generationConfig,
+      );
+      const nextGenerationConfig = { ...generationConfig, imageSkill: persistedDraft };
+      const nextNode: CanvasNodeData = {
+        ...node,
+        generationHistory: nextHistory,
+        outputAssetIds: nextOutputAssetIds.length ? nextOutputAssetIds : undefined,
+        generationConfig: nextGenerationConfig,
+      };
+
+      generationHistoryRef.current = nextHistory;
+      currentOutputAssetIdsRef.current = nextNode.outputAssetIds ?? [];
+      skillDraftsRef.current[imageSkillDraftContextKey(persistedDraft)] = persistedDraft;
+      setDraft(persistedDraft);
+      setSelectedHistoryId((current) => current && removedHistoryIds.has(current) ? undefined : current);
+      setPromptStatus(persistedDraft.promptVariants?.length ? 'success' : 'idle');
+      onPatchNode(node.id, {
+        generationHistory: nextHistory,
+        outputAssetIds: nextNode.outputAssetIds,
+        generationConfig: nextGenerationConfig,
+      });
+      onPersistState?.();
+      await onReplaceHistoryArchive?.(nextHistory);
+      const released = await releaseImageOperationResultAssets({
+        nextNode,
+        nextHistory,
+        candidateAssetIds: resultCleanupPlan.removedAssetIds,
+      });
+      setResultCleanupDialog(undefined);
+      const cleanupTitle = resultCleanupDialog.scope === 'history'
+        ? '历史产品已清空'
+        : resultCleanupDialog.scope === 'all'
+          ? '全部结果已清空'
+          : '当前产品结果已清空';
+      const removedBatchDetail = resultCleanupPlan.removedProductBatchIds.length
+        ? `，并移除 ${resultCleanupPlan.removedProductBatchIds.length} 个历史产品`
+        : '';
+      pushToast({
+        title: cleanupTitle,
+        detail: released.retainedElsewhereCount
+          ? `已移除 ${resultCleanupPlan.removedAssetIds.length} 张结果${removedBatchDetail}；其中 ${released.retainedElsewhereCount} 张仍被其他位置引用，原文件已保留。`
+          : `已移除 ${resultCleanupPlan.removedAssetIds.length} 张结果${removedBatchDetail}。Skill、参考图和输入内容均已保留。`,
+        tone: 'success',
+      });
+    } catch (error) {
+      pushToast({
+        title: '清理失败',
+        detail: error instanceof Error ? error.message : '结果清理没有完成，请稍后重试。',
+        tone: 'error',
+      });
+    } finally {
+      setResultCleanupBusy(false);
+    }
+  }
+
   useEffect(() => {
-    const initialDraft = initialSkillConfig(node);
+    const restoredDraft = initialSkillConfig(node);
+    const repairedWorkspace = reconcileImageSkillProductHistory(
+      restoredDraft,
+      node.generationHistory ?? [],
+    );
+    const initialDraft = restoreActiveImageSkillProductBatchDraft(repairedWorkspace.config);
     const activeProductBatchId = initialDraft.activeProductBatchId;
-    const migratedHistory = (node.generationHistory ?? []).map((item) => (
-      item.productBatchId || !activeProductBatchId
-        ? item
-        : { ...item, productBatchId: activeProductBatchId }
-    ));
+    const migratedHistory = repairedWorkspace.history;
     const activeBatch = initialDraft.productBatches?.find((batch) => batch.id === activeProductBatchId);
     const recoveredVariants = activeBatch
-      ? restorePromptVariantsFromHistory(initialDraft.promptVariants, activeBatch.id, migratedHistory)
+      ? restoreImageSkillPromptVariantsFromHistory(initialDraft.promptVariants, activeBatch.id, migratedHistory)
       : initialDraft.promptVariants;
     const nextDraft = recoveredVariants && !initialDraft.promptVariants?.length
       ? {
@@ -841,7 +1344,8 @@ export function ImageSkillWorkbench({
         )),
       }
       : initialDraft;
-    skillDraftsRef.current = { [skillDraftContextKey(nextDraft)]: nextDraft };
+    skillDraftsRef.current = { [imageSkillDraftContextKey(nextDraft)]: nextDraft };
+    draftRef.current = nextDraft;
     setDraft(nextDraft);
     setBriefMigrationNotice(initialBriefMigrationNotice(node));
     setPromptStatus(nextDraft.promptVariants?.length ? 'success' : 'idle');
@@ -867,7 +1371,10 @@ export function ImageSkillWorkbench({
     setBatchTaskStates([]);
     if (generationConfig && (migratedHistory.some((item, index) => item !== node.generationHistory?.[index])
       || nextDraft !== initialDraft
-      || !node.generationConfig?.imageSkill?.productBatches?.length)) {
+      || repairedWorkspace.changed
+      || JSON.stringify(nextDraft) !== JSON.stringify(node.generationConfig?.imageSkill)
+      || initialDraft.activeProductBatchId !== node.generationConfig?.imageSkill?.activeProductBatchId
+      || initialDraft.productBatches?.length !== node.generationConfig?.imageSkill?.productBatches?.length)) {
       onPatchNode(node.id, {
         generationConfig: {
           ...generationConfig,
@@ -875,8 +1382,53 @@ export function ImageSkillWorkbench({
         },
         generationHistory: migratedHistory,
       });
+      onPersistState?.();
     }
+    resumeAttemptedRef.current = false;
   }, [node.id]);
+
+  useEffect(() => {
+    if (!historyRecoveryReady || resumeAttemptedRef.current) return;
+    const resumeTimer = window.setTimeout(() => {
+      if (resumeAttemptedRef.current) return;
+      resumeAttemptedRef.current = true;
+      const recoveredDraft = initialSkillConfig(node);
+      const recoveredSkill = allAvailableSkills.find((skill) => skill.id === recoveredDraft.skillId)
+        ?? resolveImageSkill(recoveredDraft.skillId);
+      const recoveredGenerationConfig = node.generationConfig;
+      const resumableTasks = recoveredGenerationConfig
+        ? buildResumableImageSkillBatchTasks({
+            node,
+            draft: recoveredDraft,
+            generationConfig: recoveredGenerationConfig,
+            selectedSkill: recoveredSkill,
+            referenceAssetIds: uniqueAssetIds(
+              referenceAssetIds,
+              recoveredDraft.productBatches?.find((batch) => batch.id === recoveredDraft.activeProductBatchId)?.referenceAssetIds ?? [],
+              Object.values(recoveredDraft.referenceSlots ?? {}),
+            ),
+          })
+        : [];
+      draftRef.current = recoveredDraft;
+      skillDraftsRef.current[imageSkillDraftContextKey(recoveredDraft)] = recoveredDraft;
+      setDraft(recoveredDraft);
+      if (!resumableTasks.length) {
+        const recoveredSuccess = (node.generationHistory ?? []).some((item) => item.status === 'success' && item.assetId);
+        if (node.status === 'running' && recoveredSuccess && recoveredGenerationConfig) {
+          onPatchNode(node.id, {
+            status: 'success',
+            error: undefined,
+            generationConfig: { ...recoveredGenerationConfig, imageSkill: recoveredDraft },
+          });
+          onPersistState?.();
+        }
+        return;
+      }
+      runPromptBatch(resumableTasks, { force: true });
+      setPromptError('页面已刷新，正在继续未完成的生成任务。');
+    }, 0);
+    return () => window.clearTimeout(resumeTimer);
+  }, [historyRecoveryReady, node.generationHistory, node.id]);
 
   useEffect(() => {
     const active = activeTaskRef.current;
@@ -906,6 +1458,10 @@ export function ImageSkillWorkbench({
       }
       if (event.key !== 'Escape') return;
       event.preventDefault();
+      if (resultCleanupDialog) {
+        if (!resultCleanupBusy && !downloadAllBusy) setResultCleanupDialog(undefined);
+        return;
+      }
       if (skillPaletteOpen) {
         setSkillPaletteOpen(false);
         return;
@@ -922,7 +1478,15 @@ export function ImageSkillWorkbench({
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [generationSettingsOpen, historyOpen, onClose, skillPaletteOpen]);
+  }, [
+    downloadAllBusy,
+    generationSettingsOpen,
+    historyOpen,
+    onClose,
+    resultCleanupBusy,
+    resultCleanupDialog,
+    skillPaletteOpen,
+  ]);
 
   function persistDraft(
     nextDraft: CanvasImageSkillConfig,
@@ -930,50 +1494,66 @@ export function ImageSkillWorkbench({
     nodePatch: Partial<CanvasNodeData> = {},
     referenceAssetIdsOverride?: string[],
   ) {
-    if (!generationConfig) return;
+    if (!generationConfig) return undefined;
     const nextGenerationConfig = { ...generationConfig, ...generationPatch };
-    const syncedDraft = syncProductBatch(
+    const nextReferenceAssetIds = referenceAssetIdsOverride ?? allReferenceAssetIds;
+    const persistedDraft = syncPersistedProductBatch(
       nextDraft,
-      referenceAssetIdsOverride ?? allReferenceAssetIds,
+      nextReferenceAssetIds,
       nextGenerationConfig,
     );
-    skillDraftsRef.current[syncedDraft.skillId] = syncedDraft;
-    setDraft(syncedDraft);
+    skillDraftsRef.current[imageSkillDraftContextKey(persistedDraft)] = persistedDraft;
+    draftRef.current = persistedDraft;
+    currentReferenceAssetIdsRef.current = [...nextReferenceAssetIds];
+    setDraft(persistedDraft);
     onPatchNode(node.id, {
       ...nodePatch,
       generationConfig: {
         ...nextGenerationConfig,
         ...generationPatch,
-        imageSkill: syncedDraft,
+        imageSkill: persistedDraft,
       },
     });
+    return persistedDraft;
+  }
+
+  function openVideoOperations() {
+    if (!onOpenVideoOperations) return;
+    persistDraft(draft);
+    onPersistState?.();
+    onOpenVideoOperations();
   }
 
   function selectProductBatch(batchId: string) {
-    if (batchId === draft.activeProductBatchId || taskInFlight) return;
-    const target = draft.productBatches?.find((batch) => batch.id === batchId);
+    if (!generationConfig) return;
+    const currentDraft = batchId === draft.activeProductBatchId
+      ? draft
+      : syncPersistedProductBatch(draft, allReferenceAssetIds, generationConfig);
+    const target = currentDraft.productBatches?.find((batch) => batch.id === batchId);
     if (!target) return;
-    const nextDraft: CanvasImageSkillConfig = {
-      ...target.draft,
-      productBatches: draft.productBatches,
-      activeProductBatchId: batchId,
-    };
+    invalidateAssistantReferenceRequest();
+    const nextDraft = restoreImageSkillProductBatchDraft(
+      currentDraft,
+      batchId,
+      node.generationHistory ?? [],
+    );
     setPromptStatus(nextDraft.promptVariants?.length ? 'success' : 'idle');
     setPromptError(undefined);
     setPlanMode(resolvePlanModeForDraft(resolveImageSkill(nextDraft.skillId), nextDraft));
     setSelectedHistoryId((node.generationHistory ?? []).find((item) => (
       item.productBatchId === batchId && item.status === 'success' && item.assetId
     ))?.id);
+    setMobilePane('task');
     persistDraft(nextDraft, target.generation ?? {}, {
       referencedAssetIds: target.referenceAssetIds,
     }, target.referenceAssetIds);
+    onPersistState?.();
   }
 
   function createProductBatch() {
     if (taskInFlight || !generationConfig) return;
-    const current = syncProductBatch(draft, allReferenceAssetIds, generationConfig);
-    const id = `product-batch-${Date.now()}`;
-    const now = new Date().toISOString();
+    invalidateAssistantReferenceRequest();
+    const current = syncPersistedProductBatch(draft, allReferenceAssetIds, generationConfig);
     const nextDraftBase = stripProductBatchState(current);
     const nextDraft: CanvasImageSkillConfig = {
       ...nextDraftBase,
@@ -983,25 +1563,15 @@ export function ImageSkillWorkbench({
       promptVariants: undefined,
       promptPlanSignature: undefined,
       conversation: undefined,
-      productBatches: [
-        ...(current.productBatches ?? []),
-        {
-          id,
-          title: '\u672a\u547d\u540d\u4ea7\u54c1\u8349\u7a3f',
-          referenceAssetIds: [],
-          createdAt: now,
-          updatedAt: now,
-          draft: nextDraftBase,
-          generation: snapshotGenerationConfig(generationConfig),
-        },
-      ],
-      activeProductBatchId: id,
+      productBatches: current.productBatches,
+      activeProductBatchId: undefined,
     };
     setPromptStatus('idle');
     setPromptError(undefined);
     setSelectedHistoryId(undefined);
     setPlanMode(resolvePlanModeForDraft(selectedSkill, nextDraft));
     persistDraft(nextDraft, {}, { referencedAssetIds: [] }, []);
+    onPersistState?.();
   }
 
   function renameProductBatch(batchId: string, title: string) {
@@ -1009,7 +1579,7 @@ export function ImageSkillWorkbench({
       batch.id === batchId ? { ...batch, title, updatedAt: new Date().toISOString() } : batch
     ));
     const nextDraft = { ...draft, productBatches: nextBatches };
-    skillDraftsRef.current[nextDraft.skillId] = nextDraft;
+    skillDraftsRef.current[imageSkillDraftContextKey(nextDraft)] = nextDraft;
     setDraft(nextDraft);
     onPatchNode(node.id, {
       generationConfig: generationConfig ? {
@@ -1049,6 +1619,7 @@ export function ImageSkillWorkbench({
     const batches = draft.productBatches ?? [];
     const target = batches.find((batch) => batch.id === batchId);
     if (!target || batches.length <= 1) return;
+    invalidateAssistantReferenceRequest();
     const nextBatches = batches.filter((batch) => batch.id !== batchId);
     const nextActive = [...nextBatches]
       .sort((left, right) => productBatchContentScore(right, node.generationHistory ?? [])
@@ -1056,7 +1627,7 @@ export function ImageSkillWorkbench({
         || right.updatedAt.localeCompare(left.updatedAt))[0];
     if (!nextActive) return;
     const nextHistory = (node.generationHistory ?? []).filter((item) => item.productBatchId !== batchId);
-    const recoveredVariants = restorePromptVariantsFromHistory(
+    const recoveredVariants = restoreImageSkillPromptVariantsFromHistory(
       nextActive.draft.promptVariants,
       nextActive.id,
       nextHistory,
@@ -1067,7 +1638,7 @@ export function ImageSkillWorkbench({
       productBatches: nextBatches,
       activeProductBatchId: nextActive.id,
     };
-    skillDraftsRef.current[nextDraft.skillId] = nextDraft;
+    skillDraftsRef.current[imageSkillDraftContextKey(nextDraft)] = nextDraft;
     setDraft(nextDraft);
     setPromptStatus(nextDraft.promptVariants?.length ? 'success' : 'idle');
     setSelectedHistoryId(undefined);
@@ -1080,6 +1651,8 @@ export function ImageSkillWorkbench({
         imageSkill: nextDraft,
       } : generationConfig,
     });
+    onPersistState?.();
+    void onReplaceHistoryArchive?.(nextHistory);
     pushToast({
       title: '产品批次已删除',
       detail: nextActive.referenceAssetIds.length || nextActive.draft.promptVariants?.length
@@ -1098,35 +1671,43 @@ export function ImageSkillWorkbench({
       const nextRecentSkillIds = [skill.id, ...recentSkillIds.filter((id) => id !== skill.id)]
         .slice(0, MAX_RECENT_SKILLS);
       setRecentSkillIds(nextRecentSkillIds);
-      writeStorage(RECENT_SKILLS_STORAGE_KEY, nextRecentSkillIds);
+      writePersistedImageSkillIds(RECENT_SKILLS_STORAGE_KEY, nextRecentSkillIds);
     }
     if (skill.id === draft.skillId) return;
+    invalidateAssistantReferenceRequest();
 
-    // Keep a local draft per Skill so switching context never destroys an
-    // unfinished brief, selected Prompt variants, or its advanced options.
-    skillDraftsRef.current[skillDraftContextKey(draft)] = draft;
+    // Pending Skill drafts stay outside product batches. Existing generated
+    // batches are still synced before switching so their edits are preserved.
+    const currentDraft = generationConfig
+      ? syncPersistedProductBatch(draft, allReferenceAssetIds, generationConfig)
+      : draft;
+    skillDraftsRef.current[imageSkillDraftContextKey(currentDraft)] = currentDraft;
     const savedDraft = skillDraftsRef.current[`${skill.id}@${skill.version}`];
-    const nextDraft = savedDraft
-      ? {
-        ...savedDraft,
-        referenceSlots: savedDraft.referenceSlots ? { ...savedDraft.referenceSlots } : undefined,
-        quickRequirements: savedDraft.quickRequirements ? [...savedDraft.quickRequirements] : undefined,
-        promptVariants: savedDraft.promptVariants?.map((variant) => ({ ...variant })),
-      }
-      : createDefaultImageSkillConfig(
-        skill.id,
-        '',
-      );
-    if (!savedDraft) {
-      nextDraft.brief = suggestImageSkillBrief(nextDraft);
-    }
+    const preparedDraft = prepareImageSkillDraftForSwitch({
+      currentDraft,
+      targetSkill: skill,
+      cachedDraft: savedDraft,
+    });
+    const targetBatch = preparedDraft.productBatches?.find((batch) => (
+      batch.id === preparedDraft.activeProductBatchId
+    ));
+    const recoveredVariants = targetBatch
+      ? restoreImageSkillPromptVariantsFromHistory(
+        preparedDraft.promptVariants,
+        targetBatch.id,
+        node.generationHistory ?? [],
+      )
+      : preparedDraft.promptVariants;
+    const nextDraft = recoveredVariants === preparedDraft.promptVariants
+      ? preparedDraft
+      : { ...preparedDraft, promptVariants: recoveredVariants };
     setPlanMode(resolvePlanModeForDraft(skill, nextDraft));
     setGenerationSettingsOpen(false);
-    const generationDefaults = skill.defaultOutput === 'none' ? {} : {
+    const generationDefaults = targetBatch?.generation ?? (skill.defaultOutput === 'none' ? {} : {
       aspectRatio: skill.defaultAspectRatio,
       imageSize: skill.defaultImageSize,
       count: skill.defaultCount,
-    };
+    });
     if (skill.id === 'conversation-edit') {
       const latestResultAssetId = node.generationHistory?.find((item) => item.status === 'success' && item.assetId)?.assetId;
       if (latestResultAssetId) {
@@ -1137,13 +1718,15 @@ export function ImageSkillWorkbench({
         persistDraft(nextDraft, generationDefaults, {
           referencedAssetIds: uniqueAssetIds(directReferenceAssetIds, [latestResultAssetId]),
         });
+        onPersistState?.();
         return;
       }
     }
-    const nextReferenceAssetIds = savedDraft ? savedDraftReferenceAssetIds(savedDraft) : [];
+    const nextReferenceAssetIds = savedDraftReferenceAssetIds(nextDraft);
     persistDraft(nextDraft, generationDefaults, {
       referencedAssetIds: nextReferenceAssetIds,
     }, nextReferenceAssetIds);
+    onPersistState?.();
   }
 
   function getSkillDraftImpact(skill: ImageSkillDefinition): ImageSkillDraftImpact {
@@ -1182,9 +1765,9 @@ export function ImageSkillWorkbench({
   }
 
   function updatePinnedSkills(nextPinnedIds: string[]) {
-    const normalized = normalizePinnedImageSkillIds(nextPinnedIds);
+    const normalized = normalizePersistedImageSkillIds(nextPinnedIds, MAX_PINNED_SKILLS);
     setPinnedSkillIds(normalized);
-    writeStorage(PINNED_SKILLS_STORAGE_KEY, normalized);
+    writePersistedImageSkillIds(PINNED_SKILLS_STORAGE_KEY, normalized);
   }
 
   function togglePinnedSkill(skillId: string) {
@@ -1227,30 +1810,33 @@ export function ImageSkillWorkbench({
     event.stopPropagation();
     referenceDragDepthRef.current = 0;
     setIsReferenceDragActive(false);
-    if (referenceDropDisabled || !nextReferenceDropSlot) return;
-    void handleReferenceUpload({ files: Array.from(event.dataTransfer.files), slot: nextReferenceDropSlot });
+    if (referenceDropDisabled) return;
+    void handleReferenceUpload({ files: Array.from(event.dataTransfer.files) });
   }
 
-  function openReferenceUpload(slot: ImageSkillReferenceSlot) {
-    pendingUploadSlotRef.current = slot;
+  function openReferenceUpload() {
     fileInputRef.current?.click();
   }
 
+  function invalidateAssistantReferenceRequest() {
+    assistantReferenceRevisionRef.current += 1;
+    assistantAbortControllerRef.current?.abort();
+    assistantAbortControllerRef.current = undefined;
+    setPromptStatus('idle');
+    setPromptError(undefined);
+  }
+
   async function handleReferenceUpload(
-    event: ChangeEvent<HTMLInputElement> | { files: File[]; slot: ImageSkillReferenceSlot },
+    event: ChangeEvent<HTMLInputElement> | { files: File[] },
   ) {
     const isDropUpload = 'files' in event;
     const files = (isDropUpload ? event.files : Array.from(event.target.files ?? []))
       .filter((file) => file.type.startsWith('image/'));
     if (!isDropUpload) event.target.value = '';
     if (!files.length) return;
-    const slot = isDropUpload ? event.slot : pendingUploadSlotRef.current;
-    const previousSlotAssetId = draft.referenceSlots?.[slot];
-    const replacingDirectAsset = Boolean(
-      previousSlotAssetId && directReferenceAssetIds.includes(previousSlotAssetId),
-    );
-    const availableSlots = Math.max(0, 6 - allReferenceAssetIds.length + (replacingDirectAsset ? 1 : 0));
+    const availableSlots = Math.max(0, MAX_REFERENCE_ASSET_COUNT - allReferenceAssetIds.length);
     if (!availableSlots) return;
+    invalidateAssistantReferenceRequest();
     setUploading(true);
     setUploadError(undefined);
     try {
@@ -1267,12 +1853,11 @@ export function ImageSkillWorkbench({
         return asset;
       }));
       const nextReferenceAssetIds = uniqueAssetIds(
-        allReferenceAssetIds.filter((assetId) => assetId !== previousSlotAssetId),
+        allReferenceAssetIds,
         assets.map((asset) => asset.id),
       );
-      const replacingProductContext = slot === 'product' && Boolean(
-        previousSlotAssetId || draft.promptVariants?.length,
-      );
+      const assigningFirstPrimary = !productAssetId && Boolean(assets[0]);
+      const replacingProductContext = assigningFirstPrimary && Boolean(draft.promptVariants?.length);
       const nextDraftBase: CanvasImageSkillConfig = {
         ...draft,
         ...(replacingProductContext ? {
@@ -1286,7 +1871,7 @@ export function ImageSkillWorkbench({
         } : {}),
         referenceSlots: {
           ...draft.referenceSlots,
-          [slot]: assets[0].id,
+          ...(assigningFirstPrimary ? { product: assets[0].id } : {}),
         },
         ...(freeGeneration ? {} : {
           promptVariants: undefined,
@@ -1320,21 +1905,17 @@ export function ImageSkillWorkbench({
           ),
         ])
         : nextDraft;
-      setDraft(nextConversationDraft);
-      onPatchNode(node.id, {
+      const persistedConversationDraft = persistDraft(nextConversationDraft, {}, {
         referencedAssetIds: nextReferenceAssetIds,
-        generationConfig: generationConfig ? {
-          ...generationConfig,
-          imageSkill: nextConversationDraft,
-        } : generationConfig,
-      });
+      }, nextReferenceAssetIds) ?? nextConversationDraft;
+      onPersistState?.();
       if (!freeGeneration) {
         void sendAssistantMessage(
           '\u5df2\u4e0a\u4f20\u65b0\u7684\u53c2\u8003\u56fe\u7247\uff0c\u8bf7\u5148\u8bc6\u522b\u56fe\u7247\uff0c\u518d\u6839\u636e\u5f53\u524d Skill \u5224\u65ad\u8fd8\u9700\u8981\u786e\u8ba4\u54ea\u4e9b\u4fe1\u606f\u3002',
           {
-            baseDraft: nextDraft,
+            baseDraft: persistedConversationDraft,
             assetIds: nextReferenceAssetIds,
-            preserveBrief: false,
+            preserveBrief: !replacingProductContext,
           },
         );
       }
@@ -1345,10 +1926,36 @@ export function ImageSkillWorkbench({
     }
   }
 
-  function removeReferenceSlot(slot: ImageSkillReferenceSlot, assetId: string) {
+  function setPrimaryReference(assetId: string) {
+    if (productAssetId === assetId || !allReferenceAssetIds.includes(assetId)) return;
+    invalidateAssistantReferenceRequest();
     const nextSlots = { ...draft.referenceSlots };
-    if (nextSlots[slot] === assetId) delete nextSlots[slot];
+    (Object.keys(nextSlots) as Array<keyof typeof nextSlots>).forEach((slot) => {
+      if (nextSlots[slot] === assetId) delete nextSlots[slot];
+    });
+    nextSlots.product = assetId;
+    persistDraft({
+      ...draft,
+      referenceSlots: nextSlots,
+      ...(freeGeneration ? {} : {
+        promptVariants: undefined,
+        promptPlanSignature: undefined,
+      }),
+    }, {}, {}, allReferenceAssetIds);
+    onPersistState?.();
+  }
+
+  function removeReferenceAsset(assetId: string) {
+    invalidateAssistantReferenceRequest();
+    const nextSlots = { ...draft.referenceSlots };
+    (Object.keys(nextSlots) as Array<keyof typeof nextSlots>).forEach((slot) => {
+      if (nextSlots[slot] === assetId) delete nextSlots[slot];
+    });
     const nextReferenceAssetIds = allReferenceAssetIds.filter((id) => id !== assetId);
+    if (productAssetId === assetId && nextReferenceAssetIds.length) {
+      nextSlots.product = nextReferenceAssetIds[0];
+    }
+    const removedLastReference = !nextReferenceAssetIds.length;
     const nextDraftBase: CanvasImageSkillConfig = {
       ...draft,
       ...(Object.keys(nextSlots).length ? { referenceSlots: nextSlots } : { referenceSlots: undefined }),
@@ -1356,7 +1963,7 @@ export function ImageSkillWorkbench({
         promptVariants: undefined,
         promptPlanSignature: undefined,
       }),
-      ...(slot === 'product' ? {
+      ...(removedLastReference ? {
         brief: '',
         quickRequirements: undefined,
         outputSpec: undefined,
@@ -1366,12 +1973,38 @@ export function ImageSkillWorkbench({
         desiredPromptCountMode: 'auto' as const,
       } : {}),
     };
-    const nextDraft = slot === 'product'
+    const nextDraft = removedLastReference
       ? withConversation(nextDraftBase, [], true, { phase: 'idle' })
       : nextDraftBase;
-    persistDraft(nextDraft, {}, {
+    const sanitizedDraft = pruneImageSkillDraftReferences(nextDraft, nextReferenceAssetIds);
+    let historyReferencesChanged = false;
+    const nextGenerationHistory = (node.generationHistory ?? []).map((item) => {
+      if (!item.referenceAssetIds?.includes(assetId)) return item;
+      const belongsToCurrentBatch = currentProductBatchId
+        ? item.productBatchId === currentProductBatchId
+          || (!item.productBatchId && currentProductBatchId === draft.productBatches?.[0]?.id)
+        : true;
+      if (!belongsToCurrentBatch) return item;
+      historyReferencesChanged = true;
+      const referenceAssetIds = item.referenceAssetIds.filter((id) => id !== assetId);
+      return {
+        ...item,
+        referenceAssetIds: referenceAssetIds.length ? referenceAssetIds : undefined,
+      };
+    });
+    persistDraft(sanitizedDraft, {}, {
       referencedAssetIds: nextReferenceAssetIds,
+      ...(historyReferencesChanged ? { generationHistory: nextGenerationHistory } : {}),
     }, nextReferenceAssetIds);
+    if (historyReferencesChanged) {
+      generationHistoryRef.current = nextGenerationHistory;
+    }
+    onPersistState?.();
+    if (historyReferencesChanged && onReplaceHistoryArchive) {
+      void onReplaceHistoryArchive(nextGenerationHistory).catch((error) => {
+        console.error('Unable to remove reference image from image operations history archive', error);
+      });
+    }
   }
 
   function updatePromptInputs(nextDraft: CanvasImageSkillConfig) {
@@ -1462,8 +2095,11 @@ export function ImageSkillWorkbench({
   }
 
   function resetCurrentSkillSession() {
+    if (taskInFlight || !generationConfig) return;
+    invalidateAssistantReferenceRequest();
+    const current = syncPersistedProductBatch(draft, allReferenceAssetIds, generationConfig);
     const sessionDraft = withConversation({
-      ...draft,
+      ...stripProductBatchState(current),
       brief: '',
       referenceSlots: undefined,
       quickRequirements: undefined,
@@ -1474,12 +2110,20 @@ export function ImageSkillWorkbench({
         ?? selectedSkill.assistantPolicy?.solutionCount
         ?? 1,
       desiredPromptCountMode: 'auto',
+      conversation: undefined,
     }, [], true);
-    persistDraft(sessionDraft, {}, { referencedAssetIds: [] }, []);
+    const nextDraft: CanvasImageSkillConfig = {
+      ...sessionDraft,
+      productBatches: current.productBatches,
+      activeProductBatchId: undefined,
+    };
+    persistDraft(nextDraft, {}, { referencedAssetIds: [] }, []);
     setPromptStatus('idle');
     setPromptError(undefined);
+    setSelectedHistoryId(undefined);
     setPendingFreeTaskConfirmation(undefined);
-    setPlanMode(resolvePlanModeForDraft(selectedSkill, sessionDraft));
+    setPlanMode(resolvePlanModeForDraft(selectedSkill, nextDraft));
+    setMobilePane('task');
   }
 
   function confirmFreeTaskPlan() {
@@ -1508,18 +2152,26 @@ export function ImageSkillWorkbench({
       assetIds?: string[];
       preserveBrief?: boolean;
       replaceFreeTasks?: boolean;
+      action?: ImageSkillAssistantAction;
     } = {},
   ) {
-    if (promptStatus === 'running') return;
+    if (promptStatus === 'running' && assistantAbortControllerRef.current) return;
     pendingAutoGenerationPlanSignatureRef.current = undefined;
     const baseDraft = options.baseDraft ?? draft;
     const requestSkill = allAvailableSkills.find((skill) => skill.id === baseDraft.skillId)
       ?? resolveImageSkill(baseDraft.skillId);
     const freeRequest = requestSkill.id === FREE_GENERATE_IMAGE_SKILL.id;
+    const refreshReferenceAndPlan = !freeRequest && isImageSkillRefreshAction(options.action);
     const requestBaseDraft = freeRequest && options.replaceFreeTasks
       ? { ...baseDraft, promptVariants: undefined }
       : freeRequest
         ? baseDraft
+        : refreshReferenceAndPlan
+          ? {
+            ...baseDraft,
+            skillVersion: requestSkill.version,
+            contextSignature: imageSkillContextSignature(requestSkill),
+          }
         : {
           ...baseDraft,
           skillVersion: requestSkill.version,
@@ -1535,11 +2187,37 @@ export function ImageSkillWorkbench({
       + '-'
       + taskSequenceRef.current;
     const attachedAssetIds = uniqueAssetIds(options.assetIds ?? allReferenceAssetIds);
-    const request = content.trim() || '\u8bf7\u8bc6\u522b\u6211\u521a\u4e0a\u4f20\u7684\u56fe\u7247\uff0c\u5e76\u6839\u636e\u5f53\u524d Skill \u544a\u8bc9\u6211\u8fd8\u9700\u8981\u8865\u5145\u54ea\u4e9b\u4fe1\u606f\u3002';
+    assistantAbortControllerRef.current?.abort();
+    const assistantAbortController = new AbortController();
+    assistantAbortControllerRef.current = assistantAbortController;
+    const assistantReferenceRevision = assistantReferenceRevisionRef.current;
+    const requestReferencesAreCurrent = () => (
+      assistantAbortControllerRef.current === assistantAbortController
+      && !assistantAbortController.signal.aborted
+      && assistantReferenceRevisionRef.current === assistantReferenceRevision
+      && isImageSkillReferenceRequestCurrent(
+        attachedAssetIds,
+        currentReferenceAssetIdsRef.current,
+      )
+    );
+    const request = refreshReferenceAndPlan
+      ? IMAGE_SKILL_REFRESH_ACTION_REQUEST
+      : content.trim() || '\u8bf7\u8bc6\u522b\u6211\u521a\u4e0a\u4f20\u7684\u56fe\u7247\uff0c\u5e76\u6839\u636e\u5f53\u524d Skill \u544a\u8bc9\u6211\u8fd8\u9700\u8981\u8865\u5145\u54ea\u4e9b\u4fe1\u606f\u3002';
     const referenceSignature = imageSkillReferenceSignature(attachedAssetIds);
     const currentPhase = resolveImageSkillConversationPhase(baseDraft);
-    const planningRequested = !freeRequest && isImageSkillPlanningStartRequest(request);
-    const recognitionRetryRequested = !freeRequest && isImageSkillRecognitionRetryRequest(request);
+    const planningRequested = !freeRequest && (
+      refreshReferenceAndPlan || isImageSkillPlanningStartRequest(request)
+    );
+    const recognitionRetryRequested = !freeRequest
+      && !refreshReferenceAndPlan
+      && isImageSkillRecognitionRetryRequest(request);
+    const persistAssistantDraft = (
+      nextDraft: CanvasImageSkillConfig,
+      generationPatch: Partial<NonNullable<CanvasNodeData['generationConfig']>> = {},
+      nodePatch: Partial<CanvasNodeData> = {},
+    ) => requestReferencesAreCurrent()
+      ? persistDraft(nextDraft, generationPatch, nodePatch, attachedAssetIds)
+      : undefined;
     let recognitionIsCurrent = hasCurrentImageSkillRecognition(baseDraft.conversation, referenceSignature);
     const referenceContextChanged = Boolean(
       attachedAssetIds.length
@@ -1560,14 +2238,18 @@ export function ImageSkillWorkbench({
         'Return the complete executable deliverable now. Preserve the attached product identity in every item and reuse the cached recognition instead of returning another recognition report.',
       ].join('\n')
       : '';
-    const nextBrief = options.preserveBrief === false
-      ? baseDraft.brief
-      : !baseDraft.brief.trim() || baseDraft.brief.trim() === request
+    const operatorBrief = stripTransientImageSkillAssistantCommands(baseDraft.brief);
+    const nextBrief = refreshReferenceAndPlan || options.preserveBrief === false
+      ? operatorBrief
+      : !operatorBrief || operatorBrief === request
         ? request
-        : baseDraft.brief.trim() + '\n' + request;
+        : operatorBrief + '\n' + request;
     const previousMessages = conversationMatchesSkill(baseDraft, requestSkill)
       ? baseDraft.conversation?.messages ?? []
       : [];
+    // Replanning must reuse the accepted answers and constraints from the
+    // existing conversation instead of reopening the recognition workflow.
+    const modelContextMessages = previousMessages;
     const previousReferenceMessage = [...previousMessages]
       .reverse()
       .find((message) => message.role === 'assistant'
@@ -1603,24 +2285,29 @@ export function ImageSkillWorkbench({
         '[END CACHED RECOGNITION]',
       ].join('\n')
       : '';
-    const defaultOutputSpec = resolveImageSkillOutputSpec(
-      requestSkill,
-      {
-        ...requestBaseDraft,
-        brief: nextBrief,
-        ...(baseDraft.desiredPromptCountMode === 'manual'
-          ? {}
-          : { outputSpec: undefined }),
-      },
-      request,
-    );
-    const requestDeclaredOutputSpec = inferImageSkillSequenceSpec(request, 'user');
+    const defaultOutputSpec = refreshReferenceAndPlan
+      ? resolveImageSkillRefreshOutputSpec(requestSkill, requestBaseDraft)
+      : resolveImageSkillOutputSpec(
+        requestSkill,
+        {
+          ...requestBaseDraft,
+          brief: nextBrief,
+          ...(baseDraft.desiredPromptCountMode === 'manual'
+            ? {}
+            : { outputSpec: undefined }),
+        },
+        request,
+      );
+    const requestDeclaredOutputSpec = refreshReferenceAndPlan
+      ? undefined
+      : inferImageSkillSequenceSpec(request, 'user');
     const skillDeclaredOutputSpec = inferImageSkillSequenceSpec(
       [requestSkill.title, requestSkill.shortTitle, requestSkill.description, requestSkill.instruction].join('\n'),
       'skill',
     );
-    const declaredOutputSpec = requestDeclaredOutputSpec
-      ?? skillDeclaredOutputSpec;
+    const declaredOutputSpec = refreshReferenceAndPlan
+      ? defaultOutputSpec.countSource === 'default' ? undefined : defaultOutputSpec
+      : requestDeclaredOutputSpec ?? skillDeclaredOutputSpec;
     const freeFallbackVariants = freeRequest
       ? createFreePromptVariants(
         request,
@@ -1641,17 +2328,32 @@ export function ImageSkillWorkbench({
       || requestedOutputSpec.countSource === 'skill'
       || requestedOutputSpec.countSource === 'manual';
     const promptCount = requestedOutputSpec.count;
-    const planningPhaseInstruction = planningRequested
+    const refreshKeepsExistingPlan = refreshReferenceAndPlan && Boolean(baseDraft.promptVariants?.length);
+    const planningPhaseInstruction = refreshReferenceAndPlan
       ? [
+        '',
+        '[REPLAN FROM ACCEPTED CONTEXT — FORWARD-ONLY]',
+        'The operator explicitly requested a new executable plan based on the current accepted context.',
+        'Preserve cached image recognition, every confirmed answer, the operator brief, business constraints, product identity, and the current output contract. Do not restart recognition and do not ask the operator to reconfirm facts already present in the conversation.',
+        enforceOutputCount
+          ? `Replace the previous plan with a complete new ${requestedOutputSpec.count}${requestedOutputSpec.unitLabel} sequence now, with one directly usable image prompt for every item.`
+          : 'Replace the previous plan with a complete new Skill deliverable now, with one directly usable image prompt for every required item.',
+        'Make the new plan meaningfully different from the previous one while remaining inside the accepted facts and active Skill. Ask only when a genuinely new required business fact is absent.',
+        '[END REPLAN FROM ACCEPTED CONTEXT]',
+      ].join('\n')
+      : planningRequested
+        ? [
         '',
         '[PLANNING PHASE — FORWARD-ONLY]',
         'The operator has explicitly started the Skill deliverable planning phase.',
         'Image recognition is complete and accepted. Do not return to recognition or ask for recognition confirmation.',
-        `Return the complete ${requestedOutputSpec.count}${requestedOutputSpec.unitLabel} sequence now, with one directly usable image prompt for every item.`,
+        enforceOutputCount
+          ? `Return the complete ${requestedOutputSpec.count}${requestedOutputSpec.unitLabel} sequence now, with one directly usable image prompt for every item.`
+          : `Derive the complete deliverable structure from the active Skill now, then return one directly usable image prompt for every required item. Do not collapse multiple Skill deliverables into one generic plan.`,
         'If a genuinely required business fact is still missing, ask only that exact fact. Never suggest re-recognizing the image.',
         '[END PLANNING PHASE]',
-      ].join('\n')
-      : '';
+          ].join('\n')
+        : '';
     const existingPlanContractError = baseDraft.promptVariants?.length
       ? validateImageSkillExecutionPlan(requestSkill, baseDraft, attachedAssetIds)
       : undefined;
@@ -1662,11 +2364,13 @@ export function ImageSkillWorkbench({
         { ...baseDraft, skillVersion: requestSkill.version },
         attachedAssetIds,
       );
-    const existingPromptVariants = freeRequest
-      ? requestBaseDraft.promptVariants ?? []
-      : existingPlanIsCurrent
-        ? baseDraft.promptVariants ?? []
-        : [];
+    const existingPromptVariants = refreshReferenceAndPlan
+      ? []
+      : freeRequest
+        ? requestBaseDraft.promptVariants ?? []
+        : existingPlanIsCurrent
+          ? baseDraft.promptVariants ?? []
+          : [];
     const incompleteExistingSequence = !freeRequest
       && existingPromptVariants.length > 0
       && (!enforceOutputCount
@@ -1680,13 +2384,19 @@ export function ImageSkillWorkbench({
       : planningRequested
         ? 'planning'
         : currentPhase;
+    const shouldClearPromptVariantsForRequest = !freeRequest && !refreshReferenceAndPlan
+      || incompleteExistingSequence;
     const nextRequestDraft = withConversation({
       ...requestBaseDraft,
       brief: nextBrief,
-      desiredPromptCount: promptCount,
+      desiredPromptCount: refreshKeepsExistingPlan
+        ? baseDraft.desiredPromptCount ?? promptCount
+        : promptCount,
       desiredPromptCountMode: baseDraft.desiredPromptCountMode ?? 'auto',
-      outputSpec: requestedOutputSpec,
-      ...(!freeRequest || incompleteExistingSequence ? {
+      outputSpec: refreshKeepsExistingPlan
+        ? baseDraft.outputSpec ?? requestedOutputSpec
+        : requestedOutputSpec,
+      ...(shouldClearPromptVariantsForRequest ? {
         promptVariants: undefined,
         promptPlanSignature: undefined,
       } : {}),
@@ -1710,13 +2420,13 @@ export function ImageSkillWorkbench({
     });
     const requestDraft = nextRequestDraft;
     const assistantPlanningDraft = existingPromptVariants.length
-      ? { ...requestDraft, promptVariants: existingPromptVariants }
-      : requestDraft;
+        ? { ...requestDraft, promptVariants: existingPromptVariants }
+        : requestDraft;
     const fallbackVariants = freeRequest ? freeFallbackVariants : [];
     setBriefMigrationNotice(undefined);
     setPromptStatus('running');
     setPromptError(undefined);
-    persistDraft(requestDraft);
+    persistAssistantDraft(requestDraft);
 
     if (visibleFactsContinuationBlocked) {
       const blockedMessage = createConversationMessage(
@@ -1727,7 +2437,7 @@ export function ImageSkillWorkbench({
           missingFields: ['当前 Skill 仍要求的必要信息'],
         },
       );
-      persistDraft(withConversation(requestDraft, [
+      persistAssistantDraft(withConversation(requestDraft, [
         ...requestDraft.conversation!.messages,
         blockedMessage,
       ]));
@@ -1750,7 +2460,7 @@ export function ImageSkillWorkbench({
         const confirmationDraft = options.replaceFreeTasks
           ? { ...requestDraft, promptVariants: baseDraft.promptVariants }
           : requestDraft;
-        persistDraft(withConversation(confirmationDraft, [...requestDraft.conversation!.messages, {
+        persistAssistantDraft(withConversation(confirmationDraft, [...requestDraft.conversation!.messages, {
           ...assistantMessage,
           content: `已整理 ${fallbackVariants.length} 组任务，请确认后写入右侧方案。`,
         }]));
@@ -1763,9 +2473,16 @@ export function ImageSkillWorkbench({
         : undefined;
       const resultDraft: CanvasImageSkillConfig = {
         ...withConversation(requestDraft, [...requestDraft.conversation!.messages, assistantMessage]),
-        ...(nextVariants?.length ? { promptVariants: nextVariants } : { promptVariants: undefined }),
+        ...(nextVariants?.length
+          ? { promptVariants: nextVariants }
+          : refreshReferenceAndPlan && requestDraft.promptVariants?.length
+            ? {
+              promptVariants: requestDraft.promptVariants,
+              promptPlanSignature: requestDraft.promptPlanSignature,
+            }
+            : { promptVariants: undefined }),
       };
-      persistDraft(nextVariants?.length && !freeRequest
+      persistAssistantDraft(nextVariants?.length && !freeRequest
         ? withCurrentImageSkillPlan(requestSkill, resultDraft, nextVariants, attachedAssetIds)
         : resultDraft);
       setPromptStatus(freeRequest ? 'success' : 'error');
@@ -1781,10 +2498,11 @@ export function ImageSkillWorkbench({
       const attachments = shouldSendReferenceImages
         ? await imageSkillAssistantAttachments(requestDraft, attachedAssetIds)
         : [];
+      if (!requestReferencesAreCurrent()) return;
       if (shouldSendReferenceImages && attachedAssetIds.length && !attachments.length) {
         throw new Error('\u65e0\u6cd5\u4ece\u672c\u5730\u8d44\u4ea7\u5e93\u8bfb\u53d6\u56fe\u7247\uff0c\u8bf7\u91cd\u65b0\u4e0a\u4f20\u540e\u518d\u8bd5\u3002');
       }
-      const response = await callLLM({
+      const response = await callLLMWithProviderFallback({
         provider: promptProvider.providerType,
         baseUrl: promptProvider.baseUrl,
         apiKey: promptProvider.apiKey,
@@ -1804,7 +2522,7 @@ export function ImageSkillWorkbench({
               + recognitionContextInstruction
               + planningPhaseInstruction,
           },
-          ...previousMessages.map((message) => ({
+          ...modelContextMessages.map((message) => ({
             role: message.role,
             content: message.content,
           })),
@@ -1819,14 +2537,17 @@ export function ImageSkillWorkbench({
           ? Math.min(18000, Math.max(7600, promptCount * 1200))
           : 18000,
         timeoutMs: 120000,
+        signal: assistantAbortController.signal,
         requestId,
-      });
+      }, promptFallbackProvider);
+      if (!requestReferencesAreCurrent()) return;
       if (!response.ok || !response.content?.trim()) {
         throw new Error(response.error || '\u591a\u6a21\u6001\u8bed\u8a00\u6a21\u578b\u6ca1\u6709\u8fd4\u56de\u6709\u6548\u7684 Skill \u54cd\u5e94\u3002');
       }
       let parsed = parseImageSkillAssistantResponse(response.content, fallbackVariants, MAX_IMAGE_SKILL_PLAN_COUNT);
       if (hasReferenceAssets) {
-        const referenceSummary = parsed.imageSummary ?? previousReferenceSummary;
+        const referenceSummary = parsed.imageSummary
+          ?? previousReferenceSummary;
         const summaryFinding = referenceSummary?.title
           ? `识别对象：${referenceSummary.title}${referenceSummary.subtitle ? `；${referenceSummary.subtitle}` : ''}`
           : '';
@@ -1843,6 +2564,18 @@ export function ImageSkillWorkbench({
               : summaryFinding
                 ? [summaryFinding]
                 : [attachmentBoundaryFinding],
+        };
+      }
+      if (!freeRequest && parsed.stage === 'needs-input') {
+        const groundedChoices = filterImageSkillQuickReplyGroupsBySkill(
+          parsed.quickReplyGroups,
+          parsed.quickReplies,
+          requestSkill,
+        );
+        parsed = {
+          ...parsed,
+          quickReplyGroups: groundedChoices.groups,
+          quickReplies: groundedChoices.quickReplies,
         };
       }
       const assistantResolvedCount = Math.max(
@@ -1920,7 +2653,7 @@ export function ImageSkillWorkbench({
         || firstReferenceMismatch
         || firstContinuationBlocked
         || firstPlanningBlocked) {
-        const repairResponse = await callLLM({
+        const repairResponse = await callLLMWithProviderFallback({
           provider: promptProvider.providerType,
           baseUrl: promptProvider.baseUrl,
           apiKey: promptProvider.apiKey,
@@ -1961,6 +2694,10 @@ export function ImageSkillWorkbench({
                   ? '\nPLANNING CORRECTION: Recognition is already complete. Do not return image findings, imageSummary, recognition questions, or recognition actions. Return the full numbered Skill deliverable now.'
                   : ''),
             },
+            ...modelContextMessages.map((message) => ({
+              role: message.role,
+              content: message.content,
+            })),
             {
               role: 'user' as const,
               content: request,
@@ -1970,8 +2707,10 @@ export function ImageSkillWorkbench({
           temperature: 0.35,
           maxTokens: Math.min(18000, Math.max(7600, resolvedOutputSpec.count * 1200)),
           timeoutMs: 120000,
+          signal: assistantAbortController.signal,
           requestId: `${requestId}:repair`,
-        });
+        }, promptFallbackProvider);
+        if (!requestReferencesAreCurrent()) return;
         if (repairResponse.ok && repairResponse.content?.trim()) {
           const repaired = parseImageSkillAssistantResponse(
             repairResponse.content,
@@ -2057,7 +2796,7 @@ export function ImageSkillWorkbench({
         prompts: parsed.prompts.map((variant) => ({
           ...variant,
           planningProviderLabel: promptProvider.profileName.trim() || promptProvider.providerType,
-          planningModel: promptProvider.model.trim() || promptProvider.profileName.trim(),
+          planningModel: promptRuntimeModel || promptProvider.profileName.trim(),
         })),
       };
       const completeReadyPlan = parsed.stage === 'ready'
@@ -2074,6 +2813,18 @@ export function ImageSkillWorkbench({
           || planningRequested)
           || !isImageSkillVisibleFactsContinuationRequest(reply))
       ));
+      const filteredQuickReplyGroups = parsed.quickReplyGroups
+        .map((group) => ({
+          ...group,
+          choices: group.choices.filter((choice) => (
+            !isImageSkillRecognitionRetryRequest(choice.reply)
+            && (!(visibleFactsContinuationRequested
+              || visibleFactsContinuationAlreadyUsed
+              || planningRequested)
+              || !isImageSkillVisibleFactsContinuationRequest(choice.reply))
+          )),
+        }))
+        .filter((group) => group.choices.length > 0);
       const shouldPresentRecognition = Boolean(
         shouldSendReferenceImages
         && attachments.length
@@ -2098,6 +2849,11 @@ export function ImageSkillWorkbench({
           : offerPlanningAction
             ? [imageSkillPlanningActionLabel(resolvedOutputSpec.count, resolvedOutputSpec.unitLabel)]
             : [];
+      const assistantQuickReplyGroups = filteredQuickReplyGroups.length
+        && !planningNeedsRetry
+        && !offerPlanningAction
+        ? filteredQuickReplyGroups
+        : [];
       const assistantMessage = createConversationMessage(
         'assistant',
         countMismatch
@@ -2116,6 +2872,7 @@ export function ImageSkillWorkbench({
         {
           status: parsed.stage === 'needs-input' ? 'needs-input' : 'ready',
           ...(assistantQuickReplies.length ? { quickReplies: assistantQuickReplies } : {}),
+          ...(assistantQuickReplyGroups.length ? { quickReplyGroups: assistantQuickReplyGroups } : {}),
           ...(shouldPresentRecognition && parsed.imageFindings.length ? { findings: parsed.imageFindings } : {}),
           ...(parsed.missingFields.length ? { missingFields: parsed.missingFields } : {}),
           ...(shouldPresentRecognition && parsed.imageSummary ? { imageSummary: parsed.imageSummary } : {}),
@@ -2144,7 +2901,9 @@ export function ImageSkillWorkbench({
         ...(shouldPresentRecognition || recognitionCompletedThisTurn
           ? { recognitionCompletedAt: responseTimestamp }
           : {}),
-        ...((visibleFactsContinuationRequested || planningRequested)
+        ...((visibleFactsContinuationRequested
+          || planningRequested
+          || recognitionCompletedThisTurn && parsed.stage === 'ready')
           ? { recognitionAcceptedAt: requestDraft.conversation?.recognitionAcceptedAt ?? responseTimestamp }
           : {}),
         ...(planningRequested
@@ -2160,7 +2919,7 @@ export function ImageSkillWorkbench({
         const confirmationDraft = options.replaceFreeTasks
           ? { ...requestDraft, promptVariants: baseDraft.promptVariants }
           : requestDraft;
-        persistDraft({
+        persistAssistantDraft({
           ...withConversation(confirmationDraft, [
             ...requestDraft.conversation!.messages,
             confirmationMessage,
@@ -2192,7 +2951,14 @@ export function ImageSkillWorkbench({
         desiredPromptCount: resolvedOutputSpec.count,
         desiredPromptCountMode: requestDraft.desiredPromptCountMode ?? 'auto',
         outputSpec: resolvedOutputSpec,
-        ...(nextVariants?.length ? { promptVariants: nextVariants } : { promptVariants: undefined }),
+        ...(nextVariants?.length
+          ? { promptVariants: nextVariants }
+          : refreshReferenceAndPlan && requestDraft.promptVariants?.length
+            ? {
+              promptVariants: requestDraft.promptVariants,
+              promptPlanSignature: requestDraft.promptPlanSignature,
+            }
+            : { promptVariants: undefined }),
       };
       const executableResultDraft = nextVariants?.length && !freeRequest
         ? withCurrentImageSkillPlan(requestSkill, resultDraft, nextVariants, attachedAssetIds)
@@ -2206,7 +2972,7 @@ export function ImageSkillWorkbench({
           `\u89c4\u5212\u6a21\u578b\u8fd4\u56de\u4e86\u4e0e\u5f53\u524d Skill \u4e0d\u4e00\u81f4\u7684\u65b9\u6848\uff0c\u5df2\u963b\u6b62\u5199\u5165\u548c\u751f\u56fe\u3002${responseContractError}`,
           { status: 'error' },
         );
-        persistDraft({
+        persistAssistantDraft({
           ...withConversation(requestDraft, [
             ...requestDraft.conversation!.messages,
             rejectedMessage,
@@ -2223,13 +2989,14 @@ export function ImageSkillWorkbench({
       }
       if (shouldAutoGenerateImageSkillPlan({
         planningRequested,
+        refreshRequested: refreshReferenceAndPlan,
         completeReadyPlan,
         countMismatch,
         outputEnabled: requestSkill.defaultOutput !== 'none',
       })) {
         pendingAutoGenerationPlanSignatureRef.current = executableResultDraft.promptPlanSignature;
       }
-      persistDraft(
+      persistAssistantDraft(
         executableResultDraft,
         resolvedOutputSpec.mode === 'sequence' ? { count: 1 } : {},
       );
@@ -2243,6 +3010,7 @@ export function ImageSkillWorkbench({
           + '\u3002\u8bf7\u70b9\u51fb\u201c\u91cd\u65b0\u6574\u7406\u201d\u8865\u9f50\u3002'
         : undefined);
     } catch (error) {
+      if (!requestReferencesAreCurrent()) return;
       const failureReason = humanizeImageSkillAssistantFailure(
         error instanceof Error ? error.message : '\u591a\u6a21\u6001 Skill \u52a9\u624b\u6267\u884c\u5931\u8d25',
       );
@@ -2258,9 +3026,16 @@ export function ImageSkillWorkbench({
         : undefined;
       const resultDraft: CanvasImageSkillConfig = {
         ...withConversation(requestDraft, [...requestDraft.conversation!.messages, assistantMessage]),
-        ...(nextVariants?.length ? { promptVariants: nextVariants } : { promptVariants: undefined }),
+        ...(nextVariants?.length
+          ? { promptVariants: nextVariants }
+          : refreshReferenceAndPlan && requestDraft.promptVariants?.length
+            ? {
+              promptVariants: requestDraft.promptVariants,
+              promptPlanSignature: requestDraft.promptPlanSignature,
+            }
+            : { promptVariants: undefined }),
       };
-      persistDraft(nextVariants?.length && !freeRequest
+      persistAssistantDraft(nextVariants?.length && !freeRequest
         ? withCurrentImageSkillPlan(requestSkill, resultDraft, nextVariants, attachedAssetIds)
         : resultDraft);
       setPromptStatus(freeRequest ? 'success' : 'error');
@@ -2311,6 +3086,8 @@ export function ImageSkillWorkbench({
     setBatchTaskStates([]);
     setSelectedHistoryId(undefined);
     onPatchNode(node.id, { generationHistory: [] });
+    onPersistState?.();
+    void onReplaceHistoryArchive?.([]);
   }
 
   function duplicatePromptVariant(id: string) {
@@ -2333,10 +3110,7 @@ export function ImageSkillWorkbench({
   function updateGenerationConcurrency(value: number) {
     persistDraft({
       ...draft,
-      generationConcurrency: Math.min(
-        Math.max(1, selectedPlanCount),
-        Math.max(1, Math.round(value)),
-      ),
+      generationConcurrency: normalizeImageSkillGenerationConcurrency(value),
     });
   }
 
@@ -2446,9 +3220,11 @@ export function ImageSkillWorkbench({
         promptVariants: draft.promptVariants?.map((item) => ({ ...item })),
       };
       const referenceAssetOrder = orderedImageSkillReferenceIds(taskDraft, directReferenceAssetIds);
-      const variantReferenceAssetOrder = variant.referenceAssetIds?.length
-        ? [...variant.referenceAssetIds]
-        : referenceAssetOrder;
+      const variantReferenceAssetOrder = mergeImageSkillVariantReferenceIds(
+        taskDraft,
+        referenceAssetOrder,
+        variant.referenceAssetIds,
+      );
       return {
         id: `image-skill-task-${Date.now()}-${taskSequenceRef.current}`,
         prompt: buildImageSkillExecutionPrompt(
@@ -2467,6 +3243,7 @@ export function ImageSkillWorkbench({
         },
         planningProviderLabel: variant.planningProviderLabel,
         planningModel: variant.planningModel,
+        imageSkillTitle: selectedSkill.title,
         count: generationCount,
       } satisfies ImageSkillQueuedTask;
     });
@@ -2492,22 +3269,39 @@ export function ImageSkillWorkbench({
     batchTaskStatesRef.current = nextStates;
     setBatchTaskStates(nextStates);
 
-    if (!nextTask.history?.length) return;
-    const incomingIds = new Set(nextTask.history.map((item) => item.id));
-    generationHistoryRef.current = [
-      ...nextTask.history,
-      ...generationHistoryRef.current.filter((item) => !incomingIds.has(item.id)),
-    ];
+    const nextDraft = updateImageSkillPromptVariantGenerationState(
+      draftRef.current,
+      nextTask,
+      nextTask.status,
+      nextTask.assetIds,
+      nextTask.error,
+    );
+    draftRef.current = nextDraft;
+    skillDraftsRef.current[imageSkillDraftContextKey(nextDraft)] = nextDraft;
+    setDraft(nextDraft);
+
+    if (nextTask.history?.length) {
+      const incomingIds = new Set(nextTask.history.map((item) => item.id));
+      generationHistoryRef.current = [
+        ...nextTask.history,
+        ...generationHistoryRef.current.filter((item) => !incomingIds.has(item.id)),
+      ];
+    }
     onPatchNode(node.id, {
-      status: 'running',
-      error: undefined,
-      outputAssetIds: uniqueAssetIds(
-        nextTask.assetIds ?? [],
-        generationHistoryRef.current.map((item) => item.assetId),
-        node.outputAssetIds ?? [],
+      generationConfig: {
+        ...nextTask.generationConfig,
+        imageSkill: nextDraft,
+      },
+      outputAssetIds: preserveCurrentOutputAssetIds(
+        currentOutputAssetIdsRef.current,
+        uniqueAssetIds(
+          nextTask.assetIds ?? [],
+          generationHistoryRef.current.map((item) => item.assetId),
+        ),
       ),
       generationHistory: generationHistoryRef.current,
     });
+    onPersistState?.();
   }
 
   function stopPromptBatch() {
@@ -2532,6 +3326,18 @@ export function ImageSkillWorkbench({
     ));
     batchTaskStatesRef.current = stopped;
     setBatchTaskStates(stopped);
+    const nextDraft = stopped.reduce((currentDraft, task) => (
+      updateImageSkillPromptVariantGenerationState(
+        currentDraft,
+        task,
+        task.status,
+        task.assetIds,
+        task.error,
+      )
+    ), draftRef.current);
+    draftRef.current = nextDraft;
+    skillDraftsRef.current[imageSkillDraftContextKey(nextDraft)] = nextDraft;
+    setDraft(nextDraft);
     const active = activeTaskRef.current;
     if (active) {
       stoppedBatchTaskIdsRef.current.add(active.id);
@@ -2545,7 +3351,11 @@ export function ImageSkillWorkbench({
       status: 'idle',
       error: undefined,
       generationHistory: generationHistoryRef.current,
+      generationConfig: generationConfig
+        ? { ...generationConfig, imageSkill: nextDraft }
+        : undefined,
     });
+    onPersistState?.();
     setPromptError('\u5df2\u505c\u6b62\u5f53\u524d\u751f\u6210\u3002');
   }
 
@@ -2579,6 +3389,7 @@ export function ImageSkillWorkbench({
           : undefined,
       generationHistory: generationHistoryRef.current,
     });
+    onPersistState?.();
   }
 
   function runDeferredPromptBatch(tasks: ImageSkillBatchTask[]) {
@@ -2597,9 +3408,13 @@ export function ImageSkillWorkbench({
     });
     void runImageSkillPromptBatch({
       tasks,
-      concurrency: Math.min(draft.generationConcurrency ?? 2, tasks.length),
+      concurrency: Math.min(
+        normalizeImageSkillGenerationConcurrency(draft.generationConcurrency),
+        tasks.length,
+      ),
       signal: controller.signal,
       onTaskUpdate: updateBatchTaskState,
+      onHistoryReady: onArchiveHistory,
     }).then((states) => completePromptBatch(controller, states));
   }
 
@@ -2642,9 +3457,9 @@ export function ImageSkillWorkbench({
 
   function runPromptBatch(
     tasks: ImageSkillBatchTask[],
-    options: { preserveExistingStates?: boolean } = {},
+    options: { preserveExistingStates?: boolean; force?: boolean } = {},
   ) {
-    if (!tasks.length || taskInFlight) return;
+    if (!tasks.length || taskInFlight && !options.force) return;
     const contractError = validatePromptBatchContract(tasks);
     if (contractError) {
       rejectPromptBatch(contractError);
@@ -2674,9 +3489,13 @@ export function ImageSkillWorkbench({
 
     void runImageSkillPromptBatch({
       tasks,
-      concurrency: Math.min(draft.generationConcurrency ?? 2, tasks.length),
+      concurrency: Math.min(
+        normalizeImageSkillGenerationConcurrency(draft.generationConcurrency),
+        tasks.length,
+      ),
       signal: controller.signal,
       onTaskUpdate: updateBatchTaskState,
+      onHistoryReady: onArchiveHistory,
     }).then((states) => completePromptBatch(controller, states));
   }
 
@@ -2725,22 +3544,34 @@ export function ImageSkillWorkbench({
       ? 1
       : Math.min(MAX_IMAGE_GENERATION_COUNT, Math.max(1, generationConfig.count ?? selectedSkill.defaultCount));
     const batchId = `image-skill-batch-${Date.now()}`;
-    const taskDraft: CanvasImageSkillConfig = {
+    const selectedVariantIds = new Set(selectedPromptVariants.map((variant) => variant.id));
+    const taskDraft = syncProductBatch({
       ...draft,
       referenceSlots: draft.referenceSlots ? { ...draft.referenceSlots } : undefined,
       quickRequirements: draft.quickRequirements ? [...draft.quickRequirements] : undefined,
-      promptVariants: draft.promptVariants?.map((item) => ({ ...item })),
-    };
+      promptVariants: draft.promptVariants?.map((item) => selectedVariantIds.has(item.id)
+        ? {
+            ...item,
+            generationStatus: 'queued',
+            generationBatchId: batchId,
+            generationError: undefined,
+          }
+        : { ...item }),
+    }, allReferenceAssetIds, generationConfig);
+    skillDraftsRef.current[imageSkillDraftContextKey(taskDraft)] = taskDraft;
+    setDraft(taskDraft);
     const referenceAssetOrder = orderedImageSkillReferenceIds(taskDraft, directReferenceAssetIds);
     const tasks: ImageSkillBatchTask[] = selectedPromptVariants.map((variant) => {
-      const variantReferenceAssetOrder = variant.referenceAssetIds?.length
-        ? [...variant.referenceAssetIds]
-        : referenceAssetOrder;
+      const variantReferenceAssetOrder = mergeImageSkillVariantReferenceIds(
+        taskDraft,
+        referenceAssetOrder,
+        variant.referenceAssetIds,
+      );
       taskSequenceRef.current += 1;
       return {
         id: `image-skill-task-${Date.now()}-${taskSequenceRef.current}`,
         batchId,
-        productBatchId: draft.activeProductBatchId,
+        productBatchId: taskDraft.activeProductBatchId,
         variantId: variant.id,
         variantTitle: variant.title,
         prompt: buildImageSkillExecutionPrompt(
@@ -2800,10 +3631,23 @@ export function ImageSkillWorkbench({
     variantId: string,
     patch: Partial<CanvasImageSkillPromptVariant>,
   ) {
-    if (!generationConfig || !canGenerate || !currentPlanIsValid) return;
+    if (!generationConfig || !canRegenerate) return;
     const sourceVariant = draft.promptVariants?.find((variant) => variant.id === variantId);
     if (!sourceVariant) return;
     const nextVariant = { ...sourceVariant, ...patch };
+    const variantCapabilityError = validateImageSkillProviderCapabilities({
+      skill: selectedSkill,
+      variants: [nextVariant],
+      providerId: generationConfig.providerId,
+      provider: activeProvider,
+      model: generationConfig.model,
+      referenceCount: allReferenceAssetIds.length,
+    });
+    if (variantCapabilityError) {
+      setPromptStatus('error');
+      setPromptError(variantCapabilityError);
+      return;
+    }
     const nextDraftBase: CanvasImageSkillConfig = {
       ...draft,
       promptVariants: draft.promptVariants?.map((variant) => (
@@ -2816,25 +3660,53 @@ export function ImageSkillWorkbench({
       nextDraftBase.promptVariants,
       allReferenceAssetIds,
     );
-    persistDraft(nextDraft);
+    const contractError = validateImageSkillExecutionPlan(
+      selectedSkill,
+      nextDraft,
+      allReferenceAssetIds,
+    );
+    if (contractError) {
+      setPromptStatus('error');
+      setPromptError(contractError);
+      return;
+    }
+    setPromptStatus('success');
+    setPromptError(undefined);
+    const regeneratedAt = Date.now();
+    const regenerationBatchId = `image-skill-regenerate-${regeneratedAt}`;
+    const taskDraft = syncPersistedProductBatch({
+      ...nextDraft,
+      promptVariants: nextDraft.promptVariants?.map((variant) => (
+        variant.id === variantId
+          ? {
+              ...variant,
+              generationStatus: 'queued',
+              generationBatchId: regenerationBatchId,
+              generationError: undefined,
+            }
+          : variant
+      )),
+    }, allReferenceAssetIds, generationConfig);
+    persistDraft(taskDraft);
     const generationCount = sequenceOutput
       ? 1
       : Math.min(MAX_IMAGE_GENERATION_COUNT, Math.max(1, generationConfig.count ?? selectedSkill.defaultCount));
-    const referenceAssetOrder = orderedImageSkillReferenceIds(nextDraft, directReferenceAssetIds);
-    const variantReferenceAssetOrder = nextVariant.referenceAssetIds?.length
-      ? [...nextVariant.referenceAssetIds]
-      : referenceAssetOrder;
-    const regeneratedAt = Date.now();
+    const referenceAssetOrder = orderedImageSkillReferenceIds(taskDraft, directReferenceAssetIds);
+    const variantReferenceAssetOrder = mergeImageSkillVariantReferenceIds(
+      taskDraft,
+      referenceAssetOrder,
+      nextVariant.referenceAssetIds,
+    );
     taskSequenceRef.current += 1;
     enqueueRetryPromptBatch([{
       id: `image-skill-task-${regeneratedAt}-${taskSequenceRef.current}`,
-      batchId: `image-skill-regenerate-${regeneratedAt}`,
-      productBatchId: draft.activeProductBatchId,
+      batchId: regenerationBatchId,
+      productBatchId: taskDraft.activeProductBatchId,
       variantId,
       variantTitle: nextVariant.title,
       prompt: buildImageSkillExecutionPrompt(
         selectedSkill,
-        nextDraft,
+        taskDraft,
         nextVariant.prompt,
         variantReferenceAssetOrder.length,
         nextVariant.executionSpec,
@@ -2844,18 +3716,38 @@ export function ImageSkillWorkbench({
         ...generationConfig,
         count: generationCount,
         referenceAssetOrder: variantReferenceAssetOrder,
-        imageSkill: nextDraft,
+        imageSkill: taskDraft,
       },
       planningProviderLabel: nextVariant.planningProviderLabel,
       planningModel: nextVariant.planningModel,
+      imageSkillTitle: selectedSkill.title,
       count: generationCount,
     }]);
   }
 
 
   function openApiSettings() {
+    if (!onOpenApiSettings) return;
     onClose();
     onOpenApiSettings();
+  }
+
+  function openGenerationSettings(trigger?: HTMLElement) {
+    if (trigger) {
+      const rect = trigger.getBoundingClientRect();
+      const width = Math.min(390, window.innerWidth - 32);
+      const panelHeight = Math.min(560, window.innerHeight - 32);
+      const canOpenAbove = rect.top >= panelHeight + 16;
+      setGenerationSettingsAnchor({
+        left: Math.max(16, Math.min(rect.left, window.innerWidth - width - 16)),
+        top: canOpenAbove ? Math.max(16, rect.top - 8) : rect.bottom + 8,
+        width,
+        placement: canOpenAbove ? 'above' : 'below',
+      });
+    } else {
+      setGenerationSettingsAnchor(undefined);
+    }
+    setGenerationSettingsOpen(true);
   }
 
   return (
@@ -2896,40 +3788,26 @@ export function ImageSkillWorkbench({
           onOpenAccount={onOpenAccount}
           modelControl={(
             <div className="image-skill-header-models">
-              <button
-                id="image-skill-vision-model-trigger"
-                type="button"
-                className={'image-skill-header-vision-model ' + (providerReady ? 'is-ready' : 'is-missing') + (generationSettingsOpen ? ' is-open' : '')}
-                aria-expanded={generationSettingsOpen}
-                aria-haspopup="dialog"
-                aria-controls="image-skill-generation-settings-sheet"
-                title={'\u751f\u56fe\u6a21\u578b\uff1a' + (generationConfig?.model ?? '\u672a\u9009\u62e9')}
-                onClick={(event) => {
-                  if (generationSettingsOpen) {
-                    setGenerationSettingsOpen(false);
-                    return;
-                  }
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const width = Math.min(390, window.innerWidth - 32);
-                  setGenerationSettingsAnchor({ left: Math.max(16, Math.min(rect.left, window.innerWidth - width - 16)), top: rect.bottom + 8, width });
-                  setGenerationSettingsOpen(true);
-                }}
-              >
-                <ImageIcon className="image-skill-header-vision-model__icon" size={15} aria-hidden="true" />
-                <span>{'\u89c6\u89c9\u6a21\u578b'}</span>
-                <strong>{generationConfig?.model ?? '\u672a\u9009\u62e9'}</strong>
-                <ChevronDown className="image-skill-header-vision-model__chevron" size={15} aria-hidden="true" />
-              </button>
-              <div
-                className={'image-skill-header-service ' + (promptProviderReady ? 'is-ready' : 'is-missing')}
-                aria-label={promptProviderReady
-                  ? `${readyTextServiceCount} \u4e2a\u6587\u672c\u670d\u52a1\u53ef\u7528\uff0c\u5f53\u524d\u6a21\u578b\uff1a${promptModelTitle}`
-                  : '\u6587\u672c\u6a21\u578b\u672a\u8fde\u63a5'}
-              >
-                <i />
-                <span>{promptProviderReady ? `${readyTextServiceCount} \u4e2a\u6587\u672c\u670d\u52a1\u53ef\u7528` : '\u6587\u672c\u6a21\u578b\u672a\u8fde\u63a5'}</span>
-                <small title={promptModelTitle}>{promptProviderReady ? `\u5f53\u524d\uff1a${promptModelLabel}` : '\u8bf7\u5728\u6a21\u578b\u8bbe\u7f6e\u4e2d\u8fde\u63a5'}</small>
-              </div>
+              <ImageSkillImageModelPicker
+                config={generationConfig ?? { providerId: '', model: '' }}
+                imageProviders={imageProviders}
+                placement="header"
+                providerReady={providerReady}
+                onChange={(patch) => persistDraft(draft, patch)}
+                onOpenApiSettings={onOpenApiSettings ? openApiSettings : undefined}
+              />
+              {isAdmin ? (
+                <div
+                  className={'image-skill-header-service ' + (promptProviderReady ? 'is-ready' : 'is-missing')}
+                  aria-label={promptProviderReady
+                    ? `${promptUsesAdminRelay ? '管理员专属中转' : '平台共享中转'}，文本模型：${promptModelTitle}`
+                    : '文字模型服务尚未配置'}
+                >
+                  <i />
+                  <span>{promptProviderReady ? (promptUsesAdminRelay ? '管理员专属中转' : '平台共享中转') : '文字模型未就绪'}</span>
+                  <small title={promptModelTitle}>{promptProviderReady ? `文本：${promptModelLabel}` : '请到后台配置文字模型'}</small>
+                </div>
+              ) : null}
             </div>
           )}
           onOpenQueue={() => setMobilePane('results')}
@@ -2960,6 +3838,7 @@ export function ImageSkillWorkbench({
             onSelectFree={() => selectSkill(FREE_GENERATE_IMAGE_SKILL)}
             onSelectSkill={selectSkill}
             onTogglePinned={togglePinnedSkill}
+            onOpenVideoOperations={onOpenVideoOperations ? openVideoOperations : undefined}
           />
 
           <ImageSkillPromptComposer
@@ -2987,22 +3866,17 @@ export function ImageSkillWorkbench({
                   directAssetIds={directReferenceAssetIds}
                   connectedAssetIds={referenceAssetIds}
                   totalCount={allReferenceAssetIds.length}
+                  maxCount={MAX_REFERENCE_ASSET_COUNT}
                   uploading={uploading}
-                  onUploadSlot={openReferenceUpload}
-                  onRemoveSlot={removeReferenceSlot}
-                  onPreviewConnected={(assetId) => onOpenImagePreview(assetId, '\u753b\u5e03\u8fde\u63a5\u7d20\u6750')}
+                  onUpload={openReferenceUpload}
+                  onRemoveAsset={removeReferenceAsset}
+                  onSetPrimary={setPrimaryReference}
+                  onPreviewAsset={(assetId, label) => onOpenImagePreview(assetId, label)}
                 />
-                {isReferenceDragActive && nextReferenceDropSlot ? (
+                {isReferenceDragActive ? (
                   <div className="image-skill-reference-dropzone__hint" role="status">
-                    <strong>
-                      {'\u677e\u5f00\u4e0a\u4f20\u4e3a'}
-                      {nextReferenceDropSlot === 'product'
-                        ? '\u5546\u54c1\u4e3b\u4f53\u56fe'
-                        : nextReferenceDropSlot === 'style'
-                          ? '\u98ce\u683c\u53c2\u8003'
-                          : '\u573a\u666f\u53c2\u8003'}
-                    </strong>
-                    <small>{'\u652f\u6301 PNG\u3001JPG\u3001WebP'}</small>
+                    <strong>{'\u677e\u5f00\u5373\u53ef\u6279\u91cf\u6dfb\u52a0\u53c2\u8003\u56fe'}</strong>
+                    <small>{'\u4f1a\u81ea\u52a8\u4fdd\u7559\u5df2\u6709\u56fe\u7247 \u00b7 \u652f\u6301 PNG\u3001JPG\u3001WebP'}</small>
                   </div>
                 ) : null}
                 {uploadError ? <p className="image-skill-inline-error">{uploadError}</p> : null}
@@ -3010,10 +3884,13 @@ export function ImageSkillWorkbench({
             )}
             conversationMessages={draft.conversation?.messages ?? []}
             referenceCount={allReferenceAssetIds.length}
+            referenceLimit={MAX_REFERENCE_ASSET_COUNT}
+            referenceUploadDisabled={referenceDropDisabled}
             aspectRatio={generationConfig?.aspectRatio}
-            estimatedCredits={1}
-            usageUnit="Skill 任务"
-            insufficientCredits={false}
+            generationParameterSummary={generationParameterSummary}
+            estimatedCredits={assistantCreditEstimate}
+            usageUnit="积分"
+            insufficientCredits={computeCreditBalance !== null && computeCreditBalance < assistantCreditEstimate}
             assistantBusy={promptStatus === 'running'}
             assistantActivityLabel={freeGeneration
               ? '\u6b63\u5728\u6574\u7406\u81ea\u7531\u751f\u56fe\u4efb\u52a1\u2026'
@@ -3039,8 +3916,8 @@ export function ImageSkillWorkbench({
             }}
             onConfirmFreeTasks={confirmFreeTaskPlan}
             onCancelFreeTasks={cancelFreeTaskPlan}
-            onOpenReferenceUpload={() => openReferenceUpload(nextReferenceDropSlot ?? 'product')}
-            onOpenGenerationSettings={() => setGenerationSettingsOpen(true)}
+            onOpenReferenceUpload={openReferenceUpload}
+            onOpenGenerationSettings={openGenerationSettings}
             canClearConversation={Boolean(
               draft.conversation?.messages.length
               || draft.brief
@@ -3049,7 +3926,7 @@ export function ImageSkillWorkbench({
             )}
             onClearConversation={() => {
               if (!draft.conversation?.messages.length && !draft.brief && !draft.promptVariants?.length && !allReferenceAssetIds.length) return;
-              if (!window.confirm('\u786e\u8ba4\u7ed3\u675f\u5f53\u524d AI \u5bf9\u8bdd\u5e76\u5f00\u59cb\u65b0\u5bf9\u8bdd\uff1f\n\u5f53\u524d\u9700\u6c42\u3001\u65b9\u6848\u548c\u53c2\u8003\u7d20\u6750\u4e0d\u4f1a\u8fdb\u5165\u65b0\u5bf9\u8bdd\uff0c\u5df2\u751f\u6210\u56fe\u7247\u4ecd\u4fdd\u7559\u3002')) return;
+              if (!window.confirm('\u786e\u8ba4\u7ed3\u675f\u5f53\u524d AI \u5bf9\u8bdd\u5e76\u5f00\u59cb\u65b0\u4ea7\u54c1\uff1f\n\u5f53\u524d\u4ea7\u54c1\u4f1a\u4fdd\u7559\u5728\u5386\u53f2\u6279\u6b21\uff0c\u53f3\u4fa7\u5c06\u5207\u6362\u5230\u7b49\u5f85\u4e0a\u4f20\u7684\u7a7a\u767d\u4ea7\u54c1\u3002')) return;
               resetCurrentSkillSession();
             }}
           />
@@ -3057,19 +3934,27 @@ export function ImageSkillWorkbench({
           <div className="image-skill-delivery-pane">
             <ImageSkillProductBatchSection
               batches={productBatchSummaries}
+              historyCollapsed={taskInFlight}
               onSelect={selectProductBatch}
               onCreate={createProductBatch}
               onDownloadAll={downloadCurrentBatchImages}
-              downloadAllBusy={downloadAllBusy}
-              onRename={renameProductBatch}
-              onDelete={deleteProductBatch}
-            >
+            downloadAllBusy={downloadAllBusy}
+            onRequestResultCleanup={requestResultCleanup}
+            resultCleanupDisabled={taskInFlight || (!currentCleanupHasTarget && !historyCleanupHasTarget)}
+            onRequestHistoryCleanup={() => requestResultCleanup('history')}
+            historyCleanupDisabled={taskInFlight || !historyCleanupHasTarget}
+            onRename={renameProductBatch}
+            onDelete={deleteProductBatch}
+          >
             <ImageSkillPlanBoard
               skill={selectedSkill}
               freeGeneration={freeGeneration}
               variants={(draft.promptVariants ?? []).map((variant) => (
                 allPlansRequired ? { ...variant, selected: true } : variant
               ))}
+              clarificationInProgress={!freeGeneration
+                && promptStatus === 'running'
+                && resolveImageSkillConversationPhase(draft) === 'recognizing'}
               previewAssetIds={allReferenceAssetIds}
               previewAspectRatio={generationConfig?.aspectRatio}
               promptStatus={promptStatus}
@@ -3082,10 +3967,11 @@ export function ImageSkillWorkbench({
                   config={generationConfig}
                   imageProviders={imageProviders}
                   embedded
+                  showModel={false}
                   running={taskInFlight}
                   providerReady={providerReady}
                   onChange={(patch) => persistDraft(draft, patch)}
-                  onOpenApiSettings={openApiSettings}
+                  onOpenApiSettings={onOpenApiSettings ? openApiSettings : undefined}
                 />
               ) : null}
               generationSettingsOpen={generationSettingsOpen}
@@ -3094,20 +3980,14 @@ export function ImageSkillWorkbench({
                 ? generationConfig.aspectRatio
                   + ' \u00b7 ' + generationConfig.imageSize
                   + ' \u00b7 \u6bcf\u65b9\u6848 ' + imagesPerPlan + ' \u5f20'
-                  + ' \u00b7 \u5f3a\u5ea6 ' + Math.round(Math.min(100, Math.max(
-                    0,
-                    (generationConfig.strength ?? 0.8) <= 1
-                      ? (generationConfig.strength ?? 0.8) * 100
-                      : generationConfig.strength ?? 80,
-                  ))) + '%'
                 : undefined}
               imageGenerationLabel={(freeGeneration
-                ? '\u5e76\u53d1 ' + (draft.generationConcurrency ?? 2) + ' \u8def \u00b7 \u751f\u6210 ' + selectedPlanCount + ' \u7ec4 ' + totalSelectedImageCount + ' \u5f20\u56fe\u7247'
+                ? '\u5e76\u53d1 ' + normalizeImageSkillGenerationConcurrency(draft.generationConcurrency) + ' \u8def \u00b7 \u751f\u6210 ' + selectedPlanCount + ' \u7ec4 ' + totalSelectedImageCount + ' \u5f20\u56fe\u7247'
                 : sequenceOutput
                 ? '\u751f\u6210\u5b8c\u6574 ' + selectedPlanCount + currentOutputSpec.unitLabel
                   + ' \u00b7 ' + totalSelectedImageCount + ' \u5f20\u56fe\u7247'
                 : selectedPlanCount > 1
-                  ? '\u5e76\u53d1 ' + (draft.generationConcurrency ?? 2) + ' \u8def \u00b7 \u751f\u6210 ' + totalSelectedImageCount + ' \u5f20\u56fe\u7247'
+                  ? '\u5e76\u53d1 ' + normalizeImageSkillGenerationConcurrency(draft.generationConcurrency) + ' \u8def \u00b7 \u751f\u6210 ' + totalSelectedImageCount + ' \u5f20\u56fe\u7247'
                   : '\u751f\u6210 ' + imagesPerPlan + ' \u5f20\u56fe\u7247')
                 + ' \u00b7 ' + generationCreditEstimate.totalCredits + ' \u7b97\u529b'}
               generationSummary={(freeGeneration
@@ -3125,14 +4005,29 @@ export function ImageSkillWorkbench({
               planMode={planMode}
               supportsBatchPlans={supportsBatchPlans}
               allPlansRequired={allPlansRequired}
-              generatingImages={taskInFlight}
-              canGenerateImages={canGenerate}
-              generationConcurrency={Math.min(
-                draft.generationConcurrency ?? 2,
-                Math.max(1, selectedPlanCount),
+              generatingImages={currentBatchTaskInFlight}
+              canGenerateImages={canGenerate && !taskInFlight}
+              canRegenerateImages={canRegenerate}
+              generationConcurrency={normalizeImageSkillGenerationConcurrency(
+                draft.generationConcurrency,
               )}
-              variantStatusById={Object.fromEntries(batchTaskStates.map((task) => [task.variantId, task.status]))}
-              variantErrorById={Object.fromEntries(batchTaskStates.flatMap((task) => (
+              variantStatusById={Object.fromEntries([
+                ...(running ? (draft.promptVariants ?? []).flatMap((variant) => (
+                  variant.generationStatus === 'running' || variant.generationStatus === 'queued'
+                    ? [[variant.id, variant.generationStatus] as const]
+                    : []
+                )) : []),
+                ...currentBatchTaskStates.map((task) => [task.variantId, task.status] as const),
+              ])}
+              variantGenerationTimingById={Object.fromEntries(currentBatchTaskStates.flatMap((task) => (
+                task.startedAt || task.endedAt
+                  ? [[task.variantId, {
+                      startedAt: task.startedAt,
+                      endedAt: task.endedAt,
+                    }] as const]
+                  : []
+              )))}
+              variantErrorById={Object.fromEntries(currentBatchTaskStates.flatMap((task) => (
                 task.error ? [[task.variantId, task.error]] : []
               )))}
               resultItems={currentResultItems}
@@ -3143,13 +4038,14 @@ export function ImageSkillWorkbench({
               onGenerationSettingsOpenChange={setGenerationSettingsOpen}
               onGenerateImages={runGeneration}
               onStopGeneration={stopPromptBatch}
-              onRefreshPlans={() => void sendAssistantMessage(
-                '\u8bf7\u57fa\u4e8e\u5f53\u524d\u7d20\u6750\u548c\u5168\u90e8\u5bf9\u8bdd\uff0c\u91cd\u65b0\u6574\u7406\u4e00\u7ec4\u5dee\u5f02\u660e\u786e\u7684\u53ef\u6267\u884c\u65b9\u6848\u3002',
-              )}
+              onRefreshPlans={() => void sendAssistantMessage('', {
+                action: IMAGE_SKILL_REFRESH_ACTION,
+              })}
               onClearPlans={clearPromptVariants}
               onRetryFailed={retryFailedPromptTasks}
               onSelectResult={(item) => setSelectedHistoryId(item.id)}
               onSetOutput={onSetHistoryOutput}
+              onOpenImageEdit={onOpenImageEdit}
               onDownloadResult={(item) => onDownloadImage(item.assetId, selectedSkill.title + '-' + item.id)}
               onOpenResult={(item) => onOpenImagePreview(item.assetId, selectedSkill.title + ' / ' + item.model)}
               onGenerationConcurrencyChange={updateGenerationConcurrency}
@@ -3168,12 +4064,12 @@ export function ImageSkillWorkbench({
           imageSize={generationConfig?.imageSize}
           aspectRatio={generationConfig?.aspectRatio}
           model={generationConfig?.model}
-          strength={generationConfig?.strength}
+          providerId={generationConfig?.providerId}
           count={totalSelectedImageCount}
           onOpenSkill={() => setSkillPaletteOpen(true)}
           onOpenSettings={() => {
             setMobilePane('task');
-            setGenerationSettingsOpen(true);
+            openGenerationSettings();
           }}
         />
 
@@ -3195,6 +4091,143 @@ export function ImageSkillWorkbench({
           }}
           onClose={() => setSkillPaletteOpen(false)}
         />
+
+        {resultCleanupDialog && resultCleanupPlan ? (
+          <div
+            className="image-skill-result-cleanup-dialog"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (
+                event.target === event.currentTarget
+                && !resultCleanupBusy
+                && !downloadAllBusy
+              ) setResultCleanupDialog(undefined);
+            }}
+          >
+            <div
+              className="image-skill-result-cleanup-dialog__panel"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="image-skill-result-cleanup-title"
+            >
+              <div className="image-skill-result-cleanup-dialog__icon" aria-hidden="true">
+                <Trash2 size={19} />
+              </div>
+              <div className="image-skill-result-cleanup-dialog__body">
+                <h2 id="image-skill-result-cleanup-title">选择要清理的范围</h2>
+                <p>不会删除当前 Skill、参考图、输入内容和 AI 对话。清理历史产品时才会移除下方历史列表。</p>
+              </div>
+
+              <div className="image-skill-result-cleanup-dialog__scopes" role="radiogroup" aria-label="清理范围">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={resultCleanupDialog.scope === 'current'}
+                  className={resultCleanupDialog.scope === 'current' ? 'is-selected' : ''}
+                  disabled={!currentCleanupHasTarget}
+                  onClick={() => setResultCleanupDialog((current) => current
+                    ? { ...current, scope: 'current', downloadStarted: false }
+                    : current)}
+                >
+                  <strong>清理当前产品结果</strong>
+                  <span>移除当前产品的方案图、失败记录和生成状态；保留下方历史产品。</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={resultCleanupDialog.scope === 'history'}
+                  className={resultCleanupDialog.scope === 'history' ? 'is-selected' : ''}
+                  disabled={!historyCleanupHasTarget}
+                  onClick={() => setResultCleanupDialog((current) => current
+                    ? { ...current, scope: 'history', downloadStarted: false }
+                    : current)}
+                >
+                  <strong>清理历史产品</strong>
+                  <span>移除下方历史产品及对应方案/生成记录；保留当前产品。</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={resultCleanupDialog.scope === 'all'}
+                  className={resultCleanupDialog.scope === 'all' ? 'is-selected is-danger' : 'is-danger'}
+                  disabled={!currentCleanupHasTarget && !historyCleanupHasTarget}
+                  onClick={() => setResultCleanupDialog((current) => current
+                    ? { ...current, scope: 'all', downloadStarted: false }
+                    : current)}
+                >
+                  <strong>清理全部结果</strong>
+                  <span>当前产品结果和下方历史产品都会移除；保留 Skill、参考图和输入内容。</span>
+                </button>
+              </div>
+
+              <div className={`image-skill-result-cleanup-dialog__summary${resultCleanupDialog.downloadStarted ? ' is-downloaded' : ''}`}>
+                {resultCleanupDialog.downloadStarted ? (
+                  <>
+                    <strong>压缩包已开始下载</strong>
+                    <span>浏览器无法确认文件是否真正保存，请检查下载完成后再继续。</span>
+                  </>
+                ) : (
+                  <>
+                    <strong>
+                      将移除 {resultCleanupPlan.removedAssetIds.length} 张图片、
+                      {resultCleanupPlan.removedHistoryItemIds.length} 条记录
+                      {resultCleanupPlan.removedProductBatchIds.length
+                        ? `、${resultCleanupPlan.removedProductBatchIds.length} 个历史产品`
+                        : ''}
+                    </strong>
+                    <span>
+                      {resultCleanupDownloadTargets.length
+                        ? `尚未保存时，建议先下载将清理范围内的 ${resultCleanupDownloadTargets.length} 张图片。`
+                        : '当前范围没有可下载图片，可直接清理记录。'}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div className="image-skill-result-cleanup-dialog__actions">
+                <button
+                  type="button"
+                  className="image-skill-result-cleanup-dialog__cancel"
+                  onClick={() => setResultCleanupDialog(undefined)}
+                  disabled={resultCleanupBusy || downloadAllBusy}
+                >
+                  {resultCleanupDialog.downloadStarted ? '暂不清理' : '取消'}
+                </button>
+                {!resultCleanupDialog.downloadStarted ? (
+                  <button
+                    type="button"
+                    className="image-skill-result-cleanup-dialog__download"
+                    onClick={() => void downloadAllResultsBeforeCleanup()}
+                    disabled={resultCleanupBusy || downloadAllBusy || !resultCleanupDownloadTargets.length}
+                  >
+                    {downloadAllBusy
+                      ? <LoaderCircle size={15} className="is-spinning" />
+                      : <Download size={15} />}
+                    {downloadAllBusy ? '正在打包' : '先下载全部'}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="image-skill-result-cleanup-dialog__confirm"
+                  onClick={() => void confirmResultCleanup()}
+                  disabled={
+                    resultCleanupBusy
+                    || downloadAllBusy
+                    || (!resultCleanupPlan.removedHistoryItemIds.length
+                      && !resultCleanupPlan.removedProductBatchIds.length)
+                  }
+                >
+                  {resultCleanupBusy ? <LoaderCircle size={15} className="is-spinning" /> : <Trash2 size={15} />}
+                  {resultCleanupBusy
+                    ? '正在清理'
+                    : resultCleanupDialog.downloadStarted
+                      ? '已确认保存，立即清理'
+                      : '直接清理'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {pendingDeleteBatchId ? (() => {
           const pendingBatch = (draft.productBatches ?? []).find((batch) => batch.id === pendingDeleteBatchId);
@@ -3268,6 +4301,7 @@ export function ImageSkillWorkbench({
             }}
             onSetOutput={onSetHistoryOutput}
             onCreateNode={onCreateNodeFromHistory}
+            onOpenImageEdit={onOpenImageEdit}
             onDownload={(item) => onDownloadImage(item.assetId, `${item.promptVariantTitle ?? selectedSkill.title}-${item.id}`)}
             onOpenPreview={(item) => onOpenImagePreview(item.assetId, `${selectedSkill.title} / ${item.model}`)}
             onRetryBatch={retryFailedPromptTasks}

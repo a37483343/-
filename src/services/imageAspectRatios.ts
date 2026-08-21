@@ -17,6 +17,10 @@ export const FIXED_IMAGE_ASPECT_RATIOS = [
   '1:2',
   '3:1',
   '1:3',
+  '4:1',
+  '8:1',
+  '1:4',
+  '1:8',
 ] as const satisfies readonly CanvasFixedAspectRatio[];
 
 export const SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS = [

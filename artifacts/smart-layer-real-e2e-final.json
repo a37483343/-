@@ -1,0 +1,1031 @@
+{
+  "ok": false,
+  "startedAt": "2026-08-15T03:39:44.973Z",
+  "endedAt": "2026-08-15T03:44:32.362Z",
+  "progress": [
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:39:51.640Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:40:07.780Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.3,
+      "message": "正在逐层剥离与补全 1/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:40:07.871Z"
+    },
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:40:57.687Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:40:57.697Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:40:57.709Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:40:58.529Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:40:59.347Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:00.170Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:00.993Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:01.814Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:02.632Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:03.450Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:04.281Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:05.114Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:05.932Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:06.759Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:07.585Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:08.405Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:09.221Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:10.046Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:10.865Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:11.688Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:12.513Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:13.329Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:14.147Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:14.970Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:15.789Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:16.602Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:17.427Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:18.243Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:19.061Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:19.884Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:20.700Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:21.511Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:22.337Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:23.155Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:23.964Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:24.787Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:25.617Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:26.436Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:27.267Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:28.100Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:28.928Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:29.756Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:30.577Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:31.401Z"
+    },
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:41:32.337Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:32.346Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:32.356Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:33.178Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:33.996Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:34.807Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:41:35.661Z"
+    },
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:42:20.715Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:42:20.730Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.5066666666666666,
+      "message": "正在逐层剥离与补全 2/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:42:20.789Z"
+    },
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:43:04.102Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:04.114Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:04.128Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:04.947Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:05.765Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:06.585Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:07.404Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:08.230Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:09.047Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:09.865Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:10.681Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:11.497Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:12.317Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:13.149Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:13.974Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:14.799Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:15.622Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:16.452Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:17.275Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:18.100Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:18.931Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:19.761Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:20.587Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:21.408Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:22.221Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:23.046Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:23.869Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:24.695Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:25.521Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:26.346Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:27.186Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:27.989Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:28.816Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:29.640Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:30.467Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:31.283Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:32.105Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:32.924Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:33.745Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:34.572Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:35.408Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:36.238Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:37.072Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:37.936Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:38.748Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:39.579Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:40.405Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:41.231Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:42.047Z"
+    },
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:43:43.060Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:43.076Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:43.093Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:43.917Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:44.729Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:45.542Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:43:46.428Z"
+    },
+    {
+      "phase": "awaiting-analysis",
+      "progress": 0.03,
+      "message": "正在检查 layer-images、SAM2 和本地运行环境…",
+      "at": "2026-08-15T03:44:30.154Z"
+    },
+    {
+      "phase": "segmenting",
+      "progress": 0.12,
+      "message": "正在使用本地 SAM2 生成可见与完整蒙版…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:44:30.160Z"
+    },
+    {
+      "phase": "reconstructing",
+      "progress": 0.7133333333333334,
+      "message": "正在逐层剥离与补全 3/3…",
+      "engineJobId": "layer-images-real-e2e-1786719508615-corrected-1786761698566-corrected-1786764762455-document",
+      "engineCommit": "13e5b5563df2716b5351057910b5601db5ff3521",
+      "engineModel": "facebook/sam2.1-hiera-tiny",
+      "at": "2026-08-15T03:44:30.190Z"
+    }
+  ],
+  "error": "page.evaluate: Error: 图片编辑请求失败（HTTP 403，接口 /images/edits，模型 gpt-image-2）：本地用户预扣费额度失败, 本地用户剩余额度: ¥0.097742, 需要预扣费额度: ¥0.250000 (request id: 202608150343245291609698268d9d696VXDJxB)\n    at Module.runSmartLayerPipeline (http://127.0.0.1:5175/src/canvas/features/smart-layer/services/runSmartLayerPipeline.ts:370:41)\n    at async eval (eval at evaluate (:303:30), <anonymous>:193:16)\n    at async <anonymous>:329:30\n    at H:\\画布脚本开发\\scripts\\smart-layer-real-e2e.mjs:111:29"
+}

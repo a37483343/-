@@ -2,6 +2,12 @@ import { useMemo } from 'react';
 import { ECOMMERCE_POSTER_NODE_TYPE } from '../../../../canvas/metaInstructionKinds';
 import { imageGenerationDimensionsLabel } from '../../../../services/imageDimensions';
 import {
+  imageResolutionProfileAspectRatios,
+  imageResolutionProfileForProvider,
+  imageResolutionProfileSupportsAspectRatio,
+  resolveImageProviderRequest,
+} from '../../../../services/imageResolutionProfiles';
+import {
   IMAGE_ASPECT_RATIO_OPTIONS,
   imageTargetDimensionsLabel,
   isAutoImageAspectRatio,
@@ -11,7 +17,6 @@ import {
   gptImageApiResolutionPresets,
   imageResolutionDimensionsLabel,
   normalizeGptImageApiAspectRatio,
-  normalizeGptImageApiTargetDimensions,
 } from '../../../../services/imageResolutionPresets';
 import type { ImageGenerationSize, ProviderConfig } from '../../../../services/llm';
 import { isOpenAIImageModel } from '../../../../services/llm/openaiImageModels';
@@ -25,7 +30,7 @@ import {
   createTextGenerationConfig,
   defaultTextModel,
 } from '../../../../canvas/workflow/workflowCanvasGenerationConfig';
-import type { CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../types';
+import type { CanvasGenerationConfig, CanvasNodeData, ImageProviderConfig, VideoProviderConfig } from '../../../../types';
 import {
   imageModelOptionsForProviders,
   imageProviderSupportsModel,
@@ -138,8 +143,12 @@ export function useCanvasNodeProviderModel({
     const videoModelOptions = videoModelOptionsForProviders(videoProviders);
     const selectedAspectRatio = config?.aspectRatio ?? '16:9';
     const selectedImageSize: ImageGenerationSize = config?.imageSize ?? '2K';
-    const usesGptImageApiPresets = (isCodexImageNode && codexImageBackend === 'openai-image-api') ||
-      Boolean(config?.mode === 'image' && selectedProvider?.type === 'openai' && isOpenAIImageModel(selectedModel));
+    const selectedResolutionProfile = imageResolutionProfileForProvider(selectedProvider);
+    const usesConfiguredResolutionProfile = selectedResolutionProfile.id !== 'auto';
+    const usesGptImageApiPresets = !usesConfiguredResolutionProfile && (
+      (isCodexImageNode && codexImageBackend === 'openai-image-api') ||
+      Boolean(config?.mode === 'image' && selectedProvider?.type === 'openai' && isOpenAIImageModel(selectedModel))
+    );
     const selectedApiImageSize: ImageGenerationSize = usesGptImageApiPresets && selectedImageSize === '1K'
       ? '2K'
       : selectedImageSize;
@@ -149,20 +158,35 @@ export function useCanvasNodeProviderModel({
     const selectedDisplayAspectRatio = usesGptImageApiPresets && isFixedImageAspectRatio(selectedAspectRatio)
       ? normalizeGptImageApiAspectRatio(selectedAspectRatio, selectedApiImageSize)
       : selectedAspectRatio;
-    const visibleAspectRatios = usesGptImageApiPresets
-      ? aspectRatios.filter((ratio) => (
+    const configuredAspectRatios: ReadonlyArray<CanvasGenerationConfig['aspectRatio']> = [
+      'auto',
+      ...imageResolutionProfileAspectRatios(selectedResolutionProfile, selectedModel),
+    ];
+    const visibleAspectRatios = usesConfiguredResolutionProfile
+      ? configuredAspectRatios.filter((ratio) => imageResolutionProfileSupportsAspectRatio(selectedResolutionProfile, ratio, selectedModel))
+      : usesGptImageApiPresets
+        ? aspectRatios.filter((ratio) => (
           isAutoImageAspectRatio(ratio) ||
           (isFixedImageAspectRatio(ratio) && gptImageApiResolutionPresets(ratio, selectedApiImageSize).length)
         ))
-      : aspectRatios;
-    const selectedGptImageApiTargetDimensions = usesGptImageApiPresets && isFixedImageAspectRatio(selectedDisplayAspectRatio)
-      ? normalizeGptImageApiTargetDimensions(selectedDisplayAspectRatio, selectedApiImageSize, config?.targetDimensions)
+        : aspectRatios;
+    const selectedProfileRequest = usesConfiguredResolutionProfile && selectedProvider
+      ? resolveImageProviderRequest(selectedProvider, {
+          model: selectedModel,
+          aspectRatio: selectedDisplayAspectRatio,
+          imageSize: selectedApiImageSize,
+          targetDimensions: config?.targetDimensions,
+        })
       : undefined;
     const selectedTargetImageDimensionsLabel = isAutoImageAspectRatio(selectedDisplayAspectRatio)
       ? imageTargetDimensionsLabel(selectedAutoTargetDimensions)
-      : selectedGptImageApiTargetDimensions
-        ? imageResolutionDimensionsLabel(selectedGptImageApiTargetDimensions)
-        : imageGenerationDimensionsLabel(selectedDisplayAspectRatio, selectedImageSize);
+      : selectedProfileRequest?.targetDimensions
+        ? imageResolutionDimensionsLabel(selectedProfileRequest.targetDimensions)
+        : selectedResolutionProfile.id !== 'auto'
+          ? '自动（由中转决定）'
+          : usesGptImageApiPresets
+            ? '自动（由中转决定）'
+            : imageGenerationDimensionsLabel(selectedDisplayAspectRatio, selectedImageSize);
     const selectedAspectRatioIcon = aspectRatioIconMeta(selectedDisplayAspectRatio);
     const imageGenerationReadinessProvider = isCodexImageNode && codexImageBackend === 'openai-image-api'
       ? selectedCodexOpenAIProvider
@@ -180,7 +204,18 @@ export function useCanvasNodeProviderModel({
       ? node.type === ECOMMERCE_POSTER_NODE_TYPE ? '9:16' : '16:9'
       : rawMetaAspectRatio;
     const selectedMetaImageSize: ImageGenerationSize = metaImageSettings?.imageSize ?? textConfig.imageSize ?? '2K';
-    const selectedMetaTargetDimensionsLabel = imageGenerationDimensionsLabel(selectedMetaAspectRatio, selectedMetaImageSize);
+    const selectedMetaProfileRequest = selectedMetaImageProvider
+      ? resolveImageProviderRequest(selectedMetaImageProvider, {
+          model: selectedMetaImageModel,
+          aspectRatio: selectedMetaAspectRatio,
+          imageSize: selectedMetaImageSize,
+        })
+      : undefined;
+    const selectedMetaTargetDimensionsLabel = selectedMetaProfileRequest?.targetDimensions
+      ? imageResolutionDimensionsLabel(selectedMetaProfileRequest.targetDimensions)
+      : selectedMetaProfileRequest?.profile.id !== 'auto'
+        ? '自动（由中转决定）'
+        : imageGenerationDimensionsLabel(selectedMetaAspectRatio, selectedMetaImageSize);
     const selectedMetaCompactDimensionsLabel = selectedMetaTargetDimensionsLabel.replace(/\s+x\s+/i, 'x');
     const selectedMetaAspectRatioIcon = aspectRatioIconMeta(selectedMetaAspectRatio);
     const selectedMetaBranchCount = textConfig.count || node.metaInstructionState?.branchCount || 5;
@@ -230,7 +265,11 @@ export function useCanvasNodeProviderModel({
       metaImageSourceOptions,
       metaImageModelPickerOptions,
       showImageSizeSelect: config?.mode === 'image',
-      imageSizeOptions: usesGptImageApiPresets ? codexApiImageSizes : undefined,
+      imageSizeOptions: usesConfiguredResolutionProfile
+        ? selectedResolutionProfile.supportedSizes
+        : usesGptImageApiPresets
+          ? codexApiImageSizes
+          : undefined,
     };
   }, [activeImageProviderId, activeVideoProviderId, codexApiImageSizes, config, imageProviders, isGenerator, node.metaInstructionState, node.type, textProviders, videoProviders]);
 }

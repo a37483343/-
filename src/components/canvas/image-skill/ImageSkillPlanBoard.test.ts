@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { CanvasGenerationHistoryItem, CanvasImageSkillPromptVariant } from '../../../types';
 import {
   canRegenerateImageSkillPlan,
+  formatImageSkillGenerationDuration,
+  imageSkillPlanEmptyStateCopy,
   imageSkillPlanDisplayCards,
   imageSkillPlanVariantTitle,
+  shouldShowImageSkillPlanRegenerateAction,
 } from './ImageSkillPlanBoard';
 
 const variant: CanvasImageSkillPromptVariant = {
@@ -24,6 +27,7 @@ function historyItem(
   id: string,
   batchId: string,
   promptVariantId = variant.id,
+  createdAt = '2026-08-09T12:00:00.000Z',
 ): CanvasGenerationHistoryItem {
   return {
     id,
@@ -32,7 +36,7 @@ function historyItem(
     model: 'image-model',
     prompt: 'Create a product cover.',
     aspectRatio: '3:4',
-    createdAt: '2026-08-09T12:00:00.000Z',
+    createdAt,
     status: 'success',
     batchId,
     promptVariantId,
@@ -54,18 +58,23 @@ describe('imageSkillPlanDisplayCards', () => {
     ]);
   });
 
-  it('does not mix previous batch images into the current four-image result grid', () => {
+  it('keeps previous batch images visible as separate versions', () => {
     const results = [
-      historyItem('latest-1', 'batch-new'),
-      historyItem('old-1', 'batch-old'),
-      historyItem('old-2', 'batch-old'),
+      historyItem('latest-1', 'batch-new', variant.id, '2026-08-11T12:00:00.000Z'),
+      historyItem('old-1', 'batch-old', variant.id, '2026-08-09T12:00:00.000Z'),
+      historyItem('old-2', 'batch-old', variant.id, '2026-08-09T12:01:00.000Z'),
     ];
 
     const cards = imageSkillPlanDisplayCards([variant], results, 4, { [variant.id]: 'error' });
 
     expect(cards).toHaveLength(4);
-    expect(cards.filter((card) => card.resultItem)).toHaveLength(1);
-    expect(cards[0].resultItem?.assetId).toBe('asset-latest-1');
+    expect(cards.filter((card) => card.resultItem)).toHaveLength(3);
+    expect(cards.map((card) => card.resultItem?.assetId)).toEqual([
+      'asset-latest-1',
+      'asset-old-1',
+      'asset-old-2',
+      undefined,
+    ]);
   });
 
   it('does not create an extra page when a single-image plan has duplicate history results', () => {
@@ -83,9 +92,9 @@ describe('imageSkillPlanDisplayCards', () => {
 
   it('keeps sibling page results visible when one page is regenerated in a newer batch', () => {
     const results = [
-      historyItem('regenerated-page-1', 'batch-regenerate', variant.id),
-      historyItem('original-page-1', 'batch-original', variant.id),
-      historyItem('original-page-2', 'batch-original', secondVariant.id),
+      historyItem('regenerated-page-1', 'batch-regenerate', variant.id, '2026-08-11T12:00:00.000Z'),
+      historyItem('original-page-1', 'batch-original', variant.id, '2026-08-09T12:00:00.000Z'),
+      historyItem('original-page-2', 'batch-original', secondVariant.id, '2026-08-09T12:01:00.000Z'),
     ];
 
     const cards = imageSkillPlanDisplayCards(
@@ -95,10 +104,60 @@ describe('imageSkillPlanDisplayCards', () => {
       { [variant.id]: 'success', [secondVariant.id]: 'success' },
     );
 
-    expect(cards).toHaveLength(2);
+    expect(cards).toHaveLength(3);
     expect(cards.map((card) => card.resultItem?.assetId)).toEqual([
       'asset-regenerated-page-1',
+      'asset-original-page-1',
       'asset-original-page-2',
+    ]);
+  });
+
+  it('adds a pending card beside an existing result while a new version is generating', () => {
+    const cards = imageSkillPlanDisplayCards(
+      [variant],
+      [historyItem('original-1', 'batch-original')],
+      1,
+      { [variant.id]: 'running' },
+    );
+
+    expect(cards).toHaveLength(2);
+    expect(cards[0].resultItem?.assetId).toBe('asset-original-1');
+    expect(cards[0].isPendingVersion).toBe(false);
+    expect(cards[1].resultItem).toBeUndefined();
+    expect(cards[1].isPendingVersion).toBe(true);
+    expect(cards[1].versionIndex).toBe(1);
+  });
+
+  it('keeps a failed card visible even when previous results fill the expected count', () => {
+    const cards = imageSkillPlanDisplayCards(
+      [variant],
+      [historyItem('original-1', 'batch-original')],
+      1,
+      { [variant.id]: 'error' },
+    );
+
+    expect(cards).toHaveLength(2);
+    expect(cards[0].resultItem?.assetId).toBe('asset-original-1');
+    expect(cards[1].resultItem).toBeUndefined();
+    expect(cards[1].isPendingVersion).toBe(false);
+  });
+
+  it('keeps multiple images from each batch in version order', () => {
+    const cards = imageSkillPlanDisplayCards(
+      [variant],
+      [
+        historyItem('old-1', 'batch-old', variant.id, '2026-08-09T12:00:00.000Z'),
+        historyItem('old-2', 'batch-old', variant.id, '2026-08-09T12:01:00.000Z'),
+        historyItem('new-1', 'batch-new', variant.id, '2026-08-11T12:00:00.000Z'),
+      ],
+      2,
+      { [variant.id]: 'success' },
+    );
+
+    expect(cards.map((card) => card.resultItem?.assetId)).toEqual([
+      'asset-new-1',
+      'asset-old-1',
+      'asset-old-2',
     ]);
   });
 });
@@ -123,7 +182,7 @@ describe('imageSkillPlanVariantTitle', () => {
 });
 
 describe('canRegenerateImageSkillPlan', () => {
-  it('keeps completed and failed tasks independently regeneratable', () => {
+  it('keeps completed and failed tasks regeneratable while sibling tasks continue running', () => {
     expect(canRegenerateImageSkillPlan(true, 'success')).toBe(true);
     expect(canRegenerateImageSkillPlan(true, 'error')).toBe(true);
     expect(canRegenerateImageSkillPlan(true, undefined)).toBe(true);
@@ -133,5 +192,47 @@ describe('canRegenerateImageSkillPlan', () => {
     expect(canRegenerateImageSkillPlan(true, 'queued')).toBe(false);
     expect(canRegenerateImageSkillPlan(true, 'running')).toBe(false);
     expect(canRegenerateImageSkillPlan(false, 'success')).toBe(false);
+  });
+});
+
+describe('formatImageSkillGenerationDuration', () => {
+  it('formats task timing when a failed card has no result item', () => {
+    expect(formatImageSkillGenerationDuration({
+      startedAt: '2026-08-20T10:00:00.000Z',
+      endedAt: '2026-08-20T10:05:23.000Z',
+    })).toBe('5 分 23 秒');
+  });
+
+  it('does not show a duration for an unfinished task', () => {
+    expect(formatImageSkillGenerationDuration({
+      startedAt: '2026-08-20T10:00:00.000Z',
+    })).toBeUndefined();
+  });
+});
+
+describe('shouldShowImageSkillPlanRegenerateAction', () => {
+  it('keeps a retry action on failed secondary result cards', () => {
+    expect(shouldShowImageSkillPlanRegenerateAction(false, 'error')).toBe(true);
+    expect(shouldShowImageSkillPlanRegenerateAction(false, 'cancelled')).toBe(true);
+  });
+
+  it('keeps the normal action on the primary card only', () => {
+    expect(shouldShowImageSkillPlanRegenerateAction(true, 'success')).toBe(true);
+    expect(shouldShowImageSkillPlanRegenerateAction(false, 'success')).toBe(false);
+  });
+});
+
+describe('imageSkillPlanEmptyStateCopy', () => {
+  it('does not promise planning or auto-generation during re-confirmation', () => {
+    const copy = imageSkillPlanEmptyStateCopy('running', true, 10, '屏');
+
+    expect(copy.title).toBe('正在重新识别并准备确认问题');
+    expect(copy.description).toContain('先在左侧回答');
+    expect(copy.description).toContain('确认完成前不会整理方案或开始生图');
+  });
+
+  it('keeps the normal planning progress copy outside clarification', () => {
+    expect(imageSkillPlanEmptyStateCopy('running', false, 10, '屏').title)
+      .toBe('正在整理 10屏方案');
   });
 });

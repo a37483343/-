@@ -73,7 +73,6 @@ interface NodeLayerProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onOpenMultiAngle: (node: CanvasNodeData) => void;
-  onOpenSmartLayer: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -277,7 +276,6 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
   onDownloadImage,
   onOpenImageEdit,
   onOpenMultiAngle,
-  onOpenSmartLayer,
   onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
@@ -343,7 +341,6 @@ const FullNodeFrameContent = memo(function FullNodeFrameContent({
         onDownloadImage={onDownloadImage}
         onOpenImageEdit={onOpenImageEdit}
         onOpenMultiAngle={onOpenMultiAngle}
-        onOpenSmartLayer={onOpenSmartLayer}
         onSplitImageGrid={onSplitImageGrid}
         onStartAnnotation={onStartAnnotation}
         onStartMoveScale={onStartMoveScale}

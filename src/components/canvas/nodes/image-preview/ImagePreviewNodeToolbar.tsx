@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Grid2X2, Grid3X3, Layers3, Move, Orbit, PenLine, RotateCcw, WandSparkles } from 'lucide-react';
+import { ChevronDown, Download, Grid2X2, Grid3X3, Move, Orbit, PenLine, RotateCcw, WandSparkles } from 'lucide-react';
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import {
   IMAGE_GRID_SPLIT_CELL_LIMIT,
@@ -8,7 +8,7 @@ import {
 } from '../../../../canvas/features/image-preview/imageGridSplit';
 import { CanvasToolbar } from '../../ui';
 
-export type ImagePreviewToolbarActionKey = 'retouch' | 'smart-layer' | 'multi-angle' | 'grid' | 'split' | 'download';
+export type ImagePreviewToolbarActionKey = 'retouch' | 'multi-angle' | 'grid' | 'split' | 'download';
 export type ImagePreviewToolbarActiveTool = 'annotate' | 'move-scale';
 export interface ImagePreviewToolbarActionOptions {
   splitSpec?: ImageGridSplitSpec;
@@ -37,7 +37,6 @@ interface ImagePreviewNodeToolbarProps {
 
 const imagePreviewToolbarTools: ImagePreviewToolbarTool[] = [
   { key: 'retouch', label: '图片编辑', icon: <WandSparkles size={14} /> },
-  { key: 'smart-layer', label: '智能分层', icon: <Layers3 size={14} /> },
   { key: 'multi-angle', label: '多角度', icon: <Orbit size={14} /> },
   { key: 'grid', label: '多宫格', icon: <Grid3X3 size={14} />, hasMenu: true, planned: true },
   { key: 'split', label: '宫格切分', icon: <Grid2X2 size={14} />, hasMenu: true },

@@ -1,0 +1,19 @@
+{
+  "contract_version": 1,
+  "operation": "masked_edit",
+  "input_image": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786764556242\\source\\working.png",
+  "mask_image": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786764556242\\masks\\layer-001-remove.png",
+  "provider_mask_image": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786764556242\\masks\\layer-001-provider.png",
+  "prompt": "Use case: precise-object-edit\nAsset type: occlusion-aware layer reconstruction\nPrimary request: Remove only \"red-card\" inside the marked mask and reconstruct the content directly behind it.\nRemoval completeness: Remove every visible fragment, edge, outline, reflection, cast shadow, and attachment that belongs to \"red-card\" inside the marked region. Do not recreate any part of it.\nBackground continuity: The filled region must be visually indistinguishable from the surrounding scene. Leave no silhouette, translucent placeholder, flat cutout, boundary halo, duplicate shadow, or ghost of the removed element.\nConstraints: Keep camera, composition, perspective, lighting, material scale, and every unmasked object fixed. Fill the marked region edge-to-edge. Continue intersecting lines and textures naturally across the region. Add no text, watermark, or unrelated object.\nAvoid: moving existing edges, changing the crop, global relighting, style changes, or edits outside the mask.\nOutput: one image with exactly the same pixel dimensions as the input image.\nReviewer correction for retry 1: The previous result failed visual review. Remove every residual silhouette, translucent placeholder, halo, seam, and duplicate shadow. Reconstruct only the continuous scene behind the object.",
+  "output_image": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786764556242\\generations\\layer-001\\raw.png",
+  "expected": {
+    "width": 256,
+    "height": 256,
+    "format": "png",
+    "color_mode": "RGB"
+  },
+  "provider_options": {
+    "retry_attempt": 1,
+    "review_feedback": "The previous result failed visual review. Remove every residual silhouette, translucent placeholder, halo, seam, and duplicate shadow. Reconstruct only the continuous scene behind the object."
+  }
+}

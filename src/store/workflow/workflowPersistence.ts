@@ -87,7 +87,10 @@ function persistPayload(state: PersistableWorkflowState): PersistedWorkflowState
 }
 
 function writePersistedProjectState(projectId: string, canvasId: string, payload: PersistedWorkflowState) {
-  writeProjectCanvasWorkflowState(projectId, canvasId, payload);
+  const written = writeProjectCanvasWorkflowState(projectId, canvasId, payload);
+  if (!written) {
+    throw new Error('Project data could not be written to browser storage. Storage may be full or unavailable.');
+  }
   markProjectCanvasSaved(projectId, canvasId, payload);
   return canvasProjectRepository.markProjectSaved(projectId);
 }
@@ -131,6 +134,7 @@ function flushPendingPersistence() {
         canvasId: pending.canvasId,
         pending: false,
         saveAgain: false,
+        updatedAt: Date.now(),
         error: message,
       });
       console.error('Canvas persistence failed', error);
@@ -217,6 +221,7 @@ export function resumeWorkflowPersistence(delayMs = PERSIST_DEBOUNCE_MS) {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', flushPendingPersistence);
+  window.addEventListener('pagehide', flushPendingPersistence);
 }
 
 if (typeof document !== 'undefined') {
@@ -225,4 +230,9 @@ if (typeof document !== 'undefined') {
       flushPendingPersistence();
     }
   });
+}
+
+if (import.meta.hot) {
+  import.meta.hot.on('vite:beforeUpdate', flushPendingPersistence);
+  import.meta.hot.dispose(flushPendingPersistence);
 }

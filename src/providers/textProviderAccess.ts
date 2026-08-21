@@ -1,10 +1,14 @@
 import { useApiStore } from '../store/apiStore';
+import { isPlatformManagedProviderId } from './providerScope';
 
 export function getTextProviderRuntimeSnapshot() {
   const state = useApiStore.getState();
+  const textProviders = state.providers.filter((provider) => !isPlatformManagedProviderId(provider.id));
   return {
-    textProviders: state.providers,
-    activeTextProviderId: state.activeProviderId,
+    textProviders,
+    activeTextProviderId: textProviders.some((provider) => provider.id === state.activeProviderId)
+      ? state.activeProviderId
+      : textProviders[0]?.id ?? '',
   };
 }
 

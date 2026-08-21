@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasNodeData } from '../../types';
-import { runImageSkillPromptBatch, type ImageSkillBatchTask } from './imageSkillBatchRunner';
+import {
+  isImageSkillPromptTaskActive,
+  runImageSkillPromptBatch,
+  type ImageSkillBatchTask,
+} from './imageSkillBatchRunner';
 
 const runState = vi.hoisted(() => ({
   active: 0,
@@ -97,6 +101,18 @@ describe('runImageSkillPromptBatch', () => {
     expect(updates).toContain('task-0:success');
   });
 
+  it('keeps queued work registered until the browser batch has finished', async () => {
+    const task = createTask(0);
+    const pending = runImageSkillPromptBatch({
+      tasks: [task],
+      concurrency: 1,
+    });
+
+    expect(isImageSkillPromptTaskActive(task.batchId, task.variantId)).toBe(true);
+    await pending;
+    expect(isImageSkillPromptTaskActive(task.batchId, task.variantId)).toBe(false);
+  });
+
   it('allows concurrency to scale to the complete screen count', async () => {
     const result = await runImageSkillPromptBatch({
       tasks: Array.from({ length: 10 }, (_, index) => createTask(index)),
@@ -128,6 +144,69 @@ describe('runImageSkillPromptBatch', () => {
     expect(result.status).toBe('error');
     expect(result.assetIds).toEqual(['asset-1']);
     expect(result.error).toContain('1 of 4');
+  });
+
+  it('publishes success without waiting for completed history archival', async () => {
+    runState.nextResult = {
+      ok: true,
+      outputs: {
+        imageAssetIds: ['asset-1'],
+        generationHistory: [{
+          id: 'history-1',
+          assetId: 'asset-1',
+          providerLabel: 'Provider',
+          model: 'image-model',
+          prompt: 'Prompt',
+          aspectRatio: '1:1',
+          imageSize: '1K',
+          createdAt: '2026-08-16T00:00:00.000Z',
+          status: 'success',
+        }],
+      },
+    };
+    const events: string[] = [];
+    let releaseArchive: (() => void) | undefined;
+    const archiveBlocked = new Promise<void>((resolve) => {
+      releaseArchive = resolve;
+    });
+
+    const task = createTask(0);
+    task.generationConfig = {
+      ...task.generationConfig,
+      imageSkill: {
+        skillId: 'local-custom-skill',
+        skillVersion: 7,
+        platform: 'general',
+        stylePreset: 'none',
+        brief: 'Custom task',
+      },
+    };
+    task.imageSkillTitle = 'Custom Skill';
+
+    await runImageSkillPromptBatch({
+      tasks: [task],
+      concurrency: 1,
+      onHistoryReady: async (history) => {
+        events.push(`archive:${history[0].batchId}:${history[0].promptVariantId}:${history[0].imageSkillId}`);
+        expect(history[0]).toMatchObject({
+          imageSkillId: 'local-custom-skill',
+          imageSkillVersion: 7,
+          imageSkillTitle: 'Custom Skill',
+        });
+        await archiveBlocked;
+      },
+      onTaskUpdate: (task) => events.push(`task:${task.status}`),
+    });
+
+    expect(events.slice(0, 3)).toEqual([
+      'task:queued',
+      'task:running',
+      'task:success',
+    ]);
+    await vi.waitFor(() => {
+      expect(events[3]).toBe('archive:batch-1:variant-0:local-custom-skill');
+    });
+    releaseArchive?.();
   });
 });
 

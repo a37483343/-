@@ -21,8 +21,6 @@ import { useWorkflowCanvasImageGridSplitCommands } from './useWorkflowCanvasImag
 import { useWorkflowCanvasImagePreviewCommands } from './useWorkflowCanvasImagePreviewCommands';
 import { useWorkflowCanvasMultiAngleCommands } from './useWorkflowCanvasMultiAngleCommands';
 import { useWorkflowCanvasMultiAngleSession } from './useWorkflowCanvasMultiAngleSession';
-import { useWorkflowCanvasSmartLayerCommands } from './useWorkflowCanvasSmartLayerCommands';
-import { useWorkflowCanvasSmartLayerSession } from './useWorkflowCanvasSmartLayerSession';
 import { useWorkflowCanvasNodeInputState } from './useWorkflowCanvasNodeInputState';
 import { useWorkflowCanvasSelectionState } from './useWorkflowCanvasSelectionState';
 import type { useWorkflowCanvasWorkspaceController } from './useWorkflowCanvasWorkspaceController';
@@ -84,12 +82,6 @@ export function useWorkflowCanvasModelController({
     selectCanvasNode,
     closeImagePreview: workspace.floating.closePreviewImage,
   });
-  const smartLayer = useWorkflowCanvasSmartLayerSession({
-    currentProjectId: workspace.project.currentProjectId,
-    nodeById: graph.nodeById,
-    selectCanvasNode,
-    closeImagePreview: workspace.floating.closePreviewImage,
-  });
   const inputs = useWorkflowCanvasNodeInputState({
     nodes: graph.nodes,
     canvasEdges: graph.canvasEdges,
@@ -101,12 +93,10 @@ export function useWorkflowCanvasModelController({
     setPreviewImage: workspace.floating.setPreviewImage,
     openImageEditWorkspace: (nodeId) => {
       multiAngle.closeMultiAngleWorkspace();
-      smartLayer.closeSmartLayerWorkspace();
       imageEdit.openImageEditWorkspace(nodeId);
     },
     openMultiAngleWorkspace: (nodeId) => {
       imageEdit.closeImageEditWorkspace();
-      smartLayer.closeSmartLayerWorkspace();
       multiAngle.openMultiAngleWorkspace(nodeId);
     },
     updateCanvasNode: mutations.updateCanvasNode,
@@ -127,21 +117,6 @@ export function useWorkflowCanvasModelController({
     addCanvasNode: mutations.addCanvasNode,
     updateCanvasNode: mutations.updateCanvasNode,
     selectCanvasNodes,
-    pushToast,
-  });
-  const smartLayerCommands = useWorkflowCanvasSmartLayerCommands({
-    nodesRef: graph.nodesRef,
-    edgesRef: graph.canvasEdgesRef,
-    inputPreviewAssetIdsByNodeId: inputs.inputPreviewAssetIdsByNodeId,
-    addCanvasNode: mutations.addCanvasNode,
-    addCanvasEdge: mutations.addCanvasEdge,
-    updateCanvasNode: mutations.updateCanvasNode,
-    selectCanvasNodes,
-    openSmartLayerWorkspace: smartLayer.openSmartLayerWorkspace,
-    closeOtherEditors: () => {
-      imageEdit.closeImageEditWorkspace();
-      multiAngle.closeMultiAngleWorkspace();
-    },
     pushToast,
   });
   const derived = useWorkflowCanvasDerivedState({
@@ -195,8 +170,6 @@ export function useWorkflowCanvasModelController({
     imageEdit,
     multiAngle,
     multiAngleCommands,
-    smartLayer,
-    smartLayerCommands,
     inputs,
     imagePreview,
     imageGrid,

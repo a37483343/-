@@ -51,15 +51,6 @@
           "important": true
         },
         {
-          "id": "smart-layer-workspace-0.1.0",
-          "kind": "feature",
-          "area": "智能分层",
-          "title": "新增智能分层工作区",
-          "summary": "加入图像分析、分割、背景修复、图层合成和项目导出流程，并提供独立工作区操作体验。",
-          "tags": ["智能分层", "图像处理", "图层导出"],
-          "important": true
-        },
-        {
           "id": "canvas-node-pie-menu-0.1.0",
           "kind": "feature",
           "area": "画布创建",

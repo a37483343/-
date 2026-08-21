@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="3200" viewBox="0 0 1600 3200">
+  <defs>
+    <style>
+      .cn { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+      .mono { font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace; letter-spacing: 1px; }
+      .white { fill: #f4f6f1; }
+      .muted { fill: #8b938b; }
+      .lime { fill: #c6ff3b; }
+      .line { stroke: #273027; stroke-width: 1; }
+      .hair { stroke: #394839; stroke-width: 1; }
+      .panel { fill: #0b100c; stroke: #354235; stroke-width: 1; }
+      .panel2 { fill: #101611; stroke: #364436; stroke-width: 1; }
+      .buttonText { font-size: 15px; font-weight: 700; }
+      .label { font-size: 12px; font-weight: 700; }
+      .body { font-size: 15px; }
+      .small { font-size: 12px; }
+    </style>
+    <symbol id="brandMark" viewBox="0 0 40 40">
+      <rect width="40" height="40" rx="9" fill="#c6ff3b"/>
+      <rect x="10" y="10" width="8" height="8" rx="2" fill="#071006"/>
+      <rect x="22" y="22" width="8" height="8" rx="2" fill="#071006"/>
+      <path d="M18 14h6v12h-6" fill="none" stroke="#071006" stroke-width="2"/>
+    </symbol>
+    <symbol id="bottle" viewBox="0 0 90 120">
+      <rect x="37" y="5" width="16" height="18" rx="2" fill="#d8bd70"/>
+      <rect x="34" y="20" width="22" height="10" rx="2" fill="#b6903d"/>
+      <path d="M29 30h32l8 20v58c0 5-4 9-9 9H30c-5 0-9-4-9-9V50z" fill="#ad6b17"/>
+      <rect x="26" y="58" width="38" height="38" rx="3" fill="#10130f" stroke="#d6bb6f"/>
+      <text x="45" y="72" text-anchor="middle" class="mono" font-size="6" fill="#e7d69d">FLOW</text>
+      <text x="45" y="85" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#f3e4b4">12</text>
+    </symbol>
+    <symbol id="sceneCard" viewBox="0 0 180 130">
+      <rect width="180" height="130" rx="5" fill="#deded5"/>
+      <rect x="0" y="86" width="180" height="44" fill="#b9c9ab"/>
+      <circle cx="140" cy="34" r="20" fill="#d7c278" opacity=".72"/>
+      <use href="#bottle" x="52" y="6" width="82" height="110"/>
+      <rect x="12" y="15" width="38" height="4" rx="2" fill="#87947e"/>
+      <rect x="12" y="24" width="28" height="4" rx="2" fill="#87947e"/>
+    </symbol>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#273027"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="3200" fill="#050806"/>
+  <rect y="0" width="1600" height="1010" fill="#070a08"/>
+  <rect y="1010" width="1600" height="940" fill="#0a0f0b"/>
+  <rect y="1950" width="1600" height="1250" fill="#070a08"/>
+
+  <!-- Persistent header -->
+  <rect x="0" y="0" width="1600" height="72" fill="#030503"/>
+  <line x1="0" y1="72" x2="1600" y2="72" class="line"/>
+  <use href="#brandMark" x="34" y="16" width="40" height="40"/>
+  <text x="88" y="36" class="cn white" font-size="18" font-weight="750">潮丸 Flow</text>
+  <text x="88" y="53" class="mono muted" font-size="9">AI CANVAS OPERATIONS</text>
+  <text x="650" y="42" class="cn lime" font-size="13" font-weight="700">首页</text>
+  <text x="720" y="42" class="cn white" opacity=".75" font-size="13">运营工作台</text>
+  <text x="820" y="42" class="cn white" opacity=".75" font-size="13">创作画布</text>
+  <text x="900" y="42" class="cn white" opacity=".75" font-size="13">项目与资产</text>
+  <rect x="1310" y="16" width="92" height="40" rx="6" fill="#080b08" stroke="#344034"/>
+  <text x="1356" y="42" text-anchor="middle" class="cn white" font-size="12" font-weight="650">登录</text>
+  <rect x="1414" y="16" width="152" height="40" rx="6" fill="#c6ff3b"/>
+  <text x="1490" y="42" text-anchor="middle" class="cn" fill="#081006" font-size="12" font-weight="800">开始运营  →</text>
+  <rect x="650" y="68" width="25" height="3" rx="1.5" fill="#c6ff3b"/>
+
+  <!-- Screen 1: outcome-first hero -->
+  <circle cx="122" cy="186" r="4" fill="#c6ff3b"/>
+  <text x="138" y="190" class="mono lime label">AI E-COMMERCE OPERATIONS</text>
+  <text x="120" y="284" class="cn white" font-size="58" font-weight="800">让一张主视觉，</text>
+  <text x="120" y="354" class="cn white" font-size="58" font-weight="800">成为一整套</text>
+  <text x="120" y="424" class="cn lime" font-size="58" font-weight="800">可投放内容。</text>
+  <text x="120" y="478" class="cn muted body">导入产品主视觉、卖点和品牌素材，选择运营任务，</text>
+  <text x="120" y="507" class="cn muted body">直接生成商品场景、投放创意与详情页内容，并自动归档。</text>
+
+  <rect x="120" y="548" width="190" height="52" rx="7" fill="#c6ff3b"/>
+  <text x="215" y="580" text-anchor="middle" class="cn buttonText" fill="#081006">开始生成运营素材  →</text>
+  <rect x="322" y="548" width="150" height="52" rx="7" fill="#090c09" stroke="#475247"/>
+  <text x="397" y="580" text-anchor="middle" class="cn white buttonText">进入创作画布</text>
+
+  <line x1="120" y1="650" x2="610" y2="650" class="line"/>
+  <text x="120" y="686" class="mono lime" font-size="24" font-weight="700">01</text>
+  <text x="120" y="711" class="cn muted small">主视觉已接收</text>
+  <line x1="245" y1="668" x2="245" y2="716" class="line"/>
+  <text x="276" y="686" class="mono white" font-size="24" font-weight="700">04</text>
+  <text x="276" y="711" class="cn muted small">商品卖点</text>
+  <line x1="387" y1="668" x2="387" y2="716" class="line"/>
+  <text x="420" y="686" class="mono white" font-size="24" font-weight="700">06</text>
+  <text x="420" y="711" class="cn muted small">待生成场景</text>
+
+  <!-- Hero operation brief -->
+  <rect x="705" y="140" width="775" height="690" rx="8" class="panel"/>
+  <rect x="705" y="140" width="775" height="64" rx="8" fill="#0d130e"/>
+  <line x1="705" y1="204" x2="1480" y2="204" class="line"/>
+  <circle cx="738" cy="172" r="5" fill="#c6ff3b"/>
+  <text x="752" y="177" class="cn white" font-size="15" font-weight="750">当前运营任务</text>
+  <rect x="1312" y="157" width="136" height="31" rx="16" fill="#0d1609" stroke="#78a51c"/>
+  <circle cx="1332" cy="172" r="4" fill="#c6ff3b"/>
+  <text x="1344" y="177" class="mono lime" font-size="10" font-weight="700">INPUT READY</text>
+
+  <text x="738" y="244" class="mono lime label">CANVAS INPUT</text>
+  <text x="738" y="278" class="cn white" font-size="20" font-weight="750">已接收画布上下文</text>
+  <rect x="738" y="303" width="218" height="92" rx="5" class="panel2"/>
+  <use href="#bottle" x="748" y="310" width="54" height="72"/>
+  <text x="816" y="337" class="cn white" font-size="13" font-weight="700">产品主视觉</text>
+  <text x="816" y="360" class="cn muted" font-size="11">威士忌 · 12 年陈酿</text>
+  <text x="816" y="381" class="mono lime" font-size="9">SELECTED</text>
+  <rect x="738" y="410" width="98" height="30" rx="4" fill="#141a14" stroke="#334033"/>
+  <rect x="844" y="410" width="98" height="30" rx="4" fill="#141a14" stroke="#334033"/>
+  <rect x="738" y="448" width="98" height="30" rx="4" fill="#141a14" stroke="#334033"/>
+  <rect x="844" y="448" width="98" height="30" rx="4" fill="#141a14" stroke="#334033"/>
+  <text x="787" y="430" text-anchor="middle" class="cn muted" font-size="10">高地风味</text>
+  <text x="893" y="430" text-anchor="middle" class="cn muted" font-size="10">深色质感</text>
+  <text x="787" y="468" text-anchor="middle" class="cn muted" font-size="10">礼赠场景</text>
+  <text x="893" y="468" text-anchor="middle" class="cn muted" font-size="10">经典陈酿</text>
+  <text x="738" y="518" class="cn muted small">111 项品牌与项目素材已就绪</text>
+
+  <line x1="980" y1="228" x2="980" y2="790" class="line"/>
+  <text x="1014" y="244" class="mono lime label">CURRENT OPERATION</text>
+  <text x="1014" y="282" class="cn white" font-size="27" font-weight="800">生成 6 组商品场景</text>
+  <text x="1014" y="314" class="cn muted small">2 展示图 · 2 投放图 · 2 详情图</text>
+
+  <use href="#sceneCard" x="1014" y="344" width="196" height="142"/>
+  <use href="#sceneCard" x="1222" y="344" width="196" height="142"/>
+  <rect x="1014" y="499" width="196" height="132" rx="5" fill="#22251f"/>
+  <rect x="1026" y="511" width="172" height="82" rx="3" fill="#e5e3d7"/>
+  <use href="#bottle" x="1052" y="506" width="76" height="101"/>
+  <rect x="1132" y="530" width="52" height="7" rx="3" fill="#849379"/>
+  <rect x="1132" y="545" width="40" height="6" rx="3" fill="#a6ad9f"/>
+  <rect x="1222" y="499" width="196" height="132" rx="5" fill="#242921"/>
+  <circle cx="1320" cy="550" r="44" fill="#b2c79f"/>
+  <use href="#bottle" x="1277" y="503" width="86" height="115"/>
+  <text x="1014" y="665" class="cn white" font-size="12" font-weight="700">本次运营成果预览</text>
+  <text x="1418" y="665" text-anchor="end" class="cn lime" font-size="11">预计 2 分钟 · 自动归档</text>
+  <rect x="1014" y="691" width="238" height="48" rx="6" fill="#c6ff3b"/>
+  <text x="1133" y="721" text-anchor="middle" class="cn" fill="#081006" font-size="13" font-weight="800">立即生成 6 组场景  →</text>
+  <text x="1274" y="721" class="cn muted" font-size="11">进入运营工作台</text>
+
+  <text x="800" y="916" text-anchor="middle" class="mono muted" font-size="10">01 / OPERATIONS FIRST</text>
+  <line x1="760" y1="940" x2="840" y2="940" class="line"/>
+  <circle cx="800" cy="940" r="4" fill="#c6ff3b"/>
+
+  <!-- Screen 2: operational next action -->
+  <circle cx="120" cy="1083" r="4" fill="#c6ff3b"/>
+  <text x="136" y="1087" class="mono lime label">CURRENT PROJECT</text>
+  <text x="120" y="1140" class="cn white" font-size="36" font-weight="800">回到项目，立即知道下一步做什么。</text>
+  <text x="120" y="1175" class="cn muted body">项目数据不再只显示数量，而是直接提示可执行的运营动作。</text>
+
+  <rect x="120" y="1220" width="1360" height="146" rx="8" fill="#0b100c" stroke="#7aa321"/>
+  <text x="150" y="1254" class="mono lime label">ACTIVE PROJECT</text>
+  <text x="150" y="1290" class="cn white" font-size="21" font-weight="750">「高地威士忌」产品视觉</text>
+  <text x="150" y="1320" class="cn muted small">主视觉、4 条卖点与 111 项素材已经准备完成</text>
+  <line x1="520" y1="1245" x2="520" y2="1340" class="line"/>
+  <text x="555" y="1265" class="cn muted small">下一步运营动作</text>
+  <text x="555" y="1300" class="cn white" font-size="24" font-weight="800">生成 6 组商品场景</text>
+  <text x="555" y="1326" class="cn lime small">预计产出：展示图 2 · 投放图 2 · 详情图 2</text>
+  <rect x="1246" y="1266" width="204" height="54" rx="7" fill="#c6ff3b"/>
+  <text x="1348" y="1299" text-anchor="middle" class="cn" fill="#081006" font-size="14" font-weight="800">继续运营  →</text>
+
+  <text x="120" y="1427" class="mono lime label">OPERATION QUEUE</text>
+  <text x="120" y="1463" class="cn white" font-size="24" font-weight="750">推荐运营动作</text>
+  <rect x="120" y="1500" width="840" height="260" rx="8" class="panel"/>
+  <rect x="146" y="1527" width="788" height="60" rx="5" fill="#121913" stroke="#718f2a"/>
+  <rect x="162" y="1542" width="30" height="30" rx="6" fill="#1e2a15"/>
+  <text x="177" y="1563" text-anchor="middle" class="mono lime" font-size="12">01</text>
+  <text x="212" y="1553" class="cn white" font-size="14" font-weight="700">商品场景图</text>
+  <text x="212" y="1575" class="cn muted" font-size="11">主视觉与卖点已就绪</text>
+  <text x="758" y="1563" class="cn lime" font-size="11">待生成</text>
+  <text x="907" y="1563" text-anchor="end" class="cn white" font-size="17">→</text>
+  <rect x="146" y="1598" width="788" height="60" rx="5" fill="#0e140f"/>
+  <rect x="162" y="1613" width="30" height="30" rx="6" fill="#121a19"/>
+  <text x="177" y="1634" text-anchor="middle" class="mono" fill="#7fded7" font-size="12">02</text>
+  <text x="212" y="1624" class="cn white" font-size="14" font-weight="700">广告投放变体</text>
+  <text x="212" y="1646" class="cn muted" font-size="11">已识别 4 条商品卖点</text>
+  <text x="758" y="1634" class="cn" fill="#7fded7" font-size="11">可配置</text>
+  <text x="907" y="1634" text-anchor="end" class="cn white" font-size="17">→</text>
+  <rect x="146" y="1669" width="788" height="60" rx="5" fill="#0e140f"/>
+  <rect x="162" y="1684" width="30" height="30" rx="6" fill="#181419"/>
+  <text x="177" y="1705" text-anchor="middle" class="mono" fill="#d7a4ec" font-size="12">03</text>
+  <text x="212" y="1695" class="cn white" font-size="14" font-weight="700">详情页内容</text>
+  <text x="212" y="1717" class="cn muted" font-size="11">已有场景图可直接编排</text>
+  <text x="758" y="1705" class="cn" fill="#d7a4ec" font-size="11">待编排</text>
+  <text x="907" y="1705" text-anchor="end" class="cn white" font-size="17">→</text>
+
+  <rect x="990" y="1420" width="490" height="340" rx="8" class="panel"/>
+  <text x="1020" y="1456" class="mono muted label">DELIVERY STATUS</text>
+  <text x="1020" y="1494" class="cn white" font-size="22" font-weight="750">本项目可交付内容</text>
+  <line x1="1020" y1="1515" x2="1450" y2="1515" class="line"/>
+  <text x="1020" y="1555" class="mono lime" font-size="32" font-weight="800">06</text>
+  <text x="1070" y="1550" class="cn white" font-size="13" font-weight="700">组运营成果</text>
+  <text x="1070" y="1571" class="cn muted" font-size="11">完成后自动归档到项目</text>
+  <rect x="1020" y="1605" width="125" height="92" rx="5" fill="#141914"/>
+  <rect x="1160" y="1605" width="125" height="92" rx="5" fill="#141914"/>
+  <rect x="1300" y="1605" width="125" height="92" rx="5" fill="#141914"/>
+  <text x="1082" y="1635" text-anchor="middle" class="mono lime" font-size="18" font-weight="700">02</text>
+  <text x="1082" y="1662" text-anchor="middle" class="cn white" font-size="12">展示图</text>
+  <text x="1222" y="1635" text-anchor="middle" class="mono" fill="#f3c862" font-size="18" font-weight="700">02</text>
+  <text x="1222" y="1662" text-anchor="middle" class="cn white" font-size="12">投放图</text>
+  <text x="1362" y="1635" text-anchor="middle" class="mono" fill="#d7a4ec" font-size="18" font-weight="700">02</text>
+  <text x="1362" y="1662" text-anchor="middle" class="cn white" font-size="12">详情图</text>
+
+  <text x="120" y="1830" class="mono muted label">RECENT PROJECTS</text>
+  <text x="120" y="1860" class="cn muted small">最近项目降为辅助入口：按运营状态而不是素材数量排序</text>
+  <rect x="990" y="1810" width="148" height="40" rx="5" fill="#101510" stroke="#2b362b"/>
+  <rect x="1150" y="1810" width="148" height="40" rx="5" fill="#101510" stroke="#2b362b"/>
+  <rect x="1310" y="1810" width="170" height="40" rx="5" fill="#101510" stroke="#2b362b"/>
+  <text x="1064" y="1835" text-anchor="middle" class="cn muted" font-size="11">夏日饮品 · 已交付</text>
+  <text x="1224" y="1835" text-anchor="middle" class="cn muted" font-size="11">茶饮包装 · 待生成</text>
+  <text x="1395" y="1835" text-anchor="middle" class="cn muted" font-size="11">护肤礼盒 · 待编排</text>
+
+  <!-- Screen 3: designer-first infinite canvas -->
+  <text x="120" y="2044" class="mono lime label">FOR DESIGNERS · INFINITE CANVAS</text>
+  <text x="120" y="2098" class="cn white" font-size="38" font-weight="800">为设计师而建的无限画布。</text>
+  <text x="120" y="2143" class="cn white" font-size="24" font-weight="700">把创意上下文，交给运营稳定执行。</text>
+  <text x="120" y="2178" class="cn muted body">主视觉、品牌规范、商品卖点、参考图和 Prompt 都成为可连接、可复用的项目节点。</text>
+  <rect x="1298" y="2074" width="182" height="50" rx="7" fill="#c6ff3b"/>
+  <text x="1389" y="2105" text-anchor="middle" class="cn" fill="#081006" font-size="13" font-weight="800">打开无限画布  →</text>
+
+  <rect x="120" y="2220" width="1360" height="780" rx="9" fill="#070a08" stroke="#52683b"/>
+  <rect x="120" y="2220" width="1360" height="62" rx="9" fill="#0c110c"/>
+  <circle cx="151" cy="2251" r="5" fill="#c6ff3b"/>
+  <text x="166" y="2256" class="cn white" font-size="15" font-weight="750">无限画布 · 高地威士忌产品视觉</text>
+  <text x="604" y="2255" class="mono muted" font-size="10">SELECT　CONNECT　RUN</text>
+  <rect x="1275" y="2235" width="92" height="32" rx="5" fill="#111711" stroke="#344034"/>
+  <text x="1321" y="2256" text-anchor="middle" class="mono muted" font-size="10">72%</text>
+  <rect x="1378" y="2235" width="70" height="32" rx="5" fill="#111711" stroke="#344034"/>
+  <text x="1413" y="2256" text-anchor="middle" class="cn white" font-size="10">运行</text>
+  <line x1="120" y1="2282" x2="1480" y2="2282" class="line"/>
+
+  <!-- Canvas rail -->
+  <rect x="120" y="2282" width="72" height="652" fill="#090d09"/>
+  <line x1="192" y1="2282" x2="192" y2="2934" class="line"/>
+  <rect x="137" y="2310" width="38" height="38" rx="7" fill="#c6ff3b"/>
+  <text x="156" y="2335" text-anchor="middle" class="mono" fill="#071006" font-size="15" font-weight="800">+</text>
+  <rect x="137" y="2364" width="38" height="38" rx="7" fill="#111711" stroke="#2d382d"/>
+  <text x="156" y="2389" text-anchor="middle" class="mono muted" font-size="12">N</text>
+  <rect x="137" y="2418" width="38" height="38" rx="7" fill="#111711" stroke="#2d382d"/>
+  <text x="156" y="2443" text-anchor="middle" class="mono muted" font-size="12">T</text>
+  <rect x="137" y="2472" width="38" height="38" rx="7" fill="#111711" stroke="#2d382d"/>
+  <text x="156" y="2497" text-anchor="middle" class="mono muted" font-size="12">IMG</text>
+  <rect x="137" y="2526" width="38" height="38" rx="7" fill="#111711" stroke="#2d382d"/>
+  <text x="156" y="2551" text-anchor="middle" class="mono muted" font-size="12">AI</text>
+
+  <!-- Canvas field -->
+  <rect x="193" y="2283" width="1254" height="650" fill="url(#dotGrid)"/>
+
+  <!-- Connector paths -->
+  <path d="M466 2416 C535 2416 555 2420 618 2450" fill="none" stroke="#637763" stroke-width="2"/>
+  <path d="M466 2660 C540 2660 562 2580 618 2540" fill="none" stroke="#637763" stroke-width="2"/>
+  <path d="M736 2418 C770 2418 776 2445 812 2474" fill="none" stroke="#637763" stroke-width="2"/>
+  <path d="M736 2640 C780 2640 782 2555 812 2527" fill="none" stroke="#637763" stroke-width="2"/>
+  <path d="M1054 2505 C1115 2505 1132 2505 1189 2505" fill="none" stroke="#9bc72c" stroke-width="3"/>
+  <circle cx="466" cy="2416" r="5" fill="#0b100c" stroke="#758875" stroke-width="2"/>
+  <circle cx="466" cy="2660" r="5" fill="#0b100c" stroke="#758875" stroke-width="2"/>
+  <circle cx="736" cy="2418" r="5" fill="#0b100c" stroke="#758875" stroke-width="2"/>
+  <circle cx="736" cy="2640" r="5" fill="#0b100c" stroke="#758875" stroke-width="2"/>
+  <circle cx="812" cy="2474" r="5" fill="#0b100c" stroke="#758875" stroke-width="2"/>
+  <circle cx="812" cy="2527" r="5" fill="#0b100c" stroke="#758875" stroke-width="2"/>
+  <circle cx="1054" cy="2505" r="6" fill="#c6ff3b"/>
+  <circle cx="1189" cy="2505" r="6" fill="#c6ff3b"/>
+
+  <!-- Visual node -->
+  <rect x="236" y="2328" width="230" height="194" rx="7" fill="#0d130e" stroke="#4b604b"/>
+  <text x="254" y="2356" class="mono lime" font-size="9">IMAGE NODE</text>
+  <text x="254" y="2380" class="cn white" font-size="14" font-weight="700">产品主视觉</text>
+  <rect x="254" y="2396" width="194" height="102" rx="4" fill="#d9d8ce"/>
+  <circle cx="398" cy="2437" r="26" fill="#d4bd6f"/>
+  <use href="#bottle" x="282" y="2398" width="72" height="96"/>
+  <text x="254" y="2514" class="cn muted" font-size="9">已选为项目主视觉</text>
+
+  <!-- Selling points node -->
+  <rect x="236" y="2552" width="230" height="178" rx="7" fill="#0d130e" stroke="#405040"/>
+  <text x="254" y="2580" class="mono" fill="#7fded7" font-size="9">TEXT NODE</text>
+  <text x="254" y="2604" class="cn white" font-size="14" font-weight="700">商品卖点</text>
+  <rect x="254" y="2620" width="80" height="28" rx="4" fill="#131a14"/>
+  <rect x="342" y="2620" width="88" height="28" rx="4" fill="#131a14"/>
+  <rect x="254" y="2656" width="80" height="28" rx="4" fill="#131a14"/>
+  <rect x="342" y="2656" width="88" height="28" rx="4" fill="#131a14"/>
+  <text x="294" y="2638" text-anchor="middle" class="cn muted" font-size="9">高地风味</text>
+  <text x="386" y="2638" text-anchor="middle" class="cn muted" font-size="9">12 年陈酿</text>
+  <text x="294" y="2674" text-anchor="middle" class="cn muted" font-size="9">经典礼赠</text>
+  <text x="386" y="2674" text-anchor="middle" class="cn muted" font-size="9">深色质感</text>
+  <text x="254" y="2712" class="cn muted" font-size="9">4 条卖点 · 可继续编辑</text>
+
+  <!-- Brand system node -->
+  <rect x="518" y="2338" width="218" height="158" rx="7" fill="#0d130e" stroke="#405040"/>
+  <text x="536" y="2366" class="mono" fill="#f3c862" font-size="9">BRAND NODE</text>
+  <text x="536" y="2390" class="cn white" font-size="14" font-weight="700">品牌规范</text>
+  <rect x="536" y="2410" width="31" height="31" rx="4" fill="#11140f" stroke="#b28a37"/>
+  <rect x="576" y="2410" width="31" height="31" rx="4" fill="#ad6b17"/>
+  <rect x="616" y="2410" width="31" height="31" rx="4" fill="#d6bb6f"/>
+  <rect x="656" y="2410" width="31" height="31" rx="4" fill="#e3dfcf"/>
+  <text x="536" y="2467" class="mono muted" font-size="9">SERIF DISPLAY · DARK LUXURY</text>
+
+  <!-- Reference node -->
+  <rect x="518" y="2527" width="218" height="205" rx="7" fill="#0d130e" stroke="#405040"/>
+  <text x="536" y="2555" class="mono" fill="#d7a4ec" font-size="9">REFERENCE NODE</text>
+  <text x="536" y="2579" class="cn white" font-size="14" font-weight="700">场景参考</text>
+  <rect x="536" y="2596" width="82" height="92" rx="4" fill="#252b24"/>
+  <circle cx="577" cy="2638" r="25" fill="#a9b99c"/>
+  <rect x="628" y="2596" width="88" height="92" rx="4" fill="#d9d8ce"/>
+  <use href="#bottle" x="644" y="2601" width="56" height="80"/>
+  <text x="536" y="2714" class="cn muted" font-size="9">灯光、构图与材质参考</text>
+
+  <!-- Prompt node -->
+  <rect x="812" y="2373" width="242" height="267" rx="8" fill="#0e150f" stroke="#769533" stroke-width="1.5"/>
+  <rect x="812" y="2373" width="242" height="50" rx="8" fill="#121a12"/>
+  <circle cx="835" cy="2398" r="5" fill="#c6ff3b"/>
+  <text x="850" y="2403" class="mono lime" font-size="9">PROMPT NODE</text>
+  <text x="832" y="2452" class="cn white" font-size="15" font-weight="700">商品场景 Prompt</text>
+  <text x="832" y="2480" class="cn muted" font-size="10">高地威士忌陈列于深色木质空间，</text>
+  <text x="832" y="2502" class="cn muted" font-size="10">暖金侧光强调瓶身轮廓与琥珀色酒液，</text>
+  <text x="832" y="2524" class="cn muted" font-size="10">保持品牌克制、经典与高端质感。</text>
+  <line x1="832" y1="2550" x2="1034" y2="2550" class="line"/>
+  <text x="832" y="2578" class="cn muted" font-size="9">已引用 4 个上游节点</text>
+  <rect x="832" y="2594" width="91" height="28" rx="4" fill="#c6ff3b"/>
+  <text x="877" y="2612" text-anchor="middle" class="cn" fill="#071006" font-size="9" font-weight="700">运行节点</text>
+
+  <!-- Operations handoff node -->
+  <rect x="1189" y="2392" width="220" height="228" rx="8" fill="#10170d" stroke="#9bc72c" stroke-width="1.5"/>
+  <text x="1211" y="2422" class="mono lime" font-size="9">OPERATIONS HANDOFF</text>
+  <text x="1211" y="2452" class="cn white" font-size="16" font-weight="750">商品场景图任务</text>
+  <text x="1211" y="2480" class="cn muted" font-size="10">同步接收画布最新上下文</text>
+  <line x1="1211" y1="2502" x2="1387" y2="2502" class="line"/>
+  <text x="1211" y="2530" class="cn muted" font-size="10">1 主视觉 · 4 卖点</text>
+  <text x="1211" y="2552" class="cn muted" font-size="10">4 组品牌与参考节点</text>
+  <rect x="1211" y="2574" width="116" height="28" rx="4" fill="#c6ff3b"/>
+  <text x="1269" y="2592" text-anchor="middle" class="cn" fill="#071006" font-size="9" font-weight="700">已同步到运营</text>
+
+  <!-- Canvas footer capability strip -->
+  <rect x="192" y="2822" width="1255" height="112" fill="#0a0f0b"/>
+  <line x1="192" y1="2822" x2="1447" y2="2822" class="line"/>
+  <text x="236" y="2862" class="cn white" font-size="12" font-weight="700">多类型创意节点</text>
+  <text x="236" y="2884" class="cn muted" font-size="9">图片、文本、品牌规范与模型调用</text>
+  <text x="548" y="2862" class="cn white" font-size="12" font-weight="700">自由连接与编排</text>
+  <text x="548" y="2884" class="cn muted" font-size="9">明确输入关系，保留设计过程</text>
+  <text x="858" y="2862" class="cn white" font-size="12" font-weight="700">项目级上下文</text>
+  <text x="858" y="2884" class="cn muted" font-size="9">修改一次，下游任务同步更新</text>
+  <text x="1164" y="2862" class="cn white" font-size="12" font-weight="700">直接交付运营</text>
+  <text x="1164" y="2884" class="cn muted" font-size="9">无需重新整理素材与 Prompt</text>
+
+  <line x1="120" y1="3094" x2="1480" y2="3094" class="line"/>
+  <text x="120" y="3133" class="mono muted" font-size="10">CONCEPT PREVIEW · OPERATIONS-FIRST HOMEPAGE · 2026.08</text>
+  <text x="1480" y="3133" text-anchor="end" class="cn muted" font-size="11">画布提供上下文 · 运营完成交付 · 资产持续沉淀</text>
+</svg>

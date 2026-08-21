@@ -203,7 +203,7 @@ export function ImageSkillReferenceADemo({
                 <button className="image-skill-generate image-skill-generate--reference-a" type="button" onClick={() => setQueueActive(true)}>
                   <WandSparkles size={18} /> 生成图片
                 </button>
-                <small>预计消耗 8 张算力点（当前可用 126 张）</small>
+                <small>预计消耗 8 运营积分（当前可用 126）</small>
               </footer>
             </div>
           </aside>
@@ -265,7 +265,6 @@ export function ImageSkillReferenceADemo({
           imageSize="2K"
           aspectRatio="16:9"
           model="Image 2"
-          strength={80}
           count={4}
           onOpenSkill={() => setSkillPaletteOpen(true)}
         />

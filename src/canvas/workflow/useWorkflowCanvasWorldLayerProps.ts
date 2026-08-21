@@ -205,7 +205,6 @@ export function useWorkflowCanvasWorldLayerProps({
     onDownloadImage: stableActions.stableDownloadImage,
     onOpenImageEdit: stableActions.stableOpenImageEdit,
     onOpenMultiAngle: stableActions.stableOpenMultiAngle,
-    onOpenSmartLayer: stableActions.stableOpenSmartLayer,
     onSplitImageGrid: stableActions.stableSplitImageGrid,
     onStartAnnotation: handleStartAnnotation,
     onStartMoveScale: handleStartMoveScale,

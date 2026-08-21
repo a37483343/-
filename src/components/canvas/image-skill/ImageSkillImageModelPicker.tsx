@@ -22,6 +22,26 @@ interface ImageSkillImageModelPickerProps {
   onOpenApiSettings?: () => void;
 }
 
+type ModelAvailability = 'ready' | 'checking' | 'unavailable';
+
+function modelAvailability(option?: ImageModelOption): ModelAvailability {
+  if (option?.route?.ready === true) return 'ready';
+  if (option?.route?.ready === false) return 'unavailable';
+  if (option?.providerStatus === 'success') return 'ready';
+  if (option?.providerStatus === 'error') return 'unavailable';
+  return 'checking';
+}
+
+function modelAvailabilityLabel(availability: ModelAvailability) {
+  if (availability === 'ready') return '可用';
+  if (availability === 'checking') return '检查中';
+  return '暂不可用';
+}
+
+function modelOptionIsSelectable(option?: ImageModelOption) {
+  return modelAvailability(option) === 'ready';
+}
+
 function currentModelOption(
   config: ImageSkillImageModelPickerProps['config'],
   imageProviders: ImageProviderConfig[],
@@ -35,6 +55,9 @@ function currentModelOption(
   if (selected || !config.model.trim()) return { options, selected };
 
   const provider = imageProviders.find((item) => item.id === config.providerId);
+  if (provider?.id === 'platform-managed-image') {
+    return { options, selected: options[0] };
+  }
   const fallback: ImageModelOption = {
     key: `${config.providerId}:${config.model}`,
     providerId: config.providerId,
@@ -62,7 +85,10 @@ export function ImageSkillImageModelPicker({
   const menuId = useId();
   const [open, setOpen] = useState(false);
   const { options, selected } = currentModelOption(config, imageProviders);
-  const selectedLabel = selected?.shortLabel ?? imageModelDisplayLabel(config.model) ?? '选择图片模型';
+  const hasOptions = options.length > 0;
+  const selectedLabel = selected?.shortLabel
+    ?? (hasOptions ? imageModelDisplayLabel(config.model) : '暂无可用模型');
+  const selectedAvailability = modelAvailability(selected);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -83,28 +109,37 @@ export function ImageSkillImageModelPicker({
     };
   }, [open]);
 
-  const menu = open ? (
+  const menu = open && hasOptions ? (
     <div id={menuId} className="image-skill-image-model-picker__menu" role="menu" aria-label="图片生成模型">
       {options.map((option) => {
         const isSelected = option.key === selected?.key;
+        const availability = modelAvailability(option);
+        const selectable = modelOptionIsSelectable(option);
         return (
           <button
             key={option.key}
             type="button"
             role="menuitemradio"
             aria-checked={isSelected}
+            aria-disabled={!selectable}
+            disabled={!selectable}
             className={isSelected ? 'is-selected' : ''}
             data-image-model={option.model}
             onClick={() => {
+              if (!selectable) return;
               onChange({ providerId: option.providerId, model: option.model });
               setOpen(false);
             }}
           >
-            <span>
+            <span className="image-skill-image-model-picker__option-copy">
               <strong>{option.shortLabel}</strong>
-              <small>{option.modelIdLabel} / {option.providerLabel}</small>
+              <small>{option.modelIdLabel}</small>
+              <small className="image-skill-image-model-picker__route">中转：{option.providerLabel}</small>
             </span>
-            {isSelected ? <CheckCircle2 size={15} aria-hidden="true" /> : null}
+            <span className="image-skill-image-model-picker__option-meta">
+              <small className={`is-${availability}`}>{modelAvailabilityLabel(availability)}</small>
+              {isSelected ? <CheckCircle2 size={15} aria-hidden="true" /> : null}
+            </span>
           </button>
         );
       })}
@@ -124,8 +159,13 @@ export function ImageSkillImageModelPicker({
         aria-haspopup="menu"
         aria-controls={menuId}
         aria-expanded={open}
-        aria-label={`图片生成模型，当前 ${selectedLabel}`}
-        title={selected?.detailLabel ?? config.model}
+        aria-label={hasOptions
+          ? `图片生成模型，当前 ${selectedLabel}，中转 ${selected?.providerLabel ?? '图片生成服务'}，${modelAvailabilityLabel(selectedAvailability)}`
+          : '暂无可用图片生成模型'}
+        title={hasOptions
+          ? `${selected?.detailLabel ?? config.model} · ${modelAvailabilityLabel(selectedAvailability)}`
+          : '后台尚未开启可用的图片生成模型'}
+        disabled={!hasOptions}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
@@ -134,7 +174,7 @@ export function ImageSkillImageModelPicker({
           }
         }}
       >
-        {placement === 'header' ? <span>模型</span> : null}
+        {placement === 'header' ? <span>视觉模型</span> : null}
         <ImageIcon size={15} aria-hidden="true" />
         <strong>{selectedLabel}</strong>
         {placement === 'settings' ? <small>{selected?.providerLabel ?? '图片生成服务'}</small> : null}

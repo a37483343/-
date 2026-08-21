@@ -56,6 +56,10 @@ function canvasErrorMessage(error: unknown) {
   return 'Unknown error';
 }
 
+function isDeferredManagedImageProxyUrl(dataUrl: string) {
+  return /^\/api\/managed\/image-proxy\?url=/i.test(dataUrl.trim());
+}
+
 function blobToDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -344,6 +348,21 @@ async function runCodexImageGenerator(node: CanvasNodeData, context: CanvasRunCo
       status: 'success' as const,
     }));
 
+    try {
+      await saveGeneratedImageHistoryFromAssets(assets, {
+        title: node.title || '生成图片',
+        prompt,
+        providerLabel: providerName,
+        model,
+        aspectRatio: config.aspectRatio,
+        imageSize: config.imageSize ?? '2K',
+        sourceNodeId: node.id,
+        sourceNodeTitle: node.title,
+      });
+    } catch {
+      // The project-scoped operations archive remains the primary recovery path.
+    }
+
     context.addLog({
       id: createCanvasRuntimeId('log'),
       nodeId: 'output',
@@ -420,6 +439,19 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     };
   }
 
+  const orderedReferenceAssetIds = Array.from(new Set([
+    ...(config.referenceAssetOrder ?? []),
+    ...effectiveReferenceAssetIds,
+  ]));
+  const readableReferenceAssetIds = new Set(referenceImages.map((image) => image.id));
+  const unreadableReferenceAssetIds = orderedReferenceAssetIds.filter((assetId) => !readableReferenceAssetIds.has(assetId));
+  if (unreadableReferenceAssetIds.length) {
+    return {
+      ok: false,
+      error: `Reference image validation failed: ${orderedReferenceAssetIds.length} planned, ${referenceImages.length} read. Missing or invalid asset(s): ${unreadableReferenceAssetIds.join(', ')}.`,
+    };
+  }
+
   const imageSize = useCodexOpenAIImageApi && config.imageSize === '1K' ? '2K' : config.imageSize ?? '2K';
   const autoTargetDimensions = isAutoImageAspectRatio(config.aspectRatio)
     ? firstImageTargetDimensions(referenceImages) ?? config.targetDimensions
@@ -478,6 +510,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     imageSize,
     targetDimensions,
     referenceImages,
+    plannedReferenceImageCount: orderedReferenceAssetIds.length,
+    batchConcurrency: config.imageSkill?.generationConcurrency,
     signal: context.signal,
   });
   const apiEndedAt = new Date().toISOString();
@@ -498,6 +532,22 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     });
     return { ok: false, error: result.error ?? 'Image generation failed' };
   }
+  if ((result.sentReferenceImageCount ?? referenceImages.length) !== orderedReferenceAssetIds.length) {
+    const referenceError = `Reference image delivery failed: ${orderedReferenceAssetIds.length} planned, ${result.sentReferenceImageCount ?? 0} sent.`;
+    context.addLog({
+      id: createCanvasRuntimeId('log'),
+      nodeId: 'output',
+      providerName: provider.label,
+      model,
+      status: 'failed',
+      message: 'Reference image delivery failed',
+      startedAt,
+      endedAt: apiEndedAt,
+      durationMs: Date.parse(apiEndedAt) - Date.parse(startedAt),
+      error: referenceError,
+    });
+    return { ok: false, error: referenceError };
+  }
   const completedModel = result.model ?? model;
 
   const images = result.images?.length
@@ -517,7 +567,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
         context.throwIfCancelled?.();
         const createdAt = new Date().toISOString();
         const mimeType = image.mimeType || 'image/png';
-        const asset = await ensureImageAssetPreview({
+        const baseAsset: ImageAssetRecord = {
           id: createAssetId('generated'),
           name: withImageFileExtension(`generated-${index + 1}`, mimeType),
           mimeType,
@@ -525,9 +575,21 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
           createdAt,
           width: image.width,
           height: image.height,
-        });
-        await saveImageAsset(asset);
-        return asset;
+          // Gemini managed URLs are intentionally displayed through the
+          // same-origin proxy. Do not synchronously download/decode them
+          // before completing the canvas run.
+          ...(isDeferredManagedImageProxyUrl(image.dataUrl)
+            ? {
+                thumbnailDataUrl: image.dataUrl,
+                previewDataUrl: image.dataUrl,
+              }
+            : {}),
+        };
+        await saveImageAsset(baseAsset);
+        void ensureImageAssetPreview(baseAsset)
+          .then((previewAsset) => saveImageAsset(previewAsset))
+          .catch(() => undefined);
+        return baseAsset;
       })(), CANVAS_IMAGE_ASSET_SAVE_TIMEOUT_MS, `Generated image ${index + 1} timed out while saving to local storage.`)
     ));
     context.throwIfCancelled?.();
@@ -566,13 +628,14 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       requestedModel: result.requestedModel ?? model,
       routedModel: result.routedModel ?? completedModel,
       requestRoute: result.requestRoute,
+      plannedReferenceImageCount: result.plannedReferenceImageCount ?? orderedReferenceAssetIds.length,
       requestedReferenceImageCount: result.requestedReferenceImageCount ?? referenceImages.length,
       sentReferenceImageCount: result.sentReferenceImageCount ?? referenceImages.length,
       routeFallbackUsed: result.routeFallbackUsed,
       prompt,
       aspectRatio: storedAspectRatio,
       imageSize,
-      referenceAssetIds: effectiveReferenceAssetIds,
+      referenceAssetIds: orderedReferenceAssetIds,
       sourceWidth: image?.sourceWidth,
       sourceHeight: image?.sourceHeight,
       finalWidth: image?.finalWidth ?? asset.width,
@@ -586,8 +649,7 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
     };
   });
 
-  try {
-    await saveGeneratedImageHistoryFromAssets(assets, {
+  void saveGeneratedImageHistoryFromAssets(assets, {
       title: node.title || '生成图片',
       prompt,
       providerLabel: provider.label,
@@ -596,10 +658,8 @@ async function runImageGenerator(node: CanvasNodeData, context: CanvasRunContext
       imageSize,
       sourceNodeId: node.id,
       sourceNodeTitle: node.title,
-    });
-  } catch {
-    // History is a secondary archive; generation should still succeed if it cannot be written.
-  }
+    })
+    .catch(() => undefined);
 
   context.addLog({
     id: createCanvasRuntimeId('log'),

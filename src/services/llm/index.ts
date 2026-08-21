@@ -88,6 +88,7 @@ export type {
   EmbedTextsResult,
   GenerateImageInput,
   GenerateImageResult,
+  ImageGenerationRequestProtocol,
   ImageGenerationSize,
   LLMImageAttachment,
   LLMMessage,

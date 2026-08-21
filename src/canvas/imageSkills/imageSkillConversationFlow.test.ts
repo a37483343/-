@@ -5,6 +5,8 @@ import {
   humanizeImageSkillAssistantFailure,
   imageSkillPlanningActionLabel,
   imageSkillReferenceSignature,
+  IMAGE_SKILL_REFRESH_ACTION,
+  isImageSkillRefreshAction,
   isGenericImageSkillConfirmationField,
   isImageSkillPlanningStartRequest,
   isImageSkillRecognitionRetryRequest,
@@ -13,9 +15,15 @@ import {
   shouldAutoGenerateImageSkillPlan,
   shouldOfferImageSkillPlanningAction,
   shouldSendImageSkillReferenceImages,
+  stripTransientImageSkillAssistantCommands,
 } from './imageSkillConversationFlow';
 
 describe('image Skill conversation flow', () => {
+  it('does not expose a raw browser fetch error to operators', () => {
+    expect(humanizeImageSkillAssistantFailure('Failed to fetch'))
+      .toContain('当前语言模型服务暂时无法连接');
+  });
+
   it('uses an order-independent reference signature', () => {
     expect(imageSkillReferenceSignature(['b', 'a', 'a'])).toBe('a|b');
   });
@@ -23,13 +31,28 @@ describe('image Skill conversation flow', () => {
   it('recognizes planning actions without treating ordinary confirmations as planning', () => {
     expect(isImageSkillPlanningStartRequest('进入10屏策划')).toBe(true);
     expect(isImageSkillPlanningStartRequest('重新整理10屏方案')).toBe(true);
+    expect(isImageSkillPlanningStartRequest('完整执行当前 Skill')).toBe(true);
+    expect(isImageSkillPlanningStartRequest('完整执行当前 Skill，整理完整视觉方案并生图')).toBe(true);
     expect(isImageSkillPlanningStartRequest('美国 + Amazon US')).toBe(false);
     expect(isImageSkillPlanningStartRequest('按当前图片可见信息继续')).toBe(false);
   });
 
   it('recognizes only explicit re-recognition requests', () => {
     expect(isImageSkillRecognitionRetryRequest('重新识别图片')).toBe(true);
+    expect(isImageSkillRecognitionRetryRequest('重新整理10屏方案')).toBe(false);
     expect(isImageSkillRecognitionRetryRequest('进入10屏策划')).toBe(false);
+  });
+
+  it('keeps the workbench refresh action explicit and separate from ordinary planning text', () => {
+    expect(isImageSkillRefreshAction(IMAGE_SKILL_REFRESH_ACTION)).toBe(true);
+    expect(isImageSkillRefreshAction('start-planning')).toBe(false);
+  });
+
+  it('removes the legacy refresh command from the persisted operator brief', () => {
+    expect(stripTransientImageSkillAssistantCommands([
+      '淘宝投放，保持包装标签完整。',
+      '请基于当前素材和全部对话，重新整理一组差异明确的可执行方案。',
+    ].join('\n'))).toBe('淘宝投放，保持包装标签完整。');
   });
 
   it('offers a click-to-plan action after recognition without real missing fields', () => {
@@ -55,6 +78,17 @@ describe('image Skill conversation flow', () => {
     })).toBe(false);
   });
 
+  it('never replaces a re-confirmation turn with a planning action', () => {
+    expect(shouldOfferImageSkillPlanningAction({
+      freeGeneration: false,
+      stage: 'needs-input',
+      planningRequested: false,
+      reconfirmationRequested: true,
+      recognitionReady: true,
+      missingFields: ['图片识别结果已确认'],
+    })).toBe(false);
+  });
+
   it('starts image generation only after a complete planning response', () => {
     expect(shouldAutoGenerateImageSkillPlan({
       planningRequested: true,
@@ -65,6 +99,19 @@ describe('image Skill conversation flow', () => {
     expect(shouldAutoGenerateImageSkillPlan({
       planningRequested: true,
       completeReadyPlan: false,
+      countMismatch: false,
+      outputEnabled: true,
+    })).toBe(false);
+    expect(shouldAutoGenerateImageSkillPlan({
+      planningRequested: false,
+      completeReadyPlan: true,
+      countMismatch: false,
+      outputEnabled: true,
+    })).toBe(false);
+    expect(shouldAutoGenerateImageSkillPlan({
+      planningRequested: true,
+      refreshRequested: true,
+      completeReadyPlan: true,
       countMismatch: false,
       outputEnabled: true,
     })).toBe(false);

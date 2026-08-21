@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import {
+  extractMarkdownRuleContent,
   extractMarkdownImageSkillsFromZip,
   parseMarkdownImageSkill,
 } from './imageSkillMarkdownImport';
@@ -22,6 +23,35 @@ reference_recommended: true
 `;
 
 describe('imageSkillMarkdownImport', () => {
+  it('reads an arbitrary Markdown document as rule content without Skill metadata', () => {
+    const result = extractMarkdownRuleContent(`# 商品一致性规则
+
+- 保留包装结构
+- 禁止修改品牌文字
+`);
+
+    expect(result).toEqual({
+      content: '# 商品一致性规则\n\n- 保留包装结构\n- 禁止修改品牌文字',
+      frontmatterRemoved: false,
+    });
+  });
+
+  it('removes YAML frontmatter when Markdown is imported into an existing rule', () => {
+    const result = extractMarkdownRuleContent(`---
+name: 商品图规则
+description: 这些字段不应写入系统生成指令。
+---
+
+# 生成要求
+
+严格保持参考商品外观和包装文字。
+`);
+
+    expect(result.frontmatterRemoved).toBe(true);
+    expect(result.content).toBe('# 生成要求\n\n严格保持参考商品外观和包装文字。');
+    expect(result.content).not.toContain('description:');
+  });
+
   it('maps standard SKILL.md frontmatter and body to an image skill draft', () => {
     const candidate = parseMarkdownImageSkill(productSceneSkill, 'product-scene/SKILL.md');
 
@@ -76,6 +106,7 @@ Unless explicitly asked for a text-free background, generate a complete finished
         mode: 'alternatives',
         unitLabel: '张',
         countMode: 'fixed',
+        countOrigin: 'inferred',
         defaultCount: 1,
         maxCount: 1,
       },
@@ -101,8 +132,29 @@ maxOutputCount: 20
       mode: 'sequence',
       unitLabel: '屏',
       countMode: 'fixed',
+      countOrigin: 'explicit',
       defaultCount: 10,
       maxCount: 20,
+    });
+  });
+
+  it('does not force an unannotated imported Skill to one output', () => {
+    const candidate = parseMarkdownImageSkill(`---
+name: detail-page-workflow
+description: Build a complete ecommerce detail-page visual plan from a product reference.
+category: ecommerce
+---
+
+Create the hero visual, feature breakdown, materials section, usage scene, and purchase summary as separate deliverables. Follow every section in this Skill and do not merge them into a generic plan.
+`);
+
+    expect(candidate?.definition.outputPolicy).toEqual({
+      mode: 'auto',
+      unitLabel: '张',
+      countMode: 'auto',
+      countOrigin: 'default',
+      defaultCount: 1,
+      maxCount: 30,
     });
   });
 

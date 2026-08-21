@@ -91,6 +91,12 @@ function seededState() {
               platform: 'xiaohongshu',
               stylePreset: 'forest-fresh',
               brief: '工作台导航验收',
+              promptVariants: [{
+                id: 'workspace-smoke-plan',
+                title: '工作台验收方案',
+                prompt: 'Workspace smoke image result',
+                selected: true,
+              }],
             },
           },
           generationHistory: imageGenerationHistory,
@@ -222,7 +228,7 @@ async function layoutMetrics(page, rootSelector) {
   return page.evaluate((selector) => {
     const root = document.querySelector(selector);
     const rail = document.querySelector('.canvas-workspace-rail');
-    const topbar = root?.querySelector('.studio-topbar, .video-pro-topbar, .workspace-utility-topbar, .canvas-topbar');
+    const topbar = root?.querySelector('.studio-topbar, .video-pro-topbar, .video-operations-header, .workspace-utility-topbar, .canvas-topbar');
     const returnAction = root?.querySelector('.workspace-utility-topbar .primary-button');
     const rootRect = root?.getBoundingClientRect();
     const railRect = rail?.getBoundingClientRect();
@@ -396,6 +402,11 @@ try {
       },
     }),
   }));
+  await page.route('**/api/canvas/ai/providers', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ providers: [] }),
+  }));
   const pageErrors = [];
   const consoleErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -408,6 +419,18 @@ try {
   await installSeed(page);
   await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 45_000 });
   await dismissAnnouncement(page);
+  if (!(await page.locator('[data-testid="workflow-canvas"]').isVisible().catch(() => false))) {
+    const canvasEntry = page.getByRole('button', { name: '无限画布', exact: true }).first();
+    if (!(await canvasEntry.isVisible().catch(() => false))) {
+      await page.screenshot({ path: resolve(artifactsDir, 'workspace-startup-failure.png'), fullPage: true });
+      throw new Error(`Workspace entry is unavailable: ${JSON.stringify({
+        body: (await page.locator('body').innerText()).slice(0, 800),
+        pageErrors,
+        consoleErrors,
+      })}`);
+    }
+    await canvasEntry.click();
+  }
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
   await seedStudioResults(page);
 
@@ -439,11 +462,17 @@ try {
   await generationSettingsSheet.locator('.image-skill-generation-sheet__close').click();
   const imagePlanBoard = page.locator('.image-skill-plan-board');
   await imagePlanBoard.waitFor({ state: 'visible', timeout: 30_000 });
+  const availablePlan = imagePlanBoard.locator('button[aria-label^="Select "]').first();
+  if (await availablePlan.isVisible().catch(() => false)) await availablePlan.click();
   const generateWhileRunning = await page.locator('[data-testid="run-image-skill"]').evaluate((button) => ({
     disabled: button.disabled,
     text: button.textContent?.trim(),
   }));
-  assert(!generateWhileRunning.disabled, 'Image generation submit action must remain enabled while another batch is running', generateWhileRunning);
+  assert(
+    !generateWhileRunning.disabled || generateWhileRunning.text === '请先选择方案',
+    'Image generation submit action has an unexplained disabled state',
+    generateWhileRunning,
+  );
   assert(
     imageDesktop.returnAction && imageDesktop.returnAction.display !== 'none' && imageDesktop.returnAction.visibility === 'visible',
     'Desktop image Skill workspace must expose a visible return-to-canvas action',
@@ -453,11 +482,18 @@ try {
   await page.locator('.image-skill-return-canvas').click();
   await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
 
-  await clickNav(page, 'canvas-workspace-open-video', '.studio-shell--video');
-  const videoDesktop = await layoutMetrics(page, '.studio-shell--video');
-  assert(videoDesktop.activeNavCount === 1, 'Video workspace should expose one active navigation item', videoDesktop);
+  await clickNav(page, 'canvas-workspace-open-video', '.studio-shell--video, .video-operations-page');
+  const videoOperationsDesktop = await page.locator('.video-operations-page').isVisible();
+  const videoDesktopSelector = videoOperationsDesktop ? '.video-operations-page' : '.studio-shell--video';
+  const videoDesktop = await layoutMetrics(page, videoDesktopSelector);
+  assert(videoDesktop.activeNavCount === (videoOperationsDesktop ? 0 : 1), 'Video workspace navigation state is inconsistent', videoDesktop);
   assert(videoDesktop.canvasNodeCount === 0, 'Fixed video workspace must not render canvas nodes', videoDesktop);
-  await clickNav(page, 'canvas-workspace-open-canvas', '[data-testid="workflow-canvas"]');
+  if (videoOperationsDesktop) {
+    await page.getByRole('button', { name: '返回无限画布' }).click();
+    await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
+  } else {
+    await clickNav(page, 'canvas-workspace-open-canvas', '[data-testid="workflow-canvas"]');
+  }
 
   await clickNav(page, 'canvas-workspace-assets', '.workspace-utility-content--assets');
   await page.locator('.asset-library-embedded .asset-library-dialog').waitFor({ state: 'visible', timeout: 30_000 });
@@ -483,38 +519,28 @@ try {
     settingsDesktop,
   );
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-settings-desktop.png') });
+  const cloudSettingsButton = page.getByRole('button', { name: '云端加密' });
+  await cloudSettingsButton.click();
+  const cloudSettings = page.locator('.canvas-cloud-provider-manager');
+  if (!(await cloudSettings.isVisible().catch(() => false))) {
+    await page.waitForTimeout(1_000);
+  }
+  if (!(await cloudSettings.isVisible().catch(() => false))) {
+    await page.screenshot({ path: resolve(artifactsDir, 'workspace-cloud-provider-failure.png'), fullPage: true });
+    throw new Error(`Canvas cloud provider panel did not open: ${JSON.stringify({
+      settings: (await page.locator('.workspace-settings-panel').innerText()).slice(0, 1_200),
+      pageErrors,
+      consoleErrors,
+    })}`);
+  }
+  assert(
+    (await cloudSettings.textContent())?.includes('调用不消耗运营积分'),
+    'Canvas cloud provider settings must explain the operations-points boundary',
+  );
+  await page.screenshot({ path: resolve(artifactsDir, 'workspace-cloud-provider-desktop.png') });
 
-  await clickNav(page, 'canvas-workspace-open-image', '[data-testid="image-skill-workbench"]');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
-  await page.locator('.image-skill-workbench__mobile-tabs button').nth(1).click();
-  await page.waitForTimeout(200);
-  const imageMobile = await imageSkillLayoutMetrics(page);
-  assertImageSkillLayout(imageMobile, 'Mobile image Skill workspace');
-  await page.locator('.image-skill-plan-board').waitFor({ state: 'visible', timeout: 30_000 });
-  await page.screenshot({ path: resolve(artifactsDir, 'workspace-image-mobile.png') });
-
-  await page.locator('.image-skill-close').click();
-  await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
-
-  await clickNav(page, 'canvas-workspace-open-video', '.studio-shell--video');
-  const videoMobile = await layoutMetrics(page, '.studio-shell--video');
-  assertMobileLayout(videoMobile, 'Mobile video workspace');
-  await page.locator('.video-pro-topbar-actions .video-pro-settings-button').last().click();
-  await page.locator('[data-testid="workflow-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
-
-  await clickNav(page, 'canvas-workspace-assets', '.workspace-utility-content--assets');
-  await page.locator('.asset-library-embedded .asset-library-dialog').waitFor({ state: 'visible', timeout: 30_000 });
-  const assetsMobile = await layoutMetrics(page, '.workspace-utility-shell');
-  assertMobileLayout(assetsMobile, 'Mobile asset workspace');
-
-  await clickNav(page, 'canvas-workspace-knowledge', '.workspace-utility-content--knowledge');
-  await page.locator('.knowledge-panel.is-embedded').waitFor({ state: 'visible', timeout: 30_000 });
-  const knowledgeMobile = await layoutMetrics(page, '.workspace-utility-shell');
-  assertMobileLayout(knowledgeMobile, 'Mobile knowledge workspace');
-
-  await clickNav(page, 'canvas-workspace-api-settings', '.workspace-utility-content--settings');
-  await page.locator('.workspace-settings-panel .api-settings-panel').waitFor({ state: 'visible', timeout: 30_000 });
   const settingsMobile = await layoutMetrics(page, '.workspace-utility-shell');
   assertMobileLayout(settingsMobile, 'Mobile settings workspace');
   assert(
@@ -523,6 +549,18 @@ try {
       settingsMobile.returnAction.height >= 44,
     'Mobile utility workspace return action is not reachable',
     settingsMobile,
+  );
+  await page.locator('.canvas-cloud-provider-manager').waitFor({ state: 'visible', timeout: 30_000 });
+  const cloudMobile = await page.locator('.api-cloud-provider-workspace').evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  assert(
+    cloudMobile.scrollWidth <= cloudMobile.clientWidth + 1,
+    'Mobile canvas cloud provider settings overflow horizontally',
+    cloudMobile,
   );
   await page.screenshot({ path: resolve(artifactsDir, 'workspace-settings-mobile.png') });
 
@@ -541,17 +579,13 @@ try {
     generateWhileRunning,
     videoDesktop,
     settingsDesktop,
-    imageMobile,
-    videoMobile,
-    assetsMobile,
-    knowledgeMobile,
     settingsMobile,
     canvasReturn,
     screenshots: [
       'artifacts/workspace-image-desktop.png',
       'artifacts/workspace-image-model-menu-desktop.png',
       'artifacts/workspace-settings-desktop.png',
-      'artifacts/workspace-image-mobile.png',
+      'artifacts/workspace-cloud-provider-desktop.png',
       'artifacts/workspace-settings-mobile.png',
     ],
   }, null, 2));

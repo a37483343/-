@@ -13,7 +13,6 @@ const allowedExecutorKeys = new Set([
   'generator',
   'material',
   'meta-instruction',
-  'smart-layer',
   'video',
 ]);
 const expectedCapabilityKeys = [

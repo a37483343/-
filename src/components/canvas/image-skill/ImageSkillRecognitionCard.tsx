@@ -5,15 +5,23 @@ import {
   CircleHelp,
   Image as ImageIcon,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isImageSkillPlanningStartRequest } from '../../../canvas/imageSkills/imageSkillConversationFlow';
+import {
+  createImageSkillQuickReplyGroupsFromValues,
+  filterImageSkillQuickReplyGroupsBySkill,
+  normalizeImageSkillQuickReplyGroups,
+  normalizeImageSkillQuickReplies,
+} from '../../../canvas/imageSkills/imageSkillPromptVariants';
+import type { ImageSkillDefinition } from '../../../canvas/imageSkills/imageSkillRegistry';
 import type { CanvasImageSkillConversationMessage } from '../../../types';
 import { CanvasAssetPreview } from '../nodes/image-preview/CanvasAssetPreview';
+import { ImageSkillQuickReplyOptions } from './ImageSkillQuickReplyOptions';
 
 interface ImageSkillRecognitionCardProps {
   message: CanvasImageSkillConversationMessage;
+  skill: Pick<ImageSkillDefinition, 'instruction' | 'assistantPolicy'>;
   previewAssetId?: string;
   active: boolean;
   disabled: boolean;
@@ -21,23 +29,6 @@ interface ImageSkillRecognitionCardProps {
 }
 
 const DEFAULT_VISIBLE_FINDINGS = 3;
-
-export function imageSkillQuickReplyParts(reply: string) {
-  const labeled = reply.trim().match(/^([A-Z])\s*[·|｜:：-]\s*(.+)$/i);
-  return labeled
-    ? { key: labeled[1].toUpperCase(), text: labeled[2].trim() }
-    : { text: reply };
-}
-
-export function ImageSkillQuickReplyContent({ reply }: { reply: string }) {
-  const parts = imageSkillQuickReplyParts(reply);
-  return (
-    <>
-      {parts.key ? <span className="image-skill-quick-reply__key">{parts.key}</span> : null}
-      <span className="image-skill-quick-reply__text">{parts.text}</span>
-    </>
-  );
-}
 
 function missingInformationLabel(message: CanvasImageSkillConversationMessage) {
   if (message.missingFields?.length) {
@@ -48,6 +39,7 @@ function missingInformationLabel(message: CanvasImageSkillConversationMessage) {
 
 export function ImageSkillRecognitionCard({
   message,
+  skill,
   previewAssetId,
   active,
   disabled,
@@ -57,9 +49,31 @@ export function ImageSkillRecognitionCard({
   const [showAllFindings, setShowAllFindings] = useState(false);
   const [customReply, setCustomReply] = useState('');
   const findings = message.findings ?? [];
-  const quickReplies = active ? (message.quickReplies ?? []) : [];
-  const planningOnlyAction = quickReplies.length === 1
-    && isImageSkillPlanningStartRequest(quickReplies[0]);
+  const explicitQuickReplyGroups = active
+    ? normalizeImageSkillQuickReplyGroups(message.quickReplyGroups ?? [])
+    : [];
+  const quickReplySource = active ? message.quickReplies ?? [] : [];
+  const baseQuickReplyGroups = explicitQuickReplyGroups.length
+    ? explicitQuickReplyGroups
+    : createImageSkillQuickReplyGroupsFromValues(quickReplySource);
+  const baseQuickReplies = active
+    ? normalizeImageSkillQuickReplies(quickReplySource)
+    : [];
+  // Validate persisted/model-authored choices against the active Skill. This
+  // only removes unsupported generic branches; it never injects replacements.
+  const groundedChoices = filterImageSkillQuickReplyGroupsBySkill(
+    baseQuickReplyGroups,
+    baseQuickReplies,
+    skill,
+  );
+  const quickReplyGroups = groundedChoices.groups;
+  const quickReplies = groundedChoices.quickReplies;
+  const actionableReplies = quickReplyGroups.flatMap((group) => (
+    group.choices.map((choice) => choice.reply)
+  ));
+  const activeReplies = actionableReplies.length ? actionableReplies : quickReplies;
+  const planningOnlyAction = activeReplies.length === 1
+    && isImageSkillPlanningStartRequest(activeReplies[0]);
   const pending = message.status === 'needs-input';
   const missingLabel = missingInformationLabel(message);
   const title = message.imageSummary?.title || (previewAssetId ? '本轮参考素材' : '图片识别结果');
@@ -139,29 +153,17 @@ export function ImageSkillRecognitionCard({
                 <strong>
                   {planningOnlyAction
                     ? '信息已确认'
-                    : `还需要确认${message.missingFields?.length ? ` ${message.missingFields.length} 项` : '信息'}`}
+                    : `还差${message.missingFields?.length ? ` ${message.missingFields.length} 项` : '一些'}确认`}
                 </strong>
               </header>
               <p>{planningOnlyAction ? '识别结果已保留，可直接进入策划阶段。' : missingLabel}</p>
-              {quickReplies.length ? (
-                <div className="image-skill-recognition-card__quick-replies" role="group" aria-label="快捷回答">
-                  {quickReplies.map((reply) => (
-                    <button
-                      type="button"
-                      className={[
-                        isImageSkillPlanningStartRequest(reply) ? 'is-primary' : '',
-                        imageSkillQuickReplyParts(reply).key ? 'is-labeled' : '',
-                      ].filter(Boolean).join(' ') || undefined}
-                      key={reply}
-                      disabled={disabled}
-                      onClick={() => onQuickReply(reply)}
-                    >
-                      {isImageSkillPlanningStartRequest(reply) ? <Sparkles size={13} aria-hidden="true" /> : null}
-                      <ImageSkillQuickReplyContent reply={reply} />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+              <ImageSkillQuickReplyOptions
+                groups={quickReplyGroups}
+                replies={quickReplies}
+                disabled={disabled}
+                onQuickReply={onQuickReply}
+                variant="recognition"
+              />
               {!planningOnlyAction ? (
                 <form
                   className="image-skill-recognition-card__custom-reply"
@@ -189,25 +191,15 @@ export function ImageSkillRecognitionCard({
                 </form>
               ) : null}
             </section>
-          ) : quickReplies.length ? (
-            <div className="image-skill-recognition-card__quick-replies" role="group" aria-label="快捷回答">
-              {quickReplies.map((reply) => (
-                <button
-                  type="button"
-                  className={[
-                    isImageSkillPlanningStartRequest(reply) ? 'is-primary' : '',
-                    imageSkillQuickReplyParts(reply).key ? 'is-labeled' : '',
-                  ].filter(Boolean).join(' ') || undefined}
-                  key={reply}
-                  disabled={disabled}
-                  onClick={() => onQuickReply(reply)}
-                >
-                  {isImageSkillPlanningStartRequest(reply) ? <Sparkles size={13} aria-hidden="true" /> : null}
-                  <ImageSkillQuickReplyContent reply={reply} />
-                </button>
-              ))}
-            </div>
-          ) : null}
+          ) : (
+            <ImageSkillQuickReplyOptions
+              groups={quickReplyGroups}
+              replies={quickReplies}
+              disabled={disabled}
+              onQuickReply={onQuickReply}
+              variant="recognition"
+            />
+          )}
 
           {findings.length > DEFAULT_VISIBLE_FINDINGS ? (
             <button

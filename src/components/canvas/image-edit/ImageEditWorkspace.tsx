@@ -587,11 +587,11 @@ export function ImageEditWorkspace({
     formatDate: compactDateLabel,
   });
 
-  function handleProviderChange(providerId: string) {
+  function handleProviderChange(providerId: string, model: string) {
     const provider = imageProviders.find((candidate) => candidate.id === providerId);
     setSelectedProviderId(providerId);
-    if (provider?.model) {
-      setSelectedModel(canonicalImageEditModel(provider, provider.model, imageSize));
+    if (provider) {
+      setSelectedModel(canonicalImageEditModel(provider, model, imageSize));
     }
   }
 

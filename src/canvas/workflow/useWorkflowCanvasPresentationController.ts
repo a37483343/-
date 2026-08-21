@@ -65,8 +65,6 @@ export function useWorkflowCanvasPresentationController({
     imageEdit,
     multiAngle,
     multiAngleCommands,
-    smartLayer,
-    smartLayerCommands,
     inputs,
     imagePreview,
     imageGrid,
@@ -90,7 +88,7 @@ export function useWorkflowCanvasPresentationController({
   });
   const selectedImagePreviewToolbarNode = derived.selectedNodes.length === 1 &&
     Boolean(derived.selectedNodes[0]) &&
-    (derived.selectedNodes[0]?.type === 'image' || derived.selectedNodes[0]?.type === 'result' || derived.selectedNodes[0]?.type === 'smart-layer') &&
+    (derived.selectedNodes[0]?.type === 'image' || derived.selectedNodes[0]?.type === 'result') &&
     effectiveImageAssetIdsForNode(
       derived.selectedNodes[0],
       inputs.inputPreviewAssetIdsByNodeId.get(derived.selectedNodes[0].id),
@@ -131,7 +129,6 @@ export function useWorkflowCanvasPresentationController({
     openImagePreview: imagePreview.openImagePreview,
     openImageEdit: imagePreview.openImageEdit,
     openMultiAngle: imagePreview.openMultiAngle,
-    openSmartLayer: smartLayerCommands.openSmartLayer,
     setSelectedImagePreviewMode: selectedImages.setSelectedImagePreviewMode,
     restoreSelectedImagePreviews: selectedImages.restoreSelectedImagePreviews,
     navigateImagePreview: imagePreview.navigateImagePreview,
@@ -345,12 +342,10 @@ export function useWorkflowCanvasPresentationController({
       setPreviewImage: floating.setPreviewImage,
       editingImageNode: imageEdit.editingImageNode,
       multiAngleImageNode: multiAngle.multiAngleNode,
-      smartLayerNode: smartLayer.smartLayerNode,
       imageProviders: providers.imageProviders,
       activeImageProviderId: providers.activeImageProviderId,
       closeImageEditWorkspace: imageEdit.closeImageEditWorkspace,
       closeMultiAngleWorkspace: multiAngle.closeMultiAngleWorkspace,
-      closeSmartLayerWorkspace: smartLayer.closeSmartLayerWorkspace,
       generateMultiAngleImages: multiAngleCommands.generateMultiAngleImages,
       updateCanvasNode: mutations.updateCanvasNode,
       logsOpen: floating.logsOpen,

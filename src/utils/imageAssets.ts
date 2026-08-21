@@ -224,6 +224,15 @@ export async function listImageAssets() {
   });
 }
 
+/** Reads only IndexedDB keys so maintenance tasks never hydrate full image data URLs. */
+export async function listImageAssetIds() {
+  return createTransaction<string[]>('readonly', (store, resolve, reject) => {
+    const request = store.getAllKeys();
+    request.onsuccess = () => resolve(request.result.map((key) => String(key)));
+    request.onerror = () => reject(request.error);
+  });
+}
+
 export async function deleteImageAsset(id?: string) {
   if (!id) {
     return;
@@ -244,6 +253,35 @@ export async function deleteImageAsset(id?: string) {
   );
 }
 
+async function deleteImageAssetBatch(ids: string[]) {
+  const db = await openAssetDb();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME, THUMBNAIL_STORE_NAME], 'readwrite');
+    const assetStore = transaction.objectStore(STORE_NAME);
+    const thumbnailStore = transaction.objectStore(THUMBNAIL_STORE_NAME);
+    transaction.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error);
+    };
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error);
+    };
+    ids.forEach((id) => {
+      assetStore.delete(id);
+      thumbnailStore.delete(id);
+    });
+  });
+}
+
 export async function deleteImageAssets(ids: Array<string | undefined>) {
-  await Promise.all(ids.filter(Boolean).map((id) => deleteImageAsset(id)));
+  const uniqueIds = Array.from(new Set(ids.filter((id): id is string => Boolean(id))));
+  const batchSize = 100;
+  for (let index = 0; index < uniqueIds.length; index += batchSize) {
+    await deleteImageAssetBatch(uniqueIds.slice(index, index + batchSize));
+  }
 }

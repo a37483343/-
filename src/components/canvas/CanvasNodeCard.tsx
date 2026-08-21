@@ -111,7 +111,6 @@ export interface CanvasNodeProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImageEdit: (node: CanvasNodeData) => void;
   onOpenMultiAngle: (node: CanvasNodeData) => void;
-  onOpenSmartLayer: (node: CanvasNodeData) => void;
   onSplitImageGrid?: (node: CanvasNodeData, spec: ImageGridSplitSpec) => void | Promise<void>;
   onStartAnnotation?: (node: CanvasNodeData) => void;
   onStartMoveScale?: (node: CanvasNodeData) => void;
@@ -189,7 +188,6 @@ function CanvasNodeCard({
   onDownloadImage,
   onOpenImageEdit,
   onOpenMultiAngle,
-  onOpenSmartLayer,
   onSplitImageGrid,
   onStartAnnotation,
   onStartMoveScale,
@@ -306,7 +304,6 @@ function CanvasNodeCard({
     videoModelOptions,
     selectedTextModel,
     selectedImageSize,
-    usesGptImageApiPresets,
     selectedApiImageSize,
     selectedDisplayAspectRatio,
     visibleAspectRatios,
@@ -324,6 +321,7 @@ function CanvasNodeCard({
     metaImageSourceOptions,
     metaImageModelPickerOptions,
     showImageSizeSelect,
+    imageSizeOptions,
   } = useCanvasNodeProviderModel({
     node,
     config,
@@ -547,7 +545,6 @@ function CanvasNodeCard({
     nodePreviewAssetIds,
     onOpenImageEdit,
     onOpenMultiAngle,
-    onOpenSmartLayer,
     onDownloadImage,
     onSplitImageGrid,
     onNextPhase: pushNextPhaseToast,
@@ -633,7 +630,7 @@ function CanvasNodeCard({
     showImageSizeSelect,
     selectedApiImageSize,
     selectedTargetImageDimensionsLabel,
-    imageSizeOptions: usesGptImageApiPresets ? codexApiImageSizes : imageSizes,
+    imageSizeOptions: imageSizeOptions ?? imageSizes,
     creditEstimate,
     canGenerate,
     generateTitle,

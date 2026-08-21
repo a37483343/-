@@ -1,0 +1,12 @@
+{
+  "contract_version": 1,
+  "status": "succeeded",
+  "provider": "smoke-provider",
+  "model": "deterministic-fixture",
+  "request_id": "smoke-1786764556242:layer-001:retry",
+  "output_image": "H:\\画布脚本开发\\artifacts\\layer-images-upstream-smoke-runtime\\smart-layer-jobs\\smoke-1786764556242\\generations\\layer-001\\raw.png",
+  "width": 256,
+  "height": 256,
+  "sha256": "9aaf7899cbbc4f163f462b72d4f3eaf87aa855184d2639cfce2bce8d6999a56b",
+  "created_at": "2026-08-15T03:30:38.190Z"
+}

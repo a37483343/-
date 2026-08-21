@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 function readInteger(value: string | undefined, fallback: number) {
@@ -21,6 +22,22 @@ function assertHttpsUrl(name: string, value: string) {
   if (parsed.protocol !== 'https:') throw new Error(`${name} 在生产环境必须使用 HTTPS。`);
 }
 
+function assertProductionValue(name: string, value: string) {
+  if (!value.trim()) throw new Error(`${name} 在生产环境不能为空。`);
+  if (/(?:replace[-_ ]?with|change[-_ ]?me|example\.com|canvas\.local|your[-_.]|请配置)/i.test(value)) {
+    throw new Error(`${name} 仍是示例值，生产环境必须替换为真实配置。`);
+  }
+}
+
+function assertReadableFile(name: string, value: string) {
+  try {
+    if (!fs.statSync(value).isFile()) throw new Error('not a file');
+    fs.accessSync(value, fs.constants.R_OK);
+  } catch {
+    throw new Error(`${name} 指向的文件不存在或不可读取。`);
+  }
+}
+
 export interface BusinessServerConfig {
   host: string;
   port: number;
@@ -33,6 +50,7 @@ export interface BusinessServerConfig {
   authCodeMaxAttempts: number;
   authExposeDevelopmentCodes: boolean;
   authPasswordRegistrationEnabled: boolean;
+  localAutoLoginEnabled: boolean;
   authEmailWebhookUrl: string;
   authSmsWebhookUrl: string;
   authDeliveryBearerToken: string;
@@ -91,6 +109,10 @@ export function loadBusinessServerConfig(
       process.env.AUTH_PASSWORD_REGISTRATION_ENABLED,
       !production,
     ),
+    localAutoLoginEnabled: readBoolean(
+      process.env.BUSINESS_LOCAL_AUTO_LOGIN,
+      !production,
+    ),
     authEmailWebhookUrl: (process.env.AUTH_EMAIL_WEBHOOK_URL ?? '').trim(),
     authSmsWebhookUrl: (process.env.AUTH_SMS_WEBHOOK_URL ?? '').trim(),
     authDeliveryBearerToken: process.env.AUTH_DELIVERY_BEARER_TOKEN ?? '',
@@ -116,6 +138,9 @@ export function loadBusinessServerConfig(
   if (production && config.authExposeDevelopmentCodes) {
     throw new Error('AUTH_EXPOSE_DEVELOPMENT_CODES must be disabled in production.');
   }
+  if (production && config.localAutoLoginEnabled) {
+    throw new Error('BUSINESS_LOCAL_AUTO_LOGIN must be disabled in production.');
+  }
   if (production && config.encryptionSecret.length < 32) {
     throw new Error('BUSINESS_ENCRYPTION_SECRET 在生产环境必须至少包含 32 个字符。');
   }
@@ -126,6 +151,14 @@ export function loadBusinessServerConfig(
     throw new Error('生产环境必须至少配置 AUTH_EMAIL_WEBHOOK_URL 或 AUTH_SMS_WEBHOOK_URL。');
   }
   if (production) {
+    assertProductionValue('BUSINESS_ADMIN_EMAIL', config.adminEmail);
+    assertProductionValue('BUSINESS_ADMIN_PASSWORD', config.adminPassword);
+    assertProductionValue('BUSINESS_ENCRYPTION_SECRET', config.encryptionSecret);
+    assertProductionValue('AUTH_DELIVERY_BEARER_TOKEN', config.authDeliveryBearerToken);
+    assertProductionValue('CUSTOMER_SERVICE_WECHAT', config.customerServiceWechat);
+    if (config.authEmailWebhookUrl) assertProductionValue('AUTH_EMAIL_WEBHOOK_URL', config.authEmailWebhookUrl);
+    if (config.authSmsWebhookUrl) assertProductionValue('AUTH_SMS_WEBHOOK_URL', config.authSmsWebhookUrl);
+    if (config.relayBaseUrl) assertProductionValue('RELAY_BASE_URL', config.relayBaseUrl);
     assertHttpsUrl('AUTH_EMAIL_WEBHOOK_URL', config.authEmailWebhookUrl);
     assertHttpsUrl('AUTH_SMS_WEBHOOK_URL', config.authSmsWebhookUrl);
     assertHttpsUrl('WECHAT_PAY_NOTIFY_URL', config.wechatPayNotifyUrl);
@@ -150,6 +183,11 @@ export function loadBusinessServerConfig(
     if (missing.length) throw new Error(`微信支付已启用，但缺少配置：${missing.join(', ')}`);
     if (config.wechatPayApiV3Key.length !== 32) {
       throw new Error('WECHAT_PAY_API_V3_KEY 必须是 32 个字符。');
+    }
+    if (production) {
+      assertProductionValue('WECHAT_PAY_NOTIFY_URL', config.wechatPayNotifyUrl);
+      assertReadableFile('WECHAT_PAY_PRIVATE_KEY_PATH', config.wechatPayPrivateKeyPath);
+      assertReadableFile('WECHAT_PAY_PUBLIC_KEY_PATH', config.wechatPayPublicKeyPath);
     }
   }
   return config;

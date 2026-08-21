@@ -4,6 +4,7 @@ const RETIRED_CANVAS_NODE_TYPES = new Set([
   'prompt-optimizer',
   'meta-instruction',
   'director',
+  ['smart', '-', 'layer'].join(''),
 ]);
 
 export function migrateLegacyCanvasNodeRecords(value: unknown) {

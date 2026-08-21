@@ -21,7 +21,7 @@ import type { CanvasNodePatchHandler } from './views/types';
 import { GeneratorControls } from './views/image/GeneratorControls';
 import type { ImageModelOption, VideoModelOption } from './shared/providerModelOptions';
 
-const imageGenerationCountOptions = [1, 2, 3, 4, 6, 8, MAX_IMAGE_GENERATION_COUNT] as const;
+const imageGenerationCountOptions = [1, 2, 3, 4, 6, 8, 10, MAX_IMAGE_GENERATION_COUNT] as const;
 
 export const DEFAULT_AGENT_TEMPLATE_ID = DEFAULT_WORKFLOW_TEMPLATES[0]?.id ?? '';
 

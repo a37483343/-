@@ -1,38 +1,14 @@
-import { Brush, Eraser, Image as ImageIcon, Loader2, Scissors, Send, Sparkles } from 'lucide-react';
+import { Brush, ChevronDown, Eraser, Image as ImageIcon, Loader2, Scissors, Send, Sparkles } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { CanvasGenerationConfig, ImageProviderConfig } from '../../../types';
 import type { GenerateImageInput, ImageGenerationSize } from '../../../services/llm';
-import { OPENAI_IMAGE_MODELS } from '../../../services/llm/openaiImageModels';
 import { SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS } from '../../../services/imageAspectRatios';
-import { canonicalImageEditModel } from '../../../canvas/features/image-refine';
-import { imageModelDisplayLabel } from '../nodes/shared/providerModelOptions';
 import type { ImageMaskTool } from './ImageMaskOverlay';
+import { imageEditModelSelection, imageEditProviderChoices } from './imageEditModelChoices';
 
 const aspectRatioOptions = SELECTABLE_FIXED_IMAGE_ASPECT_RATIOS;
 
 const imageSizeOptions: ImageGenerationSize[] = ['1K', '2K', '4K'];
-const geminiImageModels = [
-  'gemini-2.5-flash-image',
-  'nano-banana',
-  'nanobanana2',
-  'gemini-3.1-flash-image',
-  'gemini-3.1-flash-image-preview',
-  'nano-banana-pro',
-  'gemini-3-pro-image',
-  'gemini-3-pro-image-preview',
-];
-const openAIImageModels = [...OPENAI_IMAGE_MODELS];
-
-function modelAllowedForProvider(provider: ImageProviderConfig, model: string) {
-  if (provider.type === 'gemini') {
-    return geminiImageModels.includes(model);
-  }
-  if (provider.type === 'openai') {
-    return openAIImageModels.includes(model as (typeof openAIImageModels)[number]);
-  }
-  return Boolean(model);
-}
-
 interface ImageEditPromptBarProps {
   prompt: string;
   running: boolean;
@@ -48,7 +24,7 @@ interface ImageEditPromptBarProps {
   brushSize: number;
   hasMask: boolean;
   onPromptChange: (prompt: string) => void;
-  onProviderChange: (providerId: string) => void;
+  onProviderChange: (providerId: string, model: string) => void;
   onModelChange: (model: string) => void;
   onAspectRatioChange: (aspectRatio: CanvasGenerationConfig['aspectRatio']) => void;
   onImageSizeChange: (imageSize: ImageGenerationSize) => void;
@@ -57,25 +33,6 @@ interface ImageEditPromptBarProps {
   onBrushSizeChange: (size: number) => void;
   onClearMask: () => void;
   onGenerate: () => void;
-}
-
-function uniqueModels(provider?: ImageProviderConfig, selectedModel?: string, imageSize?: ImageGenerationSize) {
-  if (!provider) {
-    return selectedModel?.trim() ? [selectedModel.trim()] : [];
-  }
-  const recommendedModels = provider.type === 'gemini'
-    ? geminiImageModels
-    : provider.type === 'openai'
-      ? openAIImageModels
-      : [];
-  return Array.from(new Set([
-    selectedModel ?? '',
-    provider.model,
-    ...(provider.modelList ?? []),
-    ...recommendedModels,
-  ]
-    .map((model) => canonicalImageEditModel(provider, model, imageSize))
-    .filter((model) => Boolean(model) && modelAllowedForProvider(provider, model))));
 }
 
 function rangeProgressStyle(value: number, min: number, max: number): CSSProperties {
@@ -108,12 +65,8 @@ export function ImageEditPromptBar({
   onClearMask,
   onGenerate,
 }: ImageEditPromptBarProps) {
-  const selectedProvider = providers.find((provider) => provider.id === selectedProviderId) ?? providers[0];
-  const modelOptions = uniqueModels(selectedProvider, selectedModel, imageSize);
-  const canonicalSelectedModel = canonicalImageEditModel(selectedProvider, selectedModel, imageSize);
-  const selectedModelValue = modelOptions.includes(canonicalSelectedModel)
-    ? canonicalSelectedModel
-    : modelOptions[0] ?? '';
+  const providerChoices = imageEditProviderChoices(providers);
+  const selection = imageEditModelSelection(providerChoices, selectedProviderId, selectedModel);
 
   return (
     <section className="image-edit-prompt-bar" data-testid="image-edit-prompt-bar" aria-label="图片精修改图控制台">
@@ -188,50 +141,71 @@ export function ImageEditPromptBar({
       </div>
 
       <div className="image-edit-control-row">
-        <select
-          data-testid="image-edit-provider-select"
-          value={selectedProvider?.id ?? ''}
-          disabled={running || !providers.length}
-          onChange={(event) => onProviderChange(event.target.value)}
-          aria-label="图片提供商"
-        >
-          {providers.map((provider) => (
-            <option key={provider.id} value={provider.id}>{provider.label}</option>
-          ))}
-        </select>
-        <select
-          data-testid="image-edit-model-select"
-          value={selectedModelValue}
-          disabled={running || !modelOptions.length}
-          onChange={(event) => onModelChange(event.target.value)}
-          aria-label="图片模型"
-        >
-          {modelOptions.map((model) => (
-            <option key={model} value={model}>{imageModelDisplayLabel(model)} / {model}</option>
-          ))}
-        </select>
-        <select
-          data-testid="image-edit-aspect-ratio-select"
-          value={aspectRatio}
-          disabled={running}
-          onChange={(event) => onAspectRatioChange(event.target.value as CanvasGenerationConfig['aspectRatio'])}
-          aria-label="画面比例"
-        >
-          {aspectRatioOptions.map((option) => (
-            <option key={option} value={option}>{option}</option>
-          ))}
-        </select>
-        <select
-          data-testid="image-edit-size-select"
-          value={imageSize}
-          disabled={running}
-          onChange={(event) => onImageSizeChange(event.target.value as ImageGenerationSize)}
-          aria-label="图片清晰度"
-        >
-          {imageSizeOptions.map((option) => (
-            <option key={option} value={option}>{option}</option>
-          ))}
-        </select>
+        <label className="image-edit-select image-edit-select--wide">
+          <select
+            data-testid="image-edit-provider-select"
+            value={selection.provider?.key ?? ''}
+            disabled={running || !providerChoices.length}
+            onChange={(event) => {
+              const provider = providerChoices.find((choice) => choice.key === event.target.value);
+              const model = provider?.models[0];
+              if (provider && model) onProviderChange(provider.providerId, model.model);
+            }}
+            aria-label="图片中转服务"
+          >
+            {providerChoices.map((provider) => (
+              <option key={provider.key} value={provider.key}>{provider.label}</option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
+        <label className="image-edit-select image-edit-select--wide">
+          <select
+            data-testid="image-edit-model-select"
+            value={selection.model?.key ?? ''}
+            disabled={running || !selection.provider?.models.length}
+            onChange={(event) => {
+              const model = selection.provider?.models.find((choice) => choice.key === event.target.value);
+              if (model) onModelChange(model.model);
+            }}
+            aria-label="图片模型"
+          >
+            {selection.provider?.models.map((model) => (
+              <option key={model.key} value={model.key}>
+                {model.label} / {model.modelIdLabel}{model.ready ? '' : '（未就绪）'}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
+        <label className="image-edit-select image-edit-select--compact">
+          <select
+            data-testid="image-edit-aspect-ratio-select"
+            value={aspectRatio}
+            disabled={running}
+            onChange={(event) => onAspectRatioChange(event.target.value as CanvasGenerationConfig['aspectRatio'])}
+            aria-label="画面比例"
+          >
+            {aspectRatioOptions.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
+        <label className="image-edit-select image-edit-select--compact">
+          <select
+            data-testid="image-edit-size-select"
+            value={imageSize}
+            disabled={running}
+            onChange={(event) => onImageSizeChange(event.target.value as ImageGenerationSize)}
+            aria-label="图片清晰度"
+          >
+            {imageSizeOptions.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </label>
       </div>
 
       <div className="image-edit-prompt-input-row">

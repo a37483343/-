@@ -82,7 +82,6 @@ export const WorkflowCanvasWorldLayer = memo(function WorkflowCanvasWorldLayer({
           onDownloadImage={nodeLayer.onDownloadImage}
           onOpenImageEdit={nodeLayer.onOpenImageEdit}
           onOpenMultiAngle={nodeLayer.onOpenMultiAngle}
-          onOpenSmartLayer={nodeLayer.onOpenSmartLayer}
           onSplitImageGrid={nodeLayer.onSplitImageGrid}
           onStartAnnotation={nodeLayer.onStartAnnotation}
           onStartMoveScale={nodeLayer.onStartMoveScale}

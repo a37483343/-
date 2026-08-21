@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营 Skills 六种改版方案</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      --bg: #070a08;
+      --surface: #0d120f;
+      --surface-2: #111812;
+      --surface-3: #151d17;
+      --border: #2b372f;
+      --border-soft: #1d251f;
+      --text: #f3f6f3;
+      --muted: #839188;
+      --subtle: #5f6c64;
+      --brand: #c8ff42;
+      --brand-soft: rgba(200, 255, 66, .1);
+      --orange: #ffb454;
+      --cyan: #60d9d0;
+      --pink: #f48ba7;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 2560px; height: 1250px; margin: 0; overflow: hidden; background: #050706; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .screen { position: relative; width: 2560px; height: 1250px; overflow: hidden; }
+    .screen-source { display: block; width: 2560px; height: 1250px; }
+    .panel {
+      position: absolute;
+      left: 0;
+      top: 487px;
+      width: 345px;
+      height: 763px;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+      border-right: 1px solid #263029;
+      box-shadow: 12px 0 30px rgba(0, 0, 0, .26);
+    }
+    .panel.wide { width: 540px; }
+
+    .panel-head {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px 0 18px;
+      border-bottom: 1px solid var(--border-soft);
+      background: #080b09;
+    }
+    .head-copy { min-width: 0; }
+    .head-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 850; }
+    .head-sub { margin-top: 3px; color: var(--muted); font-size: 8px; }
+    .head-actions { display: flex; align-items: center; gap: 6px; }
+    .head-count { min-width: 22px; height: 18px; display: grid; place-items: center; border-radius: 9px; color: #aabd9f; background: #182019; font-size: 9px; }
+    .icon-button { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid #344038; border-radius: 5px; color: #a9b5ad; background: #0d120f; font-size: 12px; }
+    .head-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 9px rgba(200, 255, 66, .42); }
+    .content { height: 655px; padding: 12px 14px 18px; overflow: hidden; }
+    .wide .content { padding-left: 16px; padding-right: 16px; }
+
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 9px; }
+    .section-title { font-size: 10px; font-weight: 800; }
+    .section-note { color: var(--muted); font-size: 8px; }
+    .eyebrow { color: var(--brand); font-size: 8px; font-weight: 800; }
+    .muted { color: var(--muted); }
+    .arrow { color: var(--brand); }
+    .pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--border); border-radius: 10px; color: #9caaa1; background: #101511; font-size: 8px; }
+    .pill.active { color: #121710; border-color: var(--brand); background: var(--brand); font-weight: 800; }
+    .primary-button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 5px; color: #0b100c; background: var(--brand); font-size: 9px; font-weight: 900; }
+    .ghost-button { min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; color: #c3ccc6; background: #111713; font-size: 9px; }
+
+    .bottom-nav {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 56px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      align-items: center;
+      padding: 8px 15px;
+      border-top: 1px solid var(--border);
+      background: #070a08;
+    }
+    .bottom-nav span { height: 31px; display: grid; place-items: center; border-radius: 16px; color: #829188; background: #0d110e; font-size: 10px; }
+    .bottom-nav .active { color: #111610; background: var(--brand); font-weight: 850; }
+
+    /* 08 - task entry */
+    .task-intro { padding: 10px 12px 11px; border: 1px solid #33402f; border-radius: 7px; background: #111811; }
+    .task-intro strong { display: block; margin-top: 4px; font-size: 14px; }
+    .task-intro p { margin: 4px 0 0; color: var(--muted); font-size: 8px; line-height: 1.6; }
+    .target-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 14px; }
+    .target-card { height: 68px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+    .target-card.active { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
+    .target-icon { width: 24px; height: 24px; display: grid; place-items: center; margin-bottom: 7px; border-radius: 5px; color: var(--brand); background: #1a2517; font-size: 9px; font-weight: 900; }
+    .target-card strong { display: block; font-size: 10px; }
+    .target-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 7px; }
+    .recommend-card { display: grid; grid-template-columns: 66px 1fr; gap: 10px; padding: 9px; border: 1px solid var(--brand); border-radius: 7px; background: #111811; }
+    .recommend-preview { position: relative; height: 73px; overflow: hidden; border-radius: 5px; background: #5d4633; }
+    .recommend-preview::before { content: ""; position: absolute; width: 30px; height: 48px; left: 18px; top: 10px; border: 2px solid #ddcda9; background: #29231b; box-shadow: 7px 6px rgba(0, 0, 0, .28); }
+    .recommend-preview::after { content: "效果预览"; position: absolute; left: 6px; bottom: 5px; color: #f4ead8; font-size: 7px; }
+    .recommend-copy strong { display: block; margin: 3px 0; font-size: 11px; }
+    .recommend-copy p { height: 27px; margin: 0; color: var(--muted); font-size: 7px; line-height: 1.7; }
+    .recommend-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; }
+    .mini-link { color: var(--brand); font-size: 8px; font-weight: 800; }
+    .alternate-row { display: flex; align-items: center; justify-content: space-between; height: 45px; margin-top: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+    .alternate-row strong { font-size: 9px; }
+    .alternate-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 7px; }
+
+    /* 09 - process flow */
+    .flow-summary { display: flex; align-items: center; justify-content: space-between; padding: 10px 11px; border: 1px solid var(--border); border-radius: 7px; background: #0e140f; }
+    .flow-summary strong { display: block; font-size: 11px; }
+    .flow-summary small { display: block; margin-top: 4px; color: var(--muted); font-size: 8px; }
+    .progress-ring { width: 36px; height: 36px; display: grid; place-items: center; border: 4px solid #33402f; border-top-color: var(--brand); border-right-color: var(--brand); border-radius: 50%; color: var(--brand); font-size: 8px; font-weight: 900; }
+    .timeline { position: relative; margin-top: 12px; padding-left: 2px; }
+    .timeline::before { content: ""; position: absolute; left: 20px; top: 28px; bottom: 28px; width: 1px; background: #344039; }
+    .stage { position: relative; display: grid; grid-template-columns: 40px 1fr; min-height: 64px; }
+    .stage-index { position: relative; z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; margin: 7px 0 0 6px; border: 1px solid #47544c; border-radius: 50%; color: #859289; background: #0a0e0b; font-size: 8px; font-weight: 800; }
+    .stage.done .stage-index { color: #0b100c; border-color: var(--brand); background: var(--brand); }
+    .stage.active .stage-index { color: var(--brand); border: 2px solid var(--brand); box-shadow: 0 0 0 4px rgba(200, 255, 66, .08); }
+    .stage-body { padding: 8px 9px 10px; border-bottom: 1px solid var(--border-soft); }
+    .stage.active .stage-body { margin-bottom: 8px; border: 1px solid #526439; border-radius: 7px; background: #111811; }
+    .stage-title { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 850; }
+    .stage-desc { margin-top: 3px; color: var(--muted); font-size: 7px; }
+    .stage-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
+    .stage-skill { height: 45px; padding: 7px; border: 1px solid var(--border); border-radius: 5px; background: #0b100c; }
+    .stage-skill.active { border-color: var(--brand); }
+    .stage-skill strong { display: block; font-size: 8px; }
+    .stage-skill small { display: block; margin-top: 4px; color: var(--muted); font-size: 7px; }
+
+    /* 10 - outcome gallery */
+    .gallery-toolbar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .gallery-card { overflow: hidden; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+    .gallery-card.active { border-color: var(--brand); box-shadow: inset 0 0 0 1px rgba(200, 255, 66, .08); }
+    .gallery-preview { position: relative; height: 122px; overflow: hidden; background: #1c241f; }
+    .gallery-preview::after { position: absolute; left: 7px; top: 7px; padding: 3px 5px; border-radius: 3px; color: #10140f; background: var(--brand); font-size: 7px; font-weight: 900; }
+    .gallery-preview.pack { background: #72563e; }
+    .gallery-preview.pack::before { content: ""; position: absolute; width: 56px; height: 72px; left: 46px; top: 27px; border: 3px solid #ded0ad; background: #30281e; box-shadow: 10px 8px rgba(0,0,0,.25); }
+    .gallery-preview.pack::after { content: "包装"; }
+    .gallery-preview.poster { background: #193d5b; }
+    .gallery-preview.poster::before { content: "SALE"; position: absolute; left: 24px; top: 41px; color: #fff; font-size: 18px; font-weight: 950; }
+    .gallery-preview.poster::after { content: "海报"; background: #60d9d0; }
+    .gallery-preview.model { background: #573752; }
+    .gallery-preview.model::before { content: ""; position: absolute; width: 48px; height: 92px; left: 53px; top: 18px; background: #efb5a2; clip-path: polygon(35% 0,65% 0,73% 18%,100% 48%,76% 55%,70% 100%,30% 100%,24% 55%,0 48%,27% 18%); }
+    .gallery-preview.model::after { content: "模特"; background: #f48ba7; }
+    .gallery-preview.retouch { background: linear-gradient(90deg, #303733 50%, #d7ddd8 50%); }
+    .gallery-preview.retouch::before { content: ""; position: absolute; width: 33px; height: 69px; left: 61px; top: 29px; border-radius: 6px 6px 12px 12px; background: #5797a8; box-shadow: 0 8px 16px rgba(0,0,0,.22); }
+    .gallery-preview.retouch::after { content: "精修"; }
+    .gallery-preview.batch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 4px; }
+    .gallery-preview.batch i { border-radius: 3px; background: #514925; }
+    .gallery-preview.batch i:nth-child(2) { background: #5c3735; }
+    .gallery-preview.batch i:nth-child(3) { background: #28504c; }
+    .gallery-preview.batch i:nth-child(4) { background: #43375a; }
+    .gallery-preview.batch::after { content: "批量"; }
+    .gallery-preview.cover { background: #5b2932; }
+    .gallery-preview.cover::before { content: "3秒\A 抓住注意力"; white-space: pre; position: absolute; left: 17px; top: 39px; color: #fff2d9; font-size: 14px; line-height: 1.35; font-weight: 950; }
+    .gallery-preview.cover::after { content: "封面"; background: #ffb454; }
+    .gallery-copy { height: 61px; padding: 8px; }
+    .gallery-copy strong { display: block; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gallery-copy small { display: block; margin-top: 4px; color: var(--muted); font-size: 7px; }
+    .gallery-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; color: #a4afa8; font-size: 7px; }
+    .gallery-tip { display: flex; align-items: center; justify-content: space-between; height: 48px; margin-top: 10px; padding: 0 12px; border: 1px solid #405034; border-radius: 7px; background: #111811; }
+    .gallery-tip strong { font-size: 9px; }
+    .gallery-tip small { display: block; margin-top: 3px; color: var(--muted); font-size: 7px; }
+
+    /* 11 - smart search */
+    .search-box { padding: 11px; border: 1px solid var(--brand); border-radius: 7px; background: #101710; box-shadow: inset 0 0 0 1px rgba(200,255,66,.05); }
+    .search-label { color: var(--muted); font-size: 8px; }
+    .search-query { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+    .search-symbol { color: var(--brand); font-size: 14px; }
+    .search-query strong { font-size: 11px; line-height: 1.5; }
+    .search-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    .typing-hint { color: var(--subtle); font-size: 7px; }
+    .match-label { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 8px; }
+    .match-label strong { font-size: 10px; }
+    .confidence { color: var(--brand); font-size: 8px; font-weight: 800; }
+    .match-card { padding: 11px; border: 1px solid #50613b; border-radius: 7px; background: #111811; }
+    .match-head { display: grid; grid-template-columns: 42px 1fr auto; gap: 9px; align-items: center; }
+    .match-visual { position: relative; width: 42px; height: 42px; overflow: hidden; border-radius: 6px; background: #50334d; }
+    .match-visual::before { content: ""; position: absolute; width: 23px; height: 38px; left: 10px; top: 4px; background: #edb4a0; clip-path: polygon(35% 0,65% 0,73% 18%,100% 48%,76% 55%,70% 100%,30% 100%,24% 55%,0 48%,27% 18%); }
+    .match-head strong { display: block; font-size: 11px; }
+    .match-head small { display: block; margin-top: 4px; color: var(--muted); font-size: 7px; }
+    .match-reason { margin: 10px 0; padding: 8px; border-radius: 5px; color: #aeb9b2; background: #0b100c; font-size: 8px; line-height: 1.6; }
+    .requirements { display: flex; gap: 5px; margin-bottom: 10px; }
+    .requirements span { padding: 4px 6px; border: 1px solid #354138; border-radius: 4px; color: #a6b1aa; font-size: 7px; }
+    .full-button { width: 100%; height: 34px; border: 0; border-radius: 5px; color: #0a0e0b; background: var(--brand); font-size: 9px; font-weight: 900; }
+    .alternatives { margin-top: 12px; }
+    .alternative { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; height: 48px; padding: 0 9px; border-bottom: 1px solid var(--border-soft); }
+    .alternative-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 5px; color: var(--cyan); background: #142322; font-size: 8px; font-weight: 900; }
+    .alternative strong { display: block; font-size: 9px; }
+    .alternative small { display: block; margin-top: 3px; color: var(--muted); font-size: 7px; }
+
+    /* 12 - personal workbench */
+    .personal-hero { display: grid; grid-template-columns: 58px 1fr; gap: 10px; padding: 10px; border: 1px solid #465936; border-radius: 7px; background: #111811; }
+    .personal-preview { position: relative; height: 68px; overflow: hidden; border-radius: 5px; background: #17354e; }
+    .personal-preview::before { content: "SALE"; position: absolute; left: 9px; top: 12px; color: #fff; font-size: 12px; font-weight: 950; }
+    .personal-preview::after { content: ""; position: absolute; width: 24px; height: 39px; right: 7px; bottom: 5px; border-radius: 8px 8px 4px 4px; background: #a8d7ff; }
+    .personal-copy strong { display: block; margin: 4px 0; font-size: 11px; }
+    .personal-copy p { margin: 0; color: var(--muted); font-size: 7px; line-height: 1.6; }
+    .personal-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+    .frequency-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 14px; }
+    .quick-skill { height: 58px; display: grid; grid-template-columns: 29px 1fr; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+    .quick-skill.active { border-color: var(--brand); }
+    .quick-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 5px; color: var(--brand); background: #1c2818; font-size: 8px; font-weight: 900; }
+    .quick-skill strong { display: block; font-size: 9px; }
+    .quick-skill small { display: block; margin-top: 3px; color: var(--muted); font-size: 7px; }
+    .recent-list { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .recent-row { display: grid; grid-template-columns: 31px 1fr auto; gap: 8px; align-items: center; height: 49px; padding: 0 9px; border-bottom: 1px solid var(--border-soft); background: #0d120f; }
+    .recent-row:last-child { border-bottom: 0; }
+    .recent-thumb { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 5px; color: #d7e0da; background: #27312b; font-size: 8px; font-weight: 900; }
+    .recent-row strong { display: block; font-size: 9px; }
+    .recent-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 7px; }
+    .recent-time { color: var(--subtle); font-size: 7px; }
+
+    /* 13 - operations bundles */
+    .bundle-featured { overflow: hidden; border: 1px solid var(--brand); border-radius: 8px; background: #111811; box-shadow: inset 3px 0 var(--brand); }
+    .bundle-cover { position: relative; height: 112px; padding: 13px; overflow: hidden; background: #171f17; }
+    .bundle-cover::after { content: ""; position: absolute; width: 96px; height: 96px; right: -18px; top: 12px; border: 16px solid rgba(200,255,66,.12); border-radius: 50%; }
+    .bundle-cover strong { position: relative; z-index: 1; display: block; margin-top: 6px; font-size: 16px; }
+    .bundle-cover p { position: relative; z-index: 1; width: 220px; margin: 6px 0 0; color: var(--muted); font-size: 8px; line-height: 1.6; }
+    .bundle-count { position: absolute; z-index: 1; right: 12px; bottom: 10px; color: var(--brand); font-size: 8px; font-weight: 850; }
+    .bundle-body { padding: 11px; }
+    .bundle-flow { display: grid; grid-template-columns: 1fr 12px 1fr 12px 1fr 12px 1fr; align-items: center; }
+    .bundle-step { text-align: center; }
+    .bundle-step span { width: 28px; height: 28px; display: grid; place-items: center; margin: 0 auto 5px; border: 1px solid #46523f; border-radius: 6px; color: var(--brand); background: #0b100c; font-size: 8px; font-weight: 900; }
+    .bundle-step small { color: #adb8b1; font-size: 7px; }
+    .bundle-arrow { color: #627068; text-align: center; font-size: 9px; }
+    .bundle-stats { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 10px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+    .bundle-stats span { color: var(--muted); font-size: 8px; }
+    .bundle-stats strong { color: var(--text); }
+    .bundle-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .bundle-card { height: 122px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+    .bundle-card .bundle-icon { width: 32px; height: 32px; display: grid; place-items: center; margin-bottom: 9px; border-radius: 6px; color: #0b100c; background: var(--orange); font-size: 9px; font-weight: 950; }
+    .bundle-card:nth-child(2) .bundle-icon { background: var(--cyan); }
+    .bundle-card strong { display: block; font-size: 10px; }
+    .bundle-card p { height: 26px; margin: 5px 0 8px; color: var(--muted); font-size: 7px; line-height: 1.55; }
+    .bundle-card footer { display: flex; align-items: center; justify-content: space-between; color: #aeb9b2; font-size: 7px; }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <img class="screen-source" src="./real-operations-source.png" alt="原运营工作台界面" />
+    <aside id="panel" class="panel" aria-label="运营 Skills 改版方案"></aside>
+  </main>
+
+  <script>
+    const bottomNav = `<nav class="bottom-nav"><span class="active">全部</span><span>收藏</span><span>最近</span></nav>`;
+    const head = (title, sub, tools = '<span class="head-count">11</span>') => `<header class="panel-head">
+      <div class="head-copy"><div class="head-title"><span class="head-mark"></span>${title}</div><div class="head-sub">${sub}</div></div>
+      <div class="head-actions">${tools}</div>
+    </header>`;
+
+    const schemes = {
+      task: () => `${head('按任务选择', '先说目标，再推荐最合适的 Skill')}
+        <div class="content">
+          <section class="task-intro"><span class="eyebrow">STEP 01</span><strong>这次想完成什么？</strong><p>选择产出目标，系统会自动收窄到 2–3 个方案。</p></section>
+          <div class="target-grid">
+            <article class="target-card active"><span class="target-icon">主</span><strong>做商品主图</strong><small>白底 / 场景 / 包装</small></article>
+            <article class="target-card"><span class="target-icon">海</span><strong>做营销海报</strong><small>活动 / 促销 / 上新</small></article>
+            <article class="target-card"><span class="target-icon">模</span><strong>真人模特图</strong><small>服装 / 鞋包换装</small></article>
+            <article class="target-card"><span class="target-icon">修</span><strong>精修与扩图</strong><small>材质 / 光影 / 细节</small></article>
+          </div>
+          <div class="section-head"><span class="section-title">最适合你的方案</span><span class="section-note">基于“商品主图”</span></div>
+          <section class="recommend-card">
+            <div class="recommend-preview"></div>
+            <div class="recommend-copy"><span class="eyebrow">推荐 01</span><strong>包装设计效果图</strong><p>上传包装图，自动生成白底、场景和工艺特写。</p><div class="recommend-foot"><span class="mini-link">查看效果 →</span><button class="primary-button">立即使用</button></div></div>
+          </section>
+          <div class="alternate-row"><div><strong>产品精修</strong><small>更适合已有商品实拍图</small></div><span class="arrow">→</span></div>
+          <div class="alternate-row"><div><strong>高质感分子图</strong><small>一次生成 6 张细节图</small></div><span class="arrow">→</span></div>
+        </div>${bottomNav}`,
+
+      flow: () => `${head('运营流程', '按商品运营阶段组织 Skills')}
+        <div class="content">
+          <section class="flow-summary"><div><span class="eyebrow">当前项目</span><strong>夏季新品上架</strong><small>已完成 1 / 4 个阶段</small></div><div class="progress-ring">25%</div></section>
+          <div class="timeline">
+            <section class="stage done"><span class="stage-index">✓</span><div class="stage-body"><div class="stage-title"><span>商品准备</span><span class="muted">3 Skills</span></div><div class="stage-desc">识别商品、精修原图、补齐素材</div></div></section>
+            <section class="stage active"><span class="stage-index">02</span><div class="stage-body"><div class="stage-title"><span>视觉生产</span><span class="eyebrow">进行中</span></div><div class="stage-desc">创建核心商品视觉与营销物料</div><div class="stage-skills"><div class="stage-skill active"><strong>包装效果图</strong><small>白底 + 场景</small></div><div class="stage-skill"><strong>产品精修</strong><small>材质与光影</small></div><div class="stage-skill"><strong>电商海报</strong><small>活动主视觉</small></div><div class="stage-skill"><strong>服饰模特</strong><small>真人换装</small></div></div></div></section>
+            <section class="stage"><span class="stage-index">03</span><div class="stage-body"><div class="stage-title"><span>内容扩展</span><span class="muted">2 Skills</span></div><div class="stage-desc">分子图、卖点图、详情页素材</div></div></section>
+            <section class="stage"><span class="stage-index">04</span><div class="stage-body"><div class="stage-title"><span>渠道适配</span><span class="muted">4 Skills</span></div><div class="stage-desc">小红书、跨境、短视频封面</div></div></section>
+          </div>
+        </div>${bottomNav}`,
+
+      gallery: () => `${head('成果画廊', '先看能做出什么，再选择 Skill', '<button class="icon-button" title="收起画廊">‹</button><span class="head-count">11</span>')}
+        <div class="content">
+          <div class="gallery-toolbar"><span class="pill active">全部</span><span class="pill">主图</span><span class="pill">海报</span><span class="pill">模特</span><span class="pill">批量</span></div>
+          <div class="gallery-grid">
+            <article class="gallery-card active"><div class="gallery-preview pack"></div><div class="gallery-copy"><strong>高级包装场景图</strong><small>包装设计效果图</small><div class="gallery-meta"><span>3 张</span><span class="arrow">使用 →</span></div></div></article>
+            <article class="gallery-card"><div class="gallery-preview poster"></div><div class="gallery-copy"><strong>蓝调促销海报</strong><small>电商海报</small><div class="gallery-meta"><span>3 张</span><span class="arrow">使用 →</span></div></div></article>
+            <article class="gallery-card"><div class="gallery-preview model"></div><div class="gallery-copy"><strong>真人服饰展示</strong><small>电商服饰模特</small><div class="gallery-meta"><span>双图</span><span class="arrow">使用 →</span></div></div></article>
+            <article class="gallery-card"><div class="gallery-preview retouch"></div><div class="gallery-copy"><strong>商业级产品精修</strong><small>产品精修</small><div class="gallery-meta"><span>3 张</span><span class="arrow">使用 →</span></div></div></article>
+            <article class="gallery-card"><div class="gallery-preview batch"><i></i><i></i><i></i><i></i></div><div class="gallery-copy"><strong>多角度分子图</strong><small>高质感分子图</small><div class="gallery-meta"><span>6 张</span><span class="arrow">使用 →</span></div></div></article>
+            <article class="gallery-card"><div class="gallery-preview cover"></div><div class="gallery-copy"><strong>小红书强钩子</strong><small>小红书封面</small><div class="gallery-meta"><span>3 张</span><span class="arrow">使用 →</span></div></div></article>
+          </div>
+          <div class="gallery-tip"><div><strong>已选：高级包装场景图</strong><small>需要上传 1 张包装正面图</small></div><button class="primary-button">使用此效果</button></div>
+        </div>`,
+
+      search: () => `${head('智能匹配', '用一句话描述想要的结果', '<button class="icon-button" title="历史搜索">↺</button>')}
+        <div class="content">
+          <section class="search-box"><div class="search-label">描述你的需求</div><div class="search-query"><span class="search-symbol">⌕</span><strong>把这件衣服换到真人模特身上，生成电商展示图</strong></div><div class="search-actions"><span class="typing-hint">支持用途、风格、平台和数量</span><button class="primary-button">匹配 Skill</button></div></section>
+          <div class="match-label"><strong>AI 最佳匹配</strong><span class="confidence">匹配度 96%</span></div>
+          <section class="match-card">
+            <div class="match-head"><div class="match-visual"></div><div><strong>电商服饰模特</strong><small>服装 + 模特参考图 → 真人换装图</small></div><span class="pill active">最佳</span></div>
+            <div class="match-reason">符合“真人模特”“服饰换装”“电商展示”三个关键意图，可直接保持服装版型与纹理。</div>
+            <div class="requirements"><span>需服装图</span><span>可选模特图</span><span>约 60 秒</span></div>
+            <button class="full-button">使用该 Skill</button>
+          </section>
+          <div class="alternatives"><div class="section-head"><span class="section-title">其他可选方案</span><span class="section-note">2 个</span></div>
+            <div class="alternative"><span class="alternative-icon">广</span><div><strong>任意时尚广告</strong><small>更强调广告场景与构图</small></div><span class="muted">82%</span></div>
+            <div class="alternative"><span class="alternative-icon">修</span><div><strong>产品精修</strong><small>只优化原服装图质感</small></div><span class="muted">61%</span></div>
+          </div>
+        </div>${bottomNav}`,
+
+      personal: () => `${head('我的工作台', '常用、最近和推荐集中在最前面', '<button class="icon-button" title="编辑工作台">＋</button>')}
+        <div class="content">
+          <div class="section-head"><span class="section-title">为你推荐</span><span class="section-note">基于最近 7 天</span></div>
+          <section class="personal-hero"><div class="personal-preview"></div><div class="personal-copy"><span class="eyebrow">继续上次任务</span><strong>电商海报</strong><p>你最近使用了 4 次，可沿用上次的 3:4 比例。</p><div class="personal-meta"><span class="muted" style="font-size:7px">上次：昨天 18:42</span><button class="primary-button">继续</button></div></div></section>
+          <div class="section-head" style="margin-top:14px"><span class="section-title">常用</span><span class="section-note">可拖动排序</span></div>
+          <div class="frequency-grid">
+            <div class="quick-skill active"><span class="quick-icon">海</span><div><strong>电商海报</strong><small>近 7 天 4 次</small></div></div>
+            <div class="quick-skill"><span class="quick-icon">修</span><div><strong>产品精修</strong><small>近 7 天 3 次</small></div></div>
+            <div class="quick-skill"><span class="quick-icon">包</span><div><strong>包装效果</strong><small>近 7 天 2 次</small></div></div>
+            <div class="quick-skill"><span class="quick-icon">封</span><div><strong>小红书封面</strong><small>已收藏</small></div></div>
+          </div>
+          <div class="section-head"><span class="section-title">最近使用</span><span class="section-note">查看全部 →</span></div>
+          <div class="recent-list">
+            <div class="recent-row"><span class="recent-thumb">分</span><div><strong>高质感分子图</strong><small>输出 6 张 · 已归档</small></div><span class="recent-time">2 小时前</span></div>
+            <div class="recent-row"><span class="recent-thumb">模</span><div><strong>电商服饰模特</strong><small>双图合成 · 已完成</small></div><span class="recent-time">昨天</span></div>
+            <div class="recent-row"><span class="recent-thumb">广</span><div><strong>任意时尚广告</strong><small>输出 3 张 · 已完成</small></div><span class="recent-time">3 天前</span></div>
+          </div>
+        </div>${bottomNav}`,
+
+      bundle: () => `${head('运营套餐', '一次选择，多 Skill 串联交付', '<span class="pill">单项 Skill</span><span class="pill active">套餐</span>')}
+        <div class="content">
+          <section class="bundle-featured">
+            <div class="bundle-cover"><span class="eyebrow">最常用套餐</span><strong>新品上架套装</strong><p>从一张商品原图开始，自动完成精修、主图、海报与详情素材。</p><span class="bundle-count">预计产出 15 张</span></div>
+            <div class="bundle-body"><div class="bundle-flow"><div class="bundle-step"><span>修</span><small>产品精修</small></div><div class="bundle-arrow">→</div><div class="bundle-step"><span>主</span><small>商品主图</small></div><div class="bundle-arrow">→</div><div class="bundle-step"><span>海</span><small>营销海报</small></div><div class="bundle-arrow">→</div><div class="bundle-step"><span>分</span><small>详情分图</small></div></div><div class="bundle-stats"><span><strong>4</strong> 个 Skill</span><span><strong>约 8 分钟</strong></span><span>节省 3 次上传</span></div><button class="full-button">使用新品上架套装</button></div>
+          </section>
+          <div class="section-head" style="margin-top:14px"><span class="section-title">更多运营套餐</span><span class="section-note">查看全部 →</span></div>
+          <div class="bundle-secondary">
+            <article class="bundle-card"><span class="bundle-icon">红</span><strong>小红书种草套装</strong><p>封面、卖点图与笔记配图一次生成。</p><footer><span>3 Skills · 9 张</span><span class="arrow">→</span></footer></article>
+            <article class="bundle-card"><span class="bundle-icon">跨</span><strong>跨境上新套装</strong><p>白底主图、场景图与英文卖点图。</p><footer><span>4 Skills · 12 张</span><span class="arrow">→</span></footer></article>
+          </div>
+        </div>${bottomNav}`,
+    };
+
+    const params = new URLSearchParams(location.search);
+    const scheme = schemes[params.get('scheme')] ? params.get('scheme') : 'task';
+    const panel = document.getElementById('panel');
+    if (scheme === 'gallery') panel.classList.add('wide');
+    panel.innerHTML = schemes[scheme]();
+  </script>
+</body>
+</html>
