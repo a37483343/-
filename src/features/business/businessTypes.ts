@@ -130,6 +130,8 @@ export interface PublicBusinessConfig {
   automaticPaymentReady?: boolean;
   emailCodeAvailable?: boolean;
   phoneCodeAvailable?: boolean;
+  phoneLoginAvailable?: boolean;
+  phoneRegistrationAvailable?: boolean;
   passwordRegistrationAvailable?: boolean;
 }
 

@@ -58,7 +58,6 @@ export interface RootViewShellProps {
   rasterImageLayerEnabled: boolean;
   aiAssistantCollapsed: boolean;
   agentEngine: string;
-  themeMode: 'light' | 'dark';
   canvasPanMode: CanvasPanMode;
   spacePanActive: boolean;
   annotationCommands: WorkflowCanvasAnnotationCommands;
@@ -94,7 +93,6 @@ export interface RootViewTopbarParams {
   seenAnnouncementVersion: string | undefined;
   systemAnnouncement: SystemAnnouncement;
   apiSettingsOpen: boolean;
-  themeMode: 'light' | 'dark';
   setAiAssistantCollapsed: (collapsed: boolean) => void;
 }
 

@@ -747,46 +747,6 @@
   right: 410px !important;
 }
 
-html[data-canvas-theme="light"] .canvas-workspace-rail {
-  border-color: rgba(51, 76, 62, 0.14);
-  background: rgba(247, 251, 248, 0.92);
-  box-shadow: 10px 0 32px rgba(24, 48, 34, 0.08);
-}
-
-html[data-canvas-theme="light"] .canvas-workspace-rail-button {
-  color: rgba(48, 75, 59, 0.7);
-}
-
-html[data-canvas-theme="light"] .canvas-workspace-rail-button:hover {
-  color: #163222;
-  background: rgba(36, 86, 56, 0.07);
-}
-
-html[data-canvas-theme="light"] .canvas-quick-create-popover,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector {
-  border-color: rgba(44, 79, 59, 0.14);
-  color: #244333;
-  background: rgba(249, 252, 250, 0.96);
-  box-shadow: 0 20px 52px rgba(27, 57, 39, 0.12);
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-body input,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-body select,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-body textarea {
-  border-color: rgba(45, 78, 59, 0.14);
-  color: #1e3829;
-  background: rgba(29, 70, 44, 0.035);
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-summary {
-  border-color: rgba(45, 78, 59, 0.12);
-  background: rgba(29, 70, 44, 0.028);
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .canvas-inspector-generation-summary strong {
-  color: #244333;
-}
-
 @media (min-width: 981px) and (max-width: 1440px) {
   .workflow-canvas .canvas-brand-copy strong {
     display: block !important;

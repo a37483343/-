@@ -50,11 +50,18 @@ export interface BusinessServerConfig {
   authCodeMaxAttempts: number;
   authExposeDevelopmentCodes: boolean;
   authPasswordRegistrationEnabled: boolean;
+  authPhoneRegistrationEnabled: boolean;
   localAutoLoginEnabled: boolean;
   authEmailWebhookUrl: string;
   authSmsWebhookUrl: string;
   authDeliveryBearerToken: string;
   authDeliveryTimeoutMs: number;
+  authSmtpHost: string;
+  authSmtpPort: number;
+  authSmtpSecure: boolean;
+  authSmtpUser: string;
+  authSmtpPassword: string;
+  authSmtpFrom: string;
   adminEmail: string;
   adminPassword: string;
   customerServiceWechat: string;
@@ -89,6 +96,12 @@ export function loadBusinessServerConfig(
   if (production && adminPassword === 'ChangeMe123!') {
     throw new Error('BUSINESS_ADMIN_PASSWORD must be configured in production.');
   }
+  const secureCookies = process.env.BUSINESS_SECURE_COOKIES === undefined
+    ? production
+    : readBoolean(process.env.BUSINESS_SECURE_COOKIES, production);
+  const allowInsecureProductionCookies = readBoolean(
+    process.env.BUSINESS_ALLOW_INSECURE_COOKIES,
+  );
 
   const config: BusinessServerConfig = {
     host: process.env.BUSINESS_HOST ?? '127.0.0.1',
@@ -97,7 +110,7 @@ export function loadBusinessServerConfig(
       ?? path.resolve(process.cwd(), 'server', 'data', 'business.sqlite'),
     sessionCookieName: process.env.BUSINESS_SESSION_COOKIE ?? 'canvas_business_session',
     sessionTtlDays: readInteger(process.env.BUSINESS_SESSION_TTL_DAYS, 30),
-    secureCookies: production,
+    secureCookies,
     encryptionSecret,
     authCodeTtlMinutes: readInteger(process.env.AUTH_CODE_TTL_MINUTES, 10),
     authCodeMaxAttempts: readInteger(process.env.AUTH_CODE_MAX_ATTEMPTS, 5),
@@ -109,6 +122,10 @@ export function loadBusinessServerConfig(
       process.env.AUTH_PASSWORD_REGISTRATION_ENABLED,
       !production,
     ),
+    authPhoneRegistrationEnabled: readBoolean(
+      process.env.AUTH_PHONE_REGISTRATION_ENABLED,
+      false,
+    ),
     localAutoLoginEnabled: readBoolean(
       process.env.BUSINESS_LOCAL_AUTO_LOGIN,
       !production,
@@ -117,6 +134,12 @@ export function loadBusinessServerConfig(
     authSmsWebhookUrl: (process.env.AUTH_SMS_WEBHOOK_URL ?? '').trim(),
     authDeliveryBearerToken: process.env.AUTH_DELIVERY_BEARER_TOKEN ?? '',
     authDeliveryTimeoutMs: readInteger(process.env.AUTH_DELIVERY_TIMEOUT_MS, 10_000),
+    authSmtpHost: (process.env.AUTH_SMTP_HOST ?? '').trim(),
+    authSmtpPort: readInteger(process.env.AUTH_SMTP_PORT, 587),
+    authSmtpSecure: readBoolean(process.env.AUTH_SMTP_SECURE),
+    authSmtpUser: (process.env.AUTH_SMTP_USER ?? '').trim(),
+    authSmtpPassword: process.env.AUTH_SMTP_PASSWORD ?? '',
+    authSmtpFrom: (process.env.AUTH_SMTP_FROM ?? '').trim(),
     adminEmail: (process.env.BUSINESS_ADMIN_EMAIL ?? 'admin@canvas.local').trim().toLowerCase(),
     adminPassword,
     customerServiceWechat: process.env.CUSTOMER_SERVICE_WECHAT ?? '请配置客服微信',
@@ -141,20 +164,32 @@ export function loadBusinessServerConfig(
   if (production && config.localAutoLoginEnabled) {
     throw new Error('BUSINESS_LOCAL_AUTO_LOGIN must be disabled in production.');
   }
+  if (production && !config.secureCookies && !allowInsecureProductionCookies) {
+    throw new Error(
+      'BUSINESS_SECURE_COOKIES=false requires BUSINESS_ALLOW_INSECURE_COOKIES=true in production.',
+    );
+  }
   if (production && config.encryptionSecret.length < 32) {
     throw new Error('BUSINESS_ENCRYPTION_SECRET 在生产环境必须至少包含 32 个字符。');
   }
   if (production && config.adminPassword.length < 12) {
     throw new Error('BUSINESS_ADMIN_PASSWORD 在生产环境必须至少包含 12 个字符。');
   }
-  if (production && !config.authEmailWebhookUrl && !config.authSmsWebhookUrl) {
-    throw new Error('生产环境必须至少配置 AUTH_EMAIL_WEBHOOK_URL 或 AUTH_SMS_WEBHOOK_URL。');
+  if (production
+    && !config.authEmailWebhookUrl
+    && !config.authSmsWebhookUrl
+    && !config.authSmtpHost) {
+    throw new Error(
+      '生产环境必须至少配置 AUTH_EMAIL_WEBHOOK_URL、AUTH_SMS_WEBHOOK_URL 或 AUTH_SMTP_HOST。',
+    );
   }
   if (production) {
     assertProductionValue('BUSINESS_ADMIN_EMAIL', config.adminEmail);
     assertProductionValue('BUSINESS_ADMIN_PASSWORD', config.adminPassword);
     assertProductionValue('BUSINESS_ENCRYPTION_SECRET', config.encryptionSecret);
-    assertProductionValue('AUTH_DELIVERY_BEARER_TOKEN', config.authDeliveryBearerToken);
+    if (config.authEmailWebhookUrl || config.authSmsWebhookUrl) {
+      assertProductionValue('AUTH_DELIVERY_BEARER_TOKEN', config.authDeliveryBearerToken);
+    }
     assertProductionValue('CUSTOMER_SERVICE_WECHAT', config.customerServiceWechat);
     if (config.authEmailWebhookUrl) assertProductionValue('AUTH_EMAIL_WEBHOOK_URL', config.authEmailWebhookUrl);
     if (config.authSmsWebhookUrl) assertProductionValue('AUTH_SMS_WEBHOOK_URL', config.authSmsWebhookUrl);
@@ -162,6 +197,26 @@ export function loadBusinessServerConfig(
     assertHttpsUrl('AUTH_EMAIL_WEBHOOK_URL', config.authEmailWebhookUrl);
     assertHttpsUrl('AUTH_SMS_WEBHOOK_URL', config.authSmsWebhookUrl);
     assertHttpsUrl('WECHAT_PAY_NOTIFY_URL', config.wechatPayNotifyUrl);
+    const smtpValues = [
+      config.authSmtpHost,
+      config.authSmtpUser,
+      config.authSmtpPassword,
+      config.authSmtpFrom,
+    ];
+    if (smtpValues.some(Boolean) && smtpValues.some((value) => !value)) {
+      throw new Error(
+        'SMTP 邮件配置必须同时提供 AUTH_SMTP_HOST、AUTH_SMTP_USER、AUTH_SMTP_PASSWORD 和 AUTH_SMTP_FROM。',
+      );
+    }
+    if (config.authSmtpHost) {
+      assertProductionValue('AUTH_SMTP_HOST', config.authSmtpHost);
+      assertProductionValue('AUTH_SMTP_USER', config.authSmtpUser);
+      assertProductionValue('AUTH_SMTP_PASSWORD', config.authSmtpPassword);
+      assertProductionValue('AUTH_SMTP_FROM', config.authSmtpFrom);
+    }
+  }
+  if (config.authSmtpPort < 1 || config.authSmtpPort > 65_535) {
+    throw new Error('AUTH_SMTP_PORT must be a valid TCP port.');
   }
   if (config.authCodeTtlMinutes < 1 || config.authCodeTtlMinutes > 30) {
     throw new Error('AUTH_CODE_TTL_MINUTES must be between 1 and 30.');

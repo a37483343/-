@@ -1,9 +1,0 @@
-/* Compatibility entry. Import order preserves the historical cascade. */
-@import "./themes/daylight/01-foundation-and-icons.css";
-@import "./themes/daylight/02-review-and-green-purge.css";
-@import "./themes/daylight/03-chrome-and-node-surfaces.css";
-@import "./themes/daylight/04-neutral-workspace-and-codex.css";
-@import "./themes/daylight/05-information-and-specificity.css";
-@import "./themes/daylight/06-media-node-polish.css";
-@import "./themes/daylight/07-generator-toolbar-and-spacing.css";
-@import "./themes/daylight/08-generator-containment.css";

@@ -8,7 +8,6 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import { AppThemeToggle } from '../../components/theme/AppThemeToggle';
 
 interface ProjectWorkspaceNavigationProps {
   hasProject: boolean;
@@ -86,7 +85,6 @@ export function ProjectWorkspaceNavigation({
         <NavigationItem label="资产库" icon={Images} onClick={onOpenAssetLibrary} />
       </div>
       <div className="project-hub-nav-footer">
-        <AppThemeToggle className="project-hub-theme-toggle" showLabel />
         <NavigationItem label="API 设置" icon={Settings2} disabled={!hasProject} onClick={onOpenSettings} />
         {projectName ? <small title={projectName}>{projectName}</small> : null}
       </div>

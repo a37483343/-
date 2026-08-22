@@ -10,7 +10,7 @@ const projectId = 'canvas-vision-project';
 const now = new Date().toISOString();
 const viewportWidth = Number(process.env.CANVAS_VISION_WIDTH || 1584);
 const viewportHeight = Number(process.env.CANVAS_VISION_HEIGHT || 998);
-const themeMode = process.env.CANVAS_VISION_THEME === 'light' ? 'light' : 'dark';
+const themeMode = 'dark';
 const codexExpanded = process.env.CANVAS_VISION_CODEX_EXPANDED === '1';
 const transitionCheck = process.env.CANVAS_VISION_TRANSITION_CHECK === '1';
 const releaseProbe = process.env.CANVAS_VISION_RELEASE_PROBE === '1';

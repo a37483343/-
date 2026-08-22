@@ -731,6 +731,12 @@ export async function buildBusinessApp(
     const aiCatalog = commerce.publicAiCatalog();
     const managedImageChannelAvailable = (aiCatalog.models as Array<{ capability?: string }>)
       .some((model) => model.capability === 'image');
+    const emailCodeAvailable = Boolean(
+      config.authEmailWebhookUrl
+        || config.authSmtpHost
+        || config.authExposeDevelopmentCodes,
+    );
+    const phoneCodeAvailable = Boolean(config.authSmsWebhookUrl || config.authExposeDevelopmentCodes);
 
     return {
       customerServiceWechat: config.customerServiceWechat,
@@ -738,8 +744,10 @@ export async function buildBusinessApp(
       checkoutMode: wechatPayReady ? 'automatic' : 'manual',
       managedImageChannelAvailable,
       automaticPaymentReady: wechatPayReady,
-      emailCodeAvailable: Boolean(config.authEmailWebhookUrl || config.authExposeDevelopmentCodes),
-      phoneCodeAvailable: Boolean(config.authSmsWebhookUrl || config.authExposeDevelopmentCodes),
+      emailCodeAvailable,
+      phoneCodeAvailable,
+      phoneLoginAvailable: phoneCodeAvailable,
+      phoneRegistrationAvailable: phoneCodeAvailable && config.authPhoneRegistrationEnabled,
       passwordRegistrationAvailable: config.authPasswordRegistrationEnabled,
     };
   });
@@ -899,6 +907,9 @@ export async function buildBusinessApp(
     if (purpose !== 'login' && purpose !== 'register' && purpose !== 'bind') {
       throw new ApiError('Unsupported verification purpose.');
     }
+    if (channel === 'phone' && purpose === 'register' && !config.authPhoneRegistrationEnabled) {
+      throw new ApiError('Phone registration is not available.', 403);
+    }
     const identity = normalizeIdentity(channel, body.target);
     const currentUser = purpose === 'bind' ? requireUser(request) : resolveUser(request);
     const metadata = requestAuthMetadata(request);
@@ -1044,6 +1055,12 @@ export async function buildBusinessApp(
         ...metadata,
       });
       throw new ApiError('No account is registered with this email address or phone number.', 401);
+    }
+    if (!user
+      && challenge.channel === 'phone'
+      && challenge.purpose === 'register'
+      && !config.authPhoneRegistrationEnabled) {
+      throw new ApiError('Phone registration is not available.', 403);
     }
     if (!user) {
       repository.createPasswordlessCustomer(

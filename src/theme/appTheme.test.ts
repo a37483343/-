@@ -11,16 +11,16 @@ afterEach(() => {
 });
 
 describe('app theme', () => {
-  it('keeps the legacy dark and light values compatible', () => {
+  it('normalizes every stored value to dark mode', () => {
     expect(normalizeAppThemeMode('dark')).toBe('dark');
-    expect(normalizeAppThemeMode('light')).toBe('light');
-    expect(normalizeAppThemeMode('unknown')).toBe('light');
+    expect(normalizeAppThemeMode('light')).toBe('dark');
+    expect(normalizeAppThemeMode('unknown')).toBe('dark');
   });
 
-  it('reads the existing canvas theme storage key', () => {
+  it('keeps legacy canvas theme storage on the dark mode path', () => {
     vi.stubGlobal('window', {
       localStorage: {
-        getItem: (key: string) => key === APP_THEME_STORAGE_KEY ? JSON.stringify('dark') : null,
+        getItem: (key: string) => key === APP_THEME_STORAGE_KEY ? JSON.stringify('light') : null,
       },
     });
 
@@ -32,10 +32,10 @@ describe('app theme', () => {
     const body = { dataset: {} };
     const targetDocument = { documentElement, body } as unknown as Document;
 
-    applyAppThemeMode('light', targetDocument);
+    applyAppThemeMode('dark', targetDocument);
 
-    expect(documentElement.dataset).toEqual({ theme: 'light', canvasTheme: 'light' });
-    expect(documentElement.style).toEqual({ colorScheme: 'light' });
-    expect(body.dataset).toEqual({ theme: 'light', canvasTheme: 'light' });
+    expect(documentElement.dataset).toEqual({ theme: 'dark', canvasTheme: 'dark' });
+    expect(documentElement.style).toEqual({ colorScheme: 'dark' });
+    expect(body.dataset).toEqual({ theme: 'dark', canvasTheme: 'dark' });
   });
 });

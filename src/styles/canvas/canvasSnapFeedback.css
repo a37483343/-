@@ -86,18 +86,6 @@
   top: -23px;
 }
 
-.workflow-canvas.theme-light .canvas-snap-guide[data-snap-kind="node"],
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide[data-snap-kind="node"] {
-  --snap-guide-color: rgba(12, 137, 96, 0.96);
-  --snap-guide-glow: rgba(12, 137, 96, 0.25);
-}
-
-.workflow-canvas.theme-light .canvas-snap-guide[data-snap-kind="grid"],
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide[data-snap-kind="grid"] {
-  --snap-guide-color: rgba(37, 99, 235, 0.92);
-  --snap-guide-glow: rgba(37, 99, 235, 0.22);
-}
-
 .workflow-canvas .canvas-snap-feedback {
   position: absolute;
   z-index: 32;
@@ -156,41 +144,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide[data-snap-ki
 .workflow-canvas .canvas-snap-feedback.is-visible {
   opacity: 1;
   visibility: visible;
-}
-
-.workflow-canvas.theme-light .canvas-snap-feedback,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback {
-  border-color: rgba(17, 133, 96, 0.24);
-  background: rgba(252, 254, 253, 0.97);
-  box-shadow: 0 7px 18px rgba(35, 74, 60, 0.15), inset 0 1px 0 #ffffff;
-  color: #0c6f50;
-}
-
-.workflow-canvas.theme-light .canvas-snap-feedback[data-snap-kind="grid"],
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback[data-snap-kind="grid"] {
-  border-color: rgba(37, 99, 235, 0.22);
-  color: #2557b7;
-}
-
-.workflow-canvas.theme-light .canvas-snap-feedback__chip.is-node,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback__chip.is-node {
-  border-color: rgba(12, 137, 96, 0.22);
-  background: rgba(12, 137, 96, 0.09);
-  color: #08724f;
-}
-
-.workflow-canvas.theme-light .canvas-snap-feedback__chip.is-grid,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-feedback__chip.is-grid {
-  border-color: rgba(37, 99, 235, 0.2);
-  background: rgba(37, 99, 235, 0.08);
-  color: #2458bc;
-}
-
-.workflow-canvas.theme-light .canvas-snap-guide::after,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-snap-guide::after {
-  background: color-mix(in srgb, var(--snap-guide-color) 10%, rgba(255, 255, 255, 0.98));
-  box-shadow: 0 4px 9px rgba(37, 68, 57, 0.13);
-  color: color-mix(in srgb, var(--snap-guide-color) 82%, #10231d);
 }
 
 @media (prefers-reduced-motion: reduce) {

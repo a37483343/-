@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const url = process.env.CANVAS_RESULT_REVIEW_URL || 'http://127.0.0.1:5175/';
-const themeMode = process.env.CANVAS_RESULT_REVIEW_THEME === 'light' ? 'light' : 'dark';
+const themeMode = 'dark';
 const screenshotPath = resolve(
   process.cwd(),
   process.env.CANVAS_RESULT_REVIEW_SCREENSHOT || 'artifacts/canvas-node-result-review.png',

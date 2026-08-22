@@ -25,7 +25,6 @@ export interface WorkflowCanvasRootViewProps {
   hasWorkflowTemplate: boolean;
   aiAssistantCollapsed: boolean;
   agentEngine: string;
-  themeMode: 'light' | 'dark';
   canvasPanMode: string;
   spacePanActive: boolean;
   annotationMode: boolean;
@@ -68,7 +67,6 @@ export function WorkflowCanvasRootView({
   hasWorkflowTemplate,
   aiAssistantCollapsed,
   agentEngine,
-  themeMode,
   canvasPanMode,
   spacePanActive,
   annotationMode,
@@ -117,7 +115,6 @@ export function WorkflowCanvasRootView({
           hasWorkflowTemplate,
           aiAssistantCollapsed,
           agentEngine,
-          themeMode,
           canvasPanMode,
           spacePanActive,
           annotationMode,

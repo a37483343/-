@@ -62,16 +62,35 @@ export function BusinessAuth({
   const [showPassword, setShowPassword] = useState(false);
   const [emailCodeMode, setEmailCodeMode] = useState(false);
   const [emailCodeAvailable, setEmailCodeAvailable] = useState(true);
-  const [phoneCodeAvailable, setPhoneCodeAvailable] = useState(true);
+  const [phoneCodeAvailable, setPhoneCodeAvailable] = useState(false);
+  const [phoneLoginAvailable, setPhoneLoginAvailable] = useState(false);
+  const [phoneRegistrationAvailable, setPhoneRegistrationAvailable] = useState(false);
   const [passwordRegistrationAvailable, setPasswordRegistrationAvailable] = useState(true);
   const [pending, setPending] = useState(false);
   const [codePending, setCodePending] = useState(false);
   const [error, setError] = useState('');
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [pendingMode, setPendingMode] = useState<AuthMode | null>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
   const emailId = useId();
   const passwordId = useId();
   const phoneId = useId();
   const codeId = useId();
+
+  const hasRegistrationProgress = mode === 'register'
+    && Boolean(email.trim() || password || phone.trim() || code || challengeId);
+  const phoneMethodAvailable = mode === 'register' ? phoneRegistrationAvailable : phoneLoginAvailable;
+  const selectedMethod: AuthMethod = method === 'phone' && !phoneMethodAvailable ? 'email' : method;
+
+  const requestClose = () => {
+    if (hasRegistrationProgress) {
+      setPendingMode(null);
+      setShowExitConfirm(true);
+      return;
+    }
+    onClose();
+  };
 
   useEffect(() => {
     void businessRequest<PublicBusinessConfig>('/api/public/config')
@@ -82,6 +101,8 @@ export function BusinessAuth({
         if (typeof config.phoneCodeAvailable === 'boolean') {
           setPhoneCodeAvailable(config.phoneCodeAvailable);
         }
+        setPhoneLoginAvailable(config.phoneLoginAvailable ?? config.phoneCodeAvailable ?? false);
+        setPhoneRegistrationAvailable(config.phoneRegistrationAvailable ?? false);
         if (typeof config.passwordRegistrationAvailable === 'boolean') {
           setPasswordRegistrationAvailable(config.passwordRegistrationAvailable);
         }
@@ -90,10 +111,21 @@ export function BusinessAuth({
   }, []);
 
   useEffect(() => {
-    if (mode === 'register' && method === 'email' && !passwordRegistrationAvailable) {
+    if (mode === 'register' && selectedMethod === 'email' && !passwordRegistrationAvailable) {
       setEmailCodeMode(true);
     }
-  }, [method, mode, passwordRegistrationAvailable]);
+  }, [mode, passwordRegistrationAvailable, selectedMethod]);
+
+  useEffect(() => {
+    if (method !== 'phone' || phoneMethodAvailable) return;
+    setMethod('email');
+    setEmailCodeMode(mode === 'register' && !passwordRegistrationAvailable);
+    setCode('');
+    setChallengeId('');
+    setDevelopmentCode('');
+    setRetryAfter(0);
+    setError('');
+  }, [method, mode, passwordRegistrationAvailable, phoneMethodAvailable]);
 
   useEffect(() => {
     if (retryAfter <= 0) return undefined;
@@ -106,17 +138,28 @@ export function BusinessAuth({
   useEffect(() => {
     if (presentation !== 'modal') return undefined;
     const dialog = dialogRef.current;
+    const activeContainer = showExitConfirm ? confirmRef.current : dialog;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    window.setTimeout(() => focusableElements(dialog ?? document.body)[0]?.focus(), 0);
+    window.setTimeout(() => focusableElements(activeContainer ?? document.body)[0]?.focus(), 0);
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        if (showExitConfirm) {
+          setPendingMode(null);
+          setShowExitConfirm(false);
+          return;
+        }
+        if (mode === 'register' && hasRegistrationProgress) {
+          setPendingMode(null);
+          setShowExitConfirm(true);
+        } else {
+          onClose();
+        }
         return;
       }
-      if (event.key !== 'Tab' || !dialog) return;
-      const focusable = focusableElements(dialog);
+      if (event.key !== 'Tab' || !activeContainer) return;
+      const focusable = focusableElements(activeContainer);
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -133,7 +176,7 @@ export function BusinessAuth({
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose, presentation]);
+  }, [hasRegistrationProgress, mode, onClose, presentation, showExitConfirm]);
 
   const resetVerification = () => {
     setCode('');
@@ -145,27 +188,62 @@ export function BusinessAuth({
 
   const changeMode = (next: AuthMode) => {
     setMode(next);
+    const nextPhoneMethodAvailable = next === 'register'
+      ? phoneRegistrationAvailable
+      : phoneLoginAvailable;
+    if (method === 'phone' && !nextPhoneMethodAvailable) {
+      setMethod('email');
+    }
     if (next === 'register' && !passwordRegistrationAvailable) setEmailCodeMode(true);
     resetVerification();
   };
 
+  const selectMode = (next: AuthMode) => {
+    if (next === mode) return;
+    if (mode === 'register' && hasRegistrationProgress) {
+      setPendingMode(next);
+      setShowExitConfirm(true);
+      return;
+    }
+    changeMode(next);
+  };
+
+  const discardAndContinue = () => {
+    const nextMode = pendingMode;
+    setPendingMode(null);
+    setShowExitConfirm(false);
+    if (nextMode) {
+      changeMode(nextMode);
+    } else {
+      onClose();
+    }
+  };
+
   const changeMethod = (next: AuthMethod) => {
+    if (next === 'phone' && !phoneMethodAvailable) {
+      setError(mode === 'register' ? '当前仅支持使用邮箱注册。' : '手机号登录暂未开放。');
+      return;
+    }
     setMethod(next);
     setEmailCodeMode(next === 'email' && mode === 'register' && !passwordRegistrationAvailable);
     resetVerification();
   };
 
   const requestVerificationCode = async () => {
-    const target = method === 'email' ? email : phone;
+    if (selectedMethod === 'phone' && !phoneMethodAvailable) {
+      setError(mode === 'register' ? '当前仅支持使用邮箱注册。' : '手机号登录暂未开放。');
+      return;
+    }
+    const target = selectedMethod === 'email' ? email : phone;
     if (!target.trim()) {
-      setError(method === 'email' ? '请输入邮箱。' : '请输入手机号码。');
+      setError(selectedMethod === 'email' ? '请输入邮箱。' : '请输入手机号码。');
       return;
     }
     setCodePending(true);
     setError('');
     try {
       const response = await postBusiness<VerificationResponse>('/api/auth/code/request', {
-        channel: method,
+        channel: selectedMethod,
         purpose: mode,
         target,
       });
@@ -181,10 +259,14 @@ export function BusinessAuth({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (selectedMethod === 'phone' && !phoneMethodAvailable) {
+      setError(mode === 'register' ? '当前仅支持使用邮箱注册。' : '手机号登录暂未开放。');
+      return;
+    }
     setPending(true);
     setError('');
     try {
-      const usesVerificationCode = method === 'phone' || emailCodeMode;
+      const usesVerificationCode = selectedMethod === 'phone' || emailCodeMode;
       const response = !usesVerificationCode
         ? await postBusiness<{ user: BusinessUser }>(`/api/auth/${mode}`, { email, password })
         : await postBusiness<{ user: BusinessUser }>('/api/auth/code/verify', { challengeId, code });
@@ -206,7 +288,7 @@ export function BusinessAuth({
       ref={dialogRef}
     >
       {presentation === 'modal' ? (
-        <button className="business-auth-close" type="button" onClick={onClose} aria-label="关闭登录窗口">
+        <button className="business-auth-close" type="button" onClick={requestClose} aria-label="关闭登录窗口">
           <X aria-hidden="true" />
         </button>
       ) : null}
@@ -216,25 +298,32 @@ export function BusinessAuth({
       <p className="business-auth-copy" id="business-auth-reason">{reason}</p>
 
       <div className="business-segmented" role="tablist" aria-label="登录或注册">
-        <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-active' : ''} onClick={() => changeMode('login')}>
+        <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-active' : ''} onClick={() => selectMode('login')}>
           登录
         </button>
-        <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-active' : ''} onClick={() => changeMode('register')}>
+        <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-active' : ''} onClick={() => selectMode('register')}>
           注册
         </button>
       </div>
 
-      <div className="business-auth-methods" role="tablist" aria-label="账户方式">
-        <button type="button" role="tab" aria-selected={method === 'email'} className={method === 'email' ? 'is-active' : ''} onClick={() => changeMethod('email')}>
+      <div
+        className="business-auth-methods"
+        role="tablist"
+        aria-label="账户方式"
+        data-single-method={phoneMethodAvailable ? 'false' : 'true'}
+      >
+        <button type="button" role="tab" aria-selected={selectedMethod === 'email'} className={selectedMethod === 'email' ? 'is-active' : ''} onClick={() => changeMethod('email')}>
           <Mail aria-hidden="true" />邮箱
         </button>
-        <button type="button" role="tab" aria-selected={method === 'phone'} className={method === 'phone' ? 'is-active' : ''} onClick={() => changeMethod('phone')}>
-          <Smartphone aria-hidden="true" />手机号
-        </button>
+        {phoneMethodAvailable ? (
+          <button type="button" role="tab" aria-selected={selectedMethod === 'phone'} className={selectedMethod === 'phone' ? 'is-active' : ''} onClick={() => changeMethod('phone')}>
+            <Smartphone aria-hidden="true" />手机号
+          </button>
+        ) : null}
       </div>
 
       <form className="business-auth-form" onSubmit={(event) => void submit(event)} noValidate>
-        {method === 'email' ? (
+        {selectedMethod === 'email' ? (
           <>
             <label htmlFor={emailId}><span>邮箱</span></label>
             <input
@@ -334,14 +423,29 @@ export function BusinessAuth({
           {pending ? '处理中...' : mode === 'login' ? '登录账户' : '创建账户'}
         </button>
       </form>
+      {showExitConfirm ? (
+        <div className="business-auth-confirm" role="alertdialog" aria-modal="true" aria-labelledby="business-auth-confirm-title" aria-describedby="business-auth-confirm-copy">
+          <div className="business-auth-confirm-card" ref={confirmRef}>
+            <p className="business-eyebrow">未完成的注册</p>
+            <h2 id="business-auth-confirm-title">确定要离开吗？</h2>
+            <p id="business-auth-confirm-copy">已填写的注册信息将被清空，验证码也需要重新获取。</p>
+            <div className="business-auth-confirm-actions">
+              <button type="button" className="business-secondary-button" onClick={() => { setShowExitConfirm(false); setPendingMode(null); }}>
+                继续填写
+              </button>
+              <button type="button" className="business-primary-button business-auth-confirm-danger" onClick={discardAndContinue}>
+                {pendingMode ? '切换并清空' : '退出注册'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 
   if (presentation === 'modal') {
     return (
-      <div className="business-auth-backdrop" data-auth-public="true" role="presentation" onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}>
+      <div className="business-auth-backdrop" data-auth-public="true" role="presentation">
         {content}
       </div>
     );
@@ -349,7 +453,7 @@ export function BusinessAuth({
 
   return (
     <main className="business-auth-page" data-auth-public="true">
-      <button className="business-back-button" type="button" onClick={onClose}>返回工作台</button>
+      <button className="business-back-button" type="button" onClick={requestClose}>返回工作台</button>
       {content as ReactNode}
     </main>
   );

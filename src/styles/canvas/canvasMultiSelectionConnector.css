@@ -306,43 +306,6 @@
   box-shadow: 0 0 0 2px rgba(120, 226, 189, 0.62), 0 18px 46px rgba(0, 0, 0, 0.3) !important;
 }
 
-.workflow-canvas.theme-light .canvas-multi-selection-connector,
-html[data-canvas-theme="light"] .canvas-multi-selection-connector {
-  --multi-connect-accent: #158765;
-  --multi-connect-accent-strong: #0e6e52;
-  --multi-connect-accent-soft: rgba(21, 135, 101, 0.1);
-  --multi-connect-surface: rgba(252, 254, 253, 0.99);
-  --multi-connect-surface-raised: rgba(255, 255, 255, 0.99);
-  --multi-connect-border: rgba(18, 43, 34, 0.13);
-  --multi-connect-text: rgba(16, 31, 25, 0.95);
-  --multi-connect-muted: rgba(35, 59, 49, 0.58);
-  background: transparent;
-}
-
-.workflow-canvas.theme-light .canvas-multi-selection-connector__handle,
-html[data-canvas-theme="light"] .canvas-multi-selection-connector__handle {
-  border-color: rgba(16, 116, 85, 0.25);
-  background:
-    radial-gradient(circle at 32% 24%, #ffffff, transparent 40%),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.99), rgba(237, 246, 242, 0.99));
-  box-shadow: 0 9px 24px rgba(32, 71, 57, 0.16), inset 0 1px 0 #ffffff;
-  color: var(--multi-connect-accent-strong);
-}
-
-.workflow-canvas.theme-light .canvas-multi-selection-connector__count,
-html[data-canvas-theme="light"] .canvas-multi-selection-connector__count {
-  border-color: rgba(21, 135, 101, 0.28);
-  background: rgba(252, 254, 253, 0.98);
-  box-shadow: 0 3px 8px rgba(32, 71, 57, 0.14), inset 0 1px 0 #ffffff;
-  color: var(--multi-connect-accent-strong);
-}
-
-.workflow-canvas.theme-light .multi-selection-connect-target-indicator,
-html[data-canvas-theme="light"] .multi-selection-connect-target-indicator {
-  background: rgba(244, 252, 249, 0.97);
-  color: #0e6e52;
-}
-
 .workflow-canvas .canvas-multi-selection-connector:is(.is-node-dragging, .is-node-drag-settling),
 .workflow-canvas:is(.is-selecting, .is-panning) .canvas-multi-selection-connector {
   opacity: 0;

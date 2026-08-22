@@ -5,11 +5,9 @@ import {
   ChevronsLeftRight,
   Eraser,
   Map as MapIcon,
-  Moon,
   PanelTopClose,
   Play,
   Square,
-  SunMedium,
   TerminalSquare,
   Trash2,
   Upload,
@@ -21,8 +19,6 @@ import { selectWorkflowLogCount } from '../../store/workflow/workflowSelectors';
 import { AgentEngineControl } from './AgentEngineControl';
 import { CanvasButton, CanvasPanel, type CanvasButtonProps } from './ui';
 
-type CanvasThemeMode = 'dark' | 'light';
-
 interface CanvasTopbarProps {
   projectName?: string;
   canvasName?: string;
@@ -31,7 +27,6 @@ interface CanvasTopbarProps {
   showMinimap: boolean;
   knowledgePanelOpen: boolean;
   hasUnreadAnnouncement: boolean;
-  themeMode: CanvasThemeMode;
   compactTopbar: boolean;
   onRun: () => void;
   onStop: () => void;
@@ -41,7 +36,6 @@ interface CanvasTopbarProps {
   onToggleMinimap: () => void;
   onToggleKnowledge: () => void;
   onOpenAnnouncements: () => void;
-  onToggleTheme: () => void;
   onToggleLogs: () => void;
   onToggleTopbarCompact: () => void;
   onOpenCodexAssistant: () => void;
@@ -76,7 +70,6 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   showMinimap,
   knowledgePanelOpen,
   hasUnreadAnnouncement,
-  themeMode,
   compactTopbar,
   onRun,
   onStop,
@@ -86,7 +79,6 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleMinimap,
   onToggleKnowledge,
   onOpenAnnouncements,
-  onToggleTheme,
   onToggleLogs,
   onToggleTopbarCompact,
   onOpenCodexAssistant,
@@ -158,9 +150,6 @@ export const CanvasTopbar = memo(function CanvasTopbar({
             </CanvasToolButton>
           </div>
           <div className="canvas-topbar-toolgroup" role="group" aria-label="界面与日志">
-            <CanvasToolButton className="canvas-tool-button--theme theme-toggle-button" data-testid="canvas-topbar-tool-theme" label={themeMode === 'light' ? '夜间' : '日间'} title={themeMode === 'light' ? '切换到夜间模式' : '切换到日间模式'} active={themeMode === 'light'} onClick={onToggleTheme}>
-              {themeMode === 'light' ? <Moon size={15} /> : <SunMedium size={15} />}
-            </CanvasToolButton>
             <CanvasToolButton className="canvas-tool-button--compact-toggle" data-testid="canvas-topbar-tool-compact" label={compactTopbar ? '展开' : '紧凑'} title={compactTopbar ? '显示顶栏文字标签' : '只保留顶栏图标'} active={compactTopbar} onClick={onToggleTopbarCompact}>
               {compactTopbar ? <ChevronsLeftRight size={15} /> : <PanelTopClose size={15} />}
             </CanvasToolButton>

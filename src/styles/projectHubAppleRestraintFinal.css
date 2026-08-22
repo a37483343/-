@@ -4,31 +4,6 @@
  * and green only for the main interaction system.
  */
 
-.project-hub-shell.project-hub-shell,
-html[data-theme="light"] .project-hub-shell.project-hub-shell {
-  --project-hub-bg: #0d0f0d;
-  --project-hub-shell: rgba(9, 10, 9, 0.82);
-  --project-hub-surface: rgba(255, 255, 255, 0.045);
-  --project-hub-surface-2: rgba(255, 255, 255, 0.058);
-  --project-hub-surface-3: rgba(255, 255, 255, 0.078);
-  --project-hub-border: rgba(239, 244, 234, 0.13);
-  --project-hub-border-strong: rgba(239, 244, 234, 0.2);
-  --project-hub-text: #f8faf3;
-  --project-hub-muted: rgba(226, 232, 221, 0.72);
-  --project-hub-muted-2: rgba(226, 232, 221, 0.52);
-  --project-hub-lime: #bfff3d;
-  --project-hub-lime-soft: #d8ff86;
-  --project-hub-green: #78dfac;
-  --project-hub-cyan: #8bcdf0;
-  color: var(--project-hub-text) !important;
-  color-scheme: dark !important;
-  background:
-    radial-gradient(circle at 14% -12%, rgba(255, 255, 255, 0.13), transparent 28%),
-    radial-gradient(circle at 73% 10%, rgba(191, 255, 61, 0.13), transparent 25%),
-    radial-gradient(circle at 90% 80%, rgba(108, 132, 255, 0.08), transparent 34%),
-    linear-gradient(135deg, #171a16 0%, #0b0c0b 44%, #111216 100%) !important;
-}
-
 .project-hub-shell.project-hub-shell::before {
   background:
     linear-gradient(115deg, transparent 0 42%, rgba(255, 255, 255, 0.038) 49%, transparent 56%),
@@ -49,83 +24,14 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell {
   opacity: 0.15;
 }
 
-.project-hub-frame.project-workspace-panel.project-workspace-panel,
-html[data-theme="light"] .project-hub-frame.project-workspace-panel.project-workspace-panel {
-  border: 0 !important;
-  background:
-    radial-gradient(circle at 18% 8%, rgba(255, 255, 255, 0.08), transparent 30%),
-    radial-gradient(circle at 74% 11%, rgba(191, 255, 61, 0.10), transparent 28%),
-    linear-gradient(145deg, rgba(24, 27, 24, 0.96) 0%, rgba(9, 10, 9, 0.97) 44%, rgba(14, 15, 17, 0.97) 100%) !important;
-  box-shadow: none !important;
-}
-
-.project-hub-workspace.project-hub-workspace,
-.project-hub-content.project-hub-content,
-html[data-theme="light"] .project-hub-workspace.project-hub-workspace,
-html[data-theme="light"] .project-hub-content.project-hub-content {
-  background: transparent !important;
-}
-
-.project-hub-header.project-workspace-header.project-workspace-header,
-html[data-theme="light"] .project-hub-header.project-workspace-header.project-workspace-header {
-  min-height: 72px;
-  border-color: rgba(239, 244, 234, 0.105) !important;
-  background: rgba(10, 11, 10, 0.58) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset !important;
-  backdrop-filter: blur(22px) saturate(115%);
-  -webkit-backdrop-filter: blur(22px) saturate(115%);
-}
-
 .project-hub-header.project-workspace-header::after {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent 54%, rgba(191, 255, 61, 0.18), transparent) !important;
-}
-
-.project-hub-shell.project-hub-shell :where(h1, h2, h3, strong),
-html[data-theme="light"] .project-hub-shell.project-hub-shell :where(h1, h2, h3, strong) {
-  color: var(--project-hub-text) !important;
-}
-
-.project-hub-shell.project-hub-shell :where(p, small, em, span),
-html[data-theme="light"] .project-hub-shell.project-hub-shell :where(p, small, em, span) {
-  color: inherit;
-}
-
-.project-hub-header .project-workspace-title-icon,
-html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
-  border: 0 !important;
-  border-radius: 10px !important;
-  color: #101507 !important;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.34), transparent 42%),
-    var(--project-hub-lime) !important;
-  box-shadow: 0 0 0 1px rgba(191, 255, 61, 0.34), 0 18px 48px rgba(191, 255, 61, 0.12) !important;
-}
-
-.project-hub-header.project-workspace-header h1,
-html[data-theme="light"] .project-hub-header.project-workspace-header h1 {
-  color: var(--project-hub-text) !important;
-}
-
-.project-hub-header.project-workspace-header p,
-html[data-theme="light"] .project-hub-header.project-workspace-header p {
-  color: var(--project-hub-muted) !important;
-}
-
-.project-hub-apple-nav button,
-html[data-theme="light"] .project-hub-apple-nav button {
-  color: var(--project-hub-muted) !important;
-  background: transparent !important;
 }
 
 .project-hub-apple-nav button:hover,
 .project-hub-apple-nav button:focus-visible {
   color: var(--project-hub-text) !important;
   outline: none;
-}
-
-.project-hub-apple-nav button.is-active,
-html[data-theme="light"] .project-hub-apple-nav button.is-active {
-  color: var(--project-hub-lime) !important;
 }
 
 .project-hub-apple-nav button.is-active::after {
@@ -171,53 +77,8 @@ html[data-theme="light"] .project-hub-apple-nav button.is-active {
   min-height: min(520px, calc(100dvh - 230px));
 }
 
-.project-hub-eyebrow,
-html[data-theme="light"] .project-hub-eyebrow {
-  color: var(--project-hub-lime) !important;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-}
-
-.project-hub-apple-hero-copy h2,
-html[data-theme="light"] .project-hub-apple-hero-copy h2 {
-  max-width: 940px;
-  margin: 20px 0 18px;
-  color: var(--project-hub-text) !important;
-  font-size: clamp(52px, 5.4vw, 92px);
-  line-height: 0.98;
-  letter-spacing: -0.052em;
-}
-
-.project-hub-apple-hero-copy h2 span,
-html[data-theme="light"] .project-hub-apple-hero-copy h2 span {
-  display: block;
-  color: var(--project-hub-lime) !important;
-  text-shadow: 0 0 34px rgba(191, 255, 61, 0.08);
-}
-
-.project-hub-apple-hero-copy p,
-html[data-theme="light"] .project-hub-apple-hero-copy p {
-  max-width: 760px;
-  color: rgba(248, 250, 243, 0.78) !important;
-  font-size: 16px;
-  line-height: 1.75;
-}
-
 .project-hub-proof-row {
   border-top-color: rgba(239, 244, 234, 0.12) !important;
-}
-
-.project-hub-proof-row span,
-.project-ops-launcher,
-.project-canvas-launcher,
-.project-hub-frame .project-stat-card,
-html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.project-canvas-launcher, .project-ops-launcher, .project-stat-card) {
-  border-color: rgba(239, 244, 234, 0.14) !important;
-  color: var(--project-hub-text) !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.062), rgba(255, 255, 255, 0.02)),
-    rgba(11, 12, 11, 0.58) !important;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.26), 0 1px 0 rgba(255, 255, 255, 0.035) inset !important;
 }
 
 .project-hub-proof-row span {
@@ -230,11 +91,6 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.project-ca
 .project-hub-proof-row strong {
   font-size: 31px;
   letter-spacing: -0.04em;
-}
-
-.project-hub-proof-row small,
-html[data-theme="light"] .project-hub-proof-row small {
-  color: var(--project-hub-muted) !important;
 }
 
 .project-ops-launcher.project-ops-launcher {
@@ -271,12 +127,6 @@ html[data-theme="light"] .project-hub-proof-row small {
   grid-template-rows: 86px 172px minmax(0, 1fr);
 }
 
-.project-ops-launcher-intro,
-html[data-theme="light"] .project-ops-launcher-intro {
-  padding: 0 26px;
-  border-bottom-color: rgba(239, 244, 234, 0.12) !important;
-}
-
 .project-ops-launcher-intro::before {
   display: inline-grid;
   width: 8px;
@@ -286,126 +136,6 @@ html[data-theme="light"] .project-ops-launcher-intro {
   content: '';
   background: var(--project-hub-lime);
   box-shadow: 0 0 22px rgba(191, 255, 61, 0.34);
-}
-
-.project-ops-launcher-intro h2,
-html[data-theme="light"] .project-ops-launcher-intro h2 {
-  color: var(--project-hub-text) !important;
-  font-size: 28px;
-  letter-spacing: -0.038em;
-}
-
-.project-ops-launcher-badges span,
-html[data-theme="light"] .project-hub-shell .project-ops-launcher-badges > span {
-  padding: 8px 10px;
-  border-color: rgba(191, 255, 61, 0.28) !important;
-  border-radius: 10px;
-  color: var(--project-hub-lime) !important;
-  background: rgba(191, 255, 61, 0.09) !important;
-}
-
-.project-ops-feature-card,
-html[data-theme="light"] .project-ops-feature-card {
-  grid-template-columns: 168px minmax(0, 1fr);
-  padding: 18px 26px;
-  border-bottom-color: rgba(239, 244, 234, 0.12) !important;
-  background:
-    linear-gradient(90deg, rgba(191, 255, 61, 0.105), rgba(255, 255, 255, 0.034) 58%, transparent) !important;
-  box-shadow: inset 4px 0 0 var(--project-hub-lime) !important;
-}
-
-.project-ops-feature-visual,
-html[data-theme="light"] .project-ops-feature-visual {
-  height: 126px;
-  border-color: rgba(255, 255, 255, 0.20) !important;
-  border-radius: 16px;
-  background:
-    radial-gradient(circle at 78% 26%, rgba(191, 255, 61, 0.82), transparent 16%),
-    radial-gradient(circle at 70% 76%, rgba(255, 178, 91, 0.8), transparent 20%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.76), rgba(209, 220, 202, 0.54) 45%, rgba(160, 183, 222, 0.58)) !important;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.22);
-}
-
-.project-ops-feature-copy small,
-html[data-theme="light"] .project-ops-feature-copy small {
-  color: var(--project-hub-muted) !important;
-}
-
-.project-ops-feature-copy strong,
-html[data-theme="light"] .project-ops-feature-copy strong {
-  color: var(--project-hub-text) !important;
-  font-size: 20px;
-}
-
-.project-ops-feature-copy p,
-html[data-theme="light"] .project-ops-feature-copy p {
-  color: rgba(226, 232, 221, 0.66) !important;
-}
-
-.project-ops-skill,
-html[data-theme="light"] .project-hub-shell .project-ops-skill {
-  min-height: 104px;
-  padding: 16px;
-  border-color: rgba(239, 244, 234, 0.11) !important;
-  background: rgba(255, 255, 255, 0.028) !important;
-}
-
-.project-ops-skill:hover,
-html[data-theme="light"] .project-hub-shell .project-ops-skill:hover {
-  background: rgba(255, 255, 255, 0.048) !important;
-}
-
-.project-ops-skill.is-recommended,
-html[data-theme="light"] .project-hub-shell .project-ops-skill.is-recommended {
-  background:
-    linear-gradient(90deg, rgba(191, 255, 61, 0.105), transparent 62%),
-    rgba(255, 255, 255, 0.04) !important;
-}
-
-.project-ops-skill > span,
-html[data-theme="light"] .project-hub-shell .project-ops-skill > span {
-  width: 38px;
-  height: 38px;
-  border-color: rgba(239, 244, 234, 0.13) !important;
-  border-radius: 10px;
-  color: rgba(248, 250, 243, 0.78) !important;
-  background: rgba(255, 255, 255, 0.045) !important;
-}
-
-.project-ops-skill.is-recommended > span,
-html[data-theme="light"] .project-hub-shell .project-ops-skill.is-recommended > span {
-  color: #101507 !important;
-  background: var(--project-hub-lime) !important;
-}
-
-.project-ops-skill strong,
-html[data-theme="light"] .project-ops-skill strong {
-  color: var(--project-hub-text) !important;
-  font-size: 13px;
-}
-
-.project-ops-skill small,
-html[data-theme="light"] .project-ops-skill small {
-  color: rgba(226, 232, 221, 0.52) !important;
-  font-size: 11px;
-}
-
-.project-ops-skill em,
-html[data-theme="light"] .project-ops-skill em {
-  color: var(--project-hub-lime) !important;
-}
-
-.project-ops-launcher-action,
-html[data-theme="light"] .project-hub-shell .project-ops-launcher-action {
-  padding: 16px 26px;
-  border-top-color: rgba(239, 244, 234, 0.12) !important;
-  background: rgba(255, 255, 255, 0.034) !important;
-}
-
-.project-ops-readiness p,
-html[data-theme="light"] .project-hub-shell .project-ops-readiness p {
-  color: rgba(226, 232, 221, 0.72) !important;
-  font-size: 12px;
 }
 
 .project-ops-readiness p svg {
@@ -419,75 +149,6 @@ html[data-theme="light"] .project-hub-shell .project-ops-readiness p {
 
 .project-canvas-launcher.project-canvas-launcher {
   min-height: 384px;
-}
-
-.project-canvas-launcher-map,
-html[data-theme="light"] .project-canvas-launcher-map {
-  height: 224px;
-  border-color: rgba(239, 244, 234, 0.11) !important;
-  border-radius: 18px 18px 0 0;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.036) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
-    radial-gradient(circle at 62% 32%, rgba(191, 255, 61, 0.09), transparent 24%),
-    rgba(8, 9, 8, 0.50) !important;
-  background-size: 30px 30px, 30px 30px, auto, auto;
-}
-
-.project-canvas-launcher-map > svg path,
-html[data-theme="light"] .project-canvas-launcher-map > svg path {
-  stroke: rgba(210, 232, 186, 0.58) !important;
-}
-
-.project-canvas-map-node,
-html[data-theme="light"] .project-canvas-map-node {
-  border-color: rgba(239, 244, 234, 0.18) !important;
-  border-radius: 10px;
-  color: rgba(248, 250, 243, 0.76) !important;
-  background: rgba(255, 255, 255, 0.055) !important;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.project-canvas-map-node.is-model,
-.project-canvas-map-node.is-result,
-html[data-theme="light"] .project-canvas-map-node.is-model,
-html[data-theme="light"] .project-canvas-map-node.is-result {
-  border-color: rgba(191, 255, 61, 0.45) !important;
-  color: var(--project-hub-lime) !important;
-  background: rgba(191, 255, 61, 0.08) !important;
-}
-
-.project-canvas-launcher-copy h2,
-html[data-theme="light"] .project-canvas-launcher-copy h2 {
-  color: var(--project-hub-text) !important;
-  font-size: 20px;
-}
-
-.project-canvas-launcher-copy p,
-html[data-theme="light"] .project-canvas-launcher-copy > p {
-  color: rgba(226, 232, 221, 0.62) !important;
-  font-size: 11px;
-}
-
-.project-canvas-launcher-kicker,
-html[data-theme="light"] .project-hub-shell .project-canvas-launcher-kicker {
-  color: var(--project-hub-lime) !important;
-}
-
-.project-canvas-launcher-status span,
-html[data-theme="light"] .project-canvas-launcher-status span {
-  color: var(--project-hub-muted) !important;
-}
-
-.project-hub-frame .project-stat-card.project-stat-card,
-html[data-theme="light"] .project-hub-shell .project-stat-card.project-stat-card {
-  min-height: 384px;
-  padding: 24px;
-  background:
-    radial-gradient(circle at 12% 10%, rgba(191, 255, 61, 0.12), transparent 26%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02)),
-    rgba(11, 12, 11, 0.55) !important;
 }
 
 .project-handoff-card.project-handoff-card {
@@ -528,16 +189,6 @@ html[data-theme="light"] .project-hub-shell .project-stat-card.project-stat-card
   min-width: 0;
 }
 
-.project-handoff-card-head span,
-html[data-theme="light"] .project-hub-shell .project-handoff-card-head span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--project-hub-lime) !important;
-  font-size: 11px;
-  font-weight: 800;
-}
-
 .project-handoff-card-head h3 {
   margin: 16px 0 0;
   overflow: hidden;
@@ -547,15 +198,6 @@ html[data-theme="light"] .project-hub-shell .project-handoff-card-head span {
   letter-spacing: -0.04em;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.project-handoff-card-head p,
-html[data-theme="light"] .project-hub-shell .project-handoff-card-head p {
-  max-width: 540px;
-  margin: 12px 0 0;
-  color: rgba(226, 232, 221, 0.66) !important;
-  font-size: 13px;
-  line-height: 1.65;
 }
 
 .project-handoff-metrics {
@@ -585,24 +227,6 @@ html[data-theme="light"] .project-hub-shell .project-handoff-card-head p {
   border-right: 0;
 }
 
-.project-handoff-metrics strong,
-html[data-theme="light"] .project-handoff-metrics strong {
-  color: var(--project-hub-text) !important;
-  font-size: 30px !important;
-  line-height: 1;
-  letter-spacing: -0.045em;
-}
-
-.project-handoff-metrics small,
-html[data-theme="light"] .project-handoff-metrics small {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--project-hub-muted) !important;
-  font-size: 11px !important;
-  line-height: 1.2;
-}
-
 .project-handoff-metrics small svg {
   color: var(--project-hub-lime) !important;
 }
@@ -622,39 +246,8 @@ html[data-theme="light"] .project-handoff-metrics small {
   border-radius: 12px;
 }
 
-.project-hub-frame .project-stat-card-icon,
-html[data-theme="light"] .project-hub-shell .project-stat-card-icon {
-  border-color: transparent !important;
-  border-radius: 12px;
-  color: #101507 !important;
-  background: var(--project-hub-lime) !important;
-}
-
-.project-hub-frame .project-stat-card span,
-.project-hub-frame .project-stat-card small,
-.project-hub-frame .project-stat-card em,
-html[data-theme="light"] .project-hub-shell .project-stat-card > span,
-html[data-theme="light"] .project-hub-shell .project-stat-card > small,
-html[data-theme="light"] .project-hub-shell .project-stat-card > em {
-  color: var(--project-hub-muted) !important;
-}
-
-.project-hub-frame .project-stat-card strong,
-html[data-theme="light"] .project-hub-frame .project-stat-card strong {
-  color: var(--project-hub-text) !important;
-  font-size: 34px;
-  letter-spacing: -0.045em;
-}
-
 body:has(.project-hub-shell) .business-access-button {
   display: none !important;
-}
-
-.project-hub-shell .ghost-button,
-html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.ghost-button, .project-hub-section-heading > button, .project-card-icon-button) {
-  border-color: rgba(239, 244, 234, 0.18) !important;
-  color: rgba(248, 250, 243, 0.78) !important;
-  background: rgba(255, 255, 255, 0.035) !important;
 }
 
 .project-hub-shell .ghost-button:hover,
@@ -663,33 +256,6 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.ghost-butt
   color: var(--project-hub-text) !important;
   background: rgba(255, 255, 255, 0.065) !important;
   outline: none;
-}
-
-.project-hub-header .primary-button,
-.project-hub-shell .primary-button,
-.project-ops-enter,
-.project-canvas-enter,
-html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.primary-button, .project-canvas-enter, .project-ops-enter) {
-  min-height: 44px;
-  border-color: var(--project-hub-lime) !important;
-  border-radius: 12px !important;
-  color: #101507 !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 46%),
-    var(--project-hub-lime) !important;
-  box-shadow: 0 15px 42px rgba(191, 255, 61, 0.14) !important;
-}
-
-.project-hub-header .primary-button:hover,
-.project-hub-shell .primary-button:hover,
-.project-ops-enter:hover,
-.project-canvas-enter:hover,
-html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.primary-button, .project-canvas-enter, .project-ops-enter):hover {
-  border-color: #caff58 !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.42), transparent 46%),
-    #caff58 !important;
-  box-shadow: 0 0 0 4px rgba(191, 255, 61, 0.11), 0 18px 50px rgba(191, 255, 61, 0.17) !important;
 }
 
 @media (max-width: 1180px) {
@@ -710,15 +276,6 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.primary-bu
 }
 
 @media (max-width: 760px) {
-  .project-hub-apple-hero-copy h2,
-  html[data-theme="light"] .project-hub-apple-hero-copy h2 {
-    font-size: clamp(40px, 12vw, 58px);
-  }
-
-  .project-hub-apple-hero-copy p,
-  html[data-theme="light"] .project-hub-apple-hero-copy p {
-    font-size: 14px;
-  }
 
   .project-hub-proof-row {
     grid-template-columns: minmax(0, 1fr);
@@ -730,12 +287,6 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.primary-bu
 
   .project-ops-launcher-intro {
     min-height: 78px;
-    padding: 16px;
-  }
-
-  .project-ops-feature-card,
-  html[data-theme="light"] .project-ops-feature-card {
-    grid-template-columns: minmax(0, 1fr);
     padding: 16px;
   }
 
@@ -753,41 +304,13 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell :where(.primary-bu
 }
 
 /* Reference lock: match the user's provided 1920x1080 concept layout. */
-.project-hub-shell.project-hub-shell,
-html[data-theme="light"] .project-hub-shell.project-hub-shell {
-  --project-hub-lime: #b7ff32;
-  --project-hub-text: #f6f8ef;
-  --project-hub-muted: rgba(222, 228, 216, 0.72);
-  --project-hub-muted-2: rgba(222, 228, 216, 0.48);
-  background:
-    radial-gradient(circle at 62% 34%, rgba(183, 255, 50, 0.075), transparent 25%),
-    radial-gradient(circle at 14% 0%, rgba(255, 255, 255, 0.08), transparent 31%),
-    linear-gradient(105deg, #151915 0%, #0b0d0b 43%, #0c100b 100%) !important;
-}
 
 .project-hub-shell.project-hub-shell::after {
   opacity: 0 !important;
 }
 
-.project-hub-frame.project-workspace-panel.project-workspace-panel,
-html[data-theme="light"] .project-hub-frame.project-workspace-panel.project-workspace-panel {
-  background:
-    radial-gradient(circle at 64% 37%, rgba(183, 255, 50, 0.055), transparent 29%),
-    linear-gradient(100deg, rgba(22, 26, 22, 0.96) 0%, rgba(8, 10, 8, 0.985) 45%, rgba(9, 13, 9, 0.985) 100%) !important;
-}
-
 .project-hub-workspace.project-hub-workspace {
   grid-template-rows: 70px minmax(0, 1fr) !important;
-}
-
-.project-hub-header.project-workspace-header.project-workspace-header,
-html[data-theme="light"] .project-hub-header.project-workspace-header.project-workspace-header {
-  min-height: 70px !important;
-  grid-template-columns: 310px minmax(0, 1fr) 240px !important;
-  gap: 20px !important;
-  padding: 0 52px !important;
-  border-bottom: 1px solid rgba(238, 242, 235, 0.13) !important;
-  background: rgba(10, 12, 10, 0.72) !important;
 }
 
 .project-hub-header.project-workspace-header::after {
@@ -797,14 +320,6 @@ html[data-theme="light"] .project-hub-header.project-workspace-header.project-wo
 .project-hub-header .project-workspace-title {
   grid-template-columns: 40px minmax(0, 1fr) !important;
   gap: 12px !important;
-}
-
-.project-hub-header .project-workspace-title-icon,
-html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
-  width: 40px !important;
-  height: 40px !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
 }
 
 .project-hub-header.project-workspace-header h1 {
@@ -908,30 +423,6 @@ html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
   letter-spacing: 0.01em !important;
 }
 
-.project-hub-apple-hero-copy h2,
-html[data-theme="light"] .project-hub-apple-hero-copy h2 {
-  max-width: 890px !important;
-  margin: 26px 0 14px !important;
-  font-size: 68px !important;
-  line-height: 1.06 !important;
-  font-weight: 950 !important;
-  letter-spacing: -0.055em !important;
-}
-
-.project-hub-apple-hero-copy h2 span,
-html[data-theme="light"] .project-hub-apple-hero-copy h2 span {
-  display: inline !important;
-  color: var(--project-hub-lime) !important;
-}
-
-.project-hub-apple-hero-copy p,
-html[data-theme="light"] .project-hub-apple-hero-copy p {
-  max-width: 740px !important;
-  color: rgba(238, 242, 235, 0.78) !important;
-  font-size: 15px !important;
-  line-height: 1.65 !important;
-}
-
 .project-hub-apple-hero-actions {
   gap: 10px !important;
   margin-top: 30px !important;
@@ -1006,15 +497,6 @@ html[data-theme="light"] .project-hub-apple-hero-copy p {
   border-color: rgba(183, 255, 50, 0.14) !important;
 }
 
-.project-ops-launcher-intro,
-html[data-theme="light"] .project-ops-launcher-intro {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto !important;
-  align-items: center !important;
-  padding: 0 22px !important;
-  border-bottom: 1px solid rgba(238, 242, 235, 0.13) !important;
-}
-
 .project-ops-launcher-intro::before {
   display: none !important;
 }
@@ -1058,17 +540,6 @@ html[data-theme="light"] .project-ops-launcher-intro {
   font-weight: 900;
 }
 
-.project-ops-feature-card,
-html[data-theme="light"] .project-ops-feature-card {
-  grid-template-columns: 152px minmax(0, 1fr) !important;
-  gap: 18px !important;
-  align-items: center !important;
-  padding: 22px !important;
-  border-bottom: 1px solid rgba(238, 242, 235, 0.13) !important;
-  background: linear-gradient(90deg, rgba(183, 255, 50, 0.11), transparent 68%) !important;
-  box-shadow: inset 4px 0 0 var(--project-hub-lime) !important;
-}
-
 .project-ops-feature-visual {
   width: 152px !important;
   height: 110px !important;
@@ -1105,19 +576,6 @@ html[data-theme="light"] .project-ops-feature-card {
   gap: 0 !important;
 }
 
-.project-ops-skill,
-html[data-theme="light"] .project-hub-shell .project-ops-skill {
-  min-height: 94px !important;
-  grid-template-columns: 40px minmax(0, 1fr) auto !important;
-  gap: 12px !important;
-  padding: 20px !important;
-  border-width: 0 1px 1px 0 !important;
-  border-style: solid !important;
-  border-color: rgba(238, 242, 235, 0.105) !important;
-  border-radius: 0 !important;
-  background: rgba(255, 255, 255, 0.016) !important;
-}
-
 .project-ops-skill:nth-child(2n) {
   border-right-width: 0 !important;
 }
@@ -1146,16 +604,6 @@ html[data-theme="light"] .project-hub-shell .project-ops-skill {
 .project-ops-skill small {
   margin-top: 4px !important;
   font-size: 11px !important;
-}
-
-.project-ops-launcher-action,
-html[data-theme="light"] .project-hub-shell .project-ops-launcher-action {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 160px !important;
-  align-items: center !important;
-  padding: 18px 22px !important;
-  border-top: 0 !important;
-  background: rgba(255, 255, 255, 0.02) !important;
 }
 
 .project-ops-launcher-action strong {
@@ -1463,14 +911,6 @@ html[data-theme="light"] .project-hub-shell .project-ops-launcher-action {
   display: none !important;
 }
 
-html[data-theme="light"] .project-hub-shell.project-hub-shell .project-canvas-enter.project-canvas-enter,
-.project-hub-shell.project-hub-shell .project-canvas-enter.project-canvas-enter {
-  color: var(--project-hub-text) !important;
-  border-color: rgba(238, 242, 235, 0.20) !important;
-  background: rgba(255, 255, 255, 0.025) !important;
-  box-shadow: none !important;
-}
-
 .project-delivery-card {
   grid-column: 3 !important;
   grid-row: 2 !important;
@@ -1582,30 +1022,6 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell .project-canvas-en
  * keep their existing behavior.
  */
 
-.project-hub-shell.project-hub-shell,
-html[data-theme="light"] .project-hub-shell.project-hub-shell {
-  --project-v2-bg: #070807;
-  --project-v2-card: rgba(17, 21, 18, 0.66);
-  --project-v2-card-strong: rgba(23, 29, 24, 0.68);
-  --project-v2-glass: rgba(255, 255, 255, 0.055);
-  --project-v2-line: rgba(255, 255, 255, 0.105);
-  --project-v2-line-soft: rgba(255, 255, 255, 0.065);
-  --project-v2-text: #f6f8f2;
-  --project-v2-muted: rgba(239, 245, 234, 0.68);
-  --project-v2-faint: rgba(239, 245, 234, 0.42);
-  --project-v2-green: #b7ff35;
-  --project-v2-blue: #78a9ff;
-  --project-v2-purple: #a887ff;
-  --project-v2-amber: #ffbd63;
-  --project-v2-cyan: #5fe6d2;
-  color: var(--project-v2-text) !important;
-  background:
-    radial-gradient(760px 480px at 76% 20%, rgba(183, 255, 53, 0.14), transparent 66%),
-    radial-gradient(760px 520px at 28% 22%, rgba(255, 255, 255, 0.055), transparent 62%),
-    radial-gradient(900px 620px at 50% 96%, rgba(83, 129, 68, 0.12), transparent 72%),
-    linear-gradient(145deg, #10150f 0%, #080a08 44%, #050505 100%) !important;
-}
-
 .project-hub-shell.project-hub-shell::before {
   background:
     linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.045) 41%, transparent 42%),
@@ -1622,41 +1038,8 @@ html[data-theme="light"] .project-hub-shell.project-hub-shell {
   opacity: 0.16 !important;
 }
 
-.project-hub-frame.project-workspace-panel.project-workspace-panel,
-html[data-theme="light"] .project-hub-frame.project-workspace-panel.project-workspace-panel {
-  overflow: hidden !important;
-  background:
-    radial-gradient(760px 480px at 76% 20%, rgba(183, 255, 53, 0.14), transparent 66%),
-    radial-gradient(760px 520px at 28% 22%, rgba(255, 255, 255, 0.055), transparent 62%),
-    radial-gradient(900px 620px at 50% 96%, rgba(83, 129, 68, 0.12), transparent 72%),
-    linear-gradient(145deg, #10150f 0%, #080a08 44%, #050505 100%) !important;
-}
-
-.project-hub-header.project-workspace-header.project-workspace-header,
-html[data-theme="light"] .project-hub-header.project-workspace-header.project-workspace-header {
-  position: relative !important;
-  z-index: 5 !important;
-  height: 72px !important;
-  min-height: 72px !important;
-  padding: 0 54px !important;
-  border-bottom: 1px solid var(--project-v2-line) !important;
-  background: rgba(7, 8, 7, 0.55) !important;
-  backdrop-filter: blur(22px) saturate(112%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(112%) !important;
-}
-
 .project-hub-header .project-workspace-title {
   gap: 14px !important;
-}
-
-.project-hub-header .project-workspace-title-icon,
-html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
-  width: 40px !important;
-  height: 40px !important;
-  border-radius: 12px !important;
-  color: #081006 !important;
-  background: linear-gradient(180deg, #d0ff64, var(--project-v2-green)) !important;
-  box-shadow: 0 16px 38px rgba(183, 255, 53, 0.2) !important;
 }
 
 .project-hub-header.project-workspace-header h1 {
@@ -1678,19 +1061,6 @@ html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
   left: 50% !important;
   transform: translateX(-50%) !important;
   gap: 38px !important;
-}
-
-.project-hub-apple-nav button,
-html[data-theme="light"] .project-hub-apple-nav button {
-  color: var(--project-v2-muted) !important;
-  font-size: 13px !important;
-  font-weight: 720 !important;
-}
-
-.project-hub-apple-nav button.is-active,
-html[data-theme="light"] .project-hub-apple-nav button.is-active {
-  color: var(--project-v2-green) !important;
-  font-weight: 900 !important;
 }
 
 .project-hub-apple-nav button.is-active::after {
@@ -1748,22 +1118,6 @@ html[data-theme="light"] .project-hub-apple-nav button.is-active {
 .project-hub-v2-content.project-hub-content::before,
 .project-hub-v2-content.project-hub-content::after {
   display: none !important;
-}
-
-.project-hub-v2-content .primary-button,
-html[data-theme="light"] .project-hub-v2-content .primary-button {
-  color: #071006 !important;
-  border-color: rgba(183, 255, 53, 0.75) !important;
-  background: linear-gradient(180deg, #d8ff68, var(--project-v2-green)) !important;
-  box-shadow: 0 18px 42px rgba(183, 255, 53, 0.22) !important;
-}
-
-.project-hub-v2-content .ghost-button,
-html[data-theme="light"] .project-hub-v2-content .ghost-button {
-  color: var(--project-v2-text) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
-  box-shadow: none !important;
 }
 
 .project-hub-v2-content .primary-button:hover,
@@ -2923,22 +2277,6 @@ html[data-theme="light"] .project-hub-v2-content .ghost-button {
   color: var(--project-v2-muted) !important;
 }
 
-html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-empty-state {
-  border-color: var(--project-v2-border) !important;
-  background: linear-gradient(145deg, rgba(19, 24, 20, 0.96), rgba(10, 14, 11, 0.98)) !important;
-  box-shadow: none !important;
-}
-
-.project-hub-v2-recent .project-demo-card,
-html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-demo-card {
-  min-height: 0 !important;
-  border: 1px solid var(--project-v2-border) !important;
-  border-radius: 14px;
-  background: linear-gradient(145deg, rgba(19, 24, 20, 0.96), rgba(10, 14, 11, 0.98)) !important;
-  color: var(--project-v2-text) !important;
-  box-shadow: none !important;
-}
-
 .project-hub-v2-recent .project-demo-card.is-current {
   border-color: rgba(163, 214, 54, 0.72) !important;
 }
@@ -3506,12 +2844,6 @@ html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-demo
 }
 
 @media (max-width: 700px) {
-  .project-hub-header.project-workspace-header.project-workspace-header,
-  html[data-theme="light"] .project-hub-header.project-workspace-header.project-workspace-header {
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    gap: 8px !important;
-    padding: 0 18px !important;
-  }
   .project-hub-header .project-workspace-title {
     width: auto !important;
   }
@@ -3626,9 +2958,6 @@ html[data-theme="light"] .project-hub-shell .project-hub-v2-recent .project-demo
 @media (max-width: 700px) {
   .project-hub-v2-hero { min-height: auto; padding: 54px 0 48px; }
   .project-hub-v2-operations-intro { margin-bottom: 22px; }
-}
-
-@media (min-width: 1181px) {
 }
 
 /* Latest hero refinement: one-line proposition plus an outcome-led operations surface. */
@@ -4802,23 +4131,6 @@ body,
 .project-hub-brand-mark svg { position: relative; z-index: 1; stroke-width: 2.2; }
 
 /* Operations task theater: a calm, production-ready landing surface. */
-.project-hub-shell.project-hub-shell,
-html[data-theme="light"] .project-hub-shell.project-hub-shell,
-.project-hub-frame.project-workspace-panel.project-workspace-panel,
-html[data-theme="light"] .project-hub-frame.project-workspace-panel.project-workspace-panel {
-  --project-hub-bg: #000;
-  --project-hub-shell: #000;
-  --project-hub-surface: #090a08;
-  --project-hub-surface-2: #0d0f0c;
-  --project-hub-surface-3: #11140f;
-  --project-hub-border: #272b25;
-  --project-hub-border-strong: #353a32;
-  --project-hub-text: #f6f7f1;
-  --project-hub-muted: #a1a79d;
-  --project-hub-muted-2: #747b70;
-  --project-hub-lime: #c6ff3d;
-  background: #000 !important;
-}
 
 .project-hub-shell.project-hub-shell::before,
 .project-hub-shell.project-hub-shell::after,
@@ -4830,24 +4142,7 @@ html[data-theme="light"] .project-hub-frame.project-workspace-panel.project-work
   display: none !important;
 }
 
-.project-hub-header.project-workspace-header.project-workspace-header,
-html[data-theme="light"] .project-hub-header.project-workspace-header.project-workspace-header {
-  min-height: 72px;
-  background: #020202 !important;
-  border-bottom: 1px solid #1c1f1b !important;
-  box-shadow: none !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
 .project-hub-header.project-workspace-header::after { display: none; }
-
-.project-hub-header .project-workspace-title-icon,
-html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
-  border-radius: 8px !important;
-  background: var(--project-hub-lime) !important;
-  box-shadow: none !important;
-}
 
 .project-hub-v2-content.project-hub-content {
   display: block;
@@ -5277,7 +4572,7 @@ html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
   .project-hub-v2-results-empty { min-height: 200px; }
 }
 
-/* Global pointer language: one quiet light field, with local control feedback. */
+/* Global pointer language: one quiet focus field, with local control feedback. */
 .project-hub-v2-content {
   --pointer-x: 50%;
   --pointer-y: 20%;
@@ -5572,12 +4867,6 @@ html[data-theme="light"] .project-hub-header .project-workspace-title-icon {
 }
 
 @media (max-width: 700px) {
-  .project-hub-header.project-workspace-header.project-workspace-header,
-  html[data-theme="light"] .project-hub-header.project-workspace-header.project-workspace-header {
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    gap: 10px !important;
-    padding: 0 18px !important;
-  }
   .project-hub-apple-nav { display: none !important; }
   .project-hub-header .project-workspace-actions { width: auto !important; }
   .project-hub-header .project-login-button { display: none !important; }

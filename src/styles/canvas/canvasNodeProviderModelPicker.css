@@ -150,19 +150,6 @@
   overscroll-behavior: contain !important;
 }
 
-html[data-canvas-theme="light"] .provider-model-picker-backdrop,
-body[data-canvas-theme="light"] .provider-model-picker-backdrop {
-  --miro-ink: #1b1f24;
-  --miro-muted: #66727f;
-  --miro-surface: rgba(255, 255, 255, 0.92);
-  --miro-surface-strong: #ffffff;
-  --miro-border: rgba(25, 31, 38, 0.13);
-  --miro-border-strong: rgba(25, 31, 38, 0.24);
-  --miro-blue: #2f6df6;
-  --miro-blue-soft: rgba(47, 109, 246, 0.14);
-  background: rgba(15, 23, 42, 0.3) !important;
-}
-
 .provider-model-picker-backdrop .provider-model-picker {
   display: grid !important;
   grid-template-rows: auto auto minmax(0, 1fr) !important;
@@ -177,11 +164,6 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop {
   background: var(--miro-surface-strong) !important;
   color: var(--miro-ink) !important;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34) !important;
-}
-
-html[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker,
-body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker {
-  box-shadow: 0 24px 70px rgba(31, 41, 55, 0.18) !important;
 }
 
 .provider-model-picker-backdrop .provider-model-picker__header {
@@ -272,11 +254,6 @@ body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-
   border-radius: 16px !important;
   padding: 8px !important;
   background: rgba(12, 15, 18, 0.34) !important;
-}
-
-html[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker__model,
-body[data-canvas-theme="light"] .provider-model-picker-backdrop .provider-model-picker__model {
-  background: rgba(255, 255, 255, 0.34) !important;
 }
 
 .provider-model-picker-backdrop .provider-model-picker__model.is-active {

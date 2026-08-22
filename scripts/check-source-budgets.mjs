@@ -23,7 +23,6 @@ const maxCssTotalLines = Number(process.env.MAX_CSS_TOTAL_LINES || 99_500);
 const defaultMaxCssFileLines = Number(process.env.MAX_CSS_FILE_LINES || 4_000);
 const cssFileLineBudgets = {
   'src/styles/theme.css': 20,
-  'src/styles/daylightBlue.css': 15,
   'src/styles/appModes.css': 4_120,
   'src/styles/canvas/canvasImageSkillWorkbench.css': 4_100,
   'src/styles/canvas/imageSkillConversationalWorkbench.css': 6_710,

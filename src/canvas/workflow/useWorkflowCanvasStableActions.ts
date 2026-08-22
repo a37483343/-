@@ -59,7 +59,6 @@ interface UseWorkflowCanvasStableActionsOptions {
   knowledgePanelOpen: boolean;
   setKnowledgePanelOpen: SetState<boolean>;
   openSystemAnnouncement: () => void;
-  toggleThemeMode: () => void;
   setLogsOpen: SetState<boolean>;
   addAssistantImageAsset: (asset: ImageAssetRecord, position?: CanvasPoint) => any;
   createNodeFromGeneratedHistoryItem: (...args: any[]) => any;
@@ -128,7 +127,6 @@ export function useWorkflowCanvasStableActions({
   knowledgePanelOpen,
   setKnowledgePanelOpen,
   openSystemAnnouncement,
-  toggleThemeMode,
   setLogsOpen,
   addAssistantImageAsset,
   createNodeFromGeneratedHistoryItem,
@@ -252,7 +250,6 @@ export function useWorkflowCanvasStableActions({
     setKnowledgePanelOpen(nextOpen);
   });
   const stableOpenSystemAnnouncement = useStableEvent(openSystemAnnouncement);
-  const stableToggleThemeMode = useStableEvent(toggleThemeMode);
   const stableToggleLogs = useStableEvent(() => setLogsOpen((value) => !value));
   const stableToggleTopbarCompact = useStableEvent(() => updateCanvasPrefs({ compactTopbar: !canvasPrefs.compactTopbar }));
   const stableCloseKnowledgePanel = useStableEvent(() => setKnowledgePanelOpen(false));
@@ -338,7 +335,6 @@ export function useWorkflowCanvasStableActions({
     stableToggleMinimap,
     stableToggleKnowledgePanel,
     stableOpenSystemAnnouncement,
-    stableToggleThemeMode,
     stableToggleLogs,
     stableToggleTopbarCompact,
     stableCloseKnowledgePanel,

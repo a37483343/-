@@ -12,7 +12,6 @@ import {
   Workflow,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppThemeToggle } from '../theme/AppThemeToggle';
 
 export type WorkspaceView = 'canvas' | 'image' | 'video' | 'operations-video' | 'assets' | 'knowledge' | 'settings';
 
@@ -302,7 +301,6 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
           </RailButton>
         </div>
         <div className="canvas-workspace-rail-footer">
-          <AppThemeToggle className="canvas-workspace-theme-toggle" showLabel />
           <RailButton
             label="API设置"
             active={activeView === 'settings' || apiSettingsOpen}

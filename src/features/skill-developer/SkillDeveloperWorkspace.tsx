@@ -56,7 +56,6 @@ import {
 } from "../../canvas/imageSkills/imageSkillAuthoringStore";
 import { extractMarkdownImageSkillsFromZip } from "../../canvas/imageSkills/imageSkillMarkdownImport";
 import { ImageSkillIcon } from "../../components/canvas/image-skill/ImageSkillLauncher";
-import { AppThemeToggle } from "../../components/theme/AppThemeToggle";
 import { ToastViewport } from "../../components/ToastViewport";
 import { VideoSkillDeveloperWorkspace } from "./VideoSkillDeveloperWorkspace";
 import {
@@ -756,7 +755,6 @@ export function SkillDeveloperWorkspace({
             <button type="button" role="tab" aria-selected className="is-active">图片 Skill</button>
             <button type="button" role="tab" aria-selected={false} onClick={() => setSkillDomain('video')}>视频 Skill</button>
           </div>
-          <AppThemeToggle className="skill-dev-theme-toggle" showLabel />
           <button
             data-testid="import-skill-package"
             type="button"

@@ -5,6 +5,7 @@ import type { CanvasImageSkillQuickReplyGroup } from '../../../types';
 import {
   buildImageSkillQuickReplyFormReply,
   buildImageSkillQuickReplySelectionReply,
+  buildImageSkillQuickReplySubmitReply,
   imageSkillQuickReplyDisplayKey,
   imageSkillQuickReplyGroupIsComplete,
   ImageSkillQuickReplyOptions,
@@ -105,7 +106,7 @@ describe('buildImageSkillQuickReplySelectionReply', () => {
     expect(markup).toContain('开启投放场景范围多选');
   });
 
-  it('stages grouped answers behind one disabled final submit button', () => {
+  it('lets operators continue with image-only auto inference when grouped answers are empty', () => {
     const secondGroup: CanvasImageSkillQuickReplyGroup = {
       ...group,
       id: 'audience',
@@ -118,11 +119,11 @@ describe('buildImageSkillQuickReplySelectionReply', () => {
       variant: 'recognition',
     }));
 
-    expect(markup).toContain('已完成 0/2 项');
-    expect(markup).toContain('还需选择 2 项');
-    expect(markup).toContain('确认并发送');
+    expect(markup).toContain('已补充 0/2 项');
+    expect(markup).toContain('可补充 2 项，也可直接按图片自动生成');
+    expect(markup).toContain('按图片自动生成');
     expect(markup).not.toContain('确认选择</button>');
-    expect(markup).toContain('image-skill-quick-reply-form__submit" disabled=""');
+    expect(markup).not.toContain('image-skill-quick-reply-form__submit" disabled=""');
   });
 
   it('keeps a standalone planning command immediate and outside the answer form', () => {
@@ -231,7 +232,7 @@ describe('buildImageSkillQuickReplySelectionReply', () => {
     }));
 
     expect(markup).not.toContain('输入最终显示在封面上的文字');
-    expect(markup).toContain('还需选择 1 项');
+    expect(markup).toContain('可补充 1 项，也可直接按图片自动生成');
   });
 
   it('includes the typed answer in the assistant payload', () => {
@@ -264,5 +265,27 @@ describe('buildImageSkillQuickReplySelectionReply', () => {
       ['provide-title'],
       { 'copy::provide-title': '3秒让人记住你的产品' },
     )).toBe(true);
+  });
+
+  it('builds an auto-inference payload when optional details are not provided', () => {
+    const textGroup: CanvasImageSkillQuickReplyGroup = {
+      id: 'product-size',
+      label: '产品尺寸',
+      mode: 'single',
+      choices: [{
+        id: 'provide-size',
+        title: '填写具体尺寸',
+        reply: '填写具体尺寸',
+        requiresText: true,
+        inputLabel: '产品尺寸',
+      }],
+    };
+
+    expect(buildImageSkillQuickReplySubmitReply([textGroup], {}, {})).toContain([
+      '暂未补充的信息：',
+      '- 产品尺寸：暂无明确选择，请基于图片可见信息和当前 Skill 规则自动推断。',
+      '',
+      '处理方式：我暂时没有更多补充信息。请严格按照当前 Skill 的规则内容，基于已上传参考图片和图片识别结果自动推断缺失信息；不要继续追问这些缺失项，直接整理可执行方案并继续生成。',
+    ].join('\n'));
   });
 });

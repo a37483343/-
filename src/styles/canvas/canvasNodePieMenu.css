@@ -375,35 +375,6 @@
   cursor: default;
 }
 
-.workflow-canvas.theme-light .canvas-node-pie-menu,
-html[data-canvas-theme="light"] .canvas-node-pie-menu {
-  --pie-surface: rgba(250, 252, 251, 0.98);
-  --pie-surface-raised: rgba(255, 255, 255, 0.99);
-  --pie-surface-soft: rgba(20, 34, 28, 0.055);
-  --pie-border: rgba(18, 38, 30, 0.12);
-  --pie-border-strong: rgba(18, 38, 30, 0.19);
-  --pie-text: rgba(17, 28, 24, 0.94);
-  --pie-muted: rgba(39, 57, 50, 0.58);
-  --pie-accent: #178c69;
-  --pie-accent-strong: #0f7658;
-  --pie-accent-soft: rgba(23, 140, 105, 0.12);
-}
-
-.workflow-canvas.theme-light .canvas-node-pie-menu__ring-backdrop,
-html[data-canvas-theme="light"] .canvas-node-pie-menu__ring-backdrop {
-  fill: rgba(241, 246, 243, 0.82);
-}
-
-.workflow-canvas.theme-light .canvas-node-pie-menu__ring,
-html[data-canvas-theme="light"] .canvas-node-pie-menu__ring {
-  filter: drop-shadow(0 18px 30px rgba(26, 47, 39, 0.16));
-}
-
-.workflow-canvas.theme-light .canvas-node-pie-menu__search-field,
-html[data-canvas-theme="light"] .canvas-node-pie-menu__search-field {
-  background: rgba(17, 33, 27, 0.035);
-}
-
 @keyframes canvas-node-pie-enter {
   from {
     opacity: 0;

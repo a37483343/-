@@ -152,6 +152,34 @@ curl http://127.0.0.1:8788/api/health
 
 数据库保存在 Docker 持久卷 `canvas-business-data`，重建容器不会清空用户、订单、积分和价格历史。
 
+### 4.1 从本地一键发布到雨云
+
+Windows 本地开发机可直接运行：
+
+```text
+双击项目根目录的 一键部署到雨云.cmd
+```
+
+也可以在 PowerShell 中运行：
+
+```powershell
+.\scripts\deploy-rainyun.ps1
+```
+
+脚本会先执行本地生产构建和业务服务测试，然后打包当前工作区代码，上传到雨云服务器，创建新的 `/opt/canvas/releases/<时间戳>` 版本，切换 `/opt/canvas/current`，重建 `canvasprod` Docker 服务，并验证 `https://anzanz.top/api/health`。
+
+生产数据库、SMTP 密钥、管理员密码和备份目录保留在服务器 `/opt/canvas/shared`、`/opt/canvas/backups` 和 Docker 数据卷中，不会从本地覆盖。
+
+常用参数：
+
+```powershell
+.\scripts\deploy-rainyun.ps1 -SkipTests
+.\scripts\deploy-rainyun.ps1 -DryRun
+.\scripts\deploy-rainyun.ps1 -Help
+```
+
+上线失败时脚本会把 `/opt/canvas/current` 切回上一个 release 并尝试恢复旧容器。
+
 ### 5. Nginx 与 HTTPS
 
 1. 复制 `deploy/nginx/canvas-business.conf` 到 `/etc/nginx/sites-available/canvas-business`。

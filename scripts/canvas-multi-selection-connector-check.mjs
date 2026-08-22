@@ -269,16 +269,16 @@ try {
   await page.screenshot({ path: resolve(artifactsDir, 'canvas-multi-selection-connected-dark.png'), fullPage: true });
 
   // Clicking "new image generator" creates the target and connects in one operation.
-  await seed({ withGenerator: false, theme: 'light' });
+  await seed({ withGenerator: false, theme: 'dark' });
   const nodeCountBeforeCreate = await page.locator('.node-position').count();
   await handle().click();
-  await page.screenshot({ path: resolve(artifactsDir, 'canvas-multi-selection-menu-light.png'), fullPage: true });
+  await page.screenshot({ path: resolve(artifactsDir, 'canvas-multi-selection-menu-dark.png'), fullPage: true });
   await connector().getByRole('menuitem', { name: /新建图片生成/ }).click();
   await page.waitForFunction((count) => document.querySelectorAll('.node-position').length > count, nodeCountBeforeCreate);
   await page.waitForFunction(() => new Set(
     Array.from(document.querySelectorAll('[data-edge-id]')).map((element) => element.getAttribute('data-edge-id')),
   ).size === 2);
-  await page.screenshot({ path: resolve(artifactsDir, 'canvas-multi-selection-created-light.png'), fullPage: true });
+  await page.screenshot({ path: resolve(artifactsDir, 'canvas-multi-selection-created-dark.png'), fullPage: true });
 
   console.log(JSON.stringify({
     ok: true,
@@ -292,7 +292,7 @@ try {
     singleDraftLine: true,
     batchEdgesCreated: 2,
     createAndConnect: true,
-    themes: ['dark', 'light'],
+    themes: ['dark'],
   }));
 } finally {
   await context?.close();

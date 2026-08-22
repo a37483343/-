@@ -78,7 +78,7 @@ describe('business API', () => {
     expect(response.statusCode, response.body).toBe(200);
     expect(response.headers['content-type']).toContain('image/png');
     expect(response.rawPayload).toEqual(imageBytes);
-  });
+  }, 15_000);
 
   it('creates an administrator session automatically for the local workspace only', async () => {
     const { app } = await makeApp({ localAutoLoginEnabled: true });

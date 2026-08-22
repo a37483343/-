@@ -57,9 +57,6 @@
   min-height: 36px !important;
 }
 
-@media (max-width: 760px) {
-}
-
 /* Final meta-instruction settings layout: controls and read-only status are separate rows. */
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.is-selected,
 .workflow-canvas .canvas-node.free-node--ecommerce-poster.selected {
@@ -557,57 +554,7 @@
     rgba(255, 255, 255, 0.025) !important;
 }
 
-@media (max-width: 760px) {
-}
-
 /* Final connection/count layout pass. Keep after dense node overrides. */
-.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle,
-.workflow-canvas .canvas-node.free-node:is(.free-node--image, .free-node--result) > .connection-handle,
-.workflow-canvas .canvas-node.free-node.is-compact-image-surface > .connection-handle,
-.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle {
-  top: 50% !important;
-  z-index: 160 !important;
-  position: absolute !important;
-  display: grid !important;
-  place-items: center !important;
-  width: 34px !important;
-  height: 34px !important;
-  border: 1.5px solid rgba(111, 255, 160, 0.9) !important;
-  color: rgba(196, 255, 219, 0.96) !important;
-  background: rgba(8, 10, 10, 0.88) !important;
-  box-shadow:
-    0 0 0 3px rgba(92, 223, 133, 0.13),
-    0 10px 22px rgba(0, 0, 0, 0.38) !important;
-  transform: translateY(-50%) !important;
-  pointer-events: auto !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--left,
-.workflow-canvas .canvas-node.free-node:is(.free-node--image, .free-node--result) > .connection-handle--left,
-.workflow-canvas .canvas-node.free-node.is-compact-image-surface > .connection-handle--left,
-.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle--left,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--left {
-  left: -46px !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--right,
-.workflow-canvas .canvas-node.free-node:is(.free-node--image, .free-node--result) > .connection-handle--right,
-.workflow-canvas .canvas-node.free-node.is-compact-image-surface > .connection-handle--right,
-.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle--right,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle--right {
-  right: -46px !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle svg,
-.workflow-canvas .canvas-node.free-node:is(.free-node--image, .free-node--result) > .connection-handle svg,
-.workflow-canvas .canvas-node.free-node.is-compact-image-surface > .connection-handle svg,
-.workflow-canvas .canvas-node.generator-node .node-media-shell .connection-handle svg,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-media-shell .connection-handle svg {
-  width: 18px !important;
-  height: 18px !important;
-  stroke-width: 2.3 !important;
-}
 
 .workflow-canvas .canvas-node.generator-node .generator-toolbar {
   grid-template-columns: 122px 170px 118px !important;

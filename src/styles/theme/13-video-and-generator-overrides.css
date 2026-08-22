@@ -1239,102 +1239,6 @@
   z-index: 12;
 }
 
-.workflow-canvas .canvas-node.free-node .free-node-title,
-.workflow-canvas .canvas-node.free-node.generator-node .free-node-title,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-node-title {
-  top: -29px !important;
-  z-index: 15 !important;
-  display: inline-flex !important;
-  width: auto !important;
-  height: 24px !important;
-  min-height: 24px !important;
-  padding: 0 !important;
-  gap: 5px !important;
-  overflow: visible !important;
-  color: rgba(232, 236, 234, 0.9) !important;
-  background: transparent !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  line-height: 24px !important;
-  letter-spacing: 0 !important;
-  opacity: 1 !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-title-badge,
-.workflow-canvas .canvas-node.free-node.generator-node .node-title-badge,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-title-badge {
-  position: relative !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 5px !important;
-  width: auto !important;
-  max-width: 100% !important;
-  height: 24px !important;
-  min-height: 24px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  color: inherit !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-title-badge svg,
-.workflow-canvas .canvas-node.free-node.generator-node .node-title-badge svg,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-title-badge svg {
-  display: block !important;
-  flex: 0 0 auto !important;
-  width: 18px !important;
-  height: 18px !important;
-  color: rgba(218, 224, 221, 0.78) !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-title-badge .node-title-input,
-.workflow-canvas .canvas-node.free-node.generator-node .node-title-badge .node-title-input,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-title-badge .node-title-input {
-  display: none !important;
-  width: 150px !important;
-  max-width: min(220px, calc(100% - 24px)) !important;
-  height: 24px !important;
-  min-height: 24px !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  color: transparent !important;
-  background: transparent !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  line-height: 24px !important;
-  letter-spacing: 0 !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-  caret-color: rgba(232, 236, 234, 0.95) !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-title-text,
-.workflow-canvas .canvas-node.free-node.generator-node .node-title-text,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-title-text {
-  display: block !important;
-  width: 150px !important;
-  max-width: min(220px, calc(100% - 24px)) !important;
-  height: 24px !important;
-  overflow: hidden !important;
-  color: rgba(232, 236, 234, 0.9) !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  line-height: 24px !important;
-  letter-spacing: 0 !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-  pointer-events: none !important;
-}
-
-.workflow-canvas .canvas-node.free-node .node-title-badge .canvas-node-status-dot,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-title-badge .canvas-node-status-dot {
-  display: none !important;
-}
-
 /* Final selected generator dock placement. Keep this at the end so later free-node polish cannot pull it back into the node body. */
 .workflow-canvas .node-position.is-selected:has(.canvas-node.generator-node),
 .workflow-canvas .node-position.is-selected:has(.canvas-node.free-node--video),
@@ -1476,19 +1380,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .node-ti
 .workflow-canvas .canvas-node.generator-node.is-selected .free-node-error,
 .workflow-canvas .canvas-node.generator-node.selected .free-node-error {
   margin-top: 0 !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.generator-node.is-selected .node-control-dock,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.generator-node.selected .node-control-dock,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.is-selected .node-control-dock,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.selected .node-control-dock {
-  border-color: rgba(20, 24, 28, 0.13) !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 247, 248, 0.96)),
-    #f7faf9 !important;
-  box-shadow:
-    0 22px 54px rgba(20, 24, 28, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
 }
 
 @media (max-width: 760px) {
@@ -2227,34 +2118,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node--video.s
   color: rgba(226, 243, 234, 0.84) !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu {
-  border-color: rgba(35, 74, 50, 0.18) !important;
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-  background-image: none !important;
-  box-shadow:
-    0 20px 54px rgba(24, 52, 34, 0.24),
-    0 0 0 1px rgba(24, 52, 34, 0.05) inset !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu button {
-  border-color: rgba(35, 74, 50, 0.1) !important;
-  color: #16231c !important;
-  background: #f7fbf8 !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu button:hover,
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu button.is-active {
-  border-color: rgba(38, 130, 75, 0.22) !important;
-  background: #e9f6ee !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu__copy strong,
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu__copy small,
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-empty {
-  color: #16231c !important;
-}
-
 /* Final @ image clarity: chips, visual overlay, and thumbnails must read as opaque UI. */
 .workflow-canvas .node-mention-editor,
 .workflow-canvas .node-mentioned-images,
@@ -2279,16 +2142,4 @@ html[data-canvas-theme="light"] .workflow-canvas .node-mention-empty {
 .workflow-canvas .node-mention-menu__thumb {
   border: 1px solid rgba(238, 255, 245, 0.16) !important;
   background: #0b1210 !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .node-mentioned-image {
-  border-color: rgba(38, 130, 75, 0.24) !important;
-  color: #16231c !important;
-  background: #f7fbf8 !important;
-  box-shadow: 0 8px 18px rgba(24, 52, 34, 0.14) !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .node-mention-menu__thumb {
-  border-color: rgba(37, 99, 235, 0.18) !important;
-  background: #ffffff !important;
 }

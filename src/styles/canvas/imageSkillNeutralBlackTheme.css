@@ -56,11 +56,6 @@
   box-shadow: none !important;
 }
 
-#root .image-skill-workbench .image-skill-conversation-panel,
-html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-panel {
-  background: #080a09 !important;
-}
-
 #root .image-skill-workbench :where(
   .image-skill-navigation__header,
   .image-skill-conversation-panel__header,
@@ -205,20 +200,6 @@ html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-
 /* Conversational assistant */
 #root .image-skill-workbench .image-skill-conversation-panel__messages {
   background: #080a09 !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-message p,
-html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-message p {
-  border-color: #2a302c !important;
-  color: #dce2de !important;
-  background: #0e1110 !important;
-}
-
-#root .image-skill-workbench .image-skill-conversation-message.is-user p,
-html[data-theme="light"] #root .image-skill-workbench .image-skill-conversation-message.is-user p {
-  border-color: #303733 !important;
-  color: #f1f4f2 !important;
-  background: #111512 !important;
 }
 
 #root .image-skill-workbench :where(

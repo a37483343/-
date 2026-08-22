@@ -51,14 +51,6 @@
   pointer-events: none;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas .canvas-minimap-stage,
-.workflow-canvas.theme-light .canvas-minimap-stage {
-  --canvas-minimap-node-fill: rgba(37, 99, 235, 0.28);
-  --canvas-minimap-node-border: rgba(37, 99, 235, 0.42);
-  --canvas-minimap-selected-fill: rgba(37, 99, 235, 0.72);
-  --canvas-minimap-selected-border: rgba(37, 99, 235, 0.9);
-}
-
 .workflow-canvas .canvas-minimap-viewport {
   border-radius: 16px !important;
 }

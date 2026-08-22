@@ -146,10 +146,7 @@ try {
     throw new Error(`Visual clamping changed the node insertion origin: ${JSON.stringify({ edgeInsertionPoint, edgeInsertedNodeBox })}`);
   }
 
-  // Light theme and reduced motion use the same interaction model.
-  await page.evaluate(() => localStorage.setItem('dark-ai-canvas-theme-mode-v1', JSON.stringify('light')));
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.workflow-canvas.theme-light', { timeout: 20_000 });
+  // Reduced motion keeps the same interaction model.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.keyboard.press('Shift+A');
   await menu().waitFor({ state: 'visible', timeout: 5_000 });
@@ -159,7 +156,7 @@ try {
   if (!['0s', '0.001s'].includes(animationDuration)) {
     throw new Error(`Reduced-motion duration was not minimized: ${animationDuration}`);
   }
-  await page.screenshot({ path: resolve(artifactsDir, 'canvas-node-pie-menu-light.png'), fullPage: true });
+  await page.screenshot({ path: resolve(artifactsDir, 'canvas-node-pie-menu-reduced-motion.png'), fullPage: true });
   await closeMenu();
 
   // Narrow viewports fall back to a scroll-contained bottom panel.
@@ -185,7 +182,7 @@ try {
     clampedWorldInsertionPreserved: true,
     wheelIsolated: true,
     keyboard: ['Shift+A', 'F3', 'Escape'],
-    themes: ['dark', 'light'],
+    themes: ['dark'],
     mobileFallback: true,
   }));
 } finally {

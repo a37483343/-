@@ -149,6 +149,81 @@ export function buildImageSkillQuickReplyFormReply(
     .join('\n\n');
 }
 
+function imageSkillQuickReplyCompleteSelectionIds(
+  group: CanvasImageSkillQuickReplyGroup,
+  selectedChoiceIds: string[],
+  textValues: Record<string, string>,
+) {
+  const choicesById = new Map(group.choices.map((choice) => [choice.id, choice]));
+  return selectedChoiceIds.filter((choiceId) => {
+    const choice = choicesById.get(choiceId);
+    if (!choice) return false;
+    const input = imageSkillQuickReplyTextInput(choice);
+    return !input || Boolean(textValues[
+      imageSkillQuickReplyTextFieldKey(group.id, choiceId)
+    ]?.trim());
+  });
+}
+
+function imageSkillQuickReplyMissingGroupLine(
+  group: CanvasImageSkillQuickReplyGroup,
+  selectedChoiceIds: string[],
+  textValues: Record<string, string>,
+) {
+  const choicesById = new Map(group.choices.map((choice) => [choice.id, choice]));
+  const missingInputLabels = selectedChoiceIds.flatMap((choiceId) => {
+    const choice = choicesById.get(choiceId);
+    const input = choice ? imageSkillQuickReplyTextInput(choice) : undefined;
+    if (!input) return [];
+    const value = textValues[imageSkillQuickReplyTextFieldKey(group.id, choiceId)]?.trim();
+    return value ? [] : [input.label];
+  });
+  const missingReason = missingInputLabels.length
+    ? `${missingInputLabels.join('、')}暂无补充`
+    : '暂无明确选择';
+  return `- ${group.label}：${missingReason}，请基于图片可见信息和当前 Skill 规则自动推断。`;
+}
+
+export function buildImageSkillQuickReplySubmitReply(
+  groups: CanvasImageSkillQuickReplyGroup[],
+  selectedChoiceIdsByGroup: Record<string, string[]>,
+  textValues: Record<string, string> = {},
+) {
+  const completeSelectedChoiceIdsByGroup = groups.reduce<Record<string, string[]>>((result, group) => {
+    const completeIds = imageSkillQuickReplyCompleteSelectionIds(
+      group,
+      selectedChoiceIdsByGroup[group.id] ?? [],
+      textValues,
+    );
+    if (completeIds.length) result[group.id] = completeIds;
+    return result;
+  }, {});
+  const confirmedReply = buildImageSkillQuickReplyFormReply(
+    groups,
+    completeSelectedChoiceIdsByGroup,
+    textValues,
+  );
+  const missingLines = groups
+    .filter((group) => !imageSkillQuickReplyGroupIsComplete(
+      group,
+      selectedChoiceIdsByGroup[group.id] ?? [],
+      textValues,
+    ))
+    .map((group) => imageSkillQuickReplyMissingGroupLine(
+      group,
+      selectedChoiceIdsByGroup[group.id] ?? [],
+      textValues,
+    ));
+
+  if (!missingLines.length) return confirmedReply;
+
+  return [
+    confirmedReply ? `已补充的信息：\n${confirmedReply}` : '',
+    `暂未补充的信息：\n${missingLines.join('\n')}`,
+    '处理方式：我暂时没有更多补充信息。请严格按照当前 Skill 的规则内容，基于已上传参考图片和图片识别结果自动推断缺失信息；不要继续追问这些缺失项，直接整理可执行方案并继续生成。',
+  ].filter(Boolean).join('\n\n');
+}
+
 export function imageSkillQuickReplyGroupIsComplete(
   group: CanvasImageSkillQuickReplyGroup,
   selectedChoiceIds: string[],
@@ -304,11 +379,19 @@ export function ImageSkillQuickReplyOptions({
       return !textValues[imageSkillQuickReplyTextFieldKey(group.id, choiceId)]?.trim();
     }).length
   ), 0);
+  const hasAnySelectedChoice = selectableGroups.some((group) => (
+    (selectedChoiceIdsByGroup[group.id] ?? []).length > 0
+  ));
+  const submitButtonLabel = allGroupsComplete
+    ? '确认并发送'
+    : hasAnySelectedChoice
+      ? '补充已填，继续生成'
+      : '按图片自动生成';
 
   function submitAllChoices() {
     if (disabled) return;
-    if (!allGroupsComplete) return;
-    const reply = buildImageSkillQuickReplyFormReply(
+    if (!selectableGroups.length) return;
+    const reply = buildImageSkillQuickReplySubmitReply(
       selectableGroups,
       selectedChoiceIdsByGroup,
       textValues,
@@ -338,15 +421,15 @@ export function ImageSkillQuickReplyOptions({
                 <div className="image-skill-quick-reply-group__heading">
                   <h5 className="image-skill-quick-reply-group__label">{group.label}</h5>
                   {!planningOnlyGroup ? (
-                    <span
-                      className={'image-skill-quick-reply-group__status' + (imageSkillQuickReplyGroupIsComplete(group, selectedChoiceIds, textValues) ? ' is-complete' : '')}
-                    >
-                      {imageSkillQuickReplyGroupIsComplete(group, selectedChoiceIds, textValues)
-                        ? `已完成 ${selectedChoiceIds.length} 项`
+                  <span
+                    className={'image-skill-quick-reply-group__status' + (imageSkillQuickReplyGroupIsComplete(group, selectedChoiceIds, textValues) ? ' is-complete' : '')}
+                  >
+                    {imageSkillQuickReplyGroupIsComplete(group, selectedChoiceIds, textValues)
+                        ? `已补充 ${selectedChoiceIds.length} 项`
                         : selectedChoiceIds.length
-                          ? '待填写'
-                          : '未选择'}
-                    </span>
+                          ? '可继续补充'
+                          : '可选补充'}
+                  </span>
                   ) : null}
                 </div>
                 {!planningOnlyGroup ? (
@@ -429,7 +512,7 @@ export function ImageSkillQuickReplyOptions({
                 return [(
                   <div className="image-skill-quick-reply__text-field" key={fieldKey}>
                     <label htmlFor={`quick-reply-text-${fieldKey}`}>
-                      <span>{input.label}<em>必填</em></span>
+                      <span>{input.label}<em>可选</em></span>
                       <small>{value.length}/{input.maxLength}</small>
                     </label>
                     <textarea
@@ -454,21 +537,21 @@ export function ImageSkillQuickReplyOptions({
         {selectableGroups.length ? (
           <div className="image-skill-quick-reply-form__footer">
             <div className="image-skill-quick-reply-form__progress" aria-live="polite">
-              <strong>已完成 {completedGroupCount}/{selectableGroups.length} 项</strong>
+              <strong>已补充 {completedGroupCount}/{selectableGroups.length} 项</strong>
               <span>{remainingGroupCount
                 ? pendingTextCount
-                  ? `还有 ${pendingTextCount} 项文字待填写`
-                  : `还需选择 ${remainingGroupCount} 项`
-                : '全部问题已完成'}</span>
+                  ? `还有 ${pendingTextCount} 项文字可补充，不填也会自动推断`
+                  : `可补充 ${remainingGroupCount} 项，也可直接按图片自动生成`
+                : '补充信息已完成'}</span>
             </div>
             <button
               type="button"
               className="image-skill-quick-reply-form__submit"
-              disabled={disabled || !allGroupsComplete}
+              disabled={disabled || !selectableGroups.length}
               onClick={submitAllChoices}
             >
               <Check size={14} aria-hidden="true" />
-              {pendingTextCount ? '填写后确认' : '确认并发送'}
+              {submitButtonLabel}
             </button>
           </div>
         ) : null}

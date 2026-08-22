@@ -310,6 +310,8 @@ export function AppScreenRouter({ controller }: AppScreenRouterProps) {
         onOpenImageStudio={(projectId) => navigateProduct(createProjectImageRoute(projectId), () => openImageStudioForProject(projectId))}
         onOpenVideoStudio={(projectId) => navigateProduct('/operations/video', () => openOperationsVideoForProject(projectId))}
         onOpenSettings={(projectId) => navigateProduct('/canvas', () => openSettingsForProject(projectId))}
+        onOpenAccount={() => navigateBusiness('account')}
+        onOpenAdmin={() => navigateBusiness('admin')}
         onEnterProject={enterProject} onReturnCurrent={returnToCurrentCanvas} onRenameProject={renameExistingProject}
         onExportProject={(projectId) => void exportExistingProject(projectId)} onDeleteProject={requestDeleteProject}
       />

@@ -4,19 +4,16 @@ import {
   shouldIgnoreSpacePanShortcut,
 } from '../features/keyboard/useCanvasKeyboardShortcuts';
 import type { CanvasPanMode } from '../../types';
-import { useAppThemeStore } from '../../theme/appTheme';
 import { readStorage, writeStorage } from '../../utils/storage';
 import {
   CANVAS_PAN_MODE_KEY,
   KNOWLEDGE_PANEL_OPEN_KEY,
 } from './workflowCanvasConstants';
 
-export type CanvasThemeMode = 'dark' | 'light';
+export type CanvasThemeMode = 'dark';
 
 export function useWorkflowCanvasPreferences() {
   const [knowledgePanelOpen, setKnowledgePanelOpenState] = useState(() => readStorage(KNOWLEDGE_PANEL_OPEN_KEY, false));
-  const themeMode = useAppThemeStore((state) => state.mode);
-  const toggleThemeMode = useAppThemeStore((state) => state.toggleMode);
   const [canvasPanMode, setCanvasPanModeState] = useState<CanvasPanMode>(() => (
     readStorage<CanvasPanMode>(CANVAS_PAN_MODE_KEY, 'wheel') === 'space-left' ? 'space-left' : 'wheel'
   ));
@@ -101,8 +98,7 @@ export function useWorkflowCanvasPreferences() {
   return {
     knowledgePanelOpen,
     setKnowledgePanelOpen,
-    themeMode,
-    toggleThemeMode,
+    themeMode: 'dark' as const,
     canvasPanMode,
     canvasPanModeRef,
     updateCanvasPanMode,

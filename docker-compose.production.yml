@@ -49,6 +49,8 @@ services:
       BUSINESS_BACKUP_RETENTION_DAYS: "14"
       BUSINESS_BACKUP_INTERVAL_HOURS: "24"
     command: ["node", "scripts/backup-sqlite.mjs", "--loop"]
+    healthcheck:
+      disable: true
     volumes:
       - canvas-business-data:/app/server/data:ro
       - ${CANVAS_BACKUP_DIRECTORY:-./backups}:/app/backups

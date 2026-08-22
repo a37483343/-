@@ -1,13 +1,11 @@
-import { create } from 'zustand';
-
-export type AppThemeMode = 'light' | 'dark';
+export type AppThemeMode = 'dark';
 
 export const APP_THEME_STORAGE_KEY = 'dark-ai-canvas-theme-mode-v1';
 
-const DEFAULT_THEME_MODE: AppThemeMode = 'light';
+const DEFAULT_THEME_MODE: AppThemeMode = 'dark';
 
 export function normalizeAppThemeMode(value: unknown): AppThemeMode {
-  return value === 'dark' ? 'dark' : 'light';
+  return 'dark';
 }
 
 export function readAppThemeMode(): AppThemeMode {
@@ -21,57 +19,23 @@ export function readAppThemeMode(): AppThemeMode {
   }
 }
 
-export function applyAppThemeMode(mode: AppThemeMode, targetDocument?: Document) {
+export function applyAppThemeMode(_mode: AppThemeMode, targetDocument?: Document) {
   const documentRef = targetDocument ?? (typeof document === 'undefined' ? undefined : document);
   if (!documentRef) return;
 
   const elements = [documentRef.documentElement, documentRef.body].filter(Boolean);
   elements.forEach((element) => {
-    element.dataset.theme = mode;
-    element.dataset.canvasTheme = mode;
+    element.dataset.theme = 'dark';
+    element.dataset.canvasTheme = 'dark';
   });
-  documentRef.documentElement.style.colorScheme = mode;
+  documentRef.documentElement.style.colorScheme = 'dark';
 }
-
-function persistAppThemeMode(mode: AppThemeMode) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(APP_THEME_STORAGE_KEY, JSON.stringify(mode));
-  } catch {
-    // Theme changes still apply when storage is unavailable.
-  }
-}
-
-interface AppThemeStore {
-  mode: AppThemeMode;
-  setMode: (mode: AppThemeMode) => void;
-  toggleMode: () => void;
-}
-
-export const useAppThemeStore = create<AppThemeStore>((set, get) => ({
-  mode: readAppThemeMode(),
-  setMode: (mode) => {
-    persistAppThemeMode(mode);
-    applyAppThemeMode(mode);
-    set({ mode });
-  },
-  toggleMode: () => {
-    const nextMode = get().mode === 'light' ? 'dark' : 'light';
-    get().setMode(nextMode);
-  },
-}));
 
 export function bootstrapAppTheme() {
-  const mode = readAppThemeMode();
-  applyAppThemeMode(mode);
-  if (useAppThemeStore.getState().mode !== mode) {
-    useAppThemeStore.setState({ mode });
-  }
-  return mode;
+  applyAppThemeMode(DEFAULT_THEME_MODE);
+  return DEFAULT_THEME_MODE;
 }
 
 export function syncAppThemeFromStorage() {
-  const mode = readAppThemeMode();
-  applyAppThemeMode(mode);
-  useAppThemeStore.setState({ mode });
+  applyAppThemeMode(DEFAULT_THEME_MODE);
 }

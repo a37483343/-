@@ -9,7 +9,6 @@ export interface WorkflowCanvasRootClassNameOptions {
   hasWorkflowTemplate: boolean;
   aiAssistantCollapsed: boolean;
   agentEngine: string;
-  themeMode: 'light' | 'dark';
   canvasPanMode: string;
   spacePanActive: boolean;
   annotationMode: boolean;
@@ -32,7 +31,6 @@ export function workflowCanvasRootClassName({
   hasWorkflowTemplate,
   aiAssistantCollapsed,
   agentEngine,
-  themeMode,
   canvasPanMode,
   spacePanActive,
   annotationMode,
@@ -56,7 +54,7 @@ export function workflowCanvasRootClassName({
     canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
     aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
     !aiAssistantCollapsed && agentEngine === 'codex-sidecar' ? 'codex-sidecar-expanded' : '',
-    themeMode === 'light' ? 'theme-light' : 'theme-dark',
+    'theme-dark',
     canvasPanMode === 'space-left' ? 'pan-mode-space-left' : 'pan-mode-wheel',
     spacePanActive ? 'is-space-pan-ready' : '',
     annotationMode ? 'is-annotation-mode' : '',

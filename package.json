@@ -35,7 +35,6 @@
     "smoke:lazy-features": "node scripts/lazy-feature-smoke-check.mjs",
     "smoke:shotblock": "node scripts/shotblock-smoke-check.mjs",
     "smoke:css-visual": "node scripts/css-visual-regression.mjs",
-    "smoke:theme-light": "node scripts/theme-light-smoke-check.mjs",
     "css:visual:update": "node scripts/css-visual-regression.mjs --update",
     "css:inventory": "node scripts/css-inventory.mjs",
     "css:dedupe:exact": "node scripts/remove-exact-css-duplicates.mjs --write",
@@ -80,6 +79,7 @@
     "heic-to": "^1.5.2",
     "jszip": "^3.10.1",
     "lucide-react": "^0.561.0",
+    "nodemailer": "^9.0.5",
     "qrcode": "^1.5.4",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
@@ -96,6 +96,7 @@
   "devDependencies": {
     "@remotion/cli": "^4.0.475",
     "@types/node": "^26.1.2",
+    "@types/nodemailer": "^8.0.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
@@ -108,5 +109,21 @@
     "remotion": "^4.0.475",
     "tsx": "^4.23.8",
     "vitest": "^4.1.10"
-  }
+  },
+  "description": "这是一个 React + TypeScript + Vite 项目，用于在本地运行牛肉丸AI画布创作工作台。",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a37483343/-.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/a37483343/-/issues"
+  },
+  "homepage": "https://github.com/a37483343/-#readme"
 }

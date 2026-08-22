@@ -36,7 +36,7 @@
     var(--glass-bg);
   box-shadow:
     0 22px 70px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 var(--glass-top-light),
+    inset 0 1px 0 var(--glass-top-highlight),
     inset 0 -1px 0 var(--glass-inner-dark);
   backdrop-filter: blur(20px) saturate(170%) brightness(1.06);
   -webkit-backdrop-filter: blur(20px) saturate(170%) brightness(1.06);
@@ -349,7 +349,7 @@
   pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
   transform: translateX(-100%);
-  animation: menu-light-sweep 700ms ease;
+  animation: menu-highlight-sweep 700ms ease;
 }
 
 .canvas-menu-separator {

@@ -18,15 +18,10 @@ const projectId = 'css-visual-project';
 const scenarioFilter = process.argv.find((argument) => argument.startsWith('--scenario='))?.split('=')[1];
 const allScenarios = [
   { name: 'canvas-dark-desktop', screen: 'canvas', theme: 'dark', viewport: { width: 1440, height: 960 } },
-  { name: 'canvas-light-desktop', screen: 'canvas', theme: 'light', viewport: { width: 1440, height: 960 } },
   { name: 'canvas-dark-mobile', screen: 'canvas', theme: 'dark', viewport: { width: 375, height: 812 } },
-  { name: 'canvas-light-mobile', screen: 'canvas', theme: 'light', viewport: { width: 375, height: 812 } },
   { name: 'projects-dark-desktop', screen: 'projects', theme: 'dark', viewport: { width: 1440, height: 960 } },
-  { name: 'projects-light-desktop', screen: 'projects', theme: 'light', viewport: { width: 1440, height: 960 } },
   { name: 'settings-dark-landscape', screen: 'settings', theme: 'dark', viewport: { width: 844, height: 390 } },
-  { name: 'settings-light-landscape', screen: 'settings', theme: 'light', viewport: { width: 844, height: 390 } },
   { name: 'ecommerce-dark-desktop', screen: 'canvas', theme: 'dark', fixture: 'ecommerce', selectedNodeId: 'visual-ecommerce', viewport: { width: 1440, height: 960 } },
-  { name: 'ecommerce-light-desktop', screen: 'canvas', theme: 'light', fixture: 'ecommerce', selectedNodeId: 'visual-ecommerce', viewport: { width: 1440, height: 960 } },
 ];
 const scenarios = scenarioFilter
   ? allScenarios.filter((scenario) => scenario.name === scenarioFilter)

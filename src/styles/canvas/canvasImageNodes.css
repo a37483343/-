@@ -1,9 +1,6 @@
 /* Extracted from canvasMiro.css lines 1666-2642. Keep import order stable. */
 /* Hard final override: keep meta-instruction status out of the control row. */
 
-@media (max-width: 760px) {
-}
-
 .workflow-canvas .selected-node-mini {
   left: auto !important;
   right: 16px !important;
@@ -509,13 +506,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.generator-node:not(
   object-fit: contain !important;
 }
 
-.workflow-canvas .canvas-node.free-node .free-node-title,
-.workflow-canvas .canvas-node.free-node.generator-node .free-node-title,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-node-title {
-  left: var(--node-title-left, 2px) !important;
-  max-width: var(--node-title-max-width, calc(100% - 4px)) !important;
-}
-
 .workflow-canvas .canvas-node.generator-node .node-preview-stage,
 .workflow-canvas .node-position.is-dragging .canvas-node.generator-node .node-preview-stage,
 .workflow-canvas.is-interacting .canvas-node.generator-node .node-preview-stage,
@@ -700,8 +690,6 @@ html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node .free-no
   margin: 0 !important;
   z-index: 2 !important;
 }
-
-/* Light mode: keep API embedding status surfaces consistent with the surrounding card. */
 
 /* Image preview nodes keep the same rounded media frame when selected. */
 .workflow-canvas .canvas-node.free-node.free-node--image,

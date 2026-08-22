@@ -479,16 +479,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node:is(.free-node--imag
   border-color: rgba(235, 242, 239, 0.12) !important;
 }
 
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.free-node--prompt .node-preview-stage,
-.workflow-canvas.theme-light .canvas-node.free-node.free-node--prompt .node-preview-stage {
-  background: rgba(255, 246, 184, 0.72) !important;
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
-.workflow-canvas.theme-light .canvas-node.free-node.free-node--text .node-preview-stage {
-  background: rgba(255, 240, 198, 0.72) !important;
-}
-
 html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node--prompt .node-preview-stage,
 .workflow-canvas.theme-dark .canvas-node.free-node.free-node--prompt .node-preview-stage {
   background: rgba(74, 67, 34, 0.72) !important;

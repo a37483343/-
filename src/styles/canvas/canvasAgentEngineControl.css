@@ -484,15 +484,6 @@
 }
 
 @media (min-width: 981px) {
-  #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-topbar-center,
-  #root .workflow-canvas.theme-light .canvas-topbar > .canvas-topbar-center {
-    min-width: 0 !important;
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    align-items: center !important;
-    gap: 12px !important;
-    overflow: visible !important;
-  }
 
   #root .workflow-canvas .canvas-topbar > .canvas-topbar-center > .canvas-topbar-toolstrip {
     width: max-content !important;
@@ -546,10 +537,4 @@
     animation: none;
     transition: none;
   }
-}
-
-html[data-canvas-theme="light"] .workflow-canvas .agent-engine-menu,
-.workflow-canvas.theme-light .agent-engine-menu {
-  background: rgba(248, 251, 249, 0.985);
-  box-shadow: 0 18px 44px rgba(36, 57, 43, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }

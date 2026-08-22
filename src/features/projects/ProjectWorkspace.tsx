@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Check,
   Clock3,
+  ChevronDown,
   Download,
   FolderOpen,
   FolderPlus,
@@ -9,9 +10,11 @@ import {
   Image as ImageIcon,
   Images,
   LayoutDashboard,
+  LogOut,
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -21,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ToastViewport } from '../../components/ToastViewport';
+import { useBusinessAuth } from '../business/BusinessAuthContext';
 import { useWorkflowStore } from '../../store/workflowStore';
 import type { CanvasNodeData, Project } from '../../types';
 import { CANVAS_PROJECT_PACKAGE_EXTENSION } from '../../utils/canvasProjectPackage';
@@ -286,6 +290,8 @@ interface ProjectWorkspaceProps {
   onOpenImageStudio: (projectId: string) => void;
   onOpenVideoStudio: (projectId: string) => void;
   onOpenSettings: (projectId: string) => void;
+  onOpenAccount: () => void;
+  onOpenAdmin: () => void;
   onEnterProject: (projectId: string) => void;
   onReturnCurrent: () => void;
   onRenameProject: (projectId: string, name: string) => void;
@@ -304,6 +310,8 @@ export function ProjectWorkspace({
   onOpenImageStudio,
   onOpenVideoStudio,
   onOpenSettings,
+  onOpenAccount,
+  onOpenAdmin,
   onEnterProject,
   onReturnCurrent,
   onRenameProject,
@@ -312,6 +320,9 @@ export function ProjectWorkspace({
 }: ProjectWorkspaceProps) {
   const importInputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const { ready: authReady, user, openAuth, logout } = useBusinessAuth();
   const canvasNodes = useWorkflowStore((state) => state.canvasNodes);
   const imageProviders = useWorkflowStore((state) => state.imageProviders);
   const activeImageProviderId = useWorkflowStore((state) => state.activeImageProviderId);
@@ -334,9 +345,34 @@ export function ProjectWorkspace({
   );
   const workspaceProject = selectedProject ?? currentProject;
   const activeImageProvider = imageProviders.find((provider) => provider.id === activeImageProviderId);
+  const accountLabel = user?.displayName?.trim() || user?.email || user?.phone || '账户';
+  const accountInitial = accountLabel.slice(0, 1).toUpperCase();
+  const accountIdentity = user?.email ?? user?.phone ?? '已登录';
   const providerReady = activeImageProviderId === 'codex-sidecar' || Boolean(
     activeImageProvider?.baseUrl.trim() && activeImageProvider?.apiKey.trim(),
   );
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target instanceof Node ? event.target : null;
+      if (target && !accountMenuRef.current?.contains(target)) setAccountMenuOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  const handleLogout = async () => {
+    setAccountMenuOpen(false);
+    await logout();
+  };
   const operationsResultIds = useMemo(() => {
     const assetIds = canvasNodes
       .filter(isImageOperationsNode)
@@ -509,12 +545,54 @@ export function ProjectWorkspace({
               <button type="button" onClick={onOpenAssetLibrary}>资产库</button>
             </nav>
             <div className="project-workspace-actions">
-              <button
-                className="ghost-button project-login-button"
-                type="button"
-              >
-                登录
-              </button>
+              {!authReady ? (
+                <button className="ghost-button project-login-button" type="button" disabled aria-busy="true">
+                  正在验证
+                </button>
+              ) : user ? (
+                <div className="project-account-menu" ref={accountMenuRef}>
+                  <button
+                    className="project-account-trigger"
+                    type="button"
+                    aria-expanded={accountMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setAccountMenuOpen((value) => !value)}
+                  >
+                    <span className="project-account-avatar" aria-hidden="true">{accountInitial}</span>
+                    <span className="project-account-copy">
+                      <strong>{accountLabel}</strong>
+                      <small>{accountIdentity}</small>
+                    </span>
+                    <ChevronDown size={15} aria-hidden="true" />
+                  </button>
+                  {accountMenuOpen ? (
+                    <div className="project-account-dropdown" role="menu">
+                      <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); onOpenAccount(); }}>
+                        <span className="project-account-dropdown-avatar" aria-hidden="true">{accountInitial}</span>
+                        <span><strong>账户中心</strong><small>权益、积分与订单</small></span>
+                      </button>
+                      {user.role === 'admin' ? (
+                        <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); onOpenAdmin(); }}>
+                          <ShieldCheck size={16} aria-hidden="true" />
+                          <span>管理后台</span>
+                        </button>
+                      ) : null}
+                      <button type="button" role="menuitem" onClick={() => void handleLogout()}>
+                        <LogOut size={16} aria-hidden="true" />
+                        <span>退出登录</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <button
+                  className="ghost-button project-login-button"
+                  type="button"
+                  onClick={() => openAuth({ reason: '登录后即可继续使用画布与生成能力' })}
+                >
+                  登录
+                </button>
+              )}
               <button
                 className="primary-button project-start-button"
                 type="button"

@@ -397,13 +397,6 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
   --tool-icon-shadow: rgba(242, 200, 91, 0.15);
 }
 
-.workflow-canvas .canvas-tool-button--theme {
-  --tool-icon-bg: linear-gradient(180deg, #fff7c9, #e6d56a);
-  --tool-icon-border: rgba(230, 213, 106, 0.68);
-  --tool-icon-ink: #2f2a06;
-  --tool-icon-shadow: rgba(230, 213, 106, 0.13);
-}
-
 .workflow-canvas .canvas-tool-button--logs {
   --tool-icon-bg: linear-gradient(180deg, #e3f2ff, #9ab6d8);
   --tool-icon-border: rgba(154, 182, 216, 0.66);
@@ -746,22 +739,6 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
 .workflow-canvas .canvas-node.free-node.free-node--text:hover {
   background: transparent !important;
   box-shadow: none !important;
-}
-
-.workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
-.workflow-canvas .canvas-node.free-node.free-node--text:not(.is-selected):not(.selected) .node-preview-stage,
-html[data-canvas-theme="light"] .workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
-html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node--text .node-preview-stage,
-.workflow-canvas.theme-light .canvas-node.free-node.free-node--text .node-preview-stage,
-.workflow-canvas.theme-dark .canvas-node.free-node.free-node--text .node-preview-stage {
-  border-color: var(--miro-border) !important;
-  background:
-    linear-gradient(180deg, var(--miro-empty-preview-gloss-start), var(--miro-empty-preview-gloss-end)),
-    var(--miro-empty-preview) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 18px 46px rgba(0, 0, 0, 0.24) !important;
 }
 
 .workflow-canvas .canvas-node.free-node.free-node--text.is-selected .node-preview-stage,

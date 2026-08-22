@@ -339,12 +339,6 @@
   }
 }
 
-html[data-canvas-theme="light"] {
-  --canvas-chrome-island-bg: rgba(255, 255, 255, 0.96);
-  --canvas-chrome-island-border: rgba(148, 163, 184, 0.3);
-  --canvas-chrome-island-shadow: 0 14px 34px rgba(15, 23, 42, 0.1);
-}
-
 @media (max-height: 720px) {
   .canvas-workspace-rail {
     top: 72px !important;
