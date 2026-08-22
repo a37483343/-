@@ -107,7 +107,7 @@ deploy/secrets/wechatpay_public_key.pem
 ## 账户与运营安全
 
 - 未登录用户第一次操作画布、生成、账户或项目功能时，会打开统一登录窗口；登录成功后恢复原点击操作。
-- 支持邮箱密码、邮箱验证码和手机验证码注册登录，同一用户可绑定已验证邮箱与手机号。
+- 支持邮箱密码、邮箱验证码登录注册；手机号登录和手机号注册由后端能力开关控制。默认仅展示可用的邮箱方式，只有同时配置短信通道并显式开启 `AUTH_PHONE_REGISTRATION_ENABLED=true` 时，前端才展示手机号注册。
 - 登录和注册接口按 IP 限流；验证码同时按 IP、目标地址、60 秒冷却和每小时上限控制，错误验证码限制尝试次数。
 - 验证码只保存带服务端密钥的摘要，生产环境禁止在 API 响应中返回明文验证码。
 - 登录成功、失败、风控拦截、验证码发送和身份绑定都会写入“管理后台 > 登录安全”；IP 仅保存不可逆摘要。
@@ -125,6 +125,8 @@ deploy/secrets/wechatpay_public_key.pem
 AUTH_EXPOSE_DEVELOPMENT_CODES=false
 AUTH_EMAIL_WEBHOOK_URL=https://auth-delivery.example.com/email
 AUTH_SMS_WEBHOOK_URL=https://auth-delivery.example.com/sms
+# 默认关闭手机号注册；开启前请确认短信通道、风控和合规流程已就绪
+AUTH_PHONE_REGISTRATION_ENABLED=false
 AUTH_DELIVERY_BEARER_TOKEN=replace-with-a-long-random-token
 ```
 
@@ -140,7 +142,7 @@ Webhook 接收 `POST application/json`，请求体固定为：
 }
 ```
 
-`channel` 为 `email` 或 `phone`，`purpose` 为 `login`、`register` 或 `bind`。发送服务返回任意 `2xx` 即视为成功；超时或非 `2xx` 时验证码挑战会删除，用户可重试。国内短信上线前需要完成短信签名、模板和服务商实名审核。
+`channel` 为 `email` 或 `phone`，`purpose` 为 `login`、`register` 或 `bind`。手机号登录需要短信通道可用；手机号注册还必须设置 `AUTH_PHONE_REGISTRATION_ENABLED=true`，否则 `/api/public/config` 会返回不可用且 `/api/auth/code/request` 会直接拒绝，避免前端隐藏后仍可被直接调用。发送服务返回任意 `2xx` 即视为成功；超时或非 `2xx` 时验证码挑战会删除，用户可重试。国内短信上线前需要完成短信签名、模板和服务商实名审核。
 
 ### 4. 构建并启动
 
@@ -201,7 +203,7 @@ Windows 本地开发机可直接运行：
 ## 上线验收
 
 - 未登录点击任意工作区操作时只出现一个登录窗口，关闭后再次操作可重新打开。
-- 邮箱密码、邮箱验证码、手机验证码的注册、登录、退出和会话恢复均通过。
+- 后端关闭手机号注册时，客户登录窗口不展示手机号注册入口，直接调用手机号注册接口也会被拒绝；开启后再验收手机验证码注册、登录、退出和会话恢复。
 - 验证码过期、错误次数超限、重复请求和已使用验证码重放均被拒绝。
 - 邮箱与手机号绑定到同一 `user_id`，身份冲突不会自动合并订单或积分。
 - 管理后台能查看用户登录方式、最后登录时间和登录安全事件。

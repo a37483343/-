@@ -417,7 +417,7 @@ export function BusinessAuth({
         <button
           className="business-primary-button business-auth-submit"
           type="submit"
-          disabled={pending || (method === 'email' && !email) || (method === 'email' && !emailCodeMode && password.length < 8) || ((method === 'phone' || emailCodeMode) && (!challengeId || code.length !== 6))}
+          disabled={pending || (selectedMethod === 'email' && !email) || (selectedMethod === 'email' && !emailCodeMode && password.length < 8) || ((selectedMethod === 'phone' || emailCodeMode) && (!challengeId || code.length !== 6))}
         >
           {pending ? <LoaderCircle className="is-spinning" aria-hidden="true" /> : mode === 'login' ? <LogIn aria-hidden="true" /> : <UserPlus aria-hidden="true" />}
           {pending ? '处理中...' : mode === 'login' ? '登录账户' : '创建账户'}

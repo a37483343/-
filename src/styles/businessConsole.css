@@ -418,6 +418,10 @@
   margin-top: 14px;
 }
 
+.business-auth-methods[data-single-method="true"] {
+  grid-template-columns: 1fr;
+}
+
 .business-auth-methods button {
   display: inline-flex;
   min-height: 44px;

@@ -406,6 +406,7 @@ describe('business API', () => {
     expect(config.json()).toMatchObject({
       customerServiceWechat: 'canvas-support',
       checkoutMode: 'manual',
+      phoneRegistrationAvailable: false,
     });
 
     const register = await app.inject({
@@ -518,6 +519,18 @@ describe('business API', () => {
     });
     expect(afterUsage.json().membership.skillTaskBalance).toBe(0);
     expect(afterUsage.json().aiPoints.wallet.balance).toBe(495);
+  });
+
+  it('rejects phone registration when the capability is disabled', async () => {
+    const { app } = await makeApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/code/request',
+      payload: { channel: 'phone', purpose: 'register', target: '138 0000 1234' },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error).toBe('Phone registration is not available.');
   });
 
   it('validates product changes, preserves existing order snapshots, and records before/after audit data', async () => {
@@ -1387,7 +1400,7 @@ describe('business API', () => {
   });
 
   it('registers with a phone code and keeps payment entitlements on the same user', async () => {
-    const { app, database } = await makeApp();
+    const { app, database } = await makeApp({ authPhoneRegistrationEnabled: true });
     const requestCode = await app.inject({
       method: 'POST',
       url: '/api/auth/code/request',
