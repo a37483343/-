@@ -23,6 +23,8 @@ import {
 } from './database.js';
 import { BusinessRepository } from './repository.js';
 import { CommerceRepository } from './commerceRepository.js';
+import { PublishedImageSkillRepository } from './publishedImageSkillRepository.js';
+import { PaymentOrchestrator, normalizeWechatRefundStatus } from './paymentOrchestrator.js';
 import { WechatPayClient } from './wechatPay.js';
 import { deliverVerificationCode } from './verificationDelivery.js';
 import { assertSafeProviderUrl, assertSafeRemoteAssetUrl } from './networkSecurity.js';
@@ -533,10 +535,17 @@ export async function buildBusinessApp(
   const ownsDatabase = !options.database;
   const repository = new BusinessRepository(database);
   const commerce = new CommerceRepository(database);
+  const publishedImageSkills = new PublishedImageSkillRepository(database);
   const configuredAdmin = repository.ensureAdmin(config.adminEmail, config.adminPassword);
   commerce.ensureLegacyProvider(config.relayBaseUrl);
   const wechatPayReady = WechatPayClient.isReady(config);
   const wechatPay = wechatPayReady ? new WechatPayClient(config) : null;
+  const payments = wechatPay
+    ? new PaymentOrchestrator(repository, commerce, wechatPay, {
+        mchId: config.wechatPayMchId,
+        appId: config.wechatPayAppId,
+      })
+    : null;
 
   const app = Fastify({
     logger: options.logger ?? process.env.NODE_ENV !== 'test',
@@ -545,6 +554,19 @@ export async function buildBusinessApp(
     trustProxy: isTrustedReverseProxy,
     bodyLimit: 30 * 1024 * 1024,
   });
+  const seededImageSkills = publishedImageSkills.importSeedFile(
+    config.publishedImageSkillsSeedPath,
+    configuredAdmin.id,
+  );
+  if (!seededImageSkills.skipped
+    && (seededImageSkills.created > 0 || seededImageSkills.updated > 0)) {
+    app.log.info({
+      created: seededImageSkills.created,
+      updated: seededImageSkills.updated,
+      unchanged: seededImageSkills.unchanged,
+      seedPath: seededImageSkills.seedPath,
+    }, 'Imported deployable image Skill seed.');
+  }
   const pruneOperationalData = () => {
     repository.pruneExpiredOperationalData();
     commerce.failStaleManagedJobs(new Date(Date.now() - 24 * 60 * 60_000).toISOString());
@@ -559,6 +581,24 @@ export async function buildBusinessApp(
   }, 6 * 60 * 60_000);
   dataPruneTimer.unref();
   app.addHook('onClose', async () => clearInterval(dataPruneTimer));
+  let paymentReconciliationRunning = false;
+  const reconcilePayments = async () => {
+    if (!payments || paymentReconciliationRunning) return;
+    paymentReconciliationRunning = true;
+    try {
+      await payments.reconcileExpiredOrders((error, orderId) => {
+        app.log.error({ error, orderId }, 'Failed to reconcile an expired WeChat order.');
+      });
+      await payments.reconcileRefunds((error, refundNo) => {
+        app.log.error({ error, refundNo }, 'Failed to reconcile a WeChat refund.');
+      });
+    } finally {
+      paymentReconciliationRunning = false;
+    }
+  };
+  const paymentReconciliationTimer = setInterval(() => void reconcilePayments(), 60_000);
+  paymentReconciliationTimer.unref();
+  app.addHook('onClose', async () => clearInterval(paymentReconciliationTimer));
 
   await app.register(cookie);
   await app.register(helmet, {
@@ -584,7 +624,8 @@ export async function buildBusinessApp(
   });
 
   app.addHook('preParsing', async (request, _reply, payload) => {
-    if (!request.url.startsWith('/api/payments/wechat/notify')) return payload;
+    if (!request.url.startsWith('/api/payments/wechat/notify')
+      && !request.url.startsWith('/api/payments/wechat/refund-notify')) return payload;
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of payload) {
@@ -1213,16 +1254,9 @@ export async function buildBusinessApp(
 
   app.post('/api/payments/wechat/native/:orderId', async (request) => {
     const user = requireUser(request);
-    if (!wechatPay) throw new ApiError('微信自动支付尚未配置，请使用人工收款通道。', 503);
+    if (!payments) throw new ApiError('微信自动支付尚未配置，请使用人工收款通道。', 503);
     const { orderId } = request.params as { orderId: string };
-    const order = commerce.checkoutOrder(user.id, orderId);
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    const checkout = await wechatPay.createNativeOrder({
-      orderNo: order.order_no,
-      description: order.product_name,
-      amountCents: order.amount_cents,
-      expiresAt,
-    });
+    const checkout = await payments.createNativeCheckout(user.id, orderId);
     return {
       channel: 'wechat-native',
       qrCodeDataUrl: await QRCode.toDataURL(checkout.codeUrl, {
@@ -1231,7 +1265,7 @@ export async function buildBusinessApp(
         errorCorrectionLevel: 'M',
       }),
       expiresAt: checkout.expiresAt,
-      orderNo: order.order_no,
+      orderNo: checkout.orderNo,
     };
   });
 
@@ -1265,39 +1299,67 @@ export async function buildBusinessApp(
     return reply.code(200).send({ code: 'SUCCESS', message: '成功' });
   });
 
+  app.post('/api/payments/wechat/refund-notify', async (request, reply) => {
+    if (!wechatPay) throw new ApiError('微信退款回调未启用。', 503);
+    const rawBody = (request as FastifyRequest & { rawBody?: Buffer }).rawBody;
+    if (!rawBody) throw new ApiError('微信退款回调原始报文缺失。');
+    const notification = wechatPay.verifyAndDecryptRefundNotification(rawBody, {
+      timestamp: request.headers['wechatpay-timestamp'] as string | undefined,
+      nonce: request.headers['wechatpay-nonce'] as string | undefined,
+      signature: request.headers['wechatpay-signature'] as string | undefined,
+      serial: request.headers['wechatpay-serial'] as string | undefined,
+    });
+    const refund = notification.refund;
+    if (refund.mchid !== config.wechatPayMchId) throw new ApiError('微信退款回调商户身份不匹配。');
+    const refundStatus = normalizeWechatRefundStatus(refund.refund_status);
+    commerce.processVerifiedRefundEvent({
+      eventId: notification.eventId,
+      payloadHash: notification.payloadHash,
+      refundNo: refund.out_refund_no,
+      orderNo: refund.out_trade_no,
+      providerRefundId: refund.refund_id,
+      amountCents: refund.amount.refund,
+      status: refundStatus,
+      error: refundStatus === 'failed' ? '微信支付退款回调报告异常状态。' : undefined,
+      errorCode: refundStatus === 'failed' ? 'ABNORMAL' : undefined,
+    });
+    return reply.code(200).send({ code: 'SUCCESS', message: '成功' });
+  });
+
   app.get('/api/payments/wechat/order/:orderId', async (request) => {
     const user = requireUser(request);
-    if (!wechatPay) throw new ApiError('微信自动支付尚未配置。', 503);
+    if (!payments) throw new ApiError('微信自动支付尚未配置。', 503);
     const { orderId } = request.params as { orderId: string };
-    const order = repository.getOrder(orderId) as { id: string; user_id: string; order_no: string; amount_cents: number } | undefined;
-    if (!order || order.user_id !== user.id) throw new ApiError('订单不存在。', 404);
-    const payment = await wechatPay.queryNativeOrder(order.order_no);
-    if (payment.trade_state === 'SUCCESS' && payment.transaction_id) {
-      commerce.processVerifiedPaymentEvent({
-        channel: 'wechat-native-query',
-        eventId: `query:${payment.transaction_id}`,
-        payloadHash: createHash('sha256').update(JSON.stringify(payment)).digest('hex'),
-        orderNo: payment.out_trade_no,
-        providerTransactionId: payment.transaction_id,
-        amountCents: payment.amount.total,
-        currency: payment.amount.currency,
-        paidAt: payment.success_time || new Date().toISOString(),
-      });
-    } else if (['CLOSED', 'REVOKED', 'PAYERROR'].includes(payment.trade_state)) {
-      commerce.cancelPendingOrderByGateway(order.id);
-    }
-    return { order: repository.getOrder(orderId), payment };
+    return payments.refreshOrder(orderId, user.id);
   });
 
   app.post('/api/payments/wechat/order/:orderId/close', async (request) => {
     const user = requireUser(request);
-    if (!wechatPay) throw new ApiError('微信自动支付尚未配置。', 503);
+    if (!payments) throw new ApiError('微信自动支付尚未配置。', 503);
     const { orderId } = request.params as { orderId: string };
-    const order = repository.getOrder(orderId) as { id: string; user_id: string; order_no: string } | undefined;
+    return payments.cancelOrder(orderId, { userId: user.id, actorUserId: user.id });
+  });
+
+  app.post('/api/orders/:orderId/cancel', async (request) => {
+    const user = requireUser(request);
+    const { orderId } = request.params as { orderId: string };
+    const order = repository.getOrder(orderId) as { user_id?: string; checkout_channel?: string } | undefined;
     if (!order || order.user_id !== user.id) throw new ApiError('订单不存在。', 404);
-    await wechatPay.closeNativeOrder(order.order_no);
-    commerce.cancelPendingOrderByGateway(order.id);
-    return { order: repository.getOrder(orderId) };
+    if (order.checkout_channel === 'wechat-native') {
+      if (!payments) throw new ApiError('微信支付状态暂时无法确认，请稍后重试。', 503);
+      return payments.cancelOrder(orderId, { userId: user.id, actorUserId: user.id });
+    }
+    return {
+      state: 'cancelled',
+      order: repository.cancelOrder(orderId, user.id, '用户主动取消待支付订单。'),
+    };
+  });
+
+  app.post('/api/orders/:orderId/switch-to-manual', async (request) => {
+    const user = requireUser(request);
+    if (!payments) throw new ApiError('微信支付状态暂时无法确认，不能切换为人工付款。', 503);
+    const { orderId } = request.params as { orderId: string };
+    return payments.switchToManual(orderId, user.id);
   });
 
   app.get('/api/managed/jobs/:jobId', async (request, reply) => {
@@ -1746,6 +1808,34 @@ export async function buildBusinessApp(
     );
   });
 
+  app.get('/api/operations/image-skills', async () => ({
+    skills: publishedImageSkills.listPublicDefinitions(),
+  }));
+
+  app.get('/api/admin/image-skills', async (request) => {
+    requireAdmin(request);
+    return { skills: publishedImageSkills.listAdminSkills() };
+  });
+
+  app.put('/api/admin/image-skills/:id', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    const skill = body.skill && typeof body.skill === 'object' ? body.skill as Record<string, unknown> : {};
+    if (skill.id !== id) throw new ApiError('路径中的 Skill ID 与内容 ID 不一致。', 400);
+    const saved = publishedImageSkills.upsert(skill, admin.id);
+    const seed = publishedImageSkills.writeSeedFile(config.publishedImageSkillsSeedPath);
+    return { skill: saved, seed };
+  });
+
+  app.delete('/api/admin/image-skills/:id', async (request) => {
+    const admin = requireAdmin(request);
+    const { id } = request.params as { id: string };
+    const skill = publishedImageSkills.unpublish(id, admin.id);
+    const seed = publishedImageSkills.writeSeedFile(config.publishedImageSkillsSeedPath);
+    return { skill, seed };
+  });
+
   app.get('/api/admin/dashboard', async (request) => {
     requireAdmin(request);
     return {
@@ -1891,6 +1981,8 @@ export async function buildBusinessApp(
         typeof body.upstreamModelId === 'string' ? body.upstreamModelId : null,
         typeof body.backupProviderId === 'string' && body.backupProviderId.trim() ? body.backupProviderId.trim() : null,
         typeof body.backupUpstreamModelId === 'string' ? body.backupUpstreamModelId : null,
+        body.providerScope,
+        body.backupProviderScope,
       ),
     };
   });
@@ -1910,6 +2002,8 @@ export async function buildBusinessApp(
         typeof body.backupProviderId === 'string' && body.backupProviderId.trim() ? body.backupProviderId.trim() : null,
         typeof body.backupUpstreamModelId === 'string' ? body.backupUpstreamModelId : null,
         typeof body.requestProtocol === 'string' ? body.requestProtocol : null,
+        body.providerScope,
+        body.backupProviderScope,
       ),
     };
   });
@@ -2024,38 +2118,30 @@ export async function buildBusinessApp(
 
   app.post('/api/admin/orders/:id/refund', async (request) => {
     const admin = requireAdmin(request);
-    if (!wechatPay) throw new ApiError('微信自动支付尚未配置。', 503);
+    if (!payments) throw new ApiError('微信自动支付尚未配置。', 503);
     const { id } = request.params as { id: string };
     const body = bodyOf(request);
-    const refund = commerce.beginRefund(id, admin.id, stringValue(body.reason, 'Reason', false));
-    const refundRecord = refund as Record<string, unknown>;
-    if (String(refundRecord.status) === 'succeeded') return { refund };
     try {
-      const order = repository.getOrder(id) as { order_no: string; amount_cents: number } | undefined;
-      if (!order) throw new Error('订单不存在。');
-      const remote = await wechatPay.createRefund({
-        orderNo: order.order_no,
-        refundNo: String(refundRecord.out_refund_no),
-        amountCents: Number(refundRecord.amount_cents),
-        totalCents: order.amount_cents,
-        reason: stringValue(body.reason, 'Reason', false),
-      });
-      const status = remote.status === 'SUCCESS' ? 'succeeded' : 'processing';
-      return { refund: commerce.updateRefundState(String(refundRecord.out_refund_no), status, { providerRefundId: remote.refund_id }, admin.id) };
+      return { refund: await payments.createRefund(id, admin.id, stringValue(body.reason, 'Reason', false)) };
     } catch (error) {
+      if (error instanceof BusinessRuleError) throw error;
       const message = error instanceof Error ? error.message : '退款请求失败。';
-      commerce.updateRefundState(String(refundRecord.out_refund_no), 'failed', { error: message }, admin.id);
       throw new ApiError(message, 502);
     }
   });
 
   app.post('/api/admin/refunds/:refundNo/sync', async (request) => {
     const admin = requireAdmin(request);
-    if (!wechatPay) throw new ApiError('微信自动支付尚未配置。', 503);
+    if (!payments) throw new ApiError('微信自动支付尚未配置。', 503);
     const { refundNo } = request.params as { refundNo: string };
-    const remote = await wechatPay.queryRefund(refundNo);
-    const status = remote.status === 'SUCCESS' ? 'succeeded' : remote.status === 'CLOSED' ? 'closed' : remote.status === 'ABNORMAL' ? 'failed' : 'processing';
-    return { refund: commerce.updateRefundState(refundNo, status, { providerRefundId: remote.refund_id }, admin.id) };
+    return { refund: await payments.syncRefund(refundNo, admin.id) };
+  });
+
+  app.post('/api/admin/refunds/:refundNo/retry', async (request) => {
+    const admin = requireAdmin(request);
+    if (!payments) throw new ApiError('微信自动支付尚未配置。', 503);
+    const { refundNo } = request.params as { refundNo: string };
+    return { refund: await payments.retryRefund(refundNo, admin.id) };
   });
 
   app.post('/api/admin/orders/:id/confirm', async (request) => {
@@ -2083,6 +2169,12 @@ export async function buildBusinessApp(
   app.post('/api/admin/orders/:id/cancel', async (request) => {
     const admin = requireAdmin(request);
     const { id } = request.params as { id: string };
+    const order = repository.getOrder(id) as { checkout_channel?: string } | undefined;
+    if (!order) throw new ApiError('订单不存在。', 404);
+    if (order.checkout_channel === 'wechat-native') {
+      if (!payments) throw new ApiError('微信支付状态暂时无法确认，不能直接取消自动支付订单。', 503);
+      return payments.cancelOrder(id, { actorUserId: admin.id });
+    }
     return {
       order: repository.cancelOrder(
         id,

@@ -14,11 +14,12 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/server/dist ./server/dist
+COPY --from=build /app/config ./config
 COPY scripts/backup-sqlite.mjs ./scripts/backup-sqlite.mjs
 RUN groupadd --system --gid 10001 canvas \
   && useradd --system --uid 10001 --gid canvas --home-dir /app --shell /usr/sbin/nologin canvas \
-  && mkdir -p /app/server/data /app/backups \
-  && chown -R canvas:canvas /app/server/data /app/backups
+  && mkdir -p /app/server/data /app/backups /app/config \
+  && chown -R canvas:canvas /app/server/data /app/backups /app/config
 
 EXPOSE 8788
 VOLUME ["/app/server/data"]

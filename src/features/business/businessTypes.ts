@@ -54,6 +54,12 @@ export interface BusinessOrder {
   payment_channel?: string | null;
   provider_transaction_id?: string | null;
   checkout_channel: 'wechat-native' | 'manual-transfer';
+  payment_expires_at?: string | null;
+  replaces_order_id?: string | null;
+  replacement_order_id?: string | null;
+  replacement_order_no?: string | null;
+  refund_no?: string | null;
+  refund_status?: 'pending' | 'processing' | 'succeeded' | 'failed' | 'closed' | null;
   granted_ai_points_snapshot: number;
   refund_policy_version: string;
 }
@@ -219,9 +225,11 @@ export interface AdminAiPersonalProviderModelConfig {
 
 export interface AdminAiPersonalRouteConfig {
   capability: 'text' | 'image' | 'video' | 'audio';
+  provider_scope: 'shared' | 'admin';
   provider_id: string;
   provider_name: string;
   upstream_model_id?: string | null;
+  backup_provider_scope?: 'shared' | 'admin' | null;
   backup_provider_id?: string | null;
   backup_provider_name?: string | null;
   backup_upstream_model_id?: string | null;
@@ -231,10 +239,12 @@ export interface AdminAiPersonalRouteConfig {
 
 export interface AdminAiPersonalModelBindingConfig {
   catalog_model_id: string;
+  provider_scope: 'shared' | 'admin';
   provider_id: string;
   provider_name: string;
   upstream_model_id: string;
   request_protocol?: 'auto' | 'openai-images' | 'openai-chat' | 'gemini-native';
+  backup_provider_scope?: 'shared' | 'admin' | null;
   backup_provider_id?: string | null;
   backup_provider_name?: string | null;
   backup_upstream_model_id?: string | null;
@@ -321,10 +331,29 @@ export interface AdminAiJob {
   updated_at: string;
 }
 
+export interface AdminRefund {
+  id: string;
+  order_id: string;
+  order_no: string;
+  user_email: string;
+  out_refund_no: string;
+  provider_refund_id: string | null;
+  amount_cents: number;
+  reason: string;
+  status: 'pending' | 'processing' | 'succeeded' | 'failed' | 'closed';
+  error_code: string | null;
+  error: string | null;
+  retry_count: number;
+  last_synced_at: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
 export interface AdminPaymentEvents {
   webhooks: Array<Record<string, unknown>>;
   transactions: Array<Record<string, unknown>>;
-  refunds: Array<Record<string, unknown>>;
+  refunds: AdminRefund[];
 }
 
 export interface AiAdminConfiguration {

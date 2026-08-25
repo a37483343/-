@@ -18,7 +18,7 @@ chmod 700 backups deploy/secrets
 
 - `BUSINESS_ADMIN_EMAIL`、强管理员密码、至少 32 字符的随机 `BUSINESS_ENCRYPTION_SECRET`。
 - 至少一个真实验证码通道：`AUTH_EMAIL_WEBHOOK_URL` 或 `AUTH_SMS_WEBHOOK_URL`，并配置其 Bearer Token。
-- 客服微信；二维码未真实上传前让 `CUSTOMER_SERVICE_QR_URL` 保持空值。
+- 客服微信使用 `Anz3748`；项目会随构建发布 `public/assets/customer-service-wechat.png`，二维码可使用默认 `/assets/customer-service-wechat.png`，也可在环境变量中改成 HTTPS 图片地址。
 - 中转站地址只是初始值；每个托管模型的上游成本、用户售价和积分可在后台继续维护。
 - 管理员如需使用自己的运营中转，请在“后台管理 > AI 服务 > 管理员专属运营中转”新增服务商，先同步或手动添加上游模型，再按能力和运营模型绑定主中转、备用中转；主站遇到可重试故障时自动切换备用站，普通用户不会看到或调用该配置。
 - 微信支付材料未准备好时保持 `WECHAT_PAY_ENABLED=false`。

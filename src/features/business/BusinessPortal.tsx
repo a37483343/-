@@ -17,8 +17,8 @@ interface BusinessPortalProps {
 }
 
 const defaultPublicConfig: PublicBusinessConfig = {
-  customerServiceWechat: '请联系客服',
-  customerServiceQrUrl: '',
+  customerServiceWechat: 'Anz3748',
+  customerServiceQrUrl: '/assets/customer-service-wechat.png',
   checkoutMode: 'manual',
 };
 

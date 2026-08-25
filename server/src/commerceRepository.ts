@@ -7,6 +7,7 @@ type AiCapability = 'text' | 'image' | 'video' | 'audio' | 'multimodal';
 type ChargeCategory = 'skill_reasoning' | 'image_generation' | 'video_generation' | 'audio_generation';
 type ProviderMode = 'platform' | 'custom';
 type ImageRequestProtocol = 'auto' | 'openai-images' | 'openai-chat' | 'gemini-native';
+type AiRouteProviderScope = 'shared' | 'admin';
 
 function normalizeImageRequestProtocol(value: unknown, capability: AiCapability) : ImageRequestProtocol {
   if (capability !== 'image') return 'auto';
@@ -17,6 +18,23 @@ function normalizeImageRequestProtocol(value: unknown, capability: AiCapability)
 function effectiveImageRequestProtocol(value: unknown, capability: AiCapability): ImageRequestProtocol {
   const normalized = normalizeImageRequestProtocol(value, capability);
   return capability === 'image' && normalized === 'auto' ? 'openai-images' : normalized;
+}
+
+function providerSupportsCapability(capabilitiesJson: unknown, capability: AiCapability) {
+  let capabilities: unknown;
+  try {
+    capabilities = JSON.parse(String(capabilitiesJson || '[]'));
+  } catch {
+    capabilities = [];
+  }
+  const requiredCapability = capability === 'multimodal' ? 'text' : capability;
+  return Array.isArray(capabilities) && capabilities.includes(requiredCapability);
+}
+
+function normalizeAiRouteProviderScope(value: unknown): AiRouteProviderScope {
+  if (value === undefined || value === null || value === '' || value === 'admin') return 'admin';
+  if (value === 'shared') return value;
+  throw new BusinessRuleError('AI 路由服务商来源无效。');
 }
 
 interface PaymentOrderRow {
@@ -75,6 +93,7 @@ interface AdminAiProviderCredential {
 interface AdminAiRuntimeProvider extends AdminAiProviderCredential {
   model_id: string;
   request_protocol?: ImageRequestProtocol;
+  provider_scope: AiRouteProviderScope;
   route_source: 'binding' | 'capability';
   role: 'primary' | 'backup';
 }
@@ -679,6 +698,10 @@ export class CommerceRepository {
         timestamp,
         order.id,
       );
+      this.database.prepare(`
+        UPDATE payment_attempts SET status = 'paid', updated_at = ?, closed_at = ?
+        WHERE order_id = ? AND channel = 'wechat-native'
+      `).run(timestamp, timestamp, order.id);
       audit(this.database, options.actorUserId, 'order.fulfilled', 'order', order.id, {
         orderNo: order.order_no,
         channel: options.channel,
@@ -713,6 +736,48 @@ export class CommerceRepository {
              o.product_kind_snapshot AS product_kind
       FROM orders o WHERE o.id = ?
     `).get(orderId);
+  }
+
+  activePaymentAttempt(orderId: string) {
+    return this.database.prepare(`
+      SELECT * FROM payment_attempts
+      WHERE order_id = ? AND channel = 'wechat-native'
+        AND status = 'pending' AND code_url IS NOT NULL AND expires_at > ?
+    `).get(orderId, nowIso()) as Record<string, unknown> | undefined;
+  }
+
+  beginPaymentAttempt(orderId: string, orderNo: string, expiresAt: string) {
+    const timestamp = nowIso();
+    this.database.prepare(`
+      INSERT INTO payment_attempts (
+        id, order_id, channel, status, provider_order_no, expires_at, created_at, updated_at
+      ) VALUES (?, ?, 'wechat-native', 'creating', ?, ?, ?, ?)
+      ON CONFLICT(order_id, channel) DO UPDATE SET
+        status = 'creating', code_url = NULL, error_code = NULL, error = NULL,
+        expires_at = excluded.expires_at, updated_at = excluded.updated_at, closed_at = NULL
+    `).run(randomUUID(), orderId, orderNo, expiresAt, timestamp, timestamp);
+  }
+
+  completePaymentAttempt(orderId: string, codeUrl: string) {
+    this.database.prepare(`
+      UPDATE payment_attempts SET status = 'pending', code_url = ?, error_code = NULL,
+        error = NULL, updated_at = ? WHERE order_id = ? AND channel = 'wechat-native'
+    `).run(codeUrl, nowIso(), orderId);
+  }
+
+  failPaymentAttempt(orderId: string, error: string, errorCode = '') {
+    this.database.prepare(`
+      UPDATE payment_attempts SET status = 'failed', error_code = ?, error = ?, updated_at = ?
+      WHERE order_id = ? AND channel = 'wechat-native'
+    `).run(errorCode || null, error.slice(0, 500), nowIso(), orderId);
+  }
+
+  markPaymentAttemptClosed(orderId: string) {
+    const timestamp = nowIso();
+    this.database.prepare(`
+      UPDATE payment_attempts SET status = 'closed', updated_at = ?, closed_at = ?
+      WHERE order_id = ? AND channel = 'wechat-native'
+    `).run(timestamp, timestamp, orderId);
   }
 
   beginRefund(orderId: string, adminId: string, reason = '') {
@@ -751,7 +816,17 @@ export class CommerceRepository {
     }
   }
 
-  updateRefundState(refundNo: string, status: 'processing' | 'succeeded' | 'failed' | 'closed', patch: { providerRefundId?: string; error?: string } = {}, actorUserId: string | null = null) {
+  updateRefundState(
+    refundNo: string,
+    status: 'processing' | 'succeeded' | 'failed' | 'closed',
+    patch: {
+      providerRefundId?: string;
+      error?: string;
+      errorCode?: string;
+      incrementRetry?: boolean;
+    } = {},
+    actorUserId: string | null = null,
+  ) {
     this.database.exec('BEGIN IMMEDIATE');
     try {
       const refund = this.database.prepare('SELECT * FROM refunds WHERE out_refund_no = ?').get(refundNo) as {
@@ -766,9 +841,21 @@ export class CommerceRepository {
       const timestamp = nowIso();
       this.database.prepare(`
         UPDATE refunds SET status = ?, provider_refund_id = COALESCE(?, provider_refund_id),
-          error = ?, updated_at = ?, completed_at = CASE WHEN ? = 'succeeded' THEN ? ELSE completed_at END
+          error_code = ?, error = ?, retry_count = retry_count + ?, last_synced_at = ?,
+          updated_at = ?, completed_at = CASE WHEN ? = 'succeeded' THEN ? ELSE completed_at END
         WHERE out_refund_no = ?
-      `).run(status, patch.providerRefundId ?? null, patch.error?.slice(0, 500) ?? null, timestamp, status, timestamp, refundNo);
+      `).run(
+        status,
+        patch.providerRefundId ?? null,
+        patch.errorCode || null,
+        patch.error?.slice(0, 500) ?? null,
+        patch.incrementRetry ? 1 : 0,
+        timestamp,
+        timestamp,
+        status,
+        timestamp,
+        refundNo,
+      );
       if (status === 'succeeded') {
         const order = this.database.prepare('SELECT user_id FROM orders WHERE id = ?').get(refund.order_id) as { user_id: string };
         const lots = this.database.prepare('SELECT id, remaining_amount FROM wallet_lots WHERE order_id = ? AND remaining_amount > 0')
@@ -813,9 +900,91 @@ export class CommerceRepository {
     return this.database.prepare('SELECT * FROM refunds WHERE order_id = ?').get(orderId);
   }
 
-  cancelPendingOrderByGateway(orderId: string) {
+  refundByNumber(refundNo: string) {
+    return this.database.prepare(`
+      SELECT r.*, o.order_no, o.amount_cents AS order_amount_cents
+      FROM refunds r JOIN orders o ON o.id = r.order_id
+      WHERE r.out_refund_no = ?
+    `).get(refundNo) as Record<string, unknown> | undefined;
+  }
+
+  refundsForReconciliation(limit = 50) {
+    const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
+    return this.database.prepare(`
+      SELECT r.*, o.order_no, o.amount_cents AS order_amount_cents
+      FROM refunds r JOIN orders o ON o.id = r.order_id
+      WHERE r.status IN ('pending', 'processing')
+      ORDER BY COALESCE(r.last_synced_at, r.created_at), r.created_at
+      LIMIT ?
+    `).all(safeLimit) as unknown as Array<Record<string, unknown>>;
+  }
+
+  prepareRefundRetry(refundNo: string, actorUserId: string) {
+    const result = this.database.prepare(`
+      UPDATE refunds SET status = 'pending', error_code = NULL, error = NULL,
+        retry_count = retry_count + 1, updated_at = ?
+      WHERE out_refund_no = ? AND status = 'failed'
+    `).run(nowIso(), refundNo);
+    if (!result.changes) throw new BusinessRuleError('只有失败的退款单可以重试。');
+    audit(this.database, actorUserId, 'refund.retry', 'refund', refundNo);
+    return this.refundByNumber(refundNo)!;
+  }
+
+  processVerifiedRefundEvent(options: {
+    eventId: string;
+    payloadHash: string;
+    refundNo: string;
+    orderNo: string;
+    providerRefundId: string;
+    amountCents: number;
+    status: 'processing' | 'succeeded' | 'failed' | 'closed';
+    error?: string;
+    errorCode?: string;
+  }) {
+    const existingEvent = this.database.prepare(`
+      SELECT status FROM payment_webhook_events WHERE channel = 'wechat-refund' AND event_id = ?
+    `).get(options.eventId) as { status: string } | undefined;
+    if (existingEvent?.status === 'processed') return this.refundByNumber(options.refundNo);
+    this.database.prepare(`
+      INSERT OR IGNORE INTO payment_webhook_events (
+        id, channel, event_id, payload_hash, status, created_at
+      ) VALUES (?, 'wechat-refund', ?, ?, 'received', ?)
+    `).run(randomUUID(), options.eventId, options.payloadHash, nowIso());
+    try {
+      const refund = this.refundByNumber(options.refundNo);
+      if (!refund) throw new BusinessRuleError('退款回调对应的本站退款单不存在。');
+      if (String(refund.order_no) !== options.orderNo) {
+        throw new BusinessRuleError('退款回调订单号与本站退款单不一致。');
+      }
+      if (Number(refund.amount_cents) !== options.amountCents) {
+        throw new BusinessRuleError('退款回调金额与本站退款单不一致。');
+      }
+      const result = this.updateRefundState(options.refundNo, options.status, {
+        providerRefundId: options.providerRefundId,
+        error: options.error,
+        errorCode: options.errorCode,
+      });
+      this.database.prepare(`
+        UPDATE payment_webhook_events SET status = 'processed', processed_at = ?
+        WHERE channel = 'wechat-refund' AND event_id = ?
+      `).run(nowIso(), options.eventId);
+      return result;
+    } catch (error) {
+      this.database.prepare(`
+        UPDATE payment_webhook_events SET status = 'rejected', error = ?, processed_at = ?
+        WHERE channel = 'wechat-refund' AND event_id = ?
+      `).run(error instanceof Error ? error.message.slice(0, 500) : '退款回调处理失败。', nowIso(), options.eventId);
+      throw error;
+    }
+  }
+
+  cancelPendingOrderByGateway(orderId: string, actorUserId: string | null = null, note = '微信支付订单已关闭。') {
     const result = this.database.prepare(`UPDATE orders SET payment_status = 'cancelled', admin_note = ?, updated_at = ? WHERE id = ? AND payment_status = 'pending'`)
-      .run('微信支付订单已关闭。', nowIso(), orderId);
+      .run(note.slice(0, 240), nowIso(), orderId);
+    if (result.changes > 0) {
+      this.markPaymentAttemptClosed(orderId);
+      audit(this.database, actorUserId, 'order.cancelled', 'order', orderId, { note, channel: 'wechat-native' });
+    }
     return result.changes > 0;
   }
 
@@ -881,7 +1050,6 @@ export class CommerceRepository {
       checkout_channel: string;
     } | undefined;
     if (order?.payment_expires_at && Date.parse(order.payment_expires_at) <= Date.now()) {
-      this.cancelPendingOrderByGateway(order.id);
       throw new BusinessRuleError('订单已超过支付有效期，请重新下单。');
     }
     if (!order) throw new BusinessRuleError('订单不存在。');
@@ -1066,6 +1234,7 @@ export class CommerceRepository {
     const models = (this.database.prepare(`
       SELECT m.*, p.name AS provider_name FROM ai_models m
       JOIN ai_providers p ON p.id = m.provider_id
+      WHERE m.catalog_visible = 1
       ORDER BY p.sort_order, m.capability, m.display_name
     `).all() as unknown as Array<Record<string, unknown>>).map((model) => ({
       ...model,
@@ -1092,8 +1261,9 @@ export class CommerceRepository {
              m.retail_price_fen, m.points_cost, m.pricing_dimensions_json,
              m.enabled
       FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id
-      WHERE (m.enabled = 1 AND p.enabled = 1)
-         OR (? IS NOT NULL AND m.capability = 'image')
+      WHERE m.catalog_visible = 1
+        AND ((m.enabled = 1 AND p.enabled = 1)
+          OR (? IS NOT NULL AND m.capability = 'image'))
       ORDER BY m.capability, m.display_name
     `).all(adminId ?? null);
     return {
@@ -1662,6 +1832,22 @@ export class CommerceRepository {
       SELECT COUNT(*) AS count FROM ai_jobs j JOIN ai_models m ON m.id = j.model_id WHERE m.provider_id = ?
     `).get(providerId) as { count: number };
     if (jobs.count) throw new BusinessRuleError('该服务商已有历史任务，请关闭而不是删除。');
+    this.database.prepare(`
+      DELETE FROM admin_ai_routes WHERE provider_scope = 'shared' AND provider_id = ?
+    `).run(providerId);
+    this.database.prepare(`
+      UPDATE admin_ai_routes
+      SET backup_provider_scope = NULL, backup_provider_id = NULL, backup_upstream_model_id = NULL
+      WHERE backup_provider_scope = 'shared' AND backup_provider_id = ?
+    `).run(providerId);
+    this.database.prepare(`
+      DELETE FROM admin_ai_model_bindings WHERE provider_scope = 'shared' AND provider_id = ?
+    `).run(providerId);
+    this.database.prepare(`
+      UPDATE admin_ai_model_bindings
+      SET backup_provider_scope = NULL, backup_provider_id = NULL, backup_upstream_model_id = NULL
+      WHERE backup_provider_scope = 'shared' AND backup_provider_id = ?
+    `).run(providerId);
     this.database.prepare('DELETE FROM ai_models WHERE provider_id = ?').run(providerId);
     const result = this.database.prepare('DELETE FROM ai_providers WHERE id = ?').run(providerId);
     if (!result.changes) throw new BusinessRuleError('AI 服务商不存在。');
@@ -1715,19 +1901,91 @@ export class CommerceRepository {
     }
     const normalized = Array.from(normalizedByKey.values()).slice(0, 2_000);
     if (!normalized.length) throw new BusinessRuleError('服务商没有返回可用模型。');
+    const currentKeys = new Set(normalized.map((model) => `${model.modelId}\u0000${model.endpointPath}`));
+    const currentModelIds = new Set(normalized.map((model) => model.modelId));
     const timestamp = nowIso();
     this.database.exec('BEGIN IMMEDIATE');
     try {
-      const insert = this.database.prepare(`
-        INSERT OR IGNORE INTO ai_models (
+      const existing = this.database.prepare(`
+        SELECT id, model_id, endpoint_path, catalog_visible
+        FROM ai_models WHERE provider_id = ?
+      `).all(providerId) as Array<{
+        id: string;
+        model_id: string;
+        endpoint_path: string;
+        catalog_visible: number;
+      }>;
+      const staleModels = existing.filter((model) => (
+        Boolean(model.catalog_visible) && !currentKeys.has(`${model.model_id}\u0000${model.endpoint_path}`)
+      ));
+      const staleUpstreamModelIds = new Set(staleModels
+        .filter((model) => !currentModelIds.has(model.model_id))
+        .map((model) => model.model_id));
+      const deletePrimaryBindings = this.database.prepare(`
+        DELETE FROM admin_ai_model_bindings
+        WHERE provider_scope = 'shared' AND provider_id = ? AND upstream_model_id = ?
+      `);
+      const clearBackupBindings = this.database.prepare(`
+        UPDATE admin_ai_model_bindings
+        SET backup_provider_scope = NULL, backup_provider_id = NULL, backup_upstream_model_id = NULL
+        WHERE backup_provider_scope = 'shared' AND backup_provider_id = ? AND backup_upstream_model_id = ?
+      `);
+      const disablePrimaryRoutes = this.database.prepare(`
+        UPDATE admin_ai_routes SET upstream_model_id = NULL, enabled = 0, updated_at = ?
+        WHERE provider_scope = 'shared' AND provider_id = ? AND upstream_model_id = ?
+      `);
+      const clearBackupRoutes = this.database.prepare(`
+        UPDATE admin_ai_routes
+        SET backup_provider_scope = NULL, backup_provider_id = NULL, backup_upstream_model_id = NULL, updated_at = ?
+        WHERE backup_provider_scope = 'shared' AND backup_provider_id = ? AND backup_upstream_model_id = ?
+      `);
+      for (const upstreamModelId of staleUpstreamModelIds) {
+        deletePrimaryBindings.run(providerId, upstreamModelId);
+        clearBackupBindings.run(providerId, upstreamModelId);
+        disablePrimaryRoutes.run(timestamp, providerId, upstreamModelId);
+        clearBackupRoutes.run(timestamp, providerId, upstreamModelId);
+      }
+
+      const deleteCatalogBindings = this.database.prepare(`
+        DELETE FROM admin_ai_model_bindings WHERE catalog_model_id = ?
+      `);
+      const referenced = this.database.prepare(`
+        SELECT CASE WHEN
+          EXISTS(SELECT 1 FROM ai_jobs WHERE model_id = ?)
+          OR EXISTS(SELECT 1 FROM skill_run_items WHERE model_id = ?)
+        THEN 1 ELSE 0 END AS referenced
+      `);
+      const retire = this.database.prepare(`
+        UPDATE ai_models SET catalog_visible = 0, enabled = 0, updated_at = ? WHERE id = ?
+      `);
+      const remove = this.database.prepare('DELETE FROM ai_models WHERE id = ?');
+      let removedCount = 0;
+      let retiredCount = 0;
+      for (const model of staleModels) {
+        deleteCatalogBindings.run(model.id);
+        const usage = referenced.get(model.id, model.id) as { referenced: number };
+        if (usage.referenced) {
+          retire.run(timestamp, model.id);
+          retiredCount += 1;
+        } else {
+          remove.run(model.id);
+          removedCount += 1;
+        }
+      }
+
+      const upsert = this.database.prepare(`
+        INSERT INTO ai_models (
           id, provider_id, display_name, model_id, capability, endpoint_path,
           billing_unit, upstream_cost_micros, upstream_currency, retail_price_fen,
           minimum_retail_price_fen, points_cost, input_points_per_million, output_points_per_million,
-          pricing_dimensions_json, enabled, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'CNY', 0, 0, 0, 0, 0, '{}', 0, ?, ?)
+          pricing_dimensions_json, enabled, catalog_visible, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'CNY', 0, 0, 0, 0, 0, '{}', 0, 1, ?, ?)
+        ON CONFLICT(provider_id, model_id, endpoint_path) DO UPDATE SET
+          catalog_visible = 1,
+          updated_at = excluded.updated_at
       `);
       for (const model of normalized) {
-        insert.run(
+        upsert.run(
           `model-${randomUUID()}`,
           providerId,
           model.displayName,
@@ -1741,6 +1999,8 @@ export class CommerceRepository {
       }
       audit(this.database, adminId, 'ai.provider.models-synced', 'ai-provider', providerId, {
         count: normalized.length,
+        removedCount,
+        retiredCount,
       });
       this.database.exec('COMMIT');
     } catch (error) {
@@ -1762,15 +2022,21 @@ export class CommerceRepository {
       capabilities: JSON.parse(String(provider.capabilities_json || '[]')),
     }));
     const routes = this.database.prepare(`
-      SELECT r.capability, r.provider_id, r.upstream_model_id, r.enabled, r.updated_at,
-             p.name AS provider_name,
-             r.backup_provider_id, r.backup_upstream_model_id,
-             bp.name AS backup_provider_name
+      SELECT r.capability, r.provider_scope, r.provider_id, r.upstream_model_id,
+             r.enabled, r.updated_at, COALESCE(ap.name, sp.name) AS provider_name,
+             r.backup_provider_scope, r.backup_provider_id, r.backup_upstream_model_id,
+             COALESCE(abp.name, sbp.name) AS backup_provider_name
       FROM admin_ai_routes r
-      JOIN admin_ai_providers p ON p.id = r.provider_id
-      LEFT JOIN admin_ai_providers bp ON bp.id = r.backup_provider_id AND bp.admin_user_id = ?
+      LEFT JOIN admin_ai_providers ap
+        ON r.provider_scope = 'admin' AND ap.id = r.provider_id AND ap.admin_user_id = r.admin_user_id
+      LEFT JOIN ai_providers sp ON r.provider_scope = 'shared' AND sp.id = r.provider_id
+      LEFT JOIN admin_ai_providers abp
+        ON r.backup_provider_scope = 'admin' AND abp.id = r.backup_provider_id
+          AND abp.admin_user_id = r.admin_user_id
+      LEFT JOIN ai_providers sbp
+        ON r.backup_provider_scope = 'shared' AND sbp.id = r.backup_provider_id
       WHERE r.admin_user_id = ? ORDER BY r.capability
-    `).all(adminId, adminId);
+    `).all(adminId);
     const models = (this.database.prepare(`
       SELECT pm.id, pm.provider_id, pm.model_id, pm.display_name, pm.capabilities_json,
              pm.source, pm.enabled, pm.synced_at, pm.created_at, pm.updated_at,
@@ -1784,19 +2050,25 @@ export class CommerceRepository {
       capabilities: JSON.parse(String(model.capabilities_json || '[]')),
     }));
     const bindings = this.database.prepare(`
-      SELECT b.catalog_model_id, b.provider_id, b.upstream_model_id, b.enabled, b.updated_at,
-             b.request_protocol,
-             p.name AS provider_name, m.display_name AS catalog_display_name,
-             m.model_id AS catalog_model_key, m.capability,
-             b.backup_provider_id, b.backup_upstream_model_id,
-             bp.name AS backup_provider_name
+      SELECT b.catalog_model_id, b.provider_scope, b.provider_id, b.upstream_model_id,
+             b.enabled, b.updated_at, b.request_protocol,
+             COALESCE(ap.name, sp.name) AS provider_name,
+             m.display_name AS catalog_display_name, m.model_id AS catalog_model_key, m.capability,
+             b.backup_provider_scope, b.backup_provider_id, b.backup_upstream_model_id,
+             COALESCE(abp.name, sbp.name) AS backup_provider_name
       FROM admin_ai_model_bindings b
-      JOIN admin_ai_providers p ON p.id = b.provider_id
+      LEFT JOIN admin_ai_providers ap
+        ON b.provider_scope = 'admin' AND ap.id = b.provider_id AND ap.admin_user_id = b.admin_user_id
+      LEFT JOIN ai_providers sp ON b.provider_scope = 'shared' AND sp.id = b.provider_id
       JOIN ai_models m ON m.id = b.catalog_model_id
-      LEFT JOIN admin_ai_providers bp ON bp.id = b.backup_provider_id AND bp.admin_user_id = ?
+      LEFT JOIN admin_ai_providers abp
+        ON b.backup_provider_scope = 'admin' AND abp.id = b.backup_provider_id
+          AND abp.admin_user_id = b.admin_user_id
+      LEFT JOIN ai_providers sbp
+        ON b.backup_provider_scope = 'shared' AND sbp.id = b.backup_provider_id
       WHERE b.admin_user_id = ?
       ORDER BY m.capability, m.display_name
-    `).all(adminId, adminId);
+    `).all(adminId);
     return { providers, routes, models, bindings };
   }
 
@@ -1967,6 +2239,24 @@ export class CommerceRepository {
   }
 
   deleteAdminAiProvider(providerId: string, adminId: string) {
+    this.database.prepare(`
+      DELETE FROM admin_ai_routes
+      WHERE admin_user_id = ? AND provider_scope = 'admin' AND provider_id = ?
+    `).run(adminId, providerId);
+    this.database.prepare(`
+      UPDATE admin_ai_routes
+      SET backup_provider_scope = NULL, backup_provider_id = NULL, backup_upstream_model_id = NULL
+      WHERE admin_user_id = ? AND backup_provider_scope = 'admin' AND backup_provider_id = ?
+    `).run(adminId, providerId);
+    this.database.prepare(`
+      DELETE FROM admin_ai_model_bindings
+      WHERE admin_user_id = ? AND provider_scope = 'admin' AND provider_id = ?
+    `).run(adminId, providerId);
+    this.database.prepare(`
+      UPDATE admin_ai_model_bindings
+      SET backup_provider_scope = NULL, backup_provider_id = NULL, backup_upstream_model_id = NULL
+      WHERE admin_user_id = ? AND backup_provider_scope = 'admin' AND backup_provider_id = ?
+    `).run(adminId, providerId);
     const result = this.database.prepare(`
       DELETE FROM admin_ai_providers WHERE id = ? AND admin_user_id = ?
     `).run(providerId, adminId);
@@ -1974,17 +2264,31 @@ export class CommerceRepository {
     audit(this.database, adminId, 'admin-ai-provider.deleted', 'admin-ai-provider', providerId);
   }
 
-  private adminAiProviderForCapability(adminId: string, providerId: string, capability: string) {
-    const provider = this.database.prepare(`
-      SELECT id, capabilities_json FROM admin_ai_providers
-      WHERE id = ? AND admin_user_id = ? AND enabled = 1
-    `).get(providerId, adminId) as { id: string; capabilities_json: string } | undefined;
-    if (!provider) throw new BusinessRuleError('管理员专属中转不存在或已停用。');
-    const capabilities = JSON.parse(provider.capabilities_json || '[]') as unknown;
-    if (!Array.isArray(capabilities) || !capabilities.includes(capability)) {
-      throw new BusinessRuleError('该专属中转未声明支持此模型类型。');
+  private aiRouteProviderForCapability(
+    adminId: string,
+    providerScope: AiRouteProviderScope,
+    providerId: string,
+    capability: string,
+  ) {
+    const provider = providerScope === 'shared'
+      ? this.database.prepare(`
+          SELECT id, capabilities_json FROM ai_providers
+          WHERE id = ? AND enabled = 1
+        `).get(providerId)
+      : this.database.prepare(`
+          SELECT id, capabilities_json FROM admin_ai_providers
+          WHERE id = ? AND admin_user_id = ? AND enabled = 1
+        `).get(providerId, adminId);
+    if (!provider) {
+      throw new BusinessRuleError(providerScope === 'shared'
+        ? '平台共享服务商不存在或已停用。'
+        : '管理员专属中转不存在或已停用。');
     }
-    return provider;
+    const typedProvider = provider as { id: string; capabilities_json: string };
+    if (!providerSupportsCapability(typedProvider.capabilities_json, capability as AiCapability)) {
+      throw new BusinessRuleError('该服务商未声明支持此模型类型。');
+    }
+    return typedProvider;
   }
 
   setAdminAiRoute(
@@ -1995,29 +2299,45 @@ export class CommerceRepository {
     upstreamModelId?: string | null,
     backupProviderId?: string | null,
     backupUpstreamModelId?: string | null,
+    providerScopeInput?: unknown,
+    backupProviderScopeInput?: unknown,
   ) {
-    if (!['text', 'image', 'video', 'audio'].includes(capability)) throw new BusinessRuleError('专属中转能力类型无效。');
+    if (!['text', 'image', 'video', 'audio'].includes(capability)) {
+      throw new BusinessRuleError('AI 路由能力类型无效。');
+    }
     if (providerId) {
-      this.adminAiProviderForCapability(adminId, providerId, capability);
-      if (backupProviderId) {
-        if (backupProviderId === providerId) throw new BusinessRuleError('备用中转必须与主中转不同。');
-        this.adminAiProviderForCapability(adminId, backupProviderId, capability);
+      const providerScope = normalizeAiRouteProviderScope(providerScopeInput);
+      const backupProviderScope = backupProviderId
+        ? normalizeAiRouteProviderScope(backupProviderScopeInput)
+        : null;
+      this.aiRouteProviderForCapability(adminId, providerScope, providerId, capability);
+      if (backupProviderId && backupProviderScope) {
+        if (backupProviderId === providerId && backupProviderScope === providerScope) {
+          throw new BusinessRuleError('备用中转必须与主中转不同。');
+        }
+        this.aiRouteProviderForCapability(adminId, backupProviderScope, backupProviderId, capability);
       }
       this.database.prepare(`
         INSERT INTO admin_ai_routes (
-          admin_user_id, capability, provider_id, upstream_model_id,
-          backup_provider_id, backup_upstream_model_id, enabled, updated_at
-        ) VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?)
-        ON CONFLICT(admin_user_id, capability) DO UPDATE SET provider_id = excluded.provider_id,
+          admin_user_id, capability, provider_scope, provider_id, upstream_model_id,
+          backup_provider_scope, backup_provider_id, backup_upstream_model_id, enabled, updated_at
+        ) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?)
+        ON CONFLICT(admin_user_id, capability) DO UPDATE SET
+          provider_scope = excluded.provider_scope,
+          provider_id = excluded.provider_id,
           upstream_model_id = excluded.upstream_model_id,
+          backup_provider_scope = excluded.backup_provider_scope,
           backup_provider_id = excluded.backup_provider_id,
           backup_upstream_model_id = excluded.backup_upstream_model_id,
-          enabled = excluded.enabled, updated_at = excluded.updated_at
+          enabled = excluded.enabled,
+          updated_at = excluded.updated_at
       `).run(
         adminId,
         capability,
+        providerScope,
         providerId,
         typeof upstreamModelId === 'string' ? upstreamModelId.trim().slice(0, 240) : '',
+        backupProviderScope ?? '',
         backupProviderId ?? '',
         typeof backupUpstreamModelId === 'string' ? backupUpstreamModelId.trim().slice(0, 240) : '',
         enabled ? 1 : 0,
@@ -2029,9 +2349,11 @@ export class CommerceRepository {
     }
     audit(this.database, adminId, 'admin-ai-route.updated', 'admin-ai-route', `${adminId}:${capability}`, {
       capability,
+      providerScope: providerId ? normalizeAiRouteProviderScope(providerScopeInput) : null,
       providerId,
       enabled,
       upstreamModelId: upstreamModelId ?? null,
+      backupProviderScope: backupProviderId ? normalizeAiRouteProviderScope(backupProviderScopeInput) : null,
       backupProviderId: backupProviderId ?? null,
       backupUpstreamModelId: backupUpstreamModelId ?? null,
     });
@@ -2047,6 +2369,8 @@ export class CommerceRepository {
     backupProviderId?: string | null,
     backupUpstreamModelId?: string | null,
     requestProtocol?: string | null,
+    providerScopeInput?: unknown,
+    backupProviderScopeInput?: unknown,
   ) {
     const catalogModel = this.database.prepare(`
       SELECT id, capability, model_id FROM ai_models WHERE id = ?
@@ -2059,11 +2383,17 @@ export class CommerceRepository {
       audit(this.database, adminId, 'admin-ai-model-binding.deleted', 'ai-model', catalogModelId);
       return this.adminAiConfiguration(adminId).bindings;
     }
+    const providerScope = normalizeAiRouteProviderScope(providerScopeInput);
+    const backupProviderScope = backupProviderId
+      ? normalizeAiRouteProviderScope(backupProviderScopeInput)
+      : null;
     const requiredCapability = adminRouteCapability(catalogModel.capability);
-    this.adminAiProviderForCapability(adminId, providerId, requiredCapability);
-    if (backupProviderId) {
-      if (backupProviderId === providerId) throw new BusinessRuleError('备用中转必须与主中转不同。');
-      this.adminAiProviderForCapability(adminId, backupProviderId, requiredCapability);
+    this.aiRouteProviderForCapability(adminId, providerScope, providerId, requiredCapability);
+    if (backupProviderId && backupProviderScope) {
+      if (backupProviderId === providerId && backupProviderScope === providerScope) {
+        throw new BusinessRuleError('备用中转必须与主中转不同。');
+      }
+      this.aiRouteProviderForCapability(adminId, backupProviderScope, backupProviderId, requiredCapability);
     }
     const cleanModelId = typeof upstreamModelId === 'string' ? upstreamModelId.trim().slice(0, 240) : '';
     if (!cleanModelId) throw new BusinessRuleError('请选择或填写上游模型 ID。');
@@ -2071,13 +2401,16 @@ export class CommerceRepository {
     const timestamp = nowIso();
     this.database.prepare(`
       INSERT INTO admin_ai_model_bindings (
-        admin_user_id, catalog_model_id, provider_id, upstream_model_id, request_protocol,
-        backup_provider_id, backup_upstream_model_id, enabled, updated_at
-      ) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?)
+        admin_user_id, catalog_model_id, provider_scope, provider_id, upstream_model_id,
+        request_protocol, backup_provider_scope, backup_provider_id,
+        backup_upstream_model_id, enabled, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?)
       ON CONFLICT(admin_user_id, catalog_model_id) DO UPDATE SET
+        provider_scope = excluded.provider_scope,
         provider_id = excluded.provider_id,
         upstream_model_id = excluded.upstream_model_id,
         request_protocol = excluded.request_protocol,
+        backup_provider_scope = excluded.backup_provider_scope,
         backup_provider_id = excluded.backup_provider_id,
         backup_upstream_model_id = excluded.backup_upstream_model_id,
         enabled = excluded.enabled,
@@ -2085,18 +2418,22 @@ export class CommerceRepository {
     `).run(
       adminId,
       catalogModelId,
+      providerScope,
       providerId,
       cleanModelId,
       cleanRequestProtocol,
+      backupProviderScope ?? '',
       backupProviderId ?? '',
       typeof backupUpstreamModelId === 'string' ? backupUpstreamModelId.trim().slice(0, 240) : '',
       enabled ? 1 : 0,
       timestamp,
     );
     audit(this.database, adminId, 'admin-ai-model-binding.updated', 'ai-model', catalogModelId, {
+      providerScope,
       providerId,
       upstreamModelId: cleanModelId,
       requestProtocol: cleanRequestProtocol,
+      backupProviderScope,
       backupProviderId: backupProviderId ?? null,
       backupUpstreamModelId: backupUpstreamModelId ?? null,
       enabled,
@@ -2114,8 +2451,56 @@ export class CommerceRepository {
     return provider;
   }
 
-  adminAiRuntimeProviders(
+  private isInternalDefaultModelId(modelId: unknown) {
+    return typeof modelId === 'string'
+      && /^platform-(?:text|image|video|audio)-default$/i.test(modelId.trim());
+  }
+
+  private configuredProviderModelId(
     adminId: string,
+    providerScope: AiRouteProviderScope,
+    providerId: string,
+    capability: AiCapability,
+  ) {
+    const requiredCapability = capability === 'multimodal' ? 'text' : capability;
+    if (providerScope === 'shared') {
+      const row = this.database.prepare(`
+        SELECT m.model_id
+        FROM ai_models m
+        JOIN ai_providers p ON p.id = m.provider_id
+        WHERE m.provider_id = ?
+          AND m.catalog_visible = 1
+          AND m.enabled = 1
+          AND p.enabled = 1
+          AND (m.capability = ? OR (? = 'text' AND m.capability = 'multimodal'))
+        ORDER BY m.version DESC, m.display_name, m.model_id
+        LIMIT 1
+      `).get(providerId, requiredCapability, requiredCapability) as { model_id?: string } | undefined;
+      return typeof row?.model_id === 'string' && row.model_id.trim() ? row.model_id.trim() : null;
+    }
+
+    const rows = this.database.prepare(`
+      SELECT pm.model_id, pm.capabilities_json
+      FROM admin_ai_provider_models pm
+      JOIN admin_ai_providers p ON p.id = pm.provider_id
+      WHERE pm.provider_id = ? AND p.admin_user_id = ?
+        AND pm.enabled = 1 AND p.enabled = 1
+      ORDER BY pm.updated_at DESC, pm.display_name, pm.model_id
+    `).all(providerId, adminId) as Array<{ model_id?: string; capabilities_json?: string }>;
+    const match = rows.find((row) => {
+      if (typeof row.model_id !== 'string' || !row.model_id.trim()) return false;
+      try {
+        const capabilities = JSON.parse(String(row.capabilities_json || '[]'));
+        return Array.isArray(capabilities)
+          && (capabilities.includes(requiredCapability) || (requiredCapability === 'text' && capabilities.includes('multimodal')));
+      } catch {
+        return false;
+      }
+    });
+    return match?.model_id?.trim() || null;
+  }
+
+  adminAiRuntimeProviders(    adminId: string,
     capability: AiCapability,
     catalogModelId?: string,
     requestedModel?: string,
@@ -2124,74 +2509,113 @@ export class CommerceRepository {
     const candidates: AdminAiRuntimeProvider[] = [];
     const seen = new Set<string>();
     const addCandidate = (
+      providerScopeInput: unknown,
       providerId: string | null | undefined,
       upstreamModelId: string | null | undefined,
       routeSource: AdminAiRuntimeProvider['route_source'],
       role: AdminAiRuntimeProvider['role'],
       requestProtocol?: unknown,
     ) => {
-      if (!providerId || seen.has(`${providerId}:${upstreamModelId ?? ''}`)) return;
-      const provider = this.database.prepare(`
-        SELECT id, name, protocol, base_url, encrypted_api_key, capabilities_json,
-               timeout_ms, max_concurrency
-        FROM admin_ai_providers
-        WHERE id = ? AND admin_user_id = ? AND enabled = 1
-      `).get(providerId, adminId) as (AdminAiProviderCredential & { capabilities_json: string }) | undefined;
+      if (!providerId) return;
+      const providerScope = normalizeAiRouteProviderScope(providerScopeInput);
+      const candidateKey = `${providerScope}:${providerId}:${upstreamModelId ?? ''}`;
+      if (seen.has(candidateKey)) return;
+      const provider = providerScope === 'shared'
+        ? this.database.prepare(`
+            SELECT id, name, protocol, base_url, encrypted_api_key, capabilities_json,
+                   timeout_ms, max_concurrency
+            FROM ai_providers
+            WHERE id = ? AND enabled = 1
+          `).get(providerId)
+        : this.database.prepare(`
+            SELECT id, name, protocol, base_url, encrypted_api_key, capabilities_json,
+                   timeout_ms, max_concurrency
+            FROM admin_ai_providers
+            WHERE id = ? AND admin_user_id = ? AND enabled = 1
+          `).get(providerId, adminId);
       if (!provider) return;
-      const capabilities = JSON.parse(provider.capabilities_json || '[]') as unknown;
-      if (!Array.isArray(capabilities) || !capabilities.includes(routeCapability)) return;
-      const modelId = typeof upstreamModelId === 'string' && upstreamModelId.trim()
+      const typedProvider = provider as unknown as AdminAiProviderCredential & { capabilities_json: string };
+      if (!providerSupportsCapability(typedProvider.capabilities_json, routeCapability)) return;
+      const configuredModelId = typeof upstreamModelId === 'string' && upstreamModelId.trim()
         ? upstreamModelId.trim().slice(0, 240)
         : requestedModel || '';
-      seen.add(`${providerId}:${modelId}`);
+      const modelId = this.isInternalDefaultModelId(configuredModelId)
+        ? this.configuredProviderModelId(adminId, providerScope, providerId, routeCapability) ?? ''
+        : configuredModelId;
+      seen.add(`${providerScope}:${providerId}:${modelId}`);
       candidates.push({
-        id: provider.id,
-        name: provider.name,
-        protocol: provider.protocol,
-        base_url: provider.base_url,
-        encrypted_api_key: provider.encrypted_api_key,
-        timeout_ms: provider.timeout_ms,
-        max_concurrency: provider.max_concurrency,
+        id: typedProvider.id,
+        name: typedProvider.name,
+        protocol: typedProvider.protocol,
+        base_url: typedProvider.base_url,
+        encrypted_api_key: typedProvider.encrypted_api_key,
+        timeout_ms: typedProvider.timeout_ms,
+        max_concurrency: typedProvider.max_concurrency,
         model_id: modelId,
         request_protocol: effectiveImageRequestProtocol(requestProtocol, routeCapability),
+        provider_scope: providerScope,
         route_source: routeSource,
         role,
       });
     };
     if (catalogModelId) {
       const binding = this.database.prepare(`
-        SELECT b.provider_id, b.upstream_model_id, b.request_protocol,
-               b.backup_provider_id, b.backup_upstream_model_id
+        SELECT b.provider_scope, b.provider_id, b.upstream_model_id, b.request_protocol,
+               b.backup_provider_scope, b.backup_provider_id, b.backup_upstream_model_id
         FROM admin_ai_model_bindings b
         WHERE b.admin_user_id = ? AND b.catalog_model_id = ?
           AND b.enabled = 1
       `).get(adminId, catalogModelId) as {
+        provider_scope: AiRouteProviderScope;
         provider_id: string;
         upstream_model_id: string;
         request_protocol?: string | null;
+        backup_provider_scope: AiRouteProviderScope | null;
         backup_provider_id: string | null;
         backup_upstream_model_id: string | null;
       } | undefined;
       if (binding) {
-        addCandidate(binding.provider_id, binding.upstream_model_id, 'binding', 'primary', binding.request_protocol);
-        addCandidate(binding.backup_provider_id, binding.backup_upstream_model_id, 'binding', 'backup', binding.request_protocol);
+        addCandidate(
+          binding.provider_scope,
+          binding.provider_id,
+          binding.upstream_model_id,
+          'binding',
+          'primary',
+          binding.request_protocol,
+        );
+        addCandidate(
+          binding.backup_provider_scope,
+          binding.backup_provider_id,
+          binding.backup_upstream_model_id,
+          'binding',
+          'backup',
+          binding.request_protocol,
+        );
         if (candidates.length) return candidates;
       }
     }
     const route = this.database.prepare(`
-      SELECT r.provider_id, r.upstream_model_id,
-             r.backup_provider_id, r.backup_upstream_model_id
+      SELECT r.provider_scope, r.provider_id, r.upstream_model_id,
+             r.backup_provider_scope, r.backup_provider_id, r.backup_upstream_model_id
       FROM admin_ai_routes r
       WHERE r.admin_user_id = ? AND r.capability = ? AND r.enabled = 1
     `).get(adminId, routeCapability) as {
+      provider_scope: AiRouteProviderScope;
       provider_id: string;
       upstream_model_id: string | null;
+      backup_provider_scope: AiRouteProviderScope | null;
       backup_provider_id: string | null;
       backup_upstream_model_id: string | null;
     } | undefined;
     if (!route) return candidates;
-    addCandidate(route.provider_id, route.upstream_model_id, 'capability', 'primary');
-    addCandidate(route.backup_provider_id, route.backup_upstream_model_id, 'capability', 'backup');
+    addCandidate(route.provider_scope, route.provider_id, route.upstream_model_id, 'capability', 'primary');
+    addCandidate(
+      route.backup_provider_scope,
+      route.backup_provider_id,
+      route.backup_upstream_model_id,
+      'capability',
+      'backup',
+    );
     return candidates;
   }
 
@@ -2231,15 +2655,14 @@ export class CommerceRepository {
         SELECT m.id, m.model_id, m.enabled
         FROM admin_ai_model_bindings b
         JOIN ai_models m ON m.id = b.catalog_model_id
-        JOIN admin_ai_providers p ON p.id = b.provider_id
-        WHERE b.admin_user_id = ? AND b.enabled = 1 AND p.enabled = 1
+        WHERE b.admin_user_id = ? AND b.enabled = 1 AND m.catalog_visible = 1
           AND ((? = 'text' AND m.capability IN ('text', 'multimodal')) OR m.capability = ?)
         ORDER BY m.version DESC, m.display_name LIMIT 1
       `).get(adminId, capability, capability) as { id: string; model_id: string; enabled: number } | undefined;
       const defaultCatalogModel = this.database.prepare(`
         SELECT id, model_id, enabled
         FROM ai_models
-        WHERE enabled = 1
+        WHERE catalog_visible = 1 AND enabled = 1
           AND ((? = 'text' AND capability IN ('text', 'multimodal')) OR capability = ?)
         ORDER BY version DESC, display_name LIMIT 1
       `).get(capability, capability) as { id: string; model_id: string; enabled: number } | undefined;
@@ -2255,7 +2678,7 @@ export class CommerceRepository {
         return [key, {
           ready: Boolean(catalogModel?.enabled)
             && providers.some((candidate) => Boolean(candidate.base_url && candidate.encrypted_api_key && candidate.model_id)),
-          source: 'admin-personal',
+          source: provider.provider_scope === 'shared' ? 'platform-shared' : 'admin-personal',
           provider_name: provider.name,
           catalog_model_id: catalogModel?.id,
           catalog_model_key: catalogModel?.model_id,
@@ -2272,7 +2695,7 @@ export class CommerceRepository {
       const shared = this.database.prepare(`
         SELECT m.id AS catalog_model_id, m.model_id, p.enabled AS provider_enabled
         FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id
-        WHERE m.enabled = 1 AND p.enabled = 1
+        WHERE m.catalog_visible = 1 AND m.enabled = 1 AND p.enabled = 1
           AND ((? = 'text' AND m.capability IN ('text', 'multimodal')) OR m.capability = ?)
         ORDER BY m.version DESC, m.display_name LIMIT 1
       `).get(capability, capability) as { catalog_model_id: string; model_id: string; provider_enabled: number } | undefined;
@@ -2296,7 +2719,7 @@ export class CommerceRepository {
     const modelRows = this.database.prepare(`
       SELECT id AS catalog_model_id, model_id, capability, enabled
       FROM ai_models
-      WHERE enabled = 1 OR capability = 'image'
+      WHERE catalog_visible = 1 AND (enabled = 1 OR capability = 'image')
       ORDER BY capability, display_name
     `).all() as Array<{
       catalog_model_id: string;
@@ -2315,7 +2738,9 @@ export class CommerceRepository {
         ready: Boolean(model.enabled) && (provider
           ? providers.some((candidate) => Boolean(candidate.base_url && candidate.encrypted_api_key && candidate.model_id))
           : fallback?.ready ?? false),
-        source: provider?.id ? 'admin-personal' as const : fallback?.source ?? 'unavailable' as const,
+        source: provider?.id
+          ? provider.provider_scope === 'shared' ? 'platform-shared' as const : 'admin-personal' as const
+          : fallback?.source ?? 'unavailable' as const,
         provider_name: provider?.name ?? fallback?.provider_name,
         upstream_model_id: provider?.model_id ?? fallback?.model_id ?? model.model_id,
         request_protocol: provider?.request_protocol ?? fallback?.request_protocol,
@@ -2346,13 +2771,24 @@ export class CommerceRepository {
       if (!Number.isInteger(value) || value < 0) throw new BusinessRuleError('模型成本、售价和积分必须是非负整数。');
     }
     const enabled = 'enabled' in patch ? patch.enabled === true : Boolean(current.enabled);
+    const capability = String(current.capability) as AiCapability;
+    const providerId = typeof patch.providerId === 'string' && patch.providerId.trim()
+      ? patch.providerId.trim()
+      : String(current.provider_id);
+    const provider = this.database.prepare('SELECT id, capabilities_json FROM ai_providers WHERE id = ?')
+      .get(providerId) as { id: string; capabilities_json: string } | undefined;
+    if (!provider) throw new BusinessRuleError('AI 服务商不存在。');
+    if (!providerSupportsCapability(provider.capabilities_json, capability)) {
+      throw new BusinessRuleError('该服务商未声明支持此模型能力。');
+    }
     const dimensions = 'pricingDimensions' in patch ? JSON.stringify(patch.pricingDimensions ?? {}) : String(current.pricing_dimensions_json);
     this.database.prepare(`
-      UPDATE ai_models SET display_name = ?, upstream_cost_micros = ?, upstream_currency = ?,
+      UPDATE ai_models SET provider_id = ?, display_name = ?, upstream_cost_micros = ?, upstream_currency = ?,
         retail_price_fen = ?, points_cost = ?, input_points_per_million = ?, output_points_per_million = ?,
         pricing_dimensions_json = ?, enabled = ?,
         version = version + 1, updated_at = ? WHERE id = ?
     `).run(
+      providerId,
       displayName,
       upstreamCostMicros,
       text('upstreamCurrency', 'upstream_currency').toUpperCase(),
@@ -2366,6 +2802,7 @@ export class CommerceRepository {
       modelId,
     );
     audit(this.database, adminId, 'ai.model.updated', 'ai-model', modelId, {
+      providerId,
       displayName,
       upstreamCostMicros,
       retailPriceFen,
@@ -2381,8 +2818,8 @@ export class CommerceRepository {
     const providerId = typeof input.providerId === 'string' && input.providerId.trim()
       ? input.providerId.trim()
       : 'platform-managed';
-    const provider = this.database.prepare('SELECT id FROM ai_providers WHERE id = ?')
-      .get(providerId);
+    const provider = this.database.prepare('SELECT id, capabilities_json FROM ai_providers WHERE id = ?')
+      .get(providerId) as { id: string; capabilities_json: string } | undefined;
     if (!provider) throw new BusinessRuleError('AI 服务商不存在。');
     const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
     const modelId = typeof input.modelId === 'string' ? input.modelId.trim() : '';
@@ -2390,6 +2827,9 @@ export class CommerceRepository {
     const capabilities = new Set<AiCapability>(['text', 'image', 'video', 'audio', 'multimodal']);
     const capability = input.capability as AiCapability;
     if (!capabilities.has(capability)) throw new BusinessRuleError('模型能力类型无效。');
+    if (!providerSupportsCapability(provider.capabilities_json, capability)) {
+      throw new BusinessRuleError('该服务商未声明支持此模型能力。');
+    }
     const endpoints = new Set(['chat/completions', 'images/generations', 'images/edits', 'videos/generations', 'audio/speech']);
     const endpointPath = typeof input.endpointPath === 'string' ? input.endpointPath.replace(/^\/+|v1\//g, '') : '';
     if (!endpoints.has(endpointPath)) throw new BusinessRuleError('模型接口路径不在允许列表中。');
@@ -2504,6 +2944,7 @@ export class CommerceRepository {
           timeout_ms: model.timeout_ms,
           max_concurrency: model.max_concurrency,
           model_id: model.model_id,
+          provider_scope: 'shared' as const,
           route_source: 'capability' as const,
           role: 'primary' as const,
         }];
@@ -2519,13 +2960,15 @@ export class CommerceRepository {
         timeout_ms: model.timeout_ms,
         max_concurrency: model.max_concurrency,
         model_id: model.model_id,
+        provider_scope: 'shared' as const,
         route_source: 'capability' as const,
         role: 'primary' as const,
       };
       const capabilitySetting = model.capability === 'multimodal' ? 'text_enabled' : `${model.capability}_enabled`;
       if (!settings[capabilitySetting]) throw new BusinessRuleError(`平台${model.capability}模型服务当前已关闭。`);
       if (!model.model_enabled || (!runtimeIsAdmin && !model.provider_enabled)) throw new BusinessRuleError('该 AI 模型当前已停用。');
-      if (!runtimeModelAvailable || !runtimeProviderForValidation.base_url) throw new BusinessRuleError('AI 服务商地址尚未配置。');
+      if (!runtimeModelAvailable) throw new BusinessRuleError('该' + model.capability + '服务商尚未配置可用的上游模型，请在 AI 服务后台同步或选择真实模型 ID。');
+      if (!runtimeProviderForValidation.base_url) throw new BusinessRuleError('AI 服务商地址尚未配置。');
       if (!runtimeProviderForValidation.encrypted_api_key) throw new BusinessRuleError('AI 服务密钥尚未配置。');
       const staleJobs = this.database.prepare(`
         SELECT j.id, j.skill_run_id, j.skill_run_item_key FROM ai_jobs j JOIN ai_models m ON m.id = j.model_id
@@ -2678,7 +3121,8 @@ export class CommerceRepository {
       SELECT m.*, m.enabled AS model_enabled, p.name AS provider_name, p.protocol,
              p.base_url, p.encrypted_api_key, p.enabled AS provider_enabled, p.timeout_ms, p.max_concurrency
       FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id
-      WHERE m.model_id = ? AND m.endpoint_path = ? ORDER BY m.enabled DESC LIMIT 1
+      WHERE m.catalog_visible = 1 AND m.model_id = ? AND m.endpoint_path = ?
+      ORDER BY m.enabled DESC LIMIT 1
     `);
     const resolutionAlias = requestedModel.match(/^(gpt-image-2|nano-banana-pro)-(?:2k|4k)$/i);
     const modelCandidates = [
@@ -2723,7 +3167,7 @@ export class CommerceRepository {
         JOIN ai_models m ON m.id = b.catalog_model_id
         JOIN ai_providers p ON p.id = m.provider_id
         WHERE b.admin_user_id = ? AND b.enabled = 1 AND b.upstream_model_id = ?
-          AND m.endpoint_path = ?
+          AND m.catalog_visible = 1 AND m.endpoint_path = ?
         ORDER BY m.enabled DESC, m.version DESC LIMIT 1
       `);
       for (const candidateEndpoint of endpointCandidates) {
@@ -2735,12 +3179,17 @@ export class CommerceRepository {
         SELECT m.*, m.enabled AS model_enabled, p.name AS provider_name, p.protocol,
                p.base_url, p.encrypted_api_key, p.enabled AS provider_enabled, p.timeout_ms, p.max_concurrency
         FROM admin_ai_routes r
-        JOIN admin_ai_providers ap ON ap.id = r.provider_id AND ap.admin_user_id = r.admin_user_id
+        LEFT JOIN admin_ai_providers ap
+          ON r.provider_scope = 'admin' AND ap.id = r.provider_id AND ap.admin_user_id = r.admin_user_id
+        LEFT JOIN ai_providers sp
+          ON r.provider_scope = 'shared' AND sp.id = r.provider_id
         JOIN ai_models m ON m.capability = CASE WHEN ? = 'chat/completions' THEN 'text' ELSE 'image' END
           AND m.endpoint_path = ?
         JOIN ai_providers p ON p.id = m.provider_id
         WHERE r.admin_user_id = ? AND r.enabled = 1 AND r.upstream_model_id = ?
-          AND ap.enabled = 1 AND m.enabled = 1
+          AND m.catalog_visible = 1
+          AND ((r.provider_scope = 'admin' AND ap.enabled = 1)
+            OR (r.provider_scope = 'shared' AND sp.enabled = 1))
         ORDER BY m.version DESC, m.display_name LIMIT 1
       `);
       for (const candidateEndpoint of endpointCandidates) {

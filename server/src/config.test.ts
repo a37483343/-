@@ -27,6 +27,17 @@ describe('production business server configuration', () => {
     expect(() => loadBusinessServerConfig()).not.toThrow();
   });
 
+  it('falls back from the old cloud placeholders to the configured support contact', () => {
+    stubValidProductionEnvironment();
+    vi.stubEnv('CUSTOMER_SERVICE_WECHAT', 'pending-support-wechat');
+    vi.stubEnv('CUSTOMER_SERVICE_QR_URL', '');
+
+    expect(loadBusinessServerConfig()).toMatchObject({
+      customerServiceWechat: 'Anz3748',
+      customerServiceQrUrl: '/assets/customer-service-wechat.png',
+    });
+  });
+
   it.each([
     ['BUSINESS_ADMIN_EMAIL', 'owner@example.com'],
     ['BUSINESS_ADMIN_PASSWORD', 'replace-with-a-strong-password'],

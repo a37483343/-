@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type {
   CanvasGenerationConfig,
   CanvasImageSkillConfig,
@@ -10,8 +10,11 @@ import type {
 import {
   getHiddenBundledImageSkillIds,
   getPublishedLocalImageSkills,
+  getWebsitePublishedImageSkills,
+  refreshWebsitePublishedImageSkills,
   useHiddenBundledImageSkillIds,
   usePublishedLocalImageSkills,
+  useWebsitePublishedImageSkills,
 } from './imageSkillAuthoringStore';
 import {
   MAX_IMAGE_SKILL_PLAN_COUNT,
@@ -136,6 +139,7 @@ export interface ImageSkillDefinition {
   defaultOutput?: 'image' | 'none';
   referenceRecommended: boolean;
   coverAssetId?: string;
+  coverImageDataUrl?: string;
   planPolicy?: ImageSkillPlanPolicy;
   badge?: string;
   assistantPolicy?: ImageSkillAssistantPolicy;
@@ -502,6 +506,7 @@ export const DEFAULT_PINNED_IMAGE_SKILL_IDS = ['prompt-diagnosis'];
 export function mergeImageSkillDefinitions(
   localSkills: ImageSkillDefinition[] = getPublishedLocalImageSkills(),
   hiddenBundledSkillIds: string[] = getHiddenBundledImageSkillIds(),
+  websiteSkills: ImageSkillDefinition[] = getWebsitePublishedImageSkills(),
 ) {
   const hiddenIds = new Set(hiddenBundledSkillIds);
   const merged = new Map(
@@ -509,6 +514,11 @@ export function mergeImageSkillDefinitions(
       .filter((skill) => !hiddenIds.has(skill.id))
       .map((skill) => [skill.id, skill]),
   );
+  websiteSkills.forEach((skill) => {
+    if (!hiddenIds.has(skill.id) && !isRetiredSystemImageSkillId(skill.id)) {
+      merged.set(skill.id, skill);
+    }
+  });
   localSkills.forEach((skill) => {
     if (!hiddenIds.has(skill.id) && !isRetiredSystemImageSkillId(skill.id)) {
       merged.set(skill.id, skill);
@@ -523,10 +533,14 @@ export function getAvailableImageSkills() {
 
 export function useAvailableImageSkills() {
   const localSkills = usePublishedLocalImageSkills();
+  const websiteSkills = useWebsitePublishedImageSkills();
   const hiddenBundledSkillIds = useHiddenBundledImageSkillIds();
+  useEffect(() => {
+    void refreshWebsitePublishedImageSkills();
+  }, []);
   return useMemo(
-    () => mergeImageSkillDefinitions(localSkills, hiddenBundledSkillIds),
-    [hiddenBundledSkillIds, localSkills],
+    () => mergeImageSkillDefinitions(localSkills, hiddenBundledSkillIds, websiteSkills),
+    [hiddenBundledSkillIds, localSkills, websiteSkills],
   );
 }
 

@@ -11,6 +11,20 @@ function readBoolean(value: string | undefined, fallback = false) {
   return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
 }
 
+const DEFAULT_CUSTOMER_SERVICE_WECHAT = 'Anz3748';
+const DEFAULT_CUSTOMER_SERVICE_QR_URL = '/assets/customer-service-wechat.png';
+
+function readCustomerServiceWechat(value: string | undefined) {
+  const normalized = value?.trim() ?? '';
+  return normalized && !/pending[-_ ]?support[-_ ]?wechat/i.test(normalized)
+    ? normalized
+    : DEFAULT_CUSTOMER_SERVICE_WECHAT;
+}
+
+function readCustomerServiceQrUrl(value: string | undefined) {
+  const normalized = value?.trim() ?? '';
+  return normalized || DEFAULT_CUSTOMER_SERVICE_QR_URL;
+}
 function assertHttpsUrl(name: string, value: string) {
   if (!value) return;
   let parsed: URL;
@@ -78,6 +92,8 @@ export interface BusinessServerConfig {
   wechatPayPublicKeyId: string;
   wechatPayPublicKeyPath: string;
   wechatPayNotifyUrl: string;
+  wechatPayRefundNotifyUrl: string;
+  publishedImageSkillsSeedPath: string;
 }
 
 export function loadBusinessServerConfig(
@@ -142,8 +158,8 @@ export function loadBusinessServerConfig(
     authSmtpFrom: (process.env.AUTH_SMTP_FROM ?? '').trim(),
     adminEmail: (process.env.BUSINESS_ADMIN_EMAIL ?? 'admin@canvas.local').trim().toLowerCase(),
     adminPassword,
-    customerServiceWechat: process.env.CUSTOMER_SERVICE_WECHAT ?? '请配置客服微信',
-    customerServiceQrUrl: process.env.CUSTOMER_SERVICE_QR_URL ?? '',
+    customerServiceWechat: readCustomerServiceWechat(process.env.CUSTOMER_SERVICE_WECHAT),
+    customerServiceQrUrl: readCustomerServiceQrUrl(process.env.CUSTOMER_SERVICE_QR_URL),
     relayBaseUrl: (process.env.RELAY_BASE_URL ?? '').replace(/\/+$/, ''),
     relayRequestTimeoutMs: readInteger(process.env.RELAY_REQUEST_TIMEOUT_MS, 180_000),
     staticDirectory: process.env.BUSINESS_STATIC_DIRECTORY ?? path.resolve(process.cwd(), 'dist'),
@@ -156,6 +172,9 @@ export function loadBusinessServerConfig(
     wechatPayPublicKeyId: (process.env.WECHAT_PAY_PUBLIC_KEY_ID ?? '').trim(),
     wechatPayPublicKeyPath: process.env.WECHAT_PAY_PUBLIC_KEY_PATH ?? '',
     wechatPayNotifyUrl: (process.env.WECHAT_PAY_NOTIFY_URL ?? '').trim(),
+    wechatPayRefundNotifyUrl: (process.env.WECHAT_PAY_REFUND_NOTIFY_URL ?? '').trim(),
+    publishedImageSkillsSeedPath: process.env.PUBLISHED_IMAGE_SKILLS_SEED_PATH
+      ?? path.resolve(process.cwd(), 'config', 'published-image-skills.json'),
     ...overrides,
   };
   if (production && config.authExposeDevelopmentCodes) {

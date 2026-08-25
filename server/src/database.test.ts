@@ -27,6 +27,16 @@ describe('business database migrations', () => {
       'skill_run_wallet_allocations',
       'user_ai_providers',
     ]));
+    const routeColumns = first.prepare(`PRAGMA table_info(admin_ai_routes)`).all() as unknown as Array<{ name: string }>;
+    const bindingColumns = first.prepare(`PRAGMA table_info(admin_ai_model_bindings)`).all() as unknown as Array<{ name: string }>;
+    const modelColumns = first.prepare(`PRAGMA table_info(ai_models)`).all() as unknown as Array<{ name: string }>;
+    expect(routeColumns.map((column) => column.name)).toEqual(expect.arrayContaining([
+      'provider_scope', 'backup_provider_scope',
+    ]));
+    expect(bindingColumns.map((column) => column.name)).toEqual(expect.arrayContaining([
+      'provider_scope', 'backup_provider_scope',
+    ]));
+    expect(modelColumns.map((column) => column.name)).toContain('catalog_visible');
     const permanent = first.prepare(`SELECT price_cents, granted_ai_points FROM products WHERE id = 'ops-pro-monthly'`).get();
     expect(permanent).toEqual({ price_cents: 29_900, granted_ai_points: 500 });
     expect(tables.map((table) => table.name)).not.toContain('upscale_jobs');
@@ -51,7 +61,7 @@ describe('business database migrations', () => {
         { id: 'compute-300', name: '高频积分包', description: '仅用于运营工作台的平台托管 AI 服务，适合批量生产。' },
       ]);
     expect(reopened.prepare(`SELECT COUNT(*) AS count FROM schema_migrations`).get())
-      .toEqual({ count: 6 });
+      .toEqual({ count: 7 });
     reopened.close();
   });
 

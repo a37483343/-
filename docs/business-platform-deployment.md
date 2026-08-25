@@ -56,6 +56,8 @@ npm run dev
 
 运营板块已从自由画布拆成稳定路由：`/operations`、`/operations/skills`、`/operations/history`、`/operations/image` 和 `/operations/video`。页面仍复用同一用户、项目和资产数据，但登录、永久版权益、任务历史与计费由服务端统一控制。
 
+Skill 管理中的“发布到运营工作台”只更新当前浏览器的本地快照，适合先本地预览；点击“同步到网站/部署包”后，已发布 Skill 会写入服务端 `published_image_skills` 表，并同步生成 `config/published-image-skills.json` seed。客户运营工作台启动时会读取服务端已同步 Skill，并与系统内置 Skill、本地临时 Skill 合并展示；重新部署到云服务器时，这个 seed 会随代码包上传，线上服务启动后自动导入，不需要在网站后台重新新增。同一个 Skill ID 再次同步会覆盖网站版本。
+
 图片编辑结果按当前编辑状态和原始画布尺寸导出，并在下载前回读文件，验证尺寸和结果完整性。图片放大功能已经移除，上线验收不再包含 2×/4× 放大流程。
 
 ## 雨云香港服务器部署
@@ -89,6 +91,7 @@ WECHAT_PAY_ENABLED=false
 ```env
 WECHAT_PAY_ENABLED=true
 WECHAT_PAY_NOTIFY_URL=https://your-domain.example.com/api/payments/wechat/notify
+WECHAT_PAY_REFUND_NOTIFY_URL=https://your-domain.example.com/api/payments/wechat/refund-notify
 ```
 
 将证书文件放在服务器项目目录的 `deploy/secrets/`：
@@ -102,7 +105,7 @@ deploy/secrets/wechatpay_public_key.pem
 
 支付回调会验证公钥序列号、SHA256-RSA 签名、5 分钟时间窗、商户号、APPID、订单号、金额和币种，再在单个数据库事务中发放永久权益和积分。重复回调不会重复发放。
 
-支付闭环同时包括主动查单、用户关单、订单超时自动关闭、管理员全额退款和退款状态同步。后台“任务与支付事件”会展示支付回调、交易、退款单与异常状态。正式上线前必须使用真实商户号与测试订单完成一次 Native 下单、主动查单、支付回调、关单、退款和退款查询的全链路联调。
+支付闭环同时包括主动查单、安全关单、订单超时自动关闭、切换人工付款、管理员全额退款、退款回调和定时状态同步。微信订单只有在确认未支付并关单成功后，才会创建关联的人工付款订单；状态无法确认时不会引导用户转账。后台“收款订单”包含退款管理中心，可主动同步或重试异常退款；“任务与支付事件”保留支付与退款回调记录。正式上线前必须使用真实商户号与测试订单完成一次 Native 下单、主动查单、支付回调、关单、切换人工付款、退款、退款回调和退款查询的全链路联调。
 
 ## 账户与运营安全
 

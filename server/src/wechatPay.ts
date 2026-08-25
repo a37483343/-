@@ -46,6 +46,40 @@ export interface WechatOrderQueryResult {
   amount: WechatPaymentResult['amount'];
 }
 
+export interface WechatRefundResult {
+  mchid: string;
+  out_trade_no: string;
+  transaction_id: string;
+  out_refund_no: string;
+  refund_id: string;
+  refund_status: string;
+  success_time?: string;
+  amount: {
+    total: number;
+    refund: number;
+    payer_total?: number;
+    payer_refund?: number;
+    currency: string;
+  };
+}
+
+export class WechatPayApiError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+type WechatNotificationHeaders = {
+  timestamp?: string;
+  nonce?: string;
+  signature?: string;
+  serial?: string;
+};
+
 function absolutePath(value: string) {
   return path.isAbsolute(value) ? value : path.resolve(process.cwd(), value);
 }
@@ -106,7 +140,13 @@ export class WechatPayClient {
       signal: AbortSignal.timeout(30_000),
     });
     const result = await response.json().catch(() => ({})) as T & { code?: string; message?: string };
-    if (!response.ok) throw new Error(result.message || result.code || `Wechat Pay request failed: HTTP ${response.status}`);
+    if (!response.ok) {
+      throw new WechatPayApiError(
+        result.message || result.code || `Wechat Pay request failed: HTTP ${response.status}`,
+        result.code || 'WECHAT_PAY_REQUEST_FAILED',
+        response.status,
+      );
+    }
     return result;
   }
 
@@ -116,9 +156,11 @@ export class WechatPayClient {
     amountCents: number;
     expiresAt: string;
   }) {
-    const method = 'POST';
-    const canonicalUrl = '/v3/pay/transactions/native';
-    const body = JSON.stringify({
+    const payload = await this.signedJsonRequest<{
+      code_url?: string;
+      code?: string;
+      message?: string;
+    }>('POST', '/v3/pay/transactions/native', {
       appid: this.config.wechatPayAppId,
       mchid: this.config.wechatPayMchId,
       description: order.description.slice(0, 127),
@@ -127,39 +169,7 @@ export class WechatPayClient {
       notify_url: this.config.wechatPayNotifyUrl,
       amount: { total: order.amountCents, currency: 'CNY' },
     });
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const nonce = randomBytes(16).toString('hex');
-    const message = `${method}\n${canonicalUrl}\n${timestamp}\n${nonce}\n${body}\n`;
-    const signer = createSign('RSA-SHA256');
-    signer.update(message);
-    signer.end();
-    const signature = signer.sign(this.privateKey, 'base64');
-    const authorization = [
-      `mchid="${this.config.wechatPayMchId}"`,
-      `nonce_str="${nonce}"`,
-      `signature="${signature}"`,
-      `timestamp="${timestamp}"`,
-      `serial_no="${this.config.wechatPayMerchantSerialNo}"`,
-    ].join(',');
-    const response = await fetch(`https://api.mch.weixin.qq.com${canonicalUrl}`, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Authorization: `WECHATPAY2-SHA256-RSA2048 ${authorization}`,
-        'User-Agent': 'CanvasBusiness/1.0',
-      },
-      body,
-      signal: AbortSignal.timeout(30_000),
-    });
-    const payload = await response.json().catch(() => ({})) as {
-      code_url?: string;
-      code?: string;
-      message?: string;
-    };
-    if (!response.ok || !payload.code_url) {
-      throw new Error(payload.message || payload.code || `微信支付下单失败：HTTP ${response.status}`);
-    }
+    if (!payload.code_url) throw new Error('微信支付下单成功，但没有返回付款二维码。');
     return { codeUrl: payload.code_url, expiresAt: order.expiresAt };
   }
 
@@ -189,6 +199,9 @@ export class WechatPayClient {
         out_trade_no: input.orderNo,
         out_refund_no: input.refundNo,
         reason: (input.reason || '用户退款').slice(0, 80),
+        ...(this.config.wechatPayRefundNotifyUrl
+          ? { notify_url: this.config.wechatPayRefundNotifyUrl }
+          : {}),
         amount: { refund: input.amountCents, total: input.totalCents, currency: 'CNY' },
       },
     );
@@ -201,14 +214,9 @@ export class WechatPayClient {
     );
   }
 
-  verifyAndDecryptNotification(
+  private verifyAndDecryptResource<T>(
     rawBody: Buffer,
-    headers: {
-      timestamp?: string;
-      nonce?: string;
-      signature?: string;
-      serial?: string;
-    },
+    headers: WechatNotificationHeaders,
   ) {
     if (!headers.timestamp || !headers.nonce || !headers.signature || !headers.serial) {
       throw new Error('微信支付回调缺少验签请求头。');
@@ -244,12 +252,22 @@ export class WechatPayClient {
       decipher.setAAD(Buffer.from(envelope.resource.associated_data, 'utf8'));
     }
     const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-    const payment = JSON.parse(plaintext.toString('utf8')) as WechatPaymentResult;
+    const resource = JSON.parse(plaintext.toString('utf8')) as T;
     return {
       eventId: envelope.id,
       eventType: envelope.event_type,
       payloadHash: createHash('sha256').update(rawBody).digest('hex'),
-      payment,
+      resource,
     };
+  }
+
+  verifyAndDecryptNotification(rawBody: Buffer, headers: WechatNotificationHeaders) {
+    const notification = this.verifyAndDecryptResource<WechatPaymentResult>(rawBody, headers);
+    return { ...notification, payment: notification.resource };
+  }
+
+  verifyAndDecryptRefundNotification(rawBody: Buffer, headers: WechatNotificationHeaders) {
+    const notification = this.verifyAndDecryptResource<WechatRefundResult>(rawBody, headers);
+    return { ...notification, refund: notification.resource };
   }
 }

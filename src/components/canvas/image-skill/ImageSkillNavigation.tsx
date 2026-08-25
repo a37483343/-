@@ -98,6 +98,7 @@ function ImageSkillCover({
     let disposed = false;
     setSource(undefined);
     if (!skill.coverAssetId) {
+      setSource(skill.coverImageDataUrl);
       return () => {
         disposed = true;
       };
@@ -107,16 +108,19 @@ function ImageSkillCover({
       .then((asset) => {
         if (!disposed)
           setSource(
-            asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl,
+            asset?.thumbnailDataUrl
+            ?? asset?.previewDataUrl
+            ?? asset?.dataUrl
+            ?? skill.coverImageDataUrl,
           );
       })
       .catch(() => {
-        if (!disposed) setSource(undefined);
+        if (!disposed) setSource(skill.coverImageDataUrl);
       });
     return () => {
       disposed = true;
     };
-  }, [skill.coverAssetId, skill.version]);
+  }, [skill.coverAssetId, skill.coverImageDataUrl, skill.version]);
 
   return source ? (
     <img src={source} alt="" data-cover-source={source} />
@@ -129,7 +133,12 @@ function SkillCoverPreviewDialog({
   preview,
   onClose,
 }: {
-  preview: { title: string; assetId: string; thumbnailSource?: string };
+  preview: {
+    title: string;
+    assetId?: string;
+    source?: string;
+    thumbnailSource?: string;
+  };
   onClose: () => void;
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -170,10 +179,16 @@ function SkillCoverPreviewDialog({
 
   useEffect(() => {
     let disposed = false;
-    setSource(preview.thumbnailSource);
-    setIsLoadingOriginal(true);
-    setOriginalUnavailable(false);
+    setSource(preview.source ?? preview.thumbnailSource);
+    setIsLoadingOriginal(Boolean(preview.assetId));
+    setOriginalUnavailable(!preview.assetId && !preview.source);
     resetView();
+
+    if (!preview.assetId) {
+      return () => {
+        disposed = true;
+      };
+    }
 
     void getImageAsset(preview.assetId)
       .then((asset) => {
@@ -192,7 +207,7 @@ function SkillCoverPreviewDialog({
     return () => {
       disposed = true;
     };
-  }, [preview.assetId, preview.thumbnailSource]);
+  }, [preview.assetId, preview.source, preview.thumbnailSource]);
 
   return createPortal(
     <div
@@ -326,7 +341,8 @@ export function ImageSkillNavigation({
   const [galleryCategory, setGalleryCategory] = useState<GalleryCategory>("all");
   const [coverPreview, setCoverPreview] = useState<{
     title: string;
-    assetId: string;
+    assetId?: string;
+    source?: string;
     thumbnailSource?: string;
   }>();
   const lastCoverTriggerRef = useRef<HTMLButtonElement>(null);
@@ -478,6 +494,7 @@ export function ImageSkillNavigation({
     const selected = skill.id === selectedSkill.id;
     const pinned = pinnedSkillIds.includes(skill.id);
     const pinDisabled = !pinned && pinnedSkillIds.length >= maxPinnedSkills;
+    const hasCoverPreview = Boolean(skill.coverAssetId || skill.coverImageDataUrl);
     return (
       <article
         key={skill.id}
@@ -490,9 +507,9 @@ export function ImageSkillNavigation({
             type="button"
             className="image-skill-navigation__cover-trigger"
             aria-label={`\u67e5\u770b${skill.title}\u5c01\u9762`}
-            title={skill.coverAssetId ? "\u67e5\u770b\u5c01\u9762" : undefined}
+            title={hasCoverPreview ? "\u67e5\u770b\u5c01\u9762" : undefined}
             onClick={(event) => {
-              if (!skill.coverAssetId) {
+              if (!hasCoverPreview) {
                 onSelectSkill(skill);
                 return;
               }
@@ -502,7 +519,8 @@ export function ImageSkillNavigation({
               lastCoverTriggerRef.current = event.currentTarget;
               setCoverPreview({
                 title: skill.title,
-                assetId: skill.coverAssetId,
+                ...(skill.coverAssetId ? { assetId: skill.coverAssetId } : {}),
+                ...(skill.coverImageDataUrl ? { source: skill.coverImageDataUrl } : {}),
                 thumbnailSource,
               });
             }}
@@ -552,6 +570,7 @@ export function ImageSkillNavigation({
     const pinned = pinnedSkillIds.includes(skill.id);
     const pinDisabled = !pinned && pinnedSkillIds.length >= maxPinnedSkills;
     const coverAssetId = skill.coverAssetId;
+    const hasCoverPreview = Boolean(skill.coverAssetId || skill.coverImageDataUrl);
 
     return (
       <article
@@ -580,7 +599,7 @@ export function ImageSkillNavigation({
           >
             <ImageSkillCover skill={skill} size={28} />
           </button>
-          {coverAssetId ? (
+          {hasCoverPreview ? (
             <button
               type="button"
               className="image-skill-navigation__gallery-preview"
@@ -594,7 +613,8 @@ export function ImageSkillNavigation({
                 lastCoverTriggerRef.current = event.currentTarget;
                 setCoverPreview({
                   title: skill.title,
-                  assetId: coverAssetId,
+                  ...(coverAssetId ? { assetId: coverAssetId } : {}),
+                  ...(skill.coverImageDataUrl ? { source: skill.coverImageDataUrl } : {}),
                   thumbnailSource,
                 });
               }}

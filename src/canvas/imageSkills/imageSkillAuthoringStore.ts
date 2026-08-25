@@ -200,6 +200,7 @@ export function normalizeLocalImageSkillDefinition(
     ? outputPolicySource.countOrigin as NonNullable<ImageSkillDefinition['outputPolicy']>['countOrigin']
     : undefined;
   const coverAssetId = optionalTextValue(value.coverAssetId, 180);
+  const coverImageDataUrl = optionalTextValue(value.coverImageDataUrl, 240_000);
   const inferredOutputSpec = inferImageSkillSequenceSpec(instruction);
   const inferredRequiredSequence = inferredOutputSpec?.mode === 'sequence'
     ? inferredOutputSpec
@@ -232,6 +233,7 @@ export function normalizeLocalImageSkillDefinition(
     defaultOutput,
     referenceRecommended: value.referenceRecommended !== false,
     ...(coverAssetId ? { coverAssetId } : {}),
+    ...(coverImageDataUrl ? { coverImageDataUrl } : {}),
     ...(selectionMode ? {
       planPolicy: {
         selectionMode,
@@ -385,6 +387,9 @@ let indexedDbHydrationPromise: Promise<boolean> | undefined;
 let recordsSnapshot: LocalImageSkillRecord[] = [];
 let publishedSnapshot: ImageSkillDefinition[] = [];
 let hiddenBundledSnapshot: string[] = [];
+let websitePublishedSnapshot: ImageSkillDefinition[] = [];
+let websitePublishedHydrated = false;
+let websitePublishedRefreshPromise: Promise<ImageSkillDefinition[]> | undefined;
 
 function applyState(nextState: ImageSkillAuthoringState) {
   authoringState = nextState;
@@ -416,6 +421,12 @@ function dispatchAuthoringChanged() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(IMAGE_SKILL_AUTHORING_EVENT));
   }
+}
+
+function setWebsitePublishedImageSkills(skills: ImageSkillDefinition[]) {
+  websitePublishedSnapshot = skills.map(cloneDefinition);
+  websitePublishedHydrated = true;
+  dispatchAuthoringChanged();
 }
 
 function persistState(nextRecords: LocalImageSkillRecord[]) {
@@ -510,6 +521,50 @@ export function useLocalImageSkillRecords() {
 
 export function usePublishedLocalImageSkills() {
   return useSyncExternalStore(subscribeToImageSkillAuthoring, getPublishedLocalImageSkills, () => []);
+}
+
+export function getWebsitePublishedImageSkills() {
+  return websitePublishedSnapshot;
+}
+
+export function useWebsitePublishedImageSkills() {
+  return useSyncExternalStore(subscribeToImageSkillAuthoring, getWebsitePublishedImageSkills, () => []);
+}
+
+export function refreshWebsitePublishedImageSkills() {
+  if (typeof fetch === 'undefined') return Promise.resolve(websitePublishedSnapshot);
+  if (websitePublishedRefreshPromise) return websitePublishedRefreshPromise;
+  const refresh = fetch('/api/operations/image-skills', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+    .then(async (response) => {
+      if (!response.ok) throw new Error('网站 Skill 同步读取失败。');
+      return response.json() as Promise<{ skills?: unknown[] }>;
+    })
+    .then((payload) => {
+      const skills = Array.isArray(payload.skills)
+        ? payload.skills.flatMap((item) => {
+          const normalized = normalizeLocalImageSkillDefinition(item);
+          return normalized ? [normalized] : [];
+        })
+        : [];
+      setWebsitePublishedImageSkills(skills);
+      return skills;
+    })
+    .catch(() => {
+      websitePublishedHydrated = true;
+      return websitePublishedSnapshot;
+    });
+  websitePublishedRefreshPromise = refresh;
+  void refresh.finally(() => {
+    if (websitePublishedRefreshPromise === refresh) websitePublishedRefreshPromise = undefined;
+  });
+  return refresh;
+}
+
+export function hasWebsiteImageSkillsHydrated() {
+  return websitePublishedHydrated;
 }
 
 export function getHiddenBundledImageSkillIds() {
@@ -711,6 +766,31 @@ export async function publishLocalImageSkillDurably(id: string) {
     return publishedRecord;
   });
   return publishedRecord && await persistStateDurably(nextRecords) ? publishedRecord : undefined;
+}
+
+export async function upsertLocalImageSkillFromPublishedDefinitionDurably(
+  value: unknown,
+  options: { overridesBundled?: boolean } = {},
+) {
+  const definition = normalizeLocalImageSkillDefinition(value);
+  if (!definition) return undefined;
+  const now = Date.now();
+  const existing = recordsSnapshot.find((record) => record.id === definition.id);
+  const record: LocalImageSkillRecord = {
+    id: definition.id,
+    draft: cloneDefinition(definition),
+    published: cloneDefinition(definition),
+    ...(options.overridesBundled || existing?.overridesBundled ? { overridesBundled: true } : {}),
+    ...(existing?.hiddenBundled ? { hiddenBundled: true } : {}),
+    createdAt: existing && !existing.bundledVisibilityOnly ? existing.createdAt : now,
+    updatedAt: now,
+    publishedAt: now,
+  };
+  const nextRecords = [
+    record,
+    ...recordsSnapshot.filter((item) => item.id !== definition.id),
+  ];
+  return await persistStateDurably(nextRecords) ? record : undefined;
 }
 
 export function unpublishLocalImageSkill(id: string) {

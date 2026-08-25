@@ -40,6 +40,7 @@ async function makeApp(config: Partial<BusinessServerConfig> = {}) {
       encryptionSecret: 'test-encryption-secret',
       staticDirectory: 'Z:/missing-canvas-dist',
       customerServiceWechat: 'canvas-support',
+      publishedImageSkillsSeedPath: '',
       ...config,
     },
   });
@@ -170,7 +171,9 @@ describe('business API', () => {
       payload: { providerId, upstreamModelId: 'relay-image-pro' },
     });
     expect(routed.statusCode).toBe(200);
-    expect(routed.json().routes).toContainEqual(expect.objectContaining({ capability: 'image', provider_id: providerId }));
+    expect(routed.json().routes).toContainEqual(expect.objectContaining({
+      capability: 'image', provider_scope: 'admin', provider_id: providerId,
+    }));
 
     const manualModel = await app.inject({
       method: 'POST',
@@ -194,6 +197,7 @@ describe('business API', () => {
     expect(config.json().personal.models).toContainEqual(expect.objectContaining({ model_id: 'relay-image-pro', provider_id: providerId }));
     expect(config.json().personal.bindings).toContainEqual(expect.objectContaining({
       catalog_model_id: 'model-gpt-image-2',
+      provider_scope: 'admin',
       upstream_model_id: 'relay-image-pro',
       request_protocol: 'openai-images',
     }));
@@ -229,6 +233,297 @@ describe('business API', () => {
     });
     expect(customerResponse.statusCode).toBe(403);
   }, 30_000);
+
+  it('selects platform shared providers in routes and model bindings', async () => {
+    let upstreamModel = '';
+    const upstream = createServer((request, response) => {
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => { body += chunk; });
+      request.on('end', () => {
+        upstreamModel = String((JSON.parse(body) as { model?: string }).model ?? '');
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ choices: [{ message: { content: 'shared route ok' } }] }));
+      });
+    });
+    upstreamServers.push(upstream);
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (!address || typeof address === 'string') throw new Error('Mock shared provider did not bind to a port.');
+
+    const { app } = await makeApp();
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+    const sharedProviderResponse = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: '平台共享文字服务商',
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        apiKey: 'shared-provider-key',
+        capabilities: ['text'],
+        enabled: true,
+      },
+    });
+    expect(sharedProviderResponse.statusCode, sharedProviderResponse.body).toBe(201);
+    const sharedProviderId = sharedProviderResponse.json().provider.id as string;
+    const adminProviderResponse = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ai/personal-providers',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: '管理员备用文字中转',
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        apiKey: 'admin-backup-key',
+        capabilities: ['text'],
+        enabled: true,
+      },
+    });
+    const adminProviderId = adminProviderResponse.json().provider.id as string;
+    const enabledModel = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/models/model-platform-text',
+      headers: { cookie: adminCookie },
+      payload: { retailPriceFen: 5, pointsCost: 5, enabled: true },
+    });
+    expect(enabledModel.statusCode, enabledModel.body).toBe(200);
+
+    const routed = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-routes/text',
+      headers: { cookie: adminCookie },
+      payload: {
+        providerScope: 'shared',
+        providerId: sharedProviderId,
+        upstreamModelId: 'shared-text-v2',
+        backupProviderScope: 'admin',
+        backupProviderId: adminProviderId,
+        backupUpstreamModelId: 'admin-text-backup',
+      },
+    });
+    expect(routed.statusCode, routed.body).toBe(200);
+    expect(routed.json().routes).toContainEqual(expect.objectContaining({
+      capability: 'text',
+      provider_scope: 'shared',
+      provider_id: sharedProviderId,
+      provider_name: '平台共享文字服务商',
+      backup_provider_scope: 'admin',
+      backup_provider_id: adminProviderId,
+      backup_provider_name: '管理员备用文字中转',
+    }));
+
+    const generated = await app.inject({
+      method: 'POST',
+      url: '/api/managed/v1/chat/completions',
+      headers: { cookie: adminCookie, 'x-canvas-request-id': 'shared-route:test:1' },
+      payload: {
+        model: 'platform-text-default',
+        messages: [{ role: 'user', content: 'test shared route' }],
+      },
+    });
+    expect(generated.statusCode, generated.body).toBe(200);
+    expect(generated.json()).toEqual({ choices: [{ message: { content: 'shared route ok' } }] });
+    expect(upstreamModel).toBe('shared-text-v2');
+    expect(generated.headers['x-ai-relay-role']).toBe('primary');
+
+    const binding = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/ai/personal-model-bindings/model-platform-text',
+      headers: { cookie: adminCookie },
+      payload: {
+        providerScope: 'shared',
+        providerId: sharedProviderId,
+        upstreamModelId: 'shared-text-binding',
+        backupProviderScope: 'admin',
+        backupProviderId: adminProviderId,
+        backupUpstreamModelId: 'admin-text-backup',
+      },
+    });
+    expect(binding.statusCode, binding.body).toBe(200);
+    expect(binding.json().bindings).toContainEqual(expect.objectContaining({
+      catalog_model_id: 'model-platform-text',
+      provider_scope: 'shared',
+      provider_id: sharedProviderId,
+      backup_provider_scope: 'admin',
+      backup_provider_id: adminProviderId,
+    }));
+
+    const config = await app.inject({
+      method: 'GET',
+      url: '/api/admin/ai/config',
+      headers: { cookie: adminCookie },
+    });
+    expect(config.json().providers).toContainEqual(expect.objectContaining({
+      id: sharedProviderId,
+      name: '平台共享文字服务商',
+    }));
+    expect(config.json().personal.bindings).toContainEqual(expect.objectContaining({
+      catalog_model_id: 'model-platform-text',
+      provider_scope: 'shared',
+      provider_name: '平台共享文字服务商',
+      backup_provider_scope: 'admin',
+      backup_provider_name: '管理员备用文字中转',
+    }));
+  }, 30_000);
+
+  it('syncs published image skills to the website catalog', async () => {
+    const seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-skill-seed-'));
+    temporaryDirectories.push(seedDirectory);
+    const seedPath = path.join(seedDirectory, 'published-image-skills.json');
+    const { app } = await makeApp({ publishedImageSkillsSeedPath: seedPath });
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'owner@example.com', password: 'AdminPass123!' },
+    });
+    const adminCookie = cookieFrom(adminLogin);
+    const skill = {
+      id: 'website-sync-skill',
+      version: 1,
+      title: '网站同步 Skill',
+      shortTitle: '网站同步',
+      description: '验证 Skill 可以同步到网站目录。',
+      category: 'creative',
+      categoryLabel: '创意',
+      icon: 'creative',
+      instruction: '生成规则必须足够完整，保证服务端可以保存并返回给客户工作台使用。',
+      briefLabel: '画面要求',
+      briefPlaceholder: '填写本次任务的画面要求。',
+      defaultPlatform: 'xiaohongshu',
+      defaultStylePreset: 'none',
+      defaultAspectRatio: '1:1',
+      defaultImageSize: '2K',
+      defaultCount: 1,
+      defaultOutput: 'image',
+      referenceRecommended: true,
+      coverImageDataUrl: 'data:image/png;base64,AAAA',
+    };
+
+    const blocked = await app.inject({
+      method: 'PUT',
+      url: `/api/admin/image-skills/${skill.id}`,
+      payload: { skill },
+    });
+    expect(blocked.statusCode).toBe(401);
+
+    const created = await app.inject({
+      method: 'PUT',
+      url: `/api/admin/image-skills/${skill.id}`,
+      headers: { cookie: adminCookie },
+      payload: { skill },
+    });
+    expect(created.statusCode).toBe(200);
+    expect(created.json().skill).toMatchObject({ id: skill.id, version: 1, active: true });
+
+    const adminCatalog = await app.inject({
+      method: 'GET',
+      url: '/api/admin/image-skills',
+      headers: { cookie: adminCookie },
+    });
+    expect(adminCatalog.statusCode).toBe(200);
+    expect(adminCatalog.json().skills).toContainEqual(expect.objectContaining({
+      id: skill.id,
+      definition: expect.objectContaining({
+        id: skill.id,
+        title: skill.title,
+        coverImageDataUrl: skill.coverImageDataUrl,
+      }),
+    }));
+
+    const publicCatalog = await app.inject({ method: 'GET', url: '/api/operations/image-skills' });
+    expect(publicCatalog.statusCode).toBe(200);
+    expect(publicCatalog.json().skills).toContainEqual(expect.objectContaining({
+      id: skill.id,
+      title: skill.title,
+      version: 1,
+    }));
+
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/admin/image-skills/${skill.id}`,
+      headers: { cookie: adminCookie },
+      payload: { skill: { ...skill, version: 2, title: '网站同步 Skill v2' } },
+    });
+    expect(updated.statusCode).toBe(200);
+
+    const nextCatalog = await app.inject({ method: 'GET', url: '/api/operations/image-skills' });
+    const matching = nextCatalog.json().skills.filter((item: { id?: string }) => item.id === skill.id);
+    expect(matching).toHaveLength(1);
+    expect(matching[0]).toMatchObject({ title: '网站同步 Skill v2', version: 2 });
+
+    const seedPayload = JSON.parse(fs.readFileSync(seedPath, 'utf8')) as {
+      schema?: string;
+      skills?: Array<{ active?: boolean; definition?: { id?: string; title?: string; version?: number } }>;
+    };
+    expect(seedPayload.schema).toBe('canvas-published-image-skills-seed');
+    expect(seedPayload.skills).toContainEqual(expect.objectContaining({
+      active: true,
+      definition: expect.objectContaining({
+        id: skill.id,
+        title: '网站同步 Skill v2',
+        version: 2,
+      }),
+    }));
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/image-skills/${skill.id}`,
+      headers: { cookie: adminCookie },
+    });
+    expect(removed.statusCode).toBe(200);
+    const seedAfterDelete = JSON.parse(fs.readFileSync(seedPath, 'utf8')) as {
+      skills?: Array<{ active?: boolean; definition?: { id?: string } }>;
+    };
+    expect(seedAfterDelete.skills?.find((item) => item.definition?.id === skill.id)?.active).toBe(false);
+  });
+
+  it('imports deployable image skill seed into a fresh website database', async () => {
+    const seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-skill-seed-'));
+    temporaryDirectories.push(seedDirectory);
+    const seedPath = path.join(seedDirectory, 'published-image-skills.json');
+    const skill = {
+      id: 'seeded-website-skill',
+      version: 3,
+      title: '随部署导入 Skill',
+      shortTitle: '部署导入',
+      description: '验证云服务器新数据库启动后能读取随部署携带的 Skill。',
+      category: 'creative',
+      categoryLabel: '创意',
+      icon: 'creative',
+      instruction: '这条生成规则来自部署包 seed，服务启动时必须导入到网站 Skill 表。',
+      briefLabel: '画面要求',
+      briefPlaceholder: '填写本次任务的画面要求。',
+      defaultPlatform: 'xiaohongshu',
+      defaultStylePreset: 'none',
+      defaultAspectRatio: '1:1',
+      defaultImageSize: '2K',
+      defaultCount: 1,
+      defaultOutput: 'image',
+      referenceRecommended: true,
+    };
+    fs.writeFileSync(seedPath, JSON.stringify({
+      schema: 'canvas-published-image-skills-seed',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      skills: [
+        { active: true, sortOrder: 0, definition: skill },
+      ],
+    }), 'utf8');
+
+    const { app } = await makeApp({ publishedImageSkillsSeedPath: seedPath });
+    const publicCatalog = await app.inject({ method: 'GET', url: '/api/operations/image-skills' });
+    expect(publicCatalog.statusCode).toBe(200);
+    expect(publicCatalog.json().skills).toContainEqual(expect.objectContaining({
+      id: skill.id,
+      title: skill.title,
+      version: 3,
+    }));
+  });
 
   it('separates the managed text billing model from the administrator upstream model', async () => {
     let upstreamModel = '';
@@ -670,24 +965,24 @@ describe('business API', () => {
     expect(response.json().error).toContain('内部或保留网络');
   });
 
-  it('syncs shared provider models into the pricing catalog without overwriting admin pricing', async () => {
+  it('fully refreshes shared provider models without overwriting pricing for models that remain', async () => {
     let upstreamAuthorization = '';
+    let upstreamModels = [
+      { id: 'agent5-gpt-image', name: 'Agent 5 GPT Image' },
+      { id: 'agent5-veo31', name: 'Agent 5 Veo 31' },
+      { id: 'agent5-tts', name: 'Agent 5 TTS' },
+    ];
     const upstream = createServer((request, response) => {
       upstreamAuthorization = request.headers.authorization ?? '';
       response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({
-        data: [
-          { id: 'agent5-gpt-image', name: 'Agent 5 GPT Image' },
-          { id: 'agent5-veo31', name: 'Agent 5 Veo 31' },
-        ],
-      }));
+      response.end(JSON.stringify({ data: upstreamModels }));
     });
     upstreamServers.push(upstream);
     await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
     const address = upstream.address();
     if (!address || typeof address === 'string') throw new Error('Mock relay did not bind to a port.');
 
-    const { app } = await makeApp();
+    const { app, database } = await makeApp();
     const admin = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
@@ -749,12 +1044,26 @@ describe('business API', () => {
     });
     expect(priced.statusCode, priced.body).toBe(200);
 
+    const videoModel = synced.json().models.find((model: { model_id: string }) => model.model_id === 'agent5-veo31') as { id: string } | undefined;
+    const obsoleteModel = synced.json().models.find((model: { model_id: string }) => model.model_id === 'agent5-tts') as { id: string } | undefined;
+    if (!videoModel || !obsoleteModel) throw new Error('Expected stale models to be present before refresh.');
+    const owner = database.prepare(`SELECT id FROM users WHERE email = 'owner@example.com'`).get() as { id: string };
+    const timestamp = new Date().toISOString();
+    database.prepare(`
+      INSERT INTO ai_jobs (id, user_id, model_id, reference_key, status, created_at, updated_at)
+      VALUES ('historic-video-job', ?, ?, 'historic-video-job', 'succeeded', ?, ?)
+    `).run(owner.id, videoModel.id, timestamp, timestamp);
+    upstreamModels = [{ id: 'agent5-gpt-image', name: 'Agent 5 GPT Image' }];
+
     const syncedAgain = await app.inject({
       method: 'POST',
       url: `/api/admin/ai/providers/${providerId}/models/sync`,
       headers: { cookie: adminCookie },
     });
     expect(syncedAgain.statusCode, syncedAgain.body).toBe(200);
+    expect(syncedAgain.json().models).toHaveLength(1);
+    expect(syncedAgain.json().models.some((model: { model_id: string }) => model.model_id === 'agent5-veo31')).toBe(false);
+    expect(syncedAgain.json().models.some((model: { model_id: string }) => model.model_id === 'agent5-tts')).toBe(false);
     const afterSync = syncedAgain.json().models.find((model: { id: string }) => model.id === imageModel.id);
     expect(afterSync).toMatchObject({
       display_name: '已定价图片模型',
@@ -762,6 +1071,10 @@ describe('business API', () => {
       points_cost: 88,
       enabled: 1,
     });
+    expect(database.prepare(`SELECT catalog_visible, enabled FROM ai_models WHERE id = ?`).get(videoModel.id))
+      .toEqual({ catalog_visible: 0, enabled: 0 });
+    expect(database.prepare(`SELECT COUNT(*) AS count FROM ai_models WHERE id = ?`).get(obsoleteModel.id))
+      .toEqual({ count: 0 });
   });
 
   it('uses the shared platform provider for managed generation after a points top-up', async () => {

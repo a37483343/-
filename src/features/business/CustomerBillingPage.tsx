@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Check,
   Bell,
   Clock3,
@@ -6,6 +7,7 @@ import {
   CreditCard,
   LogOut,
   KeyRound,
+  LoaderCircle,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -54,8 +56,21 @@ function dateLabel(value?: string | null) {
 
 function orderStatus(order: BusinessOrder) {
   if (order.payment_status === 'paid') return { label: '已到账', tone: 'success' };
+  if (order.payment_status === 'refunded') return { label: '已退款', tone: 'muted' };
   if (order.payment_status === 'cancelled') return { label: '已取消', tone: 'muted' };
+  if (order.payment_expires_at && Date.parse(order.payment_expires_at) <= Date.now()) {
+    return { label: '关单中', tone: 'muted' };
+  }
   return { label: '待确认', tone: 'warning' };
+}
+
+function countdownLabel(expiresAt?: string | null, now = Date.now()) {
+  if (!expiresAt) return '等待付款';
+  const remainingSeconds = Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000));
+  if (remainingSeconds <= 0) return '已到期，正在安全关单';
+  const minutes = Math.floor(remainingSeconds / 60).toString().padStart(2, '0');
+  const seconds = (remainingSeconds % 60).toString().padStart(2, '0');
+  return `剩余 ${minutes}:${seconds}`;
 }
 
 export function CustomerBillingPage({
@@ -76,6 +91,10 @@ export function CustomerBillingPage({
     expiresAt: string;
     orderNo: string;
   }>(null);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutAction, setCheckoutAction] = useState('');
+  const [cancelConfirming, setCancelConfirming] = useState(false);
+  const [checkoutClock, setCheckoutClock] = useState(Date.now());
   const [copied, setCopied] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -85,6 +104,9 @@ export function CustomerBillingPage({
   const closeCheckout = useCallback(() => {
     setCheckoutOrder(null);
     setWechatCheckout(null);
+    setCheckoutError('');
+    setCheckoutAction('');
+    setCancelConfirming(false);
   }, []);
 
   const loadSummary = useCallback(async () => {
@@ -110,7 +132,7 @@ export function CustomerBillingPage({
     const poll = async () => {
       if (!active) return;
       if (Date.parse(wechatCheckout.expiresAt) <= Date.now()) {
-        setError('微信支付二维码已过期，请重新创建支付二维码或联系人工客服。');
+        setCheckoutError('微信支付二维码已到期，服务器正在确认并关闭微信订单。');
         setWechatCheckout(null);
         return;
       }
@@ -119,10 +141,8 @@ export function CustomerBillingPage({
         const nextSummary = await businessRequest<BusinessAccountSummary>('/api/account/summary');
         if (!active) return;
         setSummary(nextSummary);
-        const paid = nextSummary.orders.some((order) => (
-          order.id === checkoutOrder.id && order.payment_status === 'paid'
-        ));
-        if (paid) {
+        const refreshedOrder = nextSummary.orders.find((order) => order.id === checkoutOrder.id);
+        if (refreshedOrder?.payment_status === 'paid' || refreshedOrder?.payment_status === 'cancelled') {
           closeCheckout();
           return;
         }
@@ -137,6 +157,13 @@ export function CustomerBillingPage({
       window.clearTimeout(timer);
     };
   }, [checkoutOrder, closeCheckout, wechatCheckout]);
+
+  useEffect(() => {
+    if (!checkoutOrder) return undefined;
+    setCheckoutClock(Date.now());
+    const timer = window.setInterval(() => setCheckoutClock(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [checkoutOrder]);
 
   useEffect(() => {
     if (!checkoutOrder) return undefined;
@@ -188,10 +215,10 @@ export function CustomerBillingPage({
     + (pointsBySource.get('migration') ?? 0);
   const hasPermanentAccess = Boolean(summary?.membership?.active && summary.membership.lifetime);
 
-  const openCheckout = async (order: BusinessOrder) => {
-    setCheckoutOrder(order);
+  const requestWechatCheckout = async (order: BusinessOrder) => {
+    setCheckoutAction('wechat');
+    setCheckoutError('');
     setWechatCheckout(null);
-    if (!publicConfig.automaticPaymentReady) return;
     try {
       setWechatCheckout(await postBusiness<{
         qrCodeDataUrl: string;
@@ -199,9 +226,76 @@ export function CustomerBillingPage({
         orderNo: string;
       }>(`/api/payments/wechat/native/${order.id}`));
     } catch (paymentError) {
-      setError(paymentError instanceof Error
-        ? `${paymentError.message} 已切换到人工付款指引。`
-        : '自动支付创建失败，已切换到人工付款指引。');
+      setCheckoutError(paymentError instanceof Error
+        ? paymentError.message
+        : '微信支付二维码创建失败，请重试或改用人工付款。');
+    } finally {
+      setCheckoutAction('');
+    }
+  };
+
+  const openCheckout = async (order: BusinessOrder) => {
+    setCheckoutOrder(order);
+    setWechatCheckout(null);
+    setCheckoutError('');
+    setCancelConfirming(false);
+    if (order.checkout_channel !== 'wechat-native') return;
+    if (!publicConfig.automaticPaymentReady) {
+      setCheckoutError('微信支付服务暂时不可用，当前不能确认订单状态或切换付款方式。');
+      return;
+    }
+    await requestWechatCheckout(order);
+  };
+
+  const openCancelConfirmation = (order: BusinessOrder) => {
+    setCheckoutOrder(order);
+    setWechatCheckout(null);
+    setCheckoutError('');
+    setCancelConfirming(true);
+  };
+
+  const cancelOrder = async () => {
+    if (!checkoutOrder) return;
+    setCheckoutAction('cancel');
+    setCheckoutError('');
+    try {
+      const response = await postBusiness<{ state: 'cancelled' | 'paid'; order: BusinessOrder }>(
+        `/api/orders/${checkoutOrder.id}/cancel`,
+      );
+      closeCheckout();
+      await loadSummary();
+      if (response.state === 'paid') setError('微信已确认这笔订单支付成功，订单没有取消。');
+    } catch (requestError) {
+      setCheckoutError(requestError instanceof Error ? requestError.message : '订单取消失败，请稍后重试。');
+      setCancelConfirming(false);
+    } finally {
+      setCheckoutAction('');
+    }
+  };
+
+  const switchToManual = async () => {
+    if (!checkoutOrder) return;
+    setCheckoutAction('manual');
+    setCheckoutError('');
+    try {
+      const response = await postBusiness<{
+        state: 'manual' | 'paid';
+        originalOrder: BusinessOrder;
+        order: BusinessOrder;
+      }>(`/api/orders/${checkoutOrder.id}/switch-to-manual`);
+      await loadSummary();
+      if (response.state === 'paid') {
+        closeCheckout();
+        setError('微信已确认这笔订单支付成功，无需再进行人工付款。');
+        return;
+      }
+      setCheckoutOrder(response.order);
+      setWechatCheckout(null);
+      setCancelConfirming(false);
+    } catch (requestError) {
+      setCheckoutError(requestError instanceof Error ? requestError.message : '暂时不能切换人工付款，请稍后重试。');
+    } finally {
+      setCheckoutAction('');
     }
   };
 
@@ -250,6 +344,10 @@ export function CustomerBillingPage({
       setSecuritySaving(false);
     }
   };
+
+  const checkoutIsWechat = checkoutOrder?.checkout_channel === 'wechat-native';
+  const checkoutExpiry = wechatCheckout?.expiresAt ?? checkoutOrder?.payment_expires_at;
+  const checkoutExpired = Boolean(checkoutExpiry && Date.parse(checkoutExpiry) <= checkoutClock);
 
   return (
     <main className="business-page">
@@ -409,7 +507,7 @@ export function CustomerBillingPage({
           <div className="business-section-heading"><div><h2 id="notifications-heading"><Bell aria-hidden="true" />账户通知</h2></div></div>
           <div className="business-audit-list">
             {(summary?.notifications ?? []).slice(0, 10).map((notification) => (
-              <button key={notification.id} type="button" onClick={() => void postBusiness(`/api/account/notifications/${notification.id}/read`).then(loadSummary)}>
+              <button key={notification.id} type="button" onClick={() => void postBusiness(`/api/account/notifications/${notification.id}/read`).then(loadSummary).catch((requestError) => setError(requestError instanceof Error ? requestError.message : '通知状态更新失败。'))}>
                 <span>{notification.title}</span><small>{notification.message} · {dateLabel(notification.created_at)}</small>
               </button>
             ))}
@@ -439,7 +537,7 @@ export function CustomerBillingPage({
           <div className="business-section-heading">
             <div>
               <h2 id="orders-heading">我的订单</h2>
-              <p>待确认订单请将订单号发给客服。</p>
+              <p>待支付订单可以继续付款或主动取消；关闭付款窗口不会取消订单。</p>
             </div>
           </div>
           <div className="business-table-wrap">
@@ -455,7 +553,12 @@ export function CustomerBillingPage({
                       <td>{money(order.amount_cents)}</td>
                       <td><span className={`business-status business-status--${status.tone}`}>{status.label}</span></td>
                       <td>{dateLabel(order.created_at)}</td>
-                      <td>{order.payment_status === 'pending' ? <button type="button" onClick={() => void openCheckout(order)}>付款指引</button> : null}</td>
+                      <td>{order.payment_status === 'pending' ? (
+                        <div className="business-table-actions">
+                          <button type="button" onClick={() => void openCheckout(order)}>继续支付</button>
+                          <button className="is-danger" type="button" onClick={() => openCancelConfirmation(order)}>取消订单</button>
+                        </div>
+                      ) : null}</td>
                     </tr>
                   );
                 })}
@@ -469,33 +572,80 @@ export function CustomerBillingPage({
       {checkoutOrder ? (
         <div className="business-modal-backdrop" role="presentation" onMouseDown={closeCheckout}>
           <section ref={checkoutModalRef} className="business-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title" onMouseDown={(event) => event.stopPropagation()}>
-            <button className="business-modal-close" type="button" onClick={closeCheckout} title="关闭" aria-label="关闭支付窗口">
+            <button className="business-modal-close" type="button" onClick={closeCheckout} title="暂时关闭" aria-label="暂时关闭支付窗口，订单不会取消">
               <X aria-hidden="true" />
             </button>
-            <span className="business-checkout-icon"><CreditCard aria-hidden="true" /></span>
-            <p className="business-eyebrow">{wechatCheckout ? '微信安全支付' : '人工收款通道'}</p>
-            <h2 id="checkout-title">{wechatCheckout ? '微信扫码完成付款' : '添加客服完成付款'}</h2>
-            <p>{wechatCheckout ? '到账后会员、权限和运营积分会自动加入当前账户。' : '将下方订单信息发给客服，付款确认后权益会加入当前账户。'}</p>
+            <span className={`business-checkout-icon${cancelConfirming ? ' is-warning' : ''}`}>
+              {cancelConfirming ? <AlertTriangle aria-hidden="true" /> : <CreditCard aria-hidden="true" />}
+            </span>
+            <p className="business-eyebrow">{cancelConfirming ? '订单操作' : checkoutIsWechat ? '微信安全支付' : '人工收款通道'}</p>
+            <h2 id="checkout-title">{cancelConfirming ? '确认取消这笔订单？' : checkoutIsWechat ? '微信扫码完成付款' : '添加客服完成付款'}</h2>
+            <p>{cancelConfirming
+              ? checkoutIsWechat ? '系统会先向微信确认订单未支付并完成关单，确认后才会取消本站订单。' : '取消后这张人工付款订单将不能再确认到账。'
+              : checkoutIsWechat ? '到账后会员、权限和运营积分会自动加入当前账户。' : '将下方订单信息发给客服，付款确认后权益会加入当前账户。'}</p>
             <dl>
               <div><dt>商品</dt><dd>{checkoutOrder.product_name}</dd></div>
               <div><dt>金额</dt><dd>{money(checkoutOrder.amount_cents)}</dd></div>
               <div><dt>订单号</dt><dd className="business-mono">{checkoutOrder.order_no}</dd></div>
-              {!wechatCheckout ? <div><dt>客服微信</dt><dd>{publicConfig.customerServiceWechat}</dd></div> : null}
+              {!checkoutIsWechat && !cancelConfirming ? <div><dt>客服微信</dt><dd>{publicConfig.customerServiceWechat}</dd></div> : null}
+              {!cancelConfirming ? <div><dt>有效时间</dt><dd>{countdownLabel(checkoutExpiry, checkoutClock)}</dd></div> : null}
             </dl>
-            {wechatCheckout ? (
-              <img src={wechatCheckout.qrCodeDataUrl} alt="微信支付二维码" width="320" height="320" />
-            ) : publicConfig.customerServiceQrUrl ? (
-              <img src={publicConfig.customerServiceQrUrl} alt="客服微信二维码" />
+            {checkoutError ? <div className="business-checkout-error" role="alert"><AlertTriangle aria-hidden="true" /><span>{checkoutError}</span></div> : null}
+            {cancelConfirming ? (
+              <div className="business-checkout-confirm-actions">
+                <button type="button" disabled={Boolean(checkoutAction)} onClick={() => setCancelConfirming(false)}>返回支付</button>
+                <button className="business-danger-button" type="button" disabled={Boolean(checkoutAction)} onClick={() => void cancelOrder()}>
+                  {checkoutAction === 'cancel' ? <LoaderCircle className="is-spinning" aria-hidden="true" /> : null}
+                  {checkoutAction === 'cancel' ? '正在确认状态' : '确认取消订单'}
+                </button>
+              </div>
             ) : (
-              <div className="business-qr-placeholder">在服务器环境变量中配置客服二维码</div>
-            )}
-            {wechatCheckout ? (
-              <p className="business-payment-wait"><Clock3 aria-hidden="true" />支付结果确认中，二维码有效至 {dateLabel(wechatCheckout.expiresAt)}</p>
-            ) : (
-              <button className="business-primary-button" type="button" onClick={() => void copyCheckout()}>
-                {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                {copied ? '已复制' : '复制订单信息'}
-              </button>
+              <>
+                {checkoutIsWechat ? (
+                  wechatCheckout && !checkoutExpired ? (
+                    <img src={wechatCheckout.qrCodeDataUrl} alt="微信支付二维码" width="320" height="320" />
+                  ) : (
+                    <div className="business-qr-placeholder">
+                      {checkoutAction === 'wechat' ? <LoaderCircle className="is-spinning" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+                      {checkoutAction === 'wechat' ? '正在创建微信支付二维码' : checkoutExpired ? '支付时间已到，等待服务器完成安全关单' : '暂未取得微信支付二维码'}
+                    </div>
+                  )
+                ) : publicConfig.customerServiceQrUrl ? (
+                  <img
+                    className="business-customer-service-qr"
+                    src={publicConfig.customerServiceQrUrl}
+                    alt={`客服微信 ${publicConfig.customerServiceWechat} 二维码`}
+                    width="1242"
+                    height="1692"
+                  />
+                ) : (
+                  <div className="business-qr-placeholder">在服务器环境变量中配置客服二维码</div>
+                )}
+                {checkoutIsWechat && wechatCheckout && !checkoutExpired ? (
+                  <p className="business-payment-wait"><Clock3 aria-hidden="true" />支付结果确认中，{countdownLabel(wechatCheckout.expiresAt, checkoutClock)}</p>
+                ) : null}
+                <div className="business-checkout-actions">
+                  {checkoutIsWechat ? (
+                    <>
+                      <button type="button" disabled={Boolean(checkoutAction) || checkoutExpired} onClick={() => void requestWechatCheckout(checkoutOrder)}>
+                        {checkoutAction === 'wechat' ? <LoaderCircle className="is-spinning" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+                        重新获取
+                      </button>
+                      <button type="button" disabled={Boolean(checkoutAction)} onClick={() => void switchToManual()}>
+                        {checkoutAction === 'manual' ? <LoaderCircle className="is-spinning" aria-hidden="true" /> : <WalletCards aria-hidden="true" />}
+                        改用人工付款
+                      </button>
+                    </>
+                  ) : (
+                    <button className="business-primary-button" type="button" disabled={Boolean(checkoutAction)} onClick={() => void copyCheckout()}>
+                      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                      {copied ? '已复制' : '复制订单信息'}
+                    </button>
+                  )}
+                  <button className="is-danger" type="button" disabled={Boolean(checkoutAction)} onClick={() => setCancelConfirming(true)}>取消订单</button>
+                  <button type="button" disabled={Boolean(checkoutAction)} onClick={closeCheckout}>暂时关闭</button>
+                </div>
+              </>
             )}
           </section>
         </div>

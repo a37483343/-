@@ -87,6 +87,8 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+const PAYMENT_WINDOW_MS = 15 * 60_000;
+
 function addDays(timestamp: number, days: number) {
   return new Date(timestamp + days * 24 * 60 * 60 * 1000).toISOString();
 }
@@ -670,7 +672,7 @@ export class BusinessRepository {
       if (pendingOrder) throw new BusinessRuleError('已有待支付的永久版订单，请先完成或取消该订单。');
     }
     const timestamp = nowIso();
-    const paymentExpiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const paymentExpiresAt = new Date(Date.now() + PAYMENT_WINDOW_MS).toISOString();
     const id = randomUUID();
     const orderNo = `ORD-${timestamp.slice(0, 10).replaceAll('-', '')}-${randomUUID().slice(0, 8).toUpperCase()}`;
     const grantedAiPoints = product.granted_ai_points ?? product.granted_compute_credits;
@@ -725,8 +727,15 @@ export class BusinessRepository {
   getOrder(orderId: string) {
     return this.database.prepare(`
       SELECT o.*, o.product_name_snapshot AS product_name,
-             o.product_kind_snapshot AS product_kind
-      FROM orders o WHERE o.id = ?
+             o.product_kind_snapshot AS product_kind,
+             replacement.id AS replacement_order_id,
+             replacement.order_no AS replacement_order_no,
+             r.out_refund_no AS refund_no,
+             r.status AS refund_status
+      FROM orders o
+      LEFT JOIN orders replacement ON replacement.replaces_order_id = o.id
+      LEFT JOIN refunds r ON r.order_id = o.id
+      WHERE o.id = ?
     `).get(orderId);
   }
 
@@ -736,6 +745,10 @@ export class BusinessRepository {
       ? this.database.prepare(`
           SELECT o.*, o.product_name_snapshot AS product_name,
                  o.product_kind_snapshot AS product_kind,
+                 replacement.id AS replacement_order_id,
+                 replacement.order_no AS replacement_order_no,
+                 r.out_refund_no AS refund_no,
+                 r.status AS refund_status,
                  COALESCE(
                    (SELECT i.value FROM user_identities i
                     WHERE i.user_id = u.id AND i.kind = 'email' AND i.verified_at IS NOT NULL
@@ -747,11 +760,17 @@ export class BusinessRepository {
                  ) AS user_email
           FROM orders o
           JOIN users u ON u.id = o.user_id
+          LEFT JOIN orders replacement ON replacement.replaces_order_id = o.id
+          LEFT JOIN refunds r ON r.order_id = o.id
           WHERE o.user_id = ? ORDER BY o.created_at DESC
         `).all(userId)
       : this.database.prepare(`
           SELECT o.*, o.product_name_snapshot AS product_name,
                  o.product_kind_snapshot AS product_kind,
+                 replacement.id AS replacement_order_id,
+                 replacement.order_no AS replacement_order_no,
+                 r.out_refund_no AS refund_no,
+                 r.status AS refund_status,
                  COALESCE(
                    (SELECT i.value FROM user_identities i
                     WHERE i.user_id = u.id AND i.kind = 'email' AND i.verified_at IS NOT NULL
@@ -763,6 +782,8 @@ export class BusinessRepository {
                  ) AS user_email
           FROM orders o
           JOIN users u ON u.id = o.user_id
+          LEFT JOIN orders replacement ON replacement.replaces_order_id = o.id
+          LEFT JOIN refunds r ON r.order_id = o.id
           ORDER BY CASE WHEN o.payment_status = 'pending' THEN 0 ELSE 1 END, o.created_at DESC
         `).all();
     return rows;
@@ -772,17 +793,99 @@ export class BusinessRepository {
     const timestamp = nowIso();
     const rows = this.database.prepare(`
       SELECT id FROM orders
-      WHERE payment_status = 'pending' AND (
+      WHERE payment_status = 'pending' AND checkout_channel = 'manual-transfer' AND (
         (payment_expires_at IS NOT NULL AND payment_expires_at <= ?)
         OR (payment_expires_at IS NULL AND created_at <= ?)
       )
-    `).all(timestamp, new Date(Date.now() - 30 * 60 * 1000).toISOString()) as unknown as Array<{ id: string }>;
+    `).all(timestamp, new Date(Date.now() - PAYMENT_WINDOW_MS).toISOString()) as unknown as Array<{ id: string }>;
     for (const row of rows) {
       this.database.prepare(`UPDATE orders SET payment_status = 'cancelled', admin_note = ?, updated_at = ? WHERE id = ? AND payment_status = 'pending'`)
         .run('订单超过支付有效期，系统自动关闭。', timestamp, row.id);
       audit(this.database, null, 'order.expired', 'order', row.id);
     }
     return rows.length;
+  }
+
+  listExpiredWechatOrders(limit = 50) {
+    const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
+    return this.database.prepare(`
+      SELECT o.*, o.product_name_snapshot AS product_name
+      FROM orders o
+      WHERE o.payment_status = 'pending'
+        AND o.checkout_channel = 'wechat-native'
+        AND o.payment_expires_at IS NOT NULL
+        AND o.payment_expires_at <= ?
+      ORDER BY o.payment_expires_at
+      LIMIT ?
+    `).all(nowIso(), safeLimit);
+  }
+
+  createManualReplacementOrder(userId: string, originalOrderId: string) {
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = this.database.prepare(`
+        SELECT id FROM orders WHERE replaces_order_id = ?
+      `).get(originalOrderId) as { id: string } | undefined;
+      if (existing) {
+        const result = this.getOrder(existing.id);
+        this.database.exec('COMMIT');
+        return result;
+      }
+      const original = this.database.prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?')
+        .get(originalOrderId, userId) as Record<string, unknown> | undefined;
+      if (!original) throw new BusinessRuleError('订单不存在。');
+      if (original.checkout_channel !== 'wechat-native') throw new BusinessRuleError('只有微信自动支付订单可以转为人工付款。');
+      if (original.payment_status !== 'pending' && original.payment_status !== 'cancelled') {
+        throw new BusinessRuleError('该订单当前状态不能切换付款方式。');
+      }
+      const timestamp = nowIso();
+      const replacementId = randomUUID();
+      const replacementOrderNo = `ORD-${timestamp.slice(0, 10).replaceAll('-', '')}-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const paymentExpiresAt = new Date(Date.now() + PAYMENT_WINDOW_MS).toISOString();
+      this.database.prepare(`
+        UPDATE orders SET payment_status = 'cancelled', admin_note = ?, updated_at = ?
+        WHERE id = ? AND payment_status = 'pending'
+      `).run(`微信订单已关闭，已改用人工付款，新订单：${replacementOrderNo}`, timestamp, originalOrderId);
+      this.database.prepare(`
+        INSERT INTO orders (
+          id, order_no, user_id, product_id, amount_cents,
+          product_name_snapshot, product_kind_snapshot, membership_days_snapshot,
+          granted_skill_tasks_snapshot, granted_compute_credits_snapshot,
+          granted_ai_points_snapshot, entitlement_snapshot_json, refund_policy_version,
+          checkout_channel, replaces_order_id, payment_status, fulfillment_status,
+          customer_note, payment_expires_at, created_at, updated_at
+        ) SELECT ?, ?, user_id, product_id, amount_cents,
+          product_name_snapshot, product_kind_snapshot, membership_days_snapshot,
+          granted_skill_tasks_snapshot, granted_compute_credits_snapshot,
+          granted_ai_points_snapshot, entitlement_snapshot_json, refund_policy_version,
+          'manual-transfer', id, 'pending', 'pending', customer_note, ?, ?, ?
+        FROM orders WHERE id = ?
+      `).run(
+        replacementId,
+        replacementOrderNo,
+        paymentExpiresAt,
+        timestamp,
+        timestamp,
+        originalOrderId,
+      );
+      audit(this.database, userId, 'order.payment-channel-switched', 'order', originalOrderId, {
+        replacementOrderId: replacementId,
+        replacementOrderNo,
+        from: 'wechat-native',
+        to: 'manual-transfer',
+      });
+      audit(this.database, userId, 'order.created', 'order', replacementId, {
+        orderNo: replacementOrderNo,
+        replacesOrderId: originalOrderId,
+        checkoutChannel: 'manual-transfer',
+      });
+      const result = this.getOrder(replacementId);
+      this.database.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   accountSummary(userId: string) {

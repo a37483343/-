@@ -49,9 +49,11 @@ import {
   importPublishedImageSkillPackage,
   isImageSkillAuthoringUsingIndexedDb,
   publishLocalImageSkillDurably,
+  refreshWebsitePublishedImageSkills,
   saveLocalImageSkillDraftDurably,
   setBundledImageSkillHidden,
   unpublishLocalImageSkill,
+  upsertLocalImageSkillFromPublishedDefinitionDurably,
   useLocalImageSkillRecords,
 } from "../../canvas/imageSkills/imageSkillAuthoringStore";
 import { extractMarkdownImageSkillsFromZip } from "../../canvas/imageSkills/imageSkillMarkdownImport";
@@ -71,13 +73,25 @@ import {
   saveImageAsset,
   withImageDimensions,
 } from "../../utils/assetRepository";
+import { businessRequest, putBusiness } from "../business/businessApi";
 import "../../styles/theme/05b-skill-developer.css";
 
 type SkillSelection =
   | { kind: "local"; id: string }
+  | { kind: "website"; id: string }
   | { kind: "bundled"; id: string };
 type SkillFilter = "all" | "draft" | "published";
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+interface WebsiteImageSkillSummary {
+  id: string;
+  title: string;
+  version: number;
+  active: boolean;
+  publishedAt: string;
+  updatedAt: string;
+  definition: ImageSkillDefinition;
+}
 
 interface SkillDeveloperWorkspaceProps {
   canOpenOperations: boolean;
@@ -140,6 +154,72 @@ function formatSkillTime(timestamp?: number) {
   });
 }
 
+function formatWebsiteSkillTime(timestamp?: string) {
+  if (!timestamp) return "随网站提供";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "随网站提供";
+  return date.toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function WebsiteSkillThumbnail({
+  skill,
+  size,
+}: {
+  skill: ImageSkillDefinition;
+  size: number;
+}) {
+  const [source, setSource] = useState<string>();
+
+  useEffect(() => {
+    let disposed = false;
+    setSource(undefined);
+    if (!skill.coverAssetId) {
+      setSource(skill.coverImageDataUrl);
+      return () => {
+        disposed = true;
+      };
+    }
+
+    void getImageAssetThumbnail(skill.coverAssetId)
+      .then((asset) => {
+        if (!disposed) {
+          setSource(
+            asset?.thumbnailDataUrl
+            ?? asset?.previewDataUrl
+            ?? asset?.dataUrl
+            ?? skill.coverImageDataUrl,
+          );
+        }
+      })
+      .catch(() => {
+        if (!disposed) setSource(skill.coverImageDataUrl);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [skill.coverAssetId, skill.coverImageDataUrl, skill.version]);
+
+  return source ? (
+    <img
+      src={source}
+      alt=""
+      style={{
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        borderRadius: "inherit",
+      }}
+    />
+  ) : (
+    <ImageSkillIcon skill={skill} size={size} />
+  );
+}
+
 function definitionMatchesSearch(
   definition: ImageSkillDefinition,
   query: string,
@@ -199,11 +279,32 @@ export function SkillDeveloperWorkspace({
   }>();
   const [coverPreview, setCoverPreview] = useState<string>();
   const [isCoverUploading, setIsCoverUploading] = useState(false);
+  const [websiteSkillSummaries, setWebsiteSkillSummaries] = useState<WebsiteImageSkillSummary[]>([]);
+  const [websiteSyncingId, setWebsiteSyncingId] = useState<string>();
+  const websiteSkillDefinitions = useMemo(
+    () =>
+      websiteSkillSummaries.flatMap((skill) =>
+        skill.definition ? [skill.definition] : [],
+      ),
+    [websiteSkillSummaries],
+  );
 
   const selectedRecord =
     selection.kind === "local"
       ? records.find((record) => record.id === selection.id)
       : undefined;
+  const selectedWebsiteSummary =
+    selection.kind === "website"
+      ? websiteSkillSummaries.find((skill) => skill.id === selection.id)
+      : undefined;
+  const selectedWebsiteDefinition = selectedWebsiteSummary?.definition;
+  const selectedWebsiteLocalRecord = selectedWebsiteDefinition
+    ? records.find(
+        (record) =>
+          record.id === selectedWebsiteDefinition.id &&
+          !record.bundledVisibilityOnly,
+      )
+    : undefined;
   const selectedBundledSkill =
     selection.kind === "bundled"
       ? IMAGE_SKILLS.find((skill) => skill.id === selection.id)
@@ -221,7 +322,10 @@ export function SkillDeveloperWorkspace({
       records.find((record) => record.id === selectedBundledSkill.id)
         ?.hiddenBundled,
   );
-  const readOnly = selection.kind === "bundled";
+  const selectedSyncedWebsiteSkill = selectedRecord?.published
+    ? websiteSkillSummaries.find((skill) => skill.id === selectedRecord.published?.id && skill.active)
+    : undefined;
+  const readOnly = selection.kind !== "local";
   const query = search.trim().toLocaleLowerCase();
 
   const filteredLocalRecords = useMemo(
@@ -244,42 +348,52 @@ export function SkillDeveloperWorkspace({
     [query],
   );
 
+  const filteredWebsiteSkills = useMemo(
+    () =>
+      websiteSkillDefinitions.filter((skill) =>
+        definitionMatchesSearch(skill, query),
+      ),
+    [query, websiteSkillDefinitions],
+  );
+
+  useEffect(() => {
+    void loadWebsiteSkillSummaries();
+  }, []);
+
+  useEffect(() => {
+    if (selection.kind === "local") return;
+    if (records.some((record) => !record.bundledVisibilityOnly && !isRetiredSystemImageSkillId(record.id))) {
+      return;
+    }
+    const firstWebsite = websiteSkillSummaries.find((skill) => skill.active && skill.definition);
+    if (firstWebsite && selection.kind === "bundled") {
+      setSelection({ kind: "website", id: firstWebsite.id });
+    }
+  }, [records, selection.kind, websiteSkillSummaries]);
+
   useEffect(() => {
     const definition =
       selection.kind === "local"
         ? getLocalImageSkillRecords().find(
             (record) => record.id === selection.id,
           )?.draft
-        : IMAGE_SKILLS.find((skill) => skill.id === selection.id);
+        : selection.kind === "website"
+          ? websiteSkillDefinitions.find((skill) => skill.id === selection.id)
+          : IMAGE_SKILLS.find((skill) => skill.id === selection.id);
     setDraft(definition ? { ...definition } : undefined);
     setSaveState("idle");
     setLastRuleImport(undefined);
-  }, [selection.id, selection.kind]);
+  }, [selection.id, selection.kind, websiteSkillDefinitions]);
 
   useEffect(() => {
     let disposed = false;
-    const assetId = draft?.coverAssetId;
-    if (!assetId) {
-      setCoverPreview(undefined);
-      return () => {
-        disposed = true;
-      };
-    }
-
-    void getImageAssetThumbnail(assetId)
-      .then((asset) => {
-        if (!disposed)
-          setCoverPreview(
-            asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl,
-          );
-      })
-      .catch(() => {
-        if (!disposed) setCoverPreview(undefined);
-      });
+    void resolveCoverSource(draft).then((source) => {
+      if (!disposed) setCoverPreview(source);
+    });
     return () => {
       disposed = true;
     };
-  }, [draft?.coverAssetId]);
+  }, [draft?.coverAssetId, draft?.coverImageDataUrl]);
 
   useEffect(() => {
     if (selection.kind !== "local" || !draft) return;
@@ -308,6 +422,14 @@ export function SkillDeveloperWorkspace({
   function patchDraft(patch: Partial<ImageSkillDefinition>) {
     if (readOnly) return;
     setDraft((current) => (current ? { ...current, ...patch } : current));
+  }
+
+  async function resolveCoverSource(definition?: ImageSkillDefinition) {
+    if (!definition) return undefined;
+    if (definition.coverImageDataUrl) return definition.coverImageDataUrl;
+    if (!definition.coverAssetId) return undefined;
+    const asset = await getImageAssetThumbnail(definition.coverAssetId).catch(() => undefined);
+    return asset?.thumbnailDataUrl ?? asset?.previewDataUrl ?? asset?.dataUrl ?? definition.coverImageDataUrl;
   }
 
   async function uploadSkillCover(event: ChangeEvent<HTMLInputElement>) {
@@ -342,7 +464,11 @@ export function SkillDeveloperWorkspace({
         }),
       );
       await saveImageAsset(asset);
-      patchDraft({ coverAssetId: asset.id });
+      patchDraft({
+        coverAssetId: asset.id,
+        coverImageDataUrl:
+          asset.thumbnailDataUrl ?? asset.previewDataUrl ?? asset.dataUrl,
+      });
       pushToast({
         tone: "success",
         title: "\u5c01\u9762\u56fe\u5df2\u66f4\u65b0",
@@ -360,7 +486,7 @@ export function SkillDeveloperWorkspace({
 
   function removeSkillCover() {
     if (readOnly || !draft?.coverAssetId) return;
-    patchDraft({ coverAssetId: undefined });
+    patchDraft({ coverAssetId: undefined, coverImageDataUrl: undefined });
     setCoverPreview(undefined);
   }
 
@@ -420,6 +546,31 @@ export function SkillDeveloperWorkspace({
       tone: "success",
       title: "已创建系统 Skill 的本地覆盖",
       detail: "修改会保存为草稿，发布后才会替换运营端版本。",
+    });
+  }
+
+  async function editWebsiteSkill() {
+    if (!selectedWebsiteDefinition) return;
+    if (selectedWebsiteLocalRecord) {
+      setSelection({ kind: "local", id: selectedWebsiteLocalRecord.id });
+      return;
+    }
+    const created = await upsertLocalImageSkillFromPublishedDefinitionDurably(
+      selectedWebsiteDefinition,
+    );
+    if (!created) {
+      pushToast({
+        tone: "error",
+        title: "创建本地草稿失败",
+        detail: "无法把网站 Skill 回写到浏览器存储，请稍后重试。",
+      });
+      return;
+    }
+    setSelection({ kind: "local", id: created.id });
+    pushToast({
+      tone: "success",
+      title: "已创建本地草稿",
+      detail: "现在可以继续修改网站 Skill，再发布并同步覆盖线上版本。",
     });
   }
 
@@ -492,6 +643,66 @@ export function SkillDeveloperWorkspace({
         ? "本地空间不足，已自动切换到扩展存储；运营生图工作台可以直接使用这个版本。"
         : "运营生图工作台现在可以直接使用这个版本。",
     });
+  }
+
+  async function loadWebsiteSkillSummaries() {
+    try {
+      const response = await businessRequest<{ skills: WebsiteImageSkillSummary[] }>('/api/admin/image-skills');
+      setWebsiteSkillSummaries(response.skills);
+    } catch {
+      setWebsiteSkillSummaries([]);
+    }
+  }
+
+  async function syncWebsiteNow() {
+    const published = selectedRecord?.published;
+    if (!published) {
+      pushToast({
+        tone: "info",
+        title: "请先发布 Skill",
+        detail: "只有已发布到运营工作台的快照才能同步到网站。",
+      });
+      return;
+    }
+    if (draftDiffersFromPublished) {
+      pushToast({
+        tone: "info",
+        title: "请先发布新版本",
+        detail: "当前草稿还没有发布，先发布后再同步到网站，避免线上仍是旧规则。",
+      });
+      return;
+    }
+    setWebsiteSyncingId(published.id);
+    try {
+      const coverImageDataUrl = await resolveCoverSource(draft ?? published);
+      const response = await putBusiness<{ skill: WebsiteImageSkillSummary }>(
+        `/api/admin/image-skills/${encodeURIComponent(published.id)}`,
+        {
+          skill: {
+            ...published,
+            ...(coverImageDataUrl ? { coverImageDataUrl } : {}),
+          } as unknown as Record<string, unknown>,
+        },
+      );
+      setWebsiteSkillSummaries((current) => [
+        response.skill,
+        ...current.filter((skill) => skill.id !== response.skill.id),
+      ]);
+      await refreshWebsitePublishedImageSkills();
+      pushToast({
+        tone: "success",
+        title: "已同步到网站与部署包",
+        detail: `客户运营工作台将读取“${published.title}” v${published.version}；重新部署后线上会自动导入。`,
+      });
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: "同步到网站失败",
+        detail: error instanceof Error ? error.message : "请稍后重试。",
+      });
+    } finally {
+      setWebsiteSyncingId(undefined);
+    }
   }
 
   function unpublishNow() {
@@ -700,6 +911,30 @@ export function SkillDeveloperWorkspace({
   const publishDisabled =
     !publishReady ||
     Boolean(selectedRecord?.published && !draftDiffersFromPublished);
+  const websiteSyncing = Boolean(selectedRecord?.published && websiteSyncingId === selectedRecord.published.id);
+  const localPublishedHasCover = Boolean(
+    selectedRecord?.published?.coverAssetId
+      || selectedRecord?.published?.coverImageDataUrl,
+  );
+  const websiteHasPortableCover = Boolean(
+    selectedSyncedWebsiteSkill?.definition?.coverImageDataUrl,
+  );
+  const websiteCoverNeedsSync = localPublishedHasCover && !websiteHasPortableCover;
+  const websiteSynced = Boolean(
+    selectedRecord?.published &&
+    selectedSyncedWebsiteSkill?.version === selectedRecord.published.version &&
+    !websiteCoverNeedsSync,
+  );
+  const websiteSyncDisabled = !selectedRecord?.published || draftDiffersFromPublished || websiteSyncing || websiteSynced;
+  const websiteSyncLabel = websiteSyncing
+    ? "同步中..."
+    : websiteSynced
+      ? "已同步网站/部署包"
+      : websiteCoverNeedsSync
+        ? "补同步封面"
+        : selectedSyncedWebsiteSkill
+          ? "同步更新到网站/部署包"
+          : "同步到网站/部署包";
 
   // The video view must be selected after all image-Skill hooks run. An early
   // return here used to change the Hook order during the click, so React
@@ -904,6 +1139,47 @@ export function SkillDeveloperWorkspace({
           </div>
 
           <div className="skill-dev-library__subheading">
+            <span>网站已发布</span>
+            <em>服务端同步 · 可回写本地草稿 · {filteredWebsiteSkills.length} 个</em>
+          </div>
+          <div className="skill-dev-list skill-dev-list--website">
+            {filteredWebsiteSkills.map((skill) => {
+              const summary = websiteSkillSummaries.find((item) => item.id === skill.id);
+              const localRecord = records.find(
+                (record) => record.id === skill.id && !record.bundledVisibilityOnly,
+              );
+              const selected =
+                selection.kind === "website" && selection.id === skill.id;
+              return (
+                <button
+                  key={skill.id}
+                  type="button"
+                  className={selected ? "is-selected" : ""}
+                  onClick={() => setSelection({ kind: "website", id: skill.id })}
+                >
+                  <span className="skill-dev-list__icon">
+                    <WebsiteSkillThumbnail skill={skill} size={17} />
+                  </span>
+                  <span className="skill-dev-list__copy">
+                    <strong>{skill.title}</strong>
+                    <small>{skill.description ?? "已同步到网站的 Skill 定义。"}</small>
+                  </span>
+                  <span className={`skill-dev-status ${summary?.active ? "is-published" : "is-draft"}`}>
+                    {localRecord ? "本地可编辑" : summary?.active ? `网站 v${summary.version}` : "网站未启用"}
+                  </span>
+                </button>
+              );
+            })}
+            {!filteredWebsiteSkills.length ? (
+              <div className="skill-dev-list__empty">
+                <FileJson size={22} />
+                <strong>没有匹配的网站 Skill</strong>
+                <small>先在后台把 Skill 同步到网站，或者检查接口返回是否包含 definition。</small>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="skill-dev-library__subheading">
             <span>系统内置</span>
             <em>原版只读 · 可本地覆盖</em>
           </div>
@@ -956,26 +1232,30 @@ export function SkillDeveloperWorkspace({
               <header className="skill-dev-editor__header">
                 <div>
                   <span className="skill-dev-editor__eyebrow">
-                    {readOnly
-                      ? "系统内置 Skill"
-                      : selectedRecord?.overridesBundled
-                        ? `系统覆盖 · ${draft.id}`
-                        : `本地 Skill · ${draft.id}`}
+                    {selection.kind === "website"
+                      ? "网站已发布 Skill"
+                      : readOnly
+                        ? "系统内置 Skill"
+                        : selectedRecord?.overridesBundled
+                          ? `系统覆盖 · ${draft.id}`
+                          : `本地 Skill · ${draft.id}`}
                   </span>
                   <h2>{draft.title}</h2>
                   <p>
-                    {readOnly
-                      ? "系统原版保持只读。创建本地覆盖后可以修改，发布后替换运营端版本。"
-                      : selectedRecord?.overridesBundled
-                        ? "这是可编辑的本地覆盖。发布后替换运营端版本，恢复系统默认会删除该覆盖。"
-                        : "修改会自动保存为草稿，发布前不会影响运营使用中的版本。"}
+                    {selection.kind === "website"
+                      ? "这是服务端同步过来的已发布 Skill。创建本地草稿后可以修改，再发布并同步覆盖线上版本。"
+                      : readOnly
+                        ? "系统原版保持只读。创建本地覆盖后可以修改，发布后替换运营端版本。"
+                        : selectedRecord?.overridesBundled
+                          ? "这是可编辑的本地覆盖。发布后替换运营端版本，恢复系统默认会删除该覆盖。"
+                          : "修改会自动保存为草稿，发布前不会影响运营使用中的版本。"}
                   </p>
                 </div>
                 <div className="skill-dev-editor__meta">
                   {readOnly ? (
                     <span>
                       <ShieldCheck size={13} />
-                      系统原版
+                      {selection.kind === "website" ? "网站已发布" : "系统原版"}
                     </span>
                   ) : (
                     <span aria-live="polite">
@@ -1511,7 +1791,9 @@ export function SkillDeveloperWorkspace({
                   <strong>
                     {selectedRecord?.published
                       ? `v${selectedRecord.published.version}`
-                      : readOnly
+                      : selection.kind === "website"
+                        ? `网站 v${draft.version}`
+                        : readOnly
                         ? `系统 v${draft.version}`
                         : "未发布"}
                   </strong>
@@ -1519,59 +1801,109 @@ export function SkillDeveloperWorkspace({
                 <div>
                   <span>最近发布时间</span>
                   <strong>
-                    {readOnly
-                      ? "随应用提供"
+                    {selection.kind === "website"
+                      ? formatWebsiteSkillTime(selectedWebsiteSummary?.publishedAt ?? selectedWebsiteSummary?.updatedAt)
+                      : readOnly
+                        ? "随应用提供"
                       : formatSkillTime(selectedRecord?.publishedAt)}
                   </strong>
                 </div>
+                {!readOnly ? (
+                  <div>
+                    <span>网站同步状态</span>
+                    <strong>
+                      {selectedRecord?.published
+                        ? websiteSynced
+                          ? `已同步 v${selectedRecord.published.version}`
+                          : selectedSyncedWebsiteSkill
+                            ? `网站仍为 v${selectedSyncedWebsiteSkill.version}`
+                            : "未同步网站"
+                        : "未发布"}
+                    </strong>
+                  </div>
+                ) : null}
               </div>
 
               {readOnly ? (
-                <>
-                  <div className="skill-dev-bundled-visibility">
-                    <div>
-                      {selectedBundledHidden ? (
-                        <EyeOff size={16} />
-                      ) : (
+                selection.kind === "website" ? (
+                  <>
+                    <div className="skill-dev-bundled-visibility">
+                      <div>
                         <Eye size={16} />
-                      )}
-                      <span>
-                        <strong>运营端显示</strong>
-                        <small>
-                          {selectedBundledHidden
-                            ? "当前已从运营工作台移除"
-                            : "关闭后运营人员将无法看到或使用"}
-                        </small>
-                      </span>
+                        <span>
+                          <strong>网站已发布</strong>
+                          <small>
+                            {selectedWebsiteSummary
+                              ? `v${selectedWebsiteSummary.version} · ${formatWebsiteSkillTime(selectedWebsiteSummary.updatedAt)}`
+                              : "来自服务端的已发布 Skill"}
+                          </small>
+                        </span>
+                      </div>
                     </div>
                     <button
+                      className="skill-dev-primary-action"
                       type="button"
-                      role="switch"
-                      aria-checked={!selectedBundledHidden}
-                      aria-label={`${selectedBundledHidden ? "恢复" : "从运营端隐藏"} ${draft.title}`}
-                      onClick={toggleSelectedBundledVisibility}
+                      onClick={() => void editWebsiteSkill()}
                     >
-                      <span aria-hidden="true" />
+                      <Pencil size={16} />
+                      {selectedWebsiteLocalRecord ? "编辑本地草稿" : "创建本地草稿"}
                     </button>
-                  </div>
-                  <button
-                    className="skill-dev-primary-action"
-                    data-testid="create-bundled-override"
-                    type="button"
-                    onClick={editBundledSkill}
-                  >
-                    <Pencil size={16} />
-                    {selectedBundledOverride ? "编辑本地覆盖" : "创建本地覆盖"}
-                  </button>
-                  <button
-                    className="skill-dev-secondary-action"
-                    type="button"
-                    onClick={duplicateSelectedSkill}
-                  >
-                    <Copy size={15} />
-                    复制为独立 Skill
-                  </button>
-                </>
+                    <button
+                      className="skill-dev-secondary-action"
+                      type="button"
+                      onClick={duplicateSelectedSkill}
+                    >
+                      <Copy size={15} />
+                      复制为独立 Skill
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="skill-dev-bundled-visibility">
+                      <div>
+                        {selectedBundledHidden ? (
+                          <EyeOff size={16} />
+                        ) : (
+                          <Eye size={16} />
+                        )}
+                        <span>
+                          <strong>运营端显示</strong>
+                          <small>
+                            {selectedBundledHidden
+                              ? "当前已从运营工作台移除"
+                              : "关闭后运营人员将无法看到或使用"}
+                          </small>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!selectedBundledHidden}
+                        aria-label={`${selectedBundledHidden ? "恢复" : "从运营端隐藏"} ${draft.title}`}
+                        onClick={toggleSelectedBundledVisibility}
+                      >
+                        <span aria-hidden="true" />
+                      </button>
+                    </div>
+                    <button
+                      className="skill-dev-primary-action"
+                      data-testid="create-bundled-override"
+                      type="button"
+                      onClick={editBundledSkill}
+                    >
+                      <Pencil size={16} />
+                      {selectedBundledOverride ? "编辑本地覆盖" : "创建本地覆盖"}
+                    </button>
+                    <button
+                      className="skill-dev-secondary-action"
+                      type="button"
+                      onClick={duplicateSelectedSkill}
+                    >
+                      <Copy size={15} />
+                      复制为独立 Skill
+                    </button>
+                  </>
+                )
               ) : (
                 <>
                   <button
@@ -1600,6 +1932,24 @@ export function SkillDeveloperWorkspace({
                     <button
                       className="skill-dev-secondary-action"
                       type="button"
+                      disabled={websiteSyncDisabled}
+                      onClick={() => void syncWebsiteNow()}
+                      title={
+                        draftDiffersFromPublished
+                          ? "请先发布新版本，再同步到网站"
+                          : websiteSynced
+                            ? "网站和部署包已经是当前版本"
+                            : "将当前已发布快照同步到网站服务器，并写入部署包 seed"
+                      }
+                    >
+                      {websiteSyncing ? <LoaderCircle className="is-spinning" size={15} /> : <Upload size={15} />}
+                      {websiteSyncLabel}
+                    </button>
+                  ) : null}
+                  {selectedRecord?.published ? (
+                    <button
+                      className="skill-dev-secondary-action"
+                      type="button"
                       onClick={unpublishNow}
                     >
                       下架当前版本
@@ -1624,7 +1974,7 @@ export function SkillDeveloperWorkspace({
 
               <p className="skill-dev-publish__note">
                 <ShieldCheck size={14} />
-                发布只更新运营侧快照，后续编辑仍保存在草稿中。
+                发布只更新本地运营侧快照；同步到网站/部署包后，客户站会读取服务器 Skill，重新部署会自动导入 seed。
               </p>
             </>
           ) : null}

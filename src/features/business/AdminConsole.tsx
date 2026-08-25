@@ -16,8 +16,10 @@ import {
   LogOut,
   Package,
   Plus,
+  Search,
   RefreshCw,
   ReceiptText,
+  RotateCcw,
   Save,
   Settings2,
   ShieldAlert,
@@ -35,10 +37,12 @@ import type {
   AdminDashboardData,
   AdminAuthEvent,
   AdminAiJob,
+  AdminAiPersonalModelBindingConfig,
   AdminAiPersonalProviderModelConfig,
   AdminAiPersonalProviderConfig,
   AdminAiPersonalRouteConfig,
   AdminPaymentEvents,
+  AdminRefund,
   AdminUserRow,
   AiAdminConfiguration,
   AiModelConfig,
@@ -65,6 +69,46 @@ function money(cents: number) {
 
 function dateLabel(value?: string | null) {
   return value ? new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+}
+
+const aiCapabilityLabels = {
+  text: '语言',
+  image: '图片',
+  video: '视频',
+  audio: '音频',
+  multimodal: '多模态',
+} as const;
+
+function aiCapabilityLabel(value: string) {
+  return aiCapabilityLabels[value as keyof typeof aiCapabilityLabels] ?? value;
+}
+
+function describeAiCapabilities(capabilities: string[]) {
+  return capabilities.map((value) => aiCapabilityLabel(value)).join(' · ');
+}
+
+function normalizeSearchTokens(value: string) {
+  return value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+function providerSearchText(
+  provider: {
+    name: string;
+    protocol: string;
+    base_url: string;
+    capabilities: string[];
+  },
+  modelText: string,
+  modelCount: number,
+) {
+  return [
+    provider.name,
+    provider.protocol,
+    provider.base_url,
+    describeAiCapabilities(provider.capabilities),
+    modelText,
+    String(modelCount),
+  ].join(' ').toLowerCase();
 }
 
 const tabs: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
@@ -186,6 +230,20 @@ export function AdminConsole({
     }
   };
 
+  const runRefundAction = async (refundNo: string, action: 'sync' | 'retry') => {
+    setSaving(`refund:${refundNo}:${action}`);
+    setError('');
+    try {
+      await postBusiness(`/api/admin/refunds/${encodeURIComponent(refundNo)}/${action}`);
+      setNotice(action === 'sync' ? '退款状态已同步。' : '退款请求已重新提交。');
+      await loadAdmin();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : '退款操作失败。');
+    } finally {
+      setSaving('');
+    }
+  };
+
   return (
     <main className="business-admin">
       <aside className="business-admin-sidebar">
@@ -242,7 +300,14 @@ export function AdminConsole({
           <AdminOverview dashboard={dashboard} pendingOrders={pendingOrders} />
         ) : null}
         {tab === 'orders' ? (
-          <AdminOrders orders={orders} onAction={setOrderAction} />
+          <div className="business-admin-stack">
+            <AdminOrders orders={orders} onAction={setOrderAction} />
+            <AdminRefundCenter
+              refunds={paymentEvents.refunds}
+              saving={saving}
+              onAction={runRefundAction}
+            />
+          </div>
         ) : null}
         {tab === 'users' ? (
           <AdminUsers users={users} onManage={setSelectedUserId} />
@@ -281,12 +346,30 @@ export function AdminConsole({
                 setSaving('');
               }
             }}
+            onUpdateModel={async (modelId, patch) => {
+              setSaving('ai:model:quick-config');
+              setError('');
+              try {
+                await patchBusiness(`/api/admin/ai/models/${modelId}`, patch);
+                setNotice('同步模型配置已保存。');
+                await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '模型配置保存失败。');
+                throw requestError;
+              } finally {
+                setSaving('');
+              }
+            }}
             onCreateProvider={async (patch) => {
               setSaving('ai:provider:new');
+              setError('');
               try {
                 await postBusiness('/api/admin/ai/providers', patch);
                 setNotice('服务商已创建。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '服务商创建失败。');
+                throw requestError;
               } finally {
                 setSaving('');
               }
@@ -295,88 +378,113 @@ export function AdminConsole({
               setSaving(`ai:provider-models:${providerId}`);
               setError('');
               try {
-                await postBusiness(`/api/admin/ai/providers/${providerId}/models/sync`);
-                setNotice('服务商模型已同步到模型与价格，默认保持停用。');
+                const response = await postBusiness<{ models: AiModelConfig[] }>(`/api/admin/ai/providers/${providerId}/models/sync`);
+                setNotice(`模型目录已全量刷新，仅保留当前中转返回的 ${response.models.length} 个模型；新模型默认停用。`);
                 await loadAdmin();
+                return response.models.length;
               } catch (requestError) {
                 setError(requestError instanceof Error ? requestError.message : '服务商模型同步失败。');
+                throw requestError;
               } finally {
                 setSaving('');
               }
             }}
             onCreatePersonalProvider={async (patch) => {
               setSaving('ai:personal-provider:new');
+              setError('');
               try {
                 await postBusiness('/api/admin/ai/personal-providers', patch);
                 setNotice('管理员专属中转已创建。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '管理员专属中转创建失败。');
+                throw requestError;
               } finally {
                 setSaving('');
               }
             }}
             onSavePersonalProvider={async (providerId, patch) => {
               setSaving(`ai:personal-provider:${providerId}`);
+              setError('');
               try {
                 await patchBusiness(`/api/admin/ai/personal-providers/${providerId}`, patch);
                 setNotice('管理员专属中转已保存。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '管理员专属中转保存失败。');
               } finally {
                 setSaving('');
               }
             }}
             onDeletePersonalProvider={async (providerId) => {
               setSaving(`ai:personal-provider:delete:${providerId}`);
+              setError('');
               try {
                 await businessRequest(`/api/admin/ai/personal-providers/${providerId}`, { method: 'DELETE' });
                 setNotice('管理员专属中转已删除。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '管理员专属中转删除失败。');
               } finally {
                 setSaving('');
               }
             }}
             onSavePersonalRoute={async (capability, patch) => {
               setSaving(`ai:personal-route:${capability}`);
+              setError('');
               try {
                 await patchBusiness(`/api/admin/ai/personal-routes/${capability}`, patch);
-                setNotice('管理员专属模型路由已保存。');
+                setNotice('AI 模型路由已保存。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : 'AI 模型路由保存失败。');
               } finally {
                 setSaving('');
               }
             }}
             onSyncPersonalModels={async (providerId) => {
               setSaving(`ai:personal-models:${providerId}`);
+              setError('');
               try {
                 await postBusiness(`/api/admin/ai/personal-providers/${providerId}/models/sync`);
                 setNotice('管理员专属中转模型已同步。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '管理员专属中转模型同步失败。');
               } finally {
                 setSaving('');
               }
             }}
             onAddPersonalModel={async (providerId, patch) => {
               setSaving(`ai:personal-model:${providerId}`);
+              setError('');
               try {
                 await postBusiness(`/api/admin/ai/personal-providers/${providerId}/models`, patch);
                 setNotice('管理员专属模型已保存。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '管理员专属模型保存失败。');
               } finally {
                 setSaving('');
               }
             }}
             onSavePersonalBinding={async (catalogModelId, patch) => {
               setSaving(`ai:personal-binding:${catalogModelId}`);
+              setError('');
               try {
                 await patchBusiness(`/api/admin/ai/personal-model-bindings/${catalogModelId}`, patch);
                 setNotice('运营模型绑定已保存。');
                 await loadAdmin();
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : '运营模型绑定保存失败。');
               } finally {
                 setSaving('');
               }
             }}
             onDeleteProvider={async (providerId) => {
               setSaving(`ai:provider:delete:${providerId}`);
-              try { await businessRequest(`/api/admin/ai/providers/${providerId}`, { method: 'DELETE' }); setNotice('服务商已删除。'); await loadAdmin(); } finally { setSaving(''); }
+              setError('');
+              try { await businessRequest(`/api/admin/ai/providers/${providerId}`, { method: 'DELETE' }); setNotice('服务商已删除。'); await loadAdmin(); } catch (requestError) { setError(requestError instanceof Error ? requestError.message : '服务商删除失败。'); } finally { setSaving(''); }
             }}
             onDeleteModel={async (modelId) => {
               setSaving(`ai:model:delete:${modelId}`);
@@ -566,16 +674,85 @@ function AdminOrders({ orders, onAction }: { orders: BusinessOrder[]; onAction: 
             <tr key={order.id}>
               <td><span className="business-table-primary business-mono">{order.order_no}</span><small>{order.user_email}</small></td>
               <td>{order.product_name}</td><td>{money(order.amount_cents)}</td>
-              <td><span className={`business-status business-status--${order.payment_status === 'paid' ? 'success' : order.payment_status === 'pending' ? 'warning' : 'muted'}`}>{order.payment_status === 'paid' ? '已到账' : order.payment_status === 'pending' ? order.checkout_channel === 'manual-transfer' ? '待人工确认' : '待支付' : '已取消'}</span></td>
+              <td><span className={`business-status business-status--${order.payment_status === 'paid' ? 'success' : order.payment_status === 'pending' ? 'warning' : 'muted'}`}>{order.payment_status === 'paid' ? '已到账' : order.payment_status === 'refunded' ? '已退款' : order.payment_status === 'pending' ? order.checkout_channel === 'manual-transfer' ? '待人工确认' : '待支付' : '已取消'}</span></td>
               <td>{dateLabel(order.created_at)}</td>
               <td>{order.payment_status === 'pending' ? (
                 <div className="business-table-actions">
                   {order.checkout_channel === 'manual-transfer' ? <button className="is-success" type="button" onClick={() => onAction({ order, type: 'confirm' })}>确认到账</button> : <small>等待微信支付回调</small>}
                   <button type="button" onClick={() => onAction({ order, type: 'cancel' })}>取消</button>
                 </div>
+              ) : order.refund_status ? (
+                <small>退款：{order.refund_status}</small>
               ) : order.payment_status === 'paid' && order.payment_channel?.startsWith('wechat') ? <div className="business-table-actions"><button type="button" onClick={() => onAction({ order, type: 'refund' })}>发起退款</button></div> : '—'}</td>
             </tr>
           ))}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function refundStatusPresentation(status: AdminRefund['status']) {
+  if (status === 'succeeded') return { label: '退款成功', tone: 'success' };
+  if (status === 'failed') return { label: '退款异常', tone: 'danger' };
+  if (status === 'closed') return { label: '退款关闭', tone: 'muted' };
+  return { label: status === 'pending' ? '等待提交' : '处理中', tone: 'warning' };
+}
+
+function AdminRefundCenter({
+  refunds,
+  saving,
+  onAction,
+}: {
+  refunds: AdminRefund[];
+  saving: string;
+  onAction: (refundNo: string, action: 'sync' | 'retry') => Promise<void>;
+}) {
+  return (
+    <section className="business-admin-section business-admin-table-section business-refund-center" aria-labelledby="refund-center-heading">
+      <div className="business-section-heading">
+        <div>
+          <h2 id="refund-center-heading"><ReceiptText aria-hidden="true" />退款管理</h2>
+          <p>微信退款回调会自动更新状态；处理中可主动同步，明确失败后可使用原退款单号安全重试。</p>
+        </div>
+      </div>
+      <div className="business-table-wrap">
+        <table className="business-refund-table">
+          <thead><tr><th>订单 / 用户</th><th>退款单</th><th>金额</th><th>状态</th><th>最近同步</th><th>操作</th></tr></thead>
+          <tbody>
+            {refunds.map((refund) => {
+              const status = refundStatusPresentation(refund.status);
+              const syncing = saving === `refund:${refund.out_refund_no}:sync`;
+              const retrying = saving === `refund:${refund.out_refund_no}:retry`;
+              return (
+                <tr key={refund.id}>
+                  <td><span className="business-table-primary business-mono">{refund.order_no}</span><small>{refund.user_email}</small></td>
+                  <td><span className="business-table-primary business-mono">{refund.out_refund_no}</span><small>{refund.provider_refund_id || '等待微信退款单号'}</small></td>
+                  <td>{money(refund.amount_cents)}</td>
+                  <td>
+                    <span className={`business-status business-status--${status.tone}`}>{status.label}</span>
+                    {refund.error ? <small className="business-refund-error"><AlertTriangle aria-hidden="true" />{refund.error_code ? `${refund.error_code} · ` : ''}{refund.error}</small> : null}
+                  </td>
+                  <td>{dateLabel(refund.last_synced_at ?? refund.updated_at)}<small>已重试 {refund.retry_count} 次</small></td>
+                  <td>
+                    <div className="business-table-actions">
+                      {refund.status !== 'succeeded' && refund.status !== 'closed' ? (
+                        <button type="button" disabled={Boolean(saving)} onClick={() => void onAction(refund.out_refund_no, 'sync')}>
+                          <RefreshCw className={syncing ? 'is-spinning' : ''} aria-hidden="true" />同步状态
+                        </button>
+                      ) : null}
+                      {refund.status === 'failed' ? (
+                        <button className="is-danger" type="button" disabled={Boolean(saving)} onClick={() => void onAction(refund.out_refund_no, 'retry')}>
+                          <RotateCcw className={retrying ? 'is-spinning' : ''} aria-hidden="true" />重试退款
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {!refunds.length ? <tr><td colSpan={6} className="business-empty">暂无退款记录</td></tr> : null}
+          </tbody>
         </table>
       </div>
     </section>
@@ -816,6 +993,7 @@ function AdminAiServices({
   saving,
   onSave,
   onCreate,
+  onUpdateModel,
   onCreateProvider,
   onSyncProviderModels,
   onDeleteProvider,
@@ -832,8 +1010,9 @@ function AdminAiServices({
   saving: string;
   onSave: (key: string, path: string, patch: Record<string, unknown>) => Promise<void>;
   onCreate: (patch: Record<string, unknown>) => Promise<void>;
+  onUpdateModel: (modelId: string, patch: Record<string, unknown>) => Promise<void>;
   onCreateProvider: (patch: Record<string, unknown>) => Promise<void>;
-  onSyncProviderModels: (providerId: string) => Promise<void>;
+  onSyncProviderModels: (providerId: string) => Promise<number>;
   onDeleteProvider: (providerId: string) => Promise<void>;
   onCreatePersonalProvider: (patch: Record<string, unknown>) => Promise<void>;
   onSavePersonalProvider: (providerId: string, patch: Record<string, unknown>) => Promise<void>;
@@ -844,6 +1023,20 @@ function AdminAiServices({
   onSavePersonalBinding: (catalogModelId: string, patch: Record<string, unknown>) => Promise<void>;
   onDeleteModel: (modelId: string) => Promise<void>;
 }) {
+  type AiWorkspaceTab = 'overview' | 'providers' | 'models' | 'routing' | 'checks';
+  type ModelStatusFilter = 'all' | 'enabled' | 'disabled';
+  type ModelCapabilityFilter = 'all' | AiModelConfig['capability'];
+  type ModelSort = 'enabled' | 'name' | 'provider' | 'price-asc' | 'price-desc';
+  type ProviderStatusFilter = 'all' | 'enabled' | 'disabled' | 'keyed' | 'missing-key';
+  type ProviderSort = 'updated' | 'name' | 'model-count' | 'protocol';
+  const [activeTab, setActiveTab] = useState<AiWorkspaceTab>('overview');
+  const [modelQuery, setModelQuery] = useState('');
+  const [modelCapability, setModelCapability] = useState<ModelCapabilityFilter>('all');
+  const [modelStatus, setModelStatus] = useState<ModelStatusFilter>('all');
+  const [modelSort, setModelSort] = useState<ModelSort>('enabled');
+  const [providerQuery, setProviderQuery] = useState('');
+  const [providerStatus, setProviderStatus] = useState<ProviderStatusFilter>('all');
+  const [providerSort, setProviderSort] = useState<ProviderSort>('updated');
   const [settings, setSettings] = useState({
     enabled: Boolean(config.settings.enabled),
     textEnabled: Boolean(config.settings.text_enabled),
@@ -876,11 +1069,197 @@ function AdminAiServices({
     ['audioEnabled', '音频模型'],
   ] as const;
 
+  const enabledProviders = config.providers.filter((provider) => Boolean(provider.enabled));
+  const enabledModels = config.models.filter((model) => Boolean(model.enabled));
+  const enabledPersonalProviders = config.personal.providers.filter((provider) => Boolean(provider.enabled));
+  const configuredRoutes = config.personal.routes.filter((route) => Boolean(route.enabled && route.provider_id));
+  const configuredBindings = config.personal.bindings.filter((binding) => Boolean(binding.enabled && binding.provider_id));
+  const providerTokens = useMemo(() => normalizeSearchTokens(providerQuery), [providerQuery]);
+  const sharedProviderRows = useMemo(() => {
+    const rows = config.providers
+      .map((provider) => {
+        const models = config.models.filter((model) => model.provider_id === provider.id);
+        const modelText = models.slice(0, 12).map((model) => `${model.display_name} ${model.model_id}`).join(' ');
+        return {
+          provider,
+          models,
+          modelCount: models.length,
+          searchText: providerSearchText(provider, modelText, models.length),
+        };
+      })
+      .filter(({ provider, searchText }) => {
+        const matchesStatus = providerStatus === 'all'
+          || (providerStatus === 'enabled' ? Boolean(provider.enabled)
+            : providerStatus === 'disabled' ? !provider.enabled
+              : providerStatus === 'keyed' ? Boolean(provider.has_api_key)
+                : !provider.has_api_key);
+        return matchesStatus && providerTokens.every((token) => searchText.includes(token));
+      });
+
+    rows.sort((left, right) => {
+      if (providerSort === 'updated') return Date.parse(right.provider.updated_at) - Date.parse(left.provider.updated_at) || left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+      if (providerSort === 'name') return left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+      if (providerSort === 'protocol') return left.provider.protocol.localeCompare(right.provider.protocol, 'zh-CN') || left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+      if (right.modelCount !== left.modelCount) return right.modelCount - left.modelCount;
+      return left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+    });
+
+    return rows;
+  }, [config.models, config.providers, providerSort, providerStatus, providerTokens]);
+  const personalProviderRows = useMemo(() => {
+    const rows = config.personal.providers
+      .map((provider) => {
+        const models = config.personal.models.filter((model) => model.provider_id === provider.id);
+        const modelText = models.slice(0, 12).map((model) => `${model.display_name} ${model.model_id}`).join(' ');
+        return {
+          provider,
+          models,
+          modelCount: models.length,
+          searchText: providerSearchText(provider, modelText, models.length),
+        };
+      })
+      .filter(({ provider, searchText }) => {
+        const matchesStatus = providerStatus === 'all'
+          || (providerStatus === 'enabled' ? Boolean(provider.enabled)
+            : providerStatus === 'disabled' ? !provider.enabled
+              : providerStatus === 'keyed' ? Boolean(provider.has_api_key)
+                : !provider.has_api_key);
+        return matchesStatus && providerTokens.every((token) => searchText.includes(token));
+      });
+
+    rows.sort((left, right) => {
+      if (providerSort === 'updated') return Date.parse(right.provider.updated_at) - Date.parse(left.provider.updated_at) || left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+      if (providerSort === 'name') return left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+      if (providerSort === 'protocol') return left.provider.protocol.localeCompare(right.provider.protocol, 'zh-CN') || left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+      if (right.modelCount !== left.modelCount) return right.modelCount - left.modelCount;
+      return left.provider.name.localeCompare(right.provider.name, 'zh-CN');
+    });
+
+    return rows;
+  }, [config.personal.models, config.personal.providers, providerSort, providerStatus, providerTokens]);
+  const filteredModels = useMemo(() => {
+    const tokens = normalizeSearchTokens(modelQuery);
+
+    const matchesQuery = (model: AiModelConfig) => {
+      if (!tokens.length) return true;
+      const billingLabel = {
+        request: '每次请求',
+        image: '每张图片',
+        second: '每秒',
+        token: 'Token',
+        character: '字符',
+      }[model.billing_unit];
+      const haystack = [
+        model.display_name,
+        model.model_id,
+        model.provider_name,
+        model.provider_id,
+        model.capability,
+        aiCapabilityLabel(model.capability),
+        model.billing_unit,
+        billingLabel,
+      ].join(' ').toLowerCase();
+      return tokens.every((token) => haystack.includes(token));
+    };
+
+    const next = [...config.models].filter((model) => {
+      const matchesCapability = modelCapability === 'all' || model.capability === modelCapability;
+      const matchesStatus = modelStatus === 'all'
+        || (modelStatus === 'enabled' ? Boolean(model.enabled) : !model.enabled);
+      return matchesCapability && matchesStatus && matchesQuery(model);
+    });
+
+    next.sort((left, right) => {
+      if (modelSort === 'price-asc') return left.retail_price_fen - right.retail_price_fen || left.display_name.localeCompare(right.display_name, 'zh-CN');
+      if (modelSort === 'price-desc') return right.retail_price_fen - left.retail_price_fen || left.display_name.localeCompare(right.display_name, 'zh-CN');
+      if (modelSort === 'provider') return left.provider_name.localeCompare(right.provider_name, 'zh-CN') || left.display_name.localeCompare(right.display_name, 'zh-CN');
+      if (modelSort === 'name') return left.display_name.localeCompare(right.display_name, 'zh-CN') || left.model_id.localeCompare(right.model_id, 'zh-CN');
+      if (left.enabled !== right.enabled) return Number(right.enabled) - Number(left.enabled);
+      return left.provider_name.localeCompare(right.provider_name, 'zh-CN') || left.display_name.localeCompare(right.display_name, 'zh-CN');
+    });
+
+    return next;
+  }, [config.models, modelCapability, modelQuery, modelSort, modelStatus]);
+  const hasModelFilters = Boolean(modelQuery.trim()) || modelCapability !== 'all' || modelStatus !== 'all' || modelSort !== 'enabled';
+  const clearModelFilters = () => {
+    setModelQuery('');
+    setModelCapability('all');
+    setModelStatus('all');
+    setModelSort('enabled');
+  };
+  const hasProviderFilters = Boolean(providerQuery.trim()) || providerStatus !== 'all' || providerSort !== 'updated';
+  const clearProviderFilters = () => {
+    setProviderQuery('');
+    setProviderStatus('all');
+    setProviderSort('updated');
+  };
+  const readinessChecks = [
+    { label: '平台 AI 总控已开启', detail: '关闭时所有用户侧 AI 请求都会停止。', passed: settings.enabled, tab: 'overview' as const },
+    { label: '至少有一个可用 API 服务商', detail: '服务商需要已启用并配置服务器密钥。', passed: enabledProviders.some((provider) => Boolean(provider.has_api_key)), tab: 'providers' as const },
+    { label: '已启用可计费模型', detail: '用户侧只展示已启用且完成定价的模型。', passed: enabledModels.length > 0, tab: 'models' as const },
+    { label: '已覆盖开启的模型能力', detail: '语言、图片等已开启能力都应至少有一个可用模型。', passed: capabilitySwitches.every(([key], index) => !settings[key] || enabledModels.some((model) => model.capability === ['text', 'image', 'video', 'audio'][index] || (index === 0 && model.capability === 'multimodal'))), tab: 'models' as const },
+    { label: '管理员运营路由可回退', detail: '专属路由不是必需项；未配置时会使用平台共享服务商。', passed: !enabledPersonalProviders.length || configuredRoutes.length > 0 || configuredBindings.length > 0, tab: 'routing' as const },
+  ];
+
+  const workspaceTabs: Array<{ id: AiWorkspaceTab; label: string; description: string; icon: typeof Settings2; count?: number }> = [
+    { id: 'overview', label: '总控设置', description: '能力开关与计费总则', icon: Settings2 },
+    { id: 'providers', label: '服务商', description: '共享与管理员专属中转', icon: KeyRound, count: config.providers.length + config.personal.providers.length },
+    { id: 'models', label: '模型目录', description: '模型、售价与积分', icon: Boxes, count: config.models.length },
+    { id: 'routing', label: '路由规则', description: '默认线路与精确绑定', icon: SlidersHorizontal, count: configuredRoutes.length + configuredBindings.length },
+    { id: 'checks', label: '上线检查', description: '集中发现缺失配置', icon: ClipboardCheck, count: readinessChecks.filter((item) => !item.passed).length },
+  ];
+
   return (
     <div className="business-admin-stack business-ai-admin">
-      <section className="business-admin-section">
+      <section className="business-ai-workspace-header">
+        <div className="business-ai-workspace-title">
+          <span className="business-ai-workspace-icon"><Cpu aria-hidden="true" /></span>
+          <div>
+            <p>后台管理</p>
+            <h2>AI 服务控制台</h2>
+            <span>统一管理服务商、模型目录、运营路由和上线状态。</span>
+          </div>
+          <span className={`business-ai-workspace-state${settings.enabled ? ' is-active' : ''}`}>{settings.enabled ? '服务运行中' : '服务已关闭'}</span>
+        </div>
+        <nav className="business-ai-workspace-tabs" aria-label="AI 服务管理区">
+          {workspaceTabs.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                className={activeTab === item.id ? 'is-active' : ''}
+                type="button"
+                key={item.id}
+                aria-current={activeTab === item.id ? 'page' : undefined}
+                onClick={() => setActiveTab(item.id)}
+              >
+                <Icon aria-hidden="true" />
+                <span><strong>{item.label}</strong><small>{item.description}</small></span>
+                {typeof item.count === 'number' ? <b className={item.id === 'checks' && item.count > 0 ? 'is-warning' : ''}>{item.count}</b> : null}
+              </button>
+            );
+          })}
+        </nav>
+      </section>
+
+      {activeTab === 'overview' ? <>
+        <div className="business-ai-overview-grid">
+          <button type="button" onClick={() => setActiveTab('providers')}>
+            <span>可用服务商</span><strong>{enabledProviders.length + enabledPersonalProviders.length}</strong><small>共享 {enabledProviders.length} · 专属 {enabledPersonalProviders.length}</small><ArrowRight aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => setActiveTab('models')}>
+            <span>已启用模型</span><strong>{enabledModels.length}</strong><small>模型目录共 {config.models.length} 个</small><ArrowRight aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => setActiveTab('routing')}>
+            <span>运营路由</span><strong>{configuredRoutes.length + configuredBindings.length}</strong><small>默认路由 {configuredRoutes.length} · 精确绑定 {configuredBindings.length}</small><ArrowRight aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => setActiveTab('checks')}>
+            <span>待处理检查</span><strong>{readinessChecks.filter((item) => !item.passed).length}</strong><small>{readinessChecks.every((item) => item.passed) ? '当前配置可正常上线' : '建议上线前完成处理'}</small><ArrowRight aria-hidden="true" />
+          </button>
+        </div>
+
+        <section className="business-admin-section business-ai-settings-panel">
         <div className="business-section-heading">
-          <div><h2>平台 AI 总控</h2><p>任一层级关闭后都不会请求上游，也不会扣除用户积分；售价和积分不设最低限制。</p></div>
+          <div><h2><Settings2 aria-hidden="true" />平台 AI 总控</h2><p>这里仅管理平台级能力和计费规则。服务商、模型和路由分别在上方工作区维护。</p></div>
           <label className="business-switch business-switch--prominent">
             <input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings((current) => ({ ...current, enabled: event.target.checked }))} />
             <span />{settings.enabled ? '服务开启' : '服务关闭'}
@@ -921,10 +1300,13 @@ function AdminAiServices({
         <button className="business-primary-button" type="button" disabled={saving === 'ai:settings'} onClick={() => void onSave('ai:settings', '/api/admin/ai/settings', settings)}>
           <Save aria-hidden="true" />{saving === 'ai:settings' ? '保存中…' : '保存总控设置'}
         </button>
-      </section>
+        </section>
+      </> : null}
 
-      <AdminPersonalRelaySection
+      {activeTab === 'routing' ? <AdminPersonalRelaySection
+        view="routing"
         config={config.personal}
+        sharedProviders={config.providers}
         saving={saving}
         onCreate={onCreatePersonalProvider}
         onSave={onSavePersonalProvider}
@@ -934,43 +1316,183 @@ function AdminAiServices({
         onAddModel={onAddPersonalModel}
         catalogModels={config.models}
         onSaveBinding={onSavePersonalBinding}
-      />
+      /> : null}
 
-      <section className="business-admin-section">
-        <div className="business-section-heading"><div><h2>API 服务商</h2><p>共享密钥只在服务器加密保存。留空密钥时，不会覆盖已经保存的值。</p></div></div>
-        <div className="business-ai-provider-list">
-          {config.providers.map((provider) => (
-            <AiProviderEditor
-              key={provider.id}
-              provider={provider}
-              models={config.models.filter((model) => model.provider_id === provider.id)}
-              saving={saving === `ai:provider:${provider.id}`}
-              syncingModels={saving === `ai:provider-models:${provider.id}`}
-              onSave={(patch) => onSave(`ai:provider:${provider.id}`, `/api/admin/ai/providers/${provider.id}`, patch)}
-              onSyncModels={() => onSyncProviderModels(provider.id)}
-              onDelete={() => void onDeleteProvider(provider.id)}
-            />
-          ))}
+      {activeTab === 'providers' ? <section className="business-ai-provider-catalog">
+        <div className="business-section-heading">
+          <div><h2><KeyRound aria-hidden="true" />服务商管理</h2><p>按名称、协议、Base URL、能力和模型名搜索。共享与专属分开管理，默认只展开少量卡片。</p></div>
         </div>
-        <NewAiProviderForm saving={saving === 'ai:provider:new'} onCreate={onCreateProvider} />
-      </section>
+        <div className="business-ai-provider-toolbar">
+          <label className="business-ai-toolbar-field business-ai-toolbar-field--search">
+            <span>搜索</span>
+            <div className="business-ai-searchbox">
+              <Search aria-hidden="true" />
+              <input
+                value={providerQuery}
+                onChange={(event) => setProviderQuery(event.target.value)}
+                placeholder="名称、协议、Base URL、模型名"
+              />
+            </div>
+          </label>
+          <label className="business-ai-toolbar-field">
+            <span>状态</span>
+            <select value={providerStatus} onChange={(event) => setProviderStatus(event.target.value as ProviderStatusFilter)}>
+              <option value="all">全部状态</option>
+              <option value="enabled">仅已启用</option>
+              <option value="disabled">仅已停用</option>
+              <option value="keyed">已配密钥</option>
+              <option value="missing-key">缺少密钥</option>
+            </select>
+          </label>
+          <label className="business-ai-toolbar-field">
+            <span>排序</span>
+            <select value={providerSort} onChange={(event) => setProviderSort(event.target.value as ProviderSort)}>
+              <option value="updated">最近更新</option>
+              <option value="name">名称</option>
+              <option value="model-count">模型数</option>
+              <option value="protocol">协议</option>
+            </select>
+          </label>
+        </div>
+        <div className="business-ai-provider-toolbar-meta">
+          <span>显示 {sharedProviderRows.length + personalProviderRows.length} / {config.providers.length + config.personal.providers.length}</span>
+          {hasProviderFilters ? (
+            <button type="button" onClick={clearProviderFilters}><X aria-hidden="true" />清空筛选</button>
+          ) : null}
+        </div>
 
-      <section className="business-admin-section business-admin-table-section">
-        <div className="business-section-heading"><div><h2>模型与价格</h2><p>上游成本用于利润统计，用户售价自动换算积分；历史任务始终保留当时的价格快照。</p></div></div>
-        <NewAiModelForm providers={config.providers} pointsPerCny={settings.pointsPerCny} saving={saving === 'ai:model:new'} onCreate={onCreate} />
+        <section className="business-admin-section business-ai-provider-group">
+          <div className="business-section-heading">
+            <div><h2><KeyRound aria-hidden="true" />平台共享服务商</h2><p>这些服务商面向客户侧模型目录。每个模型会明确显示它绑定的 API 服务商，密钥只在服务器加密保存。</p></div>
+            <span className="business-ai-section-count">{sharedProviderRows.length} / {config.providers.length} 个</span>
+          </div>
+          <div className="business-ai-provider-list">
+            {sharedProviderRows.map(({ provider, models }, index) => (
+              <AiProviderEditor
+                key={provider.id}
+                provider={provider}
+                models={models}
+                defaultExpanded={index === 0}
+                saving={saving === `ai:provider:${provider.id}`}
+                syncingModels={saving === `ai:provider-models:${provider.id}`}
+                onSave={(patch) => onSave(`ai:provider:${provider.id}`, `/api/admin/ai/providers/${provider.id}`, patch)}
+                onSyncModels={() => onSyncProviderModels(provider.id)}
+                onDelete={() => void onDeleteProvider(provider.id)}
+              />
+            ))}
+            {!sharedProviderRows.length ? <p className="business-empty">没有符合条件的平台共享服务商</p> : null}
+          </div>
+          <NewAiProviderForm saving={saving === 'ai:provider:new'} onCreate={onCreateProvider} />
+        </section>
+
+        <AdminPersonalRelaySection
+          view="providers"
+          config={config.personal}
+          sharedProviders={config.providers}
+          saving={saving}
+          providerRows={personalProviderRows}
+          onCreate={onCreatePersonalProvider}
+          onSave={onSavePersonalProvider}
+          onDelete={onDeletePersonalProvider}
+          onSaveRoute={onSavePersonalRoute}
+          onSyncModels={onSyncPersonalModels}
+          onAddModel={onAddPersonalModel}
+          catalogModels={config.models}
+          onSaveBinding={onSavePersonalBinding}
+        />
+      </section> : null}
+
+      {activeTab === 'models' ? <section className="business-admin-section business-admin-table-section business-ai-model-catalog">
+        <div className="business-section-heading"><div><h2><Boxes aria-hidden="true" />模型目录与价格</h2><p>模型卡片会同时显示 API 服务商、上游模型 ID、能力和售价，避免只看到模型名称却不知道实际走哪条线路。</p></div><span className="business-ai-section-count">{enabledModels.length} / {config.models.length} 已启用</span></div>
+        <div className="business-ai-model-toolbar">
+          <label className="business-ai-toolbar-field business-ai-toolbar-field--search">
+            <span>搜索</span>
+            <div className="business-ai-searchbox">
+              <Search aria-hidden="true" />
+              <input
+                value={modelQuery}
+                onChange={(event) => setModelQuery(event.target.value)}
+                placeholder="模型名、model id、服务商、能力"
+              />
+            </div>
+          </label>
+          <label className="business-ai-toolbar-field">
+            <span>状态</span>
+            <select value={modelStatus} onChange={(event) => setModelStatus(event.target.value as ModelStatusFilter)}>
+              <option value="all">全部状态</option>
+              <option value="enabled">仅已启用</option>
+              <option value="disabled">仅已停用</option>
+            </select>
+          </label>
+          <label className="business-ai-toolbar-field">
+            <span>能力</span>
+            <select value={modelCapability} onChange={(event) => setModelCapability(event.target.value as ModelCapabilityFilter)}>
+              <option value="all">全部能力</option>
+              <option value="text">语言</option>
+              <option value="image">图片</option>
+              <option value="video">视频</option>
+              <option value="audio">音频</option>
+              <option value="multimodal">多模态</option>
+            </select>
+          </label>
+          <label className="business-ai-toolbar-field">
+            <span>排序</span>
+            <select value={modelSort} onChange={(event) => setModelSort(event.target.value as ModelSort)}>
+              <option value="enabled">启用优先</option>
+              <option value="name">名称</option>
+              <option value="provider">服务商</option>
+              <option value="price-asc">售价低到高</option>
+              <option value="price-desc">售价高到低</option>
+            </select>
+          </label>
+        </div>
+        <div className="business-ai-model-toolbar-meta">
+          <span>显示 {filteredModels.length} / {config.models.length}</span>
+          {hasModelFilters ? (
+            <button type="button" onClick={clearModelFilters}><X aria-hidden="true" />清空筛选</button>
+          ) : null}
+        </div>
+        <NewAiModelForm
+          providers={config.providers}
+          models={config.models}
+          pointsPerCny={settings.pointsPerCny}
+          saving={saving === 'ai:model:new' || saving === 'ai:model:quick-config'}
+          onCreate={onCreate}
+          onUpdate={onUpdateModel}
+        />
         <div className="business-ai-model-list">
-          {config.models.map((model) => (
-            <AiModelEditor key={model.id} model={model} pointsPerCny={settings.pointsPerCny} saving={saving === `ai:model:${model.id}` || saving === `ai:model:delete:${model.id}`} onSave={(patch) => onSave(`ai:model:${model.id}`, `/api/admin/ai/models/${model.id}`, patch)} onDelete={() => void onDeleteModel(model.id)} />
+          {filteredModels.map((model) => (
+            <AiModelEditor key={model.id} model={model} providers={config.providers} pointsPerCny={settings.pointsPerCny} saving={saving === `ai:model:${model.id}` || saving === `ai:model:delete:${model.id}`} onSave={(patch) => onSave(`ai:model:${model.id}`, `/api/admin/ai/models/${model.id}`, patch)} onDelete={() => void onDeleteModel(model.id)} />
           ))}
+          {!filteredModels.length ? <p className="business-empty">没有符合条件的模型</p> : null}
         </div>
-      </section>
+      </section> : null}
+
+      {activeTab === 'checks' ? (
+        <section className="business-admin-section business-ai-checks-panel">
+          <div className="business-section-heading"><div><h2><ClipboardCheck aria-hidden="true" />上线检查</h2><p>集中检查服务开关、密钥、模型定价和路由覆盖情况；点击检查项可直接回到对应配置区。</p></div><span className={`business-ai-check-summary${readinessChecks.every((item) => item.passed) ? ' is-ready' : ''}`}>{readinessChecks.filter((item) => item.passed).length} / {readinessChecks.length} 通过</span></div>
+          <div className="business-ai-check-list">
+            {readinessChecks.map((item) => (
+              <button type="button" key={item.label} onClick={() => setActiveTab(item.tab)}>
+                <span className={item.passed ? 'is-passed' : 'is-warning'}>{item.passed ? <Check aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}</span>
+                <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+                <b>{item.passed ? '已通过' : '去处理'}</b>
+                <ArrowRight aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
 
 function AdminPersonalRelaySection({
+  view,
   config,
+  sharedProviders,
   saving,
+  providerRows,
   onCreate,
   onSave,
   onDelete,
@@ -980,27 +1502,19 @@ function AdminPersonalRelaySection({
   catalogModels,
   onSaveBinding,
 }: {
+  view: 'routing' | 'providers';
   config: {
     providers: AdminAiPersonalProviderConfig[];
     routes: AdminAiPersonalRouteConfig[];
     models: AdminAiPersonalProviderModelConfig[];
-    bindings: Array<{
-      catalog_model_id: string;
-      provider_id: string;
-      provider_name: string;
-      upstream_model_id: string;
-      request_protocol?: 'auto' | 'openai-images' | 'openai-chat' | 'gemini-native';
-      backup_provider_id?: string | null;
-      backup_provider_name?: string | null;
-      backup_upstream_model_id?: string | null;
-      catalog_display_name: string;
-      catalog_model_key: string;
-      capability: string;
-      enabled: number;
-      updated_at: string;
-    }>;
+    bindings: AdminAiPersonalModelBindingConfig[];
   };
+  sharedProviders: AiProviderConfig[];
   saving: string;
+  providerRows?: Array<{
+    provider: AdminAiPersonalProviderConfig;
+    models: AdminAiPersonalProviderModelConfig[];
+  }>;
   onCreate: (patch: Record<string, unknown>) => Promise<void>;
   onSave: (providerId: string, patch: Record<string, unknown>) => Promise<void>;
   onDelete: (providerId: string) => Promise<void>;
@@ -1015,6 +1529,11 @@ function AdminPersonalRelaySection({
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [capabilities, setCapabilities] = useState<string[]>(['text', 'image']);
+  const [createError, setCreateError] = useState('');
+  const displayedProviders = providerRows ?? config.providers.map((provider) => ({
+    provider,
+    models: config.models.filter((model) => model.provider_id === provider.id),
+  }));
   const capabilityLabels: Array<[string, string]> = [
     ['text', '语言'],
     ['image', '图片'],
@@ -1022,32 +1541,133 @@ function AdminPersonalRelaySection({
     ['audio', '音频'],
   ];
   const routeFor = (capability: string) => config.routes.find((route) => route.capability === capability);
-  const modelsFor = (providerId: string, capability: string) => config.models.filter((model) => (
-    model.provider_id === providerId
-      && (model.capabilities ?? []).includes(capability)
-  ));
+  type RouteProviderScope = AdminAiPersonalRouteConfig['provider_scope'];
+  const providerValue = (scope: RouteProviderScope, providerId: string) => `${scope}:${providerId}`;
+  const parseProviderValue = (value: string) => {
+    if (!value) return null;
+    const separator = value.indexOf(':');
+    if (separator < 0) return { scope: 'admin' as const, providerId: value };
+    return {
+      scope: value.slice(0, separator) === 'shared' ? 'shared' as const : 'admin' as const,
+      providerId: value.slice(separator + 1),
+    };
+  };
+  const providerFor = (scope: RouteProviderScope, providerId: string) => (
+    scope === 'shared'
+      ? sharedProviders.find((provider) => provider.id === providerId)
+      : config.providers.find((provider) => provider.id === providerId)
+  );
+  const providersFor = (scope: RouteProviderScope, capability: string) => (
+    (scope === 'shared' ? sharedProviders : config.providers)
+      .filter((provider) => provider.enabled && provider.capabilities.includes(capability))
+  );
+  const modelsFor = (scope: RouteProviderScope, providerId: string, capability: string) => (
+    scope === 'shared'
+      ? catalogModels.filter((model) => (
+        model.enabled
+          && model.provider_id === providerId
+          && (capability === 'text'
+            ? model.capability === 'text' || model.capability === 'multimodal'
+            : model.capability === capability)
+      ))
+      : config.models.filter((model) => (
+        model.enabled
+          && model.provider_id === providerId
+          && (model.capabilities ?? []).includes(capability)
+      ))
+  );
+  const providerOptionsFor = (
+    capability: string,
+    excluded?: { scope: RouteProviderScope; providerId: string },
+  ) => {
+    const optionsFor = (scope: RouteProviderScope) => providersFor(scope, capability).filter((provider) => (
+      !excluded || excluded.scope !== scope || excluded.providerId !== provider.id
+    ));
+    const sharedOptions = optionsFor('shared');
+    const adminOptions = optionsFor('admin');
+    return <>
+      {sharedOptions.length ? <optgroup label="平台共享服务商">{sharedOptions.map((provider) => (
+        <option key={providerValue('shared', provider.id)} value={providerValue('shared', provider.id)}>{provider.name}</option>
+      ))}</optgroup> : null}
+      {adminOptions.length ? <optgroup label="管理员专属服务商">{adminOptions.map((provider) => (
+        <option key={providerValue('admin', provider.id)} value={providerValue('admin', provider.id)}>{provider.name}</option>
+      ))}</optgroup> : null}
+    </>;
+  };
   const bindingFor = (catalogModelId: string) => config.bindings.find((binding) => binding.catalog_model_id === catalogModelId);
   const toggleCapability = (capability: string) => {
     setCapabilities((current) => current.includes(capability)
       ? current.filter((item) => item !== capability)
       : [...current, capability]);
   };
+
+  if (view === 'providers') {
+    return (
+      <section className="business-admin-section">
+        <div className="business-section-heading">
+          <div>
+            <h2><KeyRound aria-hidden="true" />管理员专属服务商</h2>
+            <p>仅运营工作台使用，不进入客户侧模型目录。上游模型同步后，可在“路由规则”中选择主线路、备用线路和精确绑定。</p>
+          </div>
+          <span className="business-ai-section-count">{displayedProviders.filter(({ provider }) => provider.enabled).length} / {displayedProviders.length} 个启用</span>
+        </div>
+        <div className="business-ai-provider-list">
+          {displayedProviders.map(({ provider, models }) => (
+            <AdminPersonalProviderEditor
+              key={provider.id}
+              provider={provider}
+              models={models}
+              defaultExpanded={false}
+              saving={saving === `ai:personal-provider:${provider.id}`}
+              onSave={(patch) => onSave(provider.id, patch)}
+              onDelete={() => void onDelete(provider.id)}
+              onSyncModels={() => onSyncModels(provider.id)}
+              onAddModel={(patch) => onAddModel(provider.id, patch)}
+            />
+          ))}
+          {!displayedProviders.length ? <p className="business-empty">没有符合条件的管理员专属服务商</p> : null}
+        </div>
+        {!open ? (
+          <button className="business-ai-add-button" type="button" onClick={() => { setCreateError(''); setOpen(true); }}><Plus aria-hidden="true" />新增管理员专属服务商</button>
+        ) : (
+          <div className="business-ai-new-model">
+            <div className="business-ai-new-model-heading"><div><strong>新增管理员专属服务商</strong><small>密钥仅加密保存在服务器，普通用户不会看到该服务商。</small></div><button type="button" onClick={() => { setCreateError(''); setOpen(false); }}><X aria-hidden="true" /><span>取消</span></button></div>
+            <div className="business-ai-new-model-fields">
+              <label><span>名称</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="我的图片中转" /></label>
+              <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://relay.example.com/v1" /></label>
+              <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} /></label>
+              <div><span>支持类型</span><div className="business-ai-switches">{capabilityLabels.map(([capability, label]) => <label key={capability}><input type="checkbox" checked={capabilities.includes(capability)} onChange={() => toggleCapability(capability)} /><span>{label}</span></label>)}</div></div>
+            </div>
+            {createError ? <p className="business-ai-form-error" role="alert">{createError}</p> : null}
+            <button className="business-primary-button" type="button" disabled={saving === 'ai:personal-provider:new' || !name.trim() || !baseUrl.trim() || !apiKey.trim() || !capabilities.length} onClick={() => void onCreate({ name, baseUrl, apiKey, protocol: 'openai-compatible', capabilities, enabled: true, maxConcurrency: 4, timeoutMs: 180000 }).then(() => { setCreateError(''); setOpen(false); setName(''); setBaseUrl(''); setApiKey(''); }).catch((requestError) => { setCreateError(requestError instanceof Error ? requestError.message : '管理员专属中转创建失败。'); })}><Plus aria-hidden="true" />{saving === 'ai:personal-provider:new' ? '创建中…' : '创建专属服务商'}</button>
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section className="business-admin-section">
       <div className="business-section-heading">
         <div>
-          <h2><KeyRound aria-hidden="true" />管理员专属运营中转</h2>
-          <p>仅当前管理员账号的运营板块使用，不进入用户模型目录。未单独绑定模型时按能力默认路由；未配置能力默认路由时使用平台共享中转。</p>
+          <h2><SlidersHorizontal aria-hidden="true" />管理员运营路由</h2>
+          <p>先按语言、图片、视频、音频设置默认服务商，再按具体运营模型进行精确绑定。未配置的能力自动使用平台共享服务商。</p>
         </div>
       </div>
       <div className="business-ai-personal-routes">
         {capabilityLabels.map(([capability, label]) => {
           const route = routeFor(capability);
-          const routeModels = route?.provider_id ? modelsFor(route.provider_id, capability) : [];
-          const backupRouteModels = route?.backup_provider_id ? modelsFor(route.backup_provider_id, capability) : [];
+          const routeScope = route?.provider_scope ?? 'admin';
+          const backupRouteScope = route?.backup_provider_scope ?? 'admin';
+          const routeModels = route?.provider_id ? modelsFor(routeScope, route.provider_id, capability) : [];
+          const backupRouteModels = route?.backup_provider_id
+            ? modelsFor(backupRouteScope, route.backup_provider_id, capability)
+            : [];
           const routePatch = (patch: Record<string, unknown>) => ({
+            providerScope: route?.provider_scope ?? 'admin',
             providerId: route?.provider_id ?? null,
             upstreamModelId: route?.upstream_model_id ?? null,
+            backupProviderScope: route?.backup_provider_scope ?? null,
             backupProviderId: route?.backup_provider_id ?? null,
             backupUpstreamModelId: route?.backup_upstream_model_id ?? null,
             enabled: Boolean(route?.provider_id),
@@ -1058,25 +1678,41 @@ function AdminPersonalRelaySection({
               <label>
                 <span>{label}默认路由 · 主中转 <small>未单独绑定模型时使用</small></span>
                 <select
-                  value={route?.provider_id ?? ''}
+                  value={route?.provider_id ? providerValue(routeScope, route.provider_id) : ''}
                   title={`未单独绑定的${label}模型使用此默认路由`}
                   onChange={(event) => {
-                    const providerId = event.target.value || null;
-                    const defaultModelId = providerId ? modelsFor(providerId, capability)[0]?.model_id ?? '' : '';
+                    const selected = parseProviderValue(event.target.value);
+                    if (!selected) {
+                      void onSaveRoute(capability, {
+                        providerScope: null,
+                        providerId: null,
+                        upstreamModelId: null,
+                        backupProviderScope: null,
+                        backupProviderId: null,
+                        backupUpstreamModelId: null,
+                        enabled: false,
+                      });
+                      return;
+                    }
+                    const defaultModelId = modelsFor(selected.scope, selected.providerId, capability)[0]?.model_id ?? '';
+                    const sameAsCurrent = selected.scope === route?.provider_scope
+                      && selected.providerId === route?.provider_id;
+                    const conflictsWithBackup = selected.scope === route?.backup_provider_scope
+                      && selected.providerId === route?.backup_provider_id;
                     void onSaveRoute(capability, {
-                      providerId,
-                      upstreamModelId: providerId === route?.provider_id ? route?.upstream_model_id ?? defaultModelId : defaultModelId,
-                      backupProviderId: providerId && providerId === route?.backup_provider_id ? null : route?.backup_provider_id ?? null,
-                      backupUpstreamModelId: providerId && providerId === route?.backup_provider_id ? null : route?.backup_upstream_model_id ?? null,
-                      enabled: Boolean(providerId),
+                      providerScope: selected.scope,
+                      providerId: selected.providerId,
+                      upstreamModelId: sameAsCurrent ? route?.upstream_model_id ?? defaultModelId : defaultModelId,
+                      backupProviderScope: conflictsWithBackup ? null : route?.backup_provider_scope ?? null,
+                      backupProviderId: conflictsWithBackup ? null : route?.backup_provider_id ?? null,
+                      backupUpstreamModelId: conflictsWithBackup ? null : route?.backup_upstream_model_id ?? null,
+                      enabled: true,
                     });
                   }}
                   disabled={saving === `ai:personal-route:${capability}`}
                 >
-                  <option value="">使用平台共享中转</option>
-                  {config.providers.filter((provider) => provider.enabled && provider.capabilities.includes(capability)).map((provider) => (
-                    <option key={provider.id} value={provider.id}>{provider.name}</option>
-                  ))}
+                  <option value="">自动使用平台共享中转</option>
+                  {providerOptionsFor(capability)}
                 </select>
               </label>
               {route?.provider_id ? (
@@ -1084,13 +1720,12 @@ function AdminPersonalRelaySection({
                   <span>默认上游模型</span>
                   <select
                     value={route?.upstream_model_id ?? ''}
-                    onChange={(event) => void onSaveRoute(capability, {
+                    onChange={(event) => void onSaveRoute(capability, routePatch({
+                      providerScope: routeScope,
                       providerId: route.provider_id,
                       upstreamModelId: event.target.value || null,
-                      backupProviderId: route.backup_provider_id ?? null,
-                      backupUpstreamModelId: route.backup_upstream_model_id ?? null,
                       enabled: true,
-                    })}
+                    }))}
                     disabled={saving === `ai:personal-route:${capability}`}
                   >
                     <option value="">沿用运营模型 ID</option>
@@ -1105,25 +1740,22 @@ function AdminPersonalRelaySection({
                 <label>
                   <span>备用中转 <small>主站失败时切换</small></span>
                   <select
-                    value={route.backup_provider_id ?? ''}
+                    value={route.backup_provider_id ? providerValue(backupRouteScope, route.backup_provider_id) : ''}
                     onChange={(event) => {
-                      const backupProviderId = event.target.value || null;
-                      const backupModelId = backupProviderId
-                        ? modelsFor(backupProviderId, capability)[0]?.model_id ?? ''
+                      const selected = parseProviderValue(event.target.value);
+                      const backupModelId = selected
+                        ? modelsFor(selected.scope, selected.providerId, capability)[0]?.model_id ?? ''
                         : null;
                       void onSaveRoute(capability, routePatch({
-                        backupProviderId,
+                        backupProviderScope: selected?.scope ?? null,
+                        backupProviderId: selected?.providerId ?? null,
                         backupUpstreamModelId: backupModelId,
                       }));
                     }}
                     disabled={saving === `ai:personal-route:${capability}`}
                   >
                     <option value="">不设置备用中转</option>
-                    {config.providers.filter((provider) => provider.enabled
-                      && provider.id !== route.provider_id
-                      && provider.capabilities.includes(capability)).map((provider) => (
-                      <option key={provider.id} value={provider.id}>{provider.name}</option>
-                    ))}
+                    {providerOptionsFor(capability, { scope: routeScope, providerId: route.provider_id })}
                   </select>
                 </label>
               ) : null}
@@ -1133,6 +1765,7 @@ function AdminPersonalRelaySection({
                   <select
                     value={route.backup_upstream_model_id ?? ''}
                     onChange={(event) => void onSaveRoute(capability, routePatch({
+                      backupProviderScope: backupRouteScope,
                       backupProviderId: route.backup_provider_id,
                       backupUpstreamModelId: event.target.value || null,
                     }))}
@@ -1152,24 +1785,31 @@ function AdminPersonalRelaySection({
       </div>
       <div className="business-ai-personal-bindings">
         <div className="business-section-heading business-section-heading--compact">
-          <div><h3>运营模型精确绑定</h3><p>管理员可为每个运营模型指定专属中转和上游模型；已绑定模型优先使用专属路由，未绑定时使用上面的能力默认路由。</p></div>
+          <div><h3>运营模型精确绑定</h3><p>可为每个运营模型指定平台共享或管理员专属服务商；精确绑定优先，未绑定时使用上面的能力默认路由。</p></div>
         </div>
         <div className="business-ai-personal-binding-list">
           {catalogModels.filter((model) => Boolean(model.enabled)).map((model) => {
             const binding = bindingFor(model.id);
+            const bindingCapability = model.capability === 'multimodal' ? 'text' : model.capability;
+            const bindingScope = binding?.provider_scope ?? 'admin';
+            const backupBindingScope = binding?.backup_provider_scope ?? 'admin';
             const provider = binding?.provider_id
-              ? config.providers.find((item) => item.id === binding.provider_id)
+              ? providerFor(bindingScope, binding.provider_id)
               : undefined;
-            const bindingModels = provider ? modelsFor(provider.id, model.capability === 'multimodal' ? 'text' : model.capability) : [];
+            const bindingModels = binding?.provider_id
+              ? modelsFor(bindingScope, binding.provider_id, bindingCapability)
+              : [];
             const backupProvider = binding?.backup_provider_id
-              ? config.providers.find((item) => item.id === binding.backup_provider_id)
+              ? providerFor(backupBindingScope, binding.backup_provider_id)
               : undefined;
-            const backupBindingModels = backupProvider
-              ? modelsFor(backupProvider.id, model.capability === 'multimodal' ? 'text' : model.capability)
+            const backupBindingModels = backupProvider && binding?.backup_provider_id
+              ? modelsFor(backupBindingScope, binding.backup_provider_id, bindingCapability)
               : [];
             const bindingPatch = (patch: Record<string, unknown>) => ({
+              providerScope: binding?.provider_scope ?? 'admin',
               providerId: binding?.provider_id ?? null,
               upstreamModelId: binding?.upstream_model_id ?? null,
+              backupProviderScope: binding?.backup_provider_scope ?? null,
               backupProviderId: binding?.backup_provider_id ?? null,
               backupUpstreamModelId: binding?.backup_upstream_model_id ?? null,
               requestProtocol: binding?.request_protocol ?? 'auto',
@@ -1185,32 +1825,58 @@ function AdminPersonalRelaySection({
               <div className="business-ai-personal-binding" key={model.id}>
                 <div><strong>{model.display_name}</strong><small>{model.model_id} · {model.capability}</small></div>
                 <select
-                  value={binding?.provider_id ?? ''}
-                  title={`为${model.display_name}指定专属中转；选择跟随默认路由则使用${model.capability}能力默认路由`}
+                  value={binding?.provider_id ? providerValue(bindingScope, binding.provider_id) : ''}
+                  title={`为${model.display_name}指定平台共享或管理员专属服务商；留空时跟随能力默认路由`}
                   onChange={(event) => {
-                    const providerId = event.target.value || null;
-                    const defaultModelId = providerId
-                      ? modelsFor(providerId, model.capability === 'multimodal' ? 'text' : model.capability)[0]?.model_id || model.model_id
-                      : '';
+                    const selected = parseProviderValue(event.target.value);
+                    if (!selected) {
+                      void onSaveBinding(model.id, {
+                        providerScope: null,
+                        providerId: null,
+                        upstreamModelId: null,
+                        backupProviderScope: null,
+                        backupProviderId: null,
+                        backupUpstreamModelId: null,
+                        enabled: false,
+                      });
+                      return;
+                    }
+                    const defaultModelId = modelsFor(
+                      selected.scope,
+                      selected.providerId,
+                      bindingCapability,
+                    )[0]?.model_id || model.model_id;
+                    const sameAsCurrent = selected.scope === binding?.provider_scope
+                      && selected.providerId === binding?.provider_id;
+                    const conflictsWithBackup = selected.scope === binding?.backup_provider_scope
+                      && selected.providerId === binding?.backup_provider_id;
                     void onSaveBinding(model.id, {
-                      providerId,
-                      upstreamModelId: providerId === binding?.provider_id ? binding?.upstream_model_id ?? defaultModelId : defaultModelId,
-                      backupProviderId: providerId && providerId === binding?.backup_provider_id ? null : binding?.backup_provider_id ?? null,
-                      backupUpstreamModelId: providerId && providerId === binding?.backup_provider_id ? null : binding?.backup_upstream_model_id ?? null,
-                      enabled: Boolean(providerId),
+                      providerScope: selected.scope,
+                      providerId: selected.providerId,
+                      upstreamModelId: sameAsCurrent
+                        ? binding?.upstream_model_id ?? defaultModelId
+                        : defaultModelId,
+                      backupProviderScope: conflictsWithBackup ? null : binding?.backup_provider_scope ?? null,
+                      backupProviderId: conflictsWithBackup ? null : binding?.backup_provider_id ?? null,
+                      backupUpstreamModelId: conflictsWithBackup ? null : binding?.backup_upstream_model_id ?? null,
+                      requestProtocol: binding?.request_protocol ?? 'auto',
+                      enabled: true,
                     });
                   }}
                   disabled={saving === `ai:personal-binding:${model.id}`}
                 >
                   <option value="">跟随能力默认路由（未单独绑定）</option>
-                  {config.providers.filter((item) => item.enabled && item.capabilities.includes(model.capability === 'multimodal' ? 'text' : model.capability)).map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
+                  {providerOptionsFor(bindingCapability)}
                 </select>
                 {binding?.provider_id ? (
                   <select
                     value={binding.upstream_model_id}
-                    onChange={(event) => void onSaveBinding(model.id, bindingPatch({ providerId: binding.provider_id, upstreamModelId: event.target.value, enabled: true }))}
+                    onChange={(event) => void onSaveBinding(model.id, bindingPatch({
+                      providerScope: bindingScope,
+                      providerId: binding.provider_id,
+                      upstreamModelId: event.target.value,
+                      enabled: true,
+                    }))}
                     disabled={saving === `ai:personal-binding:${model.id}`}
                   >
                     <option value="">选择上游模型</option>
@@ -1226,6 +1892,7 @@ function AdminPersonalRelaySection({
                     value={binding.request_protocol ?? 'auto'}
                     title="按当前中转站实际支持的图片接口选择；不要按模型名称猜测"
                     onChange={(event) => void onSaveBinding(model.id, bindingPatch({
+                      providerScope: bindingScope,
                       providerId: binding.provider_id,
                       requestProtocol: event.target.value,
                       enabled: true,
@@ -1240,25 +1907,27 @@ function AdminPersonalRelaySection({
                 {binding?.provider_id ? (
                   <select
                     aria-label={`${model.display_name}备用中转`}
-                    value={binding.backup_provider_id ?? ''}
+                    value={binding.backup_provider_id
+                      ? providerValue(backupBindingScope, binding.backup_provider_id)
+                      : ''}
                     onChange={(event) => {
-                      const backupProviderId = event.target.value || null;
-                      const backupModelId = backupProviderId
-                        ? modelsFor(backupProviderId, model.capability === 'multimodal' ? 'text' : model.capability)[0]?.model_id ?? model.model_id
+                      const selected = parseProviderValue(event.target.value);
+                      const backupModelId = selected
+                        ? modelsFor(selected.scope, selected.providerId, bindingCapability)[0]?.model_id ?? model.model_id
                         : null;
                       void onSaveBinding(model.id, bindingPatch({
-                        backupProviderId,
+                        backupProviderScope: selected?.scope ?? null,
+                        backupProviderId: selected?.providerId ?? null,
                         backupUpstreamModelId: backupModelId,
                       }));
                     }}
                     disabled={saving === `ai:personal-binding:${model.id}`}
                   >
                     <option value="">不设置备用中转</option>
-                    {config.providers.filter((item) => item.enabled
-                      && item.id !== binding.provider_id
-                      && item.capabilities.includes(model.capability === 'multimodal' ? 'text' : model.capability)).map((item) => (
-                      <option key={item.id} value={item.id}>{item.name}</option>
-                    ))}
+                    {providerOptionsFor(bindingCapability, {
+                      scope: bindingScope,
+                      providerId: binding.provider_id,
+                    })}
                   </select>
                 ) : null}
                 {binding?.backup_provider_id ? (
@@ -1266,6 +1935,7 @@ function AdminPersonalRelaySection({
                     aria-label={`${model.display_name}备用上游模型`}
                     value={binding.backup_upstream_model_id ?? ''}
                     onChange={(event) => void onSaveBinding(model.id, bindingPatch({
+                      backupProviderScope: backupBindingScope,
                       backupProviderId: binding.backup_provider_id,
                       backupUpstreamModelId: event.target.value || null,
                     }))}
@@ -1290,34 +1960,6 @@ function AdminPersonalRelaySection({
           })}
         </div>
       </div>
-      <div className="business-ai-provider-list">
-        {config.providers.map((provider) => (
-          <AdminPersonalProviderEditor
-            key={provider.id}
-            provider={provider}
-            models={config.models.filter((model) => model.provider_id === provider.id)}
-            saving={saving === `ai:personal-provider:${provider.id}`}
-            onSave={(patch) => onSave(provider.id, patch)}
-            onDelete={() => void onDelete(provider.id)}
-            onSyncModels={() => onSyncModels(provider.id)}
-            onAddModel={(patch) => onAddModel(provider.id, patch)}
-          />
-        ))}
-      </div>
-      {!open ? (
-        <button className="business-ai-add-button" type="button" onClick={() => setOpen(true)}><Plus aria-hidden="true" />新增管理员专属中转</button>
-      ) : (
-        <div className="business-ai-new-model">
-          <div className="business-ai-new-model-heading"><div><strong>新增管理员专属中转</strong><small>密钥仅加密保存在服务器，管理员专属中转不会被普通用户看到。</small></div><button type="button" onClick={() => setOpen(false)}><X aria-hidden="true" /><span>取消</span></button></div>
-          <div className="business-ai-new-model-fields">
-            <label><span>名称</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="我的图片中转" /></label>
-            <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://relay.example.com/v1" /></label>
-            <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} /></label>
-            <div><span>支持类型</span><div className="business-ai-switches">{capabilityLabels.map(([capability, label]) => <label key={capability}><input type="checkbox" checked={capabilities.includes(capability)} onChange={() => toggleCapability(capability)} /><span>{label}</span></label>)}</div></div>
-          </div>
-          <button className="business-primary-button" type="button" disabled={saving === 'ai:personal-provider:new' || !name.trim() || !baseUrl.trim() || !apiKey.trim() || !capabilities.length} onClick={() => void onCreate({ name, baseUrl, apiKey, protocol: 'openai-compatible', capabilities, enabled: true, maxConcurrency: 4, timeoutMs: 180000 }).then(() => { setOpen(false); setName(''); setBaseUrl(''); setApiKey(''); })}><Plus aria-hidden="true" />{saving === 'ai:personal-provider:new' ? '创建中…' : '创建专属中转'}</button>
-        </div>
-      )}
     </section>
   );
 }
@@ -1326,6 +1968,7 @@ function AdminPersonalProviderEditor({
   provider,
   models,
   saving,
+  defaultExpanded = false,
   onSave,
   onDelete,
   onSyncModels,
@@ -1334,6 +1977,7 @@ function AdminPersonalProviderEditor({
   provider: AdminAiPersonalProviderConfig;
   models: AdminAiPersonalProviderModelConfig[];
   saving: boolean;
+  defaultExpanded?: boolean;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
   onDelete: () => void;
   onSyncModels: () => Promise<void>;
@@ -1350,6 +1994,7 @@ function AdminPersonalProviderEditor({
   const [modelId, setModelId] = useState('');
   const [modelName, setModelName] = useState('');
   const [syncingModels, setSyncingModels] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   useEffect(() => {
     setName(provider.name);
     setBaseUrl(provider.base_url);
@@ -1361,38 +2006,58 @@ function AdminPersonalProviderEditor({
     setModelId('');
     setModelName('');
   }, [provider]);
+  const capabilityText = describeAiCapabilities(provider.capabilities);
+  const editorId = `ai-personal-provider-${provider.id}`;
   return (
-    <div className="business-ai-provider-row">
-      <div className="business-ai-row-title">
-        <span><KeyRound aria-hidden="true" /></span>
-        <div><strong>{provider.name}</strong><small>{provider.has_api_key ? '密钥已配置' : '密钥未配置'} · 仅管理员使用</small></div>
-        <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
-      </div>
-      <div className="business-ai-provider-fields">
-        <label><span>服务商名称</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} /></label>
-        <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={provider.has_api_key ? '已保存，留空保持不变' : '输入管理员专属密钥'} /></label>
-        <label><span>超时（毫秒）</span><input type="number" min="1000" value={timeoutMs} onChange={(event) => setTimeoutMs(Number.parseInt(event.target.value || '1000', 10))} /></label>
-        <label><span>最大并发</span><input type="number" min="1" max="100" value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number.parseInt(event.target.value || '1', 10))} /></label>
-      </div>
-      <div className="business-ai-provider-models">
-        <div className="business-ai-provider-models-heading">
-          <div><strong>上游模型目录</strong><small>{models.length ? `已保存 ${models.length} 个模型` : '尚未同步模型，可手动添加模型 ID'}</small></div>
-          <button type="button" disabled={syncingModels || !provider.has_api_key} onClick={() => { setSyncingModels(true); void onSyncModels().finally(() => setSyncingModels(false)); }}><RefreshCw aria-hidden="true" className={syncingModels ? 'is-spinning' : ''} />{syncingModels ? '同步中…' : '同步模型'}</button>
+    <div className={`business-ai-provider-row${expanded ? ' is-expanded' : ''}`}>
+      <div className="business-ai-provider-summary">
+        <div className="business-ai-provider-summary-main">
+          <div className="business-ai-row-title">
+            <span><KeyRound aria-hidden="true" /></span>
+            <div><strong>{provider.name}</strong><small>{provider.protocol} · {provider.base_url || '未填写 Base URL'}</small></div>
+          </div>
+          <div className="business-ai-provider-summary-meta">
+            <span className={`business-ai-provider-key-state${provider.has_api_key ? ' is-ready' : ''}`}>{provider.has_api_key ? '密钥已配置' : '密钥未配置'}</span>
+            <span>{models.length} 个上游模型</span>
+            <span>{capabilityText || '未声明能力'}</span>
+          </div>
         </div>
-        {models.length ? <div className="business-ai-provider-model-tags">{models.slice(0, 24).map((model) => <span key={model.id}>{model.display_name} <small>{model.model_id}</small></span>)}</div> : null}
-        <div className="business-ai-provider-model-add">
-          <input value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="显示名称（可选）" />
-          <input value={modelId} onChange={(event) => setModelId(event.target.value)} placeholder="上游模型 ID，例如 gpt-5.6" />
-          <button type="button" disabled={!modelId.trim()} onClick={() => void onAddModel({ modelId, displayName: modelName }).then(() => { setModelId(''); setModelName(''); })}><Plus aria-hidden="true" />手动添加</button>
+        <div className="business-ai-provider-summary-actions">
+          <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
+          <button className="business-icon-button" type="button" aria-expanded={expanded} aria-controls={editorId} onClick={() => setExpanded((current) => !current)}>
+            <ChevronDown className={expanded ? 'is-expanded' : ''} aria-hidden="true" />
+          </button>
         </div>
       </div>
-      <div className="business-ai-provider-actions">
-        {testResult ? <span role="status">{testResult}</span> : null}
-        <button type="button" disabled={saving} onClick={() => void onSave({ name, baseUrl, apiKey, enabled, timeoutMs, maxConcurrency })}><Save aria-hidden="true" />{saving ? '保存中…' : '保存专属中转'}</button>
-        <button type="button" disabled={testing || !provider.has_api_key} onClick={() => { setTesting(true); setTestResult(''); void postBusiness<{ latencyMs: number }>(`/api/admin/ai/personal-providers/${provider.id}/test`).then((result) => setTestResult(`连接正常 · ${result.latencyMs}ms`)).catch((error) => setTestResult(error instanceof Error ? error.message : '连接测试失败。')).finally(() => setTesting(false)); }}><RefreshCw aria-hidden="true" className={testing ? 'is-spinning' : ''} />{testing ? '测试中…' : '测试连接'}</button>
-        <button type="button" disabled={saving} onClick={onDelete}><X aria-hidden="true" />删除</button>
-      </div>
+      {expanded ? (
+        <div className="business-ai-provider-body" id={editorId}>
+          <div className="business-ai-provider-fields">
+            <label><span>服务商名称</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
+            <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} /></label>
+            <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={provider.has_api_key ? '已保存，留空保持不变' : '输入管理员专属密钥'} /></label>
+            <label><span>超时（毫秒）</span><input type="number" min="1000" value={timeoutMs} onChange={(event) => setTimeoutMs(Number.parseInt(event.target.value || '1000', 10))} /></label>
+            <label><span>最大并发</span><input type="number" min="1" max="100" value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number.parseInt(event.target.value || '1', 10))} /></label>
+          </div>
+          <div className="business-ai-provider-models">
+            <div className="business-ai-provider-models-heading">
+              <div><strong>上游模型目录</strong><small>{models.length ? `已保存 ${models.length} 个模型` : '尚未同步模型，可手动添加模型 ID'}</small></div>
+              <button type="button" disabled={syncingModels || !provider.has_api_key} onClick={() => { setSyncingModels(true); void onSyncModels().finally(() => setSyncingModels(false)); }}><RefreshCw aria-hidden="true" className={syncingModels ? 'is-spinning' : ''} />{syncingModels ? '同步中…' : '同步模型'}</button>
+            </div>
+            {models.length ? <div className="business-ai-provider-model-tags">{models.slice(0, 24).map((model) => <span key={model.id}>{model.display_name} <small>{model.model_id}</small></span>)}</div> : null}
+            <div className="business-ai-provider-model-add">
+              <input value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="显示名称（可选）" />
+              <input value={modelId} onChange={(event) => setModelId(event.target.value)} placeholder="上游模型 ID，例如 gpt-5.6" />
+              <button type="button" disabled={!modelId.trim()} onClick={() => void onAddModel({ modelId, displayName: modelName }).then(() => { setModelId(''); setModelName(''); })}><Plus aria-hidden="true" />手动添加</button>
+            </div>
+          </div>
+          <div className="business-ai-provider-actions">
+            {testResult ? <span role="status">{testResult}</span> : null}
+            <button type="button" disabled={saving} onClick={() => void onSave({ name, baseUrl, apiKey, enabled, timeoutMs, maxConcurrency })}><Save aria-hidden="true" />{saving ? '保存中…' : '保存专属中转'}</button>
+            <button type="button" disabled={testing || !provider.has_api_key} onClick={() => { setTesting(true); setTestResult(''); void postBusiness<{ latencyMs: number }>(`/api/admin/ai/personal-providers/${provider.id}/test`).then((result) => setTestResult(`连接正常 · ${result.latencyMs}ms`)).catch((error) => setTestResult(error instanceof Error ? error.message : '连接测试失败。')).finally(() => setTesting(false)); }}><RefreshCw aria-hidden="true" className={testing ? 'is-spinning' : ''} />{testing ? '测试中…' : '测试连接'}</button>
+            <button type="button" disabled={saving} onClick={() => { if (window.confirm('删除管理员专属中转会移除其模型和路由绑定，且无法恢复。确定继续吗？')) onDelete(); }}><X aria-hidden="true" />删除</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1402,41 +2067,53 @@ function NewAiProviderForm({ saving, onCreate }: { saving: boolean; onCreate: (p
   const [name, setName] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
-  if (!open) return <button className="business-ai-add-button" type="button" onClick={() => setOpen(true)}><Plus aria-hidden="true" />新增 API 服务商</button>;
+  const [error, setError] = useState('');
+  if (!open) return <button className="business-ai-add-button" type="button" onClick={() => { setError(''); setOpen(true); }}><Plus aria-hidden="true" />新增 API 服务商</button>;
   return (
     <div className="business-ai-new-model">
-      <div className="business-ai-new-model-heading"><div><strong>新增 API 服务商</strong></div><button type="button" onClick={() => setOpen(false)}><X aria-hidden="true" /><span>取消</span></button></div>
+      <div className="business-ai-new-model-heading"><div><strong>新增 API 服务商</strong></div><button type="button" onClick={() => { setError(''); setOpen(false); }}><X aria-hidden="true" /><span>取消</span></button></div>
       <div className="business-ai-new-model-fields">
         <label><span>名称</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label><span>Base URL</span><input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://relay.example.com/v1" /></label>
         <label><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} /></label>
       </div>
-      <button className="business-primary-button" type="button" disabled={saving || !name.trim()} onClick={() => void onCreate({ name, baseUrl, apiKey, protocol: 'openai-compatible', capabilities: ['text', 'image', 'video', 'audio'], maxConcurrency: 4, timeoutMs: 180000, enabled: false }).then(() => { setOpen(false); setName(''); setBaseUrl(''); setApiKey(''); })}><Plus aria-hidden="true" />{saving ? '创建中...' : '创建服务商'}</button>
+      {error ? <p className="business-ai-form-error" role="alert">{error}</p> : null}
+      <button className="business-primary-button" type="button" disabled={saving || !name.trim()} onClick={() => void onCreate({ name, baseUrl, apiKey, protocol: 'openai-compatible', capabilities: ['text', 'image', 'video', 'audio'], maxConcurrency: 4, timeoutMs: 180000, enabled: false }).then(() => { setError(''); setOpen(false); setName(''); setBaseUrl(''); setApiKey(''); }).catch((requestError) => { setError(requestError instanceof Error ? requestError.message : '服务商创建失败。'); })}><Plus aria-hidden="true" />{saving ? '创建中...' : '创建服务商'}</button>
     </div>
   );
 }
 
 function NewAiModelForm({
   providers,
+  models,
   pointsPerCny,
   saving,
   onCreate,
+  onUpdate,
 }: {
   providers: AiProviderConfig[];
+  models: AiModelConfig[];
   pointsPerCny: number;
   saving: boolean;
   onCreate: (patch: Record<string, unknown>) => Promise<void>;
+  onUpdate: (modelId: string, patch: Record<string, unknown>) => Promise<void>;
 }) {
+  type ModelSourceMode = 'auto' | 'catalog' | 'manual';
+
   const [open, setOpen] = useState(false);
+  const [modelSourceMode, setModelSourceMode] = useState<ModelSourceMode>('auto');
+  const [selectedCatalogModelId, setSelectedCatalogModelId] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [modelId, setModelId] = useState('');
   const [capability, setCapability] = useState<AiModelConfig['capability']>('image');
   const [billingUnit, setBillingUnit] = useState<AiModelConfig['billing_unit']>('image');
+  const [endpointPath, setEndpointPath] = useState('images/generations');
   const [upstreamCost, setUpstreamCost] = useState(0);
   const [retailPrice, setRetailPrice] = useState(0);
   const [providerId, setProviderId] = useState(providers[0]?.id ?? 'platform-managed');
   const [inputPointsPerMillion, setInputPointsPerMillion] = useState(0);
   const [outputPointsPerMillion, setOutputPointsPerMillion] = useState(0);
+  const [catalogPointsCost, setCatalogPointsCost] = useState<number | null>(null);
   const endpointByCapability: Record<AiModelConfig['capability'], string> = {
     text: 'chat/completions',
     image: 'images/generations',
@@ -1444,43 +2121,153 @@ function NewAiModelForm({
     audio: 'audio/speech',
     multimodal: 'chat/completions',
   };
-  const pointsCost = Math.max(0, Math.ceil(retailPrice * pointsPerCny));
+  const providerModels = useMemo(
+    () => models.filter((model) => model.provider_id === providerId),
+    [models, providerId],
+  );
+  const selectedCatalogModel = useMemo(
+    () => providerModels.find((model) => model.id === selectedCatalogModelId),
+    [providerModels, selectedCatalogModelId],
+  );
+  const applyCatalogModel = useCallback((model: AiModelConfig) => {
+    setSelectedCatalogModelId(model.id);
+    setModelId(model.model_id);
+    setDisplayName(model.display_name);
+    setCapability(model.capability);
+    setBillingUnit(model.billing_unit);
+    setEndpointPath(model.endpoint_path);
+    setUpstreamCost(model.upstream_cost_micros / 1_000_000);
+    setRetailPrice(model.retail_price_fen / 100);
+    setInputPointsPerMillion(model.input_points_per_million);
+    setOutputPointsPerMillion(model.output_points_per_million);
+    setCatalogPointsCost(model.points_cost);
+  }, []);
+  const resetModelFields = useCallback(() => {
+    setSelectedCatalogModelId('');
+    setDisplayName('');
+    setModelId('');
+    setCapability('image');
+    setBillingUnit('image');
+    setEndpointPath('images/generations');
+    setUpstreamCost(0);
+    setRetailPrice(0);
+    setInputPointsPerMillion(0);
+    setOutputPointsPerMillion(0);
+    setCatalogPointsCost(null);
+  }, []);
+
+  useEffect(() => {
+    if (!open || modelSourceMode !== 'auto' || selectedCatalogModel) return;
+    const candidate = providerModels.find((model) => model.capability === capability) ?? providerModels[0];
+    if (candidate) applyCatalogModel(candidate);
+  }, [applyCatalogModel, capability, modelSourceMode, open, providerModels, selectedCatalogModel]);
+
+  const pointsCost = catalogPointsCost ?? Math.max(0, Math.ceil(retailPrice * pointsPerCny));
+  const usesCatalogModel = modelSourceMode !== 'manual';
+  const canSubmit = Boolean(
+    displayName.trim()
+    && modelId.trim()
+    && (!usesCatalogModel || selectedCatalogModel),
+  );
+
+  const handleProviderChange = (nextProviderId: string) => {
+    setProviderId(nextProviderId);
+    resetModelFields();
+  };
+
+  const handleSourceModeChange = (nextMode: ModelSourceMode) => {
+    setModelSourceMode(nextMode);
+    resetModelFields();
+    if (nextMode === 'catalog') {
+      const candidate = providerModels.find((model) => model.capability === 'image') ?? providerModels[0];
+      if (candidate) applyCatalogModel(candidate);
+    }
+  };
+
+  const handleCapabilityChange = (nextCapability: AiModelConfig['capability']) => {
+    setCapability(nextCapability);
+    if (modelSourceMode === 'manual') setEndpointPath(endpointByCapability[nextCapability]);
+  };
+
+  const closeAndReset = () => {
+    setOpen(false);
+    setModelSourceMode('auto');
+    resetModelFields();
+  };
+
   if (!open) {
     return <button className="business-ai-add-button" type="button" onClick={() => setOpen(true)}><Plus aria-hidden="true" />新增模型</button>;
   }
   return (
     <div className="business-ai-new-model">
-      <div className="business-ai-new-model-heading"><div><strong>新增模型</strong><small>创建后仍可在下方继续调整价格和开关。</small></div><button type="button" onClick={() => setOpen(false)}><X aria-hidden="true" /><span>取消</span></button></div>
+      <div className="business-ai-new-model-heading"><div><strong>新增或配置模型</strong><small>优先从已同步目录匹配，也可以手动添加目录里没有的模型 ID。</small></div><button type="button" onClick={closeAndReset}><X aria-hidden="true" /><span>取消</span></button></div>
       <div className="business-ai-new-model-fields">
-        <label><span>API 服务商</span><select value={providerId} onChange={(event) => setProviderId(event.target.value)}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select></label>
+        <label><span>API 服务商</span><select value={providerId} onChange={(event) => handleProviderChange(event.target.value)}>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select></label>
+        <label>
+          <span>模型来源</span>
+          <select value={modelSourceMode} onChange={(event) => handleSourceModeChange(event.target.value as ModelSourceMode)}>
+            <option value="auto">自动匹配同步模型</option>
+            <option value="catalog">从同步目录选择</option>
+            <option value="manual">手动输入模型 ID</option>
+          </select>
+        </label>
         <label><span>显示名称</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-        <label><span>中转模型 ID</span><input value={modelId} onChange={(event) => setModelId(event.target.value)} /></label>
-        <label><span>模型类型</span><select value={capability} onChange={(event) => setCapability(event.target.value as AiModelConfig['capability'])}><option value="text">语言</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option><option value="multimodal">多模态</option></select></label>
-        <label><span>计费单位</span><select value={billingUnit} onChange={(event) => setBillingUnit(event.target.value as AiModelConfig['billing_unit'])}><option value="request">每次请求</option><option value="image">每张图片</option><option value="second">每秒</option><option value="token">Token</option><option value="character">字符</option></select></label>
+        {modelSourceMode === 'catalog' ? (
+          <label>
+            <span>同步模型</span>
+            <select
+              value={selectedCatalogModelId}
+              disabled={!providerModels.length}
+              onChange={(event) => {
+                const selected = providerModels.find((model) => model.id === event.target.value);
+                if (selected) applyCatalogModel(selected);
+              }}
+            >
+              {!providerModels.length ? <option value="">暂无同步模型</option> : null}
+              {providerModels.map((model) => <option key={model.id} value={model.id}>{model.display_name} · {model.model_id} · {aiCapabilityLabel(model.capability)}</option>)}
+            </select>
+            <small className="business-ai-model-source-help">{providerModels.length ? `当前服务商已同步 ${providerModels.length} 个模型。` : '请先到“服务商”页同步模型，或切换为手动输入。'}</small>
+          </label>
+        ) : (
+          <label>
+            <span>中转模型 ID</span>
+            <input
+              value={modelId}
+              readOnly={modelSourceMode === 'auto'}
+              placeholder={modelSourceMode === 'auto' && !providerModels.length ? '当前服务商暂无同步模型' : undefined}
+              onChange={(event) => setModelId(event.target.value)}
+            />
+            <small className="business-ai-model-source-help">{modelSourceMode === 'auto' ? (selectedCatalogModel ? `已自动匹配：${selectedCatalogModel.display_name}` : '请先同步模型，或改用手动输入。') : '仅在同步目录未返回目标模型时手动填写。'}</small>
+          </label>
+        )}
+        <label><span>模型类型</span><select value={capability} disabled={usesCatalogModel} onChange={(event) => handleCapabilityChange(event.target.value as AiModelConfig['capability'])}><option value="text">语言</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option><option value="multimodal">多模态</option></select></label>
+        <label><span>计费单位</span><select value={billingUnit} disabled={usesCatalogModel} onChange={(event) => setBillingUnit(event.target.value as AiModelConfig['billing_unit'])}><option value="request">每次请求</option><option value="image">每张图片</option><option value="second">每秒</option><option value="token">Token</option><option value="character">字符</option></select></label>
         <label><span>上游成本（元）</span><input type="number" min="0" step="0.000001" value={upstreamCost} onChange={(event) => setUpstreamCost(Number(event.target.value || 0))} /></label>
-        <label><span>用户售价（元）</span><input type="number" min="0" step="0.01" value={retailPrice} onChange={(event) => setRetailPrice(Number(event.target.value || 0))} /></label>
+        <label><span>用户售价（元）</span><input type="number" min="0" step="0.01" value={retailPrice} onChange={(event) => { setRetailPrice(Number(event.target.value || 0)); setCatalogPointsCost(null); }} /></label>
         {billingUnit === 'token' ? <><label><span>输入 / 百万 Token</span><input type="number" min="0" value={inputPointsPerMillion} onChange={(event) => setInputPointsPerMillion(Number(event.target.value || 0))} /></label><label><span>输出 / 百万 Token</span><input type="number" min="0" value={outputPointsPerMillion} onChange={(event) => setOutputPointsPerMillion(Number(event.target.value || 0))} /></label></> : null}
         <div><span>自动换算</span><strong>{pointsCost} 积分</strong></div>
       </div>
-      <button className="business-primary-button" type="button" disabled={saving || !displayName.trim() || !modelId.trim()} onClick={() => void onCreate({
-        providerId,
-        displayName,
-        modelId,
-        capability,
-        endpointPath: endpointByCapability[capability],
-        billingUnit,
-        upstreamCostMicros: Math.round(upstreamCost * 1_000_000),
-        upstreamCurrency: 'CNY',
-        retailPriceFen: Math.round(retailPrice * 100),
-        pointsCost,
-        inputPointsPerMillion,
-        outputPointsPerMillion,
-        enabled: false,
-      }).then(() => {
-        setOpen(false);
-        setDisplayName('');
-        setModelId('');
-      }).catch(() => undefined)}><Plus aria-hidden="true" />{saving ? '创建中…' : '创建模型'}</button>
+      <button className="business-primary-button" type="button" disabled={saving || !canSubmit} onClick={() => {
+        const patch = {
+          providerId,
+          displayName,
+          modelId,
+          capability,
+          endpointPath,
+          billingUnit,
+          upstreamCostMicros: Math.round(upstreamCost * 1_000_000),
+          upstreamCurrency: 'CNY',
+          retailPriceFen: Math.round(retailPrice * 100),
+          pointsCost,
+          inputPointsPerMillion,
+          outputPointsPerMillion,
+          ...(usesCatalogModel ? {} : { enabled: false }),
+        };
+        const request = usesCatalogModel && selectedCatalogModel
+          ? onUpdate(selectedCatalogModel.id, patch)
+          : onCreate(patch);
+        void request.then(closeAndReset).catch(() => undefined);
+      }}><Plus aria-hidden="true" />{saving ? '保存中…' : usesCatalogModel ? '保存模型配置' : '创建模型'}</button>
     </div>
   );
 }
@@ -1490,6 +2277,7 @@ function AiProviderEditor({
   models,
   saving,
   syncingModels,
+  defaultExpanded = false,
   onSave,
   onSyncModels,
   onDelete,
@@ -1498,8 +2286,9 @@ function AiProviderEditor({
   models: AiModelConfig[];
   saving: boolean;
   syncingModels: boolean;
+  defaultExpanded?: boolean;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
-  onSyncModels: () => Promise<void>;
+  onSyncModels: () => Promise<number>;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(provider.name);
@@ -1510,6 +2299,7 @@ function AiProviderEditor({
   const [maxConcurrency, setMaxConcurrency] = useState(provider.max_concurrency);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
+  const [expanded, setExpanded] = useState(defaultExpanded);
   useEffect(() => {
     setName(provider.name);
     setBaseUrl(provider.base_url);
@@ -1519,54 +2309,97 @@ function AiProviderEditor({
     setMaxConcurrency(provider.max_concurrency);
     setTestResult('');
   }, [provider]);
+  const capabilityText = describeAiCapabilities(provider.capabilities);
+  const editorId = `ai-shared-provider-${provider.id}`;
+  const [syncResult, setSyncResult] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const syncModels = async () => {
+    setSyncResult(null);
+    try {
+      const count = await onSyncModels();
+      setSyncResult({ tone: 'success', message: `全量刷新完成，仅保留当前中转返回的 ${count} 个模型。` });
+    } catch (requestError) {
+      setSyncResult({
+        tone: 'error',
+        message: requestError instanceof Error ? requestError.message : '服务商模型同步失败。',
+      });
+    }
+  };
   return (
-    <div className="business-ai-provider-row">
-      <div className="business-ai-row-title">
-        <span><KeyRound aria-hidden="true" /></span>
-        <div><strong>{provider.name}</strong><small>{provider.protocol} · {provider.has_api_key ? '密钥已配置' : '密钥未配置'}</small></div>
-        <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
-      </div>
-      <div className="business-ai-provider-fields">
-        <label><span>服务商名称</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://relay.example.com/v1" /></label>
-        <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={provider.has_api_key ? '已保存，留空保持不变' : '输入平台共享密钥'} /></label>
-        <label><span>超时（毫秒）</span><input type="number" min="1000" value={timeoutMs} onChange={(event) => setTimeoutMs(Number.parseInt(event.target.value || '1000', 10))} /></label>
-        <label><span>最大并发</span><input type="number" min="1" max="100" value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number.parseInt(event.target.value || '1', 10))} /></label>
-      </div>
-      <div className="business-ai-provider-models">
-        <div className="business-ai-provider-models-heading">
-          <div><strong>上游模型目录</strong><small>{models.length ? `已加入模型与价格 ${models.length} 个模型` : '尚未同步模型，同步后默认停用并等待定价'}</small></div>
-          <button type="button" disabled={syncingModels || !provider.has_api_key} onClick={() => void onSyncModels()}><RefreshCw aria-hidden="true" className={syncingModels ? 'is-spinning' : ''} />{syncingModels ? '同步中…' : '同步模型'}</button>
+    <div className={`business-ai-provider-row${expanded ? ' is-expanded' : ''}`}>
+      <div className="business-ai-provider-summary">
+        <div className="business-ai-provider-summary-main">
+          <div className="business-ai-row-title">
+            <span><KeyRound aria-hidden="true" /></span>
+            <div><strong>{provider.name}</strong><small>{provider.protocol} · {provider.base_url || '未填写 Base URL'}</small></div>
+          </div>
+          <div className="business-ai-provider-summary-meta">
+            <span className={`business-ai-provider-key-state${provider.has_api_key ? ' is-ready' : ''}`}>{provider.has_api_key ? '密钥已配置' : '密钥未配置'}</span>
+            <span>{models.length} 个上游模型</span>
+            <span>{capabilityText || '未声明能力'}</span>
+          </div>
         </div>
-        {models.length ? <div className="business-ai-provider-model-tags">{models.slice(0, 24).map((model) => <span key={model.id}>{model.display_name} <small>{model.model_id}</small></span>)}</div> : null}
+        <div className="business-ai-provider-summary-actions">
+          <label className="business-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span />启用</label>
+          <button className="business-icon-button" type="button" aria-expanded={expanded} aria-controls={editorId} onClick={() => setExpanded((current) => !current)}>
+            <ChevronDown className={expanded ? 'is-expanded' : ''} aria-hidden="true" />
+          </button>
+        </div>
       </div>
-      <div className="business-ai-provider-actions">
-        {testResult ? <span role="status">{testResult}</span> : null}
-        <button type="button" disabled={saving} onClick={() => void onSave({ name, baseUrl, apiKey, enabled, timeoutMs, maxConcurrency })}>
-          <Save aria-hidden="true" />{saving ? '保存中…' : '保存服务商'}
-        </button>
-        <button type="button" disabled={testing || !provider.has_api_key} onClick={() => {
-          setTesting(true);
-          setTestResult('');
-          void postBusiness<{ latencyMs: number }>(`/api/admin/ai/providers/${provider.id}/test`)
-            .then((result) => setTestResult(`连接正常 · ${result.latencyMs}ms`))
-            .catch((requestError) => setTestResult(requestError instanceof Error ? requestError.message : '连接测试失败。'))
-            .finally(() => setTesting(false));
-        }}><RefreshCw aria-hidden="true" className={testing ? 'is-spinning' : ''} />{testing ? '测试中…' : '测试连接'}</button>
-        {provider.id !== 'platform-managed' ? <button type="button" disabled={saving} onClick={onDelete}><X aria-hidden="true" />删除</button> : null}
-      </div>
+      {expanded ? (
+        <div className="business-ai-provider-body" id={editorId}>
+          <div className="business-ai-provider-fields">
+            <label><span>服务商名称</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
+            <label className="is-wide"><span>API Base URL</span><input inputMode="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://relay.example.com/v1" /></label>
+            <label className="is-wide"><span>API Key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={provider.has_api_key ? '已保存，留空保持不变' : '输入平台共享密钥'} /></label>
+            <label><span>超时（毫秒）</span><input type="number" min="1000" value={timeoutMs} onChange={(event) => setTimeoutMs(Number.parseInt(event.target.value || '1000', 10))} /></label>
+            <label><span>最大并发</span><input type="number" min="1" max="100" value={maxConcurrency} onChange={(event) => setMaxConcurrency(Number.parseInt(event.target.value || '1', 10))} /></label>
+          </div>
+          <div className="business-ai-provider-models">
+            <div className="business-ai-provider-models-heading">
+              <div>
+                <strong>上游模型目录</strong>
+                <small>{models.length ? `已加入模型与价格 ${models.length} 个模型` : '尚未同步模型，同步后默认停用并等待定价'}</small>
+                {syncingModels ? (
+                  <span className="business-ai-provider-sync-result" role="status">正在连接上游并读取模型目录，最长等待 30 秒。</span>
+                ) : syncResult ? (
+                  <span className={`business-ai-provider-sync-result is-${syncResult.tone}`} role={syncResult.tone === 'error' ? 'alert' : 'status'}>{syncResult.message}</span>
+                ) : null}
+              </div>
+              <button type="button" disabled={syncingModels || !provider.has_api_key} onClick={() => void syncModels()}><RefreshCw aria-hidden="true" className={syncingModels ? 'is-spinning' : ''} />{syncingModels ? '同步中…' : '同步模型'}</button>
+            </div>
+            {models.length ? <div className="business-ai-provider-model-tags">{models.slice(0, 24).map((model) => <span key={model.id}>{model.display_name} <small>{model.model_id}</small></span>)}</div> : null}
+          </div>
+          <div className="business-ai-provider-actions">
+            {testResult ? <span role="status">{testResult}</span> : null}
+            <button type="button" disabled={saving} onClick={() => void onSave({ name, baseUrl, apiKey, enabled, timeoutMs, maxConcurrency })}>
+              <Save aria-hidden="true" />{saving ? '保存中…' : '保存服务商'}
+            </button>
+            <button type="button" disabled={testing || !provider.has_api_key} onClick={() => {
+              setTesting(true);
+              setTestResult('');
+              void postBusiness<{ latencyMs: number }>(`/api/admin/ai/providers/${provider.id}/test`)
+                .then((result) => setTestResult(`连接正常 · ${result.latencyMs}ms`))
+                .catch((requestError) => setTestResult(requestError instanceof Error ? requestError.message : '连接测试失败。'))
+                .finally(() => setTesting(false));
+            }}><RefreshCw aria-hidden="true" className={testing ? 'is-spinning' : ''} />{testing ? '测试中…' : '测试连接'}</button>
+            {provider.id !== 'platform-managed' ? <button type="button" disabled={saving} onClick={() => { if (window.confirm('删除服务商会移除其模型目录和路由绑定；已有历史任务的服务商不能删除，请改为停用。确定继续吗？')) onDelete(); }}><X aria-hidden="true" />删除</button> : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function AiModelEditor({
   model,
+  providers,
   pointsPerCny,
   saving,
   onSave,
   onDelete,
 }: {
   model: AiModelConfig;
+  providers: AiProviderConfig[];
   pointsPerCny: number;
   saving: boolean;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
@@ -1574,17 +2407,19 @@ function AiModelEditor({
 }) {
   const syncedVersionRef = useRef<number | null>(null);
   const [displayName, setDisplayName] = useState(model.display_name);
+  const [providerId, setProviderId] = useState(model.provider_id);
   const [upstreamCost, setUpstreamCost] = useState(model.upstream_cost_micros / 1_000_000);
   const [retailPrice, setRetailPrice] = useState(model.retail_price_fen / 100);
   const [pointsCost, setPointsCost] = useState(model.points_cost);
   const [inputPointsPerMillion, setInputPointsPerMillion] = useState(model.input_points_per_million ?? 0);
   const [outputPointsPerMillion, setOutputPointsPerMillion] = useState(model.output_points_per_million ?? 0);
   const [enabled, setEnabled] = useState(Boolean(model.enabled));
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(Boolean(model.enabled));
   useEffect(() => {
     if (syncedVersionRef.current === model.version) return;
     syncedVersionRef.current = model.version;
     setDisplayName(model.display_name);
+    setProviderId(model.provider_id);
     setUpstreamCost(model.upstream_cost_micros / 1_000_000);
     setRetailPrice(model.retail_price_fen / 100);
     setPointsCost(model.points_cost);
@@ -1599,6 +2434,12 @@ function AiModelEditor({
     setPointsCost(Math.max(0, Math.ceil(next * pointsPerCny)));
   };
   const editorId = `ai-model-editor-${model.id}`;
+  const requiredCapability = model.capability === 'multimodal' ? 'text' : model.capability;
+  const compatibleProviders = providers.filter((provider) => (
+    provider.id === model.provider_id || provider.capabilities.includes(requiredCapability)
+  ));
+  const selectedProvider = providers.find((provider) => provider.id === providerId);
+  const selectedProviderSupportsModel = Boolean(selectedProvider?.capabilities.includes(requiredCapability));
   return (
     <div className="business-ai-model-row">
       <button
@@ -1610,7 +2451,7 @@ function AiModelEditor({
       >
         <span className="business-ai-model-identity">
           <span className="business-ai-model-icon"><SlidersHorizontal aria-hidden="true" /></span>
-          <span className="business-ai-model-copy"><strong>{displayName}</strong><small>{model.model_id} · {model.capability} / {model.billing_unit}</small></span>
+          <span className="business-ai-model-copy"><strong>{displayName}</strong><small>{selectedProvider?.name ?? model.provider_name} · {model.model_id} · {model.capability} / {model.billing_unit}</small></span>
         </span>
         <span className="business-ai-model-snapshot"><small>售价 / 每单位</small><strong>¥{retailPrice.toLocaleString('zh-CN')} · {pointsCost} 积分</strong></span>
         <span className={`business-ai-model-status ${enabled ? 'is-enabled' : ''}`}>{enabled ? '已启用' : '已停用'}</span>
@@ -1618,6 +2459,10 @@ function AiModelEditor({
       </button>
       {expanded ? (
         <div className="business-ai-model-fields" id={editorId}>
+          <label><span>API 服务商</span><select value={providerId} onChange={(event) => setProviderId(event.target.value)}>
+            {compatibleProviders.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}{provider.enabled ? '' : ' · 已停用'}</option>)}
+          </select></label>
+          {!selectedProviderSupportsModel ? <p className="business-ai-model-provider-warning" role="alert">当前服务商未声明支持“{model.capability}”能力，请选择兼容服务商后再保存。</p> : null}
           <label><span>显示名称</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
           <label><span>上游成本（元）</span><input type="number" min="0" step="0.000001" value={upstreamCost} onChange={(event) => setUpstreamCost(Number(event.target.value || 0))} /></label>
           <label><span>用户售价（元）</span><input type="number" min="0" step="0.01" value={retailPrice} onChange={(event) => updateRetail(event.target.value)} /></label>
@@ -1628,6 +2473,7 @@ function AiModelEditor({
           <div className="business-ai-model-actions">
             <button type="button" disabled={saving} onClick={() => void onSave({
               displayName,
+              providerId,
               upstreamCostMicros: Math.round(upstreamCost * 1_000_000),
               upstreamCurrency: model.upstream_currency,
               retailPriceFen: Math.round(retailPrice * 100),
@@ -1637,7 +2483,7 @@ function AiModelEditor({
               pricingDimensions: model.pricing_dimensions,
               enabled,
             })}><Save aria-hidden="true" />{saving ? '保存中…' : '保存模型'}</button>
-            <button className="is-danger" type="button" disabled={saving} onClick={onDelete}><X aria-hidden="true" />删除模型</button>
+            <button className="is-danger" type="button" disabled={saving} onClick={() => { if (window.confirm('删除模型后无法恢复；已有历史任务的模型不能删除，请改为停用。确定继续吗？')) onDelete(); }}><X aria-hidden="true" />删除模型</button>
           </div>
         </div>
       ) : null}

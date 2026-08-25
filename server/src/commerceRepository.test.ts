@@ -62,6 +62,37 @@ describe('managed image model pricing routes', () => {
     }));
   });
 
+  it('replaces legacy internal default IDs with a configured administrator text model', () => {
+    const database = createBusinessDatabase(':memory:');
+    databases.push(database);
+    const adminId = randomUUID();
+    const providerId = `admin-text-provider-${randomUUID()}`;
+    const timestamp = new Date().toISOString();
+    database.prepare(`
+      INSERT INTO users (id, email, password_hash, role, status, created_at, updated_at)
+      VALUES (?, ?, 'test', 'admin', 'active', ?, ?)
+    `).run(adminId, 'text-route-admin@example.com', timestamp, timestamp);
+    database.prepare(`
+      INSERT INTO admin_ai_providers (
+        id, admin_user_id, name, protocol, base_url, encrypted_api_key, capabilities_json,
+        enabled, timeout_ms, max_concurrency, created_at, updated_at
+      ) VALUES (?, ?, '文本中转', 'openai-compatible', 'https://relay.example.com/v1', 'encrypted-key', '["text"]', 1, 180000, 2, ?, ?)
+    `).run(providerId, adminId, timestamp, timestamp);
+
+    const repository = new CommerceRepository(database);
+    repository.addAdminAiProviderModel(providerId, {
+      modelId: 'relay-text-pro',
+      displayName: 'Relay Text Pro',
+      capabilities: ['text'],
+    }, adminId);
+    repository.setAdminAiRoute(adminId, 'text', providerId, true, 'platform-text-default');
+
+    const runtime = (repository as unknown as {
+      adminAiRuntimeProvider: (userId: string, capability: 'text', catalogModelId?: string, requestedModel?: string) => { model_id: string } | undefined;
+    }).adminAiRuntimeProvider(adminId, 'text', 'model-platform-text', 'platform-text-default');
+
+    expect(runtime).toMatchObject({ model_id: 'relay-text-pro' });
+  });
   it('prices a 2K edit through the configured base generation model', () => {
     const model = runtimeResolver().resolveRuntimeModel('gpt-image-2-2k', 'images/edits');
 

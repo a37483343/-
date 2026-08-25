@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS orders (
   entitlement_snapshot_json TEXT NOT NULL DEFAULT '{}',
   refund_policy_version TEXT NOT NULL DEFAULT 'points-v1',
   checkout_channel TEXT NOT NULL DEFAULT 'manual-transfer',
+  replaces_order_id TEXT UNIQUE REFERENCES orders(id),
   payment_status TEXT NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'paid', 'cancelled', 'refunded')),
   fulfillment_status TEXT NOT NULL DEFAULT 'pending' CHECK (fulfillment_status IN ('pending', 'success', 'failed')),
   customer_note TEXT NOT NULL DEFAULT '',
@@ -283,8 +284,10 @@ CREATE TABLE IF NOT EXISTS admin_ai_providers (
 CREATE TABLE IF NOT EXISTS admin_ai_routes (
   admin_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   capability TEXT NOT NULL CHECK (capability IN ('text', 'image', 'video', 'audio')),
-  provider_id TEXT NOT NULL REFERENCES admin_ai_providers(id) ON DELETE CASCADE,
+  provider_scope TEXT NOT NULL DEFAULT 'admin' CHECK (provider_scope IN ('shared', 'admin')),
+  provider_id TEXT NOT NULL,
   upstream_model_id TEXT,
+  backup_provider_scope TEXT CHECK (backup_provider_scope IN ('shared', 'admin')),
   backup_provider_id TEXT,
   backup_upstream_model_id TEXT,
   enabled INTEGER NOT NULL DEFAULT 1,
@@ -309,9 +312,11 @@ CREATE TABLE IF NOT EXISTS admin_ai_provider_models (
 CREATE TABLE IF NOT EXISTS admin_ai_model_bindings (
   admin_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   catalog_model_id TEXT NOT NULL REFERENCES ai_models(id) ON DELETE CASCADE,
-  provider_id TEXT NOT NULL REFERENCES admin_ai_providers(id) ON DELETE CASCADE,
+  provider_scope TEXT NOT NULL DEFAULT 'admin' CHECK (provider_scope IN ('shared', 'admin')),
+  provider_id TEXT NOT NULL,
   upstream_model_id TEXT NOT NULL,
   request_protocol TEXT NOT NULL DEFAULT 'auto',
+  backup_provider_scope TEXT CHECK (backup_provider_scope IN ('shared', 'admin')),
   backup_provider_id TEXT,
   backup_upstream_model_id TEXT,
   enabled INTEGER NOT NULL DEFAULT 1,
@@ -336,6 +341,7 @@ CREATE TABLE IF NOT EXISTS ai_models (
   output_points_per_million INTEGER NOT NULL DEFAULT 0 CHECK (output_points_per_million >= 0),
   pricing_dimensions_json TEXT NOT NULL DEFAULT '{}',
   enabled INTEGER NOT NULL DEFAULT 0,
+  catalog_visible INTEGER NOT NULL DEFAULT 1,
   version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -450,6 +456,22 @@ CREATE TABLE IF NOT EXISTS payment_webhook_events (
   UNIQUE(channel, event_id)
 );
 
+CREATE TABLE IF NOT EXISTS payment_attempts (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  channel TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('creating', 'pending', 'paid', 'closed', 'failed')),
+  provider_order_no TEXT NOT NULL,
+  code_url TEXT,
+  error_code TEXT,
+  error TEXT,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_at TEXT,
+  UNIQUE(order_id, channel)
+);
+
 CREATE TABLE IF NOT EXISTS refunds (
   id TEXT PRIMARY KEY,
   order_id TEXT NOT NULL REFERENCES orders(id),
@@ -458,7 +480,10 @@ CREATE TABLE IF NOT EXISTS refunds (
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   reason TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL CHECK (status IN ('pending', 'processing', 'succeeded', 'failed', 'closed')),
+  error_code TEXT,
   error TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  last_synced_at TEXT,
   requested_by TEXT REFERENCES users(id),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -476,6 +501,18 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS published_image_skills (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  definition_json TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  published_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  published_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(payment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_wallet_transactions_user_created ON wallet_transactions(user_id, created_at DESC);
@@ -488,6 +525,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_jobs_user_created ON ai_jobs(user_id, created_
 CREATE INDEX IF NOT EXISTS idx_skill_runs_user_created ON skill_runs(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_skill_run_items_run_status ON skill_run_items(skill_run_id, status);
 CREATE INDEX IF NOT EXISTS idx_payment_transactions_order ON payment_transactions(order_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payment_attempts_status_expiry ON payment_attempts(status, expires_at);
 CREATE INDEX IF NOT EXISTS idx_refunds_status_created ON refunds(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_expiry ON sessions(user_id, expires_at);
@@ -497,9 +535,10 @@ CREATE INDEX IF NOT EXISTS idx_verification_ip_created ON verification_challenge
 CREATE INDEX IF NOT EXISTS idx_auth_events_created ON auth_events(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_auth_events_user_created ON auth_events(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_ai_providers_user ON admin_ai_providers(admin_user_id, enabled);
-CREATE INDEX IF NOT EXISTS idx_admin_ai_routes_provider ON admin_ai_routes(provider_id, enabled);
+CREATE INDEX IF NOT EXISTS idx_admin_ai_routes_provider ON admin_ai_routes(provider_scope, provider_id, enabled);
 CREATE INDEX IF NOT EXISTS idx_admin_ai_provider_models_provider ON admin_ai_provider_models(provider_id, enabled);
-CREATE INDEX IF NOT EXISTS idx_admin_ai_model_bindings_provider ON admin_ai_model_bindings(provider_id, enabled);
+CREATE INDEX IF NOT EXISTS idx_admin_ai_model_bindings_provider ON admin_ai_model_bindings(provider_scope, provider_id, enabled);
+CREATE INDEX IF NOT EXISTS idx_published_image_skills_active ON published_image_skills(active, sort_order, updated_at DESC);
 `;
 
 function tableHasColumn(database: BusinessDatabase, table: string, column: string) {
@@ -593,9 +632,9 @@ function migrateSchema(database: BusinessDatabase) {
   }
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_admin_ai_routes_backup_provider
-      ON admin_ai_routes(backup_provider_id, enabled);
+      ON admin_ai_routes(backup_provider_scope, backup_provider_id, enabled);
     CREATE INDEX IF NOT EXISTS idx_admin_ai_model_bindings_backup_provider
-      ON admin_ai_model_bindings(backup_provider_id, enabled);
+      ON admin_ai_model_bindings(backup_provider_scope, backup_provider_id, enabled);
   `);
   if (!tableHasColumn(database, 'orders', 'payment_channel')) {
     database.exec('ALTER TABLE orders ADD COLUMN payment_channel TEXT;');
@@ -636,8 +675,23 @@ function migrateSchema(database: BusinessDatabase) {
   if (!tableHasColumn(database, 'orders', 'checkout_channel')) {
     database.exec("ALTER TABLE orders ADD COLUMN checkout_channel TEXT NOT NULL DEFAULT 'manual-transfer';");
   }
+  if (!tableHasColumn(database, 'orders', 'replaces_order_id')) {
+    database.exec('ALTER TABLE orders ADD COLUMN replaces_order_id TEXT REFERENCES orders(id);');
+  }
+  if (!tableHasColumn(database, 'refunds', 'error_code')) {
+    database.exec('ALTER TABLE refunds ADD COLUMN error_code TEXT;');
+  }
+  if (!tableHasColumn(database, 'refunds', 'retry_count')) {
+    database.exec('ALTER TABLE refunds ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!tableHasColumn(database, 'refunds', 'last_synced_at')) {
+    database.exec('ALTER TABLE refunds ADD COLUMN last_synced_at TEXT;');
+  }
   if (!tableHasColumn(database, 'ai_models', 'minimum_retail_price_fen')) {
     database.exec('ALTER TABLE ai_models ADD COLUMN minimum_retail_price_fen INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!tableHasColumn(database, 'ai_models', 'catalog_visible')) {
+    database.exec('ALTER TABLE ai_models ADD COLUMN catalog_visible INTEGER NOT NULL DEFAULT 1;');
   }
   if (!tableHasColumn(database, 'ai_platform_settings', 'target_margin_bps')) {
     database.exec('ALTER TABLE ai_platform_settings ADD COLUMN target_margin_bps INTEGER NOT NULL DEFAULT 4000;');
@@ -666,6 +720,8 @@ function migrateSchema(database: BusinessDatabase) {
   database.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_provider_transaction
     ON orders(provider_transaction_id) WHERE provider_transaction_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_replaces_order
+    ON orders(replaces_order_id) WHERE replaces_order_id IS NOT NULL;
   `);
 
   const existingUsers = database.prepare(`
@@ -1013,12 +1069,79 @@ function migrateYManNanoBananaBindingsToChatImage(database: BusinessDatabase) {
           SELECT 1
           FROM admin_ai_providers provider
           WHERE provider.id = admin_ai_model_bindings.provider_id
+            AND admin_ai_model_bindings.provider_scope = 'admin'
             AND (
               lower(rtrim(provider.base_url, '/')) = 'https://vip.yman.cc'
               OR lower(rtrim(provider.base_url, '/')) LIKE 'https://vip.yman.cc/%'
             )
         )
     `).run(now);
+  });
+}
+function migrateUnifiedAiRouteProviders(database: BusinessDatabase) {
+  runMigration(database, '20260824-unified-ai-route-providers-v1', () => {
+    if (tableHasColumn(database, 'admin_ai_routes', 'provider_scope')
+      && tableHasColumn(database, 'admin_ai_model_bindings', 'provider_scope')) return;
+    database.exec(`
+      CREATE TABLE admin_ai_routes_v2 (
+        admin_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        capability TEXT NOT NULL CHECK (capability IN ('text', 'image', 'video', 'audio')),
+        provider_scope TEXT NOT NULL DEFAULT 'admin' CHECK (provider_scope IN ('shared', 'admin')),
+        provider_id TEXT NOT NULL,
+        upstream_model_id TEXT,
+        backup_provider_scope TEXT CHECK (backup_provider_scope IN ('shared', 'admin')),
+        backup_provider_id TEXT,
+        backup_upstream_model_id TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (admin_user_id, capability)
+      );
+      INSERT INTO admin_ai_routes_v2 (
+        admin_user_id, capability, provider_scope, provider_id, upstream_model_id,
+        backup_provider_scope, backup_provider_id, backup_upstream_model_id, enabled, updated_at
+      )
+      SELECT admin_user_id, capability, 'admin', provider_id, upstream_model_id,
+        CASE WHEN backup_provider_id IS NULL THEN NULL ELSE 'admin' END,
+        backup_provider_id, backup_upstream_model_id, enabled, updated_at
+      FROM admin_ai_routes;
+      DROP TABLE admin_ai_routes;
+      ALTER TABLE admin_ai_routes_v2 RENAME TO admin_ai_routes;
+
+      CREATE TABLE admin_ai_model_bindings_v2 (
+        admin_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        catalog_model_id TEXT NOT NULL REFERENCES ai_models(id) ON DELETE CASCADE,
+        provider_scope TEXT NOT NULL DEFAULT 'admin' CHECK (provider_scope IN ('shared', 'admin')),
+        provider_id TEXT NOT NULL,
+        upstream_model_id TEXT NOT NULL,
+        request_protocol TEXT NOT NULL DEFAULT 'auto',
+        backup_provider_scope TEXT CHECK (backup_provider_scope IN ('shared', 'admin')),
+        backup_provider_id TEXT,
+        backup_upstream_model_id TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (admin_user_id, catalog_model_id)
+      );
+      INSERT INTO admin_ai_model_bindings_v2 (
+        admin_user_id, catalog_model_id, provider_scope, provider_id, upstream_model_id,
+        request_protocol, backup_provider_scope, backup_provider_id,
+        backup_upstream_model_id, enabled, updated_at
+      )
+      SELECT admin_user_id, catalog_model_id, 'admin', provider_id, upstream_model_id,
+        request_protocol, CASE WHEN backup_provider_id IS NULL THEN NULL ELSE 'admin' END,
+        backup_provider_id, backup_upstream_model_id, enabled, updated_at
+      FROM admin_ai_model_bindings;
+      DROP TABLE admin_ai_model_bindings;
+      ALTER TABLE admin_ai_model_bindings_v2 RENAME TO admin_ai_model_bindings;
+
+      CREATE INDEX idx_admin_ai_routes_provider
+        ON admin_ai_routes(provider_scope, provider_id, enabled);
+      CREATE INDEX idx_admin_ai_routes_backup_provider
+        ON admin_ai_routes(backup_provider_scope, backup_provider_id, enabled);
+      CREATE INDEX idx_admin_ai_model_bindings_provider
+        ON admin_ai_model_bindings(provider_scope, provider_id, enabled);
+      CREATE INDEX idx_admin_ai_model_bindings_backup_provider
+        ON admin_ai_model_bindings(backup_provider_scope, backup_provider_id, enabled);
+    `);
   });
 }
 
@@ -1038,6 +1161,7 @@ export function createBusinessDatabase(databasePath: string) {
   migrateRemovedImageUpscaleFeature(database);
   migrateOperationsPointScope(database);
   migrateOperationsPointProductLabels(database);
+  migrateUnifiedAiRouteProviders(database);
   migrateYManNanoBananaBindingsToChatImage(database);
   return database;
 }
