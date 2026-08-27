@@ -28,7 +28,6 @@ export function useAppController() {
   const remoteSaveNoticeRef = useRef<Record<string, number>>({});
   const pushToast = useToastStore((state) => state.pushToast);
   const loadProject = useWorkflowStore((state) => state.loadProject);
-  const workflowProjectId = useWorkflowStore((state) => state.currentProjectId);
   const currentProjectName = useMemo(
     () => appState.projects.find((project) => project.id === appState.currentProjectId)?.name,
     [appState.currentProjectId, appState.projects],
@@ -140,10 +139,6 @@ export function useAppController() {
     openWorkspaceScreenForProject('video', projectId, 'projects');
   }
 
-  function openOperationsVideoForProject(projectId: string) {
-    openWorkspaceScreenForProject('operations-video', projectId, 'projects');
-  }
-
   function openSettingsForProject(projectId: string) {
     openWorkspaceScreenForProject('settings', projectId, 'projects');
   }
@@ -187,10 +182,6 @@ export function useAppController() {
 
   function createAndEnterProject() {
     return createAndOpenProject('canvas-workspace');
-  }
-
-  function createAndOpenImageProject() {
-    return createAndOpenProject('image');
   }
 
   async function exportExistingProject(projectId: string) {
@@ -336,7 +327,6 @@ export function useAppController() {
     onOpenCanvas: () => openWorkspaceScreen('canvas'),
     onOpenImageStudio: () => openWorkspaceScreen('image'),
     onOpenVideoStudio: () => openWorkspaceScreen('video'),
-    onOpenOperationsVideo: () => openWorkspaceScreen('operations-video'),
     onOpenAssetLibrary: () => openWorkspaceScreen('assets'),
     onOpenKnowledge: () => openWorkspaceScreen('knowledge'),
     onOpenSettings: () => openWorkspaceScreen('settings'),
@@ -346,7 +336,6 @@ export function useAppController() {
     appState,
     assetLibraryOpen,
     currentProjectName,
-    workflowProjectId,
     deleteTargetProject,
     deletingProjectId,
     pushToast,
@@ -354,7 +343,6 @@ export function useAppController() {
     cancelDeleteProject,
     closeAssetLibraryDialog,
     confirmDeleteProject,
-    createAndOpenImageProject,
     createAndEnterProject,
     enterProject,
     exportExistingProject,
@@ -362,7 +350,6 @@ export function useAppController() {
     openAssetLibraryDialog,
     openCanvasWorkspaceForProject,
     openImageStudioForProject,
-    openOperationsVideoForProject,
     openStudio,
     openSettingsForProject,
     openVideoStudioForProject,

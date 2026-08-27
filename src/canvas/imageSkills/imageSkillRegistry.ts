@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import type {
   CanvasGenerationConfig,
   CanvasImageSkillConfig,
@@ -11,7 +11,6 @@ import {
   getHiddenBundledImageSkillIds,
   getPublishedLocalImageSkills,
   getWebsitePublishedImageSkills,
-  refreshWebsitePublishedImageSkills,
   useHiddenBundledImageSkillIds,
   usePublishedLocalImageSkills,
   useWebsitePublishedImageSkills,
@@ -535,9 +534,6 @@ export function useAvailableImageSkills() {
   const localSkills = usePublishedLocalImageSkills();
   const websiteSkills = useWebsitePublishedImageSkills();
   const hiddenBundledSkillIds = useHiddenBundledImageSkillIds();
-  useEffect(() => {
-    void refreshWebsitePublishedImageSkills();
-  }, []);
   return useMemo(
     () => mergeImageSkillDefinitions(localSkills, hiddenBundledSkillIds, websiteSkills),
     [hiddenBundledSkillIds, localSkills, websiteSkills],

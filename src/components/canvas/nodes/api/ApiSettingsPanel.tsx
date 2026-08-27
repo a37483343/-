@@ -9,7 +9,6 @@ import {
   Plus,
   Save,
   Settings2,
-  ShieldCheck,
   Sparkles,
   Video as VideoIcon,
   X,
@@ -31,7 +30,6 @@ import { useToastStore } from '../../../../store/toastStore';
 import type { VideoProviderConfig } from '../../../../types';
 import { inferVideoModelFamily } from '../../../../video/models/videoModelRegistry';
 import { isSelectableVideoProvider } from '../../../../store/workflow/workflowVideoProviders';
-import { UserAiProviderManager } from '../../../../features/business/UserAiProviderManager';
 import {
   testVideoProvider,
   videoProviderConfigurationIssue,
@@ -69,7 +67,7 @@ type ApiPanelTarget =
   | { kind: 'image'; id: string }
   | { kind: 'video'; id: string };
 
-type ApiSettingsView = 'providers' | 'presets' | 'cloud';
+type ApiSettingsView = 'providers' | 'presets';
 type PlatformTask = 'fetch-models' | 'probe-protocol';
 
 const STATUS_LABELS: Record<NonNullable<ProviderConfig['status']>, string> = {
@@ -937,15 +935,6 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
               <Sparkles size={14} />
               API 预设
             </button>
-            <button
-              type="button"
-              className={view === 'cloud' ? 'is-active' : ''}
-              onPointerDown={stopNodeInput}
-              onClick={() => setView('cloud')}
-            >
-              <ShieldCheck size={14} />
-              云端加密
-            </button>
           </div>
           <div className="api-provider-sidebar__section api-platform-sidebar-section">
             <div className="api-provider-sidebar__title">
@@ -1011,11 +1000,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
           </div>
         </aside>
 
-        {view === 'cloud' ? (
-          <main className="api-settings-workspace api-cloud-provider-workspace">
-            <UserAiProviderManager />
-          </main>
-        ) : view === 'presets' ? (
+        {view === 'presets' ? (
           <main className="api-settings-workspace api-preset-workspace">
             <div className="api-settings-workspace-head api-preset-workspace__head">
               <div>

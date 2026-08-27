@@ -739,8 +739,9 @@ export class BusinessRepository {
     `).get(orderId);
   }
 
-  listOrders(userId?: string) {
+  listOrders(userId?: string, orderNo = '') {
     this.expirePendingOrders();
+    const normalizedOrderNo = orderNo.trim().slice(0, 80);
     const rows = userId
       ? this.database.prepare(`
           SELECT o.*, o.product_name_snapshot AS product_name,
@@ -784,8 +785,9 @@ export class BusinessRepository {
           JOIN users u ON u.id = o.user_id
           LEFT JOIN orders replacement ON replacement.replaces_order_id = o.id
           LEFT JOIN refunds r ON r.order_id = o.id
-          ORDER BY CASE WHEN o.payment_status = 'pending' THEN 0 ELSE 1 END, o.created_at DESC
-        `).all();
+           WHERE (? = '' OR o.order_no = ?)
+           ORDER BY CASE WHEN o.payment_status = 'pending' THEN 0 ELSE 1 END, o.created_at DESC
+         `).all(normalizedOrderNo, normalizedOrderNo);
     return rows;
   }
 

@@ -1,10 +1,10 @@
-import { useWorkflowStore } from '../../store/workflowStore';
-import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../../types';
-import { deleteImageAssets } from '../../utils/assetRepository';
-import { deleteCanvasAssetLibraryMetadata } from '../../utils/canvasAssetLibrary';
-import { collectWorkflowAssetIds } from '../../utils/canvasProjectPackage';
-import { readImageOperationsHistory } from '../../utils/imageOperationsHistoryStorage';
-import { canvasProjectRepository } from '../../utils/projectRepository';
+import { useWorkflowStore } from '../../../store/workflowStore';
+import type { CanvasGenerationHistoryItem, CanvasNodeData } from '../../../types';
+import { deleteImageAssets } from '../../../utils/assetRepository';
+import { deleteCanvasAssetLibraryMetadata } from '../../../utils/canvasAssetLibrary';
+import { collectWorkflowAssetIds } from '../../../utils/canvasProjectPackage';
+import { readImageOperationsHistory } from '../../../utils/imageOperationsHistoryStorage';
+import { canvasProjectRepository } from '../../../utils/projectRepository';
 
 const STUDIO_ASSET_STORAGE_PREFIXES = [
   'dark-ai-studio-image-results-v1:',

@@ -13,7 +13,7 @@ function project(id: string): Project {
 }
 
 describe('resolveInitialAppState', () => {
-  it('uses the project in the URL instead of the globally stored project', () => {
+  it('uses the stored project regardless of a legacy operations URL', () => {
     const state = resolveInitialAppState(
       [project('project-a'), project('project-b')],
       'project-b',
@@ -21,9 +21,9 @@ describe('resolveInitialAppState', () => {
       '/projects/project-a/operations/image',
     );
 
-    expect(state.currentProjectId).toBe('project-a');
-    expect(state.screen).toBe('image');
-    expect(state.returnScreen).toBe('projects');
+    expect(state.currentProjectId).toBe('project-b');
+    expect(state.screen).toBe('canvas');
+    expect(state.returnScreen).toBeUndefined();
   });
 
   it('keeps the stored project for a legacy project-less route', () => {
@@ -38,10 +38,10 @@ describe('resolveInitialAppState', () => {
     expect(state.screen).toBe('image');
   });
 
-  it('does not silently open another project for a missing routed project', () => {
+  it('does not silently open another project when no stored project exists', () => {
     const state = resolveInitialAppState(
       [project('project-b')],
-      'project-b',
+      undefined,
       'image',
       '/projects/project-a/operations/image',
     );

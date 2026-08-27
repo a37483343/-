@@ -61,7 +61,7 @@ function orderStatus(order: BusinessOrder) {
   if (order.payment_expires_at && Date.parse(order.payment_expires_at) <= Date.now()) {
     return { label: '关单中', tone: 'muted' };
   }
-  return { label: '待确认', tone: 'warning' };
+  return { label: order.checkout_channel === 'manual-transfer' ? '待客服确认' : '待确认', tone: 'warning' };
 }
 
 function countdownLabel(expiresAt?: string | null, now = Date.now()) {
@@ -582,7 +582,7 @@ export function CustomerBillingPage({
             <h2 id="checkout-title">{cancelConfirming ? '确认取消这笔订单？' : checkoutIsWechat ? '微信扫码完成付款' : '添加客服完成付款'}</h2>
             <p>{cancelConfirming
               ? checkoutIsWechat ? '系统会先向微信确认订单未支付并完成关单，确认后才会取消本站订单。' : '取消后这张人工付款订单将不能再确认到账。'
-              : checkoutIsWechat ? '到账后会员、权限和运营积分会自动加入当前账户。' : '将下方订单信息发给客服，付款确认后权益会加入当前账户。'}</p>
+              : checkoutIsWechat ? '到账后会员、权限和运营积分会自动加入当前账户。' : '付款后请把订单号发给客服，客服核验实际到账后，权益会自动加入当前账户。'}</p>
             <dl>
               <div><dt>商品</dt><dd>{checkoutOrder.product_name}</dd></div>
               <div><dt>金额</dt><dd>{money(checkoutOrder.amount_cents)}</dd></div>

@@ -146,6 +146,8 @@ export function AdminConsole({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [orderAction, setOrderAction] = useState<{ order: BusinessOrder; type: 'confirm' | 'cancel' | 'refund' } | null>(null);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [appliedOrderSearch, setAppliedOrderSearch] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [saving, setSaving] = useState('');
   const navigationRef = useRef<HTMLElement>(null);
@@ -156,7 +158,9 @@ export function AdminConsole({
     try {
       const [dashboardResponse, orderResponse, userResponse, authEventResponse, productResponse, productAuditResponse, aiResponse, jobResponse, paymentEventResponse] = await Promise.all([
         businessRequest<AdminDashboardData>('/api/admin/dashboard'),
-        businessRequest<{ orders: BusinessOrder[] }>('/api/admin/orders'),
+        businessRequest<{ orders: BusinessOrder[] }>(appliedOrderSearch
+          ? `/api/admin/orders?orderNo=${encodeURIComponent(appliedOrderSearch)}`
+          : '/api/admin/orders'),
         businessRequest<{ users: AdminUserRow[] }>('/api/admin/users'),
         businessRequest<{ events: AdminAuthEvent[] }>('/api/admin/auth/events'),
         businessRequest<{ products: BusinessProduct[] }>('/api/admin/products'),
@@ -179,7 +183,7 @@ export function AdminConsole({
     } finally {
       setLoading(false);
     }
-  }, [onProductsChange]);
+  }, [appliedOrderSearch, onProductsChange]);
 
   useEffect(() => {
     void loadAdmin();
@@ -301,7 +305,15 @@ export function AdminConsole({
         ) : null}
         {tab === 'orders' ? (
           <div className="business-admin-stack">
-            <AdminOrders orders={orders} onAction={setOrderAction} />
+            <AdminOrders
+              orders={orders}
+              searchValue={orderSearch}
+              appliedSearch={appliedOrderSearch}
+              onSearchValueChange={setOrderSearch}
+              onSearch={() => setAppliedOrderSearch(orderSearch.trim())}
+              onClearSearch={() => { setOrderSearch(''); setAppliedOrderSearch(''); }}
+              onAction={setOrderAction}
+            />
             <AdminRefundCenter
               refunds={paymentEvents.refunds}
               saving={saving}
@@ -567,6 +579,7 @@ export function AdminConsole({
             <h2>{orderAction.type === 'confirm' ? '确认收款并发放权益？' : orderAction.type === 'refund' ? '确认向微信支付发起全额退款？' : '取消这笔订单？'}</h2>
             <p>{orderAction.order.user_email} · {orderAction.order.product_name} · {money(orderAction.order.amount_cents)}</p>
             <code>{orderAction.order.order_no}</code>
+            {orderAction.type === 'confirm' ? <p className="business-confirm-modal-warning">请先在微信账单中核对实际到账金额、收款时间和付款人信息。确认后系统会立即标记订单已到账，并发放永久权益及积分。</p> : null}
             <div>
               <button type="button" onClick={() => setOrderAction(null)}>返回</button>
               <button className={orderAction.type === 'confirm' ? 'business-primary-button' : 'business-danger-button'} type="button" disabled={Boolean(saving)} onClick={() => void runOrderAction()}>
@@ -664,10 +677,34 @@ function AdminOverview({ dashboard, pendingOrders }: { dashboard: AdminDashboard
   );
 }
 
-function AdminOrders({ orders, onAction }: { orders: BusinessOrder[]; onAction: (action: { order: BusinessOrder; type: 'confirm' | 'cancel' | 'refund' }) => void }) {
+function AdminOrders({
+  orders,
+  searchValue,
+  appliedSearch,
+  onSearchValueChange,
+  onSearch,
+  onClearSearch,
+  onAction,
+}: {
+  orders: BusinessOrder[];
+  searchValue: string;
+  appliedSearch: string;
+  onSearchValueChange: (value: string) => void;
+  onSearch: () => void;
+  onClearSearch: () => void;
+  onAction: (action: { order: BusinessOrder; type: 'confirm' | 'cancel' | 'refund' }) => void;
+}) {
   return (
     <section className="business-admin-section business-admin-table-section">
-      <div className="business-section-heading"><div><h2>全部订单</h2><p>自动支付会直接到账；线下收款核对后再确认，同一订单不会重复发放。</p></div></div>
+      <div className="business-section-heading">
+        <div><h2>收款订单</h2><p>自动支付会直接到账；线下收款请核对微信实际到账后再确认。</p></div>
+        <form className="business-order-search" onSubmit={(event) => { event.preventDefault(); onSearch(); }}>
+          <Search aria-hidden="true" />
+          <input value={searchValue} onChange={(event) => onSearchValueChange(event.target.value)} placeholder="输入完整订单号" aria-label="搜索订单号" />
+          <button type="submit">查询订单</button>
+          {appliedSearch ? <button className="is-quiet" type="button" onClick={onClearSearch} title="清除订单搜索" aria-label="清除订单搜索"><X aria-hidden="true" /></button> : null}
+        </form>
+      </div>
       <div className="business-table-wrap">
         <table><thead><tr><th>订单/用户</th><th>商品</th><th>金额</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
           <tbody>{orders.map((order) => (
@@ -688,6 +725,7 @@ function AdminOrders({ orders, onAction }: { orders: BusinessOrder[]; onAction: 
           ))}</tbody>
         </table>
       </div>
+      {!orders.length ? <p className="business-empty">{appliedSearch ? `没有找到订单号“${appliedSearch}”。` : '当前没有订单。'}</p> : null}
     </section>
   );
 }

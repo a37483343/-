@@ -37,8 +37,8 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
           <span className="app-recovery-card__icon" aria-hidden="true"><AlertTriangle size={22} /></span>
           <div>
             <p className="app-recovery-card__eyebrow">界面加载中断</p>
-            <h1>运营工作台没有正常打开</h1>
-            <p>项目和图片数据仍然保留。你可以重新加载，或先返回项目工作台再进入运营板块。</p>
+            <h1>画布界面没有正常打开</h1>
+            <p>项目和图片数据仍然保留。你可以重新加载，或先返回本地画布项目列表。</p>
           </div>
           <div className="app-recovery-card__actions">
             <button type="button" onClick={() => window.location.reload()}>

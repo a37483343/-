@@ -389,7 +389,6 @@ let publishedSnapshot: ImageSkillDefinition[] = [];
 let hiddenBundledSnapshot: string[] = [];
 let websitePublishedSnapshot: ImageSkillDefinition[] = [];
 let websitePublishedHydrated = false;
-let websitePublishedRefreshPromise: Promise<ImageSkillDefinition[]> | undefined;
 
 function applyState(nextState: ImageSkillAuthoringState) {
   authoringState = nextState;
@@ -421,12 +420,6 @@ function dispatchAuthoringChanged() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(IMAGE_SKILL_AUTHORING_EVENT));
   }
-}
-
-function setWebsitePublishedImageSkills(skills: ImageSkillDefinition[]) {
-  websitePublishedSnapshot = skills.map(cloneDefinition);
-  websitePublishedHydrated = true;
-  dispatchAuthoringChanged();
 }
 
 function persistState(nextRecords: LocalImageSkillRecord[]) {
@@ -532,35 +525,8 @@ export function useWebsitePublishedImageSkills() {
 }
 
 export function refreshWebsitePublishedImageSkills() {
-  if (typeof fetch === 'undefined') return Promise.resolve(websitePublishedSnapshot);
-  if (websitePublishedRefreshPromise) return websitePublishedRefreshPromise;
-  const refresh = fetch('/api/operations/image-skills', {
-    credentials: 'same-origin',
-    cache: 'no-store',
-  })
-    .then(async (response) => {
-      if (!response.ok) throw new Error('网站 Skill 同步读取失败。');
-      return response.json() as Promise<{ skills?: unknown[] }>;
-    })
-    .then((payload) => {
-      const skills = Array.isArray(payload.skills)
-        ? payload.skills.flatMap((item) => {
-          const normalized = normalizeLocalImageSkillDefinition(item);
-          return normalized ? [normalized] : [];
-        })
-        : [];
-      setWebsitePublishedImageSkills(skills);
-      return skills;
-    })
-    .catch(() => {
-      websitePublishedHydrated = true;
-      return websitePublishedSnapshot;
-    });
-  websitePublishedRefreshPromise = refresh;
-  void refresh.finally(() => {
-    if (websitePublishedRefreshPromise === refresh) websitePublishedRefreshPromise = undefined;
-  });
-  return refresh;
+  websitePublishedHydrated = true;
+  return Promise.resolve(websitePublishedSnapshot);
 }
 
 export function hasWebsiteImageSkillsHydrated() {

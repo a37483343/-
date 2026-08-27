@@ -1846,7 +1846,8 @@ export async function buildBusinessApp(
 
   app.get('/api/admin/orders', async (request) => {
     requireAdmin(request);
-    return { orders: repository.listOrders() };
+    const query = request.query as { orderNo?: string };
+    return { orders: repository.listOrders(undefined, typeof query.orderNo === 'string' ? query.orderNo : '') };
   });
 
   app.get('/api/admin/users', async (request) => {

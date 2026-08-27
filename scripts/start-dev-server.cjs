@@ -7,7 +7,6 @@ const root = path.resolve(__dirname, '..');
 const supervisorScript = path.join(root, 'scripts', 'dev-server.cjs');
 const pidFile = path.join(root, '.dev-server.pid');
 const devServerUrl = 'http://127.0.0.1:5175/';
-const businessHealthUrl = 'http://127.0.0.1:8788/api/health';
 const sidecarHealthUrl = 'http://127.0.0.1:17677/health';
 
 function isUrlReachable(url, method = 'HEAD') {
@@ -32,11 +31,9 @@ function writePid(pid) {
 
 async function main() {
   const devServerReachable = await isUrlReachable(devServerUrl);
-  const businessServerReachable = await isUrlReachable(businessHealthUrl, 'GET');
   const sidecarReachable = await isUrlReachable(sidecarHealthUrl, 'GET');
-  if (devServerReachable && businessServerReachable && sidecarReachable) {
+  if (devServerReachable && sidecarReachable) {
     console.log(`Dev server is already reachable at ${devServerUrl}`);
-    console.log(`Business server is already reachable at ${businessHealthUrl}`);
     console.log(`Codex Sidecar is already reachable at ${sidecarHealthUrl}`);
     return;
   }

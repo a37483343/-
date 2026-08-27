@@ -1,7 +1,6 @@
 import {
   ChevronRight,
   ChevronDown,
-  Clapperboard,
   Clock3,
   ExternalLink,
   Grid2X2,
@@ -47,7 +46,6 @@ interface ImageSkillNavigationProps {
   onSelectFree: () => void;
   onSelectSkill: (skill: ImageSkillDefinition) => void;
   onTogglePinned: (skillId: string) => void;
-  onOpenVideoOperations?: () => void;
 }
 
 const groupedSkillLabels: Record<SkillGroupId, string> = {
@@ -334,7 +332,6 @@ export function ImageSkillNavigation({
   onSelectFree,
   onSelectSkill,
   onTogglePinned,
-  onOpenVideoOperations,
 }: ImageSkillNavigationProps) {
   const [view, setView] = useState<SkillView>("all");
   const [query, setQuery] = useState("");
@@ -455,38 +452,6 @@ export function ImageSkillNavigation({
         </span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
-    );
-  }
-
-  function renderOperationsSwitcher() {
-    return (
-      <section className="image-skill-navigation__operations" aria-label="运营工作台">
-        <div className="image-skill-navigation__operations-label">
-          <span>运营工作台</span>
-          <small>选择创作方式</small>
-        </div>
-        <div className="image-skill-navigation__operations-actions">
-          <button
-            type="button"
-            className="is-current"
-            aria-current="page"
-            onClick={() => setView('all')}
-          >
-            <Sparkles size={17} aria-hidden="true" />
-            <span><strong>生图创作</strong><small>商品图与视觉方案</small></span>
-          </button>
-          <button
-            type="button"
-            className="is-video"
-            onClick={onOpenVideoOperations}
-            disabled={!onOpenVideoOperations}
-          >
-            <Clapperboard size={17} aria-hidden="true" />
-            <span><strong>视频制作</strong><small>复刻与宣传短片</small></span>
-            <ChevronRight size={15} aria-hidden="true" />
-          </button>
-        </div>
-      </section>
     );
   }
 
@@ -713,7 +678,7 @@ export function ImageSkillNavigation({
 
   return (
     <>
-      <aside className="image-skill-navigation" aria-label="运营 Skills">
+      <aside className="image-skill-navigation" aria-label="画布图片 Skills">
         <header>
           <div>
             <Sparkles size={17} />
@@ -736,8 +701,6 @@ export function ImageSkillNavigation({
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-
-        {renderOperationsSwitcher()}
 
         <div
           className="image-skill-navigation__views"

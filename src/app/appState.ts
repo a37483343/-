@@ -3,8 +3,6 @@ import type { Project } from '../types';
 import { syncAppThemeFromStorage } from '../theme/appTheme';
 import { canvasProjectRepository } from '../utils/projectRepository';
 import { readSessionStorage, readStorage, writeSessionStorage, writeStorage } from '../utils/storage';
-import { parseProjectScreenRoute } from './appScreenRouteState';
-
 export type AppScreen = 'projects' | WorkspaceView | 'canvas-workspace' | 'agent';
 
 export interface AppState {
@@ -51,7 +49,6 @@ export function readCurrentScreen(hasCurrentProject: boolean): AppScreen {
     screen === 'canvas' ||
     screen === 'image' ||
     screen === 'video' ||
-    screen === 'operations-video' ||
     screen === 'agent' ||
     screen === 'assets' ||
     screen === 'knowledge' ||
@@ -70,30 +67,14 @@ export function resolveInitialAppState(
   storedScreen: AppScreen,
   pathname: string,
 ): AppState {
-  const route = parseProjectScreenRoute(pathname);
-  const routedProjectExists = Boolean(
-    route && projects.some((project) => project.id === route.projectId),
-  );
   const storedProjectExists = Boolean(
     storedProjectId && projects.some((project) => project.id === storedProjectId),
   );
 
-  if (route && !routedProjectExists) {
-    return {
-      projects,
-      currentProjectId: undefined,
-      screen: 'projects',
-    };
-  }
-
-  const currentProjectId = routedProjectExists ? route?.projectId : storedProjectId;
-  const hasCurrentProject = routedProjectExists || storedProjectExists;
-
   return {
     projects,
-    currentProjectId: hasCurrentProject ? currentProjectId : undefined,
-    screen: routedProjectExists ? route!.screen : (hasCurrentProject ? storedScreen : 'projects'),
-    returnScreen: routedProjectExists ? 'projects' : undefined,
+    currentProjectId: storedProjectExists ? storedProjectId : undefined,
+    screen: storedProjectExists ? storedScreen : 'projects',
   };
 }
 
@@ -104,7 +85,6 @@ export function getInitialAppState(): AppState {
     storedProjectId && projects.some((project) => project.id === storedProjectId),
   );
   const pathname = typeof window === 'undefined' ? '/' : window.location.pathname;
-  const route = parseProjectScreenRoute(pathname);
   const state = resolveInitialAppState(
     projects,
     storedProjectId,
@@ -112,11 +92,7 @@ export function getInitialAppState(): AppState {
     pathname,
   );
 
-  if (route && state.currentProjectId) {
-    projectRepository.writeCurrentProjectId(state.currentProjectId);
-    projectRepository.writeCurrentView('canvas');
-    writeCurrentScreen(state.screen);
-  } else if (!storedProjectExists) {
+  if (!storedProjectExists) {
     projectRepository.writeCurrentProjectId(undefined);
     projectRepository.writeCurrentView('projects');
   }

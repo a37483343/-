@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ImageSkillBatchTaskState } from '../../../features/image-operations/imageSkillBatchRunner';
+import type { ImageSkillBatchTaskState } from './imageSkillBatchRunner';
 import type { CanvasGenerationHistoryItem } from '../../../types';
 import {
   buildImageSkillHistoryBatches,

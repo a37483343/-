@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { ImageSkillBatchTaskState } from '../../../features/image-operations/imageSkillBatchRunner';
+import type { ImageSkillBatchTaskState } from './imageSkillBatchRunner';
 import type { CanvasGenerationHistoryItem } from '../../../types';
 import { CanvasAssetPreview } from '../nodes/image-preview/CanvasAssetPreview';
 

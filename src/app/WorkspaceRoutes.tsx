@@ -34,7 +34,6 @@ export interface WorkspaceNavigationCallbacks {
   onOpenCanvas: () => void;
   onOpenImageStudio: () => void;
   onOpenVideoStudio: () => void;
-  onOpenOperationsVideo?: () => void;
   onOpenAssetLibrary: () => void;
   onOpenKnowledge: () => void;
   onOpenSettings: () => void;

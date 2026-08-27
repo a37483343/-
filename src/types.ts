@@ -800,7 +800,6 @@ export interface CanvasNodeData {
   multiAngleState?: CanvasMultiAngleState;
   shotblockState?: CanvasShotblockState;
   workflowTemplate?: CanvasNodeWorkflowTemplateMeta;
-  workspaceRole?: 'image-operations';
   status: CanvasNodeStatus;
   error?: string;
   createdAt: string;

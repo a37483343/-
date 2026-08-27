@@ -908,6 +908,26 @@ describe('business API', () => {
       checkout_channel: 'manual-transfer',
     });
 
+    const searchedOrders = await app.inject({
+      method: 'GET',
+      url: `/api/admin/orders?orderNo=${encodeURIComponent(originalOrder.order_no)}`,
+      headers: { cookie: adminCookie },
+    });
+    expect(searchedOrders.statusCode).toBe(200);
+    expect(searchedOrders.json().orders).toHaveLength(1);
+    expect(searchedOrders.json().orders[0]).toMatchObject({
+      id: originalOrder.id,
+      order_no: originalOrder.order_no,
+    });
+
+    const missingOrders = await app.inject({
+      method: 'GET',
+      url: '/api/admin/orders?orderNo=ORD-NOT-FOUND',
+      headers: { cookie: adminCookie },
+    });
+    expect(missingOrders.statusCode).toBe(200);
+    expect(missingOrders.json().orders).toHaveLength(0);
+
     database.prepare(`UPDATE orders SET checkout_channel = 'wechat-native' WHERE id = ?`)
       .run(existingOrder.json().order.id);
     const blockedManualConfirmation = await app.inject({

@@ -1,16 +1,16 @@
-import { createStoreBackedCanvasRunContext } from '../../canvas/execution/runContextFactory';
-import { runGenerator } from '../../canvas/nodes/generator/generatorNodeExecutor';
+import { createStoreBackedCanvasRunContext } from '../../../canvas/execution/runContextFactory';
+import { runGenerator } from '../../../canvas/nodes/generator/generatorNodeExecutor';
 import {
   abortCanvasNodeRun,
   finishCanvasRunCancellation,
   isCanvasRunAbortError,
   startCanvasRunCancellation,
-} from '../../canvas/runtime';
+} from '../../../canvas/runtime';
 import type {
   CanvasGenerationHistoryItem,
   CanvasImageSkillPromptStatus,
   CanvasNodeData,
-} from '../../types';
+} from '../../../types';
 
 export interface ImageSkillBatchTask {
   id: string;
@@ -120,7 +120,7 @@ export async function runImageSkillPromptBatch({
           outputAssetIds: [],
           generationHistory: [],
           generationConfig: task.generationConfig,
-        }, createStoreBackedCanvasRunContext(cancellation, 'operations'));
+        }, createStoreBackedCanvasRunContext(cancellation));
 
         const assetIds = result.outputs?.imageAssetIds ?? [];
         const imageSkill = task.generationConfig.imageSkill;

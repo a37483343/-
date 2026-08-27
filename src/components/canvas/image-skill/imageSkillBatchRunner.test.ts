@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasNodeData } from '../../types';
+import type { CanvasNodeData } from '../../../types';
 import {
   isImageSkillPromptTaskActive,
   runImageSkillPromptBatch,

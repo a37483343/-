@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-export type WorkspaceView = 'canvas' | 'image' | 'video' | 'operations-video' | 'assets' | 'knowledge' | 'settings';
+export type WorkspaceView = 'canvas' | 'image' | 'video' | 'assets' | 'knowledge' | 'settings';
 
 interface CanvasWorkspaceRailProps {
   projectName?: string;

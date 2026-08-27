@@ -7,15 +7,12 @@ const logFile = path.join(root, 'bg5175.log');
 const errFile = path.join(root, 'bg5175.err.log');
 const pidFile = path.join(root, '.dev-server.pid');
 const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
-const tsxBin = path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-const businessServerEntry = path.join(root, 'server', 'src', 'index.ts');
 const sidecarScript = path.join(root, 'scripts', 'codex-sidecar.cjs');
 const SIDECAR_RESTART_DEBOUNCE_MS = 500;
 
 const out = fs.openSync(logFile, 'a');
 const err = fs.openSync(errFile, 'a');
 let currentViteChild = null;
-let currentBusinessServerChild = null;
 let currentSidecarChild = null;
 let sidecarRestartTimer = null;
 let stopping = false;
@@ -72,37 +69,6 @@ async function startVite() {
     stamp(`Vite exited with code=${code} signal=${signal}. Restarting in 1500ms.`);
     currentViteChild = null;
     setTimeout(startVite, 1500);
-  });
-}
-
-async function startBusinessServer() {
-  if (await isPortReachable(8788)) {
-    stamp('Port 8788 is already reachable; business server supervisor stays idle.');
-    return;
-  }
-
-  stamp('Starting business account server on http://127.0.0.1:8788/');
-  currentBusinessServerChild = spawn(
-    process.execPath,
-    [tsxBin, 'watch', businessServerEntry],
-    {
-      cwd: root,
-      stdio: ['ignore', out, err],
-      windowsHide: true,
-    },
-  );
-
-  currentBusinessServerChild.on('error', (error) => {
-    stamp(`Failed to start business server: ${error.message}`);
-  });
-
-  currentBusinessServerChild.on('exit', (code, signal) => {
-    if (stopping) {
-      return;
-    }
-    stamp(`Business server exited with code=${code} signal=${signal}. Restarting in 1500ms.`);
-    currentBusinessServerChild = null;
-    setTimeout(startBusinessServer, 1500);
   });
 }
 
@@ -171,7 +137,6 @@ function watchSidecarSources() {
 
 function start() {
   void startVite();
-  void startBusinessServer();
   void startSidecar();
   watchSidecarSources();
 }
@@ -180,9 +145,6 @@ function shutdown() {
   stopping = true;
   if (currentViteChild) {
     currentViteChild.kill();
-  }
-  if (currentBusinessServerChild) {
-    currentBusinessServerChild.kill();
   }
   if (currentSidecarChild) {
     currentSidecarChild.kill();

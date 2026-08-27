@@ -60,9 +60,6 @@ export function normalizeProviderImageModel(
   model?: string,
   fallbackModel?: string,
 ) {
-  if (provider.id === 'platform-managed-image') {
-    return (model ?? '').trim() || (fallbackModel ?? '').trim() || OPENAI_IMAGE_DEFAULT_MODEL;
-  }
   if (provider.type === 'gemini') {
     return normalizeGeminiImageModel(model) || normalizeGeminiImageModel(fallbackModel) || geminiImageModels[0];
   }
@@ -73,11 +70,11 @@ export function normalizeProviderImageModel(
     }
     const fallback = normalizeImageModel(fallbackModel);
     if (openAIImageModels.includes(fallback as (typeof openAIImageModels)[number])) {
-      if (provider.id === 'openai-image' || provider.id === 'platform-managed-image') {
+      if (provider.id === 'openai-image') {
         return fallback;
       }
     }
-    if (provider.id && provider.id !== 'openai-image' && provider.id !== 'platform-managed-image') {
+    if (provider.id && provider.id !== 'openai-image') {
       return normalized || fallback || openAIImageModels[0];
     }
     return fallback || openAIImageModels[0];
@@ -101,17 +98,6 @@ export function normalizeRunLogs(logs?: RunLog[]) {
 }
 
 export const defaultImageProviders: ImageProviderConfig[] = [
-  {
-    id: 'platform-managed-image',
-    label: '平台托管图片模型',
-    type: 'openai',
-    baseUrl: '/api/managed/v1',
-    apiKey: 'managed-by-platform',
-    model: OPENAI_IMAGE_DEFAULT_MODEL,
-    modelList: openAIImageModels,
-    capabilities: { referenceImages: true, imageEditing: true, chineseText: true, exactAspectRatio: true },
-    status: 'idle',
-  },
   {
     id: 'openai-image',
     label: 'OpenAI Image',
@@ -148,7 +134,7 @@ export function imageProviderHasCredentials(
 const supportedImageProviderTypes = new Set<ImageProviderConfig['type']>(['openai', 'gemini']);
 
 function defaultImageModelList(providerId: string) {
-  if (providerId === 'openai-image' || providerId === 'platform-managed-image') {
+  if (providerId === 'openai-image') {
     return openAIImageModels;
   }
   if (providerId === 'gemini-image') {
@@ -172,7 +158,8 @@ export function normalizeImageProviders(providers?: ImageProviderConfig[]) {
       isRecord(provider) &&
       typeof provider.id === 'string' &&
       typeof provider.type === 'string' &&
-      supportedImageProviderTypes.has(provider.type as ImageProviderConfig['type'])
+      supportedImageProviderTypes.has(provider.type as ImageProviderConfig['type']) &&
+      provider.id !== 'platform-managed-image'
     ));
   migrateProviderSecrets('image', supportedProviders);
   const providersWithSecrets = applyProviderSecrets('image', supportedProviders);

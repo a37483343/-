@@ -78,11 +78,9 @@ import {
   migrateLegacyImageSkillBrief,
 } from '../../../canvas/imageSkills/imageSkillLegacyMigration';
 import { isNodeRunning } from '../../../canvas/features/execution/nodeRunState';
-import { useManagedTextProviderRuntime } from '../../../providers';
-import { useBusinessAuth } from '../../../features/business/BusinessAuthContext';
+import { useTextProviderRuntime } from '../../../providers';
 import { type ProviderConfig } from '../../../services/llm';
 import { callLLMWithProviderFallback } from '../../../services/llm/providerFallback';
-import { managedAiPointsForModel } from '../../../services/managedAiPricing';
 import { resolveImageProviderTargetDimensions } from '../../../services/imageTargetDimensions';
 import type {
   CanvasGenerationHistoryItem,
@@ -100,8 +98,8 @@ import {
   stopImageSkillPromptTask,
   type ImageSkillBatchTask,
   type ImageSkillBatchTaskState,
-} from '../../../features/image-operations/imageSkillBatchRunner';
-import { releaseImageOperationResultAssets } from '../../../features/image-operations/imageOperationsResultAssetCleanup';
+} from './imageSkillBatchRunner';
+import { releaseImageOperationResultAssets } from './imageSkillResultAssetCleanup';
 import {
   createAssetId,
   ensureImageAssetPreview,
@@ -137,7 +135,6 @@ import {
   ImageSkillOperationsFooter,
   ImageSkillOperationsHeader,
 } from './ImageSkillOperationsChrome';
-import { useComputeCreditWallet } from './useComputeCreditWallet';
 import {
   ImageSkillProductBatchSection,
   type ImageSkillProductBatchSummary,
@@ -183,8 +180,6 @@ interface ImageSkillWorkbenchProps {
   onClose: () => void;
   closeLabel?: string;
   onOpenWorkspace?: () => void;
-  onOpenVideoOperations?: () => void;
-  onOpenPromptDiagnostic?: (seedPrompt?: string) => void;
   onPatchNode: (id: string, patch: Partial<CanvasNodeData>) => void;
   onPersistState?: () => void;
   historyRecoveryReady?: boolean;
@@ -198,7 +193,6 @@ interface ImageSkillWorkbenchProps {
   onDownloadImage: (assetId: string, title: string) => void;
   onOpenImagePreview: (assetId: string, title: string) => void;
   onOpenApiSettings?: () => void;
-  onOpenAccount?: () => void;
 }
 
 interface ImageSkillQueuedTask {
@@ -385,7 +379,6 @@ interface ImageSkillResultCleanupDialogState {
   downloadStarted: boolean;
 }
 
-const PLATFORM_MANAGED_TEXT_PROVIDER_ID = 'platform-managed-text';
 const IMAGE_SKILL_ASSISTANT_ID = 'image-skill-task-assistant';
 
 function textProviderRuntimeModel(provider: ProviderConfig | undefined) {
@@ -394,10 +387,7 @@ function textProviderRuntimeModel(provider: ProviderConfig | undefined) {
 
 function isPromptTextProviderReady(provider: ProviderConfig | undefined) {
   if (!provider?.baseUrl.trim() || !provider.apiKey.trim()) return false;
-  if (provider.id !== PLATFORM_MANAGED_TEXT_PROVIDER_ID) return true;
-  return provider.status === 'success'
-    && Boolean(provider.model.trim())
-    && Boolean(textProviderRuntimeModel(provider));
+  return Boolean(provider.model.trim()) && Boolean(textProviderRuntimeModel(provider));
 }
 
 function orderedImageSkillReferenceIds(
@@ -706,8 +696,6 @@ export function ImageSkillWorkbench({
   onClose,
   closeLabel,
   onOpenWorkspace,
-  onOpenVideoOperations,
-  onOpenPromptDiagnostic,
   onPatchNode,
   onPersistState,
   historyRecoveryReady = true,
@@ -721,23 +709,12 @@ export function ImageSkillWorkbench({
   onDownloadImage,
   onOpenImagePreview,
   onOpenApiSettings,
-  onOpenAccount,
 }: ImageSkillWorkbenchProps) {
-  const { user } = useBusinessAuth();
-  const isAdmin = user?.role === 'admin';
-  const { textProviders } = useManagedTextProviderRuntime();
-  const {
-    balance: computeCreditBalance,
-    lastSpend: lastCreditSpend,
-    loading: computeCreditLoading,
-    error: computeCreditError,
-  } = useComputeCreditWallet();
+  const { textProviders } = useTextProviderRuntime();
   const allAvailableSkills = useAvailableImageSkills();
   const availableSkills = useMemo(
-    () => onOpenPromptDiagnostic
-      ? allAvailableSkills
-      : allAvailableSkills.filter((skill) => skill.kind !== 'prompt-diagnosis'),
-    [allAvailableSkills, onOpenPromptDiagnostic],
+    () => allAvailableSkills.filter((skill) => skill.kind !== 'prompt-diagnosis'),
+    [allAvailableSkills],
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draft, setDraft] = useState<CanvasImageSkillConfig>(() => initialSkillConfig(node));
@@ -830,13 +807,11 @@ export function ImageSkillWorkbench({
   const sequenceOutput = currentOutputSpec.mode === 'sequence';
   const allPlansRequired = sequenceOutput || selectedSkill.planPolicy?.selectionMode === 'all-required';
   const supportsBatchPlans = selectedSkill.defaultOutput !== 'none';
-  const promptProvider = useMemo(() => {
-    return textProviders.find((item) => item.id === PLATFORM_MANAGED_TEXT_PROVIDER_ID);
-  }, [textProviders]);
+  const promptProvider = useMemo(() => textProviders.find(isPromptTextProviderReady), [textProviders]);
   const promptFallbackProvider: ProviderConfig | undefined = undefined;
   const promptProviderReady = isPromptTextProviderReady(promptProvider);
   const promptRuntimeModel = textProviderRuntimeModel(promptProvider);
-  const assistantCreditEstimate = managedAiPointsForModel(promptProvider?.model || 'platform-text-default') ?? 5;
+  const assistantCreditEstimate = 0;
   const promptModelLabel = promptRuntimeModel || promptProvider?.profileName.trim() || '\u672a\u9009\u62e9\u6a21\u578b';
   const promptModelTitle = [
     promptProvider?.profileName.trim(),
@@ -847,7 +822,6 @@ export function ImageSkillWorkbench({
   ]
     .filter(Boolean)
     .join(' / ') || promptModelLabel;
-  const promptUsesAdminRelay = promptProvider?.profileName.startsWith('管理员专属中转') ?? false;
   const currentProductBatchId = draft.activeProductBatchId;
   const activeDraftBatch = draft.productBatches?.find((batch) => batch.id === currentProductBatchId);
   const directReferenceAssetIds = activeDraftBatch
@@ -1517,13 +1491,6 @@ export function ImageSkillWorkbench({
     return persistedDraft;
   }
 
-  function openVideoOperations() {
-    if (!onOpenVideoOperations) return;
-    persistDraft(draft);
-    onPersistState?.();
-    onOpenVideoOperations();
-  }
-
   function selectProductBatch(batchId: string) {
     if (!generationConfig) return;
     const currentDraft = batchId === draft.activeProductBatchId
@@ -1663,10 +1630,6 @@ export function ImageSkillWorkbench({
   }
 
   function selectSkill(skill: ImageSkillDefinition) {
-    if (skill.kind === 'prompt-diagnosis' && onOpenPromptDiagnostic) {
-      onOpenPromptDiagnostic(draft.brief.trim() || node.prompt?.trim());
-      return;
-    }
     if (skill.id !== FREE_GENERATE_IMAGE_SKILL.id) {
       const nextRecentSkillIds = [skill.id, ...recentSkillIds.filter((id) => id !== skill.id)]
         .slice(0, MAX_RECENT_SKILLS);
@@ -3781,11 +3744,6 @@ export function ImageSkillWorkbench({
           skillTitle={selectedSkill.title}
           skillVersion={selectedSkill.version}
           taskQueueCount={taskQueueCount}
-          creditBalance={computeCreditBalance}
-          creditSpend={lastCreditSpend}
-          creditLoading={computeCreditLoading}
-          creditError={computeCreditError}
-          onOpenAccount={onOpenAccount}
           modelControl={(
             <div className="image-skill-header-models">
               <ImageSkillImageModelPicker
@@ -3796,18 +3754,6 @@ export function ImageSkillWorkbench({
                 onChange={(patch) => persistDraft(draft, patch)}
                 onOpenApiSettings={onOpenApiSettings ? openApiSettings : undefined}
               />
-              {isAdmin ? (
-                <div
-                  className={'image-skill-header-service ' + (promptProviderReady ? 'is-ready' : 'is-missing')}
-                  aria-label={promptProviderReady
-                    ? `${promptUsesAdminRelay ? '管理员专属中转' : '平台共享中转'}，文本模型：${promptModelTitle}`
-                    : '文字模型服务尚未配置'}
-                >
-                  <i />
-                  <span>{promptProviderReady ? (promptUsesAdminRelay ? '管理员专属中转' : '平台共享中转') : '文字模型未就绪'}</span>
-                  <small title={promptModelTitle}>{promptProviderReady ? `文本：${promptModelLabel}` : '请到后台配置文字模型'}</small>
-                </div>
-              ) : null}
             </div>
           )}
           onOpenQueue={() => setMobilePane('results')}
@@ -3838,7 +3784,6 @@ export function ImageSkillWorkbench({
             onSelectFree={() => selectSkill(FREE_GENERATE_IMAGE_SKILL)}
             onSelectSkill={selectSkill}
             onTogglePinned={togglePinnedSkill}
-            onOpenVideoOperations={onOpenVideoOperations ? openVideoOperations : undefined}
           />
 
           <ImageSkillPromptComposer
@@ -3889,8 +3834,8 @@ export function ImageSkillWorkbench({
             aspectRatio={generationConfig?.aspectRatio}
             generationParameterSummary={generationParameterSummary}
             estimatedCredits={assistantCreditEstimate}
-            usageUnit="积分"
-            insufficientCredits={computeCreditBalance !== null && computeCreditBalance < assistantCreditEstimate}
+            usageUnit="本地"
+            insufficientCredits={false}
             assistantBusy={promptStatus === 'running'}
             assistantActivityLabel={freeGeneration
               ? '\u6b63\u5728\u6574\u7406\u81ea\u7531\u751f\u56fe\u4efb\u52a1\u2026'

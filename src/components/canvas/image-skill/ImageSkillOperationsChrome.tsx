@@ -2,22 +2,17 @@ import {
   ArrowLeft,
   Bot,
   CheckCircle2,
-  CircleDollarSign,
   Clock3,
-  Coins,
   Image as ImageIcon,
   House,
   Layers3,
   Ratio,
   Save,
   SlidersHorizontal,
-  Zap,
   WandSparkles,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { estimateImageGenerationCredits } from '../../../canvas/imageGenerationCredits';
-import type { ComputeCreditSpendFeedback } from './useComputeCreditWallet';
 
 interface ImageSkillOperationsHeaderProps {
   skillTitle?: string;
@@ -27,11 +22,6 @@ interface ImageSkillOperationsHeaderProps {
   generating?: boolean;
   canGenerate?: boolean;
   modelControl?: ReactNode;
-  creditBalance?: number | null;
-  creditSpend?: ComputeCreditSpendFeedback;
-  creditLoading?: boolean;
-  creditError?: string;
-  onOpenAccount?: () => void;
   onOpenSkill?: () => void;
   onOpenQueue: () => void;
   onOpenHistory: () => void;
@@ -45,38 +35,11 @@ export function ImageSkillOperationsHeader({
   skillTitle,
   skillVersion,
   modelControl,
-  creditBalance = null,
-  creditSpend,
-  creditLoading = false,
-  creditError,
-  onOpenAccount,
   onOpenHistory,
   onReturnWorkspace,
   closeLabel,
   onClose,
 }: ImageSkillOperationsHeaderProps) {
-  const creditBalanceLabel = creditLoading && creditBalance === null
-    ? '\u2026'
-    : creditBalance === null
-      ? '\u2014'
-      : creditBalance.toLocaleString('zh-CN');
-  const creditSummary = (
-    <>
-      <span>{'AI \u79ef\u5206'}</span>
-      <Zap size={18} fill="currentColor" aria-hidden="true" />
-      <strong data-testid="compute-credit-balance">{creditBalanceLabel}</strong>
-      <small
-        key={creditSpend?.id ?? 'compute-credit-spend-empty'}
-        className={'image-skill-operations-header__credit-spend' + (creditSpend ? ' is-visible' : '')}
-        data-testid={creditSpend ? 'compute-credit-spend' : undefined}
-        aria-hidden={creditSpend ? undefined : true}
-      >
-        {creditSpend ? '\u2212' + creditSpend.credits : ''}
-      </small>
-      {onOpenAccount ? <CircleDollarSign className="image-skill-operations-header__account-icon" size={20} aria-hidden="true" /> : <i aria-hidden="true" />}
-    </>
-  );
-
   return (
     <header className={'image-skill-operations-header ' + (modelControl ? 'has-model' : '')}>
       <div className="image-skill-operations-header__brand">
@@ -84,7 +47,7 @@ export function ImageSkillOperationsHeader({
         <div>
           <div>
             <strong id="image-skill-workbench-title">
-              {'\u8fd0\u8425\u521b\u4f5c\u5de5\u4f5c\u53f0 / ' + (skillTitle ?? '\u5546\u54c1\u573a\u666f\u56fe')}
+              {'画布图片 Skill / ' + (skillTitle ?? '\u5546\u54c1\u573a\u666f\u56fe')}
             </strong>
           </div>
           <small>{'AI \u770b\u56fe \u00b7 \u4e3b\u52a8\u8ffd\u95ee \u00b7 \u81ea\u52a8\u5f62\u6210\u65b9\u6848'}</small>
@@ -98,27 +61,6 @@ export function ImageSkillOperationsHeader({
       </div>
 
       <div className="image-skill-operations-header__model-stack">
-        {onOpenAccount ? (
-          <button
-            type="button"
-            className="image-skill-operations-header__credits image-skill-operations-header__credits--account"
-            aria-label={'AI \u79ef\u5206 ' + creditBalanceLabel + '\uff0c\u6253\u5f00\u8d26\u6237\u4e0e\u5145\u503c'}
-            title={creditError || '充值账户'}
-            onClick={onOpenAccount}
-          >
-            {creditSummary}
-          </button>
-        ) : (
-          <div
-            className="image-skill-operations-header__credits"
-            role="status"
-            aria-live="polite"
-            aria-label={'AI \u79ef\u5206 ' + creditBalanceLabel}
-            title={creditError || undefined}
-          >
-            {creditSummary}
-          </div>
-        )}
         {modelControl ? <div className="image-skill-operations-header__model">{modelControl}</div> : null}
       </div>
 
@@ -128,7 +70,7 @@ export function ImageSkillOperationsHeader({
         </button>
         {onReturnWorkspace ? (
           <button className="image-skill-return-workspace" data-testid="return-project-workspace" type="button" onClick={onReturnWorkspace}>
-            <ArrowLeft size={15} /> <span>{'\u8fd4\u56de\u5de5\u4f5c\u53f0'}</span>
+            <ArrowLeft size={15} /> <span>{'返回项目'}</span>
           </button>
         ) : null}
         <button className="image-skill-return-canvas" type="button" onClick={onClose}>
@@ -206,13 +148,6 @@ export function ImageSkillOperationsFooter({
   onOpenSkill,
   onOpenSettings = onOpenSkill,
 }: ImageSkillOperationsFooterProps) {
-  const creditEstimate = estimateImageGenerationCredits({
-    count,
-    imageSize: imageSize as '1K' | '2K' | '4K' | undefined,
-    model,
-    providerId,
-  });
-
   return (
     <footer className="image-skill-operations-footer" aria-label="当前生成参数">
       <button type="button" onClick={onOpenSkill}>
@@ -225,9 +160,6 @@ export function ImageSkillOperationsFooter({
       <button type="button" className="image-skill-operations-footer__edit" onClick={onOpenSettings}>
         <SlidersHorizontal size={14} aria-hidden="true" /> 编辑参数
       </button>
-      <span className="image-skill-operations-footer__cost">
-        预计消耗：<Coins size={14} /> <strong>{creditEstimate.totalCredits} AI积分</strong>
-      </span>
     </footer>
   );
 }
